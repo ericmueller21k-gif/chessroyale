@@ -508,7 +508,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
             // in the move list, with how many picked it), the crowd's move after it.
             (() => {
               const crowdLine = (
-                <span class="dock-line">
+                <span class={`dock-line${landed && me && !mine.king ? " dk-crowd" : ""}`}>
                   {!landed ? (
                     mine.king ? (
                       <strong>

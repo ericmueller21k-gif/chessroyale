@@ -201,6 +201,9 @@ test("the row is exactly the board's width under its edges at every width; the G
         // (A strip too short for the two one above the other: side by side, your pawn just left of him, Oct 28.)
         expect(Math.abs(pawn.r - unit.x), `${s.name}: your pawn just left of him`).toBeLessThanOrEqual(1);
         expect(Math.abs(pawn.y - unit.y), `${s.name}: on his line`).toBeLessThanOrEqual(1);
+        // (An upright tablet's as big as the strip lets them be, Dec 22: 58 px wide looked tiny under a 694 px board.)
+        if (s.name === "768") expect(unit.r - unit.x, `${s.name}: bigger than a phone's`).toBeGreaterThan(100);
+        expect(unit.b, `${s.name}: he's inside the strip`).toBeLessThanOrEqual(panel.b + 0.5);
       }
     } else if (s.king === "beside") {
       expect(b.king!.x, `${s.name}: beside the row`).toBeGreaterThanOrEqual(b.row!.r);
@@ -443,6 +446,24 @@ test("the dock's line under the reveal: the verdict first and whole at 320, 360 
     [`${long("3.8 not counted · opening")}${short("3.8 not counted")}`, `<strong>Crowd${long(" plays")}${short(":")} Nf3</strong>${long(" · 34/50")}`],
     [`<strong>${long("Storm Wizard")}${short("He")} plays Nbxd7+</strong>`, `${long("35 of 50 called him · ")}no score`],
   ];
+  // What's about you stays before the crowd's move (`dk-crowd`): your points and the reason whole, the move there only when all of it fits.
+  const crowd = `Crowd${long(" plays")}${short(":")} Nbxd7+${long(" · 34/50")}`;
+  const yours = [
+    [`<span class="dk-verdict">Best was Nf3</span>${long(" · You: Nbxd7+")}<span class="dk-extra"> (+45.30)</span>`, /^Best was Nf3 \(\+45\.30\)$/],
+    [`${long("counted in full · gave up material")}${short("counted in full")}`, /^counted in full · gave up material$/],
+    [`${long("Missed: a random move was picked (3 of 3)")}${short("Missed: a random pick (3 of 3)")}`, /^Missed: a random pick \(3 of 3\)$/],
+  ] as const;
+  for (const [you, want] of yours) {
+    await page.setViewportSize({ width: 410, height: 844 });
+    await page.evaluate(([you, crowd]) => (document.querySelector(".boss-dock .dk-text")!.innerHTML = `<span class="dock-line">${you}</span><span class="dock-line dk-crowd">${crowd}</span>`), [you, crowd]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const shown = await page.evaluate(() => {
+      const words = (n: Node): string => (n instanceof HTMLElement ? (getComputedStyle(n).display === "none" ? "" : (n.dataset.s ?? [...n.childNodes].map(words).join(""))) : (n.textContent ?? ""));
+      return words(document.querySelector(".boss-dock .dk-text")!);
+    });
+    expect(shown).toMatch(want);
+  }
   for (const [i, line] of lines.entries()) {
     for (const [width, height] of [[430, 932], [390, 844], [360, 640]] as const) {
       await page.evaluate((line) => (document.querySelector(".boss-dock .dk-text")!.innerHTML = line.map((x) => `<span class="dock-line">${x}</span>`).join("")), line);

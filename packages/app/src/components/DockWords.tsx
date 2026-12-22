@@ -9,6 +9,7 @@ import { championWords } from "../champion-on.ts";
  * A line marks its own words:
  * - `Long`: left out first, or replaced by the `Short` beside it;
  * - `Extra`: left out when the short words don't fit either;
+ * - `.dk-crowd`: the crowd's move beside a line about you: left out before any of yours is (you see it played on the board);
  * - a second `.dock-line`: left out last of all, unless it holds a button.
  */
 export const Long = ({ children }: { children: ComponentChildren }) => <span class="dk-long">{children}</span>;
@@ -20,7 +21,7 @@ export const Extra = ({ children }: { children: ComponentChildren }) => <span cl
 const SHORTER: readonly (readonly [RegExp, string])[] = [
   [/^Watch his pieces: .*$/, "Watch his pieces."],
   [/^Out of time: a (safe|random) move was played for you$/, "Out of time: $1 move"],
-  [/^Out of time: a (safe|random) move was played \((.*)\)$/, "Out of time ($2)"],
+  [/^Out of time: a (safe|random) move was played \((.*)\)$/, "Missed: a $1 pick ($2)"],
   [/^His blocks: nothing moves .*$/, "His blocks stop moves."],
   [/^Your pieces land on new squares\.$/, "Your pieces get moved."],
   [/^Lock-on Shot: your queen fell\.$/, "Your queen fell."],
@@ -74,9 +75,14 @@ export function Say({ children: line }: { children: string }) {
  * one class (styles.css, "The status box's words"), so what Preact drew is never changed.
  */
 export function fitWords(el: HTMLElement): void {
-  const tries = [["", "fit-short", "fit-short fit-tight"], ["fit-lead", "fit-lead fit-short", "fit-lead fit-short fit-tight"]].flatMap((words) =>
-    ["", "fit-12", "fit-11"].flatMap((size) => words.map((w) => `dk-text ${w} ${size}`.replace(/\s+/g, " ").trim())),
+  const lead = ["fit-lead", "fit-lead fit-short", "fit-lead fit-short fit-tight"];
+  const groups = el.querySelector(".dk-crowd") ? [["", "fit-crowd", ...lead]] : [["", "fit-short", "fit-short fit-tight"], lead];
+  const tries = groups.flatMap((words) =>
+    ["", "fit-12", "fit-11"].flatMap((size) => words.map((w) => `dk-text ${w} ${size}`.replace(/\s+/g, " ").trim()),
+    ),
   );
+  // (The very last: without the boss's face before his ":" line.)
+  tries.push(`${tries[tries.length - 1]!} fit-bare`);
   const room = el.getBoundingClientRect().width;
   if (!room) return;
   for (const t of tries) {

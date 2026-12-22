@@ -1039,8 +1039,9 @@ below):
   their side-by-side size, puts them in one column at the strip's right, the God King on top under the row, your pawn under
   him, each `--dk-k` times that size (`stackScale`: as big as the height lets them be, at most 2, the old two columns' width,
   and no bigger than the room right of the board lets his frame be, `KING_FRAME_OUT`); `dk-stack` on the dock. Measured, not
-  by device: 320 × 640 (1.1), 428 × 746 (1.08), 428 × 926 (1.75), 390 × 844 and a 768 tablet (2) stack; 390 × 664, 360 × 640
-  and 320 × 568 stay side by side. A Boss Battle party's battle stacks the same (its teammates behind your pawn: below). A computer is
+  by device: 320 × 640 (1.1), 428 × 746 (1.08), 428 × 926 (1.75) and 390 × 844 (2) stack; 390 × 664, 360 × 640
+  and 320 × 568 stay side by side. An upright tablet's figures that aren't stacked (a 768 × 1024 one, and he alone in a raid) are as big as
+  the strip's height lets them be (`bigScale`, `dk-big`, Dec 22). A Boss Battle party's battle stacks the same (its teammates behind your pawn: below). A computer is
   unchanged. The ⚡, 🐟 and carrot count stand just left of the column. Not drawn where the dock has no panel or computer corner: the Hidden Boss's phase change and
   phase 2, a phone on its side, a short window. Tests: `e2e/board-layout.spec.ts`, `e2e/boss-dock.spec.ts`,
   `e2e/hopper.spec.ts`, `e2e/boss-character.spec.ts`.

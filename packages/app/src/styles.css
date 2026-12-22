@@ -6047,9 +6047,16 @@ button.history-label {
 }
 .dk-text.fit-short .dk-long,
 .dk-text.fit-tight .dk-extra,
-.dk-text.fit-lead > .dock-line ~ .dock-line:not(:has(button)) {
+.dk-text.fit-bare .boss-tag:has(+ .dk-long),
+.dk-text.fit-crowd > .dk-crowd .dk-long,
+.dk-text.fit-lead > .dk-crowd,
+.dk-text.fit-lead:not(:has(> .dk-crowd)) > .dock-line ~ .dock-line:not(:has(button)) {
   display: none;
 }
+.dk-text.fit-lead > .dk-crowd + .dock-line::before {
+  content: none;
+}
+.dk-text.fit-crowd > .dk-crowd .dk-short,
 .dk-text.fit-short .dk-short {
   display: inline;
 }
@@ -28975,58 +28982,73 @@ body.mo-on .mm-scrim {
   }
   .boss-dock.dk-strip.dk-pawn.dk-stack > .gk-unit {
     grid-column: 3;
+  }
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .gk-unit {
     grid-row: 2;
     width: calc(58px * var(--dk-k, 1));
     height: calc(62px * var(--dk-k, 1));
     grid-template-rows: 1fr calc(12px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit-btn {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit-btn {
     width: calc(58px * var(--dk-k, 1));
     height: calc(50px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit .god-king {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit .god-king {
     width: calc(50px * var(--dk-k, 1));
     height: calc(50px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit-charges {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit-charges {
     font-size: calc(9px * var(--dk-k, 1));
     line-height: calc(12px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit.fallen .god-king.fallen {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit.fallen .god-king.fallen {
     width: calc(58px * var(--dk-k, 1));
     height: calc(58px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit.fallen.has-power {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit.fallen.has-power {
     grid-template-rows: calc(24px * var(--dk-k, 1)) 1fr;
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit.fallen.has-power .gk-unit-btn {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit.fallen.has-power .gk-unit-btn {
     height: calc(38px * var(--dk-k, 1));
   }
   .boss-dock.dk-strip.dk-pawn.dk-stack > .gk-unit > .gk-bubble {
     max-width: calc(var(--dk-w, 100vw) - 58px * var(--dk-k, 1) - 30px);
   }
   .boss-dock.dk-strip.dk-stack > .you-pawn {
-    --pw: calc(68px * var(--dk-k, 1));
-    --feet: calc(6px * var(--dk-k, 1));
     grid-column: 3;
     grid-row: 3;
+  }
+  .boss-dock.dk-strip:is(.dk-stack, .dk-big) > .you-pawn {
+    --pw: calc(68px * var(--dk-k, 1));
+    --feet: calc(6px * var(--dk-k, 1));
     width: calc(58px * var(--dk-k, 1));
     height: calc(62px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack > .ult-test.gk-tool {
-    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) - 34px);
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .ult-test.gk-tool {
+    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) * var(--dk-n, 1) - 34px);
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack > .engine-move.gk-tool {
-    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) - 64px);
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .engine-move.gk-tool {
+    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) * var(--dk-n, 1) - 64px);
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack > .win-form.gk-tool {
-    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) - 94px);
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .win-form.gk-tool {
+    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) * var(--dk-n, 1) - 94px);
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack > .dk-race-below {
-    right: calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%) + 58px * var(--dk-k, 1) + 8px);
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .dk-race-below {
+    right: calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%) + 58px * var(--dk-k, 1) * var(--dk-n, 1) + 8px);
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack:has(> .gk-tool) > .dk-race-below {
-    right: calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%) + 58px * var(--dk-k, 1) + 70px);
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big):has(> .gk-tool) > .dk-race-below {
+    right: calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%) + 58px * var(--dk-k, 1) * var(--dk-n, 1) + 70px);
+  }
+  /* An upright tablet (Dec 22, "a figure keeps its size against the others on every screen"): too short to stack, or he alone in a raid, as big
+     as the strip's height lets them be (BossDock's bigScale). */
+  .screen.game > .boss-dock.dk-strip.dk-big {
+    grid-template-columns: var(--dk-left, 0px) minmax(0, 1fr) calc(58px * var(--dk-k, 1)) minmax(0, calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%)));
+  }
+  .screen.game > .boss-dock.dk-strip.dk-big.dk-pawn {
+    --dk-n: 2;
+    grid-template-columns:
+      var(--dk-left, 0px) minmax(0, 1fr) calc(58px * var(--dk-k, 1)) calc(58px * var(--dk-k, 1))
+      minmax(0, calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%)));
   }
 }
 /* Where the panel is narrower than a capture's row (with its time) needs, the row tightens (320 to 390 px wide phones). */
