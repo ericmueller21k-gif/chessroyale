@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page, type TestInfo } from "@playwright/test";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asSignedIn, pageAccountId, test } from "./helpers.ts";
 
 /**
@@ -91,7 +92,7 @@ const MAX_HEIGHT = {
 const MAX_WIDTH_DESKTOP = 520;
 const slideKind = (i: number) => (i <= 9 ? "spot" : i === 10 ? "handbook" : i === 11 ? "anywhere" : "crates");
 
-test("the box is compact: at most half today's height (the phone's two centered slides about 70%), 520 px wide on a computer, no overflow; Tap anywhere sits above it, centered, with no glow; the last slide has none", async ({ page }, testInfo) => {
+test("the box is compact: at most half today's height (the phone's two centered slides about 70%), 520 px wide on a computer, no overflow; Tap anywhere sits above it (under it when the box is at the top, Dec 22: it was over the logo), centered, with no glow; the last slide has none", async ({ page }, testInfo) => {
   await page.goto("/");
   const desktop = testInfo.project.name === "desktop";
   for (let i = 0; i <= LAST; i++) {
@@ -107,11 +108,14 @@ test("the box is compact: at most half today's height (the phone's two centered 
         height: r.height,
         overflowY: box.scrollHeight - box.clientHeight,
         overflowX: box.scrollWidth - box.clientWidth,
+        tapTop: tap ? tap.top : null,
         tapBottom: tap ? tap.bottom : null,
         tapCenter: tap ? tap.left + tap.width / 2 : null,
         boxCenter: r.left + r.width / 2,
         tapShadow: tapEl ? getComputedStyle(tapEl).textShadow : null,
         boxTop: r.top,
+        boxBottom: r.bottom,
+        atTop: !!document.querySelector(".wt-dock-top"),
         tapColor: tapEl ? getComputedStyle(tapEl).color : null,
         tapText: tapEl?.textContent ?? null,
       };
@@ -123,9 +127,10 @@ test("the box is compact: at most half today's height (the phone's two centered 
     expect(m.overflowY, `slide ${i + 1} text overflow (down)`).toBeLessThanOrEqual(0);
     expect(m.overflowX, `slide ${i + 1} text overflow (across)`).toBeLessThanOrEqual(0);
     if (i < LAST) {
-      // The gold line: outside the box, just above it, centered over the box, plain text (no glow) in PLAY's gold.
+      // The gold line: outside the box, just above it (under a box at the top), centered over the box, plain text (no glow) in PLAY's gold.
       expect(m.tapText).toBe("Tap anywhere to continue");
-      expect(m.tapBottom!).toBeLessThanOrEqual(m.boxTop + 0.5);
+      if (m.atTop) expect(m.tapTop!).toBeGreaterThanOrEqual(m.boxBottom - 0.5);
+      else expect(m.tapBottom!).toBeLessThanOrEqual(m.boxTop + 0.5);
       expect(Math.abs(m.tapCenter! - m.boxCenter)).toBeLessThanOrEqual(2);
       expect(m.tapShadow).toBe("none");
       expect(m.tapColor).toBe("rgb(242, 193, 78)");
@@ -169,6 +174,39 @@ test("every slide in order lights its elements (a computer lights two where two 
   // (A guest has neither yet: review of #1012, N5.)
   await expect(crates.locator(".wt-progress")).toHaveText(["Sign in", "Sign in"]);
 });
+
+// (Dec 22: on a tablet on its side the light was 128 px too low, so PLAY's words lit Chess Town; upright, up to 23 px off.)
+for (const v of KEY_SIZES)
+  test(`the light covers its button on every slide: ${v.name}, ${v.width} × ${v.height}`, async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "opens its own window at each key size");
+    const ctx = await browser.newContext({ viewport: { width: v.width, height: v.height }, isMobile: v.mobile, hasTouch: v.mobile });
+    const page = await ctx.newPage();
+    await page.goto("/");
+    for (let i = 0; i <= LAST; i++) {
+      await expect(dialogOf(page).locator(".wt-count")).toHaveText(`${i + 1} of ${SLIDES.length}`);
+      if (SLIDES[i]![1] > 0) await expect(page.locator(".wt-lit").first()).toBeVisible();
+      // Each button, its glow and its cut-out, on the screen: how far apart their edges are at most.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const root = document.querySelector<HTMLElement>(".wt-root")!;
+            const o = root.getBoundingClientRect();
+            const zoom = o.width / root.offsetWidth;
+            const edges = (e: Element) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+            const hole = (e: Element) => {
+              const [x, y, w, h] = ["x", "y", "width", "height"].map((k) => Number(e.getAttribute(k)) * zoom) as [number, number, number, number];
+              return [o.left + x, o.top + y, o.left + x + w, o.top + y + h];
+            };
+            const lits = [...document.querySelectorAll(".wt-lit")].map(edges);
+            const off = (boxes: number[][]) =>
+              boxes.length !== lits.length ? Infinity : Math.max(0, ...lits.map((l) => Math.min(...boxes.map((b) => Math.max(...b.map((n, k) => Math.abs(n - l[k]!)))))));
+            return Math.max(off([...document.querySelectorAll(".wt-spot")].map(edges)), off([...document.querySelectorAll(".wt-hole")].map(hole)));
+          }), { message: `slide ${i + 1}, ${SLIDES[i]![0]}`, timeout: 3000 })
+        .toBeLessThanOrEqual(1.5);
+      if (i < LAST) await tapOn(page);
+    }
+    await ctx.close();
+  });
 
 test("the last slide only: taps and spam taps never finish it; OK does, and ticked it stays gone", async ({ page }, testInfo) => {
   await page.goto("/");

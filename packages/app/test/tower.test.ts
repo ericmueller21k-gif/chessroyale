@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER } from "@chessroyale/core";
-import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, livesWords, lostWords, loadKept, ordinal, readKept, saveKept, settleKept, spentLine, startOver, towerBoss, type KeptFloor } from "../src/tower.ts";
+import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, livesWords, lostWords, loadKept, ordinal, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, type KeptFloor } from "../src/tower.ts";
 
 // (The server's answers, faked: your account is ready at once.)
 vi.mock("../src/boss-tokens.ts", () => ({ accountReady: async () => true }));
@@ -141,6 +141,23 @@ describe("sending a kept result", () => {
   });
   const answer = (status: number, body: object) => vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
 
+  it("a read that busy servers turned away is asked once more; a resting tower's 503 and a busy action aren't", async () => {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    const answers = (first: object) => vi.stubGlobal("fetch", async (path: string) => (asked.push(path), asked.length === 1 ? Response.json(first, { status: 503 }) : Response.json({ run: null, best: 4 })));
+    const go = async <T>(ask: () => Promise<T>) => {
+      asked.length = 0;
+      const a = ask();
+      await vi.advanceTimersByTimeAsync(5_000);
+      return a;
+    };
+    answers({ busy: true, message: "Servers are busy. Try again in a moment." });
+    expect([(await go(towerApi.state)).ok, asked.length]).toEqual([true, 2]);
+    expect([(await go(() => towerApi.newRun(false))).ok, asked.length]).toEqual([false, 1]);
+    answers({ message: "Resting." });
+    expect([(await go(towerApi.state)).ok, asked.length]).toEqual([false, 1]);
+    vi.useRealTimers();
+  });
   it("New run from the town's \"Run can't be played\": a refusal shows the server's words, as the tower's page does (the delta re-review of #1335, nit 3)", async () => {
     vi.stubGlobal("fetch", answer(409, { message: "You're on another floor right now. Finish or leave it first." }));
     expect(await startOver()).toBe("You're on another floor right now. Finish or leave it first.");

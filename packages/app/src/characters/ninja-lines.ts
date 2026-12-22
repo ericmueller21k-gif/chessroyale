@@ -62,7 +62,7 @@ export const NINJA_LINES: ChampionLines = {
   thaw: ["I hear the ice crack! More of ours can move.", "It is melting. Our pieces wake.", "Some of ours are free. The rest will follow.", "The ice is breaking. Return to the fight.", "It melts. Our pieces return."],
   thawed: ["The ice is gone. Everyone, move with me!", "It has melted. Every piece is ours again.", "The storm is over. We are whole again."],
   funhouse: ["Upside down? I train like that.", "That clown moved our piece. We will fix it.", "He moved for us? Fine. We will go on from there.", "I know these tricks. Stay where you are."],
-  showdown: ["We must take a duel. Choose the right one!", "There are three duels. One is a trap. Look closely!", "We must draw. Find the duel that wins!"],
+  showdown: ["We must take a duel. Choose the right one!", "At least one duel is a trap. Look closely!", "Our next move is a duel. Find the best one!"],
   fullMoon: ["The moon has made him stronger. Every move matters now.", "I feel his strength, and it is close to mine. Be careful!", "The moon woke him fully. He plays his very best now!", "The moon hides nothing. We will get through this."],
   mateThreat: ["Mate is close! Cover the king.", "It threatens mate. Look closely!", "It is at the gate. Protect the king!"],
   queenLost: ["Our queen is gone. Fight on.", "The queen. They will answer for it.", "They took our queen. Stay steady."],

@@ -145,6 +145,152 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
     await expect(page.locator(".tower-sheet")).toHaveCount(0);
   }
 
+  // Ten in a row and more, beside two-digit ranks too: still clear of the rank (Dec 21: it lay up to 6 px over it).
+  await page.evaluate(() => {
+    const m = (window as any).match;
+    m.runner.state.players.forEach((p: any, i: number) => (p.streak = 10 + (i % 7)));
+    m.emit();
+  });
+  await expect(page.locator(`${scope} .streak-fire.two`).first()).toBeVisible();
+  const long = (await settled(page, () => rows(page, scope))).list.filter((r) => r.fire);
+  for (const r of long) expect(r.fire, `two digits: ${r.id}`).toMatchObject({ onRank: true, inRow: true, clear: true });
+
+  // A first game's coach line, whole in a computer's status box at every width, never under 12 px (Dec 22: cut off after "Your te"), and
+  // the other team's turn with its count (three rows at 16 px, past the box).
+  if (!phone)
+    for (const [width, height] of [[900, 700], [1100, 700], [1280, 800], [1366, 768], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(400);
+      const fits = await page.evaluate(() => {
+        const real = document.querySelector<HTMLElement>(".screen.game .play-slot, .screen.game > .poll")!;
+        const slot = document.createElement("div");
+        const box = document.createElement("div");
+        slot.className = "play-slot";
+        slot.style.cssText = `position:absolute;width:${real.getBoundingClientRect().width}px`;
+        box.className = "waiting-banner slot-idle slot-coach";
+        slot.append(box);
+        document.querySelector(".screen.game.crowd-50")!.append(slot);
+        const cut = ["Tap a piece, then a square. Your team's picks decide.", "You score more the closer you get to the best move.", "The lowest 16 on each side are cut after move 14."].filter((words) => {
+          box.textContent = words;
+          return box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight;
+        });
+        box.className = "waiting-banner";
+        box.innerHTML = '<span class="waiting-dots"><i></i><i></i><i></i></span><span><strong>White is choosing.</strong> Your team moves next.</span><span class="waiting-count">50/50</span>';
+        if (box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight) cut.push("White is choosing.");
+        const out = { cut, height: box.offsetHeight, type: parseFloat(getComputedStyle(box).fontSize) };
+        slot.remove();
+        return out;
+      });
+      expect(fits.cut, `${width} px: lines cut off`).toEqual([]);
+      expect(fits.height, `${width} px: the box's height`).toBe(56);
+      expect(fits.type, `${width} px`).toBeGreaterThanOrEqual(12);
+    }
+
+  // A computer's top row and power-ups (Dec 21): the labels level (YOUR POINTS' was 2 to 3 px higher), and the five ⚡ clear of « and » (they
+  // lay 1 to 5 px over them; each at rest, as one just given back swells for a moment about its own middle).
+  if (!phone)
+    for (const [width, height] of [[1280, 800], [1440, 900], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(400);
+      const g = await page.evaluate(() => {
+        const at = (e: HTMLElement) => {
+          const b = e.getBoundingClientRect();
+          const mid = b.left + b.width / 2;
+          return { left: mid - e.offsetWidth / 2, right: mid + e.offsetWidth / 2, top: b.top };
+        };
+        const all = (s: string) => [...document.querySelectorAll<HTMLElement>(s)].map(at);
+        return { labels: all(".screen.game > .hud-row .cf-stat > i").map((x) => x.top), dots: all(".history-nav .pu-dot"), arrows: all(".history-nav > .nav-btn") };
+      });
+      expect(g.labels.length).toBeGreaterThanOrEqual(5);
+      expect(Math.max(...g.labels) - Math.min(...g.labels), `${width} px: the labels level`).toBeLessThanOrEqual(0.5);
+      expect(g.dots[0]!.left - g.arrows[0]!.right, `${width} px: the first power-up clear of «`).toBeGreaterThanOrEqual(0);
+      expect(g.arrows[1]!.left - g.dots.at(-1)!.right, `${width} px: the last power-up clear of »`).toBeGreaterThanOrEqual(0);
+    }
+
+  // A name over the board, on a small phone: a six-letter word isn't broken in two (Dec 21: "Skewe/r Sue"). A tag as the board draws one.
+  if (phone) {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.waitForTimeout(400);
+    const broken = await page.evaluate(() => {
+      const tag = document.createElement("div");
+      tag.className = "shade-tag crowd-tag";
+      document.querySelector(".board-wrap .hb-container")!.append(tag);
+      const range = document.createRange();
+      const out = ["Skewer Sue", "Rookie", "Bishop Bea"].filter((name) => {
+        tag.innerHTML = "<span></span>";
+        tag.firstElementChild!.textContent = name;
+        range.setStart(tag.firstElementChild!.firstChild!, 0);
+        range.setEnd(tag.firstElementChild!.firstChild!, 6);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+      });
+      tag.remove();
+      return out;
+    });
+    expect(broken, "names broken inside a word").toEqual([]);
+  }
+
+  // The 1 v 1 (one a side left, as the page's own standings would say it): no "P1/1" and no "0/1 picked" (Dec 21).
+  const words = page.locator(".screen.game .hud-rank, .screen.game .pick-count");
+  await expect(words.first()).toBeAttached();
+  await page.evaluate(() => {
+    const m = (window as any).match;
+    const real = m.standings.bind(m);
+    m.standings = () => {
+      const all = real();
+      const you = all.find((s: any) => s.isYou);
+      const them = all.find((s: any) => s.team !== you.team);
+      return all.map((s: any) => (s === you || s === them ? s : { ...s, out: true }));
+    };
+    m.emit();
+  });
+  await expect(words).toHaveCount(0);
+  // Nor "Black team is choosing", nor "1 vote", over a phone's board or in the vote box, through a move of each side (each reveal with
+  // one pick, the played one, as the 1 v 1's has: the phase it starts in too, and a reveal it starts in isn't noted, as its 50 votes are
+  // already on the page).
+  if (phone) {
+    await page.evaluate(() => {
+      const w = window as any;
+      const onePick = (p: any) => {
+        const r = p.kind === "reveal" ? p.mine?.result : null;
+        const one = r?.players.find((x: any) => x.move === r.playedMove);
+        return one ? { ...p, mine: { ...p.mine, result: { ...r, players: r.players.map((x: any) => (x === one ? x : { ...x, move: null })) } } } : p;
+      };
+      let phase = onePick(w.match.phase);
+      let startedInReveal = phase.kind === "reveal";
+      Object.defineProperty(w.match, "phase", {
+        configurable: true,
+        get: () => phase,
+        set: (p: any) => {
+          phase = onePick(p);
+          if (phase.kind !== "reveal") startedInReveal = false;
+        },
+      });
+      w.match.emit();
+      w.__said = { watching: [], reveal: [] };
+      const look = () => {
+        const kind = w.match?.phase.kind;
+        const text = [...document.querySelectorAll(".board-area > .opening-name, .screen.game .poll, .screen.game .waiting-banner")].map((e) => (e as HTMLElement).innerText).join(" | ");
+        if (!startedInReveal && w.__said[kind] && text && !w.__said[kind].includes(text)) w.__said[kind].push(text);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await expect
+      .poll(
+        async () => {
+          const fen = await page.evaluate(() => ((window as any).match.phase.kind === "play" ? ((window as any).match.phase.board.fen as string) : null));
+          if (fen) await submitMove(page, legalMoves(fen)[0], fen).catch(() => undefined);
+          return page.evaluate(() => (window as any).__said.watching.length > 0 && (window as any).__said.reveal.length > 1);
+        },
+        { timeout: 90_000, intervals: [500] },
+      )
+      .toBe(true);
+    const said = (await page.evaluate(() => (window as any).__said)) as { watching: string[]; reveal: string[] };
+    expect(said.watching.join("\n")).toMatch(/(White|Black) is choosing/);
+    expect(said.watching.join("\n")).toContain("You move next.");
+    expect([...said.watching, ...said.reveal].filter((x) => /team is choosing|is voting|Your team|\d\/1\b|\d votes?\b/.test(x))).toEqual([]);
+  }
+
   // Reduced motion (and the dark theme): the same fire, standing still.
   const still = await (await browser.newContext({ ...test.info().project.use, reducedMotion: "reduce", colorScheme: "dark" } as any)).newPage();
   await sized(still);

@@ -19,6 +19,7 @@
 
 import { KING_SPEECH } from "@chessroyale/core";
 import { championVoice } from "./champion-on.ts";
+import { onlyNoise } from "./characters/champion-voices.ts";
 import { applyMove, blunderCost, inCheck, legalMoves, pieceAt, queenInDanger, toSan, type BlunderCost } from "@chessroyale/chess";
 import { CRITICAL, LOW, NORMAL, Voice, type Priority, type Spoken } from "./speech.tsx";
 import { KING_VS_RECLUSE } from "./characters/recluse-lines.ts";
@@ -132,8 +133,8 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   thaw: ["The ice is cracking! More of ours can move.", "A thaw! Our pieces stir again.", "Some of ours are free. The rest soon.", "The ice breaks! Back into the fight.", "A thaw! Our ranks return."],
   thawed: ["The ice is gone. To arms, all of you!", "Thawed out! Every piece is ours again.", "The storm has passed. Full strength!"],
   funhouse: ["Upside down? Shake it off!", "That clown played our move! We'll fix it.", "He moved for us? Fine. We'll take it from here.", "Lights and tricks! Hold your ground."],
-  // Wrangler's showdown, at its "DRAW!": the crowd must take one of his three, and one is a trap.
-  showdown: ["A duel we must take. Choose the right one!", "Three duels, and one's a trap. Choose well!", "We must draw. Pick the duel that wins!"],
+  // Wrangler's showdown, at its "DRAW!": the crowd must take one of his two or three, and at least one is a trap (the best one only keeps the game about level).
+  showdown: ["A duel we must take. Choose the right one!", "At least one duel's a trap. Choose well!", "Our next move is a duel. Pick well!"],
   // Moo & Moon's Full Moon, as its cinematic ends (Eric, Nov 20: "his strength just ... has a massive strength increase ... I can sense
   // like his strength is nearly matching mine ... indicating that it's like clearly so players can know"): he plays his very best now.
   fullMoon: ["His strength surges with the moon! Every move counts now.", "I sense his power nearly matching mine. Be on your guard!", "The moon made him mighty. He plays his very best now!", "Moonlight, hold steady. We'll see it through."],
@@ -219,11 +220,25 @@ const KIND: Record<KingCue, Kind> = {
   shotRook: "critical",
 };
 
+/**
+ * Whether each cue tells the player what to do, or why something can't be done. A silly champion's are subtitled with the God King's words
+ * (`kingWords`); his other cues are reactions, which need none. A new cue has to be put on one side, for every silly champion at once.
+ */
+const TEACHING: Record<KingCue, boolean> = {
+  nudge: true, queenDanger: true, inCheck: true, mateThreat: true, bossBlunder: true, spent: true, ballNo: true, foeIntro: true,
+  foeBlocked: true, blizzard: true, blizzardKing: true, blizzardOne: true, thaw: true, thawed: true, showdown: true,
+  fullMoon: true, fireTile: true, dough: true, shotQueen: true, shotRook: true, rushAsk: true,
+  intro: false, idle: false, queenLost: false, queenWon: false, greatMove: false, goodMove: false, badMove: false,
+  crowdCapture: false, crowdCheck: false, bossCapture: false, staggered: false, struck: false, kingPlays: false, winning: false,
+  losing: false, lastStand: false, lastWords: false, rise: false, funhouse: false, rushWell: false,
+};
+export const TEACHES: ReadonlySet<KingCue> = new Set((Object.keys(TEACHING) as KingCue[]).filter((c) => TEACHING[c]));
+
 /** How much each kind of line matters to his voice: critical cuts in; a remark waits its turn ahead of small talk. */
 const PRIORITY: Record<Kind, Priority> = { critical: CRITICAL, lead: NORMAL, remark: NORMAL, paced: LOW, info: LOW };
 
 /** His voice: one line at a time, each for its time (speech.tsx); his bubble in the dock draws from it (useVoice). */
-export const kingVoice = new Voice(false, "sayKing");
+export const kingVoice = new Voice(false, "sayKing", kingWords);
 let lastAt = 0;
 let quietMoves = 0;
 /** Crowd moves so far, and the move of the last remark. */
@@ -250,11 +265,43 @@ export function holdKing(until: number) {
 export const kingBattle = () => battle;
 const THROUGH_HOLD: ReadonlySet<KingCue> = new Set(["struck", "kingPlays", "lastStand", "lastWords", "rise", "rushAsk", "rushWell", "ballNo"]);
 
+/** A small, stable hash (FNV-1a): the same pick on every screen. */
+const hash = (s: string) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+
 /** The line in his Last Stand's banner: the same on every screen for the same move. */
 export function lastStandLine(seed: string): string {
-  const h = [...seed].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
   const lines = kingLines().lastStand;
-  return lines[h % lines.length]!;
+  return lines[hash(seed) % lines.length]!;
+}
+
+const isSilly = () => onlyNoise(championVoice());
+/** The longest noise over a subtitle: one row of his bubble on a phone or a computer. */
+export const NOISE_CHARS = 16;
+/** A silly champion's short noises for `cue`: his lines' opening sentences, as many as `NOISE_CHARS` takes (a line whose first is longer has none). */
+export const sillyNoises = (lines: Readonly<Record<KingCue, readonly string[]>>, cue: KingCue): string[] =>
+  lines[cue].flatMap((line) => {
+    let out = "";
+    for (const s of line.match(/\S.*?(?:[.!?…]+(?=\s|$)|$)/gu) ?? []) {
+      const next = out ? `${out} ${s}` : s;
+      if (next.length > NOISE_CHARS) break;
+      out = next;
+    }
+    return out || [];
+  });
+/** His shortest noise of all. */
+export const shortestNoise = (lines: Readonly<Record<KingCue, readonly string[]>>): string => [...TEACHES].flatMap((c) => sillyNoises(lines, c)).reduce((a, b) => (b.length < a.length ? b : a));
+
+/**
+ * What the champion makes of a line said into his voice. A silly champion never speaks English (Eric, Dec 21): a line that isn't one of
+ * his own (a power tip's, a Freeze item's, a cue in `TEACHES`) is a short noise of his, the God King's words its subtitle. The noise is
+ * from his own lines for that cue, or his nudges for a tip; `short`, his shortest, for where that one doesn't fit (SpeechBox). Every
+ * other champion says it as it is.
+ */
+function kingWords(text: string, key: string): { text: string; sub?: string; short?: string } {
+  if (!isSilly() || Object.values(kingLines()).some((lines) => lines.includes(text))) return { text };
+  const cue = (Object.keys(KING_LINES) as KingCue[]).find((c) => KING_LINES[c].includes(text));
+  const noises = sillyNoises(kingLines(), cue ?? "nudge");
+  return { text: noises[(cue ? KING_LINES[cue].indexOf(text) : hash(key)) % noises.length]!, sub: text, short: shortestNoise(kingLines()) };
 }
 const turns = new Set<string>();
 
@@ -290,7 +337,8 @@ export function kingSay(cue: KingCue, key: string, now = Date.now(), rng: () => 
     const chance = kind === "paced" ? Math.min(1, base + KING_SPEECH.perQuietMove * Math.max(0, quietMoves - KING_SPEECH.restMoves)) : base;
     if (rng() >= chance) return null;
   }
-  const lines = kingLines()[cue];
+  // (A silly champion's line that teaches: the God King's words, which his voice subtitles, `kingWords`.)
+  const lines = (TEACHES.has(cue) && isSilly() ? KING_LINES : kingLines())[cue];
   const options = lines.length > 1 ? lines.filter((l) => l !== lastLine.get(cue)) : lines;
   const text = options[Math.floor(rng() * options.length)]!;
   lastLine.set(cue, text);

@@ -191,7 +191,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   the server since Nov 26, `GET /api/buy`: [payments.md](payments.md)). Under the tabs: "You can buy crates and crate keys with coins." Then the **special
   offer** banner (dark with gold, same in both themes): "SPECIAL OFFER", **Crate + Key Bundle**, "3 Keys + 3 Random Crates", "Includes a
   chance at a [Mythic Crate icon] Mythic Crate.", its price pill; its art `BundleArt` (three mystery crates and three keys on a gold glow).
-  Then the **cards** (2 a row on a phone, the page scrolls; on a computer 5 a row where their room is 540 px or more, a step smaller, else 4: Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)): Boss Crate (`BossCrateArt`, "?" seal), HunChess Crate,
+  Then the **cards** (2 a row on a phone, the page scrolls; on a computer 6 a row where their room is 540 px or more, a step smaller, 4 from 470, 3 from 370, else 2: Dec 2 and 22, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md)): Boss Crate (`BossCrateArt`, "?" seal), HunChess Crate,
   Winter Crate (`WinterCrateArt`; "Gift Crate" until Dec 13), Beta Crate, Crate Key, each with art, name, one line and a price pill. **The discount**
   (`SHOP.discount`, 0 since Dec 3: no struck price never charged; `shopPrice` and `discountLabel` in `core/shop.ts`, whole coins, half up): a red "50% OFF" ribbon on every card
   and the bundle, the full price struck through beside the discounted one; at 0 no ribbons and no strike. **Limited items**
@@ -438,8 +438,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     haven't got ("You have no Babur's Boss Crate to open."). The roll is the server's, never a test switch's. The shop's kill switch
     refuses it too.
   - **Admins' test grants** (the Crates tab's "Admin: test grants", admins only: "+1 crate key", "+100 crate keys" (Nov 9); a boss,
-    "+1 token", "+3 tokens"; and a crate, any series or boss crate, "+5 crates" (Nov 25: [2026-11-25-admin-crate-grant.md](../decisions/2026-11-25-admin-crate-grant.md)); "+1 Coin Boost Crate", "+1 Crate Bonus" (Nov 26); `POST /api/locker/grant`, "Not found" for anyone else; at most `keysGrantMax` (100) keys and `grantMax` (10)
-    tokens at once, `cratesGrantMax` (10) crates). Never a drop: the window doesn't count them. Every admin-only ability: [2026-11-09-admin-abilities.md](../decisions/2026-11-09-admin-abilities.md).
+    "+1 token", "+3 tokens"; and a crate, any series or boss crate, "+5 crates" (Nov 25: [2026-11-25-admin-crate-grant.md](../decisions/2026-11-25-admin-crate-grant.md)); "+1 Coin Boost Crate", "+1 Crate Bonus" (Nov 26); "+100,000 coins" (Dec 22); `POST /api/locker/grant`, "Not found" for anyone else; at most `keysGrantMax` (100) keys and `grantMax` (10)
+    tokens at once, `cratesGrantMax` (10) crates, `coinsGrantMax` (100,000) coins). Never a drop: the window doesn't count them. Every admin-only ability: [2026-11-09-admin-abilities.md](../decisions/2026-11-09-admin-abilities.md).
   - **Stored** (each an account's: `account-data.ts`, "bossTokens"; the privacy page's "Boss tokens"): `boss_tokens` (counts),
     `boss_token_drops` (each drop: when, which battle; kept 30 days, the Worker's schedule clears older), `solo_battles` (the open one),
     `boss_crates` (Nov 2: each crate bought and not opened yet, its crate id and when; a new table, so older data reads as none), and

@@ -26,6 +26,7 @@ import {
 } from "@chessroyale/core";
 import { MatchRunner, applyMove, legalMoves, sanLineToUci, toSan, type Opening } from "@chessroyale/chess";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
+import { MatchChat } from "./chat.ts";
 import type { GameView, MoveRecord, Standing } from "./game.ts";
 import { DuelFront, searchStage } from "./screens/Duel.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
@@ -37,6 +38,7 @@ import { TradePage } from "./components/Trade.tsx";
 import { BuyPop } from "./screens/Shop.tsx";
 import { AcceptedToast } from "./components/Friends.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
+import { ChampionOpenScene, OPEN_STILLS } from "./champion-open/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
@@ -368,6 +370,13 @@ function bossAtEnd(settings: Settings, entrants: number) {
 
 type BossEnd = "win" | "loss" | "raid";
 
+/** An online match's chat with nothing said yet, its lines going nowhere. */
+function sceneChat(): MatchChat {
+  const chat = new MatchChat({ code: () => "SCENE", me: () => "you", send: noop, emit: noop, local: (t) => t, teams: () => false, picks: () => null });
+  chat.enabled = true;
+  return chat;
+}
+
 function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /** A dungeon fight's: "Back to the dungeon" alone. */ dungeon?: boolean }) {
   const [match] = useState(() => {
     const raid = end === "raid";
@@ -390,6 +399,8 @@ function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /**
         placement,
         moves: sampleMoves(),
         boss,
+        // (`&chat` in the address: an online raid's, whose page has the chat too, Dec 22.)
+        ...(raid && new URLSearchParams(location.search).has("chat") ? { chat: sceneChat() } : {}),
         phase: { kind: "results", placement, winner: raid ? CROWD_NAMES[1]! : youName(), youWon: won, bossResult: won ? "crowd" : "boss" },
       },
       standings,
@@ -434,7 +445,8 @@ function TowerScene({ ids = ["clown"], won = true, out = false, newBest = false 
 
 /** A 50 v 50's end (the podium): your team won, you 7th of 100; ranked (your rank's change) or not. */
 /** `unscored`: no device could score some of its moves, so it pays as a solo game (Results' UNSCORED_LINE; the review of #1508). */
-function CrowdScene({ ranked, unscored }: { ranked: boolean; unscored?: boolean }) {
+/** `left`: you resigned, or were removed for being away, before the end: last of 100, a bot in your seat, no podium. */
+function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: boolean; left?: "resigned" | "afk" }) {
   const [match] = useState(() => {
     const settings = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings;
     const total = 100;
@@ -463,7 +475,9 @@ function CrowdScene({ ranked, unscored }: { ranked: boolean; unscored?: boolean 
         ...(unscored ? { unvouched: true, unscored: true } : {}),
         moves: sampleMoves(),
         slots: () => [{ fen: fenAfter(UCI) } as never],
-        phase: { kind: "results", placement: 7, winner: "Knightowl", youWon: true, gameWinner: "w", podium: { winner: "p1", best: "p2" } },
+        phase: left
+          ? { kind: "results", placement: 100, winner: "", youWon: false, left: { how: left, bot: true, ...(left === "afk" ? { misses: 4 } : {}) } }
+          : { kind: "results", placement: 7, winner: "Knightowl", youWon: true, gameWinner: "w", podium: { winner: "p1", best: "p2" } },
       },
       standings,
     );
@@ -471,13 +485,14 @@ function CrowdScene({ ranked, unscored }: { ranked: boolean; unscored?: boolean 
     sceneGame(m, sampleXp(true), rank);
     return m;
   });
-  return <ResultsScreen match={match} placement={7} winner="Knightowl" onAgain={noop} onHome={noop} />;
+  return <ResultsScreen match={match} placement={left ? 100 : 7} winner="Knightowl" onAgain={noop} onHome={noop} />;
 }
 
 // ---------------- Squads ----------------
 
-/** A Squads lobby at its results: eight squads of four placed, yours 2nd; the client never connects. */
-function SquadsScene() {
+/** A Squads lobby at its results: eight squads of four placed, yours 2nd; the client never connects. `out`: the bracket still on, your squad
+ *  knocked out in round 1 (its card over the screen). */
+function SquadsScene({ out = false }: { out?: boolean }) {
   const [client] = useState(() => {
     const c = new SquadsClient("SCENE");
     const names = [youName(), ...CROWD_NAMES, "Pinner", "Skewer", "Outpost", "Endgame", "Opposition", "Battery", "Overload", "Tactician", "Swindler", "Kibitzer", "Patzer", "Blitzer", "Bullet", "Classical", "Rapid", "Armageddon", "Underpromo", "Kingwalk", "Sacker"];
@@ -499,7 +514,8 @@ function SquadsScene() {
       clocks: [],
       wallets: [],
     } as unknown as SquadsClient["lobby"];
-    c.placed = { squadId: 0, placement: 2, coins: 40, crates: 1, recorded: true };
+    if (out) c.lobby!.phase = "bracket";
+    c.placed = out ? { squadId: 0, placement: 5, coins: 15, crates: 0, recorded: true } : { squadId: 0, placement: 2, coins: 40, crates: 1, recorded: true };
     sceneGame(c.placed, sampleXp(true), { mode: "squads" as ShownModeRank["mode"], counted: true, rp: 12, rank: goldRank(12) });
     return c;
   });
@@ -600,7 +616,18 @@ export const VIEWS: Record<string, () => VNode> = {
       <CrowdScene ranked={false} unscored />
     </GameFrame>
   ),
+  crowdResigned: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked left="resigned" />
+    </GameFrame>
+  ),
+  crowdAway: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked left="afk" />
+    </GameFrame>
+  ),
   squads: () => <SquadsScene />,
+  squadsOut: () => <SquadsScene out />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
   trialEnded: () => <TrialEnded young={false} onSignUp={() => undefined} onSignIn={() => undefined} />,
   // (The loading view, Dec 17: the Weekly Cup's page while it loads, held there; components/PageLoading.tsx.)
@@ -675,6 +702,11 @@ export const VIEWS: Record<string, () => VNode> = {
       </FrontFrame>
     );
   },
+  // (`&champion-open=ninja:opal`: which champion and color.)
+  championOpen: () => <ChampionOpenScene />,
+  championOpenPawn: () => <ChampionOpenScene still={OPEN_STILLS.pawn} />,
+  championOpenLift: () => <ChampionOpenScene still={OPEN_STILLS.lift} />,
+  championOpenEnd: () => <ChampionOpenScene still={OPEN_STILLS.end} />,
 };
 
 /** Friend trades' page (Dec 16) with a made-up trade with "Maya": your locker of nine, one copy still waiting after a coin purchase. */

@@ -21,11 +21,13 @@ import { THROWAWAY_LINE, newThrowaway } from "./throwaway-emails.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
 import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
+import { busyAnswer, orElse, overloaded } from "./reads.ts";
 import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
 import { towerResponse, type LobbyGone } from "./tower.ts";
 import { dungeonResponse } from "./dungeon.ts";
+import { grantWaiting } from "./santa-match.ts";
 import { chatIconResponse, chatPostResponse, chatSlice, globalRoomOf } from "./global-chat-api.ts";
 import { forgetLook, townHereResponse } from "./town-here-api.ts";
 import { hiddenRoomResponse } from "./hidden-room-api.ts";
@@ -74,7 +76,7 @@ import {
   startEmailCode,
   touchSession,
   updateProfile,
-  userFromToken,
+  userOfRequest,
   verifyEmailCode,
   codeState,
   CODE_LINES,
@@ -315,7 +317,22 @@ export async function accountOf(request: Request, env: AccountEnv, waitUntil?: W
   if (!env.DB) return null;
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
-  return userFromToken(sql, readCookie(request, SESSION_COOKIE), Date.now(), presenceTouch(env, waitUntil));
+  return userOfRequest(sql, request, readCookie(request, SESSION_COOKIE), Date.now(), presenceTouch(env, waitUntil));
+}
+
+/**
+ * accountOf, where someone signed out is turned away or told so: null is nobody signed in, and a read that failed is a 503 to hand back,
+ * never taken for "signed out" (Dec 22: one failed read as a player reconnected ended their Squads match). A room answers it before it
+ * takes the socket, so the app asks the room's status, hears it's open and tries again (link.ts).
+ */
+export async function accountOr503(request: Request, env: AccountEnv, waitUntil?: WaitUntil): Promise<User | null | Response> {
+  try {
+    return await accountOf(request, env, waitUntil);
+  } catch (e) {
+    console.log(`account read: ${String(e)}`);
+    if (overloaded(e)) return busyAnswer(); // (The app asks a read again by itself: account.ts `api`.)
+    return json({ message: "We couldn't check your account. Try again." }, 503);
+  }
 }
 
 /** The request's country as Cloudflare saw it (`request.cf.country`: two capital letters), or null where there's none (not on Cloudflare). */
@@ -506,7 +523,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return json(p);
   }
 
-  const current = await userFromToken(sql, token, now, presenceTouch(env, waitUntil));
+  const current = await userOfRequest(sql, request, token, now, presenceTouch(env, waitUntil));
   // (The account a sign-in may join or add a way in to: a signed-in one only. Nothing of a guest's carries to an account (Eric, Dec 14:
   // docs/decisions/2026-12-14-guests-bosses-only.md): a guest session, one made where sign-in wasn't set up or from before Dec 14, signs
   // in as if signed out; signInAs ends it, and its row is left to the idle guests' purge.)
@@ -544,7 +561,16 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return new Response(null, { status: 302, headers });
     }
     headers.set("content-type", "application/json");
-    return new Response(JSON.stringify(await profile(sql, user, admins, leaves)), { status: 200, headers });
+    return meOrBusy(profile(sql, user, admins, leaves), headers);
+  };
+  // A new session's first profile. An overload as it's read: "busy", with the session's cookie, so the app asks for the account again: a
+  // sign-in never costs its code for nothing, and a guest just made is never made twice.
+  const meOrBusy = async (me: Promise<unknown>, headers: Headers) => {
+    const read = await me.catch((e: unknown) => {
+      if (!overloaded(e)) throw e;
+      return null;
+    });
+    return read ? new Response(JSON.stringify(read), { headers }) : busyAnswer(headers);
   };
 
   // GET /api/me: your profile (where sign-in isn't set up, a guest account is made the first time; where it is, a guest has none: below).
@@ -576,17 +602,21 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const stale = soloStaleBefore(now);
       const settle = request.method === "POST" && url.searchParams.get("settle") === "1";
       const which = { ...(settle ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
-      const settled = abandonSoloGame(sql, current.id, which).catch((e: unknown) => console.log(`solo game left: ${String(e)}`));
-      const open = resume ? settled.then(() => soloGameOpen(sql, current.id, resume)) : null;
+      let open: Promise<boolean> | null = null;
+      const after = (reads: Sql) => {
+        const settled = orElse(abandonSoloGame(reads, current.id, which), false, "solo game left");
+        if (resume) (open = settled.then(() => soloGameOpen(reads, current.id, resume))).catch(() => undefined);
+        return settled;
+      };
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
       // (`country`: the request's, Cloudflare's, saved as the 1 v 1 flag's country the first time an account is seen: accounts.ts profile.)
-      const me = await profile(sql, current, admins, { ...leaves, after: settled, country: countryOf(request) });
+      const me = await profile(sql, current, admins, { ...leaves, after, country: countryOf(request) });
       return new Response(JSON.stringify({ ...me, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}) }), { headers });
     }
     // (A device that answered "too young" plays under the default name.)
     const g = await createGuest(sql, now, ageAnswer(request) === "under" ? "Player" : (url.searchParams.get("name") ?? "Player"));
     headers.append("set-cookie", sessionCookie(g.token));
-    return new Response(JSON.stringify(await profile(sql, g.user, admins, { ...leaves, country: countryOf(request) })), { headers });
+    return meOrBusy(profile(sql, g.user, admins, { ...leaves, country: countryOf(request) }), headers);
   }
   // ---- Signing in: the age question, an emailed code, Google. These run without a session too (Nov 13): a browser the ban gate marked
   // banned never reaches them (the whole device is banned: ban-gate.ts). ----
@@ -1171,12 +1201,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const r = await equipLocker(sql, current.id, b.slot, b.item ?? null, admin);
     return r.ok ? json(r.locker) : json({ message: r.message }, 400);
   }
-  // POST /api/locker/grant {keys?, boss?, tokens?, crate?, crates?, boost?, crateBonus?, request}: an admin's test grant to their own account
-  // (crate keys, up to BOSS_TOKENS.keysGrantMax (100) at once; a boss's tokens; crates; since Nov 26 Coin Boost Crates and Crate Bonuses;
+  // POST /api/locker/grant {keys?, boss?, tokens?, crate?, crates?, boost?, crateBonus?, coins?, request}: an admin's test grant to their own account
+  // (crate keys, up to BOSS_TOKENS.keysGrantMax (100) at once; a boss's tokens; crates; since Nov 26 Coin Boost Crates and Crate Bonuses; since Dec 22 coins;
   // once per request id); for anyone else it isn't there. Answers the locker.
   if (path === "/api/locker/grant" && request.method === "POST") {
     if (!admin) return json({ message: "Not found" }, 404);
-    const b = (await jsonBody(request)) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; request?: unknown };
+    const b = (await jsonBody(request)) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; coins?: unknown; request?: unknown };
     const r = await grantTestItems(sql, current.id, b && typeof b === "object" ? b : {}, now);
     return r.ok ? json(await lockerState(sql, current.id, admin)) : json({ message: r.message }, 400);
   }
@@ -1360,11 +1390,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
 
   // The Holiday Dungeon's saving (Dec 18; dungeon.ts): GET /api/dungeon/run?dungeon=<id>, POST /api/dungeon/run. Progress only, written
-  // at the device's checkpoints; nothing that pays, ranks or unlocks reads it. A guest where sign-in is set up is refused here too, as the
-  // quests are: the guest gate lets a request through when its own read fails.
+  // at the device's checkpoints. The one prize that asks for a run too is Santa's, and a win of his may be waiting for this save
+  // (santa-run.ts). A guest where sign-in is set up is refused here too, as the quests are: the guest gate lets a request through when its
+  // own read fails.
   if (path === "/api/dungeon/run") {
     if (signInRequired(env) && !isSignedIn(current)) return signUpFirst(GUEST_LINES.account);
-    const dungeon = await dungeonResponse(request, sql, current.id);
+    const dungeon = await dungeonResponse(request, sql, current.id, () => grantWaiting(sql, current.id, Date.now()));
     if (dungeon) return dungeon;
   }
 

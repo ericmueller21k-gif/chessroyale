@@ -44,7 +44,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   failure on the same build reloads too (older Chromium, CI's 141, and Safari keep a failed import, so a try again never loads it), and
   Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)); since Dec 3
   only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
-  still failing, the tap reloads the page, `reloadOnTap`), never a reload to home with no word
+  still failing, the tap reloads the page, `reloadOnTap`; since Dec 22 it tries by itself once the device is back online), never a reload to home with no word
   ([decision](../decisions/2026-12-03-never-wait-forever.md)). The app's page on a return visit is the network's if it answers within
   `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker
   takes over (skipWaiting) only once the old one has no reply still streaming to a page (Chromium; up to 5 minutes), so a theme on
@@ -323,7 +323,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   every banner over the board, and everything after a banner that much later, for the games on the device; online the
   server's default) and `talkplus=SECONDS` (0 to 3: added to every speech line's read time), both read from the address
   once as the page opens, so they hold for the page (Oct 24), and `rideScale=K` (0.5 to 1.25: every ride drawn at that size
-  under its pawn on the page, over RIDES.scale, to try sizes; read once as the page opens; town-square.md, "Rides"; Nov 1), and `champion=<id>`, `chroma=<id>` and `colors=primary|secondary` (Dec 21: who stands in the God King's place, and his colors, god-king.md, "Champions"), and `townsolo`
+  under its pawn on the page, over RIDES.scale, to try sizes; read once as the page opens; town-square.md, "Rides"; Nov 1), and `champion=<id>`, `chroma=<id>` and `colors=primary|secondary` (Dec 21: who stands in the God King's place, and his colors, god-king.md, "Champions"), and `champion-open=<id>:<chroma>` (Dec 21: his opening plays, a scene), and `townsolo`
   (the town's music always starts partway in, its first piano solo 37 s in; Nov 16), and `farewell=1` (the Stranger's farewell in every
   floor room, battle-tower.md, and his "now available" notice after it, even for an account that hasn't unlocked him; Nov 29). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
   any line at once, for e2e/boss-bar-same.spec.ts).
@@ -458,7 +458,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     /api/admin/residents/replay`). On its first job it fetches the engine container's own Stockfish 17.1 file (engine/Dockerfile's
     release, 80 MB, checked by SHA-256) into `~/.cache/hunchess/` and runs `engine/server.mjs` on it locally at `nice` 10: the engine
     server's numbers exactly (`reports/judge-replay-parity.md`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
-    players (0.36 vCPU on average), 4,700 to 13,000 at 10,000; the evening backlog drains overnight, inside the 24-hour keep. Its
+    players (0.36 vCPU on average), 4,700 to 13,000 at 10,000, and about 1,300 and 9,000 more for the devices' re-checks (Dec 21); at 1,000 the evening backlog drains
+    overnight, inside the 24-hour keep. **At 10,000 it may not fit:** up to 11.6 hours of audits, 8 of re-checks and the residents' own 6 pass 24 a
+    day on one vCPU, so settle this host's size before then. Its
     heartbeat has `replayed`; `GET /api/admin/residents` has `replays` (waiting, the oldest's age). Counters: `judges.replayQueued`,
     `replayLost` (a write that failed), `replayAlike`, `replayFailed`, `replayEmpty`, `replayExpired`.
     **`PAUSE_RESIDENTS` pauses the replays too** (their POSTs get 503), so while it's on the checks wait and expire after a day,
@@ -646,7 +648,11 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   note.
 - **For 30 days** (`OPS.store.keepDays`): the 15-minute cron deletes older errors (by hour) and player reports
   (`pruneProblems`).
-- **The 15-minute cron's jobs**, in order, each failing apart (`scheduled()` in `index.ts`): old errors and reports
+- **The 15-minute cron's D1 queries** (Dec 22): D1 answers 1,000 an invocation, a batch as one. Every job counts on one counter
+  (`query-count.ts`); the short jobs go first, then idle guests, the boss results guard, the deep re-check and 1 v 1's settling share what's
+  left of `OPS.schedule.queries` (800) and go on at the next run. The log's `"ops":"schedule"` line gives each run's count by job. The worst
+  case: `test/scheduled-run.test.ts`. A new job is a `step` there; one with a backlog takes `queries` and a `share`.
+- **The 15-minute cron's jobs**, each failing apart (`scheduled()` in `index.ts`): old errors and reports
   (`pruneProblems`), sign-in code records an hour old (`purgeEmailCodes`), chat moderators' decisions past keeping
   (`pruneChatMod`, [chat.md](chat.md)), refunds whose money failed sent again within 23 hours (`retryRefunds`, Dec 3), a deleted account's
   sales records past 7 years erased (`eraseOldSales`, Dec 3), once a day at `OPS.ledgerCheck.hourUtc` the day's coins in one log line
@@ -797,6 +803,10 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   `down` checks the Worker and the database are gone by a positive sign (wrangler's "does not exist", or a 404 from its address). A local run at 500 ([report](../../reports/load/local-500-dec.md)) found the same first choke point (the arrival path, about
   78 D1 statements a player), `SELECT sessions` as the biggest steady cost (3.35 per player per minute, `userFromToken` uncached), and
   no away removals with D1 healthy.
+  **Since Dec 21** ([decision](../decisions/2026-12-21-arrival-reads.md)): a load of `/api/me` is 16 statements in 3 trips (`reads.ts`;
+  every arrival call's number is held by `arrival.test.ts`; Dec 22: 15, the session read once a call, and
+  [who reads it](../../reports/load/local-500-sessions.md)), an overloaded D1 is answered "busy" (`overloadAnswer`) and the app waits in
+  line on the splash. `run.ts --signed-in KEY` load-tests signed-in players on a local server.
 
 ## Rules for this area
 

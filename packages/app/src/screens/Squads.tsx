@@ -10,7 +10,7 @@ import { account } from "../account.ts";
 import { pawnLook } from "../looks.ts";
 import type { SquadsClient } from "../squads.ts";
 import { ROUND_NAME, placementText, squadColour, squadName, standingsOrder } from "../squads-view.ts";
-import type { VoteView } from "../game.ts";
+import { RECONNECTING, type VoteView } from "../game.ts";
 import { VoteScreen, type VoteHost, type VotePlayer } from "./Vote.tsx";
 import { useQueueExit } from "./Queue.tsx";
 import { SquadsMatchScreen } from "./SquadsMatch.tsx";
@@ -18,7 +18,7 @@ import { TokenBreakdown } from "../components/SquadsBlocks.tsx";
 import { MercenaryShop } from "../components/MercenaryShop.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { SQ_SIDE } from "../components/SquadsParts.tsx";
-import { CROWD_FRAME, FlagIcon, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
+import { CROWD_FRAME, FlagIcon, GAME_MENU, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { BoardFoot } from "../board-foot.ts";
 import { ReplayButton } from "../components/MoveReplay.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
@@ -128,7 +128,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
         <div class="fd-queue-count" aria-live="polite">
           <span class="fd-count-n">{filled ? size : people.length}</span> <span class="fd-count-of">/ {size}</span>
         </div>
-        <div class="fd-queue-line">{line}</div>
+        <div class={`fd-queue-line${client.reconnecting ? " link-down" : ""}`}>{client.reconnecting ? RECONNECTING : line}</div>
         {(lobby?.players.filter((p) => !p.isBot && p.partyId === myParty).length ?? 0) > 1 && <div class="fd-queue-rank">Your party sits together in one squad</div>}
       </div>
       <div class="fd-bar" aria-hidden="true">
@@ -190,8 +190,9 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
       isYou: (id) => id === client.myId,
       castVote: (option) => client.castVote(option),
       settings: { voteYouScale: 1.12 },
+      reconnecting: client.reconnecting,
     }),
-    [lobby, client.myId],
+    [lobby, client.myId, client.reconnecting],
   );
   // (A computer's frame, Nov 26: the column under the cards is the lobby's votes, to the board's foot.)
   const framed = useMedia(CROWD_FRAME);
@@ -266,7 +267,7 @@ export const NO_REWARD: Record<"daily", string> = {
  */
 export function squadsRewardLine(p: { crates: number; why?: "daily" }, test: boolean): string {
   if (test) return "Test lobby: no rewards.";
-  return p.why ? NO_REWARD[p.why] : p.crates ? `${p.crates} crate` : "";
+  return p.why ? NO_REWARD[p.why] : p.crates ? `You got ${p.crates} ${p.crates === 1 ? "crate" : "crates"}.` : "";
 }
 
 /**
@@ -274,20 +275,18 @@ export function squadsRewardLine(p: { crates: number; why?: "daily" }, test: boo
  */
 function OutCard({ client, actions, onSpectate }: { client: SquadsClient; actions: SquadsActions; onSpectate: () => void }) {
   const p = client.placed!;
-  const test = !!client.lobby?.test;
+  const reward = squadsRewardLine(p, !!client.lobby?.test);
   return (
     <div class="fd-sheet-scrim sq-out-scrim">
     <div class="fd-sheet sq-out" role="dialog" aria-modal="true" aria-label="Knocked out">
       <div class="sq-card-title">Knocked out · {placementText(p.placement)}</div>
-      <p class="muted small">
-        {squadName(p.squadId)} placed {placementText(p.placement)} of 8 squads.{" "}
-        {squadsRewardLine(p, test)}
-      </p>
+      {/* (Your place is the title's, said once. Known from the first frame, so nothing under it moves.) */}
+      {reward && <p class="muted small">{reward}</p>}
       <SquadsRank client={client} />
       <SquadsXp client={client} />
       <div class="sq-card-actions">
         <button type="button" class="fd-btn" onClick={onSpectate}>
-          Spectate the bracket
+          Watch the bracket
         </button>
         <button type="button" class="fd-btn primary" onClick={actions.onAgain}>
           {actions.party ? "Back to your party" : "Queue again"}
@@ -358,7 +357,6 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
   const through = !!mine && !live && !placed && lobby.bracket.some((b) => b.squads.includes(mine.id) && b.state !== "over");
   const panel = (
     <>
-      {placed && !spectating && <OutCard client={client} actions={actions} onSpectate={() => setSpectating(true)} />}
       {placed && spectating && (
         <div class="sq-card">
           <div class="sq-card-title">Spectating · {squadName(placed.squadId)} placed {placementText(placed.placement)}</div>
@@ -385,6 +383,9 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
   return (
     <>
       <SquadsMatchScreen client={client} panel={panel} onNextRound={() => client.nextRound()} onLeave={actions.onHome} exit={squadsExit(client, actions)} />
+      {/* (Beside the match view, never in its panel: that is made again for each board it shows, and the card with it, its XP already counted.
+          Dec 21, the play-through's finding 6.) */}
+      {placed && !spectating && <OutCard client={client} actions={actions} onSpectate={() => setSpectating(true)} />}
       {/* Mercenary: your squad's shop, while it waits for its next match. */}
       <MercenaryShop client={client} />
     </>
@@ -398,21 +399,27 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
   const placed = client.placed;
   const order = standingsOrder(lobby);
   const won = placed?.placement === 1;
+  const reward = placed ? squadsRewardLine(placed, !!lobby.test) : "";
+  // (The side menu has Settings: the gear shows where there is none, as on a boss battle's end page. Dec 22.)
+  const sidebar = useMedia(GAME_MENU);
   return (
-    <div class="screen results sq-results es-screen">
+    <div class="screen results mm-screen sq-results es-screen">
+      {!sidebar && (
+        <div class="mm-corner">
+          <MatchMenu exit={null} />
+        </div>
+      )}
       {/* (The end screen's headline, Nov 20: "Victory!" for the champions; your squad's place otherwise.) */}
       <EndHeadline
         title={placed ? (won ? "Victory!" : `${placementText(placed.placement)} of 8`) : "Decided"}
-        line={placed ? (won ? "Champions!" : `${squadName(placed.squadId)} · ${placementText(placed.placement)}`) : "The bracket is decided"}
+        line={placed ? (won ? "Champions!" : squadName(placed.squadId)) : "The bracket is decided"}
         tone={won ? "win" : placed ? "loss" : "draw"}
       />
-      {placed && (
+      {/* (Your place is the headline's, said once: Dec 21.) */}
+      {placed && (won || reward) && (
         <p class="muted">
-          {won ? `${squadName(placed.squadId)} won the Squads final.` : `${squadName(placed.squadId)} placed ${placementText(placed.placement)}.`}{" "}
-          {(() => {
-            const line = squadsRewardLine(placed, !!lobby.test);
-            return line && !/[.]$/.test(line) ? `${line}.` : line;
-          })()}
+          {won ? `${squadName(placed.squadId)} won the Squads final. ` : ""}
+          {reward}
         </p>
       )}
       {placed && <SquadsRank client={client} />}

@@ -60,7 +60,7 @@ function memoryD1(): D1Database {
   return {
     prepare: (sql: string) => stmt(sql),
     // (Each statement runs as it's called, in order, so nothing comes between them.)
-    batch: async (stmts: { run(): Promise<unknown> }[]) => Promise.all(stmts.map((s) => s.run())),
+    batch: async (stmts: { all(): Promise<unknown> }[]) => Promise.all(stmts.map((s) => s.all())),
   } as unknown as D1Database;
 }
 

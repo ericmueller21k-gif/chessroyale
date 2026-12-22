@@ -19,6 +19,7 @@ import {
 } from "@chessroyale/core";
 import { checkSoloLog } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
+import { accountRow, stockRows } from "./reads.ts";
 import { bonusOf, etchingOf, lockerState, openEtching, openedItem, openingRng, type LockerState, type OpenOptions, type OpenedEtching } from "./locker.ts";
 import { applyOp, bonusAsset, bonusLegs, cond, firstLeg, foldBonus, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
 
@@ -210,11 +211,8 @@ export async function battleToken(sql: Sql, userId: string, battle: unknown, now
 
 /** An account's boss tokens (only bosses it has some of) and crate keys, for its locker. */
 export async function tokenHoldings(sql: Sql, userId: string): Promise<{ tokens: Record<string, number>; keys: number }> {
-  const [rows, wallet] = await Promise.all([
-    sql.all<{ boss: string; n: number }>("SELECT boss, n FROM boss_tokens WHERE user_id = ? AND n > 0 ORDER BY boss", userId),
-    sql.first<{ crate_keys: number | null }>("SELECT crate_keys FROM wallets WHERE user_id = ?", userId),
-  ]);
-  return { tokens: Object.fromEntries(rows.map((r) => [r.boss, r.n])), keys: wallet?.crate_keys ?? 0 };
+  const [tokens, wallet] = await Promise.all([stockRows(sql, userId, "token"), accountRow(sql, userId)]);
+  return { tokens, keys: wallet.crate_keys ?? 0 };
 }
 
 /** A boss crate's two prices: all tokens, or a token and a crate key. */
@@ -235,8 +233,7 @@ export function notEnough(boss: string, way: CrateWay): string {
  * Nov 24), and how many of those are bonus ones (`bonus`: ledger.ts foldBonus).
  */
 export async function bossCrateStock(sql: Sql, userId: string): Promise<{ all: Record<string, number>; bonus: Record<string, number> }> {
-  const rows = await sql.all<{ crate: string; n: number }>("SELECT crate, COUNT(*) AS n FROM boss_crates WHERE user_id = ? GROUP BY crate ORDER BY crate", userId);
-  return foldBonus(Object.fromEntries(rows.map((r) => [r.crate, r.n])));
+  return foldBonus(await stockRows(sql, userId, "boss"));
 }
 /** The boss crates an account holds, unopened, by crate id (bonus ones too). */
 export const bossCrateHoldings = async (sql: Sql, userId: string): Promise<Record<string, number>> => (await bossCrateStock(sql, userId)).all;
@@ -371,13 +368,13 @@ const grantCount = (n: unknown, max: number = BOSS_TOKENS.grantMax) => (typeof n
 /**
  * An admin's test grant (the Crates tab's admin box; the API checks it's an admin): crate keys (up to BOSS_TOKENS.keysGrantMax, 100,
  * at once: Eric, Nov 9), any boss's tokens, and crates (Nov 25: up to BOSS_TOKENS.cratesGrantMax of one crate, a series crate from
- * `CRATES` or a boss crate from `BOSS_CRATES`), to their own account. Never a drop: the window doesn't count it. Keyed by the app's
+ * `CRATES` or a boss crate from `BOSS_CRATES`), and coins (Dec 22: up to BOSS_TOKENS.coinsGrantMax), to their own account. Never a drop: the window doesn't count it. Keyed by the app's
  * request id (`grant:<ledger id>:<request>`): a retry gives nothing more. (An older app's, with none: a fresh key.)
  */
 export async function grantTestItems(
   sql: Sql,
   userId: string,
-  body: { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; request?: unknown },
+  body: { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; coins?: unknown; request?: unknown },
   now = Date.now(),
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const keys = grantCount(body.keys, BOSS_TOKENS.keysGrantMax);
@@ -388,7 +385,8 @@ export async function grantTestItems(
   const series = typeof body.crate === "string" ? crateDef(body.crate) : undefined;
   const boss = typeof body.crate === "string" ? bossCrateDef(body.crate) : undefined;
   const crates = series || boss ? grantCount(body.crates, BOSS_TOKENS.cratesGrantMax) : 0;
-  if (!keys && !tokens && !crates && !boost && !crateBonus) return { ok: false, message: "Nothing to give." };
+  const coins = grantCount(body.coins, BOSS_TOKENS.coinsGrantMax);
+  if (!keys && !tokens && !crates && !boost && !crateBonus && !coins) return { ok: false, message: "Nothing to give." };
   const me = await ledgerAccount(sql, userId);
   if (!me) return { ok: false, message: "Nothing to give." };
   const request = requestId(body.request);
@@ -405,6 +403,7 @@ export async function grantTestItems(
       ...(boss && crates ? Array.from({ length: crates }, () => leg.bossCrateIn(userId, randomHex(9), boss.id, now)) : []),
       ...(boost ? [leg.boostCrates(userId, boost, id)] : []),
       ...(crateBonus ? [leg.crateBonus(userId, crateBonus, id)] : []),
+      ...(coins ? [leg.coins(userId, coins)] : []),
     ],
   });
   return { ok: true };

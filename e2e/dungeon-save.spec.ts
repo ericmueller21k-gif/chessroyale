@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { keepMazeRun, test } from "./helpers.ts";
+import { keepMazeRun, settled, test } from "./helpers.ts";
 
 /**
  * The dungeon's run on the server (docs/areas/dungeon-tokens.md, "Saving"; the app's dungeon-tokens/server-save.ts and the server's
@@ -9,11 +9,21 @@ import { keepMazeRun, test } from "./helpers.ts";
 const state = (page: Page) => page.evaluate(() => (window as any).__dungeonTokens());
 /** The pawn's first step from the start, (10, 1) to (10, 2), as the maze's own walk test makes it. */
 async function step(page: Page) {
-  await page.locator('[data-piece="pawn"]').click();
-  await page.waitForTimeout(300);
-  const at = await page.evaluate(() => (window as any).__dungeonTile(10, 2));
-  await page.mouse.click(at.x, at.y);
+  await tapTile(page, "pawn", 10, 2);
   await expect.poll(async () => (await state(page)).you).toEqual({ c: 10, r: 2 });
+}
+/**
+ * Picks `piece`'s token (null: it's picked already) and taps tile (c, r), once the maze is drawn and the tile holds still. (The tokens can be
+ * tapped before the maze is there: a slow machine's click on a tile found none, or missed it. Dec 22.)
+ */
+async function tapTile(page: Page, piece: string | null, c: number, r: number) {
+  const root = page.locator(".dt-root");
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
+  if (piece) await page.locator(`[data-piece="${piece}"]`).click();
+  await expect(root).toHaveAttribute("data-stage", "picked");
+  const at = await settled(page, () => page.evaluate(([c, r]) => (window as any).__dungeonTile(c, r) as { x: number; y: number }, [c, r] as const));
+  await page.mouse.click(at.x, at.y);
 }
 /** What the account's server holds for the Holiday maze. */
 const held = async (page: Page) => (await (await page.request.get("/api/dungeon/run?dungeon=holiday")).json()) as { run: { beaten: string[]; at: unknown } | null; savedAt: number | null };
@@ -183,10 +193,7 @@ test("in that older tab, a move a minion stops starts no fight (it would count f
   await other.goto("/dungeon-tokens");
   await expect(other.getByTestId("dt-line")).toHaveText("We picked up your saved run.", { timeout: 30_000 });
   await page.bringToFront();
-  await page.locator('[data-piece="queen"]').click();
-  await page.waitForTimeout(300);
-  const t = await page.evaluate(() => (window as any).__dungeonTile(17, 10));
-  await page.mouse.click(t.x, t.y);
+  await tapTile(page, "queen", 17, 10);
   await expect(page.getByTestId("dt-line")).toHaveText("Your run was saved on another device. Leave and come back in to pick it up.");
   await expect(root).toHaveAttribute("data-stage", "idle", { timeout: 10_000 });
   // (Past the time his "!" and his walk up take before a fight.)
@@ -226,8 +233,7 @@ test("a tab opened before the first one's first move, answered after a save of i
   await expect.poll(async () => (await held(page)).run?.at).toEqual({ c: 10, r: 2 });
   ask();
   await other.waitForTimeout(500);
-  const at = await page.evaluate(() => (window as any).__dungeonTile(10, 3));
-  await page.mouse.click(at.x, at.y);
+  await tapTile(page, null, 10, 3);
   await expect.poll(async () => (await state(page)).you).toEqual({ c: 10, r: 3 });
   answer();
   await other.bringToFront();
@@ -268,10 +274,7 @@ test("back from a fight, its result waits for the server's answer: a run saved m
   const other = { at: { c: 10, r: 2 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
   expect((await (await page.request.post("/api/dungeon/run", { data: { dungeon: "holiday", run: other, savedAt: was.savedAt! + 1, base: [was.savedAt] } })).json()).saved).toBe(true);
   // Jingle's fight, resigned: a loss.
-  await page.locator('[data-piece="queen"]').click();
-  await page.waitForTimeout(300);
-  const t = await page.evaluate(() => (window as any).__dungeonTile(17, 10));
-  await page.mouse.click(t.x, t.y);
+  await tapTile(page, "queen", 17, 10);
   await expect.poll(async () => (await state(page)).fight?.minion, { timeout: 15_000 }).toBe("jingle");
   await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
@@ -305,10 +308,7 @@ test("a page loaded again while a fight's result waits under the cover for the s
   // (A result left in the tab from before, as if a fight's: the fight starting drops it, so it can't settle this one.)
   await page.evaluate((k) => sessionStorage.setItem(k, JSON.stringify({ result: { won: true, n: 9, minion: "jingle" }, fought: { refereed: false, had: null } })), KEPT);
   // Jingle's fight, resigned: a loss.
-  await page.locator('[data-piece="queen"]').click();
-  await page.waitForTimeout(300);
-  const t = await page.evaluate(() => (window as any).__dungeonTile(17, 10));
-  await page.mouse.click(t.x, t.y);
+  await tapTile(page, "queen", 17, 10);
   await expect.poll(async () => (await state(page)).fight?.minion, { timeout: 15_000 }).toBe("jingle");
   await expect(page.getByRole("status", { name: /Gingerbread Man, threat/ })).toBeVisible({ timeout: 60_000 });
   expect(await kept()).toBeNull();
@@ -333,7 +333,7 @@ test("a page loaded again while a fight's result waits under the cover for the s
   await page.reload();
   // It's still settled: the extra life spent, back where the move started, and the fight isn't played again.
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
-  await expect(page.getByTestId("dt-line")).toContainText("Jingle won this time", { timeout: 15_000 });
+  await expect(page.getByTestId("dt-line")).toContainText("Jingle won. You get your move back", { timeout: 15_000 });
   expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 0 });
   await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
   expect(await kept()).toBeNull();
@@ -341,7 +341,7 @@ test("a page loaded again while a fight's result waits under the cover for the s
   await page.reload();
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 15_000 });
-  await expect(page.getByTestId("dt-line")).not.toContainText("won this time");
+  await expect(page.getByTestId("dt-line")).not.toContainText("won. You get your move back");
   expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 0 });
   await expect(page.locator(".boss-wipe")).toHaveCount(0);
   // Another fight's result never settles the one waiting (#1599's review, nit 2): a win over Jingle left in the tab, the run waiting on

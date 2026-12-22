@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossPowerSettings, type BossPowerState, type BossState, type Settings, type UltQuietSettings } from "@chessroyale/core";
+import { BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossPowerSettings, type BossPowerState, type BossState, type Settings, type UltQuietSettings } from "@chessroyale/core";
 import {
   MatchRunner,
   applyMove,
@@ -27,6 +27,8 @@ import {
   powerTurn,
   prepareTurn,
   rageOf,
+  ragePaused,
+  triggerUltimate,
   runJudgeJob,
   sanLineToUci,
   strikeRage,
@@ -266,6 +268,33 @@ describe("boss powers: the ground rules", () => {
     const b = battle("gingerbread", fen, { barred: "e2c1" });
     expect(crowdAllowed(b, fen)).toEqual(["e2g1"]);
   });
+});
+
+describe("a boss's cap on his ultimates (ultimateMax) holds in the dispatcher, whoever he is", () => {
+  // (Dec 22: the Snowman's rules named a cap that nothing read, and Dash's meter filled again after his last. A boss whose ultimate comes on
+  // his own turn never casts here, so only the template's own are asked to reach their cap.)
+  const capped = BOSS_ROSTER.filter((b) => bossRules({ id: b.id })?.ultimateMax !== undefined && !bossRules({ id: b.id })!.meter && !bossRules({ id: b.id })!.ultimateOnHisTurn);
+  it("finds the bosses it's about", () => {
+    expect(capped.map((b) => b.id)).toEqual(expect.arrayContaining(["abominable-snowman", "dash"]));
+  });
+  for (const def of capped)
+    it(`${def.id}: 150 turns, never past his cap; after his last the meter stays empty and shown as spent, and the trigger refuses`, () => {
+      const max = bossRules({ id: def.id })!.ultimateMax!;
+      let b: BossState = { id: def.id, elo: 1800, crowdSide: "w", crowdMoves: 0, sinceKill: 0, kills: [], powers: initPowers(7, RUY_FEN, "w") };
+      let last = Infinity;
+      for (let turn = 1; turn <= 150; turn++) {
+        b = prepareTurn({ ...b, crowdMoves: turn - 1 }, RUY_FEN);
+        expect(b.powers!.ults ?? 0).toBeLessThanOrEqual(max);
+        if (b.powers!.ults === max) last = Math.min(last, turn);
+        if (turn > last) {
+          expect(rageOf(b)).toBe(0);
+          expect(ragePaused(b)).toBe(true);
+          expect(triggerUltimate(b).ok).toBe(false);
+        }
+      }
+      // (The Stranger's ultimates need his own battle's steps, which this bare one doesn't run: stranger-floor-ults.test.ts has his cap.)
+      if (def.id !== "stranger") expect(last, "he reached his cap").toBeLessThan(150);
+    });
 });
 
 describe("boss powers: as each turn begins", () => {

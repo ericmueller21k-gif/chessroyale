@@ -665,7 +665,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   };
   const theCase = kept ?? (await caseOf(sql, userId));
   // (Their 1 v 1 games, and their level from the same rows: since the case's last decision; none for a resident or a deleted account.)
-  const duel = await duelEvidence(sql, userId);
+  const duel = await duelEvidence(sql, userId, opts.now ?? Date.now());
   const pointsBack = await pointsBackOf(sql, userId);
   const since = theCase?.decided_at ?? 0;
   return {
@@ -1033,11 +1033,11 @@ ${bosses.battles.length ? `<div class="card scroll"><table><tr><th>When</th><th>
 function clausCard(id: string, hold: ClausHold | null): string {
   if (!hold) return "";
   const state =
-    hold.status === "held"
-      ? `<b class="review">Held</b> ${when(hold.held_at)}: ${esc(hold.why)} <span class="muted">(match ${esc(hold.match_id)})</span>
+    hold.status === "held" || hold.status === "waiting"
+      ? `<b class="review">${hold.status === "held" ? "Held" : "Waiting for a run"}</b> ${when(hold.held_at)}: ${esc(hold.why)} <span class="muted">(match ${esc(hold.match_id)})</span>
 <form class="row" method="post" action="/admin/fairplay/case/${esc(id)}"><input type="text" name="claus_reason" placeholder="Reason (for the record; required)" required minlength="5"><button class="clear" name="action" value="claus:grant">Grant the Claus Crate</button><button class="ban" name="action" value="claus:void">Close without the crate</button></form>`
       : `<span class="${hold.status === "granted" ? "cleared" : "muted"}">${hold.status === "granted" ? "Granted" : "Closed without the crate"}</span> ${when(hold.decided_at)} by ${esc(hold.decided_by)} <span class="muted">(held ${when(hold.held_at)}: ${esc(hold.why)})</span>`;
-  return `<h2>Santa's prize</h2><div class="card">${state}</div><p class="muted">A win against Santa grants the Claus Crate once per account and unlocks him in Boss Battle. It is held here when the fair-play check of that match found something, the case was open, or the check couldn't run.</p>`;
+  return `<h2>Santa's prize</h2><div class="card">${state}</div><p class="muted">A win against Santa grants the Claus Crate once per account and unlocks him in Boss Battle. It is held here when the fair-play check of that match found something, the case was open, or the check couldn't run. A clean win waits when no saved run through the maze got to him, and the crate comes by itself once one is saved.</p>`;
 }
 
 /** The Abominable Snowman's golden present on a player's page, when a win of theirs was ever held (snowman-quest.ts), as clausCard. */

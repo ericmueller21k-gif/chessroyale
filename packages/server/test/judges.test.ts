@@ -255,7 +255,7 @@ describe("many judges: the lobby", () => {
     L.begin(2, [1_000_000, 300_000]);
     L.pickAll(2);
     const job = L.last("p1", "judge")!.jobs[0]!;
-    expect(job.recheck).toBeTruthy(); // no server: the devices re-check close calls themselves
+    expect(job.recheck).toBeUndefined(); // (no replay queue to check a re-check later: the quick numbers stand, device-recheck.test.ts)
     await L.answer("p1");
     await L.answer("p2", cheat(job.picks[0]));
     expect(L.core.record.phase).toBe("reveal");
@@ -711,17 +711,17 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
   it("residents alone (residents.ts): the engine server is never asked; a real person in the match, connected or away, turns it back on", async () => {
     for (const people of [[], ["p3"], ["p3 away"]]) {
       const L = setup({ server: true });
-      const { first, worst } = start(L, people.length ? [0, 1] : [0, 1, 2]);
+      const { worst } = start(L, people.length ? [0, 1] : [0, 1, 2]);
       expect(L.core.record.humans.map((h) => !!h.resident)).toEqual([true, true, !people.length]);
       // (A real person's phone locked as the round is judged (the review's M1): still in the match, so still checked.)
       if (people.includes("p3 away")) L.core.disconnect("p3");
       for (const id of L.judgesOf()) await answerWith(L, id, inflated);
       // (With a person here, the close call goes to the engine server as ever: down here, so the pick above the first line is the
-      // best. With residents alone, the devices re-check it themselves, as with no engine server: the first line is.)
+      // best. With residents alone nobody re-checks it: the same.)
       expect(L.serverAsks, people.join()).toHaveLength(people.length ? 1 : 0);
       if (people.length) L.serve(true);
       expect(L.core.record.phase).toBe("reveal");
-      expect(L.last("p1", "reveal")!.bestMove, people.join()).toBe(people.length ? worst : first);
+      expect(L.last("p1", "reveal")!.bestMove, people.join()).toBe(worst);
     }
   });
 
@@ -759,14 +759,14 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
     consistent(rev);
   });
 
-  it("devices that re-check themselves (no engine server) anchor it the same way and agree", async () => {
+  it("no engine server, so no re-check: the pick above the first line is the best, and nobody waits", async () => {
     const L = setup({ server: false });
-    const { first } = start(L);
+    const { worst } = start(L);
     for (const id of L.judgesOf()) await answerWith(L, id, inflated);
     expect(L.core.record.phase).toBe("reveal");
     expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, disagreed: 0 });
     const rev = L.last("p1", "reveal")!;
-    expect(rev.bestMove).toBe(first);
+    expect(rev.bestMove).toBe(worst);
     consistent(rev);
   });
 
@@ -786,23 +786,6 @@ describe("the best move is the highest-scored pick (docs/decisions/2026-10-16-th
     expect(L.core.record.judges!.stats).toMatchObject({ agreed: 1, disagreed: 0 });
     L.serve();
     expect(L.core.record.phase).toBe("reveal");
-    consistent(L.last("p1", "reveal")!);
-    expect(Object.values(strikes(L)).every((n) => n === 0)).toBe(true);
-  });
-
-  it("devices that re-check (no engine server): an older app that sends no re-check (its own list came out empty) holds the round for deepWaitMs, no longer, and isn't struck", async () => {
-    const L = setup({ server: false });
-    start(L);
-    const [older, newer] = L.judgesOf() as [string, string];
-    for (const { job, key } of (L.take(older, "judge") as Extract<Msg, { t: "judge" }>[]).flatMap((m) => m.jobs.map((job) => ({ job, key: m.key })))) {
-      expect(job.recheck).toBeTruthy();
-      L.core.message(older, { t: "judged", key, id: job.id, report: await runQuickJob(inflated, job) });
-    }
-    await answerWith(L, newer, inflated);
-    expect(L.core.record.phase).toBe("scoring");
-    L.advance(JUDGES.deepWaitMs);
-    expect(L.core.record.phase).toBe("reveal");
-    expect(L.core.record.judges!.stats.deepLate).toBe(1);
     consistent(L.last("p1", "reveal")!);
     expect(Object.values(strikes(L)).every((n) => n === 0)).toBe(true);
   });

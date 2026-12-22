@@ -5,7 +5,7 @@ import { BOSS_PARTY, BOSS_POWERS, isTowerItem, type ItemLook } from "@chessroyal
 import { PARTY_COLORS } from "../board/logic.ts";
 import { bossRules, hangOnClock, hangOnTimeline } from "@chessroyale/chess";
 import { account } from "../account.ts";
-import { aloneFrame, bossAlone, bossTeam, type GameView, type StrikeState } from "../game.ts";
+import { aloneFrame, bossAlone, bossTeam, RECONNECTING, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
 import { championName, championWords, TheChampion } from "../champion-on.ts";
@@ -19,6 +19,7 @@ import { Chevrons, type useHistoryView } from "./HistoryNav.tsx";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { Bolt } from "./PowerUpButton.tsx";
 import { useMedia } from "./QuickChat.tsx";
+import { LONGEST_LINE } from "../power-tips.ts";
 import { VoiceBubble } from "../speech.tsx";
 import { clockShown } from "../clock-text.ts";
 import { bulletIncrementOn, bulletOn, kingBlocked, mockKingHelp } from "./Recluse.tsx";
@@ -212,6 +213,8 @@ export function BossDock({
               <button type="button" class="history-label" onClick={() => view.live()} aria-label="Back to the live position">
                 Move {moveNo(view.ply)} · {view.ply}/{nav!.total} · back to live
               </button>
+            ) : match.reconnecting ? (
+              <strong class="link-down">{RECONNECTING}</strong>
             ) : (
               status
             )}
@@ -227,8 +230,10 @@ export function BossDock({
       </div>
       {!wide && !raceInBox && <RaceBadge boss={boss} below />}
       {strip && <div class="dk-panel">{panel}</div>}
+      {/* (Your seat's disc only beside teammates: a battle of one on the server, Santa's or the Abominable Snowman's, is a party too, and
+          alone the color tells nobody apart. Eric, Dec 22: "if you're solo, even if it's in a mode, … you don't need that shadow".) */}
       {pawn && (
-        <YourPawn look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={boss.crowdSide} hopAt={hopAt(match)} seat={match.party && match.myId ? match.party.seats[match.myId] : undefined}>
+        <YourPawn look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={boss.crowdSide} hopAt={hopAt(match)} seat={match.party && match.myId && Object.keys(match.party.seats).length > 1 ? match.party.seats[match.myId] : undefined}>
           {team && <PartyMates match={match} side={boss.crowdSide} />}
         </YourPawn>
       )}
@@ -802,7 +807,7 @@ const GodKingUnit = memo(function GodKingUnit({
     const count = power ? (power.left === Infinity ? "∞" : String(power.left)) : "";
     return (
       <div class={`gk-unit fallen${power ? " has-power" : ""}`}>
-        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" />
+        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" longest={LONGEST_LINE} />
         {power && (
           <button
             type="button"
@@ -834,7 +839,7 @@ const GodKingUnit = memo(function GodKingUnit({
     return (
       <div class="gk-unit benched">
         {/* (Silent: his words in this fight ended with phase 1.) */}
-        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" hidden />
+        <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" longest={LONGEST_LINE} hidden />
         <button type="button" class="gk-unit-btn" disabled aria-label={`${championName()}: can't be called in phase 2`}>
           <GodKingSprite side={side} anim="idle" since={0} class="idle" />
         </button>
@@ -846,7 +851,7 @@ const GodKingUnit = memo(function GodKingUnit({
   return (
     <div class={`gk-unit${ready ? " ready" : ""}${away ? " away" : ""}${leaping ? " leaping" : ""}${act ? " acting" : ""}${charges <= 0 ? " spent" : ""}${menu ? " open" : ""}${nope && !cant ? " nope" : ""}`}>
       {menu}
-      <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" hidden={!!menu || away || leaping} />
+      <VoiceBubble voice={kingVoice} class="gk-bubble" speaker=".gk-canvas" longest={LONGEST_LINE} hidden={!!menu || away || leaping} />
       <button
         type="button"
         class="gk-unit-btn"

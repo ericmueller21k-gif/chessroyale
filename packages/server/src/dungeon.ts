@@ -1,4 +1,4 @@
-import { DUNGEON_TOKENS } from "@chessroyale/core";
+import { DUNGEON_TOKENS, SANTA_MATCH } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { jsonBody } from "./body.ts";
 
@@ -9,8 +9,9 @@ import { jsonBody } from "./body.ts";
  * Santa's; a present opened, a piece picked up, the end, a new run, leaving), never as you walk.
  *
  * This is progress only. A dungeon's fights are played on the device, so a run is the device's word, as a solo tower climb's is. Nothing
- * that pays, ranks or unlocks may read this table: a reward for the dungeon is granted by its own check on the server (the golden present's
- * boss crate, the side boss's refereed match), never from a run stored here.
+ * that pays, ranks or unlocks may read this table as proof enough: a reward for the dungeon is granted by its own check on the server (the
+ * golden present's boss crate, the side boss's refereed match), never from a run stored here alone. One reward asks for a run as well
+ * (Dec 21): Santa's crate needs his refereed match won and a run that got to him (santa-run.ts, which reads this table).
  *
  * The server doesn't know a maze's map (it lives in the app), so a run is checked generically: each field its type within tight bounds, the
  * fields it doesn't know dropped, and its size capped. A fight waiting for its result is never kept here: the device sends the run as it
@@ -19,6 +20,8 @@ import { jsonBody } from "./body.ts";
  * Table (an account's: account-data.ts, "dungeon"):
  *   - `dungeon_runs`: one row an account and dungeon (the maze's id, one of core's `DUNGEON_TOKENS.saved`). `run`: the checked run as JSON;
  *     `saved_at`: the device's stamp for it (when it last changed there), which names this copy: a save names the copies it grew from.
+ *     `santa_lives`: the lives the server counts left of this run for Santa's match, by the matches lost (santa-run.ts spendRun); null:
+ *     none lost to him yet. It goes back to null with a new run (saveDungeonRun).
  *
  * Routes (api.ts, for the signed-in account; where sign-in is set up a guest never gets here: guest-gate.ts, and the route checks again):
  *   GET /api/dungeon/run?dungeon=<id> → {run, savedAt} (both null: nothing saved) | 400
@@ -34,6 +37,9 @@ export const DUNGEON_SCHEMA = [
     PRIMARY KEY (user_id, dungeon)
   )`,
 ];
+
+/** Added Dec 21 (accounts.ts COLUMNS). */
+export const DUNGEON_COLUMNS = [{ table: "dungeon_runs", column: "santa_lives", type: "INTEGER" }];
 
 /** A run's checked shape (the app's state.ts `Run`, with no fight). */
 export interface DungeonRun {
@@ -62,6 +68,8 @@ export interface DungeonRun {
    * (snowman-quest.ts `snowmanWallBroken`), and the app's run follows that wherever it's loaded (state.ts `wallAs`). Optional as the rest.
    */
   wallDown?: boolean;
+  /** The run's own number, drawn as it starts and kept to its end (Dec 21): Santa's match is asked for from this very run (santa-run.ts). */
+  id?: number;
 }
 
 /** The bounds a run is checked against: well above the Holiday maze (21 by 48 tiles, eight minions, seven presents, six pieces to pick up). */
@@ -165,8 +173,15 @@ export function dungeonRunOf(v: unknown): DungeonRun | null {
     if (typeof r.wallDown !== "boolean") return null;
     run.wallDown = r.wallDown;
   }
+  if (r.id !== undefined) {
+    if (!count(r.id, 0xffffffff)) return null;
+    run.id = r.id;
+  }
   return JSON.stringify(run).length <= DUNGEON_LIMITS.run ? run : null;
 }
+
+/** The run got to Santa: every minion on the way to him is beaten (core SANTA_MATCH.way; nothing walks around them). */
+export const reachedSanta = (r: Pick<DungeonRun, "beaten">): boolean => SANTA_MATCH.way.every((id) => r.beaten.includes(id));
 
 const stmt = (sql: string, ...params: unknown[]): Stmt => ({ sql, params });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -196,6 +211,9 @@ const baseOf = (v: unknown): number[] | null => (Array.isArray(v) && v.length <=
  * (a new device that played before the server answered, or one that played offline) can't replace it: that device takes the server's
  * copy on its next visit (the app's server-save.ts `weigh`). `savedAt` is kept as sent: it's the device's name for this copy, and stamps
  * only rise along a device's run, so it's above the copy it grew from. Answers what the server holds afterwards, and whether it was this save.
+ *
+ * `santa_lives` stays with its run: a save with another number (`id`), that hasn't got to Santa, has more lives than the last or isn't
+ * finished when the last was is a new run's (within a run none of the four happens), and starts it again at null.
  */
 export async function saveDungeonRun(
   sql: Sql,
@@ -213,19 +231,31 @@ export async function saveDungeonRun(
   const grewFrom = base.length ? `dungeon_runs.saved_at IN (${base.map(() => "?").join(", ")})` : "0";
   await sql.run(
     `INSERT INTO dungeon_runs (user_id, dungeon, run, saved_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (user_id, dungeon) DO UPDATE SET run = excluded.run, saved_at = excluded.saved_at WHERE excluded.saved_at > dungeon_runs.saved_at AND ${grewFrom}`,
+     ON CONFLICT (user_id, dungeon) DO UPDATE SET run = excluded.run, saved_at = excluded.saved_at,
+       santa_lives = CASE WHEN ? AND json_extract(dungeon_runs.run, '$.lives') >= ? AND json_extract(dungeon_runs.run, '$.done') <= ? AND json_extract(dungeon_runs.run, '$.id') IS ? THEN dungeon_runs.santa_lives END
+     WHERE excluded.saved_at > dungeon_runs.saved_at AND ${grewFrom}`,
     userId,
     dungeon,
     text,
     savedAt,
+    reachedSanta(run) ? 1 : 0,
+    run.lives,
+    run.done ? 1 : 0,
+    run.id ?? null,
     ...base,
   );
   const held = await dungeonRun(sql, userId, dungeon);
-  return { status: 200, body: { saved: held.savedAt === savedAt && JSON.stringify(held.run) === text, ...held } };
+  // (The wall of ice is left out of it: following the account's word changes it under the stamp the run has, so one stamp can come twice with
+  // the wall standing and down. The copy that landed first stays. Dropped, not evened out: a run kept before the wall has no such field.)
+  const played = ({ wallDown: _, ...r }: DungeonRun) => JSON.stringify(r);
+  return { status: 200, body: { saved: held.savedAt === savedAt && !!held.run && played(held.run) === played(run), ...held } };
 }
 
-/** The dungeon's routes (api.ts), for the signed-in account `userId`; null for any other path or method. */
-export async function dungeonResponse(request: Request, sql: Sql, userId: string): Promise<Response | null> {
+/**
+ * The dungeon's routes (api.ts), for the signed-in account `userId`; null for any other path or method. `reached`: called once a save of a
+ * run that got to Santa is in (a win against him may be waiting for it: santa-match.ts grantWaiting). Its failure never fails the save.
+ */
+export async function dungeonResponse(request: Request, sql: Sql, userId: string, reached?: () => Promise<unknown>): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== "/api/dungeon/run") return null;
   if (request.method === "GET") {
@@ -234,6 +264,7 @@ export async function dungeonResponse(request: Request, sql: Sql, userId: string
   }
   if (request.method !== "POST") return null;
   const a = await saveDungeonRun(sql, userId, await jsonBody(request, DUNGEON_LIMITS.body));
+  if (reached && a.status === 200 && a.body.saved && a.body.run && reachedSanta(a.body.run)) await reached().catch((e: unknown) => console.log(`dungeon: a win waiting for its run: ${String(e)}`));
   return json(a.body, a.status);
 }
 

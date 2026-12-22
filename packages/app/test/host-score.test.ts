@@ -66,3 +66,24 @@ describe("the host's board", () => {
     }
   });
 });
+
+describe("a settled job's close calls, asked of this device (`again`: the engine server couldn't re-check them)", () => {
+  it("searches the moves asked together at the job's nodes and sends only them: no quick part, whatever this device scored before", async () => {
+    const searched: { moves: readonly string[]; nodes: number }[] = [];
+    const e = engine({ [OVER]: 0.51 });
+    const at = e.scoreMovesAt!;
+    e.scoreMovesAt = (fen, moves, nodes) => (searched.push({ moves, nodes }), at(fen, moves, nodes));
+    e.topMoves = e.scoreMoves = async () => Promise.reject(new Error("a quick search"));
+    const m = new NetMatch("TEST", "Ann", async () => [e as unknown as UciEngine]);
+    const sent: ClientMessage[] = [];
+    (m as unknown as { send: (msg: ClientMessage) => void }).send = (msg) => sent.push(msg);
+    const rules = { botCandidateMoves: 8, botRandomMoveChance: 0.02, botPowerUpLoss: 15 };
+    const check: JudgeJob = { id: "k/0~check", fen: FEN, picks: [], bots: [], seed: 1, rules, again: [FIRST, OVER], recheck: { ...DEFAULT_SETTINGS, recheckNodes: 700_000 } };
+    await (m as unknown as { judge: (key: string, jobs: JudgeJob[]) => Promise<void> }).judge("k", [check]);
+    expect(searched).toEqual([{ moves: [FIRST, OVER], nodes: 700_000 }]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ t: "judgedDeep", key: "k", id: "k/0~check" });
+    const { deep } = sent[0] as Extract<ClientMessage, { t: "judgedDeep" }>;
+    expect(Object.fromEntries(deep.map((d) => [d.move, d.expected]))).toEqual({ [FIRST]: 0.5, [OVER]: 0.51 });
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CROWD_CUTS, CROWD_SETTINGS, DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/core";
-import { cutCountdown, lossRows, nextCutValue, shortCountdown, stagesAhead, stagesLine } from "../src/game.ts";
+import { cutCountdown, lossRows, nextCutValue, shortCountdown, stagesAhead, sidesLeft, stagesLine, yourMoveLine } from "../src/game.ts";
 import { endWords } from "../src/components/Podium.tsx";
 
 /** The results table names what was played (the audit, Oct 15: a boss battle's row read "Duel"). */
@@ -61,7 +61,18 @@ describe("the 50 v 50 rework's words", () => {
     expect(stagesLine(stagesAhead(s, 6, 34))).toBe("The 4 v 4 plays moves 34-39, then 2 v 2, then the 1 v 1 from move 43.");
     expect(stagesLine(stagesAhead(s, 7, 40))).toBe("The 2 v 2 plays moves 40-42, then the 1 v 1 from move 43.");
     expect(stagesLine(stagesAhead(s, 8, 43))).toBe("The 1 v 1 plays moves 43-60.");
+    // (Who's really left, ties at the line included: Dec 21.)
+    const left = [...Array.from({ length: 21 }, () => ({ team: "w" as const })), ...Array.from({ length: 15 }, () => ({ team: "b" as const }))];
+    expect(sidesLeft(left)).toBe("21 v 15");
+    expect(stagesLine(stagesAhead(s, 7, 40), sidesLeft(left))).toBe("The 21 v 15 plays moves 40-42, then the 1 v 1 from move 43.");
     expect(stagesAhead(s, 1, 15)[0]).toEqual({ size: 34, from: 15, to: 18 });
+  });
+  it("your own turn's line: \"Your move.\", and after the third miss that the next one removes you (Dec 21)", () => {
+    const allowed = s.crowdMisses!.allowed;
+    const missed = (n: number) => Array.from({ length: n }, (_, i) => ({ missNo: i + 1 }));
+    expect(yourMoveLine([{}, ...missed(allowed - 1)], allowed)).toEqual({ text: "Your move.", last: false });
+    expect(yourMoveLine([...missed(allowed), {}], allowed)).toEqual({ text: "Your move. Miss this one and you're out.", last: true });
+    expect(yourMoveLine(missed(allowed), undefined).last).toBe(false);
   });
   it("the podium's headline: how the game ended", () => {
     const mate = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";

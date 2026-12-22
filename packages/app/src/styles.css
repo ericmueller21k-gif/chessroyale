@@ -70,20 +70,23 @@ body {
 
 /* A tablet on its side: the laptop's screen exactly (Eric, Dec 13: "with bars above and below"; tablet-across.ts). Its page is laid out
    1366 px wide, which the browser scales to the screen keeping the screen's shape (1366 × 1024 at 1024 × 768), so here it is the laptop's
-   768 px tall too, centered, with black bars above and below. The app's height is the laptop's; the body's transform makes it the
-   containing block of everything fixed (pop-ups, scrims, notices), so they stay in the 1366 × 768 frame; a taller page scrolls inside it.
+   768 px tall too, centered, with black bars above and below. The app's height is the laptop's; the page's own transform makes it the
+   containing block of everything fixed (pop-ups, scrims, notices), so they stay in the 1366 × 768 frame; a taller page scrolls inside it,
+   in the body, so what's fixed doesn't scroll away with it (Dec 22: the transform was the body's, and a window opened above the screen).
+   Paint containment keeps an effect bigger than the frame off the bars, as the body's own clip did.
    docs/decisions/2026-12-13-tablet-across-bars.md. */
 :root.tablet-across {
   --app-h: calc(768px - var(--banner-h));
+  height: 768px;
+  contain: paint;
+  transform: translateY(calc((100dvh - 768px) / 2));
   background: #000;
   /* (Its own overflow, so the body's isn't handed to the window: the body is the frame that scrolls, never the bars.) */
   overflow: hidden;
 }
 /* (A page taller than the frame scrolls inside it: the tablet's home is the 1024 to 1279 px one, a little taller than the laptop's.) */
 :root.tablet-across body {
-  height: 768px;
   overflow-y: auto;
-  transform: translateY(calc((100dvh - 768px) / 2));
 }
 
 /* No double-tap zoom anywhere (Eric, Nov 6): the browser's own double-tap action is off; the pinch is stopped in main.tsx. */
@@ -1620,7 +1623,7 @@ p {
 /* A streak's fire is a badge on the rank square's bottom-right corner (it reaches into the gap beside it, never into the
    name's cell), and the rank moves left to make room: the name keeps all its width. */
 .t-pos.streak {
-  padding-right: 8px;
+  padding-right: 10px;
 }
 .t-pos .streak-fire {
   position: absolute;
@@ -1638,6 +1641,16 @@ p {
 .t-pos .streak-fire svg {
   width: 6px;
   height: 8px;
+}
+/* (10 in a row and up: a size smaller, so the badge is clear of a two-digit rank. Dec 21.) */
+.t-pos .streak-fire.two {
+  padding: 0;
+  font-size: 7px;
+  letter-spacing: -0.4px;
+}
+.t-pos .streak-fire.two svg {
+  width: 5px;
+  height: 7px;
 }
 .tower-row.p1 .t-pos {
   background: #d4a531;
@@ -2143,18 +2156,39 @@ p {
   height: 100%;
   min-width: 0;
 }
+/* (The other team's turn on a computer: two rows in the 56 px box, count and all. At 16 px "White is choosing. Your team moves next." took
+   three, Dec 22. The phone's one row is set below.) */
+.screen.game.crowd-50 .play-slot > .waiting-banner:where(:not(.slot-idle)) {
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 1.25;
+}
 /* (The 50 v 50's status box on your own pick, Nov 26: the waiting line's box, gray as the vote box's skeleton rows, a quiet "Waiting…".) */
 .waiting-banner.slot-idle {
   color: color-mix(in srgb, var(--muted) 70%, transparent);
   font-weight: 600;
   animation: none;
 }
-/* (A first 50 v 50's coach line in the same box, Dec 3: the text's own color, one line.) */
+/* (A first 50 v 50's coach line in the same box, Dec 3: the text's own color, one line on a phone. In a computer's narrow column one row
+   would need type under 12 px, so its 56 px box holds the line on two rows there: Dec 22, it was cut off after "Your te".) */
 .waiting-banner.slot-idle.slot-coach {
   color: var(--text);
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 1.25;
+}
+/* (Your own turn in a 50 v 50, Dec 21: "Your move.", and red once the next miss removes you.) */
+.waiting-banner.slot-idle.slot-yours {
+  color: var(--text);
+}
+/* (The connection dropped, any match: "Reconnecting…" in a line that's already there, in the 1 v 1's red.) */
+.waiting-banner.slot-idle.slot-yours.last,
+.link-down,
+.opening-name.link-down,
+.result-text.link-down,
+.fd-queue-line.link-down {
+  color: var(--bad);
 }
 .waiting-banner.slot-idle > i {
   flex: none;
@@ -3512,7 +3546,7 @@ button.history-label {
     gap: 1px;
   }
   /* The status line: one line (Nov 25), 13 px, as tall as the result line it gives way to. Its words fit 320 px
-     ("White is voting. Your team moves next." and the count), so nothing is cut. */
+     ("White is choosing. Your team moves next." and the count), so nothing is cut. */
   .screen.game.crowd-50 .play-slot {
     height: var(--status-h);
   }
@@ -3525,7 +3559,7 @@ button.history-label {
     line-height: 1;
     white-space: nowrap;
   }
-  /* (Narrower phones: tighter, 12 px under 390 px and 11 px under 360, so "White is voting. Your team moves next. 50/50" stays
+  /* (Narrower phones: tighter, 12 px under 390 px and 11 px under 360, so "White is choosing. Your team moves next. 50/50" stays
      one line inside the board's width down to 320 px; measured at 13 px it needs 344 px.) */
   @media (max-width: 389px) {
     .screen.game.crowd-50 .play-slot > .waiting-banner {
@@ -3688,6 +3722,11 @@ button.history-label {
   top: calc(env(safe-area-inset-top) + 10px);
   right: calc(var(--gutter) + env(safe-area-inset-right));
   z-index: 2;
+}
+/* (Its window opens inside this corner, so its own layer, 65, counted only in here and the page's figures, score and pieces were drawn over
+   it: the corner takes that layer while the window is open. Dec 22.) */
+.mm-corner:has(.mm-scrim) {
+  z-index: 65;
 }
 
 /* The evaluation bar sits left of the board; a matching gap on the right keeps the board centered. */
@@ -4252,7 +4291,8 @@ button.history-label {
   text-align: center;
   font-size: clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px);
   line-height: 1.2;
-  padding: 0 3px;
+  /* (1 px sides on a phone's board, so a six-letter name fits its square; 3 px from a tablet's up. Dec 21.) */
+  padding: 0 clamp(1px, calc(var(--board-size) * 0.006 - 1px), 3px);
 }
 /* "+N": everyone else who picked it, a badge on the piece's top-right corner. */
 .crowd-count {
@@ -4561,6 +4601,11 @@ button.history-label {
 .signin-title {
   margin: 0;
   font-size: 16px;
+}
+/* (The busy servers' line in the question's place: a size down, so it fits the question's lines at every width.) */
+.signin-title [role="status"] {
+  align-self: center;
+  font-size: 0.85em;
 }
 .signin-switch {
   display: flex;
@@ -6494,9 +6539,30 @@ body:has(.gk-command) > .dk-plus {
   border-bottom: 3px solid #1a1406;
   transform: rotate(45deg);
 }
+/* A silly champion's words in English under his noise, white on black as a film's subtitle (godKing.ts `kingWords`): inside the box, so its
+   placement keeps the two together off everything. */
+.speech-sub {
+  display: block;
+  margin: 7px -5px -3px;
+  padding: 5px 7px 6px;
+  /* (12 px as drawn, 11 where that doesn't fit (SpeechBox's `tight`): a sideways tablet's page is drawn smaller, tablet-across.ts.) */
+  font: italic 600 calc(12px * var(--across, 1)) / 1.25 system-ui, sans-serif;
+  color: #fff;
+  background: #1a1406;
+  text-align: center;
+  text-wrap: pretty;
+}
+.speech-sub.tight {
+  font-size: calc(11px * var(--across, 1));
+}
 /* A speech box at its full size from its first frame: the words not typed yet hold their place, unseen (speech.tsx). */
 .speech-rest {
   visibility: hidden;
+}
+/* (A noise over its subtitle stays on one row, or it goes: SpeechBox.) */
+.speech-clip:has(+ .speech-sub) {
+  display: block;
+  white-space: nowrap;
 }
 /* A box that would run off the screen takes a smaller size first (SpeechBox), then moves back into view. */
 .gk-bubble.fit1,
@@ -7065,7 +7131,7 @@ body:has(.gk-command) > .dk-plus {
 }
 .shop-head {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   align-items: center;
   gap: 10px;
 }
@@ -7267,10 +7333,6 @@ body:has(.gk-command) > .dk-plus {
   gap: 10px;
 }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .shop-cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-  }
   .shop-offer {
     grid-template-columns: 40% 1fr;
     padding: 34px 28px 18px 16px;
@@ -7281,8 +7343,20 @@ body:has(.gk-command) > .dk-plus {
 }
 /* (Six a row on a computer where the cards' room is 540 px or more (five until the Spring Crate's card, Dec 17), the key's card with the
    crates: on four, the key stood alone on a second row, half below a laptop's fold (the layout audit's item 12, Dec 2). Its art, words,
-   pill and ribbon are a step smaller to fit. Under 540 px (a 1280 px window) four, as before.) */
+   pill and ribbon are a step smaller to fit. Under 540 px (a 1280 px window) four, as before; under 470 three, and under 370 a phone's
+   two: beside the side menu and the chat, four cards were narrower than their prices, Dec 22.) */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  @container shop-cards (min-width: 370px) {
+    .shop-cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container shop-cards (min-width: 470px) {
+    .shop-cards {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+  }
   @container shop-cards (min-width: 540px) {
     .shop-cards {
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -8798,8 +8872,8 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 800;
   cursor: pointer;
 }
-/* (Four tabs on a phone: "Champions" fits its button at 360 px.) */
-@media (max-width: 480px) {
+/* (Four tabs on a phone: "Champions" fits its button at 360 px. A computer's smallest windows leave the shop a phone's width, Dec 22.) */
+@media (max-width: 480px), (min-width: 1024px) and (max-width: 1100px) {
   .area-tabs {
     grid-template-columns: 1fr 1fr 1.35fr 1fr;
   }
@@ -9181,7 +9255,12 @@ body:has(.gk-command) > .dk-plus {
   .screen.shop:has(.crates-tab) {
     isolation: isolate;
   }
-  .screen.shop > .area-backdrop.crates-backdrop::before,
+  /* (Its pop-ups are kept inside that layer, under the right column, so "Turn on chat" stayed bright beside a dimmed shop: the middle comes
+     to the front while one is open. Dec 22.) */
+  .fd-root.framed > .fd-center:has(> .screen.shop .locker-dialog-back) {
+    z-index: 60;
+  }
+  .screen.shop > .crates-backdrop::before,
   .screen.shop .crates-tab::before {
     left: var(--fd-menu, 0px);
     right: var(--fd-rail, 0px);
@@ -9244,7 +9323,8 @@ body:has(.gk-command) > .dk-plus {
 .crates-tab .ff-title {
   color: #cdbdff;
 }
-:root[data-theme="light"] .crates-bg-purple .ff-title {
+/* (Not on a crate's own page: its heading is on the dark card, Dec 22.) */
+:root[data-theme="light"] .crates-bg-purple:not(.crate-room) .ff-title {
   color: #4a2fb0;
 }
 .crates-bg-blue .ff-title {
@@ -9350,13 +9430,13 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 700;
 }
 /* The gambling ring in the coins pill at the top, at its right end, where a tap gets more coins (Eric, Dec 6). The pill is the head's
-   wide middle column on every tab, so the ring takes room the pill already has: nothing moves when it shows. */
+   wide column on every tab, so the ring takes room the pill already has: nothing moves when it shows. */
 .shop-head {
   position: relative;
 }
 .shop-head > .gamble-ring {
   top: 50%;
-  right: 12px;
+  right: 2px;
   transform: translateY(-50%);
 }
 /* Choosing a level's boss crate (Nov 9): every live boss's crate as a tile, its token on the corner. */
@@ -15453,7 +15533,8 @@ a.fd-row-link {
     aspect-ratio: 4 / 3;
   }
   /* (Dec 17 playtest: 360 × 640 still scrolled 43 px and 900 × 700 133 px.) Tighter gaps, a chat of one whole line at the least,
-     and the grid no wider than the height left for it: the rest of the page takes about 414 px. */
+     and the grid no wider than the height left for it: the rest of the page takes about 414 px, and 442 with the "Unranked" line's room
+     (kept from the start, Dec 21). */
   .fd-page.fd-queue {
     gap: 8px;
     padding-top: calc(env(safe-area-inset-top) + 12px);
@@ -15462,6 +15543,9 @@ a.fd-row-link {
   .fd-queue .fd-seats {
     width: min(100%, calc((var(--app-h) - 414px) * 4 / 3));
     margin-inline: auto;
+  }
+  .fd-queue:has(.fd-queue-rank) .fd-seats {
+    width: min(100%, calc((var(--app-h) - 442px) * 4 / 3));
   }
 
   .fd-seat.empty::before,
@@ -15472,6 +15556,13 @@ a.fd-row-link {
   .fd-seat .fd-pawn-seat {
     width: auto;
     aspect-ratio: 1;
+  }
+}
+/* (An upright tablet: the same, at 768 × 1024 the page was 11 px too tall with the "Unranked" line. Its seats are square.) */
+@media (min-width: 600px) and (max-width: 1023px) and (min-height: 800px) {
+  .fd-queue:has(.fd-queue-rank) .fd-seats {
+    width: min(100%, calc(var(--app-h) - 526px));
+    margin-inline: auto;
   }
 }
 /* (The room the rest of the page leaves, never its content's: the box doesn't grow when the quick lines open.) */
@@ -15819,6 +15910,13 @@ a.fd-row-link {
   height: 48px;
   flex: none;
 }
+.profile-icon.fd-icon-now {
+  font-size: 34px;
+}
+.profile-icon.fd-icon-now .user-icon.pixel {
+  width: 40px;
+  height: 40px;
+}
 /* A profile opened during a match: over the game, the same page. */
 .fd-overlay {
   position: fixed;
@@ -16120,7 +16218,7 @@ button.fd-seat {
     max-width: 600px;
     margin: 0 auto;
   }
-  /* The queue: the lobby, then the chat under it (your pawn is in your seat's card). */
+  /* The queue: the lobby (your pawn is in your seat's card). Its chat goes beside the seats: "1024 to 1279 px" below. */
   .fd-root.framed .fd-home.queueing .fd-home-main {
     display: flex;
     flex-direction: column;
@@ -16509,7 +16607,92 @@ button.fd-seat {
     color: var(--fd-text);
   }
 }
-/* The lobby's chat, under your card (it fills the rest of the column; under the lobby below 1280 px). */
+/* (A tablet on its side: the chat beside the lobby, as on a laptop; under it, only its title was on the screen. Dec 22.) */
+:root.tablet-across .fd-root.framed .fd-home.queueing .fd-home-main:has(.fd-wait-chat:not(:empty)) {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+}
+:root.tablet-across .fd-root.framed .fd-home.queueing .fd-wait-side {
+  order: 0;
+}
+/* (A computer window from 1024 to 1279 px: the chat beside the seats, in the seats' own row, up to 320 px tall or the seats' height. It was
+   under the lobby, past the window's bottom. The lobby takes the page's rows and columns, so its other rows keep the whole width. Dec 22.) */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  @supports (grid-template-rows: subgrid) {
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-home-main:has(.fd-wait-chat:not(:empty)) {
+      display: grid;
+      grid-template-columns: clamp(220px, 44%, 280px) minmax(0, 1fr) auto;
+      grid-template-rows: auto auto auto minmax(clamp(180px, calc(var(--app-h) - 330px), 320px), auto) auto;
+      align-content: start;
+      gap: 14px;
+    }
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-home-main:has(.fd-wait-chat:not(:empty)) > .fd-queue {
+      grid-area: 1 / 1 / -1 / -1;
+      grid-template: subgrid / subgrid;
+      grid-template-areas:
+        "head head head"
+        "info info info"
+        "bar bar bar"
+        ". seats seats"
+        "you you cancel";
+    }
+    /* (A party's: its buttons have a row of their own.) */
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-home-main:has(.fd-wait-chat:not(:empty)):has(> .fd-queue.party) {
+      grid-template-rows: auto auto auto minmax(clamp(180px, calc(var(--app-h) - 392px), 320px), auto) auto auto;
+    }
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-home-main:has(.fd-wait-chat:not(:empty)) > .fd-queue.party {
+      grid-template-areas:
+        "head head head"
+        "info info info"
+        "bar bar bar"
+        ". seats seats"
+        "you you you"
+        "cancel cancel cancel";
+    }
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-wait-side:has(.fd-wait-chat:not(:empty)) {
+      grid-area: 4 / 1;
+      position: relative;
+      z-index: 1;
+    }
+    /* (Out of the flow, so its lines scroll in the row's height and never stretch it.) */
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-wait-chat {
+      position: absolute;
+      inset: 0;
+      min-height: 0;
+    }
+  }
+}
+/* (Under 1200 px that chat is 220 to 280 px wide: smaller text and gaps, so its header's words and its field's show whole. The field's
+   "Turn on chat" words may take two lines. Dec 22.) */
+@media (min-width: 1024px) and (max-width: 1199.98px) {
+  :root:not(.tablet-across) .fd-wait-chat .qhead-title {
+    font-size: 12px;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qhead-sub {
+    margin-left: 6px;
+    text-wrap: balance;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qtype {
+    padding-inline: 6px;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qtype-row {
+    gap: 4px;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qtype-field::placeholder,
+  :root:not(.tablet-across) .fd-wait-chat .qtype-lock {
+    font-size: 11px;
+    line-height: 13px;
+    white-space: normal;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qtype-send {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qhead-btn {
+    width: 32px;
+  }
+}
+/* The lobby's chat, under your card (it fills the rest of the column; beside the seats below 1280 px). */
 .fd-wait-chat {
   flex: 1 1 0;
   min-height: 280px;
@@ -17187,14 +17370,12 @@ img.qicon {
   flex: none;
   font-size: 13px;
 }
-/* (Two lines where the header is narrow, as in a computer's queue column: the Dec 17 playtest found it cut at 280 px.) */
+/* (One line in a computer's 280 px queue column: shorter words, Dec 22.) */
 .qhead-sub {
   min-width: 0;
   margin-left: 8px;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  white-space: nowrap;
   color: var(--qc-muted);
   font-size: 11px;
   line-height: 12px;
@@ -20861,7 +21042,7 @@ img.qicon {
 /* The bar's Turf (TurfBar), in its free room: his holds as pills at the top right, the count under them; one row on a computer. */
 .hp-turfbar {
   position: absolute;
-  top: 2px;
+  top: 4px;
   right: 0;
   display: flex;
   flex-direction: column;
@@ -20881,8 +21062,7 @@ img.qicon {
   padding: 0 6px;
   border: 0;
   border-radius: 10px;
-  font: 800 10px/1 system-ui, -apple-system, sans-serif;
-  letter-spacing: 0.02em;
+  font: 800 11px/1 system-ui, -apple-system, sans-serif;
   white-space: nowrap;
   color: rgba(243, 236, 224, 0.45);
   background: rgba(255, 255, 255, 0.06);
@@ -20932,6 +21112,9 @@ img.qicon {
 .hp-count b {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  /* (Two digits' room always, so the words keep their places as the counts change. The half pixel: text is rounded up to 1/64 px, `ch` down.) */
+  min-width: calc(2ch + 0.5px);
+  text-align: right;
 }
 .hp-count-mark {
   display: block;
@@ -20956,10 +21139,21 @@ img.qicon {
   white-space: normal;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px #f79a3d;
 }
-/* (Under 360 px a pill keeps its icon and number.) */
-@media (max-width: 359px) {
-  .hp-hold-name {
+/* (Under 390 px the pills keep their words and numbers, no icons, so they end right of his health bar and under his name.) */
+@media (max-width: 389px) {
+  .hp-hold {
+    padding: 0 3px;
+  }
+  .hp-hold svg {
     display: none;
+  }
+}
+/* (On a 320 px phone their name is smaller, so it ends before "Strikes after this move"; its line as tall as at 15 px, so his level and
+   health bar stay where every boss has them.) */
+@media (max-width: 359px) {
+  .boss-bar:has(.hp-turfbar) .boss-name strong {
+    font-size: 12px;
+    line-height: 17.25px;
   }
 }
 @media (min-width: 900px) and (min-height: 600px) {
@@ -20977,6 +21171,40 @@ img.qicon {
   }
   .hp-hold-tip {
     width: 260px;
+  }
+  /* (Dec 22: where the one row doesn't fit right of his name, the count goes over the pills, both small enough for the bar's height; where
+     the pills still don't fit, no icons. By the room itself: a raid's board, a small window and the challenges' tab each leave less.) */
+  .boss-bar .boss-prop:has(> .hp-turfbar) {
+    container-type: inline-size;
+  }
+  @container (max-width: 420px) {
+    .hp-turfbar {
+      bottom: -1px;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+    .hp-count {
+      gap: 6px;
+      font-size: 11px;
+    }
+    .hp-count-mark {
+      width: 11px;
+      height: 11px;
+    }
+    .hp-hold {
+      height: 14px;
+      padding: 0 4px;
+    }
+  }
+  @container (max-width: 210px) {
+    .hp-hold {
+      padding: 0 3px;
+    }
+    .hp-hold svg,
+    .hp-count-mark {
+      display: none;
+    }
   }
 }
 .hp-reel-note {
@@ -22617,8 +22845,16 @@ button.sq-tiny {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* (The end page's gap between the rewards, and its centered words: the card isn't an `.es-screen`, so the gap was 0 and the coins lay on the
+   XP bar. Dec 21.) */
 .sq-out {
+  --es-gap: 12px;
+  text-align: center;
   box-shadow: inset 0 0 0 2px var(--danger);
+}
+.sq-out .fd-btn {
+  padding: 0 6px;
+  white-space: nowrap;
 }
 .sq-out .muted {
   margin: 0;
@@ -22934,6 +23170,12 @@ button.sq-tiny {
   }
   .screen.game.sq-game.sq-relay .board-area .board-wrap {
     width: min(100%, calc(var(--app-h) - 250px));
+  }
+}
+/* (No column frame here: the top line runs the page's width, so the gear is in its corner, as in a 1 v 1. Dec 22.) */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game.sq-game > .hud-row {
+    grid-column: 1 / -1;
   }
 }
 @media (min-width: 1100px) and (min-height: 600px) {
@@ -24521,7 +24763,8 @@ button.sq-tiny {
 /* (Level names (Dec 17): a long name took two lines where the other's took one (three on a laptop's narrow stage), so each name has two
    lines' room, its words at the foot, and its size at most a tenth of its column, so 16 letters take two lines: the two names' last lines
    and their rank pills stay level. Inside the room `.dv-st-id` already keeps, so nothing moves.) */
-.dv-stage .dv-st-name {
+/* ("Finding opponent…" too, Dec 22: it sat at the top of that room, a line above your name.) */
+.dv-stage :is(.dv-st-name, .dv-st-finding) {
   font-size: min(var(--dv-name), calc(var(--dv-pw) / 10));
   min-height: 2.4em;
   display: flex;
@@ -24674,6 +24917,15 @@ button.sq-tiny {
 .dv-puzzling .dv-st-pair,
 .fd-root.framed .dv-puzzling .dv-st-pair {
   --dv-pw: min(50cqi - 6px - var(--dv-over), var(--app-h) * 0.22, 300px);
+}
+/* (A short window left the puzzle about 155 px on a laptop: under 820 px tall the pawns shrink on their platforms, to two thirds at the
+   least, and the names keep two lines at the size they're drawn at, no more. What they give up is the board's. Dec 22.) */
+.dv-puzzling .dv-st-pair,
+.fd-root.framed .dv-puzzling .dv-st-pair {
+  --dv-sw: calc(clamp(var(--dv-pw) * 0.66, var(--dv-pw) - (820px - var(--app-h)), var(--dv-pw)) + 2 * var(--dv-over));
+}
+.dv-puzzling .dv-st-id {
+  min-height: calc(2.4 * min(var(--dv-name), var(--dv-pw) / 10) + 3 * var(--dv-pill) + 8px);
 }
 .dv-puzzling .dv-st-foot {
   flex: 1 1 0;
@@ -25006,9 +25258,9 @@ button.sq-tiny {
   container-type: inline-size;
 }
 /* A narrow strip (a 360 px phone's is 290 px, Dec 17): the rank pill gives up its points ("Gold III", the emblem and the Ranks pop-up say
-   the rest) and the clock its spare width, so a 10-letter name reads whole instead of "An…". */
+   the rest; placements "0/5", Dec 22) and the clock its spare width, so a 10-letter name reads whole instead of "An…". */
 @container (max-width: 330px) {
-  .dv-strip .dv-rank-pts {
+  .dv-strip :is(.dv-rank-pts, .dv-rank-word) {
     display: none;
   }
   .dv-strip .dv-clock {
@@ -29165,7 +29417,7 @@ body.mo-on .mm-scrim {
 /* ---- Boss Battle's party in the battle (components/BossDock.tsx, PartyMates; docs/decisions/2026-10-30-boss-party.md) ----
    Your teammates' pawns, small, no names, each on a disc of its seat's color (its arrows' color), a check once it has
    picked this turn or "…" while it thinks, and for whoever may kick a small Kick under one who hasn't (grey for the first
-   minute). Your own pawn stands on your color's disc. Placed over the dock's room, so nothing in it moves. */
+   minute). Your own pawn stands on your color's disc beside teammates, on nothing alone. Placed over the dock's room, so nothing in it moves. */
 .pt-disc {
   position: absolute;
   left: 50%;
@@ -30743,10 +30995,15 @@ body.mo-on .mm-scrim {
 .wt-lit[aria-disabled="true"] { opacity: 1; }
 /* The box: one row (title and "1 of 13" on the left, the explanation beside it, Skip at the far right). It's as wide as its content
    allows (520 px at most, the phone's width less 12 px a side) and no taller than the row. The "Tap anywhere" line sits outside
-   the box, centered over it, in plain PLAY gold with a soft fade (no glow). */
+   the box, centered over it, in plain PLAY gold with a soft fade (no glow); under the box when that's at the top, so it's never over the
+   logo and the icons (Dec 22). */
 .wt-dock { position: absolute; left: 0; right: 0; margin: 0 auto; width: min(520px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; cursor: default; transition: opacity 220ms ease; }
 .wt-dock-bottom { bottom: max(16px, env(safe-area-inset-bottom)); }
-.wt-dock-top { top: max(16px, env(safe-area-inset-top)); }
+.wt-dock-top { top: max(16px, env(safe-area-inset-top)); flex-direction: column-reverse; }
+/* (A small phone: closer, so the line is clear of your level under it.) */
+@media (max-width: 374px) {
+  .wt-dock-top { gap: 1px; }
+}
 .wt-dock.wt-moving { opacity: 0; transition-duration: 180ms; }
 .wt-bubble { padding: 12px 14px; border-radius: 14px; background: #fff; color: #1d2230; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); max-height: calc(100vh - 48px); overflow: hidden; }
 .wt-text { animation: wt-fade-in 200ms ease; }
@@ -31411,22 +31668,23 @@ body.mo-on .mm-scrim {
   width: 50px;
   height: 44px;
 }
+/* (In shares of its box, so a smaller tile only sets the box's size. Dec 22: a scale kept the box's full room, and the pawns hung out.) */
 .hb-pieces.qo-squad piece {
-  width: 30px;
-  height: 30px;
+  width: 60%;
+  height: 68.2%;
 }
 .hb-pieces.qo-squad piece:nth-child(1) {
-  left: -1px;
-  top: 14px;
+  left: -2%;
+  top: 31.8%;
   z-index: 3;
 }
 .hb-pieces.qo-squad piece:nth-child(2) {
-  left: 10px;
-  top: 2px;
+  left: 20%;
+  top: 4.5%;
 }
 .hb-pieces.qo-squad piece:nth-child(3) {
-  left: 21px;
-  top: 14px;
+  left: 42%;
+  top: 31.8%;
   z-index: 3;
 }
 .qo-check {
@@ -31711,7 +31969,8 @@ body.mo-on .mm-scrim {
     background-size: 19px 19px;
   }
   .hb-pieces.qo-squad {
-    transform: scale(0.85);
+    width: 42px;
+    height: 37px;
   }
   .qo-name {
     font-size: 15px;
@@ -31989,6 +32248,10 @@ body.mo-on .mm-scrim {
   .qo-card.qo-quests .hb-pieces.qo-board {
     width: 36px;
     height: 36px;
+  }
+  .qo-card.qo-quests .hb-pieces.qo-squad {
+    width: 40px;
+    height: 35px;
   }
   .qo-card.qo-quests .qo-pic .qo-boss {
     width: 38px;
@@ -35248,8 +35511,9 @@ body:has(.lp) {
    left; the wordmark, the sign-in and the links on the right, the wordmark level with the demo's top; the three promises in a row under
    both, just under the mode's caption. The demo keeps the place it has filling the rows above the promises' (centered there; Eric: "I want
    everything above that to stay where it was"); two lengths the page measures (Landing.tsx, `fitComputer`) start the right column at the
-   demo's top (`--lp-top`) and lift the promises to just under the caption (`--lp-lift`, a transform, so nothing above them moves). */
-@media (min-width: 1024px) {
+   demo's top (`--lp-top`) and lift the promises to just under the caption (`--lp-lift`, a transform, so nothing above them moves).
+   (From 900 px since Dec 22: a small window had the phone's column, its square slide taller than the window over the sign-in.) */
+@media (min-width: 900px) {
   .screen.landing.lp {
     /* (The window's height, or what the page needs where that's more (`--lp-h`): then the page scrolls and nothing is cut off. 100%,
        as 100vw would run under a scrollbar.) */
@@ -35259,7 +35523,7 @@ body:has(.lp) {
     padding: 22px 32px;
     display: grid;
     gap: 16px 40px;
-    grid-template-columns: minmax(0, 1fr) 460px;
+    grid-template-columns: minmax(0, 1fr) min(460px, 50% - 20px);
     grid-template-rows: var(--lp-top, 0px) auto auto auto minmax(0, 1fr) auto;
     grid-template-areas:
       "stage ."
@@ -35347,6 +35611,12 @@ body:has(.lp) {
       padding-top: 14px;
       padding-bottom: 14px;
     }
+  }
+}
+/* (Under 1024 px the wordmark fits its narrower column, its TM and a page scrollbar's width included, Dec 22.) */
+@media (min-width: 900px) and (max-width: 1023.98px) {
+  .lp-logo .fd-logo {
+    font-size: 66px;
   }
 }
 /*

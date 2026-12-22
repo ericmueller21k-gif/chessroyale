@@ -38,7 +38,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   the cards and the chat box are all inside the box. A computer is a window 1024 px wide or more **with a mouse** (`(hover: hover)
   and (pointer: fine)`, `COMPUTER` in `TownPage.tsx`, the same test the desktop board uses): phones, tablets (a tablet on its side
   included: touch) and a mouse window narrower than 1024 px have the whole screen and both icons at the right, as before.
-  `TownPage` wraps the town in `FrontFrame page="town"` there (`fd-on-town`, 1080 px at most, as home's), and the town adds
+  `WorldFrame` (`TownPage.tsx`; the Holiday Dungeon shares it, Dec 22) wraps the town in `FrontFrame page="town"` there (`fd-on-town`, 1080 px at most, as home's), and the town adds
   `in-frame` to its screen (`town.css`: in the page's flow, the window's height, not fixed). On a computer **the chat icon sits right
   after the "Town square" title and the gear alone at the right end** (`town-chat.css`: the tools' box `display: contents`, the gear
   `margin-left: auto`): the chat's place was hard to see at the far right. **The side menu's Play with friends, Daily Quests, Shop & crates and Profile open
@@ -351,7 +351,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   with a bigger font (about 12 lines), and in the frame 500 × 190 (8 lines: Eric, Oct 30, made it 120, a third as tall, "so easy to
   click on it when running around"; Nov 12, about half as tall again (4 more lines), "bump the desktop to about 4 or 5 more lines. Make it about 1.5 times the
   current height"; `docs/decisions/2026-10-30-town-chat-short.md`, `2026-11-12-town-chat-hints.md`; the phone's is unchanged: a taller one
-  would cover more of the map it walks on; `CHAT.computerQuery` is styles.css' computer). It keeps one place and size whatever it
+  would cover more of the map it walks on; `CHAT.computerQuery` is styles.css' computer). A mouse window from 900 to 1023 px has no frame and
+  the frame's height (Dec 22, 150 to 190 px with the window's: the 340 covered the Battle Tower's clerk). It keeps one place and size whatever it
   holds, **and in every mode**: the stream ends above a **30 px strip at its foot that is reserved for the typing line** whether it shows
   or not (v4), so the line appearing moves nothing. **Nothing is drawn behind or round the text** (Eric, Oct 28, from his phone:
   "clearly a container still showing behind the text"; "I don't want the shadow text period"): no backing, border, bar, box-shadow,
@@ -876,6 +877,9 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   another room (the stairs' Go up, a back door) tapped then waits the same way and goes through (`passNext`, Nov 13). A way through
   to the room you have just come into is that same way tapped twice, and you stay; a Go up tapped again while the server answers the
   walk-up's top floor is that same climb (Nov 14: kept, it went through to the top again as the top faded in).
+- **A page over a room** (Dec 22): `TownPage.tsx` holds the crate opening's cover (`crate-open/cover.ts`) while a page hides the room, so
+  the room draws no frames under it. It finishes what's under way first (`atRest`, ShopRoom.tsx: an intro, a walk, a run to a door). Daily
+  Quests and Play with friends are cards the room shows round (`see`), so it goes on under them.
   **The area banner (Nov 11, Eric's mockup):** as the black lifts on a room you walked into through its door (the town's, or Rolling
   Dough's door between rooms; never one you arrive in by a challenge), its name across a soft dark band a third down the room's view:
   the boss's name and 's in gold in the pixel font ("DON DOUGH'S"; Rolling Dough's back room "BACK ROOM"; a room with no boss nothing; never over a name that already starts with the boss's name, "GINGER IGLOO", "HOLLOW PEAK", "CHANDY'S SWAMP": Eric, Nov 16),

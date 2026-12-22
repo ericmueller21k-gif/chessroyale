@@ -166,6 +166,24 @@ test("Pairs (a test lobby): your partner's pick shows live, both squads' tokens 
   await fits(page);
   // XP (Nov 9): knocked out, the card's XP box; a test lobby records nothing, so it says so.
   if ((await next.seen()).out) await expect(page.locator(".sq-out .es-earned-xp .es-earned-why")).toHaveText("No XP: test game.");
+  // Knocked out (put so here if your squad went through), the card is made once: when the view behind it is made again for another match,
+  // it's the same card, its XP and coins not drawn again already counted (Dec 21, the play-through's finding 6).
+  await page.evaluate(() => {
+    const s = (window as any).squads;
+    s.placed ??= { squadId: s.mySquad.id, placement: 5, coins: 0, crates: 0, recorded: false };
+    s.emit();
+  });
+  await expect(page.locator(".sq-out")).toBeVisible();
+  const once = await page.evaluate(async () => {
+    const s = (window as any).squads;
+    const card = document.querySelector(".sq-out");
+    const view = document.querySelector(".sq-game, .sq-wait")!;
+    s.matches.clear();
+    s.emit();
+    for (let i = 0; i < 30 && document.contains(view); i++) await new Promise(requestAnimationFrame);
+    return { remade: !document.contains(view), same: !!card && document.querySelector(".sq-out") === card };
+  });
+  expect(once).toEqual({ remade: true, same: true });
 });
 
 for (const mode of ["classic", "mercenary"] as const)

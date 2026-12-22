@@ -124,14 +124,17 @@ interface SpotBox {
 /**
  * The cut-out for an element: its exact box and radius (no padding, so no page colour shows round it). A lit element is
  * scaled about its centre, so its centre stays put and its size comes from offsetWidth/offsetHeight (untransformed): the
- * cut-out is the same whether or not the lift is on yet.
+ * cut-out is the same whether or not the lift is on yet. Measured from the walkthrough's own corner and in its own px, as it's
+ * drawn: on a tablet its page is moved down (on its side) or zoomed (upright), so the screen's px put the light beside the button.
  */
-function boxOf(el: HTMLElement, lit: boolean): SpotBox {
+function boxOf(el: HTMLElement, lit: boolean, root: HTMLElement): SpotBox {
   const r = el.getBoundingClientRect();
-  const w = el.offsetWidth || r.width;
-  const h = el.offsetHeight || r.height;
-  const cx = r.left + r.width / 2;
-  const cy = r.top + r.height / 2;
+  const o = root.getBoundingClientRect();
+  const zoom = o.width / root.offsetWidth || 1;
+  const w = el.offsetWidth || r.width / zoom;
+  const h = el.offsetHeight || r.height / zoom;
+  const cx = (r.left + r.width / 2 - o.left) / zoom;
+  const cy = (r.top + r.height / 2 - o.top) / zoom;
   const own = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
   return {
     top: cy - h / 2,
@@ -173,6 +176,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
   const [dock, setDock] = useState<"top" | "bottom">("bottom");
   const [moving, setMoving] = useState(false);
   const targets = useRef<HTMLElement[]>([]);
+  const root = useRef<HTMLDivElement>(null);
   const slides = tutorialSlides();
   const slide = slides[step];
   const isLast = step === slides.length - 1;
@@ -205,7 +209,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
         el.classList.add("wt-lit");
       }
     }
-    setSpots(els.map((el) => boxOf(el, !reduce)));
+    setSpots(els.map((el) => boxOf(el, !reduce, root.current!)));
     if (reduce) return;
     setGliding(true);
     const t = setTimeout(() => setGliding(false), GLIDE_MS + 50);
@@ -215,7 +219,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
   // Follow the targets on resize and scroll (the cut-outs follow at once; only a slide change glides).
   useEffect(() => {
     if (!open) return;
-    const follow = () => setSpots(targets.current.map((el) => boxOf(el, el.classList.contains("wt-lit"))));
+    const follow = () => root.current && setSpots(targets.current.map((el) => boxOf(el, el.classList.contains("wt-lit"), root.current!)));
     addEventListener("resize", follow);
     addEventListener("scroll", follow, true);
     return () => {
@@ -236,7 +240,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
   // only when it has to move.
   const top = spots.length ? Math.min(...spots.map((s) => s.top)) : 0;
   const bottom = spots.length ? Math.max(...spots.map((s) => s.top + s.height)) : 0;
-  const wantDock: "top" | "bottom" = spots.length && (top + bottom) / 2 >= innerHeight / 2 ? "top" : "bottom";
+  const wantDock: "top" | "bottom" = spots.length && (top + bottom) / 2 >= (root.current?.offsetHeight ?? innerHeight) / 2 ? "top" : "bottom";
   useEffect(() => {
     if (wantDock === dock) {
       setMoving(false);
@@ -289,7 +293,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
   const spotClass = (s: SpotBox) => ["wt-spot", s.scale !== 1 ? "wt-spot-lit" : "", gliding ? "wt-glide" : ""].join(" ").trim();
 
   return (
-    <div class="wt-root" role="dialog" aria-modal="true" aria-label="Welcome walkthrough" onClick={isLast ? undefined : next}>
+    <div ref={root} class="wt-root" role="dialog" aria-modal="true" aria-label="Welcome walkthrough" onClick={isLast ? undefined : next}>
       {/* The dim, with a hole for each lit element (a mask: the holes never dim, whatever overlaps them). */}
       <svg class="wt-dim" aria-hidden="true">
         <defs>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CROWD_KNOCKOUTS, CROWD_START, CROWD_VOTES, DEFAULT_SETTINGS, FRONT_DOOR, OPENING_ALLOWANCE, PREGAME_VOTES, RAID_SETTINGS, modeSettings, mulberry32, type Settings, voteResultMs } from "@chessroyale/core";
+import { CROWD_KNOCKOUTS, CROWD_START, CROWD_VOTES, DEFAULT_SETTINGS, FRONT_DOOR, OPENING_ALLOWANCE, PREGAME_VOTES, RAID_SETTINGS, modeSettings, mulberry32, type Settings, VOTE_CLOSE_MS, voteResultMs } from "@chessroyale/core";
 import { kingStrikeMs, lastStandMs, START_FEN, applyMove, bossIntroTimeline, freestyleBoard, isChess960Fen, legalMoves, pieceAt, sanLineToUci, toSan, type BoardScore, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type LobbyIO } from "../src/lobby.ts";
 
@@ -529,6 +529,54 @@ describe("lobby: Crowd mode", () => {
     expect(round.increment).toBe({ bullet: 2, blitz: 3, rapid: 5 }[speed.id]);
     expect(new Set(round.standings.map((x) => x.bankMs))).toEqual(new Set([speed.patch.timeBankSeconds! * 1000]));
     expect(L.core.record.overrides).toMatchObject(speed.patch);
+  });
+
+  it("pre-game votes: one closes a second after the last vote it waits for, the bots' own included, never while someone here is still to vote (Dec 22)", () => {
+    // Everyone a person: the third vote in closes it.
+    const L = setup({ ...modeSettings("crowd", { augments: true }), boardIntroSeconds: 0, lobbySize: 3 });
+    for (const n of ["Ann", "Bo", "Cy"]) L.core.connect(undefined, n, "computer");
+    L.core.message("p1", { t: "start" });
+    const v = L.last("p1", "vote")!.vote;
+    expect(v.votes).toHaveLength(0);
+    L.advance(1000);
+    for (const id of ["p1", "p2"]) L.core.message(id, { t: "vote", key: v.key, option: 1 });
+    expect(L.core.nextAlarm, "Cy is still to vote: its whole time").toBe(v.until);
+    // (Cy's connection drops for a second: still waited for.)
+    const token = L.core.record.humans[2]!.token;
+    L.core.disconnect("p3");
+    expect(L.core.nextAlarm).toBe(v.until);
+    L.core.connect(token, "Cy", "computer");
+    L.advance(1000);
+    for (const id of ["p1", "p2", "p3"]) L.take(id);
+    L.core.message("p3", { t: "vote", key: v.key, option: 1 });
+    expect(L.core.nextAlarm).toBe(L.now + VOTE_CLOSE_MS);
+    expect(L.core.record.vote!.result, "the last pawn still walks").toBeNull();
+    // Everyone is told its new close, once, and someone reloading in that second gets it too.
+    for (const id of ["p1", "p2", "p3"]) {
+      const again = L.take(id).filter((m) => m.t === "vote");
+      expect(again.map((m) => m.vote), id).toMatchObject([{ key: v.key, startsAt: v.startsAt, until: L.now + VOTE_CLOSE_MS, result: null }]);
+      expect(again[0]!.vote.votes.map((x) => x.playerId).sort()).toEqual(["p1", "p2", "p3"]);
+    }
+    L.core.resendTo("p2");
+    expect(L.last("p2", "vote")!.vote.until).toBe(L.now + VOTE_CLOSE_MS);
+    L.advance(VOTE_CLOSE_MS);
+    expect(L.last("p2", "vote")!.vote).toMatchObject({ index: 0, result: 1, until: L.now });
+    expect(L.now).toBeLessThan(v.until);
+    // The one it waits for leaves: it closes on the others' votes.
+    L.advance(voteResultMs(DEFAULT_SETTINGS));
+    const w = L.last("p1", "vote")!.vote;
+    expect(w.index).toBe(1);
+    for (const id of ["p1", "p2"]) L.core.message(id, { t: "vote", key: w.key, option: 0 });
+    expect(L.core.nextAlarm).toBe(w.until);
+    L.core.message("p3", { t: "resign" });
+    expect(L.core.nextAlarm).toBe(L.now + VOTE_CLOSE_MS);
+    // With bots: not before the last of them has voted, and never later than its time.
+    const B = setup({ ...modeSettings("crowd", { augments: true }), boardIntroSeconds: 0 });
+    B.core.connect(undefined, "Ann", "computer");
+    B.core.message("p1", { t: "start" });
+    const b = B.last("p1", "vote")!.vote;
+    B.core.message("p1", { t: "vote", key: b.key, option: 1 });
+    expect(B.core.nextAlarm).toBe(Math.min(b.until, Math.max(...b.votes.map((x) => x.at)) + VOTE_CLOSE_MS));
   });
 
   it("pre-game votes: nobody votes, so the default wins (Strong since the rework, Normal, then Blitz 5+3) and everyone joins it", () => {

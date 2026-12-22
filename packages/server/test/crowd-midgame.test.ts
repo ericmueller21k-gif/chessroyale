@@ -184,8 +184,8 @@ function withExtraTime(same: boolean) {
     if (!r || (r.player("p1").colour === r.player("p2").colour) !== same) continue;
     L.playUntil(() => L.core.record.vote?.mid === "time" && L.core.record.vote.result === null);
     L.core.message("p1", { t: "vote", key: L.core.record.vote!.key, option: 2 });
+    // (The last vote closes it: Dec 21.)
     L.core.message("p2", { t: "vote", key: L.core.record.vote!.key, option: 2 });
-    L.advance(CROWD_MIDGAME.voteSeconds * 1000);
     expect(L.last("p1", "midVote")!.vote.patch).toEqual({ crowdExtraTime: true });
     if (!L.runner().player("p1").alive || !L.runner().player("p2").alive) continue;
     return L;
@@ -352,10 +352,56 @@ describe("the review of #1186: who votes during the game", () => {
     expect(v.id).toBe("restart");
     L.core.message("p2", { t: "vote", key: v.key, option: 2 });
     L.core.message("p1", { t: "vote", key: v.key, option: 1 });
-    expect(Object.keys(L.core.record.vote!.votes)).toEqual(["p1"]);
+    // (Ann's was the last vote it waited for, so it's counted now: everyone else in it joined the winner.)
+    expect(Object.entries(L.core.record.vote!.votes).filter(([, x]) => !x.joined).map(([id]) => id)).toEqual(["p1"]);
     expect(L.all("p1", "voteCast").map((m) => m.playerId)).toEqual(["p1"]);
     L.advance(CROWD_MIDGAME.voteSeconds * 1000);
     expect(L.last("p2", "midVote")!.vote.result).toBe(1);
+  });
+
+  it("it closes once everyone who can vote has: not while one of them is still to vote, a dropped connection included, and at once when that one leaves (Dec 21)", () => {
+    const L = atRestartBreak([]);
+    L.advance(L.core.record.timer!.at - L.now);
+    const v = L.last("p1", "midVote")!.vote;
+    L.core.message("p1", { t: "vote", key: v.key, option: 1 });
+    expect(L.core.record.vote!.result).toBeNull();
+    const M = atRestartBreak([]);
+    M.advance(M.core.record.timer!.at - M.now);
+    M.core.message("p1", { t: "vote", key: M.core.record.vote!.key, option: 1 });
+    // (Both here have voted, seconds before its time is up.)
+    L.core.message("p2", { t: "vote", key: v.key, option: 1 });
+    expect(L.last("p2", "midVote")!.vote).toMatchObject({ result: 1, until: L.now });
+    expect(L.now).toBeLessThan(v.until);
+    // (The one it waits for drops for a second: still waited for, and their vote counts once they're back.)
+    const token = M.core.record.humans[1]!.token;
+    M.core.disconnect("p2");
+    expect(M.core.record.vote!.result).toBeNull();
+    M.advance(1000);
+    M.core.connect(token, "Bo", "phone");
+    M.core.message("p2", { t: "vote", key: M.core.record.vote!.key, option: 0 });
+    expect(M.core.record.vote!.votes.p2).toMatchObject({ option: 0 });
+    expect(M.core.record.vote!.result).not.toBeNull();
+    // (Down already as the other votes: waited for the same.)
+    const D = atRestartBreak([]);
+    D.advance(D.core.record.timer!.at - D.now);
+    D.core.disconnect("p2");
+    D.core.message("p1", { t: "vote", key: D.core.record.vote!.key, option: 1 });
+    expect(D.core.record.vote!.result).toBeNull();
+    // (One who resigns isn't waited for.)
+    const N = atRestartBreak([]);
+    N.advance(N.core.record.timer!.at - N.now);
+    N.core.message("p1", { t: "vote", key: N.core.record.vote!.key, option: 1 });
+    N.core.message("p2", { t: "resign" });
+    expect(N.last("p1", "midVote")!.vote.result).toBe(1);
+  });
+
+  it("a turn of bots alone shows the seconds they take, never \"0 s\" (Dec 21)", () => {
+    const L = atRestartBreak(["p2"]);
+    const botsTurn = () => L.core.record.phase === "play" && !Object.keys(L.core.record.round!.deadlines).length;
+    L.playUntil(botsTurn);
+    const m = L.last("p1", "round")!;
+    expect(m.deadline - m.startsAt).toBe(5000);
+    expect(L.core.record.timer).toEqual({ kind: "lock", at: m.deadline });
   });
 
   it("Double time online: every clock doubled from the next move, in the message and on the board", () => {
@@ -371,6 +417,50 @@ describe("the review of #1186: who votes during the game", () => {
     expect(patch.moveClockSeconds).toBe(clock * CROWD_MIDGAME.doubleBy);
     L.playUntil(() => L.core.record.phase === "play");
     expect((L.last("p1", "round")!.moveClock)).toBe(clock * CROWD_MIDGAME.doubleBy);
+  });
+});
+
+describe("coming back to a 50 v 50 (Dec 21; docs/decisions/2026-12-21-coming-back.md)", () => {
+  it("your turn's round comes back with your pick and who has moved, the lock if it's locked, and your own judged moves, never anyone else's", () => {
+    let L!: ReturnType<typeof setup>;
+    for (let seed = 1; ; seed++) {
+      L = setup(S, seed);
+      L.core.connect(undefined, "Ann", "computer");
+      L.core.connect(undefined, "Bo", "phone");
+      L.core.message("p1", { t: "start" });
+      if (L.runner().player("p1").colour !== L.runner().player("p2").colour) break;
+    }
+    // (On opposite sides, so each has a turn of their own: one judged by the time Ann's comes again.)
+    L.playUntil(() => annTurn(L)() && L.all("p1", "reveal").length >= 2);
+    const token = L.core.record.humans[0]!.token;
+    const back = () => {
+      const seen = L.log("p1").length;
+      L.core.connect(token, "Ann", "computer");
+      L.core.resendTo("p1");
+      return L.log("p1").slice(seen);
+    };
+    const of = <T extends Msg["t"]>(msgs: Msg[], t: T) => msgs.filter((m) => m.t === t) as Extract<Msg, { t: T }>[];
+    // Not picked yet: nothing said to be yours, and the round isn't locked.
+    let got = back();
+    expect(of(got, "round").at(-1)!.back).toEqual({ moved: [] });
+    const r = L.last("p1", "round")!;
+    // Your own moves alone, as your reveals said them.
+    const mine = of(got, "myMoves").at(-1)!;
+    const reveals = L.all("p1", "reveal").filter((m, i, all) => m.picks.some((p) => p.playerId === "p1") && all.findIndex((x) => x.key === m.key) === i);
+    expect(mine.moves.length).toBeGreaterThan(0);
+    expect(mine.moves.map((m) => [m.fen, m.move, m.loss, m.roundScore])).toEqual(reveals.map((m) => [m.fenBefore, ...m.picks.filter((p) => p.playerId === "p1").flatMap((p) => [p.move, p.loss, p.roundScore])]));
+    expect(mine.moves.map((m) => [m.stage, m.round])).toEqual(reveals.map((m) => [m.stage, m.roundsPlayed - 1]));
+    expect(JSON.stringify(mine)).not.toContain("p2");
+    // Picked (Ann's the side's one person, so the turn locks): the round with the pick, then its lock.
+    const move = legalMoves(r.board!.fen)[3]!;
+    L.core.message("p1", { t: "pick", key: r.key, move });
+    expect(L.core.record.phase).toBe("scoring");
+    got = back();
+    expect(of(got, "round").at(-1)).toMatchObject({ key: r.key, back: { moved: ["p1"], pick: move } });
+    expect(got.map((m) => m.t).lastIndexOf("locked")).toBeGreaterThan(got.map((m) => m.t).lastIndexOf("round"));
+    // (Bo, watching, hears no pick of anyone's in it.)
+    L.core.resendTo("p2");
+    expect(L.last("p2", "round")!.back).toEqual({ moved: ["p1"] });
   });
 });
 

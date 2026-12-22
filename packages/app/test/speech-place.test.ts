@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { BUBBLE_DIP, BUBBLE_GAP, choosePlace, type Box } from "../src/speech-place.ts";
+import { BUBBLE_DIP, BUBBLE_GAP, choosePlace, liftOver, type Box } from "../src/speech-place.ts";
 
 /** The shared placement of a figure's words (Eric, Dec 2): above his head when the room is there, else beside it, never over it. */
 const screen: Box = { left: 4, top: 4, right: 1362, bottom: 764 };
 const head: Box = { left: 400, top: 400, right: 460, bottom: 440 };
 const overlaps = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 const box = (p: { left: number; top: number }, w: number, h: number): Box => ({ left: p.left, top: p.top, right: p.left + w, bottom: p.top + h });
+
+describe("liftOver (a tower floor of several, Dec 22)", () => {
+  const b = box({ left: 100, top: 400 }, 200, 60);
+  const boss = (left: number, top: number): Box => ({ left, top, right: left + 80, bottom: 700 });
+  it("stays where it is with nobody under it", () => {
+    expect(liftOver(b, [], 4)).toBe(0);
+    expect(liftOver(b, [boss(310, 300), boss(150, 470)], 4)).toBe(0);
+  });
+  it("clears the top of one it would cover, and of a taller one it then meets", () => {
+    expect(b.bottom - liftOver(b, [boss(150, 430)], 4)).toBe(430 - BUBBLE_DIP);
+    expect(b.bottom - liftOver(b, [boss(120, 350), boss(220, 430)], 4)).toBe(350 - BUBBLE_DIP);
+  });
+  it("goes no higher than there's room", () => {
+    expect(liftOver(b, [boss(150, 40)], 4)).toBe(396);
+  });
+});
 
 describe("choosePlace", () => {
   it("stands above his head when the room is there, its tail down at his head's middle", () => {
