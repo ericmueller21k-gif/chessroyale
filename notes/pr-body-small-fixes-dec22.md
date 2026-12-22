@@ -30,6 +30,7 @@ The time went on making the tables ten times, loading the town's drawing inside 
 - `arrival`: ten databases with one account each → one database with ten accounts. The same ten cases and expectations.
 - `recluse-room`: modules imported inside three checks → at the top of the file.
 - `stand-on-page`: one check over 87 drawings, 16 of them repeats → one check for each of the 71 drawings. The second check reads a drawing's marks before it draws it.
+- `crowd.spec` "Crowd 50 v 50: plays your team's turns…": its two loops of sizes drew every size at the phone's 3 real pixels to one, so 2000 × 1100 was a page of 6000 × 3300 → 1280 × 800 and 2000 × 1100 are drawn at 1, the phone's sizes still at 3. The same sizes and the same checks. (A click there never came back once in CI. The hang didn't happen here in 100 rounds at either ratio, so its cause isn't proved.)
 - New: `install.spec` "a screen whose styles alone won't load", `dungeon-save.spec` "a minion's fight left for home and resumed". Both fail on main at 552d586865 and pass here.
 
 No limit raised and no case dropped. CI's unit set passes locally before main was merged in (8,559 checks); the chess tests and the full e2e are left to CI.
