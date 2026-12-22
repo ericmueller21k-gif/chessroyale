@@ -120,12 +120,12 @@ test("the locker's Champions tab at every key size, with the God King alone and 
   // (Nothing on sale here: the way to the Shop's champions is greyed, and says so.)
   await expect(page.locator(".locker-champions").getByRole("button", { name: "Get champions" })).toBeEnabled({ enabled: SHOP.champions.roll.length > 0 });
   if (!SHOP.champions.roll.length) await expect(page.locator(".locker-champions")).toContainText(CHAMPION_LINES.soon);
-  // (The longest color name beside its "Not tradeable" fits its row, in the narrowest columns.)
+  // (The longest color name fits beside "Swap colors", in the narrowest columns.)
   for (const [width, height] of [[360, 640], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });
-    await expect(page.locator(".champ-colors-name")).toContainText("Stained Glass");
-    expect(await page.locator(".champ-colors-head").evaluate((e) => Math.max(...[...e.children].map((c) => c.getBoundingClientRect().height)) <= e.clientHeight && e.scrollWidth <= e.clientWidth), `${width}`).toBe(true);
+    await expect(page.locator(".champ-colors-name")).toHaveText("ColorsStained Glass");
+    expect(await page.locator(".champ-colors-head").evaluate((e) => e.firstElementChild!.getBoundingClientRect().right <= e.lastElementChild!.getBoundingClientRect().left - 8 && e.scrollWidth <= e.clientWidth), `${width}`).toBe(true);
   }
-  // ("Not tradeable" on each champion but the God King, and by the worn one's color: none trades for now.)
-  await expect(page.locator(".locker-champions .not-tradeable")).toHaveCount(3);
+  // ("Not tradeable" on each champion but the God King: none trades for now.)
+  await expect(page.locator(".locker-champions .not-tradeable")).toHaveCount(2);
 });

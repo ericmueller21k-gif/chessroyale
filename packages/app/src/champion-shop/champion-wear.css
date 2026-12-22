@@ -50,10 +50,7 @@
   max-width: none;
   image-rendering: pixelated;
 }
-/* (Two lines' place, so a long name with "Not tradeable" wraps in a narrow column without moving what's below.) */
 .champ-colors-head {
-  height: 40px;
-  line-height: 1.15;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -65,9 +62,9 @@
 }
 .champ-colors-name {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   gap: 0 8px;
+  white-space: nowrap;
 }
 /* (Seven dots a row: two rows, or three once there are more than fourteen, in the locker and in the preview's narrower window.) */
 .champ-colors-list {

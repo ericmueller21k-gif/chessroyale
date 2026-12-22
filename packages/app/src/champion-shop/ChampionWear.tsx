@@ -27,7 +27,6 @@ export const swapped = (c: ChampionColors): ChampionColors => (c === "primary" ?
  * other coloring. `champion` null (the God King): all greyed, he has only his own.
  */
 export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: { champion: ChampionId | null; owned: readonly ChampionCopy[]; chroma: ChromaId | null; colors: ChampionColors; onPick: (chroma: ChromaId | null, colors: ChampionColors) => void }) {
-  const neverTrades = (id: ChampionId, c: ChromaId | null) => c !== null && owned.some((o) => o.champion === id && o.chroma === c && !championTradeable(o));
   const tap = (c: ChromaId | null, to: ChampionColors) => (play("menuSelect"), onPick(c, to));
   return (
     <div class="champ-colors">
@@ -35,7 +34,6 @@ export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: 
         <span class="champ-colors-name">
           <strong>Colors</strong>
           <span>{!champion ? "" : chroma ? CHROMAS.find((c) => c.id === chroma)?.name : "Original"}</span>
-          {!!champion && neverTrades(champion, chroma) && <NotTradeable />}
         </span>
         <button type="button" class="ff-button small" disabled={!champion} onClick={() => tap(chroma, swapped(colors))}>
           Swap colors
@@ -107,13 +105,12 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
   return (
     <div class="locker-champions">
       <p class="muted small">
-        Pick your champion for boss battles. Only you see it.{" "}
+        Pick your champion for boss battles. Only you see it. {championsOnSale() ? "" : `${CHAMPION_LINES.soon} `}
         {onShop && (
           <button type="button" class="link-button" disabled={!championsOnSale()} onClick={onShop}>
             Get champions
           </button>
-        )}{" "}
-        {!championsOnSale() && CHAMPION_LINES.soon}
+        )}
       </p>
       <ChampionColorsPick champion={on?.champion ?? null} owned={owned} chroma={on?.chroma ?? null} colors={on?.colors ?? "primary"} onPick={(chroma, colors) => on && pick({ champion: on.champion, chroma, colors })} />
       <div class="champ-list" role="radiogroup" aria-label="Champions">
