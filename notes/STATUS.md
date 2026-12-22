@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 06:35Z
+  (Entries with '## 2026-12-22 06:45Z
+- #1649 = claude/dungeon-in-the-frame b7a73b1f (targeted; sheet looked at, good). Layout watch does it FIRST, then #1605, layout-pages, Baboon + Bunny. Its helper looks at the back gesture and the way in, holds the push.
+- #1648 crowd-one-copy now 208e965b (main merged by me, an import line). #1647 layout-windows now e20e5264 (tablet-across.test.ts read the moved rule; main merged).
+- Bunny: six lines reworded (sent to the Baboon's helper). Upright tablet shows the silly champions' words only: the design's fallback, fine.
+
+## 2026-12-22 06:35Z
 - **#1642 (Snowman at 0:00) merged 7ac9346e, #1646 merged 8cad1d35 = main.** Tell Eric when 8cad1d35 is live. Next push that needs main: use 8cad1d35 or newer.
 - Baboon ready at 032d51ff (holds Bunny 3862ea7a + Goose 0c6928e1; the Bunny talks in words); PR only after #1635 is on main: send main's sha, one push. Layout watch 2's order: #1605 screens, layout-pages da4f7327 (44-47), Baboon + Bunny. I read the Bunny's lines when they come.
 - Opening: champions stand ~10 art px right of the pedestal's middle: Goose's helper fixes it in #1635 (or as a held second commit).
