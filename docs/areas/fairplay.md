@@ -53,8 +53,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     matches (`crowdPoolAct`: a fixed set, read when every one of them is deep-checked; the delta review's D2). First the lock over them
     as it would have read after each of them (`playerLevel` over the first m at the m-th's time, for each m), so one of the first ones at
     the ban level still locks when the deep re-check finds it after newer ones (the delta 2 review's m1). Reviews and the
-    closer watch go before a look's matches in the deep re-check, but a third of each day is kept for the looks waiting (`deep.lookShare`), one
-    player's at a time, the first pooled first (Dec 22: `LOOK_JOIN`): with many waiting, the last one waits for the others. A match played
+    closer watch go before a look's matches in the deep re-check, but a third of each day is kept for the looks waiting (`deep.lookShare`),
+    their oldest match first, whoever's (Dec 22: `LOOK_JOIN`): players pooled together finish close together. A match played
     after the look's last and before the release counts once it's deep-checked (`weighed`). Every crowd match
     of a pooled player is queued for the deep re-check, quiet ones too, so the look and the lock read them all (`recordFairPlay`; the
     delta 2 review's P1). The sim with the lock after every match

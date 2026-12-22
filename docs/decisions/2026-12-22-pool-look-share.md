@@ -7,6 +7,6 @@ The director's call, after `2026-12-22-pool-look-order.md`.
 - The cost: while a look waits, reviews get two thirds of the day, so a long one takes longer to read.
 - A match whose position gets no answer three times, while the server answers others, waits behind every other match. It never counts as
   read, so a look with such a match stays with a person, and gives up its place to the others'.
-- Looks are finished one player at a time, the first pooled first. Three players pooled together, four matches a day each: freed on days 6,
-  15 and 27 (oldest match first: 13, 14 and 15). A freed player's closer watch takes the rest of the day, so the later looks have the share.
+- Looks are read the oldest match first, whoever's. Five players pooled together are freed on days 21, 21, 22, 23 and 23; one player's look
+  at a time, on 6, 15, 27, 39 and 51, as each freed player's closer watch then takes the rest of the day.
 - A match played between a look's last and the release counts only once it's deep-checked, never on the devices' numbers alone.

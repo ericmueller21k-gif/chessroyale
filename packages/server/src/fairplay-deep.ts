@@ -149,7 +149,7 @@ async function lookKept(sql: Sql, now: number): Promise<number> {
  * One scheduled run: matches waiting for the deep re-check (queueDeep: every match still kept of a player with a
  * flagged match or an open case), cases in review, players on the closer watch after a Release (fairplay.ts RELEASE_WATCH) and accounts
  * linked to a pooled one (LINKED_SQL) first and at any hour, the rest only off-peak (`all` ignores the hours: an admin asking): next the
- * matches a pooled player's one look reads (LOOK_JOIN), one player's look at a time (the first pooled) and the oldest first, then the rest of watch's and the pool's, the newest first. While
+ * matches a pooled player's one look reads (LOOK_JOIN), the oldest first whoever's, then the rest of watch's and the pool's, the newest first. While
  * a look waits, its share of the day is kept for it (lookKept), and off-peak its matches go before all others until that's spent, so it
  * never waits for good. A match whose position gets no answer is passed over for the run; after `deep.failTries` times it waits behind every other. Each counted
  * move is searched once; a match is done when all of them are (or can't be). Outside a review, a ban or the engine pool (off-peak,
@@ -169,7 +169,7 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   const rows = await sql.all<QueueRow & { status: string | null; watched: number; look: number }>(
     `SELECT m.id, m.user_id, m.played_at, m.moves, c.status, ${watched} AS watched, look.user_id IS NOT NULL AS look ${QUEUE_SQL} ${opts.userId ? "AND m.user_id = ?2" : ""}
      ORDER BY ${FAILED_SQL("m")}, ${quiet && kept ? "look.user_id IS NULL, " : ""}CASE WHEN c.status = 'review' OR watched THEN 0 WHEN look.user_id IS NOT NULL THEN 1 WHEN c.status IN ('watch', 'pool') THEN 2 ELSE 3 END,
-       look.since, look.user_id, CASE WHEN look.user_id IS NOT NULL THEN m.played_at END, m.played_at DESC LIMIT 50`,
+       CASE WHEN look.user_id IS NOT NULL THEN m.played_at END, m.played_at DESC LIMIT 50`,
     now - FAIRPLAY.release.watchDays * 86_400_000,
     ...(opts.userId ? [opts.userId] : []),
   );
