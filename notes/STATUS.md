@@ -145,6 +145,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1675 fb677fa51fc543cc77bf6ff59a064332dfc080b1** (full run), **#1682 b82daf88403f69e24cbbac28399cdaa6b97df333**: both hold 24df994f4. #1681 and #1679: new shas to come.
 - **The Champions tab really was slow** (6.2 s on a slowed phone): fixed by me, ready, not pushed: worktree scratchpad/champfast at 50707731f, saved as `notes/champions-tab-fast.patch` (applies on 24df994f4), body `notes/pr-body-champions-tab-fast.md`. Push it to claude/gallant-hamilton-laoi45 once #1680 is merged, open the PR. Merging it conflicts with champions-on-sale and champion-price-shown (docs/areas/shop.md, e2e/champion-tab.spec.ts): small, fix there.
 
+## 2026-12-22 22:01Z by the clock (#1680 merged; one more flake, a real bug)
+- **#1680 merged: main 4fa4c119ebdd4919e51bbf0102683832a8882b10.** Main 65778ad36's run: 1,742 passed, 0 failed, 1 flaky (landing.spec.ts:604, a real bug: the front page's clip doesn't play when a busy device reports two view changes at once). Fixed in **my new PR (claude/gallant-hamilton-laoi45 at 7964c21acf65cea653914ec3819f8e8d5ad5227c)** with the faster Champions tab. **It merges first; then #1675, then #1682.**
+- **#1682: layout watch says MERGE** (68, 69 fixed). Waits for its run and #1675.
+- champfast worktree and its patch: done, removable.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
