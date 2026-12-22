@@ -9,6 +9,8 @@ Lane: targeted. No server change, no new screen, one new line ("You get your mov
 - **A black screen is gone.** When a minion's fight started while a game was kept, the question opened under the fight's black transition,
   with nothing to tap. It now comes first, over the maze, and Cancel gives your move back. If the kept game is this very fight, home's card
   (Resume or Forfeit) shows instead, and the fight waits for it.
+- **A confirm's last line is never one word alone** ("loss." here, "menu." under "Leave the dungeon?"): `text-wrap: pretty`, one rule. Every
+  confirm text measured at 360 and 1366: no extra line, no card of another size (`notes/sheets/confirm-last-line.png`, old over new).
 
 ### How
 
@@ -31,6 +33,6 @@ bands. Every confirm's layer does that in the emulated tablet, without this chan
 
 - `dungeon-save.spec` "a minion's fight left for home and resumed": its setup moved into a helper, the queen lit in the run. The same expectations.
 - New in `dungeon-save.spec`: a fight forfeited from home's card (10 moves and 9; failed before the fix); one forfeited or canceled over
-  the maze, with no black over the question; one resumed from the card over the maze.
+  the maze, with no black over the question and its last line more than one word; one resumed from the card over the maze.
 - New in `solo-resume.test`: the life and the kept game go together; no life for a fight under the mark, not waiting, or on another account's
   run; the maze's code not loading.
