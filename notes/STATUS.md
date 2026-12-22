@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:55Z Dec 22 (real clock: 00:46Z)
+- **Baboon done:** claude/champion-baboon cf33bcae, clips and chromas sent to Eric. Last push after champion-fx and storm-wizard-2 (sheets again, PR body brought up to date).
+- Layout watch also measures: hearts over "Floor 1" at 360 and 390 (tower party), the chat box cut by the page's edge at 900 x 700 (tower party, online raid).
+- Every new champion but the God Queen is drawn and waiting for #1606 -> base -> champion-fx.
+
 ## 03:50Z Dec 22 (real clock: 00:40Z)
 - **#1612** ebda7f33: final sha, diff read by me, merge on green. **#1617** a33fda7f: six fixes in, second look asked of session_01JuCWRrcgkzVLYtsucUasPf; needs "merge" + green. claude/champion-shop
   conflicts with it in 3 files (tell the shop helper once it's in).
