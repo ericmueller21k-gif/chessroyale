@@ -334,11 +334,11 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
  * the home screen, in the same frame: see HomeScreen.) `layer`: a page over the center (Chess Town's on a computer, Nov 22:
  * PageLayer.tsx), its side menu item lit in place of the page's.
  */
-export function FrontFrame({ children, page, nav, layer, slot }: { children: ComponentChildren; page?: FrontPage; nav?: FrontNav; layer?: { page?: FrontPage; node: ComponentChildren } | null; /** The right column's heading, where it isn't the page's own (the dungeon's, in the town's frame). */ slot?: string }) {
+export function FrontFrame({ children, page, nav, layer, slot, bare = false }: { children: ComponentChildren; page?: FrontPage; nav?: FrontNav; layer?: { page?: FrontPage; node: ComponentChildren } | null; /** The right column's heading, where it isn't the page's own (the dungeon's, in the town's frame). */ slot?: string; /** Its boxes let their contents through (a phone's town, the whole screen): the same tree as the frame's, so what's in it lives on as the window crosses the frame's width. */ bare?: boolean }) {
   return (
-    <div class={`fd-root${nav ? " framed" : ""}${page ? ` fd-on-${page}` : ""}`}>
+    <div class={bare ? "fd-bare" : `fd-root${nav ? " framed" : ""}${page ? ` fd-on-${page}` : ""}`}>
       {nav && <SideMenu page={layer ? layer.page : page} nav={nav} />}
-      <main class="fd-center">
+      <main class={bare ? "fd-bare" : "fd-center"}>
         {children}
         {layer?.node}
       </main>
@@ -346,7 +346,7 @@ export function FrontFrame({ children, page, nav, layer, slot }: { children: Com
       {nav && <RightPanel onFriends={nav.friendsList} onSignIn={nav.signIn} slot={slot ?? (page === "town" ? "TOWN" : page === "autochess" ? "AUTO CHESS" : undefined)} />}
       {/* A new invite or friend request: front-door pages only (never over a match, nor in the queue; nor on the friends page, whose
           list shows them). */}
-      {nav && page !== "queue" && page !== "friends" && <FriendToast />}
+      {(nav || bare) && page !== "queue" && page !== "friends" && <FriendToast />}
       {/* Back from the town for being away (town/afk.ts): "You've been dropped from the town" on home. */}
       {page === "home" && <AwayNote />}
     </div>
