@@ -20,7 +20,7 @@ A boss battle's three columns now start where they leave the board as big as two
 - An online raid with chat turned off keeps the same columns, so in a short window its board can still step down at the switch. It is never smaller than today.
 - Don Dough's timers go in the boss's bar where a two-column raid or tower party drew them nowhere (900 x 700 too). Found by reading the code; no such fight was played.
 
-**Needs Eric's OK:** no guard named in `docs/rules/eric.md` changed. His column rule's guard runs at 1536 x 730 and 1920 x 960, which are unchanged.
+**Needs Eric's OK:** no test that guards a rule in `docs/rules/eric.md` changed what it expects. Two files that hold guards were edited: `battle-tower.spec.ts` (one check added) and `desktop-board.spec.ts` (below). The smaller raid boss may touch his rule that figures keep their size against each other.
 
 **Changed checks, old to new**
 - `desktop-board.spec.ts`, a raid at 1280 x 800: board 504 to 536; moves 28 px off the board to 11 to 16.5; the moves' foot 12 px over the God King's frame is no longer checked there. New: whether the scoreboard column shows.
