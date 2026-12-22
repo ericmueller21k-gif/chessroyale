@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { BANNED_LINE, pausedLine } from "@chessroyale/core";
-import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
+import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin, boardNeverShrinks } from "./helpers.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
 import { planWaiting, planWords } from "../packages/app/src/tower-plan.ts";
 import { TOWER_PARTY_LINES } from "../packages/server/src/squads-party.ts";
@@ -261,6 +261,7 @@ test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue u
   // (Each silly champion's subtitles fit on a party's floor, at every size: e2e/silly-fit.spec.ts, the other battles.)
   await expect.poll(() => phase(eric.page), { timeout: 120_000 }).toBe("play");
   await sillyFits(eric.page, SILLY[0]!, "a tower party");
+  if (test.info().project.name === "desktop") await boardNeverShrinks(eric.page, "a tower party's floor");
   await winFloor([eric.page], eric.page, 1);
   // (The room wrote his copy alone: floor 2; a bot holds none.)
   await expect.poll(async () => (await climbs(eric.page, eric.id)).map((c) => `${c.kind}:${c.floor}:${c.fight === null}`), { timeout: 30_000 }).toEqual(["party:2:true"]);

@@ -1202,6 +1202,41 @@ export async function townTapPoint(page: Page, kind: TownThing, id: TownId, wait
 export const townLetGo = (page: Page) =>
   page.evaluate(() => (window as unknown as { __townHold?: (on: boolean) => void }).__townHold?.(false)).catch(() => undefined);
 
+/**
+ * A boss battle's board never steps down as a computer's window widens, 1024 to 1400 px, light and dark, and once its three columns are on
+ * they stay on (packages/app/src/wide-columns.ts; Dec 22: a raid's board went from 536 to 320 px as the window reached 1100 px).
+ */
+export async function boardNeverShrinks(page: Page, at: string) {
+  const was = page.viewportSize()!;
+  const widths = [1099, ...Array.from({ length: 19 }, (_, i) => 1024 + 20 * i), 1100, 1400].sort((a, b) => a - b);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const height of [680, 800]) {
+      let last = { board: 0, wide: false };
+      for (const width of widths) {
+        await page.setViewportSize({ width, height });
+        // (Its size once three frames in a row agree.)
+        const now = await page.evaluate(async () => {
+          const side = () => document.querySelector(".rc-big .hb-board, .board-area .board-row > .board-wrap .hb-container")?.getBoundingClientRect().width ?? 0;
+          for (let same = 0, was = -1, i = 0; same < 3 && i < 60; i++) {
+            await new Promise((r) => requestAnimationFrame(r));
+            same = side() === was ? same + 1 : 0;
+            was = side();
+          }
+          return { board: side(), wide: !!document.querySelector(".gm-frame[data-wide]") };
+        });
+        const where = `${at}, ${colorScheme}, ${width} x ${height}`;
+        expect(now.board, `${where}: the board, ${last.board} px a step narrower`).toBeGreaterThanOrEqual(Math.max(1, last.board));
+        expect(now.wide || !last.wide, `${where}: the three columns stay on`).toBe(true);
+        last = now;
+      }
+      expect(last.wide, `${at}, ${colorScheme}, 1400 x ${height}: three columns`).toBe(true);
+    }
+  }
+  await page.emulateMedia({ colorScheme: null });
+  await page.setViewportSize(was);
+}
+
 /** The other players' pages (`anotherPlayer`): their towns stay held once open. */
 const idlePlayers = new WeakSet<Page>();
 

@@ -304,7 +304,7 @@ describe("the pump's size and place on a computer", () => {
     expect(css).toContain(`--bd-h: calc((var(--app-h) - 250px) / ${(1 + PUMP_BAR_SHARE).toFixed(4)});`);
     // (A computer's: the screen's room less the bar's 38 px inside its padding, the same share.)
     const desk = readFileSync(new URL("../src/board-size.css", import.meta.url), "utf8");
-    expect(desk).toContain(`--bd-h: calc((var(--app-h) - var(--bd-room) + 38px) / ${(1 + PUMP_BAR_SHARE).toFixed(4)});`);
+    expect(desk).toContain(`--bd-h: min(calc((var(--app-h) - var(--bd-room) + 38px) / ${(1 + PUMP_BAR_SHARE).toFixed(4)}), var(--bd-most, 100vh));`);
   });
   it("stands in front of his figure, over his left edge by 10 px (Eric, Nov 7), on his baseline, clear of everything, or nowhere (then the taller bar)", () => {
     // At 1280 x 800 (Boss alone: the leaderboard one row): his 2x sprite from x 250, his feet on the board's bottom at 577.

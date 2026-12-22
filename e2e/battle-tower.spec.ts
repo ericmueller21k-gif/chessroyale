@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { BATTLE_TOWER, TICKET_STACK, TIER_WORDS, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
-import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, matchScreens } from "./helpers.ts";
+import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, matchScreens, boardNeverShrinks } from "./helpers.ts";
 import { SEAL_BUY, SEAL_BUY_ITEM, SEAL_CLOSED, SEAL_HINT, SEAL_SELL, SEAL_SELL_ITEM, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
 import { CLERK_COME_AGAIN } from "../packages/app/src/characters/tower-clerk-climb.ts";
@@ -451,6 +451,8 @@ test("a small computer window (900 × 700, Dec 22): the town's chat box ends abo
   await page.setViewportSize({ width: 1366, height: 768 });
   await expect(page.locator(".town-screen.in-frame")).toBeVisible();
   await expect(room(page), "you ride up").toHaveAttribute("data-part", "top", { timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 60_000 }).toBe("play");
+  await boardNeverShrinks(page, "a tower floor");
 });
 
 test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn should always be sharp\"), at the screen's own pixels, never smoothed up: in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window); opened straight in, nobody's ride frames made behind the room", async ({ page }, info) => {

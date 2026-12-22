@@ -1,6 +1,6 @@
 import { devices, expect, type Browser, type Page } from "@playwright/test";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
-import { BOARD_SEL, REAL_SCREENS, boardTarget, bossAloneFromHome, engineTop, named, openBossRaid, realLayout, realScreenContext, soloFromHome, submitMove, test, type RealScreen } from "./helpers.ts";
+import { BOARD_SEL, REAL_SCREENS, asAdmin, boardNeverShrinks, boardTarget, bossAloneFromHome, engineTop, named, openBossRaid, realLayout, realScreenContext, soloFromHome, submitMove, test, type RealScreen } from "./helpers.ts";
 
 /**
  * A computer's board as big as the window's height lets it, as chess.com's (Eric, Oct 29;
@@ -36,11 +36,12 @@ type Screen = keyof typeof ROOM;
  * 1920 × 1080 (was 904); the narrower windows' boards are width-bound and keep their sizes (the gaps either side equal now, the room at the
  * window's edges what it was). Nov 26, Squads on that frame: 984 and 584 at 1920 × 1080 and 1366 × 768 (were 848 and 536). Dec 18,
  * Squads' standings' column only where the frame's board is the height's with it (SQ_SIDE: the width at least the height plus 684 px), the
- * frame without it narrower: 704, 672 and 808 at 1280 × 800, 1366 × 768 and 1440 × 900 (were 504, 584 and 664).
+ * frame without it narrower: 704, 672 and 808 at 1280 × 800, 1366 × 768 and 1440 × 900 (were 504, 584 and 664). Dec 22, a raid at 1280 × 800: 536 (was 504), two columns until three leave
+ * the board as big (packages/app/src/wide-columns.ts).
  */
 const NOW: Record<Screen, Record<Size, number>> = {
   alone: { "1920x1080": 952, "1440x900": 760, "1366x768": 640, "1280x800": 600 },
-  raid: { "1920x1080": 952, "1440x900": 664, "1366x768": 584, "1280x800": 504 },
+  raid: { "1920x1080": 952, "1440x900": 664, "1366x768": 584, "1280x800": 536 },
   crowd: { "1920x1080": 984, "1440x900": 664, "1366x768": 584, "1280x800": 504 },
   vote: { "1920x1080": 984, "1440x900": 664, "1366x768": 584, "1280x800": 504 },
   duel: { "1920x1080": 968, "1440x900": 792, "1366x768": 656, "1280x800": 688 },
@@ -218,10 +219,18 @@ async function check(page: Page, screen: Screen, size: Size) {
     }
     // (Nov 26, the shared frame, docs/decisions/2026-11-26-boss-frame.md: the frame's one gap, 28 px, off the board, and down to 12 px over
     // the God King's frame, his tallest pose's room. Was: 12 to 16.5 px off it, half the board less 73 px tall.)
-    expect(Math.abs(m.x - g.board.r - 28), `${at}: the moves the frame's gap (28) off the board`).toBeLessThanOrEqual(1);
+    // (Dec 22: a raid at 1280 × 800 has two columns, wide-columns.ts: the small window's layout, its moves 11 to 16.5 px off the board.)
+    const two = screen === "raid" && size === "1280x800";
+    expect(!!g.around.scoreboard, `${at}: the scoreboard's column`).toBe(screen === "raid" && !two);
     const k = g.around.king![0]!;
-    const frame = g.kingFrame!;
-    expect(Math.abs(frame.y - 12 - m.b), `${at}: the moves down to 12 px over the God King's frame (${m.b} v ${frame.y})`).toBeLessThanOrEqual(1);
+    if (two) {
+      expect(m.x - g.board.r, `${at}: the moves a small gap off the board`).toBeGreaterThanOrEqual(11);
+      expect(m.x - g.board.r, `${at}: the moves a small gap off the board`).toBeLessThanOrEqual(16.5);
+    } else {
+      expect(Math.abs(m.x - g.board.r - 28), `${at}: the moves the frame's gap (28) off the board`).toBeLessThanOrEqual(1);
+      const frame = g.kingFrame!;
+      expect(Math.abs(frame.y - 12 - m.b), `${at}: the moves down to 12 px over the God King's frame (${m.b} v ${frame.y})`).toBeLessThanOrEqual(1);
+    }
     expect(m.b, `${at}: the moves above the God King`).toBeLessThanOrEqual(k.y);
   }
   const k = g.around.king?.[0];
@@ -339,6 +348,39 @@ for (const screen of Object.keys(ROOM) as Screen[]) {
     expect(Math.abs(seen[0]![0] - NOW[screen]["1280x800"]), `${screen}: that size`).toBeLessThanOrEqual(1);
     await ctx.close();
   });
+}
+
+/** (A tower floor and a tower party's: battle-tower.spec.ts and tower-party.spec.ts, the same walk.) */
+for (const [name, enter] of Object.entries({
+  "Boss alone": (page: Page) => into(page, "alone"),
+  "a raid with bots": (page: Page) => into(page, "raid"),
+  "an online raid": async (page: Page) => {
+    await named(page, "Wide Window");
+    await page.goto("/?debug&clock=600&boss=gardener");
+    await openBossRaid(page);
+    await page.getByRole("main").getByRole("button", { name: /^Join a Boss Battle/ }).click();
+    await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
+  },
+  "the Hidden Boss's phase 1": (page: Page) => intoHidden(page, "&form=adult", "play"),
+  "the Hidden Boss's phase 2": (page: Page) => intoHidden(page, "&phase=2", "simul"),
+}))
+  test(`a computer window from 1024 to 1400 px, ${name} (Dec 22): the board never shrinks as the window widens`, async ({ browser }) => {
+    test.skip(test.info().project.name !== "desktop", "a computer only; it opens its own windows");
+    test.setTimeout(5 * 60_000);
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const page = await ctx.newPage();
+    await enter(page);
+    await boardNeverShrinks(page, name);
+    await ctx.close();
+  });
+async function intoHidden(page: Page, query: string, at: string) {
+  await named(page, "Wide Window");
+  await asAdmin(page);
+  const me = page.waitForResponse((r) => r.url().includes("/api/me"));
+  await page.goto(`/bosses?debug&laststand=0&clock=600${query}`);
+  await me;
+  await page.getByRole("dialog", { name: "Choose your boss" }).getByRole("button", { name: /^Hidden Boss, 2650/ }).click();
+  await expect.poll(() => phase(page), { timeout: 120_000 }).toBe(at);
 }
 
 /**

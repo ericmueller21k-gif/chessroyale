@@ -1931,7 +1931,7 @@
   }
 }
 
-/* (A computer window from 900 to 1099 px, Dec 8: the column is 190 px. "Battle Tower" has the first row to itself beside the gear; "Floor N"
+/* (A computer window with two columns (wide-columns.ts), Dec 8: the column is 190 px. "Battle Tower" has the first row to itself beside the gear; "Floor N"
    and the hearts under it on the left; the item you carry and the admins' tools on the right of rows 2 and 3.) */
 @media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools > .tw-col-title {
