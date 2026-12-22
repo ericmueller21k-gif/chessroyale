@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 20:44Z by the clock (next)
+- **#1675 at 53f2a5e07: second delta MERGE** (session_01JuCWRt7C383okvDLiTzQpX); waits for its full run and the layout watch's look at the question.
+- **Started: claude/leave-questions-2** (brief leave-questions-2.md): the 1 v 1's side-menu question may say "no result" once a loss counts; sideNav's act and words from one draw; a page picked during a maze fight; layout findings 68 and 69.
+
 ## 2026-12-22 20:43Z by the clock
 - **Main is green again** (99c0b8f53: 1,739/0/0). **#1678 merged** (ded58dfd5, holdClock shared) and **#1677 merged = main 65778ad36d23895db7402c3325c9e177475fac45** (815/0/0, back closes what's on top). Deploy and main's run watched.
 - The leaving helper (session_01JuCWRtmKipDSxFF4VjkA34) is done: archived.

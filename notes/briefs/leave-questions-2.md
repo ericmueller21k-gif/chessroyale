@@ -1,0 +1,14 @@
+# The leave question tells the truth in every mode, and two cut lines (Dec 22, 20:50Z)
+
+Branch `claude/leave-questions-2`, from `origin/claude/two-boards-xp` at 53f2a5e070fb8c297ef46fb8b30a15f1cc798bbc (#1675: it's about to merge; merge main once it has). Read `docs/areas/two-boards.md`, the 1 v 1's and Squads' area pages, `docs/rules/writing.md`, and `node scripts/impact.mjs` on the files you plan to change.
+
+**Why:** #1675 made the side menu's question (computers) follow the two-board match while it's open. Its reviewer read the same fault in other modes. Reproduce each on main first, with a check that fails there.
+
+1. **1 v 1 (rank is at stake):** App.tsx `duelNav` reads `duelSnap`, a copy from App's last draw. Opened before both first moves and left open, the question goes on saying "The game is called off: no result, and no rank change.", though resigning by then counts as a loss. Read the game inside the function, and keep App drawing while that question is open, as #1675 does for the pair (one effect for whichever game is on screen, not one per mode). Look at the gear's own question in a 1 v 1 too: does it follow the game?
+2. **`sideNav` keeps the first `go`:** the words are worked out at each draw but the act is the first draw's (`e.go`). Take both from the same draw. In Squads, opened during the vote and left open into the bracket, it would say Resign and act as Leave.
+3. **All modes, by a table in the PR body:** 1 v 1, Squads, 50 v 50, a raid, a tower floor, Auto chess, a minion's fight, the pair: the question opened before play and left open into it, from the side menu and from the gear: what it says, what tapping does. Fix what's wrong only where the fix is the same shared code; tell me about anything else.
+4. **A page picked in the side menu during a maze fight** (minion or pair) goes back to the maze and forgets the page. After the maze has its result, open the page as the maze's own menu would. If that's more than about ten lines, leave it and say so.
+5. **Finding 68** (`layout/AUDIT.md` on `claude/layout-audit`): under a result, the review's line about a move loses its end, the points won or lost: "Move 1 of 2 · no move · best e4 · +…". `.bm-step-text` in styles.css. Smaller text over a bigger box (Eric), 11 px at the least; the points must always show, so if a long line can't fit, what gives way is the middle, never the end. Ask the layout watch (session_01JuCWRufEPHP1Uf7ioihR4v) for its longest real text.
+6. **Finding 69:** on phones, "Tradeable Dec 30" covers a held item's name in a trade's locker. Both must be read, the card keeping its size.
+
+Lane: targeted, unless 1 changes what a 1 v 1 records (it mustn't). Tests: one e2e check per fix, in the existing specs. A sheet at every key size for 5 and 6. A note of at most 250 words, area pages, a PR body of at most 30 lines as `notes/pr-body-leave-questions-2.md`. Then send the director the sha, the title and what you left out.
