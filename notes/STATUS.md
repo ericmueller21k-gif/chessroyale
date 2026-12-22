@@ -104,6 +104,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 20:28Z by the clock
+- **#1675 now 53f2a5e070fb8c297ef46fb8b30a15f1cc798bbc** (main 99c0b8f53 in it): the wrong Leave words, the 15-move mark and the maze's words done; read by me, sheet good; second delta and the layout watch on it; watcher runs.
+
 ## 2026-12-22 20:22Z by the clock
 - **MAIN COUNTS AS RED** (17390df8: 1,734 passed, 1 flaky: town-chat-box.spec.ts:535, the clock paused a second after its read). **Its fix is #1678 (mine), 0ecb4cd6b7e2e7acd07883c9146cb3906ca75d4f**: holdClock shared. Only it merges until main's next run is green.
 - #1677 waits behind it. #1675's run on d8a0e2273: 1,744/1 failed (two-boards.spec.ts:208, the same wrong words as the review's A).
