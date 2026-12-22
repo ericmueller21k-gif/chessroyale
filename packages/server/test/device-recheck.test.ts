@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, JUDGES } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES } from "@chessroyale/core";
 import { legalMoves, type MoveScore } from "@chessroyale/chess";
 import { createGuest, ensureSchema } from "../src/accounts.ts";
 import { queueReplay, replayList, replayVerdict } from "../src/judge-replays.ts";
@@ -88,8 +88,9 @@ describe("close calls the engine server can't re-check go to players' devices", 
     expect(L.serverAsks.map((r) => r.id.split(":")[0])).toEqual(["recheck"]);
   });
 
-  it("silent: devices are asked beside it in time to end inside its own 14 s; its answer still comes first; with none, theirs scores the round and is replayed after, and the next goes to them at once", async () => {
-    const beside = 14_000 - JUDGES.deepWaitMs;
+  it("silent: devices are asked beside it at 8.5 s, in time to end as its request gives up at 12 s; its answer still comes first; with none, theirs scores the round and is replayed after, and the next goes to them at once", async () => {
+    const beside = ENGINE_SERVER.requestMs - JUDGES.deepWaitMs;
+    expect(beside).toBe(8_500);
     for (const comes of [true, false]) {
       const L = match();
       await L.judgeNext();
@@ -146,7 +147,7 @@ describe("close calls the engine server can't re-check go to players' devices", 
     await L.judgeNext();
     expect(L.serverAsks.map((r) => r.id.split(":")[0])).toEqual(["audit"]);
     const at = L.now;
-    L.advance(14_000 - JUDGES.deepWaitMs);
+    L.advance(ENGINE_SERVER.requestMs - JUDGES.deepWaitMs);
     const asks = L.rechecks.splice(0);
     expect(asks).toHaveLength(2);
     for (const a of asks) answer(L, a);
@@ -286,6 +287,26 @@ describe("close calls the engine server can't re-check go to players' devices", 
       expect(L.now - at, `${settled} ${refused}`).toBeLessThanOrEqual(refused ? 15_000 : Math.max(15_000, served - at + 14_000));
       expect(L.rechecks.length > 0, `${settled} ${refused}`).toBe(settled <= 9_000);
       expect(strikes(L)).toEqual({});
+    }
+  });
+
+  it("silent, the quick numbers settling late and the lobby's alarm 40 ms late too: the devices are still asked", async () => {
+    // (At 1.5 s the server's 12 s come first; at 4 s, the round's 15.)
+    for (const [settled, beside] of [[1_500, 10_000], [4_000, 11_000]] as const) {
+      const L = match();
+      const [job] = await L.judgeNext((j) => j);
+      const { sentAt } = Object.values(L.core.record.judges!.tasks!)[0]!;
+      L.advance(sentAt + settled - L.now);
+      for (const id of job!.judges) await L.answerLate(id);
+      L.advance(sentAt + beside - 1 - L.now);
+      expect(L.rechecks).toEqual([]);
+      L.advance(41);
+      const asks = L.rechecks.splice(0);
+      expect(asks, `${settled}`).toHaveLength(2);
+      for (const a of asks) answer(L, a);
+      L.serve("none");
+      expect(phase(L)).toBe("reveal");
+      expect(shift(L, asks[0]!)).toBeCloseTo(DEEP, 9);
     }
   });
 
