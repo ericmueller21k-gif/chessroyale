@@ -15,7 +15,7 @@ already hints at, and 3 to 6 of its **existing** lines as voice samples.
 
 Lines are quoted exactly as the game has them (`characters/*-lines.ts`, `SELECT_LINES` in `characters/boss-select.ts`,
 `TOWER_WORDS` in `tower.ts`). The new tower banter and the clerk's lines live in `packages/app/src/characters/tower-banter.ts`.
-They are not wired into the game yet.
+The bosses say theirs on shared floors (`tower-banter.ts`, Dec 21), the clerk his in the lobby.
 
 Names are the game's own spelling. The Hidden Boss is the one exception, below.
 
@@ -303,8 +303,8 @@ banter; the test in `packages/app/test/tower-banter.test.ts` will fail until it 
   join, and holds the "Best floors" board. A climb has two lives; the third loss ends it.
 - **Relationships:** none written yet.
 - **Voice (existing line, from `TOWER_WORDS.climb`):** "How high can you climb? Two lives: the third loss ends it." The lines
-  for going up, coming back down (won or lost), a run's end and a first visit are in `CLERK_LINES`
-  (`packages/app/src/characters/tower-banter.ts`), not wired yet.
+  for going up, coming back down (won or lost) and a first visit are in `CLERK_LINES`
+  (`packages/app/src/characters/tower-banter.ts`); a climb's end has its own (`tower-clerk-climb.ts`).
 
 ---
 

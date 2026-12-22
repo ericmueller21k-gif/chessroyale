@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BUY_LINES, PAYMENTS, keyPrice, taxBack } from "@chessroyale/core";
-import { buyKey, createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { buyKey, createGuest, createSession, ensureSchema, sessionsEndedSoFar, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { applySession, handleStripeWebhook, returnCheck, salesFor, startCheckout, sweepCheckouts } from "../src/checkout.ts";
 import { answerBand, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds } from "../src/purchases.ts";
@@ -548,6 +548,24 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     expect(await coinsOf(sql, ann.id)).toBe(0);
     expect(await sql.first("SELECT chargebacks, refund_count FROM users WHERE id = ?", ann.id)).toEqual({ chargebacks: 1, refund_count: 1 });
     expect(await sql.first("SELECT kind, stripe_ref FROM refunds")).toEqual({ kind: "chargeback", stripe_ref: "dp_test_1" });
+  });
+
+  it("charge.dispute.created that closes the account: its sessions end, and this instance counts it (accounts.ts sessionEnded)", async () => {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const ann = await buyer(sql, "ann@example.com");
+    await createSession(sql, ann.id, T0);
+    await sql.run("UPDATE users SET chargebacks = 1 WHERE id = ?", ann.id);
+    await startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request: "req-disp-0002" }, ctx());
+    const id = [...stripe.sessions.keys()][0]!;
+    const pi = stripe.pay(id);
+    await applySession(sql, s, await readSession(s, id), T0 + MIN);
+    const dispute = event("charge.dispute.created", { id: "dp_test_2", object: "dispute", amount: 199, payment_intent: pi, created: Math.floor((T0 + 5 * MIN) / 1000), status: "needs_response" });
+    const before = sessionsEndedSoFar();
+    expect((await handleStripeWebhook(await hook(dispute, Math.floor((T0 + 6 * MIN) / 1000)), env, { sql, fetcher: stripe.fetcher, now: T0 + 6 * MIN })).status).toBe(200);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", ann.id)).toEqual({ n: 0 });
+    expect(sessionsEndedSoFar()).toBeGreaterThan(before);
   });
 });
 
