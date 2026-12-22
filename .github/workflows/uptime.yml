@@ -1,6 +1,7 @@
 # An outside uptime check (Eric, Dec 3). The Discord alerts (ALERT_WEBHOOK, alerts.ts) come from the Worker itself, so they can't
-# say the site is down when the Worker or Cloudflare is. This runs on GitHub's machines every 5 minutes (GitHub may start a
-# scheduled run a few minutes late), reads the health view through Cloudflare Access with the ops service token, and posts to
+# say the site is down when the Worker or Cloudflare is. This runs on GitHub's machines. It asks for every 5 minutes, but
+# GitHub ran it every 8.2 hours on average (Dec 4 to 21), so an outage can go unseen for most of a day: a real outside monitor is in
+# DEPLOY.md, "Alerts to set", item 4. Each run reads the health view through Cloudflare Access with the ops service token, and posts to
 # Discord only on a change: down (3 tries over a minute, @everyone) and back up. The last scheduled run's result is the state:
 # a run that finds the site down fails, so the next one knows it has already said so.
 # Secrets (repository, Actions): UPTIME_WEBHOOK (a Discord webhook URL), CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET (the
@@ -50,7 +51,7 @@ jobs:
           }
           if [ "$TEST" = true ]; then
             code=$(probe)
-            post "Uptime check connected: hunchess.com's health view answered $code. This is a test from GitHub; the real check runs every 5 minutes and posts here only when the site goes down or comes back." no ||
+            post "Uptime check connected: hunchess.com's health view answered $code. This is a test from GitHub; the real check runs a few times a day and posts here only when the site goes down or comes back." no ||
               { echo "::error::Discord refused the test post (check UPTIME_WEBHOOK)"; exit 1; }
             [ "$code" = 200 ] || { echo "::error::The health view answered $code, not 200 (check the Access service token)"; exit 1; }
             exit 0
