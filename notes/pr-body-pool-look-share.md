@@ -13,8 +13,8 @@ Follows #1629. Players see nothing new.
 - **After a release:** a match played between the look's last and the release counts only once it's deep-checked (`weighed`).
 - **Stored data:** one new column, `fairplay_matches.deep_fails` (empty: none).
 
-The numbers below assume four matches a day each and 100 searches a match (20 moves, five searches each). With one player in review the whole
-time, the look is finished on day 13 (day 31 before); with two, day 13 (not in 45 days before). Pooled the same day, nobody in review, the last
+The numbers below assume four matches a day each and about 100 searches a match (20 moves, five searches each). With one player in review the whole
+time, the look is finished on day 13 (day 31 before); with two, day 14 (not in 45 days before). Pooled the same day, nobody in review, the last
 player is freed on day: 1 player: 6. 2: 10. 3: 15. 5: 23. 10: 45. 20: 89. (One player's look at a time: 6, 15, 27 and 51 for 1, 2, 3 and 5.)
 At 80 searches a match (the review's run): 20 players: 71. 40: about 140. With an unanswered position in one of two looks, the other is freed on
 day 6.
