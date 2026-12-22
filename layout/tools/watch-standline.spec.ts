@@ -32,16 +32,34 @@ const measure = (i: number) => {
     for (const l of lines.filter(shown)) { const r = document.createRange(); r.selectNodeContents(l); const b = r.getBoundingClientRect(); if (b.right > T.right + 1 || b.left < T.left - 1) bad.push(`past its text box by ${Math.round(Math.max(b.right - T.right, T.left - b.left))}`); if (b.bottom > S.bottom + 1 || b.top < S.top - 1) bad.push(`past the box, up and down, by ${Math.round(Math.max(b.bottom - S.bottom, S.top - b.top))}`); const c = status.querySelector(".dk-time, .dk-clock"); if (c && shown(c)) { const o = c.getBoundingClientRect(); if (b.right > o.left + 1 && b.left < o.right - 1) bad.push("over the clock"); } }
     return { what, says: lines.filter(shown).map((l) => l.innerText.replace(/\s+/g, " ").trim()).join(" / "), px: lines.filter(shown).map((l) => +(parseFloat(getComputedStyle(l).fontSize) * z * (l.getBoundingClientRect().height / (l.offsetHeight || 1) || 1)).toFixed(1)), room: text!.clientWidth, bad: [...new Set(bad)] };
   };
-  const out = [check("as it came")], keep = lines.map((l) => l.innerHTML);
+  // (Where the page fits its words in code, DockWords.tsx: its own marks, `dk-long` and `dk-short`, and the same tries in the same order, since words put in by hand don't set it off.)
+  if (text!.querySelector(".dk-long")) {
+    const fits = /fit-|dk-text$/.test(text!.className), lead = ["fit-lead", "fit-lead fit-short", "fit-lead fit-short fit-tight"], tries = [["", "fit-short", "fit-short fit-tight"], lead].flatMap((w) => ["", "fit-12", "fit-11"].flatMap((z) => w.map((x) => `dk-text ${x} ${z}`.replace(/\s+/g, " ").trim()))), was = text!.className, nodes = lines.map((l) => [...l.childNodes]);
+    tries.push(`${tries.at(-1)} fit-bare`);
+    const fit = () => { if (!fits) return; const room = text!.getBoundingClientRect().width; for (const t of tries) { text!.className = `${t} fitting`; const b = [...text!.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width); if (Math.max(...b.map((r) => r.right)) - Math.min(...b.map((r) => r.left)) <= room) { text!.className = t; return; } } text!.className = tries.at(-1)!; };
+    const L = (x: string) => `<span class="dk-long">${x}</span>`, S = (x: string) => `<span class="dk-short" data-s="${x}"></span>`, crown = lines[0]!.querySelector(".gold svg, .gold img, .gold .glyph")?.outerHTML ?? "", bolt = '<svg width="1em" height="1em"></svg>';
+    const real = () => { const c = check(""), sh = (e: Element): string => [...e.childNodes].map((n) => (n.nodeType === 3 ? n.textContent! : !(n as Element).getClientRects().length && getComputedStyle(n as Element).display !== "contents" ? "" : (n as HTMLElement).dataset?.s && getComputedStyle(n as Element).display !== "none" ? (n as HTMLElement).dataset.s! : sh(n as Element))).join(""); c.says = `${lines.filter(shown).map(sh).join(" / ")} [${text!.className.replace("dk-text", "").trim()}]`; return c; };
+    const out: any[] = [real()], add = (one: string, two: string) => { lines[0]!.innerHTML = one; if (lines[1]) lines[1].innerHTML = two; fit(); out.push(real()); };
+    if (warning) for (const m of ["Nbxd7+", "R1xd7+", "exd8=Q+", "Qa4xc6+", "O-O-O+"]) for (const [w, n] of [["Your chances 53% → 50%", "53% → 50%"], ["Your chances 100% → 44%", "100% → 44%"], ["Throws the game away", ""], ["Loses your knight", ""], ["Allows mate", ""]]) { const short = lines[1]?.querySelector<HTMLElement>(".dk-short")?.dataset.s; add(`<strong class="bad blunder-mark">?? ${L("Blunder: ")}${m}</strong>`, L(w!) + S(short && /\d/.test(short) && n ? short.replace(/\d+% → \d+%/, n) : w!)); }
+    else { for (const m of ["Nf3", "Nbxd7+", "exd8=Q+"]) add(`<strong class="gold">${crown} She takes ${L("the blow")}${S("it")}!</strong>`, `${m} ${L("is ")}taken back`); for (const n of ["The God Queen", "The Storm Wizard"]) for (const w of ["Pick again", `${L("The crowd picks")}${S("Pick")} again`, `${L("She leaves you ")}${bolt}×3${S(" for you")}`]) add(`<strong class="gold">${crown} ${L(n)}${S("She")} has fallen</strong>`, w); }
+    // (Put back as it was, the page's own nodes: it goes on drawing into them.)
+    text!.className = was; lines.forEach((l, k) => l.replaceChildren(...nodes[k]!));
+    return { warning, tries: out };
+  }
+  const out = [check("as it came")];
   if (warning) for (const m of ["Nbxd7+", "R1xd7+", "exd8=Q+", "Qa4xc6+", "O-O-O+"]) for (const [w, n] of [["Your chances 53% → 50%", "Chances 53% → 50%"], ["Your chances 100% → 44%", "Chances 100% → 44%"], ["Throws the game away", "Throws the game away"], ["Loses your knight", "Loses your knight"], ["Loses your queen", "Loses your queen"]]) {
-    put(text!.querySelector(".blunder-mark"), m); put(text!.querySelector(".blunder-words .wide-only"), w!); put(text!.querySelector(".blunder-words .narrow-only"), n!); out.push(check(`${m}, ${w}`));
+    put(text!.querySelector(".blunder-mark"), m); put(text!.querySelector(".blunder-words .wide-only"), w!); put(text!.querySelector(".blunder-words .narrow-only"), n!); const short = n!.replace("% → ", "→").replace("Throws the game away", "Loses the game"); put(text!.querySelector(".blunder-words .stand-short"), short); put(text!.querySelector(".blunder-words .stand-tiny"), short.replace("Chances", "Odds").replace("your", "a")); out.push(check(`${m}, ${w}`));
   } else {
     const gold = text!.querySelector<HTMLElement>(".gold")!, last2 = lines.at(-1)!, crown = gold.querySelector("svg, img, .glyph")?.outerHTML ?? "";
-    for (const m of ["Nf3", "Nbxd7+", "exd8=Q+"]) { last2.textContent = `${m} is taken back`; out.push(check(`blow, ${m}`)); }
-    for (const w of ["Pick again", "The crowd picks again"]) for (const n of ["The God King has fallen", "The Storm Wizard has fallen"]) { gold.innerHTML = `${crown} <span class="dock-roomy">${n}</span><span class="dock-tight">He has fallen</span>`; last2.textContent = w; out.push(check(`fallen, ${w}`)); }
+    const back = !!last2.querySelector(".stand-full"), was = [gold.innerHTML, [...gold.childNodes], [...last2.childNodes]] as [string, ChildNode[], ChildNode[]];
+    for (const m of ["Nf3", "Nbxd7+", "exd8=Q+"]) { last2.innerHTML = back ? `${m} <span class="stand-full">is taken back</span><span class="stand-short">undone</span>` : `${m} is taken back`; out.push(check(`blow, ${m}`)); }
+    last2.classList.remove("stand-back");
+    for (const w of ["Pick again", "The crowd picks again"]) for (const n of ["The God King has fallen", "The Storm Wizard has fallen"]) { gold.innerHTML = `${crown} <span class="dock-roomy">${n}</span><span class="dock-tight">He has fallen</span>`; last2.innerHTML = back && w.startsWith("The") ? `<span class="stand-full">${w}</span><span class="stand-short">Pick again</span>` : w; out.push(check(`fallen, ${w}`)); }
+    if (back) last2.classList.add("stand-back");
+    gold.replaceChildren(...was[1]); last2.replaceChildren(...was[2]);
   }
   // (Left with the longest words for the picture. The page draws its own again at the next message.)
-  if (warning) { put(text!.querySelector(".blunder-mark"), "Nbxd7+"); put(text!.querySelector(".blunder-words .wide-only"), "Your chances 53% → 50%"); put(text!.querySelector(".blunder-words .narrow-only"), "Chances 53% → 50%"); } else lines.forEach((l, k) => (l.innerHTML = keep[k]!));
+  if (warning) { put(text!.querySelector(".blunder-mark"), "Nbxd7+"); put(text!.querySelector(".blunder-words .wide-only"), "Your chances 53% → 50%"); put(text!.querySelector(".blunder-words .narrow-only"), "Chances 53% → 50%"); }
   return { warning, tries: out };
 };
 /** On the page: every button brought into view, and whether that moved the boards, the page or anything around them. */
@@ -63,7 +81,7 @@ for (const v of SIX.filter((s) => !process.env.STILLS_SIZES || process.env.STILL
         await keepMazeRun(page, { id: 7, at: { c: 15, r: 21 }, beaten: ["jingle", "tinsel", "sprout"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion: "cocoa", from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false } as any);
         await page.reload(); await ready(page);
       };
-      const seen = async (n: string, i: number) => { for (const want of [true, false]) { const end = Date.now() + 20_000; let m: any = null; while (Date.now() < end) { m = await g(page, measure, i); if (m && m.warning === want && (want || /fallen|takes the blow/.test(m.tries[0].says))) break; m = null; await page.waitForTimeout(40); } out[`${n} ${want ? "warning" : "after"}`] = m; await page.screenshot({ path: `${OUT}/${part}-${n}-${want ? "warning" : "after"}--${v.id}.png`, scale: "css" }); } };
+      const seen = async (n: string, i: number) => { for (const want of [true, false]) { const end = Date.now() + 20_000; let m: any = null; while (Date.now() < end) { m = await g(page, measure, i); if (m && m.warning === want && (want || /fallen|takes/.test(m.tries[0].says))) break; m = null; await page.waitForTimeout(40); } out[`${n} ${want ? "warning" : "after"}`] = m; await page.screenshot({ path: `${OUT}/${part}-${n}-${want ? "warning" : "after"}--${v.id}.png`, scale: "css" }); } };
       const submit = (i: number, force: boolean) => (async () => {
         const t = await g(page, ([i, force]) => { const w = (window as any).twoBoards.boards[i].view; if (force) w.forceLastStand = w.runner.forceLastStand = true; return { fen: w.phase.board.fen as string, allowed: (w.runner.crowdAllowed() ?? null) as string[] | null }; }, [i, force]);
         const m = pickMove(t.fen, { allowed: t.allowed }); await g(page, ([i, m]) => (window as any).twoBoards.boards[i].view.submit(m), [i, m]); return m as string;

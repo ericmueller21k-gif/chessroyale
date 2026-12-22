@@ -66,7 +66,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | A champion's drawn pixels in the dock, frame by frame: over the clock, the turn line, past the window | `watch-figure` (`WATCH_CHAMPION="god-queen,god-king"`) |
 | A champion in the Hidden Boss's fight, and worn in the Locker | `watch-hiddenfight` (`WATCH_CHAMPION`, `WATCH_NAME`) |
 | The Welcome Champion Capsule: the notice, its card, window, odds and opening, with 0, 48 and 96 px of bars | `watch-capsule` |
-| The Last Stand's line with the longest words, his menu's size, whether anything slides, and the minion's words in its attack, in a normal fight and on two boards | `watch-standline` (`SL_PARTS`, `SL_RANKS`), then `standline-report.py <folder>` |
+| The Last Stand's line with the longest words, his menu's size, whether anything slides, and the minion's words in its attack, in a normal fight and on two boards | `watch-standline` (`SL_PARTS`, `SL_RANKS`), then `standline-report.py <folder>`, or `standline-words.py <folder>` for one row per line with what is cut |
 | The forfeit question and the kept fight's card over the dungeon | `watch-forfeit` (`FF_MOVES`) |
 | Any of these with the maintenance banner up | `WATCH_BANNER=1` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
