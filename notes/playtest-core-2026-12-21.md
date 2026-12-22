@@ -40,14 +40,14 @@ Stills: branch `stills/playtest-core`, folder `stills/` (commit 18e2827f7cd41d30
 - **Fix, small:** `width: 100%` on `.gm-frame` (measured: the menu is at 0 on every page I tried, at 1024, 1366 and 1920), and the 50 v 50's end page centered in what's left, since it then sits at the left. Belongs with the "no container moves" audit in ASKS.md.
 
 ### 6. Squads: the "Knocked out" card is often drawn twice, and the daily reward covers it (stills 04, 05)
-- **Do:** lose a Squads match. It happened in two of three knockouts (laptop and phone).
+- **Do:** lose a Squads match. It happened in two of four knockouts (one on the laptop, one on the phone).
 - **See:** the card fades in, and about a second later fades out and in again with the XP and coins already counted, so you never see them count. On the phone the daily reward's box then covered the card 1.3 s after it first showed, before you could read where you placed.
-- **When not:** in the third knockout the XP counted up as it should and the reward came after it. I was already watching the board the view stays on.
+- **When not:** in the other two the XP counted up as it should and the reward came after it, because the view stayed on the same board.
 - **Cause:** the card is drawn inside the match view, whose key is the match and board on show (`packages/app/src/screens/SquadsMatch.tsx:471`, `842`; `Squads.tsx:361`). If the view turns to another board as your match closes, the card is thrown away and made again. The new one finds its XP already run (`components/EndScreen.tsx:753`, `522`) and goes straight to the end, where the reward box opens.
 - **Fix, small:** draw the card beside the match view, as Mercenary's shop is.
 
 ### 7. Squads: the same card's coin box covers the XP bar (still 06)
-- **Do:** the same card, at any size. Seen in three matches and measured at all eight key sizes.
+- **Do:** the same card, at any size. Seen in all four knockouts and measured at all eight key sizes.
 - **See:** the coin box sits on the bottom of "50 / 500 XP" and its bar. The title and first line are at the left over a centered card (the card rule of Nov 20 is centered), and the first line says the title again.
 - **Cause:** the rewards' gap is `var(--es-gap)` (`end-screen.css:20`), set only on `.es-screen`, which this card isn't: the gap is 0 there, and the coin box's frame reaches past its box.
 - **Fix, tiny:** `--es-gap: 12px` and `text-align: center` on `.sq-out` (measured with 12 px: nothing touches, no scrolling at any key size). Drop "Rooks placed 5th–8th of 8 squads."
@@ -59,14 +59,14 @@ Stills: branch `stills/playtest-core`, folder `stills/` (commit 18e2827f7cd41d30
 - **Fix, medium:** the server sends your own judged moves with the end result (or on return).
 
 ### 9. Away players aren't told the next miss removes them (still 09)
-- **Do:** miss four turns in a row in a 50 v 50. Once, and the code read.
+- **Do:** miss four turns in a row in a 50 v 50. Twice on the phone.
 - **See:** "Missed: a safe pick (1 of 3)", "(2 of 3)", "Missed: a random pick (3 of 3)" for four seconds each. On the turn that removes you the status box says only "Waiting…". It says that on every turn of yours, which reads as if you were waiting for the others.
 - **Cause:** `packages/app/src/game.ts:88` (the words), `components/SlotIdle.tsx:17` (the box on your own turn).
 - **Fix, small:** on your turn, "Your move."; after the third miss, "Your move. Miss this one and you're out."
 
 ### 10. The end page after resigning or being removed (still 09)
-- **Do:** resign, or be removed for missing turns. Resigned three times, removed once.
-- **See:** on the small phone the gear covers the end of "Out in 100th place of", and "Play again" and "Home" are under everything: 748 px down on a 640 px phone and 791 px down on a 768 px laptop with an empty record, and about 1,240 px down on the phone after seven moves.
+- **Do:** resign, or be removed for missing turns. Resigned three times, removed twice.
+- **See:** on the small phone the gear covers the last 39 px of the line's first row ("Out in 100th place of"), and "Play again" and "Home" are under everything: 748 px down on a 640 px phone and 791 px down on a 768 px laptop with an empty record, 881 px on the phone after being removed, and about 1,240 px there after seven moves.
 - **Cause:** the line keeps no room for the gear (`screens/Results.tsx:259`; the title does, `end-screen.css:61`), and the buttons follow the chat, the tables and the boards (`Results.tsx:320` to `399`).
 - **Fix, small:** the title's side room for the line, and the two buttons under the rewards, as on Squads' end page.
 
@@ -113,7 +113,7 @@ In Squads' first round it was your turn for 27 to 37% of the time. The last matc
 ## What was played
 - 50 v 50, phone: the whole match, to the podium. Laptop: out at move 14, spectated to the podium, breakdown, Play again.
 - Squads, laptop: knocked out in round 1, spectated to the end page, Play again, home.
-- Squads, phone: three matches. Two were stopped after the knockout because my own script got stuck on the daily reward's box. The third is still running as I write this; its result will be added here.
+- Squads, phone: three matches. Two were stopped after the knockout because my own script got stuck on the daily reward's box. The third was played to the end: knocked out in round 1 after 6 minutes, spectated for 18, end page, Play again into the queue.
 - 50 v 50 with two players at once (phone and laptop): one removed for missing turns, one resigned.
 - Shorter checks: the four clean cuts, the knocked-out card at all eight key sizes, the menu on five screens at three widths, the ⚡ row at every key size, and the reload and Play again on both devices.
 
