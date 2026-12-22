@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:26Z Dec 22 (real clock: 01:17Z)
+- **Storm Wizard** claude/storm-wizard-2 47d37636: lines American, silver secondary, every mode. Last push: a zigzag bolt on the robe in every pose (raised it read as a cross), "You shall not have
+  it!" replaced (with gray robes it points at a movie wizard), sheets that change.
+- **Hunt, 2 of 5 in:** squads (notes/hunt/squads.md: light; nothing players would feel). Told Eric about the final's pace (45% shows, 22% your turn); no change unless he asks.
+- Tips passed on: speech bubble's repeated search (speech.tsx) -> board finder; broadcasts looking through every socket per person -> crowd finder.
+- 900 x 700 in a raid: the crowd's list over the champion's bubble + the chat box cut by the edge: probably one cause, layout watch.
+
 ## 04:20Z Dec 22 (real clock: 01:12Z)
 - **#1606's preview at 1024 to 1299 px wide** goes under the friends and chat panel (signed in); Close can't be tapped. Known, NOT holding #1606: the fix (one media query + a test) comes
   in #1605's push. The layout watch now checks windows signed in, with the panel showing.
