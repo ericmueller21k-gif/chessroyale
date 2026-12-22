@@ -767,3 +767,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   a spec may read a hidden copy (`.place-bar` on a computer). Search `e2e/` for its class, and list those specs for its file in `e2e/areas.json`.
 - **A limit in a boss's rules is held by the shared code, and its test plays past it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-two-avalanches-were-six-dec-22-2026)):
   a test that only reads the number proves nothing. Play the battle long enough to go over the limit, for every boss that has one.
+- **A rule about how a small picture is enlarged never makes it sharp** (Dec 22, [story](../docs/history/lessons.md#erics-pawn-ragged-a-fourth-time-dec-22-2026)):
+  smooth shapes are made as big as they ever show (`town/you-figure.ts` `yourPx`) and only shrunk, by averaging (`world/averaged.ts`), never
+  nearest. When a fix keeps coming undone, ask what every version of it kept (here, one small picture). A guard compares the screen with the
+  right answer made on its own (the shapes drawn at that size), never with the picture that was drawn. A comparison with `NaN` is always
+  false: a check that reads nothing must fail.

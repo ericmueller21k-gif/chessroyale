@@ -857,8 +857,8 @@ take from `startSide`) fixed in PR 8 (above).
 
 ## Figures sharp (Dec 9)
 
-Your pawn and its ride are drawn sharp in the tower's rooms, whichever way you come in (Eric's rule: docs/rules/eric.md; town-square.md,
-"Figures sharp"). Guard: "your pawn and its ride drawn sharp in the tower" in `e2e/battle-tower.spec.ts` (phone and a 2000 × 1090
+Your pawn and its ride are drawn from their shapes in the tower's rooms, whichever way you come in (Eric's rule: docs/rules/eric.md; town-square.md,
+"Figures sharp"). Guard: "your pawn and its ride drawn from their shapes…" in `e2e/battle-tower.spec.ts` (phone and a 2000 × 1090
 computer window): the lobby by its door and by a refresh (its view and Close), and floor 1 back from its result.
 
 ## Tests (planned)

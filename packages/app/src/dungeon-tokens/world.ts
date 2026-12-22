@@ -793,6 +793,7 @@ export class TokenWorld {
     if (you.dc) this.facing = you.dc < 0 ? -1 : 1;
     const view = Math.abs(you.dc) > Math.abs(you.dr) ? 0 : you.dr > 0 ? 1 : 2;
     const sq = PAWN_SQ;
+    f.shrunk = true;
     f.x = you.x + OX;
     f.y = you.y + OY;
     f.u0 = f.v0 = 0;
@@ -812,10 +813,10 @@ export class TokenWorld {
         f.ay = rv.footY;
         f.z = you.z + (step >= 0 ? (rv.lift[step]! * sq) / 100 : 0);
         f.flip = rv.facing === "side" && this.facing < 0;
-        this.shade(rd.shadow, f.w, f.z, false);
+        this.shade(rd.shadow, rd.shadow, f.z, false);
         e.figure(f);
         Object.assign(shown, { pic: "ride", anim: step >= 0 ? "move" : "idle", frame, view: rv === rd.views[0] ? 0 : view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: rv.moveEnds });
-        f.flip = false;
+        f.flip = f.shrunk = false;
         return;
       }
     }
@@ -848,7 +849,7 @@ export class TokenWorld {
       e.figure(f);
       f.over = 0;
     }
-    f.flip = false;
+    f.flip = f.shrunk = false;
   }
 
   /**
