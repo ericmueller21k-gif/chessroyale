@@ -19,7 +19,7 @@
 
 **Left, and why:** each open app's `/api/events` read a minute (a kept copy would bring closed notices back); the session read twice per call, by the ban gate and by the account (now the biggest read, about 11 a signed-in player; sign-in code, so its own PR); D1 read replication (large); away removals (never reproduced locally); friends' 8 and trades' 5 statements.
 
-**Changed checks.** No assertion changed or removed, and no guard of `docs/rules/eric.md` touched. Test fakes: `memory-db.ts`, `accounts.test.ts` and `live.test.ts` had a `batch` that returned no rows → returns each statement's rows, as D1 does. New: `arrival.test.ts`, 5 busy tests in `account-load.test.ts`, 1 in `e2e/busy.spec.ts`.
+**Changed checks.** No assertion changed or removed, and no guard of `docs/rules/eric.md` touched. Test fakes: `memory-db.ts`, `accounts.test.ts` and `live.test.ts` had a `batch` that returned no rows → returns each statement's rows, as D1 does. New: `arrival.test.ts`, 5 busy tests in `account-load.test.ts`, 1 in `friends.test.ts` (its new second try leaves busy servers alone), 1 in `e2e/busy.spec.ts`.
 
 **Tests, with main merged:** server suite 2,953 passed, app 72 passed, typecheck clean, e2e busy and loading bar 6 passed on phone and desktop. With the overload rethrow taken out, `arrival.test.ts` fails.
 
