@@ -121,7 +121,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   reveal message's `brilliant`). The
   standings carry `streak` from `streakFrom` (`NetStanding.streak`), and the scoreboard draws our own fire as a badge on the
   rank square's corner, never in the name's cell, so a name keeps all its room (`components/StreakFire.tsx`, in `RaceTower`'s `.t-pos`: orange, red from 2 more, a white-blue core from 4 more; a flicker, still under reduced
-  motion; from 10 in a row a size smaller, `.two`, to clear the rank). With one a side left (`oneEach` in game.ts) the top bar shows no place and no "picked" count. A phone's 50 v 50 reveal puts the streak ("🔥+0.50") in its one result line; the others' reveal adds "+0.50
+  motion; from 10 in a row a size smaller, `.two`, to clear the rank). With one a side left (`oneEach` in game.ts) the top bar shows no place and no "picked" count, and the board's line says "Black is choosing" with no count of votes. A phone's 50 v 50 reveal puts the streak ("🔥+0.50") in its one result line; the others' reveal adds "+0.50
   streak bonus" under your score, and "counted in full · gave up a piece" after the allowance.
   Test switches (solo): `?streaks=1` (every seat on a streak, 3 to 9), `?shoutout=1` (your first pick gets a shoutout).
 - **A raid's scoring** (Eric, Oct 25: "Raids should use the 50 v 50 math"; docs/decisions/2026-10-25-raid-scoring.md;

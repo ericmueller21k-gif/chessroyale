@@ -213,6 +213,33 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
     m.emit();
   });
   await expect(words).toHaveCount(0);
+  // Nor "Black team is choosing", nor a count of votes, over a phone's board or in the vote box, through a move of each side.
+  if (phone) {
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__said = { watching: [], reveal: [] };
+      const look = () => {
+        const kind = w.match?.phase.kind;
+        const text = [...document.querySelectorAll(".board-area > .opening-name, .screen.game .poll")].map((e) => (e as HTMLElement).innerText).join(" | ");
+        if (w.__said[kind] && text && !w.__said[kind].includes(text)) w.__said[kind].push(text);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await expect
+      .poll(
+        async () => {
+          const fen = await page.evaluate(() => ((window as any).match.phase.kind === "play" ? ((window as any).match.phase.board.fen as string) : null));
+          if (fen) await submitMove(page, legalMoves(fen)[0], fen).catch(() => undefined);
+          return page.evaluate(() => (window as any).__said.watching.length > 0 && (window as any).__said.reveal.length > 1);
+        },
+        { timeout: 90_000, intervals: [500] },
+      )
+      .toBe(true);
+    const said = (await page.evaluate(() => (window as any).__said)) as { watching: string[]; reveal: string[] };
+    expect(said.watching.join("\n")).toMatch(/(White|Black) is choosing/);
+    expect([...said.watching, ...said.reveal].filter((x) => /team is choosing|\d votes?\b/.test(x))).toEqual([]);
+  }
 
   // Reduced motion (and the dark theme): the same fire, standing still.
   const still = await (await browser.newContext({ ...test.info().project.use, reducedMotion: "reduce", colorScheme: "dark" } as any)).newPage();
