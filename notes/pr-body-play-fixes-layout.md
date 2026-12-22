@@ -1,7 +1,7 @@
 Fixes what jumped, covered or repeated in the Dec 21 play-through of 50 v 50 and Squads (findings 5, 6, 7, 10, 11, 13's queue and 14). Finding 12 isn't in it.
 
 **What players see**
-- **Side menu:** it stays at the window's left edge through every cut and end page. It used to move in by 50 px at 1280, 93 at 1366 and 294 at 1920. The end page is centered beside it.
+- **Side menu:** it stays at the window's left edge through every cut and end page. It used to move in by 50 px at 1280, 93 at 1366 and 294 at 1920. The end page is centered beside it. The 1 v 1 keeps its own frame, where the menu is as far from the board as the panel is (Eric's column rule).
 - **Squads, knocked out:** the card is made once, so you see its XP and coins count. The coins sit 12 px under the XP bar, and your place is said once, there and on the end page.
 - **50 v 50, resigned or removed:** the line is clear of the gear, and Play again and Home are right under the rewards. On the podium page, Home is under the rewards too.
 - **Power-ups:** the five ⚡ are clear of « and » on every computer and sideways tablet. The gap is 4 px: at 7 px they still overlapped by 1 to 5 px.
@@ -20,7 +20,7 @@ Fixes what jumped, covered or repeated in the Dec 21 play-through of 50 v 50 and
 
 **New checks, in existing specs:** `sizes` (the menu, the coins, the gear, the buttons and their words, Squads' place), `crowd-scoring` (⚡, labels, flame, names, the coach line, 1 v 1), `squads-play` (one card), `matchmaking` (the queue), `lobby-chat` (the queue page fits 320 × 568, 360 × 640 and 768 × 1024), `votes` (the line after you vote). Each fails on the build without the fixes. No check that guards a rule in `docs/rules/eric.md` changed.
 
-**Tested here:** typecheck, 4 unit files, and the changed or new e2e tests. CI runs the full e2e suite, as `game.ts` changes. Its first run failed `lobby-chat`: the kept "Unranked" room made the queue page 23 px too tall. Fixed.
+**Tested here:** typecheck, 4 unit files, and the changed or new e2e tests. CI runs the full e2e suite, as `game.ts` changes. Its first run failed `lobby-chat`: the kept "Unranked" room made the queue page 23 px too tall. A later run failed `desktop-board` (Eric's column rule) and `ranked-1v1` on one cause: the menu fix also moved the 1 v 1's menu, 102 px. Both fixed. Of the 33 scenes with the side menu, only the 50 v 50's end pages and Squads' page now differ in place from main.
 
 **Still open**
 - **12, tips after the round's card:** the guard in `squads-three-boards.spec.ts` expects the first tip before your first move, so it needs Eric's OK.
