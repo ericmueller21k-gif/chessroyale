@@ -105,7 +105,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
 ## 2026-12-22 19:27Z by the clock
-- **Layout watch: shift 4 done** (audit at 4e9f63a1); shift 5 started (brief layout-watch-shift-5.md): #1676, #1674, #1675's paused line, then champion-lines-steady and wide-columns.
+- **Layout watch: shift 4 done** (audit at 4e9f63a1); shift 5 is session_01JuCWRufEPHP1Uf7ioihR4v (brief layout-watch-shift-5.md): #1676, #1674, #1675's paused line, then champion-lines-steady and wide-columns.
 - **#1675** now 94234b320b69d377e21c59dfcc1123cba7d3b5da (its reviewer told); the watch gave MERGE at e32e9701.
 - New finding 68: the review's line about a move loses its end on a tablet and a phone (`.bm-step-text`); next layout batch.
 
