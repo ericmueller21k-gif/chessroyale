@@ -65,7 +65,7 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
         {reload ?? (short ? moreCoins(price - coins) : (refused ?? `Buy a random champion in a random color for ${price} coins?`))}
       </p>
       <CoinRows had={coins} price={price} after={!reload && coins >= price ? coins - price : null} />
-      <span class="shop-pop-note">Random champions can't be returned.</span>
+      <span class="shop-pop-note">Random champions can't be returned or traded.</span>
       <div class="locker-dialog-actions">
         <button type="button" class="ff-button small" autoFocus={!short && !reload} disabled={!!busy || short || !!reload} onClick={() => void buy()}>
           <Go />
