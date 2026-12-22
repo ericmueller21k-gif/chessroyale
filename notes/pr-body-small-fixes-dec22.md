@@ -1,4 +1,3 @@
-## Three small fixes: a screen without its styles, a minion's fight resumed from home, three slow unit tests
 
 Lane: targeted. No new screen and no new text.
 
@@ -34,3 +33,7 @@ The time went on making the tables ten times, loading the town's drawing inside 
 - New: `install.spec` "a screen whose styles alone won't load", `dungeon-save.spec` "a minion's fight left for home and resumed". Both fail on main at 552d586865 and pass here.
 
 No limit raised and no case dropped. CI's unit set passes locally before main was merged in (8,559 checks); the chess tests and the full e2e are left to CI.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRshzmtXVbFp1DSVm7i

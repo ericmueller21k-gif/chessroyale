@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:32Z by the clock
+  (Entries with '## 2026-12-22 12:40Z by the clock
+- **Small fixes: PR opened** from claude/small-fixes-dec22 54cbe94195c30d1e706d25d83a58e2542c81452f (diff read; merges clean with main and every open PR). Merge on green.
+- **Call:** Forfeit on home's card of a minion's fight counts as that fight's loss (a life) whenever the card says "Forfeiting counts as a loss", and under the move mark it drops the fight and the maze starts it again, as now. Follow-up by the same helper (session_01JuCWRshzmtXVbFp1DSVm7i), same branch, after the merge.
+
+## 2026-12-22 12:32Z by the clock
 - **#1655 (pawn) final head a088066181bc4140dc2a1a6c891c697a0361b200**, main 8cca9d02 in it, run 51055807653, body updated with the memory. Merges on green **and Eric's OK on the rule only**. Then: Eric walks the town on his phone.
 
 ## 2026-12-22 12:25Z by the clock
