@@ -25,8 +25,8 @@ There's no still of an online raid with other people, parties, or the seal's sho
 - `boss-dock.spec.ts`, the champion test: two champions → three, and each one's "tap to summon him/her" label is checked.
 - New: a test of the texts that name the champion in play.
 
-**Run locally:** typecheck; 7 unit files (128 passed); the dock's champion test and the Champions tab, phone and desktop (8 passed); `@perf`
-with her on (long battle, two boards, Champions tab: p95 16.8 ms); line-fit (1,448 checks, all fit).
+**Run locally:** typecheck; every app unit test (4,372 passed); the dock's champion test and the Champions tab, phone and desktop (8 passed); `@perf`
+with her on (long battle, two boards, Champions tab: all within budget); line-fit (1,448 checks, all fit).
 
 **For Eric to judge:** her sounds were measured, not listened to. Bosses still call her "King" ("Sorry, King.").
 **Seen, not changed:** at 900 × 700 in a raid, the crowd panel covers part of the champion's speech bubble.
