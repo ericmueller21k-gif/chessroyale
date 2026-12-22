@@ -1876,6 +1876,20 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:15Z Dec 22 (REAL clock from here on)
+- **MERGED:** #1622 (main's broken test, 2909cd8a), #1610 (Santa's run token, e3116881). Main's run on e3116881 is the one to read.
+- **#1619** (champions' base, c0df1df8): 1586 passed, 0 failed, **1 flaky** = dungeon-save.spec.ts `step()` (taps before the maze is drawn; same cause as main's 0af32cb7). Mine: `claude/dungeon-save-step` (that spec only, `tapTile`), worktree wt-refunds. Merge that first, then merge main into #1619's branch and run it again. (#1621 carries the base too.)
+- **New PRs:** #1623 town chat's answer (targeted, 1b26af57), #1624 session read once (full-e2e, 400c072c; reviewer session_01JuCWRvCGSV6iVCLS6pwEaQ; sheets looked at, good; step 3 not built, my call).
+- **#1620** at ba1e8e47 (queue page 23 px fixed, "choosing", 1 v 1 words), full run on; layout watch asked for one more word on queue page + status box. After it and main: tell play-fixes-connection to merge main and push.
+- **#1615** reveal at 5eeb32e3, run on. **#1621** at b209f523, but the steadier bolt test (b92a3e90 on Reina's branch) isn't in it yet: its helper adds it, new sha comes; the train waits for that sha.
+- **Layout watch:** #1618 and #1620 (before its last two pushes) cleared. Queue for it: Ninja, #1620's last look, small-window's NEW sha, silly-tips, shop, champions.
+- **small-window:** also covers mouse windows 1024–1099 px now (my OK; smaller board accepted); new sha coming, then PR targeted.
+- **Storm Wizard:** ready (stills d6d7a1b4, looked at); video sent to Eric. **Bunny:** egg fixed, 2d83ede2. **Reina:** cdb41bc7, ready.
+- **Hunt:** all five finders done; checker session_01JuCWRtJyD1vT1Psvx8XjkS (writes notes/hunt/RESULT.md; first verdicts: boss sprite loop BossCharacter.tsx:504 slows taps in every boss battle; crowd votes stored 100 times; pool wait). Finders' sessions can be archived when it's done.
+- **Dungeon save stamp:** session_01JuCWRtZhEdkD3GFXDLQtwM, branch claude/dungeon-save-stamp, full lane + reviewer.
+- Later list: /api/trades reads session age with the account; a player's first calls share one gate read.
+- Everything else as in the entry below.
+
 ## 05:16Z Dec 22 (real clock: 01:55Z)
 - **MAIN IS RED (unit only):** refunds.test.ts:352 against #1617's joined read (#1611 + #1617, each green alone). Fix: **PR #1622** claude/refunds-test-race 5e3248de. Merge first; until then nothing else.
   Everyone pushing merges 5e3248de in the same push.
