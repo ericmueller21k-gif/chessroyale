@@ -62,15 +62,16 @@ export class Minimap {
   }
 
   /**
-   * The CSS transform that puts tile `t` in the window's middle, at `px` CSS pixels a tile; near the maze's edge the window stops at it
+   * The CSS transform that puts tile `t` in the window's middle, at the stylesheet's `--dt-map-px` a tile (so a box that changes size
+   * keeps you in the middle); near the maze's edge the window stops at it
    * (you off the middle), so it never shows past the maze.
    */
-  frame(t: Tile, px: number): string {
+  frame(t: Tile): string {
     const half = (MAP_SPAN - 1) / 2;
     const fit = (v: number, n: number) => (n <= MAP_SPAN ? (n - 1) / 2 : Math.min(n - 1 - half, Math.max(half, v)));
     const x = fit(t.c, this.p.w);
     const y = fit(this.p.d - 1 - t.r, this.p.d);
-    return `translate(${(half - x) * px}px, ${(half - y) * px}px)`;
+    return `translate(calc(var(--dt-map-px) * ${half - x}), calc(var(--dt-map-px) * ${half - y}))`;
   }
 
   /** Brings the map up to `run`, painting only what changed since the last time (all of it the first time, or after a new run). */

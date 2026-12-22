@@ -182,7 +182,7 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   const s3 = await state(page);
   expect(s3).toMatchObject({ stage: "idle", you: { c: 17, r: 40 }, fight: null, lives: 0, said: 0 });
   expect(s3.beaten).not.toContain("santa");
-  await expect(page.getByTestId("dt-line")).toContainText("Santa Claus won this time");
+  await expect(page.getByTestId("dt-line")).toContainText("Santa Claus won. You get your move back");
   await expect.poll(async () => (await state(page)).storm).toBeCloseTo(15 / 17, 5);
 });
 
@@ -295,6 +295,9 @@ test("a match the server won't start is said at his \"!\", before his lines, in 
       "Your match with Santa Claus had no result. Nothing was lost.",
       "Someone is standing in the snow ahead.",
       "Santa Claus has been waiting at the end of this path.",
+      // (A lost fight's line with the longest name, Dec 22: it took three rows on a phone, over the minimap.)
+      "The Abominable Snowman won. You get your move back, with no extra lives left.",
+      "The Abominable Snowman beat you with no extra lives left, so your run starts over.",
     ]);
   expect(await tall()).toEqual([]);
   if (test.info().project.name === "phone") {
@@ -371,7 +374,7 @@ async function shown(page: Page, lives: number) {
   const root = page.locator(".dt-root");
   const line = page.getByTestId("dt-line");
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
-  await expect(line).toContainText(lives > 0 ? "Santa Claus won this time" : "so your run starts over", { timeout: 60_000 });
+  await expect(line).toContainText(lives > 0 ? "Santa Claus won. You get your move back" : "so your run starts over", { timeout: 60_000 });
   await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 });
   await expect(page).toHaveURL(/\/dungeon-tokens/);
   const s = await state(page);
@@ -446,7 +449,7 @@ test("a loss to Santa missed on this device is told at his \"!\", before his lin
   await page.waitForTimeout(300);
   const at = await page.evaluate(() => (window as any).__dungeonTile(17, 43));
   await page.mouse.click(at.x, at.y);
-  await expect(page.getByTestId("dt-line")).toContainText("Santa Claus won this time", { timeout: 60_000 });
+  await expect(page.getByTestId("dt-line")).toContainText("Santa Claus won. You get your move back", { timeout: 60_000 });
   expect(await state(page)).toMatchObject({ stage: "idle", fight: null, lives: 1, said: 0, you: { c: 17, r: 40 }, beaten: WAY });
   await page.waitForTimeout(2_000);
   await expect(page.locator(".boss-wipe")).toHaveCount(0);
