@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:36Z by the clock
+  (Entries with '## 2026-12-22 12:46Z by the clock
+- **Main 8cca9d02's full run: 1,682/0/0.** Next: 5f49cace's.
+- **Battle memory: a real leak, fixed** (claude/battle-memory-dec22 eeabd66a): the closed town stayed in memory through every battle (Town.tsx `shim`'s getContext on the canvas). Battles 41.5 and 53 MB → 5.6 and 17.4; the tower's room 81.7 → 45.9. Its helper (session_01JuCWRsGP9Zq6dHRqsbdAah) takes `@perf` off that one test so CI runs it, then the new sha → PR (notes/pr-body-battle-memory.md, drop its Title line). It merges clean with every open PR.
+
+## 2026-12-22 12:36Z by the clock
 - **The capsule is live** (5f49cace, built 12:30Z); its helper archived. Eric told: one per account, wait for the God Queen if he wants a chance at her; tell him when she's in it.
 - **#1659: layout watch MERGE at 0627b88a.** Her helper pushes main + the capsule's seventh name; then green, the odds delta review, and the watch on two things only (the odds window with seven, her on the new two boards).
 - Finding for the round: the God King's sword crosses the clock in a Strike on the three phones; the watch measures for how long.
