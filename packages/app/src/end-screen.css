@@ -1478,6 +1478,22 @@
        the column, so nothing moves as the screen fills. `tan(atan2(a, b))` is a / b as a number: CSS can't divide two lengths yet.) */
     zoom: clamp(0.68, tan(atan2(var(--app-h), 870px)), 2);
   }
+  /* (A raid's column also has your place, its verdict and the most dangerous players, 214 px more, and Home ran up to 32 px past the window's
+     bottom (Dec 22). Its list and gaps are tighter and it's scaled from its own tallest stack, the Stranger's 920 px; 24 px is the page's
+     padding, which the scale leaves alone.) */
+  .es-screen.boss-results > .results-top:has(> .scariest) {
+    gap: 8px;
+    zoom: clamp(0.6, tan(atan2(var(--app-h) - 24px, 922px)), 2);
+  }
+  .es-screen.boss-results > .results-top > .scariest ol {
+    margin-top: 4px;
+    gap: 2px;
+  }
+  .es-screen.boss-results > .results-top > .scariest li {
+    padding: 1px 12px;
+    font-size: 15px;
+    line-height: 20px;
+  }
 }
 /* (No move of yours to show: the result's column is the page's, centered in it: never a half-empty page, Nov 25, round 2c.) */
 @media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {

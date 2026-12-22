@@ -16556,7 +16556,7 @@ button.fd-seat {
   }
 }
 /* (A tablet on its side: the chat beside the lobby, as on a laptop; under it, only its title was on the screen. Dec 22.) */
-:root.tablet-across .fd-root.framed .fd-home.queueing .fd-home-main {
+:root.tablet-across .fd-root.framed .fd-home.queueing .fd-home-main:has(.fd-wait-chat:not(:empty)) {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
 }
