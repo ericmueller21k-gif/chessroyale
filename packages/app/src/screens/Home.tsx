@@ -5,6 +5,7 @@ import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, b
 import { useAccount } from "./Profile.tsx";
 import { warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
+import { championText } from "../champion-on.ts";
 import { powersLine } from "../power-words.ts";
 import { BossDifficulty } from "../components/BossDifficulty.tsx";
 import { isAdmin, maiaAllowed, maiaLikely } from "../boss-brain.ts";
@@ -277,7 +278,7 @@ export function BossMenu({
                     <span class="br-skulls">
                       <Skulls n={bossThreat(elo)} />
                     </span>
-                    <span class="br-powers">{powersLine(b, strangerUltsNow() ?? undefined)}</span>
+                    <span class="br-powers">{championText(powersLine(b, strangerUltsNow() ?? undefined))}</span>
                   </span>
                 </span>
                 <span class="br-elo">
