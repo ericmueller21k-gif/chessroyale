@@ -1,5 +1,3 @@
-Title: Babur's balloon flight starts on time (the tiger.spec.ts:228 flake)
-
 **What was wrong:** the app, not only the test. His board layer (`TigerLayer`) set a timer for the flight's start and drew itself again then, but by the `now` its parent had given it, which was from before the start. The flight waited for the your-turn screen's next draw, every 200 ms.
 
 **Player-visible change:** the balloon leaves the pump on time. In one measured run each, the flight came on screen 414 ms after the release before the fix and 234 ms after it (230 is the design). No layout, size or text change, so no key-sizes sheet.
@@ -32,3 +30,7 @@ The failing CI try left no trace, so which case it was isn't proved. By the timi
 **New:** `packages/app/test/tiger-layer.test.ts` draws the layer once and lets only its own timers run; it fails on the old code.
 
 **Lane:** targeted.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRt7Nh8jUpHdaTGDfrf

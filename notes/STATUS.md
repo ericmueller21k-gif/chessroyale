@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 11:52Z by the clock
+  (Entries with '## 2026-12-22 11:56Z by the clock
+- **Babur's flight was an app bug, fixed:** claude/babur-flight-flake a28d73410df2cc33c9aafbc450dfdc3d945e3dce (his board layer drew by its parent's clock, up to 200 ms old). PR opened; merges on green, no screen change. Then its merge sha to the pawn's helper (session_01JuCWRvbNjpvprzzGgW7DtR), who merges main and pushes once.
+- Small job added: Puddles' GardenLayer has the same pattern (a gone plant cleared up to 200 ms late).
+
+## 2026-12-22 11:52Z by the clock
 - **#1660 = the Welcome Champion Capsule** 377ed61fa3831249d002b52f4873e3c05884394f, full run; sheets looked at: good. Reviewer (session_01JuCWRvT9PiepLf1cgQqYuG) and layout watch asked. It goes live with the merge (every signed-in account, opens at level 5). After #1659 merges: its helper takes main in and adds "god-queen" to `WELCOME_GIFT.championCapsule`, one push with any review fixes. Pictures sent to Eric.
 
 ## 2026-12-22 11:46Z by the clock
