@@ -103,7 +103,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 13:32Z by the clock
+  (Entries with '## 2026-12-22 13:45Z by the clock
+- **#1663 (small fixes) MERGED: main efc7854f39454d837fe6f3cbec2644a79043a119** (1,689/0/0). #1664 live 13:34Z. Main's run and the deploy are watched.
+- **#1665: layout watch NOT YET**: his attack line covers the two of them for a blunder on rank 5, files a-c. Its helper fixes that only, one push. The cut Last Stand line on phones in a normal fight goes to layout-battle (DockWords), with the watch's numbers.
+- Layout watch's order: #1659 at 217e06fe, #1665's new sha, layout-battle's final sha, the forfeit question.
+- Forfeit follow-up: merging main, pushing; I open its PR on its sha.
+
+## 2026-12-22 13:32Z by the clock
 - **#1664 (battle memory) MERGED: main 4c81e56abc22d43bd40d438483b949760fcf2ac5** (1,688/0/0); its session archived. Main's full run and the deploy are watched. The open PRs (#1665, #1663, #1659, #1655, #1653, #1633) all merge clean with it. The pawn's helper takes main in and measures the memory again.
 
 ## 2026-12-22 13:30Z by the clock
