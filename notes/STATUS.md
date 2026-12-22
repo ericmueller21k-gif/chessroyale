@@ -6014,3 +6014,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   after all three are on main send main's sha → one merge → layout watch shift 2 → PR.
 - **Queued: finding 24** (three columns from 1100 px start too early; ~25 width rules + 4 script constants shared with 50 v 50, Squads, tablets). Its board-size checks at 1280 x 800 include an eric.md guard: needs
   Eric's OK, with before/after pictures. Own PR, after the layout branches.
+- **#1636** be8e863f RED: boss-bar-same.spec.ts:283 at 320 px (the smaller name's line is shorter, level and health bar 3.45 px up). Its helper keeps the line's height; new sha coming. Other shards still running.
