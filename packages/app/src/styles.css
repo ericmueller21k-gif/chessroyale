@@ -17234,14 +17234,12 @@ img.qicon {
   flex: none;
   font-size: 13px;
 }
-/* (Two lines where the header is narrow, as in a computer's queue column: the Dec 17 playtest found it cut at 280 px.) */
+/* (One line in a computer's 280 px queue column: shorter words, Dec 22.) */
 .qhead-sub {
   min-width: 0;
   margin-left: 8px;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  white-space: nowrap;
   color: var(--qc-muted);
   font-size: 11px;
   line-height: 12px;
