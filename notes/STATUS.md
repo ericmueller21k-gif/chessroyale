@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 08:25Z
+  (Entries with '## 2026-12-22 08:50Z
+- **Layout watch shift 3** = session_01JuCWRtmpV6GBNnT3nEu6Y2 (claude/layout-audit). Shift 2 (session_01JuCWRsNAuxPunsbY9QctVX): archive once it answers that all is pushed.
+- **Layout fixes 4** = session_01JuCWRsTWseNUfqRizYjYjE, claude/layout-ends (findings 51, 52, 53, 38, 54; brief layout-fixes-4.md).
+- Two boards at 0a89fbc3; three points open: trophy clear of the bubbles at phone sizes and the upright tablet, side menu as in a normal fight, the boards' line in front of the God King's sword.
+
+## 2026-12-22 08:25Z
 - Main bdcca811's full run: 1,627/0/0.
 - **#1635** now at **a539a5435012cb3e92554c190f4c4a3b97dd59ac**: 7 failures at 2ea126c7 were one cause (CI's Chromium 141 loses the mouse for good on Emulation.setTouchEmulationEnabled; call removed), 1 flake (banner-time: a frozen machine read as a cut banner; measured to the first frame without it). Full run on it.
 - **Baboon and Shop branches still hold the old e2e/silly-fit.ts call**: gone when they merge main with #1635.
