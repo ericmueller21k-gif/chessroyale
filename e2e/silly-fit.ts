@@ -81,7 +81,10 @@ export async function sillyStays(page: Page, { id, noise, short }: Silly, where:
         }
         // (A line in English, from its last word typed: as it types, `text-wrap: pretty` breaks its rows anew, so some take a row more or less for
         // a moment, the God King's too: 1536 × 730, Dec 22.)
-        if (!words) for (const t0 = performance.now(); performance.now() - t0 < 5000 && document.querySelector(".gk-unit .gk-bubble .speech-rest")?.textContent; ) await new Promise((r) => requestAnimationFrame(r));
+        if (!words) {
+          for (const t0 = performance.now(); performance.now() - t0 < 5000 && document.querySelector(".gk-unit .gk-bubble .speech-rest")?.textContent; ) await new Promise((r) => requestAnimationFrame(r));
+          await new Promise((r) => setTimeout(r, 150));
+        }
         const looks: { what: string; box: number[] }[] = [];
         let covered = 0;
         for (const t0 = performance.now(); performance.now() - t0 < 3200; await new Promise((r) => requestAnimationFrame(r))) {

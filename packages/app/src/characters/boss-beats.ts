@@ -4,8 +4,7 @@
  * function of that shared state, so online every player sees the same animation and the same line at the same
  * moment (but the entrance's line: said.ts), with nothing added to the protocol. Lines are picked by a hash of the moment (its key), not at random.
  */
-import { championId, championVoice } from "../champion-on.ts";
-import { DEFAULT_CHAMPION } from "./champion-voices.ts";
+import { called } from "./called.ts";
 import { notTwice, onceFor } from "./said.ts";
 import { fenAtPly, inCheck, type Base } from "@chessroyale/chess";
 
@@ -203,15 +202,15 @@ export function hash(s: string): number {
 const toOthers = new WeakMap<readonly string[], Partial<Record<"majesty" | "other", readonly string[]>>>();
 /**
  * What a boss says as it attacks the champion in play in the Last Stand: only the God King is called king, and only he and the God Queen
- * majesty (champion-voices.ts). For another, its lines without those words, and its `championAttack` where that leaves fewer than two.
+ * majesty (called.ts). For another, its lines without those words, and its `championAttack` where that leaves fewer than two.
  * The same list each time (said.ts `notTwice` remembers by it).
  */
 function toChampion(cfg: BeatLines): readonly string[] | undefined {
   const all = cfg.lines.kingAttack;
-  if (!all || championId() === DEFAULT_CHAMPION) return all;
+  const who = called();
+  if (!all || who === "king") return all;
   let made = toOthers.get(all);
   if (!made) toOthers.set(all, (made = {}));
-  const who = championVoice().majesty ? "majesty" : "other";
   const fit = all.filter((l) => !(who === "majesty" ? /\bking\b/i : /\b(king|majesty)\b/i).test(l));
   return (made[who] ??= fit.length < 2 ? [...fit, ...(cfg.lines.championAttack ?? [])] : fit);
 }

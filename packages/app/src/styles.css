@@ -2563,8 +2563,9 @@ p {
   font-size: 14px;
   line-height: 1.3;
 }
-/* (Never one word alone on the last line, here and in "Leave the dungeon?". Dec 22.) */
+/* (Never one word alone on the last line, here, in "Leave the dungeon?" and under "You have a game in progress". Dec 22.) */
 .mm-confirm-text,
+.gp-note,
 .town-leave .fd-sub {
   text-wrap: pretty;
 }

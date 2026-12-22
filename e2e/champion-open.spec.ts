@@ -136,9 +136,9 @@ test("a tester opens the champion picked in Settings; with reduced motion he fad
   await expect(page.getByTestId("champion-open-try")).toBeVisible();
 });
 
-test("no weapon's tip leaves a narrow phone's screen as he strikes (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
-  // (Tall phones: he's drawn as large as they take, and his strike reached 5 to 12 px past their left edge.)
-  for (const [width, height] of [[375, 812], [390, 844], [430, 932]] as const) {
+test("no weapon's tip is cut as he strikes: by a narrow phone's edge, or the stage's on a computer (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  // (Tall phones: he's drawn as large as they take, and his strike reached 5 to 12 px past their left edge. On a computer the stage's side cut the star.)
+  for (const [width, height] of [[375, 812], [390, 844], [430, 932], [1366, 768]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/?scene=champion-open-end&champion-open=storm-wizard:opal");
     await page.waitForFunction(() => "__championSeek" in window, null, { timeout: 20_000 });
@@ -149,7 +149,11 @@ test("no weapon's tip leaves a narrow phone's screen as he strikes (Dec 22)", { 
         const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
         const col = Math.min(...[...Array(c.width).keys()].filter((x) => [...Array(c.height).keys()].some((y) => data[(y * c.width + x) * 4 + 3])));
         const r = c.getBoundingClientRect();
-        least = Math.min(least, r.left + (col * r.width) / c.width);
+        // (From the screen's edge, or from where his box's clip begins: its left side's inset, scaled as the stage is.)
+        const box = c.parentElement!.getBoundingClientRect();
+        const [top = 0, right = top, , left = right] = (getComputedStyle(c.parentElement!).clipPath.match(/-?[\d.]+(?=px)/g) ?? []).map(Number);
+        const inset = (left * box.width) / c.parentElement!.offsetWidth;
+        least = Math.min(least, r.left + (col * r.width) / c.width - Math.max(0, box.left + inset));
       }
       return least;
     });

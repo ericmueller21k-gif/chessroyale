@@ -1232,7 +1232,7 @@ export const HOLLOW_LINES: Partial<Record<Beat, readonly string[]>> = {
   lightsFailed: ["You forgot. The dark moves twice.", "Forgotten. I move twice.", "The dark moves twice."],
   // His attack on a king (the God King in his Last Stand; the crowd's king at his mate), as he lands beside it.
   kingAttack: ["Shh. Sleep now, little king.", "Into the dark with you.", "Lights out, little king."],
-  championAttack: ["Lights out, little one."],
+  championAttack: ["Lights out, little one.", "Hush. The dark has you now.", "Every light goes out now."],
   // A misplay (Eric, Nov 5): your wrong move into the dark, alone or in a crowd; one at random, never the same twice
   // running (components/Hollow.tsx, hollowTaunt). Eric's first two; the rest ours, placeholders until Eric's own lines.
   misplay: [

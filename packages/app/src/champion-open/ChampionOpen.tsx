@@ -418,7 +418,8 @@ function build(root: HTMLElement, power: number, big: boolean, reduced: boolean)
   ];
   const pullMs = O.goneAt - O.liftAt;
   at($(".cho-lid"), pull((up, turn) => ({ transform: `translateY(${-up}px) rotate(${turn}deg)` })), O.liftAt, pullMs);
-  at($(".cho-champ"), pull((up) => ({ clipPath: `inset(${CHAMP_RIM - up}px 0 0 0)` })), O.liftAt, pullMs);
+  // (Clipped from the top alone: his strike reaches past the stage's sides on a computer, where the staff's star was cut. Dec 22.)
+  at($(".cho-champ"), pull((up) => ({ clipPath: `inset(${CHAMP_RIM - up}px -60px 0 -60px)` })), O.liftAt, pullMs);
   at($(".cho-hollow"), [{ opacity: 0, transform: "scaleY(0.3)" }, { opacity: 1, transform: "scaleY(1)", offset: 0.5 }, { opacity: 1, transform: "scaleY(1.7)" }], O.looseAt + 60, 380);
   // He's there from the moment it's loose, behind it.
   at($(".cho-champ"), [{ opacity: 0 }, { opacity: 1 }], O.looseAt, 40);

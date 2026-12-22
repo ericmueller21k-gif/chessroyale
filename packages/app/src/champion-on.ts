@@ -1,5 +1,6 @@
 import { isChroma, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, isChampion, type ChampionId, type ChampionVoice } from "./characters/champion-voices.ts";
+import { sayCalled } from "./characters/called.ts";
 import { CHAMPION_ASKED, CHROMA_ASKED, COLORS_ASKED, testSwitchesAllowed } from "./test-switches.ts";
 
 /**
@@ -139,3 +140,4 @@ export function hisHelper(line: string): string {
     .replace("looking over at him", `looking over at ${him}`)
     .replace("He's feeding", `${He}'s feeding`);
 }
+sayCalled(() => (championId() === DEFAULT_CHAMPION ? "king" : championVoice().majesty ? "majesty" : "other"));

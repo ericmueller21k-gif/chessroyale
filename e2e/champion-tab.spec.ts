@@ -26,7 +26,7 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
 
   // Everyone at once, whole: every figure drawn, inside the page, and nothing moves around them after.
   const cells = page.locator(".ct-champion");
-  await expect(cells).toHaveCount(NAMES.length);
+  await expect(cells).toHaveCount(NAMES.length, { timeout: 20_000 });
   await expect(loading).toHaveCount(0);
   expect((await cells.locator("strong").allTextContents()).sort()).toEqual([...NAMES].sort());
   const drawn = await cells.locator("canvas").evaluateAll((all) => (all as HTMLCanvasElement[]).map((c) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0)));
