@@ -53,7 +53,7 @@ for (const [vi, v] of SIX.entries()) if (only([v]).length)
           await rated(me, 1500);
           await localSql(page, `INSERT OR REPLACE INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + 95_000}, 'scheduled', ${now})`);
           for (let i = 0; i < 7; i++) {
-            const u = `watchcup${id.replace(/\W/g, "")}${i}${v.width}`, name = i === 2 ? "Bartholomew Longfellow" : `Rival ${i}`;
+            const u = `watchcup${id.replace(/\W/g, "")}${i}${v.width}`, name = i === 2 ? "Bartholomew Long" : `Rival ${i}`;
             await localSql(page, `INSERT INTO users (id, name, created_at, last_seen, email) VALUES ('${u}', '${name}', ${now - 30 * DAY}, ${now}, '${u}@e2e.test')`); await rated(u, 1400 + i * 20);
             await localSql(page, `INSERT INTO event_entries (event_id, user_id, name, seed, registered_at, checked_in_at) VALUES ('${id}', '${u}', '${name}', ${1400 + i * 20}, ${now}, ${now})`);
           }
@@ -88,7 +88,7 @@ for (const [vi, v] of SIX.entries()) if (only([v]).length)
           for (let i = 0; i < n; i++) { const name = ((await tiles.nth(i).getAttribute("aria-label")) ?? `${i}`).replace(/\W+/g, "-").toLowerCase().slice(0, 28); await tiles.nth(i).click(); await wait(1700); await shoot(`bp-${String(i).padStart(2, "0")}-${name}`); wide = Math.max(wide, await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)); }
           if (wide > 0) errors.push(`the page scrolls sideways by ${wide}`);
         });
-        await step("boss-menus", async () => { await page.goto("/?nolanding"); await page.getByRole("main").getByRole("button", { name: /^Boss Battle/ }).filter({ visible: true }).first().click(); await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible(); await wait(900); await page.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio").nth(1).click(); await wait(500); await shoot("bp-alone"); await wait(700); await shoot("bp-bot"); await page.locator(".bs-mate").first().click({ timeout: 5000 }); await wait(400); await shoot("bp-bot-menu"); });
+        await step("boss-menus", async () => { await page.goto("/?nolanding"); await page.getByRole("main").getByRole("button", { name: /^Boss Battle/ }).filter({ visible: true }).first().click(); await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible(); await wait(900); await page.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio").nth(1).click(); await wait(500); await shoot("bp-alone"); for (let i = 1; i <= 2; i++) { await page.getByRole("button", { name: "Add a bot", exact: true }).first().click(); await expect(page.locator(".bs-mate")).toHaveCount(i); } await wait(600); await shoot("bp-bot"); await page.locator(".bs-mate").first().click({ timeout: 5000 }); await wait(400); await shoot("bp-bot-menu"); });
       }
       if (part === "crate") {
         await step("crate", async () => {
@@ -99,10 +99,12 @@ for (const [vi, v] of SIX.entries()) if (only([v]).length)
       }
       if (part === "santa") {
         const run = (more = {}) => ({ at: { c: 17, r: 40 }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false, id: 7, ...more });
+        // (Each of his lines stays up 3.6 s; a slow picture would miss it, so here a line waits for its tap.)
+        await page.addInitScript(() => { const st = window.setTimeout; (window as any).setTimeout = (f: TimerHandler, ms?: number, ...a: unknown[]) => st(f, ms === 3600 ? 90_000 : ms, ...a); });
         await step("santa", async () => {
           await page.goto("/dungeon-tokens?allpieces"); await keepMazeRun(page, run()); await page.reload(); await expect(page.locator(".dt-root")).toHaveAttribute("data-drawn", "1", { timeout: 40_000 }); await wait(700); await shoot("sa-before");
-          await page.locator('[data-piece="rook"]').click(); await wait(400); const tile = (await w(page, "__dungeonTile", 17, 43)) as { x: number; y: number }; await page.mouse.click(tile.x, tile.y); await expect(page.locator(".dt-bang, [data-testid=dt-bang]").first()).toBeVisible({ timeout: 15_000 }).then(() => shoot("sa-bang"), () => null);
-          for (let i = 1; i <= 3; i++) { await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.().said ?? 9), { timeout: 40_000, intervals: [60] }).toBeGreaterThanOrEqual(i); await wait(250); await shoot(`sa-line-${i}`); }
+          await page.locator('[data-piece="rook"]').click(); await wait(400); const tile = (await w(page, "__dungeonTile", 17, 43)) as { x: number; y: number }; await page.mouse.click(tile.x, tile.y); await expect(page.getByTestId("dt-bang")).toBeVisible({ timeout: 15_000 }).then(() => page.screenshot({ path: `${process.env.STILLS_OUT}/sa-bang--${v.id}.png`, scale: "css" }), () => null);
+          for (let i = 1; i <= 3; i++) { const say = page.locator(`[data-testid=dt-say][data-line="${i}"]`); await expect(say).toBeVisible({ timeout: 60_000 }); await wait(400); await shoot(`sa-line-${i}`); await say.dispatchEvent("pointerup"); }
           await expect(page.getByRole("status", { name: /Santa, threat/ })).toBeVisible({ timeout: 60_000 }); await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 }); await wait(1500); await shoot("sa-fight");
           await page.getByRole("button", { name: "Match options" }).click(); await wait(400); await shoot("sa-options"); await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click(); await wait(300); await shoot("sa-resign"); await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click(); await wait(4000); await shoot("sa-after");
         });

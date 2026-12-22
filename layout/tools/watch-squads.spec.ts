@@ -39,7 +39,7 @@ for (const v of only(SIX))
         await step("next", async () => { await page.getByRole("button", { name: "Next round" }).first().click({ timeout: 8000 }); for (let i = 0; i < 4; i++) { await wait(1300); await shoot(`relay-after-${i}`); } });
       }
       if (part === "shop") {
-        await page.goto(`/squads/test/pairs?${new URLSearchParams({ nolanding: "", debug: "", clock: "120,0,3,0", bots: "strong,blocks", mode: "mercenary", blockPoints: "5" })}`);
+        await page.goto(`/squads/test/pairs?${new URLSearchParams({ nolanding: "", debug: "", clock: process.env.SQ_CLOCK ?? "120,0,3,0", bots: "strong,blocks", mode: "mercenary", blockPoints: "5" })}`);
         await step("shop", async () => {
           await skip(page); await expect(page.locator(".mc-shop")).toBeVisible({ timeout: 25_000 }); await wait(600); await shoot("shop-first"); await page.getByRole("button", { name: "Got it" }).click(); await wait(400);
           for (const b of [/^Buy a Stockfish token for/, /^Buy a Shield for/, /^Buy a Time chip for/]) { await page.getByRole("button", { name: b }).click(); await wait(350); }
@@ -47,6 +47,8 @@ for (const v of only(SIX))
         });
         await step("shop-options", () => options("shop"));
         await step("merc", async () => { await expect(page.locator(".mc-shop")).toHaveCount(0, { timeout: 70_000 }); await duty(page); await wait(600); await shoot("merc-your-turn"); await page.getByRole("button", { name: /^Block/ }).first().click({ timeout: 6000 }); await wait(500); await shoot("merc-block"); });
+        // (SQ_CLOCK="8,0,3,0": a clock that runs out at once, for the standings in sudden death.)
+        if (process.env.SQ_CLOCK) await step("sudden", async () => { await expect(page.locator(".sq-clock.sd").first()).toBeAttached({ timeout: 60_000 }); await wait(500); await shoot("merc-sudden"); await wait(4000); await shoot("merc-sudden-2"); });
       }
       if (part === "final") {
         await page.goto("/squads/test/final?nolanding&debug&clock=90,0,3,0");
