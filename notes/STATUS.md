@@ -103,7 +103,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 10:36Z by the clock
+  (Entries with '## 2026-12-22 10:53Z by the clock
+- **#1605 merged (champion shop) = main 743867b5e069956f052611d88e962bd5b10ddb88** (1,674/0/0); full run and deploy watched. Roll empty: nothing on sale. Before that: main 750be6648 1,663/0/0.
+- **Capsule** (session_01JuCWRrpXu9XCDQUn3tNfoD) started: merge main, plus the pop-up with both bars and finding 57 (the banner's words hidden behind a shop window). Then the reviewer (session_01JuCWRvT9PiepLf1cgQqYuG) + layout watch.
+- **God Queen** at 50ceb21a8 merges main 743867b5 -> final sha -> PR full-e2e + layout watch.
+- Asked Eric: should the two-board fight pay a minion's XP and coins? OKs still open: #1655 (pawn), #1653 (dungeon question), #1633.
+
+## 2026-12-22 10:36Z by the clock
 - **#1658 = the two boards** 569c9c28b0615198cf7108030f725a31b1d5ca41, full run; layout watch asked; its helper watches CI. Merges before layout-battle, which now merges that sha (session told, plus 6.7 px words on the tablet across).
 - **#1657 = layout fixes 5** be4b7a93f09acf542db302e91cfce63cd704dd71 (56, 55, 35's rest, 18, likely 43); layout watch asked; conflicts with #1655 in battle-tower.spec.ts: the second to merge takes the other in.
 - **#1655 (pawn)** now 164182c103459fb9d4fbcc9a6fb2c9586bd55a05: no slower than main (356 vs 361 ms a frame in software at 2x, within noise); the test split per ratio. Read pawn-size's timings on CI before merging. Waits for Eric's OK.
