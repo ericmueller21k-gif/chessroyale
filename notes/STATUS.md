@@ -103,7 +103,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 05:50Z: Eric's dungeon complaints (all top priority)
+  (Entries with '## 2026-12-22 05:55Z
+- #1641 merged 76fafa341 (main's Birdie red fixed). #1630 now e040c522 (main merged in), #1642 now 0203d163: both running; merge each on 0 failed / 0 flaky.
+- #1635 at 0c6928e1 FAILED: silly-fit.spec:65 (Goose, online, "small window": every line covered) + events.spec:228 flaky (local sql 500). Goose's helper fixes, merges 76fafa341, pushes once.
+- Pawn: first stills (stills/pawn-true-size 1214c5241) NOT sent to Eric: before and after look the same. Helper told to reproduce his still first (side view, dusk, 200-225 px), then the maze.
+- layout-windows now d923adda5 (33,34,36,37,3 = MERGE at 70902e1b9; 38-42 being checked by watch 2). layout-pages 4dfd14c5 (watch 2 glances at the chat fix); needs main's sha after #1630.
+- scheduled-run: review FIX FIRST, F1 (our outage counted as a failed try) -> its helper; then a delta read by session_01JuCWRrtQpNppvVmswLVpHF.
+
+## 2026-12-22 05:50Z: Eric's dungeon complaints (all top priority)
 - Two boards as a normal minion's fight + his admin TROPHY (auto-win) button: session_01JuCWRuR2NVNvxAKd31csJs, claude/two-boards-like-normal, brief two-boards-like-normal.md. First stills -> check -> send Eric.
 - Dungeon inside the game's frame (left menu, right column), Back / Start over visible: session_01JuCWRvbG3GRYFhqgkQ4arh, claude/dungeon-in-the-frame, brief dungeon-in-the-frame.md. First stills -> check -> send Eric.
 - Snowman's clock (20 s after 0:00): #1642, claude/snowman-clock-end 737b656bb (mine). Merge on green.
