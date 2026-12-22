@@ -1902,6 +1902,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Bunny** 2f850f985bff8547ad58f8f4590c71c3a8ffca1c, stills 9ff9c4ea, sheets and lines looked at: good. No PR yet: opens together with the
   Baboon's (one full run, on his), who has the sha. Color sheets' printed odds are old (Inferno 1%, Stained Glass 0.5% in the code).
 - **#1618 (boss banter) MERGED** as f3673ee69b32948da8964476bb218a6806f829fc (599 passed, 0 flaky); its helper archived. Main's run on it covers 0452a8db and 11d7faba too.
+- **God Queen ready**: tip fe88e096751abe8d73627f455e14a580deebeb13 (local to her helper; origin c55ca765), stills b2f8624b, looked at: good. Eric got her
+  video and colors (Dec 22 03:50Z). Waits for the Baboon's sha, one merge, one push. Video builder: notes/tools/champion-video.py.
+- Small job later: bosses call every champion "King" (Moo: "Sorry, King."): the word follows the champion in play. Also: at 900 x 700 in a raid
+  the crowd panel covers part of the champion's words.
 - **#1619 (base + odds)**: tests green but for dungeon-save:238 (fixed on main). It never had the odds' independent review: reviewer
   session_01JuCWRuGPDWHMYATW3gJkDu (briefs/review-champions-base.md). On MERGE: merge #1619; its findings also hold #1631 and #1635.
 - **#1636 chub-bar CLEARED** by the layout watch at 83e251e9; red on its own new test (0.05 px, hopper.spec.ts:503): its helper fixes and pushes once, then merge on green. Later, small: six boss names cut at 320 px in a raid
