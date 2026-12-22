@@ -20,12 +20,12 @@ that can be rolled and is empty until the director says which are ready, so the 
 **Player-visible changes**
 - The locker's Champions tab; three rows of three tabs on a phone (were 4 + 3); at 360 × 640 its window is 164 px tall (was 252).
 - 1024 × 768: the locker and the champion preview no longer run under the friends panel; champions stand two a row there, and the Shop's four tabs no longer stick out of the column.
-- "Show odds" shows your own odds, as percentages. Testers: Settings' "His own" color is now "Original".
+- The preview's Last Stand leaps lower, so no champion is cut by the top of the stage. "Show odds" shows your own odds, as percentages. Testers: Settings' "His own" color is now "Original".
 
 **Checks changed (old → new).** None guards a rule in `eric.md`.
 - `shop.spec.ts`, the locker's tabs: 7 → 8; phone rows 4 + 3 → 3 + 3 + 2; computer row 7 → 8.
 - New: `champion-shop.spec.ts` buys each champion there is and watches the opening play for that one; the opening's files missing, late or failing. `areas.json`: the tab and the opening run it too.
-- `champion-tab.spec.ts`: odds "1 in N" → percentages; the odds' sentence is core's; `data-look` "secondary" → "black". `champion-tab.test.ts`: its odds checks go (core tests them).
+- `champion-tab.spec.ts`: odds "1 in N" → percentages; the odds' sentence is core's; `data-look` "secondary" → "black". `champion-tab.test.ts`: its odds checks go (core tests them); the leap's height over 15 → over 8.
 - `arrival.test.ts`: `/api/me` 23/15 → 24/16 statements, 16 → 17 in the same 3 trips; its saved answers gain `champions`.
 - `account-data.test.ts`, `ledger.test.ts`: the two tables. `payments.test.ts`, `handbook.test.ts`: the returns lines and terms, with and without a roll.
 
