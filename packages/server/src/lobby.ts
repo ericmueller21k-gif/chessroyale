@@ -10,7 +10,7 @@ import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld,
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   BOT_NAMES,
@@ -2143,7 +2143,7 @@ export class LobbyCore {
   private nobodyToWaitFor() {
     if (this.r.phase === "play" && this.r.round && this.roundDone()) return this.lock();
     if (this.r.phase === "boss" && this.r.lights) hollowLobby.lightsStep(this.bossLobby);
-    this.midVoteDone();
+    this.voteDone();
     // (Boingo's tower: the one who left was the last it waited for.)
     if (this.r.phase === "boss" && this.r.stack) boingoLobby.stackStep(this.bossLobby, true);
   }
@@ -2682,18 +2682,28 @@ export class LobbyCore {
     // Re-sent on reconnect with everyone's votes so far: one message for everyone, so it's stored once (100 copies were 2.3 MB a vote).
     const soFar = this.voteMessage();
     for (const h of this.r.humans) this.r.last[h.id] = soFar;
-    this.midVoteDone();
+    this.voteDone();
   }
 
-  /** A vote during a 50 v 50 closes once everyone who can vote has: the people still in (Dec 21), nobody waiting out its time. */
-  private midVoteDone() {
+  /**
+   * A vote closes once everyone who can vote has, nobody waiting out its time: during a 50 v 50 at once, the people still in (Dec 21); a
+   * pre-game vote VOTE_CLOSE_MS after the last vote, the bots' too, each at its own moment (Dec 22), never later than its time.
+   */
+  private voteDone() {
     const v = this.r.vote;
-    if (this.r.phase !== "vote" || !v?.mid || v.result !== null || this.settings.voteChangeAllowed) return;
+    if (this.r.phase !== "vote" || !v || v.result !== null || this.settings.voteChangeAllowed) return;
     // (Someone whose connection dropped is waited for too: a second's drop never costs a vote. Leaving takes you out of `humans`.)
     const voters = this.r.humans.filter((h) => this.runner!.player(h.id)?.alive);
     if (!voters.length || !voters.every((h) => v.votes[h.id])) return;
-    v.until = Math.min(v.until, this.io.now());
-    this.endMidVote(v);
+    const now = this.io.now();
+    if (v.mid) {
+      v.until = Math.min(v.until, now);
+      return this.endMidVote(v);
+    }
+    const at = Math.max(now, ...v.bots.map((b) => b.at)) + VOTE_CLOSE_MS;
+    if (at >= v.until) return;
+    v.until = at;
+    this.setTimer("voteEnd", at);
   }
 
   private endVote() {

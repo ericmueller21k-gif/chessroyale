@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deserialize, serialize } from "node:v8";
-import { modeSettings } from "@chessroyale/core";
+import { modeSettings, mulberry32 } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import type { LobbyRecord, Outgoing } from "../src/lobby.ts";
 
@@ -39,6 +39,8 @@ class FakeSocket {
 
 async function room(names: string[], env: object = {}) {
   vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ["Date"] });
+  // (The teams, the bots and the opening are drawn at random: the same each run, with two or more people on the side to move.)
+  vi.spyOn(Math, "random").mockImplementation(mulberry32(5));
   const store = new Map<string, Buffer>();
   const sockets: FakeSocket[] = [];
   let alarmAt: number | null = null;
@@ -103,7 +105,10 @@ const cast = (key: string, option: number) => ({ t: "vote", key, option });
 const NAMES = ["Ann", "Bo", "Cy", "Di", "Ed", "Flo"];
 
 describe("a vote stored once, a message written once (Dec 22)", () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it("the text of a message is written once for everyone it goes to in a row, and never sent old", () => {
     const textOf = messageTexts();
@@ -163,7 +168,6 @@ describe("a vote stored once, a message written once (Dec 22)", () => {
 
   it("joining, a second tab, a drop and a return: each open socket gets each message once", async () => {
     const t = await room(NAMES);
-    // Someone new in the lobby: their hello's own messages, and everyone else one lobby message.
     await t.until("vote");
     const key = vote(t.people[0]!).key;
     t.clear();
