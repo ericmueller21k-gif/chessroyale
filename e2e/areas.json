@@ -304,6 +304,7 @@
         "packages/app/src/characters/effects.ts",
         "packages/app/src/characters/effects/common.ts",
         "packages/app/src/characters/boss-beats.ts",
+        "packages/app/src/characters/called.ts",
         "packages/app/src/characters/said.ts",
         "packages/app/src/characters/boss-sounds.ts",
         "packages/app/src/characters/attack-frame.ts",
