@@ -5964,3 +5964,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **#1620** now 4fd93197826d96e0a6d459a8187989afe1fc4ff3 (its check fixed at the cause, shown failing first; read: good; body replaced). Merge on green, 0 flaky, FIRST of
   its line; then #1630 (99f6327f), then layout-pages and crowd-one-copy, which both merge 4fd93197 + main 4be4c275 before their one push.
 - The Ninja-effects and Storm Wizard helpers push nothing more; archive both, and Reina's, once #1635 is in.
+- **#1627** now 1ef97346f69d3843dbc9847a631cccc88e71c3e7 (main 80d9084f in, no conflicts). For the Goose, with the reveal's sha (still to come). A green, 0-flaky run of
+  the Goose's new tip may merge #1635 alone: it holds #1627, #1615, #1621, #1631 and #1634, and closes them.
