@@ -16,6 +16,8 @@ import { chromaLook } from "./champion-chromas.ts";
 import { KING_FX, type ChampionFx, type FxAt } from "./champion-fx.tsx";
 import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP } from "./god-king.ts";
+import { GOD_QUEEN, GOD_QUEEN_PORTRAIT, GOD_QUEEN_TIP } from "./god-queen.ts";
+import { GOD_QUEEN_FX } from "./god-queen-fx.tsx";
 import { GOOSE_FX } from "./goose-fx.tsx";
 import { GOOSE, GOOSE_PORTRAIT, GOOSE_TIP } from "./goose.ts";
 import { NINJA, NINJA_PORTRAIT, NINJA_TIP } from "./ninja.ts";
@@ -47,6 +49,7 @@ export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
   "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT, fx: STORM_WIZARD_FX },
   ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT, fx: NINJA_FX },
   reina: { id: "reina", ch: REINA, tip: REINA_TIP, portrait: REINA_PORTRAIT, fx: REINA_FX },
+  "god-queen": { id: "god-queen", ch: GOD_QUEEN, tip: GOD_QUEEN_TIP, portrait: GOD_QUEEN_PORTRAIT, fx: GOD_QUEEN_FX },
   goose: { id: "goose", ch: GOOSE, tip: GOOSE_TIP, portrait: GOOSE_PORTRAIT, fx: GOOSE_FX },
   bunny: { id: "bunny", ch: BUNNY, tip: BUNNY_TIP, portrait: BUNNY_PORTRAIT, fx: BUNNY_FX },
   baboon: { id: "baboon", ch: BABOON, tip: BABOON_TIP, portrait: BABOON_PORTRAIT, fx: BABOON_FX },

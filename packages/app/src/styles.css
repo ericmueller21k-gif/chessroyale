@@ -5861,9 +5861,7 @@ button.history-label {
 }
 /* In the dock while he commands: a golden glow behind him, pulsing with his raised sword. */
 .gk-unit.acting .gk-unit-btn {
-  background:
-    var(--gk-ground),
-    radial-gradient(circle at 50% 45%, rgba(255, 224, 120, 0.5), transparent 68%);
+  background: radial-gradient(circle at 50% 45%, rgba(255, 224, 120, 0.5), transparent 68%);
   animation: gk-acting 600ms ease-in-out infinite alternate;
 }
 @keyframes gk-acting {
@@ -6420,15 +6418,10 @@ body:has(.gk-command) > .dk-plus {
   padding: 0;
   border: none;
   border-radius: 14px;
-  --gk-ground: radial-gradient(ellipse at 50% 92%, rgba(0, 0, 0, 0.18) 0 28%, transparent 30%);
-  background: var(--gk-ground);
+  background: none;
   cursor: default;
   display: grid;
   place-items: end center;
-}
-/* (Another champion's shadow lies flat at his feet: the King's robes hide his, a dome that showed between the Ninja's legs, Dec 21.) */
-.gk-unit-btn:has([data-champion]) {
-  --gk-ground: radial-gradient(42% 6% at 50% 94%, rgba(0, 0, 0, 0.18) 0 92%, transparent);
 }
 /* (Ready to be tapped: no glow or ring round him any more, Eric, Oct 25: "not this white container that appears around him".
    His own idle motion and his words say it.) */
@@ -6444,12 +6437,9 @@ body:has(.gk-command) > .dk-plus {
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
 }
 /* Away (his Last Stand, on the board): gone from his spot at once. (A fade showed him back in it for a moment as his
-   leap ended; and his shadow stays behind no longer as he leaps.) */
+   leap ended.) */
 .gk-unit.away .gk-unit-btn {
   opacity: 0;
-}
-.gk-unit.leaping .gk-unit-btn {
-  background: none;
 }
 .gk-unit .god-king {
   width: 50px;
@@ -11389,7 +11379,6 @@ body:has(.gk-command) > .dk-plus {
 /* Fallen: on his side, cracked and grayed, for the rest of the battle. No menu, no crowns. */
 .gk-unit.fallen .gk-unit-btn {
   cursor: default;
-  background: none;
   place-items: end center;
 }
 /* Lying, he fills the lower half of his drawing space: a box as tall as he is long, standing on the button's floor and

@@ -31,7 +31,7 @@ import { useTrialOver } from "./trial.ts";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
 import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
-import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
+import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
@@ -244,9 +244,9 @@ const soloWatch = (m: SoloMatch): SoloGameWatch => ({
  * A solo boss battle (Boss alone, a Solo raid) kept on this device after every step, so a reload offers Resume or Forfeit (step 2,
  * Nov 22; solo-kept.ts). Never the Hidden Boss (his forms and phase 2 aren't in the runner's snapshot): his game is never written.
  * `ids`: a resumed game's (the account and the server's ids, as kept); else they come with its start's answers. `lost`: another tab
- * took the game over (its Resume) or ended it: this tab's match stops (the review of #885, I1).
+ * took the game over (its Resume) or ended it: this tab's match stops (the review of #885, I1). `dungeon`: a token dungeon minion's fight.
  */
-function keepSolo(m: SoloMatch, bots: boolean, lost: () => void, at = Date.now(), ids?: { user: string; game: string; battle: string | null }): void {
+function keepSolo(m: SoloMatch, bots: boolean, lost: () => void, dungeon: KeptFight | undefined, at = Date.now(), ids?: { user: string; game: string; battle: string | null }): void {
   const watch = soloWatch(m);
   const keep = new SoloKeep({
     at,
@@ -258,6 +258,7 @@ function keepSolo(m: SoloMatch, bots: boolean, lost: () => void, at = Date.now()
       return b && b.id !== "recluse" ? (b.id ?? null) : null;
     },
     lost,
+    dungeon,
   });
   m.kept = keep;
   if (ids) return keep.ready(ids.user, ids.game, ids.battle);
@@ -2020,7 +2021,7 @@ export function App() {
     // your own moves, it counts as a loss (Nov 22): the server is told at that move (never for a game with a test switch on).
     noteSoloGame(m, soloTestGame(practiceOn()) ? undefined : soloWatch(m));
     // (A boss battle, kept on this device as it's played, so a reload can resume it: step 2. Not a test game: it counts for nothing.)
-    if (m.settings.raid && !soloTestGame(practiceOn())) keepSolo(m, bots, lostToTab(m));
+    if (m.settings.raid && !soloTestGame(practiceOn())) keepSolo(m, bots, lostToTab(m), opts.dungeon && { minion: opts.dungeon.minion.id, theme: opts.dungeon.theme });
     use(m);
     if (fill) m.fill();
     else m.start();
@@ -2059,7 +2060,11 @@ export function App() {
     const m = new soloCode.SoloMatch(engines, playerName(), { ...DEFAULT_SETTINGS, ...k.settings }, false, k.bots);
     resumeSoloBattle(m, k.battle);
     resumeSoloGame(m, k.game, soloWatch(m));
-    keepSolo(m, k.bots, lostToTab(m), k.at, { user: k.user, game: k.game, battle: k.battle });
+    // (A token dungeon minion's fight: its result goes back into the maze, as it would have with no reload between, Dec 22.)
+    dungeonReturn.current = !!k.dungeon;
+    dungeonFoe.current = k.dungeon?.minion ?? "";
+    dungeonTheme.current = k.dungeon?.theme ?? null;
+    keepSolo(m, k.bots, lostToTab(m), k.dungeon, k.at, { user: k.user, game: k.game, battle: k.battle });
     use(m);
     try {
       await m.resume(k.kept);
@@ -2068,6 +2073,7 @@ export function App() {
       // with a plain line, never a stuck screen; its game on the server is recorded as left at the next load.)
       m.dispose();
       clearKeptSolo(k.game);
+      dungeonReturn.current = false;
       setMatch((cur) => (cur === m ? null : cur));
       setError("Couldn't resume that game.");
     }
@@ -2076,6 +2082,7 @@ export function App() {
   const lostToTab = (m: SoloMatch) => () => {
     m.dispose();
     void soloGameId(m).then((g) => g && leftSoloLive(g));
+    dungeonReturn.current = false;
     setMatch((cur) => (cur === m ? null : cur));
     setError(KEPT_ELSEWHERE);
   };

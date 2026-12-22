@@ -423,11 +423,17 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
   // Everyone placed 1-100.
   const places = await page.evaluate(() => (window as any).match.runner.state.players.map((p: any) => p.placement).sort((a: number, b: number) => a - b));
   expect(places).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
+  // The sizes below: a phone's at this project's 3 real pixels to one, a computer's window at 1. (At 3, 2000 × 1100 was a page of
+  // 6000 × 3300, a size no device has, and a click right after it once never came back: Dec 22. Every size goes this way, never by
+  // setViewportSize too, which skips a size it set last.)
+  const cdp = await page.context().newCDPSession(page);
+  const showAt = (w: number, h: number) =>
+    cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: w >= 1280 ? 1 : 3, mobile: true, screenWidth: w, screenHeight: h, screenOrientation: w > h ? { angle: 90, type: "landscapePrimary" } : { angle: 0, type: "portraitPrimary" } });
   // The podium results (the rework, C3; mockup crowd-podium) at 320, 390 and 1280: 2nd left, 1st (tallest) in the middle, 3rd
   // right, each a dressed pawn with name and points a move; the best player's line on one line; your row; the chart of all 100 in
   // a fixed box, your row pinned in view at its foot; nothing past the screen's edge.
   for (const [w, h] of [[320, 568], [390, 844], [1280, 800]] as const) {
-    await page.setViewportSize({ width: w, height: h });
+    await showAt(w, h);
     // (A frame or two for what lays itself out on a resize; once, at 320, the page was 19 px wide just after it.)
     await page.waitForTimeout(400);
     // (A pawn is its svg, or for an undressed white pawn its <piece>: since Dec 11 an empty item layer isn't drawn, #1367.)
@@ -473,7 +479,7 @@ test("Crowd 50 v 50: plays your team's turns, watches the other team's, survives
   // "Your game, move by move" (Eric, Dec 2: on a 2000 px window the 640 px panel let the end screen's boards show cut off either side of
   // it): the panel covers the whole window, its column in the middle; every point of the window is the panel's.
   for (const [w, h] of [[2000, 1100], [390, 844]] as const) {
-    await page.setViewportSize({ width: w, height: h });
+    await showAt(w, h);
     await page.getByRole("button", { name: /^(Your game, move by move|Why you went out)$/ }).click();
     const panel = page.getByRole("dialog", { name: "Your game, move by move" });
     await expect(panel).toBeVisible();

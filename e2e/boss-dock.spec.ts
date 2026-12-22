@@ -44,7 +44,7 @@ async function tappedSpent(page: Page) {
   return () => page.evaluate(() => (window as any).__cant as string[]);
 }
 
-for (const [champion, name, chroma] of [["storm-wizard", "Storm Wizard", ""], ["ninja", "Ninja", "pearl"], ["reina", "Reina", "opal"], ["goose", "Goose", "opal"], ["bunny", "Bunny", "sage"], ["baboon", "Baboon", "inferno"]] as const)
+for (const [champion, name, chroma, them] of [["storm-wizard", "Storm Wizard", "", "him"], ["ninja", "Ninja", "pearl", "him"], ["reina", "Reina", "opal", "her"], ["god-queen", "God Queen", "inferno", "her"], ["goose", "Goose", "opal", "him"], ["bunny", "Bunny", "sage", "him"], ["baboon", "Baboon", "inferno", "him"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
@@ -55,6 +55,7 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   const figure = page.locator(".boss-dock [data-anim]:has(> .gk-canvas)");
   await settled(page);
   const his = (await king.boundingBox())!;
+  await expect(page.locator(".boss-dock .gk-unit-btn")).toHaveCSS("background-image", "none");
   await expect(figure).toHaveCount(1);
   await expect(page.locator("[data-champion]")).toHaveCount(0);
   // The God King, out of charges: he shakes.
@@ -68,8 +69,11 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   // (The colors chosen, whichever side the crowd plays: his chroma's, or his own look's.)
   await expect(figure).toHaveAttribute("data-look", chroma ? `${chroma}-secondary` : "black");
   await settled(page);
+  // (No shadow drawn under a figure beside the board, Eric, Dec 13: the button he stands on has no background.)
+  await expect(page.locator(".boss-dock .gk-unit-btn")).toHaveCSS("background-image", "none");
   const box = (await king.boundingBox())!;
   for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(box[k] - his[k]), k).toBeLessThan(1);
+  await expect(page.locator(".boss-dock .gk-unit-btn")).toHaveAttribute("aria-label", `${name}: tap to summon ${them}`);
   // (What his strike draws, kept as it's drawn: a bolt is gone in about a tenth of a second, between two looks of a test's.)
   await page.evaluate(() => {
     const seen = ((window as any).__fx = new Set<string>());

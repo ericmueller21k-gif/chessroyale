@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAST_STAND } from "@chessroyale/chess";
-import { CHROMAS, ITEM_COLORS, SHOP, WELCOME_GIFT, type ChromaId } from "@chessroyale/core";
+import { CHROMAS, ITEM_COLORS, SHOP, WELCOME_GIFT, bossDef, towerItem, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, kingLines } from "../src/godKing.ts";
-import { championChroma, championId, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
+import { championChroma, championId, championText, championWords, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
 import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
 import { BUNNY_BLACK, BUNNY_PALETTE } from "../src/characters/bunny.ts";
 import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
@@ -13,8 +13,13 @@ import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds
 import { KING_REACH } from "../src/characters/side-size.ts";
 import { frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
 import { LEAD, glassCloth } from "../src/characters/stained-glass.ts";
+import { powersLine } from "../src/power-words.ts";
+import { SEAL_BUY_ITEM, sealHint } from "../src/town/seal-lines.ts";
+import { TWO_BOARD_LINES } from "../src/two-boards-lines.ts";
 
 const NAMES = Object.keys(GOD_KING.anims) as GodKingAnim[];
+/** The champions who keep some of the God King's own sounds (a cue of `null` in their table). */
+const KEEPS_HIS_SOUNDS: readonly string[] = ["god-queen"];
 const ms = (a: Anim) => a.frames.reduce((t, f) => t + f.ms, 0);
 /** Every cue of an animation and when it comes. */
 const cues = (a: Anim) => {
@@ -171,7 +176,11 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
       const RATE = 22050;
       const all = [...GOD_KING_SOUNDS.filter((c) => c !== "start"), ...Object.keys(KING_FILE_S)] as ChampionCue[];
       expect(Object.keys(sounds!).sort()).toEqual([...all].sort());
-      for (const cue of all) {
+      // (A cue of `null` is the God King's own sound, kept: playKing plays his. Only the champions listed may, and only a cue he has.)
+      const kept = Object.keys(sounds!).filter((c) => !sounds![c as ChampionCue]);
+      if (!KEEPS_HIS_SOUNDS.includes(id)) expect(kept).toEqual([]);
+      for (const cue of kept) expect((GOD_KING_SOUNDS as readonly string[]).includes(cue) || cue in KING_FILE_S, `${cue}: his own`).toBe(true);
+      for (const cue of all.filter((c) => sounds![c])) {
         const s = championSound(`${id}:${cue}`, RATE);
         const his = cue in KING_FILE_S ? KING_FILE_S[cue as keyof typeof KING_FILE_S] : godKingSound(cue as "cant", RATE).length / RATE;
         expect(Math.abs(s.length / RATE - his), cue).toBeLessThanOrEqual(his * 0.1);
@@ -328,6 +337,30 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
     setChampionColors("secondary");
     setChampion(DEFAULT_CHAMPION);
     expect(looks()).toEqual([undefined, "black"]);
+  });
+});
+
+describe("a text about the champion in play says who that is", () => {
+  const said = () => [
+    `tap to summon ${championWords().him}`,
+    TWO_BOARD_LINES.pickMove,
+    TWO_BOARD_LINES.pickStrike,
+    championText(towerItem("extra-strike").line),
+    championText(powersLine(bossDef("recluse"))),
+    ...SEAL_BUY_ITEM["extra-strike"]!,
+    sealHint(),
+  ];
+  it("the God Queen's, by her name and she and her", () => {
+    setChampion("god-queen");
+    expect(said()).toEqual([
+      "tap to summon her",
+      "Tap the board she plays on.",
+      "Tap the board she strikes.",
+      "The God Queen gets one more Strike this floor.",
+      powersLine(bossDef("recluse")).replace("King", "Queen"),
+      "One more Strike for the God Queen. She'll be pleased.",
+      "Tap your God Queen in a match to use it.",
+    ]);
   });
 });
 
