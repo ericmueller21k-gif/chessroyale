@@ -225,7 +225,8 @@ test("the bosses talk to each other (Eric, Nov 21: \"they talk amongst each othe
   expect(said[0]!.who, "the other boss answers").not.toBe(said[1]!.who);
   expectSameBoxes(await page.locator(".board-wrap").first().boundingBox(), board);
   if (!desk) return;
-  // Each boss's words are over every figure (Dec 22: Grex, in front, was drawn over Smudgy's): each corner of the box is the box's own.
+  // Each boss's words are over every figure (Dec 22: Grex, in front, was drawn over Smudgy's): each corner of the box is the box's own;
+  // and it's lifted clear of the others' heads (the drawn part of the top 0.3 of each).
   // (Neither takes taps, so for the check both do.)
   await page.addStyleTag({ content: ".tw-side, .tw-side * { pointer-events: auto !important; }" });
   for (const id of bosses) {
@@ -235,9 +236,25 @@ test("the bosses talk to each other (Eric, Nov 21: \"they talk amongst each othe
       const b = document.querySelector<HTMLElement>(`.tw-side-fig[data-boss="${id}"] .bc-bubble[aria-label]`)!;
       const r = b.getBoundingClientRect();
       const at = [r.left + 4, r.right - 4].flatMap((x) => [r.top + 4, r.bottom - 4].map((y) => document.elementFromPoint(x, y)));
-      return at.filter((e) => !e || !b.contains(e)).map((e) => e?.closest("[data-boss]")?.getAttribute("data-boss") ?? e?.className ?? "nothing");
+      const over = at.filter((e) => !e || !b.contains(e)).map((e) => e?.closest("[data-boss]")?.getAttribute("data-boss") ?? e?.className ?? "nothing");
+      const faces = [...document.querySelectorAll<HTMLCanvasElement>(".tw-side-fig .tw-fig")].flatMap((cv) => {
+        const who = cv.closest("[data-boss]")!.getAttribute("data-boss")!;
+        const { width: W, height: H } = cv;
+        const d = cv.getContext("2d")!.getImageData(0, 0, W, H).data;
+        const c = cv.getBoundingClientRect();
+        const flip = new DOMMatrixReadOnly(getComputedStyle(cv).transform).a < 0;
+        const dots = [...Array(W * H).keys()].filter((i) => d[i * 4 + 3]! > 40).map((i) => [i % W, Math.floor(i / W)] as const);
+        const [y0, y1] = [dots[0]![1], dots.at(-1)![1]];
+        const n = dots.filter(([x, y]) => {
+          const px = c.left + (((flip ? W - 1 - x : x) + 0.5) * c.width) / W;
+          const py = c.top + ((y + 0.5) * c.height) / H;
+          return y < y0 + (y1 - y0) * 0.3 && px > r.left && px < r.right && py > r.top && py < r.bottom;
+        }).length;
+        return n ? [`${who}: ${n} px`] : [];
+      });
+      return { over, faces };
     }, id);
-    expect(under, `drawn over ${id}'s words`).toEqual([]);
+    expect(under, `${id}'s words: figures over them, faces under them`).toEqual({ over: [], faces: [] });
   }
 });
 
