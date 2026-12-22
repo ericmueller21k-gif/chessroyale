@@ -10,8 +10,8 @@
  * skirt and cape stream with each move (`Flow`). The `black` look recolors her armor only, as his does.
  */
 import { canvas, edge, line, poly, toGrid, type Canvas } from "./paint.ts";
-import { joinParts, lazyAnim, lazyParts, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
-import { GOD_KING, GOD_KING_BLACK, GOD_KING_BOX, GOD_KING_PALETTE, GOD_KING_PORTRAIT, KING_TIP, kingLayers, type ArmPose, type GodKingAnim, type KingBeat } from "./god-king.ts";
+import { joinParts, lazyAnim, lazyParts, lazyTable, lieDown, partSize, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { GOD_KING, GOD_KING_BLACK, GOD_KING_BOX, GOD_KING_PALETTE, GOD_KING_PORTRAIT, kingLayers, swordTip, type ArmPose, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
@@ -265,10 +265,32 @@ function paintLeg(hip: Pt, ankle: Pt, out: -1 | 1, tip: boolean): Placed {
   });
 }
 
+/**
+ * Where her sword is not where his is: `as`, which way it points (as in that pose of his), and her fist. His, raised, reaches over the
+ * clock above the dock; hers stays under it, and short of the words in her bubble (the frame's top is 0).
+ */
+const SWORD: Partial<Record<ArmPose, { as: ArmPose; f: Pt }>> = {
+  raise: { as: "raise", f: [10, 31] }, // upright beside her, a salute
+  mid: { as: "mid", f: [9, 29] },
+  back: { as: "guard", f: [16, 33] },
+  point: { as: "point", f: [10, 24] },
+  across: { as: "across", f: [5, 30] },
+};
+const fistOf = (arm: ArmPose): Pt => {
+  const fist = kingLayers({ arm }).layers.find((l) => l.part === "fist")!;
+  return [fist.x + 2 - OX, fist.y + 2 - OY];
+};
+/** Her sword's tip in one of his poses. */
+function herTip(arm: ArmPose, flame: KingBeat["flame"]): Pt {
+  const { as, f } = SWORD[arm] ?? { as: arm, f: fistOf(arm) };
+  const [tip, his] = [swordTip(as, flame), fistOf(as)];
+  return [tip[0] - his[0] + f[0], tip[1] - his[1] + f[1]];
+}
+
 const SHOULDER_R: Pt = [23.5, 21.5];
 const SHOULDER_L: Pt = [36.3, 22.5];
 /** Her sword arm's elbow in each of his poses (the fist is his), and her other arm. */
-const ELBOW: Record<ArmPose, Pt> = { hold: [17, 29], mid: [14, 25.5], raise: [13, 14], point: [14, 23], back: [15.5, 14.5], across: [14, 25.5], down: [15, 29], low: [16, 31], guard: [15.5, 29.5], plant: [16, 30.5] };
+const ELBOW: Record<ArmPose, Pt> = { hold: [17, 29], mid: [16, 28], raise: [15.5, 24], point: [15.5, 26], back: [15.5, 29.5], across: [14, 28], down: [15, 29], low: [16, 31], guard: [15.5, 29.5], plant: [16, 30.5] };
 type Off = "hang" | "cast" | "ward" | "brace" | "back";
 const OFF_ARM: Record<Off, { e: Pt; f: Pt }> = {
   hang: { e: [39.5, 29.5], f: [41.5, 36] },
@@ -338,15 +360,17 @@ const faceFor = (b: KingBeat): Face => (b.eyes === "out" ? "shut" : b.eyes === "
 function queenLayers(b: KingBeat, look: Look = {}): { layers: Layer[]; specks: Speck[] } {
   const arm = b.arm ?? "hold";
   const { flow = "rest", off = "hang", stance = "stand", lean = [0, 0], head = 0, face = faceFor(b) } = { ...POSE[arm], ...look };
-  const up = (b.crouch ?? 0) + (b.bob ?? 0);
+  // (On the ground she never stretches up: her sword would reach the clock.)
+  const up = (b.crouch ?? 0) + Math.max(stance === "air" ? -2 : 0, b.bob ?? 0);
   const [dx, dy] = [(b.dx ?? 0) + lean[0], up + lean[1]];
   const wave = b.wave ?? 0;
   const amp = b.waveAmp ?? 1.5;
-  // His sword and his fist's place: hers are the same.
-  const his = kingLayers(b).layers;
-  const sword = his.filter((l) => /^(blade|hilt):/.test(l.part));
+  // His sword, in her hand (his fist's place, unless SWORD says otherwise).
+  const own = SWORD[arm];
+  const his = kingLayers(own ? { ...b, arm: own.as } : b).layers;
   const fist = his.find((l) => l.part === "fist")!;
-  const f: Pt = [fist.x + 2 - OX, fist.y + 2 - OY];
+  const f: Pt = own ? [own.f[0] + (b.dx ?? 0), own.f[1] + up] : [fist.x + 2 - OX, fist.y + 2 - OY];
+  const sword = his.filter((l) => /^(blade|hilt):/.test(l.part)).map((l) => ({ ...l, x: l.x + OX + f[0] - fist.x - 2, y: l.y + OY + f[1] - fist.y - 2 }));
   const o = OFF_ARM[off];
   const drop = Math.max(-2, Math.min(12, dy));
   const { l, r, tip } = STANCE[stance];
@@ -423,10 +447,11 @@ function fallenFrame(i: number): Drawn {
 const like = (name: GodKingAnim, look: (b: KingBeat, i: number) => Look = () => ({})) =>
   likeKing(name, (b, i) => {
     if (b.fallen !== undefined) return fallenFrame(b.fallen);
-    const light = GOD_KING.anims[name]!.frames[i]!.specks ?? [];
-    // (Not the glints at his eyes: hers are elsewhere, and have their own glow.)
-    const beside = ([x, y]: Speck) => x < OX + 14 || x > OX + 46 || y < OY + 4 || y > OY + 22;
-    return draw(b, look(b, i), light.slice(kingLayers(b).specks.length).filter(beside));
+    const light = (GOD_KING.anims[name]!.frames[i]!.specks ?? []).slice(kingLayers(b).specks.length);
+    const [tip, his] = [herTip(b.arm ?? "hold", b.flame), swordTip(b.arm ?? "hold", b.flame)];
+    // (Not the glints at his eyes, hers have their own glow; and none up over the clock or out over the words in her bubble.)
+    const moved = light.filter(([x, y]) => x < OX + 14 || x > OX + 46 || y < OY + 4 || y > OY + 22).map(([x, y, k]): Speck => [x + tip[0] - his[0], y + tip[1] - his[1], k]);
+    return draw(b, look(b, i), moved.filter(([x, y]) => y >= OY - 2 && (x >= OX - 16 || y > OY + 25)));
   });
 
 /** Down on one knee. */
@@ -475,6 +500,6 @@ export const GOD_QUEEN: Character = {
   parts: HERS,
   anims: ANIMS,
 };
-/** Her sword is his, so her light leaves from the same spots. */
-export const GOD_QUEEN_TIP = KING_TIP;
-export const GOD_QUEEN_PORTRAIT = { ...GOD_KING_PORTRAIT, x: OX - 7, y: OY - 9 };
+const inSquares = ([x, y]: Pt): Pt => [x / SIZE, y / SIZE];
+export const GOD_QUEEN_TIP: { point: Pt; raised: Pt } = lazyTable(() => ({ point: inSquares(herTip("point", "flare")), raised: inSquares(herTip("raise", "flare")) }));
+export const GOD_QUEEN_PORTRAIT = { ...GOD_KING_PORTRAIT, x: OX - 7, y: OY - 2 };
