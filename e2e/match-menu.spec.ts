@@ -100,6 +100,34 @@ test("a computer's title line: no flag, sound button or separate bug button; the
   await page.keyboard.press("Escape");
 });
 
+test("an end page's options (Dec 22): nothing of the page is drawn over the open list; in a small window (900 × 700) the gear is at the top right, clear of the title", async ({ page }) => {
+  if (!phone()) await page.setViewportSize({ width: 900, height: 700 });
+  // (A 50 v 50's podium, a boss battle's figures and a 1 v 1's board: what was drawn over the list.)
+  for (const id of ["crowd-ranked", "boss-win", "duel-win"]) {
+    await page.goto(`/?scene=${id}`);
+    const title = page.locator(".es-title").locator("visible=true").first();
+    await expect(title).toBeVisible();
+    const gear = page.getByRole("button", { name: "Match options" }).locator("visible=true");
+    await expect(gear, `${id}: one gear`).toHaveCount(1);
+    const [g, t] = [(await gear.boundingBox())!, (await title.boundingBox())!];
+    expect(g.x >= t.x + t.width || g.y >= t.y + t.height || g.y + g.height <= t.y, `${id}: the gear clear of the title`).toBe(true);
+    await gear.click();
+    await expect(page.getByRole("dialog", { name: "Match options" })).toBeVisible();
+    // Everything takes a hit for the check, so a figure or piece that lets taps through is seen too.
+    await page.addStyleTag({ content: "* { pointer-events: auto !important; }" });
+    const over = await page.evaluate(() => {
+      const found = new Set<string>();
+      for (let x = 4; x < innerWidth; x += 12)
+        for (let y = 4; y < innerHeight; y += 12) {
+          const el = document.elementFromPoint(x, y);
+          if (el && !el.closest(".mm-scrim")) found.add(`${el.tagName}.${el.getAttribute("class") ?? ""}`);
+        }
+      return [...found];
+    });
+    expect(over, `${id}: drawn over the open list`).toEqual([]);
+  }
+});
+
 test("a crowd match's list: Animations and Motion trail, locked as in Settings → Board (the trail off and disabled while the animations are off), and the same in Settings and back", async ({ page }) => {
   test.setTimeout(5 * 60_000);
   await matchAt(page);

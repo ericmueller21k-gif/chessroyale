@@ -354,7 +354,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   Before move 1 it's **Leave**; once out, **Leave the match** (also a plain button on the cut screen, Classic's watching
   and stage break, and solo's play-out: "Skip to your result"). The screens with a chessboard and no top line of their
   own (the openings, Classic's watching, a stage break, the results) carry the gear in their top right corner
-  (`.mm-corner`).
+  (`.mm-corner`; its open list is over everything on the page, Dec 22). A boss result has it wherever the side menu isn't beside it (`GAME_MENU`).
   - **Solo:** the match stops at once (`SoloMatch.resign`: every timer, every step after an engine search, Maia and the
     scout), out in the last place still open (`runner.retire`), "You resigned" on the results.
   - **Online** (`LobbyCore.resign`): out in the last place still open, a loss recorded at once (`takeLeftResults`), the

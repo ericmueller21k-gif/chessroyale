@@ -574,7 +574,7 @@ door's look; every class is `sq-`.
   `board-size.css`, "Squads' frame"): the 50 v 50's frame, reused. Eric's column rule ([eric.md](../rules/eric.md)): the standings,
   the board and the column beside it start and end on the board's two lines (its squares' top, and their foot with the clock's bar),
   with one 28 px gap either side of the board. No title line: the board line is the top strip, centered on the board. The score and
-  round sit at the column's top, the replay button and the gear at its right end; a test lobby's "Next round" sits at the strip's left
+  round sit at the column's top, the replay button and the gear at its right end (under 1100 px across the whole top, Dec 22); a test lobby's "Next round" sits at the strip's left
   end. The column: the tiny boards (two matches a row) on the board's top line, then the panel, a standing box to the board's foot
   (`board-foot.ts`). The panel holds your pick or vote, a gray "Waiting…" (`SlotIdle`) while there's nothing to pick, the rules line,
   and a Relay's turn order (at its top, its own height, so it's one size on every board whatever else the panel shows). The standings: "Squads · team clocks" in the strip, their rows in a box from the

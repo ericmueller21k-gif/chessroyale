@@ -2717,6 +2717,15 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
   }));
   if (phone) expect(fit.bottom, "everything closed fits a 390 × 844 phone").toBeLessThanOrEqual(fit.h);
   expect(fit.sideways).toBe(0);
+  // On a computer its background runs from the side menu to the right column and covers neither (Dec 22: it was painted over both).
+  if (!phone) {
+    const [edges, sides] = await page.evaluate(() => {
+      const s = getComputedStyle(document.querySelector(".crate-page")!, "::before");
+      const w = (sel: string) => `${document.querySelector(sel)!.getBoundingClientRect().width}px`;
+      return [[s.left, s.right], [w("nav[aria-label='Menu']"), w(".fd-right")]];
+    });
+    expect(edges, "the crate page's background, from the side menu to the right column").toEqual(sides);
+  }
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/crate-page-closed-${test.info().project.name}.png` });
   // A tier opens to its items' tiles, by name; a tile previews its item; a second tap closes the tier.
   const common = page.locator('.tier-row[data-tier="common"]');
