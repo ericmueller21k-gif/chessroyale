@@ -17,7 +17,7 @@ export PW_CHROME=/opt/pw-browsers/chromium E2E_PREBUILT=1
 E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills/playwright.config.ts watch-options --workers 2 --trace off > <a log> 2>&1
 ```
 
-- Playwright starts and stops the local server itself. Give every run its own `E2E_PORT`, about 10 apart. "Address already in use" in the log means you need another one.
+- Playwright starts and stops the local server itself. Give every run its own `E2E_PORT`, about 10 apart, and start them about 8 seconds apart: started together they clash. "Address already in use" in the log means you need another one.
 - Always name a tool, as `watch-options` above. Without a name every file is read, and one made for newer code (`watch-lines` needs #1618) stops them all.
 - Three browsers at once is about what the container can take. Long runs go in the background, with the log in a file.
 - `STILLS_SIZES=phone-390x844,laptop-1366x768` picks sizes, and `STILLS_THEME=dark` is dark mode. The size names are in `nine.ts`.
@@ -50,6 +50,9 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The queue pages; the 50 v 50 from start to end | `watch-queue`, `watch-play` |
 | Whether a change moved the board: run on main and on the branch, then compare the `gaps-*.json` files | `watch-gaps` |
 | "Reconnecting…" | `watch-link` |
+| Any test page left open while the window changes, against opening it fresh | `watch-resize` (`WATCH_PAGES`, `WATCH_STEPS`), then `resize-report.py` |
+| The matches left open while the window changes | `watch-rematch`, then `good.py check <its folder> 4 <a watch-matches folder>` |
+| Whether anything slides on a queue as the seats fill | `watch-count` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.

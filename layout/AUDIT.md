@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026, second shift. Twenty-one findings are fixed and seen right on main, and the end pages have been looked at in dark. Newest main checked: `bdcca811`.
+**Last update:** December 22, 2026, third shift. The queues are looked at and saved as known good, and the end pages stay right when the window changes while they're open. Newest main checked: `bdcca811`.
 
 ## 1. The sizes
 
@@ -56,6 +56,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 53 | The Battle Tower's "Climb over" page | small phone | The end of "Floor 22 lost · no lives left" touches the bottom of the gear. | [small phone](found/53-small-phone-360x640.webp) |
 | 38 | Shop | tablet across, laptop, and windows about 1240 px wide | What's left of an older finding: each crate's picture, name and price button are a little too far to the right on their card. The button is 4 px off center on the laptop and 6 or 7 px at 1240 px. Everything else in this finding is fixed. | [laptop](found/38-laptop-1366x768.webp) |
 | 54 | "Your guest trial has ended." | tablet across | The words and buttons are about 95 px lower than the middle of the screen. Nothing is cut. | [tablet across](found/54-tablet-across-1024x768.webp) |
+| 55 | Squads queue | all nine; measured on the small phone, phone and laptop | When the tenth player comes in, "/ 32" jumps to the right: 11 px on phones, 29 px on the laptop. The 50 v 50's "/ 100" never moves. | none, it is a moment |
 | 43 | Chess Town, when a tablet is turned | both tablets | The town starts over with its loading screen. For a computer window that crosses 1024 px this is written down as a known limit (`docs/areas/town-square.md`), but turning a tablet does it too. | none, it is a moment |
 
 ### The causes, for the helper who fixes them
@@ -139,6 +140,8 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 - **44, "Possible rides".** `styles.css:9252` makes these headings dark purple in light, for headings on the pale page. This one is on the crate's own dark card. Smallest fix: leave out headings
   inside `.crate-room`.
 - **45, "Remove Friend".** `screens/PublicProfile.tsx:586`. Smallest fix: smaller words in that button on phones, so each fits on one line.
+- **55, the jumping "/ 32".** `screens/Squads.tsx:129`. The 50 v 50's count holds room for the total's digits (`screens/Queue.tsx:368`, a `minWidth` in `ch`); Squads' doesn't. Smallest fix: the same
+  `minWidth` there.
 - **50, the black pawn in dark.** `screens/Duel.tsx:329` and `:333` draw the board's own pawn, whose outline is black too. Smallest fix: a thin light outline round
   `.dv-strip-pawn` in dark.
 - **49, "Turn on chat to read."** The words are in `chat-on.ts:16`. The chat beside the board is 4 px narrower there than on the laptop. Smallest fix: slightly smaller words in that field.
@@ -193,6 +196,8 @@ These may turn out to be nothing. The next look decides.
 | The known-good pictures against the new version | the 49 saved | light | Dec 22 | `01b1e403` | nothing moved |
 | A boss battle, a raid, a Last Stand, the 50 v 50 with its votes, the 1 v 1 and Squads, by comparing with light and by eye | all nine | dark | Dec 22 | `76fafa34` | finding 50; nothing moves |
 | The end pages: the 1 v 1, the 50 v 50, a boss battle, a raid, the Battle Tower, the dungeon, Squads and the end of a guest's trial | all nine | dark; four of them again in light | Dec 22 | `bdcca811` | findings 51 to 54 |
+| The three queues while you wait, signed in, with friends and chat showing | all nine | light by eye, dark by comparing where everything is with light | Dec 22 | `bdcca811` | finding 55; nothing moves in dark |
+| The end pages of the 1 v 1, the 50 v 50 (ranked and unranked), a boss battle (with and without a Last Stand), a raid, the Battle Tower (a floor won, a climb over), the dungeon, Squads (and knocked out) and a guest's trial, and the 1 v 1's vote and "Reconnecting…", with the window resized or the tablet turned while they're open, by comparing with a fresh open | desktop to small window, laptop, 1024 px wide, Eric's laptop, small window, desktop; tablet both ways | light | Dec 22 | `bdcca811` | nothing wrong: everything ends up where a fresh open puts it |
 | The known-good pictures against the new main | the 49 of the menus and the town; the matches were not looked at again | light | Dec 22 | `bdcca811` | nothing moved; Friends only had other test friends online |
 
 ### The known-good pictures
@@ -204,7 +209,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 | Picking a boss, Friends, your profile, Settings, the town | all nine | |
 | Home, the locker | all nine | |
 | The shop | all but tablet across and laptop | those two, until the rest of finding 38 is fixed |
-| The queues | none yet | their fixes are live now, so the next shift can look at them at full size and save them |
+| The queues, while you wait | all nine | in the 1 v 1's, the puzzle and which side it shows change from run to run |
 | A boss battle, as the boss thinks | all but the tablet and the small window | the tablet until finding 8 is fixed; the small window's empty bottom third is still waiting for a decision |
 | The 50 v 50, as you pick | phones, tablet, small window | the wide sizes, until finding 13's names are fixed |
 | The 1 v 1, as you pick the speed | all but the small phone and the phone | finding 12: a 16-letter name is cut on the phone too |
@@ -213,8 +218,8 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 ## 4. What's next
 
 1. Every new thing before it goes live: the next champions one at a time, the Colors rows with all 13 champions, and the capsule.
-2. The rest of the known-good pictures: the queues, then the matches once their fixes are live.
-3. The matches and end pages with the window resized while they're open.
+2. The rest of the known-good pictures: the matches once their fixes are live.
+3. The matches with the window resized while they're open.
 4. Squads' options and its page to play.
 5. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, two boards, Auto Chess,
    the dungeon with Santa, the claw machine, the Weekly Cup, the side menu's windows, the welcome crate and the page where you pick a boss.

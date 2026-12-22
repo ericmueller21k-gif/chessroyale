@@ -1,0 +1,20 @@
+{
+"div#app": [0, 0, 900, 700],
+"div.fd-root.fd-on-queue": [0, 0, 900, 700],
+"main.fd-center": [170, 0, 560, 700],
+"div.fd-home.queueing": [170, 0, 560, 700],
+"div.fd-home-main": [170, 0, 560, 700],
+"div.fd-page.fd-queue.sq-queue": [170, 0, 560, 700],
+"header.fd-page-head": [188, 12, 524, 44],
+"div.fd-queue-info": [188, 64, 524, 56],
+"div.fd-queue-count": [188, 64, 524, 41],
+"div.fd-queue-line": [188, 105, 524, 15],
+"div.fd-bar": [188, 128, 524, 6],
+"div.fd-queue-panel": [188, 142, 524, 370],
+"div.sq-room": [200, 154, 500, 319],
+"div.fd-seats.sq-seats": [259, 241, 381, 144],
+"div.fd-queue-you": [200, 483, 500, 17],
+"div.fd-exit-row": [188, 520, 524, 56],
+"label.fd-keep": [188, 520, 404, 56],
+"button.fd-btn.fd-cancel.fd-exit": [602, 520, 110, 56]
+}
