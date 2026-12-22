@@ -10,7 +10,7 @@
 import { h, render } from "preact";
 import { TOWN_ITEM_FRAMES, type ItemLook } from "@chessroyale/core";
 import { Avatar } from "../components/Items.tsx";
-import type { YouArt } from "./render.ts";
+import { PAWN_PX, paintPawn, pawnSvg, type PlainPawn, type YouArt } from "./render.ts";
 import { art2d } from "./paint.ts";
 import { upName } from "./frame-report.ts";
 
@@ -52,12 +52,14 @@ const MOVING = ".ia, .ia-twist";
  * A layer of the live Avatar as an SVG standing alone: its animated parts' styles as they are now (their transform, opacity and dash, from
  * the page's styles.css, which an SVG made into an image doesn't have) written onto them, in the padded view box at S px.
  */
-function standAlone(el: SVGSVGElement, vb: string, S: number): string {
+function standAlone(el: SVGSVGElement, vb: string, S: number, at: number | null = null): string {
   const svg = el.cloneNode(true) as SVGSVGElement;
   svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   svg.setAttribute("viewBox", vb);
   svg.setAttribute("width", String(S));
   svg.setAttribute("height", String(S));
+  // (`at`: inside another drawing, its corner there.)
+  if (at !== null) (svg.setAttribute("x", String(at)), svg.setAttribute("y", String(at)));
   const from = el.querySelectorAll<SVGElement>(MOVING);
   const to = svg.querySelectorAll<SVGElement>(MOVING);
   from.forEach((part, i) => {
@@ -80,7 +82,7 @@ const svgImg = (text: string): Promise<CanvasImageSource> => {
 };
 
 /**
- * Your dressed pawn at `px` pixels a pawn's box, over `pawn` (the plain pawn's picture, square) in `side` (your default
+ * Your dressed pawn at `px` pixels a pawn's box, over `pawn` (the plain pawn, drawn from its shape; null: the items alone) in `side` (your default
  * pawn color, or a player's; "w" for a bot): resolves to null if there's nothing to wear or an image fails to load (the
  * world then keeps the plain pawn).
  *
@@ -88,7 +90,7 @@ const svgImg = (text: string): Promise<CanvasImageSource> => {
  * (off screen, where styles.css reaches it), the item's own CSS animations stopped at each frame's moment and its moving parts' styles
  * written onto a copy of its layer, the other layers drawn once. The still picture is every part at rest, as anywhere an item isn't the focus.
  */
-export async function dressedPawn(look: ItemLook | null | undefined, pawn: HTMLCanvasElement, px: number, side: "w" | "b" = "w", play = false): Promise<YouArt | null> {
+export async function dressedPawn(look: ItemLook | null | undefined, pawn: PlainPawn | null, px: number, side: "w" | "b" = "w", play = false): Promise<YouArt | null> {
   if (!lookKey(look)) return null;
   const spec = play && !reducedMotion() ? loopOf(look) : null;
   const host = document.createElement("div");
@@ -123,9 +125,10 @@ export async function dressedPawn(look: ItemLook | null | undefined, pawn: HTMLC
     }
     // (Then every part at rest: the still picture.)
     for (const a of plays) a.cancel();
-    const layers = await Promise.all(els.map((el) => (el.tagName.toLowerCase() !== "svg" ? Promise.resolve(pawn as CanvasImageSource) : svgImg(standAlone(el as SVGSVGElement, vb, S)))));
+    const layers = await Promise.all(els.map((el) => (el.tagName.toLowerCase() !== "svg" ? Promise.resolve(null) : svgImg(standAlone(el as SVGSVGElement, vb, S)))));
     const frameLayers = await Promise.all(frameTexts.map((texts) => Promise.all(texts.map(svgImg))));
-    const inset = Math.round(PAD * px);
+    const units = 100 * (1 + 2 * PAD);
+    const svg = els.map((el) => (el.tagName.toLowerCase() !== "svg" ? (pawn ? pawnSvg(pawn) : "") : standAlone(el as SVGSVGElement, vb, units, -100 * PAD))).join("");
     const compose = (swap: CanvasImageSource[] | null) => {
       const c = document.createElement("canvas");
       c.width = c.height = S;
@@ -133,8 +136,8 @@ export async function dressedPawn(look: ItemLook | null | undefined, pawn: HTMLC
       let m = 0;
       layers.forEach((l, i) => {
         const pic = swap && moving.has(els[i]!) ? swap[m++]! : l;
-        if (pic === pawn) g.drawImage(pawn, inset, inset, S - 2 * inset, S - 2 * inset);
-        else g.drawImage(pic, 0, 0, S, S);
+        if (pic) g.drawImage(pic, 0, 0, S, S);
+        else if (pawn) paintPawn(g, pawn, (100 * PAD * S) / units, (100 * PAD * S) / units, (100 * S) / units);
       });
       return c;
     };
@@ -142,13 +145,8 @@ export async function dressedPawn(look: ItemLook | null | undefined, pawn: HTMLC
     const g = art2d(c);
     // Its top (a hat rises over the pawn's head): your name tag sits over it.
     const d = g.getImageData(0, 0, S, S).data;
-    let first = d.length;
-    for (let j = 3; j < d.length; j += 4)
-      if (d[j]! > 24) {
-        first = j;
-        break;
-      }
-    const art: YouArt = { img: c, pad: PAD, top: Math.floor(first / 4 / S) / S };
+    const box = drawnIn(d, S);
+    const art: YouArt = { img: c, pad: PAD, top: box[1], box, svg, ...(px === PAWN_PX ? {} : { px }) };
     if (spec && frameLayers.length) art.loop = { ...patches(d, frameLayers.map(compose), S), loopMs: spec.loopMs, fromMs: spec.fromMs, toMs: spec.toMs };
     return art;
   } catch {
@@ -157,6 +155,20 @@ export async function dressedPawn(look: ItemLook | null | undefined, pawn: HTMLC
     render(null, host);
     host.remove();
   }
+}
+
+/** The part of a picture S pixels a side that anything is drawn in (its pixels `d`), as shares of it: left, top, right, bottom. */
+function drawnIn(d: Uint8ClampedArray, S: number): [number, number, number, number] {
+  let [x0, y0, x1, y1] = [S, S, 0, 0];
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++)
+      if (d[(y * S + x) * 4 + 3]! > 24) {
+        if (x < x0) x0 = x;
+        if (x >= x1) x1 = x + 1;
+        if (y < y0) y0 = y;
+        y1 = y + 1;
+      }
+  return x1 ? [x0 / S, y0 / S, x1 / S, y1 / S] : [0, 1, 1, 1];
 }
 
 /**

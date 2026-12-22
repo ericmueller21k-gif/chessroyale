@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { asAdmin, endBattle, keepMazeRun, pickMove, settled, submitMove, test } from "./helpers.ts";
 
 /**
@@ -400,6 +400,24 @@ test("a minion's fight left for home and resumed from its card goes back to the 
   }
 });
 
+test("a minion's fight left before move 1 says it's a loss and goes back to the maze, and it is one there (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  await asAdmin(page);
+  await page.goto("/?debug");
+  await keepMazeRun(page, { ...BY_JINGLE, fight: { minion: "jingle", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "queen" } }, { onServer: true });
+  // (Seen before your first move's clock starts: the app's own question, asked as soon as the fight can be left.)
+  await page.goto("/dungeon-tokens?debug");
+  await page.waitForFunction(() => (window as any).match?.exit === "leave", null, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: "Leave the match" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Leave the match?" });
+  await expect(ask).toContainText("You'll go back to the maze, and the Gingerbread Man wins this fight. It counts as a loss.");
+  await ask.getByRole("button", { name: "Leave", exact: true }).click();
+  await mazeShown(page);
+  await expect(page.getByTestId("dt-line")).toHaveText("Jingle won. You get your move back, with no extra lives left.");
+  expect(await state(page)).toMatchObject(LOST);
+});
+
 /** After the loss: back where the move started, the one extra life gone, and no fight waiting. */
 const LOST = { you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 0 };
 const deviceRun = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("hunchess.tokenMaze.holiday.v1")!));
@@ -487,6 +505,67 @@ test("a minion's fight forfeited over the maze is lost there: from the card, whi
   await ask.getByRole("button", { name: "Forfeit" }).click({ timeout: 30_000 });
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   expect(await deviceRun(page)).toMatchObject({ lives: 1, fight: { minion: "jingle" } });
+});
+
+test("a kept game's card or question and \"Leave the dungeon?\" are never up together: the back gesture and Escape go to the one on top (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  await asAdmin(page);
+  await page.goto("/?debug");
+  await leaveFight(page);
+  const kept = await page.evaluate(() => localStorage.getItem("brc.soloKept")!);
+  const dialogs = page.getByRole("alertdialog");
+  const leaving = page.getByRole("alertdialog", { name: "Leave the dungeon?" });
+  const line = page.getByTestId("dt-line");
+  /** The one dialog up, over the maze still. */
+  const only = async (d: Locator) => {
+    await expect(d).toBeVisible({ timeout: 30_000 });
+    await expect(dialogs).toHaveCount(1);
+    await expect(page).toHaveURL(/\/dungeon-tokens/);
+  };
+  // The card waits for Resume or Forfeit: a back gesture (twice) or Escape changes nothing.
+  await page.goto("/dungeon-tokens?debug");
+  await mazeShown(page);
+  const card = page.getByTestId("game-in-progress");
+  await only(card);
+  for (const away of [() => page.goBack(), () => page.goBack(), () => page.keyboard.press("Escape")]) {
+    await away();
+    await page.waitForTimeout(300);
+    await only(card);
+  }
+
+  // Another minion's kept game: the question, as you walk into Jingle. The gesture and Escape are its Cancel, and you're still in the maze.
+  await page.goto("/?debug");
+  await keepMazeRun(page, BY_JINGLE, { onServer: true });
+  await page.evaluate(() => localStorage.removeItem("brc.soloKept"));
+  await page.goto("/dungeon-tokens?debug");
+  await mazeShown(page);
+  await page.evaluate((k) => localStorage.setItem("brc.soloKept", k), kept.replace('"minion":"jingle"', '"minion":"tinsel"'));
+  const ask = page.getByRole("alertdialog", { name: "Forfeit your game in progress?" });
+  for (const away of [() => page.goBack(), () => page.keyboard.press("Escape")]) {
+    await tapTile(page, "queen", 17, 9);
+    await only(ask);
+    await away();
+    await expect(dialogs).toHaveCount(0);
+    await expect(line).toHaveText("You get your move back.");
+    await expect(page).toHaveURL(/\/dungeon-tokens/);
+    expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 1 });
+  }
+
+  // "Leave the dungeon?" asked on the walk to him: his fight, and its question, wait for the answer.
+  await tapTile(page, "queen", 17, 9);
+  await page.locator(".dt-top").getByRole("button", { name: "Back", exact: true }).click();
+  await only(leaving);
+  await expect.poll(async () => (await state(page)).stage, { timeout: 15_000 }).toBe("fight");
+  await page.waitForTimeout(500);
+  await only(leaving);
+  await leaving.getByRole("button", { name: "Stay", exact: true }).click();
+  await only(ask);
+  // (The gesture is the question's now; the next one asks to leave.)
+  await page.goBack();
+  await expect(line).toHaveText("You get your move back.");
+  await expect(dialogs).toHaveCount(0);
+  await page.goBack();
+  await only(leaving);
 });
 
 test("a minion's fight resumed from its card over the maze plays on, and the maze doesn't start it again meanwhile (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {

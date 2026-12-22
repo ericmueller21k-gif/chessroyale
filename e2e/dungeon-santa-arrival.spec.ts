@@ -167,6 +167,8 @@ test("Santa's arrival: your walk stops in the blizzard, the snow is drawn into h
   await expect(page.locator(".qchat")).toHaveCount(0);
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+  // (Nobody else is in it, so nothing "goes on without you": Dec 22.)
+  await expect(page.getByRole("alertdialog")).toContainText(/You'll (go back to the maze, and Santa wins this fight\. It|leave this match and it) counts as a loss\.(?! It goes)/);
   await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
   const back = page.getByRole("button", { name: "Back to the dungeon" });
   await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
@@ -343,6 +345,21 @@ test("the end card with Santa beaten keeps its size and place when the Claus Cra
     return own.top >= room.top - 0.5 && own.bottom <= room.bottom + 0.5 && own.height > 0;
   });
   expect(fits).toBe(true);
+  // The run is finished, so nothing asks as you leave (Dec 22; any other time it does, dungeon-gate.spec.ts): Back, the back gesture and,
+  // on a computer, the side menu.
+  const maze = page.locator(".dt-root");
+  const ways = [() => page.locator(".dt-top").getByRole("button", { name: "Back", exact: true }).click(), () => page.goBack()];
+  if (test.info().project.name === "desktop") ways.push(() => page.locator(".fd-side").getByRole("button", { name: "Settings", exact: true }).click());
+  for (const [i, leave] of ways.entries()) {
+    if (i) {
+      await page.goto("/dungeon-tokens");
+      await expect(card).toBeVisible({ timeout: 30_000 });
+    }
+    await leave();
+    await expect(maze, `way ${i + 1}`).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(new URL(page.url()).pathname).not.toBe("/dungeon-tokens");
+  }
 });
 
 /**
@@ -492,4 +509,23 @@ test("the win that gave the Claus Crate: the end card says so, then \"Santa is n
   await expect(page.getByTestId("dt-prize")).toHaveText("The Claus Crate is yours. Each account can win it once.", { timeout: 60_000 });
   await page.waitForTimeout(2500);
   await expect(page.locator(".unlock-notice")).toHaveCount(0);
+});
+
+test("the page loaded again during Santa's fight: leaving it goes back to the maze as a loss, not home (Dec 22) @phone-only", async ({ page }) => {
+  test.setTimeout(180_000);
+  await facing(page, 2);
+  await page.reload();
+  await expect(page).toHaveURL(/\/lobby\/[A-Z0-9]+/);
+  await expect(page.getByRole("status", { name: /Santa, threat/ })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
+  const root = page.locator(".dt-root");
+  const back = page.getByRole("button", { name: "Back to the dungeon" });
+  await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
+  if (await back.isVisible()) await back.click();
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/dungeon-tokens/);
+  await expect(page.getByTestId("dt-line")).toContainText("Santa Claus won. You get your move back", { timeout: 30_000 });
+  expect(await state(page)).toMatchObject({ stage: "idle", fight: null, lives: 1, you: { c: 17, r: 40 }, beaten: WAY });
 });

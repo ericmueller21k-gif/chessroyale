@@ -312,6 +312,12 @@ export interface YouArt {
   pad: number;
   /** The top of what's drawn (a hat over the head), down its box: your name tag sits on it. */
   top: number;
+  /** The pixels a pawn's box it was made at, if not PAWN_PX (yours: you-figure.ts `yourPx`). */
+  px?: number;
+  /** The part of `img` anything is drawn in (shares of it: left, top, right, bottom): a ride's frame is made no bigger than it needs. */
+  box?: readonly [number, number, number, number];
+  /** The same shapes as SVG, on the pawn's 100 x 100 square: a ride's frame that tilts the pawn draws them turned (rides.ts). */
+  svg?: string;
   /**
    * (Nov 27) An item that plays in the town: its loop's frames, painted once as it was dressed (you-look.ts), each the size of `img`; they
    * cover `fromMs` to `toMs` of every `loopMs`, the still `img` the rest (TOWN_ITEM_FRAMES).
@@ -337,22 +343,38 @@ export function loopAt(l: ItemLoop | undefined, now: number): HTMLCanvasElement 
   if (u < l.fromMs || u >= l.toMs) return null;
   return l.frames[Math.min(l.frames.length - 1, Math.floor(((u - l.fromMs) / (l.toMs - l.fromMs)) * l.frames.length))]!;
 }
+/** A plain pawn: its side's color, or a tint of its own. */
+export interface PlainPawn {
+  side: "light" | "dark";
+  tint: string | null;
+}
+const PAWN_LINE = 1.5;
+const pawnFill = (p: PlainPawn) => p.tint ?? (p.side === "light" ? "#ffffff" : "#000000");
+/** The plain pawn drawn from its shape, its box `size` px a side with its corner at (x, y). Every picture of it is made here, at its own size. */
+export function paintPawn(g: CanvasRenderingContext2D, p: PlainPawn, x: number, y: number, size: number): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(size / 45, size / 45);
+  const path = new Path2D(PAWN_PATH);
+  g.fillStyle = pawnFill(p);
+  g.fill(path);
+  g.lineWidth = PAWN_LINE;
+  g.lineCap = "round";
+  g.strokeStyle = "#000000";
+  g.stroke(path);
+  g.restore();
+}
+/** The same shape as SVG on the pawn's 100 x 100 square, for a picture that turns it (rides.ts). */
+export const pawnSvg = (p: PlainPawn): string => `<svg width="100" height="100" viewBox="0 0 45 45"><path d="${PAWN_PATH}" fill="${pawnFill(p)}" stroke="#000000" stroke-width="${PAWN_LINE}" stroke-linecap="round"/></svg>`;
 const pawnCache = new Map<string, HTMLCanvasElement>();
-export function pawnImage(side: "light" | "dark", tint: string | null): HTMLCanvasElement {
-  const key = side + (tint ?? "");
+/** A plain pawn's picture, `px` pixels a side (PAWN_PX: everyone's; yours: you-figure.ts `yourPx`). */
+export function pawnImage(side: "light" | "dark", tint: string | null, px = PAWN_PX): HTMLCanvasElement {
+  const key = `${side}${tint ?? ""}${px}`;
   let c = pawnCache.get(key);
   if (c) return c;
   c = upName(document.createElement("canvas"), "pawn");
-  c.width = c.height = PAWN_PX;
-  const g = art2d(c);
-  g.scale(PAWN_PX / 45, PAWN_PX / 45);
-  const p = new Path2D(PAWN_PATH);
-  g.fillStyle = tint ?? (side === "light" ? "#ffffff" : "#000000");
-  g.fill(p);
-  g.lineWidth = 1.5;
-  g.lineCap = "round";
-  g.strokeStyle = "#000000";
-  g.stroke(p);
+  c.width = c.height = Math.round(px);
+  paintPawn(art2d(c), { side, tint }, 0, 0, c.width);
   pawnCache.set(key, c);
   return c;
 }
@@ -3835,7 +3857,8 @@ export class Renderer {
       ctx.translate(-p.x, 0);
     }
     // Sharp when it's drawn bigger than its pixels on the screen's own, smooth when smaller (Eric, Dec 9: sharp.ts).
-    ctx.imageSmoothingEnabled = smoothDown(h / (img as HTMLCanvasElement).height, this.DPR);
+    // (You: made big and shrunk, so always smoothed.)
+    ctx.imageSmoothingEnabled = (it.kind === "person" && !!this.town.people[it.i]?.you) || smoothDown(h / (img as HTMLCanvasElement).height, this.DPR);
     if (s > 0.02) this.blitSoft(img, x0, y0, w, h, s, 0.75 * s);
     else {
       ctx.drawImage(img, x0, y0, w, h);
@@ -3877,12 +3900,12 @@ export class Renderer {
       seen.facing = flip;
       seen.view = rv === rd.views[0] ? 0 : view;
     }
-    this.drawSprite(it, img, sq, rv.footX, rv.footY, rv.w / rv.h, lift, 0, flip, rd.shadow, rv.top + lift / sq);
+    this.drawSprite(it, img, sq, rv.footX, rv.footY, rv.w / rv.h, lift, 0, flip, rd.shadow, rv.top + lift / sq, false, Infinity);
     // Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach, so a tap on the square beside a
     // rider walks there as it does beside a pawn.
     const half = (box * (1 + 2 * rd.pawn.pad) * this.p.k) / 2;
-    it.x0 = Math.max(it.x0, it.fx - half);
-    it.x1 = Math.min(it.x1, it.fx + half);
+    it.x0 = it.fx - half;
+    it.x1 = it.fx + half;
   }
 
   /** (Tests) Your trail now: the ride's marks showing (by view: side, back, front) and the droplets showing. */

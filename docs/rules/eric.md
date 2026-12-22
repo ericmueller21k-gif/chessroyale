@@ -98,18 +98,18 @@ removed (old → new) and says whether any of them guards a rule here.
   reason to, but if you're solo, even if it's in a mode, … you don't need that shadow").** The color disc under a pawn is for telling
   teammates apart, so it shows only beside teammates. Guards: `e2e/dungeon-tokens.spec.ts`, "the Abominable Snowman's clock…" (none alone);
   `e2e/boss-party.spec.ts`, "solo's party's battle (Eric, Dec 17)…" (three beside two bots).
-- **Your pawn and every figure are always drawn sharp (Eric, Dec 9: "I said that the pawn should always be sharp").** Your pawn, its
-  ride, a bot's, a boss, a keeper and a sidekick are drawn at the screen's own pixels: shown bigger than their picture, each of its
-  pixels is copied whole (nearest), never smoothed up, and the same down to half their picture's size; only smaller than that are they
-  smoothed (Dec 17). One rule for the rooms, the street and the old renderer (`town/sharp.ts` `SHARP_DOWN`, counted in device pixels;
-  the street's figure shader reads the same constant). Until Dec 9 the rooms smoothed a figure drawn up to 1.5 times its size in CSS pixels, so on Eric's PC
-  (2000 px, pixel ratio 1 to 1.25) and on a phone's Close view your pawn and its Grasshopper were blurred.
-  - Guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn sharp in the tower (Eric, Dec 9…)", phone and computer (2000 ×
-    1090): in the lobby by its door and by a refresh (its view and its Close) and back from a floor's result, the grey between your
-    pawn's outline and its fill is its picture's own times the scale, never wider.
-    `e2e/town-street-render.spec.ts`, "your pawn and its ride drawn sharp on the street when drawn a little smaller than their pixels"
-    (Dec 17, computer, 2000 x 1000 zoomed out, 0.94x): the grey is never wider than its own.
-  - Decision: [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md),
+- **Your pawn is always crystal clear (Eric, Dec 22: "our own piece needs to be crystal clear"; Dec 9: "the pawn should always be sharp").**
+  Your pawn, what it wears and every frame of its ride are made from their drawings once, as big as the closest view in your window shows
+  you, and only ever shrunk from there, each pixel of the screen the average of what's under it (Eric: "whenever you zoom out, it won't look
+  blurry no matter what. And then you don't have to keep redrawing it"). On the street, in the rooms, in the token maze and in the old
+  renderer (`town/you-figure.ts` `yourPx`, `world/averaged.ts`). Everyone else ("It's fine if the other pawns in town are done whatever way
+  they are currently"), and every boss, keeper and sidekick: one picture, each of its pixels copied whole (nearest) at any size from half its
+  own up, smoothed only below that (Dec 9 and 17, `town/sharp.ts` `SHARP_DOWN`).
+  - Guard: `e2e/pawn-size.spec.ts` compares the pawn on the screen with the same frame drawn there and then from its shapes (at most 10% of
+    its outline off by more than 40 of 255, 20% where `youPxMost` has it enlarged), at every key size, 2000 x 1000, 1536 x 730, pixel ratios 1 to 3, each zoom, on the street and
+    in the tower's lobby. `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn from their shapes…", does the same by the door, by a
+    refresh and back from a floor, phone and computer.
+  - Decision: [2026-12-22-pawn-at-its-own-size.md](../decisions/2026-12-22-pawn-at-its-own-size.md),
     [2026-12-17-figures-sharp-down-to-half.md](../decisions/2026-12-17-figures-sharp-down-to-half.md).
 - **Really small phones get the easiest fix that makes sense (Eric, Dec 6).** "For these really small phones, you can just do what you
   want ... just do what's the easiest fix that makes the most sense. I don't want to fuck around with small phones." A really small phone
@@ -264,8 +264,8 @@ removed (old → new) and says whether any of them guards a rule here.
   building alike: the side menu, the town's back button, the phone's or browser's back gesture (the town keeps a step of its own in the
   history, so back never leaves the site unasked), an invite's Accept (its Join until Nov 16), a profile's Challenge, the chat's sign-in. Stay changes nothing.
   Stepping out of a building onto the street (still the town), boss challenges, the AFK drop and forced exits don't ask.
-  - Guard: `e2e/town-leave.spec.ts`, "the town's back button asks…", "the phone's back gesture asks too…", "a computer's side menu
-    asks first…", "inside a room…", "a computer's side menu inside a room…", "inside a room, an invite's Join asks first…", "a boss's
+  - Guard: `e2e/town-leave.spec.ts`, "the town's back button asks…", "the phone's back gesture asks too…", "the back gesture closes
+    what's on top…", "a computer's side menu asks first…", "inside a room…", "a computer's side menu inside a room…", "inside a room, an invite's Join asks first…", "a boss's
     challenge from the town…", "no input for the limit…", phone and computer; `packages/app/test/friends.test.ts`, "in Chess Town, Stay…".
   - Decisions: [2026-11-07-leave-town-confirm.md](../decisions/2026-11-07-leave-town-confirm.md),
     [2026-11-13-town-leave-everywhere.md](../decisions/2026-11-13-town-leave-everywhere.md).

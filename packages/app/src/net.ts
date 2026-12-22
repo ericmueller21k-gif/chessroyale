@@ -89,7 +89,7 @@ import { crumb } from "./problems.ts";
 import { trackCamo } from "./camo.ts";
 import { evalBarOn } from "./prefs.ts";
 import { RoundProgress } from "./progress.ts";
-import { moveRecordFrom, type GroupReveal } from "./game.ts";
+import { moveRecordFrom, oneSeat, type GroupReveal } from "./game.ts";
 import { MatchChat } from "./chat.ts";
 import { isAdmin, maiaAllowed } from "./boss-brain.ts";
 import { fastTablet, thisTablet } from "./device-class.ts";
@@ -432,6 +432,11 @@ export class NetMatch implements GameView {
     return (!this.botsOff && !(this.settings.raid && !this.auto)) || (!!this.final && this.final.order.includes(this.myId ?? "")) || this.phase2Seat;
   }
 
+  /** (Its seat's pass is the maze's: App.tsx `santaFight`, and `joinLobby` after a reload.) */
+  get fromMaze(): boolean {
+    return oneSeat(this) && !!this.partyPass;
+  }
+
   /**
    * Resign (or leave). The server takes you out of the match and answers "resigned" (then closes the socket): mid-match,
    * the results screen with your place; before move 1 or once out, home. This device forgets its seat (with the answer),
@@ -489,7 +494,9 @@ export class NetMatch implements GameView {
     this.leftPlayers = m.result.players;
     // (Crowd 50 v 50's removal for being away is a resign of the server's: the same results, its own words.)
     const afk = m.how === "afk" ? { how: "afk" as const, misses: (this.settings.crowdMisses?.allowed ?? 3) + 1 } : { how: "resigned" as const };
-    this.setPhase({ kind: "results", placement: m.result.placement, winner: "", youWon: false, left: { ...afk, bot: this.seatToBot } });
+    // (Alone against a boss, Santa's match: he won it, as in a solo battle you resign.)
+    const lost = this.boss && m.result.players === 1 ? { bossResult: "boss" as const } : {};
+    this.setPhase({ kind: "results", placement: m.result.placement, winner: "", youWon: false, left: { ...afk, bot: this.seatToBot }, ...lost });
   }
   get isHost() {
     return this.myId !== null && this.myId === this.hostId;

@@ -9,7 +9,7 @@
  */
 import { ITEM_COLORS, itemDef, type ItemLook, type ItemSlot } from "@chessroyale/core";
 import { TOWN_FEEL } from "../feel.ts";
-import { PAWN_FOOT, PAWN_PX, pawnImage } from "../render.ts";
+import { PAWN_FOOT, PAWN_PX } from "../render.ts";
 import { dressedPawn } from "../you-look.ts";
 import { smoothDown } from "../sharp.ts";
 import type { FxDraw } from "./ShopRoom.tsx";
@@ -34,7 +34,7 @@ interface Pic {
 
 /** A dressed pawn's picture, its feet where the town's pawn has them, drawn at your pawn's size in a room. */
 async function pawnPic(look: ItemLook): Promise<Pic | null> {
-  const art = await dressedPawn(look, pawnImage("light", null), PAWN_PX);
+  const art = await dressedPawn(look, { side: "light", tint: null }, PAWN_PX);
   if (!art) return null;
   const kk = 1 + 2 * art.pad;
   const S = art.img.width;
@@ -43,9 +43,7 @@ async function pawnPic(look: ItemLook): Promise<Pic | null> {
 
 /** An item alone (a pawn's item with no pawn), cropped to it, at a pawn's size: its foot the middle of its bottom row. */
 async function itemPic(id: string): Promise<Pic | null> {
-  const blank = document.createElement("canvas");
-  blank.width = blank.height = PAWN_PX;
-  const art = await dressedPawn(lookOf(id), blank, PAWN_PX);
+  const art = await dressedPawn(lookOf(id), null, PAWN_PX);
   if (!art) return null;
   const src = art.img;
   const g = src.getContext("2d")!;

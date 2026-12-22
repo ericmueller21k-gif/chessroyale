@@ -1,6 +1,6 @@
 /**
- * Figures drawn sharp (Eric, Dec 9: "the pawn should always be sharp"; docs/rules/eric.md). A figure's picture (your pawn, its ride, a
- * boss, a keeper, a sidekick) is drawn nearest, each of its pixels whole, down to half its pixels on the screen's own; only smaller than
+ * Figures drawn sharp (Eric, Dec 9: "the pawn should always be sharp"; docs/rules/eric.md). A figure's picture (another player's pawn and
+ * ride, a boss, a keeper, a sidekick; yours, since Dec 22, is made big and only shrunk: you-figure.ts `yourPx`) is drawn nearest, each of its pixels whole, down to half its pixels on the screen's own; only smaller than
  * that is it smoothed. One rule for every drawer: the rooms and the old renderer through `smoothDown`, the street's engine through
  * `SHARP_DOWN` in its figures' shader (world/engine.ts).
  *

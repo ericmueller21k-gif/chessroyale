@@ -10,6 +10,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { DUNGEON_TOKENS, SNOWMAN_WALL, WALL_BROKE, WALL_NOTE, WALL_TITLE, wallTakenLine } from "@chessroyale/core";
+import { OnTop } from "../back-steps.ts";
 import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
@@ -80,7 +81,10 @@ export interface TokenMazeProps {
    */
   onMeet?: (a: FightAsk) => Promise<string | { left: number } | null>;
   /** Back out of the maze. */
+  /** The bar's Back. */
   onLeave: () => void;
+  /** Kept true while the run is finished (its end card is up): the host asks nothing as you leave then. */
+  over?: { current: boolean };
   /** What beating the boss won, as a line for the end card (the host asks its server); null or none: the card says nothing of it. */
   prize?: () => Promise<string | null>;
   /** Every line `prize` can answer: the end card keeps room for the longest from its first frame, so the line's arrival moves nothing. */
@@ -91,7 +95,7 @@ export interface TokenMazeProps {
   framed?: boolean;
   /** A side menu's page hides the maze (the frame's layer): nothing is drawn meanwhile but a walk or a meeting under way. */
   covered?: boolean;
-  /** "You have a game in progress" is over the maze, or its game is loading: a fight waiting starts once it's answered. */
+  /** A question or a page is over the maze ("You have a game in progress", "Leave the dungeon?"), or a kept game is loading: a fight waits for it. */
   hold?: boolean;
   /** The maze's wall of ice (`MazeData.wall`; docs/areas/snowman-quest.md), as the host's server says it is for the account. */
   wall?: MazeWall;
@@ -195,7 +199,7 @@ export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMaze
   return <TokenMaze maze={HOLIDAY_MAZE} {...rest} />;
 }
 
-export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave, prize, prizeLines, onPrizeSaid, framed = false, covered = false, hold = false, wall }: TokenMazeProps) {
+export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave, prize, prizeLines, onPrizeSaid, framed = false, covered = false, hold = false, over, wall }: TokenMazeProps) {
   // (The run is kept against the whole maze, its last stretch included: the stretch changes no coordinate.)
   const whole = useMemo(() => placeOf(maze), [maze]);
   // (Who's playing as the maze opens (the host opens it once the account is known), and whether this device's run is theirs: another
@@ -273,6 +277,17 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
   mapOpenRef.current = mapOpen || covered;
   /** "Start over?" is asked (Eric, Dec 22): it wipes the run, so one tap never does it. */
   const [askOver, setAskOver] = useState(false);
+  // (Escape closes the big map and "Start over?", as the town's map. A layout effect: LESSONS.md, Nov 11.)
+  useLayoutEffect(() => {
+    if (!mapOpen && !askOver) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMapOpen(false);
+      setAskOver(false);
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [mapOpen, askOver]);
   /** The right column's top slot (a computer's frame), where the town's tools are in the town. */
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setSlot(framed ? document.getElementById(RIGHT_SLOT_TOOLS) : null), [framed]);
@@ -546,6 +561,8 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
   const fighting = useRef(false);
   const onFightRef = useRef(onFight);
   onFightRef.current = onFight;
+  const holdRef = useRef(hold);
+  holdRef.current = hold;
   const beforeFightRef = useRef(beforeFight);
   beforeFightRef.current = beforeFight;
   const onMeetRef = useRef(onMeet);
@@ -988,7 +1005,8 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
   const fight = () => {
     const f = runRef.current.fight;
     const m = f && P.minions.find((x) => x.id === f.minion);
-    if (!m || fighting.current) return;
+    // (Held: the effect above starts it once the hold is over.)
+    if (!m || fighting.current || holdRef.current) return;
     fighting.current = true;
     const ask = askOf(m);
     void (async () => {
@@ -1118,6 +1136,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
               ? "Tap a token to see where that piece can go."
               : "Use your pawn or the lit piece. A new piece lights up after each move.");
 
+  if (over) over.current = stage === "done";
   return (
     <div class={framed ? "dt-root in-frame" : "dt-root"} data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-drawn={drawn ? "1" : "0"} data-stage={stage}>
       {/* (The maze's own box, under the bar and never behind it: Chromium cuts as much off a WebGL canvas's foot as an opaque bar covers of
@@ -1154,7 +1173,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
           Start over
         </button>
       </header>
-      {slot && createPortal(<DungeonTools onMap={() => setMapOpen(true)} mapDisabled={mapOpen} />, slot)}
+      {slot && createPortal(<DungeonTools onMap={() => setMapOpen(true)} mapDisabled={mapOpen || covered} />, slot)}
       <p class="dt-line" data-testid="dt-line">
         {failed ? "The dungeon couldn't load on this device." : line}
       </p>
@@ -1261,6 +1280,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
           </button>
         </div>
       )}
+      {mapOpen && <OnTop close={() => setMapOpen(false)} />}
       {mapOpen && <BigMap place={P} run={run} onClose={() => setMapOpen(false)} />}
       <UnlockNotice />
     </div>

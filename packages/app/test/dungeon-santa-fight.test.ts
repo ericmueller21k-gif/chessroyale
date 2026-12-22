@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DUNGEON_TOKENS, SANTA_MATCH, santaMatchSettings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, DUNGEON_TOKENS, SANTA_MATCH, santaMatchSettings } from "@chessroyale/core";
+import { exitNote } from "../src/match-exit.ts";
+import { NetMatch } from "../src/net.ts";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { bossIn, placeOf } from "../src/dungeon-tokens/rules.ts";
 import { bossOf, callOff, endWalk, newRun, settle, startMove, type Run } from "../src/dungeon-tokens/state.ts";
@@ -237,5 +239,37 @@ describe("the wiring", () => {
     expect(screen).toMatch(/\(prizeLines \?\? \[\]\)\.map\(\(l\) => \(\n\s+<span class="dt-prize-room" aria-hidden="true">/);
     expect(screen).toMatch(/<span data-testid="dt-prize">\{won\}<\/span>/);
     expect(css).toMatch(/\.dt-card \.dt-prize \{\n\s+display: grid;\n\}\n\.dt-prize > \* \{\n\s+grid-area: 1 \/ 1;\n\}\n\.dt-prize-room \{\n\s+visibility: hidden;\n\}/);
+  });
+});
+
+describe("the words when you leave his match, with nobody else in it (Dec 22)", () => {
+  /** The match on his board, its seat held by the maze's pass (null: not the maze's). */
+  function fight(name: string, partyPass: string | null) {
+    const m = new NetMatch("TEST", "Ann", async () => []);
+    const tell = (msg: object) => (m as unknown as { onMessage(x: object): void }).onMessage({ now: Date.now(), ...msg });
+    m.partyPass = partyPass;
+    tell({ t: "welcome", playerId: "me", token: "t", code: "TEST" });
+    m.settings = { ...DEFAULT_SETTINGS, ...santaMatchSettings() };
+    const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    tell({ t: "boss", boss: { id: "santa", name, result: null, lastMove: null, board: { id: 0, fen, lastMove: null, ply: 0 } }, standings: [{ id: "me", name: "Ann", out: false }], until: Date.now() + 1800 });
+    return { m, tell };
+  }
+  it("before your first move: where you go, who wins, and that it's a loss; not from the maze, home", () => {
+    expect(exitNote(fight("Santa", "p-1").m, "leave")).toBe("You'll go back to the maze, and Santa wins this fight. It counts as a loss.");
+    expect(exitNote(fight("Abominable Snowman", "p-1").m, "leave")).toBe("You'll go back to the maze, and the Abominable Snowman wins this fight. It counts as a loss.");
+    expect(exitNote(fight("Santa", null).m, "leave")).toBe("You'll go home. Nothing goes on your record.");
+  });
+  it("a minion's fight on the device says the same before move 1, and that it's a loss after it", () => {
+    const m = { serverPaced: false, fromMaze: true, boss: { name: "Gingerbread Man" }, totalPlayers: 1, standings: () => [{ id: "me", isYou: true, out: false }], settings: DEFAULT_SETTINGS } as unknown as Parameters<typeof exitNote>[0];
+    expect(exitNote(m, "leave")).toBe("You'll go back to the maze, and the Gingerbread Man wins this fight. It counts as a loss.");
+    expect(exitNote(m, "resign")).toBe("The game ends here and counts as a loss.");
+    expect(exitNote({ ...m, fromMaze: false }, "leave")).toBe("You'll go home. Nothing goes on your record.");
+  });
+  it("resigned: a loss, and nothing goes on without you; the end page is a boss battle lost, with no place", () => {
+    vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {} });
+    const { m, tell } = fight("Santa", "p-1");
+    expect(exitNote(m, "resign")).toBe("You'll leave this match and it counts as a loss.");
+    tell({ t: "resigned", how: "resigned", result: { placement: 1, players: 1, ranked: false } });
+    expect(m.phase).toMatchObject({ kind: "results", youWon: false, bossResult: "boss" });
   });
 });

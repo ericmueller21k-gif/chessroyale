@@ -234,16 +234,22 @@ test.describe("Timber", () => {
     }
   });
 
-  test("a small window's bar (Dec 22): Timber's workshop and Dash's Tick inside it, clear of his bars, the move and the status", async ({ page }) => {
+  test("a small window's bar (Dec 22): Timber's workshop, Dash's Tick and Grex's rockets inside it, clear of his bars, the move and the status", async ({ page }) => {
     test.setTimeout(180_000);
     test.skip(test.info().project.name !== "desktop", "a computer's bar");
     await asAdmin(page);
-    for (const [boss, power, sel] of [["timber", "scraps", ".ws-strip"], ["dash", "clockslap", ".tk-tally"]] as const) {
+    for (const [boss, power, sel] of [["timber", "scraps", ".ws-strip"], ["dash", "clockslap", ".tk-tally"], ["grex", "candle", ".pw-pips"]] as const) {
       await page.setViewportSize({ width: 1366, height: 768 });
       await page.goto(`/?debug&clock=60&laststand=0&brain=stockfish&boss=${boss}&power=${power}`);
       await bossAloneFromHome(page);
       await yourMove(page);
-      for (const [width, height] of [[900, 600], [1024, 700], [1100, 800], [1207, 800], [1366, 768]] as const) {
+      // (Grex fires his candle after your 2nd move.)
+      for (let i = 0; i < 2 && boss === "grex"; i++) {
+        await playQuiet(page);
+        await yourMove(page, { timeout: 60_000 });
+      }
+      await expect(page.locator(`.boss-bar ${sel}`)).toBeVisible({ timeout: 10_000 });
+      for (const [width, height] of [[900, 600], [1024, 700], [1100, 700], [1100, 800], [1150, 768], [1207, 800], [1366, 768]] as const) {
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(300);
         const got = await page.evaluate((s) => {
@@ -266,6 +272,8 @@ test.describe("Timber", () => {
           return { over, inside: own.l >= b.l && own.t >= b.t && own.r <= b.r && own.b <= b.b };
         }, sel);
         expect(got, `${boss}, ${width} x ${height}`).toEqual({ over: [], inside: true });
+        // (24 rockets wide enough to count: 20 px in all on the narrowest bar before Dec 22.)
+        if (boss === "grex") expect((await page.locator(".boss-bar .pw-pips").boundingBox())!.width, `${width} x ${height}: the row of rockets`).toBeGreaterThanOrEqual(130);
       }
     }
   });

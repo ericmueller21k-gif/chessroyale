@@ -14,6 +14,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { BOARD_SKINS, boardFrame, boardItemId, boardPrice, canBuyBoard, reachLine, type BoardSkin } from "@chessroyale/core";
 import { account, beatSantaOf, boardOn, buyBoard, limitedGuest, onAccountChange, peakTierOf, putOnBoard } from "../account.ts";
+import { OnTop } from "../back-steps.ts";
 import { Coin } from "../components/Coin.tsx";
 import { chunk } from "../stale.ts";
 import "./board-keeper.css";
@@ -148,6 +149,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
         {/* The preview over the list: the game's board, its colors, the Italian on a loop. */}
         {shown && (
           <div class="bk-over bk-preview" data-preview={shown.board.id}>
+            <OnTop close={() => setView(null)} />
             {P ? <P.BoardPreview board={shown.board} /> : <div class="bk-loading">Loading preview…</div>}
             <p class="bk-name">
               <strong>{shown.board.name}</strong>
@@ -164,6 +166,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
         {/* Buying: the question first. */}
         {asked && (
           <div class="bk-over bk-pop" role="alertdialog" aria-label="Buy">
+            <OnTop close={() => !busy && setAsk(null)} />
             <Swatch board={asked.board} />
             <p class="bk-pop-text">
               Buy {theBoard(asked.board)} for {asked.price} coins?
@@ -182,6 +185,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
         {/* Bought: it's yours, the coins it took gone from the count, and Put on. */}
         {bought && (
           <div class="bk-over bk-pop" role="alertdialog" aria-label="Bought">
+            <OnTop close={() => !busy && setGot(null)} />
             <Swatch board={bought.board} />
             <p class="bk-pop-text">{cap(theBoard(bought.board))} is yours.</p>
             <p class="bk-pop-sub">You have {coins} coins left.</p>

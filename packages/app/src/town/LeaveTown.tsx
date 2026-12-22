@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { OnTop } from "../back-steps.ts";
 
 /**
  * "Leave Chess Town?" (Eric: "a little pop-up that just says you are about to leave Chess Town, click yes and no … you should
@@ -12,7 +13,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 
 export const LEAVE_TOWN_TITLE = "Leave Chess Town?";
 export const leaveTownText = (dest: string) => `You'll head back to ${dest}.`;
-/** The same question in the Holiday Dungeon, asked by a computer's side menu (Dec 22): nothing is lost by leaving. */
+/** The same question in the Holiday Dungeon, asked by a computer's side menu and the back gesture (Dec 22): nothing is lost by leaving. */
 export const LEAVE_DUNGEON_TITLE = "Leave the dungeon?";
 export const leaveDungeonText = (dest: string) => `Your run is saved. ${leaveTownText(dest)}`;
 
@@ -49,6 +50,7 @@ export function LeaveTownConfirm({ dest, onStay, onLeave, request = false, dunge
   }, []);
   return (
     <div class="fd-sheet-scrim town-leave-scrim" onClick={(e) => e.target === e.currentTarget && onStay()}>
+      <OnTop close={onStay} />
       <div class="fd-sheet town-leave" role="alertdialog" aria-modal="true" aria-labelledby="town-leave-title" aria-describedby="town-leave-text">
         <div class="fd-sheet-head">
           <h2 id="town-leave-title">{request ? CANCEL_REQUEST_TITLE : dungeon ? LEAVE_DUNGEON_TITLE : LEAVE_TOWN_TITLE}</h2>

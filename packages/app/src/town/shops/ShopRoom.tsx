@@ -1739,20 +1739,22 @@ function startRoom(
       rg.fill();
     }
   };
+  const ratio = () => Math.min(2, window.devicePixelRatio || 1);
   const resize = () => {
     const rc = box.getBoundingClientRect();
     const w = Math.max(1, rc.width);
     const h = Math.max(1, rc.height);
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = ratio();
     if (w === W && h === H && dpr === DPR) return false;
     if (dpr !== DPR) tagArt.clear();
     W = w;
     H = h;
     DPR = dpr;
-    cv.width = Math.round(W * DPR);
-    cv.height = Math.round(H * DPR);
-    cv.style.width = `${W}px`;
-    cv.style.height = `${H}px`;
+    // (Whole pixels, each shown on one of the screen's: world/engine.ts `resize`.)
+    cv.width = Math.ceil(W * DPR - 1e-6);
+    cv.height = Math.ceil(H * DPR - 1e-6);
+    cv.style.width = `${cv.width / DPR}px`;
+    cv.style.height = `${cv.height / DPR}px`;
     drawRoof();
     pen?.touch(roof);
     gb?.roofChanged();
@@ -2346,7 +2348,7 @@ function startRoom(
     g.fillStyle = SHADOW;
     g.globalAlpha = f.shadowAlpha * (0.5 + 0.5 * fade);
     g.beginPath();
-    g.ellipse(pt.x, pt.y, Math.min(w * 0.42, pt.k * 0.42 * soft) * grow, pt.k * 0.12 * soft * grow, 0, 0, Math.PI * 2);
+    g.ellipse(pt.x, pt.y, pt.k * 0.42 * soft * grow, pt.k * 0.12 * soft * grow, 0, 0, Math.PI * 2);
     g.fill();
     g.globalAlpha = f.contactShadowAlpha * fade;
     g.beginPath();
@@ -2361,8 +2363,9 @@ function startRoom(
       g.scale(-1, 1);
       g.translate(-pt.x, 0);
     }
-    // (Sharp: smoothed only drawn smaller than its pixels on the screen's own, sharp.ts.)
-    g.imageSmoothingEnabled = smoothDown(h / img.height, DPR);
+    // (Made big and shrunk: you-figure.ts `yourPx`.)
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
     g.drawImage(img, x0, y0, w, h);
     g.restore();
     seen.box = [flip < 0 ? 2 * pt.x - x0 - w : x0, y0, w, h];
@@ -2421,7 +2424,8 @@ function startRoom(
     if (pose.tilt) g.rotate((pose.tilt * f.hobbleTilt * Math.PI) / 180);
     if (you.facing < 0) g.scale(-1, 1);
     if (a) {
-      g.imageSmoothingEnabled = smoothDown(h / a.img.height, DPR);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
       g.drawImage(a.img, -h / 2, y0 - pt.y, h, h);
       seen.box = [pt.x - h / 2, y0, h, h];
       seen.scale = (h * DPR) / a.img.height;
@@ -3359,6 +3363,8 @@ function startRoom(
     raf = 0;
     if (!alive) return;
     framesN++;
+    // (The window on a screen of another pixel ratio, its box as it was.)
+    if (DPR !== ratio()) resize();
     // (`?report`, frame-report.ts: the room's frames go into the town's run, marked "in a room"; `?fps` counts them.)
     REC?.begin(now);
     const gap = now - last;

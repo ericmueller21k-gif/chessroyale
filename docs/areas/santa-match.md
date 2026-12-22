@@ -29,7 +29,8 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   - backing out of its lobby or loading screen, or its lobby going while you wait there (`App.tsx` `unmet`, `leave`, the gone
     lobby's effect);
   - a match the server ends with no result.
-  A resign or a leave once the battle is up is a loss.
+  A resign or a leave once the battle is up is a loss. The confirm says so, by any one-seat match's boss (`match-exit.ts` `exitNote`; the maze
+  is named only while `NetMatch.fromMaze`), and the end page is a boss battle lost alone ("Santa wins", no place).
 - **The end card says where the crate is** in one line (`santaPrizeLine`, `prizeLineFor`, `SANTA_PRIZE_LINES`), from the
   server's answer and how he was fought (`App.tsx` `santaFought`: the server's vouched match or the device, and whether the
   account had the crate before the fight, asked beside the POST). "You won the Claus Crate" shows only on the run that won it.
@@ -220,9 +221,9 @@ search and loads no Maia network for his moves or the scores.
   way. Its win still needs a life left when it's written.
 - The one-at-a-time limit asks a lobby by its code (`Lobby.refereeing`, tested on a fake runtime in `santa-match.test.ts`).
 - His own no-result words on the match's results screen (the Hidden Boss's show until then; the maze has its own note).
-- A known gap (the director, Dec 19: acceptable for now): a page reload in the middle of his refereed match comes back to the
-  match, but its result no longer goes back into the maze. A loss is shown there as he's next met (above). A win still settles the
-  crate on the server, and the maze starts his fight again.
+- A page loaded again during his match (or the Snowman's) joins it as the maze's again, so its result or leaving goes back into the maze
+  (Dec 22; `kept-result.ts` `keepMazeMatch`, kept from his battle on). Loaded again before the battle, or once the match has closed, it goes
+  home, and the maze asks the server as he's next met (above).
 - The end card's line when the crate wasn't won says to beat him again, which today means a new run of the maze.
 - A limit's refusal stops the fight for now: a player past the day's 20 matches can't finish the maze until the oldest ages
   out. Playing him on the device there instead is one line in `App.tsx` if the director prefers it.

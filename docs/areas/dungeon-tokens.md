@@ -28,10 +28,10 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 - `result: FightResult | null`: the match's result handed back in, `{ won, n, minion }`, with a new `n` for each result and who the
   fight was against (`FightAsk.minion`'s id): it settles only that fight (`isWaiting`, either of a pair). The maze settles it as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs an extra life and puts
   you back where the move started, token returned; a loss with none left starts the run over.
-- `onLeave()`: the Back button. `framed`: the maze is the middle of the town's frame; `covered`: a page lies over it, so it draws nothing.
+- `onLeave()`: the Back button. `over`: a ref the maze keeps true while the run is finished (its end card up). `framed`: the maze is the middle of the town's frame; `covered`: a page lies over it, so it draws nothing.
 
 **The frame** (Eric, Dec 22): on a computer (the town's own test, `COMPUTER`) the maze sits in Chess Town's frame (`WorldFrame` in `town/TownPage.tsx`, one frame for both, so the
-side menu and the right column stay put between them), and every size in it is its box's (`.dt-root`, `@container dungeon`), not the window's. The menu's pages open over it; its other ways out ask "Leave the dungeon?", and the run is saved. A phone, an upright tablet and a window under 1024 px have the whole screen; a tablet on its side is laid out as a laptop, so it has the frame.
+side menu and the right column stay put between them), and every size in it is its box's (`.dt-root`, `@container dungeon`), not the window's. The menu's pages open over it; its other ways out ask "Leave the dungeon?", and so do Back and the back gesture on every screen; with the end card up, the run finished, none of them asks. A kept game's card or question is always on top and alone (`keptAskUp`, GameInProgress.tsx): the gesture and Escape are the question's Cancel (`OnTop`, back-steps.ts, as every question and window over the maze or the town), the card waits, and a fight waits (`hold`) while "Leave the dungeon?" or a page is over the maze (the town's own history step, `TOWN_STEP`, kept through the town, the maze and its fights; Leave goes where Back goes). The run is saved. A phone, an upright tablet and a window under 1024 px have the whole screen; a tablet on its side is laid out as a laptop, so it has the frame.
 The bar (`.dt-top`) holds Back, the title and Start over, which asks first. The canvas starts under the bar (`.dt-view`): in Chromium a solid bar over a WebGL canvas's top cut as much off its foot. [2026-12-22-dungeon-in-the-frame.md](../decisions/2026-12-22-dungeon-in-the-frame.md)
 
 The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, the tiles walked, your last move's way, the lit piece and its seed, the pieces picked up, a fight waiting) is kept on the device under
@@ -46,6 +46,8 @@ town where you stood, and by the address it goes home as before. Leaving drops t
 it wasn't for. The host keeps a result for the tab (`kept-result.ts`, sessionStorage) until the maze settles it, so a page loaded again
 under the cover still settles it, once; a fight starting drops it too. A minion's fight resumed from home's card (`solo-kept.ts`)
 hands its result back the same way: the kept game names who it's against (`KeptSolo.dungeon`, Dec 22; `e2e/dungeon-save.spec.ts`).
+A refereed match (Santa's, the Snowman's) does too after a reload during it (`keepMazeMatch`, Dec 22). Left before move 1, any fight here is a loss, and the
+question says so (`GameView.fromMaze`, `match-exit.ts`).
 **Forfeited** past 10 moves, from home's card or as another start asks, it costs a life as a loss does (`forfeit.ts`, loaded only for
 that): settled on this device's run in the same step as the kept game is dropped, then sent to the account's. A maze on screen gets it as a
 result (App.tsx `keptLost`). A game kept as a fight is about to start is answered first, over the maze and before the wipe
@@ -206,7 +208,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   the maze over the maze's box with the same fog: you, your trail (`Run.trail`, every tile walked, one character a tile
   as `seen`), the minions (beaten grey), the presents (opened an outline) and a key. It's cropped, never scrolled (the director, Dec 19):
   the tiles you've seen and where you stand with a tile of margin (`seenBox`), fitted to the map's box, which keeps its size and place. A tap anywhere or Close (44 px) shuts it; nothing
-  under it takes a tap. One canvas, drawn as it opens and again only if the run or its box's size changes. On a computer the right column's map button opens it too.
+  under it takes a tap. One canvas, drawn as it opens and again only if the run or its box's size changes. Escape closes it (and "Start over?"). On a computer the right column's map button opens it too, greyed while a page covers the maze.
   The maze under it isn't drawn meanwhile (Dec 22), but for a walk or a meeting under way, a turned phone or the app brought back; its
   story (`sceneAt`) goes on either way.
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across
@@ -216,7 +218,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   path, ice, goal; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and sight lines as ground
   marks. The minions are the town's sizes. Nothing is made a frame.
 - **Your figure** (Eric, Dec 19: "the pawn should run the same way they do in the town or if you have a rider etc, that stays the same"):
-  the town's own (`town/you-figure.ts` `yourFigure`, the code the town dresses you with): your dressed pawn, or your ride, at the town's
+  the town's own (`town/you-figure.ts` `yourFigure`, the code the town dresses you with, as big as the town makes you and shrunk as there, Dec 22): your dressed pawn, or your ride, at the town's
   size (`youSquares`) with its two shadows. On foot it hops a tile's hobble (`youHop`) and an item that plays in the town plays; on a ride,
   its idle standing and one cycle of its move a tile, lifted by its hop, seen from the side you last walked (the side mirrored going west,
   its back going north, its front going south). A guest, or nothing worn, gets the plain pawn. The plain pawn stands in while it's made,
