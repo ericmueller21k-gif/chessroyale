@@ -25939,9 +25939,10 @@ button.sq-tiny {
     overflow: visible;
   }
   /* (One width whatever it says (Dec 11) and never less than its longest line, "Drag your pawn to vote" (Dec 22): the seconds left for the
-     first move are at a line's end, so they were cut first. A long name gives way past that.) */
+     first move are at a line's end, so they were cut first. A long name gives way past that, and not a fraction of a pixel before it: that
+     alone put an ellipsis on a name that fit, so the chip's share of the shrinking is this big.) */
   .dv-status.dv-chip {
-    flex: 0 1000 180px;
+    flex: 0 100000 180px;
     min-width: 170px;
     height: 26px;
     text-align: center;
@@ -25956,21 +25957,23 @@ button.sq-tiny {
     background: var(--surface-2);
     color: var(--muted);
   }
-  /* (A strip with less room, 900 × 700's: smaller words, and "Placement 0/5" is "0/5", so a 16-letter name stays whole beside it.) */
+  /* (A strip with less room, 900 × 700's: smaller words, "Placement 0/5" is "0/5" and a rank drops its points, as on a narrow phone, so a 16-letter name
+     has room beside it.) */
   @container (max-width: 590px) {
     .dv-status.dv-chip {
       min-width: 140px;
       padding: 4px 6px;
       font-size: 11px;
     }
-    .dv-strip .dv-rank-word {
+    .dv-strip :is(.dv-rank-pts, .dv-rank-word) {
       display: none;
     }
   }
-  /* (1280 × 600's: the rank without its points too, as on a narrow phone.) */
+  /* (1280 × 600's: a little more for a name beside "Transcendent", whose words are down to 11 px there.) */
   @container (max-width: 500px) {
-    .dv-strip .dv-rank-pts {
-      display: none;
+    .dv-status.dv-chip {
+      min-width: 136px;
+      padding: 4px;
     }
   }
   .dv-status.dv-chip.mine {

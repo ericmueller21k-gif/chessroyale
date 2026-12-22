@@ -594,18 +594,34 @@ test("the line beside your clock is whole in every computer window, from the vot
         pages.map(async (p) => {
           await p.setViewportSize({ width, height });
           await expect(p.locator(".dv-chip")).toHaveText(says);
-          const g = await p.evaluate(() => {
-            const chip = document.querySelector<HTMLElement>(".dv-chip")!;
-            const over = (e: HTMLElement) => e.scrollWidth - e.clientWidth;
-            return { words: chip.textContent, over: over(chip), px: parseFloat(getComputedStyle(chip).fontSize), name: over(document.querySelector<HTMLElement>(".dv-you .dv-name")!) };
-          });
-          expect(g.over, `${width} × ${height}: "${g.words}" cut`).toBeLessThanOrEqual(0);
-          expect(g.px, `${width} × ${height}: its size`).toBeGreaterThanOrEqual(11);
-          // (A pixel's rounding: the name's box is a fraction of a pixel narrower than its words.)
-          expect(g.name, `${width} × ${height}: the name beside "${g.words}" cut`).toBeLessThanOrEqual(1);
+          // (A name's size is fitted again once a resize settles, 200 ms: Fit.tsx.)
+          await expect(async () => {
+            const g = await p.evaluate(() => {
+              const chip = document.querySelector<HTMLElement>(".dv-chip")!;
+              const name = document.querySelector<HTMLElement>(".dv-you .dv-name")!;
+              const over = (e: HTMLElement) => e.scrollWidth - e.clientWidth;
+              const px = (e: HTMLElement) => parseFloat(getComputedStyle(e).fontSize);
+              // (To the fraction of a pixel: a name that little too wide already ends in "…".)
+              const words = document.createRange();
+              words.selectNodeContents(name);
+              return { words: chip.textContent, over: over(chip), px: px(chip), name: words.getBoundingClientRect().width - name.getBoundingClientRect().width, namePx: px(name) };
+            });
+            expect(g.over, `${width} × ${height}: "${g.words}" cut`).toBeLessThanOrEqual(0);
+            expect(g.px, `${width} × ${height}: its size`).toBeGreaterThanOrEqual(11);
+            expect(g.name, `${width} × ${height}: the name beside "${g.words}" cut`).toBeLessThan(0.02);
+            expect(g.namePx, `${width} × ${height}: the name's size`).toBeGreaterThanOrEqual(11);
+          }).toPass({ timeout: 3_000 });
         }),
       );
   };
+  // b's rank drawn as the longest one (new players are in their placements): the name beside it gets smaller words where it must.
+  await expect(b.locator(".dv-you .dv-rank")).toBeVisible();
+  await b.evaluate(() => {
+    const pill = document.querySelector(".dv-you .dv-rank")!;
+    pill.querySelector(".dv-rank-word")!.textContent = "";
+    pill.lastChild!.textContent = "Transcendent";
+    pill.insertAdjacentHTML("beforeend", '<span class="dv-rank-pts"> – 2200</span>');
+  });
   await whole(/^Drag your pawn to vote$/, a, b);
   await waitForPlay(a, b);
   const { white, black } = await bySide(a, b);
