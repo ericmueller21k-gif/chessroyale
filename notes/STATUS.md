@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 07:36Z
+  (Entries with '## 2026-12-22 07:45Z
+- **Pawn (TOP): claude/pawn-true-size cb7f5054e, reported ready, NOT opened.** New outlines are plainly smoother than main's beside Eric's screenshot. The helper hadn't read my two 05:48Z messages; sent again: (1) try Eric's idea (one biggest picture, averaged shrink) against its per-size version, his wins if as sharp; (2) before/after of his exact view (notes/assets/pawn-blur-dec22.png): the picture Eric gets; (3) what the others' new shader costs (over 0.2 ms: put the old back); (4) a run clip; (5) merge main (LESSONS.md, history/lessons.md: keep both). Body: notes/pr-body-pawn-true-size.md.
+- **Why both missed messages:** a message waits in a helper's queue until its turn ends or it calls ReadNotifications. rules-common.md now tells helpers to call it. For one already running, resend when it reports.
+
+## 2026-12-22 07:36Z
 - **#1650 (menus and end pages) merged: main = ba9ea3e7** (1,615/0/0). Its helper archived. Main watcher on ba9ea3e7 (covers #1645, #1648, #1647, #1652, #1651, #1650).
 - Left to merge: #1649 (dungeon), #1635 (champions), both queued on GitHub.
 

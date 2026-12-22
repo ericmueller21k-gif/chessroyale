@@ -1,6 +1,10 @@
 ## Rules you must keep (every brief)
 - Don't change any check that guards a rule in `docs/rules/eric.md`; list every changed check old → new in the PR body.
 - Never base anything on, name or hint at a real person.
+- **Read your messages as you go (Dec 22):** the director's corrections wait in your notification queue and don't interrupt you. Call
+  `ReadNotifications` after every push, before you take stills and before you report. It's the one session tool you may call besides
+  sending the director a message. (Two helpers finished a build without two corrections each: a whole round lost on both.) A message
+  from the director narrows or corrects your brief: answer in one line that you have it.
 - **Push as you go:** commit and push your branch at each real step (WIP commits are fine), so a container restart or a
   stop loses minutes, not hours.
 - **Working lean (CLAUDE.md, Nov 1 audit):**
