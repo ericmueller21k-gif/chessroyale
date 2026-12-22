@@ -2135,6 +2135,13 @@ p {
 .tower-row.thinking .t-name {
   color: #b7bfcc;
 }
+/* (The light theme's white list, beside or under the board: its own green and gray, a little darker, 4.5 to 1 or more on every row, yours too.) */
+:root[data-theme="light"] .mini-tower :is(.tower-row.done .t-name, .t-check) {
+  color: color-mix(in srgb, var(--good) 75%, var(--text));
+}
+:root[data-theme="light"] .mini-tower .tower-row.thinking .t-name {
+  color: color-mix(in srgb, var(--muted) 75%, var(--text));
+}
 .waiting-banner {
   display: flex;
   align-items: center;
