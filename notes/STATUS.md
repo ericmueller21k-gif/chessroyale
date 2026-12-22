@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:32Z Dec 22 (real clock: 01:20Z)
+- **#1618:** the watch's full check: only the covered words (fixed); now the lift, last push, short second look, merge on green.
+- **Play-fixes layout** claude/play-fixes-layout ae2c62ca: looked at, good. One more push (the coach line whole on computers, "Watch the bracket" on one row, 1 v 1 words at Crowd.tsx 157, 519,
+  717, main merged), then PR + watch. Finding 12 (Squads' first tip covers the round's card) is a question for Eric: the guard test expects the tip before the first move.
+- **NEW: small-window** (brief small-window.md, branch claude/small-window): at 900 x 700 the town chat covers the clerk, so no climb can start; raid panels cut; hearts at 360 and 390.
+
 ## 04:26Z Dec 22 (real clock: 01:17Z)
 - **Storm Wizard** claude/storm-wizard-2 47d37636: lines American, silver secondary, every mode. Last push: a zigzag bolt on the robe in every pose (raised it read as a cross), "You shall not have
   it!" replaced (with gray robes it points at a movie wizard), sheets that change.
