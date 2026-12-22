@@ -6015,3 +6015,7 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **Queued: finding 24** (three columns from 1100 px start too early; ~25 width rules + 4 script constants shared with 50 v 50, Squads, tablets). Its board-size checks at 1280 x 800 include an eric.md guard: needs
   Eric's OK, with before/after pictures. Own PR, after the layout branches.
 - **#1636** be8e863f RED: boss-bar-same.spec.ts:283 at 320 px (the smaller name's line is shorter, level and health bar 3.45 px up). Its helper keeps the line's height; new sha coming. Other shards still running.
+- **#1632 merged** 04:41Z as 15b45cdc83e129e3d7673e8710002919285e1a00 (1,594 passed, 0 flaky); helper archived. Unblocks (with #1637) the one-query-counter job.
+- **Dec 22 04:42Z, ERIC: "put 100,000 coins in my account."** No coins grant existed. Made **#1640** (claude/admin-coins e8ec468d, full-e2e, mine): "+100,000 coins" in the shop's Crates tab, "Admin: test
+  grants". Unit tests green; fresh read-only reviewer (sub-agent) reading it. Merge on green + MERGE verdict, then tell Eric to tap it. No hand write to the live database.
+- **#1636** now 714d2ff06b35bcbd0b909f82103dee75a770d9a0 (line height kept at 320 px; read: good); merge on green, 0 flaky.
