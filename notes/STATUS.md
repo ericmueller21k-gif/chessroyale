@@ -1889,13 +1889,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1634 Reina** 15a522dd (her e2e canceled on purpose) and **#1635 Goose** faf8fc51 (full run, holds the Wizard, Ninja, base and Reina): merge the Goose's
   on green + the layout watch's word, and the rest close with it. Goose's sheets looked at: good. Bunny has his sha.
 - **New:** claude/boss-sprite-sleep, session_01JuCWRrkwqutCcmQau7G712 (hunt finding 1, holds with two conditions).
-- **#1632** reviewed MERGE at 79310add: merge on green. Its small points: claude/duel-summary-followup, same helper, full lane, after it.
+- **#1632** (reviewed MERGE at 79310add) failed `unit`: one read more per player in the pool download (606, limit 600; duelEvidence's new `cleared` read). Run canceled; its helper folds the read in, adds the follow-up 425597a7, pushes once on claude/duel-slow-evidence: read that diff, then merge on green.
 - Reina's helper is done (session_01JuCWRt3yZjxEGrVzPziHj9): keep until the Goose's full run is green, then archive.
 - layout-battle point 1 (clock over the raised sword, phones) pushed: 1bd5fbc4f. Champions' helpers need do nothing.
 - `@perf`'s long boss battle test skips itself unless the project is named exactly "phone", and all-skipped exits 0: read the count.
 - **Chub & Chirp's bar** claude/chub-bar 83e251e91e71d41ce3dbbc82f2fb1b6bd4f8a611 (holds #1626's 9b3333b3): PR opened 03:10Z, sheets looked at: good.
   Merge after #1626, on green + the layout watch's word. Its helper session_01JuCWRuTD5PdzfriSJSo8AU is done; archive after the merge.
-- **claude/duel-summary-followup** 425597a7c1bbce870665271724138302d96a1e8f (body saved): open with full-e2e after #1632 merges.
 - **#1630** delta review: MERGE. Its helper adds the d5bdf049 merge + two small points in one push (or claude/connection-followup).
 - **claude/crowd-one-copy** a742be3b193ac594158a60f17f75638b1bb0a8a5 done (server work 10 s → 2 s, 2,332 KB → 88 KB a vote); review started; it
   merges #1630's final sha once, then PR with full-e2e (body notes/pr-body-crowd-one-copy.md).
