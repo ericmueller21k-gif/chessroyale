@@ -1,0 +1,39 @@
+# A covered room and a covered maze stop drawing
+
+A shop's room stops drawing while a page covers it, and the maze stops drawing under its big map. Players see no change on screen.
+A room's own small sounds stop with it (the town's already did); its music plays on. No new text.
+
+**How**
+- `TownPage.tsx` holds the crate opening's cover while a page hides the room. Daily Quests and Play with friends are cards the room
+  shows round, so it keeps drawing under those (new `see` flag from `App.tsx`).
+- `ShopRoom.tsx` finishes what's under way before it stops (an intro, a walk, a run to a door). Stopped at once, a battle would have
+  waited for the page to close. At rest, a crate opening still stops it on the spot.
+- `DungeonTokens.tsx` skips the drawing only. The maze's rules and timers run on, and a walk or a meeting is drawn to its end.
+
+**Measured** (local builds, no graphics chip; draw calls a frame, frames a second on the page on top, before → after)
+
+| Covered | Phone | Laptop |
+|---|---|---|
+| Room under Shop & crates | 6 → 0 calls, 39 → 60 fps | 5 → 0 calls, 45 → 60 fps |
+| Maze under the big map | 9 → 0 calls, 20 → 60 fps | 9 → 0 calls, 12 → 60 fps |
+
+These count draw calls only, so they are lower than the hunt's 84 and 87, which I didn't reproduce.
+
+**Checked by hand, phone and laptop**
+- Closing: the first frame without the cover is already a newly drawn one, for the room and the maze.
+- Resized (the phone turned) and hidden then shown while covered (the hiding was simulated): 1 room frame, 4 maze frames, then none.
+- A page opened over Babur's intro (laptop): the battle starts after 9.3 s, 9.4 s on main.
+- All eight key sizes: the page is opaque and covers the whole room; 0 frames under it.
+- Not checked: a real phone, and a page opened over the Hidden Boss's summoning or a Battle Tower walk-in.
+
+Stills: branch `stills/covered-rooms`, d15eaed7. "Tablet across" has black bars above and below; main's are the same to the pixel.
+
+**Checks:** none changed or removed. Added, and both fail on main's code:
+- `chubchirp-home.spec.ts`: a walk ends under a page, the room then draws 0 frames, and it draws again after closing.
+- `dungeon-tokens.spec.ts`: 0 maze frames under the big map, and it draws again after closing.
+
+Passed locally: those two (phone and computer) and Boingo's crate opening (phone). **Lane:** targeted; `ShopRoom.tsx` runs every spec in CI.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRtjz6x1fNq3xLLw3PQ
