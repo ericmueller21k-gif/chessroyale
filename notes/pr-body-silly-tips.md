@@ -1,24 +1,32 @@
-# Silly champions: a tip's words are a subtitle under their noise
+# Silly champions: a teaching line's words are a subtitle under their noise
 
 Branch `claude/silly-tips`, from `claude/gallant-hamilton-laoi45`. Targeted lane.
 
-**What changed for players** (testers only for now, once the Baboon or the Goose is in)
-- With a silly champion on, a power tip or a Freeze item's line no longer puts the God King's English in his bubble. He makes one of his own
-  short noises, and the words show under it in white on black, like a translated film.
-- The box stays up as long as the words take to read, stands where his bubble always stands and never covers the board.
-- The God King and every other classic champion say each line as before. No new text.
+**What changes for players** (once the Baboon or the Goose is in)
+- A silly champion makes his own noise, and the God King's words show under it in white on black, for every line that tells the player what to
+  do or why something can't be done. His pure reactions stay noises.
+- Where both don't fit, the noise goes and the bubble shows only the words, as the God King's looks today. That is most lines on phones.
+- The bubble stays put while a line is up. It covers no board, bar, button, chat, your pawn or his own head.
+- The God King and the classic champions are unchanged. Screen readers hear the words.
 
-**How:** the champion's voice does it (`kingWords`, `godKing.ts`), so any line that isn't his own is subtitled, whoever says it. The two
-places that said fixed English, `power-tips.ts` and `dice-lines.ts`, are unchanged; the search found no others.
+**Teaching cues** (`TEACHES`, `godKing.ts`): nudge, queenDanger, inCheck, mateThreat, bossBlunder, spent, ballNo, foeIntro, foeBlocked,
+blizzard, blizzardKing, blizzardOne, thaw, thawed, showdown, fullMoon, fireTile, dough, shotQueen, shotRook, rushAsk; and any line that isn't his
+own (power tips, Freeze items). The words come from `KING_LINES` and the tips' own lists, never copied. "Tap me" and the other
+first-person lines read right as his own words translated, so none were reworded.
 
 **Tests**
-- New: `packages/app/test/silly-champions.test.ts`. Every silly champion's bubble holds only his own lines, each tip's words come as the
-  subtitle at the right time, and every classic champion's lines, subtitle (none) and time are unchanged. The Ninja stands in as a silly
-  champion; the Baboon and the Goose are covered as they join the registry. With the rule off, 6 of its 10 checks fail.
-- Changed or removed checks: none.
-- Not covered by a test: the subtitle's drawing. It was checked by eye with the Baboon merged locally, in all 8 key sizes.
+- New `e2e/silly-fit.spec.ts` (with `silly-fit.ts`): all 85 teaching lines with each silly champion's longest noise, at the 8 key sizes and
+  1536 × 730, alone, with bots, online, fallen, in the tower, against the Hidden Boss and on two boards. Words whole and on screen, nothing covered
+  beyond the God King's longest tip, nothing else on the page moves by a pixel, and the bubble stays put (within 2 px) through his idle.
+- The same measuring was added to one test each in `tower-party.spec.ts` and `hidden-boss-room.spec.ts`.
+- It fails when the noise is never dropped, and when his words follow his head as drawn.
+- New `packages/app/test/silly-champions.test.ts`. Changed or removed checks: none.
+- Until a silly champion is in the registry the God King stands in with a made-up noise. The real Baboon and Goose, merged locally, pass all 10.
 
-**Stills:** `stills/silly-tips` at d5d1a8f08891de944c6663aa97cacc0a4edb89f5 (`silly-tips-mockup.png`, `key-sizes-tip.png`, `key-sizes-god-king.png`).
+**Already so today, not changed:** with the longest tips the God King's own bubble has its border 1 to 2 px past the bottom of the screen on phones
+on two boards, and on the small phone with two bots. The text is whole.
+
+**Stills:** `stills/silly-tips` at 6f804a80996d633797cda1c2ba063c049e7c62ed (`key-sizes-longest-tip.png`, `key-sizes-freeze.png`).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
