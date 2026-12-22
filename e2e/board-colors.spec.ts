@@ -215,6 +215,22 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   const ask = keeper.getByRole("alertdialog", { name: "Buy" });
   await expect(ask).toContainText(`Buy the Walnut board for ${SHOP.boards.basic} coins?`);
   expect(await size()).toEqual(was);
+  // (The back gesture closes one thing at a time, the topmost, Dec 22: a computer's "Leave Chess Town?" over it, then the question, then it
+  // asks to leave.)
+  const leave = page.getByRole("alertdialog", { name: "Leave Chess Town?" });
+  if (test.info().project.name === "desktop") {
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings" }).click();
+    await expect(leave).toBeVisible();
+    await page.goBack();
+    await expect(leave).toHaveCount(0);
+    await expect(ask).toBeVisible();
+  }
+  await page.goBack();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(keeper).toBeVisible();
+  await page.goBack();
+  await leave.getByRole("button", { name: "Stay" }).click();
+  await row("walnut").locator(".bk-act").click();
   await ask.getByRole("button", { name: "Buy", exact: true }).click();
   const bought = keeper.getByRole("alertdialog", { name: "Bought" });
   await expect(bought).toContainText("The Walnut board is yours.");
