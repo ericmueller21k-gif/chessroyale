@@ -6005,3 +6005,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **#1638** at 44c362f5 (unit check fixed; run canceled); one more push coming with the dungeon-tokens.spec.ts:574 wait. Then replace the body (notes/pr-body-covered-rooms.md), full run.
 - **Layout watch, shift 2**: session_01JuCWRsNAuxPunsbY9QctVX (brief layout-watch-shift-2.md), from 04:27Z. New branches to check go to it now. Shift 1 (session_01JuCWRvVs6ePeZUi5i9VwLz) keeps only
   the short look at layout-pages' new sha (Squads strip, 31, 32); then archive.
+- **#1637** at 95981d1a1ecf79fe5878d7008b4b86c6719898cc: the last line, its check and the tests' database read by me: good. Body replaced. Full run on; merge on green, 0 flaky; archive after.
+  (Small, later: accounts, live, capacity and restore-db tests keep their own copy of the test database, without the new rule.)
