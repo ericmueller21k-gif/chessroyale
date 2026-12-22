@@ -779,10 +779,11 @@ export interface DuelVerdict {
     runGames: number;
     /**
      * The slow total (Fable's 1.1), when the strongest run goes past the window (the review's run, else the watch's): the games it
-     * covers, the older games read, the moves' evidence over them, what the run allows and the total
-     * (duelSlowTotal: `reviewEvidence` or `evidence` is then this). Null: the strongest run is within the window.
+     * covers, the older games read, how many of those were cleared and read from their summaries (duelKeep), the moves' evidence over
+     * them, what the run allows and the total (duelSlowTotal: `reviewEvidence` or `evidence` is then this). Null: the strongest run is
+     * within the window.
      */
-    slow: { games: number; older: number; moves: number; allowed: number; total: number } | null;
+    slow: { games: number; older: number; summaries: number; moves: number; allowed: number; total: number } | null;
     /** The engine share that run reads (over every move, and at the critical moments), and its critical moments. */
     p: number;
     pCrit: number;
@@ -1219,7 +1220,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     evidence: inR.run.all.total,
     reviewEvidence: inR.run.review.total,
     runGames: inR.run.games,
-    slow: slowRun && { games: slowRun.games, older: older.length, moves: slowRun.evidence, allowed: round2(d.slow.step * (slowRun.games - d.windowGames)), total: slowRun.total },
+    slow: slowRun && { games: slowRun.games, older: older.length, summaries: older.filter((g) => g.kept).length, moves: slowRun.evidence, allowed: round2(d.slow.step * (slowRun.games - d.windowGames)), total: slowRun.total },
     p: inR.run.all.p,
     pCrit: inR.run.all.pCrit,
     crit: inR.run.all.crit,
@@ -1259,7 +1260,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     `1 v 1: ${recent.length} games (${inR.solid} with ${d.minCounted}+ moves read), evidence ${signals.evidence}${signals.reviewEvidence !== signals.evidence ? ` (${signals.reviewEvidence} over the games a review reads)` : ""} over the newest ${inR.run.games} games against a person at ${signals.level ?? "?"}, an engine's on ${Math.round(100 * signals.p)}% of moves (${Math.round(100 * signals.pCrit)}% of ${signals.crit} critical moments); ${signals.finds} moves near the engine's best that a person at that level almost never finds; ${pct(signals.best, losses.length)} near the engine's best${signals.read === "deep" ? "; read on the deep check's numbers" : ""}`,
     ...(signals.slow
       ? [
-          `the slow total: over their newest ${signals.slow.games} games (${signals.slow.older} past the newest ${recent.length}) the moves read ${signals.slow.moves}, less ${signals.slow.allowed} allowed for the games past the newest ${d.windowGames}: ${signals.slow.total} (the bars ${d.levels.watch} for a watch, ${d.levels.review} for a review)`,
+          `the slow total: over their newest ${signals.slow.games} games (${signals.slow.older} past the newest ${recent.length}${signals.slow.summaries ? `, ${signals.slow.summaries} of them cleared and read from their summaries` : ""}) the moves read ${signals.slow.moves}, less ${signals.slow.allowed} allowed for the games past the newest ${d.windowGames}: ${signals.slow.total} (the bars ${d.levels.watch} for a watch, ${d.levels.review} for a review)`,
         ]
       : []),
     ...(inR.fastCross && inR.fast

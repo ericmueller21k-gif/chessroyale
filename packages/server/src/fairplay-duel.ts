@@ -525,7 +525,8 @@ async function lateNumbers(sql: Sql, row: GameRow, reports: Record<string, unkno
     }
     more ||= missing > 0;
     checks[c] = next;
-    await sql.run("UPDATE ranked_1v1_games SET checked = ?, human_wait = 1 WHERE id = ?", JSON.stringify(checks), row.id);
+    // (Never onto a game cleared since it was read: it has its summary now, ranked.ts purgeDuelGames.)
+    await sql.run("UPDATE ranked_1v1_games SET checked = ?, human_wait = 1 WHERE id = ? AND moves != ''", JSON.stringify(checks), row.id);
     await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE id = ?`, row.id);
     await duelRelevel(sql, c === "w" ? row.white_id : row.black_id, now);
   }

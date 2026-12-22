@@ -554,6 +554,20 @@ describe("the slow total (Fable's 1.1, Dec 2): the level reads on past the newes
     const DAY = 86_400_000;
     const { games, days } = FAIRPLAY.duel.slow;
     const kept = async (sql: Sql, id: string) => (await sql.first<{ kept: string | null }>("SELECT kept FROM ranked_1v1_games WHERE id = ?", id))!.kept;
+    /** The same database, with `then` run right after its first read matching `query`: what another run does between a read and a write. */
+    const after = (sql: Sql, read: "all" | "first", query: RegExp, then: () => Promise<void>): Sql => {
+      let done = false;
+      return Object.assign(Object.create(sql) as Sql, {
+        [read]: async (q: string, ...args: never[]) => {
+          const got = await sql[read](q, ...args);
+          if (!done && query.test(q)) {
+            done = true;
+            await then();
+          }
+          return got;
+        },
+      });
+    };
     /** The k-th of thirty games spread evenly over the slow total's days, a little inside them. */
     const spread = (k: number) => T0 + Math.floor((k * (days - 2) * DAY) / games);
     const dose = (k: number) => (k % 2 ? 0 : 1);
@@ -677,6 +691,61 @@ describe("the slow total (Fable's 1.1, Dec 2): the level reads on past the newes
       expect(await kept(s.sql, recent)).toBeNull();
       await purgeDuelGames(s.sql, T0 + 36 * DAY);
       expect(Object.keys(JSON.parse((await kept(s.sql, recent))!))).toEqual(["b"]);
+    });
+
+    it("a deleted account that played Black: its side goes the same way, and White's stays", async () => {
+      const s = await setup();
+      const old = await partGame(s, 0, T0, 0);
+      const recent = await partGame(s, 1, T0 + 5 * DAY, 0);
+      await purgeDuelGames(s.sql, T0 + RANKED_1V1.gamesKeepDays * DAY + 1);
+      const both = JSON.parse((await kept(s.sql, old))!);
+      expect(Object.keys(both).sort()).toEqual(["b", "w"]);
+      await deleteAccount(s.sql, s.bob, T0 + 31 * DAY);
+      expect(JSON.parse((await kept(s.sql, old))!)).toEqual({ w: both.w });
+      await purgeDuelGames(s.sql, T0 + 36 * DAY);
+      expect(Object.keys(JSON.parse((await kept(s.sql, recent))!))).toEqual(["w"]);
+    });
+
+    it("a case opened as a run is clearing: that player's games stay whole", async () => {
+      const s = await setup();
+      const id = await partGame(s, 0, T0, 0);
+      const due = T0 + RANKED_1V1.gamesKeepDays * DAY + 1;
+      const whole = await row(s.sql, id);
+      let opened = 0;
+      const opening = after(s.sql, "all", /FROM ranked_1v1_games WHERE moves != ''/, async () => {
+        opened++;
+        await setCase(s.sql, s.ann.id, "watch", "detection", "1 v 1: x", due, null, "1v1");
+      });
+      await purgeDuelGames(opening, due);
+      expect(opened).toBe(1);
+      expect(await row(s.sql, id)).toEqual(whole);
+      expect(await kept(s.sql, id)).toBeNull();
+      // (With no case it's cleared, its summary kept.)
+      await s.sql.run("DELETE FROM fairplay_cases");
+      await purgeDuelGames(s.sql, due);
+      expect(await row(s.sql, id)).toMatchObject({ checked: null });
+      expect(await kept(s.sql, id)).not.toBeNull();
+    });
+
+    it("late numbers for a game cleared since it was read leave it cleared, with its summary", async () => {
+      const s = await setup();
+      const id = await partGame(s, 0, T0, 0);
+      const { moves } = (await s.sql.first<{ moves: string }>("SELECT moves FROM ranked_1v1_games WHERE id = ?", id))!;
+      // (Settled with White's last three counted plies scored by nobody.)
+      const checks = JSON.parse((await row(s.sql, id))!.checked!);
+      checks.w.m = checks.w.m.slice(0, -3);
+      checks.w.n.missing = 3;
+      await s.sql.run("UPDATE ranked_1v1_games SET checked = ? WHERE id = ?", JSON.stringify(checks), id);
+      const due = T0 + RANKED_1V1.gamesKeepDays * DAY + 1;
+      let summary: string | null = null;
+      const clearing = after(s.sql, "first", /FROM ranked_1v1_games g LEFT JOIN users/, async () => {
+        await purgeDuelGames(s.sql, due);
+        summary = await kept(s.sql, id);
+      });
+      expect(await residentJudging(clearing, { game: id, reports: reports(moves.split(" "), { w: human, b: human }), version: { engine: "x" } }, due)).toMatchObject({ ok: true });
+      expect(summary).not.toBeNull();
+      expect(await kept(s.sql, id)).toBe(summary);
+      expect(await s.sql.first("SELECT checked, moves, human_wait, server_wait FROM ranked_1v1_games WHERE id = ?", id)).toEqual({ checked: null, moves: "", human_wait: 0, server_wait: 0 });
     });
 
     it("Download my data leaves it out, as fair play's check it is made from", async () => {

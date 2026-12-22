@@ -438,7 +438,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       reviewed within 30 games. The sims' honest people, the upper bound, pay: steady held-out people reviewed 87 per 1,000 within 30
       games from 67, pooled 31.8 per 1,000 in 21 days from 27.4, none locked. The server reads those games for every relevel (`duelInputs`), the case page the same ones.
       A game cleared after `gamesKeepDays` is read from the summary it leaves (Dec 22; `kept`, core `duelKeep`: each side's weights in the
-      evidence, no moves), so the total reads all its games for all its days; the newest ten are always whole games. Results
+      evidence, no moves), so the total reads all its games for all its days; the newest ten are always whole games.
+      A summary keeps the settings of the day it was made, and `signals.slow.summaries` counts the ones read. Results
       as evidence were measured and left out (they reviewed an honest improver wherever they added catch): a fact on the case page.
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.

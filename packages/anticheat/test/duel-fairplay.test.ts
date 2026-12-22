@@ -726,6 +726,14 @@ describe("the slow total (Fable's 1.1, Dec 2): the run over the games going on p
       expect(kept.signals.evidence).toBeCloseTo(whole.signals.evidence, 1);
       expect(kept.signals.reviewEvidence).toBeCloseTo(whole.signals.reviewEvidence, 1);
       expect(kept.signals.slow?.games).toBe(whole.signals.slow?.games);
+      // (The reason says how many were read from their summaries.)
+      if (kept.signals.slow) {
+        const n = games.length - d.windowGames;
+        expect(kept.signals.slow).toMatchObject({ older: n, summaries: n });
+        expect(kept.reasons.join(" ")).toContain(`(${n} past the newest ${d.windowGames}, ${n} of them cleared and read from their summaries) the moves read`);
+        expect(whole.signals.slow!.summaries).toBe(0);
+        expect(whole.reasons.join(" ")).not.toMatch(/summaries/);
+      }
       return whole;
     };
 
