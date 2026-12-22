@@ -13,7 +13,7 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 21, 2026";
+export const UPDATED = "December 22, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -284,7 +284,9 @@ export function Privacy() {
           <>
             your moves for {FAIRPLAY.evidenceDaysUnflagged} days, or {FAIRPLAY.evidenceDays} days if you were reported or flagged,
             and longer only while a review of your account is open. Boss battles for {FAIRPLAY.bosses.keepDays} days, and longer only
-            while a flag on them stands. The rest until you delete your account, unless fair play has acted on it (below).
+            while a flag on them stands. When we delete a ranked 1 v 1 game's moves, we keep a small part of its fair-play check for up to{" "}
+            {FAIRPLAY.duel.slow.days} days after the game. It's a set of numbers from the check, and it doesn't include the
+            moves. The rest until you delete your account, unless fair play has acted on it (below).
           </>
         }
       />

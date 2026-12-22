@@ -22,6 +22,9 @@
 
 @media (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .gm-frame {
+    /* (The window's width whatever the page's: a narrow page, an end page or a cut, shrank the frame and `#app` centered it, menu and all,
+       83 to 294 px in from the edge the match had it at. Dec 21, the play-through's finding 5.) */
+    width: 100%;
     --gm-menu: 80px;
     --win-w: calc(100vw - var(--gm-menu));
     --col: min(var(--win-w), 1100px);
@@ -29,9 +32,18 @@
     grid-template-columns: var(--gm-menu) minmax(0, 1fr);
     align-items: start;
   }
+  /* (Never the 1 v 1's: its frame is as wide as its screen, so the menu's edge is as far from the board as the panel is: Eric's column rule,
+     docs/rules/eric.md. Its end page keeps the match's frame.) */
+  .gm-frame:has(> .gm-main > :is(.duel-screen, .dv-end, .dv-gone)) {
+    width: auto;
+  }
   .gm-main {
     display: block;
     min-width: 0;
+  }
+  /* (A page narrower than what the menu leaves, the 50 v 50's end page: in its middle.) */
+  .gm-main > .screen {
+    margin-inline: auto;
   }
 
   /* The side menu: the front door's column (styles.css, "The computer's frame"), from 1024 px, where home's frame starts (Dec 17: at 900 to

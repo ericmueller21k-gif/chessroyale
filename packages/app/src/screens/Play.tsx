@@ -14,7 +14,7 @@ import { BoardClock } from "../components/BoardClock.tsx";
 import { EvalBar, knownEval } from "../components/EvalBar.tsx";
 import { kingTurn, turnCues } from "../godKing.ts";
 import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
-import { bossFramed, isCrowdFifty } from "../game.ts";
+import { bossFramed, isCrowdFifty, oneEach } from "../game.ts";
 import type { BoardView, GameView, StallState, StrikeState } from "../game.ts";
 import { LOCKED_PHONE, UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { CROWD_FRAME } from "../components/MatchMenu.tsx";
@@ -307,16 +307,23 @@ export function PlayScreen({
               {/* (On a phone, dropped while the lit "▲" note is in the line, to leave room for the clock at the board's
                   top right.) */}
               <span class="pick-for">Your pick for </span>
-              <strong>{side === "w" ? "White" : "Black"}</strong> ·{" "}
+              <strong>{side === "w" ? "White" : "Black"}</strong>
               {clock !== undefined && !waiting && (
                 // (Beside the board's own clock, only the lit "more time now" note shows: see styles.css.)
                 <span class="clock-part">
-                  <ClockNote match={match} seconds={clock} /> ·{" "}
+                  {" · "}
+                  <ClockNote match={match} seconds={clock} />
                 </span>
               )}
-              <span class="pick-count">
-                {doneCount}/{alive.length} picked
-              </span>
+              {/* (Not in the 1 v 1: "0/1 picked" is a team's.) */}
+              {!oneEach(match) && (
+                <>
+                  {" · "}
+                  <span class="pick-count">
+                    {doneCount}/{alive.length} picked
+                  </span>
+                </>
+              )}
             </>
           ) : (
             <span class="opening-title" title={board.openingName}>{board.openingName}</span>

@@ -10,7 +10,7 @@ export function StreakFire({ count, from = CROWD_SCORING.streakFrom }: { count: 
   if (count < from) return null;
   const tier = streakTier(count, from);
   return (
-    <span class={`streak-fire t${tier}`} role="img" aria-label={`${count} strong moves in a row`} title={`${count} strong moves in a row`}>
+    <span class={`streak-fire t${tier}${count > 9 ? " two" : ""}`} role="img" aria-label={`${count} strong moves in a row`} title={`${count} strong moves in a row`}>
       <Flame width={9} height={12} />
       <span class="sf-count">{count}</span>
     </span>

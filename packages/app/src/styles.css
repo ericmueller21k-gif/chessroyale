@@ -1620,7 +1620,7 @@ p {
 /* A streak's fire is a badge on the rank square's bottom-right corner (it reaches into the gap beside it, never into the
    name's cell), and the rank moves left to make room: the name keeps all its width. */
 .t-pos.streak {
-  padding-right: 8px;
+  padding-right: 10px;
 }
 .t-pos .streak-fire {
   position: absolute;
@@ -1638,6 +1638,16 @@ p {
 .t-pos .streak-fire svg {
   width: 6px;
   height: 8px;
+}
+/* (10 in a row and up: a size smaller, so the badge is clear of a two-digit rank. Dec 21.) */
+.t-pos .streak-fire.two {
+  padding: 0;
+  font-size: 7px;
+  letter-spacing: -0.4px;
+}
+.t-pos .streak-fire.two svg {
+  width: 5px;
+  height: 7px;
 }
 .tower-row.p1 .t-pos {
   background: #d4a531;
@@ -2143,18 +2153,27 @@ p {
   height: 100%;
   min-width: 0;
 }
+/* (The other team's turn on a computer: two rows in the 56 px box, count and all. At 16 px "White is choosing. Your team moves next." took
+   three, Dec 22. The phone's one row is set below.) */
+.screen.game.crowd-50 .play-slot > .waiting-banner:where(:not(.slot-idle)) {
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 1.25;
+}
 /* (The 50 v 50's status box on your own pick, Nov 26: the waiting line's box, gray as the vote box's skeleton rows, a quiet "Waiting…".) */
 .waiting-banner.slot-idle {
   color: color-mix(in srgb, var(--muted) 70%, transparent);
   font-weight: 600;
   animation: none;
 }
-/* (A first 50 v 50's coach line in the same box, Dec 3: the text's own color, one line.) */
+/* (A first 50 v 50's coach line in the same box, Dec 3: the text's own color, one line on a phone. In a computer's narrow column one row
+   would need type under 12 px, so its 56 px box holds the line on two rows there: Dec 22, it was cut off after "Your te".) */
 .waiting-banner.slot-idle.slot-coach {
   color: var(--text);
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 1.25;
 }
 .waiting-banner.slot-idle > i {
   flex: none;
@@ -3512,7 +3531,7 @@ button.history-label {
     gap: 1px;
   }
   /* The status line: one line (Nov 25), 13 px, as tall as the result line it gives way to. Its words fit 320 px
-     ("White is voting. Your team moves next." and the count), so nothing is cut. */
+     ("White is choosing. Your team moves next." and the count), so nothing is cut. */
   .screen.game.crowd-50 .play-slot {
     height: var(--status-h);
   }
@@ -3525,7 +3544,7 @@ button.history-label {
     line-height: 1;
     white-space: nowrap;
   }
-  /* (Narrower phones: tighter, 12 px under 390 px and 11 px under 360, so "White is voting. Your team moves next. 50/50" stays
+  /* (Narrower phones: tighter, 12 px under 390 px and 11 px under 360, so "White is choosing. Your team moves next. 50/50" stays
      one line inside the board's width down to 320 px; measured at 13 px it needs 344 px.) */
   @media (max-width: 389px) {
     .screen.game.crowd-50 .play-slot > .waiting-banner {
@@ -4252,7 +4271,8 @@ button.history-label {
   text-align: center;
   font-size: clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px);
   line-height: 1.2;
-  padding: 0 3px;
+  /* (1 px sides on a phone's board, so a six-letter name fits its square; 3 px from a tablet's up. Dec 21.) */
+  padding: 0 clamp(1px, calc(var(--board-size) * 0.006 - 1px), 3px);
 }
 /* "+N": everyone else who picked it, a badge on the piece's top-right corner. */
 .crowd-count {
@@ -15484,7 +15504,8 @@ a.fd-row-link {
     aspect-ratio: 4 / 3;
   }
   /* (Dec 17 playtest: 360 × 640 still scrolled 43 px and 900 × 700 133 px.) Tighter gaps, a chat of one whole line at the least,
-     and the grid no wider than the height left for it: the rest of the page takes about 414 px. */
+     and the grid no wider than the height left for it: the rest of the page takes about 414 px, and 442 with the "Unranked" line's room
+     (kept from the start, Dec 21). */
   .fd-page.fd-queue {
     gap: 8px;
     padding-top: calc(env(safe-area-inset-top) + 12px);
@@ -15493,6 +15514,9 @@ a.fd-row-link {
   .fd-queue .fd-seats {
     width: min(100%, calc((var(--app-h) - 414px) * 4 / 3));
     margin-inline: auto;
+  }
+  .fd-queue:has(.fd-queue-rank) .fd-seats {
+    width: min(100%, calc((var(--app-h) - 442px) * 4 / 3));
   }
 
   .fd-seat.empty::before,
@@ -15503,6 +15527,13 @@ a.fd-row-link {
   .fd-seat .fd-pawn-seat {
     width: auto;
     aspect-ratio: 1;
+  }
+}
+/* (An upright tablet: the same, at 768 × 1024 the page was 11 px too tall with the "Unranked" line. Its seats are square.) */
+@media (min-width: 600px) and (max-width: 1023px) and (min-height: 800px) {
+  .fd-queue:has(.fd-queue-rank) .fd-seats {
+    width: min(100%, calc(var(--app-h) - 526px));
+    margin-inline: auto;
   }
 }
 /* (The room the rest of the page leaves, never its content's: the box doesn't grow when the quick lines open.) */
@@ -20892,7 +20923,7 @@ img.qicon {
 /* The bar's Turf (TurfBar), in its free room: his holds as pills at the top right, the count under them; one row on a computer. */
 .hp-turfbar {
   position: absolute;
-  top: 2px;
+  top: 4px;
   right: 0;
   display: flex;
   flex-direction: column;
@@ -20912,8 +20943,7 @@ img.qicon {
   padding: 0 6px;
   border: 0;
   border-radius: 10px;
-  font: 800 10px/1 system-ui, -apple-system, sans-serif;
-  letter-spacing: 0.02em;
+  font: 800 11px/1 system-ui, -apple-system, sans-serif;
   white-space: nowrap;
   color: rgba(243, 236, 224, 0.45);
   background: rgba(255, 255, 255, 0.06);
@@ -20963,6 +20993,9 @@ img.qicon {
 .hp-count b {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  /* (Two digits' room always, so the words keep their places as the counts change. The half pixel: text is rounded up to 1/64 px, `ch` down.) */
+  min-width: calc(2ch + 0.5px);
+  text-align: right;
 }
 .hp-count-mark {
   display: block;
@@ -20987,10 +21020,21 @@ img.qicon {
   white-space: normal;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px #f79a3d;
 }
-/* (Under 360 px a pill keeps its icon and number.) */
-@media (max-width: 359px) {
-  .hp-hold-name {
+/* (Under 390 px the pills keep their words and numbers, no icons, so they end right of his health bar and under his name.) */
+@media (max-width: 389px) {
+  .hp-hold {
+    padding: 0 3px;
+  }
+  .hp-hold svg {
     display: none;
+  }
+}
+/* (On a 320 px phone their name is smaller, so it ends before "Strikes after this move"; its line as tall as at 15 px, so his level and
+   health bar stay where every boss has them.) */
+@media (max-width: 359px) {
+  .boss-bar:has(.hp-turfbar) .boss-name strong {
+    font-size: 12px;
+    line-height: 17.25px;
   }
 }
 @media (min-width: 900px) and (min-height: 600px) {
@@ -21008,6 +21052,40 @@ img.qicon {
   }
   .hp-hold-tip {
     width: 260px;
+  }
+  /* (Dec 22: where the one row doesn't fit right of his name, the count goes over the pills, both small enough for the bar's height; where
+     the pills still don't fit, no icons. By the room itself: a raid's board, a small window and the challenges' tab each leave less.) */
+  .boss-bar .boss-prop:has(> .hp-turfbar) {
+    container-type: inline-size;
+  }
+  @container (max-width: 420px) {
+    .hp-turfbar {
+      bottom: -1px;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+    .hp-count {
+      gap: 6px;
+      font-size: 11px;
+    }
+    .hp-count-mark {
+      width: 11px;
+      height: 11px;
+    }
+    .hp-hold {
+      height: 14px;
+      padding: 0 4px;
+    }
+  }
+  @container (max-width: 210px) {
+    .hp-hold {
+      padding: 0 3px;
+    }
+    .hp-hold svg,
+    .hp-count-mark {
+      display: none;
+    }
   }
 }
 .hp-reel-note {
@@ -22648,8 +22726,16 @@ button.sq-tiny {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* (The end page's gap between the rewards, and its centered words: the card isn't an `.es-screen`, so the gap was 0 and the coins lay on the
+   XP bar. Dec 21.) */
 .sq-out {
+  --es-gap: 12px;
+  text-align: center;
   box-shadow: inset 0 0 0 2px var(--danger);
+}
+.sq-out .fd-btn {
+  padding: 0 6px;
+  white-space: nowrap;
 }
 .sq-out .muted {
   margin: 0;

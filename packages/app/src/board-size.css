@@ -257,7 +257,8 @@
    after this move" don't fit on one line, so the move goes under the status, in room no boss draws in, and the bar keeps its height. Under
    about 640 px tall (a board of 336 to 368 px) the name and the status are a little smaller too. */
 @media (min-width: 900px) and (max-width: 939px) and (min-height: 600px) and (hover: hover) and (pointer: fine),
-  (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine) {
+  (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine),
+  (min-width: 1100px) and (max-width: 1207px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar .boss-move {
     grid-column: 3;
     position: relative;
@@ -266,8 +267,13 @@
     font-size: 11px;
     line-height: 12px;
   }
+  /* (Chub & Chirp's count and powers go under the move: his bar as tall as Puddles' and Hollow's, who have a row of their own too.) */
+  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.hp-turfbar) {
+    min-height: 61px;
+  }
 }
-@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine),
+  (min-width: 1100px) and (max-width: 1144px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.boss-move) .boss-name strong {
     font-size: 14px;
     line-height: 17.25px;
@@ -277,7 +283,8 @@
   }
 }
 @media (min-width: 900px) and (max-width: 939px) and (min-height: 600px) and (hover: hover) and (pointer: fine),
-  (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine) {
+  (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine),
+  (min-width: 1100px) and (max-width: 1207px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar .boss-move {
     grid-column: 3;
     position: relative;
@@ -286,8 +293,12 @@
     font-size: 11px;
     line-height: 12px;
   }
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar:has(.hp-turfbar) {
+    min-height: 61px;
+  }
 }
-@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine),
+  (min-width: 1100px) and (max-width: 1144px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar:has(.boss-move) .boss-name strong {
     font-size: 14px;
     line-height: 17.25px;
@@ -418,8 +429,10 @@
     align-items: baseline;
     line-height: 1;
   }
+  /* (Bigger type in the same line, so its label stays level with its neighbors': Dec 21.) */
   .cf-val.hud-score {
     font-size: 1.15em;
+    line-height: calc(1em / 1.15);
   }
   .cf-val.hud-cut {
     padding: 0 0.3em;
@@ -453,6 +466,15 @@
     flex: none;
     margin: 0 0 4px;
     padding-right: 44px;
+  }
+  /* (The five ⚡ between « and »: the column gives 44 px to the gear, so at their usual 7 px gap the first and last lay 1 to 5 px over the
+     arrows, and 16 px at a touch screen's 14 px. 4 px clears them everywhere; the tap boxes meet, 30 px wide and 40 tall. Dec 21.) */
+  .screen.game.crowd-50 .pu-row {
+    gap: 4px;
+  }
+  .screen.game.crowd-50 .pu-dot::after {
+    left: -2px;
+    right: -2px;
   }
   .arena > .screen.game:is(.crowd-50, .cf-vote):not(:has(> .boss-dock)) > :is(.under-board.side, .sq-votes) {
     grid-column: 2;
