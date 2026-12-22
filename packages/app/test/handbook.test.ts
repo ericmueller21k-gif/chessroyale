@@ -227,7 +227,7 @@ describe("the Handbook's numbers come from the settings", () => {
     const said = (roll: readonly string[], id = "crates", capsule: readonly string[] = []) => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll, capsule } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
     expect(said([])).not.toContain("champion");
     const t = said(["ninja", "storm-wizard"]);
-    expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. In Belgium, the Shop doesn't sell champions.");
+    expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. You can't trade champions. In Belgium, the Shop doesn't sell them.");
     expect(t).toContain("You get one of 2 champions, each as likely: Ninja or Storm Wizard. A champion and color you already have rolls again, so the odds move as you collect them.");
     expect(said(["ninja"])).toContain("You get Ninja. A champion and color you already have");
     for (const c of CHROMAS) expect(t).toContain(`${c.name} (${c.weight}%)`);
@@ -235,6 +235,10 @@ describe("the Handbook's numbers come from the settings", () => {
     const eight = handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll: Array.from({ length: 8 }, (_, i) => `Champion ${i}`), capsule: ["ninja", "reina"] } }).sections.find((s) => s.id === "crates")!;
     for (const b of eight.blocks) if (b.kind === "list") for (const it of b.items) expect(words(inlineText(it)), inlineText(it)).toBeLessThanOrEqual(60);
     // (Bought with coins, but never an item return: #1605's review.)
+    // (The page as it is: the champions on sale and their price, from the settings.)
+    const now = text("crates");
+    expect(now).toContain(`A random champion costs ${SHOP.champions.price} coins.`);
+    expect(now).toContain(`You get one of ${SHOP.champions.roll.length} champions, each as likely: Storm Wizard, Ninja, Reina, God Queen, Goose, Bunny or Baboon.`);
     expect(said([], "refunds")).toContain("and get those coins back. Crate keys can't be returned.");
     expect(said(["ninja"], "refunds")).toContain("and get those coins back. Crate keys and random champions can't be returned.");
   });

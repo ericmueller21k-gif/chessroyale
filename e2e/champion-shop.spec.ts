@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { CHAMPION_LINES, CHROMAS, SHOP } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, SHOP, WELCOME_OPEN_XP, championOdds, type ChampionCopy } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/characters/champion-voices.ts";
 import { CHAMPIONS } from "../packages/app/src/characters/champions.ts";
 import { renderFrame } from "../packages/app/src/characters/sprite.ts";
@@ -8,8 +8,8 @@ import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "j
 import { asSignedIn, bossAloneFromHome, localSql, pageAccountId, setCoins, test } from "./helpers.ts";
 
 /**
- * Buying and wearing a champion (Eric, Dec 21; docs/areas/shop.md, "Champions"), on a phone and a computer. Nothing is on sale while
- * `SHOP.champions.roll` is empty, so the buys here send their own roll, which only a test server takes.
+ * Buying and wearing a champion (Eric, Dec 21; docs/areas/shop.md, "Champions"), on a phone and a computer. Most buys here send their own
+ * roll (`?championRoll=`), which only a test server takes, so they know who comes out; the first buy test draws from the Shop's own.
  * CHAMPION_SHOTS=<dir>: the stills for the PR.
  */
 test.use({ actionTimeout: 15_000 });
@@ -88,6 +88,95 @@ test("a champion you bought is worn from the locker's Champions tab: his colors,
   await tiles.nth(0).click();
   await expect(him).not.toHaveAttribute("data-champion");
   await expect.poll(async () => (await champions(page)).champions.on).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("the champions on sale, as a player buys them: the odds, a connection lost before and after the buy (one charge, the champion kept), him in the locker, the last one, then all yours", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await asSignedIn(page, "champsale");
+  const { price, roll } = SHOP.champions;
+  await setCoins(page, price * 3);
+  // The free capsule used already: its champion is out of the odds and never comes again.
+  expect((await page.request.post("/api/xp/test", { data: { xp: WELCOME_OPEN_XP } })).ok()).toBe(true);
+  const free = ((await (await page.request.post("/api/shop/capsule", { data: {} })).json()) as { got: { champion: string; chroma: string } }).got;
+  await page.request.post("/api/shop/capsule/shown", { data: {} });
+  const openTab = async () => {
+    await page.goto("/shop");
+    await page.getByRole("tab", { name: "Champions", exact: true }).click();
+  };
+  await openTab();
+  const button = page.getByRole("button", { name: `${price} coins`, exact: true });
+  await expect(button).toBeEnabled();
+  await expect(page.locator(".capsule-card")).toHaveCount(0);
+  await expect(page.getByText("Buying opens soon")).toHaveCount(0);
+
+  // The odds before you buy: every champion and color, as the roll has them for you.
+  await page.getByRole("button", { name: "Show odds" }).click();
+  const shown = () => page.getByRole("dialog", { name: "Champion odds" }).locator("dl > div").evaluateAll((all) => all.map((e) => [e.querySelector("dt")!.textContent, e.querySelector("dd")!.textContent]));
+  const odds = championOdds([free as ChampionCopy], roll);
+  expect(await shown()).toEqual([...odds.champions.map((c) => [CHAMPION_VOICES[c.id as keyof typeof CHAMPION_VOICES].title, c.chance]), ...odds.chromas.map((c) => [c.name, c.chance])].map(([n, c]) => [n, `${Number((100 * (c as number)).toFixed(2))}%`]));
+  await page.getByRole("dialog", { name: "Champion odds" }).getByRole("button", { name: "OK" }).click();
+
+  // The connection gone before the buy goes out: nothing is bought. Back, but its answers are lost: bought, and the next tap shows that one.
+  const pop = page.getByRole("dialog", { name: "Random Champion" });
+  const buyIt = pop.getByRole("button", { name: "Buy", exact: true });
+  await button.click();
+  await expect(pop).toContainText("Random champions can't be returned or traded.");
+  await page.route("**/api/shop/champion", (r) => r.abort());
+  await buyIt.click();
+  await expect(pop).toContainText("Tap Buy to try again.", { timeout: 15_000 });
+  await expect(buyIt).toBeEnabled();
+  await page.unroute("**/api/shop/champion");
+  expect(await champions(page)).toMatchObject({ coins: price * 3, champions: { owned: [free] } });
+  const sent: Record<string, unknown>[] = [];
+  await page.route("**/api/shop/champion", async (r) => (sent.push(r.request().postDataJSON()), await r.fetch(), r.abort()));
+  await buyIt.click();
+  await expect(pop).toContainText("Tap Buy to try again.", { timeout: 15_000 });
+  await expect(buyIt).toBeEnabled();
+  await page.unroute("**/api/shop/champion");
+  const bought = (await champions(page)).champions.owned as { champion: string; chroma: string }[];
+  expect(bought).toHaveLength(2);
+  await buyIt.click();
+  const opening = page.getByTestId("champion-open");
+  await expect(opening).toHaveClass(/ready/, { timeout: 20_000 });
+  await expect(opening).toHaveAttribute("data-champion", bought[1]!.champion);
+  await expect(opening).toHaveAttribute("data-chroma", bought[1]!.chroma);
+  await page.keyboard.press("Escape");
+  await expect(opening).toHaveAttribute("data-ended", "", { timeout: 5000 });
+  await page.getByTestId("champion-open-use").click();
+  await expect(opening).toHaveCount(0);
+  // (The app names no champions of its own: the server's list is what sells.)
+  expect(sent.length).toBeGreaterThan(0);
+  for (const body of sent) expect(Object.keys(body)).toEqual(["request"]);
+  await expect.poll(() => champions(page)).toMatchObject({ coins: price * 2, champions: { owned: bought, on: { ...bought[1], colors: "primary" } } });
+
+  // In the locker, worn, and the way back to the Shop's champions is open.
+  await page.getByRole("tab", { name: "Locker", exact: true }).click();
+  await page.locator(".locker-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
+  await expect(page.locator(`[data-champion-pick="${bought[1]!.champion}"]`)).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".locker-champions")).not.toContainText(CHAMPION_LINES.soon);
+  await page.locator(".locker-champions").getByRole("button", { name: "Get champions" }).click();
+  await expect(button).toBeEnabled();
+
+  // One left of them all: it's the one you get, and then there's nothing to buy.
+  const id = await pageAccountId(page);
+  const left = roll.flatMap((champion) => CHROMAS.map((c) => ({ champion, chroma: c.id }))).filter((c) => !bought.some((o) => o.champion === c.champion && o.chroma === c.chroma));
+  const last = left.pop()!;
+  await localSql(page, `INSERT INTO champions (user_id, champion, chroma, got_at) VALUES ${left.map((c) => `('${id}', '${c.champion}', '${c.chroma}', 1)`).join(", ")}`);
+  await openTab();
+  await button.click();
+  await buyIt.click();
+  await expect(opening).toHaveClass(/ready/, { timeout: 20_000 });
+  await expect(opening).toHaveAttribute("data-champion", last.champion);
+  await expect(opening).toHaveAttribute("data-chroma", last.chroma);
+  await page.keyboard.press("Escape");
+  await expect(opening).toHaveAttribute("data-ended", "", { timeout: 5000 });
+  await page.getByTestId("champion-open-done").click();
+  await expect(page.getByRole("button", { name: `${price} coins. ${CHAMPION_LINES.all}` })).toBeDisabled();
+  await shot(page, "sale-all");
+  expect(await champions(page)).toMatchObject({ coins: price, champions: { owned: { length: roll.length * CHROMAS.length } } });
   expect(errors).toEqual([]);
 });
 
@@ -368,9 +457,9 @@ test("the locker's Champions tab at every key size, with the God King alone and 
   await localSql(page, `INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) VALUES ('${await pageAccountId(page)}', 'storm-wizard', 'stained-glass', 1, 1)`);
   await page.request.post("/api/shop/champion-on", { data: { champion: "storm-wizard", chroma: "stained-glass", colors: "primary" } });
   await look("owned");
-  // (Nothing on sale here: the way to the Shop's champions is greyed, and says so.)
-  await expect(page.locator(".locker-champions").getByRole("button", { name: "Get champions" })).toBeEnabled({ enabled: SHOP.champions.roll.length > 0 });
-  if (!SHOP.champions.roll.length) await expect(page.locator(".locker-champions")).toContainText(CHAMPION_LINES.soon);
+  // (The way to the Shop's champions, on sale.)
+  await expect(page.locator(".locker-champions").getByRole("button", { name: "Get champions" })).toBeEnabled();
+  await expect(page.locator(".locker-champions")).not.toContainText(CHAMPION_LINES.soon);
   // (The longest color name fits beside "Swap colors", in the narrowest columns.)
   for (const [width, height] of [[360, 640], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });

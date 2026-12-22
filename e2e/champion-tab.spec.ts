@@ -4,7 +4,7 @@ import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/character
 import { asSignedIn, expectSameBoxes, test } from "./helpers.js";
 
 /**
- * The shop's Champions tab (Eric, Dec 21; docs/areas/shop.md): "Loading champions" alone until its files are here, then the greyed buy,
+ * The shop's Champions tab (Eric, Dec 21; docs/areas/shop.md): "Loading champions" alone until its files are here, then the buy,
  * every champion under his name with one of them moving now and then, the odds from the lists, and the preview: his moves, his two colors,
  * and Back or a tap outside closing it, one step. (A figure's canvas says the move he's in: `data-move`.)
  */
@@ -51,9 +51,9 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   });
   expect(covered).toBe(0);
 
-  // The buy: its price, greyed while nothing is on sale.
-  const onSale = SHOP.champions.roll.length > 0;
-  await expect(page.getByRole("button", { name: `${SHOP.champions.price} coins${onSale ? "" : ". Buying opens soon"}`, exact: true })).toBeEnabled({ enabled: onSale });
+  // The buy: its price, on sale.
+  await expect(page.getByRole("button", { name: `${SHOP.champions.price} coins`, exact: true })).toBeEnabled();
+  await expect(page.getByText("Buying opens soon")).toHaveCount(0);
 
   // Now and then one of them does a move, one at a time.
   const moving = () => cells.locator("canvas").evaluateAll((all) => (all as HTMLCanvasElement[]).filter((c) => c.dataset.move).length);
