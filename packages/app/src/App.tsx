@@ -2197,6 +2197,7 @@ export function App() {
    * caller that names its fight (`keep`: two-boards-kept.ts). `onLeave` (or home) when its result is left.
    */
   const startTwoBoards = async (o: TwoBoardOptions) => {
+    if (isPaused("solo")) return setError(pausedLine("solo"));
     // (It's one solo game on the server (two-boards-xp.ts), so a kept game asks first, as before a boss battle; not this very match, kept.)
     const kept = o.keep && loadKeptPair(o.keep) ? keptPairGame() : null;
     if (!kept && !(await askForfeitFirst(account().profile?.user.id))) return;
@@ -3226,6 +3227,8 @@ export function App() {
         } else if (snow) {
           if (!(await santaFight(snow, true))) return;
         } else if (ask.pair) {
+          // (Solo resting, a kill switch: no fight, and nothing lost in the maze; a kept match stays kept.)
+          if (isPaused("solo")) return backToDungeon({ won: false, none: true, say: pausedLine("solo") });
           // (A pair, Cocoa and Nutmeg (Eric, Dec 20: "a pair of guys that appear and you play 2"): a two-board match, one minion a
           // board, its default clock. Win both boards to beat both. Its result's one button goes back to the maze (no Try again,
           // as a minion's result has no Play again); losing, a draw, time and leaving all count as a loss there.)

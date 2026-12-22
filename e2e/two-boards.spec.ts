@@ -555,6 +555,20 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     expect(pair.begun, "one start on the server, the reload's none").toBe(1);
   });
 
+  test("solo resting, a kill switch: no fight, no life lost, and a match begun before stays kept", async ({ page }) => {
+    test.setTimeout(3 * 60_000);
+    await asAdmin(page);
+    await mazeFight(page, "cocoa");
+    const kept = () => page.evaluate(() => localStorage.getItem("brc.pairKept"));
+    await expect.poll(kept).not.toBeNull();
+    await page.route("**/api/status", (r) => r.fulfill({ json: { paused: ["solo"], banner: null } }));
+    await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
+    await expect(page.getByText("Solo and Boss alone are resting for a bit. Back soon.")).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.())).toMatchObject({ fight: null, lives: 1, beaten: ["jingle", "tinsel", "sprout"] });
+    expect(await page.evaluate(() => !!(window as any).twoBoards)).toBe(false);
+    expect(await kept()).not.toBeNull();
+  });
+
   for (const mobile of [true, false])
     test(`your pawn and the God King are a normal minion's fight's size at every key size (${mobile ? "phones and tablets" : "computers"})`, async ({ browser }) => {
       test.skip(test.info().project.name !== "phone", "its own windows: once is enough");

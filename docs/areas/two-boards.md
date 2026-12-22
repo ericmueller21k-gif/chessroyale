@@ -67,6 +67,7 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
   board's, never both added up: the board you've made the most moves on (of the won ones, for a win), its moves, accuracy, boss and game. The mark comes at one board's 10th move.
 - **Kept with that game's id** (`KeptPair.server`): a reload goes on with it, never a new start; ended there meanwhile, the match starts again. Another solo game's start asks
   "Forfeit your game in progress?" first (`account.ts` `keptAny`), and its Forfeit is one loss, a life in the maze too. The test address pays nothing ("No XP: test game.").
+  It sends no boss token calls (`/api/boss/solo/*`): solo pays 0 tokens a day (`SOLO_PAY.tokensPerDay`); raise that and the pair needs them. Solo resting (`PAUSE_SOLO`): no fight, and nothing lost in the maze.
 - **The God King's Last Stand** plays on its own board, as in a fight of one board, and he's down for the match. Its line under the
   board is whole in the box's own room, by the one rule for every line there: fewer words, then smaller letters (`DockWords.tsx`).
 - **His menu** opens over the boards, on a computer the size a fight of one board has it in the same window (`BossDock.tsx` `fitCommandMenu`).
