@@ -20,6 +20,7 @@ Layout audit findings 33, 34, 36, 37, 3 and 38 to 42, one commit each (41 has tw
 **Checks changed** (`e2e/walkthrough.spec.ts`; none guards a rule in `docs/rules/eric.md`)
 - New: "the light covers its button on every slide", one test per key size. On main's build both tablets fail (17.6 px and 128 px off).
 - "the box is compact …": "Tap anywhere" above the box, always → above it at the bottom, under it at the top. The test's name says so.
+- `packages/app/test/tablet-across.test.ts`: the 768 px height is set on the `body` rule → on the `:root` rule, where 3 moved it.
 
 **Tests run here:** 33 to 37 and 3, before main was merged in: walkthrough.spec 25 passed; matching tablet, banner, sizes, quests and
 events checks 17 passed. 38 to 42: home-layout, icon-editor, lobby-chat, crate-banner, champion-tab and five shop.spec tests: 69
