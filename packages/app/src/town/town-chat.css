@@ -80,10 +80,17 @@
 }
 /* On a computer in the frame, lower than the 340: about 4 lines (Eric, Oct 30: "it's so easy to click on it when running around … about
    4-5 lines of text"), then about half as tall again, 120 to 190 px: 8 lines, 4 more (Eric, Nov 12: "bump the desktop to about 4 or 5 more
-   lines. Make it about 1.5 times the current height"). Same place, same width. A tablet's, and a mouse window under 1024 px (no frame),
-   keep the 340. */
+   lines. Make it about 1.5 times the current height"). Same place, same width. A touch screen with no frame keeps
+   the 340. */
 .town-screen.in-frame .town-chat[data-size="computer"] {
   height: 190px;
+}
+/* (A mouse window from 900 to 1023 px too, Dec 22: the 340 lay over the Battle Tower's clerk, so no climb could start at 900 x 700. The
+   frame's 190, a little less where the window is short: it ends above the clerk's speech bubble.) */
+@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .town-screen:not(.in-frame) .town-chat[data-size="computer"] {
+    height: clamp(150px, 27%, 190px);
+  }
 }
 /* While it's picked up: an outline, so you can see where it is even with nothing in it (only while you carry it). */
 .town-chat.grab {

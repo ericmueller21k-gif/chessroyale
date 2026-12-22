@@ -351,7 +351,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   with a bigger font (about 12 lines), and in the frame 500 × 190 (8 lines: Eric, Oct 30, made it 120, a third as tall, "so easy to
   click on it when running around"; Nov 12, about half as tall again (4 more lines), "bump the desktop to about 4 or 5 more lines. Make it about 1.5 times the
   current height"; `docs/decisions/2026-10-30-town-chat-short.md`, `2026-11-12-town-chat-hints.md`; the phone's is unchanged: a taller one
-  would cover more of the map it walks on; `CHAT.computerQuery` is styles.css' computer). It keeps one place and size whatever it
+  would cover more of the map it walks on; `CHAT.computerQuery` is styles.css' computer). A mouse window from 900 to 1023 px has no frame and
+  the frame's height (Dec 22, 150 to 190 px with the window's: the 340 covered the Battle Tower's clerk). It keeps one place and size whatever it
   holds, **and in every mode**: the stream ends above a **30 px strip at its foot that is reserved for the typing line** whether it shows
   or not (v4), so the line appearing moves nothing. **Nothing is drawn behind or round the text** (Eric, Oct 28, from his phone:
   "clearly a container still showing behind the text"; "I don't want the shadow text period"): no backing, border, bar, box-shadow,
