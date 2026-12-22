@@ -14,7 +14,7 @@ import { svgImage } from "../components/rides/draw.tsx";
 import { upName } from "./frame-report.ts";
 import { art2d } from "./paint.ts";
 import { PAWN_FOOT, type PlainPawn, type YouArt } from "./render.ts";
-import type { Rider, RiderView } from "./rides.ts";
+import type { Rider, RiderTrail, RiderView } from "./rides.ts";
 import type { Pen } from "../world/pen.ts";
 import { dressed, ownRider, yourLook } from "./you-figure.ts";
 import { lookKey, plainPawn, wholePx } from "./you-look.ts";
@@ -76,6 +76,26 @@ export function putWhole(g: Pen, img: HTMLCanvasElement, DPR: number, x: number,
   if (flip) g.scale(-1, 1);
   g.drawImage(img, 0, 0, w, img.height / DPR);
   g.restore();
+}
+
+/** Another pawn's picture (or an item's) where one stands in a room: made for the pixels it takes there, again once that has held still. */
+export class SharpPic<T extends { img: HTMLCanvasElement }> {
+  private pic: { pic: T; px: number } | null = null;
+  private px = 0;
+  private since = 0;
+  private asked = 0;
+  /** `make`: it at `px` device pixels a pawn's box (null: its art didn't come). */
+  constructor(private readonly make: (px: number) => Promise<T | null> | T) {}
+  /** The picture to draw at `px` now, and the pixels a pawn's box it was made at. Null: none yet. */
+  at(px: number, now: number): { pic: T; px: number } | null {
+    if (Math.abs(px - this.px) > 0.5) ((this.px = px), (this.since = now));
+    const to = wholePx(px);
+    if (to !== this.asked && (!this.asked || now - this.since > 250)) {
+      this.asked = to;
+      void Promise.resolve(this.make(to)).then((pic) => pic && to === this.asked && (this.pic = { pic, px: to }), () => {});
+    }
+    return this.pic;
+  }
 }
 
 type Anim = "idle" | "move";
@@ -213,12 +233,16 @@ export class SharpYou {
     return !n || n.failed || (!!n.art && (!n.rider || ([0, 1, 2] as const).some((v) => n.rider!.has(v, "idle"))));
   }
 
+  /** Every picture of a size of yours can be drawn now, all your ride's frames with it. */
+  made(up: (imgs: readonly HTMLCanvasElement[]) => boolean): boolean {
+    return !!this.cur || (!!this.next?.whole && up(picturesOf(this.next)));
+  }
   /** You on foot: the picture, and the size it was made at. `up`: these pictures can be drawn now (on the GPU). */
   pawn(up: (imgs: readonly HTMLCanvasElement[]) => boolean = () => true): { art: YouArt; px: number } | null {
     for (const f of [this.next, this.cur]) {
       if (!f?.art || !up([f.art.img])) continue;
       // (On your ride but sitting: its frames may still be on their way.)
-      if (f === this.next && f.whole) this.turn();
+      if (f === this.next && f.whole && up(picturesOf(f))) this.turn();
       return { art: f.art, px: f.px };
     }
     return null;
@@ -237,10 +261,16 @@ export class SharpYou {
     for (const f of [n, this.cur]) {
       const rd = f?.rider;
       if (!f || !rd?.has(view, anim) || !up(rd.views[view].frames[anim])) continue;
-      if (f === n && f.whole) this.turn();
+      // (Once all of it can be drawn: a first step never finds its move missing with the last size let go.)
+      if (f === n && f.whole && up(picturesOf(f))) this.turn();
       return { rd, rv: rd.views[view], px: f.px };
     }
     return null;
+  }
+  /** Your ride's trail marks at the size shown, if it leaves any and they're made. */
+  trail(up: (imgs: readonly HTMLCanvasElement[]) => boolean): RiderTrail | null {
+    const rd = this.cur?.px === this.asked ? this.cur.rider : null;
+    return rd?.ready && rd.trail && up(rd.trail.frames.flat(2)) ? rd.trail : null;
   }
   /** Every picture held now, for the GPU to have before it's needed. */
   pictures(): HTMLCanvasElement[] {

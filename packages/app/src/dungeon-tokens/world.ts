@@ -460,7 +460,7 @@ export class TokenWorld {
   private warmed = 0;
   /** The way you face across the screen (1 right, -1 left), kept while you walk up or down it, as in the town (engine3d.ts `faceOf`). */
   private facing: 1 | -1 = 1;
-  /** (Tests, `__dungeonTokens`) Your figure as the last frame drew it. */
+  /** (Tests, `__dungeonTokens`) Your figure as the last frame drew it (`h`, on foot: your pawn's box, without the margin for what it wears). */
   readonly youShown = { pic: "pawn" as "pawn" | "dressed" | "ride", anim: "idle" as "idle" | "move", frame: 0, view: 1, flip: false, h: 0, z: 0, t: 0, ends: [] as readonly number[] };
   private readonly pt = { x: 0, y: 0, depth: 0, k: 0 };
   private readonly gp = { x: 0, y: 0 };
@@ -802,7 +802,8 @@ export class TokenWorld {
     this.you?.want(PAWN_SQ * k);
     /** Your size in tiles from a figure made at `px`: its own to the pixel when that's what shows, put down one pixel for one. */
     const sized = (px: number): number => ((f.whole = fits(px, PAWN_SQ * k)) ? px / k : PAWN_SQ);
-    const riding = this.you?.ride(view, you.step ? "move" : "idle", this.allUp);
+    // (Never on your ride standing and off it at your first step: from when all of it's there.)
+    const riding = this.you?.made(this.allUp) && this.you.ride(view, you.step ? "move" : "idle", this.allUp);
     if (riding) {
       const { rd, rv } = riding;
       const step = you.step ? rv.moveIndex(you.t) : -1;
@@ -812,13 +813,14 @@ export class TokenWorld {
       f.h = (sq * rv.h) / 100;
       f.w = (f.h * rv.w) / rv.h;
       f.flip = rv.facing === "side" && this.facing < 0;
+      f.lines = true;
       f.ax = f.flip ? 1 - rv.footX : rv.footX;
       f.ay = rv.footY;
       f.z = you.z + (step >= 0 ? (rv.lift[step]! * sq) / 100 : 0);
       this.shade(rd.shadow, rd.shadow, f.z, false);
       e.figure(f);
       Object.assign(shown, { pic: "ride", anim: step >= 0 ? "move" : "idle", frame, view: rv === rd.views[0] ? 0 : view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: rv.moveEnds });
-      f.flip = f.whole = false;
+      f.flip = f.whole = f.lines = false;
       return;
     }
     // (On foot: the plain pawn until yours is on the GPU.)
@@ -832,10 +834,11 @@ export class TokenWorld {
     f.w = f.h = sq * box;
     f.ax = 0.5;
     f.ay = (pad + PAWN_FOOT) / box;
+    f.lines = true;
     f.flip = this.facing < 0;
     this.shade(1, sq, f.z, true);
     e.figure(f);
-    Object.assign(shown, { pic: this.you?.dressed && art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: NO_ENDS });
+    Object.assign(shown, { pic: this.you?.dressed && art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: sq, z: f.z, t: you.t, ends: NO_ENDS });
     // (An item that plays in the town: its loop's frame, a patch over the still in the same place.)
     const patch = art?.loop && this.allUp(art.loop.frames) ? loopAt(art.loop, now) : null;
     if (art && patch) {
@@ -852,7 +855,7 @@ export class TokenWorld {
       e.figure(f);
       f.over = 0;
     }
-    f.flip = f.whole = false;
+    f.flip = f.whole = f.lines = false;
   }
 
   /**

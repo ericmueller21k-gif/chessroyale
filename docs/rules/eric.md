@@ -89,19 +89,17 @@ removed (old → new) and says whether any of them guards a rule here.
   out in notes/briefs/boss-stage-center.md; its guard test lands with that PR. A solo boss battle's figures (the boss, your pawn, the God
   King) keep Boss alone's size with teammates (Eric, Dec 17). Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17): …", 0, 1 and 2 bots,
   phone and computer.
-- **Your pawn and every figure are always drawn sharp (Eric, Dec 9: "I said that the pawn should always be sharp").** Your pawn, its
-  ride, a bot's, a boss, a keeper and a sidekick are drawn at the screen's own pixels: shown bigger than their picture, each of its
-  pixels is copied whole (nearest), never smoothed up, and the same down to half their picture's size; only smaller than that are they
-  smoothed (Dec 17). One rule for the rooms, the street and the old renderer (`town/sharp.ts` `SHARP_DOWN`, counted in device pixels;
-  the street's figure shader reads the same constant). Until Dec 9 the rooms smoothed a figure drawn up to 1.5 times its size in CSS pixels, so on Eric's PC
-  (2000 px, pixel ratio 1 to 1.25) and on a phone's Close view your pawn and its Grasshopper were blurred.
-  - Guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn sharp in the tower (Eric, Dec 9…)", phone and computer (2000 ×
-    1090): in the lobby by its door and by a refresh (its view and its Close) and back from a floor's result, the grey between your
-    pawn's outline and its fill is its picture's own times the scale, never wider.
-    `e2e/town-street-render.spec.ts`, "your pawn and its ride drawn sharp on the street when drawn a little smaller than their pixels"
-    (Dec 17, computer, 2000 x 1000 zoomed out, 0.94x): the grey is never wider than its own.
-  - Decision: [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md),
-    [2026-12-17-figures-sharp-down-to-half.md](../decisions/2026-12-17-figures-sharp-down-to-half.md).
+- **Your pawn is drawn from its shapes at the size it shows, never a stretched picture (Eric, Dec 22: "Fix the fucking blurriness of the
+  pawn ... It keeps getting fixed and it keeps reverting ... render the fucking thing"; Dec 9: "the pawn should always be sharp").** Your
+  pawn, what it wears, every frame of its ride and its trail are made from their drawings at the exact pixels they take, and put down one
+  pixel for one: on the street, in the rooms and in the token maze (`town/sharp-you.ts`). A new size (a zoom, a window) shows the last one
+  stretched for the moment it takes to make. Other players' and bots' pawns share one size a look and are stretched with their edges kept
+  clean. Pixel art (bosses, keepers, sidekicks) stays nearest, smoothed only under half its size (`town/sharp.ts` `SHARP_DOWN`).
+  - Guard: `e2e/pawn-size.spec.ts` compares the pawn on the screen with the same frame drawn there and then from its shapes (at most 3% of
+    its outline off), at every key size, 2000 x 1000, 1536 x 730, pixel ratios 1 to 3, each zoom, on the street and in the tower's lobby;
+    it also shows that a stretched picture fails at each size. `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn from their shapes…",
+    does the same by the door, by a refresh and back from a floor, phone and computer.
+  - Decision: [2026-12-22-pawn-at-its-own-size.md](../decisions/2026-12-22-pawn-at-its-own-size.md).
 - **Really small phones get the easiest fix that makes sense (Eric, Dec 6).** "For these really small phones, you can just do what you
   want ... just do what's the easiest fix that makes the most sense. I don't want to fuck around with small phones." A really small phone
   is a window under 900 px wide and 650 px tall or less (360 × 640 among the key sizes; the end screen's `@media (max-width: 899px) and

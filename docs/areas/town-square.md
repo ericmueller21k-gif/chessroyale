@@ -649,18 +649,21 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 
 ## Inside a shop (Nov 2, round 1)
 
-**Figures sharp (Dec 9, Eric's rule: docs/rules/eric.md):** every figure the room draws (your pawn, its ride, a boss, the keepers, a
-crew, party mates) is drawn nearest down to half its pixels on the screen's own and smoothed only below that (`town/sharp.ts`
-`SHARP_DOWN`, 0.5, through `smoothDown(cssPxAPixel, DPR)`; room scenes get the room's `dpr` in `FxDraw`). The street's figures read the
-same constant in their shader (world/engine.ts `SPRITE_FS`, `SHARP_DOWN` its define), which picks the texture's level itself. Until Dec 9
-the rooms smoothed one drawn under 1.5 times its size in CSS pixels, which blurred your Grasshopper at 1.32 on Eric's 2000 px window; until
-Dec 17 one drawn just under its size (the street zoomed out on that window, 0.94x) was filtered and blurred.
-[2026-12-17-figures-sharp-down-to-half.md](../decisions/2026-12-17-figures-sharp-down-to-half.md). The street's `__townYouPic()` gives the
-picture your figure was drawn from and `px` (device pixels a pixel of it); guard: `e2e/town-street-render.spec.ts`, "your pawn and its ride
-drawn sharp on the street when drawn a little smaller than their pixels" (it also checks that the ride's frame holds your pawn as sharp
-as its picture: `rides.ts` `frame` puts an upright pawn on whole pixels and copies it nearest, Dec 17). In a room, `__shopRide()` gives your figure's `box` and `scale`
-(screen pixels a pixel of its picture), `__shopYouPic()` the picture; guard: `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn
-sharp in the tower". [2026-12-09-figures-sharp.md](../decisions/2026-12-09-figures-sharp.md).
+**Figures sharp (Eric's rule: docs/rules/eric.md):** your pawn is made from its shapes at the pixels it takes (Dec 22, `town/sharp-you.ts`
+`SharpYou`), for the street, the rooms, the token maze and the old renderer. Whoever draws you asks for a size (`want`), and takes the
+picture and the size it was made at (`pawn`, `ride`, `lean`, `trail`); at that size it goes down one pixel for one (`FigureDraw.whole` on
+the street, `putWhole` in a room). A new size is made off to the side, a frame an animation frame, what shows first; the last size is shown
+stretched until then and kept while it's under 24 MB. Under a loading card or a room's black it's made in one go.
+- **One size a zoom step** (`HeldSize`): the camera trails you by up to 1.6 squares, which drew you 0.71 to 1.7 times your size as you ran.
+  While it follows you you're the size you are standing. In a room whose view is fixed (the tower's lobby) you're the size where you stand:
+  made again once you stop, stretched as you walk.
+- **Everyone else** shares one size a look (`RIDE_PX`, `PAWN_PX`), stretched with clean edges (`FigureDraw.lines`, `SPRITE_FS`). Party mates and
+  the town shop's shoppers and items are made at their size (`SharpPic`). A ride's frame is cut to what's drawn in it (rides.ts).
+- **Pixel art** is nearest down to half its pixels (`town/sharp.ts` `SHARP_DOWN`, `smoothDown`; the street's shader reads the same constant).
+- The canvas is whole device pixels, 2 a CSS px at most: at a pixel ratio of 3 the browser enlarges the whole town 1.5 times.
+- Tests: `__townYouPic()`, `__shopYouPic()` (the picture last drawn), `__townYouShapes(img, w)` (the same frame as drawings), `__townYouSize()` (sizes,
+  bytes held); `e2e/pawn-size.spec.ts`, measured by `e2e/pawn-drawn.ts`. [2026-12-22-pawn-at-its-own-size.md](../decisions/2026-12-22-pawn-at-its-own-size.md).
+
 The room's pieces are its pixel art, always nearest: `drawUp` sets it for each piece, and `drawFig` turns smoothing off before and after every figure
 (Dec 13: the town shop's shoppers left it on and the boards table blurred). `__shopStill().upsSmooth` counts pieces drawn smoothed (always
 0; guard: `e2e/board-colors.spec.ts`, the board keeper's test). [2026-12-13-room-pieces-nearest.md](../decisions/2026-12-13-room-pieces-nearest.md).

@@ -1793,3 +1793,16 @@ The deep re-check's count for the crowd's one look was written with a cap of `In
 `count <= NULL` is never true, so nothing would have been written. All 26 tests passed: their SQLite takes `Infinity` as a number. A review
 that ran the statement on wrangler's local D1 found it before the merge. The tests' database (`packages/server/test/memory-db.ts`) now
 throws on a value D1 wouldn't keep.
+
+## Eric's pawn ragged a fourth time (Dec 22, 2026)
+
+"Does this look sharp to you? ... It keeps getting fixed and it keeps reverting." In his still every outline of his pawn in the shopping cart was ragged
+and soft. Nothing had reverted. The pawn, its items and its ride are vector drawings, but the town made one picture of them (160 px a pawn)
+and stretched it 0.5 to 2.1 times. Dec 9 chose nearest over smoothing when it's drawn bigger, Dec 17 when it's drawn a little smaller. Smoothed, it blurs; nearest, some
+rows of an outline double and others vanish. The Dec 17 guard measured the width of the grey against the stretched picture itself, so a
+ragged pawn passed.
+
+The picture is now made from the drawings at the pixels it takes and put down one for one (`town/sharp-you.ts`). The new guard draws the same frame
+from its shapes and compares: 0% of the outline is off, against 20% to 80% for either way of stretching. Its first version passed on the street
+without reading a pixel (it compared with `undefined`, and `NaN > 16` is false); the numbers of the lobby, which failed, gave it away
+(`docs/decisions/2026-12-22-pawn-at-its-own-size.md`).

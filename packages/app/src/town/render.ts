@@ -1877,12 +1877,14 @@ export class Renderer {
         if (person.you) {
           // Your shadows are a bot's: sized from the pawn, not from the margin your look's items are drawn in.
           // (Dressed once its pictures are on the GPU: plain until then, `lookReady`.)
-          const art = this.youArt && this.lookReady(this.youArt) ? this.youArt : null;
+          // (Made for the size you show, sharp-you.ts, once it is; the one everyone's are until then.)
+          const own = !table ? this.youSharp : null;
+          const art = own?.pawn()?.art ?? (this.youArt && this.lookReady(this.youArt) ? this.youArt : null);
           const k = 1 + 2 * (art?.pad ?? 0);
           const pad = art?.pad ?? 0;
           this.youRide.anim = "";
           const rider = !table && this.youRider && this.lookReady(this.youRider) ? this.youRider : null;
-          if (rider) this.drawRider(it, rider, pose, facing, wview, f.youSquares, now, this.youRide);
+          if (rider) this.drawRider(it, own?.ride(wview, pose.step ? "move" : "idle")?.rd ?? rider, pose, facing, wview, f.youSquares, now, this.youRide);
           else {
             const img = art?.img ?? (isSprite(person.look) ? this.pawnPic("light", null) : this.pawnPic(person.look.side, person.look.tint));
             if (img) this.drawSprite(it, img, f.youSquares * k, 0.5, (pad + PAWN_FOOT) / k, 1, pose.hop * f.youHop, pose.tilt * f.hobbleTilt, facing, 1, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k), true, 1 / k, f.youSquares, (this.youDrawn = loopAt(art?.loop, now)), art?.loop);

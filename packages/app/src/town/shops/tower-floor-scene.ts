@@ -22,11 +22,12 @@ import { FLOOR_TABLE, STRANGER_ENTRANCE, TOWER_FLOOR_FEEL, arrowBlink, bossAt, f
 import { STRANGER } from "../../characters/stranger.ts";
 import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, strangerMeeting } from "../../characters/stranger-lines.ts";
 import { paintBubble } from "./bubble.ts";
-import { PAWN_FOOT, pawnImage } from "../render.ts";
+import { PAWN_FOOT } from "../render.ts";
+import { SharpPic, fits, putWhole } from "../sharp-you.ts";
+import { plainPawn } from "../you-look.ts";
 import { PARTY_COLORS } from "../../board/logic.ts";
 import type { RunKind } from "../../tower.ts";
 import type { PartyFloorEntry } from "../../tower-party.ts";
-import { smoothDown } from "../sharp.ts";
 
 const SQ = 37;
 
@@ -249,9 +250,8 @@ export function towerFloorFx(s: FloorScript): RoomFx {
     },
   });
   const bosses = [0, 1, 2].map(bossFig);
-  /** Each party member's pawn picture, made the first time it's drawn (nothing made a frame). */
-  const mateImgs: (HTMLCanvasElement | undefined)[] = [];
   /** Party member `i`'s pawn this frame (Nov 20): the plain pawn in their seat's color, walking in after you to their mark. */
+  const matePics = [0, 1, 2].map((i) => new SharpPic((px) => plainPawn({ side: "light", tint: PARTY_COLORS[s.mates?.[i]?.seat ?? 0] ?? PARTY_COLORS[0] }, px)));
   const mateFig = (i: number) => ({
     z: 0,
     draw: (d: FxDraw, now: number) => {
@@ -259,7 +259,6 @@ export function towerFloorFx(s: FloorScript): RoomFx {
       if (!m) return;
       const b = mateAt(i, s.mode === "fight" ? (s.times ?? null) : null, t(now), now1);
       if (b.a <= 0 || !at(d, b.c, b.r)) return;
-      const img = (mateImgs[i] ??= pawnImage("light", PARTY_COLORS[m.seat] ?? PARTY_COLORS[0]));
       const h = TOWN_FEEL.youSquares * pt.k;
       const hop = b.walking ? Math.abs(Math.sin((now / TOWN_FEEL.youStepMs) * Math.PI)) * 0.06 * pt.k : 0;
       const g = d.g;
@@ -268,8 +267,16 @@ export function towerFloorFx(s: FloorScript): RoomFx {
       g.beginPath();
       g.ellipse(pt.x, pt.y, h * 0.22, pt.k * 0.1, 0, 0, Math.PI * 2);
       g.fill();
-      g.imageSmoothingEnabled = smoothDown(h / img.height, d.dpr);
-      g.drawImage(img, pt.x - h / 2, pt.y - h * PAWN_FOOT - hop, h, h);
+      // (From its shape, at the size it shows.)
+      const got = matePics[i]!.at(h * d.dpr, now);
+      if (got) {
+        const { img, pad } = got.pic;
+        const w = fits(got.px, h * d.dpr) ? img.width / d.dpr : h * (1 + 2 * pad);
+        const [x, y] = [pt.x - w / 2, pt.y - (w * (pad + PAWN_FOOT)) / (1 + 2 * pad) - hop];
+        g.imageSmoothingEnabled = true;
+        if (fits(got.px, h * d.dpr)) putWhole(g, img, d.dpr, x, y);
+        else g.drawImage(img, x, y, w, w);
+      }
       g.restore();
     },
   });

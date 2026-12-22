@@ -206,7 +206,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   path, ice, goal; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and sight lines as ground
   marks. The minions are the town's sizes. Nothing is made a frame.
 - **Your figure** (Eric, Dec 19: "the pawn should run the same way they do in the town or if you have a rider etc, that stays the same"):
-  the town's own (`town/you-figure.ts` `yourFigure`, the code the town dresses you with): your dressed pawn, or your ride, at the town's
+  the town's own (`town/sharp-you.ts` `yourFigure`, the code the town draws you with, made at the size you show here, Dec 22): your dressed pawn, or your ride, at the town's
   size (`youSquares`) with its two shadows. On foot it hops a tile's hobble (`youHop`) and an item that plays in the town plays; on a ride,
   its idle standing and one cycle of its move a tile, lifted by its hop, seen from the side you last walked (the side mirrored going west,
   its back going north, its front going south). A guest, or nothing worn, gets the plain pawn. The plain pawn stands in while it's made,

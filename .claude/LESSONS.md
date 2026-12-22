@@ -685,7 +685,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   Eric asked twice): lay the fix's still beside Eric's, at his window, and say for each of his points what changed in it. "Inside the window" is
   not "whole": a figure is measured against every box that clips it (an `overflow` other than visible), which may end well inside the window.
 - **A figure is never smoothed up; a picture's scale is counted in the screen's own pixels** (Dec 9, [story](../docs/history/lessons.md#a-figure-smoothed-up-by-a-rule-written-in-css-pixels-dec-9-2026);
-  Eric's rule): a figure drawn bigger than its picture is drawn nearest; only drawn smaller is it smoothed. Use `smoothDown` (town/sharp.ts)
+  Eric's rule): a pixel-art figure drawn bigger than its picture is drawn nearest; only drawn smaller is it smoothed (your pawn: made at its size, Dec 22, below). Use `smoothDown` (town/sharp.ts)
   with the canvas's pixel ratio, never a threshold in CSS pixels. A new figure draw, or a new picture filter in the street's engine, follows it.
 - **A path that skips a load's card skips what the card waited for, too** (Dec 9, [story](../docs/history/lessons.md#work-a-card-waited-for-left-running-where-the-card-was-skipped-dec-9-2026)):
   work a loading card hides (riders' frames, pictures, uploads) must not start on a path that never shows that card; hold it until the card's
@@ -756,3 +756,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **An answer to a question nobody is asking anymore reaches no one** (Dec 22, [story](../docs/history/lessons.md#turning-chat-on-in-the-town-missed-the-lines-already-said-dec-22-2026)):
   when a feed reopens or starts over while its request is out, the old answer is dropped, never taken as the new one's (its count skips
   what the new one still needs). A test holds the old request out across the change (`page.route`), then answers it.
+- **A rule about how a picture is stretched never makes it sharp** (Dec 22, [story](../docs/history/lessons.md#erics-pawn-ragged-a-fourth-time-dec-22-2026)):
+  smooth shapes are made at the size they show (`town/sharp-you.ts`), one pixel for one. When a fix keeps coming undone, ask what every
+  version of it kept (here, one picture of a fixed size). A guard compares the screen with the right answer made on its own (the shapes
+  drawn at that size), never with the picture that was drawn, and shows in the same run that the old ways fail. A comparison with `NaN`
+  is always false: a check that reads nothing must fail.

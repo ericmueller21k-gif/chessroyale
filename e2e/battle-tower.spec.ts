@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { BATTLE_TOWER, TICKET_STACK, TIER_WORDS, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
 import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, matchScreens } from "./helpers.ts";
+import { expectDrawn } from "./pawn-drawn.ts";
 import { SEAL_BUY, SEAL_BUY_ITEM, SEAL_CLOSED, SEAL_HINT, SEAL_SELL, SEAL_SELL_ITEM, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
 import { CLERK_COME_AGAIN } from "../packages/app/src/characters/tower-clerk-climb.ts";
@@ -384,58 +385,6 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
 });
 
-/**
- * (Dec 9, Eric: "the pawn should always be sharp"; docs/rules/eric.md) Your figure as the room last drew it: the grey between its black
- * outline and its white fill, across each row (`drawn`, screen pixels), against the same in the picture it was drawn from (`own`), and
- * how many screen pixels a pixel of it took (`scale`). Drawn sharp (nearest), each of its pixels is copied whole, so the grey is its own
- * times the scale; smoothed up, a ramp is laid between each pixel and the next, about one of its pixels wider. Null: on foot (a vector).
- */
-const sharpness = (page: Page) =>
-  page.evaluate(() => {
-    const w = window as any;
-    const r = w.__shopRide?.();
-    const pic = w.__shopYouPic?.() as HTMLCanvasElement | null;
-    const cv = document.querySelector("canvas.town-shop-canvas") as HTMLCanvasElement | null;
-    if (!r?.scale || !pic || !cv) return null;
-    // (The grey's width at each change from black to white or back along a row: only through neutral pixels, all solid.)
-    const greys = (d: Uint8ClampedArray, W: number, H: number) => {
-      const out: number[] = [];
-      for (let j = 0; j < H; j++) {
-        let dark = -1;
-        let light = -1;
-        for (let i = 0; i < W; i++) {
-          const o = (j * W + i) * 4;
-          const [R, G, B, A] = [d[o]!, d[o + 1]!, d[o + 2]!, d[o + 3]!];
-          if (A < 250 || Math.abs(R - G) > 9 || Math.abs(G - B) > 9) dark = light = -1;
-          else if (R < 50) ((light >= 0 && out.push(i - light - 1)), (dark = i), (light = -1));
-          else if (R > 235) ((dark >= 0 && out.push(i - dark - 1)), (light = i), (dark = -1));
-        }
-      }
-      return out.length ? out.reduce((a, b) => a + b, 0) / out.length : NaN;
-    };
-    const k = cv.width / cv.getBoundingClientRect().width;
-    const [x, y, bw, bh] = (r.box as number[]).map((v) => Math.round(v * k));
-    const x0 = Math.max(0, x!);
-    const y0 = Math.max(0, y!);
-    const cw = Math.min(cv.width, x! + bw!) - x0;
-    const ch = Math.min(cv.height, y! + bh!) - y0;
-    // (The room is drawn by the engine's GPU layer since Dec 9: its pixels are read through the room's own hook, a frame drawn for it.)
-    const drawn = greys(w.__shopPixels(x0, y0, cw, ch) as Uint8ClampedArray, cw, ch);
-    const own = greys(pic.getContext("2d")!.getImageData(0, 0, pic.width, pic.height).data, pic.width, pic.height);
-    return { scale: r.scale as number, drawn, own, ride: r.ride as string | null };
-  });
-/** Your pawn and its ride drawn sharp now (`where`): drawn bigger than its pixels, its grey between outline and fill is its own times the scale. */
-async function expectSharp(page: Page, where: string) {
-  // (A frame or two after the camera settles.)
-  await page.waitForTimeout(600);
-  const s = await sharpness(page);
-  expect(s?.ride, `${where}: on the ride`).toBe("riding-chirp");
-  expect(s!.drawn, `${where}: your pawn's outline on screen`).not.toBeNaN();
-  // (Drawn smaller than its pixels it's smoothed down, as it should be: nothing to read.)
-  if (s!.scale < 1.05) return;
-  expect(s!.drawn, `${where}: the grey between your pawn's outline and its fill, at ${s!.scale.toFixed(2)} screen pixels a pixel, is its own (${s!.own.toFixed(2)}) times that, never smoothed wider`).toBeLessThanOrEqual(s!.own * s!.scale * 1.1);
-}
-
 test("a small computer window (900 × 700, Dec 22): the town's chat box ends above the clerk, his name and his speech bubble, and a click on him opens his card", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's small window");
   await page.setViewportSize({ width: 900, height: 700 });
@@ -448,7 +397,7 @@ test("a small computer window (900 × 700, Dec 22): the town's chat box ends abo
   await tapRoom(page, "keeper", "Clerk");
 });
 
-test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn should always be sharp\"), at the screen's own pixels, never smoothed up: in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window); opened straight in, nobody's ride frames made behind the room", async ({ page }, info) => {
+test("your pawn and its ride drawn from their shapes at the size they show in the tower (Eric, Dec 9: \"the pawn should always be sharp\"; Dec 22): in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window); opened straight in, nobody's ride frames made behind the room", async ({ page }, info) => {
   test.setTimeout(6 * 60_000);
   // (Eric's PC, Dec 8: a window about 2000 px wide at a pixel ratio of 1, where your figure was drawn 1.0 to 1.5 times its pixels.)
   if (info.project.name === "desktop") await page.setViewportSize({ width: 2000, height: 1090 });
@@ -456,16 +405,20 @@ test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn s
     await page.getByRole("button", { name: close ? "Zoom in" : "Zoom out" }).click();
     await expect.poll(() => page.evaluate(() => (window as any).__shopCam?.()?.zoom), { timeout: 10_000 }).toBe(close ? 0 : 1);
   };
-  const both = async (where: string) => {
-    await expectSharp(page, where);
+  // (Out on the open floor: by the way out its door is drawn over you, see-through. The camera follows you there, so its Close shows you whole.)
+  const onBird = () => expect.poll(() => page.evaluate(() => (window as any).__shopRide?.()?.ride ?? null), { message: "on the ride" }).toBe("riding-chirp");
+  const inLobby = async (where: string) => {
+    await walkOnto(page, 5, 4);
+    await onBird();
+    await expectDrawn(page, true, where);
     await zoom(true);
-    await expectSharp(page, `${where}, Close`);
+    await expectDrawn(page, true, `${where}, Close`);
     await zoom(false);
   };
   await intoTower(page, "&win=1&ride=riding-chirp");
-  // (By the door, and on the floor, the Close view has you partly off the screen: their views alone. Close, by the clerk, a phone's
-  // figure is drawn 2.6 times its pixels.)
-  await expectSharp(page, "the lobby, in by its door");
+  await walkOnto(page, 5, 4);
+  await onBird();
+  await expectDrawn(page, true, "the lobby, in by its door");
   // (Opened again, as from the home screen, into a busy town as the preview's: 6 guests, 3 on rides. Eric, Dec 9: "10 seconds at 5
   // frames per second" as it opened: their rides' frames were made behind the room, about 80 a rider, one a frame. Now they're made
   // as the street wakes, under its card: none once the room shows.)
@@ -476,7 +429,7 @@ test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn s
   const made = await page.evaluate(() => (window as any).__rideFrames());
   await page.waitForTimeout(2000);
   expect(await page.evaluate(() => (window as any).__rideFrames()), "no ride frames made behind the room (Eric's lag, Dec 9)").toBe(made);
-  await both("the lobby, by a refresh");
+  await inLobby("the lobby, by a refresh");
   // Floor 1 won (?win=1: Qxf7 mates), back from its result: the floor room, opened straight in.
   const clerk = await tapRoom(page, "keeper", "Clerk");
   await clerk.getByRole("button", { name: "Start", exact: true }).click();
@@ -487,7 +440,10 @@ test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn s
   await back.click();
   await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
   await expect.poll(async () => (await floorNow(page))?.mode ?? null, { timeout: 60_000 }).toBe("won");
-  await expectSharp(page, "floor 1, back from its result");
+  // (Off the square by the way out, whose door is drawn over you, see-through. The Close view has you partly off the screen: its view alone.)
+  await walkOnto(page, 7, 6);
+  await onBird();
+  await expectDrawn(page, true, "floor 1, back from its result");
 });
 
 test("the seal's shop across the lobby from the clerk (Eric, Dec 5): his tag and card say Shop, his card is his shop page (your tickets, the items your best floor has unlocked, greyed with why, the paused line while the shop rests; one Buy and the free refresh, greyed, the same box for each; your items on his counter), a tap on him says his next line, Back closes it, and the clerk's card is still the clerk's; walking up to either counter opens nothing (Dec 9)", { tag: "@phone-only" }, async ({ page }) => {

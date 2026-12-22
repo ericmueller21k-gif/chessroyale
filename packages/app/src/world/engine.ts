@@ -52,6 +52,9 @@ export interface FigureDraw {
    * where its box is. (town/sharp-you.ts: your pawn.)
    */
   whole?: boolean;
+  /** (A picture of its own) Drawn from smooth shapes at another size than it shows (another player's pawn): stretched with its edges kept
+   *  whole, each blended over one pixel of the screen (SPRITE_FS). Not for pixel art. */
+  lines?: boolean;
 }
 /** A sprite of the game's own picture (`Engine.sprites`). */
 export interface OwnSprite {
@@ -350,7 +353,7 @@ void main() {
   #if defined(OWN) && defined(SMOOTH)
   // (Made at the size it shows: its corners are whole device pixels from its foot, and its foot goes on a whole one. In the view's own
   // measure, so its depth and its light are any figure's.)
-  if (aLayer > 0.5 && uBend.z > 0.5) {
+  if (aLayer > 0.5 && aLayer < 1.5 && uBend.z > 0.5) {
     vec4 c = projectionMatrix * mv;
     vec2 px = (c.xy / max(c.w, 1e-6) * 0.5 + 0.5) * uView;
     vec2 one = 2.0 / uView * c.w / vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
@@ -399,7 +402,16 @@ void main() {
   // choice switched to filtering just under its size (Dec 17: Eric's 2000 px window, zoomed out, drew his pawn 0.94 times and blurred).)
   vec2 tsz = vec2(textureSize(map, 0));
   float rho = max(length(dFdx(vUv) * tsz), length(dFdy(vUv) * tsz));
-  vec4 t = textureLod(map, vUv, log2(max(rho * SHARP_DOWN, 1.0)));
+  vec4 t;
+  if (vLayer > 1.5 && rho < 1.0) {
+    // (Smooth shapes shown bigger: nearest would double some rows of an outline and not others. Each pixel of the screen takes what it
+    // covers of the texels under it, so an edge is one pixel of the screen wide.)
+    vec2 p = vUv * tsz - 0.5;
+    vec2 f = clamp((fract(p) - 0.5) / max(rho, 1e-3) + 0.5, 0.0, 1.0);
+    ivec2 a = clamp(ivec2(floor(p)), ivec2(0), ivec2(tsz) - 2);
+    t = mix(mix(texelFetch(map, a, 0), texelFetch(map, a + ivec2(1, 0), 0), f.x), mix(texelFetch(map, a + ivec2(0, 1), 0), texelFetch(map, a + ivec2(1, 1), 0), f.x), f.y);
+  } else if (vLayer > 1.5) t = textureLod(map, vUv, max(log2(rho * 0.7), 0.001));
+  else t = textureLod(map, vUv, log2(max(rho * SHARP_DOWN, 1.0)));
   #elif defined(OWN)
   vec4 t = texture(map, vUv);
   #else
@@ -2341,7 +2353,7 @@ export class Engine {
       x0 = Math.round(-f.ax * w + 1e-4);
       z1 = -Math.round(-f.ay * h + 1e-4);
       layer = 1;
-    }
+    } else if (f.lines && f.img) layer = 2;
     b.add(x, f.y, f.z, x0, x0 + w, z1 - h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer, Math.min(1, ++this.figures / 255), depth);
   }
   /**
