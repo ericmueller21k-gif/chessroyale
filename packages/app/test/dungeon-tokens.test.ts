@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DUNGEON_TOKENS } from "@chessroyale/core";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { byWall, groupName, groupOf, lastDirOf, placeOf, reachable, seenBy, sightOf, stopOf, walkOf, walkUps, walkable, wallOn, type MazeData, type Place, type Tile } from "../src/dungeon-tokens/rules.ts";
-import { SPECIALS, boardOf, breakWall, callOff, canSpend, endWalk, grab, land, loadRun, newRun, openPresent, rollAfter, settle, spend, startMove, themeOf, tread, usable, wallAs } from "../src/dungeon-tokens/state.ts";
+import { SPECIALS, boardOf, breakWall, callOff, canSpend, endWalk, grab, keyOf, land, loadRun, newRun, openPresent, rollAfter, runFrom, settle, spend, startMove, themeOf, tread, usable, wallAs } from "../src/dungeon-tokens/state.ts";
 
 /**
  * A small maze, north first (r 6 at the top):
@@ -309,7 +309,19 @@ describe("tokens, lives and presents", () => {
     expect(canSpend({ ...r.tokens, queen: 0 }, "queen")).toBe(false);
     expect(canSpend({ ...r.tokens, queen: 0 }, "king")).toBe(true);
   });
-  it("a win leaves you where the move stopped; a loss costs the extra life and puts you back, token returned; a second loss starts over", () => {
+  it("two extra lives (Eric, Dec 21): the third loss starts the run over; a run kept from when there was one keeps the lives it had", () => {
+    const fight = { minion: "m", from: { c: 1, r: 4 }, at: { c: 3, r: 4 }, piece: "queen" as const };
+    const lives: number[] = [];
+    let run = newRun(P);
+    for (let over = false; !over; ) {
+      lives.push(run.lives);
+      ({ run, over } = settle({ ...run, fight }, P, false));
+    }
+    expect(lives).toEqual([2, 1, 0]);
+    expect(run.lives).toBe(2);
+    for (const had of [1, 0]) expect(runFrom(P, { ...newRun(P), lives: had })!.lives).toBe(had);
+  });
+  it("a win leaves you where the move stopped; a loss costs an extra life and puts you back, token returned; a loss with none left starts over", () => {
     // (Counts switched on: the queen's token was spent on the move.)
     const r0 = { ...newRun(P), tokens: { ...newRun(P).tokens, queen: 0 } };
     const fighting = { ...r0, fight: { minion: "m", from: { c: 1, r: 4 }, at: { c: 3, r: 4 }, piece: "queen" as const } };
@@ -323,6 +335,24 @@ describe("tokens, lives and presents", () => {
     const again = settle({ ...lost.run, lives: 0, fight: fighting.fight }, P, false);
     expect(again.over).toBe(true);
     expect(again.run.at).toEqual(P.start);
+  });
+  it("a present opened before it moved is opened where it stands now, so none is opened twice; the ones not opened still open", () => {
+    const H = placeOf(HOLIDAY_MAZE);
+    const moved = Object.entries(HOLIDAY_MAZE.moved!);
+    expect(moved.map(([was]) => was)).toEqual(["13,29", "3,10", "1,8", "5,1"]);
+    const at = (k: string): Tile => ({ c: Number(k.split(",")[0]), r: Number(k.split(",")[1]) });
+    for (const [was, now] of moved) {
+      // (Its new tile holds the present and its old one none.)
+      expect([H.presents.some((t) => keyOf(t) === now), H.presents.some((t) => keyOf(t) === was)]).toEqual([true, false]);
+      const kept = runFrom(H, { ...newRun(H), opened: ["18,11", was] })!;
+      expect(kept.opened).toEqual(["18,11", now]);
+      expect(openPresent({ ...kept, at: at(now) }, H, H.start).prize).toBeNull();
+      expect(openPresent({ ...kept, at: at(was) }, H, H.start).prize).toBeNull();
+      const other = moved.find(([k]) => k !== was)![1];
+      expect(openPresent({ ...kept, at: at(other) }, H, H.start, () => 0).prize).not.toBeNull();
+      // (Loaded again, or opened in a tab still on the old map: once in the list, as the server asks of it.)
+      expect(runFrom(H, { ...kept, opened: [now, was] })!.opened).toEqual([now]);
+    }
   });
   it("a present opens once when a move ends on it; its prize by weight; a trap sends you back", () => {
     const H = placeOf(HOLIDAY_MAZE);

@@ -34,6 +34,7 @@ import {
   type PawnColor,
   shopItem,
   starterItem,
+  wornFromLocker,
   topPercent,
   type ChatPickKind,
   type ItemLook,
@@ -2231,7 +2232,15 @@ export async function equipItem(sql: Sql, userId: string, itemId: unknown, admin
   if (!state.owned.includes(item.id)) return { ok: false, message: "Get it first." };
   // Chat packs aren't equipped: every one you own is yours to use.
   if (item.slot === "chat") return { ok: true, shop: state };
-  await sql.run("INSERT INTO equipped (user_id, slot, item_id) VALUES (?, ?, ?) ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id", userId, item.slot, item.id);
+  // (Checked again in the statement that writes the row (Dec 21): an item returned since the read left a row naming it, back on once it was
+  // bought again. A starter, and an effect an admin wears, are theirs with no `inventory` row.)
+  const always = item.starter || (admin && wornFromLocker(item));
+  const worn = await sql.first(
+    `INSERT INTO equipped (user_id, slot, item_id) SELECT ?, ?, ? WHERE ${always ? "1" : "EXISTS (SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?)"}
+     ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id RETURNING item_id`,
+    ...[userId, item.slot, item.id, ...(always ? [] : [userId, item.id])],
+  );
+  if (!worn) return { ok: false, message: "Get it first." };
   return { ok: true, shop: await shopState(sql, userId, admin) };
 }
 

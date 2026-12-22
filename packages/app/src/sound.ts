@@ -39,8 +39,8 @@ import { godKingSound } from "./characters/god-king-sounds.ts";
 import type { MadeSound } from "./characters/god-king-made.ts";
 import { captureWorkerError } from "./problems.ts";
 import { makeBossSound, type BossSound } from "./characters/boss-sounds.ts";
-import { championId, championVoice } from "./champion-on.ts";
-import { championSound, type ChampionCue } from "./characters/champion-voices.ts";
+import { championId } from "./champion-on.ts";
+import { CHAMPION_VOICES, championSound, type ChampionCue, type ChampionId } from "./characters/champion-voices.ts";
 import { soundCache } from "./characters/synth.ts";
 import { CASTLE_SOUND, MOVE_SOUNDS, CAPTURE_SOUNDS, defaultPieceSound, onPieceSoundChange, pieceSound, pieceSoundOption, type PieceSoundKind } from "./piece-sounds.ts";
 
@@ -2535,13 +2535,15 @@ const KING_CUES: Partial<Record<SoundName, ChampionCue>> = {
  * Plays a sound of the God King's own moments: the champion's in its place if he has his own, else (or if it fails) the God King's.
  * (His moments only: the Stranger's shout and the vote's slash are the same files, played with `play`.)
  */
-export function playKing(name: SoundName) {
+export const playKing = (name: SoundName) => playChampion(championId(), name);
+/** The same for any champion, on or not: the shop's preview of him (champion-tab/). */
+export function playChampion(id: ChampionId, name: SoundName) {
   const cue = KING_CUES[name];
-  if (!cue || !championVoice().sounds?.[cue]) return play(name);
+  if (!cue || !CHAMPION_VOICES[id].sounds?.[cue]) return play(name);
   play(name, undefined, (t) => {
     let data: Float32Array;
     try {
-      data = championSound(`${championId()}:${cue}`, ctx!.sampleRate);
+      data = championSound(`${id}:${cue}`, ctx!.sampleRate);
     } catch {
       return SOUNDS[name](t);
     }
@@ -2549,9 +2551,9 @@ export function playKing(name: SoundName) {
   });
 }
 /** A champion's own sounds made ahead, as the God King's are (warmSounds); nothing to do for one with the God King's. */
-export function warmChampion() {
-  const { sounds } = championVoice();
-  if (sounds) warmMade(Object.values(KING_CUES).filter((cue) => sounds[cue]).map((cue): BossSound => ["champion", `${championId()}:${cue}`]));
+export function warmChampion(id: ChampionId = championId()) {
+  const { sounds } = CHAMPION_VOICES[id];
+  if (sounds) warmMade(Object.values(KING_CUES).filter((cue) => sounds[cue]).map((cue): BossSound => ["champion", `${id}:${cue}`]));
 }
 
 // ---- The sound report (Eric, Nov 3: on his computer the sound died after fast clicks on the bosses, and a test browser can't make
