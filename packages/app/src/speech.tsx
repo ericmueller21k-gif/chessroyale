@@ -361,6 +361,12 @@ interface Placing {
   bw: number;
   bh: number;
   /**
+   * Where it stands from its positioned parent, once drawn: what the next screen's box for this line takes. Never worked out again there:
+   * the dock lines itself up with the board after the box is placed, so for the first tenth of a second the box stood off to the left (Dec 22).
+   */
+  x?: number;
+  y?: number;
+  /**
    * Placed while his entrance drew him (his figure's `data-anim`): placed again once he stands, never kept. His entrance's frames are no
    * pose he keeps (Smudgy's drops him in from 35 px over where he rests), and a place taken at one stayed floating over his head at rest,
    * as far off as a crouch is allowed to leave it (stillFits). docs/decisions/2026-12-08-entrance-placed-again.md.
@@ -405,7 +411,9 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
       if (!p.place) return setPlaced(null);
       const parent = e.offsetParent as HTMLElement | null;
       const pr = parent?.getBoundingClientRect();
-      const next = { ...p.place, x: p.place.left - (pr ? pr.left + parent!.clientLeft : 0), y: p.place.top - (pr ? pr.top + parent!.clientTop : 0) };
+      p.x ??= p.place.left - (pr ? pr.left + parent!.clientLeft : 0);
+      p.y ??= p.place.top - (pr ? pr.top + parent!.clientTop : 0);
+      const next = { ...p.place, x: p.x, y: p.y };
       // (On the element at once as well, so a new screen's first frame already has it: the state's drawing comes after that paint.)
       for (const [k, v] of Object.entries(placedStyle(next))) e.style.setProperty(k.startsWith("--") ? k : k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), v);
       e.dataset.tail = next.tail;
@@ -464,9 +472,17 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
       apply({ place: res.place, w: res.w, h: res.h, bw, bh, entering }, e);
     };
     run();
+    // (Once more before the first paint: the dock round him lines itself up with the board after this, and his words' room with it, so a
+    // line carried from the last screen stood at its default place for a tenth of a second, Dec 22. Stopped before the box can change size.)
+    const lined = new ResizeObserver(() => {
+      lined.disconnect();
+      run();
+    });
+    if (el.current) lined.observe(el.current);
     const t = setInterval(run, 100);
     addEventListener("resize", run);
     return () => {
+      lined.disconnect();
       clearInterval(t);
       removeEventListener("resize", run);
     };
