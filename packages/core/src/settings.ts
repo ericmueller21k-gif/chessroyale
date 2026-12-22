@@ -8304,6 +8304,12 @@ export const BOARD: { readonly checkHighlight: boolean } = { checkHighlight: fal
 export const CRATES_TAB: { readonly background: "purple" | "blue" } = { background: "purple" };
 
 /**
+ * The color fades behind the Shop, Crates, Champions and Locker tabs. Off since Dec 22 (Eric: "I may reenable them later"): the four sit on
+ * the page's own color. `true` brings all four back. A crate's own page and the trade page keep theirs.
+ */
+export const SHOP_TAB_COLORS: boolean = false;
+
+/**
  * Boss battle music (Eric, Nov 11: "Wire boss battle music into the game"; docs/decisions/2026-11-11-boss-music.md;
  * `packages/app/src/music.ts`). Each boss's theme (`packages/app/public/music/themes.json`) plays from the moment the
  * battle starts (the intro's end) until its result, on its own gain into the game's sound, under its effects.
