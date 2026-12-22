@@ -1814,3 +1814,11 @@ began: each boss was expected to stop himself, and he didn't, so he cast six in 
 Scramble, but his meter filled again and stayed full with nothing coming. The Snowman's test only checked that the number was there. A
 layout helper saw it while checking the rage bars. Now `prepareTurn` keeps every boss's meter spent after his last ultimate, and a test
 plays 150 turns for every boss with such a limit.
+
+## A layer that woke by a clock that had stopped (Dec 22, 2026)
+
+`e2e/tiger.spec.ts:228` missed Babur's balloon flight once on a phone. `TigerLayer` set a timer for the flight's start and drew itself again
+then, but by the `now` its parent had given it, which was from before the start, so it drew nothing. The flight showed only when the
+your-turn screen drew next (every 200 ms). On a healthy page it came about 180 ms late, the board empty after the pump let go. With the
+screen's own timer held back and frames still drawn, it never came. The test had passed because it counted looks and not when they began.
+The layer now reads its own clock, and a unit test draws it once and lets only its own timers run.
