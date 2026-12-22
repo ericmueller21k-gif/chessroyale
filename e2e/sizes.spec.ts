@@ -131,3 +131,67 @@ test("the pages a match ends on: the side menu at the window's edge and the page
   expect(end.below, "Play again and Home right under the rewards").toBeGreaterThanOrEqual(0);
   expect(end.below, "Play again and Home right under the rewards").toBeLessThanOrEqual(24);
 });
+
+/**
+ * The layout watch's findings 51 to 54 (docs/decisions/2026-12-22-layout-ends.md), each at the size it failed: the 50 v 50 podium's names
+ * whole at 11 px or more (its longest bot names, and sixteen W's, the widest name a player can have, on two rows); the Last Stand card's
+ * line broken between its two parts; the tower's longest line clear of the gear; and, on a tablet across, the ended trial in the frame's
+ * middle and the ladder no taller than the frame.
+ */
+test("the end pages' words whole and clear on a phone, the ended trial and the ladder inside a sideways tablet's frame (Dec 22)", async ({ browser }) => {
+  test.skip(test.info().project.name === "phone", "it opens its own windows");
+  const open = async (w: number, h: number) => (await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage();
+  const phone = await open(360, 640);
+  const sizes = [[360, 640], [390, 844]] as const;
+
+  for (const name of ["King's Indian Kip", "Pawn Storm Pete", "W".repeat(16)]) {
+    await phone.goto(`/?scene=crowd-ranked&third=${encodeURIComponent(name)}`);
+    const third = phone.locator(".pod-3 .pod-name");
+    await expect(third).toHaveText(name, { timeout: 20_000 });
+    for (const [width, height] of sizes) {
+      await phone.setViewportSize({ width, height });
+      // (Fitted again once the resize settles.)
+      await phone.waitForTimeout(400);
+      const n = await third.evaluate((el) => {
+        const words = document.createRange();
+        words.selectNodeContents(el.querySelector("button")!);
+        const rows = [...words.getClientRects()];
+        const step = el.parentElement!.getBoundingClientRect();
+        return { px: parseFloat(getComputedStyle(el).fontSize), rows: new Set(rows.map((r) => Math.round(r.top))).size, out: Math.max(step.left - Math.min(...rows.map((r) => r.left)), Math.max(...rows.map((r) => r.right)) - step.right), high: el.getBoundingClientRect().height };
+      });
+      const at = `${name} at ${width} px: ${JSON.stringify(n)}`;
+      expect(n.px, at).toBeGreaterThanOrEqual(11);
+      expect(n.rows, at).toBe(name.startsWith("WW") ? 2 : 1);
+      expect(n.out, at).toBeLessThanOrEqual(0.1);
+      expect(n.high, `${at}, inside the name's 22 px`).toBeLessThanOrEqual(22.5);
+    }
+  }
+
+  await phone.goto("/?scene=boss-win-stand");
+  await expect(phone.locator(".ls-card-cost")).toHaveText("your chances 62% → 20%", { timeout: 20_000 });
+  expect(await phone.locator(".ls-card-cost").evaluate((el) => el.getClientRects().length), "the chances on one row").toBe(1);
+
+  await phone.goto("/?scene=tower-climb-over");
+  await expect(phone.getByTestId("es-line")).toHaveText("Floor 22 lost · no lives left", { timeout: 20_000 });
+  for (const [width, height] of sizes) {
+    await phone.setViewportSize({ width, height });
+    const gap = await phone.evaluate(() => {
+      const words = document.createRange();
+      words.selectNodeContents(document.querySelector('[data-testid="es-line"]')!);
+      return words.getBoundingClientRect().top - document.querySelector(".mm-more")!.getBoundingClientRect().bottom;
+    });
+    expect(gap, `${width} px: the line under the gear's foot`).toBeGreaterThanOrEqual(5);
+  }
+
+  const across = await open(1024, 768);
+  await across.goto("/?scene=trial-ended");
+  await expect(across.locator(".trial-card")).toBeVisible({ timeout: 20_000 });
+  const off = await across.evaluate(() => {
+    const [card, frame] = [document.querySelector(".trial-card")!, document.documentElement].map((e) => e.getBoundingClientRect());
+    return (card!.top + card!.bottom - frame!.top - frame!.bottom) / 2;
+  });
+  expect(Math.abs(off), "the ended trial in the frame's middle").toBeLessThanOrEqual(1);
+  await across.goto("/ladder");
+  await expect(across.locator(".fd-page.ld")).toBeVisible({ timeout: 20_000 });
+  expect(await across.evaluate(() => document.querySelector(".fd-page.ld")!.getBoundingClientRect().bottom - document.documentElement.getBoundingClientRect().bottom), "the ladder inside the frame").toBeLessThanOrEqual(0.5);
+});

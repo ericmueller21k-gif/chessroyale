@@ -306,7 +306,8 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
           <Glyph id="crown" /> {`${TheChampion()}'s Last Stand`}
         </span>
         <span class="ls-card-line">
-          <span class="ls-card-move">{blunderLabel(fen, stand.move)}</span> · {blunderWords(fen, stand)}
+          {/* (Too long for one row, it breaks between its two parts, never inside "62% → 20%": Dec 22.) */}
+          <span class="ls-card-move">{blunderLabel(fen, stand.move)}</span> · <span class="ls-card-cost">{blunderWords(fen, stand)}</span>
         </span>
         <span class="ls-card-chev" aria-hidden="true" />
       </button>
