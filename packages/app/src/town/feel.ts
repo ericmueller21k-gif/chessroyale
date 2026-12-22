@@ -664,6 +664,8 @@ export const TOWN_FEEL = {
   sidekickShadow: 0.9,
   /** Your pawn. */
   youSquares: 1.45,
+  /** The most pixels a pawn's box your own pictures are made at (you-figure.ts `yourPx`): a rider's 61 frames are about 48 MB at 640. */
+  youPxMost: 640,
   /**
    * Rides (Oct 31): a pawn on its ride is the size it is on foot (its ride drawn at the pawn's scale: the art's 100 units are
    * the pawn's box). Each ride's `foot` is the line on its drawing (in those units) that stands on the square's middle, where

@@ -160,6 +160,8 @@ test("two admin friends trade through the screens: Trade on the profile (its bad
   // She puts her hat in (from her locker, under the sides) and presses Ready.
   await lockerCell(ann.page, "Santa Hat, Sage").click();
   await expect(annTrade.locator(".trade-side").first().locator(".locker-item")).toHaveCount(1);
+  // (Its name whole, the tail of a y too, never squeezed by a full card: Dec 22.)
+  expect(await annTrade.locator(".trade-side .locker-item strong").first().evaluate((e) => e.clientHeight / parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(1.1);
   // (Only her side has something: a gift so far, its own title and button.)
   await expect(annTrade.getByRole("heading", { name: "Gift to Bo Screens" })).toBeVisible();
   await expect(annTrade.getByText("Bo Screens gets your items as a gift.")).toBeVisible();

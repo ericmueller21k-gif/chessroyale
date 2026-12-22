@@ -738,6 +738,15 @@ test("the dungeon keeps the game's frame on a computer: the side menu and right 
   await expect(ask).toBeVisible();
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(ask).toHaveCount(0);
+  // Escape closes the question and the big map too.
+  await over.click();
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  await page.getByRole("button", { name: "Open the map" }).click();
+  await expect(page.getByRole("dialog", { name: "Map of the maze" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Map of the maze" })).toHaveCount(0);
   expect((await state(page)).you).toEqual({ c: 10, r: 4 });
 
   if (!computer) {
@@ -755,9 +764,13 @@ test("the dungeon keeps the game's frame on a computer: the side menu and right 
   const menu = page.locator(".fd-side");
   await menu.getByRole("button", { name: "Shop & crates", exact: true }).click();
   await expect(page.locator(".page-layer")).toBeVisible({ timeout: 15_000 });
+  // (The map would open behind the page: its button is greyed meanwhile.)
+  const mapTool = page.locator(".fd-right").getByRole("button", { name: "Map of the dungeon" });
+  await expect(mapTool).toBeDisabled();
   expect(await columns(page)).toEqual(inMaze);
   await menu.getByRole("button", { name: "Chess Town", exact: true }).click();
   await expect(page.locator(".page-layer")).toHaveCount(0);
+  await expect(mapTool).toBeEnabled();
   await expect(maze).toBeVisible();
 
   // A way out of the maze asks first, and Stay keeps you in.
@@ -778,6 +791,7 @@ test("the dungeon keeps the game's frame on a computer: the side menu and right 
     requestAnimationFrame(look);
   });
   await menu.getByRole("button", { name: "Chess Town", exact: true }).click();
+  await leave.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(maze).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).__moved), "the columns moved or were drawn again").toEqual([]);

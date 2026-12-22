@@ -1,4 +1,5 @@
-import type { ExitKind, GameView } from "./game.ts";
+import { bossInText } from "@chessroyale/core";
+import { oneSeat, type ExitKind, type GameView } from "./game.ts";
 import type { MatchExit } from "./components/MatchMenu.tsx";
 import { livesLeftWords } from "./tower.ts";
 import { yourModeLeaveCost } from "./ranked.ts";
@@ -32,7 +33,7 @@ export function exitFor(m: GameView): MatchExit | null {
 }
 
 /** The confirm's line: what happens if you go now. */
-export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" | "totalPlayers" | "standings" | "simul" | "tower" | "towerParty" | "modeRanked">, kind: ExitKind): string {
+export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" | "totalPlayers" | "standings" | "simul" | "tower" | "towerParty" | "modeRanked" | "settings" | "fromMaze">, kind: ExitKind): string {
   const online = !!m.serverPaced;
   // (A Battle Tower floor: free before your 2nd move, core's leaveFloor; a loss after: a life spent and the climb on, or with none left the
   // run's end (Nov 20).)
@@ -50,11 +51,15 @@ export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" 
   if (kind === "leave") {
     if (out) return online ? "You're already out, so your result stands. You'll go home." : "You're already out, so your result stands. You'll see it now.";
     if (!online) return exitTo === "town" ? "You'll go back to the town square. Nothing goes on your record." : "You'll go home. Nothing goes on your record.";
+    // (A dungeon boss's refereed match, nobody else in it: left before your first move it's a loss in the maze. After a reload it goes home and
+    // the server records nothing.)
+    if (oneSeat(m)) return m.fromMaze && m.boss ? `You'll go back to the maze, and ${bossInText(m.boss.name)} wins this fight. It counts as a loss.` : "You'll go home. Nothing goes on your record.";
     // (A party's tower floor goes back to the Battle Tower's floor room, never home: Eric, Nov 22.)
     const to = m.towerParty ? "go back to the Battle Tower" : "go home";
     return m.seatToBot ? `You'll ${to}, and a bot takes your seat.` : `You'll ${to}, and your seat is freed.`;
   }
   if (!online) return m.boss && m.totalPlayers === 1 ? "The game ends here and counts as a loss." : "The match ends here for you and counts as a loss.";
+  if (oneSeat(m)) return "You'll leave this match and it counts as a loss.";
   const note = m.seatToBot ? "You'll leave this match and it counts as a loss. A bot takes your seat." : "You'll leave this match and it counts as a loss. It goes on without you.";
   // (A 50 v 50 that counts for the rank (the server says so: someone to compare with, outside your party; never bots, guests or your
   // own party alone): what leaving costs it, in 1 v 1's form, when your leaves count (Dec 5; #1263's review, B1).)

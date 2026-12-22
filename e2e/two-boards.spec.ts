@@ -409,6 +409,13 @@ const standLinesCut = async () => {
   await refit();
   return bad;
 };
+/** On the page: what the first board's status box says now, and whether any of it is cut. */
+const saysWhole = () => {
+  const t = document.querySelector<HTMLElement>(".tb-one .boss-dock-status .dk-text")!;
+  const words = (n: Node): string => (n instanceof HTMLElement ? (getComputedStyle(n).display === "none" ? "" : (n.dataset.s ?? [...n.childNodes].map(words).join(""))) : (n.textContent ?? ""));
+  const cut = t.scrollWidth > t.clientWidth || t.offsetHeight > t.parentElement!.clientHeight || ([...t.children] as HTMLElement[]).some((e) => e.scrollWidth > e.clientWidth);
+  return `${words(t).trim().replace(/\s+/g, " ")}${cut ? ` (cut in ${t.clientWidth} px)` : ""}`;
+};
 /** The page hidden, or shown again (its visibility as a tab's switch tells it). */
 const setHidden = (page: Page, hidden: boolean) =>
   page.evaluate((v) => {
@@ -576,6 +583,18 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
           // (As drawn on the glass: a tablet across is laid out as a laptop and shown smaller.)
           out[s.name] = await page.evaluate(() => [".gk-canvas", ".you-pawn-bob", ".fd-side"].map((q) => (document.querySelector(q)?.getBoundingClientRect().width ?? 0) * (visualViewport?.scale ?? 1)));
           out[s.name]!.push(menuWidth);
+        }
+        // (A strike's own line and the one after it, whole: Dec 22, "She strikes! Clock st…". It's held on while the window changes.)
+        if (minion === "cocoa") {
+          await page.evaluate(() => (window as any).twoBoards.boards[0].view.callStrike());
+          for (const [line, ms] of [[/^(He|She) strikes( the boss)?!( Clock stopped\.)?$/, 600_000], [/^Your move\. (Boss s|S)taggered\.$/, 0]] as const) {
+            await page.evaluate((left) => ((v) => v.set({ ...v.phase, strike: { ...v.phase.strike, until: Date.now() + left } }))((window as any).twoBoards.boards[0].view), ms);
+            for (const s of of) {
+              await page.setViewportSize({ width: s.width, height: s.height });
+              await page.waitForTimeout(400);
+              expect(await page.evaluate(saysWhole), `${s.name}: the strike's lines`).toMatch(line);
+            }
+          }
         }
         await ctx.close();
         return out;
