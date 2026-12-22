@@ -234,8 +234,8 @@ export class SoloKeep {
 
 // ---------------- The card's answers (components/GameInProgress.tsx; App.tsx registers Resume) ----------------
 
-/** The app's answers (App.tsx registers them): back into a kept game, and a line on home (a Resume or Forfeit refused). */
-type KeptAnswers = { resume: (k: KeptSolo) => void; note: (line: string) => void };
+/** The app's answers (App.tsx registers them): back into a kept game, a line on home (a Resume or Forfeit refused), and a minion's fight lost. */
+type KeptAnswers = { resume: (k: KeptSolo) => void; note: (line: string) => void; lost: (minion: string) => void };
 let answers: KeptAnswers | null = null;
 export function onKeptAnswers(a: KeptAnswers): () => void {
   answers = a;
@@ -247,6 +247,8 @@ export function onKeptAnswers(a: KeptAnswers): () => void {
 export const resumeKeptSolo = (k: KeptSolo): void => answers?.resume(k);
 /** Why a Resume or Forfeit was refused ("That game has already ended.", "Played in another tab."), on home's error line. */
 export const keptNote = (line: string): void => answers?.note(line);
+/** A minion's kept fight forfeited as a loss: a maze on screen takes it as the fight's result (App.tsx). */
+export const keptFightLost = (minion: string): void => answers?.lost(minion);
 
 /** Another solo game about to start with one kept: the question on screen and its answer (true: forfeit it and go on). */
 let asked: { kept: KeptSolo; answer: (go: boolean) => void } | null = null;

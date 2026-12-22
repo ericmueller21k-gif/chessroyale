@@ -1,6 +1,6 @@
 import { SOLO_ABANDON, bossDef } from "@chessroyale/core";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { forfeitKeptSolo } from "../account.ts";
+import { KEPT_NOT_LOADED, forfeitKeptSolo } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { forfeitAsk, keptMoves, keptNote, keptReal, onForfeitAsk, resumeKeptSolo, type KeptSolo } from "../solo-kept.ts";
 import { BossPortrait } from "./BossPortrait.tsx";
@@ -34,7 +34,12 @@ export function GameInProgress() {
           go="Forfeit"
           onCancel={() => ask.answer(false)}
           // (Ended meanwhile (its result sent): the start goes on too. A tab still playing it stops at its next keep.)
-          onGo={() => void forfeitKeptSolo(k).then(() => ask.answer(true))}
+          onGo={() =>
+            void forfeitKeptSolo(k).then((why) => {
+              if (why === KEPT_NOT_LOADED) keptNote(why);
+              ask.answer(why !== KEPT_NOT_LOADED);
+            })
+          }
         />
       </div>
     );

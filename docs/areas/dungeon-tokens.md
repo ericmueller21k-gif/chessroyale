@@ -46,6 +46,10 @@ town where you stood, and by the address it goes home as before. Leaving drops t
 it wasn't for. The host keeps a result for the tab (`kept-result.ts`, sessionStorage) until the maze settles it, so a page loaded again
 under the cover still settles it, once; a fight starting drops it too. A minion's fight resumed from home's card (`solo-kept.ts`)
 hands its result back the same way: the kept game names who it's against (`KeptSolo.dungeon`, Dec 22; `e2e/dungeon-save.spec.ts`).
+**Forfeited** past 10 moves, from home's card or as another start asks, it costs a life as a loss does (`forfeit.ts`, loaded only for
+that): settled on this device's run in the same step as the kept game is dropped, then sent to the account's. A maze on screen gets it as a
+result (App.tsx `keptLost`). A game kept as a fight is about to start is answered first, over the maze and before the wipe
+(`beforeFight`): this very fight by home's card (it waits, `hold`), another game by the question, whose Cancel gives your move back. Under 10 moves the fight waits and starts again. A pair's kept match has no card on home, so no Forfeit.
 
 A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `little-snowman`, `little-reindeer`,
 `abominable-snowman`; `docs/areas/dungeon-minions.md`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800).
