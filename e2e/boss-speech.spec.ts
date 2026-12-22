@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { SPEECH } from "@chessroyale/core";
-import { test, bossAloneFromHome } from "./helpers.ts";
+import { test, bossAloneFromHome, named, openSoloBoss } from "./helpers.ts";
 import { phase, playBest } from "./boss-battle.ts";
 
 /**
@@ -150,3 +150,31 @@ for (const boss of BOSSES) {
     expect(kingHeld.ms, `"${first!.text}" was up whole and in view for ${kingHeld.ms} ms of ${minOnScreen(first!.text)}, ${kingHeld.next} (unpainted: ${gapsIn(now, kingHeld.from, kingHeld.from + kingHeld.ms + 500)})`).toBeGreaterThanOrEqual(minOnScreen(first!.text) - 120);
   });
 }
+
+test("a champion's longest word stays off his bubble's frame in a 900 px window: that line in the smaller size, the others in theirs", async ({ browser }, info) => {
+  test.skip(info.project.name !== "desktop", "a computer's window");
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 700 } });
+  const page = await ctx.newPage();
+  await named(page, "Player");
+  await page.goto("/?debug&boss=clown&clock=1500&laststand=0");
+  await openSoloBoss(page);
+  await page.getByRole("main").getByRole("button", { name: "START" }).click();
+  await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
+  for (const [line, size] of [["Ice everywhere, yet the queen still stands!", "8px"], ["Well remembered!", "8px"], ["Guard the queen!", "9px"]] as const) {
+    const said = async () =>
+      page.evaluate(async (line) => {
+        (window as any).sayKing("");
+        (window as any).sayKing(line);
+        await document.fonts.ready;
+        await new Promise((r) => setTimeout(r, 300));
+        const b = [...document.querySelectorAll<HTMLElement>(".gk-unit .gk-bubble")].find((e) => e.offsetWidth > 0 && e.textContent === line);
+        if (!b) return null;
+        const words = document.createRange();
+        words.selectNodeContents(b);
+        const frame = b.getBoundingClientRect().right - b.clientLeft;
+        return { size: getComputedStyle(b).fontSize, inside: [...words.getClientRects()].every((r) => r.right <= frame) };
+      }, line);
+    await expect.poll(said, { message: line }).toEqual({ size, inside: true });
+  }
+  await ctx.close();
+});
