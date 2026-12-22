@@ -1902,6 +1902,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Bunny** 2f850f985bff8547ad58f8f4590c71c3a8ffca1c, stills 9ff9c4ea, sheets and lines looked at: good. No PR yet: opens together with the
   Baboon's (one full run, on his), who has the sha. Color sheets' printed odds are old (Inferno 1%, Stained Glass 0.5% in the code).
 - **#1618 (boss banter) MERGED** as f3673ee69b32948da8964476bb218a6806f829fc (599 passed, 0 flaky); its helper archived. Main's run on it covers 0452a8db and 11d7faba too.
+- **Hunt done**: notes/hunt/RESULT.md, 19 fixes. Its six chats archived. Plan: items 2+7 = boss-sprite-sleep (working); 4+5 = claude/covered-rooms
+  (started, briefs/covered-rooms.md); 1 = crowd-one-copy (its Squads half, `socketsOf`, still to do); 3 = #1629. After #1629 and #1632: one PR
+  for 9, 10, 11 (12 only if the fair-play owner agrees) + #1632's two small points. After #1620 and #1630: 6 + 17 (names: smaller text, not
+  a broken word); 8 with Squads' `socketsOf`. After the open styles.css PRs: 13 + 14. 15, 16, 18, 19: not now.
+  The three votes before a 50 v 50 closing once everyone has voted: my call, yes; it's in crowd-one-copy. Squads final's pace: Eric's, later list.
 - **#1624 (session read once) MERGED** as 5eab940ef68b573713890225856dd1d95c343ad9 (1,595 passed, 0 flaky); its helper archived.
 - **#1627 (silly tips)**: conflicts with the banter in speech-place.ts and speech.tsx; its run is canceled, its helper merges main and sends a new sha.
 - **crowd-one-copy** reviewed at a742be3b: MERGE (reviewer archived); two small points go in its one push after #1630's final sha; I read that diff.
