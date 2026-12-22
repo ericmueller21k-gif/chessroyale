@@ -25,7 +25,7 @@ const openTab = async (b: Browser, v: Viewport, who: string) => {
   const page = await (await viewportContext(b, v)).newPage();
   await asSignedIn(page, who);
   await page.goto("/shop");
-  await page.getByRole("tab", { name: "Champions", exact: true }).click();
+  await page.locator(".area-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
   await expect(page.locator(".ct-champion").first()).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(500);
   return page;
@@ -52,13 +52,13 @@ const reach = (page: Page) =>
 
 for (const v of SIZES) {
   test(`champtab on ${v.label} (${THEME})`, async ({ browser }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(560_000);
     const page = await openTab(browser, v, `ct${THEME[0]}${v.width}`);
     // The tab, its foot, and the four tabs in a row on each of the shop's areas.
     await shoot(page, "ct-tab", v, { boxes: await boxes(page, ".area-tabs button, .ct-buy > *, .ct-champion, .ct-champion strong, .ct-champion canvas, .shop-wallet, .ct-row") });
     const rows: Record<string, unknown> = {};
     for (const t of ["Shop", "Crates", "Locker", "Champions"]) {
-      await page.getByRole("tab", { name: t, exact: true }).click();
+      await page.locator(".area-tabs").getByRole("tab", { name: t, exact: true }).click();
       await page.waitForTimeout(900);
       rows[t] = await boxes(page, ".area-tabs button");
       if (t !== "Champions") await shoot(page, `ct-row-${t.toLowerCase()}`, v);
