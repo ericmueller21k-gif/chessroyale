@@ -436,6 +436,18 @@ async function expectSharp(page: Page, where: string) {
   expect(s!.drawn, `${where}: the grey between your pawn's outline and its fill, at ${s!.scale.toFixed(2)} screen pixels a pixel, is its own (${s!.own.toFixed(2)}) times that, never smoothed wider`).toBeLessThanOrEqual(s!.own * s!.scale * 1.1);
 }
 
+test("a small computer window (900 × 700, Dec 22): the town's chat box ends above the clerk, his name and his speech bubble, and a click on him opens his card", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's small window");
+  await page.setViewportSize({ width: 900, height: 700 });
+  await intoTower(page);
+  // (`__shopAt` gives a point of him nothing lies over, or none: until Dec 22 the box, 340 px tall, covered him whole.)
+  await expect.poll(() => page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null), { timeout: 10_000, message: "a point of the clerk with nothing over him" }).not.toBeNull();
+  const chat = (await page.locator(".town-chat").boundingBox())!;
+  // (His bubble's top is at 253 px here.)
+  expect(chat.y + chat.height, "the chat box ends over his bubble").toBeLessThanOrEqual(250);
+  await tapRoom(page, "keeper", "Clerk");
+});
+
 test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn should always be sharp\"), at the screen's own pixels, never smoothed up: in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window); opened straight in, nobody's ride frames made behind the room", async ({ page }, info) => {
   test.setTimeout(6 * 60_000);
   // (Eric's PC, Dec 8: a window about 2000 px wide at a pixel ratio of 1, where your figure was drawn 1.0 to 1.5 times its pixels.)

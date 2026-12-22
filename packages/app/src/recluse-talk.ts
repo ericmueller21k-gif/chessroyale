@@ -1,5 +1,6 @@
 import { useEffect } from "preact/hooks";
 import { RECLUSE_TALK } from "@chessroyale/core";
+import { championText } from "./champion-on.ts";
 import { RECLUSE_LINES } from "./characters/recluse-lines.ts";
 import type { GameView } from "./game.ts";
 import { CHATTER, bossVoice } from "./speech.tsx";
@@ -58,7 +59,7 @@ export class Chatter {
       return null;
     }
     this.nextAt = now + this.gap();
-    if (this.phase === 2 && this.lines++ % 3 === 0) return RECLUSE_LINES.engine[this.engine++ % RECLUSE_LINES.engine.length]!;
+    if (this.phase === 2 && this.lines++ % 3 === 0) return championText(RECLUSE_LINES.engine[this.engine++ % RECLUSE_LINES.engine.length]!);
     const stage = talkStage(this.phase, now - this.startAt);
     if (stage !== this.stage || !this.order.length) {
       this.stage = stage;
