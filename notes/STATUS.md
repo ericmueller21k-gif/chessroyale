@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:45Z Dec 22 (real clock: 00:15Z)
+- **#1608 (restore steps, honest site checks, link preview) MERGED** (1,577 passed, 0 flaky) → **main 2feb16f72**, watched. Its helper archived. For Eric: the staging restore drill, UptimeRobot.
+- **The champions' base is now 053a50417:** `FxAt.board` (Reina's), and every battle text takes the champion's pronoun and name (`TheChampion()`, `championWords()`, `championText()`, `proper` for
+  a name without "the"; `test/champion-words.test.ts`). 4,325 app unit tests pass. Reina and God Queen told; tell the others with the sha that follows #1606.
+
 ## 02:32Z Dec 22 (real clock: 00:05Z)
 - **#1605 (champion-shop):** all of the review's fixes and mine are done at 977512d14, pushed once c41a843d's run ends; then the reviewer's second pass (send it the sha). Preview + buy
   button are a second push after #1606 and #1615.
