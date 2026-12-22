@@ -133,8 +133,8 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   thaw: ["The ice is cracking! More of ours can move.", "A thaw! Our pieces stir again.", "Some of ours are free. The rest soon.", "The ice breaks! Back into the fight.", "A thaw! Our ranks return."],
   thawed: ["The ice is gone. To arms, all of you!", "Thawed out! Every piece is ours again.", "The storm has passed. Full strength!"],
   funhouse: ["Upside down? Shake it off!", "That clown played our move! We'll fix it.", "He moved for us? Fine. We'll take it from here.", "Lights and tricks! Hold your ground."],
-  // Wrangler's showdown, at its "DRAW!": the crowd must take one of his three, and one is a trap.
-  showdown: ["A duel we must take. Choose the right one!", "Three duels, and one's a trap. Choose well!", "We must draw. Pick the duel that wins!"],
+  // Wrangler's showdown, at its "DRAW!": the crowd must take one of his two or three, and at least one is a trap (the best one only keeps the game about level).
+  showdown: ["A duel we must take. Choose the right one!", "At least one duel's a trap. Choose well!", "Our next move is a duel. Pick well!"],
   // Moo & Moon's Full Moon, as its cinematic ends (Eric, Nov 20: "his strength just ... has a massive strength increase ... I can sense
   // like his strength is nearly matching mine ... indicating that it's like clearly so players can know"): he plays his very best now.
   fullMoon: ["His strength surges with the moon! Every move counts now.", "I sense his power nearly matching mine. Be on your guard!", "The moon made him mighty. He plays his very best now!", "Moonlight, hold steady. We'll see it through."],

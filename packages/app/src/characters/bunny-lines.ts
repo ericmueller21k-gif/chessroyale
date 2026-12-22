@@ -62,7 +62,7 @@ export const BUNNY_LINES: ChampionLines = {
   thaw: ["The ice is cracking! More of us can move.", "It's melting! Our pieces can hop.", "Some of us are free. The rest soon.", "The ice is breaking! Let's hop back in.", "Melting! More of us can hop."],
   thawed: ["The ice is gone. Come on, everyone!", "All warm again! Every piece is ours.", "The storm is over. We can all move!"],
   funhouse: ["Upside down? My poor eggs!", "That clown moved our piece! We'll fix it.", "He moved for us? That's fine. We'll go on from there.", "I don't like clowns. Stay near me."],
-  showdown: ["We have to take a duel. Choose the right one!", "Three duels, and one is a trap. Look closely!", "Our next move is a duel. Find the best one!"],
+  showdown: ["We have to take a duel. Choose the right one!", "At least one duel is a trap. Look closely!", "Our next move is a duel. Find the best one!"],
   fullMoon: ["The moon made him stronger! Every move matters now.", "Oh my, he's nearly as strong as me now. Please be careful!", "The moon woke him up. He plays his very best now!", "What a pretty moon. He's much stronger under it."],
   mateThreat: ["Mate is close! Cover the king.", "It threatens mate. Look again!", "It's at the door. Cover the king!"],
   queenLost: ["Our queen is gone. Keep going!", "Oh, the queen! I'll miss her.", "They took our queen. Stay close."],
