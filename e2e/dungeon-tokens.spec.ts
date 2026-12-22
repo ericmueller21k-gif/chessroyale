@@ -135,7 +135,7 @@ async function fillWithin(page: Page, view: string) {
   expect(f.tested, `${view}: of it alpha-tested (screens)`).toBeLessThan(1.25);
 }
 
-test("the token maze: the roll, a token's tiles glow, a tap walks you there, a piece picked up, the pawn's two-step and staying picked, the big map, Jingle stops the queen on the first tile of his line, a lost fight costs the extra life, and the minimap paints only after a move", async ({ page }) => {
+test("the token maze: the roll, a token's tiles glow, a tap walks you there, a piece picked up, the pawn's two-step and staying picked, the big map, Jingle stops the queen on the first tile of his line, a lost fight costs an extra life, and the minimap paints only after a move", async ({ page }) => {
   // (It takes about 1.5 minutes on a quiet runner since #1550 added the roll, the pickups and the big map; on main's full run it ran past 2
   // minutes on a busy one (Dec 19), so it gets twice what it needs.)
   test.setTimeout(240_000);
@@ -170,7 +170,10 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.getByTestId("dt-line")).toHaveText("Tap a token to see where that piece can go.");
-  await expect(page.getByRole("img", { name: "Extra life left" })).toBeVisible();
+  // Two extra lives (Eric, Dec 21): a heart each, both whole inside the tray.
+  await expect(page.getByRole("img", { name: "Two extra lives left" })).toBeVisible();
+  await expect(page.locator(".dt-life svg")).toHaveCount(2);
+  await expect(page.locator(".dt-life .dt-used")).toHaveCount(0);
   // Every token is a thumb's size, 44 px or more, and the tray fits the screen.
   const vw = page.viewportSize()!.width;
   for (const p of ["pawn", "knight", "bishop", "rook", "queen", "king"]) {
@@ -179,6 +182,10 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   }
   const tray = (await page.locator(".dt-tray").boundingBox())!;
   expect(tray.x + tray.width).toBeLessThanOrEqual(vw);
+  for (const h of await page.locator(".dt-life svg").all()) {
+    const b = (await h.boundingBox())!;
+    expect([b.x >= tray.x, b.x + b.width <= tray.x + tray.width, b.y >= tray.y, b.y + b.height <= tray.y + tray.height]).toEqual([true, true, true, true]);
+  }
   await fillWithin(page, "the start");
 
   // The rook from the start (10, 1): up the corridor to the room's far side; nothing through the woods.
@@ -321,10 +328,10 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   expect(s.stage).toBe("fight");
   expect(s.you).toEqual({ c: 17, r: 9 });
   expect(s.fight).toMatchObject({ minion: "jingle", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "queen" });
-  await expect(page.getByTestId("dt-line")).toHaveText("Jingle spotted you! If you lose, you use your extra life.");
+  await expect(page.getByTestId("dt-line")).toHaveText("Jingle spotted you! If you lose, you use one of your two extra lives.");
 
   // The fight: no card (Eric, Dec 19: "no popup with an ok, they spot you and run up then the match loads"). Jingle walks up, the bosses'
-  // default wipe covers the screen, and the match loads under it. Resigned, it's a loss: the extra life is spent, and you're back where
+  // default wipe covers the screen, and the match loads under it. Resigned, it's a loss: an extra life is spent, and you're back where
   // the move started, token back.
   await expect(page.locator('.boss-wipe[data-boss="dungeon-minion"]')).toBeAttached({ timeout: 10_000 });
   // (Jingle is a gingerbread man, so the match is against the Gingerbread Man himself, at Jingle's strength.)
@@ -349,10 +356,14 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   await page.waitForTimeout(500);
   expect(await music()).toHaveLength(4);
   const after2 = await state(page);
-  expect(after2).toMatchObject({ you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 0 });
+  expect(after2).toMatchObject({ you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 1 });
   expect(after2.tokens.queen).toBeNull();
-  await expect(page.getByTestId("dt-line")).toContainText("Jingle won this time");
-  await expect(page.getByRole("img", { name: "Extra life used" })).toBeVisible();
+  await expect(page.getByTestId("dt-line")).toHaveText("Jingle won this time, so you have one extra life left. You're back where your move started with your token.");
+  await expect(page.getByRole("img", { name: "One extra life left" })).toBeVisible();
+  await expect(page.locator(".dt-life .dt-used")).toHaveCount(1);
+  // (The tray keeps its size as a heart is used.)
+  const trayNow = (await page.locator(".dt-tray").boundingBox())!;
+  expect([trayNow.width, trayNow.height]).toEqual([tray.width, tray.height]);
   // The camera follows you after the fight: your pawn at its spot, here and after a step, and after Start over.
   const near = (p: { x: number; y: number }, what: string) => {
     expect(Math.abs(p.x - spot.x), `${what}: across (px)`).toBeLessThan(3);
@@ -401,9 +412,9 @@ test("the token maze: on your ride, its idle standing and its move cycling as yo
 
 test("the token maze: a present's words pop up in the middle of the screen, then go; the line under the title keeps its place and size", async ({ page }) => {
   // (Eric, Dec 20: "these kind of pop-ups ... needs to be just like in the center of the screen ... a bit boxier". A run standing just
-  // north of the start room's west present, at (5, 1).)
+  // south of the present at (8, 7), west of the start's corridor.)
   await page.goto("/dungeon-tokens?allpieces");
-  await keepMazeRun(page, { at: { c: 5, r: 2 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
+  await keepMazeRun(page, { at: { c: 8, r: 6 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
   await page.evaluate(() => localStorage.setItem("hunchess.tokenMaze.rollTold", "1"));
   await page.reload();
   await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
@@ -428,11 +439,11 @@ test("the token maze: a present's words pop up in the middle of the screen, then
     requestAnimationFrame(look);
   });
   // (The rook, so the token goes back after its move and the line shows the same words before and after.)
-  await move(page, "rook", 5, 1);
+  await move(page, "rook", 8, 7);
   await expect.poll(() => page.evaluate(() => (window as any).__pop !== null), { timeout: 10_000 }).toBe(true);
   const seen = (await page.evaluate(() => (window as any).__pop)) as { text: string; x: number; y: number; pe: string; line: { x: number; y: number; width: number; height: number }; lineText: string };
   expect(seen.text).toMatch(/^(The present held .+ tokens?\.|The present held a lump of coal\.|The present was a trick, .+\.|A candy-cane trap! You slid back two tiles\.)$/);
-  expect((await state(page)).opened).toEqual(["5,1"]);
+  expect((await state(page)).opened).toEqual(["8,7"]);
   // In the middle of the screen, never taking a tap.
   const vw = page.viewportSize()!;
   expect(Math.abs(seen.x - vw.width / 2)).toBeLessThan(2);
@@ -460,7 +471,7 @@ test("the token maze: the pair, Cocoa and Nutmeg, both see you and their fight i
   const s = await state(page);
   expect(s.stage).toBe("fight");
   expect(s.fight).toMatchObject({ minion: "cocoa", from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" });
-  await expect(page.getByTestId("dt-line")).toHaveText("Cocoa and Nutmeg spotted you! If you lose, you use your extra life.");
+  await expect(page.getByTestId("dt-line")).toHaveText("Cocoa and Nutmeg spotted you! If you lose, you use your last extra life.");
   // Their fight: under the minions' wipe, a two-board match, each board named for its minion.
   await expect(page.locator('.boss-wipe[data-boss="dungeon-minion"]')).toBeAttached({ timeout: 10_000 });
   await expect(page.locator(".tb-name")).toHaveText(["Cocoa", "Nutmeg"], { timeout: 60_000 });
@@ -477,7 +488,7 @@ test("the token maze: the pair, Cocoa and Nutmeg, both see you and their fight i
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   // (A life spent, back where the move started, the pair still there.)
   expect(await state(page)).toMatchObject({ you: { c: 15, r: 21 }, fight: null, beaten: ["jingle", "tinsel", "sprout"], lives: 0 });
-  await expect(page.getByTestId("dt-line")).toContainText("Cocoa and Nutmeg won this time");
+  await expect(page.getByTestId("dt-line")).toHaveText("Cocoa and Nutmeg won this time, so you have no extra lives left. You're back where your move started with your token.");
 });
 
 test("the Abominable Snowman's wall: he goes wild behind it, its card says what it costs, and broken (5 tokens at random), his refereed match starts", async ({ page }) => {

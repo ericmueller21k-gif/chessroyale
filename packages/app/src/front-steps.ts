@@ -18,7 +18,7 @@ export type FrontView =
   | { page: "home" }
   | { page: "boss"; full?: boolean }
   | { page: "settings" }
-  | { page: "shop"; tab?: "locker" | "chat" | "crates" }
+  | { page: "shop"; tab?: "locker" | "chat" | "crates" | "champions" }
   | { page: "friends" }
   | { page: "ladder" }
   | { page: "events"; event: { id: string | null } | { past: true } }

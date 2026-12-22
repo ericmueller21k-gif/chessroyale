@@ -1,0 +1,211 @@
+/* The shop's Champions tab (ChampionsTab.tsx). A figure's size is --ct-s: the page's pixels for one of his (his frame is 108 x 104, his
+   feet at 64, 99). */
+.champions-tab {
+  display: grid;
+  gap: 8px;
+}
+.ct-buy {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.ct-buy h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.15;
+}
+.ct-buy p {
+  margin: 0;
+  font-size: 15px;
+}
+.ct-buy .shop-price {
+  justify-self: center;
+  min-width: 150px;
+}
+.ct-buy .shop-price:disabled {
+  filter: grayscale(0.85);
+  opacity: 0.65;
+  cursor: default;
+}
+.ct-soon {
+  line-height: 1.2;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ct-odds-open {
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 0;
+  background: none;
+  color: #1d5fd1;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+:root[data-theme="dark"] .ct-odds-open {
+  color: #8db8ff;
+}
+/* (Two a row on a phone, four on anything wider; a last row that isn't full stands in the middle.) */
+.ct-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 0;
+}
+.ct-champion {
+  display: grid;
+  justify-items: center;
+  flex: none;
+  width: 50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+@media (min-width: 600px) {
+  .ct-champion {
+    width: 25%;
+  }
+}
+.ct-champion strong {
+  font-size: 16px;
+  line-height: 1.2;
+}
+.ct-champion:hover strong {
+  text-decoration: underline;
+}
+/* (Room for his whole frame, so no move of any champion reaches a name: his own is under his feet, the row above's over his frame.) */
+.ct-figure {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: calc(104px * var(--ct-s, 1.6));
+}
+.ct-figure canvas,
+.ct-stage canvas {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 64px * var(--ct-s, 1.6));
+  width: calc(108px * var(--ct-s, 1.6));
+  height: calc(104px * var(--ct-s, 1.6));
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The odds: plain text in the shop's blue window. */
+.ct-odds {
+  width: min(400px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.ct-odds-lists {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+.ct-odds h3 {
+  margin: 6px 0 2px;
+  font-size: 15px;
+}
+.ct-odds dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 14px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.ct-odds dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ct-odds dt {
+  white-space: nowrap;
+}
+.ct-odds dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ct-odds p {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* The preview: his stage, his moves, then the colors and Close. */
+.ct-preview {
+  width: min(380px, 100%);
+}
+.ct-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(200px, 100dvh - 330px, 310px);
+  box-sizing: border-box;
+  border: 2px solid #0b0b1a;
+  border-radius: 6px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 40% 26px at 50% calc(100% - 26px), rgba(255, 236, 170, 0.75) 0%, rgba(255, 214, 110, 0.3) 60%, transparent 100%),
+    linear-gradient(180deg, transparent calc(100% - 46px), #3a2a6b calc(100% - 46px), #1c1440 100%),
+    conic-gradient(from 160deg at 50% -12%, transparent 0deg, rgba(255, 240, 190, 0.3) 14deg, rgba(255, 240, 190, 0.3) 26deg, transparent 40deg),
+    radial-gradient(120% 90% at 50% 20%, #5b46c4 0%, #2b1f74 48%, #120c3a 100%);
+}
+.ct-stage canvas {
+  bottom: calc(22px - 4px * var(--ct-s, 3));
+}
+.ct-moves,
+.ct-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+.ct-preview .ff-button {
+  padding-inline: 4px;
+  min-height: 40px;
+  justify-self: stretch;
+  line-height: 1.3;
+}
+.ct-moves .on {
+  background: linear-gradient(180deg, #ffe27a 0%, #e0a21c 60%, #b87a0c 100%);
+  color: #1d1d1f;
+  text-shadow: none;
+}
+.ct-foot {
+  padding-top: 8px;
+  border-top: 2px solid rgba(255, 255, 255, 0.25);
+}
+/* (A window with room beside him: his stage on the left, everything else on the right.) */
+@media (min-width: 720px) {
+  .ct-preview {
+    width: 680px;
+    grid-template-columns: 1fr 190px;
+    column-gap: 14px;
+    align-items: stretch;
+  }
+  .ct-preview .ff-title {
+    grid-column: 1 / -1;
+  }
+  .ct-stage {
+    grid-row: 2 / span 2;
+    height: min(400px, 100dvh - 100px);
+  }
+  .ct-moves,
+  .ct-foot {
+    grid-template-columns: 1fr;
+  }
+  .ct-moves {
+    align-content: start;
+  }
+  .ct-foot {
+    align-self: end;
+  }
+}

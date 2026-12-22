@@ -55,6 +55,8 @@ const pairLetters = Object.entries(HOLIDAY_MAZE.minions)
   .map(([k]) => k);
 const noPair = (base: MazeData): MazeData => ({ ...base, rows: base.rows.map((r) => [...r].map((ch) => (pairLetters.includes(ch) ? "." : ch)).join("")) });
 const hollyLetter = Object.entries(HOLIDAY_MAZE.minions).find(([, m]) => m.id === HOLIDAY_MAZE.last?.after)![0];
+/** The extra lives, in words. */
+const LIVES = ["no", "one", "two", "three"][DUNGEON_TOKENS.lives] ?? String(DUNGEON_TOKENS.lives);
 const HOLLY900 = withMaia(HOLIDAY_MAZE, hollyLetter, 900);
 /** The start sweep's scales (x1 is the switch-on run itself). */
 const SWEEP = [0.5, 0.75, 0.9, 1, 1.5, 2];
@@ -132,11 +134,11 @@ async function main() {
   const nameOf = (id: string) => groupOf(P, P.minions.find((m) => m.id === id)!).map((m) => m.name).join(" and ");
   const on = (b: BotName, r = 1200) => cell("on", b, r);
 
-  say("# The token maze's balance (Dec 21, re-run on today's maze)");
+  say("# The token maze's balance (Dec 21, two extra lives and four presents moved)");
   say();
   say(`\`npm run sim:dungeon\` (packages/sim/scripts/dungeon-balance.ts; the sim in packages/sim/src/dungeon/), ${RUNS} runs per bot and rating. Briefs:`);
-  say("director-notes `notes/briefs/maze-balance.md` (Dec 19) and `notes/briefs/dungeon-balance-rerun.md` (Dec 21). Decisions:");
-  say("docs/decisions/2026-12-19-maze-balance.md and docs/decisions/2026-12-21-maze-balance-rerun.md.");
+  say("director-notes `notes/briefs/maze-balance.md` (Dec 19), `dungeon-balance-rerun.md` and `dungeon-easier.md` (Dec 21). Decisions:");
+  say("docs/decisions/2026-12-19-maze-balance.md, 2026-12-21-maze-balance-rerun.md and 2026-12-21-dungeon-easier.md.");
   say();
   say("Every move, roll, present, pickup, fight's result, stuck roll and gift goes through the game's own code (state.ts `startMove`, `endWalk`,");
   say("`land`, `settle`, `rollAfter`, `openPresent`, `grab`, `wallAs`; rules.ts `reachable`, `stopOf`, `sightOf`, `wallOn`); each run's settings are put on");
@@ -154,16 +156,16 @@ async function main() {
   // ---- The fights alone ----
   say("## What the fights alone allow");
   say();
-  say("Worked out exactly for a player who never runs out of tokens: each fight is played until it's won, and the second lost fight ends the run");
-  say("(one extra life). The pair is one fight that needs both boards. This is the most any token setting can give.");
+  say("Worked out exactly for a player who never runs out of tokens: each fight is played until it's won, and the lost fight after the last");
+  say(`extra life ends the run (${LIVES} extra lives). The pair is one fight that needs both boards. This is the most any token setting can give.`);
   say();
   const capRows: [string, MazeData, number?][] = [
     ["Today's maze", HOLIDAY_MAZE],
     ["The pair taken out", noPair(HOLIDAY_MAZE)],
     ["Holly at 900", HOLLY900],
     ["Holly at 900, the pair taken out", noPair(HOLLY900)],
-    ["Today's maze, two extra lives", HOLIDAY_MAZE, DUNGEON_TOKENS.lives + 1],
-    ["Holly at 900, two extra lives", HOLLY900, DUNGEON_TOKENS.lives + 1],
+    ["Today's maze, one extra life (before Dec 21)", HOLIDAY_MAZE, 1],
+    ["Holly at 900, one extra life", HOLLY900, 1],
   ];
   say("| Maze | " + RATINGS.map((r) => `${r}: reaches Santa / beats him`).join(" | ") + " |");
   say("|---|" + RATINGS.map(() => "---").join("|") + "|");
@@ -235,7 +237,7 @@ async function main() {
       say(`| ${b} | ${r} | ${ci(c)} | ${ciBeat(c)} | ${pct(c.ends.fights)} / ${pct(c.ends.tokens)}${c.ends.wander ? ` (lost ${pct(c.ends.wander)})` : ""} | ${f1(c.left[0])} ± ${f1(c.left[1])} (${pct(c.tight)}) | ${f1(c.moves[0])} | ${order.map((id) => (c.lostBy[id] ?? 0).toFixed(2)).join(" / ")} | ${c.deadEnds.toFixed(1)} | ${c.stuckMoves.toFixed(2)} (${pct(c.stuckRuns)}) |`);
     }
   say();
-  say("\"Ended by fights\" counts a run's second lost fight, Santa's included (\"Beats him\" is the rest of the runs that reach him). \"Stuck rolls\":");
+  say("\"Ended by fights\" counts a run's last lost fight, the one with no extra life left, Santa's included (\"Beats him\" is the rest of the runs that reach him). \"Stuck rolls\":");
   say("moves after which neither the pawn nor the lit piece could be used, so a piece you hold a token for was lit for free (`stuck: \"held\"`). No");
   say(`run was ever left with no move${BOTS.every((b) => RATINGS.every((r) => !on(b, r).ends.wander)) ? "" : " but the ones marked lost"}; a run with no tokens left starts over (\`outOfTokens: "over"\`).`);
   say();
@@ -295,7 +297,7 @@ async function main() {
   say("  life in the maze). A pair's fight is won only if both boards are, so its chance is the two boards' multiplied. The bosses' powers, and how");
   say("  Maia's ratings compare with ours, aren't modeled; if the fights play harder than their Maia number, every reach rate here drops.");
   say("- **Santa:** his sight stops your walk and his fight starts; a run counts as reaching him there. His fight is played as a minion's (a loss");
-  say("  costs the extra life and puts you back where the move started, so a run with its life left meets him twice).");
+  say("  costs an extra life and puts you back where the move started, so a run with lives left meets him again).");
   say("- **Match challenges:** each won match deals three by the real kit (`pickChallenges`), each done at an estimated chance by its kind and the");
   say("  rating gap (model.ts `CHALLENGE_ODDS`; still no game data), paid by the real table (`MATCH_CHALLENGES`) only when the mandatory one is done.");
   say(`  The pair's two-board match pays one set. A lost match pays nothing. At an even match a won fight pays ${expectedReward(0).toFixed(2)} tokens on average.`);
@@ -324,53 +326,36 @@ async function main() {
   // (The careless bot's tokens to Santa at its pace: its moves there with tokens unlimited, less its free king moves.)
   const carelessNeed = today("careless").moves[0] - today("careless").spent.king;
   const gift = Object.values(HOLIDAY_MAZE.minions).find((m) => m.gives)?.gives?.pawn ?? 0;
-  const deep = detours.filter((d) => d.what.startsWith("present") && d.cost > 5);
+  const cap1 = cap(HOLIDAY_MAZE, 1200, 1).reach;
+  const total = startText(START).split("/").reduce((x, y) => x + Number(y), 0);
+  const movedTo = new Set(Object.values(HOLIDAY_MAZE.moved ?? {}));
+  const moved = detours.filter((d) => d.what.startsWith("present") && movedTo.has(`${d.tile.c},${d.tile.r}`));
   const findings = [
     "## What it found",
     "",
-    "**Why it read 0%.** Three changes to the maze since Dec 19, none of them a bug in the game:",
-    "",
-    "1. **Santa became a fight** (Dec 19, after the first report). The sim counted a run as a success only when it ended, and a run now ends",
-    `   only by beating Santa at Maia 1800, which a 1200 player does about ${pct(winChance(1200, 1800))} of the time and an 800 player never. The sim now counts a run as`,
-    "   reaching Santa when his sight stops it, and reports beating him on its own.",
-    "2. **The minimap went from 4 tiles to 1** (`reveal`, Dec 19: \"the map shows only what's beside your walk\"). The bots planned from the",
-    "   minimap alone, so every path tile beside the woods looked unexplored: the careful bot paced two tiles of the first room for its whole run",
-    "   (400 moves), and the others wandered about 150 moves and ran out of tokens. The bots now see what the screen shows (above).",
-    "3. **The Snowman's wall of ice** (#1587) blocks moves, but the bots' own path-finding walked through it toward the golden present and never",
-    "   got there. The wall now blocks their path-finding too, and with it standing the bots skip his side path.",
-    "",
-    "A unit test now walks every bot and the best line from the start to Santa on the real map, so a map change that breaks the sim fails a test.",
+    `**What changed since the last run** (Eric, Dec 21): ${LIVES} extra lives, where there was one, and the four presents at the ends of long pockets`,
+    `moved to the pockets' mouths: ${Object.entries(HOLIDAY_MAZE.moved ?? {}).map(([was, now]) => `(${was.replace(",", ", ")}) to (${now.replace(",", ", ")})`).join(", ")}. Holly stays at 1200 (Eric: "I would not").`,
     "",
     "**The numbers** (a 1200 player, the switch-on settings):",
     "",
     `- Careful reaches Santa ${ci(on("careful"))}, typical ${ci(on("typical"))}, careless ${ci(cl)}. Targets: 85 to 90%, 60 to 70%, 30 to 40%.`,
-    `- **The fights cap it at ${pct(capToday)}.** With Holly at 1200, the pair at 900 and one extra life, a 1200 player who never runs out of tokens reaches`,
-    `  Santa ${pct(capToday)} of the time. No token setting can bring the careful or the typical player into range. The careful bot sits at that cap: it`,
-    `  meets Santa with ${f1(on("careful").left[0])} tokens in hand, ${gift} of them Holly's gift, having spent ${f1(on("careful").spentToLast)} before her against a start of ${startText(START).split("/").reduce((a, x) => a + Number(x), 0)}.`,
-    `- **The pair, measured:** taking it out raises the 1200 player's cap from ${pct(capToday)} to ${pct(capNp)} (careful bot ${pct(cell("nopair", "careful", 1200).reached)}). The director's 87% to 72% was`,
-    `  with Holly at 900, where the cap goes from ${pct(capHnp)} to ${pct(capH)} with the pair (careful bot ${pct(cell("holly900-nopair", "careful", 1200).reached)} to ${pct(cell("holly900", "careful", 1200).reached)}): the estimate holds there.`,
-    `- **Tokens bind only the careless player.** The typical bot ran out in ${pct(on("typical").ends.tokens)} of its runs; the careless one in ${pct(cl.ends.tokens)}. The careless bot opens`,
-    "  every present it sees, and since Dec 20 the pawn can step back south, so it walks into every pocket, one or two tiles a move. Without",
-    `  presents or pickups it needs about 70 moves to reach Santa (unlimited tokens); with them about ${today("careless").moves[0].toFixed(0)}, about ${carelessNeed.toFixed(0)} tokens, three times the`,
-    `  start. A present gives ${(pv.gain - pv.lose).toFixed(1)} tokens on average; even twice the start (x2) brings the careless player to only ${pct(sweepCell(2, "careless").reached)}.`,
-    `- **The best line costs ${best.start.toFixed(1)} tokens** on average (${q(0.1)} to ${q(0.9)} over the rolls), ${toLast.toFixed(1)} of them before Holly, so a perfect run keeps more`,
-    `  than half the start. Holly's 25 pawns are far more than the last stretch needs (${(mean(used) - toLast).toFixed(1)} on the best line).`,
-    "",
-    "**What would fix it** (none of it is a plain number in `DUNGEON_TOKENS` that brings the typical 1200 player into range, so this PR changes",
-    "no settings):",
-    "",
-    `- **The fights, for Eric.** Holly at 900 puts the 1200 player's cap at ${pct(capH)}, and a second extra life at ${pct(cap(HOLIDAY_MAZE, 1200, DUNGEON_TOKENS.lives + 1).reach)}; both together at`,
-    `  ${pct(cap(HOLLY900, 1200, DUNGEON_TOKENS.lives + 1).reach)}. The careful target (85 to 90%) needs both; with one of them, the targets would have to come down to about ${pct(capH)} for the`,
-    "  careful player. Holly at 1200 and one extra life are both Eric's calls, so this PR changes neither.",
-    `- **The careless player, for Eric.** Its 30 to 40% can't be met with tokens: a start big enough for it would make the maze free for`,
-    "  everyone else. The presents cost it the run, because the deep ones sit at the ends of long pockets: on the best line, the presents at",
-    `  ${deep.map((d) => `(${d.tile.c}, ${d.tile.r})`).join(", ")} cost ${Math.floor(Math.min(...deep.map((d) => d.cost)))} to ${Math.ceil(Math.max(...deep.map((d) => d.cost)))} tokens each to visit and give ${(pv.gain - pv.lose).toFixed(1)}. Moving those presents to the mouths of their pockets, or`,
-    "  making presents give more, is the fix; both are map or present edits, which this run didn't sweep.",
-    `- **The gap between the careful and typical players.** At the switch-on start the typical one is close to the careful one (${pct(on("typical").reached)} against`,
-    `  ${pct(on("careful").reached)}). In the sweep, x${gapK} (${startText(scaled(gapK))}) gives the typical player ${pct(sweepCell(gapK, "typical").reached)} against the careful one's ${pct(sweepCell(gapK, "careful").reached)}, about the targets' ratio.`,
-    "  That's worth setting once the fights are settled, since it scales with the cap.",
+    `- **The fights cap it at ${pct(capToday)}** (${pct(cap1)} with one extra life). No token setting can take a 1200 player past that. The careful bot`,
+    `  meets Santa with ${f1(on("careful").left[0])} tokens in hand, ${gift} of them Holly's gift, having spent ${f1(on("careful").spentToLast)} before her against a start of ${total}.`,
+    `- **The pair, measured:** taking it out would raise the 1200 player's cap from ${pct(capToday)} to ${pct(capNp)} (careful bot ${pct(cell("nopair", "careful", 1200).reached)}). With Holly at 900 it would`,
+    `  be ${pct(capH)} with the pair and ${pct(capHnp)} without it (careful bot ${pct(cell("holly900", "careful", 1200).reached)} and ${pct(cell("holly900-nopair", "careful", 1200).reached)}).`,
+    `- **The moved presents** now cost ${f1(Math.min(...moved.map((d) => d.cost)))} to ${f1(Math.max(...moved.map((d) => d.cost)))} tokens each to visit from the best line (5 to 8 before), and give ${(pv.gain - pv.lose).toFixed(1)} on average.`,
+    `- **Tokens and the careless player.** The typical bot ran out in ${pct(on("typical").ends.tokens)} of its runs; the careless one in ${pct(cl.ends.tokens)}. The careless bot opens every`,
+    `  present it sees, and picks at random among the moves that gain ground, one or two tiles a move. With tokens unlimited it needs about`,
+    `  ${today("careless").moves[0].toFixed(0)} moves to reach Santa, about ${carelessNeed.toFixed(0)} tokens against the start's ${total}; at twice the start (x2) it reaches him ${pct(sweepCell(2, "careless").reached)} of the time.`,
+    `- **The best line costs ${best.start.toFixed(1)} tokens** on average (${q(0.1)} to ${q(0.9)} over the rolls), ${toLast.toFixed(1)} of them before Holly. Holly's ${gift} pawns are far more than the last`,
+    `  stretch needs (${(mean(used) - toLast).toFixed(1)} on the best line).`,
+    `- **The gap between the careful and typical players.** At the switch-on start it's ${pct(on("careful").reached)} against ${pct(on("typical").reached)}. In the sweep, x${gapK} (${startText(scaled(gapK))}) comes`,
+    `  nearest the targets' ratio: ${pct(sweepCell(gapK, "careful").reached)} against ${pct(sweepCell(gapK, "typical").reached)}.`,
     `- **Santa himself** (Maia 1800) is almost never beaten by a 1200 player (${pct(winChance(1200, 1800))} a fight); a 1600 player who reaches him beats him in ${pct(on("careful", 1600).beat / on("careful", 1600).reached)} of`,
-    "  runs, the extra life included. Reaching him is what the targets count, so this is only a note.",
+    "  runs, the extra lives included. Reaching him is what the targets count, so this is only a note.",
+    "",
+    "Tokens stay unlimited on main, so today only the fights decide a run (\"Today's live settings\" below). A unit test walks every bot and the",
+    "best line from the start to Santa on the real map, so a map change that breaks the sim fails a test.",
     "",
   ];
   lines.splice(findingsAt, 0, ...findings);
