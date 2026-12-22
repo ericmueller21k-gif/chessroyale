@@ -3,7 +3,7 @@ import { PageLoading } from "../components/PageLoading.tsx";
 import { lazyGroup } from "../lazy.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, chatPack, chatPickCap, chatSays, crateName, keyPrice, offerLine, offerOnSale, offerPrice, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
+import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, SHOP_TAB_COLORS, chatPack, chatPickCap, chatSays, crateName, keyPrice, offerLine, offerOnSale, offerPrice, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
 import { account, buyCrateKey, buyShopCrate, buyShopItem, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
@@ -99,8 +99,9 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
         ))}
       </div>
       {/* (The Shop's and the Locker's own backgrounds, the Crates tab's soft fade and checks in their own colors (Eric, Dec 13: mint to
-          peach for the Shop, sunrise gold for the Locker; "we'll give it a whirl"; the Champions tab, rose to blue). The Crates tab paints its own.) */}
-      {area !== "crates" && <div class={`area-backdrop crates-backdrop crates-bg-${area === "shop" ? "mint" : area === "champions" ? "rose" : "gold"}`} aria-hidden="true" />}
+          peach for the Shop, sunrise gold for the Locker; "we'll give it a whirl"; the Champions tab, rose to blue). The Crates tab paints its own.
+          All four are plain since Dec 22: SHOP_TAB_COLORS.) */}
+      {area !== "crates" && <div class={`area-backdrop crates-backdrop crates-bg-${!SHOP_TAB_COLORS ? "plain" : area === "shop" ? "mint" : area === "champions" ? "rose" : "gold"}`} aria-hidden="true" />}
       {/* (The shop resting, a kill switch: the shop and crates say so; your locker stays.) */}
       {area !== "locker" && isPaused("shop") ? (
         <p class="shop-note">{pausedLine("shop")}</p>
