@@ -21,7 +21,7 @@ test.afterEach(async ({ page }) => {
 /** An event id of this test's own: a Saturday far in the future (the id is the date; the start is set below, whatever the date says). */
 // (A past date: sign-up opens a few hours after the slot before the earlier of the id's date and the start (server events.ts signUpAtFor),
 // so it's open whatever the clock says. A future date closed it whenever the Cup's real Saturday slot fell between now and the test's start:
-// main went red on Saturday, Dec 5.)
+// main went red on Saturday, Dec 5. The tests replace a row already there: on Dec 22 one insert failed as its id was taken.)
 function eventId(): string {
   const y = 1971 + Math.floor(Math.random() * 49);
   const m = 1 + Math.floor(Math.random() * 12);
@@ -48,7 +48,7 @@ test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Home
   await localSql(page, `UPDATE users SET created_at = ${now - 30 * DAY} WHERE id = '${me}'`);
   await localSql(page, `INSERT OR REPLACE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES ('${me}', 1500, 60, 12, 0, 0, 0, 500)`);
   // (90 s off: an entrant's app asks every few seconds from 2 minutes before a start, as at a real one.)
-  await localSql(page, `INSERT INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + 90_000}, 'scheduled', ${now})`);
+  await localSql(page, `INSERT OR REPLACE INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + 90_000}, 'scheduled', ${now})`);
   for (let i = 0; i < 7; i++) await rival(page, id, i, now);
 
   // The page: its countdown, the prizes, who's in; Register (in the last 15 minutes it checks you in too).
@@ -118,7 +118,7 @@ test("Unregister asks first; registered but missed check-in: Join now while the 
   ownEvents.push(id);
   await localSql(page, `UPDATE users SET created_at = ${now - 30 * DAY} WHERE id = '${me}'`);
   await localSql(page, `INSERT OR REPLACE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES ('${me}', 1500, 60, 12, 0, 0, 0, 500)`);
-  await localSql(page, `INSERT INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + DAY}, 'scheduled', ${now})`);
+  await localSql(page, `INSERT OR REPLACE INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + DAY}, 'scheduled', ${now})`);
   await page.goto(`/events/${id}?nolanding&noevents&debug`);
   await page.getByRole("button", { name: "Register" }).click();
   const signed = page.locator(".ev-signed");
@@ -231,7 +231,7 @@ test("the loading view (Eric, Dec 17): a held Weekly Cup page shows the logo and
   const now = Date.now();
   const id = eventId();
   ownEvents.push(id);
-  await localSql(page, `INSERT INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + 3 * DAY}, 'scheduled', ${now})`);
+  await localSql(page, `INSERT OR REPLACE INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now + 3 * DAY}, 'scheduled', ${now})`);
   // (The event's own page held until released, its list too, so the page stays loading.)
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));

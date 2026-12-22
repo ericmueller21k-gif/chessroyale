@@ -1,5 +1,5 @@
 import type { ComponentChildren, FunctionComponent } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { ItemLook } from "@chessroyale/core";
 import { account, onAccountChange } from "../account.ts";
 import { FrontFrame, type FrontNav, type FrontPage } from "../components/FrontMenu.tsx";
@@ -8,6 +8,7 @@ import { useMedia } from "../components/QuickChat.tsx";
 import type { Stand } from "./world.ts";
 import { chunk } from "../stale.ts";
 import { pauseEngines } from "../engine.ts";
+import { holdOpening } from "../crate-open/cover.ts";
 
 export type { Stand };
 
@@ -87,7 +88,7 @@ const ACCOUNT_WAIT_MS = 3000;
  * you and a bot sit down at a table, and the game opens; `seat`: back from that game, you sit at that table again, the
  * bot across.
  */
-export function TownPage({ nav, layer, ...props }: Props & { nav: FrontNav; layer?: { page?: FrontPage; node: ComponentChildren } | null }) {
+export function TownPage({ nav, layer, ...props }: Props & { nav: FrontNav; layer?: { page?: FrontPage; node: ComponentChildren; /** A card over the town, which shows round it (PageLayer.tsx `see`). */ see?: boolean } | null }) {
   const framed = useMedia(COMPUTER);
   const [Town, setTown] = useState<Screen | null>(null);
   useEffect(() => {
@@ -135,6 +136,10 @@ export function TownPage({ nav, layer, ...props }: Props & { nav: FrontNav; laye
     void pauseEngines(new Promise<void>((go) => (open = go)));
     return () => open();
   }, []);
+  // (A page over a shop's room stops the room's frames too, as a crate opening does: crate-open/cover.ts, Dec 22. Not a card the room shows
+  // round. A layout effect: the room is drawn again in the frame the page goes, never a frame late.)
+  const hides = !!layer && !layer.see;
+  useLayoutEffect(() => (hides ? holdOpening() : undefined), [hides]);
   const screen = Town ? <Town {...props} framed={framed} covered={!!layer} /> : <div class="screen" />;
   return framed ? (
     // (`layer`: a side menu page over the town's middle column, the town under it as it was: App.tsx townLayer, Nov 22.)

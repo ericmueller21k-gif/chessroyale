@@ -92,7 +92,7 @@ export function ChandyLook({ match, place }: { match: GameView; place: "bar" | "
   // (Anything moved since it opened: shut, so a later key can't match an old one.)
   if (opened !== null && opened !== key) opened = null;
   const open = key !== null && opened === key;
-  // (Both placements are drawn, one hidden by the layout: only the one on screen draws the screen.)
+  // (Only the placement that shows is mounted; as a tablet is turned over, only the one it now shows draws the screen.)
   const here = onComputer() ? place === "side" : place === "bar";
   const c = chandyOf(match.boss);
   return (

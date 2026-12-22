@@ -877,6 +877,9 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   another room (the stairs' Go up, a back door) tapped then waits the same way and goes through (`passNext`, Nov 13). A way through
   to the room you have just come into is that same way tapped twice, and you stay; a Go up tapped again while the server answers the
   walk-up's top floor is that same climb (Nov 14: kept, it went through to the top again as the top faded in).
+- **A page over a room** (Dec 22): `TownPage.tsx` holds the crate opening's cover (`crate-open/cover.ts`) while a page hides the room, so
+  the room draws no frames under it. It finishes what's under way first (`atRest`, ShopRoom.tsx: an intro, a walk, a run to a door). Daily
+  Quests and Play with friends are cards the room shows round (`see`), so it goes on under them.
   **The area banner (Nov 11, Eric's mockup):** as the black lifts on a room you walked into through its door (the town's, or Rolling
   Dough's door between rooms; never one you arrive in by a challenge), its name across a soft dark band a third down the room's view:
   the boss's name and 's in gold in the pixel font ("DON DOUGH'S"; Rolling Dough's back room "BACK ROOM"; a room with no boss nothing; never over a name that already starts with the boss's name, "GINGER IGLOO", "HOLLOW PEAK", "CHANDY'S SWAMP": Eric, Nov 16),

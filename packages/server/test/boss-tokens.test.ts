@@ -4,6 +4,7 @@ import { legalMoves } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { battleToken, bossCrateHoldings, buyBossCrate, countBossBattle, finishSoloBattle, grantTestItems, openBossCrate, startSoloBattle, tokenHoldings } from "../src/boss-tokens.ts";
+import { ledgerMismatches } from "../src/ledger.ts";
 import { lockerState, openCrate } from "../src/locker.ts";
 import { setup } from "./lobby-fixture.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -530,5 +531,31 @@ describe("admins' test grants", () => {
     expect(b2.bossCrates[babur.id]).toBe((before.bossCrates?.[babur.id] ?? 0) + BOSS_TOKENS.cratesGrantMax);
     expect(await call(env, "/api/locker/grant", { crate: "nope", crates: 5 }, ericCookie)).toEqual({ status: 400, body: { message: "Nothing to give." } });
     expect(await call(env, "/api/locker/grant", { crate: "winter-1", crates: 5 }, playerCookie)).toEqual({ status: 404, body: { message: "Not found" } });
+  });
+
+  it("coins (Dec 22): only an admin's, up to coinsGrantMax at once, once per request id, whole amounts only, and the ledger agrees", async () => {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql);
+    const env = { DB: d1, ADMIN_EMAILS: "eric@example.com" };
+    const who = async (name: string) => {
+      const user = await signInWithIdentity(sql, (await createGuest(sql, T0, name)).user, "email", `${name}@example.com`, {}, T0);
+      return { id: user.id, cookie: `hc_session=${await createSession(sql, user.id, Date.now())}` };
+    };
+    const [player, eric] = [await who("player"), await who("eric")];
+    const coins = async (id: string) => (await sql.first<{ coins: number }>("SELECT coins FROM wallets WHERE user_id = ?", id))?.coins ?? 0;
+    const give = (body: object, cookie: string) => call(env, "/api/locker/grant", body, cookie);
+    const before = await coins(player.id);
+    expect(await give({ coins: 1000 }, player.cookie)).toEqual({ status: 404, body: { message: "Not found" } });
+    expect(await coins(player.id)).toBe(before);
+
+    const had = await coins(eric.id);
+    expect(BOSS_TOKENS.coinsGrantMax).toBe(100_000);
+    for (let i = 0; i < 2; i++) expect((await give({ coins: 100_000, request: "coins-grant-0001" }, eric.cookie)).status).toBe(200);
+    expect(await coins(eric.id)).toBe(had + 100_000);
+    expect((await give({ coins: 5_000_000, request: "coins-grant-0002" }, eric.cookie)).status).toBe(200);
+    expect(await coins(eric.id)).toBe(had + 200_000);
+    for (const bad of [-5, 0, 1.5, "100", null]) expect(await give({ coins: bad }, eric.cookie)).toEqual({ status: 400, body: { message: "Nothing to give." } });
+    expect(await coins(eric.id)).toBe(had + 200_000);
+    expect(await ledgerMismatches(sql, eric.id)).toEqual([]);
   });
 });

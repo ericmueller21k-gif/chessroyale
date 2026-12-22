@@ -197,6 +197,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   as `seen`), the minions (beaten grey), the presents (opened an outline) and a key. It's cropped, never scrolled (the director, Dec 19):
   the tiles you've seen and where you stand with a tile of margin (`seenBox`), fitted to the map's box, which keeps its size and place. A tap anywhere or Close (44 px) shuts it; nothing
   under it takes a tap. One canvas, drawn as it opens and again only if the run or the window's size changes.
+  The maze under it isn't drawn meanwhile (Dec 22), but for a walk or a meeting under way, a turned phone or the app brought back; its
+  story (`sceneAt`) goes on either way.
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across
   framed on you, stopping at the maze's edges (a card over it, under 604 px wide, is as wide as the map's edge, so it covers the map whole; under 360 px the bar's buttons and the tray's gaps and heart are a little smaller, so they fit, Dec 21) (the canvas moved by a CSS transform after a move). Seen paths are light on dark woods, you a bright cyan dot. Tiles
   within 1 of every tile you walk are revealed (`DUNGEON_TOKENS.reveal`; 4 until Dec 19, which showed side paths never reached). It paints only after a move, and only the tiles that changed; never in the frame loop.
@@ -262,7 +264,11 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   (a disposed world gives its WebGL context up for good), under the cover.
 - **The wall of ice** in a run (`wallDown`) is only a copy: the account's ledger op is the wall (snowman-quest.ts). The run follows the
   host's word wherever it's loaded, the server's copy too (`wallAs`), and following it isn't play (`follow`: no stamp, nothing sent,
-  and only the wall written on the device, over a run of yours, `followed`). The run's stamp stays, so a save refused for one sent before counts as landed.
+  and only the wall written on the device, over a run of yours, `followed`). The run's stamp stays, so one stamp can go up twice
+  with the wall standing and down: the server leaves the wall out as it compares (`saveDungeonRun`), says `saved` to both and keeps the copy that landed first.
+  Loading (`mended`) can change a run under its stamp too: after an app update that adds a field's default or moves a present, and, with counted tokens
+  (`DUNGEON_TOKENS.start`), when it rolls a stuck run again. A second send is then refused, and that visit's play is lost. So whoever adds a `Run` field with a
+  default, moves a present or turns counted tokens on stamps the changed run anew.
   Breaking it isn't a checkpoint; the Snowman's fight it starts is, like any fight.
 - **Only the mazes in `DUNGEON_TOKENS.saved`** have runs kept: a save or a read for any other id is a 400, so an account holds one row a
   maze and no more. A new maze adds its id there (a unit test checks every maze's id is in the list).
