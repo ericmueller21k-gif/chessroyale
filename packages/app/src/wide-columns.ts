@@ -14,7 +14,7 @@ import { media } from "./media.ts";
  *   docs/decisions/2026-12-22-wide-columns.md.
  */
 export const FRAME_FROM = 1100;
-const FRAME = `(min-width: ${FRAME_FROM}px) and (min-height: 600px)`;
+export const FRAME = `(min-width: ${FRAME_FROM}px) and (min-height: 600px)`;
 
 /** A boss battle's screen, as far as its columns go. */
 export interface BossColumns {
@@ -37,7 +37,7 @@ const ROOM = {
   row: 147,
   rowLeast: 336,
 };
-/** The two-column board at its most: its size in a 1099 px window (px; the frame's `--bd-most`). */
+/** The two-column board at its most: its size in a 1099 px window (px; the frame's `--bd-two`). */
 export const twoColumnBoard = (b: BossColumns): number => (b.scoreboard ? 536 : 600);
 
 /** Whether a boss battle takes three columns in a window this size (from FRAME_FROM px; pure). */

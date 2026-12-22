@@ -6,7 +6,7 @@ import type { Stage } from "../characters/boss-beats.ts";
 import { SpriteAnim, frameImage } from "../components/BossEffect.tsx";
 import type { Character } from "../characters/sprite.ts";
 import { BossBarExtra, RageMeter } from "../components/BossPowers.tsx";
-import { BossFace, BossSide, bossStage, fitSides, inPlaceRun, sidesOn, useSides, watchSides } from "../components/BossCharacter.tsx";
+import { BossFace, BossSide, bossStage, fitSides, fullSides, inPlaceRun, useSides, watchSides } from "../components/BossCharacter.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { useWide } from "../wide-columns.ts";
 import { VoiceBubble, bossVoice } from "../speech.tsx";
@@ -399,7 +399,7 @@ export function TowerSide({ boss, match, caster = null }: { boss: BossView; matc
       const wrap = screen?.querySelector(".board-row .board-wrap")?.getBoundingClientRect();
       if (!box || !screen || !wrap?.width) return;
       fitSides(box, front, true);
-      const wide = sidesOn();
+      const wide = fullSides();
       const arena = (screen.closest<HTMLElement>(".arena") ?? screen).style;
       const s = wide ? parseFloat(arena.getPropertyValue("--side-s")) || 2 : 1;
       const r = box.getBoundingClientRect();

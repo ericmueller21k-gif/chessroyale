@@ -268,7 +268,7 @@ export function GameFrame({ children, nav, boss = null }: { children: ComponentC
   useMenuLabels(frame, mouse);
   return (
     <Columns.Provider value={columns}>
-      <div class="gm-frame" data-wide={wide ? "" : undefined} style={boss && !wide ? { "--bd-most": `${twoColumnBoard(boss)}px` } : undefined} ref={frame}>
+      <div class="gm-frame" data-wide={wide ? "" : undefined} style={boss && !wide ? { "--bd-two": `${twoColumnBoard(boss)}px` } : undefined} ref={frame}>
         {mouse && <SideMenu nav={nav} game />}
         <div class="gm-main">{children}</div>
       </div>
@@ -304,7 +304,9 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
       const read = () => {
         const a = area.getBoundingClientRect();
         const b = wrap.getBoundingClientRect();
-        return { w: b.width, inside: b.left >= a.left - 0.5 && b.right <= a.right + 0.5 };
+        // (A raid's battle moves right to make room for its boss beside two columns, styles.css `--bs-shift`: the labels only where its moves stay in the window.)
+        const moves = el.hasAttribute("data-wide") ? 0 : (el.querySelector(".screen.game > .mv-side")?.getBoundingClientRect().right ?? 0);
+        return { w: b.width, inside: b.left >= a.left - 0.5 && b.right <= a.right + 0.5 && moves <= innerWidth - 8 };
       };
       el.classList.remove("gm-labels");
       const icons = read();

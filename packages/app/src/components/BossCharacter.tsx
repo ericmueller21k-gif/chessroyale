@@ -28,7 +28,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { media } from "../media";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
-import { Columns, useWide } from "../wide-columns.ts";
+import { Columns, FRAME, useWide } from "../wide-columns.ts";
 import { usePane } from "../pane.ts";
 
 /**
@@ -842,7 +842,7 @@ export function watchSides(el: HTMLElement | null, fit: () => void): () => void 
 }
 
 /**
- * Beside two columns (a raid; wide-columns.ts) he stands at 1× and the window keeps room left of the board for a drawing 44 sprite px out from his box's middle
+ * Beside two columns (a raid; wide-columns.ts) he stands at 1× (2× from 1100 px) and the window keeps room left of the board for a drawing 44 sprite px out from his box's middle
  * (Sawyer's; styles.css `--bs-reach`). `--bs-head`: how much further his own drawing reaches out, at rest and where each beat ends
  * (SIDE_REACH, turned as he stands, and moved as his box moves it: Timber's and Folio's `--bc-shift`), so every boss is whole in the
  * window there (Eric, Dec 5: Timber's saw was 9 px past the left edge of a tablet held across; docs/decisions/2026-12-05-boss-room-every-size.md).
@@ -882,12 +882,14 @@ export function clipEdges(el: Element): { left: number; right: number } {
 // (A computer window from 900 px too, Dec 8: the director's call on Eric's "what is this device where it would have this scaling?" at
 // 900 × 700: the board gives up width so the boss stands at his real size there, in his own column. docs/decisions/2026-12-08-tower-side-panel.md.)
 export const SIDES = "(min-width: 1100px) and (min-height: 600px), (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine)";
-/** With three columns (`wide`: wide-columns.ts); with two, only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there keeps 1x. */
+/** With three columns (`wide`: wide-columns.ts); with two, only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there has no room to grow into: 1x under 1100 px, 2x from there. */
 export const sidesOn = (): boolean => matchMedia(media(SIDES)).matches && !!document.querySelector(".gm-frame[data-wide], .arena > .tower-space");
+/** Whether he stands at his full size, his props at his feet: there, and beside any two columns from 1100 px (a raid's: styles.css `--bs-shift`). */
+export const fullSides = (): boolean => sidesOn() || matchMedia(media(FRAME)).matches;
 /** The same as a screen is drawn, from its frame (the page may not hold it yet). */
 export function useSides(): boolean {
-  const { wide, column } = useContext(Columns);
-  return useMedia(SIDES) && (wide || column);
+  const { column } = useContext(Columns);
+  return useMedia(SIDES) && (useMedia(FRAME) || column);
 }
 /** How far a boss's drawing reaches left of, right of and over his feet as he stands beside the board (sprite px at 1×; null: no drawing). */
 export function sideReach(name: string): { left: number; right: number; up: number } | null {

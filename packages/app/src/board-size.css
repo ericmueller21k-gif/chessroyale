@@ -51,7 +51,7 @@
      window's edge (--bs-need) read the screen's new width. */
   .screen.game:has(> .boss-dock) {
     --bd-room: 123px;
-    /* (`--bd-most`: beside two columns, the board's size at 1099 px, kept until the three columns start. wide-columns.ts.) */
+    /* (`--bd-most`: beside two columns from 1100 px, the board's size at 1099 px (`--bd-two`), kept until the three columns start. wide-columns.ts.) */
     --bd-h: min(calc(var(--app-h) - var(--bd-room)), var(--bd-most, 100vh));
     --gk-screen: var(--scr);
     --gk-column: calc(var(--gk-screen) - 2 * var(--gutter) - 28px - var(--side-w));
@@ -114,6 +114,12 @@
      places between the two.) */
   .gm-frame.gm-labels .screen.game.duel-screen.dv-frame {
     --side-w: clamp(280px, calc(var(--scr) - 2 * var(--gutter) - 28px - var(--bd-h) - 48px - 2 * max(0px, var(--bs-need, 0px))), 340px * var(--dv-z));
+  }
+}
+
+@media (min-width: 1100px) {
+  .gm-frame {
+    --bd-most: var(--bd-two);
   }
 }
 

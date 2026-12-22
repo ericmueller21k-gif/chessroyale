@@ -18416,11 +18416,11 @@ img.qicon {
 .screen.game:not(:has(.board-row > .eval-bar)) {
   --bs-out: 24px;
 }
-/* Beside two columns (from 900 px: wide-columns.ts) the window has no room for him at 2× (Eric, Oct 14: Ginger was half off it at 1024 px), so he's
+/* Beside two columns under 1100 px the window has no room for him at 2× (Eric, Oct 14: Ginger was half off it at 1024 px), so he's
    drawn at 1× (one screen px a sprite px, as in the boss bar on a phone), nearer the eval bar: his box's middle 26 px
    out, so 70 px with Sawyer's reach (plus 2). The board makes room only if the screen's margin and the board's own
    slack don't (at 1024 × 768 it doesn't move). */
-@media (min-width: 900px) and (min-height: 600px) {
+@media (min-width: 900px) and (max-width: 1099.98px) and (min-height: 600px) {
   :where(.gm-frame:not([data-wide])) .boss-char.place-side {
     --bc-scale: 1;
     right: calc(2px + var(--bs-out, 0px));
@@ -18429,6 +18429,49 @@ img.qicon {
   }
   :where(.gm-frame:not([data-wide])) .screen.game:has(.board-row > .boss-side) {
     --bs-reach: calc(72px + var(--bs-out, 0px) + var(--bs-head, 0px));
+  }
+}
+/* Beside two columns from 1100 px (a raid, a tower party's floor; Dec 22) he keeps the size and place he has beside three, and the whole battle moves
+   right into the free room there by what he needs (`--bs-shift`), so he never stands over the side menu: his widest frame's reach
+   (`--bs-room`: 44 sprite px from his box's middle, or more, `--bs-head`) less the room left of the board. The board keeps its size, and the
+   column beside it takes what's left (23 px: its gap and the window's edge). */
+@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .gm-frame:not([data-wide]) .arena:not(:has(> .tower-space)) .screen.game:has(.board-row > .boss-side) {
+    --bs-reach: 0px;
+    --bs-room: calc(156px + var(--gk-off, 2px) + var(--bs-out, 0px) + var(--bs-head, 0px));
+    --side-w: clamp(280px, calc(var(--win-w) - var(--bs-room) - var(--bd-h) - var(--gk-off, 2px) - 23px), 340px);
+    --bs-shift: max(0px, var(--bs-room) - (var(--win-w) - var(--gk-screen)) / 2 - var(--gutter) - (var(--gk-column) - var(--gk-board)) / 2);
+    position: relative;
+    left: var(--bs-shift);
+  }
+  .gm-frame:not([data-wide]) .arena:not(:has(> .tower-space)) .boss-side {
+    z-index: 6;
+  }
+  /* (His words open left from his box's right edge, over it: as wide as the room from there to the side menu, less a margin.) */
+  .gm-frame:not([data-wide]) .arena:not(:has(> .tower-space)) .boss-side > .boss-char.place-side .bc-bubble {
+    bottom: calc(100% + 34px);
+    max-width: calc(var(--bs-room) - var(--gk-off, 2px) - var(--bs-out, 0px) - 20px);
+  }
+  /* (Don Dough's timers at his feet, as beside three columns.) */
+  .gm-frame:not([data-wide]) .arena:not(:has(> .tower-space)) .boss-side > .dd-timers {
+    --dd-w: 95px;
+    z-index: 1;
+    top: auto;
+    right: 6px;
+    bottom: 0;
+    flex-direction: column-reverse;
+  }
+  /* (A solo raid's scoreboard, under the Moves box: its place and width, as the chat's. The box gives it the room over the God King's words.) */
+  .gm-frame:not([data-wide]) .arena:not(:has(> .tower-space)) .screen.game:has(> .mv-side):has(> .mini-tower) {
+    --mv-h: clamp(96px, calc(var(--board-px, 456px) / 2 - 73px), calc(var(--board-px, 456px) - 336px));
+  }
+  .gm-frame:not([data-wide]) .arena:not(:has(> .tower-space)) .screen.game:has(> .mv-side) > .mini-tower {
+    margin-left: 0;
+    translate: calc(-15px - (var(--gk-column) - var(--board-px, 456px)) / 2) 0;
+  }
+  /* (What passes the window's right edge is the screen's own empty room: cut, not scrolled to.) */
+  #app:has(.gm-frame:not([data-wide]) .screen.game > .boss-dock) {
+    overflow: clip;
   }
 }
 /* Beside the leaderboard (three columns, `data-wide`) he stands over its edge, as before: the window's edge is far off. */
