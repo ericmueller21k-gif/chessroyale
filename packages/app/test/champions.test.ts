@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAST_STAND } from "@chessroyale/chess";
-import { CHROMAS, ITEM_COLORS, SHOP, bossDef, towerItem, type ChromaId } from "@chessroyale/core";
+import { CHROMAS, ITEM_COLORS, SHOP, WELCOME_GIFT, bossDef, towerItem, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, kingLines } from "../src/godKing.ts";
 import { championChroma, championId, championText, championWords, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
 import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
@@ -399,8 +399,9 @@ describe("a champion never breaks a battle", () => {
   });
 });
 
-describe("the Shop's roll (SHOP.champions.roll)", () => {
-  it("has only champions this app can draw, and never the God King, who is everyone's", () => {
-    for (const id of SHOP.champions.roll) expect(id !== DEFAULT_CHAMPION && isChampion(id), id).toBe(true);
+describe("the Shop's roll (SHOP.champions.roll) and the Welcome Champion Capsule's (WELCOME_GIFT.championCapsule)", () => {
+  it("have only champions this app can draw, each once, and never the God King, who is everyone's", () => {
+    expect(new Set(WELCOME_GIFT.championCapsule).size).toBe(WELCOME_GIFT.championCapsule.length);
+    for (const id of [...SHOP.champions.roll, ...WELCOME_GIFT.championCapsule]) expect(id !== DEFAULT_CHAMPION && isChampion(id), id).toBe(true);
   });
 });

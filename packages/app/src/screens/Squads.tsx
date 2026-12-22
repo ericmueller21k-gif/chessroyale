@@ -126,7 +126,11 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
       </header>
       <div class="fd-queue-info">
         <div class="fd-queue-count" aria-live="polite">
-          <span class="fd-count-n">{filled ? size : people.length}</span> <span class="fd-count-of">/ {size}</span>
+          {/* (Its room is the total's digits, as the 50 v 50's: "/ 32" jumped right as the tenth player came in. Dec 22.) */}
+          <span class="fd-count-n" style={{ minWidth: `${String(size).length}ch` }}>
+            {filled ? size : people.length}
+          </span>{" "}
+          <span class="fd-count-of">/ {size}</span>
         </div>
         <div class={`fd-queue-line${client.reconnecting ? " link-down" : ""}`}>{client.reconnecting ? RECONNECTING : line}</div>
         {(lobby?.players.filter((p) => !p.isBot && p.partyId === myParty).length ?? 0) > 1 && <div class="fd-queue-rank">Your party sits together in one squad</div>}

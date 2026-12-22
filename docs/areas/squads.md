@@ -556,7 +556,7 @@ door's look; every class is `sq-`.
   its first frame (leaving a party made while it was open; `2026-10-16-flaky-e2e-batch-4.md`).
 - **The waiting room** is the home screen's queue (as Crowd's), 32 seats: people as they join (your party's dashed),
   then the eight squads of four once bots fill, in one box that keeps the larger size of the two from the start, so nothing moves (Dec 17,
-  `.sq-room`; a computer's squads span the column, four across). Its Exit with "Keep me in the queue" (Nov 10, [matchmaking.md](matchmaking.md)) lets you
+  `.sq-room`; the count keeps room for two digits, Dec 22; a computer's squads span the column, four across). Its Exit with "Keep me in the queue" (Nov 10, [matchmaking.md](matchmaking.md)) lets you
   browse still queued: home's rows say "Searching · Squads", "Solo queue · 5 of 32" (or Party); Start with bots greys ("Soon"). **The votes** use Crowd's vote board (`VoteScreen`, given Squads' own
   votes, no eval bar, no chimes or ticks): everyone's pawn on one side, three zones, three cards (on a phone each card 102 px tall, the
   tallest any vote has, so the strip under them never moves between votes: Dec 17).

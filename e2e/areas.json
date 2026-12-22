@@ -245,7 +245,7 @@
       "specs": ["e2e/battle-tower.spec.ts", "e2e/battle-tower-shared.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/tower-party.spec.ts"]
     },
     "The two-board match (Dec 17; docs/areas/two-boards.md): two solo boss battles at once under one coordinator, your one clock, the God King's pool and board pick, the joint result, its screen and its test address /?twoboards=1": {
-      "paths": ["packages/app/src/two-boards.ts", "packages/app/src/two-boards-lines.ts", "packages/app/src/screens/TwoBoards.tsx", "packages/app/src/screens/two-boards.css"],
+      "paths": ["packages/app/src/two-boards.ts", "packages/app/src/two-boards-lines.ts", "packages/app/src/two-boards-kept.ts", "packages/app/src/pane.ts", "packages/app/src/characters/two-boards-size.ts", "packages/app/src/screens/TwoBoards.tsx", "packages/app/src/screens/two-boards.css"],
       "specs": ["e2e/two-boards.spec.ts"]
     },
     "The Battle Tower's party (Nov 20, PR 12): the clerk's three ways (Solo, Invite friends, Open party), the party's seats, plan, READY and START, the town chat's party line and its Join, everyone walking into the floor room, a party floor's match and result, a copy played on alone": {
@@ -1028,6 +1028,19 @@
     "the shop's Champions tab (Dec 21: the display, the odds, the preview)": {
       "paths": ["e2e/champion-tab.spec.ts", "packages/app/src/champion-tab/**"],
       "specs": ["e2e/champion-tab.spec.ts"]
+    },
+    "the Welcome Champion Capsule (Dec 21)": {
+      "paths": [
+        "e2e/champion-capsule.spec.ts",
+        "packages/app/src/champion-tab/**",
+        "packages/app/src/champion-open/**",
+        "packages/app/src/champion-shop/**",
+        "packages/app/src/components/CapsuleArt.tsx",
+        "packages/app/src/components/WelcomeNotice.tsx",
+        "packages/server/src/champion-capsule.ts",
+        "packages/server/src/champions.ts"
+      ],
+      "specs": ["e2e/champion-capsule.spec.ts", "e2e/welcome-crate.spec.ts"]
     },
     "the shop, crates and icons": {
       "paths": [

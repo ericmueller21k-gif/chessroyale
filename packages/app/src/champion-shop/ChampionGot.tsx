@@ -1,10 +1,10 @@
 /**
- * What a buy gave, shown (docs/areas/shop.md, "Champions for coins"): the opening (champion-open/, its own chunk), with Use and Done. Buy
+ * What a buy or the Welcome Champion Capsule gave, shown (docs/areas/shop.md, "Champions for coins"): the opening (champion-open/, its own chunk), with Use and Done. Buy
  * waits for that chunk before anything is paid (`loadOpening`). If the opening then fails as it draws, a plain window says which champion
  * you got.
  */
 import { useErrorBoundary } from "preact/hooks";
-import { CHROMAS, type ChromaId } from "@chessroyale/core";
+import { CAPSULE_TEXT, CHROMAS, type ChromaId } from "@chessroyale/core";
 import { BackStep } from "../back-steps.ts";
 import { theTitle } from "../champion-on.ts";
 import type { ChampionId } from "../characters/champion-voices.ts";
@@ -21,16 +21,17 @@ const ChampionOpen = opening.screen("ChampionOpen", null);
  */
 export const loadOpening = async (): Promise<boolean> => !!(await opening.preload()) && getComputedStyle(document.documentElement).getPropertyValue("--champion-open") !== "";
 
-export function ChampionGot({ champion, chroma, onDone }: { champion: ChampionId; chroma: ChromaId; onDone: () => void }) {
+/** `noTrade`: the Welcome Champion Capsule's, which says it can never be traded. */
+export function ChampionGot({ champion, chroma, noTrade, onDone }: { champion: ChampionId; chroma: ChromaId; noTrade?: true; onDone: () => void }) {
   const [broken] = useErrorBoundary((error) => captureError("render", error));
   const use = () => void wear({ champion, chroma, colors: "primary" }).catch(() => undefined);
-  if (!broken && opening.loaded()) return <ChampionOpen champion={champion} chroma={chroma} onUse={use} onDone={onDone} />;
+  if (!broken && opening.loaded()) return <ChampionOpen champion={champion} chroma={chroma} noTrade={noTrade} onUse={use} onDone={onDone} />;
   return (
     <ShopPop label="Your new champion" onClose={onDone}>
       <BackStep onClose={onDone} />
       <h2 class="ff-title shop-pop-title">Your new champion</h2>
       <p class="shop-pop-say" role="status">
-        You got {theTitle(champion)} in {CHROMAS.find((c) => c.id === chroma)!.name}.
+        You got {theTitle(champion)} in {CHROMAS.find((c) => c.id === chroma)!.name}.{noTrade && ` ${CAPSULE_TEXT.never}`}
       </p>
       <div class="locker-dialog-actions">
         <button type="button" class="ff-button small" autoFocus onClick={() => (use(), onDone())}>

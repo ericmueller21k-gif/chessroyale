@@ -225,7 +225,7 @@ function Row({ r, you = false, pin = false, places = false, onOpen }: { r: Ladde
       <span class="ld-wide">{games}</span>
       <span class="ld-wide">{places ? share : r.streak > 0 ? `W${r.streak}` : "–"}</span>
       <span class="ld-rec">
-        <strong>{record}</strong>
+        <strong class={record.length > 9 ? "longest" : record.length > 8 ? "long" : undefined}>{record}</strong>
         <span>{places ? `of ${r.games}` : share}</span>
       </span>
     </button>

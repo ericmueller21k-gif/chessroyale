@@ -2135,8 +2135,8 @@ export function App() {
   /**
    * A two-board match (two-boards.ts startTwoBoardMatch, Dec 17; docs/areas/two-boards.md): one Boss alone battle per opponent, at its
    * Maia rating, under one coordinator (your one clock, the God King's pool and board pick, the joint result), on its own screen. Each
-   * board's own move clock is past any bank, so the match's decides; their bosses share one Maia worker. Never kept on the device: a
-   * reload starts again. `onLeave` (or home) when its result is left.
+   * board's own move clock is past any bank, so the match's decides; their bosses share one Maia worker. Kept on the device for a
+   * caller that names its fight (`keep`: two-boards-kept.ts). `onLeave` (or home) when its result is left.
    */
   const startTwoBoards = async (o: TwoBoardOptions) => {
     unlockAudio();
@@ -2147,7 +2147,7 @@ export function App() {
     const maia = soloCode.sharedMaia();
     const tb = new TwoBoardMatch(
       o,
-      (opp) => {
+      (opp, _i, kept) => {
         const m = new soloCode.SoloMatch(engines, playerName(), {
           ...DEFAULT_SETTINGS,
           ...overridesFromUrl("raid", true),
@@ -2166,6 +2166,7 @@ export function App() {
           timeIncrementSeconds: 0,
           moveClockSeconds: 24 * 3600,
           moveClockSteps: [],
+          ...kept?.settings,
         }, false, false);
         m.shareMaia(maia);
         return soloBoard(m);
@@ -2728,10 +2729,11 @@ export function App() {
     setShowAutoChess(false);
     history.replaceState(null, "", "/");
   };
-  // (A two-board match's: mid-match, its confirm (a loss, as its own Leave), then the page; over, the page at once.)
+  // (A two-board match's: mid-match, a fight's own Resign and its confirm (the gear's and the side menu's), then the page; over, the page at once.)
+  const twoBoardsExit: MatchExit | null = twoBoards && !twoBoards.result ? { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: () => twoBoards.leave() } : null;
   const twoBoardsNav = sideNav(
     "twoBoards",
-    () => (twoBoards && !twoBoards.result ? { kind: "leave", note: TWO_BOARD_LINES.leaveNote, go: () => twoBoards.leave(), row: TWO_BOARD_LINES.leave, ask: TWO_BOARD_LINES.leaveAsk } : null),
+    () => twoBoardsExit,
     () => leaveTwoBoards(true),
   );
   const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
@@ -3002,7 +3004,7 @@ export function App() {
     return (
       <>
         <GameFrame nav={twoBoardsNav}>
-          <TwoBoardsScreen tb={twoBoards} onLeave={() => leaveTwoBoards()} />
+          <TwoBoardsScreen tb={twoBoards} draw={(g) => renderPhase(g as AnyMatch, { leave: () => {} })} exit={twoBoardsExit} onLeave={() => leaveTwoBoards()} />
         </GameFrame>
         {sideConfirm}
       </>
@@ -3149,9 +3151,16 @@ export function App() {
             ],
             again: false,
             backText: "Back to the dungeon",
-            onResult: (r) => void (end.won = r.won),
+            // (Kept as it's played, and on the maze's address: a reload or a deploy comes back through the maze into the same match, where
+            // it stood, or with its result once it has one.)
+            keep: `${profile?.user.id ?? ""}:${ask.run.id}:${ask.minion.id}`,
+            onResult: (r) => {
+              end.won = r.won;
+              keepFightResult({ result: { won: r.won, n: dungeonN.current + 1, minion: ask.minion.id }, fought: santaFought.current });
+            },
             onLeave: () => backToDungeon({ won: end.won }),
           });
+          history.replaceState(null, "", "/dungeon-tokens");
         } else await startSolo("raid", { dungeon: ask });
         setDungeonTokens(false);
         await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));

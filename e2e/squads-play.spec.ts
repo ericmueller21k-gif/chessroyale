@@ -87,6 +87,17 @@ async function testLobby(page: Page, start: "relay" | "pairs" | "final", clock =
   // The waiting room: a test lobby fills with bots a few seconds after it opens.
   await expect(page.locator(".fd-queue-mode")).toHaveText("Squads · 8 squads of 4", { timeout: 20_000 });
   await expect(page.locator(".fd-queue-line")).toContainText(/Test lobby|Squads formed/);
+  // (The count keeps room for two digits, so "/ 32" stays put as the tenth player comes in. Dec 22.)
+  const room = await page.locator(".fd-count-n").evaluate((e) => {
+    const two = e.cloneNode() as HTMLElement;
+    two.style.cssText = "position:absolute;min-width:0";
+    two.textContent = "10";
+    e.parentElement!.append(two);
+    const widths = [e, two].map((x) => x.getBoundingClientRect().width);
+    two.remove();
+    return widths[0]! - widths[1]!;
+  });
+  expect(Math.abs(room), "the count's box, one digit or two").toBeLessThanOrEqual(0.5);
   await expect(page.getByRole("button", { name: "Skip votes" })).toBeVisible({ timeout: 30_000 });
   // (The Mode vote first; nobody voting in it here: Classic.)
   await expect(page.locator(".vote-title h1")).toHaveText(mode ? "How do the boards start?" : "Which mode?");

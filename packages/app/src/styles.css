@@ -9259,11 +9259,13 @@ body:has(.gk-command) > .dk-plus {
   }
   /* (Its pop-ups are kept inside that layer, under the right column, so "Turn on chat" stayed bright beside a dimmed shop: the middle comes
      to the front while one is open. Dec 22.) */
-  .fd-root.framed > .fd-center:has(> .screen.shop .locker-dialog-back) {
+  .fd-root.framed > .fd-center:has(> .screen.shop :is(.locker-dialog-back, .crate-confirm-overlay)) {
     z-index: 60;
   }
   .screen.shop > .crates-backdrop::before,
   .screen.shop .crates-tab::before {
+    /* (From under the maintenance banner and the search bar: with the middle in front of them, it hid their words. Dec 22.) */
+    top: var(--banner-h);
     left: var(--fd-menu, 0px);
     right: var(--fd-rail, 0px);
     min-height: 0;
@@ -10637,6 +10639,9 @@ body:has(.gk-command) > .dk-plus {
   place-items: center;
   /* (In the middle of what's under the maintenance banner or the search bar, when one shows: --banner-h is 0 otherwise.) */
   padding: calc(16px + var(--banner-h)) 16px 16px;
+  /* (One taller than the room left scrolls: with both bars up on a 360 x 640 phone, Close was past the bottom. Dec 22.) */
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   background: rgba(5, 8, 30, 0.6);
 }
 .locker-dialog {
@@ -11836,6 +11841,10 @@ body:has(.gk-command) > .dk-plus {
   --fd-link: #2563eb;
   --fd-shine: #8ab8f7;
   --fd-shadow: 0.16;
+}
+/* (A phone's town: FrontMenu.tsx `bare`.) */
+.fd-bare {
+  display: contents;
 }
 body:has(.fd-root) {
   background: var(--fd-bg);
@@ -15205,7 +15214,7 @@ a.fd-row-link {
   font-size: 34px;
   line-height: 1.2;
 }
-/* (Its min-width, the total's digits, is set inline: Queue.tsx.) */
+/* (Its min-width, the total's digits, is set inline: Queue.tsx, Squads.tsx.) */
 .fd-count-n {
   display: inline-block;
   text-align: right;
@@ -18896,7 +18905,7 @@ img.qicon {
   pointer-events: none;
   filter: drop-shadow(0 0.8cqw 0 rgba(0, 0, 0, 0.3));
 }
-.screen:has(.power-moment:not(.pm-stay)) .boss-char-sprite {
+.screen:where(:not(.tb-screen)):has(.power-moment:not(.pm-stay)) .boss-char-sprite {
   visibility: hidden;
 }
 /* Facing the board there (Nov 17, kits.ts `placeFacing`): a drawing that faces away is mirrored about its feet (`--pm-fx`, their place
@@ -18928,10 +18937,10 @@ img.qicon {
    Nov 4: Hollow's darkness drew him at the board's top-left, half off the window). Its figure there hides only while a moment draws
    it somewhere else (`.boss-moment`: on the board, Wrangler's leap, Boingo's funhouse, Hollow's Lights out…). */
 @media (min-width: 900px) and (min-height: 600px) {
-  .screen:has(.power-moment:not(.pm-stay)) .boss-char.place-side .boss-char-sprite {
+  .screen:where(:not(.tb-screen)):has(.power-moment:not(.pm-stay)) .boss-char.place-side .boss-char-sprite {
     visibility: visible;
   }
-  .screen:has(.power-moment .boss-moment) .boss-char.place-side .boss-char-sprite {
+  .screen:where(:not(.tb-screen)):has(.power-moment .boss-moment) .boss-char.place-side .boss-char-sprite {
     visibility: hidden;
   }
 }
@@ -21388,8 +21397,8 @@ img.qicon {
   z-index: 4;
   pointer-events: none;
 }
-/* While he's on the board, his figure in his corner hides (his words stay). */
-.screen:has(.king-attack.on) .boss-char-sprite {
+/* While he's on the board, his figure in his corner hides (his words stay). (Of two boards, on his own alone: `.tb-screen` holds both.) */
+.screen:where(:not(.tb-screen)):has(.king-attack.on) .boss-char-sprite {
   visibility: hidden;
 }
 
@@ -28189,7 +28198,7 @@ body.mo-on .mm-scrim {
 }
 /* On a computer his figure beside the board hides while he's out in the field (a phone's in the bar hides for every moment). */
 @media (min-width: 900px) and (min-height: 600px) {
-  .screen:has(.power-moment.pm-fullmoon) .boss-char.place-side .boss-char-sprite {
+  .screen:where(:not(.tb-screen)):has(.power-moment.pm-fullmoon) .boss-char.place-side .boss-char-sprite {
     visibility: hidden;
   }
 }
@@ -30974,6 +30983,16 @@ body.mo-on .mm-scrim {
   height: 96px;
   margin: 0 auto;
 }
+/* (With the Welcome Champion Capsule beside the crate, Dec 21.) */
+.welcome-notice .welcome-notice-art.both {
+  display: flex;
+  gap: 12px;
+  width: 204px;
+}
+/* (Its rows even, so none is one word alone.) */
+.welcome-notice .welcome-where {
+  text-wrap: balance;
+}
 /* "The Stranger is now available in Boss Battle" (UnlockNotice.tsx): the same blue window, his face in it, drawn as pixels. */
 .unlock-notice .unlock-notice-art {
   display: block;
@@ -33177,7 +33196,7 @@ body.cs-on .mm-scrim {
   transform: scaleX(-1);
   transform-origin: calc(var(--mf-fx) / var(--mf-w) * 100%) 0;
 }
-.screen:has(.cd-mate-fig) .boss-char-sprite {
+.screen:where(:not(.tb-screen)):has(.cd-mate-fig) .boss-char-sprite {
   visibility: hidden;
 }
 /* The win beat: his knockout on the center file below the hero banner ("CHECKMATE!" covers the board's middle, about 27% to 72% of
