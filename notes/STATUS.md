@@ -6024,3 +6024,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **#1640 reviewed: MERGE**, nothing blocking. Before merging: look at the button at every key size (pictures in scratchpad/coinshots). Nits for the next change there: a failed refresh after a grant shows a
   false error (`refreshProfile().catch`), the label typed by hand, `2026-11-09-admin-abilities.md` lacks coins and the Nov 25/26 grants.
 - **Layout fixes 3** started: session_01JuCWRs1YvSvCahdwUymWHh (claude/layout-windows). Main watcher for dc0e9fe4 running.
+- **#1620 merged** 04:53Z as 81dd63d6d5e16be08c116c819fcf5c35f41ca525 (1,598 passed, 0 flaky; it didn't need to wait for #1630). Its helper session_01JuCWRvBTaEUpqnJgpeDTkQ: archive.
+- **#1630 HELD** at 99f6327f: flaky matchmaking.spec.ts:247 (test cuts the connection before the match screen's chunk has loaded). Helper told: wait for the screen, merge main, push once. Then merge on green.
+- **#1640** looked at at all nine sizes: good. Merge on green.
