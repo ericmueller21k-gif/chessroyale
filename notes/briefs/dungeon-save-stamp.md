@@ -51,3 +51,9 @@ Not run on it: longer random orders and the e2e. Do about 20,000 seeds, in paral
     expect([next.how, next.run().beaten]).toEqual(["keep", ["jingle", "tinsel"]]);
   });
 ```
+
+## Also in this PR: the save spec's flake (Dec 22)
+Main's run at 0af32cb7 (before #1614), desktop, `e2e/dungeon-save.spec.ts:169`: `step()` waits a fixed 300 ms after picking the pawn, then clicks
+`__dungeonTile(10, 2)`, which was null ("Cannot read properties of null (reading 'x')"). It passed on the retry. Find out why the tile isn't there yet
+(the page is slow, or the pick was lost, which would be the game's bug), and fix that cause. If it's only the page being slow, wait for the tile itself
+(`expect.poll`), in every place the dungeon specs click a tile after a fixed wait. Don't just make the wait longer.

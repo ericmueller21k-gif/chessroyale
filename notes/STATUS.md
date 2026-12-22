@@ -1876,6 +1876,17 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 05:16Z Dec 22 (real clock: 01:55Z)
+- **MAIN IS RED (unit only):** refunds.test.ts:352 against #1617's joined read (#1611 + #1617, each green alone). Fix: **PR #1622** claude/refunds-test-race 5e3248de. Merge first; until then nothing else.
+  Everyone pushing merges 5e3248de in the same push.
+- **#1610 green** (1,592 / 0 / 0): merge right after #1622 (its mix with main is being unit-tested here). Then start the dungeon-save-stamp helper (brief has the save spec's flake too).
+- **Pushing once more with 5e3248de:** #1615 (reveal), #1621 (champion-fx), #1618 (banter, last look by the watch), #1620 (its shard 15 failed, 23 px, helper on it), town-chat-flake (PR to open), then storm-wizard-2 on champion-fx's new sha.
+- **Train order (by who's ready):** Ninja's effects, Storm Wizard, Reina, Goose, Bunny, Baboon, God Queen. All but the wizard and the queen are ready and wait for a sha.
+- **God Queen:** colors sent to Eric. Sent back: raised sword over the clock on phones, faint Play move, thin first cuts; then gifs/clips for Eric's video (scratch mock/baboon3/vid/make.py).
+- **play-fixes-connection:** review = MERGE with 5 small findings, its helper fixes all; pushes after #1620 is in.
+- **Hunt:** crowd.md in (74813b07). Its best: every vote stores 100 copies (lobby.ts:2628), each message written 100 times (lobby-do.ts:203, :262): 10.6 s to 2.3 s of server work. Left: board. Then one checker.
+- **Small later job, one PR after the shop:** the Champions tab's preview plays the board effects (stars, egg, banana) and the wizard's staff tip isn't cut.
+
 ## 04:58Z Dec 22 (real clock: 01:37Z)
 - **The train:** #1621 champion-fx 55701838 (running; session_01JuCWRvyjQjLGL8mQLRMPT6 watches). Storm Wizard told to merge it and push. **Reina ready** (8989b7d3, merging champion-fx; also "Preview Reina"
   label), next after the wizard. Order is by who's ready. God Queen: poses sent to Eric; she joins last.
