@@ -6,7 +6,7 @@ Fixes what jumped, covered or repeated in the Dec 21 play-through of 50 v 50 and
 - **50 v 50, resigned or removed:** the line is clear of the gear, and Play again and Home are right under the rewards. On the podium page, Home is under the rewards too.
 - **Power-ups:** the five ⚡ are clear of « and » on every computer and sideways tablet. The gap is 4 px: at 7 px they still overlapped by 1 to 5 px.
 - **Queue:** the seats no longer move down 28 px when "Unranked: …" appears.
-- **Words:** "lost 0.10 a move" on the podium. "No vote: you're with the crowd." shows only to someone who didn't vote. With one player a side left, the top bar shows no place and no "picked" count.
+- **Words:** "lost 0.10 a move" on the podium. "No vote: you're with the crowd." shows only to someone who didn't vote. With one player a side left, the top bar shows no place and no "picked" count, and the line over the board says "Black is choosing" with no count of votes.
 - **Small looks:** six-letter names fit a small phone's square, a streak's flame is clear of a two-digit place, and YOUR POINTS is level with the other labels.
 
 **Changed checks (old → new)**
@@ -20,7 +20,7 @@ Fixes what jumped, covered or repeated in the Dec 21 play-through of 50 v 50 and
 
 **Still open**
 - **12, tips after the round's card:** the guard in `squads-three-boards.spec.ts` expects the first tip before your first move, so it needs Eric's OK.
-- **1 v 1:** "Black team is choosing" and "1 vote" are in `Crowd.tsx`, another helper's file.
+- **1 v 1, the waiting box:** it still says "Your team moves next."
 - Names over six letters can still break on a small phone's square.
 
 Stills: branch `stills/play-fixes-layout`, before and after, six screens at every key size.
