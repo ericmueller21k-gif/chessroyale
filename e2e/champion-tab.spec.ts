@@ -76,8 +76,13 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   await expect(figure).toHaveAttribute("data-move", "lastStand");
   await preview.getByRole("button", { name: "Strike" }).click();
   await expect(figure).toHaveAttribute("data-move", "strike");
+  // (His own effect with it: the boss's king on a square, and his cuts over it.)
+  const effect = preview.locator(".ct-fx");
+  await expect(effect.locator("image")).toHaveCount(1);
+  await expect(effect.locator("path, polygon").first()).toBeAttached();
   await expect(preview.getByRole("button", { name: "Strike" })).toHaveAttribute("aria-pressed", "true");
   await expect(preview.getByRole("button", { name: "Strike" })).toHaveAttribute("aria-pressed", "false", { timeout: 10_000 });
+  await expect(effect.locator("*")).toHaveCount(0);
   const heard = await page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.map((s) => s.split(":")[0]));
   expect(heard.filter((s) => s === "gkSlash").length).toBeGreaterThanOrEqual(1);
 

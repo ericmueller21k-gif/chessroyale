@@ -66,10 +66,11 @@ async function sillyFit(page: Page, { noise, short }: Silly, where: string, line
 }
 
 /**
+ * (`words`: his line in English under his noise; "" for a champion who talks, whose line is `noise`.)
  * A line's bubble stays where and as it was first drawn for as long as it's up (its fade aside), at every size: through his idle, whatever
  * he does with his head, and covers none of it.
  */
-export async function sillyStays(page: Page, { id, noise, short }: Silly, where: string) {
+export async function sillyStays(page: Page, { id, noise, short }: Silly, where: string, words = "Their bishop is frozen solid.") {
   const seen = await eachSize(page, `${id}, ${where}`, async (size) => {
     const seen = await page.evaluate(
       async ([noise, words, short]) => {
@@ -77,6 +78,12 @@ export async function sillyStays(page: Page, { id, noise, short }: Silly, where:
         for (const line of [["", undefined], [noise, words]]) {
           (window as any).sayKing(line[0], undefined, line[1], short);
           for (let i = 0; i < 12; i++) await Promise.resolve();
+        }
+        // (A line in English, from its last word typed: as it types, `text-wrap: pretty` breaks its rows anew, so some take a row more or less for
+        // a moment, the God King's too: 1536 × 730, Dec 22.)
+        if (!words) {
+          for (const t0 = performance.now(); performance.now() - t0 < 5000 && document.querySelector(".gk-unit .gk-bubble .speech-rest")?.textContent; ) await new Promise((r) => requestAnimationFrame(r));
+          await new Promise((r) => setTimeout(r, 150));
         }
         const looks: { what: string; box: number[] }[] = [];
         let covered = 0;
@@ -101,7 +108,7 @@ export async function sillyStays(page: Page, { id, noise, short }: Silly, where:
         }
         return { looks, covered };
       },
-      [noise, "Their bishop is frozen solid.", short] as const,
+      [noise, words, short] as const,
     );
     return { size, ...seen };
   });
