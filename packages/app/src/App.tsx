@@ -33,7 +33,7 @@ import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
 import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
-import { leavesNote, modeLeavesNote } from "./ranked.ts";
+import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
@@ -693,9 +693,10 @@ export function App() {
   /** Where the town opens you, back from a boss's challenge (Pokémon-gym style): where you stood as you challenged it. */
   const [townStand, setTownStand] = useState<Stand | null>(null);
   // A computer's side menu on a match's screen (Nov 1): its item asks Resign or Leave first (the gear's own confirm), then
-  // goes there. `sideAsk`: the confirm on screen, and the item behind it; `sideNext`: the page to go to once the match is out.
-  const [sideAsk, setSideAsk] = useState<{ exit: () => MatchExit; then: MatchPage } | null>(null);
-  const [sideNext, setSideNext] = useState<{ page: MatchPage; from: SideFrom } | null>(null);
+  // goes there. `sideAsk`: the game the confirm on screen is about, and the item behind it; `sideNext`: the page to go to once the match is
+  // out (`maze`: a dungeon's fight, whose result goes back in first; "maze": it's back in, and the page opens once the maze has settled it).
+  const [sideAsk, setSideAsk] = useState<{ from: SideFrom; then: MatchPage } | null>(null);
+  const [sideNext, setSideNext] = useState<{ page: MatchPage; from: SideFrom | "maze"; maze?: boolean } | null>(null);
   // Chess Town's "Leave Chess Town?" (town/LeaveTown.tsx): where you asked to go, and what leaving does. `stay`: put back what
   // the browser's back gesture took (the town's address), for a back gesture only.
   const [townAsk, setTownAsk] = useState<{ dest: string; go: () => void; stay?: () => void } | null>(null);
@@ -1593,8 +1594,10 @@ export function App() {
   };
   useEffect(() => awayMatch?.subscribe(() => rerender(undefined)), [awayMatch]);
   useEffect(() => awaySquads?.subscribe(() => rerender(undefined)), [awaySquads]);
-  // (Only while the side menu's question is open over a two-board match: its words follow the match, whose own screen redraws itself.)
-  useEffect(() => (sideAsk ? twoBoards?.subscribe(() => rerender(undefined)) : undefined), [sideAsk, twoBoards]);
+  // (Only while the side menu asks, or waits for the game to be out: a two-board match and a 1 v 1 redraw their own screens, not the app,
+  // and the question's words follow the game. A match and a Squads lobby always redraw the app, above.)
+  const sideOpen = !!sideAsk || !!sideNext;
+  useEffect(() => (sideOpen ? (twoBoards ?? duel)?.subscribe(() => rerender(undefined)) : undefined), [sideOpen, twoBoards, duel]);
   /** 50 v 50's public queue, still gathering: a lobby you can step out of and stay queued in (not a raid's, a party's, Solo's or a friends' lobby). */
   const steppable = (m: AnyMatch | null): m is NetMatch =>
     m instanceof NetMatch && m.auto && !m.partyPass && !m.settings.raid && m.settings.mode === "crowd" && (m.phase.kind === "lobby" || m.phase.kind === "loading") && !m.gone && !m.error && !m.resuming;
@@ -2726,21 +2729,21 @@ export function App() {
     events: () => void (guestTap() || openEvent(null)),
     signIn: () => chooseGuest(false),
   };
+  /** The page the side menu asked for, the game left. `maze`: it was a dungeon's fight, so the page opens as the maze's own menu opens it. */
+  const sideGo = (k: MatchPage, maze?: boolean) => (maze ? setSideNext({ page: k, from: "maze" }) : nav[k]());
   /**
    * A computer's side menu on a game screen (GameFrame, Nov 1): the page it asks for. Something to leave (`exit`): its
    * confirm first, the same as the gear's (ConfirmExit), then the leaving; the page once that's out (sideNext, below). Nothing
    * to leave: `idle` leaves at once, then the page.
    */
+  const sideExits: Partial<Record<SideFrom, () => MatchExit | null>> = {};
   const sideNav = (from: SideFrom, exit: () => MatchExit | null, idle: () => void): FrontNav => {
+    sideExits[from] = exit;
     const page = (k: MatchPage) => () => {
-      const e = exit();
-      if (!e) {
-        idle();
-        nav[k]();
-        return;
-      }
-      // (Its words as they are at each draw, as the gear's are: the first move may come while it's open.)
-      setSideAsk({ exit: () => ({ ...(exit() ?? e), go: () => { setSideNext({ page: k, from }); e.go(); } }), then: k });
+      if (exit()) return setSideAsk({ from, then: k });
+      const maze = dungeonReturn.current;
+      idle();
+      sideGo(k, maze);
     };
     return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook"), events: page("events") };
   };
@@ -2801,13 +2804,7 @@ export function App() {
   // (Out of the maze by its Back or the back gesture, which ask the same question: the town, or home if it was opened by its address.)
   townLive.current = { show: showTown && !match && !duel, home: nav.home, maze: showingMaze ? { dest: dungeonFromTown.current ? "Chess Town" : TOWN_BACK_TO, go: () => leaveDungeon() } : null };
   const matchNav = sideNav("match", () => (match ? exitFor(match) : null), () => { if (match) leave(); });
-  const duelSnap = duel?.snapshot() ?? null;
-  const duelOver = duelSnap?.phase === "over";
-  const duelNav = sideNav(
-    "duel",
-    () => (duelSnap && !duelOver ? { kind: duelSnap.moves.length < 2 && !duelSnap.event ? "leave" : "resign", note: duelSnap.moves.length < 2 && !duelSnap.event ? "The game is called off: no result, and no rank change." : "It counts as a loss.", go: () => duel!.resign() } : null),
-    leaveDuel,
-  );
+  const duelNav = sideNav("duel", () => (duel ? duelExit(duel) : null), leaveDuel);
   const squadsNav = sideNav("squads", () => (squads ? squadsExit(squads, { onHome: leaveSquads, onResign: () => squads.resign(), onAgain: squadsAgain, party: !!squads.party }) : null), leaveSquads);
   // (Auto chess's own leave: its gear's row and question.)
   const autoBack = () => {
@@ -2838,11 +2835,13 @@ export function App() {
   useEffect(() => {
     const s = sideNext;
     if (!s) return;
+    // (The maze opens it: its `onSettled`.)
+    if (s.from === "maze") return dungeonTokens ? undefined : setSideNext(null);
     const out =
       s.from === "match"
         ? !match || match.phase.kind === "results" || (match instanceof NetMatch && match.exited)
         : s.from === "duel"
-          ? !duel || duelOver
+          ? !duel || !duelExit(duel)
           : s.from === "squads"
             ? !squads || !!squads.resigned
             : s.from === "twoBoards"
@@ -2854,11 +2853,17 @@ export function App() {
     if (s.from === "duel") leaveDuel();
     if (s.from === "squads" && squads) leaveSquads();
     if (s.from === "twoBoards" && twoBoards) leaveTwoBoards(true);
-    nav[s.page]();
+    sideGo(s.page, s.maze);
   });
-  const sideConfirm = sideAsk && (
+  // (Its words and what it does are both this draw's, as the gear's are: a game may begin, or a bracket, while it's open. With nothing left
+  // to leave, the game over, it closes, as the gear's does.)
+  const sideExit = sideAsk && (sideExits[sideAsk.from]?.() ?? null);
+  useEffect(() => {
+    if (sideAsk && !sideExit) setSideAsk(null);
+  });
+  const sideConfirm = sideAsk && sideExit && (
     <div class="mm-scrim" onClick={() => setSideAsk(null)}>
-      <ConfirmExit exit={sideAsk.exit()} onCancel={() => setSideAsk(null)} />
+      <ConfirmExit exit={{ ...sideExit, go: () => { setSideNext({ page: sideAsk.then, from: sideAsk.from, maze: dungeonReturn.current }); sideExit.go(); } }} onCancel={() => setSideAsk(null)} />
     </div>
   );
   // Friends (friends.ts): what an invite can point at (a private lobby still waiting, your party), making one at the
@@ -3297,6 +3302,11 @@ export function App() {
         return !seat ? null : "limit" in seat ? SANTA_REFUSED_LINES[seat.limit] : "left" in seat ? { left: seat.left } : null;
       }}
       over={mazeOver}
+      onSettled={() => {
+        if (sideNext?.from !== "maze") return;
+        setSideNext(null);
+        townNav[sideNext.page]();
+      }}
       onLeave={() => askLeaveMaze(townLive.current.maze!)}
       prize={() => santaPrizeLine(santaFought.current)}
       prizeLines={PRIZE_LINES}
