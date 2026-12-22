@@ -186,6 +186,8 @@ test("home → queue → match, then tap a name for that player's profile (phone
   // Into the raid (8 s locally, then the boss's intro).
   for (const p of [desk, phone]) await expect.poll(() => phase(p), { timeout: 60_000 }).toMatch(/boss|play/);
   // A small computer window (1280 × 800, Dec 22): the scoreboard is under the board; a tap opens it full size, with the names to tap.
+  // (On your move: the sheet closes as the boss's turn ends, its screen gone.)
+  await expect.poll(() => phase(desk), { timeout: 30_000 }).toBe("play");
   await desk.locator(".under-board > .mini-tower .mini-tower-body").click();
   const board = desk.getByRole("dialog", { name: "Leaderboard" });
   await board.getByRole("button", { name: "Phoney's profile" }).click();
