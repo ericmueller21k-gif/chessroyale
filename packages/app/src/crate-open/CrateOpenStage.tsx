@@ -417,8 +417,8 @@ function TileSlot({ tile, win }: { tile: JSX.Element; win: boolean }) {
   return win ? <span class="cox-win">{tile}</span> : tile;
 }
 
-type At = (el: Element, kf: Keyframe[], start: number, dur: number, o?: KeyframeAnimationOptions) => void;
-function animator(out: Animation[]): At {
+export type At = (el: Element, kf: Keyframe[], start: number, dur: number, o?: KeyframeAnimationOptions) => void;
+export function animator(out: Animation[]): At {
   return (el, kf, start, dur, o = {}) => void out.push(el.animate(kf, { delay: start, duration: dur, fill: "both", easing: "linear", ...o }));
 }
 

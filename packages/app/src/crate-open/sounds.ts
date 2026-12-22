@@ -14,6 +14,7 @@
  */
 import { TIERS, type ItemTier } from "@chessroyale/core";
 import { bandpass, noise, rng, soundCache } from "../characters/synth.ts";
+import { pawnSound } from "../champion-open/sounds.ts";
 import { EASE_POWER, timeline, type Timeline } from "./timeline.ts";
 
 const TAU = Math.PI * 2;
@@ -418,6 +419,9 @@ function stingAlone(rate: number, tier: ItemTier): Float32Array {
 }
 
 function make(name: string, rate: number): Float32Array {
+  // (The champion's opening: its own pieces, played and leveled with these.)
+  const pawn = pawnSound(name, rate);
+  if (pawn) return pawn;
   const T = timeline();
   if (name === "whirr") return whirr(rate, T.spinMs);
   if (name === "lock") return reelLock(rate).map((v) => v * 1.6);

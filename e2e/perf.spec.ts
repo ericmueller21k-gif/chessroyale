@@ -8,6 +8,7 @@ import { MOCKUP_LOOK, demoProfile, routeProfile } from "./public-profile-data.ts
 import { START, walkable } from "../packages/app/src/town/world.ts";
 import { P } from "../packages/app/src/town/frame-report.ts";
 import { CHAMPIONS } from "../packages/app/src/characters/champions.ts";
+import { OPEN } from "../packages/app/src/champion-open/timeline.ts";
 
 /**
  * Lag that grew with the match (.claude/LESSONS.md): a solo boss battle against Ginger, on a phone slowed 4x, stays
@@ -1485,6 +1486,37 @@ test("the champions' own effects on a slow phone: no frame worse than the God Ki
     expect.soft(his.p95, `${id}: 95th percentile frame (ms), the God King's ${king.p95}`).toBeLessThanOrEqual(king.p95 + 17);
   }
 });
+
+/**
+ * Opening a champion (Dec 21, champion-open/): the rarest color, whose light is the biggest, from its first beat (`leadMs` after the pawn
+ * shows, standing still) to the end. At the device's own speed no frame is late: everything is drawn and loaded before. On a slowed phone,
+ * the pull and the flash: the color's sting, made on the page as it lifted, once held it up for a second.
+ */
+for (const slow of [1, 4])
+  test(`a champion's opening ${slow === 1 ? "at the device's own speed" : "on a slow phone, the pull and the flash"}: every frame within budget (Dec 21)`, { tag: "@perf" }, async ({ page }) => {
+    test.skip(test.info().project.name !== "phone", "one run is enough (the phone)");
+    await page.addInitScript(instrument);
+    await page.addInitScript(() => {
+      const w = window as any;
+      new MutationObserver(() => {
+        const el = document.querySelector(".cho.ready");
+        if (el && !w.__choRun) w.__choRun = performance.now();
+        // (Each frame: its length, and when it began and ended, in ms from the pawn showing.)
+        if (el?.hasAttribute("data-ended") && !w.__choFrames) w.__choFrames = w.__perf.frames.splice(0).map((x: number[]) => [x[0], x[3]! - x[0]! - w.__choRun, x[3]! - w.__choRun]);
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["class", "data-ended"], childList: true });
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
+    await page.goto("/?champion-open=storm-wizard:stained-glass");
+    await expect.poll(() => page.evaluate(() => !!(window as any).__choFrames), { timeout: 30_000 }).toBe(true);
+    const all = (await page.evaluate(() => (window as any).__choFrames)) as [number, number, number][];
+    const [from, to] = slow === 1 ? [OPEN.leadMs, Infinity] : [OPEN.leadMs + OPEN.liftAt, OPEN.leadMs + OPEN.goneAt];
+    const s = frameStats(all.filter((x) => (slow === 1 ? x[1] > from : x[2] > from && x[1] < to)).map((x) => x[0]));
+    console.log(`a champion's opening (x${slow}): ${f(s)}`);
+    expect(s.n, "frames measured").toBeGreaterThan(slow === 1 ? 150 : 30);
+    expect(s.p95, "95th percentile frame (ms)").toBeLessThan(slow === 1 ? 20 : 34);
+    expect(s.max, "the longest frame (ms)").toBeLessThan(slow === 1 ? 50 : 100);
+  });
 
 /**
  * The shop's Champions tab (Dec 21, champion-tab/): the display with a champion moving, then the preview through every move, at the
