@@ -4477,6 +4477,10 @@ function startTown(
       offQuarter();
       offHooks();
       painter.dispose();
+      // (Dec 22: an old render's vnode can keep this screen's canvases after it's gone. `shim`'s own `getContext` holds the whole town, so it
+      // comes off; both canvases' pixels go too. The town's pictures stayed in memory through every battle: 41 MB, then 53.)
+      delete (cv as { getContext?: unknown }).getContext;
+      cv.width = cv.height = chipCv.width = chipCv.height = 0;
       if (card?.kind === "boss") town.bosses[card.i]!.held = false;
       detach();
     },
