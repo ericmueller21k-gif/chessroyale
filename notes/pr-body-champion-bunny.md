@@ -24,6 +24,7 @@ in his chroma's colors. With no charges left he looks in his basket and shakes h
 - `champions.test.ts`, "no two alike": every pair of chroma looks compared over all the pixels any chroma changes → two looks on the same side compared over the
   pixels that side's chromas change. The floor stays 0.09. (His fur never changes on a side, which hid how different his accents are.)
 - `champions.test.ts`, how much a chroma colors: more than 200 pixels of him → more than a tenth of him, on each side (the Bunny 19%, the Storm Wizard 49%, the Ninja 54%).
+- `champions.test.ts`, new: his fur is white in every chroma's primary look and black in every secondary.
 - `boss-dock.spec.ts`, the champion test: the Storm Wizard and the Ninja → those two and the Bunny.
 
 **Run locally:** typecheck; `champions.test.ts`, `champion-fx.test.ts`, `test-switches.test.ts`; `boss-dock` (his test) and `king-attack` on phone and desktop; all his
