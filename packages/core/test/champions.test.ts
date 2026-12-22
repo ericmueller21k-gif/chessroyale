@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHROMAS, SHOP, championAsset, championOdds, championOfAsset, championPool, championPrice, mulberry32, ownsChampion, rollChampion, type ChampionCopy } from "../src/index.ts";
+import { CHROMAS, SHOP, championAsset, championTradeable, championOdds, championOfAsset, championPool, championPrice, mulberry32, ownsChampion, rollChampion, type ChampionCopy } from "../src/index.ts";
 
 /** A random champion in a random color (Dec 21; champions.ts). */
 const ROLL = ["ninja", "storm-wizard", "knight"];
@@ -77,4 +77,8 @@ describe("a random champion", () => {
     expect(SHOP.champions.roll).not.toContain("god-king");
     expect(new Set(SHOP.champions.roll).size).toBe(SHOP.champions.roll.length);
   });
+});
+
+it("no champion trades for now, bought or free", () => {
+  expect([{ champion: "ninja", chroma: "red" as const }, { champion: "ninja", chroma: "red" as const, noTrade: true as const }].map(championTradeable)).toEqual([false, false]);
 });

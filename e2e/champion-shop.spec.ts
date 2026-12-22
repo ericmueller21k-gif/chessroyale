@@ -34,7 +34,7 @@ test("a champion you bought is worn from the locker's Champions tab: his colors,
   await page.getByRole("tab", { name: "Locker", exact: true }).click();
   await page.locator(".locker-tabs").getByRole("tab", { name: "Champions", exact: true }).click();
   const tiles = page.getByRole("radiogroup", { name: "Champions" }).getByRole("radio");
-  await expect(tiles).toHaveText(["God King", "Storm Wizard", "Ninja"]);
+  await expect(tiles.locator("strong")).toHaveText(["God King", "Storm Wizard", "Ninja"]);
   const swap = page.getByRole("button", { name: "Swap colors", exact: true });
   const colors = page.getByRole("radiogroup", { name: "Colors" }).getByRole("radio");
   await expect(colors).toHaveCount(CHROMAS.length + 1);
@@ -126,6 +126,6 @@ test("the locker's Champions tab at every key size, with the God King alone and 
     await expect(page.locator(".champ-colors-name")).toContainText("Stained Glass");
     expect(await page.locator(".champ-colors-head").evaluate((e) => Math.max(...[...e.children].map((c) => c.getBoundingClientRect().height)) <= e.clientHeight && e.scrollWidth <= e.clientWidth), `${width}`).toBe(true);
   }
-  // (Two "Not tradeable": the free Storm Wizard's tile and his color's.)
-  await expect(page.locator(".locker-champions .not-tradeable")).toHaveCount(2);
+  // ("Not tradeable" on each champion but the God King, and by the worn one's color: none trades for now.)
+  await expect(page.locator(".locker-champions .not-tradeable")).toHaveCount(3);
 });

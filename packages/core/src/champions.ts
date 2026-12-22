@@ -71,10 +71,18 @@ export function championOdds(owned: readonly ChampionCopy[] = [], roll: readonly
 export const ownsChampion = (owned: readonly ChampionCopy[], champion: string, chroma: ChromaId | null): boolean =>
   chroma ? has(owned, champion, chroma) : owned.some((o) => o.champion === champion);
 
+/**
+ * Whether a champion you own may be traded (trades.ts has no champions yet: anything that ever moves one between accounts asks this first).
+ * None may for now: a bought one is a Shop buy other than a crate, as the Handbook says, and one marked `noTrade` (a free one) never will.
+ */
+export const championTradeable = (_c: ChampionCopy): boolean => false;
+
 export const CHAMPION_LINES = {
   all: "You have every champion in every color.",
   soon: "Champions aren't on sale yet.",
   notYours: "You don't have that champion in that color.",
   noBuying: "Champions can't be bought with coins in your country.",
   again: "A champion and color you already have rolls again, so the odds move as you collect them.",
+  /** Bought, but newer than the page that's open (left open over an update): it can't be drawn until a reload. */
+  reload: "Reload the page to see your new champion.",
 } as const;

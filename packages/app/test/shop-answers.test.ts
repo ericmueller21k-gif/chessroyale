@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHAMPION_LINES } from "@chessroyale/core";
 
 /**
  * Shop answers that land in another order than they were asked (Dec 21, #1605's review): a save's late answer changes only what it saved, so
@@ -106,4 +107,15 @@ describe("a pick while another is saving", () => {
     await Promise.all(boards);
     expect(o.account.boardOn()).toBe("board-oak");
   });
+});
+
+it("a champion or a color newer than the open page is bought and yours, with the line to reload in place of its opening", async () => {
+  for (const got of [{ champion: "ninja", chroma: "not-here-yet" }, { champion: "not-here-yet", chroma: "opal" }, BOUGHT]) {
+    const o = await open();
+    const { buyChampion } = await import("../src/champion-shop/wear.ts");
+    const buying = buyChampion().catch((e: Error) => e.message);
+    await (await o.to("/api/shop/champion")).answer({ shop: { ...AFTER_BUY, champions: { owned: [NINJA, got], on: null } }, bought: got });
+    expect(await buying).toEqual(got === BOUGHT ? BOUGHT : CHAMPION_LINES.reload);
+    expect([o.shop().coins, o.shop().champions!.owned]).toEqual([500, [NINJA, got]]);
+  }
 });

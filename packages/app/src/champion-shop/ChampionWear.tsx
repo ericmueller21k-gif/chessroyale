@@ -3,7 +3,7 @@
  * locker, and the locker's Champions tab. What's worn is on your account (wear.ts) and only you see it.
  */
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { CHAMPION_LINES, CHROMAS, ownsChampion, type ChampionColors, type ChampionCopy, type ChampionWorn, type ChromaId } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, championTradeable, ownsChampion, type ChampionColors, type ChampionCopy, type ChampionWorn, type ChromaId } from "@chessroyale/core";
 import { championWorn, championsOwned } from "../account.ts";
 import { chromaLook } from "../characters/champion-chromas.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, isChampion, type ChampionId } from "../characters/champion-voices.ts";
@@ -27,7 +27,7 @@ export const swapped = (c: ChampionColors): ChampionColors => (c === "primary" ?
  * other coloring. `champion` null (the God King): all greyed, he has only his own.
  */
 export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: { champion: ChampionId | null; owned: readonly ChampionCopy[]; chroma: ChromaId | null; colors: ChampionColors; onPick: (chroma: ChromaId | null, colors: ChampionColors) => void }) {
-  const neverTrades = (id: ChampionId, c: ChromaId | null) => c !== null && owned.some((o) => o.champion === id && o.chroma === c && o.noTrade);
+  const neverTrades = (id: ChampionId, c: ChromaId | null) => c !== null && owned.some((o) => o.champion === id && o.chroma === c && !championTradeable(o));
   const tap = (c: ChromaId | null, to: ChampionColors) => (play("menuSelect"), onPick(c, to));
   return (
     <div class="champ-colors">
@@ -138,7 +138,7 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
               {/* (One line, a long name in smaller letters: champion-wear.css.) */}
               <strong style={`--letters:${CHAMPION_VOICES[id].title.length}`}>{CHAMPION_VOICES[id].title}</strong>
               {/* (True of every copy of his you have, as a stack's. Its place is always there, so every tile is the same height.) */}
-              <span class="bcol-trade">{id !== DEFAULT_CHAMPION && owned.every((o) => o.champion !== id || o.noTrade) ? <NotTradeable /> : null}</span>
+              <span class="bcol-trade">{id !== DEFAULT_CHAMPION && owned.every((o) => o.champion !== id || !championTradeable(o)) ? <NotTradeable /> : null}</span>
             </button>
           );
         })}
