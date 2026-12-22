@@ -1,14 +1,14 @@
 /**
- * The words a two-board match shows (two-boards.ts, screens/TwoBoards.tsx): written to docs/rules/writing.md. The boards are stacked on
- * every screen, so "top" and "bottom" name them.
+ * The words a two-board match shows (two-boards.ts, screens/TwoBoards.tsx): written to docs/rules/writing.md. The boards are named
+ * as the screen shows them: "top" and "bottom" stacked, "left" and "right" side by side.
  */
 
 import { championName } from "./champion-on.ts";
 
-const BOARD_WORD = ["top", "bottom"] as const;
+const BOARD_WORD = { stacked: ["top", "bottom"], side: ["left", "right"] } as const;
 
-/** A board's name in a sentence ("the top board"). */
-export const boardWord = (i: number): string => `the ${BOARD_WORD[i] ?? `number ${i + 1}`} board`;
+/** A board's name in a sentence ("the top board"; `side`: the boards stand side by side, "the left board"). */
+const boardWord = (i: number, side: boolean): string => `the ${BOARD_WORD[side ? "side" : "stacked"][i] ?? `number ${i + 1}`} board`;
 
 export const TWO_BOARD_LINES = {
   /** The screen's title, in its top line. */
@@ -23,7 +23,7 @@ export const TWO_BOARD_LINES = {
   wonMark: "You won this board.",
   /** The dock's line. */
   bothBoards: "Your move on both boards.",
-  oneBoard: (i: number) => `Your move on ${boardWord(i)}.`,
+  oneBoard: (i: number, side: boolean) => `Your move on ${boardWord(i, side)}.`,
   bothThinking: "Both bosses are thinking…",
   oneThinking: (name: string) => `${name} is thinking…`,
   starting: "The boards are getting ready…",

@@ -55,7 +55,7 @@ export function TwoBoardsScreen({ tb, onLeave }: { tb: TwoBoardMatch; onLeave: (
   }, [picking, tb]);
   const waiting = tb.boards.map((_, i) => tb.waiting(i, now));
   const side = games[0]?.boss?.crowdSide ?? "w";
-  const status = dockLine(tb, games, waiting);
+  const status = dockLine(tb, games, waiting, size.side);
   return (
     <div class={`screen tb-screen${picking ? " tb-picking" : ""}${size.side ? " tb-side" : ""}`} data-round={tb.round} style={{ "--tb-size": `${size.px}px`, "--tb-span": `${span}px` }}>
       <TopLine tb={tb} ready={waiting.some(Boolean)} />
@@ -82,12 +82,12 @@ export function TwoBoardsScreen({ tb, onLeave }: { tb: TwoBoardMatch; onLeave: (
   );
 }
 
-/** The dock's line: the God King's question while you pick, else whose move it is. */
-function dockLine(tb: TwoBoardMatch, games: GameView[], waiting: boolean[]) {
+/** The dock's line: the God King's question while you pick, else whose move it is (`side`: the boards stand side by side, so they're left and right). */
+function dockLine(tb: TwoBoardMatch, games: GameView[], waiting: boolean[], side: boolean) {
   if (tb.pick) return <strong>{tb.pick.strike ? L.pickStrike : L.pickMove}</strong>;
   const mine = waiting.flatMap((w, i) => (w ? [i] : []));
   if (mine.length === 2) return <strong>{L.bothBoards}</strong>;
-  if (mine.length === 1) return <strong>{L.oneBoard(mine[0]!)}</strong>;
+  if (mine.length === 1) return <strong><Say>{L.oneBoard(mine[0]!, side)}</Say></strong>;
   // (A board not waiting and not over: its boss is thinking, or your move there is going in.)
   const thinking = games.flatMap((g, i) => (!tb.outcomes[i] && !waiting[i] && g.phase.kind !== "loading" && !(g.phase.kind === "boss" && g.phase.intro) ? [i] : []));
   if (thinking.length === 2) return (<><Dots /> <strong><Say>{L.bothThinking}</Say></strong></>);

@@ -147,6 +147,16 @@ test.describe("the two-board match", () => {
         expect(b!.y, "side by side: one row").toBe(a!.y);
         expect(b!.x, "side by side: the second right of the first").toBeGreaterThanOrEqual(a!.x + a!.w);
       }
+      // One board left to move on: the dock names it as the screen shows it, also as the window changes (Dec 22).
+      await endBoard(page, 0, "crowd");
+      const line = page.locator(".tb-dock .dock-line");
+      await expect(line).toHaveText(phone ? "Your move on the bottom board." : "Your move on the right board.", { timeout: 60_000 });
+      if (!phone) {
+        await page.setViewportSize({ width: 600, height: 1000 });
+        await expect(line).toHaveText("Your move on the bottom board.");
+        await page.setViewportSize({ width: w, height: h });
+        await expect(line).toHaveText("Your move on the right board.");
+      }
       await ctx.close();
     }
   });

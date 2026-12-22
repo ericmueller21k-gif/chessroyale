@@ -54,7 +54,7 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
   42 (430 x 932), 52 (768 x 1024); side by side 43 (900 x 700), 67 (1366 x 768, and the tablet across, laid out as the laptop), 92
   (1920 x 1080). A phone's dock is the strip, with no move list in it. From 900 px wide, your pawn and the God King stand right of the
   last board's bottom corner, in room kept for them (`--tb-aside`, 170 px).
-- **Words** players read: `two-boards-lines.ts` (the boards are named "top" and "bottom").
+- **Words** players read: `two-boards-lines.ts` (the boards are named "top" and "bottom" stacked, "left" and "right" side by side).
 - **Not kept on the device.** A reload starts the match again; nothing is saved, paid or sent to the server here (the caller decides).
 - **Not drawn yet:** a boss's power moments (banners, cinematics) and the Last Stand's dive. A power still acts by its rules, and a Last
   Stand shows as "The God King took your move back." on its board. Minions have no powers, so the dungeon needs neither.
