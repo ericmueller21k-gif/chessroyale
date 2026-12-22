@@ -103,7 +103,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 10:23Z by the clock
+  (Entries with '## 2026-12-22 10:36Z by the clock
+- **#1658 = the two boards** 569c9c28b0615198cf7108030f725a31b1d5ca41, full run; layout watch asked; its helper watches CI. Merges before layout-battle, which now merges that sha (session told, plus 6.7 px words on the tablet across).
+- **#1657 = layout fixes 5** be4b7a93f09acf542db302e91cfce63cd704dd71 (56, 55, 35's rest, 18, likely 43); layout watch asked; conflicts with #1655 in battle-tower.spec.ts: the second to merge takes the other in.
+- **#1655 (pawn)** now 164182c103459fb9d4fbcc9a6fb2c9586bd55a05: no slower than main (356 vs 361 ms a frame in software at 2x, within noise); the test split per ratio. Read pawn-size's timings on CI before merging. Waits for Eric's OK.
+- Layout watch's order: #1605, #1658, #1657.
+
+## 2026-12-22 10:23Z by the clock
 - **#1605 (shop)** now 8dae84362e10a068eb81fc5878528d4edad959ec: two-boards words fix, --app-h, the pop-ups leave a banner's room (shared rule), main 750be6648 in it. Full run, reviewer's last range (80f4804ee..), layout watch: all asked. Then merge -> capsule.
 - **#1655 (pawn)**: layout watch MERGE; waits for the test fix and Eric's OK.
 - Baboon + Bunny are live; Eric told how to play them; his ears asked.
