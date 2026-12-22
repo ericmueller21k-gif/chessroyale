@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:06Z Dec 22 (real clock: 00:21Z)
+- **#1615 the opening: layout watch says FINE** at bf5dd0f6. For the first layout batch: on a tablet held sideways an opening (champion or crate) starts above the screen when the page is
+  scrolled (tablet-across.ts, OpenLayer; on main too; low). Next for the watch: #1605's new push or #1618, whichever is up.
+
 ## 03:05Z Dec 22 (real clock: 00:20Z)
 - **The champions' base is a0566d76d:** main 2feb16f72, the pronoun and name texts, `FxAt.board`, Stained Glass panes that hold still, `glass` in ChromaPaint. Goose and God Queen told; Reina and Bunny
   have 053a50417 (enough for them). Everyone gets the sha that follows #1606. The colors' helper is done and archived.
