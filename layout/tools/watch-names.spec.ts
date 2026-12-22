@@ -1,13 +1,15 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { asAdmin, openBossRaid, soloFromHome, test } from "../../e2e/helpers.ts";
-import { phase, yourMove } from "../../e2e/boss-battle.ts";
+import { account } from "./watch-account.ts";
+import { party } from "./watch-party.ts";
+import { phase } from "../../e2e/boss-battle.ts";
 import { SIX, THEME, viewportContext } from "./nine.ts";
 /**
- * How easy the players' names in the list are to read: each name's color against what's behind it, every 0.3 s through a turn and the next, in a raid and a 50 v 50 (NA_PARTS=raid,fifty).
+ * How easy the players' names in the list are to read: each name's color against what's behind it, every 0.3 s through a turn and the next, in a raid with bots, a tower party of four and a 50 v 50 (NA_PARTS=raid,party,fifty).
  * names--<part>--<size>.json: the lowest contrast seen for each look of a row (its classes). WATCH_SIZES="900x700,1099x700" for other windows. STILLS_OUT, STILLS_SIZES, STILLS_THEME.
  */
-const OUT = process.env.STILLS_OUT!, PARTS = (process.env.NA_PARTS ?? "raid,fifty").split(",");
+const OUT = process.env.STILLS_OUT!, PARTS = (process.env.NA_PARTS ?? "raid,party,fifty").split(",");
 mkdirSync(OUT, { recursive: true });
 test.describe.configure({ mode: "parallel" });
 const PC = SIX.find((s) => s.id.startsWith("laptop"))!;
@@ -15,11 +17,12 @@ const SIZES = process.env.WATCH_SIZES ? process.env.WATCH_SIZES.split(",").map((
 for (const part of PARTS) for (const v of SIZES)
   test(`names in a ${part} on ${v.label} (${THEME})`, async ({ browser }) => {
     test.setTimeout(240_000);
-    const page = await (await viewportContext(browser, v)).newPage();
-    await asAdmin(page);
-    await page.goto(part === "raid" ? "/?nolanding&debug&pace=quick&clock=60&laststand=0&boss=gardener" : "/?nolanding&debug&pace=quick&mode=crowd&rounds=2&clock=20&augments=0");
-    if (part === "raid") await openBossRaid(page); else await soloFromHome(page);
-    if (part === "raid") await yourMove(page, { timeout: 120_000 }); else await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
+    const page = part === "party" ? await account(browser, v) : await (await viewportContext(browser, v)).newPage();
+    if (part !== "party") await asAdmin(page);
+    if (part === "party") await party(page);
+    else await page.goto(part === "raid" ? "/?nolanding&debug&pace=quick&clock=60&laststand=0&boss=gardener" : "/?nolanding&debug&pace=quick&mode=crowd&rounds=2&clock=20&augments=0");
+    if (part === "raid") { await openBossRaid(page); await page.getByRole("button", { name: /^Play with bots/ }).click(); } else if (part === "fifty") await soloFromHome(page);
+    await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
     const read = () => page.evaluate(() => {
       const rgb = (s: string) => { const m = s.match(/[\d.]+/g)!.map(Number); return s.startsWith("color(") ? [m[0]! * 255, m[1]! * 255, m[2]! * 255, m[3] ?? 1] : [m[0]!, m[1]!, m[2]!, m[3] ?? 1]; };
       const lum = (c: number[]) => { const f = (x: number) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!); };

@@ -1,12 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { asAdmin, bossAloneFromHome, localSql, openBossRaid, tapInTown, test } from "../../e2e/helpers.ts";
+import { asAdmin, bossAloneFromHome, openBossRaid, test } from "../../e2e/helpers.ts";
 import { phase } from "../../e2e/boss-battle.ts";
 import { KING_LINES } from "../../packages/app/src/godKing.ts";
 import { TEACHING_LINES } from "../../packages/app/src/power-tips.ts";
 import { SIX, THEME } from "./nine.ts";
 import { account } from "./watch-account.ts";
 import { watchMeasure } from "./watch-measure.ts";
+import { party } from "./watch-party.ts";
 /**
  * Boss battles in computer windows round the width where two columns become three: one match, measured at each window, quiet and with the boss's and the champion's longest words up. Signed in, friends and chat showing.
  * CO_WAYS=alone,bots,online,party,hidden; CO_WINDOWS="1100x700,…"; CO_BOSS=gardener. columns--<way>.json (boxes; what a bubble lies over; words cut, covered or on top of each other) and a picture of each. Read it with columns-report.py. STILLS_OUT, STILLS_THEME.
@@ -39,16 +40,6 @@ const facts = (page: Page) => page.evaluate(() => {
   return { lines: [whole, names.length], wide: !!document.querySelector(".gm-frame[data-wide]"), labels, r, lap, out, bubbles, scroll: [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight] };
 });
 const settle = (page: Page) => page.evaluate(async () => { const at = () => [...document.querySelectorAll(".board-wrap, .boss-char, .fd-side, .qchat, .mv-side, .mini-tower")].map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].join(); }).join("|"); for (let same = 0, was = "", i = 0; same < 6 && i < 90; i++) { await new Promise((r) => requestAnimationFrame(r)); same = at() === was ? same + 1 : 0; was = at(); } });
-const party = async (page: Page) => {
-  const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string)), email = "ops-admin-tower-party-desktop@e2e.test";
-  await localSql(page, "UPDATE users SET email = NULL WHERE email = ?", email); await localSql(page, "UPDATE users SET email = ? WHERE id = ?", email, id); await page.request.get("/api/me"); await page.request.post("/api/locker/welcome/seen", { data: {} });
-  await page.goto("/town?debug&pace=quick&sky=day"); await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
-  const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true })); await card.getByRole("button", { name: "Go in" }).click();
-  const room = page.locator("canvas.town-shop-canvas"), clerk = page.getByRole("dialog", { name: "Clerk", exact: true }); await expect(room).toHaveAttribute("data-ready", "1", { timeout: 30_000 }); await page.waitForTimeout(1500);
-  await expect(async () => { if (await clerk.isVisible()) return; const xy = await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null), cv = await room.boundingBox(); expect(xy && cv).toBeTruthy(); await page.mouse.click(cv!.x + xy.x, cv!.y + xy.y); await expect(clerk).toBeVisible({ timeout: 8000 }); }).toPass({ timeout: 40_000 });
-  for (const n of [2, 3, 4]) { await clerk.getByRole("button", { name: "Add a bot" }).click(); await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(n, { timeout: 20_000 }); }
-  const start = clerk.getByRole("button", { name: "START", exact: true }); await expect(start).toBeEnabled({ timeout: 20_000 }); await start.click();
-};
 const GO: Record<string, (p: Page) => Promise<void>> = {
   alone: async (p) => { await p.goto(`/?nolanding&debug&clock=1500&laststand=0&boss=${BOSS}`); await bossAloneFromHome(p); },
   bots: async (p) => { await p.goto(`/?nolanding&debug&clock=600&laststand=0&boss=${BOSS}`); await openBossRaid(p); await p.getByRole("button", { name: /^Play with bots/ }).click(); },
