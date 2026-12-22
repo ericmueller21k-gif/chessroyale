@@ -165,21 +165,47 @@
   font: 900 14px system-ui;
   color: #2e7d32;
 }
-/* Can't go in now: greyed in place, with why over it (nothing hidden). */
+/* Can't go in now: greyed in place, with why over the picture's foot, never over its words (finding 69, Dec 22): the picture is never
+   shorter than the line, which takes no room of its own. A narrow card (a phone's, a small window's) has the line in two rows. The
+   words are paler than an item's you can give, and still easy to read. */
+.trade-cell {
+  container-type: inline-size;
+}
+.trade-cell .trade-held {
+  --held-h: 17px;
+}
 .trade-cell .trade-held > :not(.trade-held-line) {
   opacity: 0.38;
 }
+.trade-cell .trade-held > :is(strong, .small) {
+  opacity: 0.75;
+}
+.trade-cell .trade-held > .locker-art {
+  min-height: var(--held-h);
+}
 .trade-held-line {
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  top: 34%;
-  padding: 3px 0;
+  position: relative;
+  flex: none;
+  display: grid;
+  align-content: center;
+  width: calc(100% - 4px);
+  height: var(--held-h);
+  margin-top: calc(-1 * var(--held-h));
   border-radius: 6px;
   background: var(--fd-panel);
   color: var(--fd-text);
-  font: 800 10.5px/1.2 Archivo, system-ui, sans-serif;
+  font: 800 11px/1.1 Archivo, system-ui, sans-serif;
   text-align: center;
+  text-wrap: balance;
+}
+@container (max-width: 107px) {
+  .trade-cell .trade-held {
+    --held-h: 23px;
+  }
+  /* (Its lines a little closer: the longest name takes three rows, "Puddles' Watering Hose", and its two colors two.) */
+  .trade-cell .trade-held :is(strong, .small, .trade-held-line) {
+    line-height: 1;
+  }
 }
 .trade-line {
   margin: 0;

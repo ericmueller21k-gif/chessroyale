@@ -505,7 +505,7 @@ function crates(src: HandbookSources): HandbookSection {
   };
   const fights = "Your champion fights in the God King's place in your boss battles, and only you see it.";
   const sold = C.roll.length ? `
-- **A random champion costs ${n(C.price, "coin")}.** ${fights} In Belgium, the Shop doesn't sell champions.${rolls(C.roll, "You get", "The champion's")}` : "";
+- **A random champion costs ${n(C.price, "coin")}.** ${fights} You can't trade champions. In Belgium, the Shop doesn't sell them.${rolls(C.roll, "You get", "The champion's")}` : "";
   // (Its own odds only where they aren't the Shop's, said just above.)
   const same = C.capsule.join() === C.roll.join();
   const champion = sold + (C.capsule.length ? `

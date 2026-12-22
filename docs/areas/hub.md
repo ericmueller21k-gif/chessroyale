@@ -248,7 +248,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     still shrink). The frame tries them and keeps them where the board is the same size inside its column (`useMenuLabels`), at every width;
     a page without a board, from 1800 px. Eric's laptop, 1536 × 730: labels on every game screen. The chat beside the board keeps its emoji
     in one row at any width (`game-frame.css`), so the narrower column costs it no row. Elsewhere icons only (labels as tooltips). An item leaves the match through the gear's own Resign or Leave confirm,
-    then goes to its page. A phone and a touch tablet have none. The frame is always the window's width (Dec 21), so the menu
+    then goes to its page. The confirm's words and what it does are worked out together at each draw (App.tsx `sideExits`), so it follows a game that begins, moves on or ends while it's open. A phone and a touch tablet have none. The frame is always the window's width (Dec 21), so the menu
     stays put through cuts and end pages, and a narrower page is centered beside it. Not the 1 v 1's: its frame is as wide as its
     screen, so the board's two gaps are equal (Eric's column rule).
 - **The screen stays awake** (Eric, Dec 4; [decision](../decisions/2026-12-11-screen-wake-lock.md)) in any queue (its screen or stepped

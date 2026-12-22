@@ -1,5 +1,7 @@
 import { LEAVES, RANKED_1V1, rankView, type ModeRankResult, type ModeSummary, type RankChange, type RankMode, type RankView, type RankedLeaves } from "@chessroyale/core";
 import { account } from "./account.ts";
+import type { MatchExit } from "./components/MatchMenu.tsx";
+import type { DuelSession } from "./duel.ts";
 import { testSwitchesAllowed } from "./test-switches.ts";
 
 /**
@@ -129,6 +131,21 @@ export function abortNote(l: RankedLeaves | null): string {
 export function resignNote(l: RankedLeaves | null, movesMade: number, placed: boolean): string {
   if (!l || movesMade >= LEAVES.quickResignMoves) return "It counts as a loss.";
   return placed ? `It counts as a loss, and resigning this early costs ${LEAVES.leaveRp} RP more.` : "It counts as a loss, and resigning this early goes on your record.";
+}
+
+/**
+ * What leaving a 1 v 1 means right now, for its gear and a computer's side menu alike (null: nothing to leave). Abort before both first
+ * moves (nothing recorded); after, resign (a loss). A Weekly Cup game has no Abort: resigning before both first moves is a loss too. In a
+ * ranked game the confirm says what leaving costs (ranked's leave rules, L1); a bot's or the town's game costs nothing.
+ */
+export function duelExit(session: Pick<DuelSession, "snapshot" | "resign">): MatchExit | null {
+  const snap = session.snapshot();
+  if (snap.phase === "over" || snap.gone) return null;
+  const leaves = !snap.town && !snap.bot ? yourLeaves() : null;
+  const go = () => session.resign();
+  if (snap.moves.length < 2 && !snap.event) return { kind: "leave", note: abortNote(leaves), go };
+  const mine = snap.you === "w" ? Math.ceil(snap.moves.length / 2) : Math.floor(snap.moves.length / 2);
+  return { kind: "resign", note: resignNote(leaves, mine, (account().profile?.ranked1v1?.rank.ladder ?? null) !== null), go };
 }
 
 // ---------------- 50 v 50's and Squads' ranks (R2, Dec 5; docs/ideas/mode-ranks.md section 4) ----------------

@@ -261,7 +261,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     with PLAY greyed until it's over (drawn again as it ends), or "3 leaves in your last 20: +2 min queue" with PLAY on (the
     wait starts with the search); the stage's line: "Delayed queue · 1:42" in place of "Finding opponent…" while it counts
     down; home's note (its note slot, dismissable for the tab): "You left before the game started: −5 RP" for
-    `noteMinutes` (30) unless a game comes after it, or from 5 marks "Finish ranked games to clear your leaves." (the count is in the line); the match menu's confirms (the words only, the same box): Abort "The game is called off. Leaving
+    `noteMinutes` (30) unless a game comes after it, or from 5 marks "Finish ranked games to clear your leaves." (the count is in the line); the confirms of the match menu and a computer's side menu (`ranked.ts` `duelExit`, one for both): Abort "The game is called off. Leaving
     before it starts costs 5 RP." (with the lockout it would bring: "10 RP and a 30-minute wait before your next 1 v 1"),
     Resign before your 3rd move "It counts as a loss, and resigning this early costs 10 RP more." (in placements: "…goes on
     your record"); the result card's line after your own dodge: "Left before it started: −5 RP" ("Updating your rank…" until
