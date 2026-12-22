@@ -1877,8 +1877,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 ## 02:55Z Dec 22 (newest)
-Main 0452a8db (#1623 town chat merged). Its e2e waits behind e3116881's. Merge each below on ITS OWN green, 0 flaky:
-- #1625 fbb7309b dungeon save test (all shards green, only the result job left) · #1615 5eeb32e3 reveal (one shard left) · #1618 181cd673 banter · #1620 ba1e8e47 play-fixes layout (watch: fine) · #1624 03d244ff session read once (reviewed) · #1628 6b9aa392 dungeon save stamp (reviewed) · #1629 8d8e9d1b fair play lists (reviewed MERGE) · #1627 f37fc1bc silly tips (WATCH CLEARED it with the Baboon)
+Main 11d7faba (#1623 town chat, #1625 dungeon test fix merged). Its e2e waits behind e3116881's. Merge each below on ITS OWN green, 0 flaky:
+- #1615 5eeb32e3 reveal (one shard left) · #1618 181cd673 banter · #1620 ba1e8e47 play-fixes layout (watch: fine) · #1624 03d244ff session read once (reviewed) · #1628 6b9aa392 dungeon save stamp (reviewed) · #1629 8d8e9d1b fair play lists (reviewed MERGE) · #1627 f37fc1bc silly tips (WATCH CLEARED it with the Baboon)
 - #1626 9b3333b3 small window: needs the layout watch's word too (he's on it now)
 - #1631 288f5217 Storm Wizard (session_01JuCWRrPGNaBz8VbGfop7Zi, full-e2e; carries #1619 base + #1621 Ninja + #1625): needs the watch's word on the wizard; its merge closes #1619 and #1621
 - #1630 play-fixes connection (session_01JuCWRt4td71r65jpUS34Yy): fixing 3 review findings, one more push -> patch body -> full run -> delta check + watch
@@ -1887,7 +1887,7 @@ After #1615: main's sha to the shop helper (session_01JuCWRsXhA14seUVbetQzp8, #1
 Fair play: claude/pool-look-share = OLDEST MATCH FIRST (director's call: 5 pooled all out by day 23, not 51); one push, waits for #1629, then PR full-e2e + fresh reviewer. claude/duel-slow-evidence 318bcb94: go with the settings as they are; one push coming (privacy wording), then PR (body notes/pr-body-duel-slow-evidence.md, public words say only what's kept and why) + fresh reviewer.
 claude/crowd-one-copy (session_01JuCWRu6mWsGpFG8njRvumv): send it #1630's last sha before its last push. claude/chub-bar (session_01JuCWRuTD5PdzfriSJSo8AU): light, watch before merge.
 Hunt checker session_01JuCWRtJyD1vT1Psvx8XjkS on item 1 (boss sprite loop), then notes/hunt/RESULT.md; then start the sprite-loop fix (+ hidden second boss figure + RecluseHearts.tsx:102).
-Layout batch for after #1626: findings 11-18, 24 (three columns should start at about 1320 px in a raid/party, 1280 alone; the narrower layout below), God King's Last Stand status line cut on phones and 900 x 700.
+Layout fixes started 02:53Z: session_01JuCWRuuLi5KofLDtFcTdwH (claude/layout-battle from small-window; brief layout-battle.md; first push = the clock drawn over the raised sword on phones, shared by all champions) and session_01JuCWRtDvbPR6yfVDkFBsc9 (claude/layout-pages from play-fixes-layout; brief layout-pages.md). Light-to-targeted lane, layout watch before merge.
 Eric is owed: the God Queen's video; the hunt's short list. Asked, waiting: Squads tips after the card?, champion price, capsule at level 5, whether champions ever trade.
 
 ## 02:20Z Dec 22 (container restarted 02:16Z; scratchpad survived)
