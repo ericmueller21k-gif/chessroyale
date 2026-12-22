@@ -16166,7 +16166,7 @@ button.fd-seat {
     max-width: 600px;
     margin: 0 auto;
   }
-  /* The queue: the lobby, then the chat under it (your pawn is in your seat's card). */
+  /* The queue: the lobby (your pawn is in your seat's card). Its chat goes beside the seats: "1024 to 1279 px" below. */
   .fd-root.framed .fd-home.queueing .fd-home-main {
     display: flex;
     flex-direction: column;
@@ -16563,7 +16563,54 @@ button.fd-seat {
 :root.tablet-across .fd-root.framed .fd-home.queueing .fd-wait-side {
   order: 0;
 }
-/* The lobby's chat, under your card (it fills the rest of the column; under the lobby below 1280 px). */
+/* (A computer window from 1024 to 1279 px: the chat beside the seats, in the seats' own row, up to 320 px tall or the seats' height. It was
+   under the lobby, past the window's bottom. The lobby takes the page's rows and columns, so its other rows keep the whole width. Dec 22.) */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  @supports (grid-template-rows: subgrid) {
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-home-main:has(.fd-wait-chat:not(:empty)) {
+      display: grid;
+      grid-template-columns: clamp(220px, 44%, 280px) minmax(0, 1fr) auto;
+      grid-template-rows: auto auto auto minmax(clamp(180px, calc(var(--app-h) - 330px), 320px), auto) auto;
+      align-content: start;
+      gap: 14px;
+    }
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-home-main:has(.fd-wait-chat:not(:empty)) > .fd-queue {
+      grid-area: 1 / 1 / -1 / -1;
+      grid-template: subgrid / subgrid;
+      grid-template-areas:
+        "head head head"
+        "info info info"
+        "bar bar bar"
+        ". seats seats"
+        "you you cancel";
+    }
+    /* (A party's: its buttons have a row of their own.) */
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-home-main:has(.fd-wait-chat:not(:empty)):has(> .fd-queue.party) {
+      grid-template-rows: auto auto auto minmax(clamp(180px, calc(var(--app-h) - 392px), 320px), auto) auto auto;
+    }
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-home-main:has(.fd-wait-chat:not(:empty)) > .fd-queue.party {
+      grid-template-areas:
+        "head head head"
+        "info info info"
+        "bar bar bar"
+        ". seats seats"
+        "you you you"
+        "cancel cancel cancel";
+    }
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-wait-side:has(.fd-wait-chat:not(:empty)) {
+      grid-area: 4 / 1;
+      position: relative;
+      z-index: 1;
+    }
+    /* (Out of the flow, so its lines scroll in the row's height and never stretch it.) */
+    :root:not(.tablet-across) .fd-root.framed .fd-home.queueing .fd-wait-chat {
+      position: absolute;
+      inset: 0;
+      min-height: 0;
+    }
+  }
+}
+/* The lobby's chat, under your card (it fills the rest of the column; beside the seats below 1280 px). */
 .fd-wait-chat {
   flex: 1 1 0;
   min-height: 280px;
