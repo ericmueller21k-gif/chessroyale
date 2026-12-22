@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 21, 2026, first shift, just started. Checked against main at `c9292c56`.
+**Last update:** December 22, 2026, first shift. Every screen has been looked at once in light. Newest main checked: `1ec853db`.
 
 ## 1. The sizes
 
@@ -23,19 +23,57 @@ Each screen is looked at in light and in dark.
 
 ## 2. Open findings, worst first
 
-None written down yet. The first full run is going.
+A finding is listed here once it has been seen twice, the second time on the newest main.
+
+| No. | Screen | Size | What's wrong | Picture |
+| --- | --- | --- | --- | --- |
+| 1 | A crate's own page, and the crate as it opens | tablet across, laptop, Eric's laptop, desktop | The page's background is painted over the whole side menu, so the menu disappears, and it shows through the friends and chat column. The Shop, Crates and Locker tabs are right (Eric asked for that on December 13 and 14). | [Eric's laptop](found/01-eric-laptop-1536x730.webp), [laptop](found/01-laptop-1366x768.webp) |
+| 2 | Sign-in page | small window | The picture at the top is as wide as the window and taller than it, so you see no way to sign in until you scroll past it. On every other size a sign-in button shows right away. | [small window](found/02-small-window-900x700.webp) |
+
+### Seen once, waiting for a second look
+
+These may turn out to be nothing. The next look decides.
+
+- 50 v 50 lobby, tablet across: the chat is pushed off the bottom, and only its title shows.
+- 50 v 50 and Squads end pages, computers and tablet across: the side menu jumps in from the window's left edge, by 93 to 294 px.
+- Boss battle, tablet: the God King and your pawn are half the size they are on a phone, next to a much bigger board.
+- Boss battle and tower results, tablet: the review board is small, its line of text is cut, and the board runs past the bottom.
+- 50 v 50 match, tablet across: the power-up buttons are under the arrows.
+- 50 v 50 match, computers: names are cut in the scoreboard with room beside them, and "YOUR POINTS" is 3 px higher than its neighbors.
+- Boss battle, small window: the board is small, the bottom third is empty, and your pawn touches the board's corner.
+- Boss battle, phones and small window: the status line is cut ("He stole time off your c…").
+- Boss battle, phones: the God King's raised sword covers the clock during his banner.
+- 1 v 1, small phone: short names are cut.
+- 1 v 1 queue: the puzzle board is very small on Eric's laptop, laptop, small window, tablet across and small phone.
+- Town, computers: "Click here to type" can hardly be read over roofs and walls.
+- Babur's Circus room, phones: the bottom quarter is blank.
+- Squads while watching, small window: the gear is in the middle of the top edge.
+- Tower match, laptop: Babur stands over the board's left edge. Tower match, small phone: "Floor 1" touches the hearts.
+- Shop, laptop and tablet across: the price buttons on the narrow crate cards look off center.
 
 ## 3. What has been checked
 
 | Screen | Sizes | Light or dark | Date | Main | Result |
 | --- | --- | --- | --- | --- | --- |
-| Home | all nine | light | Dec 21 | `c9292c56` | being checked |
+| Handbook, ladder, settings, profile, another player's profile, daily quests, friends, Squads party, locker, tower room | all nine | light | Dec 21 | `c9292c56` | nothing wrong seen |
+| Shop, crates, coins window, a crate's page and opening | all nine | light | Dec 21 | `c9292c56` | finding 1 |
+| The same, at tablet across and the computer sizes | five | light | Dec 22 | `1ec853db` | finding 1 again |
+| Sign-in and terms | all nine | light | Dec 21 | `c9292c56` | finding 2 |
+| Home, town and its rooms, Colosseum | all nine | light | Dec 21 | `c9292c56` | waiting for a second look |
+| Boss battle, 50 v 50, 1 v 1, Squads, tower, with their lobbies, votes and results | all nine | light | Dec 21 | `c9292c56` | waiting for a second look |
 
 ## 4. What's next
 
-1. The first full run: about 45 screens at the nine sizes, then the end pages and pop-ups.
-2. The matches in depth: boss battle, 50 v 50, 1 v 1, Squads, the Battle Tower.
+1. The second look at everything on the list above.
+2. The moments inside the matches: menus, votes, bubbles, the Last Stand, a long name, a full chat.
 3. The same screens in dark, and with the window resized while they're open.
+4. The first known-good pictures.
+
+## New things checked before they went live
+
+| What | Where | Date | Answer |
+| --- | --- | --- | --- |
+| The shop's Champions tab, its odds and the preview | PR #1606 at `91326da9`, all nine sizes, light and dark, resized eight ways | Dec 22 | Fine to go live. One small thing: in the Last Stand preview, the tip of the Storm Wizard's staff is cut off for a moment at the top of the leap, on phone, big phone and both tablets ([phone](found/new-1606-staff-phone-390x844.webp)). Eight champions were tried by copying the two that exist. Reduced motion wasn't checked. |
 
 ## 5. Fixed, and "looks odd, but Eric chose it"
 

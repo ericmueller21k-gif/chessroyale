@@ -35,6 +35,8 @@ export const watchMeasure = (page: Page) =>
       if (getComputedStyle(e).pointerEvents === "none") return [];
       const t = document.elementFromPoint(x, y);
       if (!t || e.contains(t) || t.contains(e)) return [];
+      // (A window open over the page covers it on purpose: its scrim, or anything in a full-window layer.)
+      for (let l: Element | null = t; l && !l.contains(e); l = l.parentElement) { const q = l.getBoundingClientRect(); if (q.width * q.height > 0.85 * W * H || /scrim/.test(l.className.toString())) return []; }
       return [{ el: name(e), label: label(e), box: r(b), by: name(t) }];
     }).slice(0, 15);
     const spill: object[] = [];
@@ -66,6 +68,11 @@ export const watchMeasure = (page: Page) =>
       const x = Math.max(a.b.left, b.b.left) + w / 2, y = Math.max(a.b.top, b.b.top) + h / 2;
       const hit = document.elementsFromPoint(x, y);
       if (!hit.some((e) => e === a.e || a.e.contains(e)) || !hit.some((e) => e === b.e || b.e.contains(e))) continue;
+      // (Nothing painted between the two: words under a window or a card aren't seen.)
+      const at = (q: Element) => hit.findIndex((e) => e === q || q.contains(e));
+      const [i1, i2] = [at(a.e), at(b.e)].sort((m, n) => m - n) as [number, number];
+      const alpha = (q: Element) => { const m = getComputedStyle(q).backgroundColor.match(/[\d.]+/g); return m ? (m.length > 3 ? Number(m[3]) : 1) : 0; };
+      if (hit.slice(i1, i2).some((e) => alpha(e) > 0.3 || getComputedStyle(e).backgroundImage !== "none" || e.tagName === "CANVAS" || e.tagName === "IMG")) continue;
       clash.push({ a: a.t, b: b.t, at: { x: Math.round(x), y: Math.round(y) }, w: Math.round(w), h: Math.round(h) });
     }
     return { parts, small, covered, spill, clash };
