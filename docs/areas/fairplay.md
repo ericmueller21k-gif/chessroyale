@@ -52,9 +52,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     of 8+ counted moves, each deep-checked, human together) applied automatically, once, to their first `release.lookAt` (20) pool
     matches (`crowdPoolAct`: a fixed set, read when every one of them is deep-checked; the delta review's D2). First the lock over them
     as it would have read after each of them (`playerLevel` over the first m at the m-th's time, for each m), so one of the first ones at
-    the ban level still locks when the deep re-check finds it after newer ones (the delta 2 review's m1). The deep re-check reads the
-    look's matches first after reviews and the closer watch, the oldest first (Dec 22: `LOOK_JOIN`), so newer matches of others never hold
-    it up; a match played after the look's last counts once it frees them (`weighedTo`). Every crowd match
+    the ban level still locks when the deep re-check finds it after newer ones (the delta 2 review's m1). Reviews and the
+    closer watch go before a look's matches in the deep re-check, but a third of each day is kept for the looks waiting (`deep.lookShare`),
+    their oldest match first, whoever's (Dec 22: `LOOK_JOIN`): players pooled together finish close together. A match played
+    after the look's last and before the release counts once it's deep-checked (`weighed`). Every crowd match
     of a pooled player is queued for the deep re-check, quiet ones too, so the look and the lock read them all (`recordFairPlay`; the
     delta 2 review's P1). The sim with the lock after every match
     (`reports/fairplay-release.md`, 1,000 a kind, 60 matches): a look after every match freed 465 and 554 per 1,000 of the part-time
@@ -268,7 +269,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   him, checked or why not; shown, never weighed; a Boss alone game left: its loss); the schedule takes the longest waiting and weighs Boss alone and tower wins against
   online strength (none counts as 1,800; one from under 5 judged matches 400 above its reading, up to 1,800 (a reading of 1,800 or more counts as read); quick wins only against bosses they'd probably lose), flagging only the extreme: the `bosses`
   tab, a player's page ("Weigh now", Clear), the digest, `NOT_BOSS_FLAGGED`. Never a ban or the pool. A weigh marks its rows read only with its verdict (one batch
-  with the flag; rows recorded during it wait), so a failed one is weighed again next run. About 6 queries a player, up to 302 a run beside the deep re-check;
+  with the flag; rows recorded during it wait), so a failed one is weighed again next run. About 6 queries a player, up to 302 a run beside the deep re-check (323 measured at its worst: `deep.perRunPlayers`, 8 players a run);
   at most 50 players a run (`perRun`), so about 4,800 a day: past that, each player is weighed less than daily. Old battles go every run, whatever a weigh does.
   A solo tower floor's row carries the piece item that landed on it (`item`, from the ledger's use for the floor: the device's report of the landing, paid for
   with the item; Dec 6, the review of #1283; since the shop v2, Dec 7, a floor can carry up to 3: `item` is the first of them with a use, `items`
@@ -328,6 +329,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   `levels.banMatchChecked` (8) moves (a review queues the rest: `setCase`). The judges' quick numbers can open a review, never a ban. **Detection never bans since Nov 10**
   (the outside review's finding 3): at the ban bar it pools (`FAIRPLAY.enforcement: "pool"`); bans are a person's. A move in a position Stockfish refuses is
   passed over (the engine server never gets one: [engine.md](engine.md)), so it can't stop the queue.
+  When a search gets no answer, the run asks a known position (two kings, `KNOWN`), then the first one again. The known one silent too: the
+  server is down or still starting, so the run ends and nothing is counted. The first one alone silent: its match has had a try and is passed
+  over for the run (three matches at most a run). After `deep.failTries` (3) tries its match waits behind every other, never counted as read
+  (`deep_fails`), with one line on the ops page (`fairplay-deep`), and a look with one gives up its place to the others' until it's answered.
+  While the crowd's one look waits, `deep.lookShare` (a third) of the day's searches is kept for it (`lookKept`): off-peak it goes first until
+  that's spent, and what's left when those hours end goes back to reviews and the closer watch.
 - **Near the engine's best** (Eric, Nov 11): a deep-checked pick counts as the engine's best at rank 1 or within `deep.nearBestLoss` (1 point)
   of it (`nearBest`): the share bars read that, and the evidence never counts such a pick as "neither". The review page says "82% near the
   engine's best" and marks a move "≈ engine". Summaries from before are worked out again from their stored deep results by the schedule, once
