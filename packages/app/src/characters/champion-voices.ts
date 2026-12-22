@@ -20,6 +20,12 @@ export interface ChampionVoice {
   title: string;
   /** What the battle calls him ("The <name> has fallen", his banner's label): the God King's unless he has his own. */
   name: string;
+  /** The name is a person's (Reina): no "the" before it ("Reina has fallen"). */
+  proper?: true;
+  /** What texts call the champion. */
+  pronoun: "he" | "she";
+  /** Which champions it stands with in the shop (Eric, Dec 21: "our silly champions line"). */
+  line: "classic" | "silly";
   /** Null: the God King's. */
   lines: ChampionLines | null;
   sounds: ChampionSounds | null;
@@ -29,9 +35,9 @@ export type ChampionId = "god-king" | "storm-wizard" | "ninja";
 export const DEFAULT_CHAMPION: ChampionId = "god-king";
 
 export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
-  "god-king": { title: "God King", name: "God King", lines: null, sounds: null },
-  "storm-wizard": { title: "Storm Wizard", name: "God King", lines: null, sounds: null },
-  ninja: { title: "Ninja", name: "Ninja", lines: NINJA_LINES, sounds: NINJA_SOUNDS },
+  "god-king": { title: "God King", name: "God King", pronoun: "he", line: "classic", lines: null, sounds: null },
+  "storm-wizard": { title: "Storm Wizard", name: "God King", pronoun: "he", line: "classic", lines: null, sounds: null },
+  ninja: { title: "Ninja", name: "Ninja", pronoun: "he", line: "classic", lines: NINJA_LINES, sounds: NINJA_SOUNDS },
 };
 export const isChampion = (id: string | null | undefined): id is ChampionId => !!id && Object.hasOwn(CHAMPION_VOICES, id);
 

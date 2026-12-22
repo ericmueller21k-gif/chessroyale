@@ -54,7 +54,7 @@ export const NINJA_LINES: ChampionLines = {
   blizzard: [
     "Our queen walked through that storm untouched!",
     "All is frozen except our queen. She is ready.",
-    "There is ice everywhere, but the queen is free!",
+    "There is ice all around, but the queen is free!",
     "The cold never found our queen.",
   ],
   blizzardKing: ["All is frozen. Only our king can move, for now.", "The storm missed the king alone. Step with care.", "The ice has us all. Only the king is free.", "Only the king is free. Go slowly."],
