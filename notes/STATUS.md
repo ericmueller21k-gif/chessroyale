@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 09:50Z (clock 09:35Z)
+  (Entries with '## 2026-12-22 09:45Z by the clock (headers below run ~10 min fast)
+- **#1654 merged = main 922aee51a090c56b7d4780f67f3abc16a6e0f6f0**; its full run and deploy are watched. Helper archived. All open branches merge clean with it.
+- **Layout fixes 5** started: brief layout-fixes-5.md, branch claude/layout-small (ladder on phones, 55, 35, 50, 49, 48, 26, 18). Left for later: 27, 28, 29, 30 (battle files), 43.
+
+## 2026-12-22 09:50Z (clock 09:35Z)
 - **#1605 (shop)** 80f4804ee, main merged, roll still empty (nothing on sale); body updated; helper asked to change 100dvh -> --app-h in champions-tab.css (new sha comes; cancel 80f4804ee's run then). Reviewer and layout watch have the range.
 - **Two boards** 76f0e24897: stills and shared-screen diff read, good. Asked: no 7 px pixel font (two tips on the smallest phones in the plain font at 11 px). Then its final sha -> PR + layout watch -> send sha to layout-battle.
 - recluse-room.test.ts "leans in so his reach is short" takes 8 to 9 s alone against a 5 s limit (1.6 s in the full run): with stand-on-page.test.ts, for a small test-speed job.
