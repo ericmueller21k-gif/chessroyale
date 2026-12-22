@@ -8,7 +8,7 @@
  * whirlwind into his Last Stand and holds the square inside a cyclone, and loses his hat as he falls and puts it back on as he gets up.
  * His bolt leaves the crystal; his own storm on the board is storm-wizard-fx.tsx. The `black` look, his own secondary colors, recolors his robes and hat only.
  */
-import { canvas, edge, inEllipse, line, poly, shade, toGrid } from "./paint.ts";
+import { canvas, edge, fromGrid, inEllipse, line, poly, shade, toGrid } from "./paint.ts";
 import { lazyAnim, lieDown, partSize, partsOnUse, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
@@ -156,7 +156,7 @@ const robe = (): Part => {
       if (cv[y]![x] !== ".") cv[y]![x] = k;
       if (y > 20 && cv[y]![x - 1] !== "." && k === "d") cv[y]![x - 1] = "c";
     }
-  // The stole: a dark panel between two silver bands, a bolt woven on each.
+  // The stole: a dark panel between two silver bands.
   for (let y = 0; y < 34; y++) {
     const l = 15 - Math.round(y / 14);
     const r = 22 + Math.round(y / 14);
@@ -169,8 +169,6 @@ const robe = (): Part => {
     if (cv[15]![x] !== ".") cv[15]![x] = x < 19 ? "h" : "h";
   }
   for (let y = 12; y <= 16; y++) for (let x = 17; x <= 21; x++) cv[y]![x] = y === 12 || x === 17 ? "u" : y === 16 || x === 21 ? "U" : "d";
-  // The bolt woven on the panel, under the belt.
-  for (const [x, y, k] of [[20, 23, "F"], [19, 24, "F"], [18, 25, "o"], [19, 25, "F"], [20, 25, "o"], [19, 26, "o"], [18, 27, "o"], [18, 28, "O"]] as const) cv[y]![x] = k;
   // The hem: two rows of silver.
   edge(cv, 0, 1, "*", "g", 2);
   edge(cv, 0, 1, "*", "G");
@@ -396,6 +394,8 @@ const eighth = (n = 0): number => ((Math.round(n) % 8) + 8) % 8;
 /** A wind in eighths, so one like another shares its cloth. */
 const gust = (w = 0): number => Math.round(w * 8) / 8;
 
+/** The bolt woven on the robe's panel: a zigzag, drawn once the robe is bent, so it keeps its shape in every pose. */
+const WOVEN = ["..FF", ".FF.", "FFF.", "..Fo", ".Fo.", "Fo..", "O..."] as const;
 /** The robe, `down` rows of its skirt gathered up, its top `lean` over, its hem in the wind. */
 const robeIn = (down: number, lean: number, wind: number, phase: number) =>
   part(`robe:${down}:${lean}:${wind}:${phase}`, () => {
@@ -403,7 +403,13 @@ const robeIn = (down: number, lean: number, wind: number, phase: number) =>
     // (The gathered rows come evenly out of the skirt, under the belt and over the hem.)
     const gone = new Set(Array.from({ length: down }, (_, i) => 17 + Math.round((i * 13) / Math.max(1, down))));
     const { part: p, x } = slid({ grid: grid.filter((_, y) => !gone.has(y)) }, (t) => lean * Math.max(0, 1 - t * 1.4) + wind * 5 * t * t + (0.6 + Math.abs(wind) * 1.2) * t * flutter(phase, t));
-    return { part: p, x };
+    // (Its place is the panel's, between its silver bands, on the row its middle is on; a skirt gathered too short for it has none.)
+    const top = p.grid.length - 4 - WOVEN.length;
+    const mid = p.grid[top + 3]!.indexOf("gc") + 2;
+    if (top < 17 || mid < 2) return { part: p, x };
+    const cv = fromGrid(p.grid);
+    WOVEN.forEach((row, j) => [...row].forEach((k, i) => k !== "." && (cv[top + j]![mid + i] = k)));
+    return { part: { ...p, grid: toGrid(cv) }, x };
   });
 /** His beard, `long` rows of it: on his knees its end is on the ground. */
 const beardIn = (long: number, wind: number, phase: number) => part(`beard:${long}:${wind}:${phase}`, () => slid({ grid: beard().grid.slice(0, long) }, (t) => wind * 13 * t ** 1.5 + (0.9 + Math.abs(wind) * 1.6) * t * flutter(phase, t, 1.2)));

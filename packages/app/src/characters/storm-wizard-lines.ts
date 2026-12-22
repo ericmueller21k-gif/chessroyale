@@ -49,7 +49,7 @@ export const STORM_WIZARD_LINES: ChampionLines = {
   winning: ["The wind is with us.", "Almost there. No naps until it's over.", "We're ahead. I may get my nap yet.", "Every square we take is a little sunnier."],
   losing: ["It looks grim. I kind of like grim.", "We're behind. A bolt might fix that.", "That stung. Hold on to your hats.", "It's a bad patch. Storms pass, you know."],
   spent: ["I'm out of lightning. It's up to you now.", "No charges left. I'll cheer.", "Not a spark left in me. Keep going.", "The clouds are empty. It's your turn."],
-  lastStand: ["Get behind the hat. I got this.", "You shall not have it!", "Go on. I'll hold off the storm!", "Go! I'll bring the storm."],
+  lastStand: ["Get behind the hat. I got this.", "Not under my sky!", "Go on. I'll hold off the storm!", "Go! I'll bring the storm."],
   lastWords: ["Find… my… hat… for me.", "Tell them it was a fine storm.", "Go on. I'll just rest my eyes."],
   rise: ["I was only resting my eyes.", "Up again. Where's my hat?", "One more time. My knees object."],
   blizzard: [
