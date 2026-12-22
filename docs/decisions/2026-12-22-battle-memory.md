@@ -6,3 +6,6 @@ reads) held the whole town. It read 4.7 MB on Dec 7 and 41.3 on Dec 9, and one c
 changes from commit to commit. So the call is to cut what the canvas holds, wherever it's kept: as the town closes, `getContext` comes
 off and its two screen canvases are emptied. Now 5.6 and 17.4 MB; floor 2's extra is Big Boy's own effects, drawn ahead for his battle.
 The limit stays 40.
+
+The test ("memory across two floors") loses `@perf` and runs in CI: it measures memory, not frame rate, and this leak went unseen for two
+weeks because CI skipped it.

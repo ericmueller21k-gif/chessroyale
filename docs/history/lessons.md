@@ -1829,4 +1829,5 @@ The tower's memory test read 41.5 MB, then 53, against a limit of 40, and nobody
 been over, on and off, since about Dec 9. Heap snapshots showed over 2,700 of the closed town's pictures alive in the battle. An old render's vnode kept the
 town's canvas element (the first `<App />` in ErrorBoundary's children; behind it, TownPage's), and the canvas had its own `getContext`,
 put on for the tests' pixel reads, whose closure held the whole town. Fixing the first vnode changed nothing, as the second still held
-the canvas. Taking the function off as the town closes cut every path at once. docs/decisions/2026-12-22-battle-memory.md.
+the canvas. Taking the function off as the town closes cut every path at once. The test measures memory, not frame
+rate, so it runs in CI now. docs/decisions/2026-12-22-battle-memory.md.

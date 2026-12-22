@@ -128,7 +128,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   tower: the preview crowd's 12 riders made their ~80 frames each behind the room, one a frame; `dressLater`, flushed as `loadTown`
   starts, under its card; `?crowdRides=N` puts a test's crowd on rides, `__rideFrames()` counts ride frames made, `?report` says
   "N ride frames made" on a worst frame and after a card). A table's seat, a challenge's stand or a deploy's reload still win. Stockfish's workers end while the town is open
-  (TownPage, `pauseEngines`). Hooks: `__townLoads`. Memory: the tower's @perf test (`e2e/mem-probe.js`). As the town closes its canvases let go of it
+  (TownPage, `pauseEngines`). Hooks: `__townLoads`. Memory: "memory across two floors" (`battle-tower.spec.ts`, `e2e/mem-probe.js`; in CI since Dec 22). As the town closes its canvases let go of it
   (`stop`, Dec 22): `shim`'s `getContext` off, both emptied, since an old render can keep the elements.
   **Back with no wait (Dec 9, [decision](../decisions/2026-12-09-back-to-tower-card.md)):** while a floor's result shows, its floor room
   and the lobby are loaded quietly (`town/tower-ahead.ts`, started by `useTowerEnd`): the town's and the rooms' code, the scenes, then
