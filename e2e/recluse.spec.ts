@@ -1251,3 +1251,35 @@ test("phase 2 on a computer (Eric, Nov 16: \"replicate how it is on mobile\"): y
   await expect(page.locator(".rc-big .rc-tag")).toHaveCount(0);
   await expect(page.locator(".rc-mini.you")).toHaveCount(0);
 });
+
+test("his lines about your champion, with the longest name, are whole in his bubble at 360 x 640 and 900 x 700 (Dec 22)", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const said = (lines: readonly string[], from: string, to: string) => lines.find((l) => l.includes(from))!.replace(from, to);
+  const phone = test.info().project.name === "phone";
+  await page.setViewportSize(phone ? { width: 360, height: 640 } : { width: 900, height: 700 });
+  /** Whether a line is whole: every row of it shown (the bar's bubble cuts a third off with "…"), inside its bubble and the window. */
+  const whole = async (line: string) => {
+    await page.evaluate((l) => (window as any).sayBoss(l), line);
+    const bubble = page.locator(".bc-bubble").filter({ visible: true }).first();
+    await expect(bubble).toHaveAttribute("aria-label", line);
+    // (Every word typed.)
+    await expect.poll(() => bubble.locator(".speech-rest").evaluateAll((r) => r.map((e) => e.textContent).join(""))).toBe("");
+    if (process.env.STILLS) await page.screenshot({ path: `${process.env.STILLS}/hidden-boss-${phone ? "360x640" : "900x700"}-${line.length}.png` });
+    const out = await bubble.evaluate((b) => {
+      const clip = b.querySelector(".speech-clip")!;
+      const text = document.createRange();
+      text.selectNodeContents(clip);
+      const o = b.getBoundingClientRect();
+      const rows = [...text.getClientRects()].filter((r) => r.width > 0);
+      return { rows: rows.length, hidden: clip.scrollHeight - clip.clientHeight > 1, out: rows.filter((r) => r.left < Math.max(0, o.left) || r.top < Math.max(0, o.top) || r.right > Math.min(innerWidth, o.right) || r.bottom > Math.min(innerHeight, o.bottom)).length };
+    });
+    expect(out, line).toEqual({ rows: expect.any(Number), hidden: false, out: 0 });
+    expect(out.rows).toBeGreaterThan(0);
+  };
+  await meetHim(page, "laststand=0&clock=1500&champion=storm-wizard");
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  await whole(said(RECLUSE_LINES.mock, "Theory, engines, a king in armor", "Engines, a Storm Wizard"));
+  await meetHim(page, "phase=2&champion=storm-wizard");
+  await expect.poll(() => phase(page), { timeout: 60_000 + ADDED_MS }).toBe("simul");
+  await whole(said(RECLUSE_LINES.engine, "Go on, call your God King", "Call your Storm Wizard"));
+});

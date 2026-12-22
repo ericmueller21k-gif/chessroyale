@@ -125,14 +125,15 @@ export const TheChampion = (): string => (championVoice().proper ? championName(
 export const championText = (text: string): string => text.replace("The God King", TheChampion()).replace("the God King", theChampion()).replace("God King", championName());
 /**
  * A line of the Hidden Boss's about the God King at your side ("a king in armor", "your golden friend", "him"), said about the champion in
- * play ("a Ninja", "your friend", "her"); about the God King, as written.
+ * play ("a Ninja", "your friend", "her"); about the God King, as written. (Two are shorter for a champion: a phone's boss bar holds two rows
+ * of about 24 letters at 360 px, and "Go on, call your Storm Wizard. Oh, that's right." was cut there.)
  */
 export function hisHelper(line: string): string {
   if (championId() === DEFAULT_CHAMPION) return line;
   const { proper } = championVoice();
   const { He, him } = championWords();
   const name = championName();
-  return championText(line.replace("your God King", proper ? name : `your ${name}`))
+  return championText(line.replace("Go on, call your God King", "Call your God King").replace("Theory, engines, a king", "Engines, a king").replace("your God King", proper ? name : `your ${name}`))
     .replace(/\b(a) king in armor/i, (_, a: string) => (proper ? name : `${a} ${name}`))
     .replace("your golden friend", "your friend")
     .replace("looking over at him", `looking over at ${him}`)
