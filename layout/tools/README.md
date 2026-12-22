@@ -77,6 +77,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Squads: its votes, a Relay turn, cheat lines, options, the resign question, being knocked out, the Mercenary shop and match, the final and its results | `watch-squads`, then `shots-report.py <folder>` (`SQ_PARTS=votes,relay,shop,final`; `SQ_CLOCK=8,0,3,0` for Mercenary in sudden death) |
 | Auto Chess, the Weekly Cup, the claw machine, picking a boss, the Welcome Crate, Santa's arrival, a 1 v 1 watched from a town table, the Hidden Boss's rooms | `watch-more`, then `shots-report.py <folder>` (`MO_PARTS=auto,cup,claw,boss,crate,santa,table,hidden`) |
 | A line you choose in a boss's bubble or the God King's: its rows, its letters' size, past the window or not | `watch-say` (`SAY_BOSS=gingerbread`, `SAY_LINES="one\|two"`, `SAY_WHO=king`) |
+| A town bot's "Loading the bot…" card, held up, with a black and a white pawn | `watch-botcard` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
