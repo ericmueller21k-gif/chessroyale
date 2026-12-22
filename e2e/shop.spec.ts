@@ -2785,6 +2785,12 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
   const ask = page.getByRole("alertdialog");
   await expect(ask).toContainText("Open this crate?");
   await expect(ask).toContainText("It uses 1 crate key.");
+  // (Over the right column too, as the shop's other windows are: friends and chat dimmed, not clickable. Dec 22.)
+  if (!phone)
+    expect(await page.locator(".fd-right").evaluate((e) => {
+      const b = e.getBoundingClientRect();
+      return !!document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest(".crate-confirm-overlay");
+    }), "the question covers the right column").toBe(true);
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(ask).toHaveCount(0);
   await expect(page.locator(".cox-reel")).toHaveCount(0);
