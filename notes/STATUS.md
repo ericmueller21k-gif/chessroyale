@@ -5954,3 +5954,7 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   #1635 on its green, 0 flaky: without #1627 the Goose's words jump over your pawn on a small phone's tower floor. #1635's merge closes #1621, #1631, #1634.
 - Follow-up job "champion words and preview" (after the champions are in): the bosses' "King"; the dock's cutoffs; finding 30 (`Crowd.tsx:481-503`: "Chances 53% →
   47%" alone, "h4 taken back" alone); the shop preview's `moves.ts:62` LEAP_UP 22 → 11 (Reina's crown and the wizard's staff tip cut); the preview plays board effects.
+- **CHAIN after #1619 (04:00Z)**: GitHub calls #1615, #1621, #1627, #1631, #1634, #1635 conflicted (two merge bases; git itself merges all but #1615's god-king.md).
+  Each merges main 80d9084f: 1) silly tips and 2) the reveal push now and send shas; 3) the Goose merges both and pushes once, full run; his green run covers all, so
+  then merge #1627, #1615, #1635 in that order (#1635 closes #1621, #1631, #1634); 4) the Baboon (with the Bunny) merges the Goose's new sha, then the God Queen his;
+  5) the shop (#1605) merges the Goose's new sha too, then the capsule. Lesson: merge a shared base before branches that contain it get their last run.
