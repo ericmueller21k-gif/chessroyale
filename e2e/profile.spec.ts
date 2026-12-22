@@ -185,7 +185,15 @@ test("home → queue → match, then tap a name for that player's profile (phone
   await desk.locator(".fd-overlay").getByRole("button", { name: "Back", exact: true }).click();
   // Into the raid (8 s locally, then the boss's intro).
   for (const p of [desk, phone]) await expect.poll(() => phase(p), { timeout: 60_000 }).toMatch(/boss|play/);
-  // Computer: the leaderboard beside the board; tap the other player's name.
+  // A small computer window (1280 × 800, Dec 22): the scoreboard is under the board; a tap opens it full size, with the names to tap.
+  await desk.locator(".under-board > .mini-tower .mini-tower-body").click();
+  const board = desk.getByRole("dialog", { name: "Leaderboard" });
+  await board.getByRole("button", { name: "Phoney's profile" }).click();
+  await expect(desk.locator(".fd-overlay").getByRole("heading", { name: "Phoney" })).toBeVisible();
+  await desk.locator(".fd-overlay").getByRole("button", { name: "Back", exact: true }).click();
+  await expect(desk.locator(".fd-overlay")).toHaveCount(0);
+  // A wider one: the leaderboard beside the board; tap the other player's name.
+  await desk.setViewportSize({ width: 1366, height: 768 });
   await desk.locator(".tower-side").getByRole("button", { name: "Phoney's profile" }).click();
   const sheet = desk.locator(".fd-overlay");
   await expect(sheet.getByRole("heading", { name: "Phoney" })).toBeVisible();
