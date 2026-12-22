@@ -6043,3 +6043,7 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - Small, later: Weekly Cup's "No event this week" on phones wraps and sits left; 1 px light line at the bottom of the tablet across's frame while dimmed.
 - **Baboon + Bunny:** the Bunny talks English, so he gets `talks: true` and no subtitles (my call); the Baboon's helper makes it on claude/champion-baboon, then pushes once.
 - **layout-pages 10b894c7**: layout watch MERGE (every size, chat on and off). Watch shift 1 done, archived. Waits only for #1630 on main (+ its answer on finding 16 at 1024 to 1200) → main's sha → push once → PR.
+## Dec 22, 05:35Z: ERIC (angry, 4th time): his pawn in the town is ragged and soft. TOP PRIORITY
+Cause: a fixed 160 px picture stretched (Dec 9 and 17 only changed the filter). Brief briefs/pawn-true-size.md, branch claude/pawn-true-size, Opus high. Send Eric the 6x before/after as soon as it comes.
+- #1640 (coins) MERGED e1c27eb4 (1,599 / 0 / 0). The director's slip: merged while main's dc0e9fe4 run was red (looked up in the same command).
+- RED on main at dc0e9fe4 (#1639): birdie.spec:417 [desktop] reads `.place-bar`, which a computer no longer mounts. Test fix on claude/birdie-figure-test (director's own). Nothing else merges first.
