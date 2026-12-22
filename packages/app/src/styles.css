@@ -2175,6 +2175,18 @@ p {
   font-size: 14px;
   line-height: 1.25;
 }
+/* (Your own turn in a 50 v 50, Dec 21: "Your move.", and red once the next miss removes you.) */
+.waiting-banner.slot-idle.slot-yours {
+  color: var(--text);
+}
+/* (The connection dropped, any match: "Reconnecting…" in a line that's already there, in the 1 v 1's red.) */
+.waiting-banner.slot-idle.slot-yours.last,
+.link-down,
+.opening-name.link-down,
+.result-text.link-down,
+.fd-queue-line.link-down {
+  color: var(--bad);
+}
 .waiting-banner.slot-idle > i {
   flex: none;
   width: 22px;
@@ -20993,7 +21005,7 @@ img.qicon {
 /* The bar's Turf (TurfBar), in its free room: his holds as pills at the top right, the count under them; one row on a computer. */
 .hp-turfbar {
   position: absolute;
-  top: 2px;
+  top: 4px;
   right: 0;
   display: flex;
   flex-direction: column;
@@ -21013,8 +21025,7 @@ img.qicon {
   padding: 0 6px;
   border: 0;
   border-radius: 10px;
-  font: 800 10px/1 system-ui, -apple-system, sans-serif;
-  letter-spacing: 0.02em;
+  font: 800 11px/1 system-ui, -apple-system, sans-serif;
   white-space: nowrap;
   color: rgba(243, 236, 224, 0.45);
   background: rgba(255, 255, 255, 0.06);
@@ -21064,6 +21075,9 @@ img.qicon {
 .hp-count b {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  /* (Two digits' room always, so the words keep their places as the counts change. The half pixel: text is rounded up to 1/64 px, `ch` down.) */
+  min-width: calc(2ch + 0.5px);
+  text-align: right;
 }
 .hp-count-mark {
   display: block;
@@ -21088,10 +21102,21 @@ img.qicon {
   white-space: normal;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px #f79a3d;
 }
-/* (Under 360 px a pill keeps its icon and number.) */
-@media (max-width: 359px) {
-  .hp-hold-name {
+/* (Under 390 px the pills keep their words and numbers, no icons, so they end right of his health bar and under his name.) */
+@media (max-width: 389px) {
+  .hp-hold {
+    padding: 0 3px;
+  }
+  .hp-hold svg {
     display: none;
+  }
+}
+/* (On a 320 px phone their name is smaller, so it ends before "Strikes after this move"; its line as tall as at 15 px, so his level and
+   health bar stay where every boss has them.) */
+@media (max-width: 359px) {
+  .boss-bar:has(.hp-turfbar) .boss-name strong {
+    font-size: 12px;
+    line-height: 17.25px;
   }
 }
 @media (min-width: 900px) and (min-height: 600px) {
@@ -21109,6 +21134,40 @@ img.qicon {
   }
   .hp-hold-tip {
     width: 260px;
+  }
+  /* (Dec 22: where the one row doesn't fit right of his name, the count goes over the pills, both small enough for the bar's height; where
+     the pills still don't fit, no icons. By the room itself: a raid's board, a small window and the challenges' tab each leave less.) */
+  .boss-bar .boss-prop:has(> .hp-turfbar) {
+    container-type: inline-size;
+  }
+  @container (max-width: 420px) {
+    .hp-turfbar {
+      bottom: -1px;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+    .hp-count {
+      gap: 6px;
+      font-size: 11px;
+    }
+    .hp-count-mark {
+      width: 11px;
+      height: 11px;
+    }
+    .hp-hold {
+      height: 14px;
+      padding: 0 4px;
+    }
+  }
+  @container (max-width: 210px) {
+    .hp-hold {
+      padding: 0 3px;
+    }
+    .hp-hold svg,
+    .hp-count-mark {
+      display: none;
+    }
   }
 }
 .hp-reel-note {

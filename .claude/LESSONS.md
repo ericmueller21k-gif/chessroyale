@@ -331,6 +331,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 
 ## Tests
 
+- **The tests' database refuses what D1 wouldn't keep** (Dec 22): D1 stores `Infinity` and `NaN` as NULL without an error. Bind a finite
+  number, and use `memoryDb` (`packages/server/test/memory-db.ts`), which throws on them, over a stand-in of the test's own.
+
 - **Two flaky solo tests: leftover pages, the test's own thinking, the engine's first line** (Oct 6, [story](../docs/history/lessons.md#two-flaky-solo-tests-leftover-pages-the-tests-own-thinking-the-engines-first-line-oct-6-2026)):
   - A test that opens a context uses `test` from `e2e/helpers.ts`. A page left open keeps playing.
   - The player's clock is part of what's tested: do the test's own work (engine lookups) before the clock starts, not
@@ -753,3 +756,5 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **An answer to a question nobody is asking anymore reaches no one** (Dec 22, [story](../docs/history/lessons.md#turning-chat-on-in-the-town-missed-the-lines-already-said-dec-22-2026)):
   when a feed reopens or starts over while its request is out, the old answer is dropped, never taken as the new one's (its count skips
   what the new one still needs). A test holds the old request out across the change (`page.route`), then answers it.
+- **Taking something off the page: search the specs for it first** (Dec 22, [story](../docs/history/lessons.md#birdies-test-read-a-figure-that-wasnt-on-the-page-dec-22-2026)):
+  a spec may read a hidden copy (`.place-bar` on a computer). Search `e2e/` for its class, and list those specs for its file in `e2e/areas.json`.

@@ -584,30 +584,28 @@
   color: var(--fd-dim);
 }
 
-/* ---- The run's strip (Eric, Nov 20): "Battle Tower · Floor 4" and the hearts, one centered line in place of "BOSS · move 1" ---- */
+/* ---- The run's strip (Eric, Nov 20): "Battle Tower · Floor 4" and the hearts, one centered line in place of "BOSS · move 1" ----
+   (A phone's top stage takes the room the strip needs. The title is centered over the board, the gear's 44 px at its right left out of the
+   middle (the first column), as long as it ends 6 px or more before the hearts, which stand at the stage's right end, 34 px at most (the
+   last column): in a party the place beside them ("P1/2") takes the room, so on a narrow phone the title moves left instead of under
+   them (Dec 22; the first column gives way before the title's words do).) ---- */
 .tw-strip {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 44px) minmax(0, 1fr) max-content minmax(40px, 1fr);
   align-items: center;
-  justify-content: center;
-  gap: 6px;
   width: 100%;
   min-width: 0;
 }
-/* (A phone's top stage takes the room the strip needs, and leaves the gear's 44 px at its right out of the middle, so the strip centers
-   over the board.) */
 .hud-stage:has(> .tw-strip) {
   flex: 1;
   min-width: 0;
-  padding-left: 44px;
 }
-/* The title's words are cut first, with "…", the hearts never. */
 .tw-strip-top {
+  grid-column: 3;
   min-width: 0;
   font-weight: 800;
   font-size: 17px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .tw-strip-top span {
   font-weight: 600;
@@ -1766,9 +1764,9 @@
 /* ---- The item you carry into a floor (Dec 5, the seal's shop, step 2; TowerItem.tsx): its piece and name, greyed with when it lands until
    it has, then lit. A phone: a second line under the strip's title (the top line's height holds both). A computer: the tools' row of the
    column beside the board, left of the tools (its first column was empty). One size whatever it says; nothing comes or goes in a floor. ---- */
-.tw-strip.tw-strip-item {
-  flex-direction: column;
-  gap: 0;
+.tw-strip.tw-strip-item > .ti-chip {
+  grid-column: 2 / -1;
+  justify-self: center;
 }
 .tw-strip.tw-strip-item .tw-strip-top {
   max-width: 100%;

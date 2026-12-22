@@ -1786,3 +1786,17 @@ reopened feed and moved its count to 3, so the next poll asked only for what cam
 5 minutes of chat. The failed page's snapshot showed it: its log had none of the server's "has entered the town." lines either, which any
 ask from 0 brings back. The live line now answers only riders still on it. The test holds a poll out across the tap, and fails on the old
 build every time (`docs/decisions/2026-12-22-live-answer-to-a-rider-gone.md`).
+
+## A count with no cap was never written on the real database (Dec 22, 2026)
+
+The deep re-check's count for the crowd's one look was written with a cap of `Infinity`. D1 stores that as NULL without an error, and
+`count <= NULL` is never true, so nothing would have been written. All 26 tests passed: their SQLite takes `Infinity` as a number. A review
+that ran the statement on wrangler's local D1 found it before the merge. The tests' database (`packages/server/test/memory-db.ts`) now
+throws on a value D1 wouldn't keep.
+
+### Birdie's test read a figure that wasn't on the page (Dec 22, 2026)
+
+#1639 stopped mounting the boss's hidden second figure (a phone's bar has one, a computer's board side the other) so it wouldn't animate
+unseen. `birdie.spec.ts` read the bar's figure on a computer too, where it had been in the page but hidden. The PR's own run left that spec
+out (`e2e/areas.json` didn't list it for the figure's file), so it turned red on main. The test now reads the figure that shows, and a
+change to the figure runs every spec that reads it.

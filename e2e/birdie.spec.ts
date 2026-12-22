@@ -93,7 +93,8 @@ const record = (page: Page) =>
         .sort()
         .join(","),
       cine: document.querySelector<HTMLElement>(".bd-cine")?.dataset.pic ?? null,
-      bar: document.querySelector(".boss-char.place-bar")?.getAttribute("data-anim") ?? null,
+      // (His figure where he shows: a phone's boss bar, a computer's side of the board. Only that one is on the page since Dec 22.)
+      figure: document.querySelector(".boss-char.place-bar, .boss-char.place-side")?.getAttribute("data-anim") ?? null,
       moments: [...document.querySelectorAll(".power-moment")].map((e) => e.className.replace("power-moment", "").trim()),
     };
   });
@@ -120,7 +121,7 @@ type Frame = {
   smash: boolean;
   drawn: string;
   cine: string | null;
-  bar: string | null;
+  figure: string | null;
   moments: string[];
 };
 const recordedFrames = (page: Page) => recorded<Frame>(page, "__bd");
@@ -468,13 +469,14 @@ test("Birdie's fall: his cutscene plays as he thinks (the fall, the approach, th
   const reply = rec.findIndex((r, i) => i > fellAt && r.plies !== null && r.plies > rec[fellAt]!.plies!);
   expect(reply, "his reply").toBeGreaterThan(fellAt);
   expect(rec[reply]!.t, "his reply comes at the drop, not before").toBeGreaterThanOrEqual(drop!);
-  // Before his fall, young Birdie in the bar; from the cutscene's end, Armored Birdie (his powered twin's loops) on your turns.
-  expect(rec.slice(0, fellAt).every((r) => !r.bar?.startsWith("p_")), "young Birdie before").toBe(true);
+  // Before his fall, young Birdie; from the cutscene's end, Armored Birdie (his powered twin's loops) on your turns.
+  expect(rec.slice(0, fellAt).some((r) => r.figure), "his figure read before his fall").toBe(true);
+  expect(rec.slice(0, fellAt).every((r) => !r.figure?.startsWith("p_")), "young Birdie before").toBe(true);
   const end = rec.findLastIndex((r) => r.cine);
-  const yours = rec.slice(end).filter((r) => r.phase === "play" && r.bar);
+  const yours = rec.slice(end).filter((r) => r.phase === "play" && r.figure);
   expect(yours.length).toBeGreaterThan(30);
-  expect(yours.every((r) => r.bar!.startsWith("p_")), `Armored Birdie after: ${[...new Set(yours.map((r) => r.bar))]}`).toBe(true);
-  expect(new Set(yours.map((r) => r.bar)).has("p_idle"), "at rest in p_idle").toBe(true);
+  expect(yours.every((r) => r.figure!.startsWith("p_")), `Armored Birdie after: ${[...new Set(yours.map((r) => r.figure))]}`).toBe(true);
+  expect(new Set(yours.map((r) => r.figure)).has("p_idle"), "at rest in p_idle").toBe(true);
   // Armored Birdie keeps the train (Eric, Nov 23): a warning on a turn after his fall, its crossing on the board, the dock naming it.
   const warnedAfter = rec.slice(fellAt).filter((r) => r.phase === "play" && r.warn && r.warn.turn > rec[fellAt]!.fell!);
   expect(warnedAfter.length, "his train warns again after his fall").toBeGreaterThan(0);

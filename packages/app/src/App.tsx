@@ -3010,6 +3010,8 @@ export function App() {
   /** The side menu item lit while a town layer is open: its page's (none for someone else's profile shown in it). */
   const townLayerPage = (page: NonNullable<typeof townLayer>["page"], other: ProfileTarget | null): FrontPage | undefined =>
     other && !other.you ? undefined : ({ friends: "lobby", quests: "quests", shop: "shop", profile: "profile", ladder: "ladder" } as const)[page];
+  /** A card over the town (Daily Quests, Play with friends), which shows round it, not a page that hides it. */
+  const townLayerSee = (l: NonNullable<typeof townLayer>) => !profileOpen && (l.page === "quests" || l.page === "friends");
   /**
    * The town layer's page: each page's own component, as the main menu opens it (Eric, Nov 22: "we should do the same thing for all these
    * other stuff"). The shop and your profile in the page's own column; Daily Quests and Play with friends are home's cards, over the town
@@ -3051,7 +3053,7 @@ export function App() {
         onClose={closeTownLayer}
       />
     );
-    const pop = !profileOpen && (l.page === "quests" || l.page === "friends");
+    const pop = townLayerSee(l);
     // (A computer's: in the town's middle column, the page's column inside it. A phone's: the whole screen in the page's own frame, as
     // the inventory layer's.)
     return (
@@ -3179,7 +3181,7 @@ export function App() {
       <>
         <TownPage
           nav={townNav}
-          layer={townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer) }}
+          layer={townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer), see: townLayerSee(townLayer) }}
           pages={{ quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
           askLeave={askLeave}
           seat={townSeat}
@@ -3564,6 +3566,15 @@ export function App() {
     );
   }
 
+  // (A matchmade 50 v 50 queues for the next one, or goes back to your party, as Squads' Play again does; a lobby by its code goes home.)
+  const fiftyAgain = () => {
+    const queued = match instanceof NetMatch && match.auto && match.settings.mode === "crowd" && !match.settings.raid ? match : null;
+    const type = queued?.queueType === "botsoff" ? "botsoff" : "default";
+    leave();
+    if (!queued) return;
+    if (queued.partyPass && currentParty("crowd")) void openCrowdParty();
+    else leavingSearchFirst(() => void playNow("crowd", type));
+  };
   const screen = renderPhase(match, {
     // (Home from a match's results, or a lobby's Leave: home itself, not the Boss raid screen it may have started from.
     // Cancel in the queue goes back to where you were.)
@@ -3574,7 +3585,7 @@ export function App() {
     // (Solo again as it was: through the queue screen, or Boss alone straight in.)
     // (A random boss fight while the search goes on: another, if it's still going.)
     // (A dungeon fight has no "again" (Eric, Dec 19): its one way out is "Back to the dungeon", where the next fight is.)
-    again: dungeonReturn.current ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : leave()),
+    again: dungeonReturn.current ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : fiftyAgain()),
     homeText: dungeonReturn.current ? "Back to the dungeon" : townReturn.current ? "Back to town" : undefined,
   });
   // Computers get the leaderboard as a permanent sidebar during the knockout stages (and the pre-game votes, so the

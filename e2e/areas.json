@@ -77,6 +77,7 @@
     "packages/chess/src/protocol.ts",
     "packages/chess/src/index.ts",
     "packages/chess/src/rules.ts",
+    "packages/chess/src/my-moves.ts",
     "packages/chess/src/judge.ts",
     "packages/chess/src/uci.ts",
     "packages/chess/src/bots.ts",
@@ -89,6 +90,7 @@
     "packages/server/src/body.ts",
     "packages/server/src/lobby.ts",
     "packages/server/src/lobby-do.ts",
+    "packages/server/src/heartbeat.ts",
     "packages/server/src/socket-limits.ts",
     "packages/server/src/lobby-options.ts",
     "packages/server/src/accounts.ts", "packages/server/src/reads.ts",
@@ -125,6 +127,7 @@
     "packages/app/src/components/RaceTower.tsx",
     "packages/app/src/components/LeaderboardSheet.tsx",
     "packages/app/src/net.ts",
+    "packages/app/src/link.ts",
     "packages/app/src/device-class.ts",
     "packages/app/src/engine.ts",
     "packages/app/src/account.ts",
@@ -335,7 +338,13 @@
         "e2e/boss-side.spec.ts",
         "e2e/side-same-size.spec.ts",
         "e2e/boss-speech.spec.ts",
-        "e2e/king-attack.spec.ts"
+        "e2e/king-attack.spec.ts",
+        "e2e/alfil.spec.ts",
+        "e2e/birdie.spec.ts",
+        "e2e/hopper.spec.ts",
+        "e2e/moo.spec.ts",
+        "e2e/sawyer.spec.ts",
+        "e2e/timber.spec.ts"
       ]
     },
     "the boss battle's screen and dock": {

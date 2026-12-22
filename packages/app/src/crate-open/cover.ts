@@ -3,7 +3,8 @@
  * bit cheaply built"; docs/decisions/2026-12-02-boss-crate-open.md). A series crate opens from the Crates tab, a page the town already
  * stops drawing under (TownPage's `covered`); a boss crate also opens from its shop's "Open now" and Boingo's claw machine, over a room
  * whose frames went on under the opening and took the phone's main thread from it. So every opening now does the same: while it's up,
- * the town and the shop rooms draw no frames (Town.tsx `squeeze`, ShopRoom.tsx's loop), and they go on as it closes.
+ * the town and the shop rooms draw no frames (Town.tsx `squeeze`, ShopRoom.tsx's loop), and they go on as it closes. A page over the
+ * town holds it too (TownPage.tsx, Dec 22). A room finishes what's under way first (`atRest`).
  */
 let up = 0;
 const subs = new Set<(on: boolean) => void>();

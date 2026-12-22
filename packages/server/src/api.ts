@@ -320,6 +320,21 @@ export async function accountOf(request: Request, env: AccountEnv, waitUntil?: W
   return userOfRequest(sql, request, readCookie(request, SESSION_COOKIE), Date.now(), presenceTouch(env, waitUntil));
 }
 
+/**
+ * accountOf, where someone signed out is turned away or told so: null is nobody signed in, and a read that failed is a 503 to hand back,
+ * never taken for "signed out" (Dec 22: one failed read as a player reconnected ended their Squads match). A room answers it before it
+ * takes the socket, so the app asks the room's status, hears it's open and tries again (link.ts).
+ */
+export async function accountOr503(request: Request, env: AccountEnv, waitUntil?: WaitUntil): Promise<User | null | Response> {
+  try {
+    return await accountOf(request, env, waitUntil);
+  } catch (e) {
+    console.log(`account read: ${String(e)}`);
+    if (overloaded(e)) return busyAnswer(); // (The app asks a read again by itself: account.ts `api`.)
+    return json({ message: "We couldn't check your account. Try again." }, 503);
+  }
+}
+
 /** The request's country as Cloudflare saw it (`request.cf.country`: two capital letters), or null where there's none (not on Cloudflare). */
 export const countryOf = (request: Request): string | null => {
   const c = (request as { cf?: { country?: unknown } }).cf?.country;
@@ -1186,12 +1201,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const r = await equipLocker(sql, current.id, b.slot, b.item ?? null, admin);
     return r.ok ? json(r.locker) : json({ message: r.message }, 400);
   }
-  // POST /api/locker/grant {keys?, boss?, tokens?, crate?, crates?, boost?, crateBonus?, request}: an admin's test grant to their own account
-  // (crate keys, up to BOSS_TOKENS.keysGrantMax (100) at once; a boss's tokens; crates; since Nov 26 Coin Boost Crates and Crate Bonuses;
+  // POST /api/locker/grant {keys?, boss?, tokens?, crate?, crates?, boost?, crateBonus?, coins?, request}: an admin's test grant to their own account
+  // (crate keys, up to BOSS_TOKENS.keysGrantMax (100) at once; a boss's tokens; crates; since Nov 26 Coin Boost Crates and Crate Bonuses; since Dec 22 coins;
   // once per request id); for anyone else it isn't there. Answers the locker.
   if (path === "/api/locker/grant" && request.method === "POST") {
     if (!admin) return json({ message: "Not found" }, 404);
-    const b = (await jsonBody(request)) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; request?: unknown };
+    const b = (await jsonBody(request)) as { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; coins?: unknown; request?: unknown };
     const r = await grantTestItems(sql, current.id, b && typeof b === "object" ? b : {}, now);
     return r.ok ? json(await lockerState(sql, current.id, admin)) : json({ message: r.message }, 400);
   }

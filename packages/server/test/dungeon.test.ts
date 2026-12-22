@@ -154,6 +154,28 @@ describe("saving", () => {
     expect(await dungeonRun(sql, ann.id, "holiday")).toEqual({ run: later, savedAt: T0 + 10 });
   });
 
+  it("one stamp sent twice with only the wall of ice changed between: both are saved, whichever lands first, and that one's wall stays; any other difference is another device's copy", async () => {
+    // (As the app sends them: a run's own number comes after the wall, and a run whose wall was never known has no such field.)
+    const { wallDown: _, ...newer } = NEWER;
+    const none = { ...RUN, ...newer };
+    const up = { ...RUN, ...NEWER, wallDown: false };
+    const down = { ...RUN, ...NEWER, wallDown: true };
+    for (const [first, then] of [[none, down], [down, none], [up, down], [down, up], [none, up]] as const) {
+      const { sql } = await world();
+      const ann = await signedIn(sql, "ann@example.com");
+      const send = (run: object, savedAt: number, base: number[]) => save(sql, ann.id, { dungeon: "holiday", run, savedAt, base });
+      await send(first, T0, []);
+      await sql.run("UPDATE dungeon_runs SET santa_lives = 1");
+      // (The second names the stamp when the first went without an answer, and doesn't when the first is still on its way.)
+      for (const base of [[], [T0]]) expect((await send(then, T0, base)).body).toEqual({ saved: true, run: first, savedAt: T0 });
+      for (const other of [{ ...then, beaten: ["jingle", "tinsel"] }, { ...then, seed: 5 }, { ...then, id: 5 }, { ...then, lives: 0 }]) expect((await send(other, T0, [T0])).body).toEqual({ saved: false, run: first, savedAt: T0 });
+      expect(await sql.all("SELECT run, saved_at, santa_lives FROM dungeon_runs")).toEqual([{ run: JSON.stringify(dungeonRunOf(first)), saved_at: T0, santa_lives: 1 }]);
+      // (The next save carries the device's own wall.)
+      const on = { ...then, beaten: ["jingle", "tinsel"] };
+      expect((await send(on, T0 + 1, [T0])).body).toEqual({ saved: true, run: on, savedAt: T0 + 1 });
+    }
+  });
+
   it("leaving while a checkpoint is on its way: leaving names that save too, so the run as you left goes in whichever lands first", async () => {
     const step = { ...RUN, lives: 0 };
     const left = { ...RUN, lives: 0, beaten: ["jingle", "tinsel"] };
