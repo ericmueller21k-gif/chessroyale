@@ -45,6 +45,7 @@ import { dungeonDeletes, dungeonDownload } from "./dungeon.ts";
 import { pointsBackDownload, pointsBackErase } from "./rank-protection.ts";
 import { fightsDownload, fightsErase } from "./recluse-stats.ts";
 import { tradeErase, tradesDownload } from "./trades.ts";
+import { counted } from "./query-count.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
 export interface EraseContext {
@@ -607,9 +608,11 @@ const IDLE_GUEST = `email IS NULL AND google_sub IS NULL AND COALESCE(test, 0) =
  * guest unused GUEST.idleDays days goes as "Delete account" erases an account (every store's part, its sessions and device links; its results
  * stay without it, and a fair-play file only if banned or in review), at most GUEST.purgePerRun a run of the Worker's 15-minute schedule,
  * the longest unused first, each in its own batch. Each batch starts with a guard that writes nothing and fails unless the guest is still
- * an idle guest (it came back, or signed in, between the read and the batch): then nothing of it changes, and the run goes on.
+ * an idle guest (it came back, or signed in, between the read and the batch): then nothing of it changes, and the run goes on. The next
+ * guest is started only while it has spent less than `queries` of D1's (its share of the scheduled run's, index.ts).
  */
-export async function purgeIdleGuests(sql: Sql, now: number, failed?: (e: unknown) => void): Promise<{ erased: number; kept: number }> {
+export async function purgeIdleGuests(db: Sql, now: number, failed?: (e: unknown) => void, queries = Infinity): Promise<{ erased: number; kept: number }> {
+  const { sql, used } = counted(db);
   const before = now - GUEST.idleDays * DAY;
   const due = await sql.all<User>(
     `SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE ${IDLE_GUEST} AND last_seen < ? ORDER BY last_seen LIMIT ?`,
@@ -619,6 +622,7 @@ export async function purgeIdleGuests(sql: Sql, now: number, failed?: (e: unknow
   let erased = 0;
   let kept = 0;
   for (const user of due) {
+    if (used() >= queries) break;
     // (The guard: meta.value is NOT NULL, so this inserts nothing while the guest is still idle, and fails the batch once it isn't.)
     const guard = stmt(`INSERT INTO meta (key, value) SELECT 'idle-guest-guard', NULL WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = ? AND ${IDLE_GUEST} AND last_seen < ?)`, user.id, before);
     try {

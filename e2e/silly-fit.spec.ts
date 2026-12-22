@@ -42,7 +42,7 @@ async function intoTower(page: Page, query: string) {
 for (const silly of SILLY) {
   const { id } = silly;
   const on = `champion=${id}`;
-  test(`${id}'s subtitles fit: Boss alone, then with two bots`, { tag: "@phone-only" }, async ({ page }) => {
+  test(`${id}'s subtitles fit: Boss alone, then with two bots`, async ({ page }) => {
     await named(page, "Player");
     await page.goto(`/?debug&boss=clown&clock=1500&laststand=0&${on}`);
     await openSoloBoss(page);
@@ -62,7 +62,7 @@ for (const silly of SILLY) {
     await sillyFits(page, silly, "with two bots");
   });
 
-  test(`${id}'s subtitles fit: a Boss Battle online`, { tag: "@phone-only" }, async ({ page }) => {
+  test(`${id}'s subtitles fit: a Boss Battle online`, async ({ page }) => {
     await named(page, "Player");
     await page.goto(`/?debug&pool=silly-${id}-${Date.now().toString(36)}&${on}`);
     await openBossRaid(page);
@@ -72,7 +72,7 @@ for (const silly of SILLY) {
   });
 
   // (Fallen, he says one cue that teaches: Dash's Scramble Rush.)
-  test(`${id}'s subtitles fit: once he has fallen`, { tag: "@phone-only" }, async ({ page }) => {
+  test(`${id}'s subtitles fit: once he has fallen`, async ({ page }) => {
     await named(page, "Player");
     await page.goto(`/?debug&pace=quick&clock=60&boss=1600&laststand=1&${on}`);
     await openSoloBoss(page);
@@ -85,7 +85,7 @@ for (const silly of SILLY) {
     await sillyFits(page, silly, "fallen", KING_LINES.rushAsk);
   });
 
-  test(`${id}'s subtitles fit: the Battle Tower, one boss and three`, { tag: "@phone-only" }, async ({ page }) => {
+  test(`${id}'s subtitles fit: the Battle Tower, one boss and three`, async ({ page }) => {
     await intoTower(page, `&${on}`);
     await (await clerk(page)).getByRole("button", { name: "Start", exact: true }).click();
     await inPlay(page);
@@ -101,7 +101,7 @@ for (const silly of SILLY) {
     await sillyFits(page, silly, "tower, three bosses");
   });
 
-  test(`${id}'s subtitles fit: the Hidden Boss, and two boards`, { tag: "@phone-only" }, async ({ page }) => {
+  test(`${id}'s subtitles fit: the Hidden Boss, and two boards`, async ({ page }) => {
     await asAdmin(page);
     await page.goto(`/?nolanding&debug&twoboards=1&brain=stockfish&${on}`);
     await expect.poll(() => page.evaluate(() => !!(window as any).twoBoards?.waiting(0) && !!(window as any).twoBoards.waiting(1)), { timeout: 90_000 }).toBe(true);

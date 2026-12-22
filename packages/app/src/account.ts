@@ -1297,7 +1297,8 @@ export const bossCrateCount = (crate: string): number => state.profile?.locker?.
 export async function grantTestItems(body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number; coins?: number }): Promise<void> {
   const locker = await postOnce<Locker>("/api/locker/grant", body);
   if (state.profile) set({ profile: { ...state.profile, locker } });
-  if (body.coins) await refreshProfile();
+  // (Only the count: a read that fails says nothing of the grant, which is in.)
+  if (body.coins) await refreshProfile().catch(() => undefined);
 }
 
 /**

@@ -26,6 +26,7 @@ import {
 } from "@chessroyale/core";
 import { MatchRunner, applyMove, legalMoves, sanLineToUci, toSan, type Opening } from "@chessroyale/chess";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk } from "./duel.ts";
+import { MatchChat } from "./chat.ts";
 import type { GameView, MoveRecord, Standing } from "./game.ts";
 import { DuelFront, searchStage } from "./screens/Duel.tsx";
 import { ResultsScreen } from "./screens/Results.tsx";
@@ -369,6 +370,13 @@ function bossAtEnd(settings: Settings, entrants: number) {
 
 type BossEnd = "win" | "loss" | "raid";
 
+/** An online match's chat with nothing said yet, its lines going nowhere. */
+function sceneChat(): MatchChat {
+  const chat = new MatchChat({ code: () => "SCENE", me: () => "you", send: noop, emit: noop, local: (t) => t, teams: () => false, picks: () => null });
+  chat.enabled = true;
+  return chat;
+}
+
 function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /** A dungeon fight's: "Back to the dungeon" alone. */ dungeon?: boolean }) {
   const [match] = useState(() => {
     const raid = end === "raid";
@@ -391,6 +399,8 @@ function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /**
         placement,
         moves: sampleMoves(),
         boss,
+        // (`&chat` in the address: an online raid's, whose page has the chat too, Dec 22.)
+        ...(raid && new URLSearchParams(location.search).has("chat") ? { chat: sceneChat() } : {}),
         phase: { kind: "results", placement, winner: raid ? CROWD_NAMES[1]! : youName(), youWon: won, bossResult: won ? "crowd" : "boss" },
       },
       standings,

@@ -333,7 +333,7 @@ test("a page loaded again while a fight's result waits under the cover for the s
   await page.reload();
   // It's still settled: the extra life spent, back where the move started, and the fight isn't played again.
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
-  await expect(page.getByTestId("dt-line")).toContainText("Jingle won this time", { timeout: 15_000 });
+  await expect(page.getByTestId("dt-line")).toContainText("Jingle won. You get your move back", { timeout: 15_000 });
   expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 0 });
   await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
   expect(await kept()).toBeNull();
@@ -341,7 +341,7 @@ test("a page loaded again while a fight's result waits under the cover for the s
   await page.reload();
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 15_000 });
-  await expect(page.getByTestId("dt-line")).not.toContainText("won this time");
+  await expect(page.getByTestId("dt-line")).not.toContainText("won. You get your move back");
   expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 0 });
   await expect(page.locator(".boss-wipe")).toHaveCount(0);
   // Another fight's result never settles the one waiting (#1599's review, nit 2): a win over Jingle left in the tab, the run waiting on

@@ -219,10 +219,38 @@ describe("Squads screens: jump to my next board, and who's watching (Oct 14)", (
     expect([0, 1, 2].map((bd) => notWatchers(three, bd, null).length)).toEqual([2, 2, 2]);
   });
 
+  it("a choice made as the connection dropped goes again once the server's match, back, doesn't have it; one it has doesn't (Dec 21)", () => {
+    const c = new SquadsClient("ABCDE");
+    const sent: any[] = [];
+    (c as any).link.ws = { readyState: WebSocket.OPEN, send: (t: string) => sent.push(JSON.parse(t)) };
+    const msg = (m: object) => (c as any).onMessage({ now: Date.now(), ...m });
+    const now = Date.now();
+    const half = { seq: 1, startedAt: now, duties: [{ board: 0, side: 0, players: ["a0"], role: "move", deadline: now + 60_000 }], scouts: [], chips: [] };
+    const state = (visible: object, locked: string[] = []) => ({ t: "match", match: { ...match(), state: "half", startsAt: null, current: half }, visible, locked });
+    const welcome = { t: "welcome", v: 7, playerId: "a0", token: "t", code: "ABCDE", test: false };
+    msg(welcome);
+    msg(state({}));
+    c.choose("r0m0", "e2e4");
+    const choose = { t: "choose", key: "r0m0", seq: 1, move: "e2e4" };
+    const mine = () => sent.filter((x) => x.t === "choose" || x.t === "lock");
+    expect(mine()).toEqual([choose]);
+    // Back: the server never heard it.
+    sent.length = 0;
+    msg(welcome);
+    msg(state({}));
+    expect(mine()).toEqual([choose, { t: "lock", key: "r0m0", seq: 1 }]);
+    expect(c.matches.get("r0m0")!.visible).toEqual({ a0: "e2e4" });
+    // Back again, the server having it: nothing sent.
+    sent.length = 0;
+    msg(welcome);
+    msg(state({ a0: "e2e4" }, ["a0"]));
+    expect(mine()).toEqual([]);
+  });
+
   it("the client keeps each board's viewers as the server says (a change, nobody, a full picture), and says what it shows only when that changes", () => {
     const c = new SquadsClient("ABCDE");
     const sent: unknown[] = [];
-    (c as any).ws = { readyState: WebSocket.OPEN, send: (t: string) => sent.push(JSON.parse(t)) };
+    (c as any).link.ws = { readyState: WebSocket.OPEN, send: (t: string) => sent.push(JSON.parse(t)) };
     const msg = (m: object) => (c as any).onMessage({ now: Date.now(), ...m });
     // (Only the pawns over the board hear of it: the screen isn't drawn again.)
     let screen = 0;

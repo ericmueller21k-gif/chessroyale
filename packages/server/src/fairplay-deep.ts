@@ -15,9 +15,10 @@
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
-import type { Sql } from "./accounts.ts";
+import { databaseDown, type Sql } from "./accounts.ts";
 import { LINKED_SQL, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 import { moveGroups } from "./judges.ts";
+import { counted } from "./query-count.ts";
 
 /** A position's legal moves, or none (a position chess.js can't read: never searched). */
 function legalOf(fen: string): string[] {
@@ -168,11 +169,15 @@ async function lookKept(sql: Sql, now: number): Promise<number> {
  * beside watch) a match is checked only as far as a ban could need (FAIRPLAY.levels.banMatchChecked counted moves), then leaves the queue undone: a review queues the rest again
  * (setCase). The player's level is worked out again afterwards. Returns how many searches it made (a position's whole budget). A
  * resident's matches are never searched (residents.ts: they'd spend the engine server's day before a real player's), nor those of a player
- * locked in the pool (HunChess AntiCheat, Eric, Dec 2: "No need to waste resources"; fairplay-pool.ts).
+ * locked in the pool (HunChess AntiCheat, Eric, Dec 2: "No need to waste resources"; fairplay-pool.ts). `queries`: its share of D1's in the
+ * scheduled run (index.ts), with `levelQueries` of it kept for each player whose level it works out at the end: a match that might not
+ * fit waits for the next run whole, but for the run's first, so a short share never splits a match where `perRun` wouldn't.
  */
-export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, opts: { mail?: CaseMailer; all?: boolean; userId?: string; perRun?: number; failed?: (e: Error) => void } = {}): Promise<{ searches: number; matches: number }> {
+export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opts: { mail?: CaseMailer; all?: boolean; userId?: string; perRun?: number; queries?: number; failed?: (e: Error) => void } = {}): Promise<{ searches: number; matches: number }> {
   const dp = FAIRPLAY.deep;
   const perRun = opts.perRun ?? dp.perRun;
+  const { sql, used } = counted(db);
+  const failed = opts.failed ?? console.error;
   const quiet = opts.all || offPeak(now);
   // (Released from the engine pool lately, not pooled or banned again: the closer watch (fairplay.ts RELEASE_WATCH), checked as a review is.
   // So is an account linked to a pooled one (Fable 1.4, fairplay.ts LINKED_SQL): first, at any hour and in full.)
@@ -188,6 +193,7 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   let searches = 0;
   let matches = 0;
   const touched = new Set<string>();
+  let begun = false;
   // (The look's searches this run, counted against its share of the day at the end; the matches passed over.)
   let looked = 0;
   let passed = 0;
@@ -201,6 +207,10 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
       await sql.run("UPDATE fairplay_matches SET deep_done = 1, deep_queued = 0 WHERE id = ?", row.id);
       continue;
     }
+    // (A query a position still to read, 5 to store the match, and its player's level: past the run's share of D1's, it waits.)
+    const toRead = Math.min(moves.filter((m) => !m.deep && skipReason(m) === null).length, perRun - searches);
+    if (begun && used() + toRead + 5 + dp.levelQueries * new Set([...touched, row.user_id]).size > (opts.queries ?? Infinity)) break;
+    begun = true;
     // (Anyone else's matches leave the look what's kept for it.)
     const budget: Budget = { take: (n) => takeBudget(sql, now, n, "", dp.dailySearches - (row.look ? 0 : kept)), give: (n) => giveBudget(sql, now, n) };
     let complete = true;
@@ -231,40 +241,50 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
     const cap = row.status === "review" || row.status === "banned" || row.status === "pool" || row.watched ? Infinity : FAIRPLAY.levels.banMatchChecked;
     let checked = moves.filter((m) => m.deep && skipReason(m) === null).length;
     let capped = false;
-    for (const m of moves) {
-      // (A position Stockfish refuses is never sent, so it never gets an answer: passed over rather than waited on, or
-      // the queue would stop at it every run. No game makes one: engine.ts, containerScore.)
-      if (m.deep || skipReason(m) !== null || stockfishRefuses(m.fen)) continue;
-      // Every legal move, the pick's group first: the engine's own candidates (a pick that isn't legal here gets no result).
-      const groups = moveGroups(legalOf(m.fen), m.move);
-      if (!groups.length) continue;
-      if (checked >= cap) {
-        capped = true;
-        break;
+    // (A match that throws has had a try, as one whose position gets no answer: the others are still read.)
+    let broke: unknown;
+    try {
+      for (const m of moves) {
+        // (A position Stockfish refuses is never sent, so it never gets an answer: passed over rather than waited on, or
+        // the queue would stop at it every run. No game makes one: engine.ts, containerScore.)
+        if (m.deep || skipReason(m) !== null || stockfishRefuses(m.fen)) continue;
+        // Every legal move, the pick's group first: the engine's own candidates (a pick that isn't legal here gets no result).
+        const groups = moveGroups(legalOf(m.fen), m.move);
+        if (!groups.length) continue;
+        if (checked >= cap) {
+          capped = true;
+          break;
+        }
+        // (All of a position's groups within this run's share, or it waits for the next run: half a position is never kept.)
+        if (searches + groups.length > perRun) {
+          complete = false;
+          break;
+        }
+        const { scores, made } = await searchPosition(sql, ask, m.fen, groups, now, budget);
+        searches += made;
+        if (!scores) {
+          // The day's budget is short (nothing sent), or the server didn't answer: try again on a later run.
+          complete = false;
+          silent = made > 0;
+          unread = m.fen;
+          break;
+        }
+        const d = deepResult(m.move, scores);
+        if (d) {
+          m.deep = d;
+          changed = true;
+          checked++;
+        }
       }
-      // (All of a position's groups within this run's share, or it waits for the next run: half a position is never kept.)
-      if (searches + groups.length > perRun) {
-        complete = false;
-        break;
-      }
-      const { scores, made } = await searchPosition(sql, ask, m.fen, groups, now, budget);
-      searches += made;
-      if (!scores) {
-        // The day's budget is short (nothing sent), or the server didn't answer: try again on a later run.
-        complete = false;
-        silent = made > 0;
-        unread = m.fen;
-        break;
-      }
-      const d = deepResult(m.move, scores);
-      if (d) {
-        m.deep = d;
-        changed = true;
-        checked++;
-      }
+      if (changed || complete) await saveDeep(sql, row, moves, complete ? (capped ? "capped" : "done") : "waiting");
+      if (changed) touched.add(row.user_id);
+    } catch (e) {
+      broke = e;
+      complete = false;
+      silent = true;
+      down = false;
+      unread = String(e);
     }
-    if (changed || complete) await saveDeep(sql, row, moves, complete ? (capped ? "capped" : "done") : "waiting");
-    if (changed) touched.add(row.user_id);
     if (complete) matches++;
     if (row.look) {
       looked += searches - before;
@@ -272,15 +292,18 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
     }
     if (complete) continue;
     if (!silent || down) break;
-    if (!row.stuck) {
-      const had = await sql.first<{ deep_fails: number }>("UPDATE fairplay_matches SET deep_fails = COALESCE(deep_fails, 0) + 1 WHERE id = ? RETURNING deep_fails", row.id);
-      if (had?.deep_fails === dp.failTries) (opts.failed ?? console.error)(new Error(`fair play deep re-check: match ${row.id} waits behind every other: a position of it got no answer ${dp.failTries} times (${unread})`));
+    if (broke) failed(new Error(`fair play deep re-check: match ${row.id} failed: ${unread}`));
+    // (Our database down is no fault of the match: passed over for this run, never counted.)
+    if (!row.stuck && !(broke && databaseDown(broke))) {
+      // (Not written: the match is only tried again sooner.)
+      const had = await sql.first<{ deep_fails: number }>("UPDATE fairplay_matches SET deep_fails = COALESCE(deep_fails, 0) + 1 WHERE id = ? RETURNING deep_fails", row.id).catch(() => null);
+      if (had?.deep_fails === dp.failTries) failed(new Error(`fair play deep re-check: match ${row.id} waits behind every other: a position of it got no answer ${dp.failTries} times (${unread})`));
     }
     if (++passed >= dp.failTries) break;
   }
   // (Within the day's limit by itself: each of them is in the day's count too.)
-  if (looked) await takeBudget(sql, now, looked, LOOK_KEY);
-  for (const userId of touched) await relevel(sql, userId, now, opts.mail);
+  if (looked) await takeBudget(sql, now, looked, LOOK_KEY).catch((e: Error) => failed(e));
+  for (const userId of touched) await relevel(sql, userId, now, opts.mail).catch((e: unknown) => failed(new Error(`fair play deep re-check: ${userId}'s level failed: ${String(e)}`)));
   return { searches, matches };
 }
 
@@ -311,47 +334,4 @@ async function saveDeep(sql: Sql, row: QueueRow, moves: FairMove[], state: "done
     state === "waiting" ? 1 : 0,
     row.id,
   );
-}
-
-/**
- * The catch-up's bound (the review of #629, m3): only matches played before this can hold a summary from before the near-best count (a
- * deep re-check since the deploy writes `deepExact`), so the scan reads those alone, by `fairplay_matches_user` (user_id, played_at),
- * and never grows with the pool. It must fall after this PR's deploy (Nov 2026; move it later if the deploy is). Remove it, with
- * recountDeep and its call in index.ts, once the schedule's "fairplay-recount" has caught up nothing for a week.
- */
-export const RECOUNT_BEFORE = Date.UTC(2026, 10, 15);
-
-/**
- * The near-best count's catch-up (Nov 11; docs/decisions/2026-11-11-near-best.md): an open case's matches played before RECOUNT_BEFORE
- * whose stored summary predates the count (no `deepExact`) and still keep their moves get their summary worked out again from the deep
- * results already stored (each move's rank and loss: no searches), then the player's level again (relevel), as after a deep re-check. A
- * summary worked out again carries `deepExact`, so a match is caught up once and the next run finds nothing: safe to run every time (the
- * Worker's schedule, before the re-check). Closed, cleared (a Release too) and banned cases are left as they are. At most `limit`
- * matches a run; the rest on the next. Returns the matches caught up.
- */
-export async function recountDeep(sql: Sql, now: number, opts: { mail?: CaseMailer; limit?: number } = {}): Promise<number> {
-  const rows = await sql.all<{ id: number; user_id: string; played_at: number; moves: string }>(
-    `SELECT m.id, m.user_id, m.played_at, m.moves FROM fairplay_cases c JOIN fairplay_matches m ON m.user_id = c.user_id AND m.played_at < ?
-     WHERE c.status IN ('watch', 'review', 'pool') AND m.moves IS NOT NULL AND json_valid(m.summary)
-       AND json_extract(m.summary, '$.deepChecked') > 0 AND json_extract(m.summary, '$.deepExact') IS NULL
-     ORDER BY m.played_at LIMIT ?`,
-    RECOUNT_BEFORE,
-    opts.limit ?? 100,
-  );
-  const touched = new Set<string>();
-  for (const row of rows) {
-    let moves: FairMove[];
-    try {
-      moves = JSON.parse(row.moves) as FairMove[];
-    } catch {
-      // (Unreadable moves: marked caught up with the count it has, so the next run doesn't pick it again.)
-      await sql.run("UPDATE fairplay_matches SET summary = json_set(summary, '$.deepExact', json_extract(summary, '$.deepMatch')) WHERE id = ?", row.id);
-      continue;
-    }
-    const summary = await summaryOf(sql, row, moves);
-    await sql.run("UPDATE fairplay_matches SET summary = ?, score = ?, perf = ? WHERE id = ?", JSON.stringify(summary), summary.score, summary.perf, row.id);
-    touched.add(row.user_id);
-  }
-  for (const userId of touched) await relevel(sql, userId, now, opts.mail);
-  return rows.length;
 }

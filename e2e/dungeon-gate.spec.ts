@@ -157,6 +157,11 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   const card = page.getByRole("dialog", { name: "Holiday Dungeon", exact: true });
   await tapInTown(page, GATE, 0, card, { glide: [door.c, door.r] });
   expect(await you(page), "at the gate's door square").toEqual([door.c, door.r]);
+  // (The side menu and the right column on a computer, Dec 22: at the same places in the town, the maze, the maze after a fight and the
+  // town again. A phone has neither. The fight has the match's own frame.)
+  const columns = () => page.evaluate(() => [".fd-side", ".fd-right"].map((q) => { const b = document.querySelector(q)?.getBoundingClientRect(); return b ? [b.x, b.y, b.width, b.height] : null; }));
+  const inTown = await columns();
+  if (test.info().project.name === "desktop") expect(inTown.every(Boolean), JSON.stringify(inTown)).toBe(true);
   await card.getByRole("button", { name: "Enter", exact: true }).click();
 
   // The maze, on its own page; the town is gone meanwhile.
@@ -164,6 +169,7 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   await expect(maze).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   await expect(canvas(page)).toHaveCount(0);
+  expect(await columns(), "the columns, into the maze").toEqual(inTown);
 
   // A minion's fight: Jingle sees the queen and walks up; the match loads, is resigned, and "Back to the dungeon" (or the maze at once)
   // puts you back in the maze, its address the maze's.
@@ -187,6 +193,7 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   }
   await expect(maze).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
+  expect(await columns(), "the columns, back from a fight").toEqual(inTown);
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   expect(await page.evaluate(() => (window as any).__dungeonTokens().lives), "the lost fight spent the extra life").toBe(0);
 
@@ -196,6 +203,7 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(page).toHaveURL(/\/town$/);
   expect(await you(page), "back at the gate's door square").toEqual([door.c, door.r]);
+  expect(await columns(), "the columns, back in the town").toEqual(inTown);
   await expect(page.locator(".town-card").filter({ visible: true })).toHaveCount(0);
   // (As colosseum.spec.ts: a canvas torn down and another started can log the browser's own WebGL notes.)
   expect(errors.filter((e) => !/WebGL|GPU stall|willReadFrequently/i.test(e))).toEqual([]);

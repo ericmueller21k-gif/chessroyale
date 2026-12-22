@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { answerPings } from "./heartbeat.ts";
 import { MATCH_SAVE, SQUADS, SQUADS_LOBBY, emptyStats, gameEtchings, withResult, modeSettings, partyLockedLine, pausedLine, squadsRankOf as squadsRankOfPlayer, type RankMode, type SquadEntrant } from "@chessroyale/core";
 import { type FairMove } from "@chessroyale/anticheat";
 import type { LobbyCloseReason, Opening } from "@chessroyale/chess";
@@ -9,7 +10,7 @@ import { CROWD_PARTY_LINES, PartyCore, TOWER_PARTY_LINES, needsCrowdInvite, newP
 import { crowdInviteOpen } from "./friends.ts";
 import { bossPartyOverrides, partyLobby } from "./boss-party.ts";
 import { openLobbyCode } from "./codes.ts";
-import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
+import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { d1Sql, ensureSchema, grantReward, recordResult, type ResultEtch, type Sql } from "./accounts.ts";
 import { cond, opKeys, type Cond, type Outcome } from "./ledger.ts";
 import { grantXp } from "./xp.ts";
@@ -85,9 +86,13 @@ export async function badgeOf(env: Pick<Env, "DB">, userId: string | undefined):
   return { emblem: rank.emblem, rating: typeof row.rating === "number" ? Math.round(row.rating) : null };
 }
 
-/** Who is asking (from the session cookie): their account and its name; refused as a guest where sign-in is set up, or banned; an admin. */
-async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void, seated: (userId: string) => boolean): Promise<Attached> {
-  const account = await accountOf(request, env, waitUntil).catch(() => null);
+/**
+ * Who is asking (from the session cookie): their account and its name; refused as a guest where sign-in is set up, or banned; an admin. A
+ * 503 to answer instead when the account can't be read.
+ */
+async function whoIsAsking(request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void, seated: (userId: string) => boolean): Promise<Attached | Response> {
+  const account = await accountOr503(request, env, waitUntil);
+  if (account instanceof Response) return account;
   const secrets = await withSecrets(env);
   const guest = !!env.DB && signInRequired(secrets) && !isSignedIn(account);
   const check = !guest && !!account && !seated(account.id) && !!env.DB ? await banCheck(d1Sql(env.DB), account, readCookie(request, DEVICE_COOKIE), Date.now()).catch(() => null) : null;
@@ -156,6 +161,7 @@ export class SquadsLobby extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    answerPings(ctx);
     void ctx.blockConcurrencyWhile(async () => {
       this.record = (await ctx.storage.get<SquadsRecord>("lobby")) ?? null;
       if (!this.record) return;
@@ -491,6 +497,7 @@ export class SquadsLobby extends DurableObject<Env> {
     const [client, server] = [pair[0], pair[1]];
     const accounts = new Set(Object.values(this.record.accounts));
     const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), (id) => accounts.has(id));
+    if (who instanceof Response) return who;
     const badge = who.guest || who.banned ? undefined : await badgeOf(this.env, who.userId).catch(() => undefined);
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(badge ? { ...who, badge } : who);
@@ -719,6 +726,7 @@ export class SquadsParty extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     const who = await whoIsAsking(request, this.env, (p) => this.ctx.waitUntil(p), () => false);
+    if (who instanceof Response) return who;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(who);
     return new Response(null, { status: 101, webSocket: client });

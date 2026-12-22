@@ -613,6 +613,9 @@ async function settlesWithin(run: Promise<void>, ms: number): Promise<boolean> {
  */
 export const refusedStatement = (e: unknown): boolean => /SQLITE_/.test(String(e));
 
+/** D1 itself failed (overloaded, reset, its connection lost), whatever the statement: no fault of the row being worked on. */
+export const databaseDown = (e: unknown): boolean => /D1_ERROR|D1 DB|Network connection lost/.test(String(e)) && !refusedStatement(e);
+
 /** The tables whose columns the schema run reads: fairplay_identities (for its key) and every table COLUMNS adds to. */
 const COLUMN_TABLES = [...new Set(["fairplay_identities", ...COLUMNS.map((c) => c.table)])];
 

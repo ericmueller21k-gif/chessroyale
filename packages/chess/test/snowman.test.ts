@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, bossDef, mulberry32, type BossPowerSettings, type BossState, type Settings } from "@chessroyale/core";
-import { MatchRunner, POWER_FX, SNOWMAN_BEATS, SNOWMAN_FX, bossRules, crowdAllowed, heldIn, icedSquares, initPowers, legalMoves, pieceAt, powerTurn, prepareTurn, sanLineToUci, snowmanHeldOn, superBox, type EngineLike, type Opening } from "../src/index.ts";
+import { MatchRunner, POWER_FX, SNOWMAN_BEATS, SNOWMAN_FX, bossRules, crowdAllowed, heldIn, icedSquares, initPowers, legalMoves, pieceAt, powerTurn, prepareTurn, sanLineToUci, snowmanHeldOn, superBox, triggerUltimate, type EngineLike, type Opening } from "../src/index.ts";
 
 /**
  * The Abominable Snowman's powers (bosses/snowman.ts; docs/decisions/2026-12-21-snowman-powers.md): his Snowball (one of your pieces
@@ -117,6 +117,12 @@ describe("his Avalanche", () => {
 
   it("comes at most avalancheMax times a battle", () => {
     expect(bossRules({ id: ID })!.ultimateMax).toBe(BOSS_POWERS.snowman.avalancheMax);
+    const seen = turns(battle(RUY_FEN), RUY_FEN, 120);
+    expect(seen.filter((b) => kinds(b).includes("avalanche"))).toHaveLength(BOSS_POWERS.snowman.avalancheMax);
+    // (His snowballs go on, and the admins' trigger refuses.)
+    const last = seen.at(-1)!;
+    expect(seen.slice(-10).some((b) => kinds(b).includes("snowball"))).toBe(true);
+    expect(triggerUltimate(last).ok).toBe(false);
   });
 });
 

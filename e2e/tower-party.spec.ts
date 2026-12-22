@@ -239,7 +239,7 @@ async function winFloor(pages: Page[], adminPage: Page, floor: number) {
 /** An account's tower runs as stored (Dec 4: their squad mark too). */
 const climbs = (page: Page, id: string) => localSql<{ kind: string; floor: number; squad: number; members: string | null; fight: string | null }>(page, "SELECT kind, floor, squad, members, fight FROM tower_runs WHERE user_id = ? AND status = 'open' ORDER BY kind", id);
 
-test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue up with bots\"): Add a bot in the clerk's seats, START, the floor won; the admin's copy on floor 2, none for the bots", { tag: "@phone-only" }, async ({ browser }) => {
+test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue up with bots\"): Add a bot in the clerk's seats, START, the floor won; the admin's copy on floor 2, none for the bots", async ({ browser }) => {
   test.setTimeout(6 * 60_000);
   const eric = await player(browser, "Eric Tower");
   await admin(eric);

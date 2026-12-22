@@ -398,8 +398,10 @@ function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box 
   const p = placeBubble(c, head, false, away)?.place;
   if (p?.width) c.style.width = `${p.width}px`;
   if (p?.small) c.classList.add("fit1");
-  const { left, top } = p ?? c.getBoundingClientRect();
-  const box = { left, top, right: left + c.offsetWidth, bottom: top + c.offsetHeight, placed: !!p };
+  // (Its exact size: `offsetHeight` rounds, so half a pixel here and half in the line's own let a noise cover 1.5 px more than it may, Dec 22.)
+  const r = c.getBoundingClientRect();
+  const { left, top } = p ?? r;
+  const box = { left, top, right: left + r.width, bottom: top + r.height, placed: !!p };
   c.remove();
   return box;
 }
@@ -509,7 +511,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
         const top = r.top - m.m42;
         const left = r.left - m.m41;
         const box = { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight };
-        if (stillFits(e, box, head, cur.place.tail, !!away, cur.place.lift) && !(sub && most.current && coversMore(e, box, most.current))) return wait(false);
+        if (stillFits(e, box, head, cur.place.tail, !!away, cur.place.lift) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return wait(false);
       }
       const res = placeBubble(e, head, ownSmall.current, !!away);
       if (!res) return;
@@ -522,6 +524,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       if (res.place?.width) e.style.width = `${res.place.width}px`;
       if (res.place?.small) e.classList.add("fit1");
       const [bw, bh] = [e.offsetWidth, e.offsetHeight];
+      const exact = e.getBoundingClientRect();
       // (The noise, one row, or a subtitle's longest word wider than a box this narrow.)
       const spills = !!sub && [...e.querySelectorAll(".speech-clip, .speech-sub")].some((s) => s.scrollWidth > s.clientWidth);
       e.style.width = wasW2;
@@ -529,7 +532,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       const p = res.place;
       const m = (most.current = sub && longest ? boxOfLine(e, longest, head, !!away) : null);
       // (Neither placed by his head: both stand from the same corner, so the smaller covers no more.)
-      const over = m && (bw > m.right - m.left || bh > m.bottom - m.top || (p ? coversMore(e, { left: p.left, top: p.top, right: p.left + bw, bottom: p.top + bh }, m) : m.placed));
+      const over = m && (bw > Math.round(m.right - m.left) || bh > Math.round(m.bottom - m.top) || (p ? coversMore(e, { left: p.left, top: p.top, right: p.left + exact.width, bottom: p.top + exact.height }, m) : m.placed));
       if (sub && (spills || over)) {
         const next = tight === 1 && (!short || short === said) ? 3 : tight + 1;
         if (lineKey) tightness.set(lineKey, next);
