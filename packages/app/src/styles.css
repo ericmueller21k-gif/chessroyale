@@ -31456,22 +31456,23 @@ body.mo-on .mm-scrim {
   width: 50px;
   height: 44px;
 }
+/* (In shares of its box, so a smaller tile only sets the box's size. Dec 22: a scale kept the box's full room, and the pawns hung out.) */
 .hb-pieces.qo-squad piece {
-  width: 30px;
-  height: 30px;
+  width: 60%;
+  height: 68.2%;
 }
 .hb-pieces.qo-squad piece:nth-child(1) {
-  left: -1px;
-  top: 14px;
+  left: -2%;
+  top: 31.8%;
   z-index: 3;
 }
 .hb-pieces.qo-squad piece:nth-child(2) {
-  left: 10px;
-  top: 2px;
+  left: 20%;
+  top: 4.5%;
 }
 .hb-pieces.qo-squad piece:nth-child(3) {
-  left: 21px;
-  top: 14px;
+  left: 42%;
+  top: 31.8%;
   z-index: 3;
 }
 .qo-check {
@@ -31756,7 +31757,8 @@ body.mo-on .mm-scrim {
     background-size: 19px 19px;
   }
   .hb-pieces.qo-squad {
-    transform: scale(0.85);
+    width: 42px;
+    height: 37px;
   }
   .qo-name {
     font-size: 15px;
@@ -32034,6 +32036,10 @@ body.mo-on .mm-scrim {
   .qo-card.qo-quests .hb-pieces.qo-board {
     width: 36px;
     height: 36px;
+  }
+  .qo-card.qo-quests .hb-pieces.qo-squad {
+    width: 40px;
+    height: 35px;
   }
   .qo-card.qo-quests .qo-pic .qo-boss {
     width: 38px;
