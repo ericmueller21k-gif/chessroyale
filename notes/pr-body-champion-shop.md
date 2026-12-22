@@ -2,7 +2,7 @@
 
 The Shop's Champions tab sells one random champion in a random color. **Nothing is on sale yet:** `SHOP.champions.roll` lists the champions
 that can be rolled and is empty until the director says which are ready, so the button stays greyed.
-Main is merged in, with #1635 (the Goose and the opening). A trial with all four champions in the roll passed the same champion tests.
+Main is merged in, with all six champions (the Bunny and the Baboon too). A trial with all six in the roll passed the shop's and the tab's tests.
 
 **Server**
 - `POST /api/shop/champion` takes 500 coins (a placeholder) and gives the copy in one ledger op. Champions are equally likely, colors follow `CHROMAS`,
@@ -20,7 +20,7 @@ Main is merged in, with #1635 (the Goose and the opening). A trial with all four
 **Player-visible changes**
 - The locker's Champions tab; three rows of three tabs on a phone (were 4 + 3); at 360 × 640 its window is 164 px tall (was 252).
 - 1024 × 768: the locker and the champion preview no longer run under the friends panel; champions stand two a row there. The Shop's four tabs keep to their column up to 1239 px wide (main: 1100).
-- The preview's Last Stand leaps lower, so no champion is cut by the top of the stage. "Show odds" shows your own odds, as percentages. Testers: Settings' "His own" color is now "Original".
+- The preview's Last Stand leaps lower, so no champion is cut by the top of the stage. With the maintenance banner or the search bar up, a shop or locker pop-up sits in the middle of the space under it (at 640 px tall the preview was 13 px under the banner). "Show odds" shows your own odds, as percentages. Testers: Settings' "His own" color is now "Original".
 
 **Checks changed (old → new).** None guards a rule in `eric.md`.
 - `shop.spec.ts`, the locker's tabs: 7 → 8; phone rows 4 + 3 → 3 + 3 + 2; computer row 7 → 8.
@@ -29,7 +29,7 @@ Main is merged in, with #1635 (the Goose and the opening). A trial with all four
 - `arrival.test.ts`: `/api/me` 23/15 → 24/16 statements, 16 → 17 in the same 3 trips; its saved answers gain `champions`.
 - `account-data.test.ts`, `ledger.test.ts`: the two tables. `payments.test.ts`, `handbook.test.ts`: the returns lines and terms, with and without a roll.
 
-**Run locally:** typecheck; 8,263 app, core and server unit tests; `champion-shop`, `champion-tab`, `champion-open`; `shop.spec` on the computer and its shop and locker tests on the phone. Stills: `stills/champion-shop`. Full lane: `full-e2e`.
+**Run locally:** typecheck; 8,263 app, core and server unit tests before the last merge, and the app, core and champion ones after it; `two-boards`; `champion-shop`, `champion-tab`, `champion-open`; `shop.spec` before the last merge (all on the computer, five tests on the phone). Stills: `stills/champion-shop`. Full lane: `full-e2e`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
