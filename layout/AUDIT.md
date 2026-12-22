@@ -151,10 +151,13 @@ These may turn out to be nothing. The next look decides.
 
 ## 4. What's next
 
-1. The second look at everything on the list above.
-2. The moments inside the matches: menus, votes, bubbles, the Last Stand, a long name, a full chat.
+1. Every new thing before it goes live: the next champions one at a time, the Colors rows with all 13 champions, and the capsule.
+2. Shop, locker and every window that opens over the game, signed in, with the friends and chat panel showing where the size has one. Tap each window's Close.
 3. The same screens in dark, and with the window resized while they're open.
 4. The first known-good pictures.
+5. Squads' options and its page to play.
+6. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, two boards, Auto Chess,
+   the dungeon with Santa, the claw machine, the Weekly Cup, the side menu's windows, the welcome crate and the page where you pick a boss.
 
 ## New things checked before they went live
 
@@ -169,9 +172,9 @@ These may turn out to be nothing. The next look decides.
 | The same branch's last version: the queue page, and the box that says the other side is choosing | PR #1620 at `ba1e8e47`, all nine sizes, 1280 × 720, 320 × 568 and 390 × 664, light | Dec 22 | Fine. The queue never scrolls and its seats stay in place. At 320 px only, the box makes the rows about 12 px wider while the other side chooses. |
 | The Ninja's own effects: Play move, Strike and the "can't" pose, and the God King's effects at tablet across | PR #1621 at `55701838`, then the fixed pose at `8be2f7d3`, all nine sizes, light, in a solo boss battle, a raid and the tower; Stained Glass in the solo battle | Dec 22 | Fine. The first version's nunchucks were cut by the edge of the small window ([before](found/new-1621-ninja-small-window-900x700.webp)), and that is fixed. Also, the God King's effects land on the right square at tablet across. |
 | A silly champion's noise with plain words under it, seen with the Baboon | PR #1627 at `f37fc1bc`, all nine sizes, light, in a solo boss battle, a raid, the tower, a party of four and two boards | Dec 22 | Fine. The words are always whole, and the box is never taller than the God King's longest one. On phones and tablets the longest tip shows without the noise. |
-| The small window's raid and party, last version: a row of their own under the board for the players' list and the chat | PR #1626 at `9b3333b3`, windows from 900 × 600 to 1099 × 900, and a raid and a party on the small phone and the phone, light; the boss's bar with 21 bosses | Dec 22 | Fine. The list, the chat and Send are whole at every width, "Move 100" stays clear of the longest name, and the hearts are clear on phones. Findings 25, 27 and 29 are older than it. In windows under 700 px tall the board is smaller than before, so those three get a little worse there. |
+| The small window's raid and party, last version: a row of their own under the board for the players' list and the chat | PR #1626 at `9b3333b3`, windows from 900 × 600 to 1099 × 900, and a raid and a party on the small phone and the phone, light; the boss's bar with 19 bosses, in solo raids | Dec 22 | Fine. The list, the chat and Send are whole at every width, "Move 100" stays clear of the longest name, and the hearts are clear on phones. Findings 25, 27 and 29 are older than it. In windows under 700 px tall the board is smaller than before, so those three get a little worse there. |
 | "Reconnecting…" and "Your move." | Branch `claude/play-fixes-connection` at `f2915255`, all nine sizes, 320 × 568, 1023 × 700 and 1099 × 800, light: the queues, the votes, the turns, the raid's opening and the cut page | Dec 22 | Fine. The words are always whole, in a line that was there already, and nothing else moves. Finding 26 shows when you come back. |
-| A raid and a tower party in a small computer window, the tower lobby's chat, and a party's hearts on phones | Branch `claude/small-window` at `2c129c02`, windows 900 to 1024 px wide at several heights, three phones, light; Floor 12 on two phones | Dec 22 | A newer version is coming, so this isn't the final answer. The list, the chat and the clerk are right from 900 to 1023 px. Two things to fix: in a window 640 px tall or less, a long boss name runs into "Move 1"; and at 360 px on Floor 12 the hearts cover part of the "2" when the admins' trophy button is there ([small phone](found/new-hearts-floor12-360x640.webp)). |
+| A raid and a tower party in a small computer window, the tower lobby's chat, and a party's hearts on phones | Branch `claude/small-window` at `2c129c02`, windows 900 to 1024 px wide at several heights, three phones, light; Floor 12 on two phones | Dec 22 | The final answer is in the row above, for the newer version. The list, the chat and the clerk are right from 900 to 1023 px. Two things to fix: in a window 640 px tall or less, a long boss name runs into "Move 1"; and at 360 px on Floor 12 the hearts cover part of the "2" when the admins' trophy button is there ([small phone](found/new-hearts-floor12-360x640.webp)). |
 
 ## 5. Fixed, and "looks odd, but Eric chose it"
 
