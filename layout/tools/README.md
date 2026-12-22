@@ -32,6 +32,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The options window over each end page | `watch-options` |
 | The shop, its pop-ups and the crate page; the 50 v 50 with the widest names and points | `watch-shoppops` |
 | The Holiday Dungeon: its screens, the pages over it, the way in and out, resizes | `watch-dungeon` |
+| No event coming: the Weekly Cup's window and the Events page | `watch-noevents` |
 | The locker; the shop's Champions tab; a champion being opened; one being bought | `watch-locker`, `watch-champtab`, `watch-champopen`, `watch-champbuy` |
 | A champion's Strike, Play move and Last Stand | `watch-champion`, `watch-stand`; a silly champion's words: `watch-silly` |
 | The locker's previews and delete questions, signed in with friends and chat | `watch-lockerpops` |
