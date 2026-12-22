@@ -15,7 +15,8 @@
   min-height: 0;
   padding: 6px 14px 8px;
   box-sizing: border-box;
-  overflow: hidden;
+  /* (Not `hidden`, which a script or a focus can still scroll: the figures' clear edges reach a few px past the window.) */
+  overflow: clip;
 }
 .tb-top {
   flex: none;
@@ -284,6 +285,11 @@
     padding: 5px 7px;
     z-index: 6;
     pointer-events: none;
+  }
+  /* (His line as he attacks the king on the board's lower half: at its top, clear of the two of them.) */
+  .tb-one > .boss-bar .bc-bubble.bc-bar-bubble.attack-low {
+    top: 6px;
+    bottom: auto;
   }
   .tb-one > .boss-bar .bc-bar-bubble .speech-clip {
     -webkit-line-clamp: 6;

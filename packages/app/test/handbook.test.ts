@@ -224,7 +224,7 @@ describe("the Handbook's numbers come from the settings", () => {
   });
 
   it("the random champion (Dec 21): its price, champions and colors with their odds, once one is on sale; nothing about it before", () => {
-    const said = (roll: readonly string[], id = "crates") => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
+    const said = (roll: readonly string[], id = "crates", capsule: readonly string[] = []) => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll, capsule } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
     expect(said([])).not.toContain("champion");
     const t = said(["ninja", "storm-wizard"]);
     expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. In Belgium, the Shop doesn't sell champions.");
@@ -232,11 +232,26 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(said(["ninja"])).toContain("You get Ninja. A champion and color you already have");
     for (const c of CHROMAS) expect(t).toContain(`${c.name} (${c.weight}%)`);
     // (Short points, however many are on sale: eight here, each with a name of two words.)
-    const eight = handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll: Array.from({ length: 8 }, (_, i) => `Champion ${i}`) } }).sections.find((s) => s.id === "crates")!;
+    const eight = handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll: Array.from({ length: 8 }, (_, i) => `Champion ${i}`), capsule: ["ninja", "reina"] } }).sections.find((s) => s.id === "crates")!;
     for (const b of eight.blocks) if (b.kind === "list") for (const it of b.items) expect(words(inlineText(it)), inlineText(it)).toBeLessThanOrEqual(60);
     // (Bought with coins, but never an item return: #1605's review.)
     expect(said([], "refunds")).toContain("and get those coins back. Crate keys can't be returned.");
     expect(said(["ninja"], "refunds")).toContain("and get those coins back. Crate keys and random champions can't be returned.");
+  });
+
+  it("the Welcome Champion Capsule (Dec 21): its champions and odds with nothing on sale, \"the same odds\" beside the Shop's own list; nothing about it while it's off", () => {
+    const said = (roll: readonly string[], capsule: readonly string[], id = "crates") => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll, capsule } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
+    const two = ["ninja", "storm-wizard"];
+    const alone = said([], two);
+    expect(alone).toContain("Every account gets one free Welcome Champion Capsule. It holds a random champion. Your champion fights in the God King's place in your boss battles, and only you see it. You can open it from level 5, in Belgium too, and you can never trade the champion. The capsule holds one of 2 champions, each as likely: Ninja or Storm Wizard.");
+    for (const c of CHROMAS) expect(alone).toContain(`${c.name} (${c.weight}%)`);
+    expect(alone).not.toContain("costs 500 coins");
+    const both = said(two, two);
+    expect(both).toContain("It holds a random champion with the same odds. You can open it from level 5");
+    expect(both).not.toContain("The capsule holds");
+    expect(said(["ninja"], two)).toContain("The capsule holds one of 2 champions");
+    expect(said(two, [])).not.toContain("Capsule");
+    if (TRADES.enabled) expect(said([], two, "trades")).toContain("the Welcome Champion Capsule's champion,");
   });
 
   it("the Shop's crates for coins (Dec 13): each price, the Boss Crate's and the bundle's odds as their buy pop-ups say them", () => {

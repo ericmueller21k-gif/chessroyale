@@ -9306,6 +9306,8 @@ body:has(.gk-command) > .dk-plus {
   }
   .screen.shop > .crates-backdrop::before,
   .screen.shop .crates-tab::before {
+    /* (From under the maintenance banner and the search bar: with the middle in front of them, it hid their words. Dec 22.) */
+    top: var(--banner-h);
     left: var(--fd-menu, 0px);
     right: var(--fd-rail, 0px);
     min-height: 0;
@@ -10679,6 +10681,9 @@ body:has(.gk-command) > .dk-plus {
   place-items: center;
   /* (In the middle of what's under the maintenance banner or the search bar, when one shows: --banner-h is 0 otherwise.) */
   padding: calc(16px + var(--banner-h)) 16px 16px;
+  /* (One taller than the room left scrolls: with both bars up on a 360 x 640 phone, Close was past the bottom. Dec 22.) */
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   background: rgba(5, 8, 30, 0.6);
 }
 .locker-dialog {
@@ -31055,6 +31060,16 @@ body.mo-on .mm-scrim {
   width: 96px;
   height: 96px;
   margin: 0 auto;
+}
+/* (With the Welcome Champion Capsule beside the crate, Dec 21.) */
+.welcome-notice .welcome-notice-art.both {
+  display: flex;
+  gap: 12px;
+  width: 204px;
+}
+/* (Its rows even, so none is one word alone.) */
+.welcome-notice .welcome-where {
+  text-wrap: balance;
 }
 /* "The Stranger is now available in Boss Battle" (UnlockNotice.tsx): the same blue window, his face in it, drawn as pixels. */
 .unlock-notice .unlock-notice-art {

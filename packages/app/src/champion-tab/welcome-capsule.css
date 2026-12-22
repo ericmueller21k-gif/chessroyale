@@ -1,0 +1,93 @@
+/* The Welcome Champion Capsule's card and window (WelcomeCapsule.tsx), in the Welcome Crate's gold. */
+.capsule-card {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  align-items: center;
+  gap: 12px;
+  width: min(420px, 100%);
+  margin: 0 auto 8px;
+  padding: 10px 14px;
+  border-color: #f2c14e;
+  box-shadow: inset 0 0 0 1px #f2c14e;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.capsule-pic {
+  position: relative;
+  display: block;
+  width: 76px;
+  height: 76px;
+}
+.capsule-card.locked .capsule-art {
+  filter: grayscale(0.85);
+  opacity: 0.65;
+}
+/* (Its name, and "Free" with its tag, each on one row at every width: the type follows the card's own width, never its rows, so the card is one
+   height at every size.) */
+.capsule-words {
+  container-type: inline-size;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.capsule-words strong {
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: clamp(8px, 98cqi / var(--letters), 11px);
+  line-height: 16px;
+  white-space: nowrap;
+  text-shadow: 2px 2px 0 #0b0b1a;
+}
+.capsule-free {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+  font-size: min(13px, 5.6cqi);
+  white-space: nowrap;
+}
+.capsule-free .not-tradeable {
+  font-size: min(11px, 4.8cqi);
+}
+/* (One height locked or ready, so the card is the same size in both.) */
+.capsule-state {
+  display: grid;
+  align-content: center;
+  min-height: 42px;
+}
+.capsule-go {
+  justify-self: start;
+  min-width: 110px;
+  text-align: center;
+}
+.capsule-line {
+  font-size: 13px;
+  font-weight: 700;
+}
+.capsule-pop {
+  container-type: inline-size;
+  width: min(360px, 100%);
+}
+.capsule-pop .ff-title {
+  font-size: clamp(8px, 98cqi / (var(--letters) * 1.04), 13px);
+  white-space: nowrap;
+}
+.capsule-pop .capsule-pic {
+  width: 110px;
+  height: 110px;
+  margin: 0 auto;
+}
+.capsule-pop .not-tradeable {
+  justify-self: center;
+}
+.capsule-pop .capsule-state {
+  width: 100%;
+  text-align: center;
+}
+.capsule-pop p {
+  text-wrap: balance;
+}
+/* (On the window's blue, in both modes.) */
+.capsule-pop.shop-pop button.ct-odds-open {
+  color: #cfe0ff;
+}
