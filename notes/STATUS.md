@@ -107,6 +107,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 2026-12-22 15:01Z by the clock
 - **#1665 (two boards, follow-up) MERGED = main 73014e0904a140d99a322d684609c37e25de9c6c** (601/0/0); it is also the fix for the 1 px slide that turned 4c81e56a's run red. Deploy and full run watched. Its helper is archived.
 - **Main e01112c05's run: one retry-pass**, stranger.spec.ts:849 desktop ("skewer never drawn", a 739 ms stall): the test's excuse for a stall misses by one frame. **The fix goes into #1667** (small-fixes helper: prove it, fix the cause in stranger.spec and smudgy.spec, take main in, one push). Until it merges, only it goes in; #1655/#1653 wait for it and for Eric's OK.
+- **Layout watch, shift 4: #1667 (e301606f8) MERGE; #1653 (a8cd457db) MERGE; champion-words be07061a not yet**: the Hidden Boss's lines are cut on phones (older than the branch; its helper fixes all of them there), and the Champions tab opens 0.65 s later.
+- layout-battle also gets "Tap the board she plays on." and "Move 1" over a minion's name at 900x700.
 
 ## 2026-12-22 14:55Z by the clock
 - **#1653 is at a8cd457db2575c1bc575cbb8ba035d0582d266ac**: main taken in, the two questions never up together; diff read. Green + the watch's short look + **Eric's OK** → merge.
