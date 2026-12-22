@@ -174,7 +174,12 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     expect(BOSS_ROSTER.filter((d) => bossRules({ id: d.id })?.ultimateOnce).map((d) => d.id)).toEqual(["hopper", "birdie"]);
   });
 
-  it("the admins' trigger: the cast at the start of his next turn, without the warning; once it's come, the trigger refuses and the meter is off", async () => {
+  it("after a boss's last ultimate his meter stays on the bar (Dec 22: Chub & Chirp's went, and their name and level dropped 6 px)", () => {
+    const last = BOSS_ROSTER.map((d) => bossRules({ id: d.id })).filter((r) => r?.ultimateOnce || r?.ultimateMax !== undefined);
+    expect(last.filter((r) => !r!.spentMeterShown).map((r) => r!.id)).toEqual([]);
+  });
+
+  it("the admins' trigger: the cast at the start of his next turn, without the warning; once it's come, the trigger refuses and the meter stays, empty and dimmed", async () => {
     const r = raid();
     expect(r.triggerUltimate()).toBe(true);
     await crowd(r);
@@ -184,10 +189,10 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
     const p = r.boss!.powers!;
     expect(p.ultNext).toBeUndefined();
     expect(p.ults).toBe(1);
-    expect(rageOf(r.boss)).toBeNull();
+    expect(rageOf(r.boss)).toBe(0);
     expect(r.triggerUltimate()).toBe(false);
     expect(triggerUltimate(r.boss).ok).toBe(false);
-    // Never again: the meter stays off and nothing gathers for the rest of the battle.
+    // Never again: the meter stays empty and nothing gathers for the rest of the battle.
     for (let t = 0; t < 6 && !r.stageComplete(); t++) {
       await crowd(r);
       if (r.stageComplete()) break;
@@ -195,7 +200,7 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
       expect(dueKind(r)).not.toBe("carrots");
       if (dueKind(r) === "hop") await playDue(r, "hop");
       if (r.bossToMove()) await r.playBoss();
-      expect(rageOf(r.boss)).toBeNull();
+      expect(rageOf(r.boss)).toBe(0);
       expect(r.boss!.powers!.ults).toBe(1);
     }
   });

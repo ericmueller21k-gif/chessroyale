@@ -391,7 +391,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   ultimate as the next crowd turn begins. Hollow's Lights out, Big Boy's Big Bounce and Alfil's Mammoth Slam come at the
   start of the boss's turn instead (Lights out's only warning is the full meter). A cap a battle: `ultimateMax` in a boss's rules,
   held by the dispatcher for every boss (`prepareTurn` never clears `ultAt` after the last, so the meter stays spent: Dec 22)
-  (Smudgy's `repaintMax`: after his last the meter goes; Timber's `maxUltimates.timber`, 2, Eric, Nov 2: after his second Gnaw the
+  (Smudgy's `repaintMax`; Timber's `maxUltimates.timber`, 2, Eric, Nov 2: after his second Gnaw the
   meter stays on the bar, empty and dimmed, `spentMeterShown`, its title "Rage: no more ultimates this battle"; Alfil's Mammoth Slam the
   same, `maxUltimates.alfil`, 2, Eric, Dec 8: his `ultimateRunning` holds after his second, so `ultAt` stays and the trigger refuses). A boss whose ultimate is off for the battle (`noUlt`: Wrangler on a Battle Tower floor of several, `BATTLE_TOWER.noUltimate`, Nov 20) shows it the same way all battle, titled "Rage: no ultimate in the Battle Tower". A cap from outside the boss (`ultMax` on his powers: one each on a Battle Tower floor of three, `BATTLE_TOWER.ultsOnFloorOf`, Nov 22) sits on top of his own, the lower winning: the dispatcher's `ultCapped` gates every boss alike (the step, `ultimateNow`, the trigger, the strike, the meter held empty), the meter shown empty and dimmed after his last whoever he is, titled "Rage: no more ultimates on this floor". The meter is full on the ultimate's own turn, then
   empties; while the ultimate's effect still runs (its rules' `ultimateRunning`: the blizzard its three turns, the Big
@@ -880,7 +880,7 @@ below):
   and is placed again only when that place stops fitting (above him, no longer over his head: Dec 8, a line said during his entrance kept at his feet, docs/decisions/2026-12-08-tower-side-panel.md; his head come up into it or its tail (nearer than `TAIL_TIP`, 10 px: Dec 11, a line placed on Moo's breath's low frame had its tail in his ears at the high one) or gone 40 px further from its tail, off the
   screen, over the board), and once as he stands when it was placed while his entrance drew him (Dec 8: Smudgy's drop put it 36 px over his head at rest; docs/decisions/2026-12-08-entrance-placed-again.md). The phone's boss bar and the results keep their own places. Guard: `e2e/dash.spec.ts`, "his words and the God King's stand by their heads". **On a computer** the boss's box is no
   wider than the room from his figure's right edge to the side menu less 8 px (`--side-room`, set with his size and place; at most
-  220 px): a long line wraps in it, at the speech font's 9 px, and the box keeps its size and place for the line's whole life, through
+  220 px): a long line wraps in it, at the speech font's 9 px (on a sideways tablet, whose page is drawn smaller, 8 px as drawn, and a tip that would reach the move list in the plain font at 11: `--across`, `overList`, Dec 22), and the box keeps its size and place for the line's whole life, through
   every screen the line outlives (yours, his). (Eric, Nov 15: Don Dough's box was right at first, then grew and slid under the menu as the
   next screen drew it; guard: `e2e/boss-side.spec.ts`, "Eric's rule (Nov 15)"; docs/decisions/2026-11-15-boss-words-keep-their-place.md.) On a phone the boss's box is inside the boss bar (BossBar,
   `.bc-bar-bubble`; Oct 24, docs/decisions/2026-10-24-boss-bar-same.md): from the name column's left edge to the bar's right
@@ -1004,6 +1004,11 @@ below):
   locked phone layout and the screen's column has 66 px right of the board (`KING_BESIDE_PX`: a phone on its side, his
   words above him as before; the Hidden Boss's phase change and phase 2 keep him under the row in its middle). Tests: `e2e/boss-dock.spec.ts` (the edges
   within 1 px at six sizes, the clock in every frame of three moves), `packages/app/test/boss-clock.test.ts`.
+- **The status box's words (Dec 22):** `components/DockWords.tsx` keeps the line whole at every width. `Long` words go first (or give way to the
+  `Short` beside them), then the letters shrink to 12 and 11 px, then the second part goes. A new line: mark what can go, or add its short form to
+  `SHORTER`. Test: `e2e/boss-dock.spec.ts`, "the dock's line under the reveal". docs/decisions/2026-12-22-layout-battle.md.
+- **Where a champion's words go (Dec 22):** `speech-place.ts` `wordsHead` holds them where he last stood while he acts; `CAP_SEL` (his ⚡ badge)
+  and your pawn are never covered. A computer's bar under 600 px puts a boss's own row at its foot (styles.css, `@container (max-width: 420px)`).
 - **The move list and the panel** (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md; `components/MovePanel.tsx`,
   `move-list.ts`): one row per move of the battle (who moved, the move number, the piece and its square, a capture, a
   raid's picks, the time it took as this device saw it), from the match's own history. A phone upright: the panel left of
@@ -1035,8 +1040,9 @@ below):
   their side-by-side size, puts them in one column at the strip's right, the God King on top under the row, your pawn under
   him, each `--dk-k` times that size (`stackScale`: as big as the height lets them be, at most 2, the old two columns' width,
   and no bigger than the room right of the board lets his frame be, `KING_FRAME_OUT`); `dk-stack` on the dock. Measured, not
-  by device: 320 × 640 (1.1), 428 × 746 (1.08), 428 × 926 (1.75), 390 × 844 and a 768 tablet (2) stack; 390 × 664, 360 × 640
-  and 320 × 568 stay side by side. A Boss Battle party's battle stacks the same (its teammates behind your pawn: below). A computer is
+  by device: 320 × 640 (1.1), 428 × 746 (1.08), 428 × 926 (1.75) and 390 × 844 (2) stack; 390 × 664, 360 × 640
+  and 320 × 568 stay side by side. An upright tablet's figures that aren't stacked (a 768 × 1024 one, and he alone in a raid) are as big as
+  the strip's height lets them be (`bigScale`, `dk-big`, Dec 22). A Boss Battle party's battle stacks the same (its teammates behind your pawn: below). A computer is
   unchanged. The ⚡, 🐟 and carrot count stand just left of the column. Not drawn where the dock has no panel or computer corner: the Hidden Boss's phase change and
   phase 2, a phone on its side, a short window. Tests: `e2e/board-layout.spec.ts`, `e2e/boss-dock.spec.ts`,
   `e2e/hopper.spec.ts`, `e2e/boss-character.spec.ts`.
@@ -1451,7 +1457,7 @@ A boss's rules are a `BossRules` object; every hook sees only its own boss's bat
 | `ultimate(next, t)` | The ultimate's step until it has come: true when it comes now. `warnThenUnleash` is the usual one (warn, then the next turn) | all |
 | `ultimateOnHisTurn` | It comes at the start of the boss's turn instead (the test trigger waits for it) | Hollow, Big Boy, Moo & Moon (the Full Moon as the crowd's move lands: `afterCrowdMove`), Smudgy, the hippo gardener (his watering: his water step, `gardenerBattle.due`), the circus tiger (his hoops after his move, the trigger kept until then: `hoopsAsk`), Birdie (his fall, after a train the same turn: `afterCrowdMove`) |
 | `triggerAtHisTurn` | The test trigger is worked out at his turn, after his move: kept until its ultimate comes | Wrangler, Folio (the Crease's line comes with its move) |
-| `ultimateOnce` | Its ultimate comes once a battle: afterwards the meter is off (none shown, nothing gathers), the test trigger refuses and the admins' button goes | Chub & Chirp (the Carrot Patch), Birdie (the Fall) |
+| `ultimateOnce` | Its ultimate comes once a battle: afterwards the meter stays empty and dimmed (`spentMeterShown`, Dec 22: nothing shifts), the test trigger refuses and the admins' button goes | Chub & Chirp (the Carrot Patch), Birdie (the Fall) |
 | `ultimateMax` | Its ultimate comes at most this many times a battle: after the last, as `ultimateOnce` (`ultimateSpent` in `boss-powers.ts`) | Smudgy (Repaint, `repaintMax`) |
 | `meter(p, turn, s)` | A meter of its own instead of the rage meter (0-1; null: none shown); the King's strike adds nothing to it | Wrangler (his moves fill it), the Hidden Boss (turn 1 to `bulletTurn`), Birdie (the material he's lost, full at `fallLost`) |
 | `blocksKing` | The God King's help doesn't work against it: his move, strike and Last Stand never come; a player's try spends its charge (`kingTried`) | the Hidden Boss |

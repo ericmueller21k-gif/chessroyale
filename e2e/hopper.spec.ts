@@ -504,3 +504,21 @@ test("Chub & Chirp's bar in a raid's tightest sizes (Dec 22): the counts and his
     expect(moved, `nothing moves as the counts change, ${at}`).toEqual([]);
   }
 });
+
+test("the Carrot Patch come and gone, their rage bar stays, empty, and their name and level don't move (Dec 22: they dropped 6 px on a computer)", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's bar");
+  test.setTimeout(3 * 60_000);
+  await page.goto("/?debug&clock=60&boss=hopper&power=carrotpatch&laststand=0");
+  await bossAloneFromHome(page);
+  const top = () => page.evaluate(() => [".boss-name strong", ".lv-text", ".rage-meter"].map((s) => Math.round(document.querySelector(`.boss-bar ${s}`)?.getBoundingClientRect().top ?? -1)));
+  await yourMove(page);
+  const before = await top();
+  expect(Math.min(...before)).toBeGreaterThan(0);
+  // (A quiet first move: the cast comes at the start of their turn.)
+  await play(page, (await bossNow(page)).crowdSide === "w" ? "d2d3" : "d7d6");
+  await expect.poll(async () => (await bossNow(page))?.powers?.carrots?.squares?.length ?? 0, { timeout: 60_000 }).toBe(5);
+  await yourMove(page);
+  expect((await bossNow(page)).powers.ults).toBe(1);
+  expect(await top()).toEqual(before);
+  await expect(page.locator(".boss-bar .rage-meter")).toHaveAttribute("aria-label", "Rage: no more ultimates this battle");
+});

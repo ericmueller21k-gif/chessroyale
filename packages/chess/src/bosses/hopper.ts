@@ -431,9 +431,10 @@ export const HOPPER: BossRules = {
   ],
   // The Carrot Patch: the meter full as a turn begins, its warning ("RAGE!") that turn; the cast at the start of his
   // turn, after the crowd's move (carrotBattle.due). The test switch: warned as the first turn begins. The trigger
-  // (`ultNext`, kept): at the start of his next turn, without the warning. Once a battle: the meter is off after it.
+  // (`ultNext`, kept): at the start of his next turn, without the warning. Once a battle: the meter stays empty after it.
   ultimateOnHisTurn: true,
   ultimateOnce: true,
+  spentMeterShown: true,
   ultimate(next, t) {
     if (next.carrots || next.ults || next.warnAt !== undefined || t.ultNext) return false;
     if (meterFull(next, t) || t.test === t.ultimate) {

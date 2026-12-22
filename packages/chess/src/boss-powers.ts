@@ -453,13 +453,12 @@ export function rageOf(boss: BossState | null | undefined, s: RageRates = BOSS_P
   // (No ultimate this battle: the meter stays, empty, dimmed by ragePaused.)
   if (p.noUlt) return 0;
   // (His last a battle allows him has come (ultMax: a tower floor of three): from the turn after it, the meter stays, empty, dimmed by
-  // ragePaused, whoever he is (never gone, as a lone Smudgy's or Chub & Chirp's goes after theirs: nothing hidden).)
+  // ragePaused, whoever he is (never gone: nothing hidden).)
   if (ultCapped(p) && (p.ultAt === undefined || turnOf(boss!) > p.ultAt)) return 0;
   // (A meter of its own: Wrangler's.)
   const own = bossRules(boss)?.meter;
   if (own) return own(p, turnOf(boss!), { ...BOSS_POWERS, ...s });
-  // (Once a battle, Chub & Chirp's; Smudgy's last Repaint: from the turn after it, no meter.)
-  // (Timber's: it stays, empty: spentMeterShown.)
+  // (Spent, from the turn after his last: it stays, empty: spentMeterShown.)
   if (p.ultAt !== undefined && ultimateSpent(boss) && turnOf(boss!) > p.ultAt) return bossRules(boss)?.spentMeterShown ? 0 : null;
   if (p.ultAt !== undefined) return turnOf(boss!) <= p.ultAt ? 1 : 0;
   return Math.max(0, Math.min(1, rageNow(p, rageSpeedOf(boss!.id, s), s) / s.rageFull));

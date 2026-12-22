@@ -3424,6 +3424,19 @@ button.history-label {
 .tower-mini .t-avg {
   font-size: 11px;
 }
+/* A raid's list leaves out the average, so the names have its room (RaceTower's `avg`; the phone's does too). */
+.tower-noavg .tower-head,
+.tower-noavg .tower-row {
+  grid-template-columns: 30px minmax(0, 1fr) 46px 46px 38px 20px;
+}
+.tower-noavg.tower-nobank:not(.tower-mini) .tower-head,
+.tower-noavg.tower-nobank:not(.tower-mini) .tower-row {
+  grid-template-columns: 30px minmax(0, 1fr) 46px 46px 20px;
+}
+.tower-noavg .tower-head span:nth-child(4),
+.tower-noavg .t-avg {
+  display: none;
+}
 @media (min-width: 1100px) and (min-height: 600px) {
   .mini-tower {
     display: none;
@@ -6004,6 +6017,14 @@ button.history-label {
   width: var(--dk-w, 100%);
   margin-left: var(--dk-left, 0px);
 }
+/* A phone: the row is drawn over the God King (any champion) standing under it, so a raised sword passes behind the clock. His words and
+   his menu (z-index 12) stay over the row, and he stays over the panel beside him (Eric, Dec 8). */
+@media (max-width: 899px), (max-height: 599px) {
+  .boss-dock > .boss-dock-main {
+    position: relative;
+    z-index: 1;
+  }
+}
 /* (One line tall, Eric, Oct 25: "about half as tall… one line of text, never more", the clock on the same line; it was
    62 px with two lines.) */
 .boss-dock-main {
@@ -6046,32 +6067,6 @@ button.history-label {
   overflow: hidden;
   white-space: nowrap;
 }
-/* A champion's line where the name has no room (his name's length is his own): "He has fallen", whole, for "The Storm Wizard has
-   fall…", and what follows it whole or left out, never "He lea…". By the box's own room, whatever the screen: `long` / `short` for a
-   line alone, `roomy` / `tight` for a long one or one with more after it. */
-.dk-text {
-  container: dock-words / inline-size;
-}
-.dk-text .dock-short,
-.dk-text .dock-tight {
-  display: none;
-}
-@container dock-words (max-width: 214px) {
-  .dk-text .dock-long {
-    display: none;
-  }
-  .dk-text .dock-short {
-    display: inline;
-  }
-}
-@container dock-words (max-width: 254px) {
-  .dk-text .dock-roomy {
-    display: none;
-  }
-  .dk-text .dock-tight {
-    display: inline;
-  }
-}
 .dk-text > * {
   flex: 0 1 auto;
   min-width: 0;
@@ -6095,6 +6090,48 @@ button.history-label {
 }
 .dk-text > span:only-child:not(.dock-line) {
   display: block;
+}
+/* The status box's words, whole at every width (Dec 22): DockWords.tsx tries these classes in turn, fewer words before smaller letters. */
+.dk-short {
+  display: none;
+}
+.dk-text.fit-short .dk-long,
+.dk-text.fit-tight .dk-extra,
+.dk-text.fit-bare .boss-tag:has(+ .dk-long),
+.dk-text.fit-crowd > .dk-crowd .dk-long,
+.dk-text.fit-lead > .dk-crowd,
+.dk-text.fit-lead:not(:has(> .dk-crowd)) > .dock-line ~ .dock-line:not(:has(button)) {
+  display: none;
+}
+.dk-text.fit-tight > .dk-extra + .dock-line::before,
+.dk-text.fit-lead > .dk-crowd + .dock-line::before {
+  content: none;
+}
+.dk-text.fit-crowd > .dk-crowd .dk-short,
+.dk-text.fit-short .dk-short {
+  display: inline;
+}
+.dk-short::before {
+  content: attr(data-s);
+}
+.dk-text.fit-12,
+.dk-text.fit-12 :not(svg, svg *) {
+  font-size: 12px;
+}
+.dk-text.fit-11,
+.dk-text.fit-11 :not(svg, svg *) {
+  font-size: 11px;
+}
+.dk-text.fit-bare strong {
+  font-weight: 600;
+}
+/* (While it measures: each line at its own whole width.) */
+.dk-text.fitting {
+  justify-content: flex-start;
+}
+.dk-text.fitting > * {
+  flex-shrink: 0;
+  max-width: none;
 }
 /* Your clock: bold, m:ss (whole seconds rounded up, as the big 3-2-1). Running on your move (red in its last
    TICK_FROM_SECONDS), dimmed while it holds between your moves. */
@@ -6508,7 +6545,8 @@ body:has(.gk-command) > .dk-plus {
   max-width: min(250px, 72vw);
   padding: 9px 10px 8px;
   font-family: "Press Start 2P", ui-monospace, monospace;
-  font-size: 9px;
+  /* (Never under 8 px as drawn: a sideways tablet's page is drawn smaller, tablet-across.ts.) */
+  font-size: max(9px, calc(8px * var(--across, 1)));
   line-height: 1.6;
   color: #1a1406;
   background: #fffbea;
@@ -6570,6 +6608,15 @@ body:has(.gk-command) > .dk-plus {
 .gk-bubble.fit1,
 .bc-bubble.fit1 {
   font-size: 8px;
+}
+/* (A boss's box beside the board, a sideways tablet: wider by as much as its letters are bigger there (9 to 10.7 px), so a line takes the rows it has on a computer.) */
+:root.tablet-across {
+  --side-words: 261px;
+}
+/* (There, the pixel font at that size is as small as it can be read: the subtitles' plain font, 11 px as drawn.) */
+:root.tablet-across .screen.game .boss-dock .gk-unit > .gk-bubble.fit1,
+:root.tablet-across .bc-bubble.fit1 {
+  font: 600 calc(11px * var(--across, 1)) / 1.25 system-ui, sans-serif;
 }
 @keyframes gk-bubble-in {
   from {
@@ -11475,77 +11522,6 @@ body:has(.gk-command) > .dk-plus {
 .dock-line.blunder-words {
   font-size: 12px;
   font-weight: 600;
-}
-.dock-line.blunder-words .narrow-only,
-.dock-line.allowance-words .narrow-only {
-  display: none;
-}
-/* (Up to 379 px: the dock's row is the board's width, its clock at the right; Oct 15.) */
-@media (max-width: 379px) {
-  .dock-line.allowance-words .wide-only {
-    display: none;
-  }
-  .dock-line.allowance-words .narrow-only {
-    display: inline;
-  }
-}
-/* The Last Stand's lines: the blunder and what it loses, whole in the box's own room ("?? Blunder: Nbxd7+ · Your chances 53% → 50%"; Dec 22): the text
-   smaller first, then shorter words, step by step to a small phone's "?? Nbxd7+ · Odds 53→50%", and its "He takes the blow!" alone. (A tablet
-   across is drawn smaller already, so there the words alone.) */
-.stand-short,
-.stand-tiny {
-  display: none;
-}
-@container dock-words (max-width: 312px) {
-  :root:not(.tablet-across) .dock-line.stand-line {
-    font-size: 11px;
-  }
-  :root.tablet-across .dock-line.blunder-words .wide-only {
-    display: none;
-  }
-  :root.tablet-across .dock-line.blunder-words .narrow-only {
-    display: inline;
-  }
-}
-@container dock-words (max-width: 262px) {
-  .dock-line.blunder-words .wide-only {
-    display: none;
-  }
-  .dock-line.blunder-words .narrow-only {
-    display: inline;
-  }
-}
-@container dock-words (max-width: 244px) {
-  .stand-full {
-    display: none;
-  }
-  .stand-full + .stand-short {
-    display: inline;
-  }
-}
-@container dock-words (max-width: 236px) {
-  .blunder-mark .blunder-q,
-  .dock-line.blunder-words .narrow-only {
-    display: none;
-  }
-  .blunder-words .stand-short {
-    display: inline;
-  }
-  .stand-line {
-    word-spacing: -0.5px;
-  }
-}
-/* (Not a two-board phone's narrow column, whose words wrap.) */
-@container dock-words (min-width: 80px) and (max-width: 200px) {
-  .blunder-mark .blunder-q,
-  .stand-tiny {
-    display: inline;
-  }
-  .blunder-mark .blunder-name,
-  .blunder-words .stand-short,
-  .dk-text > .dock-line.stand-back {
-    display: none;
-  }
 }
 @keyframes gk-fallen-in {
   from {
@@ -18486,7 +18462,7 @@ img.qicon {
      and place: BossCharacter.tsx fitSides). A long line wraps in it, and the box keeps its size and place for its whole life: Eric, Nov 15.) */
   .boss-char.place-side .bc-bubble {
     bottom: calc(100% + 17px * var(--bc-scale));
-    max-width: min(220px, var(--side-room, 220px));
+    max-width: min(var(--side-words, 220px), var(--side-room, 220px));
   }
   .screen.game > .boss-dock:not(.dk-party) > .gk-unit {
     width: calc(120px * var(--king-k, 1));
@@ -18550,7 +18526,8 @@ img.qicon {
   max-width: min(220px, 60vw);
   padding: 9px 10px 8px;
   font-family: "Press Start 2P", ui-monospace, monospace;
-  font-size: 9px;
+  /* (Never under 8 px as drawn: a sideways tablet's page is drawn smaller, tablet-across.ts.) */
+  font-size: max(9px, calc(8px * var(--across, 1)));
   line-height: 1.6;
   color: #1a1406;
   background: #fffbea;
@@ -19395,9 +19372,9 @@ img.qicon {
 /* A computer's bar is one short row: the row takes the free room's left part, centered on the bar's height, between his bars
    and "Move N" (as Timber's workshop and Tick's tally). */
 @media (min-width: 900px) and (min-height: 600px) {
-  .boss-bar .boss-prop:has(> .pw-pips) {
-    grid-column: 2;
+  .boss-bar .boss-prop:is(:has(> .pw-pips), :has(> .ws-strip), :has(> .tk-tally)) {
     grid-row: 1 / 3;
+    container-type: inline-size;
   }
   .boss-bar .pw-pips {
     top: 50%;
@@ -28856,6 +28833,7 @@ body.mo-on .mm-scrim {
   min-height: 0;
 }
 .bp-tower {
+  container: bp-tower / inline-size;
   overflow: hidden;
   cursor: pointer;
 }
@@ -29258,58 +29236,73 @@ body.mo-on .mm-scrim {
   }
   .boss-dock.dk-strip.dk-pawn.dk-stack > .gk-unit {
     grid-column: 3;
+  }
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .gk-unit {
     grid-row: 2;
     width: calc(58px * var(--dk-k, 1));
     height: calc(62px * var(--dk-k, 1));
     grid-template-rows: 1fr calc(12px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit-btn {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit-btn {
     width: calc(58px * var(--dk-k, 1));
     height: calc(50px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit .god-king {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit .god-king {
     width: calc(50px * var(--dk-k, 1));
     height: calc(50px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit-charges {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit-charges {
     font-size: calc(9px * var(--dk-k, 1));
     line-height: calc(12px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit.fallen .god-king.fallen {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit.fallen .god-king.fallen {
     width: calc(58px * var(--dk-k, 1));
     height: calc(58px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit.fallen.has-power {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit.fallen.has-power {
     grid-template-rows: calc(24px * var(--dk-k, 1)) 1fr;
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack .gk-unit.fallen.has-power .gk-unit-btn {
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) .gk-unit.fallen.has-power .gk-unit-btn {
     height: calc(38px * var(--dk-k, 1));
   }
   .boss-dock.dk-strip.dk-pawn.dk-stack > .gk-unit > .gk-bubble {
     max-width: calc(var(--dk-w, 100vw) - 58px * var(--dk-k, 1) - 30px);
   }
   .boss-dock.dk-strip.dk-stack > .you-pawn {
-    --pw: calc(68px * var(--dk-k, 1));
-    --feet: calc(6px * var(--dk-k, 1));
     grid-column: 3;
     grid-row: 3;
+  }
+  .boss-dock.dk-strip:is(.dk-stack, .dk-big) > .you-pawn {
+    --pw: calc(68px * var(--dk-k, 1));
+    --feet: calc(6px * var(--dk-k, 1));
     width: calc(58px * var(--dk-k, 1));
     height: calc(62px * var(--dk-k, 1));
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack > .ult-test.gk-tool {
-    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) - 34px);
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .ult-test.gk-tool {
+    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) * var(--dk-n, 1) - 34px);
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack > .engine-move.gk-tool {
-    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) - 64px);
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .engine-move.gk-tool {
+    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) * var(--dk-n, 1) - 64px);
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack > .win-form.gk-tool {
-    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) - 94px);
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .win-form.gk-tool {
+    left: calc(var(--dk-left, 0px) + var(--dk-w, 100%) - 58px * var(--dk-k, 1) * var(--dk-n, 1) - 94px);
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack > .dk-race-below {
-    right: calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%) + 58px * var(--dk-k, 1) + 8px);
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big) > .dk-race-below {
+    right: calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%) + 58px * var(--dk-k, 1) * var(--dk-n, 1) + 8px);
   }
-  .boss-dock.dk-strip.dk-pawn.dk-stack:has(> .gk-tool) > .dk-race-below {
-    right: calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%) + 58px * var(--dk-k, 1) + 70px);
+  .boss-dock.dk-strip:is(.dk-pawn.dk-stack, .dk-big):has(> .gk-tool) > .dk-race-below {
+    right: calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%) + 58px * var(--dk-k, 1) * var(--dk-n, 1) + 70px);
+  }
+  /* An upright tablet (Dec 22, "a figure keeps its size against the others on every screen"): too short to stack, or he alone in a raid, as big
+     as the strip's height lets them be (BossDock's bigScale). */
+  .screen.game > .boss-dock.dk-strip.dk-big {
+    grid-template-columns: var(--dk-left, 0px) minmax(0, 1fr) calc(58px * var(--dk-k, 1)) minmax(0, calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%)));
+  }
+  .screen.game > .boss-dock.dk-strip.dk-big.dk-pawn {
+    --dk-n: 2;
+    grid-template-columns:
+      var(--dk-left, 0px) minmax(0, 1fr) calc(58px * var(--dk-k, 1)) calc(58px * var(--dk-k, 1))
+      minmax(0, calc(100% - var(--dk-left, 0px) - var(--dk-w, 100%)));
   }
 }
 /* Where the panel is narrower than a capture's row (with its time) needs, the row tightens (320 to 390 px wide phones). */
@@ -29377,6 +29370,17 @@ body.mo-on .mm-scrim {
 .bp-tower .tower-mini .tower-head span:nth-child(4),
 .bp-tower .tower-mini .t-avg {
   display: none;
+}
+/* (A party's list on a small phone, beside your friends' pawns: the rating goes too, so the names can be read.) */
+@container bp-tower (max-width: 205px) {
+  .bp-tower .tower-mini:not(.tower-room) .tower-head,
+  .bp-tower .tower-mini:not(.tower-room) .tower-row {
+    grid-template-columns: 26px minmax(0, 1fr) 50px 18px;
+  }
+  .bp-tower .tower-mini:not(.tower-room) .tower-head span:nth-child(5),
+  .bp-tower .tower-mini:not(.tower-room) .t-elo {
+    display: none;
+  }
 }
 /* The Hidden Boss's room (RaceTower `room`; Eric, Dec 6: "You're all on the same team, so it can just show you the 4 players"): no
    place column, its room the names'. The phone's box shares its height among the four rows (TowerFit). The head's first span stays
@@ -29703,7 +29707,7 @@ body.mo-on .mm-scrim {
   .screen.game > .boss-dock.dk-party > .gk-unit > .gk-bubble {
     bottom: calc(100% + 22px);
     padding: 8px 9px 7px;
-    font-size: 8px;
+    font-size: calc(8px * var(--across, 1));
     line-height: 1.4;
   }
   /* (As wide as the team reaches: the 2 x 2 starts 112 px right of his unit, his box 4 px in, so it ends 4 px inside the team's right
@@ -29863,10 +29867,6 @@ body.mo-on .mm-scrim {
 /* A computer's boss bar is one short row (his figure stands by the board): the strip takes the free room's left part, one row of
    six squares centered on the bar's height, between his bars and "Move 2". */
 @media (min-width: 900px) and (min-height: 600px) {
-  .boss-bar .boss-prop:has(> .ws-strip) {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
   .boss-bar .ws-strip {
     --ws: 42px;
     grid-template-columns: repeat(6, var(--ws));
@@ -30113,15 +30113,42 @@ body.mo-on .mm-scrim {
   color: #ff9b5c;
 }
 @media (min-width: 900px) and (min-height: 600px) {
-  .boss-bar .boss-prop:has(> .tk-tally) {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
   .boss-bar .tk-tally {
     top: 50%;
     right: auto;
     left: 4px;
     transform: translateY(-50%);
+  }
+  /* (Dec 22: on a bar under 600 px (a raid's small boards, a small window) that row ran under "Move N" and the status, or had no room of
+     its own. There Grex's shots, Timber's workshop and Dash's Tick stand at the bar's foot, under both.) */
+  @container (max-width: 420px) {
+    .boss-bar .pw-pips {
+      top: auto;
+      bottom: 0;
+      width: min(100% - 4px, 176px);
+      transform: none;
+    }
+    .boss-bar .tk-tally {
+      top: auto;
+      bottom: 0;
+      transform: none;
+    }
+    .boss-bar .ws-strip {
+      --ws: 28px;
+      gap: 1px;
+      top: auto;
+      bottom: -1px;
+      transform: none;
+    }
+  }
+  /* (The two narrowest bars, 320 to 356 px: his squares smaller, and a count without its cost ("6", for "6/12"), so the pieces show.) */
+  @container (max-width: 184px) {
+    .boss-bar .ws-strip {
+      --ws: 23px;
+    }
+    .boss-bar .ws-cost {
+      display: none;
+    }
   }
 }
 /* At a slap Tick bobs awake (once); through a scramble he rattles (a step animation: a few positions, no smooth tween). */
@@ -35786,7 +35813,7 @@ body:has(.lp) {
      and place: BossCharacter.tsx fitSides). A long line wraps in it, and the box keeps its size and place for its whole life: Eric, Nov 15.) */
   .arena:has(> .tower-space) .boss-char.place-side .bc-bubble {
     bottom: calc(100% + 17px * var(--bc-scale));
-    max-width: min(220px, var(--side-room, 220px));
+    max-width: min(var(--side-words, 220px), var(--side-room, 220px));
   }
   .arena:has(> .tower-space) .screen.game > .boss-dock:not(.dk-party) > .gk-unit {
     width: calc(120px * var(--king-k, 1));

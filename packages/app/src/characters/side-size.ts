@@ -223,3 +223,26 @@ export function sideSizes(r: SideRoom, feel: typeof SIDE_FEEL = SIDE_FEEL, boss 
   const inner = Math.max(lo, Math.min(r.boardRight + feel.gap, edge - (ri + ro) * k));
   return { s, k, bossMid, firstMid: r1(inner + ri * k) };
 }
+
+/**
+ * A phone's strip, your pawn and the God King stacked (Eric, Nov 11: "When space is tight, this is too small and compact. They
+ * should be stacked, the king on top"): each figure's size against its side-by-side one (a 58 x 62 box), from the strip's
+ * height (`room`, the panel's less the dock's row gap) for the two, one above the other, at most STACK_MAX (their old two columns'
+ * width), and no bigger than the room right of the board lets his frame be (KING_FRAME_OUT). Below STACK_FROM (a strip too short for the two at today's size: a small phone) they stay side by side (0).
+ */
+export const STACK_FROM = 1;
+export const STACK_MAX = 2;
+/** An upright tablet's board (px across) from which figures that aren't stacked are as big as the strip's height lets them be (Dec 22). */
+export const BIG_FROM = 600;
+/** How far the God King's frame (his canvas, wider than his drawing) reaches past his column's right edge, per unit of size (px). */
+export const KING_FRAME_OUT = 8;
+export function stackScale(room: number, right = Infinity): number {
+  // (His frame stays inside the window, `right` px right of the board: a frame past its edge scrolls the page sideways.)
+  const k = Math.min(STACK_MAX, right / KING_FRAME_OUT, Math.floor((room / 124) * 100) / 100);
+  return k >= STACK_FROM ? k : 0;
+}
+
+/** The size of figures that aren't stacked, in an upright tablet's strip `height` px tall; 0 on anything narrower. */
+export function bigScale(board: number, height: number, right = Infinity): number {
+  return board < BIG_FROM ? 0 : Math.max(1, Math.min(STACK_MAX, right / KING_FRAME_OUT, Math.floor((height / 62) * 100) / 100));
+}

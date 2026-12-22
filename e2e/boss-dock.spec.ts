@@ -4,6 +4,7 @@ import { BOARD_SEL, asAdmin, engineTop, submitMove, test, bossAloneFromHome, ope
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 import { VIEWPORTS, viewportContext } from "./viewports.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import { LONGEST_LINE } from "../packages/app/src/power-tips.ts";
 
 /**
  * The boss battle's dock under the board, on every screen (Eric, Oct 15, after his Hidden Boss playtest):
@@ -99,6 +100,51 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   expect(errors).toEqual([]);
 });
 
+test("a champion's raised sword passes behind the clock on phones, and he stays in front of the panel (Dec 22)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own phones");
+  test.setTimeout(3 * 60_000);
+  for (const [width, height, champion] of [[390, 844, ""], [430, 932, ""], [390, 844, "ninja"]] as const) {
+    const at = `${champion || "god-king"} at ${width} x ${height}`;
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width, height } });
+    const page = await ctx.newPage();
+    await page.goto(`/?debug&laststand=0&boss=gingerbread&clock=60${champion ? `&champion=${champion}` : ""}`);
+    await bossAloneFromHome(page);
+    await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
+    // Every frame of his command from his spot: what is drawn on top where his figure's box crosses the clock's, the status box's and the panel's.
+    await page.evaluate(() => {
+      const seen = ((window as any).__over = { clock: 0, box: 0, panel: 0, wrong: [] as string[] });
+      const css = document.createElement("style");
+      css.textContent = ".boss-dock .gk-unit :is(.god-king, .gk-canvas) { pointer-events: auto !important; }"; // (so a point finds his drawing's box)
+      document.head.append(css);
+      const look = () => {
+        const his = document.querySelector(".boss-dock .gk-unit.acting .gk-canvas");
+        const r = his?.getBoundingClientRect();
+        for (const [k, sel] of [["clock", ".dk-clock"], ["box", ".boss-dock-status"], ["panel", ".dk-panel"]] as const) {
+          const b = document.querySelector(sel)?.getBoundingClientRect();
+          if (!r || !b) continue;
+          const [l, t, right, foot] = [Math.max(r.left, b.left), Math.max(r.top, b.top), Math.min(r.right, b.right), Math.min(r.bottom, b.bottom)];
+          if (right - l < 2 || foot - t < 2) continue;
+          const all = document.elementsFromPoint((l + right) / 2, (t + foot) / 2);
+          const [a, c] = [all.findIndex((e) => his!.contains(e)), all.findIndex((e) => !!e.closest(sel))];
+          if (a < 0 || c < 0) continue;
+          seen[k]++;
+          if (k === "panel" ? a > c : a < c) seen.wrong.push(k);
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+      (window as any).match.callKing(false);
+    });
+    await expect(page.locator(".boss-dock .gk-unit.acting")).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.locator(".boss-dock .gk-unit.acting")).toHaveCount(0, { timeout: 30_000 });
+    const over = await page.evaluate(() => (window as any).__over);
+    expect(over.wrong, at).toEqual([]);
+    expect(over.clock, `${at}: frames his figure's box crosses the clock`).toBeGreaterThan(0);
+    expect(over.panel, `${at}: frames it crosses the panel`).toBeGreaterThan(0);
+    await ctx.close();
+  }
+});
+
 test("a tablet on its side: his Strike lands on the boss's king and his Play move on the piece he moves (Dec 22: both landed two squares low, the page's frame counted twice)", async ({ browser }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own screen");
   test.setTimeout(3 * 60_000);
@@ -135,6 +181,40 @@ test("a tablet on its side: his Strike lands on the boss's king and his Play mov
   const move = await hit(false);
   expect(move.played, "his move on the board as it hits").toBeTruthy();
   near(move, move.played!.slice(0, 2));
+  await context.close();
+});
+
+test("a tablet on its side: the God King's and the boss's words are 8 px or more as drawn, a long tip 11 px in the plain font and off the move list as before (Dec 22: they came out at 6.75)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own screen");
+  test.setTimeout(2 * 60_000);
+  const { width, height } = KEY_SIZES.find((k) => k.name === "tablet across")!;
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await intoBattle(page);
+  await expect(page.locator("html.tablet-across")).toBeAttached();
+  const say = async (hook: "sayKing" | "sayBoss", line: string) => {
+    await page.evaluate(([h, l]) => (window as any)[h](l), [hook, line] as const);
+    const box = page.locator(`${hook === "sayKing" ? ".gk-bubble" : ".place-side .bc-bubble"}[aria-label="${line}"]`);
+    await expect(box).toBeVisible();
+    return box.evaluate((e) => {
+      const f = getComputedStyle(e.querySelector(".speech-line")!);
+      const b = e.getBoundingClientRect();
+      const list = document.querySelector(".mv-side")!.getBoundingClientRect();
+      return { pixel: f.fontFamily.includes("Press Start"), px: (parseFloat(f.fontSize) * Math.max(screen.width, screen.height)) / innerWidth, overList: Math.max(0, list.bottom - b.top), rows: Math.round(e.querySelector<HTMLElement>(".speech-line")!.offsetHeight / parseFloat(f.lineHeight)) };
+    });
+  };
+  for (const [hook, line] of [["sayBoss", "You'll never catch me!"], ["sayKing", "Your steel's ready. Say the word."]] as const) {
+    const words = await say(hook, line);
+    expect(words.pixel, line).toBe(true);
+    expect(words.px, line).toBeGreaterThanOrEqual(8);
+  }
+  // (A short line stays on one row, as at 6.75 px: its box is wider by as much as its letters.)
+  expect((await say("sayBoss", "Gotcha, gingersnap!")).rows, "Gotcha, gingersnap!").toBe(1);
+  const tip = await say("sayKing", LONGEST_LINE);
+  expect(tip.pixel, LONGEST_LINE).toBe(false);
+  expect(tip.px, LONGEST_LINE).toBeGreaterThanOrEqual(10.99);
+  // (Page px. It reached 32 px over the list at 6.75 px.)
+  expect(tip.overList, LONGEST_LINE).toBeLessThanOrEqual(33);
   await context.close();
 });
 
@@ -236,6 +316,9 @@ test("the row is exactly the board's width under its edges at every width; the G
         // (A strip too short for the two one above the other: side by side, your pawn just left of him, Oct 28.)
         expect(Math.abs(pawn.r - unit.x), `${s.name}: your pawn just left of him`).toBeLessThanOrEqual(1);
         expect(Math.abs(pawn.y - unit.y), `${s.name}: on his line`).toBeLessThanOrEqual(1);
+        // (An upright tablet's as big as the strip lets them be, Dec 22: 58 px wide looked tiny under a 694 px board.)
+        if (s.name === "768") expect(unit.r - unit.x, `${s.name}: bigger than a phone's`).toBeGreaterThan(100);
+        expect(unit.b, `${s.name}: he's inside the strip`).toBeLessThanOrEqual(panel.b + 0.5);
       }
     } else if (s.king === "beside") {
       expect(b.king!.x, `${s.name}: beside the row`).toBeGreaterThanOrEqual(b.row!.r);
@@ -466,6 +549,54 @@ test("the dock's line under the reveal: the verdict first and whole at 320, 360 
       expect(m.box[1]!, `${where}: the verdict whole`).toBeLessThanOrEqual(m.line[1]! + 0.5);
       expect(m.line[1]!, where).toBeLessThanOrEqual(m.vw);
       expect(m.scroll, where).toBeLessThanOrEqual(0);
+    }
+  }
+  // Every line whole (Dec 22, DockWords.tsx): the longest champion's name and moves in the dock's own marks, fitted again as the width
+  // changes. Fewer words, then smaller letters (never under 11 px), then the second part left out: never a "…".
+  const long = (x: string) => `<span class="dk-long">${x}</span>`;
+  const short = (x: string) => `<span class="dk-short" data-s="${x}"></span>`;
+  const lines = [
+    [`<strong>He takes ${long("the blow")}${short("it")}!</strong>`, `a3 ${long("is ")}taken back`],
+    [`<strong>${long("The Storm Wizard")}${short("He")} has fallen</strong>`, `${long("The crowd picks")}${short("Pick")} again`],
+    [`${long("3.8 not counted · opening")}${short("3.8 not counted")}`, `<strong>Crowd${long(" plays")}${short(":")} Nf3</strong>${long(" · 34/50")}`],
+    [`<strong>${long("Storm Wizard")}${short("He")} plays Nbxd7+</strong>`, `${long("35 of 50 called him · ")}no score`],
+  ];
+  // What's about you stays before the crowd's move (`dk-crowd`): your points and the reason whole, the move there only when all of it fits. (In the
+  // full words or the shorter ones, by the width of the device's own font: CI's is narrower.)
+  const crowd = `Crowd${long(" plays")}${short(":")} Nbxd7+${long(" · 34/50")}`;
+  const yours = [
+    [`<span class="dk-verdict">Best was Nf3</span>${long(" · You: Nbxd7+")}<span class="dk-extra"> (+45.30)</span>`, /^Best was Nf3( · You: Nbxd7\+)? \(\+45\.30\)$/],
+    [`${long("counted in full · gave up material")}${short("counted in full")}`, /^counted in full · gave up material$/],
+    [`${long("Missed: a random move was picked (3 of 3)")}${short("Missed: a random pick (3 of 3)")}`, /^Missed: a random (pick|move was picked) \(3 of 3\)$/],
+  ] as const;
+  for (const [you, want] of yours) {
+    await page.setViewportSize({ width: 410, height: 844 });
+    await page.evaluate(([you, crowd]) => (document.querySelector(".boss-dock .dk-text")!.innerHTML = `<span class="dock-line">${you}</span><span class="dock-line dk-crowd">${crowd}</span>`), [you, crowd]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const shown = await page.evaluate(() => {
+      const words = (n: Node): string => (n instanceof HTMLElement ? (getComputedStyle(n).display === "none" ? "" : (n.dataset.s ?? [...n.childNodes].map(words).join(""))) : (n.textContent ?? ""));
+      const t = document.querySelector<HTMLElement>(".boss-dock .dk-text")!;
+      return { words: words(t), cut: Math.max(t.scrollWidth - t.clientWidth, ...[...t.children].map((e) => e.scrollWidth - e.clientWidth)) };
+    });
+    expect(shown.words).toMatch(want);
+    expect(shown.cut, shown.words).toBeLessThanOrEqual(0);
+  }
+  for (const [i, line] of lines.entries()) {
+    for (const [width, height] of [[430, 932], [390, 844], [360, 640]] as const) {
+      await page.evaluate((line) => (document.querySelector(".boss-dock .dk-text")!.innerHTML = line.map((x) => `<span class="dock-line">${x}</span>`).join("")), line);
+      await page.setViewportSize({ width: width + 20, height });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const m = await page.evaluate(() => {
+        const shown = [...document.querySelectorAll<HTMLElement>(".boss-dock .dk-text > .dock-line")].filter((e) => e.offsetWidth);
+        return { shown: shown.length, cut: shown.map((e) => e.scrollWidth - e.clientWidth), size: Math.min(...shown.map((e) => parseFloat(getComputedStyle(e).fontSize))), cls: shown[0]!.parentElement!.className };
+      });
+      const where = `line ${i} at ${width} px: ${JSON.stringify(m)}`;
+      expect(Math.max(...m.cut), where).toBeLessThanOrEqual(0);
+      expect(m.size, where).toBeGreaterThanOrEqual(11);
+      expect(m.shown, `${where}: both parts`).toBe(2);
     }
   }
 });
