@@ -2153,6 +2153,14 @@ p {
   height: 100%;
   min-width: 0;
 }
+/* (The other team's turn on a computer: two rows in the 56 px box, count and all. At 16 px "White is choosing. Your team moves next." took
+   three, Dec 22. The phone's one row is set below.) */
+.screen.game.crowd-50 .play-slot > .waiting-banner:where(:not(.slot-idle)) {
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 1.25;
+}
 /* (The 50 v 50's status box on your own pick, Nov 26: the waiting line's box, gray as the vote box's skeleton rows, a quiet "Waiting…".) */
 .waiting-banner.slot-idle {
   color: color-mix(in srgb, var(--muted) 70%, transparent);
@@ -3523,7 +3531,7 @@ button.history-label {
     gap: 1px;
   }
   /* The status line: one line (Nov 25), 13 px, as tall as the result line it gives way to. Its words fit 320 px
-     ("White is voting. Your team moves next." and the count), so nothing is cut. */
+     ("White is choosing. Your team moves next." and the count), so nothing is cut. */
   .screen.game.crowd-50 .play-slot {
     height: var(--status-h);
   }
@@ -3536,7 +3544,7 @@ button.history-label {
     line-height: 1;
     white-space: nowrap;
   }
-  /* (Narrower phones: tighter, 12 px under 390 px and 11 px under 360, so "White is voting. Your team moves next. 50/50" stays
+  /* (Narrower phones: tighter, 12 px under 390 px and 11 px under 360, so "White is choosing. Your team moves next. 50/50" stays
      one line inside the board's width down to 320 px; measured at 13 px it needs 344 px.) */
   @media (max-width: 389px) {
     .screen.game.crowd-50 .play-slot > .waiting-banner {

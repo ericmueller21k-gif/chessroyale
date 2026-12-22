@@ -22,7 +22,7 @@ import { LastStand, clearSquare, lastStandBoard } from "../components/LastStand.
 import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale/chess";
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { SideFigures } from "./TowerBar.tsx";
-import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, finalName, isCrowdFifty, myTeam, oneVOneBegins, scoreDp, stagesAhead, stagesLine, versus, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
+import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, finalName, isCrowdFifty, myTeam, oneEach, oneVOneBegins, scoreDp, stagesAhead, stagesLine, versus, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
 import { GavelPiece } from "../components/Gavel.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -180,10 +180,10 @@ export function WatchScreen({
               <i />
             </span>
             <span>
-              <strong>{counting ? "Counting the votes…" : extraWait ? `${extraWait.name} is on extra time.` : `${sideName(side)} is voting.`}</strong>{" "}
-              {counting ? "" : extraWait ? `${extraWait.secs} s left.` : spectating ? "You're watching." : "Your team moves next."}
+              <strong>{counting ? "Counting the votes…" : extraWait ? `${extraWait.name} is on extra time.` : `${sideName(side)} is choosing.`}</strong>{" "}
+              {counting ? "" : extraWait ? `${extraWait.secs} s left.` : spectating ? "You're watching." : oneEach(match) ? "You move next." : "Your team moves next."}
             </span>
-            {choosing.length > 0 && (
+            {choosing.length > 1 && (
               <span class="waiting-count">
                 {done}/{choosing.length}
               </span>

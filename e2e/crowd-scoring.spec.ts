@@ -155,7 +155,8 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
   const long = (await settled(page, () => rows(page, scope))).list.filter((r) => r.fire);
   for (const r of long) expect(r.fire, `two digits: ${r.id}`).toMatchObject({ onRank: true, inRow: true, clear: true });
 
-  // A first game's coach line, whole in a computer's status box at every width, never under 12 px (Dec 22: cut off after "Your te").
+  // A first game's coach line, whole in a computer's status box at every width, never under 12 px (Dec 22: cut off after "Your te"), and
+  // the other team's turn with its count (three rows at 16 px, past the box).
   if (!phone)
     for (const [width, height] of [[900, 700], [1100, 700], [1280, 800], [1366, 768], [1920, 1080]] as const) {
       await page.setViewportSize({ width, height });
@@ -173,11 +174,14 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
           box.textContent = words;
           return box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight;
         });
+        box.className = "waiting-banner";
+        box.innerHTML = '<span class="waiting-dots"><i></i><i></i><i></i></span><span><strong>White is choosing.</strong> Your team moves next.</span><span class="waiting-count">50/50</span>';
+        if (box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight) cut.push("White is choosing.");
         const out = { cut, height: box.offsetHeight, type: parseFloat(getComputedStyle(box).fontSize) };
         slot.remove();
         return out;
       });
-      expect(fits.cut, `${width} px: coach lines cut off`).toEqual([]);
+      expect(fits.cut, `${width} px: lines cut off`).toEqual([]);
       expect(fits.height, `${width} px: the box's height`).toBe(56);
       expect(fits.type, `${width} px`).toBeGreaterThanOrEqual(12);
     }
@@ -258,7 +262,7 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
       w.__said = { watching: [], reveal: [] };
       const look = () => {
         const kind = w.match?.phase.kind;
-        const text = [...document.querySelectorAll(".board-area > .opening-name, .screen.game .poll")].map((e) => (e as HTMLElement).innerText).join(" | ");
+        const text = [...document.querySelectorAll(".board-area > .opening-name, .screen.game .poll, .screen.game .waiting-banner")].map((e) => (e as HTMLElement).innerText).join(" | ");
         if (w.__said[kind] && text && !w.__said[kind].includes(text)) w.__said[kind].push(text);
         requestAnimationFrame(look);
       };
@@ -276,7 +280,8 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
       .toBe(true);
     const said = (await page.evaluate(() => (window as any).__said)) as { watching: string[]; reveal: string[] };
     expect(said.watching.join("\n")).toMatch(/(White|Black) is choosing/);
-    expect([...said.watching, ...said.reveal].filter((x) => /team is choosing|\d votes?\b/.test(x))).toEqual([]);
+    expect(said.watching.join("\n")).toContain("You move next.");
+    expect([...said.watching, ...said.reveal].filter((x) => /team is choosing|is voting|Your team|\d\/1\b|\d votes?\b/.test(x))).toEqual([]);
   }
 
   // Reduced motion (and the dark theme): the same fire, standing still.
