@@ -12,10 +12,12 @@ Findings 1, 2, 3, 4, 8 and 9 of the Dec 21 play-through, and from 13 the clock a
 
 **How**
 - `round.back` and `myMoves` are optional additions to the protocol: an app from before them still works. Only your own pick and moves are sent to you.
-- `packages/app/src/link.ts` is the 1 v 1's reconnect and heartbeat, now shared; `server/src/heartbeat.ts` answers its pings without waking the object. Waits differ by chance (half to all of each step), 8 s at most. A try that opens but is never welcomed is given up after 10 s, and the waits grow until a welcome. Squads and the 1 v 1 stop once the server refuses them.
+- `packages/app/src/link.ts` is the 1 v 1's reconnect and heartbeat, now shared; `server/src/heartbeat.ts` answers its pings without waking the object. Waits differ by chance (half to all of each step), 8 s at most. A try that opens but is never welcomed is given up after 10 s, and the waits grow until a welcome. Squads and the 1 v 1 stop once the server refuses them; Squads keeps the seat, so a reload can still return.
+- An account read that fails is never taken for "signed out" (`accountOr503` in `api.ts`): the 50 v 50, Squads, parties, the 1 v 1 and its watch, Santa's prize and the Snowman's quest and wall answer 503, and the app tries again. A status answer without `open` is "can't tell", for the 1 v 1 and parties too, never "it's over". A party's reconnect waits grow until a welcome as well.
+- A party's pick made while the connection was down goes again only if the server never showed it back.
 - The lobby stores your judged moves under a key of their own (`moves`).
 
-**Lane:** full (`full-e2e`). Independent review of `52f87a15`: merge, with five small findings, all fixed here, each with a check that fails without its fix.
+**Lane:** full (`full-e2e`). Two independent reviews: `52f87a15` (merge, five small findings) and `054193911` (fix first, three). All eight are fixed here, each with a check that fails without its fix.
 
 **Checks changed (old → new)**
 - `crowd-play.spec.ts`, the votes during the game: "34 v 34" and "4 v 4" → the sides really in.
@@ -23,9 +25,9 @@ Findings 1, 2, 3, 4, 8 and 9 of the Dec 21 play-through, and from 13 the clock a
 - `server/test/crowd-midgame.test.ts`, "a cut player's vote isn't counted": counts votes cast, as the vote now closes on the last one; `withExtraTime` no longer waits out the vote.
 - `app/test/squads-view.test.ts`: the socket is read from `link` (setup only).
 
-**Checks added:** one or more per fix, in `crowd-midgame.test.ts`, `lobby-do-stale-core.test.ts`, `crowd-midgame-net.test.ts`, `results-rows.test.ts`, `squads-view.test.ts`, `duel.test.ts`, and e2e `matchmaking`, `crowd`, `crowd-play`, `friends` (Play again from a party). No guard test is changed.
+**Checks added:** one or more per fix, in `crowd-midgame.test.ts`, `lobby-do-stale-core.test.ts`, `crowd-midgame-net.test.ts`, `results-rows.test.ts`, `account-read-failed.test.ts`, `squads-view.test.ts`, `duel.test.ts`, and e2e `matchmaking`, `crowd`, `crowd-play`, `friends` (Play again from a party). No guard test is changed.
 
-**Checked:** typecheck. All unit tests of core, chess, app and server with #1620's first version merged in: 10,258 passed, one failed (`refunds.test.ts`, fixed on main by #1622). After the last merges, the app's tests and the server's lobby, crowd, dungeon, Santa and refunds tests: 4,654 passed. In a browser: the e2e tests changed here and #1620's on the same screens; a real drop and reconnect in the queue, Squads, the raid and the cut screen at all eight key sizes.
+**Checked:** typecheck. After the second review's fixes, all of the app's and server's unit tests: 7,383 passed; then `main` was merged once more and the 5 test files it or the fixes touch passed (51). Core's and chess's unit tests passed in the full run before that, with #1620's first version merged in. In a browser: the e2e tests changed here, #1620's on the same screens, a dropped 1 v 1 socket, and the tower, Squads and 50 v 50 parties; a real drop and reconnect in the queue, Squads, the raid and the cut screen at all eight key sizes.
 
 **Built on #1620** (`ba1e8e47`, merged in here): both sides are kept in `Play.tsx`, `Queue.tsx` and `Crowd.tsx`, so its changes show in this diff until it merges.
 
