@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { useInnerStep } from "../back-steps.ts";
 import {
   BOSS_CRATES,
+  BOSS_TOKENS,
   CRATES,
   LOCKER_ART,
   MYTHIC_CRATE,
@@ -623,7 +624,7 @@ function AdminGrants() {
   const [crate, setCrate] = useState(CRATES[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const give = (body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number }) => {
+  const give = (body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number; coins?: number }) => {
     setBusy(true);
     setError(null);
     void grantTestItems(body)
@@ -640,6 +641,9 @@ function AdminGrants() {
         {/* (Eric, Nov 9: up to 100 keys at once, now that every crate takes one: BOSS_TOKENS.keysGrantMax.) */}
         <button type="button" class="btn btn-secondary btn-small" disabled={busy} onClick={() => give({ keys: 100 })}>
           +100 crate keys
+        </button>
+        <button type="button" class="btn btn-secondary btn-small" disabled={busy} onClick={() => give({ coins: BOSS_TOKENS.coinsGrantMax })}>
+          +100,000 coins
         </button>
       </div>
       <div class="admin-grants-row">
