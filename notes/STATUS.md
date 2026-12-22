@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 14:01Z by the clock
+  (Entries with '## 2026-12-22 14:12Z by the clock
+- **The God Queen is LIVE (14:03Z)**; Eric told: she's in the capsule, open it now, reload first; asked his ears on her sounds.
+- **New helper: champion words + preview**, session_01JuCWRw5bP4qLwKzJui1v9E, claude/champion-words-preview, brief notes/briefs/champion-words-preview.md: bosses stop calling every champion "King"; the preview's effects; small champion flaws; `.gp-note`.
+- **#1666**: layout watch MERGE; waits for its tests. After the merge its helper does the town's and Colosseum's "didn't load" notice (claude/town-styles-notice).
+
+## 2026-12-22 14:01Z by the clock
 - **#1659 (God Queen) MERGED: main 7fa3e37c9dffebb7b6806a6473611084abc87fa6** (1,689/0/0, review MERGE, layout watch MERGE at nine sizes). Main's run and the deploy watched. **When live: tell Eric she's in the capsule (1 in 7) and ask his ears on her sounds.** Her helper stays open for his answer.
 - Layout watch: starts on the forfeit question (#1666) now, then #1665's new sha, then layout-battle.
 
