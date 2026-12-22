@@ -104,6 +104,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 16:20Z by the clock
+- #1667 live 15:54Z. Main f9f2531d3's full run is going.
+- **#1668 (layout-battle) at 082df1c02cd040a3775a715791b6ed62c828cb66**: small change since cae86daff, read; full run going; waits for the layout watch too.
+- **#1669 = layout fixes 6** 3f00db3be6a207ff6af19614bbd5db536b9bd604 (61, 62, the Cyclone test; 26, 49, 50 were already fixed): read, sheet good; green + the watch → merge. Its helper keeps two more small ones ready (sudden death's row, the bot game's loading card in dark).
+
 ## 2026-12-22 15:52Z by the clock
 - **#1667 MERGED = main f9f2531d3c2680869ebb9242969fcd2ce6683cbe** (1,703/0/0): the "didn't load" notice and the stalled-stage test fix. Deploy and full run watched; its helper archived.
 - **New helper: layout fixes 6**, session_01JuCWRufBukg671Een3f3Xo, claude/layout-fixes-6 (findings 61, 62, 49, 50, 26 + the Cyclone test's stall).
