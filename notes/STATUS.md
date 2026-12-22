@@ -6007,3 +6007,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   the short look at layout-pages' new sha (Squads strip, 31, 32); then archive.
 - **#1637** at 95981d1a1ecf79fe5878d7008b4b86c6719898cc: the last line, its check and the tests' database read by me: good. Body replaced. Full run on; merge on green, 0 flaky; archive after.
   (Small, later: accounts, live, capacity and restore-db tests keep their own copy of the test database, without the new rule.)
+- **#1638** FINAL 1a5b178718e5155a534e946824e9043f02e70f89: both dungeon waits in, read by me, body replaced, full run on; no conflict with #1630, #1620, #1639, #1636. Green → merge, then #1628; archive both.
+- Main 066e1f1a is live (04:06Z build).
