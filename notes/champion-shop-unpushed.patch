@@ -1,0 +1,620 @@
+From 924017304484f25a01042686a6fa9ee6017f2218 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 00:32:50 +0000
+Subject: [PATCH 1/4] Champion shop: the locker's color row has the color's
+ name alone, and the sale line comes before its link
+
+Claude-Session: https://claude.ai/code/session_01JuCWRsXhA14seUVbetQzp8
+---
+ e2e/champion-shop.spec.ts                        | 10 +++++-----
+ packages/app/src/champion-shop/ChampionWear.tsx  |  7 ++-----
+ packages/app/src/champion-shop/champion-wear.css |  5 +----
+ 3 files changed, 8 insertions(+), 14 deletions(-)
+
+diff --git a/e2e/champion-shop.spec.ts b/e2e/champion-shop.spec.ts
+index 2a6a49203..ad54e47d9 100644
+--- a/e2e/champion-shop.spec.ts
++++ b/e2e/champion-shop.spec.ts
+@@ -120,12 +120,12 @@ test("the locker's Champions tab at every key size, with the God King alone and
+   // (Nothing on sale here: the way to the Shop's champions is greyed, and says so.)
+   await expect(page.locator(".locker-champions").getByRole("button", { name: "Get champions" })).toBeEnabled({ enabled: SHOP.champions.roll.length > 0 });
+   if (!SHOP.champions.roll.length) await expect(page.locator(".locker-champions")).toContainText(CHAMPION_LINES.soon);
+-  // (The longest color name beside its "Not tradeable" fits its row, in the narrowest columns.)
++  // (The longest color name fits beside "Swap colors", in the narrowest columns.)
+   for (const [width, height] of [[360, 640], [1024, 768]] as const) {
+     await page.setViewportSize({ width, height });
+-    await expect(page.locator(".champ-colors-name")).toContainText("Stained Glass");
+-    expect(await page.locator(".champ-colors-head").evaluate((e) => Math.max(...[...e.children].map((c) => c.getBoundingClientRect().height)) <= e.clientHeight && e.scrollWidth <= e.clientWidth), `${width}`).toBe(true);
++    await expect(page.locator(".champ-colors-name")).toHaveText("ColorsStained Glass");
++    expect(await page.locator(".champ-colors-head").evaluate((e) => e.firstElementChild!.getBoundingClientRect().right <= e.lastElementChild!.getBoundingClientRect().left - 8 && e.scrollWidth <= e.clientWidth), `${width}`).toBe(true);
+   }
+-  // ("Not tradeable" on each champion but the God King, and by the worn one's color: none trades for now.)
+-  await expect(page.locator(".locker-champions .not-tradeable")).toHaveCount(3);
++  // ("Not tradeable" on each champion but the God King: none trades for now.)
++  await expect(page.locator(".locker-champions .not-tradeable")).toHaveCount(2);
+ });
+diff --git a/packages/app/src/champion-shop/ChampionWear.tsx b/packages/app/src/champion-shop/ChampionWear.tsx
+index dc7579e53..eab18d3f0 100644
+--- a/packages/app/src/champion-shop/ChampionWear.tsx
++++ b/packages/app/src/champion-shop/ChampionWear.tsx
+@@ -27,7 +27,6 @@ export const swapped = (c: ChampionColors): ChampionColors => (c === "primary" ?
+  * other coloring. `champion` null (the God King): all greyed, he has only his own.
+  */
+ export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }: { champion: ChampionId | null; owned: readonly ChampionCopy[]; chroma: ChromaId | null; colors: ChampionColors; onPick: (chroma: ChromaId | null, colors: ChampionColors) => void }) {
+-  const neverTrades = (id: ChampionId, c: ChromaId | null) => c !== null && owned.some((o) => o.champion === id && o.chroma === c && !championTradeable(o));
+   const tap = (c: ChromaId | null, to: ChampionColors) => (play("menuSelect"), onPick(c, to));
+   return (
+     <div class="champ-colors">
+@@ -35,7 +34,6 @@ export function ChampionColorsPick({ champion, owned, chroma, colors, onPick }:
+         <span class="champ-colors-name">
+           <strong>Colors</strong>
+           <span>{!champion ? "" : chroma ? CHROMAS.find((c) => c.id === chroma)?.name : "Original"}</span>
+-          {!!champion && neverTrades(champion, chroma) && <NotTradeable />}
+         </span>
+         <button type="button" class="ff-button small" disabled={!champion} onClick={() => tap(chroma, swapped(colors))}>
+           Swap colors
+@@ -107,13 +105,12 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
+   return (
+     <div class="locker-champions">
+       <p class="muted small">
+-        Pick your champion for boss battles. Only you see it.{" "}
++        Pick your champion for boss battles. Only you see it. {championsOnSale() ? "" : `${CHAMPION_LINES.soon} `}
+         {onShop && (
+           <button type="button" class="link-button" disabled={!championsOnSale()} onClick={onShop}>
+             Get champions
+           </button>
+-        )}{" "}
+-        {!championsOnSale() && CHAMPION_LINES.soon}
++        )}
+       </p>
+       <ChampionColorsPick champion={on?.champion ?? null} owned={owned} chroma={on?.chroma ?? null} colors={on?.colors ?? "primary"} onPick={(chroma, colors) => on && pick({ champion: on.champion, chroma, colors })} />
+       <div class="champ-list" role="radiogroup" aria-label="Champions">
+diff --git a/packages/app/src/champion-shop/champion-wear.css b/packages/app/src/champion-shop/champion-wear.css
+index e0979d077..29572dc36 100644
+--- a/packages/app/src/champion-shop/champion-wear.css
++++ b/packages/app/src/champion-shop/champion-wear.css
+@@ -50,10 +50,7 @@
+   max-width: none;
+   image-rendering: pixelated;
+ }
+-/* (Two lines' place, so a long name with "Not tradeable" wraps in a narrow column without moving what's below.) */
+ .champ-colors-head {
+-  height: 40px;
+-  line-height: 1.15;
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+@@ -65,9 +62,9 @@
+ }
+ .champ-colors-name {
+   display: flex;
+-  flex-wrap: wrap;
+   align-items: baseline;
+   gap: 0 8px;
++  white-space: nowrap;
+ }
+ /* (Seven dots a row: two rows, or three once there are more than fourteen, in the locker and in the preview's narrower window.) */
+ .champ-colors-list {
+-- 
+2.43.0
+
+
+From e601c9439671ba211c961ab449c6e65999c8dbbe Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 00:46:33 +0000
+Subject: [PATCH 2/4] Champion shop: one coin buy at a time, a pick never
+ reaches the next account, short Handbook points, names all one size
+
+Claude-Session: https://claude.ai/code/session_01JuCWRsXhA14seUVbetQzp8
+---
+ e2e/champion-shop.spec.ts                     |  2 +-
+ packages/app/src/account.ts                   | 57 ++++++++++----
+ .../app/src/champion-shop/ChampionWear.tsx    |  5 +-
+ .../app/src/champion-shop/champion-wear.css   |  3 +-
+ packages/app/src/handbook/content.ts          |  5 +-
+ packages/app/test/handbook.test.ts            | 22 +++---
+ packages/app/test/shop-answers.test.ts        | 78 ++++++++++++++++++-
+ 7 files changed, 142 insertions(+), 30 deletions(-)
+
+diff --git a/e2e/champion-shop.spec.ts b/e2e/champion-shop.spec.ts
+index ad54e47d9..b11e81b80 100644
+--- a/e2e/champion-shop.spec.ts
++++ b/e2e/champion-shop.spec.ts
+@@ -105,7 +105,7 @@ test("the locker's Champions tab at every key size, with the God King alone and
+         page.evaluate(() => {
+           const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+           const [win, him, link, tile] = [".locker-preview", ".locker-champion canvas", ".locker-champions .link-button", "[data-champion-pick]"].map(box) as [DOMRect, DOMRect, DOMRect, DOMRect];
+-          return { whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3, names: [...document.querySelectorAll<HTMLElement>(".champ-list strong")].every((n) => n.getClientRects().length === 1 && n.offsetHeight === 18 && n.offsetWidth <= n.parentElement!.clientWidth - 8) };
++          return { whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3, names: [...document.querySelectorAll<HTMLElement>(".champ-list strong")].every((n) => n.getClientRects().length === 1 && n.offsetHeight === 18 && n.offsetWidth <= n.parentElement!.clientWidth - 8 && getComputedStyle(n).fontSize === getComputedStyle(document.querySelector(".champ-list strong")!).fontSize) };
+         });
+       await expect.poll(at, { message: `${state}, ${size.name}` }).toEqual({ whole: true, link: true, tile: true, inColumn: true, names: true });
+       await shot(page, `${state}-${size.width}x${size.height}`);
+diff --git a/packages/app/src/account.ts b/packages/app/src/account.ts
+index fb3982432..4ff89a159 100644
+--- a/packages/app/src/account.ts
++++ b/packages/app/src/account.ts
+@@ -765,11 +765,34 @@ function takeShop(user: string, answer: ShopState, part: (a: ShopState, now: Sho
+   if (p?.user.id === user) set({ profile: { ...p, shop: p.shop ? { ...p.shop, ...part(answer, p.shop) } : answer } });
+ }
+ 
++/** What a buy's answer changes: all but what you wear and use, which no buy changes, so a pick saved while the buy waited stays. */
++const BOUGHT = (a: ShopState, now: ShopState): Partial<ShopState> => ({
++  ...a,
++  equipped: now.equipped,
++  chat: now.chat,
++  board: now.board,
++  champions: a.champions && { ...a.champions, on: now.champions?.on ?? null },
++});
++/**
++ * Every buy for coins, one at a time in the order tapped, so the last answer has the coins and items of them all (two at once: the one
++ * answered last put the other's coins back on screen; #1605's second review). One still waiting as you sign out isn't sent: it was the
++ * other account's.
++ */
++let coinBuys: Promise<unknown> = Promise.resolve();
++function inTurn<T>(buy: (user: string | undefined) => Promise<T>): Promise<T> {
++  const by = state.profile?.user.id;
++  const mine = coinBuys.then(() => {
++    if (state.profile?.user.id !== by) throw new Error("You signed out before this was bought, so no coins were spent.");
++    return buy(by);
++  });
++  coinBuys = mine.catch(() => undefined);
++  return mine;
++}
++
+ /** Gets a shop item (free while SHOP_FREE is on, else paid in coins). */
+ export async function buyShopItem(item: string): Promise<void> {
+   if (!state.profile) return;
+-  const shop = await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) });
+-  set({ profile: { ...state.profile, shop } });
++  await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), BOUGHT));
+ }
+ 
+ /**
+@@ -791,8 +814,7 @@ export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[
+  */
+ export async function buyBoard(item: string): Promise<void> {
+   if (!state.profile) throw new Error("Make a free account to buy.");
+-  const shop = await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) });
+-  set({ profile: { ...state.profile, shop } });
++  await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), BOUGHT));
+ }
+ /**
+  * Your latest board pick until its own save is answered (else null): boardOn shows it, so a pick always wins over a profile that lands
+@@ -800,27 +822,31 @@ export async function buyBoard(item: string): Promise<void> {
+  * while your account is still loading (the locker opens before it answers, #1592) is sent once it loads: before, its load put the account's
+  * board back (the board-colors flake, Dec 21).
+  */
+-let boardWanted: { item: string | null } | null = null;
++let boardWanted: { by: string | null; item: string | null } | null = null;
+ let boardSaving: Promise<void> | null = null;
+ /** Your account on its way: no profile yet, and none failed (Shop.tsx's `loadingAccount`). */
+ const accountLoading = () => !state.profile && !state.failed && (!state.config || state.config.accounts);
+ export function putOnBoard(item: string | null): Promise<void> {
+   if (!state.profile && !accountLoading()) return Promise.resolve();
+-  boardWanted = { item };
++  // (`by`: whose pick it is; null while the account loads, and that account's once it has: sendBoard.)
++  boardWanted = { by: state.profile?.user.id ?? null, item };
+   set({});
+   return sendBoard();
+ }
+ function sendBoard(): Promise<void> {
+   if (!boardWanted || !state.profile) return Promise.resolve();
++  boardWanted.by ??= state.profile.user.id;
++  // (Signed out, or in as another, since: never sent as this account's.)
++  if (boardWanted.by !== state.profile.user.id) return Promise.resolve(void (boardWanted = null));
+   // (Nothing out, and the pick is the board the account has: nothing to save.)
+   if (!boardSaving && boardWanted.item === (state.profile.shop?.board ?? null)) return Promise.resolve(void (boardWanted = null));
+   return (boardSaving ??= saveBoard());
+ }
+ async function saveBoard(): Promise<void> {
+   try {
+-    while (boardWanted && state.profile) {
++    while (boardWanted?.by && boardWanted.by === state.profile?.user.id) {
+       const want = boardWanted;
+-      const by = state.profile.user.id;
++      const by = boardWanted.by;
+       try {
+         const shop = want.item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item: want.item }), keepalive: true }) : await api<ShopState>("/api/shop/board-off", { method: "POST", keepalive: true });
+         // (Picked again meanwhile: the newer pick shows, and goes next. This one is still what the account has, should that one fail.)
+@@ -836,6 +862,8 @@ async function saveBoard(): Promise<void> {
+     }
+   } finally {
+     boardSaving = null;
++    // (Signed out or in as another meanwhile: the last one's pick is let go.)
++    if (boardWanted?.by !== state.profile?.user.id) boardWanted = null;
+   }
+ }
+ /**
+@@ -844,7 +872,8 @@ async function saveBoard(): Promise<void> {
+  */
+ export const boardOn = (): string | null => {
+   const s = state.profile?.shop;
+-  const board = boardWanted ? boardWanted.item : s?.board;
++  const mine = boardWanted && (!boardWanted.by || boardWanted.by === state.profile?.user.id);
++  const board = mine ? boardWanted!.item : s?.board;
+   if (!s || !board) return null;
+   if (s.owned.includes(board)) return board;
+   return crateBoardOf(state.profile?.locker?.items.find((i) => i.id === board)?.def) ? board : null;
+@@ -987,7 +1016,8 @@ function setScoresheets(change: (s: NonNullable<Locker["scoresheets"]>) => NonNu
+  * Buys a Forge from the walrus (Dec 17; server scoresheets.ts buyForge): once per request id, kept for a buy whose answer never came, as the
+  * Shop's buys are (buyInShop). Answers the forge (its tier); your coins and forges are yours at once. Throws the server's line.
+  */
+-export async function buyForge(): Promise<ForgeView> {
++export const buyForge = (): Promise<ForgeView> => inTurn(sendForgeBuy);
++async function sendForgeBuy(): Promise<ForgeView> {
+   const request = asked.get("forge") ?? newRequestId();
+   asked.set("forge", request);
+   try {
+@@ -1136,15 +1166,14 @@ const asked = new Map<string, string>();
+  * have bought it) throws with `lost` and reads your coins again; its line is KEY_LOST_LINE, in place of the browser's or a bare error's
+  * words, except the gate's and the resting shop's own (the review's N1).
+  */
+-async function buyInShop<T extends { shop: ShopState; locker?: Locker }>(what: string, path: string, body: object): Promise<T> {
++const buyInShop = <T extends { shop: ShopState; locker?: Locker }>(what: string, path: string, body: object): Promise<T> => inTurn((by) => sendBuy<T>(by, what, path, body));
++async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: string | undefined, what: string, path: string, body: object): Promise<T> {
+   const request = asked.get(what) ?? newRequestId();
+-  const by = state.profile?.user.id;
+   asked.set(what, request);
+   try {
+     const r = await postOnce<T>(path, body, request);
+     asked.delete(what);
+-    // (No buy changes what you wear or use, so a pick saved while this one waited stays.)
+-    if (by) takeShop(by, r.shop, (a, now) => ({ ...a, equipped: now.equipped, chat: now.chat, board: now.board, champions: a.champions && { ...a.champions, on: now.champions?.on ?? null } }));
++    if (by) takeShop(by, r.shop, BOUGHT);
+     if (by && r.locker && state.profile?.user.id === by) set({ profile: { ...state.profile, locker: r.locker } });
+     return r;
+   } catch (e) {
+diff --git a/packages/app/src/champion-shop/ChampionWear.tsx b/packages/app/src/champion-shop/ChampionWear.tsx
+index eab18d3f0..757ec676f 100644
+--- a/packages/app/src/champion-shop/ChampionWear.tsx
++++ b/packages/app/src/champion-shop/ChampionWear.tsx
+@@ -113,7 +113,7 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
+         )}
+       </p>
+       <ChampionColorsPick champion={on?.champion ?? null} owned={owned} chroma={on?.chroma ?? null} colors={on?.colors ?? "primary"} onPick={(chroma, colors) => on && pick({ champion: on.champion, chroma, colors })} />
+-      <div class="champ-list" role="radiogroup" aria-label="Champions">
++      <div class="champ-list" role="radiogroup" aria-label="Champions" style={`--letters:${Math.max(...mine.map((id) => CHAMPION_VOICES[id].title.length))}`}>
+         {mine.map((id) => {
+           const here = (on?.champion ?? DEFAULT_CHAMPION) === id;
+           return (
+@@ -132,8 +132,7 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
+               <span class="champ-tile">
+                 <ChampionStill id={id} chroma={here ? (on?.chroma ?? null) : null} colors={here ? (on?.colors ?? "primary") : "primary"} />
+               </span>
+-              {/* (One line, a long name in smaller letters: champion-wear.css.) */}
+-              <strong style={`--letters:${CHAMPION_VOICES[id].title.length}`}>{CHAMPION_VOICES[id].title}</strong>
++              <strong>{CHAMPION_VOICES[id].title}</strong>
+               {/* (True of every copy of his you have, as a stack's. Its place is always there, so every tile is the same height.) */}
+               <span class="bcol-trade">{id !== DEFAULT_CHAMPION && owned.every((o) => o.champion !== id || !championTradeable(o)) ? <NotTradeable /> : null}</span>
+             </button>
+diff --git a/packages/app/src/champion-shop/champion-wear.css b/packages/app/src/champion-shop/champion-wear.css
+index 29572dc36..b65422e2c 100644
+--- a/packages/app/src/champion-shop/champion-wear.css
++++ b/packages/app/src/champion-shop/champion-wear.css
+@@ -16,7 +16,8 @@
+   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+   gap: 8px;
+ }
+-/* (Always one line: a name too long for its card at 14 px has smaller letters. 0.68: a letter's width at most, on average, in these.) */
++/* (Always one line, every name the same size: 14 px, or what the longest one needs to fit its card (`--letters`, its length). 0.68: a
++   letter's width at most, on average, in these.) */
+ .champ-list .bcol-opt {
+   container-type: inline-size;
+ }
+diff --git a/packages/app/src/handbook/content.ts b/packages/app/src/handbook/content.ts
+index 86f6bc6b4..eddd69250 100644
+--- a/packages/app/src/handbook/content.ts
++++ b/packages/app/src/handbook/content.ts
+@@ -496,9 +496,12 @@ function crates(src: HandbookSources): HandbookSection {
+   // (The random champion, Dec 21, with the odds its "Show odds" has.)
+   const C = src.champions;
+   const odds = championOdds([], C.roll);
++  const names = odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id));
+   const champion = C.roll.length
+     ? `
+-- **A random champion costs ${n(C.price, "coin")}.** Your champion fights in the God King's place in your boss battles, and only you see it. You get ${C.roll.length === 1 ? "" : `one of ${n(C.roll.length, "champion")}, each as likely: `}${list(odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id)), C.roll.length === 1 ? "and" : "or")}. Its color is ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}. ${CHAMPION_LINES.again} In Belgium, the Shop doesn't sell champions.`
++- **A random champion costs ${n(C.price, "coin")}.** Your champion fights in the God King's place in your boss battles, and only you see it. In Belgium, the Shop doesn't sell champions.
++- **You get ${names.length === 1 ? names[0] : `one of ${n(names.length, "champion")}, each as likely`}${names.length === 1 ? ".**" : `:** ${list(names, "or")}.`} ${CHAMPION_LINES.again}
++- **The champion's color is random:** ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}.`
+     : "";
+   return {
+     id: "crates",
+diff --git a/packages/app/test/handbook.test.ts b/packages/app/test/handbook.test.ts
+index 15d1e7741..b9682f890 100644
+--- a/packages/app/test/handbook.test.ts
++++ b/packages/app/test/handbook.test.ts
+@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
+ import { join } from "node:path";
+ import { fileURLToPath } from "node:url";
+ import { describe, expect, it } from "vitest";
+-import { CHROMAS, TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
++import { CHROMAS, TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SHOP, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
+ import { clockLabel } from "@chessroyale/chess/squads";
+ import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections, scoresheets } from "../src/handbook/content.ts";
+ import { anchorsOf, inlineText, linksOf, parse, plainText } from "../src/handbook/markdown.ts";
+@@ -224,15 +224,19 @@ describe("the Handbook's numbers come from the settings", () => {
+   });
+ 
+   it("the random champion (Dec 21): its price, champions and colors with their odds, once one is on sale; nothing about it before", () => {
+-    const words = (roll: readonly string[], id = "crates") => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
+-    expect(words([])).not.toContain("champion");
+-    const t = words(["ninja", "storm-wizard"]);
+-    expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. You get one of 2 champions, each as likely: Ninja or Storm Wizard.");
++    const said = (roll: readonly string[], id = "crates") => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
++    expect(said([])).not.toContain("champion");
++    const t = said(["ninja", "storm-wizard"]);
++    expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. In Belgium, the Shop doesn't sell champions.");
++    expect(t).toContain("You get one of 2 champions, each as likely: Ninja or Storm Wizard. A champion and color you already have rolls again, so the odds move as you collect them.");
++    expect(said(["ninja"])).toContain("You get Ninja. A champion and color you already have");
+     for (const c of CHROMAS) expect(t).toContain(`${c.name} (${c.weight}%)`);
+-    expect(t).toContain("A champion and color you already have rolls again, so the odds move as you collect them. In Belgium, the Shop doesn't sell champions.");
++    // (Short points, however many are on sale: eight here, each with a name of two words.)
++    const eight = handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll: Array.from({ length: 8 }, (_, i) => `Champion ${i}`) } }).sections.find((s) => s.id === "crates")!;
++    for (const b of eight.blocks) if (b.kind === "list") for (const it of b.items) expect(words(inlineText(it)), inlineText(it)).toBeLessThanOrEqual(60);
+     // (Bought with coins, but never an item return: #1605's review.)
+-    expect(words([], "refunds")).toContain("and get those coins back. Crate keys can't be returned.");
+-    expect(words(["ninja"], "refunds")).toContain("and get those coins back. Crate keys and random champions can't be returned.");
++    expect(said([], "refunds")).toContain("and get those coins back. Crate keys can't be returned.");
++    expect(said(["ninja"], "refunds")).toContain("and get those coins back. Crate keys and random champions can't be returned.");
+   });
+ 
+   it("the Shop's crates for coins (Dec 13): each price, the Boss Crate's and the bundle's odds as their buy pop-ups say them", () => {
+@@ -309,7 +313,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
+     expect(t).toContain("We never contest a chargeback.");
+     expect(t).toContain("A second closes the account.");
+     // (What's sold for coins today: the review of #1192, S5; the Crate Key since Dec 3.)
+-    expect(t).toContain("Everything else is earned by playing or bought with coins. Crates and crate keys are sold for coins in the Shop, except in Belgium.");
++    expect(t).toContain(`Everything else is earned by playing or bought with coins. ${SHOP.champions.roll.length ? "Crates, crate keys and random champions" : "Crates and crate keys"} are sold for coins in the Shop, except in Belgium.`);
+     expect(t).not.toContain("aren't on sale yet");
+     expect(t).not.toContain("Everything else costs coins.");
+     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that, a new account made with the same email address or Google account can play but can't buy coins.`);
+diff --git a/packages/app/test/shop-answers.test.ts b/packages/app/test/shop-answers.test.ts
+index d5c3df085..926432746 100644
+--- a/packages/app/test/shop-answers.test.ts
++++ b/packages/app/test/shop-answers.test.ts
+@@ -11,12 +11,15 @@ const SHOP = { coins: 1000, owned: ["board-walnut", "board-oak", "fx-a"], equipp
+ const BOUGHT = { champion: "storm-wizard", chroma: "opal" };
+ const AFTER_BUY = { ...SHOP, coins: 500, champions: { owned: [NINJA, BOUGHT], on: null } };
+ 
++const me = (id: string, shop: object) => ({ user: { id, name: "P", icon: "", signedIn: true, email: null, google: false }, stats: {}, rating: null, recent: [], shop });
++
+ async function open() {
+   const asked: { path: string; body: { item?: string } | null; answer: (shop: object | "fail") => Promise<void> }[] = [];
+   const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+     if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
+-    if (path.startsWith("/api/me")) return Response.json({ user: { id: "u", name: "P", icon: "", signedIn: true, email: null, google: false }, stats: {}, rating: null, recent: [], shop: SHOP });
++    if (path.startsWith("/api/me")) return Response.json(me("u", SHOP));
++    if (path.startsWith("/api/auth/logout")) return Response.json(me("next", { ...SHOP, coins: 7, board: null }));
+     return new Promise<Response>((r) => asked.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null, answer: (a) => (r(a === "fail" ? Response.json({ message: "no" }, { status: 400 }) : Response.json(a)), tick()) }));
+   });
+   vi.resetModules();
+@@ -119,3 +122,76 @@ it("a champion or a color newer than the open page is bought and yours, with the
+     expect([o.shop().coins, o.shop().champions!.owned]).toEqual([500, [NINJA, got]]);
+   }
+ });
++
++describe("two coin buys at once", () => {
++  type Opened = Awaited<ReturnType<typeof open>>;
++  const FIRST: [string, string, (a: Opened["account"]) => Promise<unknown>, (shop: object) => object, object][] = [
++    ["a crate", "/api/shop/crate", (a) => a.buyShopCrate("gift"), (shop) => ({ shop, bought: { crates: [], keys: 0 } }), {}],
++    ["a board", "/api/shop/buy", (a) => a.buyBoard("board-snow"), (shop) => shop, { owned: [...SHOP.owned, "board-snow"] }],
++    ["an item", "/api/shop/buy", (a) => a.buyShopItem("fx-b"), (shop) => shop, { owned: [...SHOP.owned, "fx-b"] }],
++    ["a forge", "/api/shop/forge", (a) => a.buyForge(), () => ({ forge: {}, forges: [], coins: 900 }), {}],
++  ];
++  for (const [name, path, buy, answer, got] of FIRST)
++    it(`${name}, then a champion: the second waits its turn, and the screen ends with both paid for and both yours`, async () => {
++      const o = await open();
++      const both = [buy(o.account), o.account.buyRandomChampion()];
++      const first = await o.to(path);
++      expect(o.asked).toEqual([]);
++      // (A champion put on while the first is out stays on.)
++      const worn = o.account.wearChampion(ON);
++      await (await o.to("/api/shop/champion-on")).answer({ ...SHOP, champions: { owned: [NINJA], on: ON } });
++      await worn;
++      await first.answer(answer({ ...SHOP, ...got, coins: 900 }));
++      expect(o.shop()).toEqual({ ...SHOP, ...got, coins: 900, champions: { owned: [NINJA], on: ON } });
++      await (await o.to("/api/shop/champion")).answer({ shop: { ...AFTER_BUY, ...got, coins: 400 }, bought: BOUGHT });
++      await Promise.all(both);
++      expect(o.shop()).toEqual({ ...AFTER_BUY, ...got, coins: 400, champions: { owned: AFTER_BUY.champions.owned, on: ON } });
++    });
++
++  it("one refused doesn't stop the next; one still waiting as you sign out is never sent", async () => {
++    const o = await open();
++    const [no, yes] = [o.account.buyShopItem("fx-b").catch((e: Error) => e.message), o.account.buyRandomChampion()];
++    await (await o.to("/api/shop/buy")).answer("fail");
++    expect(await no).toBe("no");
++    await (await o.to("/api/shop/champion")).answer({ shop: AFTER_BUY, bought: BOUGHT });
++    await yes;
++    const out = [o.account.buyBoard("board-snow"), o.account.buyRandomChampion()].map((p) => p.catch((e: Error) => e.message));
++    const slow = await o.to("/api/shop/buy");
++    await o.account.signOut();
++    await slow.answer({ ...SHOP, coins: 1 });
++    expect((await Promise.all(out))[1]).toContain("no coins were spent");
++    expect(o.asked).toEqual([]);
++    expect(o.shop().coins).toBe(7);
++  });
++});
++
++it("signed out while a board saves and a newer pick waits: the newer one isn't sent as the next account's", async () => {
++  const o = await open();
++  const picks = [o.account.putOnBoard("board-oak"), o.account.putOnBoard(null)];
++  const slow = await o.to("/api/shop/equip");
++  await o.account.signOut();
++  await slow.answer({ ...SHOP, board: "board-oak" });
++  await Promise.all(picks);
++  await o.tick();
++  expect(o.asked).toEqual([]);
++  expect([o.account.boardOn(), o.shop().coins]).toEqual([null, 7]);
++});
++
++it("a pick waiting as you sign out never goes to the next account, and one the next account makes is saved for it", async () => {
++  const o = await open();
++  const picks = [o.account.putOnBoard("board-oak"), o.account.putOnBoard(null), o.account.wearChampion(ON), o.account.wearChampion(null)];
++  const [board, champion] = [await o.to("/api/shop/equip"), await o.to("/api/shop/champion-on")];
++  await o.account.signOut();
++  expect([o.account.boardOn(), o.account.championWorn()]).toEqual([null, null]);
++  const next = [o.account.putOnBoard("board-walnut"), o.account.wearChampion(ON)];
++  await board.answer({ ...SHOP, board: "board-oak" });
++  await champion.answer({ ...SHOP, champions: { owned: [NINJA], on: ON } });
++  expect(o.asked.map((a) => [a.path, a.body])).toEqual([
++    ["/api/shop/equip", { item: "board-walnut" }],
++    ["/api/shop/champion-on", ON],
++  ]);
++  await (await o.to("/api/shop/equip")).answer({ ...SHOP, board: "board-walnut" });
++  await (await o.to("/api/shop/champion-on")).answer({ ...SHOP, champions: { owned: [NINJA], on: ON } });
++  await Promise.all([...picks, ...next]);
++  expect([o.account.boardOn(), o.account.championWorn(), o.shop().coins]).toEqual(["board-walnut", ON, 7]);
++});
+-- 
+2.43.0
+
+
+From 24c814b3c6188a4790388bf6a388e31367333492 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 00:48:05 +0000
+Subject: [PATCH 3/4] Champion shop: the locker's names checked as one size
+
+Claude-Session: https://claude.ai/code/session_01JuCWRsXhA14seUVbetQzp8
+---
+ e2e/champion-shop.spec.ts | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/e2e/champion-shop.spec.ts b/e2e/champion-shop.spec.ts
+index b11e81b80..256c07292 100644
+--- a/e2e/champion-shop.spec.ts
++++ b/e2e/champion-shop.spec.ts
+@@ -101,11 +101,12 @@ test("the locker's Champions tab at every key size, with the God King alone and
+     await openTab();
+     for (const size of KEY_SIZES) {
+       await page.setViewportSize({ width: size.width, height: size.height });
++      // (The names: one line each, all one size. The cards' widths differ by up to 1/64 px, so the letters do by a hair.)
+       const at = () =>
+         page.evaluate(() => {
+           const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+           const [win, him, link, tile] = [".locker-preview", ".locker-champion canvas", ".locker-champions .link-button", "[data-champion-pick]"].map(box) as [DOMRect, DOMRect, DOMRect, DOMRect];
+-          return { whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3, names: [...document.querySelectorAll<HTMLElement>(".champ-list strong")].every((n) => n.getClientRects().length === 1 && n.offsetHeight === 18 && n.offsetWidth <= n.parentElement!.clientWidth - 8 && getComputedStyle(n).fontSize === getComputedStyle(document.querySelector(".champ-list strong")!).fontSize) };
++          return { whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3, names: [...document.querySelectorAll<HTMLElement>(".champ-list strong")].every((n) => n.getClientRects().length === 1 && n.offsetHeight === 18 && n.offsetWidth <= n.parentElement!.clientWidth - 8 && Math.abs(parseFloat(getComputedStyle(n).fontSize) - parseFloat(getComputedStyle(document.querySelector(".champ-list strong")!).fontSize)) < 0.05) };
+         });
+       await expect.poll(at, { message: `${state}, ${size.name}` }).toEqual({ whole: true, link: true, tile: true, inColumn: true, names: true });
+       await shot(page, `${state}-${size.width}x${size.height}`);
+-- 
+2.43.0
+
+
+From 71060818c3405853fd6593098b14c356bf629541 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 00:53:50 +0000
+Subject: [PATCH 4/4] Champion shop: the locker's line on one row past a phone;
+ a board picked while the account loads, tested
+
+Claude-Session: https://claude.ai/code/session_01JuCWRsXhA14seUVbetQzp8
+---
+ e2e/champion-shop.spec.ts                     |  5 +--
+ .../app/src/champion-shop/champion-wear.css   | 10 ++++++
+ packages/app/test/shop-answers.test.ts        | 31 ++++++++++++++++---
+ 3 files changed, 40 insertions(+), 6 deletions(-)
+
+diff --git a/e2e/champion-shop.spec.ts b/e2e/champion-shop.spec.ts
+index 256c07292..b9c167d24 100644
+--- a/e2e/champion-shop.spec.ts
++++ b/e2e/champion-shop.spec.ts
+@@ -106,9 +106,10 @@ test("the locker's Champions tab at every key size, with the God King alone and
+         page.evaluate(() => {
+           const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+           const [win, him, link, tile] = [".locker-preview", ".locker-champion canvas", ".locker-champions .link-button", "[data-champion-pick]"].map(box) as [DOMRect, DOMRect, DOMRect, DOMRect];
+-          return { whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3, names: [...document.querySelectorAll<HTMLElement>(".champ-list strong")].every((n) => n.getClientRects().length === 1 && n.offsetHeight === 18 && n.offsetWidth <= n.parentElement!.clientWidth - 8 && Math.abs(parseFloat(getComputedStyle(n).fontSize) - parseFloat(getComputedStyle(document.querySelector(".champ-list strong")!).fontSize)) < 0.05) };
++          const line = document.querySelector<HTMLElement>(".locker-champions > p")!;
++          return { line: line.scrollWidth <= line.clientWidth && (line.clientWidth < 500 || (line.offsetHeight < 20 && parseFloat(getComputedStyle(line).fontSize) >= 12)), whole: him.top >= win.top && him.bottom <= win.bottom && him.left >= win.left && him.right <= win.right, link: link.bottom <= innerHeight, tile: innerHeight - tile.top >= 40, inColumn: win.right <= box(".area-tabs").right + 3 && box(".locker-tabs").right <= box(".area-tabs").right + 3, names: [...document.querySelectorAll<HTMLElement>(".champ-list strong")].every((n) => n.getClientRects().length === 1 && n.offsetHeight === 18 && n.offsetWidth <= n.parentElement!.clientWidth - 8 && Math.abs(parseFloat(getComputedStyle(n).fontSize) - parseFloat(getComputedStyle(document.querySelector(".champ-list strong")!).fontSize)) < 0.05) };
+         });
+-      await expect.poll(at, { message: `${state}, ${size.name}` }).toEqual({ whole: true, link: true, tile: true, inColumn: true, names: true });
++      await expect.poll(at, { message: `${state}, ${size.name}` }).toEqual({ line: true, whole: true, link: true, tile: true, inColumn: true, names: true });
+       await shot(page, `${state}-${size.width}x${size.height}`);
+     }
+   };
+diff --git a/packages/app/src/champion-shop/champion-wear.css b/packages/app/src/champion-shop/champion-wear.css
+index b65422e2c..dfe583cae 100644
+--- a/packages/app/src/champion-shop/champion-wear.css
++++ b/packages/app/src/champion-shop/champion-wear.css
+@@ -27,6 +27,16 @@
+   white-space: nowrap;
+   text-align: center;
+ }
++/* (Wider than a phone, the line stays one row: 12 px letters where 13 px ones would wrap.) */
++.locker-champions {
++  container-type: inline-size;
++}
++@container (min-width: 500px) {
++  .locker-champions > p {
++    font-size: min(13px, calc(100cqi / 44.2));
++    white-space: nowrap;
++  }
++}
+ .locker-champions .link-button:disabled {
+   color: inherit;
+   opacity: 0.6;
+diff --git a/packages/app/test/shop-answers.test.ts b/packages/app/test/shop-answers.test.ts
+index 926432746..c993d57cc 100644
+--- a/packages/app/test/shop-answers.test.ts
++++ b/packages/app/test/shop-answers.test.ts
+@@ -13,18 +13,22 @@ const AFTER_BUY = { ...SHOP, coins: 500, champions: { owned: [NINJA, BOUGHT], on
+ 
+ const me = (id: string, shop: object) => ({ user: { id, name: "P", icon: "", signedIn: true, email: null, google: false }, stats: {}, rating: null, recent: [], shop });
+ 
+-async function open() {
++/** `loading`: the account's answer held until `arrive()`, so the page is still loading. */
++async function open(loading = false) {
++  let arrive = () => {};
++  const here = loading ? new Promise<void>((r) => (arrive = r)) : null;
+   const asked: { path: string; body: { item?: string } | null; answer: (shop: object | "fail") => Promise<void> }[] = [];
+   const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+     if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
+-    if (path.startsWith("/api/me")) return Response.json(me("u", SHOP));
++    if (path.startsWith("/api/me")) return (await here, Response.json(me("u", SHOP)));
+     if (path.startsWith("/api/auth/logout")) return Response.json(me("next", { ...SHOP, coins: 7, board: null }));
+     return new Promise<Response>((r) => asked.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null, answer: (a) => (r(a === "fail" ? Response.json({ message: "no" }, { status: 400 }) : Response.json(a)), tick()) }));
+   });
+   vi.resetModules();
+   const account = await import("../src/account.ts");
+-  await account.loadAccount();
++  const loaded = account.loadAccount();
++  if (!loading) await loaded;
+   /** The oldest unanswered request to `path`. */
+   const to = async (path: string) => {
+     await tick();
+@@ -32,7 +36,7 @@ async function open() {
+     expect(i, path).toBeGreaterThanOrEqual(0);
+     return asked.splice(i, 1)[0]!;
+   };
+-  return { account, to, asked, tick, shop: () => account.account().profile!.shop! };
++  return { account, to, asked, tick, loaded, arrive: () => arrive(), shop: () => account.account().profile!.shop! };
+ }
+ beforeEach(() => {
+   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
+@@ -195,3 +199,22 @@ it("a pick waiting as you sign out never goes to the next account, and one the n
+   await Promise.all([...picks, ...next]);
+   expect([o.account.boardOn(), o.account.championWorn(), o.shop().coins]).toEqual(["board-walnut", ON, 7]);
+ });
++
++it("a board picked while the account loads is that account's: saved once it's there, and let go when it signs out", async () => {
++  const o = await open(true);
++  const first = o.account.putOnBoard("board-oak");
++  await o.tick();
++  expect(o.asked).toEqual([]);
++  o.arrive();
++  await o.loaded;
++  const slow = await o.to("/api/shop/equip");
++  expect([slow.body, o.account.boardOn()]).toEqual([{ item: "board-oak" }, "board-oak"]);
++  // (A newer pick waits behind it as you sign out: neither reaches the next account.)
++  const second = o.account.putOnBoard("board-snow");
++  await o.account.signOut();
++  await slow.answer({ ...SHOP, board: "board-oak" });
++  await Promise.all([first, second]);
++  await o.tick();
++  expect(o.asked).toEqual([]);
++  expect([o.account.boardOn(), o.shop().coins]).toEqual([null, 7]);
++});
+-- 
+2.43.0
+
