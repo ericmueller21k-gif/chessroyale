@@ -496,9 +496,12 @@ function crates(src: HandbookSources): HandbookSection {
   // (The random champion, Dec 21, with the odds its "Show odds" has.)
   const C = src.champions;
   const odds = championOdds([], C.roll);
+  const names = odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id));
   const champion = C.roll.length
     ? `
-- **A random champion costs ${n(C.price, "coin")}.** Your champion fights in the God King's place in your boss battles, and only you see it. You get ${C.roll.length === 1 ? "" : `one of ${n(C.roll.length, "champion")}, each as likely: `}${list(odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id)), C.roll.length === 1 ? "and" : "or")}. Its color is ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}. ${CHAMPION_LINES.again} In Belgium, the Shop doesn't sell champions.`
+- **A random champion costs ${n(C.price, "coin")}.** Your champion fights in the God King's place in your boss battles, and only you see it. In Belgium, the Shop doesn't sell champions.
+- **You get ${names.length === 1 ? names[0] : `one of ${n(names.length, "champion")}, each as likely`}${names.length === 1 ? ".**" : `:** ${list(names, "or")}.`} ${CHAMPION_LINES.again}
+- **The champion's color is random:** ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}.`
     : "";
   return {
     id: "crates",

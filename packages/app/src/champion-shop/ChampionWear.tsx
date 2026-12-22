@@ -113,7 +113,7 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
         )}
       </p>
       <ChampionColorsPick champion={on?.champion ?? null} owned={owned} chroma={on?.chroma ?? null} colors={on?.colors ?? "primary"} onPick={(chroma, colors) => on && pick({ champion: on.champion, chroma, colors })} />
-      <div class="champ-list" role="radiogroup" aria-label="Champions">
+      <div class="champ-list" role="radiogroup" aria-label="Champions" style={`--letters:${Math.max(...mine.map((id) => CHAMPION_VOICES[id].title.length))}`}>
         {mine.map((id) => {
           const here = (on?.champion ?? DEFAULT_CHAMPION) === id;
           return (
@@ -132,8 +132,7 @@ export function LockerChampions({ onShop }: { onShop?: () => void }) {
               <span class="champ-tile">
                 <ChampionStill id={id} chroma={here ? (on?.chroma ?? null) : null} colors={here ? (on?.colors ?? "primary") : "primary"} />
               </span>
-              {/* (One line, a long name in smaller letters: champion-wear.css.) */}
-              <strong style={`--letters:${CHAMPION_VOICES[id].title.length}`}>{CHAMPION_VOICES[id].title}</strong>
+              <strong>{CHAMPION_VOICES[id].title}</strong>
               {/* (True of every copy of his you have, as a stack's. Its place is always there, so every tile is the same height.) */}
               <span class="bcol-trade">{id !== DEFAULT_CHAMPION && owned.every((o) => o.champion !== id || !championTradeable(o)) ? <NotTradeable /> : null}</span>
             </button>

@@ -11,12 +11,15 @@ const SHOP = { coins: 1000, owned: ["board-walnut", "board-oak", "fx-a"], equipp
 const BOUGHT = { champion: "storm-wizard", chroma: "opal" };
 const AFTER_BUY = { ...SHOP, coins: 500, champions: { owned: [NINJA, BOUGHT], on: null } };
 
+const me = (id: string, shop: object) => ({ user: { id, name: "P", icon: "", signedIn: true, email: null, google: false }, stats: {}, rating: null, recent: [], shop });
+
 async function open() {
   const asked: { path: string; body: { item?: string } | null; answer: (shop: object | "fail") => Promise<void> }[] = [];
   const tick = () => new Promise<void>((r) => setTimeout(r, 0));
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
-    if (path.startsWith("/api/me")) return Response.json({ user: { id: "u", name: "P", icon: "", signedIn: true, email: null, google: false }, stats: {}, rating: null, recent: [], shop: SHOP });
+    if (path.startsWith("/api/me")) return Response.json(me("u", SHOP));
+    if (path.startsWith("/api/auth/logout")) return Response.json(me("next", { ...SHOP, coins: 7, board: null }));
     return new Promise<Response>((r) => asked.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null, answer: (a) => (r(a === "fail" ? Response.json({ message: "no" }, { status: 400 }) : Response.json(a)), tick()) }));
   });
   vi.resetModules();
@@ -118,4 +121,77 @@ it("a champion or a color newer than the open page is bought and yours, with the
     expect(await buying).toEqual(got === BOUGHT ? BOUGHT : CHAMPION_LINES.reload);
     expect([o.shop().coins, o.shop().champions!.owned]).toEqual([500, [NINJA, got]]);
   }
+});
+
+describe("two coin buys at once", () => {
+  type Opened = Awaited<ReturnType<typeof open>>;
+  const FIRST: [string, string, (a: Opened["account"]) => Promise<unknown>, (shop: object) => object, object][] = [
+    ["a crate", "/api/shop/crate", (a) => a.buyShopCrate("gift"), (shop) => ({ shop, bought: { crates: [], keys: 0 } }), {}],
+    ["a board", "/api/shop/buy", (a) => a.buyBoard("board-snow"), (shop) => shop, { owned: [...SHOP.owned, "board-snow"] }],
+    ["an item", "/api/shop/buy", (a) => a.buyShopItem("fx-b"), (shop) => shop, { owned: [...SHOP.owned, "fx-b"] }],
+    ["a forge", "/api/shop/forge", (a) => a.buyForge(), () => ({ forge: {}, forges: [], coins: 900 }), {}],
+  ];
+  for (const [name, path, buy, answer, got] of FIRST)
+    it(`${name}, then a champion: the second waits its turn, and the screen ends with both paid for and both yours`, async () => {
+      const o = await open();
+      const both = [buy(o.account), o.account.buyRandomChampion()];
+      const first = await o.to(path);
+      expect(o.asked).toEqual([]);
+      // (A champion put on while the first is out stays on.)
+      const worn = o.account.wearChampion(ON);
+      await (await o.to("/api/shop/champion-on")).answer({ ...SHOP, champions: { owned: [NINJA], on: ON } });
+      await worn;
+      await first.answer(answer({ ...SHOP, ...got, coins: 900 }));
+      expect(o.shop()).toEqual({ ...SHOP, ...got, coins: 900, champions: { owned: [NINJA], on: ON } });
+      await (await o.to("/api/shop/champion")).answer({ shop: { ...AFTER_BUY, ...got, coins: 400 }, bought: BOUGHT });
+      await Promise.all(both);
+      expect(o.shop()).toEqual({ ...AFTER_BUY, ...got, coins: 400, champions: { owned: AFTER_BUY.champions.owned, on: ON } });
+    });
+
+  it("one refused doesn't stop the next; one still waiting as you sign out is never sent", async () => {
+    const o = await open();
+    const [no, yes] = [o.account.buyShopItem("fx-b").catch((e: Error) => e.message), o.account.buyRandomChampion()];
+    await (await o.to("/api/shop/buy")).answer("fail");
+    expect(await no).toBe("no");
+    await (await o.to("/api/shop/champion")).answer({ shop: AFTER_BUY, bought: BOUGHT });
+    await yes;
+    const out = [o.account.buyBoard("board-snow"), o.account.buyRandomChampion()].map((p) => p.catch((e: Error) => e.message));
+    const slow = await o.to("/api/shop/buy");
+    await o.account.signOut();
+    await slow.answer({ ...SHOP, coins: 1 });
+    expect((await Promise.all(out))[1]).toContain("no coins were spent");
+    expect(o.asked).toEqual([]);
+    expect(o.shop().coins).toBe(7);
+  });
+});
+
+it("signed out while a board saves and a newer pick waits: the newer one isn't sent as the next account's", async () => {
+  const o = await open();
+  const picks = [o.account.putOnBoard("board-oak"), o.account.putOnBoard(null)];
+  const slow = await o.to("/api/shop/equip");
+  await o.account.signOut();
+  await slow.answer({ ...SHOP, board: "board-oak" });
+  await Promise.all(picks);
+  await o.tick();
+  expect(o.asked).toEqual([]);
+  expect([o.account.boardOn(), o.shop().coins]).toEqual([null, 7]);
+});
+
+it("a pick waiting as you sign out never goes to the next account, and one the next account makes is saved for it", async () => {
+  const o = await open();
+  const picks = [o.account.putOnBoard("board-oak"), o.account.putOnBoard(null), o.account.wearChampion(ON), o.account.wearChampion(null)];
+  const [board, champion] = [await o.to("/api/shop/equip"), await o.to("/api/shop/champion-on")];
+  await o.account.signOut();
+  expect([o.account.boardOn(), o.account.championWorn()]).toEqual([null, null]);
+  const next = [o.account.putOnBoard("board-walnut"), o.account.wearChampion(ON)];
+  await board.answer({ ...SHOP, board: "board-oak" });
+  await champion.answer({ ...SHOP, champions: { owned: [NINJA], on: ON } });
+  expect(o.asked.map((a) => [a.path, a.body])).toEqual([
+    ["/api/shop/equip", { item: "board-walnut" }],
+    ["/api/shop/champion-on", ON],
+  ]);
+  await (await o.to("/api/shop/equip")).answer({ ...SHOP, board: "board-walnut" });
+  await (await o.to("/api/shop/champion-on")).answer({ ...SHOP, champions: { owned: [NINJA], on: ON } });
+  await Promise.all([...picks, ...next]);
+  expect([o.account.boardOn(), o.account.championWorn(), o.shop().coins]).toEqual(["board-walnut", ON, 7]);
 });

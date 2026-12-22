@@ -765,11 +765,34 @@ function takeShop(user: string, answer: ShopState, part: (a: ShopState, now: Sho
   if (p?.user.id === user) set({ profile: { ...p, shop: p.shop ? { ...p.shop, ...part(answer, p.shop) } : answer } });
 }
 
+/** What a buy's answer changes: all but what you wear and use, which no buy changes, so a pick saved while the buy waited stays. */
+const BOUGHT = (a: ShopState, now: ShopState): Partial<ShopState> => ({
+  ...a,
+  equipped: now.equipped,
+  chat: now.chat,
+  board: now.board,
+  champions: a.champions && { ...a.champions, on: now.champions?.on ?? null },
+});
+/**
+ * Every buy for coins, one at a time in the order tapped, so the last answer has the coins and items of them all (two at once: the one
+ * answered last put the other's coins back on screen; #1605's second review). One still waiting as you sign out isn't sent: it was the
+ * other account's.
+ */
+let coinBuys: Promise<unknown> = Promise.resolve();
+function inTurn<T>(buy: (user: string | undefined) => Promise<T>): Promise<T> {
+  const by = state.profile?.user.id;
+  const mine = coinBuys.then(() => {
+    if (state.profile?.user.id !== by) throw new Error("You signed out before this was bought, so no coins were spent.");
+    return buy(by);
+  });
+  coinBuys = mine.catch(() => undefined);
+  return mine;
+}
+
 /** Gets a shop item (free while SHOP_FREE is on, else paid in coins). */
 export async function buyShopItem(item: string): Promise<void> {
   if (!state.profile) return;
-  const shop = await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) });
-  set({ profile: { ...state.profile, shop } });
+  await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), BOUGHT));
 }
 
 /**
@@ -791,8 +814,7 @@ export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[
  */
 export async function buyBoard(item: string): Promise<void> {
   if (!state.profile) throw new Error("Make a free account to buy.");
-  const shop = await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) });
-  set({ profile: { ...state.profile, shop } });
+  await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), BOUGHT));
 }
 /**
  * Your latest board pick until its own save is answered (else null): boardOn shows it, so a pick always wins over a profile that lands
@@ -800,27 +822,31 @@ export async function buyBoard(item: string): Promise<void> {
  * while your account is still loading (the locker opens before it answers, #1592) is sent once it loads: before, its load put the account's
  * board back (the board-colors flake, Dec 21).
  */
-let boardWanted: { item: string | null } | null = null;
+let boardWanted: { by: string | null; item: string | null } | null = null;
 let boardSaving: Promise<void> | null = null;
 /** Your account on its way: no profile yet, and none failed (Shop.tsx's `loadingAccount`). */
 const accountLoading = () => !state.profile && !state.failed && (!state.config || state.config.accounts);
 export function putOnBoard(item: string | null): Promise<void> {
   if (!state.profile && !accountLoading()) return Promise.resolve();
-  boardWanted = { item };
+  // (`by`: whose pick it is; null while the account loads, and that account's once it has: sendBoard.)
+  boardWanted = { by: state.profile?.user.id ?? null, item };
   set({});
   return sendBoard();
 }
 function sendBoard(): Promise<void> {
   if (!boardWanted || !state.profile) return Promise.resolve();
+  boardWanted.by ??= state.profile.user.id;
+  // (Signed out, or in as another, since: never sent as this account's.)
+  if (boardWanted.by !== state.profile.user.id) return Promise.resolve(void (boardWanted = null));
   // (Nothing out, and the pick is the board the account has: nothing to save.)
   if (!boardSaving && boardWanted.item === (state.profile.shop?.board ?? null)) return Promise.resolve(void (boardWanted = null));
   return (boardSaving ??= saveBoard());
 }
 async function saveBoard(): Promise<void> {
   try {
-    while (boardWanted && state.profile) {
+    while (boardWanted?.by && boardWanted.by === state.profile?.user.id) {
       const want = boardWanted;
-      const by = state.profile.user.id;
+      const by = boardWanted.by;
       try {
         const shop = want.item ? await api<ShopState>("/api/shop/equip", { method: "POST", body: JSON.stringify({ item: want.item }), keepalive: true }) : await api<ShopState>("/api/shop/board-off", { method: "POST", keepalive: true });
         // (Picked again meanwhile: the newer pick shows, and goes next. This one is still what the account has, should that one fail.)
@@ -836,6 +862,8 @@ async function saveBoard(): Promise<void> {
     }
   } finally {
     boardSaving = null;
+    // (Signed out or in as another meanwhile: the last one's pick is let go.)
+    if (boardWanted?.by !== state.profile?.user.id) boardWanted = null;
   }
 }
 /**
@@ -844,7 +872,8 @@ async function saveBoard(): Promise<void> {
  */
 export const boardOn = (): string | null => {
   const s = state.profile?.shop;
-  const board = boardWanted ? boardWanted.item : s?.board;
+  const mine = boardWanted && (!boardWanted.by || boardWanted.by === state.profile?.user.id);
+  const board = mine ? boardWanted!.item : s?.board;
   if (!s || !board) return null;
   if (s.owned.includes(board)) return board;
   return crateBoardOf(state.profile?.locker?.items.find((i) => i.id === board)?.def) ? board : null;
@@ -987,7 +1016,8 @@ function setScoresheets(change: (s: NonNullable<Locker["scoresheets"]>) => NonNu
  * Buys a Forge from the walrus (Dec 17; server scoresheets.ts buyForge): once per request id, kept for a buy whose answer never came, as the
  * Shop's buys are (buyInShop). Answers the forge (its tier); your coins and forges are yours at once. Throws the server's line.
  */
-export async function buyForge(): Promise<ForgeView> {
+export const buyForge = (): Promise<ForgeView> => inTurn(sendForgeBuy);
+async function sendForgeBuy(): Promise<ForgeView> {
   const request = asked.get("forge") ?? newRequestId();
   asked.set("forge", request);
   try {
@@ -1136,15 +1166,14 @@ const asked = new Map<string, string>();
  * have bought it) throws with `lost` and reads your coins again; its line is KEY_LOST_LINE, in place of the browser's or a bare error's
  * words, except the gate's and the resting shop's own (the review's N1).
  */
-async function buyInShop<T extends { shop: ShopState; locker?: Locker }>(what: string, path: string, body: object): Promise<T> {
+const buyInShop = <T extends { shop: ShopState; locker?: Locker }>(what: string, path: string, body: object): Promise<T> => inTurn((by) => sendBuy<T>(by, what, path, body));
+async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: string | undefined, what: string, path: string, body: object): Promise<T> {
   const request = asked.get(what) ?? newRequestId();
-  const by = state.profile?.user.id;
   asked.set(what, request);
   try {
     const r = await postOnce<T>(path, body, request);
     asked.delete(what);
-    // (No buy changes what you wear or use, so a pick saved while this one waited stays.)
-    if (by) takeShop(by, r.shop, (a, now) => ({ ...a, equipped: now.equipped, chat: now.chat, board: now.board, champions: a.champions && { ...a.champions, on: now.champions?.on ?? null } }));
+    if (by) takeShop(by, r.shop, BOUGHT);
     if (by && r.locker && state.profile?.user.id === by) set({ profile: { ...state.profile, locker: r.locker } });
     return r;
   } catch (e) {

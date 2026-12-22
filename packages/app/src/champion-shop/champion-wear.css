@@ -16,7 +16,8 @@
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
 }
-/* (Always one line: a name too long for its card at 14 px has smaller letters. 0.68: a letter's width at most, on average, in these.) */
+/* (Always one line, every name the same size: 14 px, or what the longest one needs to fit its card (`--letters`, its length). 0.68: a
+   letter's width at most, on average, in these.) */
 .champ-list .bcol-opt {
   container-type: inline-size;
 }
