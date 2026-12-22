@@ -102,6 +102,45 @@ const bubble = (page: Page) =>
     return { over, who: b.closest("[data-boss]")?.getAttribute("data-boss") ?? "?", text: b.getAttribute("aria-label")!, cut, font: getComputedStyle(b).fontSize, box: [r.x, r.y, r.width, r.height].map(Math.round), typed: (w?.textContent ?? "").length };
   });
 
+/** The bubble over its line's time: each place it had (and when, in ms), and how much of each other boss's figure it lay over, in percent. */
+const still = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ places: number[][]; hides: Record<string, number> }>((done) => {
+        const t0 = performance.now();
+        const places: number[][] = [];
+        const hides: Record<string, number> = {};
+        const look = () => {
+          const t = performance.now() - t0;
+          const b = [...document.querySelectorAll<HTMLElement>(".tw-side .bc-bubble[aria-label]")].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden");
+          if (!b || t > 4500) return done({ places, hides });
+          const r = b.getBoundingClientRect();
+          const now = [r.x, r.y, r.width, r.height].map(Math.round);
+          if (now.some((x, i) => x !== places.at(-1)?.[i + 1])) places.push([Math.round(t), ...now]);
+          if (places.length && t < 3000 && Math.floor(t / 300) !== Math.floor((t - 17) / 300))
+            for (const c of document.querySelectorAll<HTMLCanvasElement>(".tw-side canvas")) {
+              const slot = c.closest<HTMLElement>("[data-boss]");
+              const q = c.getBoundingClientRect();
+              const g = slot && !slot.contains(b) && q.width && c.width ? c.getContext("2d") : null;
+              if (!g) continue;
+              const d = g.getImageData(0, 0, c.width, c.height).data;
+              const flip = new DOMMatrixReadOnly(getComputedStyle(c).transform).a < 0;
+              let [hit, all] = [0, 0];
+              for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) {
+                if (d[(y * c.width + x) * 4 + 3]! <= 40) continue;
+                all++;
+                const px = flip ? q.right - (x / c.width) * q.width : q.left + (x / c.width) * q.width, py = q.top + (y / c.height) * q.height;
+                if (px > r.left && px < r.right && py > r.top && py < r.bottom) hit++;
+              }
+              const id = slot!.dataset.boss!;
+              if (hit) hides[id] = Math.max(hides[id] ?? 0, Math.round((hit / all) * 100));
+            }
+          requestAnimationFrame(look);
+        };
+        look();
+      }),
+  );
+
 for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
   for (const bosses of FLOORS)
     test(`tower ${bosses.join("+")} on ${v.label} (${THEME})`, async ({ browser }) => {
@@ -158,8 +197,9 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
           last = b.text;
           at = Date.now();
           await page.waitForTimeout(500);
-          said.push(await bubble(page));
+          const up = await bubble(page);
           await page.screenshot({ path: `${OUT}/${name}-${tag}${++got}--${v.id}.png`, scale: "css" });
+          said.push({ ...up, ...(await still(page)) });
         }
       };
       // (WATCH_QUIET: the figures alone, no waiting for their words.)

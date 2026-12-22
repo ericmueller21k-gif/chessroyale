@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026, first shift. Every screen has been looked at once in light. Newest main checked: `0af32cb7`.
+**Last update:** December 22, 2026, first shift. Every screen has been looked at once in light, and the matches twice. Newest main checked: `0af32cb7`.
 
 ## 1. The sizes
 
@@ -29,24 +29,28 @@ A finding is listed here once it has been seen twice, the second time on the new
 | --- | --- | --- | --- | --- |
 | 4 | Battle Tower lobby | small window | The town chat's box is see-through but lies over the clerk, so clicking him does nothing. We found no way to start a climb at this size. For a guest, clicking the desk's sign opens the sign-up page. **Being fixed.** | [small window](found/04-small-window-900x700.webp) |
 | 9 | Boss raid, and a Battle Tower floor with a party | small window | The crowd's list lies over the God King's words. With a party or online, the chat beside it is also cut by the window's right edge. **Being fixed.** | [small window](found/09-small-window-900x700.webp) |
+| 19 | Options window on the end pages | all nine on the 50 v 50's page; phones and tablet on the 1 v 1's, a boss's and the tower's | When you tap the gear on an end page, the pawns, the score, the review board's pieces and the white table header show on top of the dimmed page. On the 50 v 50's page the three pawns cover the names of the options. The buttons still work. | [Eric's laptop](found/19-eric-laptop-1536x730.webp), [phone](found/19-phone-390x844.webp) |
+| 20 | Boss battle, raid and Battle Tower end pages | small window | There is no gear and no side menu, so you can't reach the options, turn off the sound or report a bug from this page. | [small window](found/20-small-window-900x700.webp) |
 | 1 | A crate's own page, and the crate as it opens | tablet across, laptop, Eric's laptop, desktop | The page's background is painted over the whole side menu, so the menu disappears, and it shows through the friends and chat column. The Shop, Crates and Locker tabs are right (Eric asked for that on December 13 and 14). | [Eric's laptop](found/01-eric-laptop-1536x730.webp), [laptop](found/01-laptop-1366x768.webp) |
 | 2 | Sign-in page | small window | The picture at the top is as wide as the window and taller than it, so you see no way to sign in until you scroll past it. On every other size a sign-in button shows right away. | [small window](found/02-small-window-900x700.webp) |
 | 7 | Boss battle, while the God King plays a move | phone, big phone | He raises his sword over your clock and hides the first numbers until his banner is gone. | [big phone](found/07-big-phone-430x932.webp), [phone](found/07-phone-390x844.webp) |
 | 8 | Boss battle and Battle Tower matches | tablet | The God King and your pawn are smaller than they are on an ordinary phone, beside a board almost twice as big, and his menu is as small as on a phone. | [tablet](found/08-tablet-768x1024.webp) |
-| 10 | 50 v 50 and Squads end pages | tablet across, laptop, Eric's laptop, desktop | The side menu moves in from the window's left edge as the page opens, by 93 px on the laptop, 178 on Eric's laptop and 294 on the desktop, and leaves an empty strip beside it. | [Eric's laptop](found/10-eric-laptop-1536x730.webp) |
+| 10 | 50 v 50 and Squads end pages | tablet across, laptop, Eric's laptop, desktop | The side menu moves in from the window's left edge as the page opens, by 93 px on the laptop, 178 on Eric's laptop and 294 on the desktop, and leaves an empty strip beside it. **Fixed on a branch that isn't live yet.** | [Eric's laptop](found/10-eric-laptop-1536x730.webp) |
 | 11 | The game review on the results page | tablet | The board is 260 px wide on a 768 px screen, smaller than on any phone. The line over it is cut ("best e…"), and the board runs past the bottom. | [tablet](found/11-tablet-768x1024.webp) |
 | 12 | 1 v 1 match | small phone | Short names are cut: "Ann Stills" shows as "Ann…". | [small phone](found/12-small-phone-360x640.webp) |
-| 13 | 50 v 50 match | tablet across, laptop, Eric's laptop, desktop | "YOUR POINTS" sits 3 px higher than the labels beside it, right against the window's top. Longer names in the list are cut though there is room beside them. | [Eric's laptop](found/13-eric-laptop-1536x730.webp) |
+| 21 | Boss raid, just after the crowd's move | phones, small window | The line under the board is cut before it says which move was played: "3.8 not counted · opening · Crowd p…". | [phone](found/21-phone-390x844.webp) |
+| 22 | Boss raid | tablet across, laptop, Eric's laptop, desktop | "The crowd" list cuts most names to about seven letters, and there is empty room between the columns beside them. | [Eric's laptop](found/22-eric-laptop-1536x730.webp) |
+| 13 | 50 v 50 match | tablet across, laptop, Eric's laptop, desktop | "YOUR POINTS" sits 3 px higher than the labels beside it, right against the window's top. Longer names in the list are cut though there is room beside them. **The label is fixed on a branch that isn't live yet.** | [Eric's laptop](found/13-eric-laptop-1536x730.webp) |
 | 14 | 1 v 1 queue | tablet across, small window, laptop, Eric's laptop, small phone | The puzzle board is very small, about 155 px wide on Eric's laptop, with empty room around it. Your name also sits lower than "Finding opponent…". | [Eric's laptop](found/14-eric-laptop-1536x730.webp) |
 | 15 | Squads, while you watch | small window | The settings gear is in the middle of the top edge, away from the corner. | [small window](found/15-small-window-900x700.webp) |
 | 5 | Battle Tower match | small phone, and phone with a party | The hearts at the top touch the floor number, and with a party they lie over it. **Being fixed.** | [small phone](found/05-small-phone-360x640.webp) |
 | 6 | Boss battle, as a Last Stand begins | big phone | A short opening line from the God King jumps left for about a tenth of a second, and its first letter is off the screen. | [big phone](found/06-big-phone-430x932.webp) |
 | 16 | 50 v 50 lobby | tablet across | The lobby's chat is pushed off the bottom, and only its title shows. | [tablet across](found/16-tablet-across-1024x768.webp) |
-| 17 | 50 v 50 match | tablet across, a little on laptop | The first and last power-up buttons lie over the arrows beside them. | [tablet across](found/17-tablet-across-1024x768.webp) |
+| 17 | 50 v 50 match | tablet across, a little on laptop | The first and last power-up buttons lie over the arrows beside them. **Fixed on a branch that isn't live yet.** | [tablet across](found/17-tablet-across-1024x768.webp) |
 | 18 | Battle Tower lobby | small window | If you make the window small right after you press Continue, your pawn stays at the desk and the climb doesn't start. We waited 30 seconds. | [small window](found/18-small-window-900x700.webp) |
 | 3 | Opening a crate while the page is scrolled down | tablet across | The opening is drawn as far above the screen as the page is scrolled, so its top is cut off and the page shows under it. Eric said on December 13 that he doesn't care about this size, so it's last. | [tablet across](found/03-tablet-across-1024x768.webp) |
 
-### Being fixed: the causes, for the helper who fixes them
+### The causes, for the helper who fixes them
 
 Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are suggestions from reading the code. None has been tried.
 
@@ -64,15 +68,31 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
   right by the God King's width and lets it run down beside him, over his words. In a party `styles.css:29301` moves it 180 px further, off
   the window. The same rule for this box would settle both, but only about 60 px are left there between the Moves box and the God King. So the smallest fix that
   leaves room to read is one box with Players, Moves and Chat tabs in the Moves box's place, as phones have. The 50 v 50 already uses one box at this size (`CROWD_MID`, `styles.css:17424`).
+- **11, the small review board on the tablet.** `end-screen.css:1510` gives the board whatever height is left under the result, and never less than
+  260 px. At 768 × 1024 nothing more is left. The 1 v 1's page had the same problem until December 13, and `end-screen.css:1529` to `:1538` fixed it
+  there by letting the page scroll and giving the board 320 px or more. Smallest fix: the same rule for the boss battle's page.
+- **12, the cut names on the small phone.** In a player's strip (`screens/Duel.tsx:338`) only the name can shrink. The pawn, the flag, the rank and the
+  clock keep their full width (`styles.css:25000` to `:25030`). Smallest fix: on phones under 380 px, show "0/5" where the rank says "Placement 0/5".
+- **19, the figures over the options window.** `styles.css:3682` gives the gear's corner (`.mm-corner`) its own layer, `z-index: 2`, and the window opens
+  inside that corner. Its own 65 (`styles.css:2412`) then counts only inside the corner, so everything on the page with a layer of 2 or more is drawn over it.
+  Smallest fix: `.mm-corner:has(.mm-scrim) { z-index: 65 }`.
+- **20, no gear at the small window.** `screens/Results.tsx:250` hides the gear from 900 px because the side menu has Settings, but the side menu only
+  shows from 1024 px (`GAME_MENU` in `components/MatchMenu.tsx:40`). Smallest fix: hide the gear on `GAME_MENU` instead of `MOUSE_LAYOUT`.
+
+- **21, the move that is cut.** `styles.css:11341` shortens the words before it ("3.8 not counted") only on the narrowest phones, and `screens/Crowd.tsx:568` keeps
+  "· opening" everywhere else. Smallest fix: use the short words on every phone and at the small window.
+- **22, the raid's names.** `styles.css:1520` gives the score, the average, the rating and the clock 170 px in all plus their gaps, so about 75 px is left for a name.
+  In our matches the rating column only held a dash. Smallest fix: leave out the average in a raid's list, as the phone's list does.
 
 ### Seen once, waiting for a second look
 
 These may turn out to be nothing. The next look decides.
 
 - Boss battle, small window: the board is small, the bottom third is empty, and your pawn touches the board's corner.
-- Boss battle, phones and small window: the status line is cut ("He stole time off your c…").
 - Town, computers: "Click here to type" can hardly be read over roofs and walls.
 - Babur's Circus room, phones: the bottom quarter is blank.
+- Options window in a match, tablet across: the blurred page behind it is drawn twice, the second time as a mirror image. We have only seen this in our test
+  browser, and a real iPad may not do it.
 - Shop, laptop and tablet across: the price buttons on the narrow crate cards look off center.
 
 ## 3. What has been checked
@@ -88,6 +108,8 @@ These may turn out to be nothing. The next look decides.
 | Battle Tower floors of two and three | laptop, Eric's laptop, desktop | light | Dec 22 | `2feb16f7` | nothing wrong seen |
 | 50 v 50 lobby, match and end page, 1 v 1 queue, match and results, boss battle results | all nine | light | Dec 22 | `0af32cb7` | findings 10 to 14, 16 and 17 |
 | Squads party, watching and end page | all but big phone for the last two | light | Dec 22 | `0af32cb7` | findings 10 and 15 |
+| The moments in a raid, a 50 v 50, its vote, a 1 v 1 and Squads: the options, the resign question, a full chat, a long name | all nine | light | Dec 22 | `0af32cb7` | findings 21 and 22 |
+| The options window on every end page | all nine | light | Dec 22 | `0af32cb7` | findings 19 and 20 |
 | Boss battle, 50 v 50, 1 v 1, Squads, tower, with their lobbies, votes and results | all nine | light | Dec 21 | `c9292c56` | waiting for a second look |
 
 ## 4. What's next
