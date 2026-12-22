@@ -11,8 +11,8 @@ const CART = { ...OUTFIT, ride: it("shopping-cart", "red") };
 const CHIRP = { ride: it("riding-chirp", "yellow") };
 
 /** A page of the town with you wearing `look`, in a window whose size and pixel ratio `resize` changes. */
-async function dressedTown(browser: Browser, look: object) {
-  const ctx = await browser.newContext({ viewport: { width: 2000, height: 1000 } });
+async function dressedTown(browser: Browser, look: object, ratio = 1) {
+  const ctx = await browser.newContext({ viewport: { width: 2000, height: 1000 }, deviceScaleFactor: ratio });
   const page = await ctx.newPage();
   await page.route(/\/api\/me(\?.*)?$/, async (route) => {
     const res = await route.fetch();
@@ -23,9 +23,10 @@ async function dressedTown(browser: Browser, look: object) {
   return { ctx, page, resize: (w: number, h: number, ratio: number) => cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: ratio, mobile: false }) };
 }
 
+// (Pressed without Playwright's own waits, several frames a press: town-controls.spec.ts taps these buttons for real.)
 const zoomTo = async (page: Page, room: boolean, to: number) => {
   const cam = () => page.evaluate((room) => { const c = (window as any)[room ? "__shopCam" : "__townCam"](); return [c.zoom, c.zoomTarget] as [number, number]; }, room);
-  for (let i = 0; i < 6 && (await cam())[1] !== to; i++) await page.getByRole("button", { name: (await cam())[1] > to ? "Zoom in" : "Zoom out" }).click();
+  for (let i = 0; i < 6 && (await cam())[1] !== to; i++) await page.getByRole("button", { name: (await cam())[1] > to ? "Zoom in" : "Zoom out" }).dispatchEvent("click");
   await expect.poll(async () => (await cam())[0], { timeout: 10_000 }).toBe(to);
 };
 const STREET = [0, 1, 2, 3, 4];
@@ -35,15 +36,16 @@ const windows = [
   ...sizes.map((s) => ({ name: s.name, width: s.width, height: s.height, r: s.mobile ? 3 : 1 })),
 ];
 
+// (Each pixel ratio of Eric's window has its own page and time: without a GPU, a frame at 2 is a third of a second or more. #1655's first run.)
 for (const [which, some] of [
-  ["Eric's window at every pixel ratio", windows.filter((w) => w.name === "Eric's window")],
+  ...windows.filter((w) => w.name === "Eric's window").map((w) => [`Eric's window at a pixel ratio of ${w.r}`, [w]] as const),
   ["the other computer windows", windows.filter((w) => w.name !== "Eric's window" && w.r < 3)],
   ["phones and tablets", windows.filter((w) => w.name !== "Eric's window" && w.r === 3)],
 ] as const)
   test(`your pawn on the street is drawn from its shapes at the size it shows (Eric, Dec 22): on the cart in his outfit, every zoom, ${which}`, async ({ browser }, info) => {
     test.skip(info.project.name !== "desktop", "one page goes through every size");
     test.setTimeout(5 * 60_000);
-    const { ctx, page, resize } = await dressedTown(browser, CART);
+    const { ctx, page, resize } = await dressedTown(browser, CART, some[0]!.r);
     const log: string[] = [];
     await enterTown(page, "/town?sky=day&snow=0");
     for (const w of some) {
