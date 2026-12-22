@@ -103,7 +103,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 06:15Z
+  (Entries with '## 2026-12-22 06:25Z
+- **#1630 merged: main 35afa888** (its own full run on top of 76fafa34: 1,605/0/0). Main's last finished run (01b1e403) red only on Birdie (fixed) + the 8789 server flake (#1646). Its helper archived.
+- #1648 = crowd-one-copy 0a483c59 (full-e2e; reviewed). #1643 now 22a9ce58 (circle fixed, 3,049 server tests).
+- layout-pages: told main's sha; adds audit 44 to 47, pushes once -> PR + watch. layout-battle: adds 48 (spent meters: Chub & Chirp, Smudgy, Snowman); waits for #1635.
+- #1635: causes: the spec measured computer windows in a phone page with no mouse; a random past date taken twice. Fix written, merging main 35afa888, one push.
+- #1605: review MERGE at 50f36ef2; five findings being fixed (1 = the opening's file doesn't load: paid, sees nothing: must be in before the roll is filled); pushes once after #1635 is on main; e2e of 50f36ef2 canceled; delta to its reviewer; layout watch 2 looks at its screens.
+- Two boards: first stills (stills/two-boards 6bf257ff) SENT to Eric 06:20Z; sent back: admin trophy missing, God King's line over the move list, the Reindeer's bubble over his name on a phone, names Cocoa/Nutmeg, page edge.
+
+## 2026-12-22 06:15Z
 - #1647 = claude/layout-windows d923adda (watch 2: MERGE, all ten; full-e2e). layout-pages 4dfd14c5: watch MERGE too; still waits for main's sha after #1630, then merge once, push, PR.
 - #1643 (scheduled run): unit job failed, ledger.ts and reads.ts import each other; its helper fixes, merges main, runs the whole server folder, pushes once. Its e2e run canceled (replaced).
 - The 40 machines are full: nine runs waiting at 06:07Z; #1630 and #1642 run first.

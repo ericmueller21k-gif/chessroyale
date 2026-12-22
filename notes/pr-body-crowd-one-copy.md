@@ -1,6 +1,6 @@
 # 50 v 50: a vote stored once, a message to everyone written once
 
-Built on #1630 at 99f6327f (`claude/play-fixes-connection`), which merges first. The hunt's findings 1 and 2 (`notes/hunt/crowd.md`), and its early vote close.
+Built on #1630, now on main. The hunt's findings 1 and 2 (`notes/hunt/crowd.md`), and its early vote close.
 
 ## What changed
 - **A vote** kept its own copy of the whole vote for each of 100 people. Everyone now shares one, so it's stored once (`castVote`).
@@ -34,3 +34,6 @@ Built on #1630 at 99f6327f (`claude/play-fixes-connection`), which merges first.
 
 ## Lane
 Full (`full-e2e`). A fresh reviewer read it at a742be3b (MERGE); their two small points are in 42883cc6, read by the director.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+https://claude.ai/code/session_01JuCWRu6mWsGpFG8njRvumv
