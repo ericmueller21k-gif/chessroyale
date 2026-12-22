@@ -529,7 +529,7 @@ const WHIP: Pose = {
   lift: 9,
 };
 /** His throw: the same lunge, his open hand flung out at the board, the nunchucks passed to the other and held back. */
-const CAST: Pose = { ...WHIP, throws: true, armR: [[14, 20], [5, 9]], armL: [[49, 36], [55, 29]], held: 40, free: 125, eyes: "wide" };
+const CAST: Pose = { ...WHIP, throws: true, armR: [[14, 20], [5, 9]], armL: [[48, 37], [52, 30]], held: 35, free: 165, eyes: "wide" };
 /** Crouched on three points: one hand on the ground, the nunchucks held back. */
 const LANDED: Pose = {
   y: 9,
@@ -677,9 +677,9 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } =
   raised: like("raised", (_, i, k) => draw(whirl((i * 2 + k) * 60, { y: i >= 3 ? -2 : -3, phase: i * 2 + k, eyes: "wide" }), (i * 2 + k) % 3 ? [] : sparks([12, -10], 4, 19, i)), () => 2),
   // Three stars fanned in his hand by his ear, then thrown (they leave from it: ninja-fx.tsx); the nunchucks caught again after.
   point: like("point", (_, i, k) => {
-    if (i === 0) return draw({ ...WIND, throws: true, armR: [[11, 24], [14, 11]], armL: [[45, 38], [47, 31]], held: 50, free: 155, eyes: "wide" }, [-4, 0, 4].flatMap((d) => held([17 + d, 6 + Math.abs(d) / 2])));
+    if (i === 0) return draw({ ...WIND, throws: true, armR: [[11, 24], [14, 11]], armL: [[45, 38], [47, 31]], held: 35, free: 175, eyes: "wide" }, [-4, 0, 4].flatMap((d) => held([17 + d, 6 + Math.abs(d) / 2])));
     if (i < 3) return draw({ ...CAST, phase: i + k }, i === 1 ? crescent([17, 32], 25, 50, -38, false) : k ? [] : crescent([17, 32], 25, 0, -38, true));
-    if (i === 3 && !k) return draw({ ...CAST, x: -2, y: 3, armR: [[13, 25], [5, 18]], free: 60, swing: -70, phase: 4 });
+    if (i === 3 && !k) return draw({ ...CAST, x: -2, y: 3, armR: [[13, 25], [5, 18]], held: 20, free: 15, swing: -45, phase: 4 });
     if (i === 3) return draw({ ...WHIP, x: -2, y: 3, eyes: "wide", held: -35, free: 100, swing: 110, phase: 5 });
     return draw(whirl(-70, { y: 1, legR: [[17, 47], [16, 55]], swing: 120 }));
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
