@@ -1897,6 +1897,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   Merge after #1626, on green + the layout watch's word. Its helper session_01JuCWRuTD5PdzfriSJSo8AU is done; archive after the merge.
 - **claude/duel-summary-followup** 425597a7c1bbce870665271724138302d96a1e8f (body saved): open with full-e2e after #1632 merges.
 - **#1630** delta review: MERGE. Its helper adds the d5bdf049 merge + two small points in one push (or claude/connection-followup).
+- **claude/crowd-one-copy** a742be3b193ac594158a60f17f75638b1bb0a8a5 done (server work 10 s → 2 s, 2,332 KB → 88 KB a vote); review started; it
+  merges #1630's final sha once, then PR with full-e2e (body notes/pr-body-crowd-one-copy.md).
+- #1630's own new step in matchmaking.spec.ts plays e2e4/e7e5, illegal after a Random opening: its helper is fixing it in the last push.
 - layout-battle also got: a fallen champion's last words cover the charge badge on computers and the tablet across.
 
 ## 02:55Z Dec 22
