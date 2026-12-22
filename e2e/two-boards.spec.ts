@@ -6,6 +6,9 @@ import { expect, type Page } from "@playwright/test";
 import { asAdmin, keepMazeRun, pickMove, test } from "./helpers.ts";
 import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES } from "../packages/app/src/dungeon/holiday/lines.ts";
+import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.ts";
+import { KING_LINES } from "../packages/app/src/godKing.ts";
+import { plainLine } from "../packages/app/src/speech-icons.ts";
 import { TWO_BOARD_LINES as L } from "../packages/app/src/two-boards-lines.ts";
 
 const TB = "/?nolanding&debug&twoboards=1&brain=stockfish";
@@ -231,6 +234,14 @@ async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
 }
 const longest = (lines: object) => (Object.values(lines) as string[][]).flat().reduce((a, b) => (b.length > a.length ? b : a));
 const LONGEST = [longest(LITTLE_SNOWMAN_LINES), longest(LITTLE_REINDEER_LINES)];
+/** The God King's longest line, and each champion's with lines of his own. */
+const KING_LONGEST = [KING_LINES, ...Object.values(CHAMPION_VOICES).flatMap((v) => (v.lines ? [v.lines] : []))].map(longest);
+/** On the page: what the God King's bubble covers or passes: a button, a word, a board, your pawn, a move list, the window. */
+const kingBubbleOver = () => {
+  const r = document.querySelector(".gk-bubble")!.getBoundingClientRect();
+  const over = [...document.querySelectorAll(".tb-top button, .tb-clock, .boss-name, .boss-next, .boss-dock-status, .nav-btn, .board-wrap, .mv-side, .you-pawn")].filter((e) => ((o) => o.width > 0 && r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom)(e.getBoundingClientRect()));
+  return [...over.map((e) => e.className), ...(r.left < 0 || r.right > document.documentElement.clientWidth || r.bottom > innerHeight ? ["the window's edge"] : [])];
+};
 /** On the page: each board's words that its minion's bubble would cover with `lines` in it. */
 const bubbleOver = (lines: string[]) =>
   [...document.querySelectorAll(".tb-pane")].flatMap((pane, i) => {
@@ -300,7 +311,7 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
   test("an admin's trophy and engine move are there as in a normal fight; the trophy wins both boards, and the maze has the pair beaten", async ({ page }) => {
     test.setTimeout(3 * 60_000);
     await asAdmin(page);
-    // (Eric, Dec 22: "I also lost my trophy". The testing buttons by the gear on a computer, by your pawn on a phone, in both fights.)
+    // (Eric, Dec 22: "I also lost my trophy". The testing buttons: in the top line here; a normal fight's are there on a computer and by your pawn on a phone.)
     const buttons = async () => (await page.locator(".gk-tool:visible").evaluateAll((es) => es.map((e) => e.className)));
     await mazeFight(page, "tinsel");
     const normal = await buttons();
@@ -337,6 +348,7 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
       const read = async (minion: "cocoa" | "tinsel") => {
         const ctx = await browser.newContext({ viewport: { width: of[0]!.width, height: of[0]!.height }, isMobile: mobile, hasTouch: mobile });
         const page = await ctx.newPage();
+        await asAdmin(page);
         await mazeFight(page, minion);
         const out: Record<string, number[]> = {};
         for (const s of of) {
@@ -345,14 +357,20 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
           if (minion === "cocoa") await nothingScrolls(page);
           // (A minion's bubble never covers a name, a level, the moves left or, on a computer, a board: the longest line of each one's.)
           if (minion === "cocoa") expect(await page.evaluate(bubbleOver, LONGEST), `${s.name}: words under a bubble`).toEqual([]);
+          // (Nor does the God King's, whoever stands in his place, or the admins' buttons.)
+          for (const line of minion === "cocoa" ? KING_LONGEST : []) {
+            await page.evaluate((l) => (window as any).sayKing(l), line);
+            await expect(page.locator(".gk-bubble")).toHaveAttribute("aria-label", plainLine(line));
+            expect(await page.evaluate(kingBubbleOver), `${s.name}: under "${line}"`).toEqual([]);
+          }
           // (As drawn on the glass: a tablet across is laid out as a laptop and shown smaller.)
-          out[s.name] = await page.evaluate(() => [".gk-canvas", ".you-pawn-bob"].map((q) => document.querySelector(q)!.getBoundingClientRect().width * (visualViewport?.scale ?? 1)));
+          out[s.name] = await page.evaluate(() => [".gk-canvas", ".you-pawn-bob", ".fd-side"].map((q) => (document.querySelector(q)?.getBoundingClientRect().width ?? 0) * (visualViewport?.scale ?? 1)));
         }
         await ctx.close();
         return out;
       };
       const [normal, pair] = await Promise.all([read("tinsel"), read("cocoa")]);
-      console.log(`king and pawn, px: ${of.map((s) => `${s.name} ${normal[s.name]!.map(Math.round)} / ${pair[s.name]!.map(Math.round)}`).join("; ")}`);
-      for (const s of of) normal[s.name]!.forEach((w, i) => expect(Math.abs(pair[s.name]![i]! / w - 1), `${s.name}: ${["the God King", "your pawn"][i]}, ${pair[s.name]![i]} against ${w}`).toBeLessThan(0.03));
+      console.log(`king, pawn and side menu, px: ${of.map((s) => `${s.name} ${normal[s.name]!.map(Math.round)} / ${pair[s.name]!.map(Math.round)}`).join("; ")}`);
+      for (const s of of) normal[s.name]!.forEach((w, i) => expect(Math.abs(pair[s.name]![i]! - w), `${s.name}: ${["the God King", "your pawn", "the side menu"][i]}, ${pair[s.name]![i]} against ${w}`).toBeLessThanOrEqual(w * 0.03));
     });
 });

@@ -62,18 +62,18 @@ export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch
   const waits = games.findIndex((_, i) => tb.waiting(i));
   const live = waits >= 0 ? waits : Math.max(0, tb.outcomes.indexOf(null));
   const tools = useMemo(() => (games[live] ? toolsView(tb, games[live]) : undefined), [tb, tb.round, games[live]]);
-  const computer = useMedia(COMPUTER_LAYOUT);
   if (tb.over && tb.result) return <PairResults tb={tb} games={games} onLeave={onLeave} />;
   const now = Date.now();
   const acting = asks.current.find((a) => a && (a.command || a.away || a.leaping || a.king)) ?? asks.current[Math.max(0, fell)];
   return (
-    <div class={`screen game tb-screen${size.side ? " tb-side" : ""}`} data-round={tb.round} style={{ "--tb-size": `${size.board}px`, "--tb-who": `${size.who}px`, "--tb-strip": `${size.strip}px`, "--tb-list": `${size.list}px`, "--tb-say": `${size.say}px` }}>
+    <div class={`screen game tb-screen${size.side ? " tb-side" : ""}${size.over ? " tb-over" : ""}`} data-round={tb.round} style={{ "--tb-size": `${size.board}px`, "--tb-who": `${size.who}px`, "--tb-strip": `${size.strip}px`, "--tb-list": `${size.list}px`, "--tb-say": `${size.say}px` }}>
       <div class="tb-top">
         {/* (Its place kept while the clock hasn't started, so nothing in the line moves.) */}
         <span class="tb-clock">{dockMatch && <DockClock match={dockMatch} boss={dockMatch.boss} run={tb.clockRun()} />}</span>
         {tb.challenges && <MatchChallenges key={tb.round} tracker={tb.challenges} ready={games.some((_, i) => tb.waiting(i, now))} />}
-        {/* (The admins' testing buttons before the gear, as in a fight of one board: BossTools in Hud.tsx; a phone's are the dock's.) */}
-        {tools && computer && (
+        {/* (The admins' testing buttons in the top line, before the gear, as in a fight of one board: BossTools in Hud.tsx. A phone's too, at the
+            line's left end: by your pawn the God King's words would cover them.) */}
+        {tools && (
           <span class="match-tools">
             <BrainDebug match={tools} hidden />
             <UltimateTest match={tools} icon />
@@ -91,7 +91,6 @@ export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch
       {dockMatch && (
         <BossDock
           match={dockMatch}
-          tools={tools}
           figures={size.k}
           side={dockMatch.boss?.crowdSide ?? "w"}
           canCall={!tb.result && tb.kingReady(false, now)}

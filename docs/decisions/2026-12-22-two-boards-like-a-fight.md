@@ -7,7 +7,7 @@ normal goddamn code."
 - The figures keep their size from a normal fight in every window, and the boards give way. Your pawn and the God King stand under the
   right board: beside the boards they would cut each board from 704 px to about 524 at 2000 x 1114.
 - The trophy is the admins' win-at-once button. On a computer the fight's title line draws it, and this screen had none. It's back with the
-  engine move, and wins both boards with one move.
+  engine move, in the top line on a phone too (by your pawn his words covered it), and wins both boards with one move.
 - Both move lists stand under the left board. A phone leaves them out; the arrows stay.
 - The bars say Little Snowman and Little Reindeer, as Tinsel's and Sprout's fights do.
 - Leaving is the gear's Resign with its confirm, a hidden tab stops the clock, and a reload comes back into the match.

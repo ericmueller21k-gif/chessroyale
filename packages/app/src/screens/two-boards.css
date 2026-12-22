@@ -35,6 +35,13 @@
 .tb-clock .dk-clock {
   font-size: 20px;
 }
+/* (A phone's testing buttons, admins only, at the line's left end: his words never reach them there.) */
+@media (max-width: 899px), (max-height: 599px) {
+  .tb-top > .match-tools {
+    order: -1;
+    margin-right: auto;
+  }
+}
 /* The challenges' tab beside the gear; its list opens down from the screen's right edge. */
 .tb-top .mc-box {
   position: relative;
@@ -331,20 +338,6 @@
   left: auto;
   bottom: auto;
 }
-/* (A phone's testing buttons, admins only: left of your pawn, as in a fight of one board.) */
-@media (max-width: 899px), (max-height: 599px) {
-  .screen.tb-screen > .boss-dock.dk-strip.dk-pawn.dk-stack > .gk-tool.gk-tool {
-    top: 6px;
-    left: auto;
-    right: calc(100% - 14px * var(--dk-k, 1));
-  }
-  .screen.tb-screen > .boss-dock.dk-strip.dk-pawn.dk-stack > .engine-move.gk-tool {
-    right: calc(100% - 14px * var(--dk-k, 1));
-  }
-  .screen.tb-screen > .boss-dock.dk-strip.dk-pawn.dk-stack > .win-form.gk-tool {
-    right: calc(100% - 14px * var(--dk-k, 1) + 30px);
-  }
-}
 @media (min-width: 900px) and (min-height: 600px) {
   /* (Room under his feet for his crowns, which are drawn past his box. And a gap between the two, his raised sword's, so his words
      never open over your pawn.) */
@@ -357,21 +350,41 @@
   .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > .you-pawn {
     bottom: calc(-26px * var(--king-k, 1));
   }
-  /* (His words, always in one place: left of your pawn, under the row above him.) */
-  .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) .gk-bubble:not([data-tail]) {
+}
+/* The God King's words, always in one place, so no champion's reach over your pawn, a board or a button: left of your pawn (a computer: under
+   the row above him), or over his head on a phone with the room for it under the boards (`tb-over`). `--tb-say`: the room's width. */
+.screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble {
+  top: auto;
+  right: calc(100% + 58px * var(--king-k, 1) + 14px);
+  bottom: 0;
+  left: auto;
+  max-width: var(--tb-say);
+}
+.screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble::after {
+  top: 10px;
+  right: -11px;
+  bottom: auto;
+  left: auto;
+  border: 0;
+  border-top: 3px solid #1a1406;
+  border-right: 3px solid #1a1406;
+}
+.screen.game.tb-screen.tb-over > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble {
+  right: 0;
+  bottom: calc(62px * var(--king-k, 1) + 14px);
+}
+.screen.game.tb-screen.tb-over > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble::after {
+  top: auto;
+  right: calc(29px * var(--king-k, 1));
+  bottom: -11px;
+  border: 0;
+  border-right: 3px solid #1a1406;
+  border-bottom: 3px solid #1a1406;
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble {
     top: 10px;
     right: calc(100% + 138px * var(--king-k, 1) + 14px);
     bottom: auto;
-    left: auto;
-    max-width: var(--tb-say);
-  }
-  .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) .gk-bubble:not([data-tail])::after {
-    top: 10px;
-    right: -11px;
-    bottom: auto;
-    left: auto;
-    border: 0;
-    border-top: 3px solid #1a1406;
-    border-right: 3px solid #1a1406;
   }
 }
