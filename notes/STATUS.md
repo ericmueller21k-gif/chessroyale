@@ -5974,3 +5974,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   (targeted; runs every spec). No screen changes, so no layout watch. Merge on green, 0 flaky; archive after.
 - **Baboon** f6dee7ea pushed; his lines and four of his sheets (strike, shop tab, tower party, Last Stand) read: approved. Waits for the Goose's NEW sha → merges it, runs silly-fit with him, pushes once.
   #1638 (covered rooms) running at ea0125b6.
+- **#1626 merged** (603 passed, 0 flaky) as 066e1f1a4eafb73301a7c110c5399eb4f92fc762; archive session_01JuCWRrzgqDBr4kAkNALc3j. Next of its line: #1636. Main e2e at 80d9084f was replaced (canceled).
