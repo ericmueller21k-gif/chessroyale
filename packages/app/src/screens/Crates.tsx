@@ -1857,7 +1857,7 @@ export function warmLocker(items: readonly ItemInstance[] | undefined): () => vo
  * (core/admin-copies.ts) carries an "Admin" tag, wears like any item and can't be deleted (there's nothing stored).
  * The preview is one pawn in your default color (W or B, bottom right: pawn-color.ts; Eric, Nov 7).
  */
-export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?: boolean }) {
+export function LockerPanel({ onShop, onChampions, loading }: { onShop?: () => void; onChampions?: () => void; loading?: boolean }) {
   const { profile, lookSave } = useAccount();
   const [tab, setTab] = useState<LockerTab>("all");
   const [deleting, setDeleting] = useState<ItemStack | null>(null);
@@ -1918,7 +1918,7 @@ export function LockerPanel({ onShop, loading }: { onShop?: () => void; loading?
         ))}
       </div>
       {tab === "boards" && <BoardsTab />}
-      {tab === "champions" && <LockerChampions onShop={onShop} />}
+      {tab === "champions" && <LockerChampions onShop={onChampions} />}
       {!ownTab && !stacks.length && <p class="muted">No crate items here yet. Open a crate!</p>}
       {!ownTab && stacks.length > 0 && (
         <div class="locker-grid">

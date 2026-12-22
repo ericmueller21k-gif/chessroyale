@@ -183,12 +183,12 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **The coin count at the shop's top is a button** (coin, count and "+"; payments PR 7, Dec 2): it opens the coin screen (Play to earn,
   the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen". Back from Stripe's page (`/shop?paid=…`, PR 8) the shop opens with it showing how the payment went.
 - **The Champions tab** (Dec 21; [2026-12-21-champion-tab.md](../decisions/2026-12-21-champion-tab.md); `champion-tab/`, a chunk of its own): one random champion in a random color
-  (`SHOP.champions.price`, greyed until buying is built), "Show odds" (`odds.ts`, from `CHAMPION_VOICES` and `CHROMAS`), and every champion but the God King standing idle, one at a time doing a
-  move. A new champion shows up from his rows alone. A tap opens his preview: his six moves (`moves.ts`, from his battle animations and sounds) and "Swap colors". It shows once every
+  (`SHOP.champions.price`, the buy: "Champions for coins", below), "Show odds" (core `championOdds` with your own champions), and every champion but the God King standing idle, one at a time doing a
+  move. A new champion shows up from his rows alone. A tap opens his preview: his six moves (`moves.ts`, from his battle animations and sounds) his colors, "Swap colors" and Use. Two a row on a phone and at 1024 to 1239 px; his window is one column at 1024 to 1299 px, or the friends panel covers it. It shows once every
   picture is drawn; one loop (`figures.ts`) moves only the figures on screen and rests under a window or on a hidden page. Test: `e2e/champion-tab.spec.ts`.
 - **Champions for coins** (Dec 21; [2026-12-21-champion-shop.md](../decisions/2026-12-21-champion-shop.md)): core `champions.ts` rolls (`SHOP.champions`: the price, and `roll`, the ones on sale; empty, nothing is), server `champions.ts`
   buys (`POST /api/shop/champion`: one ledger op per request id, `leg.champion`; two buys that roll the same: one lands, the other rolls again, uncharged) and wears (`/api/shop/champion-on`, on the account; it
-  works while the shop rests). Tables `champions` (`no_trade` 1: never tradeable) and `champion_on`. The app: `champion-shop/` (the locker's Champions tab, the colors and "Swap colors", `wear.ts`), then `champion-on.ts` gives the battle
+  works while the shop rests). Tables `champions` (`no_trade` 1: never tradeable) and `champion_on`. The app: `champion-shop/` (the locker's Champions tab, the colors and "Swap colors", the buy's window `ChampionBuy.tsx`, then `ChampionOpen` with Use; `wear.ts`), then `champion-on.ts` gives the battle
   the one worn. Tests: `champion-shop.test.ts`, core `champions.test.ts`, app `champion-worn.test.ts`, `e2e/champion-shop.spec.ts`. A test server takes the buy's own `roll` (`?championRoll=ninja`).
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
   `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "Buying opens soon." (who may buy coins is decided on

@@ -1,23 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { CHROMAS } from "@chessroyale/core";
 import { CHAMPIONS } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../src/characters/champion-voices.ts";
 import { beatAt, clipOf, MOVES, msOf } from "../src/champion-tab/moves.ts";
-import { championOdds, colorOdds, ON_SHOW } from "../src/champion-tab/odds.ts";
+import { ON_SHOW } from "../src/champion-tab/odds.ts";
 
-/** The shop's Champions tab (Eric, Dec 21): its odds, and each move of the preview, from the champions' own lists and animations. */
-describe("the odds shown", () => {
-  it("every champion but the God King, each as likely, the classics first", () => {
+/** The shop's Champions tab (Eric, Dec 21): who is on it, and each move of the preview, from the champions' own lists and animations. */
+describe("the champions shown", () => {
+  it("every champion but the God King, the classics first", () => {
     expect([...ON_SHOW].sort()).toEqual(Object.keys(CHAMPIONS).filter((id) => id !== DEFAULT_CHAMPION).sort());
     const lines = ON_SHOW.map((id) => CHAMPION_VOICES[id].line);
     expect(lines).toEqual([...lines].sort());
-    expect(championOdds()).toEqual(ON_SHOW.map((id) => ({ name: CHAMPION_VOICES[id].title, odds: `1 in ${ON_SHOW.length}` })));
-  });
-  it("every color, its weight's share, 100% in all", () => {
-    expect(colorOdds().map((c) => c.name)).toEqual(CHROMAS.map((c) => c.name));
-    const all = CHROMAS.reduce((t, c) => t + c.weight, 0);
-    colorOdds().forEach((c, i) => expect(parseFloat(c.odds)).toBeCloseTo((100 * CHROMAS[i]!.weight) / all, 2));
-    expect(colorOdds().reduce((t, c) => t + parseFloat(c.odds), 0)).toBeCloseTo(100, 5);
   });
 });
 

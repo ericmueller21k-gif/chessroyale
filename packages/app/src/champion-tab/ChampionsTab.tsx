@@ -7,20 +7,30 @@
  * drawn, so nothing pops in after. Its figures and their one loop: figures.ts; what each move is: moves.ts.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { SHOP, type ChampionColors } from "@chessroyale/core";
+import { CHAMPION_LINES, SHOP, championOdds, ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
 import { BackStep } from "../back-steps.ts";
 import { theTitle } from "../champion-on.ts";
-import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.ts";
+import { CHAMPION_VOICES, isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions.ts";
 import { GOD_KING } from "../characters/god-king.ts";
 import { Coin } from "../components/Coin.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { ShopPop } from "../screens/Shop.tsx";
 import { play, warmChampion } from "../sound.ts";
-import { Figure, inSlices, Loop, Pictures } from "./figures.ts";
+import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
 import { framesOf, MOVES, type MoveId } from "./moves.ts";
-import { championOdds, colorOdds, ON_SHOW } from "./odds.ts";
+import { ON_SHOW } from "./odds.ts";
+import { championWorn, championsOwned } from "../account.ts";
+import { ChampionColorsPick, swapped } from "../champion-shop/ChampionWear.tsx";
+import { ChampionBuyPop } from "../champion-shop/ChampionBuy.tsx";
+import { championRoll, championsAllYours, championsOnSale, wear } from "../champion-shop/wear.ts";
+import { lazyGroup } from "../lazy.tsx";
+import { useAccount } from "../screens/Profile.tsx";
 import "./champions-tab.css";
+
+/** His opening (champion-open/), its own chunk: asked for as the buy's window opens. */
+const opening = lazyGroup(() => import("../champion-open/ChampionOpen.tsx"));
+const ChampionOpen = opening.screen("ChampionOpen", null);
 
 /** The moves the display picks from (the rest are the preview's). */
 const SHOWN_MOVES: readonly MoveId[] = ["strike", "play"];
@@ -53,7 +63,7 @@ export function ChampionsTab() {
       const { ch } = CHAMPIONS[id];
       let frames: ReturnType<typeof framesOf> = [];
       guard(id, () => (frames = framesOf(ch, SHOWN_MOVES)))();
-      return frames.map((f) => guard(id, () => pictures.of(ch, f, "primary")));
+      return frames.map((f) => guard(id, () => pictures.of(ch, f, undefined)));
     });
     return inSlices(jobs, 10, () => setReady(ON_SHOW.filter((id) => !failed.has(id))));
   }, []);
@@ -61,7 +71,12 @@ export function ChampionsTab() {
 }
 
 function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pictures }) {
-  const [open, setOpen] = useState<ChampionId | "odds" | null>(null);
+  useAccount();
+  const [open, setOpen] = useState<ChampionId | "odds" | "buy" | null>(null);
+  /** The one just bought, while his opening plays. */
+  const [got, setGot] = useState<{ champion: ChampionId; chroma: ChromaId } | null>(null);
+  const all = championsAllYours();
+  const why = all ? CHAMPION_LINES.all : championsOnSale() ? null : "Buying opens soon";
   const root = useRef<HTMLDivElement>(null);
   const loop = useRef<Loop | null>(null);
   useLayoutEffect(() => {
@@ -106,22 +121,22 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
   // (A window open over the display: it holds its pose until the window closes.)
   const stopped = useRef(false);
   useLayoutEffect(() => {
-    stopped.current = !!open;
-    if (open) loop.current?.stop();
+    stopped.current = !!open || !!got;
+    if (stopped.current) loop.current?.stop();
     else loop.current?.wake();
-  }, [open]);
-  const show = (what: ChampionId | "odds") => (play("menuSelect"), setOpen(what));
+  }, [open, got]);
+  const show = (what: ChampionId | "odds" | "buy") => (play("menuSelect"), setOpen(what));
   const close = () => setOpen(null);
   return (
     <div class="champions-tab" ref={root}>
       <section class="ct-buy" aria-label="One random champion">
         <h2>One random champion</h2>
         <p>in a random color</p>
-        <button type="button" class="shop-price" disabled aria-label={`${SHOP.champions.price} coins. Buying opens soon`}>
+        <button type="button" class="shop-price" disabled={!!why} aria-label={`${SHOP.champions.price} coins${why ? `. ${why}` : ""}`} onClick={() => (void opening.preload(), show("buy"))}>
           <Coin />
           <b>{SHOP.champions.price}</b>
         </button>
-        <span class="ct-soon">Buying opens soon</span>
+        <span class="ct-soon">{why ?? "\u00a0"}</span>
         <button type="button" class="ct-odds-open" onClick={() => show("odds")}>
           Show odds
         </button>
@@ -136,20 +151,29 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
           </button>
         ))}
       </div>
-      {open === "odds" ? <OddsPop onClose={close} /> : open && <Preview id={open} pictures={pictures} onClose={close} />}
+      {open === "odds" ? (
+        <OddsPop onClose={close} />
+      ) : open === "buy" ? (
+        <ChampionBuyPop onClose={close} onGot={(g) => (setOpen(null), isChampion(g.champion) && setGot({ champion: g.champion, chroma: g.chroma }))} />
+      ) : (
+        open && <Preview id={open} pictures={pictures} onClose={close} />
+      )}
+      {got && <ChampionOpen {...got} onUse={() => void wear({ ...got, colors: "primary" }).catch(() => undefined)} onDone={() => setGot(null)} />}
     </div>
   );
 }
 
 function OddsPop({ onClose }: { onClose: () => void }) {
-  const list = (title: string, rows: ReturnType<typeof championOdds>) => (
+  // (Yours now: a champion or color you have all of is at 0%. With nothing on sale, those of everyone on show.)
+  const odds = championOdds(championsOwned(), championsOnSale() ? championRoll() : ON_SHOW);
+  const list = (title: string, rows: readonly { name: string; chance: number }[]) => (
     <section>
       <h3>{title}</h3>
       <dl>
         {rows.map((r) => (
           <div key={r.name}>
             <dt>{r.name}</dt>
-            <dd>{r.odds}</dd>
+            <dd>{`${Number((100 * r.chance).toFixed(2))}%`}</dd>
           </div>
         ))}
       </dl>
@@ -160,10 +184,10 @@ function OddsPop({ onClose }: { onClose: () => void }) {
       <BackStep onClose={onClose} />
       <h2 class="ff-title shop-pop-title">Champion odds</h2>
       <div class="ct-odds-lists">
-        {list("Champions", championOdds())}
-        {list("Colors", colorOdds())}
+        {list("Champions", odds.champions.map((c) => ({ name: isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id, chance: c.chance })))}
+        {list("Colors", odds.chromas)}
       </div>
-      <p>If you already have that champion in that color, it rolls again until you get one you don't have.</p>
+      <p>{CHAMPION_LINES.again}</p>
       <div class="locker-dialog-actions">
         <button type="button" class="ff-button small" autoFocus onClick={onClose}>
           OK
@@ -179,7 +203,12 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
   const canvas = useRef<HTMLCanvasElement>(null);
   const him = useRef<{ figure: Figure; loop: Loop } | null>(null);
   const [playing, setPlaying] = useState<MoveId | null>(null);
-  const [look, setLook] = useState<ChampionColors>("primary");
+  // (He opens in the look you wear him in, else his original colors.)
+  useAccount();
+  const owned = championsOwned();
+  const worn = championWorn();
+  const [on, setOn] = useState<ChampionWorn>(() => (worn?.champion === id ? worn : { champion: id, chroma: null, colors: "primary" }));
+  const inUse = worn?.champion === id && worn.chroma === on.chroma && worn.colors === on.colors;
   useLayoutEffect(() => {
     const el = stage.current!;
     const size = () => el.style.setProperty("--ct-s", String(crisp(Math.min(el.clientWidth / (2 * REACH), el.clientHeight / (H + 8)))));
@@ -188,29 +217,30 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
     sized.observe(el);
     const figure = new Figure(canvas.current!, pictures, id, ch, 0, true, reducedMotion(), () => setPlaying(null));
     const loop = new Loop();
+    figure.look = lookOf(on.chroma, on.colors);
     loop.figures.add(figure);
     him.current = { figure, loop };
     loop.wake();
     warmChampion(id);
-    // (The rest of his pictures, in both colors, made a little each frame while he stands: a tap finds its own ready, or makes them.)
-    const all = framesOf(ch, MOVES.map((m) => m.id));
-    const cancel = inSlices((["primary", "secondary"] as const).flatMap((l) => all.map((f) => () => void pictures.of(ch, f, l))), 4);
     return () => {
-      cancel();
       loop.stop();
       sized.disconnect();
     };
   }, []);
+  // (The rest of his pictures in the chroma he shows, in both colorings, made a little each frame while he stands: a tap finds its own
+  // ready, or makes them.)
+  useEffect(() => {
+    const all = framesOf(ch, MOVES.map((m) => m.id));
+    return inSlices(([on.colors, swapped(on.colors)] as const).flatMap((c) => all.map((f) => () => void pictures.of(ch, f, lookOf(on.chroma, c)))), 4);
+  }, [on.chroma]);
   const tap = (move: MoveId) => {
     setPlaying(move);
     him.current!.figure.play(move, performance.now());
     him.current!.loop.wake();
   };
-  const swap = () => {
-    play("menuSelect");
-    const next = look === "primary" ? "secondary" : "primary";
-    setLook(next);
-    him.current!.figure.look = next;
+  const pick = (chroma: ChromaId | null, colors: ChampionColors) => {
+    setOn({ champion: id, chroma, colors });
+    him.current!.figure.look = lookOf(chroma, colors);
     him.current!.loop.wake();
   };
   const { title } = CHAMPION_VOICES[id];
@@ -219,7 +249,7 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
       <BackStep onClose={onClose} />
       <h2 class="ff-title shop-pop-title">{title}</h2>
       <div class="ct-stage" ref={stage}>
-        <canvas ref={canvas} width={W} height={H} data-look={look} role="img" aria-label={title} />
+        <canvas ref={canvas} width={W} height={H} data-look={lookOf(on.chroma, on.colors) ?? ""} role="img" aria-label={title} />
       </div>
       <div class="ct-moves" role="group" aria-label="Moves">
         {MOVES.map((m) => (
@@ -228,9 +258,10 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
           </button>
         ))}
       </div>
+      <ChampionColorsPick champion={id} owned={owned} chroma={on.chroma} colors={on.colors} onPick={pick} />
       <div class="ct-foot">
-        <button type="button" class="ff-button small" onClick={swap}>
-          Swap colors
+        <button type="button" class="ff-button small" disabled={inUse || !ownsChampion(owned, id, on.chroma)} onClick={() => (play("menuSelect"), void wear(on).catch(() => undefined))}>
+          {inUse ? "In use" : "Use"}
         </button>
         <button type="button" class="ff-button small" autoFocus onClick={onClose}>
           Close

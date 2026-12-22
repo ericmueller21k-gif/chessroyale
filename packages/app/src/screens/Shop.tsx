@@ -109,7 +109,7 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
       ) : config?.accounts && profile && area === "crates" ? (
         <CratesPanel />
       ) : area === "locker" && ((config?.accounts && profile) || loadingAccount) ? (
-        <LockerPanel onShop={() => setArea("shop")} loading={!profile} />
+        <LockerPanel onShop={() => setArea("shop")} onChampions={() => setArea("champions")} loading={!profile} />
       ) : (
         <>
       {!shop ? (
@@ -383,7 +383,7 @@ export function ShopPop({ text, label = "Shop", onClose, children, class: cls }:
 }
 
 /** The window's ▶ before a button's word, kept out of its name ("Buy", not "▶ Buy"). */
-const Go = () => <span aria-hidden="true">▶ </span>;
+export const Go = () => <span aria-hidden="true">▶ </span>;
 
 type BuyStep = { at: "ask" } | { at: "busy"; had: number } | { at: "done"; had: number; head: string; text: string; bought?: CratesBought } | { at: "refused"; text: string; short: boolean };
 
@@ -410,6 +410,33 @@ function boughtLine(offer: Offer, b: CratesBought): string {
 
 /** A number of coins as the pop-up writes it: "1,250". */
 const count = (n: number): string => n.toLocaleString("en-US");
+export const moreCoins = (n: number): string => `You need ${count(Math.max(1, n))} more coins.`;
+
+/** A buy's coins: what you have, its price, and what's left (`after` null: a dash). `bought`: it's done, and `after` is what you have now. */
+export function CoinRows({ had, price, after, bought }: { had: number; price: number; after: number | null; bought?: boolean }) {
+  return (
+    <dl class="shop-pop-rows">
+      <div>
+        <dt>Your coins</dt>
+        <dd>
+          <Coin size={16} /> {count(had)}
+        </dd>
+      </div>
+      <div>
+        <dt>Price</dt>
+        <dd>
+          <Coin size={16} /> {count(price)}
+        </dd>
+      </div>
+      <div class="shop-pop-after">
+        <dt>{bought ? "Your coins now" : "After"}</dt>
+        <dd>
+          <Coin size={16} /> {after === null ? "–" : count(after)}
+        </dd>
+      </div>
+    </dl>
+  );
+}
 
 /**
  * Every Shop price's buy for coins (the Crate Key since Dec 3, docs/decisions/2026-12-03-keys-for-coins.md; the crate cards and the bundle
@@ -486,33 +513,14 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
             <span>{step.text}</span>
           </>
         ) : short ? (
-          `You need ${count(Math.max(1, price - coins))} more coins.`
+          moreCoins(price - coins)
         ) : step.at === "refused" ? (
           step.text
         ) : (
           `Buy ${buyName(offer)} for ${count(price)} coins?`
         )}
       </p>
-      <dl class="shop-pop-rows">
-        <div>
-          <dt>Your coins</dt>
-          <dd>
-            <Coin size={16} /> {count(had)}
-          </dd>
-        </div>
-        <div>
-          <dt>Price</dt>
-          <dd>
-            <Coin size={16} /> {count(price)}
-          </dd>
-        </div>
-        <div class="shop-pop-after">
-          <dt>{step.at === "done" ? "Your coins now" : "After"}</dt>
-          <dd>
-            <Coin size={16} /> {step.at !== "done" && had < price ? "–" : count(after)}
-          </dd>
-        </div>
-      </dl>
+      <CoinRows had={had} price={price} after={step.at !== "done" && had < price ? null : after} bought={step.at === "done"} />
       <span class="shop-pop-note">{note}</span>
       <div class="locker-dialog-actions">
         {step.at === "done" ? (

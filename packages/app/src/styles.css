@@ -8824,8 +8824,8 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 800;
   cursor: pointer;
 }
-/* (Four tabs on a phone: "Champions" fits its button at 360 px.) */
-@media (max-width: 480px) {
+/* (Four tabs on a phone: "Champions" fits its button at 360 px. A tablet across, beside the side panels, has a phone's column.) */
+@media (max-width: 480px), (min-width: 1024px) and (max-width: 1239px) {
   .area-tabs {
     grid-template-columns: 1fr 1fr 1.35fr 1fr;
   }

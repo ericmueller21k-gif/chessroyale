@@ -49,7 +49,7 @@
 :root[data-theme="dark"] .ct-odds-open {
   color: #8db8ff;
 }
-/* (Two a row on a phone, four on anything wider; a last row that isn't full stands in the middle.) */
+/* (Two a row on a phone and on a tablet across, whose shop is as narrow; four on anything wider; a last row that isn't full stands in the middle.) */
 .ct-row {
   display: flex;
   flex-wrap: wrap;
@@ -68,7 +68,7 @@
   font: inherit;
   cursor: pointer;
 }
-@media (min-width: 600px) {
+@media (min-width: 600px) and (max-width: 1023px), (min-width: 1240px) {
   .ct-champion {
     width: 25%;
   }
@@ -147,7 +147,7 @@
 .ct-stage {
   position: relative;
   width: 100%;
-  height: clamp(200px, 100dvh - 330px, 310px);
+  height: clamp(170px, 100dvh - 476px, 310px);
   box-sizing: border-box;
   border: 2px solid #0b0b1a;
   border-radius: 6px;
@@ -183,11 +183,25 @@
   padding-top: 8px;
   border-top: 2px solid rgba(255, 255, 255, 0.25);
 }
-/* (A window with room beside him: his stage on the left, everything else on the right.) */
-@media (min-width: 720px) {
+/* (His colors, as in the locker, in the window's white.) */
+.ct-preview .champ-colors {
+  width: 100%;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 2px solid rgba(255, 255, 255, 0.25);
+}
+.ct-preview .champ-colors-head .ff-button {
+  padding-inline: 10px;
+}
+.ct-preview .champ-color {
+  height: 38px;
+}
+/* (A window with room beside him: his stage on the left, everything else on the right. Not on a tablet across: there the shop has the
+   middle column alone, and a wide window went under the friends panel.) */
+@media (min-width: 720px) and (max-width: 1023px), (min-width: 1300px) {
   .ct-preview {
-    width: 680px;
-    grid-template-columns: 1fr 190px;
+    width: 720px;
+    grid-template-columns: 1fr 312px;
     column-gap: 14px;
     align-items: stretch;
   }
@@ -195,12 +209,8 @@
     grid-column: 1 / -1;
   }
   .ct-stage {
-    grid-row: 2 / span 2;
+    grid-row: 2 / span 3;
     height: min(400px, 100dvh - 100px);
-  }
-  .ct-moves,
-  .ct-foot {
-    grid-template-columns: 1fr;
   }
   .ct-moves {
     align-content: start;
