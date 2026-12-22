@@ -5,6 +5,7 @@ import { CHROMAS, ITEM_COLORS, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, kingLines } from "../src/godKing.ts";
 import { championChroma, championId, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
 import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
+import { BUNNY_BLACK, BUNNY_PALETTE } from "../src/characters/bunny.ts";
 import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
@@ -100,6 +101,18 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
           const edge = [...keys[0]!, ...keys[ch.h - 1]!, ...keys.map((r) => r[0]), ...keys.map((r) => r[ch.w - 1])];
           expect(edge.filter(Boolean), `${name} frame ${i + 1}`).toEqual([]);
         });
+    });
+    it("beside the board, no frame is wider than 101 columns: a window 900 x 700 cuts him after 102 (Dec 22; the Last Stand plays on the board)", () => {
+      // (Counted from 1, from the drawing's left edge: the 101st column is x = 100.)
+      const past = Object.entries(ch.anims).flatMap(([name, a]) =>
+        /^(lastStand|portrait)/.test(name)
+          ? []
+          : a.frames.flatMap((f, i) => {
+              const reach = Math.max(...frameKeys(ch, f).map((row) => row.findLastIndex(Boolean) + 1));
+              return reach > 101 ? [`${name} frame ${i + 1}: ${reach}`] : [];
+            }),
+      );
+      expect(past).toEqual([]);
     });
     it("stays within the God King's reach at rest and where each beat ends (the dock sizes him by it), his feet on the ground", () => {
       const [l, u, r, d] = KING_REACH;
@@ -287,6 +300,13 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
       const flashed = renderFrame(ch, hit, { look: chromaLook("stained-glass", "primary") }).data;
       expect(flashed).toEqual(renderFrame(ch, { ...hit, pal: { ...look, ...hit.pal } }).data);
     });
+  it("the Bunny's fur is white in every chroma's primary look and black in every secondary", () => {
+    for (const { id } of CHROMAS)
+      for (const [side, fur] of [["primary", BUNNY_PALETTE], ["secondary", BUNNY_BLACK]] as const) {
+        const colors: Record<string, string> = { ...BUNNY_PALETTE, ...CHAMPIONS.bunny.ch.looks![chromaLook(id, side)] };
+        for (const key of ["a", "b", "c", "d", "n", "r"] as const) expect(colors[key], `${id} ${side} ${key}`).toBe(fur[key]);
+      }
+  });
   it("one is on when chosen with a champion, and one the game doesn't know is his own look", () => {
     setChampion("ninja");
     expect(championChroma()).toBeNull();

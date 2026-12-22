@@ -2,8 +2,8 @@
  * The Ninja's sounds (ninja.ts), made here from nothing: no files, no samples. One for each of the God King's cues (champion-voices.ts
  * `ChampionCue`), as long as his and as loud (PEAK below), so each fits the moment it plays in.
  *
- * They're built from four things: the nunchucks' sticks knocking (`clack`: a hard block's few ringing tones, each dying in a few
- * hundredths of a second), the air as they swing (`swish`), a deep drum (`drum`), and his voice (`cry`: a throat's buzz and breath
+ * They're built from five things: the nunchucks' sticks knocking (`clack`: a hard block's few ringing tones, each dying in a few
+ * hundredths of a second), the air as they swing (`swish`), steel ringing (`steel`), a deep drum (`drum`), and his voice (`cry`: a throat's buzz and breath
  * through three resonances that move as a mouth does, so "hyah" is a breath, an "ee" and an open "ah").
  */
 import { GOD_KING_WARN } from "@chessroyale/core";
@@ -27,7 +27,14 @@ function clack(rate: number, at: number, hz: number, seed: number, ring = 1): Vo
     return on * (tone(1, 1, 0.02) + tone(2.41, 0.55, 0.011) + tone(4.12, 0.3, 0.006) + 0.7 * c * Math.exp(-a / 0.0025));
   };
 }
-/** Air cut by a stick from `at` for `len`: a rush swelling to its loudest `peak` of the way in, its pitch going `from` to `to` Hz. */
+/** Steel ringing at `at`: a blade's three high tones, none in tune with the others, dying over `tau` seconds. */
+const steel = (at: number, hz: number, tau: number): Voice => (t) => {
+  const a = t - at;
+  if (a < 0) return 0;
+  const tone = (k: number, g: number, d: number) => g * Math.sin(TAU * hz * k * a) * Math.exp(-a / (tau * d));
+  return Math.min(1, a / 0.001) * (tone(1, 1, 1) + tone(1.53, 0.6, 0.7) + tone(2.18, 0.35, 0.4));
+};
+/** Air cut by a stick or a blade from `at` for `len`: a rush swelling to its loudest `peak` of the way in, its pitch going `from` to `to` Hz. */
 export function swish(rate: number, at: number, len: number, from: number, to: number, seed: number, peak = 0.4): Voice {
   const n = noise(seed);
   const k = (t: number) => Math.max(0, Math.min(1, (t - at) / len));
@@ -143,16 +150,15 @@ const MADE: Record<ChampionCue, Made> = {
       return finish(rate, len, (t) => level(t) * v(t));
     },
   },
-  // The bolt leaves: the free stick snaps out to the end of its chain, a crack and the air rolling after it.
-  bolt: { drive: 3.5, length: 0.325, make: (rate, len) => finish(rate, len, mix(clack(rate, 0.004, 760, 61, 1.2), at(2.4, puff(rate, 0.002, 0.2, 7000, 62)), at(0.5, drum(0.004, 105, 0.06)), at(0.7, swish(rate, 0.05, 0.27, 3400, 600, 63, 0.2)))) },
+  // His three throwing stars (ninja-fx.tsx, each 45 ms after the last): a thin whistle as each flies, a knock and a ring of steel as it sticks.
+  bolt: { drive: 2.5, length: 0.325, make: (rate, len) => finish(rate, len, mix(...[0, 0.045, 0.09].flatMap((t0, i) => [at(1.5, swish(rate, t0, 0.13, 2600 + 300 * i, 5200 + 500 * i, 61 + i, 0.6)), at(0.8, clack(rate, t0 + 0.12, 560 + 90 * i, 64 + i)), at(0.3, steel(t0 + 0.12, 3300 + 420 * i, 0.04))]))) },
   // The boss is hurt: a stick landing, wood over a thump.
   hit: { drive: 5, length: 0.114, make: (rate, len) => finish(rate, len, mix(clack(rate, 0, 640, 71, 1.5), at(0.6, drum(0, 130, 0.03)), at(3, puff(rate, 0, 0.09, 7000, 72)))) },
-  // One strike's flurry: across, back and across again, the sticks knocking as they turn.
+  // One cut: the blade's keen rush across, falling, and its steel ringing on behind it.
   slash: {
     drive: 2.5,
     length: 0.408,
-    make: (rate, len) =>
-      finish(rate, len, mix(at(1.3, swish(rate, 0, 0.13, 5200, 1500, 81, 0.2)), at(0.5, clack(rate, 0.045, 900, 82)), at(1.1, swish(rate, 0.09, 0.13, 1700, 5000, 83, 0.4)), at(0.42, clack(rate, 0.15, 1120, 84)), at(0.8, swish(rate, 0.19, 0.2, 4600, 1100, 85, 0.25)), at(0.3, clack(rate, 0.27, 1000, 86)))),
+    make: (rate, len) => finish(rate, len, mix(at(1.6, swish(rate, 0, 0.14, 6200, 1700, 81, 0.25)), at(0.9, swish(rate, 0.02, 0.22, 2600, 700, 83, 0.2)), at(0.34, steel(0.035, 2650, 0.1)), at(0.35, drum(0.03, 120, 0.04)))),
   },
   // His banner: a whirl rising into it, then the sticks caught with a double knock, the chain ringing.
   cutIn: {
@@ -242,7 +248,7 @@ const MADE: Record<ChampionCue, Made> = {
  * matches the God King's sound for the same cue, at the level the game plays his.
  */
 const PEAK: Record<ChampionCue, number> = {
-  cant: 0.186, warn: 0.319, summon: 0.474, appear: 0.31, shout: 0.354, bolt: 0.702, hit: 0.759, slash: 0.696, cutIn: 0.83, leave: 0.372,
+  cant: 0.186, warn: 0.319, summon: 0.474, appear: 0.31, shout: 0.354, bolt: 0.858, hit: 0.759, slash: 0.71, cutIn: 0.83, leave: 0.372,
   lastLeap: 0.503, lastCrash: 0.918, lastSlashes: 0.924, lastGrunt1: 0.529, lastGrunt2: 0.403, lastGroan: 0.632,
 };
 
