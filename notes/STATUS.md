@@ -103,7 +103,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:25Z by the clock
+  (Entries with '## 2026-12-22 12:32Z by the clock
+- **#1655 (pawn) final head a088066181bc4140dc2a1a6c891c697a0361b200**, main 8cca9d02 in it, run 51055807653, body updated with the memory. Merges on green **and Eric's OK on the rule only**. Then: Eric walks the town on his phone.
+
+## 2026-12-22 12:25Z by the clock
 - **#1662 = Puddles' clock fix** e0b9829bd0c92f8afdb60621ef89004cbcea3ef2 (claude/babur-flight-flake again), targeted, no screen change: merge on green, then archive its helper session_01JuCWRt7Nh8jUpHdaTGDfrf.
 - New job: a battle's picture memory over its limit, brief `briefs/battle-memory-dec22.md`, branch claude/battle-memory-dec22, session_01JuCWRsGP9Zq6dHRqsbdAah.
 
