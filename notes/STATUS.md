@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 14:29Z by the clock (the 14:30Z section below is a little older)
+  (Entries with '## 2026-12-22 14:45Z by the clock
+- Main 7fa3e37c's full run: 1,692/0/0. **#1666 (forfeit costs a life past 10 moves; the question over the maze) MERGED = main e01112c050798c565b4bb1cf13ef4a433a14dc9d**; deploy and full run watched. Its helper is on the town's and the Colosseum's notice (claude/small-fixes-dec22).
+- #1665: merge on green (watch says MERGE).
+
+## 2026-12-22 14:29Z by the clock (the 14:30Z section below is a little older)
 - **Layout watch: shift 4 is session_01JuCWRu7VBPuoGq9pCztUtj** (brief layout-watch-shift-4.md); shift 3 and the shop's reviewer are archived.
 - **#1665 at 740b6b66b: layout watch MERGE.** Merge it on green, then #1666, then watch main.
 
