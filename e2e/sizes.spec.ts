@@ -169,7 +169,15 @@ test("the end pages' words whole and clear on a phone, the ended trial and the l
 
   await phone.goto("/?scene=boss-win-stand");
   await expect(phone.locator(".ls-card-cost")).toHaveText("your chances 62% → 20%", { timeout: 20_000 });
-  expect(await phone.locator(".ls-card-cost").evaluate((el) => el.getClientRects().length), "the chances on one row").toBe(1);
+  const stand = await phone.evaluate(() =>
+    [".ls-card-move", ".ls-card-cost"].map((sel) => {
+      const words = document.createRange();
+      words.selectNodeContents(document.querySelector(sel)!);
+      return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+    }),
+  );
+  expect(stand, "the move and the chances, a row each").toEqual([1, 1]);
+  await expect(phone.locator(".ls-card-dot"), "no dot left at the end of the first row").toBeHidden();
 
   await phone.goto("/?scene=tower-climb-over");
   await expect(phone.getByTestId("es-line")).toHaveText("Floor 22 lost · no lives left", { timeout: 20_000 });

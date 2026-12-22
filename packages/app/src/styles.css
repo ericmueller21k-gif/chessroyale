@@ -11515,6 +11515,12 @@ body:has(.gk-command) > .dk-plus {
 .ls-card-cost {
   white-space: nowrap;
 }
+.ls-card-line.two .ls-card-cost {
+  display: block;
+}
+.ls-card-line.two .ls-card-dot {
+  display: none;
+}
 .ls-card-chev {
   grid-column: 3;
   grid-row: 1 / 3;

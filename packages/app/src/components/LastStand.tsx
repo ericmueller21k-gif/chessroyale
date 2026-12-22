@@ -299,15 +299,20 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
   const reply = replyWords(fen, stand);
   const chances = chancesWords(stand);
   const best = stand.bestMove && stand.bestMove !== stand.move ? stand.bestMove : null;
+  const move = blunderLabel(fen, stand.move);
+  const cost = blunderWords(fen, stand);
+  // (Over 35 characters the two don't fit on the card's one row: a row each, never broken inside "62% → 20%". Dec 22.)
+  const twoRows = move.length + cost.length + 3 > 35;
   return (
     <section class={`ls-card${open ? " open" : ""}`} aria-label={`${TheChampion()}'s Last Stand`}>
       <button type="button" class="ls-card-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span class="ls-card-title">
           <Glyph id="crown" /> {`${TheChampion()}'s Last Stand`}
         </span>
-        <span class="ls-card-line">
-          {/* (Too long for one row, it breaks between its two parts, never inside "62% → 20%": Dec 22.) */}
-          <span class="ls-card-move">{blunderLabel(fen, stand.move)}</span> · <span class="ls-card-cost">{blunderWords(fen, stand)}</span>
+        <span class={`ls-card-line${twoRows ? " two" : ""}`}>
+          <span class="ls-card-move">{move}</span>
+          <span class="ls-card-dot"> · </span>
+          <span class="ls-card-cost">{cost}</span>
         </span>
         <span class="ls-card-chev" aria-hidden="true" />
       </button>

@@ -396,7 +396,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   before (unit `packages/app/test/solo-cut-out.test.ts`). The results (`components/Podium.tsx`, mockup `crowd-podium`): the
   mode line, how the game ended (`endWords`), the podium (2nd, 1st tallest, 3rd; each player's own dressed pawn, name, "lost 0.94 a move";
   "Winner" and "Best player" tags), a fixed best-player line, your row (place, out at move, points a move, RP's spot greyed until
-  C5) and the chart of all 100 in a 330 px box that scrolls inside, your row pinned at its foot. Home (and Play again when you resigned or were removed: no podium) is right under the rewards, above the tables (Dec 21). "Your game, move by move" covers the whole window, its column in the middle (Dec 3). Solo the rows' `outAtMove` / `perMove`
+  C5) and the chart of all 100 in a 330 px box that scrolls inside, your row pinned at its foot. A name too long for its place gets a smaller font, 11 px at the least (`useFitLines`, components/Fit.tsx; Dec 22, [2026-12-22-layout-ends.md](../decisions/2026-12-22-layout-ends.md)). Home (and Play again when you resigned or were removed: no podium) is right under the rewards, above the tables (Dec 21). "Your game, move by move" covers the whole window, its column in the middle (Dec 3). Solo the rows' `outAtMove` / `perMove`
   come from `runner.crowdResults()` (`SoloMatch.crowdRows`), online from the results message; the phase carries `podium`. 50 v 50 has no flag fall (an empty
   bank still gets its increment; a side's last seat always goes to a bot). Test switches: `?limit=N` (the move limit), and `?format=`
   only skips the votes.
