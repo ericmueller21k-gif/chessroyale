@@ -137,6 +137,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 2026-12-22 21:31Z by the clock (the igloo again)
 - **#1675's re-run failed too** (same test, two weak spots). The second (a key let go late) is fixed in **#1680, now 24df994f4f6a078872b0989ee733fa6bc26c3dc6**. Its one re-run is used up: its helper merges #1680's branch into it now, so a NEW sha and a full run; merge only after #1680 is in main.
 
+## 2026-12-22 21:34Z by the clock (one test fix for every open PR)
+- The Champions tab's 5 s wait also failed on BOTH tries in #1681's run (phone), so it can turn any PR red. All four helpers (#1675, #1679, #1681, #1682) are asked to merge **24df994f4 (#1680)** into their branches: expect NEW shas from each. Merge #1680 first.
+- #1681's other red is its own (older Chromium). Order: #1680, #1675, #1682, then #1681 and #1679 (Eric's yes) when ready.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
