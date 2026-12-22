@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 14:30Z by the clock
+  (Entries with '## 2026-12-22 14:29Z by the clock (the 14:30Z section below is a little older)
+- **Layout watch: shift 4 is session_01JuCWRu7VBPuoGq9pCztUtj** (brief layout-watch-shift-4.md); shift 3 and the shop's reviewer are archived.
+- **#1665 at 740b6b66b: layout watch MERGE.** Merge it on green, then #1666, then watch main.
+
+## 2026-12-22 14:30Z by the clock
 - **Main 4c81e56a's run was RED: flaky only (1)**: two-boards.spec.ts:70 (desktop), the whole two-board screen stood 1 px up (scrolled), then back. A real slide; **#1665's `overflow: clip` is its fix, so #1665 merges first; nothing else until then.** Main 7fa3e37c's run is going.
 - **#1666 (forfeit) green 1,693/0/0, layout watch MERGE**: merges right after #1665. Then its helper does the town's and Colosseum's notice (a failed code file and a failed CSS file, both pages).
 - #1665 stays at 740b6b66b (its helper was told not to revert).
