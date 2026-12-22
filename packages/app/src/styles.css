@@ -9259,7 +9259,7 @@ body:has(.gk-command) > .dk-plus {
   }
   /* (Its pop-ups are kept inside that layer, under the right column, so "Turn on chat" stayed bright beside a dimmed shop: the middle comes
      to the front while one is open. Dec 22.) */
-  .fd-root.framed > .fd-center:has(> .screen.shop .locker-dialog-back) {
+  .fd-root.framed > .fd-center:has(> .screen.shop :is(.locker-dialog-back, .crate-confirm-overlay)) {
     z-index: 60;
   }
   .screen.shop > .crates-backdrop::before,
@@ -11836,6 +11836,10 @@ body:has(.gk-command) > .dk-plus {
   --fd-link: #2563eb;
   --fd-shine: #8ab8f7;
   --fd-shadow: 0.16;
+}
+/* (A phone's town: FrontMenu.tsx `bare`.) */
+.fd-bare {
+  display: contents;
 }
 body:has(.fd-root) {
   background: var(--fd-bg);
@@ -15205,7 +15209,7 @@ a.fd-row-link {
   font-size: 34px;
   line-height: 1.2;
 }
-/* (Its min-width, the total's digits, is set inline: Queue.tsx.) */
+/* (Its min-width, the total's digits, is set inline: Queue.tsx, Squads.tsx.) */
 .fd-count-n {
   display: inline-block;
   text-align: right;
