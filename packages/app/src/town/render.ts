@@ -61,7 +61,6 @@ import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
 import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, tagMade, type NamesMode, type TagKind } from "./tags.ts";
 import { TOWN_ASKED } from "../test-switches.ts";
-import type { SharpYou } from "./sharp-you.ts";
 import { smoothDown } from "./sharp.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
@@ -309,12 +308,12 @@ export const PAWN_FOOT = (39.5 + 0.75) / 45;
 
 /** Your own pawn's picture: the plain pawn, or your dressed pawn (`pad`: the margin round the pawn's box for its items). */
 export interface YouArt {
-  /** The plain pawn: nothing worn, so its picture's margin (`pad`) is empty and takes no taps. */
-  bare?: boolean;
   img: HTMLCanvasElement;
   pad: number;
   /** The top of what's drawn (a hat over the head), down its box: your name tag sits on it. */
   top: number;
+  /** The pixels a pawn's box it was made at, if not PAWN_PX (yours: you-figure.ts `yourPx`). */
+  px?: number;
   /** The part of `img` anything is drawn in (shares of it: left, top, right, bottom): a ride's frame is made no bigger than it needs. */
   box?: readonly [number, number, number, number];
   /** The same shapes as SVG, on the pawn's 100 x 100 square: a ride's frame that tilts the pawn draws them turned (rides.ts). */
@@ -368,13 +367,14 @@ export function paintPawn(g: CanvasRenderingContext2D, p: PlainPawn, x: number, 
 /** The same shape as SVG on the pawn's 100 x 100 square, for a picture that turns it (rides.ts). */
 export const pawnSvg = (p: PlainPawn): string => `<svg width="100" height="100" viewBox="0 0 45 45"><path d="${PAWN_PATH}" fill="${pawnFill(p)}" stroke="#000000" stroke-width="${PAWN_LINE}" stroke-linecap="round"/></svg>`;
 const pawnCache = new Map<string, HTMLCanvasElement>();
-export function pawnImage(side: "light" | "dark", tint: string | null): HTMLCanvasElement {
-  const key = side + (tint ?? "");
+/** A plain pawn's picture, `px` pixels a side (PAWN_PX: everyone's; yours: you-figure.ts `yourPx`). */
+export function pawnImage(side: "light" | "dark", tint: string | null, px = PAWN_PX): HTMLCanvasElement {
+  const key = `${side}${tint ?? ""}${px}`;
   let c = pawnCache.get(key);
   if (c) return c;
   c = upName(document.createElement("canvas"), "pawn");
-  c.width = c.height = PAWN_PX;
-  paintPawn(art2d(c), { side, tint }, 0, 0, PAWN_PX);
+  c.width = c.height = Math.round(px);
+  paintPawn(art2d(c), { side, tint }, 0, 0, c.width);
   pawnCache.set(key, c);
   return c;
 }
@@ -876,8 +876,6 @@ export class Renderer {
   private readonly q4 = new Float64Array(8);
   /** Your dressed pawn (null: the plain pawn): set by Town.tsx when your look changes. */
   youArt: YouArt | null = null;
-  /** You at the size you show, drawn from your shapes (Town.tsx; sharp-you.ts). */
-  youSharp: SharpYou | null = null;
   /** (Tests) Your pawn's picture as the last frame drew it (your item's loop frame, or its still). */
   youDrawn: HTMLCanvasElement | null = null;
   /** Each bot's dressed pawn (its crate items, drawn once when the page opens: Town.tsx), by person id; none: plain. */
@@ -886,18 +884,14 @@ export class Renderer {
    * Your ride with you on it, and anyone else's by person id (Oct 31: rides.ts; set by Town.tsx once every frame is
    * composed, so nothing is made here): drawn in place of the pawn while not seated at a table.
    */
-  get youRider(): Rider | null {
-    return this.youSharp?.rider ?? null;
-  }
+  youRider: Rider | null = null;
   readonly riders = new Map<string, Rider>();
   /**
    * The riders asked for, yours and anyone else's (Nov 1, rides lazy: set by Town.tsx as a look is put on): while one's frames are
    * on their way (its drawing's chunk loading, then its frames composed) its person walks on foot, but in the box and under the tag
    * the rider will have (measured ahead: ride-cells.ts), so nothing moves when the ride appears.
    */
-  get youSoon(): Rider | null {
-    return this.youSharp?.soon ?? null;
-  }
+  youSoon: Rider | null = null;
   readonly ridersSoon = new Map<string, Rider>();
   /** (Tests) Your ride as the last frame drew it: the animation ("" on foot), its frame, which way it faced, its view (0 side, 1 back, 2 front). */
   readonly youRide = { anim: "" as "" | "idle" | "move", frame: -1, facing: 1, view: 0 };
@@ -1883,14 +1877,12 @@ export class Renderer {
         if (person.you) {
           // Your shadows are a bot's: sized from the pawn, not from the margin your look's items are drawn in.
           // (Dressed once its pictures are on the GPU: plain until then, `lookReady`.)
-          // (Made for the size you show, sharp-you.ts, once it is; the one everyone's are until then.)
-          const own = !table ? this.youSharp : null;
-          const art = own?.pawn()?.art ?? (this.youArt && this.lookReady(this.youArt) ? this.youArt : null);
+          const art = this.youArt && this.lookReady(this.youArt) ? this.youArt : null;
           const k = 1 + 2 * (art?.pad ?? 0);
           const pad = art?.pad ?? 0;
           this.youRide.anim = "";
           const rider = !table && this.youRider && this.lookReady(this.youRider) ? this.youRider : null;
-          if (rider) this.drawRider(it, own?.ride(wview, pose.step ? "move" : "idle")?.rd ?? rider, pose, facing, wview, f.youSquares, now, this.youRide);
+          if (rider) this.drawRider(it, rider, pose, facing, wview, f.youSquares, now, this.youRide);
           else {
             const img = art?.img ?? (isSprite(person.look) ? this.pawnPic("light", null) : this.pawnPic(person.look.side, person.look.tint));
             if (img) this.drawSprite(it, img, f.youSquares * k, 0.5, (pad + PAWN_FOOT) / k, 1, pose.hop * f.youHop, pose.tilt * f.hobbleTilt, facing, 1, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k), true, 1 / k, f.youSquares, (this.youDrawn = loopAt(art?.loop, now)), art?.loop);
@@ -3865,7 +3857,8 @@ export class Renderer {
       ctx.translate(-p.x, 0);
     }
     // Sharp when it's drawn bigger than its pixels on the screen's own, smooth when smaller (Eric, Dec 9: sharp.ts).
-    ctx.imageSmoothingEnabled = smoothDown(h / (img as HTMLCanvasElement).height, this.DPR);
+    // (You: made big and shrunk, so always smoothed.)
+    ctx.imageSmoothingEnabled = (it.kind === "person" && !!this.town.people[it.i]?.you) || smoothDown(h / (img as HTMLCanvasElement).height, this.DPR);
     if (s > 0.02) this.blitSoft(img, x0, y0, w, h, s, 0.75 * s);
     else {
       ctx.drawImage(img, x0, y0, w, h);
@@ -3910,7 +3903,7 @@ export class Renderer {
     this.drawSprite(it, img, sq, rv.footX, rv.footY, rv.w / rv.h, lift, 0, flip, rd.shadow, rv.top + lift / sq, false, Infinity);
     // Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach, so a tap on the square beside a
     // rider walks there as it does beside a pawn.
-    const half = (box * (rd.pawn.bare ? 1 : 1 + 2 * rd.pawn.pad) * this.p.k) / 2;
+    const half = (box * (1 + 2 * rd.pawn.pad) * this.p.k) / 2;
     it.x0 = it.fx - half;
     it.x1 = it.fx + half;
   }

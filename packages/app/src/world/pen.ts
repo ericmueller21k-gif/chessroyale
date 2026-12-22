@@ -22,6 +22,8 @@
  * buffer written a frame, and tells the engine's renderer after each frame that the context's state is no longer what it left.
  */
 
+import { AVERAGED } from "./averaged.ts";
+
 /** The calls a room's frame makes: the same on a 2D canvas (`?engine=old`) and on the pen. */
 export type Pen = Pick<
   CanvasRenderingContext2D,
@@ -94,6 +96,7 @@ in vec4 vRect;
 in vec4 vColor;
 in float vMode;
 out vec4 o;
+${AVERAGED}
 void main() {
   if (vMode > 1.5 && vMode < 2.5) { o = vColor; return; }
   vec2 uv;
@@ -101,6 +104,14 @@ void main() {
     float t = clamp(vMode > 3.5 ? vUV.x : length(vUV), 0.0, 1.0);
     uv = vec2(0.5 + t * 255.0, vRect.x + 0.5);
   } else {
+    if (vMode < 0.5) {
+      // (A picture smoothed and shrunk: averaged; fwidth: a turned one's reach too.)
+      vec2 r = fwidth(vUV) * 0.5;
+      if (max(r.x, r.y) > 0.505) {
+        o = averaged(uTex, vUV, r, vec4(floor(vRect.xy), ceil(vRect.zw))) * vColor;
+        return;
+      }
+    }
     uv = clamp(vUV, vRect.xy, vRect.zw);
     if (vMode > 0.5) uv = floor(uv) + 0.5;
   }

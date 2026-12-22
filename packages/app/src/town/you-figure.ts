@@ -5,10 +5,11 @@
  */
 import { ITEM_COLORS, PREVIEW_TOWN, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type ItemLook } from "@chessroyale/core";
 import { account, myPawnColor } from "../account.ts";
-import { PREVIEW, townRideAsked } from "../test-switches.ts";
-import { PAWN_HEAD, PAWN_PX, pawnImage, pawnSvg, type PlainPawn, type YouArt } from "./render.ts";
-import { rideScale } from "../components/rides/scale.ts";
-import { Rider, rideArt, shareRider, type RiderPawn } from "./rides.ts";
+import { PREVIEW, TOWN_ASKED, townRideAsked } from "../test-switches.ts";
+import { newView, setView, stepCams } from "./camera.ts";
+import { TOWN_FEEL } from "./feel.ts";
+import { PAWN_HEAD, PAWN_PX, loopAt, pawnImage, pawnSvg, type PlainPawn, type YouArt } from "./render.ts";
+import { leaveRider, rideArt, shareRider, type Rider, type RiderPawn } from "./rides.ts";
 import { dressedPawn, lookKey, offFace, offRide } from "./you-look.ts";
 
 /** Your look as the town dresses you (dress(), readyYou): what's drawn (an outfit, Nov 10: only it and any eyewear, the outfit by the
@@ -24,6 +25,25 @@ export function yourLook() {
   return { on: mountOf(look), color, side, key: `${side}|${lookKey(look)}`, wear: offRide(look) };
 }
 /**
+ * The pixels a pawn's box your own pictures are made at (Eric, Dec 22: "whenever you zoom out, it won't look blurry no matter what. And
+ * then you don't have to keep redrawing it if you change your zoom"): as big as the closest zoom shows you in this window, once, and only
+ * ever shrunk from there, each pixel of the screen the average of what's under it (world/engine.ts `FigureDraw.shrunk`; a room's canvas
+ * smooths). Everyone else's stay PAWN_PX. It only grows: a window that got bigger (Town.tsx `resize`), a sharper screen.
+ */
+export function yourPx(): number {
+  const { streetZoomSteps, camStreetTall, camStreetWide, youSquares } = TOWN_FEEL;
+  const v = newView();
+  let most = 0;
+  for (let z = 0; z < streetZoomSteps.length; z++) {
+    setView(v, innerWidth, innerHeight, 0, 1, 0, 0, stepCams(streetZoomSteps, z, { tall: { ...camStreetTall }, wide: { ...camStreetWide } }), z);
+    most = Math.max(most, v.kf);
+  }
+  const px = Math.ceil(youSquares * most * Math.min(TOWN_ASKED.draw.dpr, devicePixelRatio || 1));
+  if (px > biggest) biggest = px;
+  return biggest;
+}
+let biggest = 0;
+/**
  * A pawn's dressed picture, and (`riding`: its ride has a back view) the same seen from behind, its face items left off (Nov 1,
  * rides v2, the director's call: from behind a face item doesn't show, a hat does).
  */
@@ -33,19 +53,49 @@ export const dressed = (wear: ItemLook | null, plain: PlainPawn, riding: boolean
   if (!riding || !wear?.face) return front.then((a) => [a, a]);
   return Promise.all([front, dressedPawn(offFace(wear), plain, px, side)]);
 };
-const rideColors = (on: NonNullable<ItemLook["ride"]>, side: "w" | "b") => ({ color: on.color, color2: secondColor(on) ?? on.color, side });
-/** A rider of your own, nobody's to share: its frames made at `px` pixels a pawn's box (sharp-you.ts). Null if it isn't a ride. */
-export const ownRider = (on: NonNullable<ItemLook["ride"]>, art: YouArt, back: YouArt, side: "w" | "b", px: number): Rider | null => {
-  const ra = rideArt(on.def);
-  return ra ? new Rider(ra, rideColors(on, side), art, back, true, rideScale(ra.id), px / 100) : null;
-};
 /**
  * A rider (rides.ts) for a pawn wearing `ride`: its dressed picture (or the plain pawn) on it, and from behind (`back`), shared
  * with anyone whose pawn looks the same (`pawnKey`: its side, tint and items); `done` once it's ready. Null if it isn't a ride.
  */
-export const ride = (on: NonNullable<ItemLook["ride"]>, art: YouArt | null, back: YouArt | null, plain: PlainPawn, side: "w" | "b", pawnKey: string, done: (rd: Rider) => void): Rider | null => {
+export const ride = (on: NonNullable<ItemLook["ride"]>, art: YouArt | null, back: YouArt | null, plain: PlainPawn, side: "w" | "b", pawnKey: string, done: (rd: Rider) => void, px?: number): Rider | null => {
   const ra = rideArt(on.def);
-  const bare: RiderPawn = { img: pawnImage(plain.side, plain.tint), pad: 0, top: PAWN_HEAD - 0.75 / 45, svg: pawnSvg(plain) };
-  return ra ? shareRider(ra, rideColors(on, side), pawnKey, art ?? bare, back ?? art ?? bare, done) : null;
+  const bare: RiderPawn = { img: pawnImage(plain.side, plain.tint, px), pad: 0, top: PAWN_HEAD - 0.75 / 45, svg: pawnSvg(plain), ...(px ? { px } : {}) };
+  const colors = { color: on.color, color2: secondColor(on) ?? on.color, side };
+  return ra ? shareRider(ra, colors, pawnKey, art ?? bare, back ?? art ?? bare, done) : null;
 };
 
+/** Your figure for a screen of its own: your plain pawn, dressed (null: nothing worn), and your rider (null: on foot; drawn once `ready`). */
+export interface YouFigure {
+  plain: HTMLCanvasElement;
+  art: YouArt | null;
+  rider: Rider | null;
+  /** An item that plays in the town (Nov 27): its loop's frame at `now`, a patch over the dressed still (render.ts `loopAt`), or null. */
+  loop: (now: number) => HTMLCanvasElement | null;
+}
+/**
+ * Your figure made for a screen besides the town (the token maze): `ready` with your dressed pawn and your rider (its frames composed
+ * in one go, rides.ts `hurry`; drawn from the frame they're ready), `done` gives your share of the rider back as the screen goes. A
+ * guest, or nothing worn: the plain pawn on foot, the town's default.
+ */
+export function yourFigure(): { ready: Promise<YouFigure>; done: () => void } {
+  const { on, color, side, wear } = yourLook();
+  const plain: PlainPawn = { side, tint: null };
+  const px = yourPx();
+  let over = false;
+  let rider: Rider | null = null;
+  const ready = dressed(wear, plain, !!on, sideOfPawn(color), !on, px).then(([art, back]): YouFigure => {
+    if (!over && on) {
+      rider = ride(on, art, back, plain, sideOfPawn(color), `${side}||${lookKey(wear)}`, () => {}, px);
+      rider?.hurry();
+    }
+    return { plain: pawnImage(side, null, px), art, rider, loop: (now) => loopAt(art?.loop, now) };
+  });
+  return {
+    ready,
+    done: () => {
+      over = true;
+      if (rider) leaveRider(rider);
+      rider = null;
+    },
+  };
+}

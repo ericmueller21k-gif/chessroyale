@@ -10,7 +10,7 @@
 import { h, render } from "preact";
 import { TOWN_ITEM_FRAMES, type ItemLook } from "@chessroyale/core";
 import { Avatar } from "../components/Items.tsx";
-import { PAWN_HEAD, paintPawn, pawnSvg, type PlainPawn, type YouArt } from "./render.ts";
+import { PAWN_PX, paintPawn, pawnSvg, type PlainPawn, type YouArt } from "./render.ts";
 import { art2d } from "./paint.ts";
 import { upName } from "./frame-report.ts";
 
@@ -146,7 +146,7 @@ export async function dressedPawn(look: ItemLook | null | undefined, pawn: Plain
     // Its top (a hat rises over the pawn's head): your name tag sits over it.
     const d = g.getImageData(0, 0, S, S).data;
     const box = drawnIn(d, S);
-    const art: YouArt = { img: c, pad: PAD, top: box[1], box, svg };
+    const art: YouArt = { img: c, pad: PAD, top: box[1], box, svg, ...(px === PAWN_PX ? {} : { px }) };
     if (spec && frameLayers.length) art.loop = { ...patches(d, frameLayers.map(compose), S), loopMs: spec.loopMs, fromMs: spec.fromMs, toMs: spec.toMs };
     return art;
   } catch {
@@ -170,19 +170,6 @@ function drawnIn(d: Uint8ClampedArray, S: number): [number, number, number, numb
       }
   return x1 ? [x0 / S, y0 / S, x1 / S, y1 / S] : [0, 1, 1, 1];
 }
-
-/** The plain pawn as a dressed one's picture is (its margin, its shapes): `px` pixels a pawn's box. */
-export function plainPawn(pawn: PlainPawn, px: number): YouArt {
-  const S = Math.round(px * (1 + 2 * PAD));
-  const s = S / (1 + 2 * PAD);
-  const c = upName(document.createElement("canvas"), "pawn");
-  c.width = c.height = S;
-  paintPawn(art2d(c), pawn, PAD * s, PAD * s, s);
-  return { img: c, pad: PAD, bare: true, top: (PAD + PAWN_HEAD - 0.75 / 45) / (1 + 2 * PAD), box: drawnIn(art2d(c).getImageData(0, 0, S, S).data, S), svg: pawnSvg(pawn) };
-}
-
-/** A picture's size that comes out in whole pixels, margin and all: the nearest to `px` pixels a pawn's box. */
-export const wholePx = (px: number): number => Math.round(px * (1 + 2 * PAD)) / (1 + 2 * PAD);
 
 /**
  * A loop's frames as patches over the still picture (`still`, its pixels): the box round every pixel any frame changes, and each frame cut to

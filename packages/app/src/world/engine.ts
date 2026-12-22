@@ -15,6 +15,7 @@
  */
 import { GlPen } from "./pen.ts";
 import { SHARP_DOWN } from "../town/sharp.ts";
+import { AVERAGED } from "./averaged.ts";
 import * as THREE from "three";
 import { meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
 import { bakePools, lampsOf } from "./lightmap.ts";
@@ -47,14 +48,9 @@ export interface FigureDraw {
    * (an item's loop frame over its pawn's still) is given a hair, so it always comes after it.
    */
   over: number;
-  /**
-   * (A picture of its own) Made at the very size it shows: put down one pixel for one, on whole device pixels; `w` and `h` then only say
-   * where its box is. (town/sharp-you.ts: your pawn.)
-   */
-  whole?: boolean;
-  /** (A picture of its own) Drawn from smooth shapes at another size than it shows (another player's pawn): stretched with its edges kept
-   *  whole, each blended over one pixel of the screen (SPRITE_FS). Not for pixel art. */
-  lines?: boolean;
+  /** (A picture of its own) Made bigger than it shows, from smooth shapes (your pawn: town/you-figure.ts `yourPx`): each pixel of the
+   *  screen is the average of the picture under it, never the nearest of its pixels (SPRITE_FS). Not for pixel art. */
+  shrunk?: boolean;
 }
 /** A sprite of the game's own picture (`Engine.sprites`). */
 export interface OwnSprite {
@@ -330,9 +326,6 @@ attribute vec4 aColor;
 attribute float aLayer;
 uniform vec4 uCut;
 uniform float uNear;
-#if defined(OWN) && defined(SMOOTH)
-uniform vec2 uView;
-#endif
 varying vec2 vUv;
 varying float vLayer;
 varying float vAlpha;
@@ -349,23 +342,11 @@ void main() {
   #endif
   vec4 base = modelMatrix * vec4(position, 1.0);
   vec4 mv = toView(base.xyz);
-  vec2 corner = aCorner;
-  #if defined(OWN) && defined(SMOOTH)
-  // (Made at the size it shows: its corners are whole device pixels from its foot, and its foot goes on a whole one. In the view's own
-  // measure, so its depth and its light are any figure's.)
-  if (aLayer > 0.5 && aLayer < 1.5 && uBend.z > 0.5) {
-    vec4 c = projectionMatrix * mv;
-    vec2 px = (c.xy / max(c.w, 1e-6) * 0.5 + 0.5) * uView;
-    vec2 one = 2.0 / uView * c.w / vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
-    mv.xy += (floor(px + 0.5) - px) * one;
-    corner *= one;
-  }
-  #endif
   // (It stands in its foot's light, less the higher up it: LIT's pools.)
-  vPool.z += corner.y;
+  vPool.z += aCorner.y;
   vec3 up = uBend.z > 0.5 ? vec3(0.0, 1.0, 0.0) : (viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
-  mv.x += corner.x;
-  mv.xyz += up * corner.y;
+  mv.x += aCorner.x;
+  mv.xyz += up * aCorner.y;
   vUv = uv;
   vAlpha = aColor.a;
   gl_Position = toClip(mv, uNear + aColor.g * 0.02);
@@ -392,6 +373,7 @@ varying float vAlpha;
 #define SOLID 0.5
 #endif
 ${LIT}
+${AVERAGED}
 void main() {
   #ifndef NO_TEST
   if (gone()) discard;
@@ -403,15 +385,10 @@ void main() {
   vec2 tsz = vec2(textureSize(map, 0));
   float rho = max(length(dFdx(vUv) * tsz), length(dFdy(vUv) * tsz));
   vec4 t;
-  if (vLayer > 1.5 && rho < 1.0) {
-    // (Smooth shapes shown bigger: nearest would double some rows of an outline and not others. Each pixel of the screen takes what it
-    // covers of the texels under it, so an edge is one pixel of the screen wide.)
-    vec2 p = vUv * tsz - 0.5;
-    vec2 f = clamp((fract(p) - 0.5) / max(rho, 1e-3) + 0.5, 0.0, 1.0);
-    ivec2 a = clamp(ivec2(floor(p)), ivec2(0), ivec2(tsz) - 2);
-    t = mix(mix(texelFetch(map, a, 0), texelFetch(map, a + ivec2(1, 0), 0), f.x), mix(texelFetch(map, a + ivec2(0, 1), 0), texelFetch(map, a + ivec2(1, 1), 0), f.x), f.y);
-  } else if (vLayer > 1.5) t = textureLod(map, vUv, max(log2(rho * 0.7), 0.001));
-  else t = textureLod(map, vUv, log2(max(rho * SHARP_DOWN, 1.0)));
+  if (vLayer > 0.5) {
+    vec2 reach = max(abs(vec2(dFdx(vUv.x), dFdy(vUv.y))) * tsz, 1e-3) * 0.5;
+    t = averaged(map, vUv * tsz, reach, vec4(0.0, 0.0, tsz));
+  } else t = textureLod(map, vUv, log2(max(rho * SHARP_DOWN, 1.0)));
   #elif defined(OWN)
   vec4 t = texture(map, vUv);
   #else
@@ -2211,7 +2188,7 @@ export class Engine {
   private smoothBatch(tex: THREE.Texture): Batch {
     let b = this.batches.get(tex);
     if (!b) {
-      const mat = new THREE.ShaderMaterial({ name: "pawns", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1, SHARP_DOWN: SHARP_DOWN.toFixed(4) }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear, uView: this.u.uView }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
+      const mat = new THREE.ShaderMaterial({ name: "pawns", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1, SHARP_DOWN: SHARP_DOWN.toFixed(4) }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
       b = new Batch(mat, ORDER.smooth, 16, true);
       this.batches.set(tex, b);
       this.scene.add(b.mesh);
@@ -2344,17 +2321,10 @@ export class Engine {
       if (project(this.lens, this.near(f.x), f.y, 0, SPOT)) ((depth = SPOT.depth - f.over), (own.far = Math.max(own.far, depth)));
     }
     const x = this.near(f.x);
-    let { w, h } = f;
-    let x0 = -f.ax * w;
-    let z1 = f.ay * h;
-    if (f.whole && f.img) {
-      // (In device pixels. The hair: a half lands the same way for a picture and a patch over it.)
-      [w, h] = sizeOf(f.img);
-      x0 = Math.round(-f.ax * w + 1e-4);
-      z1 = -Math.round(-f.ay * h + 1e-4);
-      layer = 1;
-    } else if (f.lines && f.img) layer = 2;
-    b.add(x, f.y, f.z, x0, x0 + w, z1 - h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer, Math.min(1, ++this.figures / 255), depth);
+    const x0 = -f.ax * f.w;
+    const z1 = f.ay * f.h;
+    if (f.shrunk && f.img) layer = 1;
+    b.add(x, f.y, f.z, x0, x0 + f.w, z1 - f.h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer, Math.min(1, ++this.figures / 255), depth);
   }
   /**
    * A shadow on the ground under a foot at (x, y), for this frame: an ellipse flat to the screen, `rx` squares across and `ry` up

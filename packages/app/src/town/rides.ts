@@ -30,8 +30,8 @@ import { noteRideFrame, upName } from "./frame-report.ts";
 
 /** The pawn a rider carries: its picture (the square's, dressed or plain), the margin round the pawn's box in it, and its top (a share of the picture, down). */
 export interface RiderPawn {
-  /** The plain pawn: nothing worn, so its picture's margin (`pad`) is empty and takes no taps. */
-  bare?: boolean;
+  /** The pixels a pawn's box its picture was made at, and its frames are (yours: you-figure.ts `yourPx`); none: PAWN_PX, everyone's. */
+  px?: number;
   img: CanvasImageSource & { width: number; height: number };
   pad: number;
   top: number;
@@ -82,7 +82,7 @@ export class RiderView {
     readonly pawn: RiderPawn,
     k: number,
     foot: number,
-    /** Pixels a unit its frames are made at: the box is whole pixels, its foot on one, so a frame goes on the screen pixel for pixel. */
+    /** Pixels a unit its frames are made at: the box is whole pixels, its foot on one. */
     s = RIDE_PX,
   ) {
     // (A frame's row: [ms, x, y, tilt, cut], a move's then its dy.)
@@ -160,14 +160,9 @@ export interface RiderTrail {
 
 /** A step of composing: the SVGs it draws from (made in an animation frame), then what it does with them (in the next). */
 interface Job {
-  /** The set it belongs to (`setOf`: a view's idle or move; "trail"). */
-  set: string;
   make: () => string[];
   done: (imgs: HTMLImageElement[]) => void;
 }
-
-/** A set of a rider's frames: a view's idle, or its move. */
-const setOf = (rv: RiderView, anim: "idle" | "move") => `${rv.facing} ${anim}`;
 
 const nextFrame = () => new Promise<number>((r) => requestAnimationFrame(r));
 
@@ -186,6 +181,8 @@ export class Rider {
   readonly margin: number;
   /** How many people ride on these frames (`shareRider`). */
   users = 0;
+  /** Pixels a unit its frames are made at. */
+  readonly s: number;
   private dead = false;
   private readonly waiting: ((r: Rider) => void)[] = [];
   constructor(
@@ -198,9 +195,8 @@ export class Rider {
     compose = true,
     /** The ride's size under its pawn (RIDES.scale; 1: as drawn). */
     readonly scale = 1,
-    /** Pixels a unit its frames are made at (yours: the size it's shown at, sharp-you.ts). */
-    readonly s = RIDE_PX,
   ) {
+    const s = (this.s = pawn.px ? pawn.px / 100 : RIDE_PX);
     const { id, cells } = art;
     const k = scale;
     // (A HunChess colorway, Nov 6: its ride's feel.)
@@ -283,7 +279,6 @@ export class Rider {
           // (A tilted pawn: its shapes drawn turned, never its picture.)
           const turned = rv.seats[anim][i]![2] && rv.pawn.svg ? this.turned(rv, anim, i, rv.pawn.svg) : null;
           jobs.push({
-            set: setOf(rv, anim),
             make: () => [layer("Back"), layer("Front"), ...(turned ? [turned] : [])],
             done: ([b, f, t]) => (noteRideFrame(), (rv.frames[anim][i] = this.frame(rv, anim, i, b!, f!, t, hide))),
           });
@@ -297,7 +292,6 @@ export class Rider {
         for (let n = 0; n < 2; n++)
           for (let f = 0; f < mark.ms.length; f++)
             jobs.push({
-              set: "trail",
               make: () => [svgText(h(RideMark, { d, view: FACINGS[v]!, c: this.colors, f, n }), box, s * k)],
               // (As a canvas: an SVG image would be drawn again from its shapes every time it's drawn.)
               done: ([img]) => {
@@ -331,37 +325,15 @@ export class Rider {
       return;
     }
     await nextFrame();
-    // (The set asked for first, `first`, whenever that is.)
-    const take = () => {
-      let at = -1;
-      for (const w of this.wanted) if ((at = jobs.findIndex((j) => j.set === w)) >= 0) break;
-      return jobs.splice(Math.max(0, at), 1)[0];
-    };
-    let job = take();
-    if (this.dead || !job) return;
-    let next = Promise.all(job.make().map(svgImage));
-    while (job) {
+    if (this.dead || !jobs.length) return;
+    let next = Promise.all(jobs[0]!.make().map(svgImage));
+    for (let j = 0; j < jobs.length; j++) {
       const imgs = await next;
       await nextFrame();
       if (this.dead) return;
-      job.done(imgs);
-      job = take();
-      if (job) next = Promise.all(job.make().map(svgImage));
+      jobs[j]!.done(imgs);
+      if (j + 1 < jobs.length) next = Promise.all(jobs[j + 1]!.make().map(svgImage));
     }
-  }
-  private wanted: string[] = [];
-  /** These sets of its frames are made before the rest, in this order: what's on the screen now. */
-  first(view: 0 | 1 | 2, anim: "idle" | "move"): void {
-    const rv = this.views[view];
-    this.wanted = [setOf(rv, anim), setOf(rv, anim === "idle" ? "move" : "idle")];
-  }
-  /** Every frame of a view's idle or move is made (before the rider is whole). */
-  has(view: 0 | 1 | 2, anim: "idle" | "move"): boolean {
-    const rv = this.views[view];
-    if (this.ready) return true;
-    const n = rv.seats[anim].length;
-    for (let i = 0; i < n; i++) if (!rv.frames[anim][i]) return false;
-    return !this.dead;
   }
   /**
    * Every picture it draws, once ready: each view's frames and its trail marks (Nov 28: the town's loading screen keeps them on the GPU, so
@@ -397,9 +369,9 @@ export class Rider {
         const clip = hide
           ? `<path clip-rule="evenodd" transform="translate(${ax} ${ay}) scale(${k}) translate(${-ax} ${-ay})" d="${HIDE_ALL} ${hide}"/>`
           : `<rect transform="${seat}" x="-60" y="-60" width="220" height="${60 + cut}"/>`;
-        // (Upright, the pawn's own margin starts on a whole pixel, as its picture is put down.)
+        // (Upright, the pawn's own margin starts on a whole pixel of the frame, as its picture is put down.)
         const p = 100 * rv.pawn.pad;
-        const on = (u: number, at0: number) => (tilt ? 0 : Math.round((u - at0 - p) * s) / s - (u - at0 - p));
+        const on = (u: number, at0: number) => (tilt ? 0 : Math.round((u - at0 - p) * this.s) / this.s - (u - at0 - p));
         const pawn = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${rv.x0} ${rv.y0} ${rv.w} ${rv.h}" width="${W}" height="${H}"><clipPath id="seat">${clip}</clipPath><g clip-path="url(#seat)"><g transform="translate(${on(px, rv.x0)} ${on(py, rv.y0)}) ${seat}">${rv.pawn.svg ?? ""}</g></g></svg>`;
         return [layer("Back"), pawn, layer("Front")];
       }
@@ -477,7 +449,7 @@ const riders = new Map<string, Rider>();
 export function shareRider(art: RideArt, colors: RideColors, pawnKey: string, pawn: RiderPawn, pawnBack: RiderPawn, done: (r: Rider) => void): Rider {
   // (Its size as it's made: RIDES.scale, or an admin's `?rideScale=` once it counts.)
   const scale = rideScale(art.id);
-  const key = `${art.id}|${colors.color}|${colors.color2}|${colors.side}|${scale}|${pawnKey}`;
+  const key = `${art.id}|${colors.color}|${colors.color2}|${colors.side}|${scale}|${pawn.px ?? ""}|${pawnKey}`;
   let r = riders.get(key);
   if (!r) riders.set(key, (r = new Rider(art, colors, pawn, pawnBack, true, scale)));
   r.users++;

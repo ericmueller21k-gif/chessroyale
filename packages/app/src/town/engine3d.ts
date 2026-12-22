@@ -13,8 +13,8 @@ import { TEST_MANIFEST, TOWN_DOUBLED } from "./test-plan.ts";
 import { mirrorFor } from "../characters/sprite-kit.ts";
 import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { boxPoint, pxOf, type BoxInst } from "./boxes.ts";
+import { yourPx } from "./you-figure.ts";
 import { artOf } from "./houses/index.ts";
-import { HeldSize, type SharpYou } from "./sharp-you.ts";
 import { PARK_LAMP, PARK_LAMP_HEAD } from "./houses/park.ts";
 import { frameKeys } from "../characters/sprite.ts";
 import { layout, renderLines } from "./sign-font.ts";
@@ -318,15 +318,13 @@ const SPRITE_ANIMS: readonly SpriteAnim[] = ["idle", "walk", "sit", "wave"];
  */
 export interface Looks {
   youArt: YouArt | null;
-  /** You at the size you show, drawn from your shapes (sharp-you.ts), or null: not asked for here. */
-  youSharp?: SharpYou | null;
   botArt: ReadonlyMap<string, YouArt>;
   readonly chips: Chip[];
   /** Your ride, if you're on one, and the others' by their person's id (rides.ts: every frame a picture, composed once). */
-  readonly youRider: Rider | null;
+  youRider: Rider | null;
   readonly riders: ReadonlyMap<string, Rider>;
   /** A ride whose frames are on their way (its drawing loading, its frames being composed): yours, and the others' by id. */
-  readonly youSoon: Rider | null;
+  youSoon: Rider | null;
   readonly ridersSoon: ReadonlyMap<string, Rider>;
   readonly keepClear: { x: number; y: number; w: number; h: number };
   /** Statue `i`'s finer close-up drawing, once made (on the loading screen: render.ts `askAhead`), or null. */
@@ -399,12 +397,8 @@ export class Town3D {
   /** (Tests, `__townYou`) Your item's loop frame the last frame drew over your pawn, or null: its still alone. */
   youDrawn: HTMLCanvasElement | null = null;
   /** (Tests, `__townYouPic`) The picture your figure was drawn from in the last frame (your ride's frame, or your pawn), and how many
-   *  device pixels a pixel of it took, and where its corner is in them (town/sharp.ts: nearest from SHARP_DOWN up); null: not drawn. */
+   *  device pixels a pixel of it took, and where its corner is in them; null: not drawn. */
   youPic: { img: HTMLCanvasElement; px: number; x: number; y: number } | null = null;
-  /** (Town.tsx) The camera is on you: following you, not gliding off or in close on a statue. */
-  onYou = true;
-  /** The size you're drawn at (sharp-you.ts `HeldSize`). */
-  readonly size = new HeldSize();
   /** Your destination's ring was drawn in the last frame (the test hook's `ring`). */
   ringShown = false;
   /**
@@ -616,7 +610,10 @@ export class Town3D {
       while (fi < mt.ends.length - 1 && age >= mt.ends[fi]!) fi++;
       const img = mt.frames[m.view]?.[m.n & 1]?.[fi];
       if (!img || !img.width || !this.ready(img)) continue;
-      this.figOwn(img);
+      fig.pic = null;
+      fig.img = img;
+      fig.u0 = fig.v0 = 0;
+      fig.u1 = fig.v1 = 1;
       fig.x = m.c;
       fig.y = m.r;
       fig.z = 0;
@@ -626,7 +623,9 @@ export class Town3D {
       fig.flip = m.flip < 0;
       fig.alpha = 1;
       fig.over = 0;
+      fig.shrunk = true;
       e.figure(fig);
+      fig.shrunk = false;
     }
     for (const d of this.drops) {
       const a = (now - d.t0) / f.trailLifeMs;
@@ -646,10 +645,10 @@ export class Town3D {
     e.mark(ps.upAt < 0 ? "press" : "edge", ps.c, ps.r, half, (f.pressBorder * (1 + f.pulseWiden * a)) / half, cssHex(ps.upAt < 0 ? f.pressColor : f.pulseColor), 1 - a);
   }
 
-  private pawn(side: "light" | "dark", tint: string | null): HTMLCanvasElement {
-    const k = `${side}|${tint ?? ""}`;
+  private pawn(side: "light" | "dark", tint: string | null, px?: number): HTMLCanvasElement {
+    const k = `${side}|${tint ?? ""}|${px ?? ""}`;
     let c = this.pawns.get(k);
-    if (!c) this.pawns.set(k, (c = pawnImage(side, tint)));
+    if (!c) this.pawns.set(k, (c = pawnImage(side, tint, px)));
     return c;
   }
   /** The way a walker last went, as the camera sees it (render.ts `viewOf`): 0 across (its side), 1 away (its back), 2 toward (its front). */
@@ -676,21 +675,6 @@ export class Town3D {
     return false;
   }
   private readonly queued = new WeakSet<object>();
-  /** (`SharpYou`) All of these are on the GPU; those that aren't are on their way. */
-  private readonly allUp = (imgs: readonly HTMLCanvasElement[]): boolean => {
-    let up = true;
-    for (const c of imgs) if (!this.ready(c)) up = false;
-    return up;
-  };
-  /**
-   * Your figure's picture was made for a pawn's box of `px` device pixels and shows at `sq` squares, `k` CSS px each: if that's its size,
-   * it goes on the screen one pixel for one (`FigureDraw.whole`), and its size in squares is its picture's to the pixel.
-   */
-  private fitYou(px: number, sq: number, k: number): number {
-    if (Math.abs(sq * k * this.DPR - px) > 0.5) return sq;
-    this.fig.whole = true;
-    return px / (k * this.DPR);
-  }
   /**
    * (Dec 17) An item's loop goes up whole, with its wearer's still: every frame queued at once, so under the loading card (`warmUp`) all
    * of them are on the GPU before the town shows, and later each frame is there when the clock first picks it. One at a time, as the
@@ -836,7 +820,6 @@ export class Town3D {
     const fig = this.fig;
     const pose = this.pose;
     fig.over = 0;
-    fig.whole = false;
     // The bosses out front: each its animation's frame, turned to the way it walks.
     for (let i = 0; i < town.bosses.length; i++) {
       const b = town.bosses[i]!;
@@ -911,21 +894,15 @@ export class Town3D {
         this.putFig(d, sp.top[anim]);
         continue;
       }
-      let sq: number = p.you ? f.youSquares : f.botSquares;
-      const mine = p.you ? looks.youSharp : null;
-      const onK = p.you && e.project(fig.x, fig.y, 0, this.pt) ? this.pt.k : 0;
-      if (onK) sq *= this.size.at(onK, this.view.kf, this.onYou, this.DPR, now, dt) / onK;
-      fig.whole = false;
+      const sq = p.you ? f.youSquares : f.botSquares;
+      fig.shrunk = p.you;
       // On its ride (rides.ts; not at a table): one picture, the pawn on its seat. Standing, the ride's idle; stepping, its move,
       // one cycle a step, lifted by the move's hop. Seen the way it last walked: its side (mirrored to face its walk), its back or front.
-      // (Yours once all of it can be drawn: a first step never finds its move missing.)
-      const rd = table ? null : p.you ? (mine?.made(this.allUp) ? looks.youRider : null) : (looks.riders.get(p.id) ?? null);
+      const rd = table ? null : p.you ? looks.youRider : (looks.riders.get(p.id) ?? null);
       if (rd?.ready) {
         this.warmRider(rd);
         const view = this.viewOf(w);
-        // (Yours: the frames made at the size you show, once that whole set is on the GPU; else everyone's.)
-        const own = mine?.ride(view, pose.step ? "move" : "idle", this.allUp) ?? null;
-        const rv = own?.rv ?? rd.views[view];
+        const rv = rd.views[view];
         const step = pose.step ? rv.moveIndex(pose.t) : -1;
         const frame = step >= 0 ? step : rv.idleIndex(p.you ? now : now + i * 577);
         const img = step >= 0 ? rv.frames.move[step] : rv.frames.idle[frame];
@@ -935,24 +912,21 @@ export class Town3D {
             yr.anim = step >= 0 ? "move" : "idle";
             yr.frame = frame;
             yr.facing = rv.facing === "side" ? facing : 1;
-            yr.view = rv.facing === "side" ? 0 : view;
+            yr.view = rv === rd.views[0] ? 0 : view;
           }
           this.figOwn(img);
-          if (own && onK) sq = this.fitYou(own.px, sq, onK);
           fig.h = (sq * rv.h) / 100;
           fig.w = (fig.h * rv.w) / rv.h;
-          // (Mirrored in its box: its foot stays where it is.)
-          fig.flip = rv.facing === "side" && facing < 0;
-          fig.ax = fig.flip ? 1 - rv.footX : rv.footX;
+          fig.ax = rv.footX;
           fig.ay = rv.footY;
           fig.z = step >= 0 ? (rv.lift[step]! * sq) / 100 : 0;
+          fig.flip = rv.facing === "side" && facing < 0;
           this.shade(rd.shadow, rd.shadow, fig.z);
           this.putFig(d, rv.top);
           if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, x: d.x0 * this.DPR, y: d.y0 * this.DPR };
-          fig.whole = false;
           // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach: render.ts `drawRider`.)
           if (d.on) {
-            const half = (sq * (rd.pawn.bare ? 1 : 1 + 2 * rd.pawn.pad) * d.k) / 2;
+            const half = (sq * (1 + 2 * rd.pawn.pad) * d.k) / 2;
             d.x0 = d.fx - half;
             d.x1 = d.fx + half;
           }
@@ -960,14 +934,12 @@ export class Town3D {
         }
       }
       // A pawn: dressed (its crate items, made once by the old renderer's picture service) or plain.
-      const own = mine?.pawn(this.allUp) ?? null;
-      const dressed = own?.art ?? (p.you ? looks.youArt : (looks.botArt.get(p.id) ?? null));
+      const dressed = p.you ? looks.youArt : (looks.botArt.get(p.id) ?? null);
       // (Dressed once its picture is on the GPU; plain until then, a frame or two.)
       const art = dressed && this.ready(dressed.img) ? dressed : null;
-      if (own && onK) sq = this.fitYou(own.px, sq, onK);
       const pad = art?.pad ?? 0;
       const k = 1 + 2 * pad;
-      const img = art?.img ?? (isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint));
+      const img = art?.img ?? (isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint, p.you ? yourPx() : undefined));
       // (A pawn's picture new to the GPU: drawn from the frame it's there; it's fading in as it comes meanwhile.)
       if (!this.ready(img)) continue;
       this.figOwn(img);
@@ -980,14 +952,6 @@ export class Town3D {
       this.shade(table ? 0 : 1, sq, fig.z, true);
       this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
       if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, x: d.x0 * this.DPR, y: d.y0 * this.DPR };
-      // (Taps, the plain pawn: its own box, without its picture's margin.)
-      if (art?.bare && d.on) {
-        const m = pad * sq * d.k;
-        d.x0 += m;
-        d.x1 -= m;
-        d.y0 += m;
-        d.y1 -= m;
-      }
       // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
       if (art?.loop) this.warmLoop(art.loop);
       const loop = art ? loopAt(art.loop, now) : null;
@@ -1007,7 +971,6 @@ export class Town3D {
         e.figure(fig);
         fig.over = 0;
       }
-      fig.whole = false;
       // (A ride on its way: your pawn on foot stands in its box and under its tag, so nothing moves as it comes: render.ts `soonBox`.)
       const soon = table ? null : p.you ? looks.youSoon : (looks.ridersSoon.get(p.id) ?? null);
       if (soon?.coming && !rd?.ready && d.on) {
@@ -1019,6 +982,7 @@ export class Town3D {
         d.hz = (sv.footY - sv.top) * ((sq * sv.h) / 100);
       }
     }
+    fig.shrunk = false;
     this.drawPenguin(now);
     REC?.mark(P.people);
     this.labels(now);
@@ -1087,14 +1051,12 @@ export class Town3D {
   private figPage(pic: Pic): void {
     this.fig.pic = pic;
     this.fig.img = null;
-    this.fig.lines = false;
   }
   /** (`draw`) The figure's picture: one of the game's own (a pawn, a ride's frame), all of it. */
   private figOwn(img: TexImageSource): void {
     const fig = this.fig;
     fig.pic = null;
     fig.img = img;
-    fig.lines = true;
     fig.u0 = fig.v0 = 0;
     fig.u1 = fig.v1 = 1;
   }
