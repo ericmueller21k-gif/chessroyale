@@ -144,10 +144,10 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
           for (const spot of (process.env.WATCH_SPOTS ?? "middle,left,right").split(",") as Spot[]) await act(false, spot, [70, 150, 260], spot), await yourMove(page, { timeout: 90_000 });
         } else {
           await yourMove(page, { timeout: 90_000 });
-          const spots = (process.env.WATCH_SPOTS?.split(",") ?? []) as Spot[];
-          if (!spots.length || mode === "tower") await act(false, "move", [70, 150, 260]), await yourMove(page, { timeout: 90_000 });
-          // (WATCH_SPOTS set: those squares too. A raid's server gives three charges, one of them the Strike's: the last two spots only.)
-          for (const spot of mode === "raid" ? spots.slice(-2) : spots) await act(false, spot, [70, 150, 260], spot), await yourMove(page, { timeout: 90_000 });
+          // (WATCH_SPOTS set: those squares too, on a tower floor alone. An online raid's reveal can't be given another square.)
+          const spots = (mode === "tower" ? process.env.WATCH_SPOTS?.split(",") ?? [] : []) as Spot[];
+          await act(false, "move", [70, 150, 260]), await yourMove(page, { timeout: 90_000 });
+          for (const spot of spots) await act(false, spot, [70, 150, 260], spot), await yourMove(page, { timeout: 90_000 });
         }
         // No charges left: his "can't" when he's tapped.
         await charge(0);
