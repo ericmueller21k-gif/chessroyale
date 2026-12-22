@@ -6,9 +6,10 @@ import { createPortal } from "preact/compat";
 import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, commandMoment, kingFrameAt, summonMoment, type GodKingAnim } from "../characters/god-king.ts";
 import { championLook, championOn, withChampion } from "../characters/champions.ts";
 import { DEFAULT_CHAMPION } from "../characters/champion-voices.ts";
-import { championName, championVoice } from "../champion-on.ts";
+import { championName } from "../champion-on.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
-import { headAtRest } from "../speech-place.ts";
+import { championVoice } from "../champion-on.ts";
+import { headReach, headRows, type HeadRows } from "../speech-place.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
 import { KING_COMMAND, KING_SUMMON, pieceAt } from "@chessroyale/chess";
@@ -57,18 +58,26 @@ export function prewarmKing(side: "w" | "b", frames: readonly Frame[], done?: ()
 }
 
 /**
- * A silly champion's highest idle frame, by champion and look: his words stand clear of it (speech-place.ts `headAtRest`), so they never
- * move after his head nor cover it. Found once his idle is drawn ahead; null until then.
+ * All a silly champion's head reaches in his idle, by champion and look: his words stand clear of it (speech-place.ts `headReach`), so they
+ * never move after his head nor cover it. Found once his idle is drawn ahead; null until then.
  */
-const highest = new Map<string, ImageData | null>();
-function highestIdle(side: "w" | "b", ch: Character): ImageData | null {
+const reaches = new Map<string, HeadRows | null>();
+function idleReach(side: "w" | "b", ch: Character): HeadRows | null {
   const key = `${ch.id}:${championLook(side, ch)}`;
-  const known = highest.get(key);
+  const known = reaches.get(key);
   if (known !== undefined) return known;
-  highest.set(key, null);
-  const frames = ch.anims.idle!.frames;
-  const top = (im: ImageData) => im.data.findIndex((v, i) => i % 4 === 3 && v > 40);
-  prewarmKing(side, frames, () => highest.set(key, frames.map((f) => frameImage(side, f, ch)).reduce((a, b) => (top(b) < top(a) ? b : a))), ch);
+  reaches.set(key, null);
+  const { frames } = ch.anims.idle!;
+  prewarmKing(
+    side,
+    frames,
+    () => {
+      const heads = frames.flatMap((f) => headRows(frameImage(side, f, ch)) ?? []);
+      const top = heads.reduce((a, b) => (b.y0 < a.y0 ? b : a));
+      reaches.set(key, { ...top, x0: Math.min(...heads.map((h) => h.x0)), x1: Math.max(...heads.map((h) => h.x1)) });
+    },
+    ch,
+  );
   return null;
 }
 
@@ -114,9 +123,9 @@ export function GodKingSprite({ side, anim = "idle", since = 0, then, class: cls
         const id = `${c.id}:${s.anim}:${s.frame}`;
         if (id !== last) {
           g.putImageData(frameImage(side, c.ch.anims[s.anim]!.frames[s.frame]!, c.ch), 0, 0);
-          const high = s.anim === "idle" && championVoice().line === "silly" ? highestIdle(side, c.ch) : null;
-          if (high) headAtRest.set(g.canvas, high);
-          else headAtRest.delete(g.canvas);
+          const reach = s.anim === "idle" && championVoice().line === "silly" ? idleReach(side, c.ch) : null;
+          if (reach) headReach.set(g.canvas, reach);
+          else headReach.delete(g.canvas);
           box.current?.setAttribute("data-anim", s.anim);
           if (c.id !== DEFAULT_CHAMPION) box.current?.setAttribute("data-champion", c.id);
           else box.current?.removeAttribute("data-champion");

@@ -155,29 +155,15 @@ export function choosePlace(w: number, h: number, head: Box, bounds: Box, hard: 
   return null;
 }
 
-/**
- * A figure whose words are placed by one picture of him whatever he's drawn as now: his canvas and that picture (GodKing.tsx: a silly
- * champion's highest idle frame. He throws his head about, and his words jumped after it mid-line. Dec 22).
- */
-export const headAtRest = new WeakMap<HTMLCanvasElement, ImageData>();
-
-/**
- * His head as drawn now (`headAtRest` aside), on the page: the top of his drawn pixels and the columns drawn in his top HEAD_SHARE, read from his canvas
- * (mirrored or not, at its size). Null when it isn't laid out; his canvas's box when its pixels can't be read.
- */
-export function drawnHead(cv: HTMLCanvasElement): Box | null {
-  const r = cv.getBoundingClientRect();
-  if (!r.width || !r.height || !cv.width || !cv.height) return null;
-  let data: Uint8ClampedArray;
-  try {
-    const g = cv.getContext("2d", { willReadFrequently: true });
-    if (!g) return { left: r.left, top: r.top, right: r.right, bottom: r.top + r.height * HEAD_SHARE };
-    data = (headAtRest.get(cv) ?? g.getImageData(0, 0, cv.width, cv.height)).data;
-  } catch {
-    return { left: r.left, top: r.top, right: r.right, bottom: r.top + r.height * HEAD_SHARE };
-  }
-  const W = cv.width;
-  const H = cv.height;
+/** His head in his canvas's pixels: the columns `x0` to `x1` drawn in the rows `y0` (his top) up to `y1`. */
+export interface HeadRows {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+/** The head in a picture of a figure: the top HEAD_SHARE of what's drawn. Null when nothing is. */
+export function headRows({ data, width: W, height: H }: ImageData): HeadRows | null {
   const solid = (x: number, y: number) => data[(y * W + x) * 4 + 3]! > 40;
   let y0 = -1;
   let y1 = -1;
@@ -193,6 +179,37 @@ export function drawnHead(cv: HTMLCanvasElement): Box | null {
         x0 = Math.min(x0, x);
         x1 = Math.max(x1, x);
       }
+  return { x0, x1, y0, y1: yHead };
+}
+
+/**
+ * A figure whose words are placed by all his head reaches, whatever he's drawn as now (GodKing.tsx: a silly champion's idle. He throws his
+ * head about, and his words jumped after it mid-line. Dec 22).
+ */
+export const headReach = new WeakMap<HTMLCanvasElement, HeadRows>();
+
+/**
+ * His head as drawn now (or its `headReach`), on the page: the top of his drawn pixels and the columns drawn in his top HEAD_SHARE, read from his canvas
+ * (mirrored or not, at its size). Null when it isn't laid out; his canvas's box when its pixels can't be read.
+ */
+export function drawnHead(cv: HTMLCanvasElement): Box | null {
+  const r = cv.getBoundingClientRect();
+  if (!r.width || !r.height || !cv.width || !cv.height) return null;
+  let at = headReach.get(cv) ?? null;
+  if (!at) {
+    const all = { left: r.left, top: r.top, right: r.right, bottom: r.top + r.height * HEAD_SHARE };
+    try {
+      const g = cv.getContext("2d", { willReadFrequently: true });
+      if (!g) return all;
+      at = headRows(g.getImageData(0, 0, cv.width, cv.height));
+    } catch {
+      return all;
+    }
+  }
+  if (!at) return null;
+  const { x0, x1, y0, y1: yHead } = at;
+  const W = cv.width;
+  const H = cv.height;
   const kx = r.width / W;
   const ky = r.height / H;
   // (Drawn mirrored about his feet: his own transform turns him, as BossCharacter's drawnMirrored reads it.)
@@ -261,12 +278,15 @@ export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away 
 }
 
 /**
- * What a noise over a subtitle never covers besides (SpeechBox's `plain`): anything to tap but the speaker himself, the chat, and your
- * pawn as drawn (the middle of its picture), which FIGURE_SEL lets go where his head reaches into its box (the Goose's beak, a fallen king).
+ * What a noise over a subtitle never covers more of than his longest line does (SpeechBox): anything to tap but the speaker himself, the
+ * chat, and your pawn as drawn (the middle of its picture), which FIGURE_SEL lets go where his head reaches into its box (the Goose's beak).
  */
 export const CONTROL_SEL = "button:not(.gk-unit-btn), a[href], input, select, textarea, .under-board, .qchat";
 const pawnIn = (b: Box): Box => ({ left: b.left + 0.2 * (b.right - b.left), top: b.top + 0.18 * (b.bottom - b.top), right: b.right - 0.2 * (b.right - b.left), bottom: b.bottom });
-export const coversControl = (e: Element, box: Box): boolean => [...visibleBoxes(CONTROL_SEL, e), ...visibleBoxes(".you-pawn-bob", e).map(pawnIn)].some((o) => hits(box, o));
+const shared = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+export const coversMore = (e: Element, box: Box, { left, top, right, bottom }: Box): boolean =>
+  // (Within a pixel: two boxes laid out at different widths can end a fraction of one apart.)
+  [...visibleBoxes(CONTROL_SEL, e), ...visibleBoxes(".you-pawn-bob", e).map(pawnIn)].some((o) => shared(box, o) > shared({ left: left - 1, top: top - 1, right: right + 1, bottom: bottom + 1 }, o) + 1);
 
 /** The narrowest a bubble is made to fit a room (px, its border box): a word or two a row in the speech font. */
 export const BUBBLE_MIN_W = 96;

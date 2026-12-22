@@ -246,7 +246,7 @@ test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue u
   await expect.poll(async () => (await floorNow(eric.page))?.mates ?? null, { timeout: 60_000 }).toBe(2);
   // (Each silly champion's subtitles fit on a party's floor, at every size: e2e/silly-fit.spec.ts, the other battles.)
   await expect.poll(() => phase(eric.page), { timeout: 120_000 }).toBe("play");
-  await sillyFits(eric.page, SILLY[0]!.noise, "a tower party");
+  await sillyFits(eric.page, SILLY[0]!, "a tower party");
   await winFloor([eric.page], eric.page, 1);
   // (The room wrote his copy alone: floor 2; a bot holds none.)
   await expect.poll(async () => (await climbs(eric.page, eric.id)).map((c) => `${c.kind}:${c.floor}:${c.fight === null}`), { timeout: 30_000 }).toEqual(["party:2:true"]);

@@ -7,9 +7,10 @@ import { SILLY, sillyFits, sillyStays } from "./silly-fit.ts";
 /**
  * A silly champion's subtitles fit (Eric, Dec 21: "is something getting cut off? Is it forcing something weird in a different place?
  * That's the problem I'm most afraid of."): every line that teaches, under each silly champion's longest noise, at every size, in every
- * battle he stands in. The words are whole, on screen and on top; the bubble covers nothing the God King's longest tip doesn't; nothing
- * else on the page moves; the bubble stays put while a line is up; and where the noise doesn't fit, the bubble is the God King's own with that line (e2e/silly-fit.ts). A tower
- * party's floor and the Hidden Boss's room are measured in their own specs. docs/decisions/2026-12-21-silly-subtitles.md.
+ * battle he stands in. The words are whole, on screen, on top and at least 11 px as drawn; the bubble is no bigger than the God King's with
+ * his longest line and covers nothing that one doesn't; nothing else on the page moves; the bubble stays put while a line is up; and where
+ * the noise doesn't fit, it's the God King's own with that line (e2e/silly-fit.ts). A tower party's floor and the Hidden Boss's room are
+ * measured in their own specs. docs/decisions/2026-12-21-silly-subtitles.md.
  */
 test.describe.configure({ mode: "parallel" });
 
@@ -38,7 +39,8 @@ async function intoTower(page: Page, query: string) {
   await expect(room(page)).toHaveAttribute("data-room", "tower", { timeout: 20_000 });
 }
 
-for (const { id, noise } of SILLY) {
+for (const silly of SILLY) {
+  const { id } = silly;
   const on = `champion=${id}`;
   test(`${id}'s subtitles fit: Boss alone, then with two bots`, { tag: "@phone-only" }, async ({ page }) => {
     await named(page, "Player");
@@ -46,8 +48,8 @@ for (const { id, noise } of SILLY) {
     await openSoloBoss(page);
     await START(page);
     await inPlay(page);
-    await sillyFits(page, noise, "alone");
-    await sillyStays(page, noise, "alone");
+    await sillyFits(page, silly, "alone");
+    await sillyStays(page, silly, "alone");
     await page.goto(`/?debug&boss=clown&clock=1500&laststand=0&${on}`);
     await openSoloBoss(page);
     for (const n of [1, 2]) {
@@ -57,7 +59,7 @@ for (const { id, noise } of SILLY) {
     await START(page);
     await expect(page.locator(".boss-dock.dk-team")).toBeVisible({ timeout: 60_000 });
     await inPlay(page);
-    await sillyFits(page, noise, "with two bots");
+    await sillyFits(page, silly, "with two bots");
   });
 
   test(`${id}'s subtitles fit: a Boss Battle online`, { tag: "@phone-only" }, async ({ page }) => {
@@ -66,7 +68,7 @@ for (const { id, noise } of SILLY) {
     await openBossRaid(page);
     await page.getByRole("button", { name: /^Join a Boss Battle/ }).click();
     await inPlay(page);
-    await sillyFits(page, noise, "online");
+    await sillyFits(page, silly, "online");
   });
 
   // (Fallen, he says one cue that teaches: Dash's Scramble Rush.)
@@ -80,14 +82,14 @@ for (const { id, noise } of SILLY) {
     await submitMove(page, pickMove(at.fen, { allowed: at.allowed }), at.fen);
     await expect(page.locator(".gk-unit.fallen")).toBeVisible({ timeout: 90_000 });
     await inPlay(page);
-    await sillyFits(page, noise, "fallen", KING_LINES.rushAsk);
+    await sillyFits(page, silly, "fallen", KING_LINES.rushAsk);
   });
 
   test(`${id}'s subtitles fit: the Battle Tower, one boss and three`, { tag: "@phone-only" }, async ({ page }) => {
     await intoTower(page, `&${on}`);
     await (await clerk(page)).getByRole("button", { name: "Start", exact: true }).click();
     await inPlay(page);
-    await sillyFits(page, noise, "tower, one boss");
+    await sillyFits(page, silly, "tower, one boss");
     await page.getByRole("button", { name: "Match options" }).click();
     await page.getByRole("button", { name: "Leave the match" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
@@ -96,19 +98,19 @@ for (const { id, noise } of SILLY) {
     await localSql(page, "UPDATE tower_runs SET floor = 4, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["moo"], ["grex", "hollow"], ["tiger", "pig"], ["timber", "dash", "zebra"]], deck: [], decks: 1 }), user);
     await (await clerk(page)).getByRole("button", { name: "Continue: floor 4" }).click();
     await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind === "play" && (window as any).match.boss?.side?.bosses.length), { timeout: 90_000 }).toBe(3);
-    await sillyFits(page, noise, "tower, three bosses");
+    await sillyFits(page, silly, "tower, three bosses");
   });
 
   test(`${id}'s subtitles fit: the Hidden Boss, and two boards`, { tag: "@phone-only" }, async ({ page }) => {
     await asAdmin(page);
     await page.goto(`/?nolanding&debug&twoboards=1&brain=stockfish&${on}`);
     await expect.poll(() => page.evaluate(() => !!(window as any).twoBoards?.waiting(0) && !!(window as any).twoBoards.waiting(1)), { timeout: 90_000 }).toBe(true);
-    await sillyFits(page, noise, "two boards");
+    await sillyFits(page, silly, "two boards");
     const me = page.waitForResponse((r) => r.url().includes("/api/me") && ["GET", "POST"].includes(r.request().method()));
     await page.goto(`/bosses?debug&laststand=0&clock=1500&form=adult&${on}`);
     await me;
     await page.getByRole("dialog", { name: "Choose your boss" }).getByRole("button", { name: /^Hidden Boss, 2650/ }).click();
     await inPlay(page);
-    await sillyFits(page, noise, "the Hidden Boss");
+    await sillyFits(page, silly, "the Hidden Boss");
   });
 }

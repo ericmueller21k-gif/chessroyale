@@ -6474,11 +6474,15 @@ body:has(.gk-command) > .dk-plus {
   display: block;
   margin: 7px -5px -3px;
   padding: 5px 7px 6px;
-  font: italic 600 14px/1.25 system-ui, sans-serif;
+  /* (12 px as drawn, 11 where that doesn't fit (SpeechBox's `tight`): a sideways tablet's page is drawn smaller, tablet-across.ts.) */
+  font: italic 600 calc(12px * var(--across, 1)) / 1.25 system-ui, sans-serif;
   color: #fff;
   background: #1a1406;
   text-align: center;
   text-wrap: pretty;
+}
+.speech-sub.tight {
+  font-size: calc(11px * var(--across, 1));
 }
 /* A speech box at its full size from its first frame: the words not typed yet hold their place, unseen (speech.tsx). */
 .speech-rest {

@@ -220,13 +220,18 @@ const KIND: Record<KingCue, Kind> = {
 };
 
 /**
- * The cues that tell the player what to do, or why something can't be done. A silly champion's are subtitled with the God King's words
- * (`kingWords`); his other cues are reactions, which need none. A new cue that teaches goes here, for every silly champion at once.
+ * Whether each cue tells the player what to do, or why something can't be done. A silly champion's are subtitled with the God King's words
+ * (`kingWords`); his other cues are reactions, which need none. A new cue has to be put on one side, for every silly champion at once.
  */
-export const TEACHES: ReadonlySet<KingCue> = new Set([
-  "nudge", "queenDanger", "inCheck", "mateThreat", "bossBlunder", "spent", "ballNo", "foeIntro", "foeBlocked",
-  "blizzard", "blizzardKing", "blizzardOne", "thaw", "thawed", "showdown", "fullMoon", "fireTile", "dough", "shotQueen", "shotRook", "rushAsk",
-]);
+const TEACHING: Record<KingCue, boolean> = {
+  nudge: true, queenDanger: true, inCheck: true, mateThreat: true, bossBlunder: true, spent: true, ballNo: true, foeIntro: true,
+  foeBlocked: true, blizzard: true, blizzardKing: true, blizzardOne: true, thaw: true, thawed: true, showdown: true,
+  fullMoon: true, fireTile: true, dough: true, shotQueen: true, shotRook: true, rushAsk: true,
+  intro: false, idle: false, queenLost: false, queenWon: false, greatMove: false, goodMove: false, badMove: false,
+  crowdCapture: false, crowdCheck: false, bossCapture: false, staggered: false, struck: false, kingPlays: false, winning: false,
+  losing: false, lastStand: false, lastWords: false, rise: false, funhouse: false, rushWell: false,
+};
+export const TEACHES: ReadonlySet<KingCue> = new Set((Object.keys(TEACHING) as KingCue[]).filter((c) => TEACHING[c]));
 
 /** How much each kind of line matters to his voice: critical cuts in; a remark waits its turn ahead of small talk. */
 const PRIORITY: Record<Kind, Priority> = { critical: CRITICAL, lead: NORMAL, remark: NORMAL, paced: LOW, info: LOW };
@@ -282,17 +287,20 @@ export const sillyNoises = (lines: Readonly<Record<KingCue, readonly string[]>>,
     }
     return out || [];
   });
+/** His shortest noise of all. */
+export const shortestNoise = (lines: Readonly<Record<KingCue, readonly string[]>>): string => [...TEACHES].flatMap((c) => sillyNoises(lines, c)).reduce((a, b) => (b.length < a.length ? b : a));
 
 /**
  * What the champion makes of a line said into his voice. A silly champion never speaks English (Eric, Dec 21): a line that isn't one of
  * his own (a power tip's, a Freeze item's, a cue in `TEACHES`) is a short noise of his, the God King's words its subtitle. The noise is
- * from his own lines for that cue, or his nudges for a tip. Every other champion says it as it is.
+ * from his own lines for that cue, or his nudges for a tip; `short`, his shortest, for where that one doesn't fit (SpeechBox). Every
+ * other champion says it as it is.
  */
-function kingWords(text: string, key: string): { text: string; sub?: string } {
+function kingWords(text: string, key: string): { text: string; sub?: string; short?: string } {
   if (!isSilly() || Object.values(kingLines()).some((lines) => lines.includes(text))) return { text };
   const cue = (Object.keys(KING_LINES) as KingCue[]).find((c) => KING_LINES[c].includes(text));
   const noises = sillyNoises(kingLines(), cue ?? "nudge");
-  return { text: noises[(cue ? KING_LINES[cue].indexOf(text) : hash(key)) % noises.length]!, sub: text };
+  return { text: noises[(cue ? KING_LINES[cue].indexOf(text) : hash(key)) % noises.length]!, sub: text, short: shortestNoise(kingLines()) };
 }
 const turns = new Set<string>();
 
