@@ -5970,3 +5970,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   (session_01JuCWRurpQTWrSmh8GREkKn); run canceled. New sha → the same reviewer (session_01JuCWRtJCKTXHa8sqc6QPJ1) looks at the change only.
 - **Shop #1605**: ready locally on main 4be4c275; waits for the Goose's NEW sha (which holds #1615), merges it, pushes once → full run, reviewer
   (session_01JuCWRvT9PiepLf1cgQqYuG) and layout watch at the same time.
+- **Covered rooms** claude/covered-rooms ea0125b6294f4ff16b27b8eef4f7c0a02b8954fc (session_01JuCWRtjz6x1fNq3xLLw3PQ): read, pictures looked at: good; PR opened 04:08Z
+  (targeted; runs every spec). No screen changes, so no layout watch. Merge on green, 0 flaky; archive after.
