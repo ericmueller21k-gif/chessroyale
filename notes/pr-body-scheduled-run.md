@@ -27,7 +27,7 @@ The 15-minute scheduled run: every job counts on one count of D1's queries, and 
 
 **Changed checks, old → new:** two `recountDeep` tests in `fairplay-deep.test.ts` → removed with it. No other check changed. New: 6 in `scheduled-run.test.ts`, 3 in `fairplay-duel-detection.test.ts`. No guard of `docs/rules/eric.md` touched.
 
-**Tests:** typecheck and the touched areas' unit tests pass locally. CI hasn't run: it needs a PR. `index.ts` is a shared foundation, so the PR runs the whole e2e suite.
+**Tests:** the whole server test folder (169 files, 3,049 tests) and the server typecheck pass locally. Each of the 122 server modules loads first without error, the Worker's dry-run build passes, and `e2e/problems.spec.ts` and `e2e/account.spec.ts` pass on the phone (one test is skipped there). The first CI run failed on a circular import between `ledger.ts` and `reads.ts`, now removed. `index.ts` is a shared foundation, so the PR runs the whole e2e suite.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
