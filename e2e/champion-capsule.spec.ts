@@ -13,8 +13,7 @@ test.use({ actionTimeout: 15_000 });
 const toTab = async (page: Page, search = "") => {
   await page.goto(`/shop${search}`);
   await page.getByRole("tab", { name: "Champions", exact: true }).click();
-  // (The champions show once all are drawn, a slice a frame: over 5 s on a loaded runner, Dec 22.)
-  await expect(page.locator(".ct-champion").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".ct-champion").first()).toBeVisible();
 };
 
 test("the Welcome Champion Capsule: locked with your level, then opened once to a champion never tradeable, kept until it's watched, then gone (Dec 21)", async ({ page }) => {

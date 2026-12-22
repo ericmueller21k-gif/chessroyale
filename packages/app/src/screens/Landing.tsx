@@ -128,8 +128,9 @@ function SlideClip({ slide, name, state }: { slide: LandingSlide; name: string; 
     v.setAttribute("muted", "");
     // (Nothing loads until the slide is on screen: preload none, then play while in view and pause when scrolled away.)
     const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e?.isIntersecting) return v.pause();
+      (seen) => {
+        // (A busy device reports several changes at once: the last is where the slide is now.)
+        if (!seen[seen.length - 1]?.isIntersecting) return v.pause();
         state.current.asked = true;
         void v.play().catch(() => undefined);
       },
