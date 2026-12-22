@@ -1768,3 +1768,12 @@ names already on it, every time, even unthrottled. With the CPU slowed 8×, only
 was, and the game opened on the vote. The test had passed because it read Bo's page in whatever was left of the moment. The search now
 starts once the chunk is in (App.tsx `searchOnceDrawn`). The spec records Bo's page from its first frame: his search stage comes before
 Ann arrives, and her name holds on his stage for most of the moment (`docs/decisions/2026-12-21-duel-search-after-stage.md`).
+
+## The friends page stayed on "Loading…" (Dec 21, 2026)
+
+`e2e/friends.spec.ts`'s friend bots test failed once on main 910c4be8 (desktop) and passed on its retry. The page's snapshot had "Loading…"
+where the list goes, with Daily Quests lit, so the account had loaded and only `/api/friends` hadn't. The app asked for the list once per
+account: a request dropped on the way left the page on "Loading…" until something new arrived for the player. The profile had learned this
+on Nov 20; the friends list, with a fetch of its own, had not. It now asks twice, then says why with Try again. The trace kept was only the
+retry's, so what dropped the request isn't known. The new test drops it on purpose and fails on the old build
+(`docs/decisions/2026-12-21-friends-list-asks-again.md`).
