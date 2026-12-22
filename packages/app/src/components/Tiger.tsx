@@ -453,7 +453,10 @@ const RING_SOUNDS: Record<string, SoundName> = { flame: "tigerFlame", puff: "tig
  * His layer over the board: a landing's flight from the pump (an arc, CSS) and its landing on the square; the burning rings. Redraws
  * itself at each beat (the screens around it draw only now and then).
  */
-function TigerLayer({ boss, p, orientation, moments, now }: BoardLayerProps) {
+function TigerLayer({ boss, p, orientation, moments }: BoardLayerProps) {
+  // (Its own clock, never the props' `now`: that is when the screen around it last drew, up to 200 ms ago on your turn, so a beat this
+  // layer woke for hadn't come yet by it, and the flight started late or, on a busy page, never showed. Dec 22.)
+  const now = Date.now();
   const root = useRef<HTMLDivElement>(null);
   const rec = noteTiger(boss, now, moments);
   const [, bump] = useState(0);
