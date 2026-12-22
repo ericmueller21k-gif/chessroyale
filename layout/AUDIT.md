@@ -29,6 +29,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | --- | --- | --- | --- | --- |
 | 1 | A crate's own page, and the crate as it opens | tablet across, laptop, Eric's laptop, desktop | The page's background is painted over the whole side menu, so the menu disappears, and it shows through the friends and chat column. The Shop, Crates and Locker tabs are right (Eric asked for that on December 13 and 14). | [Eric's laptop](found/01-eric-laptop-1536x730.webp), [laptop](found/01-laptop-1366x768.webp) |
 | 2 | Sign-in page | small window | The picture at the top is as wide as the window and taller than it, so you see no way to sign in until you scroll past it. On every other size a sign-in button shows right away. | [small window](found/02-small-window-900x700.webp) |
+| 3 | Opening a crate while the page is scrolled down | tablet across | The opening is drawn as far above the screen as the page is scrolled, so its top is cut off and the page shows under it. Eric said on December 13 that he doesn't care about this size, so it's last. | [tablet across](found/03-tablet-across-1024x768.webp) |
 
 ### Seen once, waiting for a second look
 
@@ -74,6 +75,7 @@ These may turn out to be nothing. The next look decides.
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
 | The shop's Champions tab, its odds and the preview | PR #1606 at `91326da9`, all nine sizes, light and dark, resized eight ways | Dec 22 | Fine to go live. One small thing: in the Last Stand preview, the tip of the Storm Wizard's staff is cut off for a moment at the top of the leap, on phone, big phone and both tablets ([phone](found/new-1606-staff-phone-390x844.webp)). Eight champions were tried by copying the two that exist. Reduced motion wasn't checked. |
+| The champion opening | PR #1615 at `bf5dd0f6`, all nine sizes, skipped at five moments, resized six ways, reduced motion; dark at phone and Eric's laptop only | Dec 22 | Fine to go live. It shares finding 3 with the crate opening. Bunny and Reina weren't on that branch yet, so they still need a look. |
 
 ## 5. Fixed, and "looks odd, but Eric chose it"
 
