@@ -4,6 +4,7 @@ export * from "./chess960.ts";
 export * from "./openings.ts";
 export * from "./boards.ts";
 export * from "./runner.ts";
+export * from "./my-moves.ts";
 export * from "./protocol.ts";
 export * from "./bots.ts";
 export * from "./boss-timing.ts";

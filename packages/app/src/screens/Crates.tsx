@@ -642,7 +642,7 @@ function AdminGrants() {
           +100 crate keys
         </button>
         <button type="button" class="btn btn-secondary btn-small" disabled={busy} onClick={() => give({ coins: BOSS_TOKENS.coinsGrantMax })}>
-          +100,000 coins
+          +{BOSS_TOKENS.coinsGrantMax.toLocaleString("en-US")} coins
         </button>
       </div>
       <div class="admin-grants-row">

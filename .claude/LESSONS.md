@@ -756,6 +756,10 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **An answer to a question nobody is asking anymore reaches no one** (Dec 22, [story](../docs/history/lessons.md#turning-chat-on-in-the-town-missed-the-lines-already-said-dec-22-2026)):
   when a feed reopens or starts over while its request is out, the old answer is dropped, never taken as the new one's (its count skips
   what the new one still needs). A test holds the old request out across the change (`page.route`), then answers it.
+- **What the player is waiting for never waits for an engine's answer that can't change it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-clock-ran-out-then-20-seconds-of-nothing-dec-22-2026)):
+  a turn with no move in it is ended, not scored. A test of a timed ending runs with the engine silent too (`hold.on`), not only with one that answers at once.
+- **Taking something off the page: search the specs for it first** (Dec 22, [story](../docs/history/lessons.md#birdies-test-read-a-figure-that-wasnt-on-the-page-dec-22-2026)):
+  a spec may read a hidden copy (`.place-bar` on a computer). Search `e2e/` for its class, and list those specs for its file in `e2e/areas.json`.
 - **A rule about how a picture is stretched never makes it sharp** (Dec 22, [story](../docs/history/lessons.md#erics-pawn-ragged-a-fourth-time-dec-22-2026)):
   smooth shapes are made at the size they show (`town/sharp-you.ts`), one pixel for one. When a fix keeps coming undone, ask what every
   version of it kept (here, one picture of a fixed size). A guard compares the screen with the right answer made on its own (the shapes
