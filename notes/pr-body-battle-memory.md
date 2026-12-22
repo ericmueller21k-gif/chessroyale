@@ -20,8 +20,10 @@ TownPage's), so the canvas stayed, and through it the renderer and over 2,700 pi
 
 **What players see:** nothing changes. Over 1,014 frames with the town's canvas on the page, none was empty.
 
-**Changed checks:** none. The limits stay 40 and 80.
+**Changed checks:** "memory across two floors" (`e2e/battle-tower.spec.ts`), its limits still 40 and 80:
+- old: tagged `@perf`, run only by hand; new: no `@perf`, run by CI on every run that includes this spec (still phone-only). It measures
+  memory, not frame rate, and this leak went unseen for two weeks because CI skipped it.
 
-**Tests:** the memory test, unchanged, fails on main (41.5) and passes here on three runs of the final code; app typecheck passes.
+**Tests:** the memory test fails on main (41.5) and passes here on three runs of the final code (about 1.3 minutes each; not yet run on CI's browser); app typecheck passes.
 
 **Lane:** targeted. No key-sizes sheet: nothing on screen changes.
