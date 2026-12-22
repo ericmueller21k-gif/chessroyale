@@ -61,6 +61,7 @@ import { PIC_GROUP, PictureService } from "./picture-service.ts";
 import { makeGrid, type Grid } from "./grid.ts";
 import { TAG_KEY_SPAN, TAG_KINDS, TAG_STYLE, dropGoneTags, easeTag, namesMode, nearestMade, tagAlpha, tagKey, tagMade, type NamesMode, type TagKind } from "./tags.ts";
 import { TOWN_ASKED } from "../test-switches.ts";
+import type { SharpYou } from "./sharp-you.ts";
 import { smoothDown } from "./sharp.ts";
 
 /** Each boss's sprite (its real one: its `idle` frames). */
@@ -312,6 +313,8 @@ export interface YouArt {
   pad: number;
   /** The top of what's drawn (a hat over the head), down its box: your name tag sits on it. */
   top: number;
+  /** The same shapes as SVG, on the pawn's 100 x 100 square: a ride's frame that tilts the pawn draws them turned (rides.ts). */
+  svg?: string;
   /**
    * (Nov 27) An item that plays in the town: its loop's frames, painted once as it was dressed (you-look.ts), each the size of `img`; they
    * cover `fromMs` to `toMs` of every `loopMs`, the still `img` the rest (TOWN_ITEM_FRAMES).
@@ -337,6 +340,29 @@ export function loopAt(l: ItemLoop | undefined, now: number): HTMLCanvasElement 
   if (u < l.fromMs || u >= l.toMs) return null;
   return l.frames[Math.min(l.frames.length - 1, Math.floor(((u - l.fromMs) / (l.toMs - l.fromMs)) * l.frames.length))]!;
 }
+/** A plain pawn: its side's color, or a tint of its own. */
+export interface PlainPawn {
+  side: "light" | "dark";
+  tint: string | null;
+}
+const PAWN_LINE = 1.5;
+const pawnFill = (p: PlainPawn) => p.tint ?? (p.side === "light" ? "#ffffff" : "#000000");
+/** The plain pawn drawn from its shape, its box `size` px a side with its corner at (x, y). Every picture of it is made here, at its own size. */
+export function paintPawn(g: CanvasRenderingContext2D, p: PlainPawn, x: number, y: number, size: number): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(size / 45, size / 45);
+  const path = new Path2D(PAWN_PATH);
+  g.fillStyle = pawnFill(p);
+  g.fill(path);
+  g.lineWidth = PAWN_LINE;
+  g.lineCap = "round";
+  g.strokeStyle = "#000000";
+  g.stroke(path);
+  g.restore();
+}
+/** The same shape as SVG on the pawn's 100 x 100 square, for a picture that turns it (rides.ts). */
+export const pawnSvg = (p: PlainPawn): string => `<svg width="100" height="100" viewBox="0 0 45 45"><path d="${PAWN_PATH}" fill="${pawnFill(p)}" stroke="#000000" stroke-width="${PAWN_LINE}" stroke-linecap="round"/></svg>`;
 const pawnCache = new Map<string, HTMLCanvasElement>();
 export function pawnImage(side: "light" | "dark", tint: string | null): HTMLCanvasElement {
   const key = side + (tint ?? "");
@@ -344,15 +370,7 @@ export function pawnImage(side: "light" | "dark", tint: string | null): HTMLCanv
   if (c) return c;
   c = upName(document.createElement("canvas"), "pawn");
   c.width = c.height = PAWN_PX;
-  const g = art2d(c);
-  g.scale(PAWN_PX / 45, PAWN_PX / 45);
-  const p = new Path2D(PAWN_PATH);
-  g.fillStyle = tint ?? (side === "light" ? "#ffffff" : "#000000");
-  g.fill(p);
-  g.lineWidth = 1.5;
-  g.lineCap = "round";
-  g.strokeStyle = "#000000";
-  g.stroke(p);
+  paintPawn(art2d(c), { side, tint }, 0, 0, PAWN_PX);
   pawnCache.set(key, c);
   return c;
 }
@@ -854,6 +872,8 @@ export class Renderer {
   private readonly q4 = new Float64Array(8);
   /** Your dressed pawn (null: the plain pawn): set by Town.tsx when your look changes. */
   youArt: YouArt | null = null;
+  /** You at the size you show, drawn from your shapes (Town.tsx; sharp-you.ts). */
+  youSharp: SharpYou | null = null;
   /** (Tests) Your pawn's picture as the last frame drew it (your item's loop frame, or its still). */
   youDrawn: HTMLCanvasElement | null = null;
   /** Each bot's dressed pawn (its crate items, drawn once when the page opens: Town.tsx), by person id; none: plain. */

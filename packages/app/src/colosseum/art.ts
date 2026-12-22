@@ -312,7 +312,7 @@ function portraitOf(c: HTMLCanvasElement): string {
 /** A pawn's picture (dressed, or plain), its feet and size. */
 async function pawnPicture(side: "light" | "dark", tint: string | null, look: ItemLook | null): Promise<{ c: HTMLCanvasElement; foot: number; meters: number }> {
   const plain = pawnImage(side, tint);
-  const art = look ? await dressedPawn(look, plain, Math.round(CELL / 1.3)) : null;
+  const art = look ? await dressedPawn(look, { side, tint }, Math.round(CELL / 1.3)) : null;
   if (art) {
     const span = 1 + 2 * art.pad;
     return { c: art.img, foot: (art.pad + PAWN_FOOT) / span, meters: (PAWN_M / PAWN_SPAN) * span };

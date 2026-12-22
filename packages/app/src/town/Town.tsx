@@ -74,7 +74,8 @@ import { MAP_DOTS, mapFrame } from "./minimap.ts";
 import { TownMap, type MapFace } from "./TownMap.tsx";
 import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
-import { Renderer, pawnImage, type Hit, type YouArt } from "./render.ts";
+import { SharpYou, streetPx } from "./sharp-you.ts";
+import { Renderer, pawnImage, type Hit, type PlainPawn, type YouArt } from "./render.ts";
 import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
@@ -1872,7 +1873,7 @@ let prepared: { key: string; art: YouArt | null; back: YouArt | null; rider: Rid
  */
 export function readyYou(): { ready: Promise<void>; done: () => void } {
   const { on, color, side, key, wear } = yourLook();
-  const plain = pawnImage(side, null);
+  const plain: PlainPawn = { side, tint: null };
   let over = false;
   let mine: typeof prepared = null;
   const ready = new Promise<void>((go) => {
@@ -2145,6 +2146,17 @@ function startTown(
   // (pawn-color.ts); plain meanwhile. On your ride if you wear one (Oct 31): its frames with you on them composed once (rides.ts),
   // the last ones kept until they're ready.
   let youLook: string | null = null;
+  /** You drawn from your shapes at the size you show (Eric, Dec 22; sharp-you.ts), made again as that size changes (`sizeYou`). */
+  const sharp = (r.youSharp = new SharpYou((imgs) => eng?.forget(imgs)));
+  /**
+   * The size you show asked for: the zoom step you're on or gliding to, in this box at this pixel ratio, so it's ready as the glide ends;
+   * the camera off you (a chip's glide, close on a statue), the size you hold still at. Not while a room or a page covers the street.
+   */
+  const sizeYou = (hurry = false) => {
+    if (dressLater || (!hurry && !drawable())) return;
+    const px = eng?.steadyPx(performance.now()) || (!eng || eng.onYou ? streetPx(r.W, r.H, r.DPR, zoomTarget) : 0);
+    if (px) sharp.want(px, hurry);
+  };
   /**
    * (Nov 27) The window squeezed too narrow on a computer: no frames under "Make the window wider" (TownScreen's `narrow`). Nov 30: or a
    * page over the town (`covered`). Your pawn isn't dressed again meanwhile either (`dress`): it's done as the town shows again.
@@ -2159,13 +2171,14 @@ function startTown(
     if (key === youLook) return;
     youLook = key;
     town.you.look = { side, tint: null, wear: null };
+    sharp.wear({ plain: { side, tint: null }, side: sideOfPawn(color), wear, on: on ?? null });
     // (Your ride's pace, Nov 1: Cheetah Shoes walk twice as fast; RIDES.speed. As the look is put on, before its frames are ready.)
     town.you.walker.stepMs = f.youStepMs / rideSpeed(on?.def);
     // (The ride drawn now stays drawn until the new one's frames are ready; then it's given back. One share of a rider each.)
     const mount = (art: YouArt | null, back: YouArt | null) => {
       const prev = youRide;
       youRide = on
-        ? ride(on, art, back, pawnImage(side, null), sideOfPawn(color), `${side}||${lookKey(wear)}`, (rd) => {
+        ? ride(on, art, back, { side, tint: null }, sideOfPawn(color), `${side}||${lookKey(wear)}`, (rd) => {
             if (rd !== youRide || !alive) return;
             if (youShown && youShown !== rd) leaveRider(youShown);
             youShown = r.youRider = rd;
@@ -2199,7 +2212,7 @@ function startTown(
       mount(null, null);
     } else
       dressing.push(
-        dressed(wear, pawnImage(side, null), !!on, sideOfPawn(color)).then(([art, back]) => {
+        dressed(wear, { side, tint: null }, !!on, sideOfPawn(color)).then(([art, back]) => {
           if (youLook !== key || !alive) return;
           youArtIs(art);
           mount(art, back);
@@ -2242,7 +2255,7 @@ function startTown(
    */
   const looks = new Map<string, Promise<[YouArt | null, YouArt | null]>>();
   let playing = 0;
-  const dressedShared = (wear: ItemLook | null, lk: { side: string; tint: string | null }, plain: HTMLCanvasElement, riding: boolean, side: "w" | "b") => {
+  const dressedShared = (wear: ItemLook | null, lk: PlainPawn, plain: PlainPawn, riding: boolean, side: "w" | "b") => {
     const key = `${lk.side}|${lk.tint ?? ""}|${riding ? 1 : 0}|${lookKey(wear)}`;
     let got = looks.get(key);
     if (!got) {
@@ -2273,7 +2286,7 @@ function startTown(
     if (dressLater) return void (dressLater.includes(p) || dressLater.push(p));
     const lk = p.look;
     if (isSprite(lk) || !lk.wear) return;
-    const plain = pawnImage(lk.side, lk.tint);
+    const plain: PlainPawn = { side: lk.side, tint: lk.tint };
     const shown = shownLook(lk.wear);
     const on = mountOf(shown);
     const wear = offRide(shown);
@@ -2597,7 +2610,11 @@ function startTown(
     drawnAt = now;
     if (dark()) {
       // (Nothing can be drawn: the context is lost, or back with the town's pictures not on it again yet.)
-    } else if (eng) eng.draw(now, camX, camY, zoomCur, dt, heading, r);
+    } else if (eng) {
+      eng.onYou = follow && !glide && closeOn < 0;
+      sizeYou();
+      eng.draw(now, camX, camY, zoomCur, dt, heading, r);
+    }
     else r.draw(now, camX, camY, zoomCur, dt, heading);
     // (What this draw asked the picture service for, someone's tag or outfit, the labels at a new pixel ratio: made and uploaded
     // between frames, never in one. `pumpSoon`, below.)
@@ -3927,7 +3944,9 @@ function startTown(
       await wait("items", dressing);
       bar.say("rides");
       const riders = new Set([r.youSoon, ...r.ridersSoon.values()].filter((rd): rd is Rider => !!rd));
-      await wait("rides", [...riders].map((rd) => new Promise<void>((go) => rd.settled(go))));
+      // (You at the size you'll show first, from your shapes: sharp-you.ts.)
+      sizeYou(true);
+      await wait("rides", [...[...riders].map((rd) => new Promise<void>((go) => rd.settled(go))), sharp.settled()]);
       if (!alive) return;
       // (Each one's outfit and ride, and an item's loop frames, Nov 27: asked of the picture service now, uploaded below with the rest,
       // so walking uploads none. And whatever else was asked for meanwhile, someone come in during the load: made now.)
@@ -4458,6 +4477,7 @@ function startTown(
       r.riders.clear();
       r.ridersSoon.clear();
       offRiderDrops();
+      sharp.close();
       dropRiders();
       loss.stop();
       offAccount();

@@ -47,6 +47,11 @@ export interface FigureDraw {
    * (an item's loop frame over its pawn's still) is given a hair, so it always comes after it.
    */
   over: number;
+  /**
+   * (A picture of its own) Made at the very size it shows: put down one pixel for one, on whole device pixels; `w` and `h` then only say
+   * where its box is. (town/sharp-you.ts: your pawn.)
+   */
+  whole?: boolean;
 }
 /** A sprite of the game's own picture (`Engine.sprites`). */
 export interface OwnSprite {
@@ -322,6 +327,9 @@ attribute vec4 aColor;
 attribute float aLayer;
 uniform vec4 uCut;
 uniform float uNear;
+#if defined(OWN) && defined(SMOOTH)
+uniform vec2 uView;
+#endif
 varying vec2 vUv;
 varying float vLayer;
 varying float vAlpha;
@@ -338,11 +346,23 @@ void main() {
   #endif
   vec4 base = modelMatrix * vec4(position, 1.0);
   vec4 mv = toView(base.xyz);
+  vec2 corner = aCorner;
+  #if defined(OWN) && defined(SMOOTH)
+  // (Made at the size it shows: its corners are whole device pixels from its foot, and its foot goes on a whole one. In the view's own
+  // measure, so its depth and its light are any figure's.)
+  if (aLayer > 0.5 && uBend.z > 0.5) {
+    vec4 c = projectionMatrix * mv;
+    vec2 px = (c.xy / max(c.w, 1e-6) * 0.5 + 0.5) * uView;
+    vec2 one = 2.0 / uView * c.w / vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+    mv.xy += (floor(px + 0.5) - px) * one;
+    corner *= one;
+  }
+  #endif
   // (It stands in its foot's light, less the higher up it: LIT's pools.)
-  vPool.z += aCorner.y;
+  vPool.z += corner.y;
   vec3 up = uBend.z > 0.5 ? vec3(0.0, 1.0, 0.0) : (viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
-  mv.x += aCorner.x;
-  mv.xyz += up * aCorner.y;
+  mv.x += corner.x;
+  mv.xyz += up * corner.y;
   vUv = uv;
   vAlpha = aColor.a;
   gl_Position = toClip(mv, uNear + aColor.g * 0.02);
@@ -1789,12 +1809,18 @@ export class Engine {
     return { layers: A.layers, hash: (h >>> 0).toString(16) };
   }
 
+  cssW = 1;
+  cssH = 1;
   resize(W: number, H: number, DPR: number): void {
     this.W = W;
     this.H = H;
     this.DPR = DPR;
     this.renderer.setPixelRatio(DPR);
-    this.renderer.setSize(W, H, false);
+    // (Whole device pixels, the last one past the box's edge: `cssW`, `cssH` are the size its canvas is laid out at, so the page shows
+    // each of its pixels on one of the screen's. Dec 22: 730 px at a ratio of 1.25 is 912.5, and the browser stretched 912 over it.)
+    this.cssW = Math.ceil(W * DPR - 1e-6) / DPR;
+    this.cssH = Math.ceil(H * DPR - 1e-6) / DPR;
+    this.renderer.setSize(this.cssW + 1e-7, this.cssH + 1e-7, false);
   }
 
   /**
@@ -2173,7 +2199,7 @@ export class Engine {
   private smoothBatch(tex: THREE.Texture): Batch {
     let b = this.batches.get(tex);
     if (!b) {
-      const mat = new THREE.ShaderMaterial({ name: "pawns", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1, SHARP_DOWN: SHARP_DOWN.toFixed(4) }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
+      const mat = new THREE.ShaderMaterial({ name: "pawns", vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, defines: { SMOOTH: 1, OWN: 1, SHARP_DOWN: SHARP_DOWN.toFixed(4) }, uniforms: { ...this.lit(), map: { value: tex }, uCut: this.u.uCutS, uNear: this.u.uNear, uView: this.u.uView }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...OVER_PRE });
       b = new Batch(mat, ORDER.smooth, 16, true);
       this.batches.set(tex, b);
       this.scene.add(b.mesh);
@@ -2306,9 +2332,17 @@ export class Engine {
       if (project(this.lens, this.near(f.x), f.y, 0, SPOT)) ((depth = SPOT.depth - f.over), (own.far = Math.max(own.far, depth)));
     }
     const x = this.near(f.x);
-    const x0 = -f.ax * f.w;
-    const z1 = f.ay * f.h;
-    b.add(x, f.y, f.z, x0, x0 + f.w, z1 - f.h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer, Math.min(1, ++this.figures / 255), depth);
+    let { w, h } = f;
+    let x0 = -f.ax * w;
+    let z1 = f.ay * h;
+    if (f.whole && f.img) {
+      // (In device pixels. The hair: a half lands the same way for a picture and a patch over it.)
+      [w, h] = sizeOf(f.img);
+      x0 = Math.round(-f.ax * w + 1e-4);
+      z1 = -Math.round(-f.ay * h + 1e-4);
+      layer = 1;
+    }
+    b.add(x, f.y, f.z, x0, x0 + w, z1 - h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer, Math.min(1, ++this.figures / 255), depth);
   }
   /**
    * A shadow on the ground under a foot at (x, y), for this frame: an ellipse flat to the screen, `rx` squares across and `ry` up
@@ -2341,7 +2375,7 @@ export class Engine {
     u.uRight.value.set(l.right[0]!, l.right[1]!);
     u.uAhead.value.set(l.ahead[0]!, l.ahead[1]!);
     u.uBend.value.set(l.curve, l.curveX, l.upright ? 1 : 0, 0);
-    u.uView.value.set(this.W * this.DPR, this.H * this.DPR);
+    u.uView.value.set(Math.round(this.cssW * this.DPR), Math.round(this.cssH * this.DPR));
     const ax = l.ahead[0]!;
     const ay = l.ahead[1]!;
     cutPlane(u.uCut.value, l, this.cut);

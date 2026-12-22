@@ -14,6 +14,7 @@ import { mirrorFor } from "../characters/sprite-kit.ts";
 import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { boxPoint, pxOf, type BoxInst } from "./boxes.ts";
 import { artOf } from "./houses/index.ts";
+import type { SharpYou } from "./sharp-you.ts";
 import { PARK_LAMP, PARK_LAMP_HEAD } from "./houses/park.ts";
 import { frameKeys } from "../characters/sprite.ts";
 import { layout, renderLines } from "./sign-font.ts";
@@ -317,6 +318,8 @@ const SPRITE_ANIMS: readonly SpriteAnim[] = ["idle", "walk", "sit", "wave"];
  */
 export interface Looks {
   youArt: YouArt | null;
+  /** You at the size you show, drawn from your shapes (sharp-you.ts), or null: not asked for here. */
+  youSharp?: SharpYou | null;
   botArt: ReadonlyMap<string, YouArt>;
   readonly chips: Chip[];
   /** Your ride, if you're on one, and the others' by their person's id (rides.ts: every frame a picture, composed once). */
@@ -397,7 +400,32 @@ export class Town3D {
   youDrawn: HTMLCanvasElement | null = null;
   /** (Tests, `__townYouPic`) The picture your figure was drawn from in the last frame (your ride's frame, or your pawn), and how many
    *  device pixels a pixel of it took (town/sharp.ts: nearest from SHARP_DOWN up); null: not drawn. */
-  youPic: { img: HTMLCanvasElement; px: number } | null = null;
+  youPic: { img: HTMLCanvasElement; px: number; whole: boolean } | null = null;
+  /** (Town.tsx) The camera is on you: following you, not gliding off or in close on a statue. */
+  onYou = true;
+  /** How far your size is held to the zoom's own (1), or is where you stand's (0): it eases between, so it never jumps. */
+  private hold = 1;
+  /**
+   * The device pixels your pawn's box takes, as the last frame drew it, and since when it's been that. Walking, the camera trails you by up
+   * to 1.6 squares (3.2 on Cheetah Shoes), which at the default zoom drew you 0.71 times your size running up the street and 1.7 times
+   * running down it: no picture of yours fits that. So while the camera's on you, you're the size you are standing: one size a zoom step.
+   */
+  youPx = 0;
+  private youPxAt = 0;
+  /** Your pawn's size on the screen now (CSS px a square), standing where the true size is `k`. */
+  private youK(k: number, now: number, dt: number): number {
+    const to = this.onYou ? 1 : 0;
+    this.hold += (to - this.hold) * (1 - Math.exp(-8 * dt));
+    if (Math.abs(this.hold - to) < 0.002) this.hold = to;
+    const shown = this.hold === 1 ? this.view.kf : k ** (1 - this.hold) * this.view.kf ** this.hold;
+    const px = TOWN_FEEL.youSquares * shown * this.DPR;
+    if (Math.abs(px - this.youPx) > 0.25) ((this.youPx = px), (this.youPxAt = now));
+    return shown;
+  }
+  /** The camera's off you and your size has held still: the size to make you at (0: not now; on you, Town.tsx asks ahead, `youSize`). */
+  steadyPx(now: number): number {
+    return !this.onYou && now - this.youPxAt > 250 ? this.youPx : 0;
+  }
   /** Your destination's ring was drawn in the last frame (the test hook's `ring`). */
   ringShown = false;
   /**
@@ -498,9 +526,9 @@ export class Town3D {
       this.closeUp.clear();
       this.DPR = DPR;
     }
-    this.canvas.style.width = `${W}px`;
-    this.canvas.style.height = `${H}px`;
     this.engine.resize(W, H, DPR);
+    this.canvas.style.width = `${this.engine.cssW}px`;
+    this.canvas.style.height = `${this.engine.cssH}px`;
     // (The sky's clouds laid out again and its stars placed again for the box; every look's sun and clouds made now, not as they show.)
     this.skyArt.resize(W, H, DPR);
     this.skyArt.warm();
@@ -672,6 +700,21 @@ export class Town3D {
     return false;
   }
   private readonly queued = new WeakSet<object>();
+  /** (`SharpYou`) All of these are on the GPU; those that aren't are on their way. */
+  private readonly allUp = (imgs: readonly HTMLCanvasElement[]): boolean => {
+    let up = true;
+    for (const c of imgs) if (!this.ready(c)) up = false;
+    return up;
+  };
+  /**
+   * Your figure's picture was made for a pawn's box of `px` device pixels and shows at `sq` squares, `k` CSS px each: if that's its size,
+   * it goes on the screen one pixel for one (`FigureDraw.whole`), and its size in squares is its picture's to the pixel.
+   */
+  private fitYou(px: number, sq: number, k: number): number {
+    if (Math.abs(sq * k * this.DPR - px) > 0.5) return sq;
+    this.fig.whole = true;
+    return px / (k * this.DPR);
+  }
   /**
    * (Dec 17) An item's loop goes up whole, with its wearer's still: every frame queued at once, so under the loading card (`warmUp`) all
    * of them are on the GPU before the town shows, and later each frame is there when the clock first picks it. One at a time, as the
@@ -817,6 +860,7 @@ export class Town3D {
     const fig = this.fig;
     const pose = this.pose;
     fig.over = 0;
+    fig.whole = false;
     // The bosses out front: each its animation's frame, turned to the way it walks.
     for (let i = 0; i < town.bosses.length; i++) {
       const b = town.bosses[i]!;
@@ -891,14 +935,20 @@ export class Town3D {
         this.putFig(d, sp.top[anim]);
         continue;
       }
-      const sq = p.you ? f.youSquares : f.botSquares;
+      let sq: number = p.you ? f.youSquares : f.botSquares;
+      const mine = p.you ? looks.youSharp : null;
+      const onK = p.you && e.project(fig.x, fig.y, 0, this.pt) ? this.pt.k : 0;
+      if (onK) sq *= this.youK(onK, now, dt) / onK;
+      fig.whole = false;
       // On its ride (rides.ts; not at a table): one picture, the pawn on its seat. Standing, the ride's idle; stepping, its move,
       // one cycle a step, lifted by the move's hop. Seen the way it last walked: its side (mirrored to face its walk), its back or front.
       const rd = table ? null : p.you ? looks.youRider : (looks.riders.get(p.id) ?? null);
       if (rd?.ready) {
         this.warmRider(rd);
         const view = this.viewOf(w);
-        const rv = rd.views[view];
+        // (Yours: the frames made at the size you show, once that whole set is on the GPU; else everyone's.)
+        const own = mine?.ride(view, pose.step ? "move" : "idle", this.allUp) ?? null;
+        const rv = own?.rv ?? rd.views[view];
         const step = pose.step ? rv.moveIndex(pose.t) : -1;
         const frame = step >= 0 ? step : rv.idleIndex(p.you ? now : now + i * 577);
         const img = step >= 0 ? rv.frames.move[step] : rv.frames.idle[frame];
@@ -908,9 +958,10 @@ export class Town3D {
             yr.anim = step >= 0 ? "move" : "idle";
             yr.frame = frame;
             yr.facing = rv.facing === "side" ? facing : 1;
-            yr.view = rv === rd.views[0] ? 0 : view;
+            yr.view = rv.facing === "side" ? 0 : view;
           }
           this.figOwn(img);
+          if (own && onK) sq = this.fitYou(own.px, sq, onK);
           fig.h = (sq * rv.h) / 100;
           fig.w = (fig.h * rv.w) / rv.h;
           fig.ax = rv.footX;
@@ -919,7 +970,8 @@ export class Town3D {
           fig.flip = rv.facing === "side" && facing < 0;
           this.shade(rd.shadow, fig.w, fig.z);
           this.putFig(d, rv.top);
-          if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height };
+          if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, whole: !!fig.whole };
+          fig.whole = false;
           // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach: render.ts `drawRider`.)
           if (d.on) {
             const half = (sq * (1 + 2 * rd.pawn.pad) * d.k) / 2;
@@ -930,9 +982,11 @@ export class Town3D {
         }
       }
       // A pawn: dressed (its crate items, made once by the old renderer's picture service) or plain.
-      const dressed = p.you ? looks.youArt : (looks.botArt.get(p.id) ?? null);
+      const own = mine?.pawn(this.allUp) ?? null;
+      const dressed = own?.art ?? (p.you ? looks.youArt : (looks.botArt.get(p.id) ?? null));
       // (Dressed once its picture is on the GPU; plain until then, a frame or two.)
       const art = dressed && this.ready(dressed.img) ? dressed : null;
+      if (own && onK) sq = this.fitYou(own.px, sq, onK);
       const pad = art?.pad ?? 0;
       const k = 1 + 2 * pad;
       const img = art?.img ?? (isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint));
@@ -947,7 +1001,7 @@ export class Town3D {
       fig.ay = (pad + PAWN_FOOT) / k;
       this.shade(table ? 0 : 1, sq, fig.z, true);
       this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
-      if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height };
+      if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, whole: !!fig.whole };
       // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
       if (art?.loop) this.warmLoop(art.loop);
       const loop = art ? loopAt(art.loop, now) : null;
@@ -967,6 +1021,7 @@ export class Town3D {
         e.figure(fig);
         fig.over = 0;
       }
+      fig.whole = false;
       // (A ride on its way: your pawn on foot stands in its box and under its tag, so nothing moves as it comes: render.ts `soonBox`.)
       const soon = table ? null : p.you ? looks.youSoon : (looks.ridersSoon.get(p.id) ?? null);
       if (soon?.coming && !rd?.ready && d.on) {
