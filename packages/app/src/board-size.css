@@ -193,6 +193,50 @@
   }
 }
 
+/* A raid and a tower party in the same window (Dec 22, docs/decisions/2026-12-22-small-window.md): with no side menu and no left column, the
+   scoreboard and the chat were beside the board's corner, right of the God King's figure (`--gk-clear`), 80 to 260 px wide: the chat's Send
+   was cut and the list lay over the words of the champion. Now they are a row of their own under the board and its dock, down to the window's
+   foot: the scoreboard the board's width, the chat the Moves box's column (its left and right edges, by the same sums as its translate). The
+   board's height leaves the row 135 px (`--bd-under`, a party of four's scoreboard whole; its size at 900 x 700 is what it was), and in a
+   window under about 640 px tall the board stops shrinking at 336 px, the least the figures beside it need, and the row gives way. */
+@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> :is(.under-board, .mini-tower)) {
+    --bd-under: 147px;
+    --bd-h: max(336px, calc(var(--app-h) - var(--bd-room) - var(--bd-under)));
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  }
+  .screen.game:has(> .boss-dock):has(> :is(.under-board, .mini-tower)) > :is(.under-board, .mini-tower) {
+    --bd-in: calc((var(--gk-column) - var(--board-px, 456px)) / 2);
+    grid-column: 1 / -1;
+    grid-row: 5;
+    align-self: stretch;
+    max-height: 328px;
+    margin: 12px calc(15px + var(--bd-in)) 0 var(--bd-in);
+  }
+  /* (`contain: size`: the row is the window's, never its content's; folded, just the headers.) */
+  .screen.game:has(> .boss-dock):has(> :is(.under-board, .mini-tower)) > :is(.under-board, .mini-tower):not(.closed) {
+    contain: size;
+  }
+  .screen.game:has(> .boss-dock):has(> :is(.under-board, .mini-tower)) > .under-board {
+    gap: 13px;
+  }
+  .screen.game:has(> .boss-dock):has(> :is(.under-board, .mini-tower)) > .under-board > .mini-tower:not(.closed) {
+    align-self: stretch;
+  }
+  .screen.game:has(> .boss-dock):has(> :is(.under-board, .mini-tower)) > .under-board > .mini-tower:not(:only-child) {
+    flex: 0 0 var(--board-px, 456px);
+  }
+  .screen.game:has(> .boss-dock):has(> :is(.under-board, .mini-tower)) > .under-board:not(.closed) > .qchat {
+    height: auto;
+  }
+  .screen.game:has(> .boss-dock):has(> :is(.under-board, .mini-tower)) > .mini-tower {
+    width: var(--board-px, 456px);
+  }
+  .screen.game:has(> .boss-dock):has(> :is(.under-board, .mini-tower)) .mini-tower-body {
+    height: auto;
+  }
+}
+
 /* ---- The 50 v 50's frame on a computer (Eric, Nov 26: his approved mock, notes/tools/mock-crowd-50.spec.ts; built on the 1 v 1's frame,
  * docs/decisions/2026-11-26-crowd-frame.md; Nov 25's flush line: 2026-11-25-crowd-desktop-flush.md) ----
  * Three columns on one top and one bottom line (Eric's column rule, docs/rules/eric.md): the scoreboard (340 px), the board and the column
