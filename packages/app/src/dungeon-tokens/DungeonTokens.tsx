@@ -251,6 +251,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const [sayAt, setSayAt] = useState<{ x: number; y: number } | null>(null);
   /** The big map is open (BigMap.tsx): it covers the screen, so nothing under it takes a tap. */
   const [mapOpen, setMapOpen] = useState(false);
+  const mapOpenRef = useRef(mapOpen);
+  mapOpenRef.current = mapOpen;
   const [note, setNote] = useState<string | null>(null);
   /**
    * The server holds a run saved on another device that this visit couldn't take (you'd played): nothing goes up from here, and the line
@@ -545,12 +547,24 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     let alive = true;
     let raf = 0;
     let world: TokenWorld | null = null;
-    const fit = () => world?.resize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight, Math.min(2, devicePixelRatio || 1));
+    /** The picture on the canvas is gone or may be (its size changed, the app was put away): drawn once more, under the big map too. */
+    let stale = true;
+    const fit = () => {
+      stale = true;
+      world?.resize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight, Math.min(2, devicePixelRatio || 1));
+    };
+    const back = () => void (stale = true);
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (!world) return;
       const t0 = performance.now();
-      world.draw(now, sceneAt(now));
+      const moving = !!anim.current;
+      const sc = sceneAt(now);
+      // (Under the big map the maze isn't drawn while nothing moves in it (Dec 22): nobody sees it. The story goes on
+      // (`sceneAt`), and a walk or a meeting under way is drawn to its last frame, so the camera is where it ends.)
+      if (mapOpenRef.current && !moving && !stale) return;
+      stale = false;
+      world.draw(now, sc);
       placeBang();
       ours[frames++ % FRAMES] = performance.now() - t0;
       if (!drawnRef.current) {
@@ -575,10 +589,12 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       })
       .catch(() => alive && setFailed(true));
     addEventListener("resize", fit);
+    document.addEventListener("visibilitychange", back);
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
       removeEventListener("resize", fit);
+      document.removeEventListener("visibilitychange", back);
       void figure.then((y) => y.done(), () => undefined);
       world?.dispose();
       worldRef.current = null;
