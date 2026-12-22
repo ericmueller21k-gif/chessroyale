@@ -4,13 +4,13 @@ import { LAST_STAND } from "@chessroyale/chess";
 import { CHROMAS, ITEM_COLORS, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, kingLines } from "../src/godKing.ts";
 import { championChroma, championId, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
-import { chromaLook, oklab } from "../src/characters/champion-chromas.ts";
+import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
 import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
 import { KING_REACH } from "../src/characters/side-size.ts";
-import { frameKeys, renderFrame, type Anim } from "../src/characters/sprite.ts";
+import { frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
 import { LEAD, glassCloth } from "../src/characters/stained-glass.ts";
 
 const NAMES = Object.keys(GOD_KING.anims) as GodKingAnim[];
@@ -180,6 +180,28 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
     const closest = Math.min(...ITEM_COLORS.flatMap((a, i) => ITEM_COLORS.slice(i + 1).map((b) => apart(oklab(a.hex), oklab(b.hex)))));
     expect(closest).toBeGreaterThan(FLOOR);
   });
+  it("glass is Stained Glass's alone: a champion may name more keys for its panes, and every other chroma paints as it did", () => {
+    const dressed = (withGlass: boolean) =>
+      Object.entries(
+        chromaLooks(({ cloth: [a, b, c, d], trim: [e, f, g, h], cloak: [i, j, k, l], wraps, glass }) => ({
+          ...{ a, b, c, d, e, f, g, h, i, j, k, l },
+          ...(wraps && { m: wraps[0], n: wraps[1], o: wraps[2], p: wraps[3] }),
+          ...(withGlass && glass && { P: glass[0], Q: glass[1], W: glass[2] }),
+        })),
+      ).map(([look, colors]) => [look, Object.entries(colors)] as const);
+    // (Every chroma's colors as they were before `glass`, Dec 22: a color tuned on purpose changes this.)
+    expect(createHash("sha256").update(JSON.stringify(dressed(false))).digest("hex").slice(0, 16)).toBe("ad644711d31424ff");
+    const [before, after] = [dressed(false), dressed(true)];
+    after.forEach(([look, colors], i) => {
+      const more = colors.filter(([k]) => /^[PQW]/.test(k));
+      expect(colors.filter((c) => !more.includes(c)), look).toEqual(before[i]![1]);
+      if (!look.startsWith("stained-glass")) return expect(more, look).toEqual([]);
+      const now = Object.fromEntries(colors);
+      // Each key once plain, then in all five panes and the lines, as the cloth is.
+      expect(more.length, look).toBe(3 * 7);
+      for (let n = 0; n <= LEAD; n++) expect([now[`P${n}`], now[`Q${n}`], now[`W${n}`]], `${look} ${n}`).toEqual([now[`a${n}`], now[`b${n}`], now[`c${n}`]]);
+    });
+  });
   it("the God King has none", () => {
     expect(Object.keys(GOD_KING.looks ?? {})).toEqual(["black"]);
     setChampionChroma("opal");
@@ -221,7 +243,7 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
       });
     });
   for (const { id, ch } of Object.values(CHAMPIONS).filter((c) => c.id !== DEFAULT_CHAMPION))
-    it(`${CHAMPION_VOICES[id].title}'s cloth, and only that, is cut into panes of Stained Glass, which keep their colors in every pose`, () => {
+    it(`${CHAMPION_VOICES[id].title}'s cloth, and only that, is cut into panes of Stained Glass, which hold still as he idles`, () => {
       const look = ch.looks![chromaLook("stained-glass", "primary")]!;
       const cloth = glassCloth(look)!;
       const idle = ch.anims.idle!.frames[0]!;
@@ -236,17 +258,30 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
         }),
       );
       expect([...seen].sort()).toEqual(["0", "1", "2", "3", "4", `${LEAD}`]);
-      // One part, however it's posed, shows the same pane most: its colors don't jump from frame to frame.
-      const most = new Map<string, Set<string>>();
-      for (const f of ch.anims.idle!.frames)
-        for (const l of f.layers) {
-          const n: Record<string, number> = {};
-          for (const g of frameKeys(ch, { ms: 0, layers: [l] }, cloth).flat()) if (g?.length === 2 && g[1] !== `${LEAD}`) n[g[1]!] = (n[g[1]!] ?? 0) + 1;
-          const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
-          const part = l.part.split(":")[0]!;
-          if (top) most.set(part, (most.get(part) ?? new Set()).add(top[0]));
+      // From one frame of his idle to the next no part's panes jump: laid middle on middle (2 pixels either way), at most 45% of it recolors (a quick swing of an arm is up to 41%; panes that jumped were 47 to 78%).
+      const parts = (f: Frame) =>
+        new Map(
+          f.layers.flatMap((l, n) => {
+            const cells = frameKeys({ ...ch, halo: undefined }, { ms: 0, layers: [l] }, cloth).flatMap((row, y) => row.flatMap((k, x) => (k?.length === 2 ? [[x, y, k[1]!] as const] : [])));
+            if (cells.length < 25) return [];
+            const [cx, cy] = [0, 1].map((i) => Math.round(cells.reduce((t, c) => t + (c[i] as number), 0) / cells.length)) as [number, number];
+            return [[`${l.part.split(":")[0]}#${n}`, new Map(cells.map(([x, y, p]) => [(y - cy) * 1000 + x - cx, p]))] as const];
+          }),
+        );
+      const drawn = ch.anims.idle!.frames.map(parts);
+      drawn.slice(1).forEach((now, i) => {
+        for (const [part, cells] of now) {
+          const last = drawn[i]!.get(part);
+          if (!last) continue;
+          const shares = [-2, -1, 0, 1, 2].flatMap((dy) => [-2, -1, 0, 1, 2].map((dx) => {
+            const both = [...cells].map(([at, p]) => [p, last.get(at + dy * 1000 + dx)]).filter(([a, b]) => b && a !== `${LEAD}` && b !== `${LEAD}`);
+            return both.length > cells.size * 0.35 ? both.filter(([a, b]) => a !== b).length / both.length : 1;
+          }));
+          // (All 1: too unlike in shape to lay on each other.)
+          const least = Math.min(...shares);
+          if (least < 1) expect(least, `${part}, idle frame ${i + 1}`).toBeLessThanOrEqual(0.45);
         }
-      for (const [part, panes] of most) expect(panes.size, part).toBe(1);
+      });
       // A blow's flash covers the panes as it does plain cloth.
       const hit = Object.values(ch.anims).flatMap((a) => a.frames).find((f) => [...cloth].every((k) => f.pal?.[k]))!;
       const flashed = renderFrame(ch, hit, { look: chromaLook("stained-glass", "primary") }).data;
