@@ -1,5 +1,7 @@
 # Board, chat and columns every 20 px, 1024 to 1400, main -> this branch (windows 800 px tall)
 
+Boards and columns hold for the branch's last commit. The chat's width in the online raid and the tower party between 1100 and 1311 px is from the first version; it is now 280 to 340 px.
+
 Board: its side in px. Columns: 3 = scoreboard or boss column, board, moves. Chat: width x height (online raid and tower party only).
 
 ## Boss alone
