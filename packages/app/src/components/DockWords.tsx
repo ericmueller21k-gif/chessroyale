@@ -48,6 +48,7 @@ const SHORTER: readonly (readonly [RegExp, string])[] = [
   [/^Charred! One more burns (it|them)$/, "One more burns $1"],
   [/^.+ isn't done yet\.$/, "Not done yet."],
   [/^Your move on the (\w+) board\.$/, "Your move: $1 board."],
+  [/^Tap the board \w+ (plays on|strikes)\.$/, "Tap a board."],
   [/^Both bosses are thinking…$/, "They're thinking…"],
   [/^(.+) is thinking…$/, "$1…"],
   [/^The boards are getting ready…$/, "Getting ready…"],

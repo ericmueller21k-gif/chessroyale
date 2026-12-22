@@ -503,7 +503,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                     {blow
                       ? <>{seenSan(fen, stand.move)} <Long>is taken back</Long><Short>undone</Short></>
                       : (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps > 0
-                        ? <><Long>{championWords().He} leaves you </Long><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}<Short> for you</Short></>
+                        ? <><Long>{championWords().He} leaves you </Long><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}<Extra><Short> for you</Short></Extra></>
                         : alone
                           ? "Pick again"
                           : <><Long>The crowd picks</Long><Short>Pick</Short> again</>}

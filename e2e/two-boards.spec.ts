@@ -326,10 +326,12 @@ const blunderCut = async () => {
     [blunder("Nbxd7+"), "Loses your knight"],
     [`${crown}He takes ${long("the blow")}${short("it")}!`, `Nbxd7+ ${long("is taken back")}${short("undone")}`],
     [`${crown}${long("The Storm Wizard")}${short("He")} has fallen`, `${long("The crowd picks")}${short("Pick")} again`],
+    [`${crown}${long("The God Queen")}${short("She")} has fallen`, `${long("She leaves you ")}<span class="glyph glyph-bolt"><svg viewBox="0 0 24 24"></svg></span>×3${extra(short(" for you"))}`],
+    [`${long("Tap the board she plays on.")}${short("Tap a board.")}`, ""],
   ] as const;
   for (const [a, b] of lines) {
     const d = document.createElement("div");
-    d.innerHTML = `<span class="dock-line"><strong class="bad blunder-mark">${a}</strong></span><span class="dock-line stand-line ${a.includes("Blunder") ? "blunder-words" : "muted"}">${b}</span>`;
+    d.innerHTML = `<span class="dock-line"><strong class="bad blunder-mark">${a}</strong></span>${b && `<span class="dock-line stand-line ${a.includes("Blunder") ? "blunder-words" : "muted"}">${b}</span>`}`;
     t.replaceChildren(...d.childNodes);
     await refit();
     const parts = [...t.children] as HTMLElement[];

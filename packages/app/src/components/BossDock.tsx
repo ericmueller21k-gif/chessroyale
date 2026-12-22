@@ -22,7 +22,7 @@ import { Bolt } from "./PowerUpButton.tsx";
 import { useMedia } from "./QuickChat.tsx";
 import { LONGEST_LINE } from "../power-tips.ts";
 import { VoiceBubble } from "../speech.tsx";
-import { Long, useFitWords } from "./DockWords.tsx";
+import { Long, Say, useFitWords } from "./DockWords.tsx";
 import { clockShown } from "../clock-text.ts";
 import { bulletIncrementOn, bulletOn, kingBlocked, mockKingHelp } from "./Recluse.tsx";
 import { RaceBadge } from "./Hopper.tsx";
@@ -232,7 +232,7 @@ export function BossDock(props: BossDockProps) {
             ) : match.reconnecting ? (
               <strong class="link-down">{RECONNECTING}</strong>
             ) : (
-              (pane?.ask ?? status)
+              (pane?.ask ? <span class="dock-line"><Say>{pane.ask}</Say></span> : status)
             )}
           </div>
           {/* (Lights out's prompt takes the whole box, as it takes the arrows' room.) */}

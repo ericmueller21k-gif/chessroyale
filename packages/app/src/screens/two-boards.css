@@ -311,7 +311,7 @@
     line-height: 13px;
   }
   .tb-one .dk-text,
-  .tb-one .dk-text > * {
+  .tb-one .dk-text > :where(:not(.dk-short)) {
     display: block;
     white-space: normal;
   }
