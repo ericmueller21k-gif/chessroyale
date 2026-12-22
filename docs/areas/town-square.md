@@ -1556,6 +1556,9 @@ noted wherever a slice changed one.
   stopped walking: a card is hidden while its home is off the screen on your walk, and a look right after the tap failed on a busy
   runner ([2026-12-19-flakes-stripe-igloo.md](../decisions/2026-12-19-flakes-stripe-igloo.md)). On the tests' software WebGL a town load takes 5 to 9 s
   and every round trip to a page with a town waits on its frames: open a town only where the test needs it.
+- **Several towns in one test** (Dec 21): `anotherPlayer(browser)` opens another player and `enterTown(page, url)` their town, held once it's
+  in (e2e/helpers.ts): the chat, who's where and the tables' games still come in, nothing in it draws. Before a test drives it or reads what it
+  draws: `soloTown(page)` (the others held) or `townLetGo(page)`.
 - `e2e/shop.spec.ts` (Nov 2, inside a shop; phone and computer): Babur's card's "Go in", inside zoomed out (+ and − switch to Close and back), a tap
   on the Shopkeeper walks you up and its card's Talk opens "Babur's Boss Crate" (the price line, Balloon Pup, what you have, both buys
   greyed with nothing to pay), the header saying "Babur's Circus", then the view dragged back to the door, "Go out" and you're outside

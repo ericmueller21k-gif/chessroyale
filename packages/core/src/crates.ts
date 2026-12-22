@@ -93,8 +93,8 @@ export const CHRISTMAS_BOARD_COLORS: readonly { id: string; name: string; hex: s
 
 /**
  * A champion's chromas (Eric, Dec 21: "10 chromas to each champion ... same rarities as crate color scheme", then two more): the crates'
- * nine colors, read from ITEM_COLORS so their names, hexes and odds never part, and three of the champions' own: Inferno, as rare as Pearl,
- * Royal and Stained Glass. Red and Yellow, the likeliest, make room for the three evenly, so they total 100. One roll gives a chroma with both of its colorings (`ChampionColors`). How each colors a
+ * nine colors, read from ITEM_COLORS so their names, hexes and odds never part, and three of the champions' own: Inferno,
+ * Royal and Stained Glass, the rarest with Pearl. Red and Yellow, the likeliest, make room for the three evenly, so they total 100. One roll gives a chroma with both of its colorings (`ChampionColors`). How each colors a
  * champion: the app's characters/champion-chromas.ts.
  */
 export type ChromaId = "red" | "yellow" | "sage" | "opal" | "cobalt" | "midnight" | "emerald" | "oceanic" | "pearl" | "inferno" | "royal" | "stained-glass";
@@ -106,9 +106,9 @@ export interface Chroma {
   weight: number;
 }
 const CHAMPIONS_OWN: readonly Chroma[] = [
-  { id: "inferno", name: "Inferno", hex: "#241619", hex2: "#ff6a1a", weight: 0.5 },
+  { id: "inferno", name: "Inferno", hex: "#241619", hex2: "#ff6a1a", weight: 1 },
   { id: "royal", name: "Royal", hex: "#5a1f9e", hex2: "#f0b73c", weight: 2 },
-  { id: "stained-glass", name: "Stained Glass", hex: "#1f56c8", hex2: "#c9203f", weight: 1 },
+  { id: "stained-glass", name: "Stained Glass", hex: "#1f56c8", hex2: "#c9203f", weight: 0.5 },
 ];
 const MAKE_ROOM: ReadonlySet<string> = new Set(["red", "yellow"]);
 const room = CHAMPIONS_OWN.reduce((t, c) => t + c.weight, 0) / MAKE_ROOM.size;

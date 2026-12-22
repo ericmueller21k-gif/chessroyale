@@ -5481,6 +5481,8 @@ export const SHOP = {
    * discounted price beside them (`shopPrice` in shop.ts); the beta's discount ends when real money turns on.
    */
   prices: { key: 100, hunchess: 50, gift: 75, beta: 75, spring: 75, boss: 200, bundle: 400 },
+  /** One random champion in a random color (Dec 21; the shop's Champions tab): its price in coins, a placeholder until it's on sale. */
+  champions: { price: 500 },
   /**
    * The God King effects' prices in coins, by item id (Holy Light, the starter, is free). Nov 18: 400-600 became 300-400 (the
    * payments design's table 8; each old price p is now p / 2 + 100: 400 → 300, 500 → 350, 600 → 400).
@@ -9146,8 +9148,11 @@ export const DUNGEON_TOKENS = {
    */
   start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
   // start: { pawn: 22, knight: 6, bishop: 6, rook: 7, queen: 3 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
-  /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
-  lives: 1,
+  /**
+   * Lives beyond your first (Eric: "let's add one extra life for this game"; Dec 21, a second one): a lost match costs one; a loss with
+   * none left starts the run over. The tray shows a heart for each.
+   */
+  lives: 2,
   /**
    * What a present holds, by weight (Eric: presents "good", mostly good with several bad): tokens of a piece, or coal (nothing), a lost
    * token (one of a piece you have), or a candy-cane trap (back two tiles along the way you came).
@@ -9193,6 +9198,8 @@ export const DUNGEON_TOKENS = {
   /** The "!" over a minion that spots you, then its walk up to you (ms a tile), before the fight's card. */
   spotMs: 650,
   minionStepMs: 260,
+  /** The end card says you won the Claus Crate, then this long after (ms), "Santa is now available in Boss Battle" shows over it, once (Dec 21). */
+  unlockNoticeMs: 1500,
   /**
    * Back from a minion's fight, the maze opens under black (Eric, Dec 19: "never have random shit flashing between screens"), which
    * fades off over this (ms) once its first frame is drawn.
