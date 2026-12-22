@@ -510,3 +510,22 @@ test("the win that gave the Claus Crate: the end card says so, then \"Santa is n
   await page.waitForTimeout(2500);
   await expect(page.locator(".unlock-notice")).toHaveCount(0);
 });
+
+test("the page loaded again during Santa's fight: leaving it goes back to the maze as a loss, not home (Dec 22) @phone-only", async ({ page }) => {
+  test.setTimeout(180_000);
+  await facing(page, 2);
+  await page.reload();
+  await expect(page).toHaveURL(/\/lobby\/[A-Z0-9]+/);
+  await expect(page.getByRole("status", { name: /Santa, threat/ })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click();
+  const root = page.locator(".dt-root");
+  const back = page.getByRole("button", { name: "Back to the dungeon" });
+  await expect(back.or(root)).toBeVisible({ timeout: 30_000 });
+  if (await back.isVisible()) await back.click();
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/dungeon-tokens/);
+  await expect(page.getByTestId("dt-line")).toContainText("Santa Claus won. You get your move back", { timeout: 30_000 });
+  expect(await state(page)).toMatchObject({ stage: "idle", fight: null, lives: 1, you: { c: 17, r: 40 }, beaten: WAY });
+});

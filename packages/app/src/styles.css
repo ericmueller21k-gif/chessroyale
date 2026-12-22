@@ -9269,6 +9269,10 @@ body:has(.gk-command) > .dk-plus {
   z-index: -1;
   pointer-events: none;
 }
+/* (The four tabs while their colors are off, SHOP_TAB_COLORS: the page's own color. Eric, Dec 22.) */
+.crates-bg-plain::before {
+  background: var(--fd-bg);
+}
 .crates-bg-purple::before {
   background:
     repeating-conic-gradient(rgba(255, 255, 255, 0.035) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
@@ -9395,7 +9399,8 @@ body:has(.gk-command) > .dk-plus {
   color: #cdbdff;
 }
 /* (Not on a crate's own page: its heading is on the dark card, Dec 22.) */
-:root[data-theme="light"] .crates-bg-purple:not(.crate-room) .ff-title {
+:root[data-theme="light"] .crates-bg-purple:not(.crate-room) .ff-title,
+:root[data-theme="light"] .crates-bg-plain .ff-title {
   color: #4a2fb0;
 }
 .crates-bg-blue .ff-title {
