@@ -74,6 +74,43 @@ async function nothingScrolls(page: Page) {
 const places = (page: Page) =>
   page.evaluate(() => [".tb-pane .board-wrap", ".tb-pane .boss-bar", ".tb-pane .boss-dock-status", ".tb-pane .mv-side", ".tb-screen > .boss-dock .gk-unit", ".tb-screen > .boss-dock .you-pawn", ".tb-top"].flatMap((q) => [...document.querySelectorAll<HTMLElement>(q)].map((e) => `${q} ${e.offsetWidth}x${e.offsetHeight} ${["x", "y"].map((k) => Math.round(e.getBoundingClientRect()[k as "x"])).join(",")}`)));
 
+/** On the page: through a whole attack on board `b`, the frames its minion's line is up, how many have it over a figure's drawn box, and its places. */
+const lineOverFigures = (b: number) =>
+  new Promise<{ frames: number; over: number; places: number[] }>((done) => {
+    const pane = document.querySelectorAll(".tb-pane")[b]!;
+    const places = new Set<number>();
+    let frames = 0;
+    let over = 0;
+    let was = false;
+    const look = () => {
+      const on = !!pane.querySelector(".king-attack.on");
+      if (was && !on) return done({ frames, over, places: [...places] });
+      was = on;
+      const words = on && [...pane.querySelectorAll<HTMLElement>(".bc-bubble")].find((e) => e.getClientRects().length);
+      if (words) {
+        const w = words.getBoundingClientRect();
+        frames++;
+        places.add(words.offsetTop);
+        const covers = [...pane.querySelectorAll<HTMLCanvasElement>(".ka-boss canvas, .ls-god canvas")].some((cv) => {
+          // (The box of what's drawn: a figure's frame has clear room round it.)
+          const { width: cw, height: ch } = cv;
+          const d = cv.getContext("2d")!.getImageData(0, 0, cw, ch).data;
+          let [x0, x1, y0, y1] = [cw, -1, ch, -1];
+          for (let y = 0; y < ch; y++)
+            for (let x = 0; x < cw; x++) if (d[(y * cw + x) * 4 + 3]! > 40) [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+          if (x1 < 0) return false;
+          if (cv.closest(".flip")) [x0, x1] = [cw - 1 - x1, cw - 1 - x0];
+          const r = cv.getBoundingClientRect();
+          const k = r.width / cw;
+          return w.left < r.left + (x1 + 1) * k && w.right > r.left + x0 * k && w.top < r.top + (y1 + 1) * k && w.bottom > r.top + y0 * k;
+        });
+        if (covers) over++;
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+
 test.describe("the two-board match", () => {
   test("played to a win: a move by taps, the God King's board pick, a won board waiting for the other, nothing scrolling", async ({ page }) => {
     test.setTimeout(4 * 60_000);
@@ -258,70 +295,31 @@ test.describe("the two-board match", () => {
     expect((await seen).sort()).toEqual(["his line clear", "visible | hidden"]);
   });
 
-  test("a phone: the minion's line as it attacks the God King on the fifth rank covers neither of them", async ({ page }) => {
-    test.skip(test.info().project.name !== "phone", "a phone's place for his line");
-    test.setTimeout(3 * 60_000);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${TB}&tb1=little-snowman&tb2=little-reindeer`);
-    // (A pawn two squares up, then the Last Stand called on its next step, at the board's left, where the line stands.)
-    await bothYourMove(page);
-    let to = "";
-    for (const step of [2, 1]) {
-      await expect.poll(() => waiting(page, 1), { timeout: 60_000 }).toBe(true);
-      const t = await turnOn(page, 1);
-      const [from, on] = t.side === "w" ? (step === 2 ? [2, 4] : [4, 5]) : step === 2 ? [7, 5] : [5, 4];
-      const files = t.side === "w" ? ["a", "b", "c"] : ["h", "g", "f"];
-      const move = new Chess(t.fen).moves({ verbose: true }).filter((m) => m.piece === "p" && files.some((f) => m.from === `${f}${from}` && m.to === `${f}${on}`))[0]!;
-      to = move.to;
-      if (step === 1) await page.evaluate(() => ((window as any).twoBoards.boards[1].view.runner.forceLastStand = true));
-      await page.evaluate((m) => (window as any).twoBoards.boards[1].view.submit(m), `${move.from}${move.to}`);
-      if (step === 2) await expect.poll(() => waiting(page, 1), { timeout: 30_000 }).toBe(false);
-    }
-    // (Every frame of the attack: the drawn pixels of the two of them under his line, as a share of each figure's box.)
-    const covered = await page.evaluate(
-      () =>
-        new Promise<{ frames: number; most: number; places: number[] }>((done) => {
-          const pane = document.querySelector(".tb-pane:last-child")!;
-          const places = new Set<number>();
-          let frames = 0;
-          let most = 0;
-          let was = false;
-          const look = () => {
-            const on = !!pane.querySelector(".king-attack.on");
-            if (was && !on) return done({ frames, most, places: [...places] });
-            was = on;
-            const words = on && [...pane.querySelectorAll<HTMLElement>(".bc-bubble")].find((e) => e.getClientRects().length);
-            if (words) {
-              const w = words.getBoundingClientRect();
-              frames++;
-              places.add(words.offsetTop);
-              for (const cv of pane.querySelectorAll<HTMLCanvasElement>(".ka-boss canvas, .ls-god canvas")) {
-                const r = cv.getBoundingClientRect();
-                const d = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height).data;
-                const flip = !!cv.closest(".flip");
-                let all = 0;
-                let under = 0;
-                for (let y = 0; y < cv.height; y++)
-                  for (let x = 0; x < cv.width; x++) {
-                    if (d[(y * cv.width + x) * 4 + 3]! < 40) continue;
-                    all++;
-                    const px = r.left + (((flip ? cv.width - 1 - x : x) + 0.5) * r.width) / cv.width;
-                    const py = r.top + ((y + 0.5) * r.height) / cv.height;
-                    if (px > w.left && px < w.right && py > w.top && py < w.bottom) under++;
-                  }
-                if (all) most = Math.max(most, under / all);
-              }
-            }
-            requestAnimationFrame(look);
-          };
-          look();
-        }),
-    );
-    console.log(`fifth rank, ${to}: ${JSON.stringify(covered)}`);
-    expect(covered.frames, "his line showed").toBeGreaterThan(5);
-    expect(covered.most, "the share of a figure under his line").toBe(0);
-    expect(covered.places, "his line keeps one place").toHaveLength(1);
-  });
+  for (const [width, height] of [[360, 640], [390, 844], [430, 932], [768, 1024]] as const)
+    test(`the minion's line as it attacks the God King on the fifth rank covers neither of them, on either board (${width} x ${height})`, async ({ page }) => {
+      test.skip(test.info().project.name !== "phone", "a phone's and an upright tablet's place for his line");
+      test.setTimeout(4 * 60_000);
+      await page.setViewportSize({ width, height });
+      for (const b of [0, 1]) {
+        await page.goto(`${TB}&tb1=little-snowman&tb2=little-reindeer`);
+        await bothYourMove(page);
+        // (A pawn two squares up, then the Last Stand called on its next step, on the three files at the board's left, where the line stands.)
+        for (const step of [2, 1]) {
+          await expect.poll(() => waiting(page, b), { timeout: 60_000 }).toBe(true);
+          const t = await turnOn(page, b);
+          const [from, on] = t.side === "w" ? (step === 2 ? [2, 4] : [4, 5]) : step === 2 ? [7, 5] : [5, 4];
+          const files = t.side === "w" ? ["a", "b", "c"] : ["h", "g", "f"];
+          const m = new Chess(t.fen).moves({ verbose: true }).find((m) => m.piece === "p" && files.some((f) => m.from === `${f}${from}` && m.to === `${f}${on}`))!;
+          if (step === 1) await page.evaluate((b) => ((window as any).twoBoards.boards[b].view.runner.forceLastStand = true), b);
+          await page.evaluate(([b, m]) => (window as any).twoBoards.boards[b as number].view.submit(m), [b, `${m.from}${m.to}`] as const);
+          if (step === 2) await expect.poll(() => waiting(page, b), { timeout: 30_000 }).toBe(false);
+        }
+        const seen = await page.evaluate(lineOverFigures, b);
+        expect(seen.frames, `board ${b + 1}: his line showed`).toBeGreaterThan(5);
+        expect(seen.over, `board ${b + 1}: frames with his line over a figure's box`).toBe(0);
+        expect(seen.places, `board ${b + 1}: his line keeps one place`).toHaveLength(1);
+      }
+    });
 
   test("the clock running out loses the match", async ({ page }) => {
     test.setTimeout(2 * 60_000);
@@ -388,6 +386,8 @@ const standLinesCut = async () => {
     [blunder("Nbxd7+"), chances(53, 50)],
     [blunder("Nbxd7+"), chances(100, 44)],
     [blunder("a3"), chances(100, 44)],
+    [blunder("exd8=Q+"), chances(100, 44)],
+    [blunder("exd8=Q+"), `${long("Throws the game away")}${short("Loses the game")}`],
     [blunder("Nbxd7+"), `${long("Throws the game away")}${short("Loses the game")}`],
     [blunder("Nbxd7+"), "Loses your knight"],
     [`${long(crown)}She takes ${long("the blow")}${short("it")}!`, `Nbxd7+ ${long("is ")}taken back`],
@@ -522,6 +522,21 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
             });
             expect(font.px, `${s.name}: ${font.pixel ? "pixel" : "plain"} font, "${line}"`).toBeGreaterThanOrEqual(font.pixel ? 8 : 10.99);
           }
+          // (On a computer "Move 1" is clear of a name as long as "Smudgy" and of the moves left.)
+          if (minion === "cocoa" && !mobile)
+            expect(
+              await page.evaluate(() => {
+                const name = document.querySelector<HTMLElement>(".tb-one .boss-name strong")!;
+                const own = name.textContent;
+                name.textContent = "Smudgy";
+                const box = (q: string) => document.querySelector(`.tb-one ${q}`)!.getBoundingClientRect();
+                const m = box(".boss-move");
+                const over = [".boss-name strong", ".boss-next"].filter((q) => ((b) => b.left < m.right && b.right > m.left && b.top < m.bottom - 2 && b.bottom - 2 > m.top)(box(q)));
+                name.textContent = own;
+                return over;
+              }),
+              `${s.name}: what "Move 1" lies over`,
+            ).toEqual([]);
           // (The Last Stand's line whole, its move and its numbers in it, in a normal fight too.)
           expect(await page.evaluate(standLinesCut), `${s.name}, ${minion}`).toEqual([]);
           // (His menu opens whole inside the window, a normal fight's size.)

@@ -11,4 +11,4 @@ Eric, Dec 22: "The only difference should be 2 boards than our normal goddamn co
 - **The match could slide** up to 18 px inside its own screen when something brought a button into view, since the figures' clear edges reach past
   the window. Its screen now clips instead of hiding, so nothing can scroll it.
 
-Left alone: "Move 1" at 900 x 700 meets only the test page's Ginger. The maze's pair, Cocoa and Nutmeg, both have room.
+"Move 1" ran into a longer name at 900 x 700. It's under the moves left there, as a raid's narrow bar has it.

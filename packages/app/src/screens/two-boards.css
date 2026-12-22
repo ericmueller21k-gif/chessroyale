@@ -219,6 +219,17 @@
     right: calc(var(--side-d) - 12px);
   }
 }
+/* (A small window: "Move 1" ran into the name, so it's under the moves left, as a raid's narrow bar has it: board-size.css.) */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.tb-one > .boss-bar .boss-move {
+    grid-column: 3;
+    position: relative;
+    top: 14px;
+    padding-right: 0;
+    font-size: 11px;
+    line-height: 12px;
+  }
+}
 /* A phone: the minion's bar as a column at the board's left (his name, his level, the moves left, his figure at his usual size), and under
    it his line over the two arrows. */
 @media (max-width: 899px), (max-height: 599px) {
