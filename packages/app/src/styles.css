@@ -8913,7 +8913,7 @@ body:has(.gk-command) > .dk-plus {
 .avatar > .avatar-items.front {
   z-index: 4;
 }
-/* A black pawn's thin light edge, on the dark page only (Dec 22): the same width at every size. The light page keeps the piece. */
+/* A black pawn's thin light edge, on the dark page only (Dec 22): 1.5 px whatever the figure's size. The light page keeps the piece. */
 :root:not([data-theme="dark"]) .dark-edged,
 :root[data-theme="dark"] .avatar > piece:has(+ .dark-edged) {
   display: none;
@@ -8922,6 +8922,12 @@ body:has(.gk-command) > .dk-plus {
   stroke: #f5efe0; /* PAWN_OUTLINE_ON_BLACK */
   stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
+}
+/* Small pawns (the 50 v 50's cut, the side menu's icon, the Moves list): the edge shrinks with the pawn (1.2 of its 45 units, about
+   0.55 px on a 13 px pawn), or it's nearly all you see and the black team looks cream. */
+:root[data-theme="dark"] :is(.grid-pawn, .fd-pawn-ring, .mv-you) .dark-edge {
+  stroke-width: 1.2px;
+  vector-effect: none;
 }
 
 /* ---- Crates and the locker: Final Fantasy-style windows, like the God King's commands ---- */
