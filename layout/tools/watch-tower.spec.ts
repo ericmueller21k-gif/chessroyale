@@ -144,7 +144,7 @@ const still = (page: Page) =>
 for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
   for (const bosses of FLOORS)
     test(`tower ${bosses.join("+")} on ${v.label} (${THEME})`, async ({ browser }) => {
-      test.setTimeout(170_000);
+      test.setTimeout(process.env.WATCH_TALK ? 330_000 : 170_000);
       const name = `tw-${bosses.join("-")}`;
       const page = await (await viewportContext(browser, v)).newPage();
       // (At 900 × 700 the town's chat covers the clerk, an older problem in the list: a wider window until he has been tapped.)
@@ -204,6 +204,16 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
       };
       // (WATCH_QUIET: the figures alone, no waiting for their words.)
       if (!process.env.WATCH_QUIET) await hear("line", 4, 17_000);
+      // (WATCH_TALK=<moves>: play on, and take every line said meanwhile, with the places its box had.)
+      if (process.env.WATCH_TALK) {
+        for (let i = 0; i < Number(process.env.WATCH_TALK); i++) {
+          await playQuiet(page, A_MOVE).catch(() => undefined);
+          await hear(`talk${i}-`, 3, 9000);
+          await inPlay(i + 1);
+        }
+        writeFileSync(`${OUT}/${name}--${v.id}.json`, JSON.stringify({ size: v.id, said, at: {} }, null, 1));
+        return;
+      }
       const at: Record<string, unknown> = {};
       for (let i = 0; i < bosses.length; i++) {
         await page.waitForTimeout(900);
