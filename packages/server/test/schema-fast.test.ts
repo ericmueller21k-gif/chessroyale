@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { d1Sql, ensureSchema, schemaParts, type Sql } from "../src/accounts.ts";
+import { residentsDeepList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { IDENTITIES_REKEY } from "../src/fairplay-schema.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -187,6 +188,31 @@ describe("the schema run's statements: the same schema and rows as one at a time
       ranked: [{ user_id: "u1", ladder: 42, peak: 42 }],
       identitiesKey: [{ name: "kind" }, { name: "hash" }, { name: "user_id" }],
     });
+  });
+
+  it("the residents' lists name an index, and every database has it: a fresh one, one from before its column, one that has the column alone (Dec 22)", async () => {
+    const drop = "DROP INDEX ranked_1v1_games_wait; UPDATE meta SET value = 'older' WHERE key = 'schema';";
+    const kinds: Record<string, string | null> = {
+      fresh: null,
+      "before the column": `${drop} ALTER TABLE ranked_1v1_games DROP COLUMN server_wait;`,
+      "the column alone": drop,
+    };
+    for (const [kind, sqls] of Object.entries(kinds)) {
+      const db = sqls ? await current() : memoryDb();
+      if (sqls) {
+        db.db.exec(sqls);
+        await expect(residentsDeepList(db.sql), kind).rejects.toThrow(/no such (index|column)/);
+      }
+      const asked: [string, unknown[]][] = [];
+      const sql: Sql = { ...db.sql, all: (q, ...p) => (asked.push([q, p]), db.sql.all(q, ...p)) };
+      await ensureSchema(db.sql, {});
+      expect(await residentsDeepList(sql), kind).toEqual({ sides: [] });
+      expect(await residentsJudgeList(sql), kind).toEqual({ games: [] });
+      // (Each query for the waiting games reads that index, never every game by its end.)
+      const waiting = asked.filter(([q]) => q.includes("server_wait > 0"));
+      expect(waiting).toHaveLength(3);
+      for (const [q, p] of waiting) expect(JSON.stringify(await db.sql.all(`EXPLAIN QUERY PLAN ${q}`, ...p)), kind).toMatch(/USING INDEX ranked_1v1_games_wait \(server_wait>/);
+    }
   });
 
   it("another instance adding a column first: the batch is refused and each column goes with its fill as its own batch", async () => {

@@ -52,7 +52,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     of 8+ counted moves, each deep-checked, human together) applied automatically, once, to their first `release.lookAt` (20) pool
     matches (`crowdPoolAct`: a fixed set, read when every one of them is deep-checked; the delta review's D2). First the lock over them
     as it would have read after each of them (`playerLevel` over the first m at the m-th's time, for each m), so one of the first ones at
-    the ban level still locks when the deep re-check (newest first) finds it after newer ones (the delta 2 review's m1). Every crowd match
+    the ban level still locks when the deep re-check finds it after newer ones (the delta 2 review's m1). The deep re-check reads the
+    look's matches first after reviews and the closer watch, the oldest first (Dec 22: `LOOK_JOIN`), so newer matches of others never hold
+    it up; a match played after the look's last counts once it frees them (`weighedTo`). Every crowd match
     of a pooled player is queued for the deep re-check, quiet ones too, so the look and the lock read them all (`recordFairPlay`; the
     delta 2 review's P1). The sim with the lock after every match
     (`reports/fairplay-release.md`, 1,000 a kind, 60 matches): a look after every match freed 465 and 554 per 1,000 of the part-time
