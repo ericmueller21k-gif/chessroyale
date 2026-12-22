@@ -102,6 +102,25 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
   - `santaWin` reads the boss the match played (the result's `bossId`) as well as the one the lobby asked for, and refuses a
     match an admin's test trigger touched (`overrides.tested`).
   - The step is strict even when the save has turned lenient. A failed step throws, and the save runs it again.
+- **The crate needs a run that got to him** (Dec 21; `santa-run.ts`, `dungeon.ts` `reachedSanta`). The account's saved run has beaten every
+  minion on his way (core `SANTA_MATCH.way`; a unit test holds it to the maze).
+  - The POST reads the saved run and keeps what it says in the lobby (`PartyLobby.santaRun`), so a run changed on another device
+    meanwhile doesn't matter. Each loss spends the life the match was played on (`dungeon_runs.santa_lives`, `spendRun`), so a run gives
+    one match a life, whatever the device saves after. A win, no result, or nobody coming spends nothing. A new run starts the count again.
+  - **A loss the device missed** (the app closed during the match for longer than it waits, or on its result): the POST carries the
+    run's own number (`Run.id`, drawn as it starts) and its lives. When the server counts fewer for that very run, it answers `{ left }`
+    and claims no place and makes no lobby (`missedLoss`). The maze shows the loss by its usual line, and below zero the run starts over.
+    An older run still saved never costs a new one a life, and a failed or late answer changes nothing.
+  - Accepted: a win spends no life, so a player whose win waits can close the app and play again on the same last life. It still
+    takes a clean refereed win within the day's 20 matches.
+  - **He's never refused for it.** The server can't tell a skipped maze from saves that haven't landed. A clean win with no run
+    waits (`claus_crate_holds`, status "waiting", no case raised; GET answers "waiting"), and `grantWaiting` gives the crate when a
+    save proves a run, or when the maze next asks. A finished run counts only if it was saved after the match was asked for.
+  - A person can give or close a waiting crate on the case page. A case opened since the win turns the wait into a hold.
+  - **What a cheater can still fake:** the run is the device's word, since the minions are fought there. One hand-made save naming
+    the six minions passes, and another starts the lives again. A run gives a match its life only if it was saved before the
+    match was asked for: one saved during or after it proves the win too, without the server's count of the losses before. That costs an account and knowing the request. It wins nothing alone:
+    he still has to beat Santa in the refereed match, under fair play, within the day's 20 matches, for a crate given once.
 - **A flagged win holds the crate for a person** (`claus_crate_holds`, one row per account). It is held when:
   - the fair-play check of that match couldn't run, found a level above none, acted, or scored at or above the watch level;
   - fewer than `FAIRPLAY.score.minCounted` (8) of the player's own moves counted (`TOO_FEW_JUDGED`), since nothing then clears
@@ -115,7 +134,7 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
 - **A person decides a hold** on the player's fair-play case page (`admin.ts` `clausCard`, "Santa's prize"): "Grant the Claus
   Crate" (`claus:grant`) or "Close without the crate" (`claus:void`), each with a reason, each logged on the case. A later clean
   win also grants the crate and closes an open hold, with a line on the case's log. A closed hold doesn't bar a later win.
-- **`GET /api/dungeon/santa`** answers `{ prize: "granted" | "held" | "open" }` for the account, for the screen to come.
+- **`GET /api/dungeon/santa`** answers `{ prize: "granted" | "held" | "waiting" | "open" }` for the account.
 - **The grant also unlocks the board keeper's three winter boards** (Dec 19; [shop.md](shop.md), "The winter boards"): `clausCrateWon` (one read of
   the grant's ledger op) answers the profile's `beatSanta` and `buyItem`'s check. A held win unlocks them once a person releases it; an admin's
   test win never does, as it never grants the crate.
@@ -153,6 +172,7 @@ clean win of either. The result writer's `refereedWin` is `santaWin` for any dun
 | What | Where |
 | --- | --- |
 | The route's work, the prize, the hold and its two decisions | `packages/server/src/santa-match.ts` |
+| The run behind the match: read, proved, spent | `packages/server/src/santa-run.ts` |
 | The hold's and the limits' tables (their own file, to keep the schema clear of an import cycle) | `packages/server/src/santa-schema.ts` |
 | The refereeing in the lobby | `packages/server/src/lobby.ts` ("A refereed match", `askHis` and its family) |
 | The result's hook, the engine pool it asks, and whether a lobby's match is still on | `packages/server/src/lobby-do.ts` (`writeResult`, `santaWin`, `servePhase2`, `refereeing`) |
@@ -174,7 +194,7 @@ search and loads no Maia network for his moves or the scores.
 - `packages/server/test/santa-match.test.ts`: the refereed lobby (one seat, the searches it asks, the device asked nothing, the fair
   record from the server's numbers, a try again, no result, no engine server, Santa played though rested since), the prize (grant
   once, each reason to hold, too few judged moves, whose watch holds a later win, release, void, a later clean win), the account's
-  data, the result writer (the boss played, an admin's test, the strict step), the routes with both limits, and the case page's
+  data, the run behind the crate ("his crate needs a run that got to him": the saves, the POST, the writer and GET together), the result writer (the boss played, an admin's test, the strict step), the routes with both limits, and the case page's
   card and both decisions.
 - `packages/server/test/engine-server.test.ts`: the referee's row is never refused and is its own.
 - `packages/server/test/account-data.test.ts`: the new table's columns are pinned, and every table with a `user_id` is in a store.
@@ -182,23 +202,27 @@ search and loads no Maia network for his moves or the scores.
   end card's line for each case, a meeting called off (back where the move started, the token back, no life spent, nobody
   beaten), and the wiring (the boss's fight asks the server first, the device's fight is the fallback, a fight that never
   reached its battle or ended with no result goes back in as one, the card's room for its line).
-- `e2e/dungeon-santa-arrival.spec.ts`, three checks:
+- `e2e/dungeon-santa-arrival.spec.ts`:
   - After his third line the maze asks the route and lands in the lobby it answered, against Santa. On the browser checks'
     server there is no engine server, so that match is the unvouched kind: it plays on the device and wins no crate.
   - A seat in a lobby that isn't there: back in the maze with nothing lost, and no "Can't join" screen in any frame.
   - The end card with Santa beaten is the same size and in the same place before and after the crate's line arrives.
+  - A loss the device missed: closed on its result with two, one and no extra lives left, closed during the match, and told
+    at his "!" on a device that walks up to him.
   A refereed match end to end has no browser check; the server's tests cover it.
 
 ## Open
 
-- **The maze can be skipped** (the review of #1542, S2): any signed-in account can POST and fight Santa without walking the maze,
-  whose run lives on the device. Accepted before launch; the two limits bound it. Before launch it needs a run token the server
-  checks ([2026-12-19-santa-match-limits.md](../decisions/2026-12-19-santa-match-limits.md)).
+- A saved run can be made by hand ("What a cheater can still fake"). Closing that means refereeing the minions' fights on the server.
+- A visit to the maze that couldn't read the saved run sends nothing. If that read fails on the visit that beat him and on the next one,
+  "Start over" there throws away the finished run a waiting win needs. The win then waits for the next run that gets to him.
+- A match asked for in the moment before a lost one is written is played on the same life, so a run can give one match too many that
+  way. Its win still needs a life left when it's written.
 - The one-at-a-time limit asks a lobby by its code (`Lobby.refereeing`, tested on a fake runtime in `santa-match.test.ts`).
 - His own no-result words on the match's results screen (the Hidden Boss's show until then; the maze has its own note).
 - A known gap (the director, Dec 19: acceptable for now): a page reload in the middle of his refereed match comes back to the
-  match, but its result no longer goes back into the maze, which counts the meeting as left. A win that way still settles the
-  crate on the server, which is what matters.
+  match, but its result no longer goes back into the maze. A loss is shown there as he's next met (above). A win still settles the
+  crate on the server, and the maze starts his fight again.
 - The end card's line when the crate wasn't won says to beat him again, which today means a new run of the maze.
 - A limit's refusal stops the fight for now: a player past the day's 20 matches can't finish the maze until the oldest ages
   out. Playing him on the device there instead is one line in `App.tsx` if the director prefers it.
