@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 07:50Z
+  (Entries with '## 2026-12-22 07:55Z
+- The dungeon fix is LIVE (bdcca811; Eric told). Follow-up **#1653** = claude/dungeon-in-the-frame b2c25c0b ("Leaving the dungeon asks first"): needs (1) green, (2) the watch's look at the question on phones, (3) **Eric's OK**: it edits the guard test of the frame rule (the side menu's Chess Town now asks first). Asked.
+- Baboon: two God King long words fixed at 900 to 1,099 px (8 px text), pushed; still waits for main with #1635.
+
+## 2026-12-22 07:50Z
 - **#1649 (dungeon in the frame) merged: main = bdcca811** (589/0/0). Its helper told to merge main and push its four commits (back gesture etc.); then a new PR with notes/pr-body-dungeon-back-gesture.md. Main watcher on bdcca811.
 - The pawn's helper has read everything and is putting the other pawns back, then trying Eric's idea.
 
