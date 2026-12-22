@@ -386,7 +386,7 @@ export function PlayScreen({
               <span>
                 <strong>
                   <Glyph id="crown" /> {championWords().He} strikes the boss!
-                </strong> <span class="muted">Clock stopped.</span>
+                </strong> <span class="muted dock-roomy">Clock stopped.</span>
               </span>
             ) : stalling ? (
               // (Dash's stall skit: the clock stands still for it; DashStall.tsx.)

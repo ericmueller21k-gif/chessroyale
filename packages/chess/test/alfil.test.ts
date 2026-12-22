@@ -304,6 +304,29 @@ describe("Tusks: at most tusksCastsMax casts a battle (Eric, Dec 8)", () => {
     const again = battleAt(fen, { tusksCasts: BOSS_POWERS.tusksCastsMax, tusksNext: 1 });
     expect(alfilBattle.step(again)).toBeNull();
   });
+  it("a cast the crowd stops still counts: 1, then 2, then none, though it would be due and has its pawns", () => {
+    // Every pawn of his can be taken by a rook, so whichever two he marks, the crowd takes one.
+    let fen = "4k3/p1p2p1p/8/8/R1R2R1R/8/8/4K3 b - - 0 1";
+    let powers: Partial<BossPowerState> = {};
+    const steps: (string | null)[] = [];
+    for (const [i, kings] of ["e8d8", "d8e8"].entries()) {
+      const b = battleAt(fen, { ...powers, tusksNext: 1 }, { crowdMoves: 4 + 2 * i });
+      steps.push(alfilBattle.step(b));
+      alfilBattle.apply(b, null);
+      expect(powersOf(b).tusksCasts, `after cast ${i + 1}`).toBe(i + 1);
+      const { pawns } = powersOf(b).tusks!;
+      // He moves his king, then a rook takes a marked pawn.
+      const crowd = battleAt(applyMove(fen, kings), powersOf(b), { crowdMoves: 4 + 2 * i });
+      crowdMoves(crowd, legalMoves(crowd.board().fen).find((m) => m.slice(2, 4) === pawns[0])!);
+      powers = powersOf(crowd);
+      expect([powers.tusks, powers.fused ?? 0, powers.tusksCasts], `cast ${i + 1} stopped`).toEqual([null, 0, i + 1]);
+      fen = crowd.board().fen;
+    }
+    steps.push(alfilBattle.step(battleAt(fen, { ...powers, tusksNext: 1 }, { crowdMoves: 8 })));
+    expect(steps).toEqual(["tusks", "tusks", null]);
+    // (Only the count stops the third: with one cast fewer behind him, he'd cast here.)
+    expect(alfilBattle.step(battleAt(fen, { ...powers, tusksCasts: BOSS_POWERS.tusksCastsMax - 1, tusksNext: 1 }, { crowdMoves: 8 }))).toBe("tusks");
+  });
 });
 
 describe("Tusks: the counter and the fusion", () => {

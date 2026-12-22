@@ -26,8 +26,8 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
   shown until the battle is set, and resolves once the battle has drawn (App.tsx: `await startSolo(...)`, then `setDungeonTokens(false)`,
   then two frames). Nothing else (home) is ever drawn between them.
 - `result: FightResult | null`: the match's result handed back in, `{ won, n, minion }`, with a new `n` for each result and who the
-  fight was against (`FightAsk.minion`'s id): it settles only that fight (`isWaiting`, either of a pair). The maze settles it as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs the extra life and puts
-  you back where the move started, token returned; a loss with no life left starts the run over.
+  fight was against (`FightAsk.minion`'s id): it settles only that fight (`isWaiting`, either of a pair). The maze settles it as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs an extra life and puts
+  you back where the move started, token returned; a loss with none left starts the run over.
 - `onLeave()`: the Back button.
 
 The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, the tiles walked, your last move's way, the lit piece and its seed, the pieces picked up, a fight waiting) is kept on the device under
@@ -57,7 +57,9 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
 ## How it works
 
 - **The maze** (`maze.ts`): `#` woods, `.` path, `S` start, `G` goal, `b` snowbank, `f` fence, `i` ice, `p` present, `g` the golden
-  present, a capital letter a minion. Dead ends hold a present, nothing, or a trap. The way to the goal passes all four minions and the
+  present, a capital letter a minion. Dead ends hold a present at the mouth, a piece to pick up, or nothing. Presents stand a step or two off the
+  way to Santa (Dec 21: four moved from the ends of long pockets). A present that moves is listed in `moved`, old tile to new, so a run that
+  opened it finds it opened (state.ts `mended`). The way to the goal passes all four minions and the
   pair, and the golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
   Holly stays at Maia 1200 (Eric, Dec 19). The Snowman waits behind his wall of ice (`=`, `MazeData.wall`, Dec 21), at the mouth of a
   dead end north of the corridor past Tinsel (moved there from the west pocket so the camera sees the wall in front of him): while it
@@ -89,7 +91,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   counts, `winning`), under the black cover, so the world is built once and no frame pays for it. A run's `seen` and `trail` are sized
   by the whole maze (`Place.full`) whichever place made it, and a run kept before the stretch existed loads with the new rows unseen
   (`state.ts` `sized`). Holly's win gives 25 pawn tokens for the walk (`MinionDef.gives`, given once; an unlimited count stays
-  unlimited), and the line says so when it's counted. Where the path used to end, in the north-west, is a dead end with a present.
+  unlimited), and the line says so when it's counted. Where the path used to end, in the north-west, is a dead end with a present at its mouth.
   Santa himself, the blizzard and his fight come in the next steps (`docs/decisions/2026-12-19-dungeon-last-stretch.md`).
 - **The blizzard** on the last stretch (Eric, Dec 19: "a blizzard starts ... more snow, more flurry as you go ... until like your pawn
   is basically invisible and you can barely see what's happening"). How hard it blows goes by the row your pawn is on (`rules.ts`
@@ -135,7 +137,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   screen (`.dt-pop`, `data-testid` "dt-pop"), for `DUNGEON_TOKENS.popMs`, then fades; it never takes a tap, and the line meanwhile shows
   its standing words. [2026-12-20-maze-popup.md](../decisions/2026-12-20-maze-popup.md).
 - **Tokens.** The tray (bottom left) holds a round token per piece (44 px or more on a phone) with its count, unlimited (∞) for now, and your
-  extra life (a heart, greyed once used). Tap
+  two extra lives (`DUNGEON_TOKENS.lives`; a heart each, one above the other, greyed as it's used; a run kept from before Dec 21 keeps the lives it had). Tap
   a token: the tiles it can reach light up, each a filled translucent gold square with a pale edge (world.ts `GLOW`; Eric, Dec 19: "they
   need to look like they occupy the square"). Tap one: your figure walks there and the token is used. Tap the token again, or anywhere else, to
   put it back. A token with no count or no tile shows greyed. The king is always free. The pawn's token stays picked after its move
@@ -242,12 +244,14 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   answer: a whole run played offline), and the server saves only when it holds one of them, or nothing.
 - **Two tabs, or a leave still waiting as you come back in, write one record.** Between them the visit played last wins, and an older run
   waiting is skipped once a later one went up. But once one of them takes another device's copy (`Kept.took`), a visit from before it is
-  neither sent nor written on the device (`changed` answers false), and its line reads "Your run was saved on another device. …".
+  neither sent nor written on the device (`changed` answers false), and its line reads "Your run was saved on another device. …". A move of its
+  that a minion stops starts no fight: you're back where it started.
 - **As you come in,** `GET /api/dungeon/run?dungeon=<id>` is asked once, and the tokens stay greyed
   until it answers (`DUNGEON_TOKENS.saveWaitMs` at most), Start over and a fight's restart too, and a fight's result under the cover.
   `weigh` keeps this device's run when the server's copy is one it grew from or its own, or older than the one agreed on (an answer that
   crossed a save's), and takes any other ("We picked up your saved run.", a result waiting dropped). An answer after the wait, once you've played, can't be: nothing goes up, and for the rest of the visit
-  the line says "Your run was saved on another device. Leave and come back in to pick it up." No answer, nothing goes up. Above a copy from a fast clock a stamp
+  the line says "Your run was saved on another device. Leave and come back in to pick it up." A tab that opened with no run of yours, answered
+  with a copy of what another tab here has played, takes this device's run instead (`joined`), and that tab's waiting fight stays. No answer, nothing goes up. Above a copy from a fast clock a stamp
   steps up at random (under a second); a save refused for a stamp the server holds from elsewhere is stamped again.
 - **No fight on the server.** A run waiting on a fight is sent as it stood before that move (`forServer`): you're back where the move
   started, its token returned. The server stores `fight: null` whatever is sent, and checks every field generically (it doesn't know the
@@ -258,7 +262,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   (a disposed world gives its WebGL context up for good), under the cover.
 - **The wall of ice** in a run (`wallDown`) is only a copy: the account's ledger op is the wall (snowman-quest.ts). The run follows the
   host's word wherever it's loaded, the server's copy too (`wallAs`), and following it isn't play (`follow`: no stamp, nothing sent,
-  and written on the device only over a run of yours, `followed`).
+  and only the wall written on the device, over a run of yours, `followed`). The run's stamp stays, so a save refused for one sent before counts as landed.
   Breaking it isn't a checkpoint; the Snowman's fight it starts is, like any fight.
 - **Only the mazes in `DUNGEON_TOKENS.saved`** have runs kept: a save or a read for any other id is a 400, so an account holds one row a
   maze and no more. A new maze adds its id there (a unit test checks every maze's id is in the list).
@@ -286,7 +290,8 @@ stops its walk; beating him is reported on its own. The bots know what the scree
 ahead, 4 to each side, 2 behind), besides the minimap's one tile, and the wall of ice blocks their paths, so they skip the Snowman's side path
 (breaking the wall spends boss tokens, which the sim doesn't model). Only a fight's result (Elo against the minion's Maia) and the match
 challenges (estimated by kind) are modeled. What it found: [2026-12-19-maze-balance.md](../decisions/2026-12-19-maze-balance.md) and, on
-Dec 21's maze, [2026-12-21-maze-balance-rerun.md](../decisions/2026-12-21-maze-balance-rerun.md): the fights cap a 1200 player at 50%.
+Dec 21's maze, [2026-12-21-maze-balance-rerun.md](../decisions/2026-12-21-maze-balance-rerun.md): the fights capped a 1200 player at 50%; with
+two extra lives (Dec 21) they cap it at 70% ([2026-12-21-dungeon-easier.md](../decisions/2026-12-21-dungeon-easier.md)).
 
 ## Tests
 
@@ -312,8 +317,8 @@ Dec 21's maze, [2026-12-21-maze-balance-rerun.md](../decisions/2026-12-21-maze-b
   coming back from the server's check as it was sent (a copy kept before the newer fields or the last stretch still loads), the checkpoints'
   sender (nothing before it's opened, one at a time, the latest winning, leaving at once, a stalled checkpoint given up, a hidden page's leave too), a kept result only for its own fight, the record (whose run, stamps rising across loads,
   kept in memory with no storage), and two devices against the server's own check (#1522's review: S1 and S2; #1599's: an old visit's leave, two tabs, an answer out of date, a run played offline), and
-  600 random orders over a bad network with offline spells, on one or two devices with one or two tabs: no save may replace another device's play, your own is
-  kept, and the tab you're in never goes silent (more by hand: `DUNGEON_ORDERS=<first seed>:<how many>`). `e2e/dungeon-save.spec.ts`:
+  2,720 random orders over a bad network with offline spells, fights waiting and the wall of ice changing, on one or two devices with one or two tabs: no save may replace another
+  device's play, no tab may write an older copy over newer play here or drop another tab's waiting fight, your own is kept, and the tab you're in never goes silent (more by hand: `DUNGEON_ORDERS=<first seed>:<how many>`). `e2e/dungeon-save.spec.ts`:
   up as you leave (a move sends nothing, an unchanged run isn't sent again), picked up on a device with none, a guest's never sent, a copy
   that opens the last stretch built again on a new canvas, the tokens waiting for the server, a fight's result settled once after a reload
   under the cover (never another fight's), and another account's run never shown.
@@ -326,7 +331,7 @@ Dec 21's maze, [2026-12-21-maze-balance-rerun.md](../decisions/2026-12-21-maze-b
   the pawn's two-step (two from the start; one east after the rook moved east), the little knight at (14, 7) picked up (lit next), the
   pawn staying picked through two moves, the big
   map (on screen, Close 44 px, drawn once, a tap closes it and picks nothing, the minimap unmoved, the trail's count),
-  Jingle stops the queen on his line's first tile, and a resigned fight costs the extra life and puts you back. Your pawn is drawn at the same spot on the screen before the fight, back from it, after a step and after Start over
+  Jingle stops the queen on his line's first tile, and a resigned fight costs an extra life and puts you back. Your pawn is drawn at the same spot on the screen before the fight, back from it, after a step and after Start over
   (Dec 19: on main it was 118 px off on the way back). Since Dec 19 it also
   checks that a lit tile's middle and a point near its corner both turn gold, that your plain pawn hops mid-step at the town's size, that
   the maze's theme is carried through Jingle's fight and back with no restart (the music log), and, on `?ride=riding-chirp`, that the

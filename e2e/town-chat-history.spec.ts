@@ -1,5 +1,5 @@
-import { devices, expect, type Browser, type Page } from "@playwright/test";
-import { asServerAdmin, asSignedIn, chatOnFor, test } from "./helpers.ts";
+import { expect, type Page } from "@playwright/test";
+import { anotherPlayer, asServerAdmin, asSignedIn, chatOnFor, enterTown, test } from "./helpers.ts";
 
 /**
  * The town chat's 5 minutes (Eric, Oct 28: "keep up to 5 minutes of chat actually, or 100 messages whichever it hits first";
@@ -25,8 +25,7 @@ const lineOf = (p: Page, text: string) => p.locator(".tc-player").filter({ hasTe
 /** The town, open, signed in (as `asSignedIn` makes an account; a moderator's address with `admin`), with the bosses' chatter stopped. */
 async function openSignedIn(page: Page, admin = false) {
   const open = async () => {
-    await page.goto(`/town?sky=day&townroom=${room}`);
-    await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+    await enterTown(page, `/town?sky=day&townroom=${room}`);
     await page.waitForFunction(() => typeof (window as any).__townSay === "function");
     await page.evaluate(() => (window as any).__townChatter(false));
   };
@@ -37,12 +36,6 @@ async function openSignedIn(page: Page, admin = false) {
   await open();
   await expect(page.locator(".town-chat")).toHaveAttribute("data-on", "1");
   return id;
-}
-
-/** Another player on a device like this project's. */
-async function another(browser: Browser, phone: boolean) {
-  const ctx = await browser.newContext(phone ? { ...devices["iPhone 13"] } : { viewport: { width: 1280, height: 800 } });
-  return ctx.newPage();
 }
 
 /** A tap on the box where no name is (opens typing), then types and sends with Enter. */
@@ -61,7 +54,7 @@ test("a line another player said 4 minutes ago is still on the screen, and Repor
   const phone = info.project.name === "phone";
   // The moderator (a chat admin's address: playwright.config.ts' ADMIN_EMAILS), and Bo, who says the line.
   await openSignedIn(page, true);
-  const bo = await another(browser, phone);
+  const bo = await anotherPlayer(browser);
   const boId = await openSignedIn(bo);
   const sentAt = Date.now();
   await send(bo, `Bo said this long ago ${run}`);

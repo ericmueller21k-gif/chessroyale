@@ -1010,7 +1010,7 @@ describe("a crate board on your boards (Dec 21)", () => {
     await confirmTrade(sql, ann, t.id, { version: t.version }, ctx(T0));
     // Ann's tap reads her copy; Bo's confirm lands before her write: refused as a copy that isn't hers.
     const racing = landingAfter(sql, OWNS_READ, async () => expect(await confirmTrade(sql, bo, t.id, { version: t.version }, ctx(T0))).toMatchObject({ ok: true, done: true }));
-    expect(await equipItem(racing, ann, board)).toMatchObject({ ok: false });
+    expect(await equipItem(racing, ann, board)).toEqual({ ok: false, message: "That item isn't in the shop." });
     expect([await owner(sql, board), await boardRow(sql, ann)]).toEqual([bo, null]);
     expect(await downloadedEquipped(sql, ann, T0 + 1)).toEqual([]);
     // Traded back, it stays off.

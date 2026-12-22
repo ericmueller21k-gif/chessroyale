@@ -7,7 +7,7 @@ import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { bossIn, placeOf } from "../src/dungeon-tokens/rules.ts";
 import { bossOf, callOff, endWalk, newRun, settle, startMove, type Run } from "../src/dungeon-tokens/state.ts";
 import { SANTA_ARRIVAL, SANTA_ARRIVAL_NOTES } from "../src/dungeon/holiday/santa-lines.ts";
-import { SANTA_ASK_KEEP_MS, SANTA_LINE_MAX, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, prizeLineFor, santaPrizeLine, santaPrizeNow } from "../src/dungeon/holiday/santa-match-net.ts";
+import { SANTA_ASK_KEEP_MS, SANTA_LINE_MAX, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, prizeLineFor, santaJustUnlocked, santaPrizeLine, santaPrizeNow } from "../src/dungeon/holiday/santa-match-net.ts";
 
 /**
  * Santa's refereed match started from the token maze (Eric, Dec 18: "Claus Crate as the prize, server-refereed match"; step 4 of his
@@ -104,6 +104,13 @@ describe("the end card's line about the Claus Crate", () => {
     expect(prizeLineFor("open", { refereed: false, had: false })).toBe(SANTA_PRIZE_LINES.device);
     for (const f of [refereed, { refereed: false, had: null }]) expect(prizeLineFor("held", f)).toBe(SANTA_PRIZE_LINES.held);
   });
+  it("his unlock is told once, on the win that gave the crate, never for any other line", () => {
+    const f = { refereed: true, had: false };
+    for (const line of [null, ...Object.values(SANTA_PRIZE_LINES).filter((l) => l !== SANTA_PRIZE_LINES.won)]) expect(santaJustUnlocked(line, f), `${line}`).toBe(false);
+    expect(santaJustUnlocked(SANTA_PRIZE_LINES.won, f)).toBe(true);
+    // (The end card opened again, in and out of the maze: said already.)
+    expect(santaJustUnlocked(SANTA_PRIZE_LINES.won, f)).toBe(false);
+  });
   it("each line is a whole sentence or two in plain words (docs/rules/writing.md)", () => {
     for (const line of Object.values(SANTA_PRIZE_LINES)) {
       expect(line).toMatch(/^[A-Z].*\.$/);
@@ -126,7 +133,7 @@ describe("a match that ends with no result", () => {
     const off = callOff(run);
     expect(off).toMatchObject({ at: { c: SANTA.c, r: SANTA.r - 4 }, fight: null, lives: run.lives, beaten: run.beaten });
     expect(off.tokens.rook).toBe(3);
-    // (A loss, for comparison, spends the extra life.)
+    // (A loss, for comparison, spends an extra life.)
     expect(settle(run, WHOLE, false).run.lives).toBe(run.lives - 1);
     // (With no fight waiting it changes nothing.)
     expect(callOff(off)).toBe(off);

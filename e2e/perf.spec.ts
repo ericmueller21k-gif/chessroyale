@@ -801,20 +801,25 @@ test("Chess Town busy on a slow phone: 55 other players walking, six ranked game
 });
 
 /**
- * The same, half of them wearing an item that plays in the town (Eric, Nov 27: "it needs to be playing in the town"): the Gift-Wrap Tube or
- * the Candy Cane, in four colors each (eight looks: TOWN_ITEM_FRAMES.othersLooks of them play, the rest stand still). The same budget, and
+ * The same, half of them wearing an item that plays in the town (Eric, Nov 27: "it needs to be playing in the town"): the Gift-Wrap Tube,
+ * the Candy Cane, the Fire & Ice Crown, the Parrot or the Tommy Gun (the last three since Dec 21), in two colors each (ten looks:
+ * TOWN_ITEM_FRAMES.othersLooks of them play, each item among them, the rest stand still). The same budget, and
  * a second walk uploads none of their frames again (each uploaded once, as it first showed; again only if its spare page starts again).
  */
-test("Chess Town busy on a slow phone, half of them wearing the tube or the cane, playing: the same frame budget, and their frames uploaded once (Nov 27)", { tag: "@perf" }, async ({ page }) => {
+test("Chess Town busy on a slow phone, half of them wearing the tube, the cane, the crown, the parrot or the gun, playing: the same frame budget, and their frames uploaded once (Nov 27)", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone, slowed)");
   test.setTimeout(6 * 60_000);
   await busyTown(page, true);
 });
 
-/** (The busy town's walks: `wearing`, half the others in the tube or the cane.) */
+/** (The busy town's walks: `wearing`, half the others in an item that plays.) */
 async function busyTown(page: Page, wearing: boolean) {
-  const colors = ["red", "cobalt", "gold", "green"];
-  const wear = (i: number) => (wearing && i % 2 ? { weapon: { def: i % 4 === 1 ? "gift-tube" : "candy-cane", color: colors[Math.floor(i / 4) % 4]!, blemish: 30, seed: 4 } } : undefined);
+  const items = ["fire-ice-crown", "gift-tube", "candy-cane", "parrot", "tommy-gun"];
+  const wear = (i: number) => {
+    const k = (i - 1) / 2;
+    const def = items[k % 5]!;
+    return wearing && i % 2 ? { [def === "fire-ice-crown" ? "head" : "weapon"]: { def, color: k % 10 < 5 ? "red" : "cobalt", blemish: 30, seed: 4 } } : undefined;
+  };
   // (The server's answers: everyone else in the town. 55 players on walkable squares near the start, each a few squares on at every answer.)
   const spots: [number, number][] = [];
   for (let d = 1; spots.length < 400 && d < 20; d++)
@@ -887,7 +892,7 @@ async function busyTown(page: Page, wearing: boolean) {
   // askTags. With the world engine (Dec 8): those near you made between frames, `tagsQueued` the ones still waiting. Once made, the busy
   // town's walk is measured.)
   await expect.poll(() => page.evaluate(() => (window as unknown as { __townPaint: () => { tagsQueued: number } }).__townPaint().tagsQueued), { timeout: 60_000, message: "newcomers' pictures still to make" }).toBe(0);
-  // (Wearing: the eight looks dressed, their frames painted off the frame loop, before the walk is measured.)
+  // (Wearing: the ten looks dressed, their frames painted off the frame loop, before the walk is measured.)
   if (wearing) await expect.poll(() => page.evaluate(() => (window as unknown as { __townHere: () => { you: boolean; look: unknown; dressed: boolean }[] }).__townHere().filter((h) => !h.you && h.look && !h.dressed).length), { timeout: 60_000, message: "wearers still being dressed" }).toBe(0);
   const beats = beat;
   const full = await walk();
@@ -895,7 +900,7 @@ async function busyTown(page: Page, wearing: boolean) {
   const again = wearing ? await walk() : null;
   await page.evaluate(() => clearInterval((window as unknown as W).__chat));
   const fmt = (x: typeof empty) => `our parts ${x.ours.toFixed(1)} ms a frame of ${x.mean.toFixed(0)} (${x.frames} frames; ${x.parts}; ${x.uploads})${x.long ? `, the browser's long frames' other scripts ${Math.round(x.long.scripts)} ms (${x.long.by.map(([k, n]) => `${k} ${Math.round(n)}`).join(", ")})` : ""}`;
-  console.log(`Chess Town busy (slowed phone${wearing ? ", half wearing the tube or the cane" : ""}): empty ${fmt(empty)}; with 55 others, six seated games and a chat line every 250 ms ${fmt(full)}${again ? `; again ${fmt(again)}` : ""}; ${beat - beats} server answers`);
+  console.log(`Chess Town busy (slowed phone${wearing ? ", half wearing an item that plays" : ""}): empty ${fmt(empty)}; with 55 others, six seated games and a chat line every 250 ms ${fmt(full)}${again ? `; again ${fmt(again)}` : ""}; ${beat - beats} server answers`);
   // (Dec 8, the world engine; Nov 28 the old renderer's: nothing uploaded inside a frame.) No frame puts more than a few pictures on the
   // GPU: the newcomers' tags, outfits, items and rides are made and put on the GPU between frames (`Town3D.between`, `ready`), each
   // drawn from the frame it's there (plain until then); and no page of the engine's is packed again, nor a picture left without one.
@@ -1478,5 +1483,36 @@ test("the champions' own effects on a slow phone: no frame worse than the God Ki
     }
     expect.soft(his.max, `${id}: the longest frame (ms), the God King's ${king.max}`).toBeLessThanOrEqual(king.max + 17);
     expect.soft(his.p95, `${id}: 95th percentile frame (ms), the God King's ${king.p95}`).toBeLessThanOrEqual(king.p95 + 17);
+  }
+});
+
+/**
+ * The shop's Champions tab (Dec 21, champion-tab/): the display with a champion moving, then the preview through every move, at the
+ * device's own speed (Eric, Dec 11: slow phones aren't judged). It's drawn whole before it shows, so its first seconds count too.
+ */
+test("the Champions tab: the display's first eight seconds and a preview's every move, every frame within budget (Dec 21)", { tag: "@perf" }, async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough (the phone)");
+  test.setTimeout(2 * 60_000);
+  await page.addInitScript(instrument);
+  await page.goto("/shop");
+  await page.getByRole("tab", { name: "Champions", exact: true }).click();
+  await expect(page.locator(".ct-champion").first()).toBeVisible();
+  const take = async () => frameStats(((await page.evaluate(() => (window as any).__perf.frames.splice(0))) as [number][]).map((x) => x[0]));
+  await take();
+  await page.waitForTimeout(8000);
+  const display = await take();
+  console.log(`the Champions tab's display: ${f(display)}`);
+  await page.getByRole("button", { name: "Preview the Ninja" }).click();
+  await take();
+  for (const name of ["Strike", "Play a move", "Last Stand", "Take the blows", "Fall", "Get up"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.waitForTimeout(2600);
+  }
+  const moves = await take();
+  console.log(`a champion's preview, every move: ${f(moves)}`);
+  for (const s of [display, moves]) {
+    expect(s.n, "frames").toBeGreaterThan(200);
+    expect(s.p95, "95th percentile frame (ms)").toBeLessThan(20);
+    expect(s.max, "the longest frame (ms)").toBeLessThan(50);
   }
 });

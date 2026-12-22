@@ -1,5 +1,6 @@
 import type { ComponentChildren, JSX } from "preact";
 import { PageLoading } from "../components/PageLoading.tsx";
+import { lazyGroup } from "../lazy.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, chatPack, chatPickCap, chatSays, crateName, keyPrice, offerLine, offerOnSale, offerPrice, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
@@ -18,12 +19,19 @@ import { CoinsPopup } from "./Coins.tsx";
 import { checkoutReturn } from "../payments.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 
+/** The Champions tab (champion-tab/ChampionsTab.tsx): its own chunk, with the champions' drawings, loaded as the tab opens. */
+const ChampionsTab = lazyGroup(() => import("../champion-tab/ChampionsTab.tsx")).screen("ChampionsTab", <PageLoading line="Loading champions" />);
+
+/** The shop's tabs, in their order. */
+const AREAS = [["shop", "Shop"], ["crates", "Crates"], ["champions", "Champions"], ["locker", "Locker"]] as const;
+type Area = (typeof AREAS)[number][0];
+
 /**
  * The shop: cosmetics by category. Get an item; it goes to your locker, where you wear it
  * with your crate items (one place to wear things, Eric, Oct 8, 2026). Chat packs are yours to use once you have
  * them. Your choices are saved to your account.
  */
-export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void; initial?: "shop" | "crates" | "locker" | "chat"; onHandbook?: (section: string) => void }) {
+export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void; initial?: Area | "chat"; onHandbook?: (section: string) => void }) {
   const { profile, config, failed } = useAccount();
   // (Your account still on its way: the locker opens at once all the same, its free boards ready, LockerPanel `loading`.)
   const loadingAccount = !profile && !failed && (!config || config.accounts);
@@ -33,7 +41,7 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
   const shopCategories = SHOP_CATEGORIES.filter((c) => (c.slot !== "king" || GOD_KING_SHOP) && (c.slot !== "chat" || CHAT_PACKS_SHOP));
   const [slot, setSlot] = useState<ShopSlot>(initial === "chat" && CHAT_PACKS_SHOP ? "chat" : GOD_KING_SHOP ? "king" : (shopCategories[0]?.slot ?? "king"));
   // (A profile's "Open locker" opens it on the locker.)
-  const [area, setArea] = useState<"shop" | "crates" | "locker">(() =>
+  const [area, setArea] = useState<Area>(() =>
     initial && initial !== "chat" ? initial : new URLSearchParams(location.search).has("crates") ? "crates" : "shop",
   );
   /** After getting a chat pack: which of its lines went into your quick chat's empty slots, and which didn't fit. */
@@ -84,18 +92,20 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
         {area === "crates" && <GamblingWarning />}
       </div>
       <div class="area-tabs" role="tablist">
-        {(["shop", "crates", "locker"] as const).map((a) => (
+        {AREAS.map(([a, name]) => (
           <button type="button" role="tab" key={a} aria-selected={area === a} class={area === a ? "on" : ""} onClick={() => setArea(a)}>
-            {a === "shop" ? "Shop" : a === "crates" ? "Crates" : "Locker"}
+            {name}
           </button>
         ))}
       </div>
       {/* (The Shop's and the Locker's own backgrounds, the Crates tab's soft fade and checks in their own colors (Eric, Dec 13: mint to
-          peach for the Shop, sunrise gold for the Locker; "we'll give it a whirl"). The Crates tab paints its own.) */}
-      {area !== "crates" && <div class={`area-backdrop crates-backdrop crates-bg-${area === "shop" ? "mint" : "gold"}`} aria-hidden="true" />}
+          peach for the Shop, sunrise gold for the Locker; "we'll give it a whirl"; the Champions tab, rose to blue). The Crates tab paints its own.) */}
+      {area !== "crates" && <div class={`area-backdrop crates-backdrop crates-bg-${area === "shop" ? "mint" : area === "champions" ? "rose" : "gold"}`} aria-hidden="true" />}
       {/* (The shop resting, a kill switch: the shop and crates say so; your locker stays.) */}
       {area !== "locker" && isPaused("shop") ? (
         <p class="shop-note">{pausedLine("shop")}</p>
+      ) : area === "champions" ? (
+        <ChampionsTab />
       ) : config?.accounts && profile && area === "crates" ? (
         <CratesPanel />
       ) : area === "locker" && ((config?.accounts && profile) || loadingAccount) ? (
@@ -342,7 +352,7 @@ function Price({ id, onTap }: { id: Offer; onTap: () => void }) {
  * locker's dialog over its dimmed back, as the reward card and the token box; Eric, Dec 13: "same kind of blue visual style"). Its words
  * and ▶ OK, or `children` (a buy's own contents). Escape or a tap outside closes it.
  */
-function ShopPop({ text, label = "Shop", onClose, children, class: cls }: { text?: string; label?: string; onClose: () => void; children?: ComponentChildren; class?: string }) {
+export function ShopPop({ text, label = "Shop", onClose, children, class: cls }: { text?: string; label?: string; onClose: () => void; children?: ComponentChildren; class?: string }) {
   // (The latest onClose, so the listener below stays the one added as it opened.)
   const close = useRef(onClose);
   close.current = onClose;

@@ -5991,6 +5991,32 @@ button.history-label {
   overflow: hidden;
   white-space: nowrap;
 }
+/* A champion's line where the name has no room (his name's length is his own): "He has fallen", whole, for "The Storm Wizard has
+   fall…", and what follows it whole or left out, never "He lea…". By the box's own room, whatever the screen: `long` / `short` for a
+   line alone, `roomy` / `tight` for a long one or one with more after it. */
+.dk-text {
+  container: dock-words / inline-size;
+}
+.dk-text .dock-short,
+.dk-text .dock-tight {
+  display: none;
+}
+@container dock-words (max-width: 214px) {
+  .dk-text .dock-long {
+    display: none;
+  }
+  .dk-text .dock-short {
+    display: inline;
+  }
+}
+@container dock-words (max-width: 254px) {
+  .dk-text .dock-roomy {
+    display: none;
+  }
+  .dk-text .dock-tight {
+    display: inline;
+  }
+}
 .dk-text > * {
   flex: 0 1 auto;
   min-width: 0;
@@ -8759,7 +8785,7 @@ body:has(.gk-command) > .dk-plus {
 /* ---- Crates and the locker: Final Fantasy-style windows, like the God King's commands ---- */
 .area-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
 .area-tabs button {
@@ -8771,6 +8797,16 @@ body:has(.gk-command) > .dk-plus {
   font: inherit;
   font-weight: 800;
   cursor: pointer;
+}
+/* (Four tabs on a phone: "Champions" fits its button at 360 px.) */
+@media (max-width: 480px) {
+  .area-tabs {
+    grid-template-columns: 1fr 1fr 1.35fr 1fr;
+  }
+  .area-tabs button {
+    padding-inline: 2px;
+    font-size: 13.5px;
+  }
 }
 .area-tabs button.on {
   border-color: var(--accent);
@@ -9111,6 +9147,16 @@ body:has(.gk-command) > .dk-plus {
   background:
     repeating-conic-gradient(rgba(40, 150, 120, 0.06) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
     linear-gradient(180deg, #c6f3e2 0%, #e8f2d4 45%, #ffdcc6 100%);
+}
+.crates-bg-rose::before {
+  background:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.035) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
+    linear-gradient(180deg, #3a1626 0%, #2b1a40 50%, #14234a 100%);
+}
+:root[data-theme="light"] .crates-bg-rose::before {
+  background:
+    repeating-conic-gradient(rgba(200, 60, 110, 0.05) 0 25%, transparent 0 50%) 0 0 / 16px 16px,
+    linear-gradient(180deg, #ffd3dc 0%, #ecd9ff 45%, #cfe6ff 100%);
 }
 .crates-bg-gold::before {
   background:
@@ -32200,6 +32246,14 @@ body.mo-on .mm-scrim {
   align-items: flex-start;
   gap: 10px;
   margin: 0;
+}
+/* (The list or your account didn't load: why and Try again, centered where "Loading…" was. Dec 21.) */
+.fp-trouble {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
 }
 /* (Offline: greyed. The dot already says so; the words fade with it.) */
 .fp-offline .fr-row-text {
