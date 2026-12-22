@@ -104,6 +104,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 17:50Z by the clock
+- **Eric wrote (17:4xZ): when does buying open for the champions, and what did he miss overnight.** Told: today, as soon as he picks a price (recommended 500 coins, about $5 at the pack prices), a few hours after it; the overnight list; asked again: price, the two-board fight's XP and coins (I'd say yes, like one minion), and the OK for #1655, #1653, #1633.
+- **New helper: champions on sale**, session_01JuCWRvv1Qpz8Zqjhxsa3Gj, claude/champions-on-sale (roll filled, price 500 placeholder; full lane, a fresh reviewer after it; don't merge before Eric's price).
+- **#1671 merged** (impact.mjs names unplaced files) = main 2a88960e8c473835e9194afc68d50bd61ba63c18. Main adafac768's run: 1,712/0/0. be5283daf's and 2a88960e's watched.
+- After #1670: claude/champion-lines-steady (same helper): third Last Stand lines for 12 bosses, and speech lines that change rows while typing (box a hair too narrow, and the pixel font joins "fi").
+
 ## 2026-12-22 17:36Z by the clock
 - #1670 is now 8c8c48527388d849786bcd10a0ae225a724d4be3 (only `called.ts` in areas.json since c1cdd3068); run watched.
 - The same miss twice in a day (#1668, #1670): rules-common asks for the check before a push, and my small PR from claude/gallant-hamilton-laoi45 makes impact.mjs name such a file.
