@@ -63,6 +63,26 @@ async function setNames(p: Page, choice: "Near you" | "Everyone") {
   await p.waitForTimeout(500);
 }
 
+const FAR = ["Far Ann", "Far Bea", "Far Cal"] as const;
+/**
+ * Three test players who stand past the radius, in your view (Dec 22): they stop beside you up the lane, you walk back down it, and the
+ * camera faces them. (Before, the test counted the wandering guests, and one run had 16 of the 19 on the screen near you: PR #1615.)
+ */
+async function threeFar(page: Page) {
+  type W = { __townWalk: (s: readonly [number, number]) => boolean; __townPlayer: (uid: string, name: string) => number; __townHeading: (deg: number | null) => void };
+  const you = async () => (await canvas(page).getAttribute("data-you"))!;
+  const walk = async (to: readonly [number, number]) => {
+    await page.evaluate((s) => (window as unknown as W).__townWalk(s), to);
+    // (There, or on the free square nearest it.)
+    await expect.poll(async () => dist(await you(), to.join(",")), { timeout: 15_000 }).toBeLessThanOrEqual(1);
+  };
+  await walk([24, 34]);
+  for (const name of FAR) await page.evaluate((n) => (window as unknown as W).__townPlayer(n.toLowerCase().replace(" ", "-"), n), name);
+  await walk([24, 25]);
+  await page.evaluate(() => (window as unknown as W).__townHeading(0));
+  await page.waitForTimeout(800);
+}
+
 test("name tags show only near you by default: a far figure has none, a near one has one, yours is always there; Everyone shows them all as before; the setting is in Town settings under Chat and survives a reload", async ({ page }) => {
   test.setTimeout(120_000);
   await open(page);
@@ -82,6 +102,8 @@ test("name tags show only near you by default: a far figure has none, a near one
   await expect(sheet(page)).toHaveCount(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), NAMES_KEY), "nothing stored: the default").toBeNull();
 
+  await threeFar(page);
+
   // A sidekick comes to stand beside you (and every bot holds still): its tag is there, blue with white text.
   const side = "Squirt";
   expect(BOTS[botIndex(side)]!.boss, `${side} is a boss's sidekick`).toBeTruthy();
@@ -96,6 +118,7 @@ test("name tags show only near you by default: a far figure has none, a near one
   expect(mine, "the sidekick beside you has a tag").toBeTruthy();
   expect(mine!.kind).toBe("sidekick");
   expect(mine!.alpha).toBe(1);
+  for (const n of FAR) expect(near.tags.some((t) => t.text === n), `${n} is past ${R()} squares: no tag`).toBe(false);
   // Every other tag (a pawn's, white) belongs to a figure within the radius: for the bots we can place, within 5.5 squares (past it the alpha is 0).
   for (const t of near.tags) {
     const row = near.bots.find((b) => `${b.name}` === t.text);
@@ -130,9 +153,7 @@ test("name tags show only near you by default: a far figure has none, a near one
   const all = await read(page);
   const allNames = new Set(all.tags.map((t) => t.text));
   for (const n of nearNames) expect(allNames.has(n), `${n} keeps its tag in Everyone`).toBe(true);
-  expect(all.tags.length, "far figures have tags in Everyone").toBeGreaterThan(near.tags.length + 5);
-  const farOnes = all.tags.filter((t) => !nearNames.has(t.text));
-  expect(farOnes.length).toBeGreaterThan(5);
+  for (const n of FAR) expect(allNames.has(n), `${n} is far and has its tag in Everyone`).toBe(true);
   // (A far figure we can place: its distance is past the radius, and its tag is only there in Everyone.)
   const farBot = all.tags.map((t) => ({ t, row: all.bots.find((b) => b.name === t.text) })).find((x) => x.row && !x.row.home && dist(x.row.at, all.you) > R() + 0.5);
   if (farBot) expect(nearNames.has(farBot.t.text), `${farBot.t.text}: far, no tag in Near you`).toBe(false);
@@ -143,8 +164,9 @@ test("name tags show only near you by default: a far figure has none, a near one
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await page.waitForFunction(() => typeof (window as unknown as Hooks).__townTags === "function");
   await page.waitForTimeout(1200);
+  await threeFar(page);
   const again = await read(page);
-  expect(again.tags.length, "still every tag after a reload").toBeGreaterThan(near.tags.length + 5);
+  for (const n of FAR) expect(again.tags.some((t) => t.text === n), `${n} still has its tag after a reload`).toBe(true);
   await page.getByRole("button", { name: "Town settings" }).click();
   await expect(sheet(page).getByRole("radiogroup", { name: "Names" }).getByRole("radio", { name: "Everyone" })).toHaveAttribute("aria-checked", "true");
   await sheet(page).getByRole("radiogroup", { name: "Names" }).getByRole("radio", { name: "Near you" }).click();
@@ -152,7 +174,7 @@ test("name tags show only near you by default: a far figure has none, a near one
   await page.waitForTimeout(600);
   expect(await page.evaluate((k) => localStorage.getItem(k), NAMES_KEY)).toBe("near");
   const back = await read(page);
-  expect(back.tags.length, "back to near you: far tags gone").toBeLessThan(again.tags.length - 5);
+  for (const n of FAR) expect(back.tags.some((t) => t.text === n), `back to near you: ${n}'s tag is gone`).toBe(false);
 });
 
 test("tags fade as you walk away from a figure (not a pop), are gone past the radius, and a figure whose card is open keeps its tag wherever it is", async ({ page }) => {
