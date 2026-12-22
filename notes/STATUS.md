@@ -103,7 +103,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22, after #1665's merge (about 15:20Z)
+
+## 2026-12-22 15:01Z by the clock
 - **#1665 (two boards, follow-up) MERGED = main 73014e0904a140d99a322d684609c37e25de9c6c** (601/0/0); it is also the fix for the 1 px slide that turned 4c81e56a's run red. Deploy and full run watched. Its helper is archived.
 - **Main e01112c05's run: one retry-pass**, stranger.spec.ts:849 desktop ("skewer never drawn", a 739 ms stall): the test's excuse for a stall misses by one frame. **The fix goes into #1667** (small-fixes helper: prove it, fix the cause in stranger.spec and smudgy.spec, take main in, one push). Until it merges, only it goes in; #1655/#1653 wait for it and for Eric's OK.
 
