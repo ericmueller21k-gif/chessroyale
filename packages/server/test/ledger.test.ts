@@ -7,6 +7,7 @@ import { buyItem, createGuest, createSession, ensureSchema, grantReward, recordR
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { buyBossCrate, countBossBattle, grantTestItems, openBossCrate } from "../src/boss-tokens.ts";
 import { applyOp, backfillLedger, clawOp, coinsDay, cond, leg, ledgerAccount, ledgerCheck, ledgerCheckDue, ledgerMismatches, opKeys, requestId, spendLegs } from "../src/ledger.ts";
+import { buyChampion } from "../src/champions.ts";
 import { deleteLockerItems, lockerState, openCrate } from "../src/locker.ts";
 import { pickBossCrate } from "../src/rewards.ts";
 import { grantXp, setTestXp } from "../src/xp.ts";
@@ -504,6 +505,7 @@ describe("reconciliation: each balance is its ledger's sum", () => {
       (u) => grantTestItems(sql, u.id, { keys: Math.floor(rand() * 3), boss: "tiger", tokens: Math.floor(rand() * 4), ...(rand() < 0.5 ? { request: request(u) } : {}) }, now),
       (u) => buyBossCrate(sql, u.id, tiger.id, pick(["tokens", "key"]), now, false, rand() < 0.5 ? request(u) : null),
       (u) => openBossCrate(sql, u.id, tiger.id, now, false, rand() < 0.5 ? request(u) : null),
+      (u) => buyChampion(sql, u.id, request(u), now, { roll: ["ninja", "storm-wizard"], rng: rand }),
       (u) => openCrate(sql, u.id, pick(["winter-1", "beta-001"]), {}, now, false, rand() < 0.5 ? request(u) : null),
       // XP phase 2 (Nov 9): a counted game (its XP, maybe the day's daily reward, the levels owed), a test switch's XP (a jump of
       // levels, or back), a boss crate picked, and an old crate (the wallet's count, before Nov 9) turned into a Winter Crate.
@@ -610,8 +612,8 @@ describe("reconciliation: each balance is its ledger's sum", () => {
   });
 });
 
-/** The balance tables: only ledger.ts writes them. (series_crates since Nov 28: a balance since Nov 9, the guard never had it; tower_items since Dec 5; forges since Dec 17.) */
-const BALANCE_TABLES = ["wallets", "inventory", "items", "boss_tokens", "boss_crates", "welcome_crates", "purchases", "series_crates", "tower_items", "forges", "forge_crates"];
+/** The balance tables: only ledger.ts writes them. (series_crates since Nov 28: a balance since Nov 9, the guard never had it; tower_items since Dec 5; forges since Dec 17; champions since Dec 21.) */
+const BALANCE_TABLES = ["wallets", "inventory", "items", "boss_tokens", "boss_crates", "welcome_crates", "purchases", "series_crates", "tower_items", "forges", "forge_crates", "champions"];
 const WRITE = new RegExp(`\\b(?:INSERT(?:\\s+OR\\s+\\w+)?\\s+INTO|UPDATE|DELETE\\s+FROM|REPLACE\\s+INTO)\\s+(${BALANCE_TABLES.join("|")})\\b`, "g");
 /** Writes to them elsewhere, each with why: none is a balance. (Part II moved the last paths, grantReward and openCrate.) */
 const NOT_YET: Record<string, Record<string, { n: number; why: string }>> = {

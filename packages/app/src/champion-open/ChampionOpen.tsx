@@ -87,14 +87,17 @@ function figure(id: ChampionId, chroma: ChromaId) {
 }
 
 /**
- * `onDone`: Done's tap (or Escape at the end). `still`: a scene's moment, `at` ms in, everything held there.
+ * `onDone`: Done's tap (or Escape at the end). `onUse`: a "Use" beside it, which puts him on (the Shop's buy). `still`: a scene's moment, `at` ms in, everything held there.
  */
-export function ChampionOpen({ champion, chroma, onDone, still }: { champion: ChampionId; chroma: ChromaId; onDone: () => void; still?: number }) {
+export function ChampionOpen({ champion, chroma, onDone, onUse, still }: { champion: ChampionId; chroma: ChromaId; onDone: () => void; onUse?: () => void; still?: number }) {
   const stage = useRef<HTMLDivElement>(null);
   const lit = useRef<HTMLCanvasElement>(null);
   const shape = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [ended, setEnded] = useState(false);
+  // (A picture that fails to draw: thrown as this draws, for whoever opened it to catch.)
+  const [failed, setFailed] = useState<{ error: unknown } | null>(null);
+  if (failed) throw failed.error;
   const skip = useRef<() => void>(() => undefined);
   const [fig] = useState(() => figure(champion, chroma));
   const [reduced] = useState(reducedMotion);
@@ -128,7 +131,7 @@ export function ChampionOpen({ champion, chroma, onDone, still }: { champion: Ch
       lit.current!.getContext("2d")!.putImageData(fig.image(first), 0, 0);
       shape.current!.getContext("2d")!.putImageData(fig.dark(first), 0, 0);
       setReady(true);
-    });
+    }).catch((error: unknown) => here && setFailed({ error }));
     return () => void (here = false);
   }, []);
 
@@ -285,9 +288,16 @@ export function ChampionOpen({ champion, chroma, onDone, still }: { champion: Ch
             <strong class="cho-color">{color.name}</strong>
             <span class="cho-chance">{chanceText(chroma)}</span>
           </div>
-          <button type="button" class="ff-button cho-done" data-testid="champion-open-done" disabled={!ended} onPointerDown={(e) => ended && e.stopPropagation()} onClick={onDone}>
-            ▶ Done
-          </button>
+          <div class="cho-done" onPointerDown={(e) => ended && e.stopPropagation()}>
+            {onUse && (
+              <button type="button" class="ff-button" data-testid="champion-open-use" disabled={!ended} onClick={() => (onUse(), onDone())}>
+                ▶ Use
+              </button>
+            )}
+            <button type="button" class="ff-button" data-testid="champion-open-done" disabled={!ended} onClick={onDone}>
+              ▶ Done
+            </button>
+          </div>
         </div>
       </div>
     </OpenLayer>

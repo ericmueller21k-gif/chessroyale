@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { RANKED_1V1, rankView } from "@chessroyale/core";
 import { asAdmin, test } from "./helpers.ts";
 
 /**
@@ -202,6 +203,31 @@ test("the end pages' words whole and clear on a phone, the ended trial and the l
   await across.goto("/ladder");
   await expect(across.locator(".fd-page.ld")).toBeVisible({ timeout: 20_000 });
   expect(await across.evaluate(() => document.querySelector(".fd-page.ld")!.getBoundingClientRect().bottom - document.documentElement.getBoundingClientRect().bottom), "the ladder inside the frame").toBeLessThanOrEqual(0.5);
+
+  // (The ladder's biggest numbers, a made-up answer: three and four digits each way clear of the rank's emblem, a top rank's points whole.)
+  const small = await open(360, 640);
+  const rows = [[1234, 1180], [700, 480], [99, 100]].map(([wins, losses], i) => ({ uid: `x${i}`, name: `Player ${i}`, look: null, place: i + 1, rank: rankView({ games: 99, ladder: 9990 - i, place: i + 1 }, RANKED_1V1), games: wins! + losses!, wins, losses, draws: 0, streak: 2 }));
+  await small.route(/\/api\/ladder/, (r) => r.fulfill({ json: { season: 1, mode: "1v1", total: 3, rows, you: null } }));
+  await small.goto("/ladder");
+  await expect(small.locator(".ld-rec strong").first()).toHaveText("1234 – 1180", { timeout: 20_000 });
+  for (const [width, height] of [...sizes, [900, 700], [1366, 768]] as const) {
+    await small.setViewportSize({ width, height });
+    const seen = await small.locator(".ld-list .ld-row").evaluateAll((els) =>
+      els.map((row) => {
+        const [rec, rank] = [row.querySelector(".ld-rec strong")!, row.querySelector(".ld-rank")!];
+        const words = document.createRange();
+        words.selectNodeContents(rec);
+        return { gap: words.getBoundingClientRect().left - row.querySelector(".ld-emblem")!.getBoundingClientRect().right, cut: rank.scrollWidth - rank.clientWidth, px: Math.min(...[rec, rank].map((e) => parseFloat(getComputedStyle(e).fontSize))) };
+      }),
+    );
+    expect(seen).toHaveLength(3);
+    for (const [i, r] of seen.entries()) {
+      const at = `${width} px, row ${i + 1}: ${JSON.stringify(r)}`;
+      expect(r.gap, at).toBeGreaterThanOrEqual(4);
+      expect(r.cut, at).toBeLessThanOrEqual(0);
+      expect(r.px, at).toBeGreaterThanOrEqual(11);
+    }
+  }
 
   // (Finding 38: a crate's picture wider than its card's inside pushed the picture, the name and the price 2 to 7 px to the right.)
   const pc = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();

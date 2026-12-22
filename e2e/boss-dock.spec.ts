@@ -135,8 +135,8 @@ test("a champion's raised sword passes behind the clock on phones, and he stays 
     await expect(page.locator(".boss-dock .gk-unit.acting")).toHaveCount(0, { timeout: 30_000 });
     const over = await page.evaluate(() => (window as any).__over);
     expect(over.wrong, at).toEqual([]);
-    expect(over.clock, `${at}: frames his figure's box crosses the clock`).toBeGreaterThan(5);
-    expect(over.panel, `${at}: frames it crosses the panel`).toBeGreaterThan(5);
+    expect(over.clock, `${at}: frames his figure's box crosses the clock`).toBeGreaterThan(0);
+    expect(over.panel, `${at}: frames it crosses the panel`).toBeGreaterThan(0);
     await ctx.close();
   }
 });

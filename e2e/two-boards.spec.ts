@@ -216,6 +216,34 @@ test.describe("the two-board match", () => {
     });
   });
 
+  test("the Last Stand hides the attacker's own figure alone: the other board's boss stands where he was", async ({ page }) => {
+    test.setTimeout(2 * 60_000);
+    await page.goto(`${TB}&laststand=1&tb1=little-snowman&tb2=little-reindeer`);
+    await bothYourMove(page);
+    // (Each board's figure, seen or not, in every frame the attacker is on the second board.)
+    const seen = page.evaluate(
+      () =>
+        new Promise<string[]>((done) => {
+          const out = new Set<string>();
+          let was = false;
+          const look = () => {
+            const on = !!document.querySelector(".king-attack.on");
+            if (on) out.add([...document.querySelectorAll(".tb-pane")].map((p) => [...p.querySelectorAll(".boss-char-sprite")].filter((e) => e.getClientRects().length).map((e) => getComputedStyle(e).visibility)).join(" | "));
+            if (was && !on) return done([...out]);
+            was = on;
+            requestAnimationFrame(look);
+          };
+          look();
+        }),
+    );
+    const t = await page.evaluate(() => {
+      const v = (window as any).twoBoards.boards[1].view;
+      return { fen: v.phase.board.fen as string, allowed: (v.boss?.powers?.allowed ?? null) as string[] | null };
+    });
+    await page.evaluate((m) => (window as any).twoBoards.boards[1].view.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+    expect(await seen).toEqual(["visible | hidden"]);
+  });
+
   test("the clock running out loses the match", async ({ page }) => {
     test.setTimeout(2 * 60_000);
     await page.goto(`${TB}&tbclock=3&tbinc=0`);
@@ -369,6 +397,21 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
               return { pixel: f.fontFamily.includes("Press Start"), px: parseFloat(f.fontSize) * (document.documentElement.classList.contains("tablet-across") ? Math.max(screen.width, screen.height) / innerWidth : 1) };
             });
             expect(font.px, `${s.name}: ${font.pixel ? "pixel" : "plain"} font, "${line}"`).toBeGreaterThanOrEqual(font.pixel ? 8 : 10.99);
+          }
+          // (His menu opens whole inside the window.)
+          if (minion === "cocoa") {
+            await page.locator(".gk-unit-btn").click();
+            await expect(page.locator(".gk-command.gk-fit")).toBeVisible();
+            const menu = await page.evaluate(() => {
+              const m = document.querySelector<HTMLElement>(".gk-command")!;
+              // (Past its pop-in, which squashes it.)
+              for (const an of m.getAnimations()) an.finish();
+              const r = m.getBoundingClientRect();
+              return { left: r.left, top: r.top, right: document.documentElement.clientWidth - r.right };
+            });
+            for (const [side, room] of Object.entries(menu)) expect(room, `${s.name}: his menu's ${side}, px inside the window`).toBeGreaterThanOrEqual(0);
+            await page.locator(".gk-unit-btn").click();
+            await expect(page.locator(".gk-command")).toHaveCount(0);
           }
           // (On a computer his raised sword passes behind the board's line and its arrows.)
           if (minion === "cocoa" && !mobile)
