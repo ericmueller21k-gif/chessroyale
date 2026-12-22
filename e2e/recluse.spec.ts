@@ -839,8 +839,9 @@ test("the board keeps its size from the mate until the split (Eric, Oct 18: it s
     }), { timeout: 10_000 })
     .toBe(true);
   // Every frame from your mating move until the split begins: the board's box (its wrap, and the squares drawn in it),
-  // what's on screen (phase 1's move, his fall, the phase change's step).
-  await page.evaluate(() => {
+  // what's on screen (phase 1's move, his fall, the phase change's step). The watch's first look is waited for before you
+  // play: a page that draws nothing for a moment took it after the move, in his fall (once in CI, Dec 22).
+  await page.evaluate(() => new Promise<void>((looked) => {
     const w = window as any;
     w.__boardSizes = [];
     w.__boardDone = false;
@@ -855,10 +856,11 @@ test("the board keeps its size from the mate until the split (Eric, Oct 18: it s
         return;
       }
       w.__boardSizes.push({ kind: w.match?.phase?.kind ?? null, step, wrap: box(".board-row > .board-wrap"), squares: box(".board-row > .board-wrap .hb-board") });
+      looked();
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  });
+  }));
   await play(page, "h5f7", WAIT);
   await expect.poll(() => page.evaluate(() => (window as any).__boardDone), { timeout: 90_000 }).toBe(true);
   const frames: { kind: string | null; step: string | null; wrap: number[] | null; squares: number[] | null }[] = await page.evaluate(() => (window as any).__boardSizes);
