@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:40Z by the clock
+  (Entries with '## 2026-12-22 12:28Z by the clock (the stamps above 12:12Z today ran up to 20 min fast)
+- **#1662 merged (Puddles' clock) = main e5f77cbc583dfbcbc76100a40c424de00ac8ffdd** (76/0/0); Babur's helper archived. Main 8cca9d02's full run is still going (run 51052714862); e5f77cbc's follows.
+- **#1660 (capsule) green: 1,679/0/0 at 377ed61f**, review MERGE. **#1659 (God Queen) green: 1,676/0/0.** Both wait only for the layout watch, on its last pass. First MERGE goes first; then the other takes main in, with "god-queen" in `WELCOME_GIFT.championCapsule`.
+- #1663 = the small fixes 54cbe941, queued. #1655 a0880661 running.
+
+## 2026-12-22 12:40Z by the clock
 - **Small fixes: PR opened** from claude/small-fixes-dec22 54cbe94195c30d1e706d25d83a58e2542c81452f (diff read; merges clean with main and every open PR). Merge on green.
 - **Call:** Forfeit on home's card of a minion's fight counts as that fight's loss (a life) whenever the card says "Forfeiting counts as a loss", and under the move mark it drops the fight and the maze starts it again, as now. Follow-up by the same helper (session_01JuCWRshzmtXVbFp1DSVm7i), same branch, after the merge.
 
