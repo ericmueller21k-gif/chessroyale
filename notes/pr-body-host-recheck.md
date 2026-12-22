@@ -7,7 +7,7 @@ When the engine server was out of searches for the day, or silent, a lobby's clo
 - **Two devices, never a third.** Only numbers both give alike count. If one differs, is late (3.5 s), leaves or sends nothing usable, the quick numbers stand. No claimed speed or class raises a device's odds of being drawn.
 - **Nobody re-checks a move they have a stake in:** never a device whose own pick is among the moves.
 - **A re-check strikes nobody by itself.** Every one whose numbers are used goes on the replay queue under its own id, and 60 points or more off strikes the two who gave them.
-- **Time:** over budget, asked at once; silent, beside the server 10.5 s after it was asked, and the server's answer still wins. It adds at most 3.5 s and ends within 15 s of the round's start.
+- **Time:** over budget, asked at once; silent, beside the server 8.5 s after it was asked (its request gives up at 12 s), and the server's answer still wins. It adds at most 3.5 s and ends within 15 s of the round's start.
 - **The quick numbers stand** with fewer than two such devices, no time left, one judge's answer alone, no replay queue, or in a friends' lobby.
 - **A host scoring alone:** the round is scored on the numbers in hand, and a host that's fast enough does its own re-check from the next round.
 - **Server up:** the path is as it was. No cap raised, no engine server searches. One new setting, `deepFloorNodes` (400k).
@@ -29,7 +29,7 @@ When the engine server was out of searches for the day, or silent, a lobby's clo
 
 **Checks changed (none guards a rule in eric.md):**
 - `judges.test.ts`, no engine server or residents alone (three tests): the devices re-checked → the quick numbers stand. Removed: "an older app that sends no re-check… holds the round", as none is asked there. New: the host alone in `lobby-do-judges.test.ts`, the app's answer, `againScores`.
-- `device-recheck.test.ts` (18 tests, all new in this PR) since the reviews: "computers before phones…" → two accounts claiming speed or "computer" are drawn no more often than any two; "a device that lies… a third settles it" → two that differ end it on the quick numbers; "junk… a third device is asked" → junk ends it; "a stake… the third included" → no device with a stake is asked. Removed: "one of the two late: a third is asked" and "a liar that waits… so a third is asked". Added: the honest device late and two friends in the lobby, where nothing they send changes a number.
+- `device-recheck.test.ts` (19 tests, all new in this PR) since the reviews: "silent: devices are asked beside it…" expects 10.5 s → 8.5 s; "computers before phones…" → two accounts claiming speed or "computer" are drawn no more often than any two; "a device that lies… a third settles it" → two that differ end it on the quick numbers; "junk… a third device is asked" → junk ends it; "a stake… the third included" → no device with a stake is asked. Removed: "one of the two late: a third is asked" and "a liar that waits… so a third is asked". Added: the honest device late and two friends in the lobby, where nothing they send changes a number; and a late alarm with the quick numbers settling late, where the devices are still asked.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
