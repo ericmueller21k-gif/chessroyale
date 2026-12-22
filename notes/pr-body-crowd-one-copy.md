@@ -33,4 +33,4 @@ Built on #1630 at 99f6327f (`claude/play-fixes-connection`), which merges first.
 - Local, on 99f6327f: typecheck; server and core unit tests (3,709) and the app's (4,370) pass, 4 of the app's skipped. One app test (`stand-on-page.test.ts`) timed out at 5 s with three jobs running at once, and passes alone. E2e, all green: on a phone, two players' queue chat, the online clock and all of `matchmaking.spec.ts` (8 tests); on a computer, "Play now" (the votes before the game). The reopened app's test passed 3 more times in a row.
 
 ## Lane
-Full (`full-e2e`), with a fresh review before the merge. Look first at `sendList` and `attach` in `lobby-do.ts`.
+Full (`full-e2e`). A fresh reviewer read it at a742be3b (MERGE); their two small points are in 42883cc6, read by the director.

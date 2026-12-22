@@ -5978,3 +5978,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **ORDER CHANGED: #1630 merges FIRST, then #1620** (nothing pushed again). #1630 holds all of #1620 but its last test fix (4fd93197); #1620 first would give #1630 two merge
   bases and a false conflict. If #1630's only flake is crowd-scoring.spec.ts:107, it merges once #1620 is green too, and #1620 follows at once.
 - **#1636**: false conflict after #1626; its helper merges main and pushes once.
+- **crowd-one-copy** FINAL 0a483c5963cc7497c2b4bf6b41db665750674c02 (holds 99f6327f; not 4fd93197): reviewed MERGE at a742be3b, the rest read by me: good. OPEN ITS PR ONLY AFTER
+  #1630 AND #1620 ARE ON MAIN (full-e2e; body notes/pr-body-crowd-one-copy.md + footer), so its one run has the fixed test. Nothing to push.
