@@ -104,6 +104,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 18:50Z by the clock
+- **388d44117 is live** (18:3xZ): Eric told, and asked to ride around town on his phone.
+- **Champions on sale** 0d66648f69817ac9303d7c644bf0024249509853 ready: PR with full-e2e, a fresh reviewer (brief review-champions-on-sale.md), the layout watch. **Merge only with Eric's OK on 500 coins.**
+- #1672: 1,713/0/1 (only town-tags:66, fixed in main by #1633); waits for the layout watch.
+- Later: the internal handbook (packages/app/internal/faq-content.ts:1350) still says crates aren't sold for coins.
+
 ## 2026-12-22 18:31Z by the clock
 - **MERGED with Eric's OK: #1655 (pawn), #1653 (dungeon question), #1633 (name tag test) = main 388d44117743aa6d2684abda59595024363027cd.** Deploy and full run watched. Both helpers archived. Eric allowed that one merge command by hand; the next merges are asked for as usual.
 - Two-board fight's XP: session_01JuCWRuQrx9euAtCNocaBoE, claude/two-boards-xp (full lane).
