@@ -133,7 +133,8 @@ function BoardPane({ tb, i, game, size, asks, redraw, draw }: { tb: TwoBoardMatc
   // (A board won first stays as its last move left it while you finish the other: never its own result page.)
   const shown = useRef(game.phase);
   if (game.phase.kind !== "results") shown.current = game.phase;
-  const drawn = useMemo(() => viewOf(game, (k) => (k === "phase" ? { v: shown.current } : null)), [game]);
+  // (Nor a way out of its own, the loading card's Leave: the gear's Resign leaves the match, both boards of it.)
+  const drawn = useMemo(() => viewOf(game, (k) => (k === "phase" ? { v: shown.current } : k === "exit" ? { v: null } : null)), [game]);
   const boss = game.boss;
   const reach = boss ? sideReach(boss.name) : null;
   // (His feet: his drawing 12 px off the board, as in a fight of one board; BossCharacter.tsx fitSides sets the same there.)

@@ -31,7 +31,7 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
     `TWO_BOARDS.drawLoses`) or your clock runs out. The board that ended it plays its last moment out (`over`), then the fight's own
     result page shows, with both minions and the match's line. A won board stays as its last move left it, dimmed, while you finish the
     other. Resigning is the gear's Resign with its confirm (or a computer's side menu with the same confirm): a loss, `end: "left"`. With
-    `again: false` the page has no Play again, and its button is worded by `backText`.
+    `again: false` the page has no Play again, and its button is worded by `backText`. A board has no way out of its own (its `exit` is null).
   - **Kept on the device** (`keep`, a name for the fight; `two-boards-kept.ts`): each board's game, your clock, the charges and the won
     boards, written before each update shows, as a boss battle's (`solo-kept.ts`). The same fight started again goes on from there. The
     maze passes its account, run and minion, and the match runs at the maze's address, so a reload or a deploy comes back through the maze

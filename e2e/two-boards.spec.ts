@@ -305,7 +305,16 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     await mazeFight(page, "tinsel");
     const normal = await buttons();
     expect(normal.join()).toContain("win-form");
+    // (While the bosses load, no button that does nothing: each board's loading card without its own Leave; the gear's Resign leaves.)
+    await page.addInitScript(() => {
+      const seen = ((window as any).loadingCards = { cards: 0, leaves: 0 });
+      new MutationObserver(() => {
+        seen.cards = Math.max(seen.cards, document.querySelectorAll(".tb-pane .boss-loading").length);
+        seen.leaves = Math.max(seen.leaves, document.querySelectorAll(".tb-pane .boss-loading-leave").length);
+      }).observe(document, { childList: true, subtree: true });
+    });
     await mazeFight(page, "cocoa");
+    expect(await page.evaluate(() => (window as any).loadingCards)).toEqual({ cards: 2, leaves: 0 });
     expect(await buttons()).toEqual(normal);
     await page.locator(".engine-move:visible").click();
     await expect.poll(() => page.evaluate(() => (window as any).twoBoards.boards[0].view.phase.board?.ply ?? 0), { timeout: 60_000 }).toBeGreaterThan(0);
