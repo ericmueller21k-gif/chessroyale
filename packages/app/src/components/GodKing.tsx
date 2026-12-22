@@ -6,10 +6,9 @@ import { createPortal } from "preact/compat";
 import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, commandMoment, kingFrameAt, summonMoment, type GodKingAnim } from "../characters/god-king.ts";
 import { FX_MS, boltPath, type Xy } from "../characters/champion-fx.tsx";
 import { championFx, championLook, championOn, withChampion } from "../characters/champions.ts";
-import { DEFAULT_CHAMPION, onlyNoise } from "../characters/champion-voices.ts";
+import { DEFAULT_CHAMPION } from "../characters/champion-voices.ts";
 import { championName, TheChampion } from "../champion-on.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
-import { championVoice } from "../champion-on.ts";
 import { headReach, headRows, type HeadRows } from "../speech-place.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
@@ -59,8 +58,9 @@ export function prewarmKing(side: "w" | "b", frames: readonly Frame[], done?: ()
 }
 
 /**
- * All a silly champion's head reaches in his idle, by champion and look: his words stand clear of it (speech-place.ts `headReach`), so they
- * never move after his head nor cover it. Found once his idle is drawn ahead; null until then.
+ * All a champion's head reaches in his idle, by champion and look: his words stand clear of it (speech-place.ts `headReach`), so they never
+ * move after his head nor cover it (the Goose throws his about, the Ninja spins). The God King's hardly moves, and his words are placed by
+ * it as it is. Found once his idle is drawn ahead; null until then.
  */
 const reaches = new Map<string, HeadRows | null>();
 function idleReach(side: "w" | "b", ch: Character): HeadRows | null {
@@ -124,7 +124,7 @@ export function GodKingSprite({ side, anim = "idle", since = 0, then, class: cls
         const id = `${c.id}:${s.anim}:${s.frame}`;
         if (id !== last) {
           g.putImageData(frameImage(side, c.ch.anims[s.anim]!.frames[s.frame]!, c.ch), 0, 0);
-          const reach = s.anim === "idle" && onlyNoise(championVoice()) ? idleReach(side, c.ch) : null;
+          const reach = s.anim === "idle" && c.id !== DEFAULT_CHAMPION ? idleReach(side, c.ch) : null;
           if (reach) headReach.set(g.canvas, reach);
           else headReach.delete(g.canvas);
           box.current?.setAttribute("data-anim", s.anim);

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { CHAMPIONS } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../src/characters/champion-voices.ts";
 import { Pictures } from "../src/champion-tab/figures.ts";
-import { beatAt, clipOf, MOVES, msOf } from "../src/champion-tab/moves.ts";
+import { FX_MS } from "../src/characters/champion-fx.tsx";
+import { renderFrame } from "../src/characters/sprite.ts";
+import { beatAt, clipOf, HEADROOM, MOVES, msOf } from "../src/champion-tab/moves.ts";
 import { ON_SHOW } from "../src/champion-tab/odds.ts";
 
 /** The shop's Champions tab (Eric, Dec 21): who is on it, and each move of the preview, from the champions' own lists and animations. */
@@ -44,6 +46,23 @@ for (const id of ON_SHOW)
       expect(Math.max(...Array.from({ length: 60 }, (_, i) => leap!.up((i * leap!.until) / 60)))).toBeGreaterThan(8);
       expect(leap!.up(leap!.until)).toBeCloseTo(0);
       expect(sounds.find((s) => s.name === "gkLastCrash")!.at).toBe(leap!.until);
+    });
+    it("his leap stays in the room the stage keeps over his frame, what he holds too", () => {
+      const { beats, leap } = clips.lastStand!;
+      let at = 0;
+      for (const { frame, ms } of beats) {
+        const { w, data } = renderFrame(ch, frame, {});
+        const top = Math.floor(data.findIndex((v, i) => i % 4 === 3 && v > 0) / 4 / w);
+        for (const t of [at, at + ms - 1]) if (t < leap!.until) expect(top - leap!.up(t), `${t} ms`).toBeGreaterThanOrEqual(-HEADROOM);
+        at += ms;
+      }
+    });
+    it("a strike and a played move show his own effect, over before the move is, and no other move does", () => {
+      expect(clips.strike!.fx!.at).toHaveLength(3);
+      expect(clips.play!.fx!.at).toHaveLength(1);
+      expect(clips.strike!.fx!.at.at(-1)! + FX_MS.strike).toBeLessThan(clips.strike!.ms);
+      expect(clips.play!.fx!.at[0]! + FX_MS.move).toBeLessThan(clips.play!.ms);
+      for (const m of ["lastStand", "blows", "fall", "rise"]) expect(clips[m]!.fx, m).toBeUndefined();
     });
   });
 

@@ -83,7 +83,14 @@ function figure(id: ChampionId, chroma: ChromaId) {
     for (let i = 3; i < src.data.length; i += 4) if (src.data[i]! > 60) out.data.set([9, 8, 16, 255], i - 3);
     return out;
   };
-  return { ch, at, image, dark, warm };
+  /** How far left of his feet a frame reaches, in his pixels (his weapon's tip in the strike). */
+  const reach = (f: Frame) => {
+    const { width, data } = image(f);
+    let x = width;
+    for (let i = 3; i < data.length; i += 4) if (data[i]) x = Math.min(x, ((i - 3) / 4) % width);
+    return ch.foot[0] - x;
+  };
+  return { ch, at, image, dark, warm, reach };
 }
 
 /**
@@ -149,7 +156,13 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }
     let shown: Frame | null = null;
     const draw = () => {
       const f = fig.at(Number(clock.currentTime ?? 0), reduced);
-      if (f !== shown) g.putImageData(fig.image((shown = f)), 0, 0);
+      if (f !== shown) {
+        g.putImageData(fig.image((shown = f)), 0, 0);
+        // (A narrow phone: a frame whose weapon's tip would leave the screen stands that much further in.)
+        const px = parseFloat(root.style.getPropertyValue("--px"));
+        const room = root.parentElement!.clientWidth / 2 / parseFloat(root.style.getPropertyValue("--fit")) / px;
+        lit.current!.style.translate = `${Math.max(0, Math.ceil(fig.reach(f) - room)) * px}px 0`;
+      }
       if (still === undefined) raf = requestAnimationFrame(draw);
     };
     if (still !== undefined) {

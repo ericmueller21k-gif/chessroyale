@@ -161,6 +161,14 @@
 .ct-stage canvas {
   bottom: calc(22px - 4px * var(--ct-s, 3));
 }
+/* (His own effects, over him: effects.tsx.) */
+.ct-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .ct-moves,
 .ct-foot {
   display: grid;

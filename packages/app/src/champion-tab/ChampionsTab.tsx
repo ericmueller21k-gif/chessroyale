@@ -18,8 +18,9 @@ import { Coin } from "../components/Coin.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { ShopPop } from "../screens/Shop.tsx";
 import { play, warmChampion } from "../sound.ts";
+import { drawEffect } from "./effects.tsx";
 import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
-import { framesOf, MOVES, type MoveId } from "./moves.ts";
+import { clipOf, framesOf, HEADROOM, MOVES, type MoveId } from "./moves.ts";
 import { ON_SHOW } from "./odds.ts";
 import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
 import { capsuleShown, championWorn, championsOwned } from "../account.ts";
@@ -57,12 +58,15 @@ export function ChampionsTab() {
         failed.add(id);
       }
     };
-    const jobs = ON_SHOW.flatMap((id) => {
-      const { ch } = CHAMPIONS[id];
-      let frames: ReturnType<typeof framesOf> = [];
-      guard(id, () => (frames = framesOf(ch, SHOWN_MOVES)))();
-      return frames.map((f) => guard(id, () => pictures.of(ch, f, undefined)));
-    });
+    // (Every move first, the preview's too: a champion's Last Stand put together as his preview opened was a 50 ms frame. Dec 22.)
+    const jobs = ON_SHOW.flatMap((id) => MOVES.map((m) => guard(id, () => void clipOf(CHAMPIONS[id].ch, m.id))));
+    for (const id of ON_SHOW)
+      jobs.push(
+        guard(id, () => {
+          const { ch } = CHAMPIONS[id];
+          for (const f of framesOf(ch, SHOWN_MOVES)) jobs.push(guard(id, () => pictures.of(ch, f, undefined)));
+        }),
+      );
     return inSlices(jobs, 10, () => setReady(ON_SHOW.filter((id) => !failed.has(id))));
   }, []);
   return ready ? <Display ids={ready} pictures={pictures} /> : <PageLoading line="Loading champions" />;
@@ -207,6 +211,7 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
   const { ch } = CHAMPIONS[id];
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const fx = useRef<SVGSVGElement>(null);
   const him = useRef<{ figure: Figure; loop: Loop } | null>(null);
   const [playing, setPlaying] = useState<MoveId | null>(null);
   // (He opens in the look you wear him in, else his original colors.)
@@ -217,11 +222,13 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
   const inUse = worn?.champion === id && worn.chroma === on.chroma && worn.colors === on.colors;
   useLayoutEffect(() => {
     const el = stage.current!;
-    const size = () => el.style.setProperty("--ct-s", String(crisp(Math.min(el.clientWidth / (2 * REACH), el.clientHeight / (H + 8)))));
+    // (His feet's floor is 22 px up, champions-tab.css; over his frame, room for the highest of their leaps.)
+    const size = () => el.style.setProperty("--ct-s", String(crisp(Math.min(el.clientWidth / (2 * REACH), (el.clientHeight - 22) / (H - 4 + HEADROOM)))));
     size();
     const sized = new ResizeObserver(size);
     sized.observe(el);
-    const figure = new Figure(canvas.current!, pictures, id, ch, 0, true, reducedMotion(), () => setPlaying(null));
+    const still = reducedMotion();
+    const figure = new Figure(canvas.current!, pictures, id, ch, 0, true, still, () => setPlaying(null), (look, clip, t) => drawEffect(fx.current!, CHAMPIONS[id], look, clip, t, !still));
     const loop = new Loop();
     figure.look = lookOf(on.chroma, on.colors);
     loop.figures.add(figure);
@@ -259,6 +266,7 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
       <h2 class="ff-title shop-pop-title">{title}</h2>
       <div class="ct-stage" ref={stage}>
         <canvas ref={canvas} width={W} height={H} data-look={lookOf(on.chroma, on.colors) ?? ""} role="img" aria-label={title} />
+        <svg ref={fx} class="ct-fx" aria-hidden="true" />
       </div>
       <div class="ct-moves" role="group" aria-label="Moves">
         {MOVES.map((m) => (

@@ -135,3 +135,20 @@ test("a tester opens the champion picked in Settings; with reduced motion he fad
   await expect(open).toHaveCount(0);
   await expect(page.getByTestId("champion-open-try")).toBeVisible();
 });
+
+test("no weapon's tip leaves a narrow phone's screen as he strikes (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  await page.goto("/?scene=champion-open-end&champion-open=storm-wizard:opal");
+  await page.waitForFunction(() => "__championSeek" in window, null, { timeout: 20_000 });
+  const left = await page.getByTestId("champion-open-figure").evaluate((c: HTMLCanvasElement) => {
+    let least = Infinity;
+    for (let t = 2760; t < 3800; t += 20) {
+      (window as unknown as { __championSeek: (ms: number) => void }).__championSeek(t);
+      const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+      const col = Math.min(...[...Array(c.width).keys()].filter((x) => [...Array(c.height).keys()].some((y) => data[(y * c.width + x) * 4 + 3])));
+      const r = c.getBoundingClientRect();
+      least = Math.min(least, r.left + (col * r.width) / c.width);
+    }
+    return least;
+  });
+  expect(left).toBeGreaterThanOrEqual(0);
+});

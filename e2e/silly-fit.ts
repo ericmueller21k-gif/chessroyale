@@ -66,10 +66,11 @@ async function sillyFit(page: Page, { noise, short }: Silly, where: string, line
 }
 
 /**
+ * (`words`: his line in English under his noise; "" for a champion who talks, whose line is `noise`.)
  * A line's bubble stays where and as it was first drawn for as long as it's up (its fade aside), at every size: through his idle, whatever
  * he does with his head, and covers none of it.
  */
-export async function sillyStays(page: Page, { id, noise, short }: Silly, where: string) {
+export async function sillyStays(page: Page, { id, noise, short }: Silly, where: string, words = "Their bishop is frozen solid.") {
   const seen = await eachSize(page, `${id}, ${where}`, async (size) => {
     const seen = await page.evaluate(
       async ([noise, words, short]) => {
@@ -101,7 +102,7 @@ export async function sillyStays(page: Page, { id, noise, short }: Silly, where:
         }
         return { looks, covered };
       },
-      [noise, "Their bishop is frozen solid.", short] as const,
+      [noise, words, short] as const,
     );
     return { size, ...seen };
   });

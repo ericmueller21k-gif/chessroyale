@@ -99,17 +99,19 @@ export function withChampion<T>(draw: (c: Champion) => T): T {
 }
 
 const colorsOf = new Map<string, Readonly<Record<string, string>>>();
-/** The palette he's drawn in now, his look's colors in it. */
-function championPalette(side: "w" | "b", { id, ch }: Champion): Readonly<Record<string, string>> {
-  const look = championLook(side, ch) ?? "";
+/** His palette with a look's colors in it (undefined: as he's drawn). */
+function paletteIn({ id, ch }: Champion, look = ""): Readonly<Record<string, string>> {
   const key = `${id}:${look}`;
   let colors = colorsOf.get(key);
   if (!colors) colorsOf.set(key, (colors = { ...ch.palette, ...ch.looks?.[look] }));
   return colors;
 }
-/** One of his effects at a moment (KingCommand), or the God King's if he has none of his own or it throws. */
-export const championFx = <K extends keyof ChampionFx>(what: K, side: "w" | "b", a: Omit<Parameters<ChampionFx[K]>[0], "colors">) =>
-  withChampion((c) => ((c.fx?.[what] ?? KING_FX[what]) as (a: FxAt) => ReturnType<ChampionFx[K]>)({ ...a, colors: championPalette(side, c) } as FxAt));
+type Placed<K extends keyof ChampionFx> = Omit<Parameters<ChampionFx[K]>[0], "colors">;
+/** One of a champion's effects in a look (the shop's preview shows any of them), or the God King's if he has none of his own. */
+export const fxIn = <K extends keyof ChampionFx>(c: Champion, what: K, look: string | undefined, a: Placed<K>) =>
+  ((c.fx?.[what] ?? KING_FX[what]) as (a: FxAt) => ReturnType<ChampionFx[K]>)({ ...a, colors: paletteIn(c, look) } as FxAt);
+/** One of his effects at a moment (KingCommand), or the God King's if it throws. */
+export const championFx = <K extends keyof ChampionFx>(what: K, side: "w" | "b", a: Placed<K>) => withChampion((c) => fxIn(c, what, championLook(side, c.ch), a));
 
 /** Whether he has an animation of his own for a tap with no charges left (`cant`). */
 export const championCant = (): boolean => withChampion((c) => !!c.ch.anims.cant);
