@@ -802,6 +802,20 @@ export function EventLoading({ onBack }: { onBack: () => void }) {
   );
 }
 
+/** The side menu's Events with no event coming: one line in the page's middle, as the ladder's empty list (Dec 22: it was an empty page). */
+export function NoEvents({ onBack }: { onBack: () => void }) {
+  return (
+    <div class="fd-page ld ev-page">
+      <header class="fd-page-head ld-head">
+        <BackButton onClick={onBack} />
+        <h1>Events</h1>
+        <span class="fd-head-spacer" />
+      </header>
+      <p class="ld-empty">No events right now. Check back soon.</p>
+    </div>
+  );
+}
+
 /**
  * The event's page (/events/ID): before it starts, the countdown, Sign up (or Check in, or You're in · Unregister), the prizes, how it
  * works and who's in; while it runs, your game (Play your game), the standings and the round's games with Watch (a phone: two tabs of one

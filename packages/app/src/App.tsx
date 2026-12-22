@@ -50,7 +50,7 @@ import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } f
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
-import { EventLoading, EventPage, PastPage } from "./events/EventsUI.tsx";
+import { EventLoading, NoEvents, EventPage, PastPage } from "./events/EventsUI.tsx";
 import { currentEvent, pullNow, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
@@ -3347,7 +3347,7 @@ export function App() {
         ) : id ? (
           <EventPage key={id} id={id} onBack={() => pageBack(nav.home)} onPlay={(code) => playEventGame(code, id)} onWatch={(code) => watchFromEvent(code, id)} onRules={() => nav.handbook("weekly-cup-rules")} />
         ) : eventsList ? (
-          <div class="fd-page ld ev-page" />
+          <NoEvents onBack={() => pageBack(nav.home)} />
         ) : (
           <EventLoading onBack={() => pageBack(nav.home)} />
         )}
