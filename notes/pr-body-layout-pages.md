@@ -27,9 +27,9 @@ another frame (`TownPage.tsx`), so the town is built again and its walk is dropp
 - `shop`, `friends` and `events` specs: one each for 44, 45, and 46 with 47.
 - Each fails without its fix, but for two parts measured before and after instead: the online raid's Home, and the lobby chat's place at 1024 to 1279 px.
 
-**Tests here:** typecheck; 33 unit tests; the new checks; the landing and `desktop-board` specs; the boss result, 1 v 1 queue,
-Squads small-window, crowd-scoring, `sizes` and `formats` tests, all green. A two-player online raid played to its end page.
-Looked at in all nine sizes, and four in dark. The full suite has not run.
+**Tests here:** after merging main (`35afa888`): typecheck, the app's 4,395 unit tests and every check named above, all green. Before that merge:
+the landing and `desktop-board` specs, the 50 v 50 party, 1 v 1 queue, Squads small-window, crowd-scoring, `sizes` and `formats` tests.
+Every point looked at in all nine sizes, some also in dark. A two-player online raid played to its end page. The full suite has not run.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
