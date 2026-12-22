@@ -1559,9 +1559,10 @@ export function santaMatchSettings(): Partial<Settings> {
  * his turns and yours and never stops; when it runs out, wherever, you lose (his blizzard freezes and shatters your pieces). The device's
  * fight against him keeps the same clock. `testClockMin`: the shortest clock a test switch may ask for (`?snowclock=`, seconds).
  * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
- * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you.
+ * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you. `lateScoreMs`: how long after 0:00 the
+ * end may still wait for the scores of a move that went in before it (Eric, Dec 22: "a second or two later it should fire off, but not 20").
  */
-export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
 /**
  * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of

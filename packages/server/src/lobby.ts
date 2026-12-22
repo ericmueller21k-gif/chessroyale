@@ -10,7 +10,7 @@ import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld,
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   BOT_NAMES,
@@ -39,6 +39,7 @@ import {
   lastStandMs,
   queenSlain,
   legalMoves,
+  matingMoves,
   START_FEN,
   baseAt,
   netBoard,
@@ -3377,15 +3378,26 @@ export class LobbyCore {
   // kept in the boss's state, so a restored lobby carries it on). The server's clock decides: each turn the bank is set to what it has
   // left (syncMatchClock), so your turn's deadline is the clock's end and a turn run out is lost on time by the bank's own rules (lock,
   // finishRound). The King's strike stops nothing (struckNow). Run out while it isn't a turn of yours (his move, his powers' moments, a
-  // move's reveal), the lobby wakes at the clock's end and ends the battle then (matchClockEnd). A move of yours already in by then (its
-  // scores still coming) is played first: the next round, with nothing left on the clock, ends it, unless that move won.
+  // move's reveal), the lobby wakes at the clock's end and ends the battle then (matchClockEnd). Run out on a turn of yours with no move
+  // in, it ends as the turn locks: there is nothing to score, so nothing is waited for (Eric, Dec 22: 0:00, then 20 seconds of nothing. The
+  // lock asked for the scores of a move nobody made, and a lost answer is asked for again only after SERVER_LOST_MS). A move of yours in
+  // by then, its scores still coming, is played first if they come within SNOWMAN_MATCH.lateScoreMs: the next round, with nothing left on
+  // the clock, ends it. Only a move that may be mate is waited for longer: it wins.
 
   /** When the lobby must wake for the battle's one clock: its end, while the battle runs (null: no clock, or nothing to wake for). */
   private matchClockAlarm(): number | null {
     const end = this.runner?.matchClockEndsAt() ?? null;
     if (end === null || this.r.phase === "results" || this.runner?.boss?.result) return null;
+    const at = this.r.phase === "scoring" ? end + SNOWMAN_MATCH.lateScoreMs : end;
     // (Past its end on a turn of yours: the turn's own timer ends it, at its deadline (the clock's end) or as its scores come.)
-    return end > this.io.now() || this.matchClockOut() ? end : null;
+    return at > this.io.now() || this.matchClockOut() ? at : null;
+  }
+
+  /** The turn being scored may win at once: a move in that mates, or the God King called with a mate there. */
+  private mayMate(): boolean {
+    const job = this.r.scoreRequest?.jobs[0];
+    const mates = job ? matingMoves(job.fen) : [];
+    return mates.length > 0 && this.r.humans.some((h) => this.called(h.id) || mates.includes(this.r.round?.picks[h.id]?.move ?? ""));
   }
 
   /**
@@ -3398,10 +3410,15 @@ export class LobbyCore {
     return !!this.settings.bossMatchClockSeconds && this.settings.lobbySize === 1;
   }
 
-  /** The battle's one clock has run out while it isn't a turn of yours (his turn, a moment, a reveal): the battle ends now. */
+  /**
+   * The battle's one clock has run out and nothing can change the result: it isn't a turn of yours (his turn, a moment, a reveal), or your
+   * move's scores are later than SNOWMAN_MATCH.lateScoreMs and it can't be mate. The battle ends now.
+   */
   private matchClockOut(): boolean {
     const end = this.runner?.matchClockEndsAt() ?? null;
-    return end !== null && this.io.now() >= end && !this.runner!.boss?.result && (this.r.phase === "boss" || this.r.phase === "reveal");
+    if (end === null || this.io.now() < end || this.runner!.boss?.result) return false;
+    if (this.r.phase === "scoring") return this.io.now() >= end + SNOWMAN_MATCH.lateScoreMs && !this.mayMate();
+    return this.r.phase === "boss" || this.r.phase === "reveal";
   }
 
   /**
@@ -3417,6 +3434,8 @@ export class LobbyCore {
     this.r.bossPendingExtras = undefined;
     this.r.bossMinAt = undefined;
     this.r.step = undefined;
+    this.r.scoreRequest = null;
+    this.r.refScore = undefined;
     this.r.timer = null;
     // (The bank emptied: nextRound finds the battle over on time and finishes it, his scene first if he has one.)
     runner.syncMatchClock(this.io.now());
@@ -4309,6 +4328,9 @@ export class LobbyCore {
     if (fake && this.io.now() < fake.until) return this.setTimer("lock", fake.until);
     // (Extra time: someone here who hasn't picked goes on with their next extra 30 s; the board waits for them alone.)
     if (!this.roundDone() && this.extendForExtraTime()) return;
+    // (The battle's one clock out and no move in: lost on time now, with nothing to score.)
+    const clockEnd = this.runner.matchClockEndsAt();
+    if (clockEnd !== null && this.io.now() >= clockEnd && !this.r.humans.some((h) => this.doneThisRound(h.id))) return this.matchClockEnd();
     if (this.r.round.extra) this.runner.spendExtraTimes(this.r.round.extra);
     this.r.phase = "scoring";
     // (Each person's own moves (XP's minimum and the daily reward's, boss tokens, the Welcome Crate): every turn they took, a pick

@@ -425,6 +425,52 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
     expect(m.runner().bossTimedOut).toBe(true);
   });
 
+  it("run out on your turn with the engine server silent: his scene still starts within a second, never after a wait for scores (Eric, Dec 22: \"not 20\")", () => {
+    const m = snowmanMatch(10);
+    expect(m.toTurn()).toBe(true);
+    const end = m.runner().matchClockEndsAt()!;
+    m.hold.on = true;
+    // (The turn's scores asked for again and never answered: before, the end waited 20 s for each try, a minute at most, then "no result".)
+    m.core.record.refScore = undefined;
+    m.advance(end - m.now() + 1000);
+    expect(scene(m)!.now - end).toBeLessThan(1000);
+    m.advance(SNOWMAN_BEATS.timeUp.total + 3000);
+    expect(results(m)).toMatchObject({ timeout: true, bossResult: "boss" });
+  });
+
+  it("a move in just before 0:00 whose scores don't come: his scene within two seconds; a mating move is waited for and wins", () => {
+    const m = snowmanMatch(10);
+    expect(m.toTurn()).toBe(true);
+    const end = m.runner().matchClockEndsAt()!;
+    const allowed = m.runner().crowdAllowed() ?? legalMoves(m.fen());
+    m.hold.on = true;
+    m.core.record.refScore = undefined;
+    m.advance(end - m.now() - 200);
+    m.core.message("p1", { t: "pick", key: m.core.record.round!.key, move: [...allowed].sort()[0]! });
+    m.advance(3000);
+    expect(scene(m)!.now).toBe(end + SNOWMAN_MATCH.lateScoreMs);
+
+    const w = snowmanMatch(10);
+    expect(w.toTurn()).toBe(true);
+    const wEnd = w.runner().matchClockEndsAt()!;
+    const id = w.runner().state.boards[0]!;
+    const b = w.runner().boards.get(id)!;
+    // (A mate in one for you, whichever side you have.)
+    const white = b.fen.split(" ")[1] === "w";
+    const fen = white ? "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 30" : "r5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 30";
+    w.runner().boards.set(id, { ...b, fen, bases: [{ ply: b.history.length, fen }] });
+    w.core.record.refScore = undefined;
+    w.hold.on = true;
+    w.advance(wEnd - w.now() - 200);
+    w.core.message("p1", { t: "pick", key: w.core.record.round!.key, move: white ? "a1a8" : "a8a1" });
+    w.advance(5000);
+    expect(scene(w)).toBeUndefined();
+    w.hold.on = false;
+    w.answerHeld();
+    w.advance(20_000);
+    expect(results(w)).toMatchObject({ bossResult: "crowd" });
+  });
+
   it("run out during his turn: the battle ends then and there, lost on time, and his move coming later is never played", () => {
     const m = snowmanMatch(10);
     expect(m.toTurn()).toBe(true);
