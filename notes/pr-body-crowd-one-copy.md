@@ -4,11 +4,13 @@ Built on `claude/play-fixes-connection` (0541939), which merges first. The hunt'
 
 ## What changed
 - **A vote** kept its own copy of the whole vote for each of 100 people. Everyone now shares one, so it's stored once (`castVote`).
-- **A message to everyone** is turned into text once (`messageTexts`), and the sockets are listed by player once an event (`sendList`).
-- **A socket's attachment** is written in one place (`attach`), which clears that list: at `hello`, in `refuseResident`, and as a socket opens.
+- **A message to everyone** is turned into text once (`messageTexts`), and the sockets are listed by player once an event (`sendList`). A socket's attachment is written in one place (`attach`), which clears that list: at `hello`, in `refuseResident`, and as a socket opens.
 - **Differences from the hunt's patch:** only the last message's text is kept, and it's rewritten when the clock moves. Who's still connected is still read from the sockets.
-- **Pre-game votes** close 1 s after the last vote they wait for, the bots' included (`VOTE_CLOSE_MS`).
-- **What players notice:** with only people in the lobby, the votes before the game end sooner once everyone has voted. With many bots, no change. No new text.
+- **Pre-game votes** close 1 s after the last vote they wait for, the bots' included (`VOTE_CLOSE_MS`). Everyone is sent the new closing time, so the timer bar on screen runs to it.
+
+## What players notice
+- With only people in the lobby, the votes before the game end sooner once everyone has voted, and the bar drops to the last second. With many bots, no change. No new text.
+- **Every mode's move timer:** the shared `TimerBar` now draws its first frame from the start (`fill: "both"`, was `"forwards"`). Before, a new time could show a full bar for one frame. Nothing after that frame changes.
 
 ## Measured (local only, 100 people, the hunt's own scripts)
 | | Before | After |
@@ -28,8 +30,7 @@ Built on `claude/play-fixes-connection` (0541939), which merges first. The hunt'
 - New: `server/test/lobby-do-one-copy.test.ts` (6): one copy stored; the old store read; a second tab, a drop and a return; a refused resident; who sees picks; the text never old. Three fail if `attach` stops clearing the list.
 - New in `lobby.test.ts`: when a pre-game vote closes (someone still to vote, dropped or leaving; with bots).
 - Changed or removed: none. No guard in `docs/rules/eric.md` was touched.
-- Local: typecheck; server and core unit tests (3,707) and the app's (4,364) pass. E2e on a phone: 7 passed, 1 failed, 1 skipped (two players' queue chat, Play now, the online clock, matchmaking).
-- The one that failed, `matchmaking.spec.ts:246` ("opening the app from scratch…"), fails without this change too: 1 of 2 runs there, 1 of 3 here. It always plays e2e4 or e7e5, likely illegal when Random opening wins the vote. Not fixed here.
+- Local: typecheck; server and core unit tests (3,707) and the app's (4,364) pass. E2e on a phone: 7 passed, 1 failed, 1 skipped (two players' queue chat, Play now, the online clock, matchmaking). The one that failed (`matchmaking.spec.ts:246`) also failed without this change, and `claude/play-fixes-connection` has since fixed it. To be rerun on that branch's final commit.
 
 ## Lane
 Full (`full-e2e`), with a fresh review before the merge. Look first at `sendList` and `attach` in `lobby-do.ts`.
