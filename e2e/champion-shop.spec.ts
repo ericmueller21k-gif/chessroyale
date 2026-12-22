@@ -1,6 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { CHAMPION_LINES, CHROMAS, SHOP } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/characters/champion-voices.ts";
+import { CHAMPIONS } from "../packages/app/src/characters/champions.ts";
+import { renderFrame } from "../packages/app/src/characters/sprite.ts";
+import { beatAt, clipOf, MOVES } from "../packages/app/src/champion-tab/moves.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asSignedIn, bossAloneFromHome, localSql, pageAccountId, setCoins, test } from "./helpers.ts";
 
@@ -404,6 +407,22 @@ test("the buy, his opening's two buttons and his preview at every key size: each
       };
     });
   const whole = { window: true, buttons: [], covered: [], him: true };
+  // How far each champion goes over the top of his own frame, in his pixels, at the highest moment of any move (what he holds too).
+  const over = Object.entries(CHAMPIONS).filter(([id]) => id !== DEFAULT_CHAMPION).map(([id, { ch }]) => {
+    const tops = new Map<object, number>();
+    const topOf = (frame: Parameters<typeof renderFrame>[1]) => {
+      if (!tops.has(frame)) {
+        const { data, w } = renderFrame(ch, frame, {});
+        tops.set(frame, Math.floor(data.findIndex((v, i) => i % 4 === 3 && v > 0) / 4 / w));
+      }
+      return tops.get(frame)!;
+    };
+    const highest = MOVES.map((m) => {
+      const { beats, leap, ms } = clipOf(ch, m.id);
+      return Math.max(...Array.from({ length: Math.ceil(ms / 8) }, (_, i) => (leap && i * 8 < leap.until ? leap.up(i * 8) : 0) - topOf(beatAt(beats, i * 8).beat.frame)));
+    });
+    return { id, by: Math.max(...highest) };
+  });
   for (const size of sizes) {
     await page.setViewportSize({ width: size.width, height: size.height });
     // (Where the friends and chat panel shows, it's there, with the chat on.)
@@ -426,6 +445,14 @@ test("the buy, his opening's two buttons and his preview at every key size: each
     await expect.poll(() => fits("Storm Wizard"), { message: `the preview, ${size.name}` }).toEqual(whole);
     await shot(page, `preview-${size.width}x${size.height}`);
     await page.getByRole("dialog", { name: "Storm Wizard" }).getByRole("button", { name: "Close" }).click();
+    // (No champion is cut by the top of his stage in any move, whatever the screen's pixels: his size is a whole number of them.)
+    for (const dpr of [2, 3, 1]) {
+      await page.evaluate((v) => Object.defineProperty(window, "devicePixelRatio", { value: v, configurable: true }), dpr);
+      await page.getByRole("button", { name: "Preview the Storm Wizard" }).click();
+      const room = await page.locator(".ct-stage").evaluate((e) => ((c) => (c.top - e.getBoundingClientRect().top - e.clientTop) / (c.height / 104))(e.querySelector("canvas")!.getBoundingClientRect()));
+      expect(over.filter((o) => o.by > room).map((o) => `${o.id} by ${(o.by - room).toFixed(1)}`), `${size.name}, ${dpr}x`).toEqual([]);
+      await page.getByRole("dialog", { name: "Storm Wizard" }).getByRole("button", { name: "Close" }).click();
+    }
     await button.click();
     await expect.poll(() => fits("Random Champion"), { message: `the buy, ${size.name}` }).toEqual(whole);
     await shot(page, `buy-${size.width}x${size.height}`);

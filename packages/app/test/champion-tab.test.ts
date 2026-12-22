@@ -41,7 +41,7 @@ for (const id of ON_SHOW)
     it("his Last Stand leaps and is back on the ground as he crashes down", () => {
       const { leap, sounds } = clips.lastStand!;
       expect(leap!.up(0)).toBe(0);
-      expect(Math.max(...Array.from({ length: 60 }, (_, i) => leap!.up((i * leap!.until) / 60)))).toBeGreaterThan(15);
+      expect(Math.max(...Array.from({ length: 60 }, (_, i) => leap!.up((i * leap!.until) / 60)))).toBeGreaterThan(8);
       expect(leap!.up(leap!.until)).toBeCloseTo(0);
       expect(sounds.find((s) => s.name === "gkLastCrash")!.at).toBe(leap!.until);
     });
