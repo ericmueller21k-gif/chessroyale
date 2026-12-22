@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { ACTIVITIES, ACTIVITY_LINES, FRIENDS, type Activity, type FriendsState } from "@chessroyale/core";
+import { CAPACITY, ACTIVITIES, ACTIVITY_LINES, FRIENDS, type Activity, type FriendsState } from "@chessroyale/core";
 import type { NetChatLine } from "@chessroyale/chess";
 import { loadAccount } from "../src/account.ts";
-import { friendToast, friendsBadge, friendsState, friendsStatus, saveFriendSettings, hideToast, inviteMode, invitePlayer, inviteToast, isBlocked, joinInvite, loadFriends, openInvites, relationTo, setInviteHost, toastOnScreen } from "../src/friends.ts";
+import { friendToast, friendsTrouble, friendsBadge, friendsState, friendsStatus, saveFriendSettings, hideToast, inviteMode, invitePlayer, inviteToast, isBlocked, joinInvite, loadFriends, openInvites, relationTo, setInviteHost, toastOnScreen } from "../src/friends.ts";
 import { GlobalChatStore } from "../src/global-chat.ts";
 import { MatchChat } from "../src/chat.ts";
 
@@ -26,14 +26,28 @@ const posted: { path: string; body: Record<string, unknown> }[] = [];
 let refuseInvites = false;
 /** Holds the next list load until released, answering with the list as it was when asked (a slow load still out). */
 let holdLoad: Promise<void> | null = null;
+/** The account /api/me answers with, and how many of the next list loads fail with the server's error. */
+let meId = "me";
+let failLoads = 0;
+/** The servers' "busy" for every list load, and how many were asked. */
+let busyLoads = false;
+let busyAsks = 0;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
   const path = String(url);
   if (init?.method === "POST") posted.push({ path, body: JSON.parse(String(init.body ?? "{}")) });
   if (path === "/api/auth/config") return json({ accounts: true, google: false, email: false });
-  if (path.startsWith("/api/me")) return json({ user: { id: "me", name: "Me", icon: "♟", signedIn: false, email: null, google: false }, stats: {}, rating: null, recent: [] });
+  if (path.startsWith("/api/me")) return json({ user: { id: meId, name: "Me", icon: "♟", signedIn: false, email: null, google: false }, stats: {}, rating: null, recent: [] });
   if (path === "/api/friends/invite" && refuseInvites) return json({ message: "This player isn't taking invites right now." }, 403);
   if (path === "/api/friends/settings") friends = { ...friends, settings: { ...friends.settings, ...(JSON.parse(String(init?.body)) as object) } };
+  if (path === "/api/friends" && busyLoads) {
+    busyAsks++;
+    return json({ busy: true, message: "Servers are busy. Try again in a moment." }, 503);
+  }
+  if (path === "/api/friends" && failLoads > 0) {
+    failLoads--;
+    return json({ message: "down" }, 500);
+  }
   if (path === "/api/friends" && holdLoad) {
     const was = friends;
     const wait = holdLoad;
@@ -217,6 +231,44 @@ describe("friends in the app", () => {
     await new Promise((ok) => setTimeout(ok, 20));
     expect(posted).toEqual([]);
     expect(openInvites().map((i) => i.from)).toContain(inv.from);
+  });
+});
+
+describe("an account's first list failing (Dec 21: the friends page stayed on \"Loading…\" for good, friends.spec on main 910c4be8)", () => {
+  it("one failed request is asked again by itself", async () => {
+    meId = "me2";
+    failLoads = 1;
+    await loadAccount();
+    await vi.waitFor(() => expect(friendsStatus()).toBe("on"));
+    expect([failLoads, friendsTrouble()]).toEqual([0, null]);
+  });
+  it("both tries failed: it says why, and the next load (Try again's) brings the list; a later failure keeps it", async () => {
+    meId = "me3";
+    failLoads = 2;
+    await loadAccount();
+    await vi.waitFor(() => expect(friendsTrouble()).toBe("server"));
+    expect([friendsStatus(), friendsState()]).toEqual(["unknown", null]);
+    await loadFriends();
+    expect([friendsStatus(), friendsTrouble()]).toEqual(["on", null]);
+    failLoads = 1;
+    await loadFriends();
+    expect([friendsStatus(), friendsTrouble(), failLoads]).toEqual(["on", null, 0]);
+    expect(friendsState()?.friends.length).toBeGreaterThan(0);
+  });
+  it("busy servers are asked the usual few times, spaced out, and not all over again right after", async () => {
+    const retry = CAPACITY.overload.retry as { firstMs: number };
+    const was = retry.firstMs;
+    retry.firstMs = 5;
+    meId = "me4";
+    busyLoads = true;
+    await loadAccount();
+    await vi.waitFor(() => expect(friendsTrouble()).toBe("server"));
+    await new Promise((r) => setTimeout(r, 600));
+    expect(busyAsks).toBe(CAPACITY.overload.retry.tries);
+    busyLoads = false;
+    retry.firstMs = was;
+    await loadFriends();
+    expect(friendsStatus()).toBe("on");
   });
 });
 

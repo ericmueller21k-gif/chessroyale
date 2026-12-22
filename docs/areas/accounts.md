@@ -513,3 +513,5 @@ offered, how long each answer lasts).
   again. `api()` keeps `redirect: "manual"` (our API never redirects a script's request). Tests: `account-load.test.ts` (each failure
   kind, the timeout, Try again), `sw-versions.test.ts` (a page's redirect passed on, the saved app only offline), `e2e/profile.spec.ts`,
   "your account not loading".
+- Nor on the friends list (Dec 21): the account's first list is asked for a second time by itself, and both failing, the friends page says
+  why with Try again (`friendsTrouble`); a list on screen asks again each `FRIENDS.refreshMs`. `friends.spec.ts`, "never stays on".

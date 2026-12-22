@@ -232,7 +232,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
 }
 /** The server's "busy": its database was overloaded, so nothing was read (server reads.ts busyAnswer, Dec 21). */
-const isBusy = (e: unknown): boolean => (e as { busy?: boolean })?.busy === true;
+export const isBusy = (e: unknown): boolean => (e as { busy?: boolean })?.busy === true;
 /** The wait before asking busy servers again (`n`: busy answers before this one): longer each time, and random, so it isn't everyone at once. */
 const busyWait = (n: number) => new Promise((r) => setTimeout(r, Math.min(CAPACITY.overload.retry.maxMs, CAPACITY.overload.retry.firstMs * 2 ** n) * (0.5 + Math.random())));
 
