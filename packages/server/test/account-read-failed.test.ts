@@ -14,12 +14,12 @@ const { SquadsLobby, SquadsParty } = await import("../src/squads-do.ts");
 const { DuelGame } = await import("../src/duel-do.ts");
 
 /** A database that answers nothing. */
-const downDb = () => ({
+const downDb = (why = "D1_ERROR: Network connection lost.") => ({
   prepare: () => {
-    throw new Error("D1_ERROR: Network connection lost.");
+    throw new Error(why);
   },
   batch: async () => {
-    throw new Error("D1_ERROR: Network connection lost.");
+    throw new Error(why);
   },
 });
 
@@ -69,6 +69,11 @@ describe("an account read that fails", () => {
       ["/api/dungeon/snowman/wall", "POST", {}],
     ] as const)
       expect((await ask(downDb(), path, method, { ...cookie, ...headers })).status, path).toBe(503);
+    // (Overloaded: "busy", which the app asks again by itself. account.ts `api`.)
+    for (const path of ["/api/dungeon/santa", "/api/dungeon/snowman"]) {
+      const res = await ask(downDb("D1_ERROR: D1 DB is overloaded. Requests queued for too long."), path, "GET", cookie);
+      expect([res.status, await res.json()], path).toEqual([503, expect.objectContaining({ busy: true })]);
+    }
     const { sql, d1 } = memoryDb();
     await ensureSchema(sql, d1);
     await createGuest(sql, Date.now(), "Gus");

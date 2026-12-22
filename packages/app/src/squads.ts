@@ -1177,7 +1177,7 @@ export class PartyClient {
     ws.onclose = () => {
       if (this.done) return;
       const again = () => {
-        if (!this.done) this.retryTimer = setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.retry++));
+        if (!this.done) this.retryTimer = setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.retry++) * (0.5 + Math.random() / 2)); // (Random, as link.ts: a restart doesn't bring every party back at once.)
       };
       if (opened) return again();
       void partyStatus(this.code, this.kind).then((open) => {

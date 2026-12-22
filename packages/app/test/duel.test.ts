@@ -423,9 +423,9 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     expect(d.snapshot().reconnecting).toBeUndefined();
     expect(d.snapshot().pending?.move).toBe("g1f3");
     // Down for longer (each try refused before it opens: the game asked about, then tried again): the tries never wait more than
-    // reconnectMaxMs (8 s in other modes).
+    // reconnectMaxMs for the first quickTries (the other modes: MATCH_LINK.quickTries).
     let at = Date.now();
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < DUEL_LINK.quickTries - 2; i++) {
       made.at(-1)!.onclose!({ code: 1006, reason: "" });
       const n = made.length;
       await vi.advanceTimersByTimeAsync(DUEL_LINK.reconnectMaxMs);
@@ -434,6 +434,18 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
       at = Date.now();
     }
     expect(d.snapshot().reconnecting).toBe(true);
+    // Refused for minutes (a server turning everyone away; Dec 22): the tries come further apart, at most MATCH_LINK.slowMs.
+    const before = made.length;
+    for (let i = 0; i < 3000; i++) {
+      const ws = made.at(-1)!;
+      if (ws.readyState === 0) {
+        ws.readyState = 3;
+        ws.onclose!({ code: 1006, reason: "" });
+      }
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(made.length - before).toBeLessThan(90);
+    expect(made.length - before).toBeGreaterThan(40);
     // Back after the move was played meanwhile (it reached the server before the drop): nothing sent again, nothing waiting.
     open(made.at(-1)!, ["e2e4", "e7e5", "g1f3"]);
     expect(made.at(-1)!.sent).toEqual([{ t: "hello", v: 1 }]);
@@ -653,6 +665,7 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
 
 describe("a room's status that doesn't say (Dec 22, the review of #1630)", () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -709,8 +722,23 @@ describe("a room's status that doesn't say (Dec 22, the review of #1630)", () =>
       }
       await vi.advanceTimersByTimeAsync(100);
     }
-    expect(made.length).toBeLessThan(15);
+    expect(made.length).toBeLessThan(25);
     p.close();
+    // (Each wait is partly random: a restart doesn't bring every party back at the same moment.)
+    for (const [r, ms] of [[0, 250], [0.999, 499]] as const) {
+      vi.spyOn(Math, "random").mockReturnValue(r);
+      const q = new PartyClient("ABCDE", () => {}, "tower");
+      q.connect();
+      const ws = made.at(-1)!;
+      const n = made.length;
+      ws.onopen();
+      ws.onclose();
+      await vi.advanceTimersByTimeAsync(ms - 2);
+      expect(made.length, `random ${r}`).toBe(n);
+      await vi.advanceTimersByTimeAsync(4);
+      expect(made.length, `random ${r}`).toBe(n + 1);
+      q.close();
+    }
   });
 });
 

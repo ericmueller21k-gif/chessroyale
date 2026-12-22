@@ -18,8 +18,8 @@ export interface LinkHost {
   changed(): void;
   /** The page was hidden or shown (heard before the link acts on it). */
   visibility?(): void;
-  /** The longest wait before a try, after `tries` in a row (a 1 v 1: always DUEL_LINK's, your clock running). */
-  maxWaitMs?(tries: number): number;
+  /** How many tries in a row wait at most DUEL_LINK.reconnectMaxMs before the longer waits (MATCH_LINK's unless given; a 1 v 1 has more, your clock running). */
+  quickTries?: number;
 }
 
 /**
@@ -99,7 +99,7 @@ export class MatchLink {
   private lost() {
     if (this.closed) return;
     this.pingAt = null;
-    const wait = Math.min(this.host.maxWaitMs?.(this.tries) ?? (this.tries < MATCH_LINK.quickTries ? DUEL_LINK.reconnectMaxMs : MATCH_LINK.slowMs), 500 * 2 ** this.tries++);
+    const wait = Math.min(this.tries < (this.host.quickTries ?? MATCH_LINK.quickTries) ? DUEL_LINK.reconnectMaxMs : MATCH_LINK.slowMs, 500 * 2 ** this.tries++);
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = setTimeout(() => this.again(), wait * (0.5 + Math.random() / 2));
     if (this.linked) {

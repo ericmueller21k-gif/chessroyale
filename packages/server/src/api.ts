@@ -330,6 +330,7 @@ export async function accountOr503(request: Request, env: AccountEnv, waitUntil?
     return await accountOf(request, env, waitUntil);
   } catch (e) {
     console.log(`account read: ${String(e)}`);
+    if (overloaded(e)) return busyAnswer(); // (The app asks a read again by itself: account.ts `api`.)
     return json({ message: "We couldn't check your account. Try again." }, 503);
   }
 }

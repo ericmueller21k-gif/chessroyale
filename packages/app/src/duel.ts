@@ -257,7 +257,7 @@ export class NetDuel implements DuelSession {
     },
     changed: () => this.emit(),
     visibility: () => this.notePageSwitch(),
-    maxWaitMs: () => DUEL_LINK.reconnectMaxMs,
+    quickTries: DUEL_LINK.quickTries,
   });
   /**
    * The server's clock minus this device's (ms). Each message gives a sample, short by however long it took to
