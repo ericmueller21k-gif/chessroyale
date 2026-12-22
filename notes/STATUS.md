@@ -103,7 +103,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 09:58Z by the clock
+  (Entries with '## 2026-12-22 10:23Z by the clock
+- **#1605 (shop)** now 8dae84362e10a068eb81fc5878528d4edad959ec: two-boards words fix, --app-h, the pop-ups leave a banner's room (shared rule), main 750be6648 in it. Full run, reviewer's last range (80f4804ee..), layout watch: all asked. Then merge -> capsule.
+- **#1655 (pawn)**: layout watch MERGE; waits for the test fix and Eric's OK.
+- Baboon + Bunny are live; Eric told how to play them; his ears asked.
+- **Tests near their 5 s limit** (a small job of their own): arrival.test.ts "signed out, signed out everywhere", recluse-room.test.ts "leans in", stand-on-page.test.ts.
+
+## 2026-12-22 09:58Z by the clock
 - **#1656 merged (Baboon + Bunny) = main 750be6648970e8a45324837194571af60b00762a** (1,662/0/0 on the PR); full run and deploy watched. Its helper archived.
 - **#1655 (pawn)**: 1,652 passed, 1 failed: pawn-size.spec.ts:43 "every pixel ratio" out of time on CI (software drawing at 2000 x 1000, ratio 3). Its helper measures frame time against main first, then splits the test. Layout watch: MERGE at c35a21ec0 (stands if only tests change).
 - **#1605 (shop)**: reviewer MERGE to 80f4804ee; needs dvh fix + main merged (god-king.md) -> new sha, run, watch.
