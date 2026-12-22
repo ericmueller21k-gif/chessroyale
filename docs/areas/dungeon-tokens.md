@@ -200,7 +200,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   the maze over the maze's box with the same fog: you, your trail (`Run.trail`, every tile walked, one character a tile
   as `seen`), the minions (beaten grey), the presents (opened an outline) and a key. It's cropped, never scrolled (the director, Dec 19):
   the tiles you've seen and where you stand with a tile of margin (`seenBox`), fitted to the map's box, which keeps its size and place. A tap anywhere or Close (44 px) shuts it; nothing
-  under it takes a tap. One canvas, drawn as it opens and again only if the run or its box's size changes. On a computer the right column's map button opens it too.
+  under it takes a tap. One canvas, drawn as it opens and again only if the run or its box's size changes. Escape closes it (and "Start over?"). On a computer the right column's map button opens it too, greyed while a page covers the maze.
   The maze under it isn't drawn meanwhile (Dec 22), but for a walk or a meeting under way, a turned phone or the app brought back; its
   story (`sceneAt`) goes on either way.
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across

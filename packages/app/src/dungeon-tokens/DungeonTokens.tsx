@@ -269,6 +269,17 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   mapOpenRef.current = mapOpen || covered;
   /** "Start over?" is asked (Eric, Dec 22): it wipes the run, so one tap never does it. */
   const [askOver, setAskOver] = useState(false);
+  // (Escape closes the big map and "Start over?", as the town's map. A layout effect: LESSONS.md, Nov 11.)
+  useLayoutEffect(() => {
+    if (!mapOpen && !askOver) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMapOpen(false);
+      setAskOver(false);
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [mapOpen, askOver]);
   /** The right column's top slot (a computer's frame), where the town's tools are in the town. */
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setSlot(framed ? document.getElementById(RIGHT_SLOT_TOOLS) : null), [framed]);
@@ -1143,7 +1154,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           Start over
         </button>
       </header>
-      {slot && createPortal(<DungeonTools onMap={() => setMapOpen(true)} mapDisabled={mapOpen} />, slot)}
+      {slot && createPortal(<DungeonTools onMap={() => setMapOpen(true)} mapDisabled={mapOpen || covered} />, slot)}
       <p class="dt-line" data-testid="dt-line">
         {failed ? "The dungeon couldn't load on this device." : line}
       </p>
