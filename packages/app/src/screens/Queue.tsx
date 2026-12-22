@@ -368,10 +368,13 @@ export function QueueScreen({
           <span class="fd-count-of">/ {idle || party?.asking ? CROWD_PARTY_MAX : size}</span>
         </div>
         <div class="fd-queue-line">{line}</div>
-        {/* (Its room is kept from the start, so nothing under it moves as the bots fill in: Dec 21, 28 px on a phone.) */}
-        <div class="fd-queue-rank" style={unranked ? undefined : { visibility: "hidden" }}>
-          {unranked ?? t("queue.unrankedFew", { n: rankedMinHumans(size) })}
-        </div>
+        {/* (Its room is kept from the start, so nothing under it moves as the bots fill in: Dec 21, 28 px on a phone. With Bots off
+            none come, so no room.) */}
+        {(unranked || type !== "botsoff") && (
+          <div class="fd-queue-rank" style={unranked ? undefined : { visibility: "hidden" }}>
+            {unranked ?? t("queue.unrankedFew", { n: rankedMinHumans(size) })}
+          </div>
+        )}
         {/* Bots off: one tap to Default, right under the wait (in view on any phone). */}
         {type === "botsoff" && !filled && onLetBotsFill && (
           <button type="button" class="fd-btn fd-letbots" onClick={onLetBotsFill}>
