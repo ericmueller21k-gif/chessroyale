@@ -164,7 +164,8 @@ const livesLabel = (n: number) => (n <= 0 ? "No extra lives left" : n === 1 ? "O
 /** What losing the fight ahead costs, with `n` extra lives left. */
 const stakes = (n: number) => (n <= 0 ? "If you lose, your run starts over." : `If you lose, you use ${n === 1 ? "your last extra life" : `one of your ${n === 2 ? "two" : n} extra lives`}.`);
 /** The line after a lost fight that left `n` extra lives. */
-const lostLine = (name: string, n: number) => `${name} won this time, so you have ${n <= 0 ? "no extra lives" : n === 1 ? "one extra life" : `${n} extra lives`} left. You're back where your move started with your token.`;
+/** (Two rows at 320 px with the longest name: a third row covers the minimap, Dec 22; e2e/dungeon-santa-arrival.spec.ts.) */
+const lostLine = (name: string, n: number) => `${name} won. You get your move back, with ${n <= 0 ? "no extra lives" : n === 1 ? "one extra life" : `${n} extra lives`} left.`;
 /** The roll's explanation, shown in the line until your first move on this device (Dec 19). */
 const ROLL_TOLD = "hunchess.tokenMaze.rollTold";
 const rollTold = () => {

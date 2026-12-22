@@ -371,7 +371,7 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   const after2 = await state(page);
   expect(after2).toMatchObject({ you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 1 });
   expect(after2.tokens.queen).toBeNull();
-  await expect(page.getByTestId("dt-line")).toHaveText("Jingle won this time, so you have one extra life left. You're back where your move started with your token.");
+  await expect(page.getByTestId("dt-line")).toHaveText("Jingle won. You get your move back, with one extra life left.");
   await expect(page.getByRole("img", { name: "One extra life left" })).toBeVisible();
   await expect(page.locator(".dt-life .dt-used")).toHaveCount(1);
   // (The tray keeps its size as a heart is used.)
@@ -501,7 +501,7 @@ test("the token maze: the pair, Cocoa and Nutmeg, both see you and their fight i
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   // (A life spent, back where the move started, the pair still there.)
   expect(await state(page)).toMatchObject({ you: { c: 15, r: 21 }, fight: null, beaten: ["jingle", "tinsel", "sprout"], lives: 0 });
-  await expect(page.getByTestId("dt-line")).toHaveText("Cocoa and Nutmeg won this time, so you have no extra lives left. You're back where your move started with your token.");
+  await expect(page.getByTestId("dt-line")).toHaveText("Cocoa and Nutmeg won. You get your move back, with no extra lives left.");
 });
 
 test("the Abominable Snowman's wall: he goes wild behind it, its card says what it costs, and broken (5 tokens at random), his refereed match starts", async ({ page }) => {
