@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { BOARD_SEL, asAdmin, named, test } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, holdClock, named, test } from "./helpers.ts";
 import {
   phone, PLAIN, NEVER, LATE, EARLY, FIGHT, TWOQ, MOVE, HELD, RESULT_WHY, PRICES, NAMES, isDark, watchErrors, root, openAutoChess, goldOf, hp, soundCount,
   clockOf, stepLabel, say, botLevel, expectLevel, center, tapAt, tap, tapGreyed, tapSquare, dragMouse, dragTouch, middle, offers, card,
@@ -823,7 +823,7 @@ test("the pawns stay still under reduced motion: no hop at all", { tag: "@phone-
   await page.clock.install();
   await openAutoChess(page, "/autochess?seed=9&intro=0");
   await expect(root(page)).toHaveAttribute("data-phase", "buy");
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await holdClock(page);
   for (let t = 0; t < 20_000; t += 1000) {
     await page.clock.runFor(1000);
     expect(await hopAnims(page)).toEqual([]);
