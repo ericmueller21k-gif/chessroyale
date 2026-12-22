@@ -8,11 +8,11 @@
  * go anywhere. His fur is white, or black in the `black` look and every chroma's secondary colors; a chroma colors his accents (inside the ears,
  * nose, pads, bow, the basket's cloth and ribbon) and his eggs.
  */
-import type { ChampionColors } from "@chessroyale/core";
+import { CHROMAS } from "@chessroyale/core";
 import { canvas, ellipse, shade, toGrid } from "./paint.ts";
-import { lazyAnim, lieDown, type Anim, type Character, type Frame, type Grid, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lazyTable, lieDown, type Anim, type Character, type Frame, type Grid, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
-import { chromaLooks } from "./champion-chromas.ts";
+import { chromaLook, chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
 export const BUNNY_PALETTE = {
@@ -475,8 +475,8 @@ function dust(t: number, seed: number): Speck[] {
 
 // ---- Frames.
 
-/** A blow landing: he flashes red-white. */
-const FLASH: Record<string, string> = { a: "#ffffff", b: "#ffe3de", c: "#ffb3a8", d: "#e0685c", n: "#ffffff", r: "#ffd0c8" };
+/** A blow landing: he flashes red-white, and everything a chroma's cloth colors with him (stained-glass.ts). */
+const FLASH: Record<string, string> = (([a, b, c, d]) => ({ a, b, c, d, n: a, r: "#ffd0c8", i: a, I: b, j: c, J: d, 1: a, 2: b, 3: c, 8: c, g: a, G: b, h: c, Z: c }))(["#ffffff", "#ffe3de", "#ffb3a8", "#e0685c"] as const);
 type Drawn = Omit<Frame, "ms" | "cue">;
 function draw(p: Pose, extra: readonly Speck[] = [], loose: readonly Layer[] = []): Drawn {
   const { layers, specks } = figure(p);
@@ -674,7 +674,7 @@ function lastStandFrame(b: KingBeat, i: number): Drawn {
     if (!hurt) return draw(p, before.specks, before.layers);
     // The blow breaks an egg on the basket.
     const c: Pt = [30 + 26 * (hash(i, 5) - 0.5), 44 + 14 * (hash(i, 6) - 0.5)];
-    const kind = (i % 4) as EggKind;
+    const kind: EggKind = i % 2 ? 1 : 3; // (The two the flash leaves in color.)
     return draw(p, splat(c, 7, kind, i), [shell(kind, [c[0] - 10, c[1] - 9], -40), shell(kind, [c[0] + 10, c[1] - 8], 150)]);
   }
   // Spent, reeling, then sitting down with a bump.
@@ -765,10 +765,12 @@ const LIT: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   inferno: { i: "#ffc46b", I: "#ff8420", j: "#c22a14", J: "#6e1a10" },
 };
 const CHROMA_LOOKS = Object.fromEntries(
-  Object.keys(dressed).map((look) => {
-    const [id, side] = look.split("-") as [string, ChampionColors];
-    const colors = { ...dressed[`${id}-primary`], ...(id === "pearl" && PEARL) };
-    return [look, side === "primary" ? colors : { ...colors, ...LIT[id], ...BUNNY_BLACK }];
+  CHROMAS.flatMap(({ id }) => {
+    const colors = () => ({ ...dressed[chromaLook(id, "primary")], ...(id === "pearl" && PEARL) });
+    return [
+      [chromaLook(id, "primary"), lazyTable(colors)],
+      [chromaLook(id, "secondary"), lazyTable(() => ({ ...colors(), ...LIT[id], ...BUNNY_BLACK }))],
+    ];
   }),
 );
 
