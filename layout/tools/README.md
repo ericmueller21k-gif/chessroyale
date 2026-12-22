@@ -31,6 +31,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Any page or test page (`packages/app/src/scenes.ts`), at any window | `watch-pages` (`WATCH_PAGES`, `WATCH_AT`; `WATCH_SIGNIN=1` for the sign-in page) |
 | The options window over each end page | `watch-options` |
 | The shop, its pop-ups and the crate page; the 50 v 50 with the widest names and points | `watch-shoppops` |
+| Every main screen at the nine sizes, played for real, and one sheet per screen from its pictures | `watch-layout`, `watch-sheet.mjs` |
+| Whether the shop cards' price buttons are centered, at nine window widths | `watch-card38` |
 | The Holiday Dungeon: its screens, the pages over it, the way in and out, resizes, "Leave the dungeon?" | `watch-dungeon` (`WATCH_PARTS`) |
 | Back and the back gesture out of the dungeon, coming in from the town | `watch-dgtown` |
 | No event coming: the Weekly Cup's window and the Events page | `watch-noevents` |
