@@ -9,6 +9,8 @@ import { championFx, championLook, championOn, withChampion } from "../character
 import { DEFAULT_CHAMPION } from "../characters/champion-voices.ts";
 import { championName, TheChampion } from "../champion-on.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
+import { championVoice } from "../champion-on.ts";
+import { headReach, headRows, type HeadRows } from "../speech-place.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
 import { KING_COMMAND, KING_SUMMON, pieceAt } from "@chessroyale/chess";
@@ -43,17 +45,41 @@ function frameImage(side: "w" | "b", frame: Frame, ch: Character = GOD_KING): Im
  * slow phone the first time it shows (the Hidden Boss's phase change drains him through his Last Stand's blows, a new
  * frame every few hundredths of a second). Returns a cancel.
  */
-export function prewarmKing(side: "w" | "b", frames: readonly Frame[], done?: () => void): () => void {
+export function prewarmKing(side: "w" | "b", frames: readonly Frame[], done?: () => void, ch?: Character): () => void {
   let i = 0;
   let raf = 0;
   const step = () => {
     const t0 = performance.now();
-    while (i < frames.length && performance.now() - t0 < 4) frameImage(side, frames[i++]!);
+    while (i < frames.length && performance.now() - t0 < 4) frameImage(side, frames[i++]!, ch);
     if (i < frames.length) raf = requestAnimationFrame(step);
     else done?.();
   };
   raf = requestAnimationFrame(step);
   return () => cancelAnimationFrame(raf);
+}
+
+/**
+ * All a silly champion's head reaches in his idle, by champion and look: his words stand clear of it (speech-place.ts `headReach`), so they
+ * never move after his head nor cover it. Found once his idle is drawn ahead; null until then.
+ */
+const reaches = new Map<string, HeadRows | null>();
+function idleReach(side: "w" | "b", ch: Character): HeadRows | null {
+  const key = `${ch.id}:${championLook(side, ch)}`;
+  const known = reaches.get(key);
+  if (known !== undefined) return known;
+  reaches.set(key, null);
+  const { frames } = ch.anims.idle!;
+  prewarmKing(
+    side,
+    frames,
+    () => {
+      const heads = frames.flatMap((f) => headRows(frameImage(side, f, ch)) ?? []);
+      const top = heads.reduce((a, b) => (b.y0 < a.y0 ? b : a));
+      reaches.set(key, { ...top, x0: Math.min(...heads.map((h) => h.x0)), x1: Math.max(...heads.map((h) => h.x1)) });
+    },
+    ch,
+  );
+  return null;
 }
 
 /** Placing his frame: his drawing space (one board square) fills the box's height, his feet at its bottom center. (Every champion's is his.) */
@@ -98,6 +124,9 @@ export function GodKingSprite({ side, anim = "idle", since = 0, then, class: cls
         const id = `${c.id}:${s.anim}:${s.frame}`;
         if (id !== last) {
           g.putImageData(frameImage(side, c.ch.anims[s.anim]!.frames[s.frame]!, c.ch), 0, 0);
+          const reach = s.anim === "idle" && championVoice().line === "silly" ? idleReach(side, c.ch) : null;
+          if (reach) headReach.set(g.canvas, reach);
+          else headReach.delete(g.canvas);
           box.current?.setAttribute("data-anim", s.anim);
           if (c.id !== DEFAULT_CHAMPION) box.current?.setAttribute("data-champion", c.id);
           else box.current?.removeAttribute("data-champion");
@@ -378,18 +407,21 @@ export function KingCommand({
   const endAt = strike ? C.strikeLowerAt + 700 : C.lowerAt + 300;
   const ref = useRef<HTMLDivElement>(null);
   const turn = useContext(BoardTurn);
-  // Where his sword's tip is (pointed and raised) and the target square, in the page's pixels. Measured as he starts
+  const layer = useRef<HTMLDivElement>(null);
+  // Where his sword's tip is (pointed and raised) and the target square, in the pixels of the layer the effects are drawn in: from its own
+  // corner, as on a tablet on its side the page's frame is moved down the window, the layer with it (tablet-across.ts). Measured as he starts
   // and when the page changes size or scrolls (his figure and the board don't move otherwise).
   const [geo, setGeo] = useState<{ point: Xy; raised: Xy; at: Xy; u: number; board: Xy } | null>(null);
   useLayoutEffect(() => {
     const measure = () => {
       const board = boardSquares(ref.current)?.getBoundingClientRect();
       const him = document.querySelector(".gk-unit .gk-unit-btn .god-king")?.getBoundingClientRect();
-      if (!board || !him || !board.width) return setGeo(null);
-      const tip = ([x, y]: readonly [number, number]): Xy => ({ x: him.left + x * him.width, y: him.top + y * him.height });
+      const o = layer.current?.getBoundingClientRect();
+      if (!board || !him || !o || !board.width) return setGeo(null);
+      const tip = ([x, y]: readonly [number, number]): Xy => ({ x: him.left - o.left + x * him.width, y: him.top - o.top + y * him.height });
       const sq = squareXY(target, orientation, turn);
       const { point, raised } = withChampion((c) => c.tip);
-      setGeo({ point: tip(point), raised: tip(raised), at: { x: board.left + (sq.x / 800) * board.width, y: board.top + (sq.y / 800) * board.height }, u: board.width / 800, board: { x: board.left, y: board.top } });
+      setGeo({ point: tip(point), raised: tip(raised), at: { x: board.left - o.left + (sq.x / 800) * board.width, y: board.top - o.top + (sq.y / 800) * board.height }, u: board.width / 800, board: { x: board.left - o.left, y: board.top - o.top } });
     };
     measure();
     addEventListener("resize", measure);
@@ -416,26 +448,30 @@ export function KingCommand({
   }, []);
   if (t > endAt) return null;
   const g = geo;
-  const fx = g ? (
-    <div class="king-command-fx" style={kingEffectStyle()} aria-hidden="true">
-      <svg class="kc-fx">
-        {!strike && t >= C.boltAt && t < C.boltAt + FX_MS.move && championFx("move", side, { t: t - C.boltAt, from: g.point, at: g.at, u: g.u, board: g.board, flight })}
-        {strike && C.slashAt.map((at, i) => t >= at - FX_MS.lead && t <= at + FX_MS.strike && <Fragment key={i}>{championFx("strike", side, { t: t - at, i, from: g.raised, at: g.at, u: g.u, board: g.board, flight })}</Fragment>)}
-      </svg>
-      {strike &&
-        C.slashAt.map((at, i) =>
-          t >= at && t < at + 1000 ? (
-            <span key={i} class="ks-hp" style={{ left: `${g.at.x + (i - 1) * 34 * g.u}px`, top: `${g.at.y + (-10 + i * 6) * g.u}px` }}>
-              −{hits[i]}
-            </span>
-          ) : null,
-        )}
+  const fx = (
+    <div ref={layer} class="king-command-fx" style={kingEffectStyle()} aria-hidden="true">
+      {g && (
+        <>
+          <svg class="kc-fx">
+            {!strike && t >= C.boltAt && t < C.boltAt + FX_MS.move && championFx("move", side, { t: t - C.boltAt, from: g.point, at: g.at, u: g.u, board: g.board, flight })}
+            {strike && C.slashAt.map((at, i) => t >= at - FX_MS.lead && t <= at + FX_MS.strike && <Fragment key={i}>{championFx("strike", side, { t: t - at, i, from: g.raised, at: g.at, u: g.u, board: g.board, flight })}</Fragment>)}
+          </svg>
+          {strike &&
+            C.slashAt.map((at, i) =>
+              t >= at && t < at + 1000 ? (
+                <span key={i} class="ks-hp" style={{ left: `${g.at.x + (i - 1) * 34 * g.u}px`, top: `${g.at.y + (-10 + i * 6) * g.u}px` }}>
+                  −{hits[i]}
+                </span>
+              ) : null,
+            )}
+        </>
+      )}
     </div>
-  ) : null;
+  );
   return (
     <div ref={ref} class={`king-command ${mode}`} aria-label={mode === "move" ? `${TheChampion()} plays the move` : `${TheChampion()} strikes the boss`}>
       {t >= C.cutAt && t < C.cutAt + C.cutMs && <KingCutIn mode={mode} side={side} san={san} piece={piece} bossIcon={bossIcon} ms={C.cutMs} />}
-      {fx && createPortal(fx, document.body)}
+      {createPortal(fx, document.body)}
     </div>
   );
 }

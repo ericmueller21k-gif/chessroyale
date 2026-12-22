@@ -4,8 +4,14 @@
  */
 import type { KingCue } from "../godKing.ts";
 import type { GodKingSound } from "./god-king-sounds.ts";
+import { GOOSE_LINES } from "./goose-lines.ts";
+import { GOOSE_SOUNDS } from "./goose-sounds.ts";
 import { NINJA_LINES } from "./ninja-lines.ts";
 import { NINJA_SOUNDS } from "./ninja-sounds.ts";
+import { REINA_LINES } from "./reina-lines.ts";
+import { REINA_SOUNDS } from "./reina-sounds.ts";
+import { STORM_WIZARD_LINES } from "./storm-wizard-lines.ts";
+import { STORM_WIZARD_SOUNDS } from "./storm-wizard-sounds.ts";
 import { soundCache } from "./synth.ts";
 
 /** A champion's sounds, by the God King's cue: his made ones (god-king-sounds.ts; START! is the battle's, not his) and his three files. */
@@ -31,13 +37,15 @@ export interface ChampionVoice {
   sounds: ChampionSounds | null;
 }
 
-export type ChampionId = "god-king" | "storm-wizard" | "ninja";
+export type ChampionId = "god-king" | "storm-wizard" | "ninja" | "reina" | "goose";
 export const DEFAULT_CHAMPION: ChampionId = "god-king";
 
 export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
   "god-king": { title: "God King", name: "God King", pronoun: "he", line: "classic", lines: null, sounds: null },
-  "storm-wizard": { title: "Storm Wizard", name: "God King", pronoun: "he", line: "classic", lines: null, sounds: null },
+  "storm-wizard": { title: "Storm Wizard", name: "Storm Wizard", pronoun: "he", line: "classic", lines: STORM_WIZARD_LINES, sounds: STORM_WIZARD_SOUNDS },
   ninja: { title: "Ninja", name: "Ninja", pronoun: "he", line: "classic", lines: NINJA_LINES, sounds: NINJA_SOUNDS },
+  reina: { title: "Reina", name: "Reina", pronoun: "she", proper: true, line: "classic", lines: REINA_LINES, sounds: REINA_SOUNDS },
+  goose: { title: "Goose", name: "Goose", pronoun: "he", line: "silly", lines: GOOSE_LINES, sounds: GOOSE_SOUNDS },
 };
 export const isChampion = (id: string | null | undefined): id is ChampionId => !!id && Object.hasOwn(CHAMPION_VOICES, id);
 
