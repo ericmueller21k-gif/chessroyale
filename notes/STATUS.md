@@ -106,6 +106,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   (Entries with '## 2026-12-22 07:10Z
 - **#1644 (no marker under him when alone) merged 532b3398 = main.** Tell Eric when it's live. Main's next full run is on 532b3398 (it covers 35afa888 and 8cad1d35 too).
 
+- #1605 shop: all five findings fixed locally (a3cf41a18; backup notes/patches/champion-shop-five-findings.patch), waits for main's sha with #1635.
+- Queue, own small job after #1645: a lazy screen whose CSS file alone fails opens unstyled and never asks again until a reload (Vite; `stale.ts` prevents its error). Seen by the shop's helper in Chromium.
+- Watch: @perf, the champion opening at full speed: a 50 ms frame against "under 50" in 3 of 8 runs on the Goose's branch (maybe this container).
+
 ## 2026-12-22 07:05Z
 - #1649 (dungeon) head is now 4c83c175 (shorter line after a lost fight; it covered the minimap on phones). Body updated, watch told. Helper holds pushes: way-in check + back gesture stay local until the next needed push.
 - All 40 test machines busy; #1644 (marker) had one job left.
