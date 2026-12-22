@@ -103,7 +103,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 13:03Z by the clock
+  (Entries with '## 2026-12-22 13:08Z by the clock
+- **#1663 (small fixes) 54cbe941: 1,683/0/1 flaky**, held. crowd.spec.ts:374 (phone): the browser hung with no script running right after 2000x1100 -> 390x844 at ratio 3 (6000x3300 real px). Not the PR's code; its helper makes the test show computer windows at ratio 1 (test only, one push), and lists other phone tests that do the same.
+
+## 2026-12-22 13:03Z by the clock
 - **#1655 (pawn) a0880661: 1,691 passed, 2 failed**, its own new "running" checks (pawn-size.spec.ts:96): on a slow runner his run ended before the picture was taken. Not the drawing. Its helper fixes the test's cause, one push. Still needs Eric's OK on the rule.
 - **#1659 (God Queen) 8fb90e05**: main and the capsule's seventh name in; diff read, stills good. **Found in her stills: a gray ellipse under every champion but the King beside the board** (`--gk-ground`, styles.css, from the Ninja's commit 6281aa916; live now for the six): against "No drawn ground shadows, anywhere". Her helper removes it for all in this branch, one push; the queued run on 8fb90e05 was cancelled. Reviewer is on the seven-name odds.
 
