@@ -18608,6 +18608,12 @@ img.qicon {
   vertical-align: top;
   margin: -2px 1px;
 }
+/* (A small phone's status a little tighter, so every name is whole at 11 px or more beside "Strikes after this move": Boss.tsx BarName.) */
+@media (max-width: 389px) {
+  .boss-bar.has-char .boss-next {
+    letter-spacing: -0.2px;
+  }
+}
 /* On a 320 px screen the bar's room is narrower: the bubble's font 8 px and its rows at the font's own 8 px (three rows still fit
    under a status that wraps to two lines), and the bar's column gap and status font let "58 moves left" keep its one line beside
    the name column (the figure's box 58 px, the name column 130 px: docs/decisions/2026-10-24-boss-bar-same.md). */
@@ -18618,8 +18624,12 @@ img.qicon {
   .boss-bar.has-char .boss-main {
     column-gap: 0;
   }
+  /* (Tighter still, nearer the edge and 3 px clear of the name, for the same reason.) */
   .boss-bar.has-char .boss-next {
     font-size: 11px;
+    letter-spacing: -0.5px;
+    margin-left: 3px;
+    margin-right: -3px;
   }
 }
 .place-side .bc-bubble {
@@ -21206,14 +21216,6 @@ img.qicon {
   }
   .hp-hold svg {
     display: none;
-  }
-}
-/* (On a 320 px phone their name is smaller, so it ends before "Strikes after this move"; its line as tall as at 15 px, so his level and
-   health bar stay where every boss has them.) */
-@media (max-width: 359px) {
-  .boss-bar:has(.hp-turfbar) .boss-name strong {
-    font-size: 12px;
-    line-height: 17.25px;
   }
 }
 @media (min-width: 900px) and (min-height: 600px) {
