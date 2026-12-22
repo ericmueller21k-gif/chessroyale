@@ -1876,6 +1876,17 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:40Z Dec 22 (real clock: 01:22Z)
+- **Eric, Dec 22:** God Queen **A** (told her helper: draw everything); **Stained Glass 0.5%, Inferno 1%**; wants to see the Baboon (video sent). Asked: Squads' first tip (picture sent).
+- **MERGED:** #1614 (main 3cb75e6c), #1606 the Champions tab (main 43635a18).
+- **#1619** = claude/gallant-hamilton-laoi45 c0df1df8 (the champions' base + the odds), full-e2e: merge on green.
+- **THE TRAIN** (each merges the one before, pushes once, all runs at once, merge in order): champion-fx, storm-wizard-2 (hat's star becomes a crescent moon), goose, reina, bunny, baboon.
+  Each says "ready", then I send the sha to merge. Layout watch looks at each, the shop's tab too. God Queen joins at the end.
+- **#1615** the reveal d5c7e054, running; merge on green. **#1610** cd97347d, running; merge on green (it conflicted in 3 files, none of the four that needed a fresh read).
+- **#1612** green but 1 flaky (town-chat.spec.ts:885): waits for claude/town-chat-flake (new helper) to say the cause isn't its own.
+- **#1605** the shop: right after #1615 and #1617, send main's sha; one push; reviewer + watch. Silly tips told to build on c0df1df8.
+- **Layout watch:** 18 findings in AUDIT.md; 10 fixed by play-fixes-layout; 11 (upright tablet's review board 260 px) and 12 (1 v 1 cuts short names at 360) open, to batch.
+
 ## 04:32Z Dec 22 (real clock: 01:20Z)
 - **#1618:** the watch's full check: only the covered words (fixed); now the lift, last push, short second look, merge on green.
 - **Play-fixes layout** claude/play-fixes-layout ae2c62ca: looked at, good. One more push (the coach line whole on computers, "Watch the bracket" on one row, 1 v 1 words at Crowd.tsx 157, 519,

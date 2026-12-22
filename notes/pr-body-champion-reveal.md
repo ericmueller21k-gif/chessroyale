@@ -28,6 +28,8 @@ end, each cell checked by eye; also the Bunny and Reina at 360 × 640, from thei
 
 **For Eric to judge:** the sounds, which were measured but not listened to, and how smooth it is on his real phone.
 
+**Also in the diff:** the shared slot for a champion's own effects (`champion-fx.tsx` and its test), the same commit as in #1619.
+
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 https://claude.ai/code/session_01JuCWRtvhHU8Z6tjP8gyt7R
