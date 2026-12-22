@@ -22,6 +22,8 @@ export interface ChampionVoice {
   title: string;
   /** What the battle calls him ("The <name> has fallen", his banner's label): the God King's unless he has his own. */
   name: string;
+  /** The name is a person's (Reina): no "the" before it ("Reina has fallen"). */
+  proper?: true;
   /** What texts call the champion. */
   pronoun: "he" | "she";
   /** Which champions it stands with in the shop (Eric, Dec 21: "our silly champions line"). */

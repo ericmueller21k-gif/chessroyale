@@ -8,6 +8,7 @@ import { Board, type Arrow } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { partyBrush } from "../board/logic.ts";
 import { seenFen, seenSan } from "../camo.ts";
+import { championWords } from "../champion-on.ts";
 import { COUNT_FROM_SECONDS, CenterCount, TimerBar, useTicks } from "../components/Countdown.tsx";
 import { BoardClock } from "../components/BoardClock.tsx";
 import { EvalBar, knownEval } from "../components/EvalBar.tsx";
@@ -384,7 +385,7 @@ export function PlayScreen({
             striking ? (
               <span>
                 <strong>
-                  <Glyph id="crown" /> He strikes the boss!
+                  <Glyph id="crown" /> {championWords().He} strikes the boss!
                 </strong> <span class="muted">Clock stopped.</span>
               </span>
             ) : stalling ? (
