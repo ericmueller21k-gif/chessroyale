@@ -130,6 +130,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 2026-12-22 21:19Z by the clock (main is RED: one flake)
 - **Main ded58dfd: 1,738 passed, 0 failed, 1 flaky** (champion-capsule.spec.ts:123 desktop: the champions drawn a slice a frame took just over 5 s on a loaded runner). Fix added to **#1680, now 0deb492889cb47e0d0a650ebca07635aa504c807** (with the igloo's wait). **Merge #1680 FIRST; nothing else merges until then** (or until main 65778ad3's run is clean with it). Then #1675, then #1682 / #1681.
 
+## 2026-12-22 21:25Z by the clock (champion lines red)
+- **#1681 is red, its own: do NOT merge 5b9480b38.** In CI's Chromium 141 the 0.0002 px spacing doesn't hold words still (62 of 248 boss lines on a phone); it held only in the container's 159. Its helper looks for a way that doesn't depend on rounding (idea sent: lay the line out once, fix its rows). New sha to come; then the layout watch.
+- Layout watch: #1682 next.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
