@@ -84,6 +84,7 @@ import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint
 import { hintsFrom, whiteExpected } from "./hints.ts";
 import { account } from "./account.ts";
 import { openSignUp } from "./signup-prompt.ts";
+import { MatchLink } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { trackCamo } from "./camo.ts";
 import { evalBarOn } from "./prefs.ts";
@@ -307,7 +308,35 @@ export class NetMatch implements GameView {
     seats: () => [...this.players.map((p) => p.id), ...this.standingsList.map((s) => s.id)],
   });
 
-  private ws: WebSocket | null = null;
+  /** The socket to the lobby: reconnected when it drops, the token bringing us back to the same seat (link.ts). */
+  private readonly link = new MatchLink({
+    label: "match",
+    url: () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/lobby/${this.code}/ws`,
+    opened: () => this.hello(),
+    message: (data) => this.onMessage(JSON.parse(data) as ServerMessage),
+    // (A lobby that's gone, closed or never was, refuses every connection.)
+    refused: async () => {
+      const s = await lobbyStatus(this.code);
+      if (!s || s.open || this.closed) return false;
+      this.goneNow("unknown", s);
+      return true;
+    },
+    changed: () => {
+      this.droppedIn = this.key;
+      this.emit();
+    },
+  });
+  /** The round this page's connection dropped in, till it's back: a party's pick changed meanwhile is the newer one ("round"). */
+  private droppedIn: string | null = null;
+  /** The server has shown this page's own latest pick back (a party's tally): one it has heard is never the newer one. */
+  private pickHeard = false;
+  private get closed(): boolean {
+    return this.link.closed;
+  }
+  /** The connection dropped mid-match and is being made again: the screens say "Reconnecting…". */
+  get reconnecting(): boolean {
+    return this.link.down;
+  }
   private listeners = new Set<() => void>();
   private offset = 0;
   private key: string | null = null;
@@ -318,8 +347,6 @@ export class NetMatch implements GameView {
   private currentBoard: NetBoard | null = null;
   private standingsList: NetStanding[] = [];
   private slotList: BoardSlot[] = [];
-  private closed = false;
-  private retry = 0;
   /** Top-move searches started while players think (the host's for every board, others' for their own). */
   private top = new TopMovesCache(DEFAULT_SETTINGS.botCandidateMoves);
   hint: Hint[] | null = null;
@@ -440,13 +467,12 @@ export class NetMatch implements GameView {
       this.leftHow = "kicked";
       this.goneResult = null;
       forgetSeat(this.code);
-      this.closed = false;
+      this.link.closed = false;
       return this.goneNow("left");
     }
     this.resigning = false;
     if (this.resignTimer) clearTimeout(this.resignTimer);
-    this.closed = true;
-    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.link.end();
     forgetSeat(this.code);
     this.freeBrain();
     this.scout?.reset();
@@ -577,61 +603,26 @@ export class NetMatch implements GameView {
   private goneNow(why: LobbyGone, status?: LobbyStatus) {
     if (this.closed && (this.gone || this.error)) return;
     if (status) this.goneResult = status.result ?? null;
-    this.closed = true;
-    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.link.end();
     if (this.typed) this.error = why === "unknown" ? "We couldn't find a lobby with that code." : "That match has ended.";
     else this.gone = why;
     this.emit();
   }
 
-  private retryTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Back in view (the app reopened from the background): reconnect now rather than at the end of the backoff. */
-  private onVisible = () => {
-    if (document.visibilityState !== "visible" || this.closed || !this.retryTimer) return;
-    clearTimeout(this.retryTimer);
-    this.retryTimer = null;
-    this.connect();
-  };
-
   connect() {
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(`${proto}://${location.host}/api/lobby/${this.code}/ws`);
-    this.ws = ws;
-    let opened = false;
-    if (!this.watchingVisibility) {
-      this.watchingVisibility = true;
-      document.addEventListener("visibilitychange", this.onVisible);
-    }
-    ws.onopen = () => {
-      opened = true;
-      this.retry = 0;
-      let token: string | undefined;
-      try {
-        token = localStorage.getItem(this.tokenKey()) ?? undefined;
-      } catch {
-        // No storage: join as a new player.
-      }
-      // (`seeded`: this app plays a boss request's seed, so it may check the boss's moves: BOSS_CHECK. `steps`: it answers a request's step.)
-      this.send({ t: "hello", token, name: this.playerName, device: deviceKind(), practice: this.practice, look: account().profile?.locker?.look ?? {}, lastBoss: lastBoss(), evalBar: evalBarOn(), seeded: true, steps: true, ...(steadyBots() ? { firstGames: true as const } : {}), ...(this.partyPass && !token ? { party: this.partyPass, seat: this.partySeat } : {}) });
-    };
-    ws.onmessage = (e) => this.onMessage(JSON.parse(e.data as string) as ServerMessage);
-    ws.onclose = () => {
-      if (this.closed) return;
-      // Reconnect with backoff; the token brings us back to the same seat.
-      const retry = () => {
-        if (this.closed) return;
-        const delay = Math.min(8000, 500 * 2 ** this.retry++);
-        this.retryTimer = setTimeout(() => {
-          this.retryTimer = null;
-          if (!this.closed) this.connect();
-        }, delay);
-      };
-      if (opened) return retry();
-      // Refused before it opened: a lobby that's gone (closed, or never was) refuses every connection, so ask.
-      void lobbyStatus(this.code).then((s) => (s && !s.open ? this.goneNow("unknown", s) : retry()));
-    };
+    this.link.connect();
   }
-  private watchingVisibility = false;
+
+  private hello() {
+    let token: string | undefined;
+    try {
+      token = localStorage.getItem(this.tokenKey()) ?? undefined;
+    } catch {
+      // No storage: join as a new player.
+    }
+    // (`seeded`: this app plays a boss request's seed, so it may check the boss's moves: BOSS_CHECK. `steps`: it answers a request's step.)
+    this.send({ t: "hello", token, name: this.playerName, device: deviceKind(), practice: this.practice, look: account().profile?.locker?.look ?? {}, lastBoss: lastBoss(), evalBar: evalBarOn(), seeded: true, steps: true, ...(steadyBots() ? { firstGames: true as const } : {}), ...(this.partyPass && !token ? { party: this.partyPass, seat: this.partySeat } : {}) });
+  }
 
   /** Leaves before the match starts (Cancel in the queue): the seat is freed, and this device forgets it. */
   leave() {
@@ -641,18 +632,15 @@ export class NetMatch implements GameView {
   }
 
   dispose() {
-    this.closed = true;
+    this.link.dispose();
     this.stackStop();
     this.phase2.dispose();
     this.unPremoves();
     setGardenSource(null);
     if (this.resignTimer) clearTimeout(this.resignTimer);
     this.freeBrain();
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    document.removeEventListener("visibilitychange", this.onVisible);
     this.chat.dispose();
     this.progress.reset();
-    this.ws?.close();
     this.listeners.clear();
   }
 
@@ -707,7 +695,7 @@ export class NetMatch implements GameView {
   }
 
   private send(msg: ClientMessage) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+    this.link.send(msg);
   }
 
   private toView(b: NetBoard): BoardView {
@@ -719,6 +707,7 @@ export class NetMatch implements GameView {
     if ("slots" in m && m.slots) this.slotList = m.slots;
     switch (m.t) {
       case "welcome":
+        this.link.welcomed();
         this.myId = m.playerId;
         try {
           localStorage.setItem(this.tokenKey(), m.token);
@@ -753,7 +742,7 @@ export class NetMatch implements GameView {
         // (A refusal that asks a guest to sign up: the sign-up prompt.)
         if (m.signUp) openSignUp();
         this.error = m.message;
-        this.closed = true;
+        this.link.end();
         return this.emit();
       case "closed":
         return this.goneNow(m.reason);
@@ -782,18 +771,27 @@ export class NetMatch implements GameView {
       case "round":
         this.extraWaits.clear();
         this.begun = true;
+        const same = m.key === this.key;
+        // (Back in a round: your pick as the server has it, else the one made here as the connection dropped, which goes again below.)
+        const kept = same ? this.myPick : null;
+        // (A party's pick can change: one changed here while the connection was down is kept over the server's older one. Only on the page
+        // that dropped, and only a pick the server never showed back: an older one of this page's never replaces another tab's. The round can come once before the welcome and once after.)
+        const newer = !!this.party && kept !== null && this.droppedIn === m.key && !this.pickHeard;
+        if (!this.link.down) this.droppedIn = null;
+        const mine = m.back?.pick !== undefined && !newer ? m.back.pick : kept;
         this.key = m.key;
-        this.kingCalled = false;
+        this.kingCalled = !!m.back?.king;
         this.darkNote = null;
         // Boss battle: the battle as it stands (his charges; after his Last Stand, the move he took back).
         if (m.boss) this.setBoss(m.boss);
         // (Wrangler's showdown may follow this turn: the host scouts line-ups while the crowd thinks.)
         if (m.boss) this.scoutShowdown(m.boss);
         this.tally = null;
-        this.myPick = null;
-        this.myPickAt = null;
+        this.myPick = mine;
+        this.myPickAt = same && mine === kept ? this.myPickAt : mine ? Date.now() : null;
         this.hint = null;
         this.progress.start(m.botsDoneIn ?? {}, this.local(m.startsAt ?? m.now) - Date.now());
+        for (const id of m.back?.moved ?? []) this.progress.mark(id);
         this.stage = m.stage;
         this.roundsPlayed = m.round;
         this.standingsList = m.standings;
@@ -810,7 +808,6 @@ export class NetMatch implements GameView {
         }
         if (m.board) {
           this.prefetch([m.board.fen]);
-          this.lookAways.start();
           this.currentBoard = m.board;
           const startsAt = this.local(m.startsAt ?? m.now);
           this.playStartedAt = startsAt;
@@ -818,11 +815,28 @@ export class NetMatch implements GameView {
           // (A reconnect mid Dash's stall skit: its beat, and the clock's pauses for it left out of the move's own time.)
           const stall = m.stall ? { ...m.stall, at: this.local(m.stall.at), until: this.local(m.stall.until) } : undefined;
           const paused = m.stall ? stallPausedMs(m.stall) : 0;
+          // (Your turn went in already, or goes in now: the board waits for the others with your move on it, as it did.)
+          const unsent = mine !== null && (m.back?.pick === undefined || (newer && m.back.pick !== mine));
+          if (unsent) {
+            this.send({ t: "pick", key: m.key, move: mine });
+            if (this.myId) this.progress.mark(this.myId);
+          }
+          if (!this.party && (mine !== null || m.back?.pick !== undefined)) {
+            return this.setPhase({ kind: "scoring", board: this.toView(m.board), move: mine, ...(stall ? { stall } : {}), movedAt: Date.now() });
+          }
+          this.lookAways.start();
           this.setPhase({ kind: "play", board: this.toView(m.board), startsAt, deadline, allowedMs: Math.max(0, deadline - startsAt - paused), ...(m.moveClock ? { clock: m.moveClock } : {}), ...(stall ? { stall } : {}), ...(m.extras !== undefined ? { extras: m.extras } : {}) });
           // (Back on a turn your Crystal Ball helped (a reload or reconnect; v2, Dec 7, phase C): its lines again, until your move goes in.)
           if (this.myId && this.boss && helpedOn(this.boss.towerItems, this.myId, this.boss.crowdMoves)) this.showHints();
           return;
         }
+        return this.emit();
+      // (Back in the match: your own judged moves so far, for the breakdown, the result page and the miss warning.)
+      // (Fewer than this page has, from a match that began before the server kept them: this page's stay.)
+      case "myMoves":
+        if (m.moves.length < this.moves.length) return;
+        this.moves = m.moves;
+        this.judgedKey = m.upTo;
         return this.emit();
       case "moved":
         if (m.key !== this.key) return;
@@ -889,6 +903,7 @@ export class NetMatch implements GameView {
       }
       case "tally":
         if (m.key !== this.key) return;
+        if (m.picks.some((p) => p.playerId === this.myId && p.move === this.myPick)) this.pickHeard = true;
         this.tally = m.picks.map((p) => ({ ...p, at: this.local(p.at) }));
         return this.emit();
       case "scoreRequest":
@@ -945,6 +960,8 @@ export class NetMatch implements GameView {
         // Keep your own vote if the server's copy hasn't caught up yet.
         if (this.myVoteLocal && this.myVoteLocal.key === v.key && !this.voteState.votes.some((x) => x.playerId === this.myId)) {
           this.voteState.votes.push(this.myVoteLocal.entry);
+          // (Cast as the connection dropped: again.)
+          if (v.result === null) this.send({ t: "vote", key: v.key, option: this.myVoteLocal.entry.option });
         }
         return this.setPhase({ kind: "vote", vote: this.voteState });
       }
@@ -1098,6 +1115,8 @@ export class NetMatch implements GameView {
     });
   }
 
+  /** The key of the last judged round among `moves`. */
+  private judgedKey: string | null = null;
   private onReveal(m: Extract<ServerMessage, { t: "reveal" }>) {
     this.begun = true;
     this.stage = m.stage;
@@ -1115,7 +1134,9 @@ export class NetMatch implements GameView {
       ...(m.lastStand ? { lastStand: m.lastStand } : {}),
     };
     const record = moveRecordFrom(m.stage, m.roundsPlayed - 1, mine, (id) => id === this.myId);
-    if (record) this.moves.push(record);
+    // (A reveal sent again to someone back in it is already among their moves.)
+    if (record && m.key !== this.judgedKey) this.moves.push(record);
+    this.judgedKey = m.key;
     if (m.flow) {
       // (A battle that flows as solo's alone, the Abominable Snowman's one seat on his one clock: your move is already on your board, so
       // no reveal screen; the God King's word on it, as solo's alone says it, and his reply comes next.)
@@ -1657,6 +1678,7 @@ export class NetMatch implements GameView {
       if (move === this.myPick) return;
       const first = this.myPick === null;
       this.myPick = move;
+      this.pickHeard = false;
       if (first) this.myPickAt = Date.now();
       this.send({ t: "pick", key: this.key, move, ...(premove ? { premove: true as const } : {}) });
       crumb(`pick ${move}`);

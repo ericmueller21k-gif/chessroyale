@@ -176,8 +176,7 @@ describe("the Carrot Patch: its trigger, once a battle", () => {
 
   it("after a boss's last ultimate his meter stays on the bar (Dec 22: Chub & Chirp's went, and their name and level dropped 6 px)", () => {
     const last = BOSS_ROSTER.map((d) => bossRules({ id: d.id })).filter((r) => r?.ultimateOnce || r?.ultimateMax !== undefined);
-    // (The Abominable Snowman's fills again after his last: his own rules, not the bar's.)
-    expect(last.filter((r) => !r!.spentMeterShown).map((r) => r!.id)).toEqual(["abominable-snowman"]);
+    expect(last.filter((r) => !r!.spentMeterShown).map((r) => r!.id)).toEqual([]);
   });
 
   it("the admins' trigger: the cast at the start of his next turn, without the warning; once it's come, the trigger refuses and the meter stays, empty and dimmed", async () => {

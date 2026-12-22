@@ -92,6 +92,8 @@ test("solo's party's battle (Eric, Dec 17): on this device, the bots at their sl
   expect(bots.skills).toEqual(bots.party.map((b: { name: string; rating: number }) => [b.name, botSkillForRating(b.rating)]));
   // Behind your pawn, each with its state; no Kick (bots always pick).
   await expect(page.locator(".boss-dock.dk-team .you-pawn .dk-mate")).toHaveCount(2);
+  // (With teammates, each pawn on its color's disc; alone, none: dungeon-tokens.spec.ts, the Snowman's clock.)
+  await expect(page.locator(".you-pawn .pt-disc")).toHaveCount(3);
   await expect(page.locator(".dk-kick")).toHaveCount(0);
   // Your move: the turn is played and goes on.
   const { Chess } = await import("chess.js");

@@ -4,7 +4,7 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { banCheck, caseOf, decide, isLinked, queueDeep, recordFairPlay, relevel, setCase, type CaseMailer } from "../src/fairplay.ts";
-import { RECOUNT_BEFORE, deepCheckRun, deepResult, offPeak, recountDeep, type DeepSearch } from "../src/fairplay-deep.ts";
+import { deepCheckRun, deepResult, offPeak, type DeepSearch } from "../src/fairplay-deep.ts";
 import { memoryDb } from "./memory-db.ts";
 
 const HOUR = 3_600_000;
@@ -111,77 +111,6 @@ describe("the deep re-check", () => {
     expect(sent).toEqual([]);
   });
 
-  it("the near-best catch-up (Nov 11): an open case's matches stored before the count are worked out again from their stored deep results, no searches; an engine user pools with no new match; a second run changes nothing", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const p = await player(sql, "Eddie");
-    // Another engine's top move every pick: our deep re-check's exact best on 15 of 20, the rest half a point off (Stockfish 19 against
-    // our 17.1, the live demo). As the deep re-check stored it before Nov 11: deepMatch the exact count, no deepExact.
-    const top = ["a1a2", "a1b1", "a1b2"];
-    const eddie = engineMatch().map((m, i) => ({ ...m, deep: i % 4 === 1 ? { best: "a1b1", rank: 2, loss: 0.5, top: ["a1b1", "a1a2", "a1b2"] } : { best: "a1a2", rank: 1, loss: 0, top } }));
-    const old = (moves: FairMove[]) => {
-      const { deepExact, ...rest } = matchSignals(moves, null);
-      return JSON.stringify({ ...rest, deepMatch: deepExact });
-    };
-    for (const [lobby, at] of [["AAAAA", QUIET - 2 * HOUR], ["BBBBB", QUIET - HOUR]] as const) {
-      await recordFairPlay(sql, p.id, { lobby, mode: "crowd", moves: engineMatch() }, at);
-      await sql.run("UPDATE fairplay_matches SET moves = ?, summary = ?, deep_done = 1, deep_queued = 0 WHERE user_id = ? AND lobby = ?", JSON.stringify(eddie), old(eddie), p.id, lobby);
-    }
-    await setCase(sql, p.id, "review", "detection", "a match scored 14", QUIET - HOUR);
-    // Someone with no open case: left alone.
-    const q = await player(sql, "Quiet");
-    await recordFairPlay(sql, q.id, { lobby: "CCCCC", mode: "crowd", moves: engineMatch() }, QUIET - HOUR);
-    await sql.run("UPDATE fairplay_matches SET moves = ?, summary = ? WHERE user_id = ?", JSON.stringify(eddie), old(eddie), q.id);
-    await sql.run("DELETE FROM fairplay_cases WHERE user_id = ?", q.id);
-    expect(await recountDeep(sql, QUIET)).toBe(2);
-    const rows = await sql.all<{ summary: string }>("SELECT summary FROM fairplay_matches WHERE user_id = ?", p.id);
-    for (const r of rows) expect(JSON.parse(r.summary)).toMatchObject({ deepChecked: 20, deepMatch: 20, deepExact: 15 });
-    expect(await caseOf(sql, p.id)).toMatchObject({ status: "pool", reason: expect.stringMatching(/^level ban: .*moves near the engine's best/) });
-    expect(JSON.parse((await sql.first<{ summary: string }>("SELECT summary FROM fairplay_matches WHERE user_id = ?", q.id))!.summary).deepExact).toBeUndefined();
-    // Idempotent: nothing left to catch up, so no new log line either.
-    const log = async () => (await sql.all("SELECT id FROM fairplay_log WHERE user_id = ?", p.id)).length;
-    const lines = await log();
-    expect(await recountDeep(sql, QUIET + HOUR)).toBe(0);
-    expect(await log()).toBe(lines);
-    expect((await caseOf(sql, p.id))?.status).toBe("pool");
-  });
-
-  it("the catch-up's bounds (the review of #629, m3 and m5): a cleared case (a Release) and any match played from RECOUNT_BEFORE on are left as they are", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const top = ["a1a2", "a1b1", "a1b2"];
-    const eddie = engineMatch().map((m, i) => ({ ...m, deep: i % 4 === 1 ? { best: "a1b1", rank: 2, loss: 0.5, top: ["a1b1", "a1a2", "a1b2"] } : { best: "a1a2", rank: 1, loss: 0, top } }));
-    const { deepExact, ...rest } = matchSignals(eddie, null);
-    // (As the deep re-check stored it before Nov 11: deepMatch the exact count, no deepExact.)
-    const old = JSON.stringify({ ...rest, deepMatch: deepExact });
-    const store = async (userId: string, lobby: string, at: number) => {
-      await recordFairPlay(sql, userId, { lobby, mode: "crowd", moves: engineMatch() }, at);
-      await sql.run("UPDATE fairplay_matches SET moves = ?, summary = ?, deep_done = 1, deep_queued = 0 WHERE user_id = ? AND lobby = ?", JSON.stringify(eddie), old, userId, lobby);
-    };
-    const row = async (userId: string, lobby: string) => {
-      const r = (await sql.first<{ summary: string; moves: string | null }>("SELECT summary, moves FROM fairplay_matches WHERE user_id = ? AND lobby = ?", userId, lobby))!;
-      return { deepExact: (JSON.parse(r.summary) as { deepExact?: number }).deepExact, kept: r.moves !== null };
-    };
-    const lines = async (userId: string) => (await sql.all("SELECT id FROM fairplay_log WHERE user_id = ?", userId)).length;
-    // Released from the pool (a clearing): a person weighed these matches, so they stay as they are, moves and all.
-    const r = await player(sql, "Released");
-    await store(r.id, "AAAAA", RECOUNT_BEFORE - 3 * HOUR);
-    await setCase(sql, r.id, "pool", "detection", "level ban: one match", RECOUNT_BEFORE - 3 * HOUR);
-    expect(await decide(sql, r.id, "release", "admin:eric@example.com", "", RECOUNT_BEFORE - 2 * HOUR)).toEqual({ ok: true, status: "cleared" });
-    // In review: a match from before the cutoff, and one from it on.
-    const l = await player(sql, "Late");
-    await store(l.id, "BBBBB", RECOUNT_BEFORE - HOUR);
-    await store(l.id, "CCCCC", RECOUNT_BEFORE);
-    expect((await caseOf(sql, l.id))?.status).toBe("review");
-    const released = await lines(r.id);
-    expect(await recountDeep(sql, RECOUNT_BEFORE + HOUR)).toBe(1);
-    expect(await row(r.id, "AAAAA")).toEqual({ deepExact: undefined, kept: true });
-    expect((await caseOf(sql, r.id))?.status).toBe("cleared");
-    expect(await lines(r.id)).toBe(released);
-    expect(await row(l.id, "BBBBB")).toEqual({ deepExact: 15, kept: true });
-    expect(await row(l.id, "CCCCC")).toEqual({ deepExact: undefined, kept: true });
-  });
-
   it("a strong player whose picks often aren't the engine's: no ban", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
@@ -285,11 +214,27 @@ describe("the deep re-check", () => {
     expect(await deepCheckRun(sql, search, QUIET, { perRun: 100 })).toEqual({ searches: 3, matches: 0 });
     expect(calls).toHaveLength(3);
     expect(await used()).toBe(FAIRPLAY.deep.dailySearches - 2);
-    // A server that stops answering halfway: the searches it never made go back.
+    // A server that stops answering halfway: the searches it never made go back. (Three made: the answered one, the silent one and the
+    // known position's, which tells a server that's down from a position with no answer.)
     await sql.run("UPDATE fairplay_budget SET searches = 0 WHERE day = ?", day);
     let n = 0;
     await deepCheckRun(sql, async (_f, ms) => (++n === 1 ? ms.map((m) => ({ move: m, expected: 0.5 })) : null), QUIET, { perRun: 100 });
-    expect(await used()).toBe(2);
+    expect(n).toBe(3);
+    expect(await used()).toBe(3);
+  });
+
+  it("reads at most perRunPlayers players a run, so it stays far under D1's 1,000 queries; the next run reads the rest", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const n = FAIRPLAY.deep.perRunPlayers + 2;
+    for (let i = 0; i < n; i++) {
+      const p = await player(sql, `Pat${i}`);
+      await recordFairPlay(sql, p.id, { lobby: `L${i}`, mode: "crowd", moves: engineMatch(1) }, QUIET - HOUR + i);
+      await setCase(sql, p.id, "review", "reports", "3 reports", QUIET - HOUR);
+    }
+    const { search } = fakeSearch();
+    expect(await deepCheckRun(sql, search, QUIET)).toEqual({ searches: n - 2, matches: n - 2 });
+    expect(await deepCheckRun(sql, search, QUIET + 1)).toEqual({ searches: 2, matches: 2 });
   });
 
   it("queues a player's every kept match once one is flagged (an earlier, honest-looking match can clear them)", async () => {
@@ -393,8 +338,8 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
     let n = 0;
     const play = (id: string, at: number, kind: "honest" | "engine" = "honest") => recordFairPlay(sql, id, { lobby: `L${n++}`, mode: "crowd", moves: matchOf(kind) }, at);
     const status = async (id: string) => (await caseOf(sql, id))?.status;
-    /** Reads up to `matches` matches, a run each with its own day's budget: which, in the order they were read. */
-    const read = async (at: number, matches: number) => {
+    /** Reads up to `matches` matches, a run each with its own day's budget (`spent`: the look's share of it gone): which, in the order they were read. */
+    const read = async (at: number, matches: number, spent = false) => {
       const order: string[] = [];
       const seen: Sql = { ...sql, run: async (q, ...a) => {
         // (Read to the end: out of the queue. One a run stops halfway is saved still waiting.)
@@ -403,6 +348,7 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
       } };
       for (let i = 0; i < matches; i++) {
         await sql.run("DELETE FROM fairplay_budget");
+        if (spent) await sql.run("INSERT INTO fairplay_budget (day, searches) VALUES (?, ?)", `${new Date(at).toISOString().slice(0, 10)}:look`, Math.floor(FAIRPLAY.deep.dailySearches * FAIRPLAY.deep.lookShare));
         await deepCheckRun(seen, rankSearch, at + i, { perRun: PER_MATCH });
       }
       return order;
@@ -454,7 +400,7 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
     for (const o of others) expect(await w.status(o)).toBe("watch");
   });
 
-  it("the order: a review's first, then each look's matches, the oldest first and each once, then the rest, the newest first", async () => {
+  it("the order once the look's share of the day is spent: a review's first, then each look's matches, the oldest first and each once, then the rest, the newest first", async () => {
     const w = await world();
     const ids = Object.fromEntries(await Promise.all(["Rev", "Pat", "Duo", "Two", "Wat"].map(async (n) => [n, (await player(w.sql, n)).id])));
     await pool(w.sql, ids.Pat, START);
@@ -468,7 +414,7 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
     for (const [i, n] of ["Duo", "Two", "Wat", "Rev"].entries()) await w.play(ids[n], START + HOUR + i * 60_000);
     await setCase(w.sql, ids.Wat, "watch", "detection", "a match scored 4", QUIET - HOUR);
     await setCase(w.sql, ids.Rev, "review", "detection", "a match scored 9", QUIET - HOUR);
-    const order = await w.read(QUIET, 30);
+    const order = await w.read(QUIET, 30, true);
     expect(order).toEqual(["L25", ...Array.from({ length: LOOK - 5 }, (_, i) => `L${i + 5}`), ...order.slice(LOOK - 4)]);
     expect([...order.slice(LOOK - 4)].sort()).toEqual(["L20", "L21", "L22", "L23", "L24"]);
     expect(new Set(order).size).toBe(order.length);
@@ -486,9 +432,138 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
     await w.play(eve, QUIET + 2 * HOUR, "engine");
     expect(await w.read(QUIET + DAY, 1)).toEqual([`L${LOOK - 1}`]);
     expect(await caseOf(w.sql, eve)).toMatchObject({ status: "watch", decided_by: "anticheat" });
+    // (Not read yet, it counts for nothing, though the devices' numbers alone are a review's.)
+    await w.play(eve, QUIET + DAY + HOUR);
+    expect(await w.status(eve)).toBe("watch");
     // (The closer watch: read next, at a busy hour too, and weighed though it was played before the release.)
-    expect(await w.read(BUSY + DAY, 1)).toEqual([`L${LOOK}`]);
+    expect(await w.read(BUSY + DAY, 2)).toEqual([`L${LOOK + 1}`, `L${LOOK}`]);
     expect(await w.status(eve)).toBe("pool");
     expect(await w.sql.first("SELECT again FROM anticheat_pool WHERE user_id = ?", eve)).toEqual({ again: 1 });
+  });
+
+  const MIDNIGHT = QUIET - 5 * HOUR;
+  const daily = FAIRPLAY.deep.dailySearches;
+  const share = Math.floor(daily * FAIRPLAY.deep.lookShare);
+  /** The schedule's runs from hour `from` to hour `to` of the day that starts at `day`, as shipped: how many searches they made. */
+  async function schedule(sql: Sql, day: number, from: number, to: number, search: DeepSearch = rankSearch): Promise<number> {
+    let made = 0;
+    for (let t = day + from * HOUR; t < day + to * HOUR; t += HOUR / 4) made += (await deepCheckRun(sql, search, t, { failed: () => undefined })).searches;
+    return made;
+  }
+
+  it("two players in review who fill the day never hold a look up: it has its share of each day, and the day's budget stays", async () => {
+    const w = await world();
+    const revs = [(await player(w.sql, "Una")).id, (await player(w.sql, "Vic")).id];
+    const pat = (await player(w.sql, "Pat")).id;
+    for (const r of revs) await setCase(w.sql, r, "review", "detection", "a match scored 9", MIDNIGHT - DAY);
+    await pool(w.sql, pat, MIDNIGHT - DAY);
+    let out: number | null = null;
+    for (let d = 0; d < 20 && out === null; d++) {
+      const day = MIDNIGHT + d * DAY;
+      for (let k = 0; k < 4; k++) for (const [i, p] of [...revs, ...(k < 2 ? [pat] : [])].entries()) await w.play(p, day - 12 * HOUR + k * HOUR + i);
+      for (const r of revs) await queueDeep(w.sql, r);
+      expect(await schedule(w.sql, day, 0, 12)).toBeLessThanOrEqual(daily);
+      if ((await w.status(pat)) !== "pool") out = d + 1;
+    }
+    // (Two matches a day played, and its share reads two and a bit.)
+    expect(out).toBe(LOOK / 2);
+  });
+
+  it("the look's share is kept from the others only while one waits and can still be read that day; the rest of it goes back to them", async () => {
+    for (const waits of [true, false]) {
+      const w = await world();
+      const rev = (await player(w.sql, "Rev")).id;
+      const pat = (await player(w.sql, "Pat")).id;
+      for (let i = 0; i < 10; i++) await w.play(rev, MIDNIGHT - DAY + i * HOUR);
+      await setCase(w.sql, rev, "review", "detection", "a match scored 9", MIDNIGHT - 2 * HOUR);
+      await pool(w.sql, pat, MIDNIGHT - DAY);
+      if (waits) await w.play(pat, MIDNIGHT - HOUR);
+      // (Before the off-peak hours: all but the share, within a position's 4 searches.)
+      const early = await schedule(w.sql, MIDNIGHT, 0, 3);
+      expect(early).toBeGreaterThan((waits ? daily - share : 480) - 4);
+      expect(early).toBeLessThanOrEqual(waits ? daily - share : 480);
+      // (Then the look's one match, 80 searches, and what's left of its share to the review.)
+      expect(early + (await schedule(w.sql, MIDNIGHT, 3, 24))).toBe(daily);
+      expect((await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches WHERE user_id = ? AND deep_done = 1", pat))!.n).toBe(waits ? 1 : 0);
+      // (Its searches, over the runs they took, are on the look's own row: what's kept for it is worked out from that.)
+      const look = await w.sql.first<{ searches: number }>("SELECT searches FROM fairplay_budget WHERE day = ?", `${new Date(MIDNIGHT).toISOString().slice(0, 10)}:look`);
+      expect(look?.searches ?? 0).toBe(waits ? PER_MATCH : 0);
+    }
+  });
+
+  it("players pooled together: their looks' matches are read the oldest first, whoever's, and a look that can't finish holds up nobody else's", async () => {
+    for (const stuck of [false, true]) {
+      const w = await world();
+      const [ann, bob] = [(await player(w.sql, "Ann")).id, (await player(w.sql, "Bob")).id];
+      await pool(w.sql, ann, START);
+      await pool(w.sql, bob, START + 1);
+      // (Even: Ann's, odd: Bob's, taking turns.)
+      for (let i = 0; i < LOOK * 2; i++) await w.play(i % 2 ? bob : ann, START + (i + 1) * 60_000);
+      if (stuck) await w.sql.run("UPDATE fairplay_matches SET deep_fails = ? WHERE lobby = 'L0'", FAIRPLAY.deep.failTries);
+      expect(await w.read(QUIET, LOOK)).toEqual(Array.from({ length: LOOK }, (_, i) => `L${stuck ? i * 2 + 1 : i}`));
+      expect(await Promise.all([ann, bob].map(w.status))).toEqual(["pool", stuck ? "watch" : "pool"]);
+    }
+  });
+
+  it("three or four matches with such a position at the front never stop the queue: each has its tries, one ops line, and the rest are read", async () => {
+    const bad = OPEN.replace(" 2 3", " 2 4");
+    for (const stuck of [3, 4]) {
+      const w = await world();
+      const ids: string[] = [];
+      for (const n of ["Una", "Vic", "Wes", "Xan", "Yul", "Zoe"]) ids.push((await player(w.sql, n)).id);
+      for (const id of ids) await pool(w.sql, id, START);
+      for (let i = 0; i < 12; i++) await w.play(ids[i % 6]!, START + (i + 1) * 60_000);
+      for (let i = 0; i < stuck; i++) await w.sql.run("UPDATE fairplay_matches SET moves = json_set(moves, '$[2].fen', ?) WHERE lobby = ?", bad, `L${i}`);
+      const lines: string[] = [];
+      const search: DeepSearch = async (fen, moves) => (fen === bad ? null : rankSearch(fen, moves));
+      for (let d = 1; d <= 4; d++)
+        for (let t = MIDNIGHT + d * DAY + 3 * HOUR; t < MIDNIGHT + d * DAY + 10 * HOUR; t += HOUR / 4) await deepCheckRun(w.sql, search, t, { failed: (e) => lines.push(e.message) });
+      expect((await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches WHERE deep_done = 1"))!.n).toBe(12 - stuck);
+      expect(lines).toHaveLength(stuck);
+    }
+  });
+
+  it("an engine asleep at each run's start counts against no match: the look is read as soon as with one awake", async () => {
+    const out: number[] = [];
+    for (const asleep of [false, true]) {
+      const w = await world();
+      const pat = (await player(w.sql, "Pat")).id;
+      await pool(w.sql, pat, START);
+      for (let i = 0; i < LOOK; i++) await w.play(pat, START + (i + 1) * 60_000);
+      let day = 0;
+      for (; day < 10 && (await w.status(pat)) === "pool"; day++)
+        for (let t = MIDNIGHT + (day + 1) * DAY + 3 * HOUR; t < MIDNIGHT + (day + 1) * DAY + 10 * HOUR; t += HOUR / 4) {
+          let first = asleep;
+          await deepCheckRun(w.sql, async (fen, moves) => (first ? ((first = false), null) : rankSearch(fen, moves)), t);
+          expect((await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches WHERE deep_fails > 0"))!.n).toBe(0);
+        }
+      out.push(day);
+    }
+    expect(out[0]).toBeLessThan(6);
+    expect(out[1]).toBe(out[0]);
+  });
+
+  it("a match whose position gets no answer never holds up those behind it, nor counts as read; a server that's down counts against none", async () => {
+    const w = await world();
+    const bad = OPEN.replace(" 2 3", " 2 4");
+    const pat = (await player(w.sql, "Pat")).id;
+    await pool(w.sql, pat, START);
+    for (let i = 0; i < LOOK; i++) await w.play(pat, START + (i + 1) * 60_000);
+    // (Their first two each have such a position, the third counted move.)
+    for (const l of ["L0", "L1"]) await w.sql.run("UPDATE fairplay_matches SET moves = json_set(moves, '$[2].fen', ?) WHERE lobby = ?", bad, l);
+    const row = (l: string) => w.sql.first("SELECT COALESCE(deep_fails, 0) AS fails, COALESCE(deep_done, 0) AS done, deep_queued AS queued FROM fairplay_matches WHERE lobby = ?", l);
+    for (let i = 0; i < 5; i++) await deepCheckRun(w.sql, async () => null, QUIET + i);
+    expect(await row("L0")).toEqual({ fails: 0, done: 0, queued: 1 });
+    let answers = false;
+    const search: DeepSearch = async (fen, moves) => (fen === bad && !answers ? null : rankSearch(fen, moves));
+    for (let d = 1; d <= 14; d++) await schedule(w.sql, MIDNIGHT + d * DAY, 3, 10, search);
+    expect((await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches WHERE deep_done = 1"))!.n).toBe(LOOK - 2);
+    for (const l of ["L0", "L1"]) expect(await row(l)).toMatchObject({ fails: FAIRPLAY.deep.failTries, done: 0, queued: 1 });
+    expect(await w.status(pat)).toBe("pool");
+    // (Once it's answered, they're read as any, and the look with them.)
+    answers = true;
+    await schedule(w.sql, MIDNIGHT + 15 * DAY, 3, 10, search);
+    expect(await row("L0")).toEqual({ fails: 0, done: 1, queued: 0 });
+    expect(await w.status(pat)).toBe("watch");
   });
 });

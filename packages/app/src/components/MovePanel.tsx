@@ -16,6 +16,7 @@ import { TowerFit } from "./MiniTower.tsx";
 import { RaceTower } from "./RaceTower.tsx";
 import { ChatPanel, chatOf, matchPeople, useMedia } from "./QuickChat.tsx";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
+import { usePane } from "../pane.ts";
 import { Glyph } from "./Glyph.tsx";
 
 /**
@@ -381,9 +382,11 @@ function PanelSheet({ match, tab, tabs, hushLast }: { match: GameView; tab: Pane
 
 /** A computer: the moves in the column right of the board, above the God King (styles.css, .mv-side). */
 export function MoveSide({ match, hushLast = false }: { match: GameView; hushLast?: boolean }) {
+  // (Two boards' lists stand side by side: each named for its boss.)
+  const title = usePane() && match.boss ? match.boss.name : "Moves";
   return (
-    <section class="mv-side" aria-label="Moves">
-      <div class="mv-side-head">Moves</div>
+    <section class="mv-side" aria-label={title === "Moves" ? title : `${title}: moves`}>
+      <div class="mv-side-head">{title}</div>
       <MoveList match={match} hushLast={hushLast} />
     </section>
   );

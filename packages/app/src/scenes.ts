@@ -66,7 +66,10 @@ export const SCENES: readonly Scene[] = [
   { id: "crowd-ranked", name: "50 v 50: end page, ranked", view: "crowdRanked" },
   { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
   { id: "crowd-unscored", name: "50 v 50: end page, some moves couldn't be checked (pays as a solo game)", view: "crowdUnscored" },
+  { id: "crowd-resigned", name: "50 v 50: end page, you resigned", view: "crowdResigned" },
+  { id: "crowd-away", name: "50 v 50: end page, removed for being away", view: "crowdAway" },
   { id: "squads", name: "Squads: end page", view: "squads" },
+  { id: "squads-out", name: "Squads: the knocked-out card", view: "squadsOut" },
   { id: "trial-ended", name: "A guest's trial has ended", view: "trialEnded" },
   { id: "loading", name: "Loading view: the Weekly Cup while it loads", view: "loadingCup" },
   { id: "trade", name: "Friend trade: the trade page", view: "trade" },
@@ -95,7 +98,14 @@ export const SCENES: readonly Scene[] = [
   { id: "forger-done", name: "Item Forger: Quest complete!", view: "forgerDone" },
   { id: "forge-crate-reveal", name: "Forge Crate: its reveal", view: "forgeCrateReveal" },
   { id: "bundle-bought", name: "Shop: the Crate + Key Bundle bought (its drop; `&crates=` its crates)", view: "bundleBought" },
+  { id: "champion-open", name: "A champion opened, playing (`&champion-open=ninja:opal` which one)", view: "championOpen" },
+  { id: "champion-open-pawn", name: "A champion opened: the big pawn", view: "championOpenPawn" },
+  { id: "champion-open-lift", name: "A champion opened: the pawn lifted off him", view: "championOpenLift" },
+  { id: "champion-open-end", name: "A champion opened: the end", view: "championOpenEnd" },
 ];
+
+/** `?champion-open=<champion>:<color>` (a test switch) opens its scene, with or without `scene`. */
+export const sceneAsked = (q: URLSearchParams): Scene | null => sceneOf(q.get("scene") ?? (q.has("champion-open") ? "champion-open" : null));
 
 export const sceneOf = (id: string | null | undefined): Scene | null => SCENES.find((s) => s.id === id) ?? null;
 

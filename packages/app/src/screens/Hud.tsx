@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { usePane } from "../pane.ts";
 import type { ComponentChildren } from "preact";
 import { LeaderboardSheet } from "../components/LeaderboardSheet.tsx";
 import { LiveNumber } from "../components/LiveNumber.tsx";
@@ -8,7 +9,7 @@ import { useMedia } from "../components/QuickChat.tsx";
 import { exitFor } from "../match-exit.ts";
 import { clockShown } from "../clock-text.ts";
 import { BoardsStrip } from "../components/TinyBoard.tsx";
-import { bossAlone, cutCountdown, isCrowd, isCrowdFifty, nextCutValue, shortCountdown, myBoardId, towerView, type GameView } from "../game.ts";
+import { bossAlone, cutCountdown, isCrowd, isCrowdFifty, nextCutValue, oneEach, shortCountdown, myBoardId, towerView, type GameView } from "../game.ts";
 import { roundsInStage } from "@chessroyale/core";
 import { sideToMove } from "@chessroyale/chess";
 import { BossBar } from "./Boss.tsx";
@@ -59,6 +60,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
   const [open, setOpen] = useState(false);
   const computer = useMedia(COMPUTER_LAYOUT);
   const mouse = useMedia(MOUSE_LAYOUT);
+  const pane = usePane();
   const frame = useMedia(CROWD_FRAME) && isCrowdFifty(match);
   // During the reveal the round counter has already moved on; show the round just played.
   const shownRound = match.phase.kind === "reveal" ? match.roundsPlayed : match.roundsPlayed + 1;
@@ -84,6 +86,8 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
   const cutStage = !match.final && !boss && (match.settings.knockoutsPerStage[match.stage] ?? 0) > 0;
   const cutScore = cutoff > 0 && (knockouts || cutStage) && alive.length ? alive[Math.min(cutoff, alive.length) - 1]!.points : null;
   const inZone = knockouts && rank > cutoff;
+  // (The 1 v 1: no "1/1" place and no "0/1" picked.)
+  const duel = oneEach(match);
   // Crowd: the move number on the board, and turns left until the cut.
   const crowd = isCrowd(match);
   const p = match.phase;
@@ -98,6 +102,8 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
   // is the top of the screen and says the move; the ⚡, the fish and the gear go at the top of the column beside the board
   // (BossTools, the move list under them). Phones and tablets keep the line. The Hidden Boss's phase change and phase 2 too
   // (Eric, Nov 14: everything but the board stays put), the bar saying "Phase 2" there.
+  // (One board of a two-board match: its boss's bar alone; the gear is the match's, TwoBoards.tsx. A phone's bar says the moves left.)
+  if (boss && pane) return <BossBar boss={boss} match={match} move={computer ? `Move ${Math.min(boss.crowdMoves + 1, boss.maxMoves)}` : undefined} />;
   if (boss && mouse)
     return (
       <>
@@ -108,7 +114,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
   // The 50 v 50 on a computer (Nov 26, Eric's approved mock): the top row is the status line, each number under a small gray label, right
   // on the board; the gear is the column's (board-size.css, "The 50 v 50's frame"). The same numbers as the line below.
   if (frame) {
-    const picks = pickCount(match);
+    const picks = duel ? null : pickCount(match);
     return (
       <>
         <div class="hud-row cf-row">
@@ -120,7 +126,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
               </Stat>
             )}
             {!match.final && <Stat label="Next cut">{nextCutValue(countdown, movesLeft)}</Stat>}
-            {rank > 0 && (
+            {rank > 0 && !duel && (
               <Stat label="Your place" cls={`hud-rank${inZone ? " danger" : ""}`}>
                 <LiveNumber value={rank} format={(x) => String(Math.round(x))} goodWhenDown />
                 <span class="muted">/{match.final ? match.final.order.length : alive.length}</span>
@@ -194,7 +200,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
             )}
           </span>
           {/* (Boss alone: no place to show in a crowd of one.) */}
-          {rank > 0 && !bossAlone(match) && (
+          {rank > 0 && !bossAlone(match) && !duel && (
             <span class={`hud-rank ${inZone ? "danger" : ""}`}>
               P<LiveNumber value={rank} format={(x) => String(Math.round(x))} goodWhenDown />
               <span class="muted">/{match.final ? match.final.order.length : alive.length}</span>

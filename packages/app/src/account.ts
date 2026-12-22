@@ -1184,12 +1184,14 @@ export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again
 export const bossCrateCount = (crate: string): number => state.profile?.locker?.bossCrates?.[crate] ?? 0;
 
 /**
- * An admin's test grant to themselves: crate keys, a boss's tokens, crates, Coin Boost Crates and Crate Bonuses (Nov 26) (once: postOnce).
- * Your locker comes back with it.
+ * An admin's test grant to themselves: crate keys, a boss's tokens, crates, Coin Boost Crates and Crate Bonuses (Nov 26), coins (Dec 22)
+ * (once: postOnce). Your locker comes back with it; your coins are read again.
  */
-export async function grantTestItems(body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number }): Promise<void> {
+export async function grantTestItems(body: { keys?: number; boss?: string; tokens?: number; crate?: string; crates?: number; boost?: number; crateBonus?: number; coins?: number }): Promise<void> {
   const locker = await postOnce<Locker>("/api/locker/grant", body);
   if (state.profile) set({ profile: { ...state.profile, locker } });
+  // (Only the count: a read that fails says nothing of the grant, which is in.)
+  if (body.coins) await refreshProfile().catch(() => undefined);
 }
 
 /**

@@ -106,7 +106,8 @@ export const FAIRPLAY_SCHEMA = [
     user_id TEXT PRIMARY KEY,
     trail TEXT NOT NULL
   )`,
-  // The deep re-check's daily budget (fairplay-deep.ts): searches made each day (a day's key; "<day>:1v1": 1 v 1's share of it).
+  // The deep re-check's daily budget (fairplay-deep.ts): searches made each day (a day's key; "<day>:1v1": 1 v 1's share of it;
+  // "<day>:look": those made for the crowd's one look, against its share, deep.lookShare).
   `CREATE TABLE IF NOT EXISTS fairplay_budget (
     day TEXT PRIMARY KEY,
     searches INTEGER NOT NULL

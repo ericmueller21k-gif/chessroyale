@@ -28,7 +28,11 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 - `result: FightResult | null`: the match's result handed back in, `{ won, n, minion }`, with a new `n` for each result and who the
   fight was against (`FightAsk.minion`'s id): it settles only that fight (`isWaiting`, either of a pair). The maze settles it as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs an extra life and puts
   you back where the move started, token returned; a loss with none left starts the run over.
-- `onLeave()`: the Back button.
+- `onLeave()`: the Back button. `framed`: the maze is the middle of the town's frame; `covered`: a page lies over it, so it draws nothing.
+
+**The frame** (Eric, Dec 22): on a computer (the town's own test, `COMPUTER`) the maze sits in Chess Town's frame (`WorldFrame` in `town/TownPage.tsx`, one frame for both, so the
+side menu and the right column stay put between them), and every size in it is its box's (`.dt-root`, `@container dungeon`), not the window's. The menu's pages open over it; its other ways out ask "Leave the dungeon?", and the run is saved. A phone, an upright tablet and a window under 1024 px have the whole screen; a tablet on its side is laid out as a laptop, so it has the frame.
+The bar (`.dt-top`) holds Back, the title and Start over, which asks first. The canvas starts under the bar (`.dt-view`): in Chromium a solid bar over a WebGL canvas's top cut as much off its foot. [2026-12-22-dungeon-in-the-frame.md](../decisions/2026-12-22-dungeon-in-the-frame.md)
 
 The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, the tiles walked, your last move's way, the lit piece and its seed, the pieces picked up, a fight waiting) is kept on the device under
 `hunchess.tokenMaze.<maze id>.v1`, so the maze can unmount during the match and pick up where it was. A signed-in player's run is also
@@ -73,11 +77,12 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   other (`MinionDef.pair`; `rules.ts` `groupOf`, `groupName`). Either one seeing you stops your walk; both show the "!" and walk up
   together, each to its own tile beside you (`walkUps`; one already next to you stays put, and no walk-up passes through your tile).
   Their fight is a two-board match ([two-boards.md](two-boards.md)) at its default clock, Cocoa on the top board and Nutmeg on the
-  bottom, both at Maia 900 with no powers, each board showing its minion's name. The line reads "Cocoa and Nutmeg spotted you! ...".
+  bottom, both at Maia 900 with no powers, each board with its minion's own bar and figure. The line reads "Cocoa and Nutmeg spotted you! ...".
   Winning both boards beats both (`settle`: the fight's group goes into `beaten`), on the map and the minimap too; a lost or drawn board,
   time or leaving is a loss as against one minion (a life, the token back, the pair still there). App.tsx starts it with
   `startTwoBoards` (`again: false`, so its result's one button is "Back to the dungeon"), hands the result back as a minion's, and the
-  maze's theme carries through it as through a minion's fight. A computer's side menu leaving it counts as a loss too. The balance sim
+  maze's theme carries through it as through a minion's fight. Resigning it (the gear, or a computer's side menu) counts as a loss too, and a
+  reload comes back into it where it stood (`keep`). The balance sim
   counts the pair as one fight whose win chance is both boards' multiplied.
   [2026-12-20-maze-pair.md](../decisions/2026-12-20-maze-pair.md).
 - **The last stretch** (Eric, Dec 19: Santa "in a little workshop that sits at the end of the path"; once "the last minion before Santa
@@ -193,12 +198,14 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   result or Start over left the scene drawing the old object, and the camera stayed where the fight began (Eric: "after playing the
   minion, it broke the camera").
 - **The big map** (`BigMap.tsx`, Eric, Dec 19: "tap mini map to see where you've already been"): the minimap is a button; a tap opens
-  the maze over the screen with the same fog: you, your trail (`Run.trail`, every tile walked, one character a tile
+  the maze over the maze's box with the same fog: you, your trail (`Run.trail`, every tile walked, one character a tile
   as `seen`), the minions (beaten grey), the presents (opened an outline) and a key. It's cropped, never scrolled (the director, Dec 19):
   the tiles you've seen and where you stand with a tile of margin (`seenBox`), fitted to the map's box, which keeps its size and place. A tap anywhere or Close (44 px) shuts it; nothing
-  under it takes a tap. One canvas, drawn as it opens and again only if the run or the window's size changes.
+  under it takes a tap. One canvas, drawn as it opens and again only if the run or its box's size changes. On a computer the right column's map button opens it too.
+  The maze under it isn't drawn meanwhile (Dec 22), but for a walk or a meeting under way, a turned phone or the app brought back; its
+  story (`sceneAt`) goes on either way.
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across
-  framed on you, stopping at the maze's edges (a card over it, under 604 px wide, is as wide as the map's edge, so it covers the map whole; under 360 px the bar's buttons and the tray's gaps and heart are a little smaller, so they fit, Dec 21) (the canvas moved by a CSS transform after a move). Seen paths are light on dark woods, you a bright cyan dot. Tiles
+  framed on you, stopping at the maze's edges (a card over it, in a box under 604 px wide, is as wide as the map's edge, so it covers the map whole; under 360 px the bar's buttons and the tray's gaps and heart are a little smaller, so they fit, Dec 21) (the canvas moved by a CSS transform after a move). Seen paths are light on dark woods, you a bright cyan dot. Tiles
   within 1 of every tile you walk are revealed (`DUNGEON_TOKENS.reveal`; 4 until Dec 19, which showed side paths never reached). It paints only after a move, and only the tiles that changed; never in the frame loop.
 - **Drawing** (`world.ts`): the town's 3D engine (`world/engine.ts`; Dec 18: it drops a sprite past the fog and draws a `solid` one with no alpha test) with the maze as a world (the forest's shaded floor,
   path, ice, goal; snowbanks and fences as sprites), presents as figures so an opened one goes, glowing tiles and sight lines as ground
@@ -262,7 +269,11 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   (a disposed world gives its WebGL context up for good), under the cover.
 - **The wall of ice** in a run (`wallDown`) is only a copy: the account's ledger op is the wall (snowman-quest.ts). The run follows the
   host's word wherever it's loaded, the server's copy too (`wallAs`), and following it isn't play (`follow`: no stamp, nothing sent,
-  and only the wall written on the device, over a run of yours, `followed`). The run's stamp stays, so a save refused for one sent before counts as landed.
+  and only the wall written on the device, over a run of yours, `followed`). The run's stamp stays, so one stamp can go up twice
+  with the wall standing and down: the server leaves the wall out as it compares (`saveDungeonRun`), says `saved` to both and keeps the copy that landed first.
+  Loading (`mended`) can change a run under its stamp too: after an app update that adds a field's default or moves a present, and, with counted tokens
+  (`DUNGEON_TOKENS.start`), when it rolls a stuck run again. A second send is then refused, and that visit's play is lost. So whoever adds a `Run` field with a
+  default, moves a present or turns counted tokens on stamps the changed run anew.
   Breaking it isn't a checkpoint; the Snowman's fight it starts is, like any fight.
 - **Only the mazes in `DUNGEON_TOKENS.saved`** have runs kept: a save or a read for any other id is a 400, so an account holds one row a
   maze and no more. A new maze adds its id there (a unit test checks every maze's id is in the list).
@@ -305,8 +316,8 @@ two extra lives (Dec 21) they cap it at 70% ([2026-12-21-dungeon-easier.md](../d
 - `packages/app/test/dungeon-tokens.test.ts`, the pair: side by side between Sprout and Holly at Maia 900, every way to the goal through
   their sight (with none of Holly's or Sprout's), either one stopping a walk, a win beating both and a loss neither, and their walk-up
   (each to its own tile beside you, never through you). The "no way around a minion" check blocks a pair's two tiles and sights together.
-- `e2e/dungeon-tokens.spec.ts`, the pair: Cocoa stops the rook, the line names both, the minions' wipe opens a two-board match with the
-  boards named Cocoa and Nutmeg, and leaving it shows only "Back to the dungeon", which puts you back where the move started with the
+- `e2e/dungeon-tokens.spec.ts`, the pair: Cocoa stops the rook, the line names both, the minions' wipe opens a two-board match, each
+  board with its minion's bar, and resigning it shows only "Back to the dungeon", which puts you back where the move started with the
   extra life spent.
 - `packages/app/test/dungeon-tokens.test.ts`: a move's steps (`startMove`, `endWalk`, `land`; with `outOfTokens: "over"` an empty tray
   starts over), `stuck: "held"`, every piece's tiles, the pawn's two-step (every way at the start, one tile the way you
@@ -341,6 +352,7 @@ two extra lives (Dec 21) they cap it at 70% ([2026-12-21-dungeon-easier.md](../d
   into the fight and back into the maze is sampled (`watchFrames`, `noFlash`): each must show the drawn maze, the battle's board, its
   result or the cover over them, never home or an empty page. With the old order (the maze closed before the battle was set) it fails
   on home frames.
+- `e2e/dungeon-tokens.spec.ts`, "the dungeon keeps the game's frame on a computer…": the columns' places, the bar's buttons, Start over's question and a page over the maze.
 - `e2e/dungeon-tokens.spec.ts` also holds the forest's overdraw at the start, the queen picked and the first room: under 2.8 screens,
   under 1.25 of it alpha-tested (main before Dec 18's fill work: 5.6, all alpha-tested).
 - `e2e/perf.spec.ts`, "the token maze on a slow phone…" (`@perf`): our part of a frame on a 4x slowed phone, the minimap on; and the GPU's

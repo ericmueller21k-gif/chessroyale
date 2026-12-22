@@ -77,6 +77,7 @@
     "packages/chess/src/protocol.ts",
     "packages/chess/src/index.ts",
     "packages/chess/src/rules.ts",
+    "packages/chess/src/my-moves.ts",
     "packages/chess/src/judge.ts",
     "packages/chess/src/uci.ts",
     "packages/chess/src/bots.ts",
@@ -89,6 +90,7 @@
     "packages/server/src/body.ts",
     "packages/server/src/lobby.ts",
     "packages/server/src/lobby-do.ts",
+    "packages/server/src/heartbeat.ts",
     "packages/server/src/socket-limits.ts",
     "packages/server/src/lobby-options.ts",
     "packages/server/src/accounts.ts", "packages/server/src/reads.ts",
@@ -125,6 +127,7 @@
     "packages/app/src/components/RaceTower.tsx",
     "packages/app/src/components/LeaderboardSheet.tsx",
     "packages/app/src/net.ts",
+    "packages/app/src/link.ts",
     "packages/app/src/device-class.ts",
     "packages/app/src/engine.ts",
     "packages/app/src/account.ts",
@@ -242,7 +245,7 @@
       "specs": ["e2e/battle-tower.spec.ts", "e2e/battle-tower-shared.spec.ts", "e2e/town-street.spec.ts", "e2e/town-street-render.spec.ts", "e2e/town-street-load.spec.ts", "e2e/tower-party.spec.ts"]
     },
     "The two-board match (Dec 17; docs/areas/two-boards.md): two solo boss battles at once under one coordinator, your one clock, the God King's pool and board pick, the joint result, its screen and its test address /?twoboards=1": {
-      "paths": ["packages/app/src/two-boards.ts", "packages/app/src/two-boards-lines.ts", "packages/app/src/screens/TwoBoards.tsx", "packages/app/src/screens/two-boards.css"],
+      "paths": ["packages/app/src/two-boards.ts", "packages/app/src/two-boards-lines.ts", "packages/app/src/two-boards-kept.ts", "packages/app/src/pane.ts", "packages/app/src/characters/two-boards-size.ts", "packages/app/src/screens/TwoBoards.tsx", "packages/app/src/screens/two-boards.css"],
       "specs": ["e2e/two-boards.spec.ts"]
     },
     "The Battle Tower's party (Nov 20, PR 12): the clerk's three ways (Solo, Invite friends, Open party), the party's seats, plan, READY and START, the town chat's party line and its Join, everyone walking into the floor room, a party floor's match and result, a copy played on alone": {
@@ -335,7 +338,14 @@
         "e2e/boss-side.spec.ts",
         "e2e/side-same-size.spec.ts",
         "e2e/boss-speech.spec.ts",
-        "e2e/king-attack.spec.ts"
+        "e2e/king-attack.spec.ts",
+        "e2e/silly-fit.spec.ts",
+        "e2e/alfil.spec.ts",
+        "e2e/birdie.spec.ts",
+        "e2e/hopper.spec.ts",
+        "e2e/moo.spec.ts",
+        "e2e/sawyer.spec.ts",
+        "e2e/timber.spec.ts"
       ]
     },
     "the boss battle's screen and dock": {
@@ -396,10 +406,15 @@
         "packages/app/src/characters/champion*.ts",
         "packages/app/src/characters/*-fx.tsx",
         "packages/app/src/characters/stained-glass.ts",
-        "packages/app/src/characters/storm-wizard.ts",
+        "packages/app/src/characters/storm-wizard*.ts",
         "packages/app/src/characters/ninja*.ts",
+        "packages/app/src/characters/reina*.ts",
+        "packages/app/src/characters/goose*.ts",
+        "packages/app/src/characters/bunny*.ts",
+        "packages/app/src/characters/baboon*.ts",
         "packages/app/src/champion-on.ts",
-        "packages/app/public/sounds/god-king/**"
+        "packages/app/public/sounds/god-king/**",
+        "e2e/silly-fit.ts"
       ],
       "specs": [
         "e2e/champion-tab.spec.ts",
@@ -408,12 +423,17 @@
         "e2e/formats.spec.ts",
         "e2e/king-attack.spec.ts",
         "e2e/king-save-altered.spec.ts",
-        "e2e/recluse.spec.ts"
+        "e2e/recluse.spec.ts",
+        "e2e/silly-fit.spec.ts"
       ]
+    },
+    "Opening a champion (Dec 21; docs/areas/god-king.md)": {
+      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts", "packages/app/src/characters/reina.ts", "packages/app/src/characters/goose.ts", "packages/app/src/characters/bunny.ts", "packages/app/src/characters/baboon.ts"],
+      "specs": ["e2e/champion-open.spec.ts"]
     },
     "Power tips (docs/decisions/2026-11-24-power-tips.md: a tip replaces its boss's line for that moment, so every tipped boss's spec)": {
       "paths": ["packages/app/src/power-tips.ts"],
-      "specs": ["e2e/boss-speech.spec.ts", "e2e/birdie.spec.ts", "e2e/hollow.spec.ts", "e2e/sawyer.spec.ts", "e2e/chandy.spec.ts", "e2e/boss-powers.spec.ts", "e2e/boss-character.spec.ts"]
+      "specs": ["e2e/boss-speech.spec.ts", "e2e/silly-fit.spec.ts", "e2e/birdie.spec.ts", "e2e/hollow.spec.ts", "e2e/sawyer.spec.ts", "e2e/chandy.spec.ts", "e2e/boss-powers.spec.ts", "e2e/boss-character.spec.ts"]
     },
     "Alfil": {
       "paths": [
@@ -1127,7 +1147,8 @@
         "packages/server/src/health.ts",
         "packages/server/src/ops.ts",
         "packages/server/src/ops-admin.ts",
-        "packages/server/src/alerts.ts"
+        "packages/server/src/alerts.ts",
+        "packages/server/src/query-count.ts"
       ],
       "specs": ["e2e/busy.spec.ts", "e2e/kill-switches.spec.ts", "e2e/problems.spec.ts"]
     },

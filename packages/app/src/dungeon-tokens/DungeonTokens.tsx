@@ -8,6 +8,7 @@
  * Admins reach it at /dungeon-tokens (`DungeonTokensScreen`, App.tsx) until the dungeon opens.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { createPortal } from "preact/compat";
 import { DUNGEON_TOKENS, SNOWMAN_WALL, WALL_BROKE, WALL_NOTE, WALL_TITLE, wallTakenLine } from "@chessroyale/core";
 import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
@@ -19,6 +20,10 @@ import { dungeonSave, playerId, yours } from "./server-save.ts";
 import { keepFightResult } from "./kept-result.ts";
 import { BigMap } from "./BigMap.tsx";
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
+import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
+import { Confirm } from "../components/MatchMenu.tsx";
+import { PageLoading } from "../components/PageLoading.tsx";
+import { DungeonTools } from "../town/TownChatTools.tsx";
 import { MINION_SHEETS, type Scene, type TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
 
@@ -77,6 +82,10 @@ export interface TokenMazeProps {
   prizeLines?: readonly string[];
   /** The end card has said `prize`'s line for `DUNGEON_TOKENS.unlockNoticeMs` (the host's notice of a boss unlocked goes over it then). */
   onPrizeSaid?: (line: string | null) => void;
+  /** In the town's frame on a computer (town/TownPage.tsx WorldFrame): the maze is the middle box, not the whole screen. */
+  framed?: boolean;
+  /** A side menu's page hides the maze (the frame's layer): nothing is drawn meanwhile but a walk or a meeting under way. */
+  covered?: boolean;
   /** The maze's wall of ice (`MazeData.wall`; docs/areas/snowman-quest.md), as the host's server says it is for the account. */
   wall?: MazeWall;
 }
@@ -155,7 +164,8 @@ const livesLabel = (n: number) => (n <= 0 ? "No extra lives left" : n === 1 ? "O
 /** What losing the fight ahead costs, with `n` extra lives left. */
 const stakes = (n: number) => (n <= 0 ? "If you lose, your run starts over." : `If you lose, you use ${n === 1 ? "your last extra life" : `one of your ${n === 2 ? "two" : n} extra lives`}.`);
 /** The line after a lost fight that left `n` extra lives. */
-const lostLine = (name: string, n: number) => `${name} won this time, so you have ${n <= 0 ? "no extra lives" : n === 1 ? "one extra life" : `${n} extra lives`} left. You're back where your move started with your token.`;
+/** (Two rows at 320 px with the longest name: a third row covers the minimap, Dec 22; e2e/dungeon-santa-arrival.spec.ts.) */
+const lostLine = (name: string, n: number) => `${name} won. You get your move back, with ${n <= 0 ? "no extra lives" : n === 1 ? "one extra life" : `${n} extra lives`} left.`;
 /** The roll's explanation, shown in the line until your first move on this device (Dec 19). */
 const ROLL_TOLD = "hunchess.tokenMaze.rollTold";
 const rollTold = () => {
@@ -174,10 +184,11 @@ const testSeed = (): number | undefined => {
 /** The admins' page (/dungeon-tokens): the Holiday Dungeon's maze. */
 export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMazeProps, "maze">) {
   if (!props.allowed) return <p class="dt-refused">This page is for admins only.</p>;
-  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onMeet={props.onMeet} onLeave={props.onLeave} prize={props.prize} prizeLines={props.prizeLines} onPrizeSaid={props.onPrizeSaid} {...(props.wall ? { wall: props.wall } : {})} />;
+  const { allowed: _, ...rest } = props;
+  return <TokenMaze maze={HOLIDAY_MAZE} {...rest} />;
 }
 
-export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prizeLines, onPrizeSaid, wall }: TokenMazeProps) {
+export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prizeLines, onPrizeSaid, framed = false, covered = false, wall }: TokenMazeProps) {
   // (The run is kept against the whole maze, its last stretch included: the stretch changes no coordinate.)
   const whole = useMemo(() => placeOf(maze), [maze]);
   // (Who's playing as the maze opens (the host opens it once the account is known), and whether this device's run is theirs: another
@@ -251,6 +262,13 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const [sayAt, setSayAt] = useState<{ x: number; y: number } | null>(null);
   /** The big map is open (BigMap.tsx): it covers the screen, so nothing under it takes a tap. */
   const [mapOpen, setMapOpen] = useState(false);
+  const mapOpenRef = useRef(mapOpen);
+  mapOpenRef.current = mapOpen || covered;
+  /** "Start over?" is asked (Eric, Dec 22): it wipes the run, so one tap never does it. */
+  const [askOver, setAskOver] = useState(false);
+  /** The right column's top slot (a computer's frame), where the town's tools are in the town. */
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setSlot(framed ? document.getElementById(RIGHT_SLOT_TOOLS) : null), [framed]);
   const [note, setNote] = useState<string | null>(null);
   /**
    * The server holds a run saved on another device that this visit couldn't take (you'd played): nothing goes up from here, and the line
@@ -317,8 +335,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     const m = minimap.current;
     m.paint(run);
     // (Framed on you: the canvas moved in its window, nothing painted for it.)
-    const px = parseFloat(getComputedStyle(cv.parentElement!).getPropertyValue("--dt-map-px")) || 10;
-    cv.style.transform = m.frame(run.fight?.at ?? run.at, px);
+    cv.style.transform = m.frame(run.fight?.at ?? run.at);
   }, [run, P]);
 
   /** You're standing on `at` after a move or a won fight: the present there opens; the goal ends the run. */
@@ -545,12 +562,33 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     let alive = true;
     let raf = 0;
     let world: TokenWorld | null = null;
-    const fit = () => world?.resize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight, Math.min(2, devicePixelRatio || 1));
+    /** The picture on the canvas is gone or may be (its size changed, the app was put away): drawn once more, under the big map too. */
+    let stale = true;
+    const fit = () => {
+      stale = true;
+      world?.resize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight, Math.min(2, devicePixelRatio || 1));
+    };
+    const back = () => void (stale = true);
+    // (The box itself can change with no window resize, a maintenance banner showing above it say. The canvas is cleared by its new size
+    // after the frame's drawing, so it's drawn again at once, as the town's is.)
+    const boxed = new ResizeObserver(() => {
+      if (!world || !drawnRef.current) return;
+      fit();
+      world.draw(performance.now(), scene.current);
+      placeBang();
+    });
+    boxed.observe(cv);
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (!world) return;
       const t0 = performance.now();
-      world.draw(now, sceneAt(now));
+      const moving = !!anim.current;
+      const sc = sceneAt(now);
+      // (Under the big map the maze isn't drawn while nothing moves in it (Dec 22): nobody sees it. The story goes on
+      // (`sceneAt`), and a walk or a meeting under way is drawn to its last frame, so the camera is where it ends.)
+      if (mapOpenRef.current && !moving && !stale) return;
+      stale = false;
+      world.draw(now, sc);
       placeBang();
       ours[frames++ % FRAMES] = performance.now() - t0;
       if (!drawnRef.current) {
@@ -575,10 +613,13 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       })
       .catch(() => alive && setFailed(true));
     addEventListener("resize", fit);
+    document.addEventListener("visibilitychange", back);
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
       removeEventListener("resize", fit);
+      boxed.disconnect();
+      document.removeEventListener("visibilitychange", back);
       void figure.then((y) => y.done(), () => undefined);
       world?.dispose();
       worldRef.current = null;
@@ -1063,24 +1104,42 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
               : "Use your pawn or the lit piece. A new piece lights up after each move.");
 
   return (
-    <div class="dt-root" data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-drawn={drawn ? "1" : "0"} data-stage={stage}>
-      {/* (A canvas a place: a world's dispose gives its WebGL context up for good, so a world built again needs a new one.) */}
-      <canvas key={open ? "whole" : "short"} ref={canvasRef} class="dt-canvas" onPointerUp={onTap} />
-      {storm && <div ref={veilRef} class="dt-storm" aria-hidden="true" />}
-      {boss && (
-        <div ref={bangRef} class="dt-bang" data-testid="dt-bang" aria-hidden="true" hidden>
-          <span>!</span>
-        </div>
-      )}
+    <div class={framed ? "dt-root in-frame" : "dt-root"} data-testid="dungeon-tokens" data-ready={ready ? "1" : "0"} data-drawn={drawn ? "1" : "0"} data-stage={stage}>
+      {/* (The maze's own box, under the bar and never behind it: Chromium cuts as much off a WebGL canvas's foot as an opaque bar covers of
+          its top (seen Dec 22). What's placed over a tile, the "!" and the boss's bubble, is in it too.) */}
+      <div class="dt-view">
+        {/* (A canvas a place: a world's dispose gives its WebGL context up for good, so a world built again needs a new one.) */}
+        <canvas key={open ? "whole" : "short"} ref={canvasRef} class="dt-canvas" onPointerUp={onTap} />
+        {storm && <div ref={veilRef} class="dt-storm" aria-hidden="true" />}
+        {boss && (
+          <div ref={bangRef} class="dt-bang" data-testid="dt-bang" aria-hidden="true" hidden>
+            <span>!</span>
+          </div>
+        )}
+        {stage === "intro" && boss?.intro && sayAt && (
+          <p key={said} class="dt-say" role="status" data-testid="dt-say" data-line={said + 1} style={{ left: `${sayAt.x}px`, top: `${sayAt.y}px` }} onPointerUp={sayNext}>
+            {boss.intro[said]}
+          </p>
+        )}
+      </div>
       <header class="dt-top">
-        <button type="button" class="dt-btn" onClick={onLeave}>
-          Back
+        {/* (The town's bar and its buttons, `.fd-icon-btn`, each with its word: Eric, Dec 22, "nobody can see that".) */}
+        <button type="button" class="fd-icon-btn dt-back" aria-label="Back" onClick={onLeave}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+          <span class="dt-back-word">Back</span>
         </button>
-        <span class="dt-title">Holiday Dungeon</span>
-        <button type="button" class="dt-btn" disabled={asking} onClick={restart}>
+        <h1 class="dt-title">Holiday Dungeon</h1>
+        <button type="button" class="fd-icon-btn dt-over" disabled={asking} aria-haspopup="dialog" onClick={() => setAskOver(true)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" />
+            <path d="M4 3.5v4.2h4.2" />
+          </svg>
           Start over
         </button>
       </header>
+      {slot && createPortal(<DungeonTools onMap={() => setMapOpen(true)} mapDisabled={mapOpen} />, slot)}
       <p class="dt-line" data-testid="dt-line">
         {failed ? "The dungeon couldn't load on this device." : line}
       </p>
@@ -1122,10 +1181,25 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           {pop.text}
         </p>
       )}
-      {stage === "intro" && boss?.intro && sayAt && (
-        <p key={said} class="dt-say" role="status" data-testid="dt-say" data-line={said + 1} style={{ left: `${sayAt.x}px`, top: `${sayAt.y}px` }} onPointerUp={sayNext}>
-          {boss.intro[said]}
-        </p>
+      {/* (Until the maze's first frame is drawn: the app's loading view over the bare sky, under the bar.) */}
+      {!drawn && !cover && !failed && (
+        <div class="dt-loading">
+          <PageLoading />
+        </div>
+      )}
+      {askOver && (
+        <div class="mm-scrim" onClick={() => setAskOver(false)}>
+          <Confirm
+            heading="Start over?"
+            note="You go back to the start of the dungeon, and this run is lost."
+            go="Start over"
+            onCancel={() => setAskOver(false)}
+            onGo={() => {
+              setAskOver(false);
+              restart();
+            }}
+          />
+        </div>
       )}
       {cover && <div class="dt-cover" data-phase={cover} style={{ transitionDuration: `${DUNGEON_TOKENS.coverOutMs}ms` }} aria-hidden="true" />}
       {stage === "golden" && (

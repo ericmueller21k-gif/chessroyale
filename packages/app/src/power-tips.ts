@@ -1,6 +1,7 @@
 import { POWER_TIPS as SCHEDULE, SPEECH, type PowerEventKind } from "@chessroyale/core";
 import { account } from "./account.ts";
-import { holdKing, kingBattle, kingFallen, kingVoice } from "./godKing.ts";
+import { FREEZE_LINES } from "./components/dice-lines.ts";
+import { KING_LINES, TEACHES, holdKing, kingBattle, kingFallen, kingVoice } from "./godKing.ts";
 import { CRITICAL, bossVoice, holdMs, typeMs, type Voice } from "./speech.tsx";
 import { testParams, testSwitchesAllowed } from "./test-switches.ts";
 
@@ -78,6 +79,15 @@ export const TIPS: readonly PowerTip[] = [
     lines: [boss("Pie in your face!"), king("Nobody can step on the splattered squares for a while. And two splats on the same piece freeze it!")],
   },
 ];
+
+/** Every line of the God King's that teaches: the cues in `TEACHES`, his answers here and a Freeze item's (on the longest piece name). */
+export const TEACHING_LINES: readonly string[] = [
+  ...[...TEACHES].flatMap((c) => KING_LINES[c]),
+  ...TIPS.flatMap((t) => t.lines.filter((l) => l.who === "king").map((l) => l.text)),
+  ...FREEZE_LINES.king.map((l) => l.replace("{piece}", "bishop")),
+];
+/** The longest of them: a silly champion's noise and subtitle never take a bigger box than it does (SpeechBox's `longest`). */
+export const LONGEST_LINE = TEACHING_LINES.reduce((a, b) => (b.length > a.length ? b : a));
 
 /** Whether the tip plays in the battle that brings a power's count to `count` (1, 3, 8, then every 5: 13, 18, ...). */
 export function tipDue(count: number, s: { at: readonly number[]; every: number } = SCHEDULE): boolean {

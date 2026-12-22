@@ -23,7 +23,7 @@ import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { Extra, Long, Short } from "../components/DockWords.tsx";
 import { SideFigures } from "./TowerBar.tsx";
-import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, finalName, isCrowdFifty, myTeam, oneVOneBegins, scoreDp, stagesAhead, stagesLine, versus, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
+import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, RECONNECTING, sidesLeft, finalName, isCrowdFifty, myTeam, oneEach, oneVOneBegins, scoreDp, stagesAhead, stagesLine, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
 import { GavelPiece } from "../components/Gavel.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -32,12 +32,14 @@ import { Breakdown } from "../components/Breakdown.tsx";
 import { pawnLook } from "../looks.ts";
 import { Glyph } from "../components/Glyph.tsx";
 // (The status box on your own pick: its own module since Nov 26, Squads' frame shows it too.)
-export { SlotIdle } from "../components/SlotIdle.tsx";
+import { LinkDown } from "../components/SlotIdle.tsx";
+export { LinkDown, SlotIdle } from "../components/SlotIdle.tsx";
 import { seenKey, useBoardAnimations, useMotionTrail, useReplay, useStillKey } from "../hooks.ts";
 import { play } from "../sound.ts";
 import { Hud } from "./Hud.tsx";
 import { CROWD_FRAME } from "../components/MatchMenu.tsx";
 import { exitMatch } from "../match-exit.ts";
+import { usePane } from "../pane.ts";
 import { ordinal } from "./StageBreak.tsx";
 
 const sideName = (s: "w" | "b") => (s === "w" ? "White" : "Black");
@@ -155,7 +157,7 @@ export function WatchScreen({
       <Hud match={match} />
       <div class="board-area">
         <div class="opening-name">
-          <strong>{sideName(side)} team</strong> is choosing<span class="on-team"> · {spectating ? "you're watching" : <>you're on <strong>{sideName(team)}</strong></>}</span>
+          <strong>{sideName(side)}{choosing.length === 1 ? "" : " team"}</strong> is choosing<span class="on-team"> · {spectating ? "you're watching" : <>you're on <strong>{sideName(team)}</strong></>}</span>
         </div>
         <div class="board-row">
           <EvalBar fen={board.fen} orientation={team} evaluate={(f) => match.evaluate(f)} />
@@ -174,6 +176,7 @@ export function WatchScreen({
         {powerInBox && powerRow}
         <SlotSkeleton match={match} />
         <div class={fifty ? "play-slot" : undefined}>
+          {match.reconnecting ? <LinkDown /> : (
           <div class="waiting-banner" role="status">
             <span class="waiting-dots" aria-hidden="true">
               <i />
@@ -181,15 +184,16 @@ export function WatchScreen({
               <i />
             </span>
             <span>
-              <strong>{counting ? "Counting the votes…" : extraWait ? `${extraWait.name} is on extra time.` : `${sideName(side)} is voting.`}</strong>{" "}
-              {counting ? "" : extraWait ? `${extraWait.secs} s left.` : spectating ? "You're watching." : "Your team moves next."}
+              <strong>{counting ? "Counting the votes…" : extraWait ? `${extraWait.name} is on extra time.` : `${sideName(side)} is choosing.`}</strong>{" "}
+              {counting ? "" : extraWait ? `${extraWait.secs} s left.` : spectating ? "You're watching." : oneEach(match) ? "You move next." : "Your team moves next."}
             </span>
-            {choosing.length > 0 && (
+            {choosing.length > 1 && (
               <span class="waiting-count">
                 {done}/{choosing.length}
               </span>
             )}
           </div>
+          )}
         </div>
       </div>
       <UnderBoard match={match} />
@@ -284,6 +288,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   const [start] = useState(Date.now());
   const now = useFrameNow();
   const layout = useBossLayout();
+  const pane = usePane();
   const animate = useBoardAnimations();
   const trail = useMotionTrail();
   // Boss battle: the God King's Last Stand on this move (it plays out after the move lands, in its own extra time).
@@ -517,7 +522,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                     ) : (
                       <>
                         <Dots /> <strong>Counting<Long> the votes</Long>…</strong>
-                        {!bossAlone(match) && <span class="muted"> · {voters} {voters === 1 ? "vote" : "votes"}</span>}
+                        {!bossAlone(match) && voters !== 1 && <span class="muted"> · {voters} votes</span>}
                       </>
                     )
                   ) : mine.king ? (
@@ -679,13 +684,14 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
         {/* (Only for your own pick: a turn you watched has no result line, its line a skeleton in the 50 v 50.) */}
         {!me && isCrowdFifty(match) && (
           <div class="poll-result-skel" aria-hidden="true">
-            <i />
+            {match.reconnecting ? <span class="link-down">{RECONNECTING}</span> : <i />}
           </div>
         )}
         {me && (
           <div class="poll-result">
             <span class={`round-score ${me.roundScore >= 0 ? "good" : "bad"}`}>{fmt(me.roundScore, dp)}</span>
-            <span class="result-text">
+            <span class={`result-text${match.reconnecting ? " link-down" : ""}`}>
+              {match.reconnecting ? RECONNECTING : (<>
               {/* (50 v 50's miss: a move was picked for you, and how many misses you've used: CrowdMisses.) */}
               {miss ? (
                 <>
@@ -701,23 +707,24 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                   <StreakFire count={me.streak ?? 0} /> +{me.streakBonus.toFixed(2)}
                 </>
               )}
+              </>)}
             </span>
           </div>
         )}
       </div>
     );
-  }, [match, mine, still, landed, grow, slots]);
+  }, [match, mine, still, landed, grow, slots, match.reconnecting]);
 
   return (
     // (A boss battle's reveal, the God King's move and his Last Stand among it, takes the battle's shared frame like every other screen of it
     // (bossFramed, game.ts): without it its columns had other sizes and the whole page moved as it came in. Eric, Dec 2.)
-    <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}${bossFramed(match) ? " bf-frame" : ""}`} onClick={() => played && !stand && match.skipReveal()}>
+    <div class={pane ? "screen tb-one" : `screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}${bossFramed(match) ? " bf-frame" : ""}`} onClick={() => played && !stand && match.skipReveal()}>
       {hud}
       <div class={`board-area${stand && ts >= LAST_STAND.crashAt && ts < LAST_STAND.crashAt + 450 ? " ls-shake" : ""}`}>
         {/* (A boss battle has no line above its board: the dock says what's happening, and "N votes" is in it, Eric, Oct 24.) */}
         {!match.boss && (
           <div class="opening-name">
-            <strong>{sideName(sideToMove(fen))}</strong> · {voters} {voters === 1 ? "vote" : "votes"}
+            <strong>{sideName(sideToMove(fen))}</strong>{voters !== 1 && ` · ${voters} votes`}
           </div>
         )}
         {/* Same row as the play screen (eval bar + board), so the board never moves or resizes between phases. */}
@@ -965,7 +972,9 @@ export function CrowdCut({
   useEffect(() => {
     if (youOut && me) elimination.current = { stage, you: me.points, line, placement: match.placement, out: knockedOut.length, left: aliveAfter, lastCut: final };
   }, [stage]);
-  // The 50 v 50 rework (C3): the size the cut leaves a side ("4 v 4 next"), and, out, the cut screen of the mockup crowd-cut:
+  // Who's really still in, both sides counted ("21 v 15 next"): ties at the line go through (Dec 21: it said "2 v 2" with 36 people in).
+  const stillIn = sidesLeft(standings.filter((p) => !p.out && !cutNow.has(p.id)));
+  // The 50 v 50 rework (C3): the size a cut keeps a side, and, out, the cut screen of the mockup crowd-cut:
   // your place and the gap to the last one through, why, who's still in and the stages to come, and at its foot Spectate and
   // Leave the match, side by side, always both (Eric, Nov 16).
   const cuts = s.crowdCuts;
@@ -987,7 +996,7 @@ export function CrowdCut({
         <span>
           {/* (Real numbers: ties at the line go through, so a cut can take fewer than usual, or nobody.) */}
           {knockedOut.length ? `${knockedOut.length} out` : "Nobody out"} ·{" "}
-          {keep !== null ? `${final ? "1 v 1" : versus(keep)} next` : `${aliveAfter} left${final ? ` · the ${next.toLowerCase()} is next` : ""}`}
+          {keep !== null ? `${final ? "1 v 1" : stillIn} next` : `${aliveAfter} left${final ? ` · the ${next.toLowerCase()} is next` : ""}`}
         </span>
       </div>
       <div class="judge-stage">
@@ -1025,7 +1034,7 @@ export function CrowdCut({
                     ? "You're in the duel!"
                     : `You made the ${next.toLowerCase()}!`
                 : keep !== null
-                  ? `You're through to the ${versus(keep)}.`
+                  ? `You're through to the ${stillIn}.`
                   : "You're through."}
           </p>
           {youOut && slammed && (
@@ -1101,7 +1110,7 @@ export function CrowdCut({
           </div>
         </>
       )}
-      {left !== null && !outView && <p class="muted small cut-timer">Next round in {left}…</p>}
+      {left !== null && !outView && <p class={`small cut-timer ${match.reconnecting ? "link-down" : "muted"}`}>{match.reconnecting ? RECONNECTING : `Next round in ${left}…`}</p>}
       {/* The slash's damage pulse: once, red from the screen's edges. */}
       {pile.length > 0 && <div class="cut-pulse" aria-hidden="true" />}
     </div>
@@ -1153,6 +1162,8 @@ function CutOut({
   const white = still.filter((p) => p.team !== "b");
   const black = still.filter((p) => p.team === "b");
   const size = Math.max(white.length, black.length);
+  // (Ties at a line go through, so the sides can differ for a while: "50 v 48".)
+  const sides = white.length === black.length ? `${size} a side` : sidesLeft(still);
   const ahead = nextMove ? stagesAhead(s, stage + 1, nextMove) : [];
   const gap = me ? Math.max(0, line - me.points) : 0;
   // (Out earlier: why you were cut then, from your own cut's numbers; after a reload they're gone, so the row greys.)
@@ -1167,10 +1178,12 @@ function CutOut({
         You're out: {place}
         {ordinal(place)} of {match.totalPlayers}
       </h2>
-      <p class="co-sub muted">
-        {youOut
-          ? `Cut at move ${cutMove ?? "?"} · ${gap.toFixed(dp)} behind the last one through`
-          : `You went out earlier · ${size ? `${size} a side still in` : "watching to the end"}`}
+      <p class={`co-sub ${match.reconnecting ? "link-down" : "muted"}`}>
+        {match.reconnecting
+          ? RECONNECTING
+          : youOut
+            ? `Cut at move ${cutMove ?? "?"} · ${gap.toFixed(dp)} behind the last one through`
+            : `You went out earlier · ${size ? `${sides} still in` : "watching to the end"}`}
       </p>
       {children}
       <button type="button" class="co-why" disabled={!canWhy} onClick={stop(onWhy)}>
@@ -1179,8 +1192,7 @@ function CutOut({
       </button>
       <div class="co-still" aria-label="Still in">
         <p class="co-still-line">
-          {/* (Ties at a line go through, so the sides can differ for a while: "50 v 48".) */}
-          <strong>Still in: {white.length === black.length ? `${size} a side` : `${white.length} v ${black.length}`}.</strong> <span class="muted">{stagesLine(ahead)}</span>
+          <strong>Still in: {sides}.</strong> <span class="muted">{stagesLine(ahead, sidesLeft(still))}</span>
         </p>
         <div class="co-sides">
           {(

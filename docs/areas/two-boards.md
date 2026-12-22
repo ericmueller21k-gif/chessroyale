@@ -6,9 +6,8 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 
 ## How it works today
 
-- **Starting one.** `startTwoBoardMatch({ opponents, clock?, onResult?, onLeave?, again?, backText?, matchChallenges?, onChallenges? })` (`packages/app/src/two-boards.ts`). `opponents`
-  is `[{ bossId, maia, powers?, name? }, …]`, top board first (`name`: the name its board, the dock's line and the result show, else the
-  boss's; `nameOf`); two is the only count the layout holds (`TWO_BOARDS.boards`; the coordinator
+- **Starting one.** `startTwoBoardMatch({ opponents, clock?, onResult?, onLeave?, again?, backText?, matchChallenges?, onChallenges?, keep? })` (`packages/app/src/two-boards.ts`). `opponents`
+  is `[{ bossId, maia, powers?, name? }, …]`, top board first (`name`: the name the result shows, else the boss's; `nameOf`); two is the only count the layout holds (`TWO_BOARDS.boards`; the coordinator
   throws on another). The app (`App.tsx`, `startTwoBoards`, registered with `onTwoBoards`) takes the screen at once; `onResult` gets
   `{ won, end: "won" | "lost" | "draw" | "time" | "left", board, boards }` when it's over, `onLeave` runs when the player leaves its
   result (default: home).
@@ -24,40 +23,48 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
     after the clock ran out (a woken phone, its timer late) loses on time too; a board takes no move once the clock reads 0.
   - **The God King's charges** are one pool: a charge spent on one board is gone from every board (each board's runner is set to
     the pool's count). A Last Stand on one board sets that board's charges to 0, so it empties the pool for both: he has fallen.
-  - **His board pick.** Tap him and pick a command as usual; the boards he can act on now glow (`.tb-glow`) and the dock asks for
-    one. A tap on a glowing board sends him there (`pickBoard`); a tap anywhere else drops the pick with the charge kept
-    (`cancelPick`). The pick ends by itself once no board can take him. A board glows only where his command would be taken
-    (`canTakeKing`, which asks the board's own test, `SoloMatch.kingCan`: a charge, not called there, his help not blocked, not during
-    Dash's fake move; a strike also needs that boss not struck already and no strike called there this turn). His menu's Strike row
-    is greyed ("Already struck.") only when no board can take a strike.
+  - **His board pick.** Tap him and pick a command as usual; the boards he can act on now glow (`.tb-glow`) and each one's row asks for a
+    tap. A tap on a glowing board sends him there (`pickBoard`); a tap anywhere else drops the pick with the charge kept (`cancelPick`).
+    The pick ends by itself once no board can take him. A board glows only where his command would be taken (`canTakeKing`, which asks
+    the board's own test, `SoloMatch.kingCan`).
   - **The result.** Win every board to win. The match ends the moment one board is lost or drawn (a draw is a loss:
-    `TWO_BOARDS.drawLoses`) or your clock runs out; every board stops then. A won board stays on screen, dimmed and marked, while you
-    finish the other. Try again (`again`) restarts every board with a full clock and charges; with the option `again: false` the result
-    has no Try again, and its one button is Back, worded by `backText` (the maze's pair: "Back to the dungeon"). Leave (two taps in the top line) is a
-    loss. On a computer, the side menu leaves too (`twoBoardsNav` in `App.tsx`): mid-match its confirm says "It counts as a loss.",
-    then `leave()` (onResult gets `end: "left"`) and the page asked for, which takes the place of `onLeave`.
+    `TWO_BOARDS.drawLoses`) or your clock runs out. The board that ended it plays its last moment out (`over`), then the fight's own
+    result page shows, with both minions and the match's line. A won board stays as its last move left it, dimmed, while you finish the
+    other. Resigning is the gear's Resign with its confirm (or a computer's side menu with the same confirm): a loss, `end: "left"`. With
+    `again: false` the page has no Play again, and its button is worded by `backText`. A board has no way out of its own (its `exit` is null).
+  - **Kept on the device** (`keep`, a name for the fight; `two-boards-kept.ts`): each board's game, your clock, the charges and the won
+    boards, written before each update shows, as a boss battle's (`solo-kept.ts`). The same fight started again goes on from there. The
+    maze passes its account, run and minion, and the match runs at the maze's address, so a reload or a deploy comes back through the maze
+    into the same match. Its result is kept for the maze from the moment it ends. While the page is hidden your clock stands still.
   - **Match challenges** (as `startSolo`'s; `match-challenges.md`): one tracker a round (`challenges`), counted over both boards, ended by
-    the match (`onChallenges` once, before `onResult`). Its tab sits in the top line left of Leave (fixed at 136 px so neither moves).
+    the match (`onChallenges` once, before `onResult`). Its tab sits in the top line left of the gear.
     Switch: `&challenges=` on the test address. Tests: the unit test's and spec's "match challenges".
   - **One Maia worker** answers every board in turn (its requests queue in `HumanUciEngine`), never two at once, for a phone's
     memory: `sharedMaia` in `maia-gate.ts` (started by `solo.ts`'s `sharedMaia()`), taken by each board with `SoloMatch.shareMaia`.
     A load's second try (short of memory) gets a fresh worker, shared again. A board done with it releases it, and the worker closes
     once no board uses it. When this device's Stockfish doesn't start again beside it (`pauseEngines`' revive), a board drops it: it
     closes for every board, and both bosses play Stockfish. The match closes it as it ends.
-- **The top board only:** the dock's admin buttons (Engine move, Win) and your pawn's hop read the top board's game (the dock's proxy).
-- **The screen** (`screens/TwoBoards.tsx`, `two-boards.css`): the top line (title, Leave), the boards, and the boss battle's dock under
-  them (`BossDock`: your pawn, your clock, the God King and his menu). There's no boss bar. The boards take all the room between the top
-  line and the dock, sized from it (`useBoardSize`), so nothing scrolls, in whichever layout gives the bigger squares (Eric, Dec 18:
-  "vertical on phones and horizontal on wider"): **stacked**, each boss's portrait, name and state at its board's left, or **side by
-  side** (`.tb-side`), each board's portrait, name and state in a row above it. The screen takes the window's whole width (`--win-w`
-  beside a computer's side menu), not the usual 1100 px column. Squares at the key sizes: stacked 28 px (360 x 640), 37 (390 x 844),
-  42 (430 x 932), 52 (768 x 1024); side by side 43 (900 x 700), 67 (1366 x 768, and the tablet across, laid out as the laptop), 92
-  (1920 x 1080). A phone's dock is the strip, with no move list in it. From 900 px wide, your pawn and the God King stand right of the
-  last board's bottom corner, in room kept for them (`--tb-aside`, 170 px).
-- **Words** players read: `two-boards-lines.ts` (the boards are named "top" and "bottom" stacked, "left" and "right" side by side).
-- **Not kept on the device.** A reload starts the match again; nothing is saved, paid or sent to the server here (the caller decides).
-- **Not drawn yet:** a boss's power moments (banners, cinematics) and the Last Stand's dive. A power still acts by its rules, and a Last
-  Stand shows as "The God King took your move back." on its board. Minions have no powers, so the dungeon needs neither.
+- **The admins' testing buttons** are a normal fight's, in the top line: by the gear, and on a phone at its left end, where
+  the God King's words can't cover them. Engine move plays on a board that waits
+  for you, the first one first. The trophy (`winAll`) wins the match with your next move on either board.
+- **The screen** (`screens/TwoBoards.tsx`, `two-boards.css`) is a normal minion's fight with a second board (Eric, Dec 22: "The only
+  difference should be 2 boards than our normal goddamn code"). Each board is drawn by the fight's own screens (`App.tsx` `renderPhase`:
+  Play, the reveal, Boss) inside a **pane** (`pane.ts`), which tells them what the match draws once: the clock, the gear, the challenges,
+  your pawn and the God King. So a change to the fight's screens reaches both. The bar, the minion's figure and speech, the row with its
+  arrows, premoves, board colors and hints are the fight's.
+- **Sizes** (`characters/two-boards-size.ts`): the side menu shows icons or labels where a fight of one board does. The figures come first, each as big as a fight of one board draws it in the same window, and
+  the boards take the room left. Side by side on a computer, your pawn and the God King on one line under the right board and both move
+  lists under the left, each named for its minion; stacked on a phone, each minion's bar a column at its board's left. Left out on a phone: the move list (the arrows
+  step through the moves). Board sides: 248 px (360 x 640), 280 (390 x 844), 320 (430 x 932), 408 (768 x 1024), 344 (900 x 700), 416
+  (1366 x 768), 352 (1536 x 730), 688 (1920 x 1080), 704 (2000 x 1114).
+- **Speech bubbles.** A minion's keeps one place and covers no words: over its head inside its column on a computer (`--tb-head`), beside its
+  head over its board on a phone; the God King's (`--tb-say`) stays left of your pawn, or over his head on a phone
+  with room under the boards (`over`), so no champion's reach moves it over a button, a board or your pawn;
+  a tip too tall for it there is in the subtitles' plain font, 11 px (`speech.tsx`; the pixel font is never under 8 px). A computer draws each board's line in front of the God King's raised sword.
+- **Words** players read: `two-boards-lines.ts`.
+- **Not on the server.** No game is recorded, so no XP or coins: the result page says so (the caller decides what a win gives).
+- **The God King's Last Stand** plays on its own board, as in a fight of one board, and he's down for the match.
+- **Not checked yet:** a roster boss's power banners and cinematics on two boards (`tbpowers=1`). Minions have no powers.
 
 ## Settings
 
@@ -77,9 +84,11 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
   leave and Try again).
 - `packages/app/test/maia-gate.test.ts`, "a two-board match's one Maia": a memory failure's second try on one fresh worker for both
   boards, the worker closing once no board uses it, and a drop closing it for every board.
-- `e2e/two-boards.spec.ts`: a match won (a move by taps, the God King's pick and its cancel, a won board waiting), a lost board with
-  Try again, a computer's side menu leaving after its confirm, the layout (stacked at 390 x 844, side by side at 1440 x 900), the clock
-  running out, nothing scrolling. Its paths are in `e2e/areas.json`.
+- `e2e/two-boards.spec.ts`: a match won (a move by taps, the pick and its cancel, a won board waiting and nothing moving), the admins'
+  trophy, a lost board with Play again, a
+  computer's side menu leaving after its confirm, the layout, the clock running out, nothing scrolling; and in the maze: a hidden tab, a
+  reload mid-match, after one board is won and on the result, and **your pawn, the God King and the side menu against a real minion's fight
+  at every key size**, and there the longest line in each minion's bubble and the God King's (each champion's lines too). Its paths are in `e2e/areas.json`.
 - `e2e/perf.spec.ts`, "the two-board match on a slow phone": both boards waiting, a move and its answer, the pick's glow.
 
 ## Lessons

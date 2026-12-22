@@ -9,13 +9,13 @@ import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
 import { ordinal } from "./StageBreak.tsx";
 import { LastStandCard } from "../components/LastStand.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
-import { ChatSection, useMedia } from "../components/QuickChat.tsx";
+import { ChatSection, chatOf, useMedia } from "../components/QuickChat.tsx";
 import { GUEST_LINES, bossInText, crowdFinalists, rankedMinHumans } from "@chessroyale/core";
 import { limitedGuest, youngGuest } from "../account.ts";
 import { goSignUp } from "../signup-prompt.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
 import { ResultDuo } from "../components/ResultDuo.tsx";
-import { FlagIcon, MOUSE_LAYOUT, MatchMenu } from "../components/MatchMenu.tsx";
+import { FlagIcon, GAME_MENU, MatchMenu } from "../components/MatchMenu.tsx";
 import { exitFor } from "../match-exit.ts";
 import { TokenBox } from "../components/TokenBox.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
@@ -39,7 +39,7 @@ export const UNAUDITED_LINE = "Our server couldn't check your part of this match
 /** A 50 v 50 you played in a party of friends (CROWD_PARTY.ranked off): why yours didn't count, in place of the unranked line. */
 export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't change.";
 
-export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home" }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string }) {
+export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home", pair }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string; /** A two-board match: its own line in place of the boss's, and both bosses (TwoBoards.tsx). */ pair?: { line: string; names: readonly string[] } }) {
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
   // XP (Nov 9): an online game's by its lobby code, as its room writes it; a solo game's with its result (App.tsx).
@@ -51,7 +51,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   // its size: an online 50 v 50 that can move your rank, signed in. A match that moved nothing shows your rank still.)
   const [rankRow] = useState(() => isCrowdFifty(match) && !!match.serverPaced && match.ranked !== false && !match.partied && !!yourModeRank("crowd"));
   // A computer has the side bar (its Settings); a boss battle's gear is left out there (Eric, round 2).
-  const sidebar = useMedia(MOUSE_LAYOUT);
+  const sidebar = useMedia(GAME_MENU);
   // Out at a cut (Crowd): the breakdown measures you against the line you missed.
   const elim = elimination.current;
   // (Best and worst from the judged moves only, the ones the stage table averages: one story on the page, Dec 17.)
@@ -134,6 +134,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const name = boss ? bossInText(boss.name, true) : "";
   const headLine = tower
     ? tower.line
+    : pair
+    ? pair.line
     : boss
       ? noResult
         ? "No result"
@@ -155,7 +157,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             : "";
   // (A boss battle's line under the bosses: only what the headline doesn't say (Eric, Nov 20: no "You beat X"): a crowd's result, his
   // win's way (on time, the carrots, the bulbs), the Hidden Boss's boards, no result.)
-  const bossWords = !boss
+  const bossWords = !boss || pair
     ? null
     : noResult
       ? `${NO_RESULT_LINE} ${noResult === "board" ? "Nothing counts for or against you." : "Your place stands."}`
@@ -178,6 +180,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
     boss ? (
       match.tower || match.towerParty ? (
         <EndDuo names={partsOf(boss).map((b) => b.name)} result={tone} hopAt={hopAt} side={boss.crowdSide} />
+      ) : pair ? (
+        <EndDuo names={pair.names} result={tone} hopAt={hopAt} side={boss.crowdSide} />
       ) : (
         <ResultDuo match={match} result={bossResult!} hopAt={hopAt} />
       )
@@ -243,6 +247,22 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         </div>
       </div>
     );
+  const actions = (
+    <div class="actions">
+      {/* (Its words on one line: "Back to town" after a boss challenged in the town.) */}
+      <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} onClick={onHome}>
+        {homeText}
+      </button>
+      {/* (A boss battle's two buttons on one line, as Home's: the review's narrower column wrapped "Play again".) */}
+      {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
+      {!podium && onAgain && (
+        <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
+          Play again
+        </button>
+      )}
+    </div>
+  );
+  const overChat = !!bossResult && !tower && !!chatOf(match);
   return (
     <div class={`screen results mm-screen${bossResult ? ` boss-results${hasReview ? "" : " es-no-review"}` : ""} es-screen`}>
       {/* (The top part: a box of its own only on a computer, where a boss battle's review sits beside it.) */}
@@ -287,6 +307,9 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         )}
         {/* The rewards (Eric, Nov 20): XP EARNED counting up and lobbing into its bar, the screen's middle, the bar, the quests. */}
         <EndRewards xp={xp} rp={rankRow ? { change: modeRankChange(rank), now: rank?.rank ?? yourModeRank("crowd")?.rank ?? null } : undefined} middle={middle} onDone={() => setRewarded(true)} xpOver={tower?.stack ? <TowerTickets end={tower} go={rewarded} /> : undefined} />
+        {/* (Right under the rewards, as on Squads' end page, above the chat, the tables and the boards: they were up to 1,240 px down on a
+            640 px phone, Dec 21. A boss battle's are at its column's foot: it has none of those, but for an online raid's chat, below.) */}
+        {!bossResult && actions}
         {bossWords && <p class={`team-result ${noResult ? "" : bossResult === "crowd" ? "good" : bossResult === "boss" ? "bad" : ""}`}>{bossWords}</p>}
         {/* What he saved you from: the blunder, the boss's reply, the best move, your chances (tap to open). */}
         {bossResult && match.boss?.lastStand?.fen && <LastStandCard stand={match.boss.lastStand} side={match.boss.crowdSide} />}
@@ -316,6 +339,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
                 : "Unranked: solo games don't count for ranking."}
           </p>
         )}
+        {/* (An online raid's buttons, above its chat: under it they were past a computer window's bottom, Dec 22.) */}
+        {overChat && actions}
         {/* Online: quick chat, for the GGs. */}
         <ChatSection match={match} />
         {/* (Boss alone: you'd be the whole list.) */}
@@ -389,19 +414,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           </>
         )}
         {/* (A Battle Tower floor: its own buttons, Continue or the run's end.) */}
-        {tower ? <TowerResult end={tower} onBack={onHome} /> : <div class="actions">
-          {/* (Its words on one line: "Back to town" after a boss challenged in the town.) */}
-          <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} onClick={onHome}>
-            {homeText}
-          </button>
-          {/* (A boss battle's two buttons on one line, as Home's: the review's narrower column wrapped "Play again".) */}
-          {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
-          {!podium && onAgain && (
-            <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
-              Play again
-            </button>
-          )}
-        </div>}
+        {tower ? <TowerResult end={tower} onBack={onHome} /> : bossResult && !overChat ? actions : null}
       </div>
       {/* A boss battle's review: every move, on the page (the first costly move's board open), no tap needed (Eric's brief). */}
       {hasReview && (

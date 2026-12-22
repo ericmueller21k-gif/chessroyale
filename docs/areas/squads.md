@@ -397,6 +397,7 @@ plays, ties). The calls are in `DECISIONS.md`, "Squads, phase 2".
   `leave` (their socket closes) and queue again.
 - **Who's watching** (Eric, Oct 14; DECISIONS.md, "Squads: jump to my next board, and who's watching"). Each screen
   sends `view` (the match and board it shows full size, or none) only when that changes, and again after a reconnect.
+  A dropped connection says "Reconnecting…" in the status line (`link.ts`, shared with every match, Dec 21), and a choice, lock or vote the server missed goes again.
   The lobby keeps each person's board in the record (`views`; a view naming no board here counts as none). Each screen
   hears only about the board it shows: `viewers` with the people showing it now (people only: bots never send `view`;
   you among them), when that changes, and whole (`full`) when it has just moved there. At once if the last round went
@@ -574,7 +575,7 @@ door's look; every class is `sq-`.
   `board-size.css`, "Squads' frame"): the 50 v 50's frame, reused. Eric's column rule ([eric.md](../rules/eric.md)): the standings,
   the board and the column beside it start and end on the board's two lines (its squares' top, and their foot with the clock's bar),
   with one 28 px gap either side of the board. No title line: the board line is the top strip, centered on the board. The score and
-  round sit at the column's top, the replay button and the gear at its right end; a test lobby's "Next round" sits at the strip's left
+  round sit at the column's top, the replay button and the gear at its right end (under 1100 px across the whole top, Dec 22); a test lobby's "Next round" sits at the strip's left
   end. The column: the tiny boards (two matches a row) on the board's top line, then the panel, a standing box to the board's foot
   (`board-foot.ts`). The panel holds your pick or vote, a gray "Waiting…" (`SlotIdle`) while there's nothing to pick, the rules line,
   and a Relay's turn order (at its top, its own height, so it's one size on every board whatever else the panel shows). The standings: "Squads · team clocks" in the strip, their rows in a box from the
@@ -695,7 +696,7 @@ door's look; every class is `sq-`.
     the final's is "SQUAD FINAL" with both squads' members. Knocked-out squads watch the final on the same screen.
     Armageddon: the choosing squad's people pick White or Black on the card (the times from settings).
   - A bot playing your seat (three misses): "Take my seat back" (`reclaim`).
-- **Knocked out:** a sheet with your placement and reward: "Spectate the bracket" or "Queue again" ("Back to your
+- **Knocked out:** a sheet (drawn beside the match view, so it's made once whatever board is behind it: Dec 21) with your placement and reward: "Watch the bracket" or "Queue again" ("Back to your
   party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **Results:** every
   squad's placement and members, yours ringed, your reward, then Play again or Home (above the table since Dec 17, in reach without
   scrolling), the table, the tokens and the bracket.

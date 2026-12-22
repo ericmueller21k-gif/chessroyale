@@ -251,6 +251,15 @@
 .pp-actions .fd-btn svg {
   flex: none;
 }
+/* (A phone: each of the friend button's words on one line, "Tap again to remove" the longest, Dec 22.) */
+@media (max-width: 480px) {
+  .pp-actions .pp-friend {
+    gap: 6px;
+    padding: 0 8px;
+    font-size: clamp(12px, 3.5vw, 16px);
+    white-space: nowrap;
+  }
+}
 /* What just happened ("Request sent.", "Invited…", a refusal): over the bottom of the screen for a few seconds, out of the page's flow. */
 .pp-note {
   position: fixed;

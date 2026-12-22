@@ -1,9 +1,15 @@
 // The two-board match (Dec 17; docs/areas/two-boards.md): its test address, /?twoboards=1, plays two roster bosses at once, one board
 // each, under one clock. A match played to a win (a real move by taps on the top board, the God King's board pick, each board won through
-// the admins' end hook), one lost (Try again restarting both boards), its match challenges (`&challenges=`), the clock running out, and
-// nothing scrolling.
+// the admins' end hook), one lost (Play again restarting both boards), its match challenges (`&challenges=`), the clock running out, and
+// nothing scrolling. And in the token maze (Dec 22): the pair's match beside a normal minion's fight, and kept through a reload and a hidden tab.
 import { expect, type Page } from "@playwright/test";
-import { asAdmin, pickMove, test } from "./helpers.ts";
+import { asAdmin, keepMazeRun, pickMove, test } from "./helpers.ts";
+import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import { LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES } from "../packages/app/src/dungeon/holiday/lines.ts";
+import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.ts";
+import { KING_LINES } from "../packages/app/src/godKing.ts";
+import { TEACHING_LINES } from "../packages/app/src/power-tips.ts";
+import { plainLine } from "../packages/app/src/speech-icons.ts";
 import { TWO_BOARD_LINES as L } from "../packages/app/src/two-boards-lines.ts";
 
 const TB = "/?nolanding&debug&twoboards=1&brain=stockfish";
@@ -27,7 +33,7 @@ const turnOn = (page: Page, i: number) =>
 
 /** A square's middle on board `i` (the board turned for your side). */
 async function squareOn(page: Page, i: number, square: string, side: "w" | "b") {
-  const b = (await page.locator(".tb-board").nth(i).boundingBox())!;
+  const b = (await page.locator(".tb-pane .board-wrap").nth(i).boundingBox())!;
   const f = square.charCodeAt(0) - 97;
   const r = Number(square[1]) - 1;
   const flip = side === "b";
@@ -48,14 +54,17 @@ async function nothingScrolls(page: Page) {
   const s = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, ih: innerHeight, w: document.documentElement.scrollWidth, iw: innerWidth }));
   expect(s.h, "the page's height").toBeLessThanOrEqual(s.ih);
   expect(s.w, "the page's width").toBeLessThanOrEqual(s.iw);
-  const vp = page.viewportSize()!;
   for (let i = 0; i < 2; i++) {
-    const b = (await page.locator(".tb-board").nth(i).boundingBox())!;
+    const b = (await page.locator(".tb-pane .board-wrap").nth(i).boundingBox())!;
     expect(b.y, `board ${i + 1}'s top`).toBeGreaterThanOrEqual(0);
-    expect(b.y + b.height, `board ${i + 1}'s foot`).toBeLessThanOrEqual(vp.height);
-    expect(b.x + b.width, `board ${i + 1}'s right`).toBeLessThanOrEqual(vp.width);
+    expect(b.y + b.height, `board ${i + 1}'s foot`).toBeLessThanOrEqual(s.ih);
+    expect(b.x + b.width, `board ${i + 1}'s right`).toBeLessThanOrEqual(s.iw);
   }
 }
+
+/** Where everything that keeps its place stands (each board, bar, row and move list, your pawn and the God King). */
+const places = (page: Page) =>
+  page.evaluate(() => [".tb-pane .board-wrap", ".tb-pane .boss-bar", ".tb-pane .boss-dock-status", ".tb-pane .mv-side", ".tb-screen > .boss-dock .gk-unit", ".tb-screen > .boss-dock .you-pawn", ".tb-top"].flatMap((q) => [...document.querySelectorAll<HTMLElement>(q)].map((e) => `${q} ${e.offsetWidth}x${e.offsetHeight} ${["x", "y"].map((k) => Math.round(e.getBoundingClientRect()[k as "x"])).join(",")}`)));
 
 test.describe("the two-board match", () => {
   test("played to a win: a move by taps, the God King's board pick, a won board waiting for the other, nothing scrolling", async ({ page }) => {
@@ -64,8 +73,7 @@ test.describe("the two-board match", () => {
     await page.goto(TB);
     await bothYourMove(page);
     await nothingScrolls(page);
-    await expect(page.locator(".tb-name")).toHaveText(["Ginger", "Grex"]);
-    await expect(page.locator(".tb-dock .dock-line")).toHaveText(L.bothBoards);
+    await expect(page.locator(".tb-pane .boss-bar .boss-name strong")).toHaveText(["Ginger", "Grex"]);
 
     // A real move on the top board, by taps on its squares: only that board moves on.
     const t = await turnOn(page, 0);
@@ -85,32 +93,33 @@ test.describe("the two-board match", () => {
     await bothYourMove(page);
     const charges = () => page.evaluate(() => (window as any).twoBoards.kingCharges as number);
     expect(await charges()).toBe(3);
-    const king = page.locator(".tb-dock .gk-unit-btn");
+    const king = page.locator(".tb-screen > .boss-dock .gk-unit-btn");
     await king.click();
     await page.getByRole("menu", { name: "God King commands" }).getByText("Play move", { exact: true }).click();
-    await expect(page.locator(".tb-row.tb-glow")).toHaveCount(2);
-    await expect(page.locator(".tb-dock .dock-line")).toHaveText(L.pickMove);
-    await page.locator(".tb-top .tb-title").click();
-    await expect(page.locator(".tb-row.tb-glow")).toHaveCount(0);
+    await expect(page.locator(".tb-pane.tb-glow")).toHaveCount(2);
+    await expect(page.locator(".tb-pane .boss-dock-status")).toHaveText([L.pickMove, L.pickMove]);
+    await page.locator(".tb-top .tb-clock").click({ force: true });
+    await expect(page.locator(".tb-pane.tb-glow")).toHaveCount(0);
     expect(await charges(), "a cancel keeps the charge").toBe(3);
     // Again, and the bottom board picked: he plays there, a charge gone from the match's one pool.
     await king.click();
     await page.getByRole("menu", { name: "God King commands" }).getByText("Play move", { exact: true }).click();
-    await expect(page.locator(".tb-row.tb-glow")).toHaveCount(2);
-    await page.locator(".tb-row").nth(1).locator(".tb-pick").click();
+    await expect(page.locator(".tb-pane.tb-glow")).toHaveCount(2);
+    await page.locator(".tb-pane").nth(1).locator(".tb-pick").click();
     await expect.poll(charges).toBe(2);
     expect(await waiting(page, 0), "the top board still waits").toBe(true);
     await expect.poll(() => page.evaluate(() => (window as any).twoBoards.boards.map((b: any) => b.kingCharges())), { timeout: 10_000 }).toEqual([2, 2]);
 
     // The top board won: it stays, marked, while the bottom one goes on; then the bottom one won wins the match.
+    const stood = await places(page);
     await endBoard(page, 0, "crowd");
-    await expect(page.locator(".tb-row").nth(0)).toHaveClass(/tb-won/, { timeout: 60_000 });
-    await expect(page.locator(".tb-mark")).toHaveText(L.wonMark);
+    await expect(page.locator(".tb-pane").nth(0)).toHaveClass(/tb-won/, { timeout: 60_000 });
+    expect(await places(page), "nothing moves as one board ends first").toEqual(stood);
+    await expect(page.locator(".tb-pane").nth(0).locator(".boss-dock-status")).toHaveText(L.wonMark);
     expect(await page.evaluate(() => (window as any).twoBoards.result)).toBeNull();
     await endBoard(page, 1, "crowd");
-    await expect(page.locator(".tb-result-line")).toHaveText(L.resultWon, { timeout: 60_000 });
+    await expect(page.locator(".es-screen")).toContainText(L.resultWon, { timeout: 60_000 });
     expect(await page.evaluate(() => (window as any).twoBoards.result)).toEqual({ won: true, end: "won", board: null, boards: ["won", "won"] });
-    await nothingScrolls(page);
   });
 
   test("a lost board ends the match at once; Try again restarts both boards", async ({ page }) => {
@@ -119,10 +128,10 @@ test.describe("the two-board match", () => {
     await page.goto(TB);
     await bothYourMove(page);
     await endBoard(page, 1, "boss");
-    await expect(page.locator(".tb-result-line")).toHaveText(L.resultLost("Grex"), { timeout: 60_000 });
+    await expect(page.locator(".es-screen")).toContainText(L.resultLost("Grex"), { timeout: 60_000 });
     expect(await page.evaluate(() => (window as any).twoBoards.result)).toMatchObject({ won: false, end: "lost", board: 1 });
-    await page.getByRole("button", { name: L.again }).click();
-    await expect(page.locator(".tb-result")).toHaveCount(0);
+    await page.getByRole("button", { name: "Play again" }).click();
+    await expect(page.locator(".es-screen")).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).twoBoards.round)).toBe(2);
     await bothYourMove(page);
     expect(await phases(page)).toEqual(["play", "play"]);
@@ -137,7 +146,7 @@ test.describe("the two-board match", () => {
       await page.goto(TB);
       await bothYourMove(page);
       await nothingScrolls(page);
-      const [a, b] = await page.locator(".tb-board").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width })));
+      const [a, b] = await page.locator(".tb-pane .board-wrap").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width })));
       if (phone) {
         await expect(page.locator(".tb-side")).toHaveCount(0);
         expect(b!.x, "stacked: one column").toBe(a!.x);
@@ -146,16 +155,6 @@ test.describe("the two-board match", () => {
         await expect(page.locator(".tb-side")).toHaveCount(1);
         expect(b!.y, "side by side: one row").toBe(a!.y);
         expect(b!.x, "side by side: the second right of the first").toBeGreaterThanOrEqual(a!.x + a!.w);
-      }
-      // One board left to move on: the dock names it as the screen shows it, also as the window changes (Dec 22).
-      await endBoard(page, 0, "crowd");
-      const line = page.locator(".tb-dock .dock-line");
-      await expect(line).toHaveText(phone ? "Your move on the bottom board." : "Your move on the right board.", { timeout: 60_000 });
-      if (!phone) {
-        await page.setViewportSize({ width: 600, height: 1000 });
-        await expect(line).toHaveText("Your move on the bottom board.");
-        await page.setViewportSize({ width: w, height: h });
-        await expect(line).toHaveText("Your move on the right board.");
       }
       await ctx.close();
     }
@@ -168,14 +167,14 @@ test.describe("the two-board match", () => {
     await bothYourMove(page);
     const menu = page.getByRole("navigation", { name: "Menu" });
     await menu.getByRole("button", { name: "Settings" }).click();
-    await expect(page.locator(".mm-confirm-note")).toHaveText(L.leaveNote);
+    await expect(page.locator(".mm-confirm-note")).toHaveText(L.resignNote);
     await page.locator(".mm-confirm .mm-go").click();
     await expect(menu.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page", { timeout: 10_000 });
     await expect(page.locator(".tb-screen")).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).twoBoards.result)).toMatchObject({ won: false, end: "left" });
   });
 
-  test("match challenges: the intro, the tab in the top line left of Leave, both boards' moves counted, the verdict at the end", async ({ page }) => {
+  test("match challenges: the intro, the tab in the top line left of the gear, both boards' moves counted, the verdict at the end", async ({ page }) => {
     test.setTimeout(4 * 60_000);
     const challenges = () => page.evaluate(() => (window as any).twoBoards.challenges);
     await asAdmin(page);
@@ -183,11 +182,11 @@ test.describe("the two-board match", () => {
     // The intro: the three over the screen once a board takes your move.
     await expect(page.locator(".mc-intro .mc-card")).toHaveCount(3, { timeout: 90_000 });
     await bothYourMove(page);
-    // The tab: in the top line, left of Leave, above the boards.
+    // The tab: in the top line, left of the gear, above the boards.
     const tab = page.locator(".tb-top .mc-tab");
     await expect(tab).toHaveText("0/3");
-    const [t, leave, board] = await Promise.all([tab, page.locator(".tb-leave"), page.locator(".tb-board").first()].map(async (l) => (await l.boundingBox())!));
-    expect(t!.x + t!.width, "the tab left of Leave").toBeLessThanOrEqual(leave!.x);
+    const [t, gear, board] = await Promise.all([tab, page.locator(".tb-top .mm-more"), page.locator(".tb-pane .board-wrap").first()].map(async (l) => (await l.boundingBox())!));
+    expect(t!.x + t!.width, "the tab left of the gear").toBeLessThanOrEqual(gear!.x);
     expect(t!.y + t!.height, "the tab above the boards").toBeLessThanOrEqual(board!.y);
     // A tap opens the list, another closes it.
     await expect(page.locator(".mc-intro")).toHaveCount(0, { timeout: 10_000 });
@@ -205,7 +204,7 @@ test.describe("the two-board match", () => {
     // Both boards won: the verdict, the required castle missed, so nothing is paid.
     await endBoard(page, 0, "crowd");
     await endBoard(page, 1, "crowd");
-    await expect(page.locator(".tb-result-line")).toHaveText(L.resultWon, { timeout: 60_000 });
+    await expect(page.locator(".es-screen")).toContainText(L.resultWon, { timeout: 60_000 });
     expect((await challenges()).result).toEqual({
       challenges: [
         { id: "castle", done: false },
@@ -220,7 +219,182 @@ test.describe("the two-board match", () => {
   test("the clock running out loses the match", async ({ page }) => {
     test.setTimeout(2 * 60_000);
     await page.goto(`${TB}&tbclock=3&tbinc=0`);
-    await expect(page.locator(".tb-result-line")).toHaveText(L.resultTime, { timeout: 90_000 });
+    await expect(page.locator(".es-screen")).toContainText(L.resultTime, { timeout: 90_000 });
     expect(await page.evaluate(() => (window as any).twoBoards.result)).toMatchObject({ won: false, end: "time" });
   });
+});
+
+/** The maze with a run stopped by `minion`, whose fight then starts (the pair's: Cocoa). */
+async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
+  await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
+  const beaten = minion === "cocoa" ? ["jingle", "tinsel", "sprout"] : ["jingle", "sprout"];
+  await keepMazeRun(page, { id: 7, at: { c: 15, r: 21 }, beaten, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion, from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
+  await page.reload();
+  if (minion === "cocoa") return bothYourMove(page);
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind === "play").catch(() => false), { timeout: 90_000 }).toBe(true);
+}
+const longest = (lines: object) => (Object.values(lines) as string[][]).flat().reduce((a, b) => (b.length > a.length ? b : a));
+const LONGEST = [longest(LITTLE_SNOWMAN_LINES), longest(LITTLE_REINDEER_LINES)];
+/** The God King's four longest tips and his longest line, and each champion's with lines of his own. */
+const KING_LONGEST = [...[...TEACHING_LINES].sort((a, b) => b.length - a.length).slice(0, 4), ...[KING_LINES, ...Object.values(CHAMPION_VOICES).flatMap((v) => (v.lines ? [v.lines] : []))].map(longest)];
+/** On the page: what the God King's bubble covers or passes: a button, a word, a board, your pawn, a move list, the window. */
+const kingBubbleOver = () => {
+  const r = document.querySelector(".gk-bubble")!.getBoundingClientRect();
+  const over = [...document.querySelectorAll(".tb-top button, .tb-clock, .boss-name, .boss-next, .boss-dock-status, .nav-btn, .board-wrap, .mv-side, .you-pawn")].filter((e) => ((o) => o.width > 0 && r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom)(e.getBoundingClientRect()));
+  return [...over.map((e) => e.className), ...(r.left < 0 || r.right > document.documentElement.clientWidth || r.bottom > innerHeight ? ["the window's edge"] : [])];
+};
+/** On the page: each board's words that its minion's bubble would cover with `lines` in it. */
+const bubbleOver = (lines: string[]) =>
+  [...document.querySelectorAll(".tb-pane")].flatMap((pane, i) => {
+    const b = document.createElement("div");
+    const side = pane.querySelector(".boss-char.place-side");
+    b.className = `bc-bubble${side ? "" : " bc-bar-bubble"}`;
+    b.innerHTML = '<span class="speech-clip"></span>';
+    b.firstElementChild!.textContent = lines[i]!;
+    (side ?? pane.querySelector(".boss-bar")!).append(b);
+    const r = b.getBoundingClientRect();
+    const over = [...document.querySelectorAll(`.tb-clock, .boss-name, .boss-next, .boss-dock-status, .mv-side${side ? ", .board-wrap" : ""}`)].filter((e) => ((o) => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom)(e.getBoundingClientRect()));
+    const cut = r.width < 60 || r.left < 0 || r.right > innerWidth || b.firstElementChild!.scrollHeight > b.firstElementChild!.clientHeight + 1;
+    b.remove();
+    return [...over.map((e) => `${i}: ${e.className}`), ...(cut ? [`${i}: cut`] : [])];
+  });
+/** The page hidden, or shown again (its visibility as a tab's switch tells it). */
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((v) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => v });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden ? "hidden" : "visible");
+
+test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The only difference should be 2 boards\")", () => {
+  test("a hidden tab costs no time, a reload comes back to the same boards and clock, and the match won, a reload of its result still beats them", async ({ page }) => {
+    test.setTimeout(4 * 60_000);
+    await asAdmin(page);
+    await mazeFight(page, "cocoa");
+    const t = await turnOn(page, 0);
+    await page.evaluate((m) => (window as any).twoBoards.boards[0].view.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+    await expect.poll(() => waiting(page, 0), { timeout: 10_000 }).toBe(false);
+    await bothYourMove(page);
+    const seen = () => page.evaluate(() => ({ fens: (window as any).twoBoards.boards.map((b: any) => b.phase.board.fen), bank: (window as any).twoBoards.bankLeft() as number }));
+    await setHidden(page, true);
+    const away = await seen();
+    await page.waitForTimeout(3000);
+    expect((await seen()).bank, "the clock while the tab is hidden").toBe(away.bank);
+    await setHidden(page, false);
+    await expect.poll(async () => (await seen()).bank).toBeLessThan(away.bank);
+
+    // The page loaded again, as a deploy does: at the maze's address (with the test's switches, which a match's address doesn't carry).
+    const again = async () => {
+      expect(new URL(page.url()).pathname).toBe("/dungeon-tokens");
+      await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
+    };
+    const before = await seen();
+    await again();
+    await bothYourMove(page);
+    const after = await seen();
+    expect(after.fens, "both boards where they stood").toEqual(before.fens);
+    expect(after.fens[0]).not.toBe(after.fens[1]);
+    expect(Math.abs(before.bank - after.bank), "the clock where it stood (ms)").toBeLessThan(5000);
+
+    // One board won, the page loaded again: still won. Then the other.
+    await endBoard(page, 0, "crowd");
+    await expect(page.locator(".tb-pane").nth(0)).toHaveClass(/tb-won/, { timeout: 60_000 });
+    await expect.poll(() => waiting(page, 1), { timeout: 60_000 }).toBe(true);
+    await again();
+    await expect.poll(() => waiting(page, 1), { timeout: 90_000 }).toBe(true);
+    expect(await page.evaluate(() => (window as any).twoBoards.outcomes)).toEqual(["won", null]);
+    await endBoard(page, 1, "crowd");
+    await expect(page.locator(".es-screen")).toContainText(L.resultWon, { timeout: 60_000 });
+    await again();
+    await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.()), { timeout: 20_000 }).toMatchObject({ fight: null, lives: 1, beaten: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg"] });
+  });
+
+  test("an admin's trophy and engine move are there as in a normal fight; the trophy wins both boards, and the maze has the pair beaten", async ({ page }) => {
+    test.setTimeout(3 * 60_000);
+    await asAdmin(page);
+    // (Eric, Dec 22: "I also lost my trophy". The testing buttons: in the top line here; a normal fight's are there on a computer and by your pawn on a phone.)
+    const buttons = async () => (await page.locator(".gk-tool:visible").evaluateAll((es) => es.map((e) => e.className)));
+    await mazeFight(page, "tinsel");
+    const normal = await buttons();
+    expect(normal.join()).toContain("win-form");
+    // (While the bosses load, no button that does nothing: each board's loading card without its own Leave; the gear's Resign leaves.)
+    await page.addInitScript(() => {
+      const seen = ((window as any).loadingCards = { cards: 0, leaves: 0 });
+      new MutationObserver(() => {
+        seen.cards = Math.max(seen.cards, document.querySelectorAll(".tb-pane .boss-loading").length);
+        seen.leaves = Math.max(seen.leaves, document.querySelectorAll(".tb-pane .boss-loading-leave").length);
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await mazeFight(page, "cocoa");
+    expect(await page.evaluate(() => (window as any).loadingCards)).toEqual({ cards: 2, leaves: 0 });
+    expect(await buttons()).toEqual(normal);
+    await page.locator(".engine-move:visible").click();
+    await expect.poll(() => page.evaluate(() => (window as any).twoBoards.boards[0].view.phase.board?.ply ?? 0), { timeout: 60_000 }).toBeGreaterThan(0);
+    await page.locator(".win-form:visible").click();
+    await expect(page.locator(".win-form:visible")).toBeDisabled();
+    await expect.poll(() => waiting(page, 1), { timeout: 60_000 }).toBe(true);
+    const t = await turnOn(page, 1);
+    await page.evaluate((m) => (window as any).twoBoards.boards[1].view.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+    await expect(page.locator(".es-screen")).toContainText(L.resultWon, { timeout: 60_000 });
+    await page.getByRole("button", { name: "Back to the dungeon" }).click();
+    await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.()), { timeout: 20_000 }).toMatchObject({ fight: null, lives: 1, beaten: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg"] });
+  });
+
+  for (const mobile of [true, false])
+    test(`your pawn and the God King are a normal minion's fight's size at every key size (${mobile ? "phones and tablets" : "computers"})`, async ({ browser }) => {
+      test.skip(test.info().project.name !== "phone", "its own windows: once is enough");
+      test.setTimeout(3 * 60_000);
+      const of = sizes.filter((s) => s.mobile === mobile);
+      const read = async (minion: "cocoa" | "tinsel") => {
+        const ctx = await browser.newContext({ viewport: { width: of[0]!.width, height: of[0]!.height }, isMobile: mobile, hasTouch: mobile });
+        const page = await ctx.newPage();
+        await asAdmin(page);
+        await mazeFight(page, minion);
+        const out: Record<string, number[]> = {};
+        for (const s of of) {
+          await page.setViewportSize({ width: s.width, height: s.height });
+          await page.waitForTimeout(700);
+          if (minion === "cocoa") await nothingScrolls(page);
+          // (A minion's bubble never covers a name, a level, the moves left or, on a computer, a board: the longest line of each one's.)
+          if (minion === "cocoa") expect(await page.evaluate(bubbleOver, LONGEST), `${s.name}: words under a bubble`).toEqual([]);
+          // (Nor does the God King's, whoever stands in his place, or the admins' buttons.)
+          for (const line of minion === "cocoa" ? KING_LONGEST : []) {
+            await page.evaluate((l) => (window as any).sayKing(l), line);
+            await expect(page.locator(".gk-bubble")).toHaveAttribute("aria-label", plainLine(line));
+            expect(await page.evaluate(kingBubbleOver), `${s.name}: under "${line}"`).toEqual([]);
+            // (Readable: the pixel font at least 8 px as drawn, the plain one at least 11.)
+            const font = await page.evaluate(() => {
+              const f = getComputedStyle(document.querySelector(".gk-bubble .speech-line")!);
+              return { pixel: f.fontFamily.includes("Press Start"), px: parseFloat(f.fontSize) * (document.documentElement.classList.contains("tablet-across") ? Math.max(screen.width, screen.height) / innerWidth : 1) };
+            });
+            expect(font.px, `${s.name}: ${font.pixel ? "pixel" : "plain"} font, "${line}"`).toBeGreaterThanOrEqual(font.pixel ? 8 : 10.99);
+          }
+          // (On a computer his raised sword passes behind the board's line and its arrows.)
+          if (minion === "cocoa" && !mobile)
+            expect(
+              await page.evaluate(() => {
+                const cv = document.querySelector<HTMLElement>(".gk-canvas")!;
+                cv.style.pointerEvents = "auto";
+                const k = cv.getBoundingClientRect();
+                const covered = [...document.querySelectorAll(".boss-dock-status, .nav-btn")].filter((e) => {
+                  const r = e.getBoundingClientRect();
+                  const [l, t, right, b] = [Math.max(k.left, r.left), Math.max(k.top, r.top), Math.min(k.right, r.right), Math.min(k.bottom, r.bottom)];
+                  return l < right && t < b && document.elementFromPoint((l + right) / 2, (t + b) / 2) === cv;
+                });
+                cv.style.pointerEvents = "";
+                return covered.map((e) => e.className);
+              }),
+              `${s.name}: the board's line under the God King`,
+            ).toEqual([]);
+          // (As drawn on the glass: a tablet across is laid out as a laptop and shown smaller.)
+          out[s.name] = await page.evaluate(() => [".gk-canvas", ".you-pawn-bob", ".fd-side"].map((q) => (document.querySelector(q)?.getBoundingClientRect().width ?? 0) * (visualViewport?.scale ?? 1)));
+        }
+        await ctx.close();
+        return out;
+      };
+      const [normal, pair] = await Promise.all([read("tinsel"), read("cocoa")]);
+      console.log(`king, pawn and side menu, px: ${of.map((s) => `${s.name} ${normal[s.name]!.map(Math.round)} / ${pair[s.name]!.map(Math.round)}`).join("; ")}`);
+      for (const s of of) normal[s.name]!.forEach((w, i) => expect(Math.abs(pair[s.name]![i]! - w), `${s.name}: ${["the God King", "your pawn", "the side menu"][i]}, ${pair[s.name]![i]} against ${w}`).toBeLessThanOrEqual(w * 0.03));
+    });
 });

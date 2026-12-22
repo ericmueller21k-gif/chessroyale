@@ -24,6 +24,7 @@ import { StackLayer, stackDock } from "../components/BoingoStack.tsx";
 import { seenKey, useStillKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
 import { SideFigures } from "./TowerBar.tsx";
+import { usePane } from "../pane.ts";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
 import { Extra, Long, Say, Short } from "../components/DockWords.tsx";
@@ -32,6 +33,7 @@ import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
 import { SantaMissing, boardBeforeLanding, missingInAir } from "../dungeon/holiday/SantaMissing.tsx";
 import { diceDockLine } from "../components/DiceBlock.tsx";
 import { BossCharacter, BossFace, BossTag, SIDES, hasCharacter, resetBeats } from "../components/BossCharacter.tsx";
+import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { WipPreview, wipPower } from "../components/WipPreview.tsx";
 import { ordinal } from "./StageBreak.tsx";
 import { CRITICAL, VoiceBubble, bossVoice } from "../speech.tsx";
@@ -112,13 +114,15 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
   // (Test link ?barslot=1: the prop's room outlined, so a screenshot shows it.)
   const slot = testParams().get("barslot") === "1";
   // (A prop drawn at his feet beside the board on a computer, BossUi.sideProp: the bar's room left empty, keeping its size.)
+  const computer = useMedia(COMPUTER_LAYOUT);
+  const pane = usePane();
   const atFeet = useMedia(SIDES) && char && !!bossUi(boss)?.sideProp;
   return (
     // (A phone's name column starts this far right of its usual place, for a figure that reaches past it: kits.ts barName.)
     // (`mc-room`: a battle with match challenges keeps their tab's room at the bar's bottom right, so his prop sits left of it.)
     // (A long name's column may be wider on a phone, where the bar has room: kits.ts barNameRoom.)
     <div class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px`, ...(bossKit(boss.name)?.barNameRoom ? { "--bc-name-room": `${bossKit(boss.name)!.barNameRoom}px` } : {}) }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
-      {char && <BossCharacter match={match!} place="bar" />}
+      {char && !computer && <BossCharacter match={match!} place="bar" />}
       <span class={`boss-icon${char ? " boss-icon-face" : ""}`} aria-hidden="true">
         <BossFace boss={boss} live />
       </span>
@@ -144,7 +148,7 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
         <span class="boss-prop">{meters && !atFeet && <BossBarExtra boss={boss} until={until} part="prop" crowdMoved={match?.phase.kind === "scoring"} />}</span>
         {/* (His words, a phone's: inside the bar, from the name column's left edge to its right padding, under the status, so never
             over it: one row when short, else two balanced rows. A computer's are by his figure beside the board.) */}
-        {char && <VoiceBubble voice={bossVoice} class="bc-bubble bc-bar-bubble" balanced />}
+        {char && <VoiceBubble voice={bossVoice} class="bc-bubble bc-bar-bubble" balanced={!pane} mine={pane ? (k) => k.startsWith(`${boss.id}:`) : undefined} />}
       </span>
     </div>
   );
@@ -231,11 +235,16 @@ export function BossLevel({ boss }: { boss: BossView }) {
   );
 }
 
-/** When the level's current direction began on this device (one battle at a time): a lift or a slash that goes on keeps its start. */
-let levelDir = { battle: "", dir: "", at: 0 };
+/** When the level's current direction began on this device (for each battle on screen): a lift or a slash that goes on keeps its start. */
+const levelDirs = new Map<string, { dir: string; at: number }>();
 function levelSince(battle: string, dir: string): number {
-  if (levelDir.battle !== battle || levelDir.dir !== dir) levelDir = { battle, dir, at: Date.now() };
-  return levelDir.at;
+  let d = levelDirs.get(battle);
+  if (d?.dir !== dir) {
+    // (The battles on screen: one, or a two-board match's two.)
+    if (!d && levelDirs.size > 1) levelDirs.delete(levelDirs.keys().next().value!);
+    levelDirs.set(battle, (d = { dir, at: Date.now() }));
+  }
+  return d.at;
 }
 
 /** The crowd's moves left before the battle is judged, this one included: "12 moves left". */
@@ -280,6 +289,7 @@ function ClaimDark({ boss, since, now }: { boss: BossView; since: number; now: n
 export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, loading, afterLoading, lights, rush, dodge, stack, fall, timeUp }: { match: GameView; boss: BossView; until: number; thinking?: boolean; intro?: boolean; loading?: boolean; afterLoading?: boolean; lights?: LightsView; rush?: RushView; dodge?: DodgeRun; stack?: StackView; fall?: boolean; timeUp?: boolean }) {
   const now = useFrameNow();
   const layout = useBossLayout();
+  const pane = usePane();
   // (Hollow's Lights out comes before his move, Dash's Scramble Rush after it: as far as the rest of the screen goes, nothing new
   // has moved and no moment plays.)
   // (Chandy's Dodge too, as your turn begins: nothing new has moved.)
@@ -637,7 +647,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
     [match, still, kingCues, lights, lights ? now : 0, rushLines?.line, rushLines?.sub, !!stack, snacking, funPlayed, momentLine, diceLine, burnLine, left, noMove, hush, layout.strip, gagAt],
   );
   return (
-    <div class={`screen game boss-screen${bossFramed(match) ? " bf-frame" : ""}${victim ? " striking" : ""}`}>
+    <div class={`screen ${pane ? "tb-one" : "game"} boss-screen${!pane && bossFramed(match) ? " bf-frame" : ""}${victim ? " striking" : ""}`}>
       {hud}
       {/* (No line above the board: the dock says what's happening, and "You beat him!", "The boss is thinking…", "Struck down"
           and "Boss plays" say what the old line did, Eric, Oct 24.) */}
@@ -668,7 +678,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
             {queenBanner?.kind === "slain" && <FightBanner key={queenBanner.key} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text="QUEEN SLAIN!" sub={`You take ${bossInText(boss.name)}'s queen`} ms={bossBannerMs()} />}
             {queenBanner?.kind === "down" && <FightBanner key={queenBanner.key} tone="boss" face={<BossFace boss={mover} />} text="QUEEN DOWN!" sub={`${bossInText(mover.name, true)} takes your queen`} ms={bossBannerMs()} />}
             {/* (Match challenges, Dec 18: the intro over the board once the battle can be played, then the tab above its corner.) */}
-            {match.challenges && <MatchChallenges tracker={match.challenges} ready={!intro && !loading} />}
+            {match.challenges && !pane && <MatchChallenges tracker={match.challenges} ready={!intro && !loading} />}
             {loading && <BrainLoading match={match} boss={boss} />}
             {showCard && (
               // (After the loading step, whose card it takes over from: no entrance, so the board doesn't blink between.)

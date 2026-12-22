@@ -15,7 +15,17 @@ const PHONES = [
   [360, 640],
   [390, 844],
 ] as const;
-const SIZES = [...PHONES, [430, 932], [768, 1024], [900, 700], [1366, 768], [1920, 1080]] as const;
+// The middle of the town's frame on a computer, under the maze's bar (Dec 22): 1024 x 768, 1280 x 800, 1366 x 768, 1536 x 730, 1920 x 1080
+// and 2000 x 1030 windows. The computer camera is used in all of them.
+const FRAMED = [
+  [512, 664],
+  [768, 748],
+  [854, 664],
+  [984, 626],
+  [1368, 976],
+  [1448, 926],
+] as const;
+const SIZES = [...PHONES, [430, 932], [768, 1024], [900, 700], [1366, 768], [1920, 1080], ...FRAMED] as const;
 const cams = { tall: { ...DUNGEON_TOKENS.cam.tall }, wide: { ...DUNGEON_TOKENS.cam.wide } };
 
 /** Every walkable tile of `p`. */

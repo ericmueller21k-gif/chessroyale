@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { CROWD_VOTES, type Settings } from "@chessroyale/core";
 import { inCheck, legalMoves } from "@chessroyale/chess";
+import { useFitLines } from "./Fit.tsx";
 import { Avatar } from "./Items.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import { pawnLook } from "../looks.ts";
@@ -13,8 +14,10 @@ export interface PodiumTitles {
   best: string | null;
 }
 
-/** "0.94": points given away a move, as the chart and the podium show them. */
+/** "0.94": points given away a move, as the chart shows them under "Lost". */
 const perMove = (x: number | null | undefined) => (x == null ? "—" : x.toFixed(2));
+/** "lost 0.94 a move": the same where no heading says it's a loss (Dec 21: "1.04 a move" read as better than "0.10 a move"). */
+const lostPerMove = (x: number | null | undefined) => (x == null ? "—" : `lost ${perMove(x)} a move`);
 
 /**
  * How the game ended, for the headline: "White wins by checkmate", "Black wins on the judge's verdict", "A draw", from the
@@ -46,8 +49,8 @@ function Step({ p, place, titles }: { p: Standing | undefined; place: 1 | 2 | 3;
         {best && <span class="pod-tag best">Best player</span>}
       </div>
       <div class="pod-pawn">{p && <Avatar look={pawnLook(p).look} side={p.team === "b" ? "b" : "w"} outlined />}</div>
-      <div class="pod-name">{p ? <PlayerName name={p.name} uid={p.uid} you={p.isYou} bot={p.isBot}>{p.isYou ? "You" : p.name}</PlayerName> : "—"}</div>
-      <div class="pod-pts muted">{p ? `${perMove(p.perMove)} a move` : ""}</div>
+      <div class="pod-name" data-fit="two">{p ? <PlayerName name={p.name} uid={p.uid} you={p.isYou} bot={p.isBot}>{p.isYou ? "You" : p.name}</PlayerName> : "—"}</div>
+      <div class="pod-pts muted">{p ? lostPerMove(p.perMove) : ""}</div>
       <div class="pod-block">{place}</div>
     </div>
   );
@@ -85,8 +88,11 @@ export function CrowdPodium({
   useLayoutEffect(() => {
     if (box.current) box.current.scrollTop = 0;
   }, []);
+  // (A long name gets a smaller font, never a cut: the podium's, the best player's line and the chart's. Dec 22.)
+  const page = useRef<HTMLDivElement>(null);
+  useFitLines(page, rows.map((r) => r.name).join("\n"));
   return (
-    <div class="podium">
+    <div class="podium" ref={page}>
       <p class="pod-mode muted">{modeLine(s)}</p>
       <h2 class="pod-head">{endWords(gameWinner, fen, s)}</h2>
       <p class="pod-sub muted">
@@ -98,7 +104,7 @@ export function CrowdPodium({
         <Step p={at(1)} place={1} titles={titles} />
         <Step p={at(3)} place={3} titles={titles} />
       </div>
-      <p class="pod-best">
+      <p class="pod-best" data-fit="">
         <span class="pod-star" aria-hidden="true">
           ★
         </span>{" "}
@@ -113,7 +119,7 @@ export function CrowdPodium({
             <span class="muted">Best player:</span> <strong>{best.isYou ? "You" : best.name}</strong>
             <span class="muted">
               {" "}
-              · {place(best.placement)} · {perMove(best.perMove)} a move
+              · {place(best.placement)} · {lostPerMove(best.perMove)}
             </span>
           </>
         )}
@@ -125,7 +131,7 @@ export function CrowdPodium({
             <strong>You</strong>
             <span class="muted"> · {me?.outAtMove == null ? "in at the end" : `out at move ${me.outAtMove}`}</span>
           </span>
-          <span class="muted">{perMove(me?.perMove)} a move</span>
+          <span class="muted">{lostPerMove(me?.perMove)}</span>
         </span>
       </div>
       {/* (Play again, gold, between your row and the table, so it's in reach without scrolling past everyone: Dec 3, the first-hour review.) */}
@@ -150,7 +156,7 @@ export function CrowdPodium({
           <div key={r.id} class={`pod-row${r.isYou ? " you" : ""}`} role="row">
             <span>{r.placement ?? "—"}</span>
             <span class={`pod-dot ${r.team === "b" ? "b" : "w"}`} aria-label={r.team === "b" ? "Black" : "White"} />
-            <span class="pod-player">
+            <span class="pod-player" data-fit="">
               {r.isYou ? "You" : r.name}
               {titles.best === r.id && <span class="pod-star"> ★</span>}
             </span>

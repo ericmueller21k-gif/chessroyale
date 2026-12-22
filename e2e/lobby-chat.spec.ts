@@ -108,6 +108,13 @@ test("two players in a Default queue chat before the match starts: each sees the
   const field = (await bo.locator(".qchat-lobby .qtype-field").boundingBox())!;
   expect(field.y + field.height).toBeLessThanOrEqual(shut!.y + shut!.height);
   expect(await bo.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  // (On a small phone and an upright tablet too: Dec 21, the "Unranked" line's kept room.)
+  const own = bo.viewportSize()!;
+  for (const [width, height] of [[320, 568], [360, 640], [768, 1024]] as const) {
+    await bo.setViewportSize({ width, height });
+    await expect.poll(() => bo.evaluate(() => document.documentElement.scrollHeight - innerHeight), { message: `${width} × ${height}` }).toBeLessThanOrEqual(0);
+  }
+  await bo.setViewportSize(own);
   await bo.locator(".qchat-lobby").getByRole("button", { name: "Quick chat: your lines" }).click();
   // The server drops free text and lines Bo doesn't own.
   await bo.evaluate(() => {
@@ -183,6 +190,8 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   await expect(lobby(ann).getByRole("textbox", { name: "Send a message" })).toBeVisible();
   for (const p of [ann, cy]) await expect(lobby(p).locator(".qbuttons")).toHaveCount(0);
   await expect(lobby(cy).getByRole("button", { name: "Turn on chat to read.", exact: true })).toBeVisible();
+  // (Its words are short, so they're whole in a tablet across's narrow column too: 107 px there, less than half of this one.)
+  await expect(lobby(cy).locator(".qtype-lock")).toHaveText("Turn on chat");
   await expect(lobby(cy).getByRole("textbox")).toHaveCount(0);
   // Ann types, with an emoji from the picker; Bo sees it with the emoji drawn; Cy never gets it.
   await lobby(ann).getByRole("textbox", { name: "Send a message" }).fill("hi all");

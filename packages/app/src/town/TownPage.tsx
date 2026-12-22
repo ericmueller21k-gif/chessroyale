@@ -1,13 +1,13 @@
 import type { ComponentChildren, FunctionComponent } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { ItemLook } from "@chessroyale/core";
 import { account, onAccountChange } from "../account.ts";
 import { FrontFrame, type FrontNav, type FrontPage } from "../components/FrontMenu.tsx";
 import { FriendToast } from "../components/Friends.tsx";
-import { useMedia } from "../components/QuickChat.tsx";
 import type { Stand } from "./world.ts";
 import { chunk } from "../stale.ts";
 import { pauseEngines } from "../engine.ts";
+import { holdOpening } from "../crate-open/cover.ts";
 
 export type { Stand };
 
@@ -70,6 +70,29 @@ type Screen = FunctionComponent<Props & { framed: boolean; covered: boolean }>;
  */
 export const COMPUTER = "(min-width: 1024px) and (hover: hover) and (pointer: fine)";
 
+type WorldLayer = { page?: FrontPage; node: ComponentChildren; /** A card over the world, which shows round it (PageLayer.tsx `see`). */ see?: boolean } | null;
+/**
+ * The frame Chess Town and the Holiday Dungeon share (Eric, Dec 22, the dungeon over his whole window: "where's my screen, buddy? The left
+ * column, the right column"): on a computer (`COMPUTER`) the front door's side menu and right column with the world in the middle, and
+ * `layer` a side menu's page over the middle column (App.tsx townLayer); on a phone the world is the whole screen. App.tsx draws it at one
+ * place for both, so the columns stay as they are, the chat too, on the way into the dungeon and back. `slot`: the right column's heading.
+ */
+export function WorldFrame({ framed, nav, layer, slot, children }: { framed: boolean; nav: FrontNav; layer: WorldLayer; slot?: string; children: ComponentChildren }) {
+  return framed ? (
+    <FrontFrame page="town" nav={nav} layer={layer} slot={slot}>
+      {children}
+    </FrontFrame>
+  ) : (
+    // (A phone's: the layer over the whole screen, PageLayer.tsx. A new invite or friend request in the same place as on every other
+    // front-door page, under the top bar: it was a computer's only, Dec 17.)
+    <>
+      {children}
+      {layer?.node}
+      <FriendToast />
+    </>
+  );
+}
+
 /** Whether your account is known: the server's answer, and your profile where there are accounts (or none: no server). */
 const accountKnown = () => {
   const a = account();
@@ -87,8 +110,7 @@ const ACCOUNT_WAIT_MS = 3000;
  * you and a bot sit down at a table, and the game opens; `seat`: back from that game, you sit at that table again, the
  * bot across.
  */
-export function TownPage({ nav, layer, ...props }: Props & { nav: FrontNav; layer?: { page?: FrontPage; node: ComponentChildren } | null }) {
-  const framed = useMedia(COMPUTER);
+export function TownPage({ framed, layer, ...props }: Props & { framed: boolean; layer: WorldLayer }) {
   const [Town, setTown] = useState<Screen | null>(null);
   useEffect(() => {
     let live = true;
@@ -135,19 +157,9 @@ export function TownPage({ nav, layer, ...props }: Props & { nav: FrontNav; laye
     void pauseEngines(new Promise<void>((go) => (open = go)));
     return () => open();
   }, []);
-  const screen = Town ? <Town {...props} framed={framed} covered={!!layer} /> : <div class="screen" />;
-  return framed ? (
-    // (`layer`: a side menu page over the town's middle column, the town under it as it was: App.tsx townLayer, Nov 22.)
-    <FrontFrame page="town" nav={nav} layer={layer}>
-      {screen}
-    </FrontFrame>
-  ) : (
-    // (A phone's: the layer over the whole screen, PageLayer.tsx. A new invite or friend request in the same place as on every other
-    // front-door page, under the top bar: it was a computer's only, Dec 17.)
-    <>
-      {screen}
-      {layer?.node}
-      <FriendToast />
-    </>
-  );
+  // (A page over a shop's room stops the room's frames too, as a crate opening does: crate-open/cover.ts, Dec 22. Not a card the room shows
+  // round. A layout effect: the room is drawn again in the frame the page goes, never a frame late.)
+  const hides = !!layer && !layer.see;
+  useLayoutEffect(() => (hides ? holdOpening() : undefined), [hides]);
+  return Town ? <Town {...props} framed={framed} covered={!!layer} /> : <div class="screen" />;
 }

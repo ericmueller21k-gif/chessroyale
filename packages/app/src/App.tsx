@@ -39,7 +39,7 @@ import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
 import { setInviteHost } from "./friends.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
-import { COMPUTER as TOWN_FRAMED, TownPage, type BotGameAsk, type Stand } from "./town/TownPage.tsx";
+import { COMPUTER as TOWN_FRAMED, TownPage, WorldFrame, type BotGameAsk, type Stand } from "./town/TownPage.tsx";
 import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting } from "./town/LeaveTown.tsx";
 import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
@@ -50,7 +50,7 @@ import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } f
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
-import { EventLoading, EventPage, PastPage } from "./events/EventsUI.tsx";
+import { EventLoading, NoEvents, EventPage, PastPage } from "./events/EventsUI.tsx";
 import { currentEvent, pullNow, useEvents, yourLiveGame } from "./events.ts";
 import { FrontFrame, GameFrame, type FrontNav, type FrontPage } from "./components/FrontMenu.tsx";
 import { showAwayNote } from "./components/AwayNote.tsx";
@@ -1486,14 +1486,15 @@ export function App() {
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
   }, []);
-  // (A town left some other way, the AFK drop or a game starting, takes its question with it.)
+  // (A town left some other way, the AFK drop or a game starting, takes its question with it. The dungeon, in the same frame, too.)
+  const inWorld = showTown || showingMaze;
   useEffect(() => {
-    if (!showTown) setTownAsk(null);
-  }, [showTown]);
+    if (!inWorld) setTownAsk(null);
+  }, [inWorld]);
   // (And its page layer, a game or a match too: the town is gone under it.)
   useEffect(() => {
-    if (!showTown || match || duel) setTownLayer(null);
-  }, [showTown, !!match, !!duel]);
+    if (!inWorld || match || duel) setTownLayer(null);
+  }, [inWorld, !!match, !!duel]);
   // In the town, its address without the seat (it's been read).
   useEffect(() => {
     if (!showTown || duel || !new URLSearchParams(location.search).has("at")) return;
@@ -2134,8 +2135,8 @@ export function App() {
   /**
    * A two-board match (two-boards.ts startTwoBoardMatch, Dec 17; docs/areas/two-boards.md): one Boss alone battle per opponent, at its
    * Maia rating, under one coordinator (your one clock, the God King's pool and board pick, the joint result), on its own screen. Each
-   * board's own move clock is past any bank, so the match's decides; their bosses share one Maia worker. Never kept on the device: a
-   * reload starts again. `onLeave` (or home) when its result is left.
+   * board's own move clock is past any bank, so the match's decides; their bosses share one Maia worker. Kept on the device for a
+   * caller that names its fight (`keep`: two-boards-kept.ts). `onLeave` (or home) when its result is left.
    */
   const startTwoBoards = async (o: TwoBoardOptions) => {
     unlockAudio();
@@ -2146,7 +2147,7 @@ export function App() {
     const maia = soloCode.sharedMaia();
     const tb = new TwoBoardMatch(
       o,
-      (opp) => {
+      (opp, _i, kept) => {
         const m = new soloCode.SoloMatch(engines, playerName(), {
           ...DEFAULT_SETTINGS,
           ...overridesFromUrl("raid", true),
@@ -2165,6 +2166,7 @@ export function App() {
           timeIncrementSeconds: 0,
           moveClockSeconds: 24 * 3600,
           moveClockSteps: [],
+          ...kept?.settings,
         }, false, false);
         m.shareMaia(maia);
         return soloBoard(m);
@@ -2673,10 +2675,31 @@ export function App() {
     closeProfile();
     setTownLayer(null);
   };
+  /**
+   * Out of the dungeon: its Back (to the town, where you stood at its gate, or home if it was opened by its address), the side menu's Chess
+   * Town (`town`: the town either way), or another page (`page`: that page opens next). The run is saved (server-save.ts).
+   */
+  const leaveDungeon = (town = false, page = false) => {
+    setDungeonTokens(false);
+    // (The last fight's result goes with the screen: come back in, it must not settle a fight it wasn't for.)
+    keepFightResult(null);
+    setDungeonResult(null);
+    const back = dungeonFromTown.current;
+    dungeonFromTown.current = null;
+    if (!page && (back || town)) {
+      setTownStand(back && back.c >= 0 ? back : null);
+      setTownSeat(null);
+      setShowTown(true);
+      history.replaceState(null, "", "/town");
+      return;
+    }
+    history.replaceState(null, "", "/");
+  };
   const townNav: FrontNav = {
     ...nav,
     home: () => askLeave(TOWN_BACK_TO, nav.home),
-    chessTown: () => (townLayer ? closeTownLayer() : nav.chessTown()),
+    // (In the dungeon, which sits in the town's frame: back to the town where you stood, as its Back.)
+    chessTown: () => (townLayer ? closeTownLayer() : showingMaze ? leaveDungeon(true) : nav.chessTown()),
     soloBoss: () => askLeave("Boss Battle", nav.soloBoss),
     friends: () => openTownLayer({ page: "friends" }),
     quests: () => openTownLayer({ page: "quests" }),
@@ -2706,10 +2729,11 @@ export function App() {
     setShowAutoChess(false);
     history.replaceState(null, "", "/");
   };
-  // (A two-board match's: mid-match, its confirm (a loss, as its own Leave), then the page; over, the page at once.)
+  // (A two-board match's: mid-match, a fight's own Resign and its confirm (the gear's and the side menu's), then the page; over, the page at once.)
+  const twoBoardsExit: MatchExit | null = twoBoards && !twoBoards.result ? { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: () => twoBoards.leave() } : null;
   const twoBoardsNav = sideNav(
     "twoBoards",
-    () => (twoBoards && !twoBoards.result ? { kind: "leave", note: TWO_BOARD_LINES.leaveNote, go: () => twoBoards.leave(), row: TWO_BOARD_LINES.leave, ask: TWO_BOARD_LINES.leaveAsk } : null),
+    () => twoBoardsExit,
     () => leaveTwoBoards(true),
   );
   const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
@@ -2742,7 +2766,8 @@ export function App() {
   );
   // Friends (friends.ts): what an invite can point at (a private lobby still waiting, your party), making one at the
   // front door in the home screen's mode, and joining someone's. Set every render, so it sees this render's state.
-  const inTown = townLive.current.show;
+  // (The dungeon sits in the town's frame, where the same toast shows: its Join asks first too.)
+  const inTown = townLive.current.show || showingMaze;
   setInviteHost({
     target: () => {
       if (match instanceof NetMatch && !match.auto && match.phase.kind === "lobby" && !match.gone)
@@ -2788,7 +2813,7 @@ export function App() {
         joinNow(kind, code);
       };
       // (A Battle Tower party's: into it, and into the tower's lobby, to its clerk; in the town already, you stay where you are.)
-      if (kind === "tower") {
+      if (kind === "tower" && !showingMaze) {
         taken();
         return void joinTowerFromInvite(code, inTown);
       }
@@ -2979,7 +3004,7 @@ export function App() {
     return (
       <>
         <GameFrame nav={twoBoardsNav}>
-          <TwoBoardsScreen tb={twoBoards} onLeave={() => leaveTwoBoards()} />
+          <TwoBoardsScreen tb={twoBoards} draw={(g) => renderPhase(g as AnyMatch, { leave: () => {} })} exit={twoBoardsExit} onLeave={() => leaveTwoBoards()} />
         </GameFrame>
         {sideConfirm}
       </>
@@ -3010,6 +3035,8 @@ export function App() {
   /** The side menu item lit while a town layer is open: its page's (none for someone else's profile shown in it). */
   const townLayerPage = (page: NonNullable<typeof townLayer>["page"], other: ProfileTarget | null): FrontPage | undefined =>
     other && !other.you ? undefined : ({ friends: "lobby", quests: "quests", shop: "shop", profile: "profile", ladder: "ladder" } as const)[page];
+  /** A card over the town (Daily Quests, Play with friends), which shows round it, not a page that hides it. */
+  const townLayerSee = (l: NonNullable<typeof townLayer>) => !profileOpen && (l.page === "quests" || l.page === "friends");
   /**
    * The town layer's page: each page's own component, as the main menu opens it (Eric, Nov 22: "we should do the same thing for all these
    * other stuff"). The shop and your profile in the page's own column; Daily Quests and Play with friends are home's cards, over the town
@@ -3051,7 +3078,7 @@ export function App() {
         onClose={closeTownLayer}
       />
     );
-    const pop = !profileOpen && (l.page === "quests" || l.page === "friends");
+    const pop = townLayerSee(l);
     // (A computer's: in the town's middle column, the page's column inside it. A phone's: the whole screen in the page's own frame, as
     // the inventory layer's.)
     return (
@@ -3074,98 +3101,91 @@ export function App() {
   const dungeonAllowed = testSwitchesAllowed();
   // (Opened once the account is known, as the splash below waits: the maze's run is the account's, and another's is never shown. #1522.)
   if (!match && dungeonTokens && (config === null || (config.accounts && !profile))) return pageLoading;
-  if (!match && dungeonTokens)
-    return (
-      <DungeonTokensScreen
-        allowed={dungeonAllowed}
-        result={dungeonResult}
-        onFight={async (ask) => {
-          // (Under the maze's wipe (Eric, Dec 19: "never have random shit flashing between screens"): the maze stays until the battle is
-          // set, so nothing (home) is ever drawn between them; then two frames, the battle drawn under the cover before it slides off.)
-          dungeonReturn.current = true;
-          dungeonFoe.current = ask.minion.id;
-          dungeonTheme.current = ask.theme;
-          // (A fight starts: no result kept for the tab can settle it, after a reload during its match say. The maze settled the last one.)
-          keepFightResult(null);
-          history.replaceState(null, "", "/");
-          // (The maze's boss, Santa: his match is refereed by the server when it can be had (Eric, Dec 18: "make sure that those matches
-          // should probably get run on our server"), joined as a party battle of one. No answer: a boss battle on the
-          // device, as a minion's, which wins no crate.)
-          // (With it, where the account's crate is now, for the end card's line: "You won" only on the run that won it.)
-          const santa = !!ask.minion.boss && ask.bossId === SANTA_MATCH.boss;
-          // (Asked for at his "!", `onMeet` below; asked for here when that answer is missing or old, a page left in the background.)
-          const held = santaAsked.current;
-          santaAsked.current = null;
-          const [seat, prize] = !santa ? [null, null] : await (held && Date.now() - held.at < SANTA_ASK_KEEP_MS ? held.answer : askSanta(ask.run));
-          santaFought.current = { refereed: false, had: prize ? prize === "granted" : null };
-          // (One of the account's two limits refused it, and its answer came after his lines had begun his fight: no fight at all. Back
-          // in the maze under the same wipe, with the reason.)
-          if (seat && "limit" in seat) return backToDungeon({ won: false, none: true, say: SANTA_REFUSED_LINES[seat.limit] });
-          // (A loss to him this device missed, the app closed during his match or on its result: shown now, and no fight.)
-          if (seat && "left" in seat) return backToDungeon({ won: false, left: seat.left });
-          // (The Abominable Snowman, past his wall (Dec 21; snowman-net.ts): his match refereed by the server as Santa's, on his 3-minute
-          // clock, with the golden present as its prize. No answer: a boss battle on the device, which wins no present.)
-          const snow = !santa && ask.bossId === SNOWMAN_MATCH.boss ? await askSnowmanMatch() : null;
-          if (snow && "limit" in snow) return backToDungeon({ won: false, none: true, say: SNOWMAN_REFUSED_LINES[snow.limit] });
-          if (seat) {
-            if (!(await santaFight(seat))) return;
-          } else if (snow) {
-            if (!(await santaFight(snow, true))) return;
-          } else if (ask.pair) {
-            // (A pair, Cocoa and Nutmeg (Eric, Dec 20: "a pair of guys that appear and you play 2"): a two-board match, one minion a
-            // board, its default clock. Win both boards to beat both. Its result's one button goes back to the maze (no Try again,
-            // as a minion's result has no Play again); losing, a draw, time and leaving all count as a loss there.)
-            const end: { won: boolean } = { won: false };
-            await startTwoBoards({
-              opponents: [
-                { bossId: ask.bossId, maia: ask.maia, name: ask.minion.name },
-                { bossId: ask.pair.bossId, maia: ask.pair.maia, name: ask.pair.minion.name },
-              ],
-              again: false,
-              backText: "Back to the dungeon",
-              onResult: (r) => void (end.won = r.won),
-              onLeave: () => backToDungeon({ won: end.won }),
-            });
-          } else await startSolo("raid", { dungeon: ask });
-          setDungeonTokens(false);
-          await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
-        }}
-        onMeet={async (ask) => {
-          // (Santa has seen you: his match is asked for now and the answer kept for his fight. A limit's refusal is said at once, before
-          // his lines: the director's second browser check, Dec 19. The lobby waits `SANTA_MATCH.joinWaitSec` for you, longer than his
-          // arrival; one nobody comes to closes then and frees the account.)
-          if (!ask.minion.boss || ask.bossId !== SANTA_MATCH.boss) return null;
-          const asked = { at: Date.now(), answer: askSanta(ask.run) };
-          santaAsked.current = asked;
-          const [seat] = await asked.answer;
-          return !seat ? null : "limit" in seat ? SANTA_REFUSED_LINES[seat.limit] : "left" in seat ? { left: seat.left } : null;
-        }}
-        onLeave={() => {
-          setDungeonTokens(false);
-          // (The last fight's result goes with the screen: come back in, it must not settle a fight it wasn't for.)
-          keepFightResult(null);
-          setDungeonResult(null);
-          // In by the town's gate: back to the town, where you stood at it. By its address: home, as before.
-          const back = dungeonFromTown.current;
-          dungeonFromTown.current = null;
-          if (back) {
-            setTownStand(back.c >= 0 ? back : null);
-            setTownSeat(null);
-            setShowTown(true);
-            history.replaceState(null, "", "/town");
-            return;
-          }
-          history.replaceState(null, "", "/");
-        }}
-        prize={() => santaPrizeLine(santaFought.current)}
-        prizeLines={PRIZE_LINES}
-        onPrizeSaid={(line) => {
-          if (santaJustUnlocked(line, santaFought.current)) void showUnlockNotice(SANTA_MATCH.boss);
-        }}
-        wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: presentLine(snowQuest), refresh: askSnowQuest }}
-      />
-    );
-  if (!match && showTown) {
+  const maze = showingMaze && (
+    <DungeonTokensScreen
+      allowed={dungeonAllowed}
+      framed={townFramed}
+      covered={!!townLayer && !townLayerSee(townLayer)}
+      result={dungeonResult}
+      onFight={async (ask) => {
+        // (Under the maze's wipe (Eric, Dec 19: "never have random shit flashing between screens"): the maze stays until the battle is
+        // set, so nothing (home) is ever drawn between them; then two frames, the battle drawn under the cover before it slides off.)
+        dungeonReturn.current = true;
+        dungeonFoe.current = ask.minion.id;
+        dungeonTheme.current = ask.theme;
+        // (A fight starts: no result kept for the tab can settle it, after a reload during its match say. The maze settled the last one.)
+        keepFightResult(null);
+        history.replaceState(null, "", "/");
+        // (The maze's boss, Santa: his match is refereed by the server when it can be had (Eric, Dec 18: "make sure that those matches
+        // should probably get run on our server"), joined as a party battle of one. No answer: a boss battle on the
+        // device, as a minion's, which wins no crate.)
+        // (With it, where the account's crate is now, for the end card's line: "You won" only on the run that won it.)
+        const santa = !!ask.minion.boss && ask.bossId === SANTA_MATCH.boss;
+        // (Asked for at his "!", `onMeet` below; asked for here when that answer is missing or old, a page left in the background.)
+        const held = santaAsked.current;
+        santaAsked.current = null;
+        const [seat, prize] = !santa ? [null, null] : await (held && Date.now() - held.at < SANTA_ASK_KEEP_MS ? held.answer : askSanta(ask.run));
+        santaFought.current = { refereed: false, had: prize ? prize === "granted" : null };
+        // (One of the account's two limits refused it, and its answer came after his lines had begun his fight: no fight at all. Back
+        // in the maze under the same wipe, with the reason.)
+        if (seat && "limit" in seat) return backToDungeon({ won: false, none: true, say: SANTA_REFUSED_LINES[seat.limit] });
+        // (A loss to him this device missed, the app closed during his match or on its result: shown now, and no fight.)
+        if (seat && "left" in seat) return backToDungeon({ won: false, left: seat.left });
+        // (The Abominable Snowman, past his wall (Dec 21; snowman-net.ts): his match refereed by the server as Santa's, on his 3-minute
+        // clock, with the golden present as its prize. No answer: a boss battle on the device, which wins no present.)
+        const snow = !santa && ask.bossId === SNOWMAN_MATCH.boss ? await askSnowmanMatch() : null;
+        if (snow && "limit" in snow) return backToDungeon({ won: false, none: true, say: SNOWMAN_REFUSED_LINES[snow.limit] });
+        if (seat) {
+          if (!(await santaFight(seat))) return;
+        } else if (snow) {
+          if (!(await santaFight(snow, true))) return;
+        } else if (ask.pair) {
+          // (A pair, Cocoa and Nutmeg (Eric, Dec 20: "a pair of guys that appear and you play 2"): a two-board match, one minion a
+          // board, its default clock. Win both boards to beat both. Its result's one button goes back to the maze (no Try again,
+          // as a minion's result has no Play again); losing, a draw, time and leaving all count as a loss there.)
+          const end: { won: boolean } = { won: false };
+          await startTwoBoards({
+            opponents: [
+              { bossId: ask.bossId, maia: ask.maia, name: ask.minion.name },
+              { bossId: ask.pair.bossId, maia: ask.pair.maia, name: ask.pair.minion.name },
+            ],
+            again: false,
+            backText: "Back to the dungeon",
+            // (Kept as it's played, and on the maze's address: a reload or a deploy comes back through the maze into the same match, where
+            // it stood, or with its result once it has one.)
+            keep: `${profile?.user.id ?? ""}:${ask.run.id}:${ask.minion.id}`,
+            onResult: (r) => {
+              end.won = r.won;
+              keepFightResult({ result: { won: r.won, n: dungeonN.current + 1, minion: ask.minion.id }, fought: santaFought.current });
+            },
+            onLeave: () => backToDungeon({ won: end.won }),
+          });
+          history.replaceState(null, "", "/dungeon-tokens");
+        } else await startSolo("raid", { dungeon: ask });
+        setDungeonTokens(false);
+        await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+      }}
+      onMeet={async (ask) => {
+        // (Santa has seen you: his match is asked for now and the answer kept for his fight. A limit's refusal is said at once, before
+        // his lines: the director's second browser check, Dec 19. The lobby waits `SANTA_MATCH.joinWaitSec` for you, longer than his
+        // arrival; one nobody comes to closes then and frees the account.)
+        if (!ask.minion.boss || ask.bossId !== SANTA_MATCH.boss) return null;
+        const asked = { at: Date.now(), answer: askSanta(ask.run) };
+        santaAsked.current = asked;
+        const [seat] = await asked.answer;
+        return !seat ? null : "limit" in seat ? SANTA_REFUSED_LINES[seat.limit] : "left" in seat ? { left: seat.left } : null;
+      }}
+      onLeave={() => leaveDungeon()}
+      prize={() => santaPrizeLine(santaFought.current)}
+      prizeLines={PRIZE_LINES}
+      onPrizeSaid={(line) => {
+        if (santaJustUnlocked(line, santaFought.current)) void showUnlockNotice(SANTA_MATCH.boss);
+      }}
+      wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: presentLine(snowQuest), refresh: askSnowQuest }}
+    />
+  );
+  // Chess Town, and the Holiday Dungeon in the town's own frame (Eric, Dec 22): one frame at one place, so its columns stay put between them.
+  if (!match && inWorld) {
     // A player's profile from the town chat's menu: over the town, which stays as it was underneath (Back closes it). With a page layer
     // open (a computer's), in the layer instead (your profile's "View public profile", a name in the chat beside it).
     const overlayT = profileOpen && !townLayer && (
@@ -3175,69 +3195,74 @@ export function App() {
         </FrontFrame>
       </div>
     );
+    const layer = townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer), see: townLayerSee(townLayer) };
     return (
       <>
-        <TownPage
-          nav={townNav}
-          layer={townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer) }}
-          pages={{ quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
-          askLeave={askLeave}
-          seat={townSeat}
-          stand={townStand}
-          tower={towerBack}
-          fromWatch={fromWatchOnce}
-          onBossChallenge={challengeFromTown}
-          onHiddenFight={hiddenFight}
-          onPlayBot={playTownBot}
-          onRanked={townRanked}
-          onWatchGame={(code, stand) => watchFromTown(code, stand)}
-          searching={!!townSearch && !!duelQueue}
-          onColosseum={() => {
-            setShowTown(false);
-            setTownSeat(null);
-            setTownStand(null);
-            setShowColosseum(true);
-            history.replaceState(null, "", "/colosseum");
-          }}
-          // The Holiday Dungeon's Enter (the west gate's card): only where the dungeon's page is allowed; elsewhere it stays greyed.
-          onDungeon={dungeonAllowed ? enterDungeon : undefined}
-          onBack={() => {
-            setShowTown(false);
-            setTownSeat(null);
-            setTownStand(null);
-            history.replaceState(null, "", "/");
-          }}
-          // Away too long (town/afk.ts): home (one replaceState, no reload), with "You've been dropped from the town" there.
-          onAway={() => {
-            showAwayNote();
-            setShowTown(false);
-            setTownSeat(null);
-            setTownStand(null);
-            history.replaceState(null, "", "/");
-          }}
-          // A guest's town time is up (town/afk.ts), Sign up: out of the town to the app's own sign-in (the landing page, as
-          // nav.signIn does from the chat).
-          onSignIn={() => {
-            setShowTown(false);
-            setTownSeat(null);
-            setTownStand(null);
-            history.replaceState(null, "", "/");
-            chooseGuest(false);
-          }}
-          // A boss's "Challenge alone", confirmed: out of the town square to the Solo Boss Mode screen (the solo form, as the
-          // side menu opens it; Eric, Oct 26), that boss's tile picked (the screen reads its pick from rememberBossPick as it
-          // opens).
-          onBossAlone={(id) => {
-            rememberBossPick(id);
-            setShowTown(false);
-            setTownSeat(null);
-            setTownStand(null);
-            history.replaceState(null, "", "/");
-            setHomeIntent(null);
-            setRaidFull(false);
-            setRaidOpen(true);
-          }}
-        />
+        <WorldFrame framed={townFramed} nav={townNav} layer={layer} slot={maze ? "DUNGEON" : undefined}>
+          {maze || (
+            <TownPage
+              framed={townFramed}
+              layer={layer}
+              pages={{ quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
+              askLeave={askLeave}
+              seat={townSeat}
+              stand={townStand}
+              tower={towerBack}
+              fromWatch={fromWatchOnce}
+              onBossChallenge={challengeFromTown}
+              onHiddenFight={hiddenFight}
+              onPlayBot={playTownBot}
+              onRanked={townRanked}
+              onWatchGame={(code, stand) => watchFromTown(code, stand)}
+              searching={!!townSearch && !!duelQueue}
+              onColosseum={() => {
+                setShowTown(false);
+                setTownSeat(null);
+                setTownStand(null);
+                setShowColosseum(true);
+                history.replaceState(null, "", "/colosseum");
+              }}
+              // The Holiday Dungeon's Enter (the west gate's card): only where the dungeon's page is allowed; elsewhere it stays greyed.
+              onDungeon={dungeonAllowed ? enterDungeon : undefined}
+              onBack={() => {
+                setShowTown(false);
+                setTownSeat(null);
+                setTownStand(null);
+                history.replaceState(null, "", "/");
+              }}
+              // Away too long (town/afk.ts): home (one replaceState, no reload), with "You've been dropped from the town" there.
+              onAway={() => {
+                showAwayNote();
+                setShowTown(false);
+                setTownSeat(null);
+                setTownStand(null);
+                history.replaceState(null, "", "/");
+              }}
+              // A guest's town time is up (town/afk.ts), Sign up: out of the town to the app's own sign-in (the landing page, as
+              // nav.signIn does from the chat).
+              onSignIn={() => {
+                setShowTown(false);
+                setTownSeat(null);
+                setTownStand(null);
+                history.replaceState(null, "", "/");
+                chooseGuest(false);
+              }}
+              // A boss's "Challenge alone", confirmed: out of the town square to the Solo Boss Mode screen (the solo form, as the
+              // side menu opens it; Eric, Oct 26), that boss's tile picked (the screen reads its pick from rememberBossPick as it
+              // opens).
+              onBossAlone={(id) => {
+                rememberBossPick(id);
+                setShowTown(false);
+                setTownSeat(null);
+                setTownStand(null);
+                history.replaceState(null, "", "/");
+                setHomeIntent(null);
+                setRaidFull(false);
+                setRaidOpen(true);
+              }}
+            />
+          )}
+        </WorldFrame>
         {overlayT}
         {/* A table's Ranked (Nov 27): the 1 v 1 search over the town, you seated under it; Cancel closes it, still seated. */}
         {townSearch && duelQueue && (
@@ -3259,12 +3284,15 @@ export function App() {
           <LeaveTownConfirm
             dest={townAsk.dest}
             request={requestWaiting()}
+            dungeon={showingMaze}
             onStay={() => {
               setTownAsk(null);
               townAsk.stay?.();
             }}
             onLeave={() => {
               setTownAsk(null);
+              // (Out of the dungeon first: the page asked for opens in its place.)
+              if (showingMaze) leaveDungeon(false, true);
               townAsk.go();
             }}
           />
@@ -3347,7 +3375,7 @@ export function App() {
         ) : id ? (
           <EventPage key={id} id={id} onBack={() => pageBack(nav.home)} onPlay={(code) => playEventGame(code, id)} onWatch={(code) => watchFromEvent(code, id)} onRules={() => nav.handbook("weekly-cup-rules")} />
         ) : eventsList ? (
-          <div class="fd-page ld ev-page" />
+          <NoEvents onBack={() => pageBack(nav.home)} />
         ) : (
           <EventLoading onBack={() => pageBack(nav.home)} />
         )}
@@ -3564,6 +3592,15 @@ export function App() {
     );
   }
 
+  // (A matchmade 50 v 50 queues for the next one, or goes back to your party, as Squads' Play again does; a lobby by its code goes home.)
+  const fiftyAgain = () => {
+    const queued = match instanceof NetMatch && match.auto && match.settings.mode === "crowd" && !match.settings.raid ? match : null;
+    const type = queued?.queueType === "botsoff" ? "botsoff" : "default";
+    leave();
+    if (!queued) return;
+    if (queued.partyPass && currentParty("crowd")) void openCrowdParty();
+    else leavingSearchFirst(() => void playNow("crowd", type));
+  };
   const screen = renderPhase(match, {
     // (Home from a match's results, or a lobby's Leave: home itself, not the Boss raid screen it may have started from.
     // Cancel in the queue goes back to where you were.)
@@ -3574,7 +3611,7 @@ export function App() {
     // (Solo again as it was: through the queue screen, or Boss alone straight in.)
     // (A random boss fight while the search goes on: another, if it's still going.)
     // (A dungeon fight has no "again" (Eric, Dec 19): its one way out is "Back to the dungeon", where the next fight is.)
-    again: dungeonReturn.current ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : leave()),
+    again: dungeonReturn.current ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : fiftyAgain()),
     homeText: dungeonReturn.current ? "Back to the dungeon" : townReturn.current ? "Back to town" : undefined,
   });
   // Computers get the leaderboard as a permanent sidebar during the knockout stages (and the pre-game votes, so the

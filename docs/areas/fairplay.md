@@ -52,9 +52,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     of 8+ counted moves, each deep-checked, human together) applied automatically, once, to their first `release.lookAt` (20) pool
     matches (`crowdPoolAct`: a fixed set, read when every one of them is deep-checked; the delta review's D2). First the lock over them
     as it would have read after each of them (`playerLevel` over the first m at the m-th's time, for each m), so one of the first ones at
-    the ban level still locks when the deep re-check finds it after newer ones (the delta 2 review's m1). The deep re-check reads the
-    look's matches first after reviews and the closer watch, the oldest first (Dec 22: `LOOK_JOIN`), so newer matches of others never hold
-    it up; a match played after the look's last counts once it frees them (`weighedTo`). Every crowd match
+    the ban level still locks when the deep re-check finds it after newer ones (the delta 2 review's m1). Reviews and the
+    closer watch go before a look's matches in the deep re-check, but a third of each day is kept for the looks waiting (`deep.lookShare`),
+    their oldest match first, whoever's (Dec 22: `LOOK_JOIN`): players pooled together finish close together. A match played
+    after the look's last and before the release counts once it's deep-checked (`weighed`). Every crowd match
     of a pooled player is queued for the deep re-check, quiet ones too, so the look and the lock read them all (`recordFairPlay`; the
     delta 2 review's P1). The sim with the lock after every match
     (`reports/fairplay-release.md`, 1,000 a kind, 60 matches): a look after every match freed 465 and 554 per 1,000 of the part-time
@@ -126,7 +127,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   (`relistRecentBans`, INSERT OR IGNORE) what each ban a person decided in the last `relistHours` (24) owes, so a game or result
   written after the ban is paid too. Paid (`payPointsBack`: each row marked with its try's nonce, then the ladder and peak up by its
   points, and a pooled player's saved rank too; `payChunk` (25) rows to a D1 batch with one read back, `payBatch` (50) a run, a failed
-  batch a row at a time) right after the review page's ban, and at the end of the 15-minute schedule until done; a row waits while its
+  batch a row at a time) right after the review page's ban, and by the 15-minute schedule until done; a row waits while its
   player has no rank in that mode yet (in placements). `PAUSE_POINTS_BACK` holds the paying, never the listing. The hidden rating, the
   record and placements stay as played. A ban lifted keeps what was paid and forgets what wasn't (`forgetOwed`, also when a kept case is
   decided any way but a ban, review or the pool). A release restores the pool's saved rank from its row inside the release's own batch,
@@ -268,7 +269,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   him, checked or why not; shown, never weighed; a Boss alone game left: its loss); the schedule takes the longest waiting and weighs Boss alone and tower wins against
   online strength (none counts as 1,800; one from under 5 judged matches 400 above its reading, up to 1,800 (a reading of 1,800 or more counts as read); quick wins only against bosses they'd probably lose), flagging only the extreme: the `bosses`
   tab, a player's page ("Weigh now", Clear), the digest, `NOT_BOSS_FLAGGED`. Never a ban or the pool. A weigh marks its rows read only with its verdict (one batch
-  with the flag; rows recorded during it wait), so a failed one is weighed again next run. About 6 queries a player, up to 302 a run beside the deep re-check;
+  with the flag; rows recorded during it wait), so a failed one is weighed again next run. About 6 queries a player, up to 302 a run beside the deep re-check (323 measured at its worst: `deep.perRunPlayers`, 8 players a run);
   at most 50 players a run (`perRun`), so about 4,800 a day: past that, each player is weighed less than daily. Old battles go every run, whatever a weigh does.
   A solo tower floor's row carries the piece item that landed on it (`item`, from the ledger's use for the floor: the device's report of the landing, paid for
   with the item; Dec 6, the review of #1283; since the shop v2, Dec 7, a floor can carry up to 3: `item` is the first of them with a use, `items`
@@ -328,10 +329,15 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   `levels.banMatchChecked` (8) moves (a review queues the rest: `setCase`). The judges' quick numbers can open a review, never a ban. **Detection never bans since Nov 10**
   (the outside review's finding 3): at the ban bar it pools (`FAIRPLAY.enforcement: "pool"`); bans are a person's. A move in a position Stockfish refuses is
   passed over (the engine server never gets one: [engine.md](engine.md)), so it can't stop the queue.
+  When a search gets no answer, the run asks a known position (two kings, `KNOWN`), then the first one again. The known one silent too: the
+  server is down or still starting, so the run ends and nothing is counted. The first one alone silent: its match has had a try and is passed
+  over for the run (three matches at most a run). After `deep.failTries` (3) tries its match waits behind every other, never counted as read
+  (`deep_fails`), with one line on the ops page (`fairplay-deep`), and a look with one gives up its place to the others' until it's answered.
+  While the crowd's one look waits, `deep.lookShare` (a third) of the day's searches is kept for it (`lookKept`): off-peak it goes first until
+  that's spent, and what's left when those hours end goes back to reviews and the closer watch.
 - **Near the engine's best** (Eric, Nov 11): a deep-checked pick counts as the engine's best at rank 1 or within `deep.nearBestLoss` (1 point)
   of it (`nearBest`): the share bars read that, and the evidence never counts such a pick as "neither". The review page says "82% near the
-  engine's best" and marks a move "≈ engine". Summaries from before are worked out again from their stored deep results by the schedule, once
-  each (`recountDeep`, matches played before `RECOUNT_BEFORE` only: remove both after a week of catching up nothing). Its numbers: `reports/fairplay.md`, "Near the engine's best" (`fairplay-maia.ts`: Maia 2200-2600 people).
+  engine's best" and marks a move "≈ engine". Its numbers: `reports/fairplay.md`, "Near the engine's best" (`fairplay-maia.ts`: Maia 2200-2600 people).
 - **1 v 1** (Eric, Dec 1: "1v1 is exactly where we need the biggest scrutiny"; [ranked.md](ranked.md); settings `FAIRPLAY.duel`; numbers
   `reports/fairplay-duel.md`): every ranked game is checked automatically (but an admin's test-ladder game against the server's bot: kept
   with `test_ladder` 1, no `pre`, settled at once, no device asked; [ranked.md](ranked.md), "The test ladder"). The decisions, in order:
@@ -438,7 +444,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       newest `windowGames` allows `slow.step` (0.3) of evidence; the bars are the run's own. Up to ten games nothing changed. On real
       games it reviewed no clean player today's rules don't (320 of them) and takes the engine on 30% of moves from 43% to 62%
       reviewed within 30 games. The sims' honest people, the upper bound, pay: steady held-out people reviewed 87 per 1,000 within 30
-      games from 67, pooled 31.8 per 1,000 in 21 days from 27.4, none locked. The server reads those games for every relevel (`duelInputs`), the case page the same ones. Results
+      games from 67, pooled 31.8 per 1,000 in 21 days from 27.4, none locked. The server reads those games for every relevel (`duelInputs`), the case page the same ones.
+      A game cleared after `gamesKeepDays` is read from the summary it leaves (Dec 22; `kept`, core `duelKeep`: each side's weights in the
+      evidence, no moves), so the total reads all its games for all its days; the newest ten are always whole games.
+      A summary keeps the settings of the day it was made, and `signals.slow.summaries` counts the ones read. Results
       as evidence were measured and left out (they reviewed an honest improver wherever they added catch): a fact on the case page.
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.
@@ -505,7 +514,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     with the human-move check's summary, mistakes against a person's, think time, page switches, and every move: Maia's chance a person
     plays it, "a person almost never finds it", critical moments). The reviewer's API has `duel` (and `policy.duel`).
   - **Settling and the digest:** the schedule (`duelRun`) settles games past `programWaitHours` with what came, the oldest first, until
-    it has spent `settleQueries` of D1's queries a run; the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
+    it has spent its share of the run's D1 queries (`OPS.schedule`, [ops.md](ops.md)); the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits
     `alertHours` past its time. A device's post costs the server about 30 ms of CPU (285 ms before `legalMoves` was fast, Dec 3);
     re-reading the player's window and their level, about 5 ms a player.

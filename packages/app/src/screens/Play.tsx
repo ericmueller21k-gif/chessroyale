@@ -1,5 +1,6 @@
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { SideFigures } from "./TowerBar.tsx";
+import { usePane } from "../pane.ts";
 import { onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { BOSS_POWERS, CROWD_MIDGAME, extraTimeAt } from "@chessroyale/core";
@@ -14,7 +15,7 @@ import { BoardClock } from "../components/BoardClock.tsx";
 import { EvalBar, knownEval } from "../components/EvalBar.tsx";
 import { kingTurn, turnCues } from "../godKing.ts";
 import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
-import { bossFramed, isCrowdFifty } from "../game.ts";
+import { bossFramed, isCrowdFifty, oneEach, yourMoveLine } from "../game.ts";
 import type { BoardView, GameView, StallState, StrikeState } from "../game.ts";
 import { LOCKED_PHONE, UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { CROWD_FRAME } from "../components/MatchMenu.tsx";
@@ -24,7 +25,7 @@ import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
 import { Extra, Long, Say } from "../components/DockWords.tsx";
 import { BossFace } from "../components/BossCharacter.tsx";
 import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
-import { LiveGhosts, OneVOneBanner, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
+import { LiveGhosts, OneVOneBanner, LinkDown, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
 import { coachLine } from "../crowd-coach.ts";
 import { DarkCost, ItemBoard, PowerBoard, battleDecor, crowdView } from "../components/BossPowers.tsx";
 import { goldClink, zebraGold } from "../components/Zebra.tsx";
@@ -140,8 +141,11 @@ export function PlayScreen({
   const onExtra = !!extra?.used;
   const ownDeadline = deadline;
   deadline = extra ? extra.until : deadline;
+  // (One board of a two-board match: your one clock, both boards', drains its time bars and counts its last 3-2-1.)
+  const pane = usePane();
+  if (pane) deadline = !waiting && pane.clock ? pane.clock.deadline : 0;
   const lastExtra = !extras || (extra?.used ?? 0) >= extras;
-  const total = onExtra ? extraMs : (allowedMs ?? match.settings.moveClockSeconds * 1000);
+  const total = pane ? pane.total : onExtra ? extraMs : (allowedMs ?? match.settings.moveClockSeconds * 1000);
   const secsLeft = Math.ceil((deadline - now) / 1000);
   // (Dash's Time Scramble: its own 3-2-1 stands in for the round's end count, ScrambleCount.)
   // (A floor of several: each boss's own things from his own part of the view, whoever is to move: audit 2, finding 1. Else the boss.)
@@ -224,7 +228,7 @@ export function PlayScreen({
   const dark = useMemo(() => (hollow?.powers?.dark ?? []).map((d) => d.square), [hollow?.powers?.dark?.map((d) => d.square).join()]);
   const note = match.darkNote;
   // (Boss alone, his bulbs: no move of yours while the dark moves for you, nor once the last bulb is out.)
-  const canMove = !waiting && !intro && !shown.replaying && !history.browsing && !striking && !stallHolding(stall, now) && !note?.pending && !note?.forced && !note?.blackout;
+  const canMove = !waiting && !pane?.hold && !intro && !shown.replaying && !history.browsing && !striking && !stallHolding(stall, now) && !note?.pending && !note?.forced && !note?.blackout;
   // His word on each wrong move into the dark (a taunt at random, never the same twice running; Eric, Nov 5), and in Boss
   // alone the dark's move for you and the blackout, each with its sound.
   const strand = hollow?.powers?.strand;
@@ -295,7 +299,7 @@ export function PlayScreen({
   }, [board.fen, strike?.at, waiting]);
 
   return (
-    <div class={fifty ? "screen game crowd-50" : bossFramed(match) ? "screen game bf-frame" : "screen game"}>
+    <div class={pane ? "screen tb-one" : fifty ? "screen game crowd-50" : bossFramed(match) ? "screen game bf-frame" : "screen game"}>
       <Hud match={match} />
       <div class="board-area">
         {/* (A boss battle has no line above its board: its dock says what's happening, and "N/M picked" is in it, Eric, Oct 24.) */}
@@ -308,16 +312,23 @@ export function PlayScreen({
               {/* (On a phone, dropped while the lit "▲" note is in the line, to leave room for the clock at the board's
                   top right.) */}
               <span class="pick-for">Your pick for </span>
-              <strong>{side === "w" ? "White" : "Black"}</strong> ·{" "}
+              <strong>{side === "w" ? "White" : "Black"}</strong>
               {clock !== undefined && !waiting && (
                 // (Beside the board's own clock, only the lit "more time now" note shows: see styles.css.)
                 <span class="clock-part">
-                  <ClockNote match={match} seconds={clock} /> ·{" "}
+                  {" · "}
+                  <ClockNote match={match} seconds={clock} />
                 </span>
               )}
-              <span class="pick-count">
-                {doneCount}/{alive.length} picked
-              </span>
+              {/* (Not in the 1 v 1: "0/1 picked" is a team's.) */}
+              {!oneEach(match) && (
+                <>
+                  {" · "}
+                  <span class="pick-count">
+                    {doneCount}/{alive.length} picked
+                  </span>
+                </>
+              )}
             </>
           ) : (
             <span class="opening-title" title={board.openingName}>{board.openingName}</span>
@@ -333,7 +344,7 @@ export function PlayScreen({
             {match.boss?.powers && (!history.browsing || dark.length > 0) && partsOf(match.boss).map((b) => <PowerBoard key={b.id} boss={b} orientation={orientation} fen={fen} />)}
             {match.boss && !history.browsing && <ItemBoard boss={match.boss} orientation={orientation} />}
             {/* (Match challenges, Dec 18: the same tab as on the boss's turn, its state kept by the match.) */}
-            {match.challenges && <MatchChallenges tracker={match.challenges} ready />}
+            {match.challenges && !pane && <MatchChallenges tracker={match.challenges} ready />}
             {note && !note.pending && <DarkCost square={note.move.slice(2, 4)} since={note.at} now={now} orientation={orientation} points={!strand} />}
             {note?.forced && <DarkForced since={note.at} now={now} />}
             {match.boss && wipPower() && <WipPreview fen={fen} orientation={orientation} crowd={match.boss.crowdSide} />}
@@ -484,7 +495,10 @@ export function PlayScreen({
         <SlotSkeleton match={match} />
         {/* (A 50 v 50's status slot: one fixed height in every phase, empty while picking, so nothing below moves: styles.css.) */}
         <div class={fifty ? "play-slot" : undefined}>
-        {waiting ? (
+        {/* (The connection dropped: said in the status box, and your picked move stays on the board. Over a power-up's lines too: its moves are the arrows on the board.) */}
+        {match.reconnecting && (waiting || fifty) ? (
+          <LinkDown />
+        ) : waiting ? (
           <div class="waiting-banner" role="status">
             <span class="waiting-dots" aria-hidden="true">
               <i />
@@ -509,7 +523,7 @@ export function PlayScreen({
               </ol>
             )}
             {hint && hint.length === 0 && <p class="muted small hints-wait">Asking the engine…</p>}
-            {/* (A 50 v 50's status box always shows, Eric, Nov 26: on your own pick, a quiet gray "Waiting…" in its place; on your Extra
+            {/* (A 50 v 50's status box always shows, Eric, Nov 26: on your own pick, "Your move." in its place; on your Extra
                 time, what's happening.) */}
             {fifty && !hint && onExtra && (
               <div class="waiting-banner extra-time" role="status">
@@ -517,7 +531,7 @@ export function PlayScreen({
               </div>
             )}
             {/* (A player's first 50 v 50s: a coach's line in its place, crowd-coach.ts, Dec 3.) */}
-            {fifty && !hint && !onExtra && <SlotIdle coach={coachLine(match, board.fen)} />}
+            {fifty && !hint && !onExtra && <SlotIdle coach={coachLine(match, board.fen)} yours={yourMoveLine(match.moves, match.settings.crowdMisses?.allowed)} />}
           </>
         )}
         </div>

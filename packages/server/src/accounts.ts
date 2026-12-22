@@ -449,6 +449,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // What detection would have done about a resident's match (residents.ts WouldHave: "watch", "review", "pool", "ban"), done for
   // nobody (fairplay.ts recordFairPlay). NULL for anyone else's match, and for a resident's that would have done nothing.
   { table: "fairplay_matches", column: "would", type: "TEXT" },
+  // How many times in a row its next position got no answer while others did (Dec 22; FAIRPLAY.deep.failTries): NULL or 0, none.
+  { table: "fairplay_matches", column: "deep_fails", type: "INTEGER" },
   // Buying coins (Nov 26, payments PR 5; purchases.ts): the age band, refunds and chargebacks, the hold, closing. Defaults for every
   // account from before: never asked, none, not held, open.
   ...PURCHASES_COLUMNS,
@@ -607,6 +609,9 @@ async function settlesWithin(run: Promise<void>, ms: number): Promise<boolean> {
  * passed over would never be made again (review of #1505).
  */
 export const refusedStatement = (e: unknown): boolean => /SQLITE_/.test(String(e));
+
+/** D1 itself failed (overloaded, reset, its connection lost), whatever the statement: no fault of the row being worked on. */
+export const databaseDown = (e: unknown): boolean => /D1_ERROR|D1 DB|Network connection lost/.test(String(e)) && !refusedStatement(e);
 
 /** The tables whose columns the schema run reads: fairplay_identities (for its key) and every table COLUMNS adds to. */
 const COLUMN_TABLES = [...new Set(["fairplay_identities", ...COLUMNS.map((c) => c.table)])];

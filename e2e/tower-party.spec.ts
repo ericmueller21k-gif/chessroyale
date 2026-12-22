@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { BANNED_LINE, pausedLine } from "@chessroyale/core";
 import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
+import { SILLY, sillyFits } from "./silly-fit.ts";
 import { planWaiting, planWords } from "../packages/app/src/tower-plan.ts";
 import { TOWER_PARTY_LINES } from "../packages/server/src/squads-party.ts";
 
@@ -238,11 +239,11 @@ async function winFloor(pages: Page[], adminPage: Page, floor: number) {
 /** An account's tower runs as stored (Dec 4: their squad mark too). */
 const climbs = (page: Page, id: string) => localSql<{ kind: string; floor: number; squad: number; members: string | null; fight: string | null }>(page, "SELECT kind, floor, squad, members, fight FROM tower_runs WHERE user_id = ? AND status = 'open' ORDER BY kind", id);
 
-test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue up with bots\"): Add a bot in the clerk's seats, START, the floor won; the admin's copy on floor 2, none for the bots", { tag: "@phone-only" }, async ({ browser }) => {
+test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue up with bots\"): Add a bot in the clerk's seats, START, the floor won; the admin's copy on floor 2, none for the bots", async ({ browser }) => {
   test.setTimeout(6 * 60_000);
   const eric = await player(browser, "Eric Tower");
   await admin(eric);
-  await intoTower(eric.page);
+  await intoTower(eric.page, `&champion=${SILLY[0]!.id}`);
   const clerk = await tapRoom(eric.page, "keeper", "Clerk");
   // (Add a bot is the first free seat, an admin's only: the party made with the first one, each bot ready in its seat.)
   for (const n of [2, 3]) {
@@ -257,6 +258,9 @@ test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue u
   await start.click();
   // (The bots walk in after him to their marks: two mates in the floor room.)
   await expect.poll(async () => (await floorNow(eric.page))?.mates ?? null, { timeout: 60_000 }).toBe(2);
+  // (Each silly champion's subtitles fit on a party's floor, at every size: e2e/silly-fit.spec.ts, the other battles.)
+  await expect.poll(() => phase(eric.page), { timeout: 120_000 }).toBe("play");
+  await sillyFits(eric.page, SILLY[0]!, "a tower party");
   await winFloor([eric.page], eric.page, 1);
   // (The room wrote his copy alone: floor 2; a bot holds none.)
   await expect.poll(async () => (await climbs(eric.page, eric.id)).map((c) => `${c.kind}:${c.floor}:${c.fight === null}`), { timeout: 30_000 }).toEqual(["party:2:true"]);
