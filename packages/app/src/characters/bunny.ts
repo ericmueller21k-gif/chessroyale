@@ -718,10 +718,10 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
     if (i === 3) return draw({ ...THROW, y: k ? 1 : -2, armR: [[10, 36], [4, 45]], open: false, ears: k ? EARS.up : EARS.streamL, legL: [[41, 51], [46, 56]], air: undefined });
     return highFrame(0.5, { y: -1 });
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
-  // One fast throw a slash: wound up, then let go (it flies and bursts on the board: bunny-fx.tsx).
+  // One fast throw a slash. Its egg is on its way from the first frame (bunny-fx.tsx draws it from FX_MS.lead before the hit), so his paw is empty.
   slash: like("slash", (_, i, k) => {
     const gone: Pt = [-9, 29];
-    if (i === 0) return draw({ ...WIND, egg: 0, armR: [[12, 32], [13, 20]], eyes: "wide" });
+    if (i === 0) return draw({ ...THROW, y: -2 });
     if (i === 1) return draw(PITCH, [...rush([10, 34], 27, 10, -88), ...sparkle(gone, 8, 4, 4)]);
     if (i === 2) return draw(PITCH, sparkle(gone, 8, 6 + 3 * k, 4));
     if (i === 3) return draw({ ...PITCH, armR: [[11, 40], [6, 47]], open: false, ears: EARS.up, y: k ? 0 : 1 });
