@@ -14,8 +14,8 @@ pixel. She has every animation the God King has, inside his box, frames and time
 **She and her:** texts about the champion in play read the name and pronoun from the registry. The God King's texts don't change.
 
 **What a player sees change:** the free champion capsule can hold her: seven champions, 14.29% each (it was six, 16.67%), and the Handbook names her. The Champions tab
-and its previews show seven. The Shop doesn't sell her yet: `SHOP.champions.roll` is empty, and needs `god-queen` when it's filled. The gray shadow drawn under every champion beside the board is gone (Eric, Dec 13: none beside the board). The God King loses the
-sliver of it that showed beside his shins; nothing else about him changes.
+shows seven; the Shop doesn't sell her yet (`SHOP.champions.roll` is empty). The gray shadow drawn under every champion beside the board is gone (Eric, Dec 13). The God
+King loses the sliver of it that showed beside his shins; nothing else about him changes.
 
 **Stills** (`stills/champion-god-queen`), checked by eye. From the final commit: `no-ground-dock` (all seven and the God King, 390x844 and 1536x730, light and dark) and
 `no-ground-modes` (two boards, raid, tower). The other sheets are from earlier commits and still show the gray shadow. None of an online raid with others, or parties.
