@@ -248,7 +248,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     a page without a board, from 1800 px. Eric's laptop, 1536 × 730: labels on every game screen. The chat beside the board keeps its emoji
     in one row at any width (`game-frame.css`), so the narrower column costs it no row. Elsewhere icons only (labels as tooltips). An item leaves the match through the gear's own Resign or Leave confirm,
     then goes to its page. A phone and a touch tablet have none. The frame is always the window's width (Dec 21), so the menu
-    stays put through cuts and end pages, and a narrower page is centered beside it.
+    stays put through cuts and end pages, and a narrower page is centered beside it. Not the 1 v 1's: its frame is as wide as its
+    screen, so the board's two gaps are equal (Eric's column rule).
 - **The screen stays awake** (Eric, Dec 4; [decision](../decisions/2026-12-11-screen-wake-lock.md)) in any queue (its screen or stepped
   out of it), a lobby waiting to start (a party on its own screen too since Dec 15: Squads' party sheet, the Boss Battle screen with your
   party, 50 v 50's party screen; [decision](../decisions/2026-12-15-wake-lock-parties.md)), and any match or game played or watched, its
