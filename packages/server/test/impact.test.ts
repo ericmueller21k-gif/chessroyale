@@ -1,6 +1,6 @@
 // The impact map (scripts/impact.mjs, Dec 6): on real paths of the repo, what a helper is told before touching them.
 import { describe, expect, it } from "vitest";
-import { STAR_MAX, changedNames, impact, laneHint, nameWords, pathToken, readEntries, readersOf, siblingsOf, tokenScore } from "../../../scripts/impact.mjs";
+import { STAR_MAX, changedNames, format, impact, laneHint, nameWords, pathToken, readEntries, readersOf, siblingsOf, tokenScore } from "../../../scripts/impact.mjs";
 
 describe("the impact map", () => {
   it("reads a page's paths: in full, by their ending, by folder and by glob", () => {
@@ -39,6 +39,13 @@ describe("the impact map", () => {
     expect(m.unit.local.every((t) => /streak/.test(t))).toBe(true);
     expect(m.lane.lane).toBe("full");
     expect(m.lane.reason).toMatch(/money|rewards/);
+  });
+
+  it("a new file e2e/areas.json doesn't place is named, with what to add (it fails CI: twice on Dec 22)", { timeout: 60_000 }, () => {
+    const lost = "packages/app/src/some-new-file.ts";
+    const m = impact([lost, "packages/app/src/town/TowerShop.tsx"], { branches: false });
+    expect(m.e2e.unplaced.map((u) => u.path)).toEqual([lost]);
+    expect(format(m)).toContain(`⚠ ${lost} isn't in e2e/areas.json`);
   });
 
   it("lanes: a schema is full, a boss is boss, a doc is light", () => {

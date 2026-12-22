@@ -29,7 +29,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { globToRegExp, gitRepo, importsOf, isTraced, readAreas, readModule, resolveImport, select, specFiles } from "../e2e/ci-select.mjs";
+import { globToRegExp, gitRepo, importsOf, isTraced, readAreas, readModule, resolveImport, select, specFiles, unmapped } from "../e2e/ci-select.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** A branch this many commits ahead of main is likely built on history main never took (a squashed PR's): said so. */
@@ -858,6 +858,8 @@ export function impact(paths, { root = ROOT, mode = "plan", base = null, branche
     why: picked.why,
     deferred,
     areas: [...new Set([...ownAreas.values()].flat().map((a) => a.name))],
+    // (Files areas.json doesn't place: a new one fails CI's `unit` job, twice on Dec 22.)
+    unplaced: unmapped(paths, areas),
   };
 
   // 2b. Unit tests.
@@ -1004,6 +1006,7 @@ export function format(m, { all = false } = {}) {
 
   out.push("", "3. Tests that cover it (★ run locally; CI runs the rest)");
   out.push(`  e2e on a pull request: ${m.e2e.full ? `EVERY spec (${m.e2e.full})` : `${m.e2e.specs.length} spec${m.e2e.specs.length === 1 ? "" : "s"} plus the smoke set`}`);
+  for (const u of m.e2e.unplaced) out.push(`  ⚠ ${u.path} isn't in e2e/areas.json (a new file fails CI's unit job): ${u.fix}`);
   if (m.e2e.areas.length) out.push(`  e2e areas (e2e/areas.json): ${m.e2e.areas.map((a) => clip(a, 70)).join("; ")}`);
   cut(m.e2e.specs, (s) => `    ${m.e2e.local.includes(s) ? "★" : " "} ${s}`);
   out.push(`    smoke set (every pull request): ${m.e2e.smoke.join(", ")}`);
