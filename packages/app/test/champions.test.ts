@@ -10,7 +10,7 @@ import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, type Cha
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
 import { KING_REACH } from "../src/characters/side-size.ts";
-import { frameKeys, renderFrame, type Anim } from "../src/characters/sprite.ts";
+import { frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
 import { LEAD, glassCloth } from "../src/characters/stained-glass.ts";
 
 const NAMES = Object.keys(GOD_KING.anims) as GodKingAnim[];
@@ -199,7 +199,7 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
       });
     });
   for (const { id, ch } of Object.values(CHAMPIONS).filter((c) => c.id !== DEFAULT_CHAMPION))
-    it(`${CHAMPION_VOICES[id].title}'s cloth, and only that, is cut into panes of Stained Glass, which keep their colors in every pose`, () => {
+    it(`${CHAMPION_VOICES[id].title}'s cloth, and only that, is cut into panes of Stained Glass, which hold still as he idles`, () => {
       const look = ch.looks![chromaLook("stained-glass", "primary")]!;
       const cloth = glassCloth(look)!;
       const idle = ch.anims.idle!.frames[0]!;
@@ -214,17 +214,30 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
         }),
       );
       expect([...seen].sort()).toEqual(["0", "1", "2", "3", "4", `${LEAD}`]);
-      // One part, however it's posed, shows the same pane most: its colors don't jump from frame to frame.
-      const most = new Map<string, Set<string>>();
-      for (const f of ch.anims.idle!.frames)
-        for (const l of f.layers) {
-          const n: Record<string, number> = {};
-          for (const g of frameKeys(ch, { ms: 0, layers: [l] }, cloth).flat()) if (g?.length === 2 && g[1] !== `${LEAD}`) n[g[1]!] = (n[g[1]!] ?? 0) + 1;
-          const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
-          const part = l.part.split(":")[0]!;
-          if (top) most.set(part, (most.get(part) ?? new Set()).add(top[0]));
+      // From one frame of his idle to the next no part's panes jump: laid middle on middle (2 pixels either way), at most 45% of it recolors (a quick swing of an arm is up to 41%; panes that jumped were 47 to 78%).
+      const parts = (f: Frame) =>
+        new Map(
+          f.layers.flatMap((l, n) => {
+            const cells = frameKeys({ ...ch, halo: undefined }, { ms: 0, layers: [l] }, cloth).flatMap((row, y) => row.flatMap((k, x) => (k?.length === 2 ? [[x, y, k[1]!] as const] : [])));
+            if (cells.length < 25) return [];
+            const [cx, cy] = [0, 1].map((i) => Math.round(cells.reduce((t, c) => t + (c[i] as number), 0) / cells.length)) as [number, number];
+            return [[`${l.part.split(":")[0]}#${n}`, new Map(cells.map(([x, y, p]) => [(y - cy) * 1000 + x - cx, p]))] as const];
+          }),
+        );
+      const drawn = ch.anims.idle!.frames.map(parts);
+      drawn.slice(1).forEach((now, i) => {
+        for (const [part, cells] of now) {
+          const last = drawn[i]!.get(part);
+          if (!last) continue;
+          const shares = [-2, -1, 0, 1, 2].flatMap((dy) => [-2, -1, 0, 1, 2].map((dx) => {
+            const both = [...cells].map(([at, p]) => [p, last.get(at + dy * 1000 + dx)]).filter(([a, b]) => b && a !== `${LEAD}` && b !== `${LEAD}`);
+            return both.length > cells.size * 0.35 ? both.filter(([a, b]) => a !== b).length / both.length : 1;
+          }));
+          // (All 1: too unlike in shape to lay on each other.)
+          const least = Math.min(...shares);
+          if (least < 1) expect(least, `${part}, idle frame ${i + 1}`).toBeLessThanOrEqual(0.45);
         }
-      for (const [part, panes] of most) expect(panes.size, part).toBe(1);
+      });
       // A blow's flash covers the panes as it does plain cloth.
       const hit = Object.values(ch.anims).flatMap((a) => a.frames).find((f) => [...cloth].every((k) => f.pal?.[k]))!;
       const flashed = renderFrame(ch, hit, { look: chromaLook("stained-glass", "primary") }).data;
