@@ -14,7 +14,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   effects, each file its own chunk and task (no art paints as it loads since Dec 11), then their kits and the screens, all asked for at once after the art's shared helpers and each run as it arrives; solo's code waits for the art too. A load the page reloads for (stale.ts) never settles. Once in, `<html data-match-chunk>`: the e2e helpers' `matchScreens` waits for it. Home's boss faces and the select's tiles are
   prerendered portraits (`components/BossPortrait.tsx`). Pictures are cached on first show, not precached; the demo video is MP4 only. `scripts/measure-load.mjs`.
   Past `FRONT_DOOR.loadBarAfterMs` (2 s) the shell shows a thin bar and what's loading (under the splash's logo, centered; the shell is always the splash since Eric's Nov 10 call, never home's outline),
-  moved by the app's steps (`loadbar.ts`); a script that won't load, or no step for 20 s: "Try again" (a reload).
+  moved by the app's steps (`loadbar.ts`); a script that won't load, or no step for 20 s: "Try again" (a reload). Servers busy: it says so and stays until your account is in (Dec 21, `loadStep("busy")`).
   [Decision](../decisions/2026-11-10-loading-bar.md); guard: `e2e/home-layout.spec.ts`, "the loading bar".
 - **The loading view (Eric, Dec 17, [decision](../decisions/2026-12-17-loading-view.md)):** a menu page whose content isn't here yet draws
   `components/PageLoading.tsx` where its content goes: the logo with "Loading…" under it, centered, on the page's own background, shown after

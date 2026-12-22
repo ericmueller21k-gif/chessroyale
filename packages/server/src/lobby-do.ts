@@ -20,6 +20,7 @@ import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
 import { santaMatchId, settleSantaWin, type SantaFair } from "./santa-match.ts";
+import { spendRun } from "./santa-run.ts";
 import { settleSnowmanWin } from "./snowman-quest.ts";
 import { skipReason } from "@chessroyale/anticheat";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -237,8 +238,8 @@ export class Lobby extends DurableObject<Env> {
     }
   }
 
-  /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't). */
-  private async recheckOnServer(boards: Extract<ClientMessage, { t: "scores" }>["boards"]) {
+  /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't: `failed`). */
+  private async recheckOnServer(boards: Extract<ClientMessage, { t: "scores" }>["boards"], failed: (refused: boolean) => void) {
     const jobs = this.record?.scoreRequest?.jobs ?? [];
     return Promise.all(
       boards.map(async (b) => {
@@ -250,7 +251,7 @@ export class Lobby extends DurableObject<Env> {
         const t = Date.now();
         // (Sawyer's Saw Swap: the host's look past the job's moves, as the runner will take it: on the final numbers, never sent.)
         const swapped = Object.fromEntries(Object.entries(b.swapped ?? {}).filter(([m, e]) => !!job.swap && Object.hasOwn(job.swap, m) && typeof e === "number" && Number.isFinite(e) && e >= 0 && e <= 1));
-        const out = await serverRecheck(this.env, job.fen, { bestMove: b.bestMove, bestExpected: b.bestExpected, expectedAfter: b.expectedAfter }, picks, DEFAULT_SETTINGS, jobs.length, job.priority, swapped);
+        const out = await serverRecheck(this.env, job.fen, { bestMove: b.bestMove, bestExpected: b.bestExpected, expectedAfter: b.expectedAfter }, picks, DEFAULT_SETTINGS, jobs.length, job.priority, swapped, failed);
         const changed = Object.keys(out.expectedAfter).filter((m) => out.expectedAfter[m] !== b.expectedAfter[m]);
         if (changed.length) console.log(`engine re-check: ${changed.length} moves in ${Date.now() - t} ms`);
         return { ...b, ...out };
@@ -861,9 +862,10 @@ export class Lobby extends DurableObject<Env> {
       }
     }
     // The host's scores: the engine server re-checks the close calls first (before the lobby is touched, so
-    // nothing changes under it while it waits), and its numbers are the ones used.
-    if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
-      msg = { ...msg, boards: await this.recheckOnServer(msg.boards) };
+    // nothing changes under it while it waits), and its numbers are the ones used. (Not those of a host told to re-check them itself.)
+    let unchecked: "refused" | "silent" | null = null;
+    if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && this.record.scoreRequest.serverRecheck && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
+      msg = { ...msg, boards: await this.recheckOnServer(msg.boards, (refused) => void (unchecked = refused ? "refused" : "silent")) };
     }
     // Who's joining (their name, icon, chat packs, stored rating, any chat ban and what they wear), read before the lobby is touched, as above.
     const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId, !!attached.admin) : null;
@@ -885,6 +887,8 @@ export class Lobby extends DurableObject<Env> {
     // Nothing from here to persist() waits on anything but storage: a core held across D1, KV or a fetch would store its stale board over
     // the match's (persist refuses one: staleCore).
     const core = this.core(this.record.code);
+    // (The engine server couldn't re-check the host's close calls: this round stands on its numbers, and its own re-check starts next round.)
+    if (unchecked) core.hostUnchecked(unchecked === "refused");
     if (msg.t === "hello") {
       if (attached?.guest) {
         ws.send(JSON.stringify({ t: "error", message: SIGN_IN_TO_PLAY, now: Date.now() }));
@@ -1284,7 +1288,10 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // unvouched) grants the Claus Crate, once per account ever, or holds it for a person when fair play found something.
   // (Strict even when the save has turned lenient: a failed step holds nothing, and it's safe to run again, so the save retries it.)
   // (How many of their turns went unjudged for his powers: the prize's own check, santa-match.ts TOO_MANY_UNCOUNTED.)
-  if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });
+  if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length, ...(rec.party?.santaRun ? { run: rec.party.santaRun } : {}) });
+  // (Lost, the life of the maze's run it was played on is spent, so a run gives one match a life: santa-run.ts. A win spends none: his crate is
+  // given once anyway, and a win closed on its result must not reach the maze as a loss. Never by an admin's test.)
+  if (rec.party?.santaRun && !p.result.teamWon && !rec.overrides?.tested) await soft("santaRun", spendRun(c.sql, p.userId, rec.party.santaRun), undefined);
   // The Abominable Snowman's golden present (Dec 21; snowman-quest.ts), the same way: a refereed, vouched win against him grants it once
   // per account ever, or holds it for a person. (His frozen turns are his powers' skips, as Santa's hat rule's are.)
   if (refereedWin(rec, p, SNOWMAN_MATCH.boss)) await settleSnowmanWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });

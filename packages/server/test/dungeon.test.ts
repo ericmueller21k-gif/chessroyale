@@ -35,7 +35,7 @@ const RUN = {
  * The fields the maze's second playtest added (Dec 19): the trail, the last way, the lit piece and its seed, the pickups; and the
  * Abominable Snowman's wall of ice down (Dec 21).
  */
-const NEWER = { trail: "10".repeat(325) + "0", last: "N", roll: "rook", seed: 4_000_000_000, next: null, grabbed: ["14,7", "3,12"], wallDown: true };
+const NEWER = { trail: "10".repeat(325) + "0", last: "N", roll: "rook", seed: 4_000_000_000, next: null, grabbed: ["14,7", "3,12"], wallDown: true, id: 4_000_000_000 };
 
 async function world() {
   const { sql, d1 } = memoryDb();
@@ -107,6 +107,8 @@ describe("a run is checked", () => {
       ["a fractional seed", { ...RUN, seed: 1.5 }],
       ["a seed past 32 bits", { ...RUN, seed: 2 ** 32 }],
       ["a seed as text", { ...RUN, seed: "7" }],
+      ["a run's number past 32 bits", { ...RUN, id: 2 ** 32 }],
+      ["a run's number as text", { ...RUN, id: "7" }],
       ["a picked-up piece that can't be", { ...RUN, next: "king" }],
       ["grabbed not a list", { ...RUN, grabbed: "14,7" }],
       ["a grabbed piece that isn't a tile", { ...RUN, grabbed: ["knight"] }],
