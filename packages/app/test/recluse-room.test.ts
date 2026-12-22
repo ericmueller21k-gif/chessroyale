@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import { KID_SPOTS, LOOP_MS, PLY_AT, RECLUSE_GAME, RECLUSE_GAME_SAN, RECLUSE_GAME_UCI, kidAt, sideOf, startBoard, stepsOf, walkPath } from "../src/town/shops/recluse-game.ts";
 import { HIDDEN_ROOM_FEEL } from "../src/town/feel.ts";
+// (The room's drawing, loaded with the file: it brings the town's drawing with it, seconds of loading no one check should be timed on. Dec 22.)
+import * as art from "../src/town/shops/recluse-art.ts";
+import { SCOOT_MAX, leanFor, reachOf, scootFor, summonAt, wobbleLift } from "../src/town/shops/recluse-scene.ts";
 
 /** A chess.js board as the room's 64 squares (a1 = 0). */
 function squaresOf(c: Chess): (string | null)[] {
@@ -99,8 +102,7 @@ describe("how he plays (Eric, Nov 13; round 3: the board sideways, he plays from
     }
   });
 
-  it("leans in so his reach is short: every move's squares within his arm (never more than half again its length), and every square on the board within reach from either side", async () => {
-    const { leanFor, reachOf, scootFor, SCOOT_MAX } = await import("../src/town/shops/recluse-scene.ts");
+  it("leans in so his reach is short: every move's squares within his arm (never more than half again its length), and every square on the board within reach from either side", () => {
     let worst = 0;
     RECLUSE_GAME.plies.forEach((p, i) => {
       const pose = leanFor(i);
@@ -124,8 +126,7 @@ describe("how he plays (Eric, Nov 13; round 3: the board sideways, he plays from
     expect(LOOP_MS).toBeLessThan(16 * 60_000);
   });
 
-  it("the room is about half round 1's floor (12 x 12), and its side walls are one surface each unless the cards are asked for", async () => {
-    const art = await import("../src/town/shops/recluse-art.ts");
+  it("the room is about half round 1's floor (12 x 12), and its side walls are one surface each unless the cards are asked for", () => {
     expect(art.SHOP_RECLUSE_N ** 2 / 144).toBeGreaterThan(0.45);
     expect(art.SHOP_RECLUSE_N ** 2 / 144).toBeLessThan(0.6);
     const side = (l: readonly { name: string; col: number; row: number }[]) => l.filter((p) => (p.col === 0 || p.col === art.SHOP_RECLUSE_N - 1) && p.row > 0 && p.row < art.SHOP_RECLUSE_N - 1 && !p.name.startsWith("floor"));
@@ -138,11 +139,10 @@ describe("how he plays (Eric, Nov 13; round 3: the board sideways, he plays from
 });
 
 describe("the summoning's beats", () => {
-  it("run in the order Eric gave: freeze, rays, burst, draw back, fall, splash, wobble, quiet, the transition", async () => {
+  it("run in the order Eric gave: freeze, rays, burst, draw back, fall, splash, wobble, quiet, the transition", () => {
     const S = HIDDEN_ROOM_FEEL.summon;
     const order = [S.freeze, S.rays, S.burst, S.drawBack, S.fall, S.splash, S.splash + S.wobbleMs, S.quiet, S.iris, S.iris + S.irisMs, S.end];
     for (let i = 1; i < order.length; i++) expect(order[i]!).toBeGreaterThan(order[i - 1]!);
-    const { summonAt, wobbleLift } = await import("../src/town/shops/recluse-scene.ts");
     expect(summonAt(S.burst - 1).burst).toBe(0);
     expect(summonAt(S.burst + 1).burst).toBeGreaterThan(0);
     expect(summonAt(S.end).iris).toBe(1);

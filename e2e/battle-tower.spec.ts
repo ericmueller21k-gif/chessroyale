@@ -436,7 +436,7 @@ async function expectSharp(page: Page, where: string) {
   expect(s!.drawn, `${where}: the grey between your pawn's outline and its fill, at ${s!.scale.toFixed(2)} screen pixels a pixel, is its own (${s!.own.toFixed(2)}) times that, never smoothed wider`).toBeLessThanOrEqual(s!.own * s!.scale * 1.1);
 }
 
-test("a small computer window (900 × 700, Dec 22): the town's chat box ends above the clerk, his name and his speech bubble, and a click on him opens his card", async ({ page }) => {
+test("a small computer window (900 × 700, Dec 22): the town's chat box ends above the clerk, his name and his speech bubble, and a click on him opens his card; Start, then the window made wider, and the climb goes on", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's small window");
   await page.setViewportSize({ width: 900, height: 700 });
   await intoTower(page);
@@ -445,7 +445,12 @@ test("a small computer window (900 × 700, Dec 22): the town's chat box ends abo
   const chat = (await page.locator(".town-chat").boundingBox())!;
   // (His bubble's top is at 253 px here.)
   expect(chat.y + chat.height, "the chat box ends over his bubble").toBeLessThanOrEqual(250);
-  await tapRoom(page, "keeper", "Clerk");
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  // (Start, then the window made wider at once, past the frame's 1024 px: the town used to open again there, and the climb was lost.)
+  await clerk.getByRole("button", { name: "Start", exact: true }).click();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page.locator(".town-screen.in-frame")).toBeVisible();
+  await expect(room(page), "you ride up").toHaveAttribute("data-part", "top", { timeout: 20_000 });
 });
 
 test("your pawn and its ride drawn sharp in the tower (Eric, Dec 9: \"the pawn should always be sharp\"), at the screen's own pixels, never smoothed up: in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window); opened straight in, nobody's ride frames made behind the room", async ({ page }, info) => {
@@ -955,7 +960,7 @@ test("no Last Stand on a floor; a free leave before your 2nd move goes down to t
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
 });
 
-test("memory across two floors on a slowed phone (Eric, Nov 27: the game reloaded itself after a floor, twice): the battle holds none of the town, and back in the tower the street isn't loaded again", { tag: ["@perf", "@phone-only"] }, async ({ page }) => {
+test("memory across two floors on a slowed phone (Eric, Nov 27: the game reloaded itself after a floor, twice): the battle holds none of the town, and back in the tower the street isn't loaded again", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(10 * 60_000);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });

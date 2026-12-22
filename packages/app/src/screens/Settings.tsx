@@ -23,11 +23,12 @@ import { Fit } from "../components/Fit.tsx";
 import { clearAllPremoves } from "../board/yours.ts";
 import { hapticWay, vibrationGreyed } from "../haptics.ts";
 import { REEL_VOICES, getReelVoice, isMuted, onMuteChange, previewPieceSound, previewReel, setMuted, setReelVoice, soundReport, unlockAudio, type ReelVoice } from "../sound.ts";
+import { lazyGroup } from "../lazy.tsx";
 import { PIECE_SOUNDS, pieceSound, setPieceSound } from "../piece-sounds.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { useAccount } from "./Profile.tsx";
 import { setThemePref, useTheme, type ThemePref } from "../theme.ts";
-import { BATTLE_TOWER, CHROMAS, COUNTRY_CODES, GUEST_LINES, cleanCountry, flagEmoji } from "@chessroyale/core";
+import { BATTLE_TOWER, CHROMAS, type ChromaId, COUNTRY_CODES, GUEST_LINES, cleanCountry, flagEmoji } from "@chessroyale/core";
 import { towerApi } from "../tower.ts";
 import { refreshUnlocks } from "../unlocks.ts";
 import { Glyph } from "../components/Glyph.tsx";
@@ -143,6 +144,35 @@ function ThemeChoice() {
   );
 }
 
+const ChampionOpen = lazyGroup(() => import("../champion-open/ChampionOpen.tsx")).screen("ChampionOpen", null);
+/** Opening a champion (admins; Eric, Dec 21; champion-open/): the one picked above in his chroma, whatever isn't picked at random. */
+function ChampionOpening() {
+  const [one, setOne] = useState<{ champion: ChampionId; chroma: ChromaId } | null>(null);
+  const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
+  return (
+    <div class="tower-jump">
+      <span class="fd-toggle-text">
+        <strong>Open a champion</strong>
+        <span>Plays the opening for the champion and chroma picked above, or a random one if none is picked.</span>
+      </span>
+      <button
+        type="button"
+        class="ff-button small"
+        data-testid="champion-open-try"
+        onClick={() => {
+          unlockAudio();
+          const id = championId();
+          const others = (Object.keys(CHAMPION_VOICES) as ChampionId[]).filter((c) => c !== DEFAULT_CHAMPION);
+          setOne({ champion: id === DEFAULT_CHAMPION ? any(others) : id, chroma: championChroma() ?? any(CHROMAS).id });
+        }}
+      >
+        ▶ Open
+      </button>
+      {one && <ChampionOpen {...one} onDone={() => setOne(null)} />}
+    </div>
+  );
+}
+
 /**
  * The champion who fights beside you in a boss battle (admins; Eric, Dec 21; characters/champions.ts): the God King or another, on this
  * device only, from the next boss battle on. Under him, his chroma (core `CHROMAS`) and
@@ -213,7 +243,7 @@ function ChampionChoice() {
                 setChroma(championChroma());
               }}
             >
-              {c?.name ?? "His own"}
+              {c?.name ?? "Original"}
             </button>
           ))}
         </div>
@@ -724,6 +754,7 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
             Off for now: the engine's winning chances in a bar beside the board, shown on no screen.
           </Toggle>
           <ChampionChoice />
+          <ChampionOpening />
           <TowerFloorJump />
           <TestLadder />
           <SantaUnlock />

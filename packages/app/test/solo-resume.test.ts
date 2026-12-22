@@ -1,9 +1,12 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOSS_ADMIN_FIRST, BOSS_POWERS, DEFAULT_SETTINGS, stackBeats, stackRowStarts, stackTapMs, RAID_SETTINGS, SOLO_ABANDON, ownMoves, type Settings } from "@chessroyale/core";
+import { BOSS_ADMIN_FIRST, BOSS_POWERS, DEFAULT_SETTINGS, DUNGEON_TOKENS, stackBeats, stackRowStarts, stackTapMs, RAID_SETTINGS, SOLO_ABANDON, ownMoves, type Settings } from "@chessroyale/core";
 import { BIRDIE_BEATS, MatchRunner, birdieTurnLayout, START_FEN, chooseRush, dodgeArena, dodgeTimeline, legalMoves, lightsOutTimeline, lineSquares, powerWinShowMs, rushBeats, rushTimeline, type UciEngine } from "@chessroyale/chess";
-import { KEPT_ENDED, account, askForfeitFirst, forfeitKeptSolo, keptSoloOpen, loadAccount, offerKeptSolo, reofferKeptSolo, takeKeptSolo } from "../src/account.ts";
+import { KEPT_ENDED, KEPT_NOT_LOADED, account, askForfeitFirst, forfeitKeptSolo, keptSoloOpen, loadAccount, offerKeptSolo, reofferKeptSolo, takeKeptSolo } from "../src/account.ts";
 import { HUMAN, loadOpenings, SoloMatch } from "../src/solo.ts";
 import { SoloKeep, forfeitAsk, keptMoves, keptSoloFor, loadKeptSolo, type KeptSolo } from "../src/solo-kept.ts";
+import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
+import { placeOf } from "../src/dungeon-tokens/rules.ts";
+import { newRun } from "../src/dungeon-tokens/state.ts";
 import { readKept } from "../src/tower.ts";
 import { rushShownFen, rushStage } from "../src/components/DashRush.tsx";
 import { dueKind } from "../../chess/test/steps-lib.ts";
@@ -1166,6 +1169,61 @@ describe("the card's answers and the load (step 2)", () => {
     expect(d.calls.filter((c) => c.startsWith("POST") && !c.startsWith("POST /api/me"))).toEqual([]);
     expect(d.held()).toBe(false);
     expect(account().soloKept).toBeNull();
+  });
+
+  // (A dungeon minion's fight, Dec 22: its Forfeit is its loss. The clicks, the maze on screen and the server: e2e/dungeon-save.spec.ts.)
+  describe("a dungeon minion's fight", () => {
+    const RUN = "hunchess.tokenMaze.holiday.v1";
+    const waiting = (minion = "jingle", lives = 1) => ({ ...newRun(placeOf(HOLIDAY_MAZE), 6), at: { c: 17, r: 7 }, lives, fight: { minion, from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "queen" as const } });
+    const theirs = (run: object, user = "u") => {
+      store.set(RUN, JSON.stringify(run));
+      store.set("hunchess.tokenMaze.holiday.save.v1", JSON.stringify({ user, t: 5, base: 5, sent: [] }));
+    };
+    const run = () => JSON.parse(store.get(RUN)!);
+    const FIGHT = { dungeon: { minion: "jingle", theme: "" } };
+    afterEach(() => vi.doUnmock("../src/dungeon-tokens/forfeit.ts"));
+
+    it("past the mark: the life goes as the game is dropped, never one without the other; with none left, the run starts over", async () => {
+      const d = device(kept(FIGHT));
+      theirs(waiting());
+      await loadAccount();
+      const seen: string[] = [];
+      const note = () => void Promise.resolve().then(() => seen.push(`${d.held() ? "kept" : "dropped"}, ${run().lives}`));
+      vi.stubGlobal("localStorage", { ...localStorage, setItem: (k: string, v: string) => (store.set(k, v), note()), removeItem: (k: string) => (store.delete(k), note()) });
+      expect(await forfeitKeptSolo(account().soloKept!)).toBeNull();
+      expect(run()).toMatchObject({ at: { c: 17, r: 7 }, lives: 0, fight: null });
+      expect(new Set(seen)).toEqual(new Set(["dropped, 0"]));
+      device(kept(FIGHT));
+      theirs({ ...waiting("jingle", 0), beaten: ["tinsel"] });
+      await loadAccount();
+      await forfeitKeptSolo(account().soloKept!);
+      expect(run()).toMatchObject({ beaten: [], fight: null, lives: DUNGEON_TOKENS.lives });
+    });
+
+    it("no life for a fight under the mark, one that isn't the one waiting, or another account's run", async () => {
+      for (const [moves, r, user] of [[SOLO_ABANDON.minMoves - 1, waiting(), "u"], [SOLO_ABANDON.minMoves, waiting("tinsel"), "u"], [SOLO_ABANDON.minMoves, waiting(), "someone-else"]] as const) {
+        const d = device(kept(FIGHT, moves));
+        theirs(r, user);
+        await loadAccount();
+        expect(await forfeitKeptSolo(account().soloKept!)).toBeNull();
+        expect(run()).toEqual(JSON.parse(JSON.stringify(r)));
+        expect(d.held()).toBe(false);
+      }
+    });
+
+    it("the maze's code won't load: nothing is forfeited, and its card comes back", async () => {
+      const d = device(kept(FIGHT));
+      theirs(waiting());
+      await loadAccount();
+      vi.doMock("../src/dungeon-tokens/forfeit.ts", () => {
+        throw new Error("offline");
+      });
+      expect(await forfeitKeptSolo(account().soloKept!)).toBe(KEPT_NOT_LOADED);
+      expect(d.held()).toBe(true);
+      expect(account().soloKept).toMatchObject({ game: GAME });
+      expect(run().lives).toBe(1);
+      expect(d.calls.some((c) => c.startsWith("POST /api/xp/solo/forfeit"))).toBe(false);
+    });
   });
 
   it("another start with one kept asks first: Cancel starts nothing and keeps it; Forfeit forfeits it, then the start goes on", async () => {

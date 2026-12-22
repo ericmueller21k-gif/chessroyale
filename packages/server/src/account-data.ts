@@ -143,6 +143,17 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => [stmt("DELETE FROM equipped_items WHERE user_id = ?", u.id)],
   },
   {
+    // Champions (champions.ts, Dec 21): each champion and color bought, with when, and the one worn (its color, and `colors`: primary or secondary).
+    name: "champions",
+    tables: ["champions", "champion_on"],
+    export: async (sql, u) => ({
+      champions: await all(sql, "SELECT champion, chroma, got_at, no_trade FROM champions WHERE user_id = ? ORDER BY got_at, champion, chroma", u.id),
+      wearing: await sql.first("SELECT champion, chroma, colors FROM champion_on WHERE user_id = ?", u.id),
+    }),
+    // (The champions go with the ledger's store, below.)
+    erase: (u) => [stmt("DELETE FROM champion_on WHERE user_id = ?", u.id)],
+  },
+  {
     // Scoresheets (scoresheets-store.ts, Dec 17): the etchings on the player's copies (which, the slot, the counts), the forges they got
     // (the tier, when, and when and on which copy they used it) and what their own games added, by game, while it's kept
     // (TRACKERS.voidDays). Deleting: the etchings go with the copies (before the ledger's erase deletes them), and what their games added
@@ -230,6 +241,14 @@ export const ACCOUNT_STORES: AccountStore[] = [
     tables: ["quests", "quest_progress", "quest_days", "quest_games"],
     export: (sql, u) => questsDownload(sql, u.id),
     erase: (u) => questDeletes(u.id),
+  },
+  {
+    // The Welcome Champion Capsule (champion-capsule.ts, Dec 21): when they got it, when they opened it and what it gave, and when they had
+    // watched it open. (It goes with the ledger's store, below.)
+    name: "championCapsule",
+    tables: ["champion_capsules"],
+    export: async (sql, u) => (await sql.first<Record<string, unknown>>("SELECT granted_at, opened_at, champion, chroma, shown_at FROM champion_capsules WHERE user_id = ?", u.id)) ?? {},
+    erase: () => [],
   },
   {
     // The Welcome Crates (welcome.ts, Nov 6; Nov 27: the first on the first visit, the second at 25 finished games): for each, when the player earned it and the finished

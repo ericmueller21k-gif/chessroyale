@@ -31,7 +31,7 @@ import { useTrialOver } from "./trial.ts";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
 import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
-import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptSolo } from "./solo-kept.ts";
+import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
@@ -40,6 +40,7 @@ import { setInviteHost } from "./friends.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
 import { COMPUTER as TOWN_FRAMED, TownPage, WorldFrame, type BotGameAsk, type Stand } from "./town/TownPage.tsx";
+import { keptAskUp } from "./components/GameInProgress.tsx";
 import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting } from "./town/LeaveTown.tsx";
 import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
@@ -244,9 +245,9 @@ const soloWatch = (m: SoloMatch): SoloGameWatch => ({
  * A solo boss battle (Boss alone, a Solo raid) kept on this device after every step, so a reload offers Resume or Forfeit (step 2,
  * Nov 22; solo-kept.ts). Never the Hidden Boss (his forms and phase 2 aren't in the runner's snapshot): his game is never written.
  * `ids`: a resumed game's (the account and the server's ids, as kept); else they come with its start's answers. `lost`: another tab
- * took the game over (its Resume) or ended it: this tab's match stops (the review of #885, I1).
+ * took the game over (its Resume) or ended it: this tab's match stops (the review of #885, I1). `dungeon`: a token dungeon minion's fight.
  */
-function keepSolo(m: SoloMatch, bots: boolean, lost: () => void, at = Date.now(), ids?: { user: string; game: string; battle: string | null }): void {
+function keepSolo(m: SoloMatch, bots: boolean, lost: () => void, dungeon: KeptFight | undefined, at = Date.now(), ids?: { user: string; game: string; battle: string | null }): void {
   const watch = soloWatch(m);
   const keep = new SoloKeep({
     at,
@@ -258,6 +259,7 @@ function keepSolo(m: SoloMatch, bots: boolean, lost: () => void, at = Date.now()
       return b && b.id !== "recluse" ? (b.id ?? null) : null;
     },
     lost,
+    dungeon,
   });
   m.kept = keep;
   if (ids) return keep.ready(ids.user, ids.game, ids.battle);
@@ -703,7 +705,12 @@ export function App() {
     });
   };
   /** Out of the maze: "Leave the dungeon?", or at once with the run finished (its end card is up: nothing is left to leave). */
-  const askLeaveMaze = (ask: { dest: string; go: () => void; stay?: () => void }) => (mazeOver.current ? ask.go() : setTownAsk(ask));
+  const askLeaveMaze = (ask: { dest: string; go: () => void; stay?: () => void }) => {
+    // (Never with a kept game's card or question, which is on top: that one first.)
+    if (keptAskUp()) return;
+    if (mazeOver.current) ask.go();
+    else setTownAsk(ask);
+  };
   /**
    * Chess Town on a computer (Eric, Nov 22: "you should be able to just click play with friends, daily quests, shop in crates, and
    * profile without exiting out of Chesttown"): the side menu's page open over the town's middle column (PageLayer.tsx), the town under
@@ -1496,6 +1503,11 @@ export function App() {
           mazeStepGone.current = false;
           history.pushState(TOWN_STEP, "", url);
         };
+        // (A kept game's card or question is on top (Dec 22), so the gesture is its own: Cancel for the question, and the card waits.)
+        if (keptAskUp()) {
+          stay();
+          return forfeitAsk()?.answer(false);
+        }
         return askLeaveMaze({ ...maze, stay });
       }
       if (dungeonReturn.current) mazeStepGone.current = true;
@@ -2052,7 +2064,7 @@ export function App() {
     // your own moves, it counts as a loss (Nov 22): the server is told at that move (never for a game with a test switch on).
     noteSoloGame(m, soloTestGame(practiceOn()) ? undefined : soloWatch(m));
     // (A boss battle, kept on this device as it's played, so a reload can resume it: step 2. Not a test game: it counts for nothing.)
-    if (m.settings.raid && !soloTestGame(practiceOn())) keepSolo(m, bots, lostToTab(m));
+    if (m.settings.raid && !soloTestGame(practiceOn())) keepSolo(m, bots, lostToTab(m), opts.dungeon && { minion: opts.dungeon.minion.id, theme: opts.dungeon.theme });
     use(m);
     if (fill) m.fill();
     else m.start();
@@ -2091,7 +2103,11 @@ export function App() {
     const m = new soloCode.SoloMatch(engines, playerName(), { ...DEFAULT_SETTINGS, ...k.settings }, false, k.bots);
     resumeSoloBattle(m, k.battle);
     resumeSoloGame(m, k.game, soloWatch(m));
-    keepSolo(m, k.bots, lostToTab(m), k.at, { user: k.user, game: k.game, battle: k.battle });
+    // (A token dungeon minion's fight: its result goes back into the maze, as it would have with no reload between, Dec 22.)
+    dungeonReturn.current = !!k.dungeon;
+    dungeonFoe.current = k.dungeon?.minion ?? "";
+    dungeonTheme.current = k.dungeon?.theme ?? null;
+    keepSolo(m, k.bots, lostToTab(m), k.dungeon, k.at, { user: k.user, game: k.game, battle: k.battle });
     use(m);
     try {
       await m.resume(k.kept);
@@ -2100,6 +2116,7 @@ export function App() {
       // with a plain line, never a stuck screen; its game on the server is recorded as left at the next load.)
       m.dispose();
       clearKeptSolo(k.game);
+      dungeonReturn.current = false;
       setMatch((cur) => (cur === m ? null : cur));
       setError("Couldn't resume that game.");
     }
@@ -2108,10 +2125,17 @@ export function App() {
   const lostToTab = (m: SoloMatch) => () => {
     m.dispose();
     void soloGameId(m).then((g) => g && leftSoloLive(g));
+    dungeonReturn.current = false;
     setMatch((cur) => (cur === m ? null : cur));
     setError(KEPT_ELSEWHERE);
   };
-  useEffect(() => onKeptAnswers({ resume: (k) => void resumeKept(k), note: setError }));
+  /** A minion's kept fight forfeited (Dec 22): the maze on screen holds the run as it was, so it's told, as a fight's result is. */
+  const keptLost = (minion: string) => {
+    if (!showingMaze) return;
+    dungeonFoe.current = minion;
+    backToDungeon({ won: false });
+  };
+  useEffect(() => onKeptAnswers({ resume: (k) => void resumeKept(k), note: setError, lost: keptLost }));
   // (The page loaded again while a Resume was loading, stale.ts: that tap goes on as its card comes, before it's drawn, never asked twice.)
   useLayoutEffect(() => {
     if (soloKept && !match && takeCarriedResume(soloKept.game)) void resumeKept(soloKept);
@@ -2167,8 +2191,8 @@ export function App() {
   /**
    * A two-board match (two-boards.ts startTwoBoardMatch, Dec 17; docs/areas/two-boards.md): one Boss alone battle per opponent, at its
    * Maia rating, under one coordinator (your one clock, the God King's pool and board pick, the joint result), on its own screen. Each
-   * board's own move clock is past any bank, so the match's decides; their bosses share one Maia worker. Never kept on the device: a
-   * reload starts again. `onLeave` (or home) when its result is left.
+   * board's own move clock is past any bank, so the match's decides; their bosses share one Maia worker. Kept on the device for a
+   * caller that names its fight (`keep`: two-boards-kept.ts). `onLeave` (or home) when its result is left.
    */
   const startTwoBoards = async (o: TwoBoardOptions) => {
     unlockAudio();
@@ -2179,7 +2203,7 @@ export function App() {
     const maia = soloCode.sharedMaia();
     const tb = new TwoBoardMatch(
       o,
-      (opp) => {
+      (opp, _i, kept) => {
         const m = new soloCode.SoloMatch(engines, playerName(), {
           ...DEFAULT_SETTINGS,
           ...overridesFromUrl("raid", true),
@@ -2198,6 +2222,7 @@ export function App() {
           timeIncrementSeconds: 0,
           moveClockSeconds: 24 * 3600,
           moveClockSteps: [],
+          ...kept?.settings,
         }, false, false);
         m.shareMaia(maia);
         return soloBoard(m);
@@ -2765,10 +2790,11 @@ export function App() {
     setShowAutoChess(false);
     history.replaceState(null, "", "/");
   };
-  // (A two-board match's: mid-match, its confirm (a loss, as its own Leave), then the page; over, the page at once.)
+  // (A two-board match's: mid-match, a fight's own Resign and its confirm (the gear's and the side menu's), then the page; over, the page at once.)
+  const twoBoardsExit: MatchExit | null = twoBoards && !twoBoards.result ? { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: () => twoBoards.leave() } : null;
   const twoBoardsNav = sideNav(
     "twoBoards",
-    () => (twoBoards && !twoBoards.result ? { kind: "leave", note: TWO_BOARD_LINES.leaveNote, go: () => twoBoards.leave(), row: TWO_BOARD_LINES.leave, ask: TWO_BOARD_LINES.leaveAsk } : null),
+    () => twoBoardsExit,
     () => leaveTwoBoards(true),
   );
   const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
@@ -3039,7 +3065,7 @@ export function App() {
     return (
       <>
         <GameFrame nav={twoBoardsNav}>
-          <TwoBoardsScreen tb={twoBoards} onLeave={() => leaveTwoBoards()} />
+          <TwoBoardsScreen tb={twoBoards} draw={(g) => renderPhase(g as AnyMatch, { leave: () => {} })} exit={twoBoardsExit} onLeave={() => leaveTwoBoards()} />
         </GameFrame>
         {sideConfirm}
       </>
@@ -3141,6 +3167,21 @@ export function App() {
       allowed={dungeonAllowed}
       framed={townFramed}
       covered={!!townLayer && !townLayerSee(townLayer)}
+      // (Resume's load too: the maze shows until the battle is on, and its waiting fight mustn't start meanwhile. Nor under "Leave the
+      // dungeon?" or a page over the maze: it asks about a kept game first, and that question would open over them.)
+      hold={!!soloKept || loading || !!townAsk || !!townLayer}
+      beforeFight={async (ask) => {
+        // (A solo battle kept on this device answers first (Dec 22), over the maze, never under the wipe. This very fight: its card,
+        // Resume or Forfeit, and the fight waits for it (`hold`). Another game: "Forfeit your game in progress?". Santa's and the
+        // Snowman's matches are the server's, and a pair's is its own: they leave a kept game alone.)
+        const user = account().profile?.user.id;
+        if (keptSoloFor(user)?.dungeon?.minion === ask.minion.id) {
+          reofferKeptSolo();
+          if (account().soloKept) return "card";
+        }
+        if (ask.pair || ask.bossId === SANTA_MATCH.boss || ask.bossId === SNOWMAN_MATCH.boss || isPaused("solo")) return "go";
+        return (await askForfeitFirst(user)) ? "go" : "cancel";
+      }}
       result={dungeonResult}
       onFight={async (ask) => {
         // (Under the maze's wipe (Eric, Dec 19: "never have random shit flashing between screens"): the maze stays until the battle is
@@ -3186,9 +3227,16 @@ export function App() {
             ],
             again: false,
             backText: "Back to the dungeon",
-            onResult: (r) => void (end.won = r.won),
+            // (Kept as it's played, and on the maze's address: a reload or a deploy comes back through the maze into the same match, where
+            // it stood, or with its result once it has one.)
+            keep: `${profile?.user.id ?? ""}:${ask.run.id}:${ask.minion.id}`,
+            onResult: (r) => {
+              end.won = r.won;
+              keepFightResult({ result: { won: r.won, n: dungeonN.current + 1, minion: ask.minion.id }, fought: santaFought.current });
+            },
             onLeave: () => backToDungeon({ won: end.won }),
           });
+          history.replaceState(null, "", "/dungeon-tokens");
         } else await startSolo("raid", { dungeon: ask });
         setDungeonTokens(false);
         await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
@@ -3309,7 +3357,7 @@ export function App() {
             />
           </div>
         )}
-        {townAsk && (
+        {townAsk && !(showingMaze && keptAskUp()) && (
           <LeaveTownConfirm
             dest={townAsk.dest}
             request={requestWaiting()}

@@ -1,5 +1,5 @@
-import { expect, type Page } from "@playwright/test";
-import { keepMazeRun, settled, test } from "./helpers.ts";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { asAdmin, endBattle, keepMazeRun, pickMove, settled, submitMove, test } from "./helpers.ts";
 
 /**
  * The dungeon's run on the server (docs/areas/dungeon-tokens.md, "Saving"; the app's dungeon-tokens/server-save.ts and the server's
@@ -352,6 +352,224 @@ test("a page loaded again while a fight's result waits under the cover for the s
   await expect(page.getByRole("status", { name: /threat/ })).toBeVisible({ timeout: 60_000 });
   expect(await kept()).toBeNull();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hunchess.tokenMaze.holiday.v1")!))).toMatchObject({ beaten: ["jingle"], fight: { minion: "tinsel" } });
+});
+
+/** You stand where Jingle sees you two tiles on, the queen lit, with one extra life. */
+const BY_JINGLE = { at: { c: 17, r: 7 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, roll: "queen", lives: 1, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+/**
+ * Jingle's fight waiting in the maze, with one extra life: it starts as the maze opens; a move of yours, so it's kept; then the app
+ * opened again on home. `moves`: the kept game is given that many moves of yours. (An admin's page, and `?debug`: endBattle's hook.)
+ */
+async function leaveFight(page: Page, moves = 1) {
+  await keepMazeRun(page, { ...BY_JINGLE, fight: { minion: "jingle", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "queen" } }, { onServer: true });
+  await page.goto("/dungeon-tokens?debug");
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  const turn = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.runner.crowdAllowed() ?? null) as string[] | null }));
+  await submitMove(page, pickMove(turn.fen, { allowed: turn.allowed }), turn.fen);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("brc.soloKept") !== null), { timeout: 30_000 }).toBe(true);
+  await page.goto("/?debug");
+  await expect(page.getByTestId("game-in-progress")).toBeVisible({ timeout: 30_000 });
+  if (moves === 1) return;
+  await page.evaluate((n) => {
+    const k = JSON.parse(localStorage.getItem("brc.soloKept")!);
+    k.kept.moves = Array.from({ length: n }, () => k.kept.moves[0]);
+    localStorage.setItem("brc.soloKept", JSON.stringify(k));
+  }, moves);
+  await page.reload();
+  await expect(page.getByTestId("game-in-progress")).toContainText(`Move ${moves}`, { timeout: 30_000 });
+}
+const phase = (page: Page) => page.evaluate(() => (window as any).match?.phase?.kind ?? null);
+/** The maze drawn, with nothing over it. */
+async function mazeShown(page: Page) {
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 15_000 });
+}
+
+test("a minion's fight left for home and resumed from its card goes back to the maze with its result: a win beats him, a loss costs a life (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  await asAdmin(page);
+  await page.goto("/?debug");
+  for (const outcome of ["win", "loss"] as const) {
+    await leaveFight(page);
+    await page.getByTestId("game-in-progress").getByRole("button", { name: "Resume" }).click({ timeout: 30_000 });
+    await endBattle(page, outcome);
+    await page.getByRole("button", { name: "Back to the dungeon" }).click({ timeout: 30_000 });
+    await mazeShown(page);
+    expect(await state(page), outcome).toMatchObject(outcome === "win" ? { you: { c: 17, r: 9 }, fight: null, beaten: ["jingle"], lives: 1 } : { you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 0 });
+    await page.goto("/?debug");
+  }
+});
+
+/** After the loss: back where the move started, the one extra life gone, and no fight waiting. */
+const LOST = { you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 0 };
+const deviceRun = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("hunchess.tokenMaze.holiday.v1")!));
+
+test("a minion's fight forfeited from home's card costs a life after 10 moves; under 10 it waits in the maze and starts again (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  await asAdmin(page);
+  await page.goto("/?debug");
+  const card = page.getByTestId("game-in-progress");
+  await leaveFight(page, 10);
+  await expect(card).toContainText("Forfeiting counts as a loss.");
+  await card.getByRole("button", { name: "Forfeit" }).click();
+  // (On the device and on the account at once, the maze not opened.)
+  await expect.poll(() => deviceRun(page), { timeout: 15_000 }).toMatchObject({ at: LOST.you, fight: null, lives: 0 });
+  await expect.poll(async () => (await held(page)).run, { timeout: 15_000 }).toMatchObject({ at: LOST.you, lives: 0 });
+  await page.goto("/dungeon-tokens?debug");
+  await mazeShown(page);
+  expect(await state(page)).toMatchObject(LOST);
+
+  await page.goto("/?debug");
+  await leaveFight(page, 9);
+  await expect(card).toContainText("Under 10 moves, forfeiting doesn't count.");
+  await card.getByRole("button", { name: "Forfeit" }).click();
+  await expect(card).toHaveCount(0);
+  expect(await deviceRun(page)).toMatchObject({ lives: 1, fight: { minion: "jingle" } });
+  await page.goto("/dungeon-tokens?debug");
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+});
+
+test("a minion's fight forfeited over the maze is lost there: from the card, which the fight waits for; walking into a fight with a game kept asks over the maze, before the black (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  await asAdmin(page);
+  await page.goto("/?debug");
+  await leaveFight(page, 10);
+  const kept = await page.evaluate(() => localStorage.getItem("brc.soloKept")!);
+  const line = page.getByTestId("dt-line");
+  await page.goto("/dungeon-tokens?debug");
+  await mazeShown(page);
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-drawn", "1", { timeout: 15_000 });
+  // (The fight waiting would start now: it waits for the card, with no black over it.)
+  await page.waitForTimeout(1500);
+  await expect(page.locator(".boss-wipe")).toHaveCount(0);
+  await page.getByTestId("game-in-progress").getByRole("button", { name: "Forfeit" }).click();
+  await expect(line).toHaveText("Jingle won. You get your move back, with no extra lives left.", { timeout: 15_000 });
+  expect(await state(page)).toMatchObject(LOST);
+  await expect.poll(async () => (await held(page)).run, { timeout: 15_000 }).toMatchObject({ at: LOST.you, lives: 0 });
+
+  // Kept by another tab, as you walk into Jingle: what's asked shows over the maze, before his fight's black opening.
+  const walkIn = async (minion: string) => {
+    await page.evaluate((k) => localStorage.setItem("brc.soloKept", k), kept.replace('"minion":"jingle"', `"minion":"${minion}"`));
+    await tapTile(page, "queen", 17, 9);
+  };
+  const wipe = page.locator(".boss-wipe");
+  // This very fight: its card, and Forfeit is the loss.
+  await walkIn("jingle");
+  await expect(page.getByTestId("game-in-progress")).toBeVisible({ timeout: 30_000 });
+  await expect(wipe).toHaveCount(0);
+  await page.getByTestId("game-in-progress").getByRole("button", { name: "Forfeit" }).click();
+  await expect(line).toHaveText("Jingle beat you with no extra lives left, so your run starts over.", { timeout: 15_000 });
+  expect(await phase(page)).toBeNull();
+  expect(await state(page)).toMatchObject({ fight: null, beaten: [] });
+
+  // Another minion's: the question. Cancel gives your move back; Forfeit costs this run nothing, and Jingle's fight starts.
+  await page.goto("/?debug");
+  await keepMazeRun(page, BY_JINGLE, { onServer: true });
+  await page.goto("/dungeon-tokens?debug");
+  await mazeShown(page);
+  const ask = page.getByRole("alertdialog", { name: "Forfeit your game in progress?" });
+  await walkIn("tinsel");
+  await expect(ask).toBeVisible({ timeout: 30_000 });
+  await expect(wipe).toHaveCount(0);
+  // (Its last line is never one word alone: "loss." was.)
+  const lastLine = await ask.locator(".mm-confirm-note").evaluate((el) => {
+    const text = el.firstChild as Text, r = document.createRange();
+    const top = (i: number) => (r.setStart(text, i), r.setEnd(text, i + 1), r.getBoundingClientRect().top);
+    let from = text.length - 1;
+    while (from > 0 && Math.abs(top(from - 1) - top(text.length - 1)) < 4) from--;
+    return text.data.slice(from).trim();
+  });
+  expect(lastLine).toContain(" ");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(line).toHaveText("You get your move back.");
+  expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 1 });
+  await walkIn("tinsel");
+  await ask.getByRole("button", { name: "Forfeit" }).click({ timeout: 30_000 });
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  expect(await deviceRun(page)).toMatchObject({ lives: 1, fight: { minion: "jingle" } });
+});
+
+test("a kept game's card or question and \"Leave the dungeon?\" are never up together: the back gesture and Escape go to the one on top (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  await asAdmin(page);
+  await page.goto("/?debug");
+  await leaveFight(page);
+  const kept = await page.evaluate(() => localStorage.getItem("brc.soloKept")!);
+  const dialogs = page.getByRole("alertdialog");
+  const leaving = page.getByRole("alertdialog", { name: "Leave the dungeon?" });
+  const line = page.getByTestId("dt-line");
+  /** The one dialog up, over the maze still. */
+  const only = async (d: Locator) => {
+    await expect(d).toBeVisible({ timeout: 30_000 });
+    await expect(dialogs).toHaveCount(1);
+    await expect(page).toHaveURL(/\/dungeon-tokens/);
+  };
+  // The card waits for Resume or Forfeit: a back gesture (twice) or Escape changes nothing.
+  await page.goto("/dungeon-tokens?debug");
+  await mazeShown(page);
+  const card = page.getByTestId("game-in-progress");
+  await only(card);
+  for (const away of [() => page.goBack(), () => page.goBack(), () => page.keyboard.press("Escape")]) {
+    await away();
+    await page.waitForTimeout(300);
+    await only(card);
+  }
+
+  // Another minion's kept game: the question, as you walk into Jingle. The gesture and Escape are its Cancel, and you're still in the maze.
+  await page.goto("/?debug");
+  await keepMazeRun(page, BY_JINGLE, { onServer: true });
+  await page.evaluate(() => localStorage.removeItem("brc.soloKept"));
+  await page.goto("/dungeon-tokens?debug");
+  await mazeShown(page);
+  await page.evaluate((k) => localStorage.setItem("brc.soloKept", k), kept.replace('"minion":"jingle"', '"minion":"tinsel"'));
+  const ask = page.getByRole("alertdialog", { name: "Forfeit your game in progress?" });
+  for (const away of [() => page.goBack(), () => page.keyboard.press("Escape")]) {
+    await tapTile(page, "queen", 17, 9);
+    await only(ask);
+    await away();
+    await expect(dialogs).toHaveCount(0);
+    await expect(line).toHaveText("You get your move back.");
+    await expect(page).toHaveURL(/\/dungeon-tokens/);
+    expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 1 });
+  }
+
+  // "Leave the dungeon?" asked on the walk to him: his fight, and its question, wait for the answer.
+  await tapTile(page, "queen", 17, 9);
+  await page.locator(".dt-top").getByRole("button", { name: "Back", exact: true }).click();
+  await only(leaving);
+  await expect.poll(async () => (await state(page)).stage, { timeout: 15_000 }).toBe("fight");
+  await page.waitForTimeout(500);
+  await only(leaving);
+  await leaving.getByRole("button", { name: "Stay", exact: true }).click();
+  await only(ask);
+  // (The gesture is the question's now; the next one asks to leave.)
+  await page.goBack();
+  await expect(line).toHaveText("You get your move back.");
+  await expect(dialogs).toHaveCount(0);
+  await page.goBack();
+  await only(leaving);
+});
+
+test("a minion's fight resumed from its card over the maze plays on, and the maze doesn't start it again meanwhile (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(180_000);
+  await asAdmin(page);
+  await page.goto("/?debug");
+  await leaveFight(page);
+  await page.goto("/dungeon-tokens?debug");
+  await mazeShown(page);
+  const wipes = await page.evaluateHandle(() => {
+    const seen = { n: 0 };
+    new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => void ((n as Element).classList?.contains("boss-wipe") && seen.n++)))).observe(document.body, { childList: true });
+    return seen;
+  });
+  await page.getByTestId("game-in-progress").getByRole("button", { name: "Resume" }).click();
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  expect((await wipes.jsonValue()).n).toBe(0);
+  await expect(page.getByTestId("game-in-progress")).toHaveCount(0);
+  await endBattle(page, "win");
+  await page.getByRole("button", { name: "Back to the dungeon" }).click({ timeout: 30_000 });
+  await mazeShown(page);
+  expect(await state(page)).toMatchObject({ you: { c: 17, r: 9 }, fight: null, beaten: ["jingle"], lives: 1 });
 });
 
 test("another account's run on this device is never shown or sent: the next account opens the maze to a new run", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { OPS, crateDef, xpDayStart, type BonusRoll, type CrateRoll, type SpendPlan } from "@chessroyale/core";
+import { OPS, championAsset, crateDef, xpDayStart, type BonusRoll, type ChampionCopy, type CrateRoll, type SpendPlan } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 
 /**
@@ -91,7 +91,11 @@ export type AssetKind =
   // (Scoresheets, Dec 17: scoresheets-store.ts. A Forge you hold, unused, by its row's id: a buy's, or later a quest's. Its use takes it.)
   | "forge"
   // (The Forge Crate, Dec 17: the Item Forger quest's, one per account, ever, while it's unopened; asset_id ''. scoresheets.ts; its table in scoresheets-store.ts.)
-  | "forge_crate";
+  | "forge_crate"
+  // (A champion in one of his colors, Dec 21: champions.ts, its table in champions-schema.ts. asset_id "ninja:opal". Kept for good.)
+  | "champion"
+  // (The Welcome Champion Capsule, Dec 21: one per account, ever, while it's unopened; asset_id ''. champion-capsule.ts.)
+  | "champion_capsule";
 
 /** A condition in SQL with its parameters. */
 export interface Cond {
@@ -155,6 +159,9 @@ export const opKeys = {
   snowmanWall: ((a) => `snowman-wall:${a}`) as OpKey,
   /** The golden present behind him (snowman-quest.ts grantGoldenPresent): a boss crate of each live boss, once per account ever. */
   goldenPresent: ((a) => `golden-present:${a}`) as OpKey,
+  /** The Welcome Champion Capsule given, and opened (Dec 21; champion-capsule.ts): each once per account ever. */
+  capsule: ((a) => `capsule:${a}`) as OpKey,
+  capsuleOpen: ((a) => `capsule-open:${a}`) as OpKey,
 };
 
 /** One leg of an op: its ledger row, and the balance write that goes with it (written only if the op applies: `ours`). */
@@ -392,6 +399,29 @@ export const leg = {
     delta: -1,
     source: item.id,
     writes: (o) => [stmt(`UPDATE forge_crates SET opened_at = ?, item_id = ?, def = ? WHERE user_id = ? AND opened_at IS NULL AND ${o.sql}`, now, item.id, item.def, user, ...o.params)],
+  }),
+  /** The Welcome Champion Capsule (Dec 21; champion-capsule.ts) given, or opened (to the champion `c`). */
+  capsuleIn: (user: string, now: number): Leg => ({
+    kind: "champion_capsule",
+    asset: "",
+    delta: 1,
+    source: null,
+    writes: (o) => [stmt(`INSERT INTO champion_capsules (user_id, granted_at) SELECT ?, ? WHERE ${o.sql}`, user, now, ...o.params)],
+  }),
+  capsuleOut: (user: string, c: ChampionCopy, now: number): Leg => ({
+    kind: "champion_capsule",
+    asset: "",
+    delta: -1,
+    source: championAsset(c),
+    writes: (o) => [stmt(`UPDATE champion_capsules SET opened_at = ?, champion = ?, chroma = ? WHERE user_id = ? AND opened_at IS NULL AND ${o.sql}`, now, c.champion, c.chroma, user, ...o.params)],
+  }),
+  /** A champion in one of his colors, got from the Shop (Dec 21; champions.ts), or free and never tradeable (`noTrade`). There's no leg out: a champion is kept for good. */
+  champion: (user: string, c: ChampionCopy, now: number): Leg => ({
+    kind: "champion",
+    asset: championAsset(c),
+    delta: 1,
+    source: null,
+    writes: (o) => [stmt(`INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) SELECT ?, ?, ?, ?, ? WHERE ${o.sql}`, user, c.champion, c.chroma, now, c.noTrade ? 1 : 0, ...o.params)],
   }),
   /**
    * A Forge used on a copy of yours (Dec 17): the forge marked used (kept: where it went and the etching it made), and the copy's
@@ -715,6 +745,10 @@ const HOLDINGS: readonly { kind: AssetKind; rows: string }[] = [
   { kind: "forge", rows: "SELECT user_id, id AS asset, 1 AS n FROM forges WHERE used_at IS NULL" },
   // (The Forge Crate while unopened, Dec 17: scoresheets.ts, its table in scoresheets-store.ts.)
   { kind: "forge_crate", rows: "SELECT user_id, '' AS asset, 1 AS n FROM forge_crates WHERE opened_at IS NULL" },
+  // (Champions in their colors, Dec 21: champions.ts.)
+  { kind: "champion", rows: "SELECT user_id, champion || ':' || chroma AS asset, 1 AS n FROM champions" },
+  // (The Welcome Champion Capsule while unopened, Dec 21: champion-capsule.ts.)
+  { kind: "champion_capsule", rows: "SELECT user_id, '' AS asset, 1 AS n FROM champion_capsules WHERE opened_at IS NULL" },
 ];
 /** One account's balances (`?1`, its id), as rows (kind, asset, n), a table at a time. */
 const BALANCES = HOLDINGS.map((h) => `SELECT '${h.kind}' AS kind, asset, n FROM (${h.rows}) WHERE user_id = ?1`);
@@ -767,7 +801,7 @@ export function eraseMoves(userId: string, now: number, keptAs: string): Stmt[] 
       keptAs,
       userId,
     ),
-    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "tower_items", "welcome_crates", "event_chests", "forges", "forge_crates", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
+    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "tower_items", "welcome_crates", "event_chests", "forges", "forge_crates", "champions", "champion_capsules", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
   ];
 }
 

@@ -2390,6 +2390,31 @@ export function warmCrateSounds(tier?: string): void {
 }
 
 /**
+ * A champion's opening's sounds (champion-open/timeline.ts `openCues`) and his own, made ahead the same way. Resolves once they're all made,
+ * or after `capMs`; at once when muted. (It waits whether or not the sound is on yet: one just waking from the tap would play a sting
+ * that wasn't made, and making it held up the lift for a second on a slowed phone.)
+ */
+export function warmChampionOpen(names: readonly string[], id: ChampionId, capMs: number): Promise<void> {
+  try {
+    if (muted) return Promise.resolve();
+    ensureContext();
+  } catch {
+    // No audio on this device.
+    return Promise.resolve();
+  }
+  const rate = ctx!.sampleRate;
+  const own = CHAMPION_VOICES[id].sounds ? [KING_CUES.gkHyuah, KING_CUES.gkSlash] : [];
+  const all = [...names.map((n): BossSound => ["crate", n]), ...own.map((cue): BossSound => ["champion", `${id}:${cue}`])];
+  warmMade(all);
+  warmChampion(id);
+  const t0 = nowMs();
+  return new Promise((done) => {
+    const look = () => (nowMs() - t0 >= capMs || all.every((x) => cached(x, rate)) ? done() : setTimeout(look, 40));
+    look();
+  });
+}
+
+/**
  * Resolves once the opening's first sounds (the whirr, the flaps, the rest) are made, or after `capMs` (a slow worker), whichever is
  * first; at once without sound. The strip waits on it with the server's answer, so none of them is made on its frames.
  */
@@ -2536,10 +2561,10 @@ const KING_CUES: Partial<Record<SoundName, ChampionCue>> = {
  * (His moments only: the Stranger's shout and the vote's slash are the same files, played with `play`.)
  */
 export const playKing = (name: SoundName) => playChampion(championId(), name);
-/** The same for any champion, on or not: the shop's preview of him (champion-tab/). */
+/** The same for any champion, on or not: the shop's preview of him (champion-tab/), and his opening (champion-open/). */
 export function playChampion(id: ChampionId, name: SoundName) {
   const cue = KING_CUES[name];
-  if (!cue || !CHAMPION_VOICES[id].sounds) return play(name);
+  if (!cue || !CHAMPION_VOICES[id].sounds?.[cue]) return play(name);
   play(name, undefined, (t) => {
     let data: Float32Array;
     try {
@@ -2552,7 +2577,8 @@ export function playChampion(id: ChampionId, name: SoundName) {
 }
 /** A champion's own sounds made ahead, as the God King's are (warmSounds); nothing to do for one with the God King's. */
 export function warmChampion(id: ChampionId = championId()) {
-  if (CHAMPION_VOICES[id].sounds) warmMade(Object.values(KING_CUES).map((cue): BossSound => ["champion", `${id}:${cue}`]));
+  const { sounds } = CHAMPION_VOICES[id];
+  if (sounds) warmMade(Object.values(KING_CUES).filter((cue) => sounds[cue]).map((cue): BossSound => ["champion", `${id}:${cue}`]));
 }
 
 // ---- The sound report (Eric, Nov 3: on his computer the sound died after fast clicks on the bosses, and a test browser can't make

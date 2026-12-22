@@ -1,0 +1,262 @@
+/*
+ * Opening a champion (Dec 21; ChampionOpen.tsx): on the crate opening's layer, a dark stage of its own, the crate opening's light
+ * (`.cox-light`, crate-open.css) coming up out of the pawn's base. Each part starts here as its animation's first frame. The stage is
+ * 390 × 720 px, scaled whole by --fit.
+ */
+/* (The Shop reads this before a buy, to know these styles are in: champion-shop/ChampionGot.tsx.) */
+:root {
+  --champion-open: 1;
+}
+.cho {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse 90% 60% at 50% 62%, #1b1830 0%, #0c0a18 55%, #050409 100%);
+}
+.cho-wait {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  /* (Only when the wait is long enough to read.) */
+  animation: cho-wait 200ms 400ms backwards;
+}
+.cho.ready .cho-wait {
+  display: none;
+}
+@keyframes cho-wait {
+  from {
+    opacity: 0;
+  }
+}
+.cho-stage.cox-stage {
+  --box-top: 484px;
+  --box: 0px;
+  --lid: 0;
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 390px;
+  height: 720px;
+  margin: -360px 0 0 -195px;
+  scale: var(--fit, 1);
+  visibility: hidden;
+}
+.cho.ready .cho-stage {
+  visibility: visible;
+}
+/* The spotlight from above, soft at its edges and gone by the floor, and its pool there. */
+.cho-spot {
+  position: absolute;
+  left: -70px;
+  right: -70px;
+  top: -440px;
+  height: 1000px;
+  opacity: 0;
+  filter: blur(9px);
+  -webkit-mask: linear-gradient(180deg, #000 60%, transparent 98%);
+  mask: linear-gradient(180deg, #000 60%, transparent 98%);
+}
+.cho-spot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(214, 220, 255, 0.36), rgba(214, 220, 255, 0.12));
+  clip-path: polygon(45% 0, 55% 0, 88% 100%, 12% 100%);
+}
+.cho-floor {
+  position: absolute;
+  left: -30px;
+  right: -30px;
+  top: 468px;
+  height: 126px;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgba(214, 220, 255, 0.4), rgba(214, 220, 255, 0.14) 72%, transparent);
+}
+/* The glow behind him, so he's a dark shape on it. */
+.cho-back {
+  position: absolute;
+  left: -30px;
+  right: -30px;
+  top: 190px;
+  height: 400px;
+  z-index: 2;
+  opacity: 0;
+  background: var(--panes, color-mix(in srgb, var(--tier) 80%, white));
+  -webkit-mask: var(--m-round) center / 100% 100% no-repeat;
+  mask: var(--m-round) center / 100% 100% no-repeat;
+}
+/* (A color of more than two tones, Stained Glass, lights its glows with all of them: --panes.) */
+.cho .cox-beam-shaft {
+  background: var(--panes, var(--tier));
+}
+.cho .cox-beam-core {
+  background: color-mix(in srgb, var(--tier2) 45%, white);
+}
+.cho .cox-motes {
+  left: 0;
+  right: 0;
+}
+.cho .cox-motes i:nth-child(even) {
+  background: color-mix(in srgb, var(--tier2) 60%, white);
+}
+.cho .cho-embers i {
+  background: var(--tier);
+  box-shadow: 0 0 8px 1px var(--tier);
+}
+/* The pawn, 31 × 37 of its own units at 12.4 px each: its base's middle 484 px down. */
+.cho-pawn {
+  position: absolute;
+  left: 3px;
+  top: 101px;
+  width: 384px;
+  height: 459px;
+  overflow: visible;
+}
+.cho-lid,
+.cho-shake {
+  position: absolute;
+  inset: 0;
+}
+.cho-lid {
+  z-index: 5;
+  transform-origin: 50% 473px;
+  will-change: transform;
+}
+.cho-shake {
+  transform-origin: 50% 473px;
+}
+.cho-stage > .cho-shake {
+  z-index: 3;
+}
+.cho-hollow {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.cho-top-glow {
+  opacity: 0;
+  fill: color-mix(in srgb, var(--tier) 45%, white);
+}
+/* The seam: a thin line of light where the pawn meets its base, and the light leaking from it as the pawn stirs. */
+.cho-seam {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.cho-seam path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--tier) 30%, white);
+  stroke-width: 0.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 0.5px var(--tier)) drop-shadow(0 0 1.2px var(--tier));
+}
+.cho-leak {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 440px;
+  height: 100px;
+  z-index: 6;
+  opacity: 0;
+  pointer-events: none;
+  background: var(--panes, color-mix(in srgb, var(--tier) 75%, white));
+  -webkit-mask: var(--m-round) center / 100% 100% no-repeat;
+  mask: var(--m-round) center / 100% 100% no-repeat;
+}
+.cho-under {
+  opacity: 0;
+}
+.cho-flash {
+  position: absolute;
+  left: -40px;
+  right: -40px;
+  top: 330px;
+  height: 300px;
+  z-index: 6;
+  opacity: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--tier) 45%, white);
+  -webkit-mask: var(--m-round) center / 100% 100% no-repeat;
+  mask: var(--m-round) center / 100% 100% no-repeat;
+}
+/* Him: the middle between his feet at rest (column 64 to 66 of his 108 for every champion, row 101 of 104) on the base's middle. */
+.cho-champ {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 80px;
+  height: 440px;
+  z-index: 4;
+  opacity: 0;
+}
+.cho-champ canvas {
+  position: absolute;
+  left: calc(50% + var(--px) * -64);
+  top: calc(408px + var(--px) * -101);
+  width: calc(var(--px) * 108);
+  height: calc(var(--px) * 104);
+  image-rendering: pixelated;
+}
+.cho-smoke i {
+  position: absolute;
+  left: 50%;
+  top: 420px;
+  width: 170px;
+  height: 120px;
+  margin-left: -85px;
+  z-index: 3;
+  opacity: 0;
+  background: color-mix(in srgb, var(--tier) 22%, #e9e7f2);
+  -webkit-mask: var(--m-round) center / 100% 100% no-repeat;
+  mask: var(--m-round) center / 100% 100% no-repeat;
+}
+.cho-words {
+  position: absolute;
+  top: 558px;
+  left: 0;
+  right: 0;
+  z-index: 8;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  opacity: 0;
+  text-align: center;
+  text-shadow: 0 2px 0 #000, 0 0 12px rgba(0, 0, 0, 0.8);
+}
+/* (With "Not tradeable" under the chance: a little higher and closer, clear of Done.) */
+.cho-words.tagged {
+  top: 550px;
+  gap: 5px;
+}
+.cho-name {
+  margin: 0;
+  font: 400 calc(min(26px, 366px / var(--n))) / 1 "Press Start 2P", ui-monospace, monospace;
+  white-space: nowrap;
+}
+.cho-color {
+  font: 400 16px / 1 "Press Start 2P", ui-monospace, monospace;
+  color: color-mix(in srgb, var(--tier) 62%, white);
+}
+.cho-chance {
+  font-size: 16px;
+  line-height: 20px;
+  color: #d5d3e2;
+}
+.cho-done {
+  position: absolute;
+  top: 656px;
+  left: 50%;
+  z-index: 9;
+  display: flex;
+  gap: 14px;
+  translate: -50% 0;
+  opacity: 0;
+}
+.cho-done .ff-button {
+  min-width: 150px;
+  min-height: 50px;
+}

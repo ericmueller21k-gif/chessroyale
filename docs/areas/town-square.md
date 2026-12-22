@@ -56,8 +56,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   (Nov 13): the side menu, back, the back gesture, an invite's Join (`setInviteHost` in `App.tsx`: Stay keeps the invite) and a profile's
   Challenge over the town (Stay makes no game). The town pushes a step of its own into the history as it shows (`TOWN_STEP`, App.tsx), so
   the back gesture always has a step to take and asks, even with nothing of the app's before the town; the town left another way leaves
-  that step behind, and a back onto it just puts the address back to `/`. Known limit: resizing a mouse window across 1024 px adds or takes away the
-  frame, which starts the town again at its start square. The world never assumes a screen size: it fills its box and works its camera out
+  that step behind, and a back onto it just puts the address back to `/`. Resizing a mouse window across 1024 px adds or takes away the
+  frame around the same town (`FrontFrame`'s `bare`, Dec 22): your walk, an open card and a climb just started go on. The world never assumes a screen size: it fills its box and works its camera out
   from the box's shape, so the panels Eric designs around it can change without touching it. The back button, the chat icon, the
   gear and the buttons stay put. **The buttons** (Eric, Oct 28: "remove the 'Back to me' button … replace with circular focus
   icon … zoom button on left, focus button to right but are in the bottom right corner") are one row in the map's bottom right
@@ -128,7 +128,9 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   tower: the preview crowd's 12 riders made their ~80 frames each behind the room, one a frame; `dressLater`, flushed as `loadTown`
   starts, under its card; `?crowdRides=N` puts a test's crowd on rides, `__rideFrames()` counts ride frames made, `?report` says
   "N ride frames made" on a worst frame and after a card). A table's seat, a challenge's stand or a deploy's reload still win. Stockfish's workers end while the town is open
-  (TownPage, `pauseEngines`). Hooks: `__townLoads`. Memory: the tower's @perf test (`e2e/mem-probe.js`).
+  (TownPage, `pauseEngines`). Hooks: `__townLoads`. Memory: "memory across two floors" (`battle-tower.spec.ts`, `e2e/mem-probe.js`; in CI since Dec 22). As the town closes its canvases let go of it
+  (`stop`, Dec 22): `shim`'s `getContext` off, both emptied, since an old render can keep the elements. A room's
+  speech bubbles go as it closes (`dropBubbles`). Known and left: the last room's pictures, about 4 MB, stay through a battle (an old render's buttons hold them).
   **Back with no wait (Dec 9, [decision](../decisions/2026-12-09-back-to-tower-card.md)):** while a floor's result shows, its floor room
   and the lobby are loaded quietly (`town/tower-ahead.ts`, started by `useTowerEnd`): the town's and the rooms' code, the scenes, then
   each room's frames painted `SHOP_FEEL.loadSliceMs` a frame (load-slice.ts), only where both rooms' art modules have run on this page

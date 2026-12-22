@@ -38,6 +38,7 @@ import { TradePage } from "./components/Trade.tsx";
 import { BuyPop } from "./screens/Shop.tsx";
 import { AcceptedToast } from "./components/Friends.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
+import { ChampionOpenScene, OPEN_STILLS } from "./champion-open/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
@@ -453,8 +454,8 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
       const place = i === 0 ? 7 : i < 7 ? i : i + 1;
       return standing({
         id: i === 0 ? "you" : `p${i}`,
-        // (3rd is one of the game's longest bot names, so the podium's cut ("…") shows in the sheet, Dec 17.)
-        name: i === 0 ? youName() : i === 3 ? "King's Indian Kip" : `${CROWD_NAMES[i % CROWD_NAMES.length]}${i > 11 ? i : ""}`,
+        // (3rd is one of the game's longest bot names, or the address's `&third=`, so a name the podium can't hold shows in the sheet, Dec 17.)
+        name: i === 0 ? youName() : i === 3 ? (new URLSearchParams(location.search).get("third") ?? "King's Indian Kip") : `${CROWD_NAMES[i % CROWD_NAMES.length]}${i > 11 ? i : ""}`,
         placement: place,
         isYou: i === 0,
         isBot: i > 0 && !ranked ? true : i > 60,
@@ -701,6 +702,11 @@ export const VIEWS: Record<string, () => VNode> = {
       </FrontFrame>
     );
   },
+  // (`&champion-open=ninja:opal`: which champion and color.)
+  championOpen: () => <ChampionOpenScene />,
+  championOpenPawn: () => <ChampionOpenScene still={OPEN_STILLS.pawn} />,
+  championOpenLift: () => <ChampionOpenScene still={OPEN_STILLS.lift} />,
+  championOpenEnd: () => <ChampionOpenScene still={OPEN_STILLS.end} />,
 };
 
 /** Friend trades' page (Dec 16) with a made-up trade with "Maya": your locker of nine, one copy still waiting after a coin purchase. */

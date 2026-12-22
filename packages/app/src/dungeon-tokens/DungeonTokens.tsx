@@ -68,6 +68,11 @@ export interface TokenMazeProps {
   /** A minion stopped you and you tapped Fight: start its match, then hand its result back in `result`. */
   onFight: (a: FightAsk) => void | Promise<void>;
   /**
+   * Asked before the wipe covers the maze, for a game the host keeps that must be answered first. "go": the fight starts; "cancel": the
+   * meeting is called off; "card": the host shows its card over the maze, and the fight waits for it (`hold`).
+   */
+  beforeFight?: (a: FightAsk) => Promise<"go" | "cancel" | "card">;
+  /**
    * The boss has seen you (his "!"): the host may ask for his match already, so that an answer of "not now" comes before his lines and
    * not after them (the director's second browser check, Dec 19: a refusal came only after the whole arrival, about 17 s). Answers
    * the line to say when there will be no fight, `{left}` when the run lost to him before and never heard (`FightResult.left`), or null to
@@ -89,6 +94,8 @@ export interface TokenMazeProps {
   framed?: boolean;
   /** A side menu's page hides the maze (the frame's layer): nothing is drawn meanwhile but a walk or a meeting under way. */
   covered?: boolean;
+  /** A question or a page is over the maze ("You have a game in progress", "Leave the dungeon?"), or a kept game is loading: a fight waits for it. */
+  hold?: boolean;
   /** The maze's wall of ice (`MazeData.wall`; docs/areas/snowman-quest.md), as the host's server says it is for the account. */
   wall?: MazeWall;
 }
@@ -191,7 +198,7 @@ export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMaze
   return <TokenMaze maze={HOLIDAY_MAZE} {...rest} />;
 }
 
-export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prizeLines, onPrizeSaid, framed = false, covered = false, over, wall }: TokenMazeProps) {
+export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave, prize, prizeLines, onPrizeSaid, framed = false, covered = false, hold = false, over, wall }: TokenMazeProps) {
   // (The run is kept against the whole maze, its last stretch included: the stretch changes no coordinate.)
   const whole = useMemo(() => placeOf(maze), [maze]);
   // (Who's playing as the maze opens (the host opens it once the account is known), and whether this device's run is theirs: another
@@ -322,10 +329,10 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     return () => clearTimeout(t);
   }, [drawn, asking]);
   // (A fight waiting as the maze opens with no result for it (the page loaded again meanwhile): it starts again once the maze is drawn
-  // and the server has answered.)
+  // and the server has answered, never under home's card for a game in progress (`hold`: it may be this very fight).)
   useEffect(() => {
-    if (drawn && !asking && stageRef.current === "fight" && !anim.current) fight();
-  }, [drawn, asking]);
+    if (drawn && !asking && !hold && stageRef.current === "fight" && !anim.current) fight();
+  }, [drawn, asking, hold]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mapRef = useRef<HTMLCanvasElement>(null);
   const minimap = useRef<Minimap | null>(null);
@@ -553,6 +560,10 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const fighting = useRef(false);
   const onFightRef = useRef(onFight);
   onFightRef.current = onFight;
+  const holdRef = useRef(hold);
+  holdRef.current = hold;
+  const beforeFightRef = useRef(beforeFight);
+  beforeFightRef.current = beforeFight;
   const onMeetRef = useRef(onMeet);
   onMeetRef.current = onMeet;
   /** The boss's meeting now (a count): an answer to an earlier one's `onMeet` is dropped. Leaving the maze ends it too. */
@@ -993,11 +1004,18 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   const fight = () => {
     const f = runRef.current.fight;
     const m = f && P.minions.find((x) => x.id === f.minion);
-    if (!m || fighting.current) return;
+    // (Held: the effect above starts it once the hold is over.)
+    if (!m || fighting.current || holdRef.current) return;
     fighting.current = true;
     const ask = askOf(m);
-    toFight.current = true;
     void (async () => {
+      const first = await beforeFightRef.current?.(ask);
+      if (first === "cancel" || first === "card") {
+        fighting.current = false;
+        if (first === "cancel") calledOff("You get your move back.");
+        return;
+      }
+      toFight.current = true;
       const cover = (await wipeModule().catch(() => null))?.startWipe(m.boss ? BOSS_WIPE : WIPE) ?? null;
       try {
         await cover?.covered;

@@ -45,7 +45,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)); since Dec 3
   only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
   still failing, the tap reloads the page, `reloadOnTap`; since Dec 22 it tries by itself once the device is back online), never a reload to home with no word
-  ([decision](../decisions/2026-12-03-never-wait-forever.md)). The app's page on a return visit is the network's if it answers within
+  ([decision](../decisions/2026-12-03-never-wait-forever.md)). A screen whose CSS file alone fails is the same (Dec 22): the file is asked
+  for once more at once, then the notice (`styled` in `stale.ts`; `lazyGroup` screens only, install.spec's "a screen whose styles alone"). The app's page on a return visit is the network's if it answers within
   `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker
   takes over (skipWaiting) only once the old one has no reply still streaming to a page (Chromium; up to 5 minutes), so a theme on
   its way (the town's music download) can hold it a while: unseen, as every page load comes from the network
@@ -323,7 +324,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   every banner over the board, and everything after a banner that much later, for the games on the device; online the
   server's default) and `talkplus=SECONDS` (0 to 3: added to every speech line's read time), both read from the address
   once as the page opens, so they hold for the page (Oct 24), and `rideScale=K` (0.5 to 1.25: every ride drawn at that size
-  under its pawn on the page, over RIDES.scale, to try sizes; read once as the page opens; town-square.md, "Rides"; Nov 1), and `champion=<id>`, `chroma=<id>` and `colors=primary|secondary` (Dec 21: who stands in the God King's place, and his colors, god-king.md, "Champions"), and `townsolo`
+  under its pawn on the page, over RIDES.scale, to try sizes; read once as the page opens; town-square.md, "Rides"; Nov 1), and `champion=<id>`, `chroma=<id>` and `colors=primary|secondary` (Dec 21: who stands in the God King's place, and his colors, god-king.md, "Champions"), and `champion-open=<id>:<chroma>` (Dec 21: his opening plays, a scene), and `townsolo`
   (the town's music always starts partway in, its first piano solo 37 s in; Nov 16), and `farewell=1` (the Stranger's farewell in every
   floor room, battle-tower.md, and his "now available" notice after it, even for an account that hasn't unlocked him; Nov 29). The `sayBoss(text)` hook (speech.tsx: a boss's voice says
   any line at once, for e2e/boss-bar-same.spec.ts).

@@ -1996,10 +1996,10 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
     await expect(page.getByRole("heading", { name: "Shop", exact: true })).toHaveCount(0);
   }
   await page.getByRole("tab", { name: "Locker", exact: true }).click();
-  await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride", "Boards"]);
+  await expect(page.locator(".locker-tabs [role=tab]")).toHaveText(["All", "Head", "Face", "Skin", "Weapon", "Ride", "Boards", "Champions"]);
   await expect(page.getByRole("tab", { name: "God King", exact: true })).toHaveCount(0);
-  // Seven tabs since Boards (Dec 19), in even rows that never leave one stretched alone (the layout sweep, Dec 2: at 360 px "Ride" wrapped
-  // to a row of its own): one row on a computer; two rows of four places on a phone, the small one too, the eighth kept for Outfit.
+  // Eight tabs since Champions (Dec 21), in even rows that never leave one stretched alone (the layout sweep, Dec 2: at 360 px "Ride" wrapped
+  // to a row of its own): one row on a computer; three rows of three places on a phone, the small one too, the ninth kept for Outfit.
   const size = page.viewportSize()!;
   if (size.width < 900) await page.setViewportSize({ width: 360, height: 740 });
   const rows = () =>
@@ -2011,8 +2011,8 @@ test("the shop has no \"Shop\" title on any tab; the locker has one pawn in a bo
       }
       return [...by.values()].map((w) => ({ n: w.length, even: Math.max(...w) - Math.min(...w) <= 1 }));
     });
-  if (size.width < 900) await expect.poll(rows).toEqual([{ n: 4, even: true }, { n: 3, even: true }]);
-  else await expect.poll(async () => (await rows()).map((r) => r.n)).toEqual([7]);
+  if (size.width < 900) await expect.poll(rows).toEqual([{ n: 3, even: true }, { n: 3, even: true }, { n: 2, even: true }]);
+  else await expect.poll(async () => (await rows()).map((r) => r.n)).toEqual([8]);
   await page.setViewportSize(size);
   // One pawn, white by default, in a box 252 px tall.
   await expect(page.locator(".locker-preview .avatar")).toHaveCount(1);
@@ -2785,6 +2785,12 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
   const ask = page.getByRole("alertdialog");
   await expect(ask).toContainText("Open this crate?");
   await expect(ask).toContainText("It uses 1 crate key.");
+  // (Over the right column too, as the shop's other windows are: friends and chat dimmed, not clickable. Dec 22.)
+  if (!phone)
+    expect(await page.locator(".fd-right").evaluate((e) => {
+      const b = e.getBoundingClientRect();
+      return !!document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest(".crate-confirm-overlay");
+    }), "the question covers the right column").toBe(true);
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(ask).toHaveCount(0);
   await expect(page.locator(".cox-reel")).toHaveCount(0);

@@ -83,6 +83,26 @@ test.describe("never waiting for good, no service worker (a first visit, before 
     await expect(page.locator("html[data-match-chunk]")).toBeAttached();
   });
 
+  test("a screen whose styles alone won't load (Dec 22) says so as one whose code won't, and Try again opens it with them", { tag: "@phone-only" }, async ({ page }) => {
+    let failing = true;
+    let refused = 0;
+    await page.route(/\/assets\/DungeonTokens-[^/]*\.css$/, (r) => (failing ? (refused++, r.abort("connectionreset")) : r.continue()));
+    let loads = 0;
+    page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
+    await page.goto("/dungeon-tokens");
+    const notice = page.getByRole("alert").filter({ hasText: "This screen didn't load" });
+    await expect(notice).toContainText("Check your connection and try again.", { timeout: 30_000 });
+    await expect(page.locator(".dt-root")).toHaveCount(0);
+    expect(refused).toBeGreaterThan(0);
+    failing = false;
+    await notice.getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator(".dt-root")).toBeVisible({ timeout: 30_000 });
+    await expect(notice).toHaveCount(0);
+    // (Its own style file is in: the maze's box is a size container. And the same page, never loaded again.)
+    expect(await page.locator(".dt-root").evaluate((e) => getComputedStyle(e).containerName)).toBe("dungeon");
+    expect(loads, "no reload").toBe(1);
+  });
+
   test("cut off while a screen loads (Dec 22): it says so, and back online it loads by itself, no tap", async ({ page, context }) => {
     let failing = true;
     await page.route(/\/assets\/Handbook-[^/]*\.js/, (route) => (failing ? route.abort() : route.fallback()));

@@ -7,6 +7,7 @@ import { buyItem, createGuest, createSession, ensureSchema, grantReward, recordR
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { buyBossCrate, countBossBattle, grantTestItems, openBossCrate } from "../src/boss-tokens.ts";
 import { applyOp, backfillLedger, clawOp, coinsDay, cond, leg, ledgerAccount, ledgerCheck, ledgerCheckDue, ledgerMismatches, opKeys, requestId, spendLegs } from "../src/ledger.ts";
+import { buyChampion } from "../src/champions.ts";
 import { deleteLockerItems, lockerState, openCrate } from "../src/locker.ts";
 import { pickBossCrate } from "../src/rewards.ts";
 import { grantXp, setTestXp } from "../src/xp.ts";
@@ -504,6 +505,7 @@ describe("reconciliation: each balance is its ledger's sum", () => {
       (u) => grantTestItems(sql, u.id, { keys: Math.floor(rand() * 3), boss: "tiger", tokens: Math.floor(rand() * 4), ...(rand() < 0.5 ? { request: request(u) } : {}) }, now),
       (u) => buyBossCrate(sql, u.id, tiger.id, pick(["tokens", "key"]), now, false, rand() < 0.5 ? request(u) : null),
       (u) => openBossCrate(sql, u.id, tiger.id, now, false, rand() < 0.5 ? request(u) : null),
+      (u) => buyChampion(sql, u.id, request(u), now, { roll: ["ninja", "storm-wizard"], rng: rand }),
       (u) => openCrate(sql, u.id, pick(["winter-1", "beta-001"]), {}, now, false, rand() < 0.5 ? request(u) : null),
       // XP phase 2 (Nov 9): a counted game (its XP, maybe the day's daily reward, the levels owed), a test switch's XP (a jump of
       // levels, or back), a boss crate picked, and an old crate (the wallet's count, before Nov 9) turned into a Winter Crate.
@@ -610,13 +612,14 @@ describe("reconciliation: each balance is its ledger's sum", () => {
   });
 });
 
-/** The balance tables: only ledger.ts writes them. (series_crates since Nov 28: a balance since Nov 9, the guard never had it; tower_items since Dec 5; forges since Dec 17.) */
-const BALANCE_TABLES = ["wallets", "inventory", "items", "boss_tokens", "boss_crates", "welcome_crates", "purchases", "series_crates", "tower_items", "forges", "forge_crates"];
+/** The balance tables: only ledger.ts writes them. (series_crates since Nov 28: a balance since Nov 9, the guard never had it; tower_items since Dec 5; forges since Dec 17; champions since Dec 21.) */
+const BALANCE_TABLES = ["wallets", "inventory", "items", "boss_tokens", "boss_crates", "welcome_crates", "purchases", "series_crates", "tower_items", "forges", "forge_crates", "champions", "champion_capsules"];
 const WRITE = new RegExp(`\\b(?:INSERT(?:\\s+OR\\s+\\w+)?\\s+INTO|UPDATE|DELETE\\s+FROM|REPLACE\\s+INTO)\\s+(${BALANCE_TABLES.join("|")})\\b`, "g");
-/** Writes to them elsewhere, each with why: none is a balance. (Part II moved the last paths, grantReward and openCrate.) */
-const NOT_YET: Record<string, Record<string, { n: number; why: string }>> = {
-  "welcome.ts": { welcome_crates: { n: 1, why: "not a balance: the notice closed (seen_at)" } },
-  "scoresheets.ts": { forge_crates: { n: 1, why: "not a balance: the Item Forger's pop-up closed (seen_at)" } },
+/** Writes to them elsewhere, each with why, and `sets`: the one column they may write: none is a balance. (Part II moved the last paths, grantReward and openCrate.) */
+const NOT_YET: Record<string, Record<string, { n: number; sets?: string; why: string }>> = {
+  "welcome.ts": { welcome_crates: { n: 1, sets: "seen_at", why: "not a balance: the notice closed (seen_at)" } },
+  "champion-capsule.ts": { champion_capsules: { n: 1, sets: "shown_at", why: "not a balance: its opening watched to the end (shown_at)" } },
+  "scoresheets.ts": { forge_crates: { n: 1, sets: "seen_at", why: "not a balance: the Item Forger's pop-up closed (seen_at)" } },
   // (Nov 26: a purchase's balance is its `remaining`, which by rule only ledger.ts moves: leg.purchase, the merge, the erase. This counts
   // purchases.ts's writes to the table; it can't see which columns they set: review n5.)
   "purchases.ts": {
@@ -660,7 +663,11 @@ describe("the static guard", () => {
       const text = readFileSync(f, "utf8");
       expect(text.match(/\b(?:UPDATE|DELETE\s+FROM|REPLACE\s+INTO|INSERT\s+OR\s+REPLACE\s+INTO)\s+ledger\b/g), `${name}: the ledger is append-only`).toBeNull();
       if (name === "ledger.ts") continue;
-      for (const m of text.matchAll(WRITE)) ((found[name] ??= {})[m[1]!] ??= 0), found[name]![m[1]!]!++;
+      for (const m of text.matchAll(WRITE)) {
+        ((found[name] ??= {})[m[1]!] ??= 0), found[name]![m[1]!]!++;
+        const sets = NOT_YET[name]?.[m[1]!]?.sets;
+        if (sets) expect(text.slice(m.index), `${name}: writes only ${sets}`).toMatch(new RegExp(`^UPDATE ${m[1]} SET ${sets} = \\? WHERE `));
+      }
       // (A write to a table named by a list, `DELETE FROM ${t}`: no balance table in that list.)
       for (const line of text.split("\n").filter((l) => /(?:INSERT INTO|UPDATE|DELETE FROM) \$\{/.test(l))) {
         for (const t of BALANCE_TABLES) expect(line.includes(`"${t}"`), `${name}: ${line.trim()}`).toBe(false);

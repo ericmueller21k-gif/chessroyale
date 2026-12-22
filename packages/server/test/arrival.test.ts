@@ -85,11 +85,11 @@ describe("GET /api/me answers what it did before its reads were joined (Dec 21)"
 
 describe("what an arrival asks of D1", () => {
   // (Statements, at most: a new account's first load, then any later one. Dec 21; before: /api/me 41 and 37, the whole arrival 74 and 62. Dec 22: one
-  // less in each call that reads the account, as the ban gate's read brings it.)
+  // less in each call that reads the account, as the ban gate's read brings it. The Welcome Champion Capsule: one more in /api/me, and five to give it.)
   const CALLS = [
     ["GET", "/api/auth/config", 1, 1],
     ["GET", "/api/status", 1, 1],
-    ["POST", "/api/me?settle=1", 23, 15],
+    ["POST", "/api/me?settle=1", 29, 17],
     ["GET", "/api/events", 3, 3],
     ["GET", "/api/quests", 9, 3],
     ["GET", "/api/friends", 7, 7],
@@ -117,7 +117,7 @@ describe("what an arrival asks of D1", () => {
     await call("POST", "/api/me?settle=1", who);
     newInstance("full", who);
     await call("POST", "/api/me?settle=1", who);
-    expect([n.statements, n.trips].join("/")).toBe("16/3");
+    expect([n.statements, n.trips].join("/")).toBe("18/3");
   });
   it("a guest where sign-in is set up: none", async () => {
     const { call, n } = await world();
@@ -161,6 +161,8 @@ describe("D1 overloaded", () => {
       const me = JSON.parse((await call("POST", "/api/me?settle=1", who)).body) as { locker: { welcome: { unopened: number } } };
       expect(me.locker.welcome.unopened).toBe(1);
       expect(db.db.prepare("SELECT COUNT(*) AS n FROM welcome_crates").get()).toEqual({ n: 1 });
+      // (And its Welcome Champion Capsule.)
+      expect(db.db.prepare("SELECT COUNT(*) AS n FROM champion_capsules").get()).toEqual({ n: 1 });
     }
   });
   it("one statement refused for good: its part has its fallback, the rest is whole", async () => {
@@ -254,19 +256,21 @@ describe("the session read once a request (Dec 22)", () => {
     }
   });
   it("signed out, signed out everywhere, expired, banned or closed: refused on the very next call here, whether the gate's answer is kept or not", async () => {
+    // (One database, an account a case: making its tables is most of a case's time, about 0.1 s each. Dec 22.)
+    const { db, call } = await world();
     for (const how of ["signed out", "everywhere", "expired", "banned", "closed"] as const)
       for (const kept of [true, false]) {
-        const { db, call } = await world();
-        const who = await signedIn(db, "a", "Ann", "a@example.com");
-        const other = `hc_session=${await createSession(db.sql, "a", NOW)}`;
+        const id = `${how.replace(" ", "-")}-${kept}`;
+        const who = await signedIn(db, id, "Ann", `${id}@example.com`);
+        const other = `hc_session=${await createSession(db.sql, id, NOW)}`;
         expect((await call("GET", FRIENDS, who)).status).toBe(200);
         const by = async (path: string, cookie: string) => expect((await call("POST", path, cookie, {})).status).toBe(200);
         if (how === "signed out") await by("/api/auth/logout", who);
         if (how === "everywhere") await by("/api/auth/logout/everywhere", other);
-        if (how === "expired") db.db.prepare("UPDATE sessions SET expires_at = ?").run(NOW - 1);
-        if (how === "banned") await setCase(db.sql, "a", "banned", "admin", "engine moves", NOW);
-        if (how === "closed") db.db.prepare("UPDATE users SET closed_at = ? WHERE id = 'a'").run(NOW);
-        if (!kept) newInstance("a", who);
+        if (how === "expired") db.db.prepare("UPDATE sessions SET expires_at = ? WHERE user_id = ?").run(NOW - 1, id);
+        if (how === "banned") await setCase(db.sql, id, "banned", "admin", "engine moves", NOW);
+        if (how === "closed") db.db.prepare("UPDATE users SET closed_at = ? WHERE id = ?").run(NOW, id);
+        if (!kept) newInstance(id, who);
         const r = await call("GET", FRIENDS, who);
         expect([401, 403], `${how}, ${kept}: ${r.status} ${r.body}`).toContain(r.status);
         expect(r.res.headers.has("x-hc-banned"), how).toBe(how === "banned");

@@ -279,6 +279,8 @@ export const CHROMA_ASKED = (() => {
     return null;
   }
 })();
+/** `?championRoll=ninja,storm-wizard` (a test switch, Dec 21): the champions the Shop rolls, where the server has TEST_SWITCHES on. Null: core's. */
+export const championRollAsked = (): string[] | null => (testSwitchesAllowed() && testParams().get("championRoll")?.split(",").filter(Boolean)) || null;
 /** `?colors=primary|secondary` (a test switch, Dec 21: champion-on.ts), read as `champion` is. */
 export const COLORS_ASKED = (() => {
   try {

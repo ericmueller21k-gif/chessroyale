@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { WELCOME_GIFT, WELCOME_TEXT, welcomeOpens } from "@chessroyale/core";
+import { CAPSULE_TEXT, WELCOME_GIFT, WELCOME_TEXT, welcomeOpens } from "@chessroyale/core";
 import { refreshProfile, welcomeNoticeSeen } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { play } from "../sound.ts";
 import { popupFree, takePopup } from "../first-games.ts";
+import { CapsuleArt } from "./CapsuleArt.tsx";
 import { HunchessCrateArt } from "./Items.tsx";
 import { InventoryLayer } from "./PageLayer.tsx";
 
@@ -33,7 +34,9 @@ export function WelcomeNotice({ refresh = false, held = false, home = false }: {
   const due = welcome?.notice === true && welcome.status !== "locked" && !held && (!home || popupFree("welcome"));
   // (The first crate's notice while the second is still to earn; both earned: the second's words.)
   const first = welcome?.next === WELCOME_GIFT.milestones[1];
-  const title = first ? WELCOME_TEXT.waiting : WELCOME_TEXT.earned;
+  // (Dec 21: the first names the Welcome Champion Capsule too, when one came with it: one notice for both.)
+  const both = first && !!welcome?.capsule;
+  const title = both ? CAPSULE_TEXT.waiting : first ? WELCOME_TEXT.waiting : WELCOME_TEXT.earned;
   // (The level words only below the level it opens at, for either crate; review of #1012, N3.)
   const below = !welcomeOpens(profile?.xp ?? 0);
   const [inventory, setInventory] = useState(false);
@@ -56,16 +59,21 @@ export function WelcomeNotice({ refresh = false, held = false, home = false }: {
   return (
     <div class="locker-dialog-back" onClick={close}>
       <div class="ff-window locker-dialog gamble-dialog token-box welcome-notice" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <span class="welcome-notice-art">
+        <span class={`welcome-notice-art${both ? " both" : ""}`}>
           <HunchessCrateArt />
+          {both && <CapsuleArt />}
         </span>
         <p>
           <strong>{title}</strong>
         </p>
         <p class="small welcome-thanks">{WELCOME_TEXT.thanks}</p>
-        <p class="small">
-          It's in your inventory's Crates{below ? `: see what's inside now, and open it at level ${WELCOME_GIFT.openLevel}` : ""}. {WELCOME_TEXT.notTradeable}.
-        </p>
+        {both ? (
+          <p class="small welcome-where">{below ? CAPSULE_TEXT.whereLocked : CAPSULE_TEXT.where}</p>
+        ) : (
+          <p class="small">
+            It's in your inventory's Crates{below ? `: see what's inside now, and open it at level ${WELCOME_GIFT.openLevel}` : ""}. {WELCOME_TEXT.notTradeable}.
+          </p>
+        )}
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={close}>
             ▶ OK

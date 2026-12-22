@@ -3,6 +3,7 @@ import { Chess, type Move } from "chess.js";
 import { BOARD_SEL, asAdmin, engineTop, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 import { VIEWPORTS, viewportContext } from "./viewports.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 
 /**
  * The boss battle's dock under the board, on every screen (Eric, Oct 15, after his Hidden Boss playtest):
@@ -27,7 +28,23 @@ async function intoBattle(page: Page) {
   await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
 }
 
-for (const [champion, name, chroma] of [["storm-wizard", "God King", ""], ["ninja", "Ninja", "pearl"]] as const)
+/** He's out of charges and tapped: what he shows from then on, "nope" for the shake, else each animation's name. */
+async function tappedSpent(page: Page) {
+  await page.evaluate(() => {
+    const w = window as any;
+    const r = w.match.runner;
+    r.state = { ...r.state, boss: { ...r.boss, kingCharges: 0 } };
+    w.match.emit();
+    w.__cant = [];
+    const unit = document.querySelector(".boss-dock .gk-unit")!;
+    new MutationObserver(() => w.__cant.push(unit.classList.contains("nope") ? "nope" : unit.querySelector("[data-anim]")!.getAttribute("data-anim"))).observe(unit, { subtree: true, attributes: true, attributeFilter: ["class", "data-anim"] });
+  });
+  await expect(page.locator(".boss-dock .gk-unit.spent")).toBeVisible();
+  await page.locator(".boss-dock .gk-unit-btn").click();
+  return () => page.evaluate(() => (window as any).__cant as string[]);
+}
+
+for (const [champion, name, chroma, them] of [["storm-wizard", "Storm Wizard", "", "him"], ["ninja", "Ninja", "pearl", "him"], ["reina", "Reina", "opal", "her"], ["god-queen", "God Queen", "inferno", "her"], ["goose", "Goose", "opal", "him"], ["bunny", "Bunny", "sage", "him"], ["baboon", "Baboon", "inferno", "him"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
@@ -38,8 +55,13 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   const figure = page.locator(".boss-dock [data-anim]:has(> .gk-canvas)");
   await settled(page);
   const his = (await king.boundingBox())!;
+  await expect(page.locator(".boss-dock .gk-unit-btn")).toHaveCSS("background-image", "none");
   await expect(figure).toHaveCount(1);
   await expect(page.locator("[data-champion]")).toHaveCount(0);
+  // The God King, out of charges: he shakes.
+  const kings = await tappedSpent(page);
+  await expect.poll(kings).toContain("nope");
+  expect(await kings()).not.toContain("cant");
   await page.goto(`/?debug&laststand=0&boss=gingerbread&clock=60&champion=${champion}&chroma=${chroma}&colors=secondary`);
   await bossAloneFromHome(page);
   await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
@@ -47,16 +69,74 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   // (The colors chosen, whichever side the crowd plays: his chroma's, or his own look's.)
   await expect(figure).toHaveAttribute("data-look", chroma ? `${chroma}-secondary` : "black");
   await settled(page);
+  // (No shadow drawn under a figure beside the board, Eric, Dec 13: the button he stands on has no background.)
+  await expect(page.locator(".boss-dock .gk-unit-btn")).toHaveCSS("background-image", "none");
   const box = (await king.boundingBox())!;
   for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(box[k] - his[k]), k).toBeLessThan(1);
+  await expect(page.locator(".boss-dock .gk-unit-btn")).toHaveAttribute("aria-label", `${name}: tap to summon ${them}`);
+  // (What his strike draws, kept as it's drawn: a bolt is gone in about a tenth of a second, between two looks of a test's.)
+  await page.evaluate(() => {
+    const seen = ((window as any).__fx = new Set<string>());
+    new MutationObserver(() => {
+      if (document.querySelector(".kc-fx polygon, .kc-fx ellipse, .kc-fx rect")) seen.add("own"); // (the Ninja's cuts, the wizard's scorch, the Bunny's paint)
+      if (document.querySelector(".kc-fx .ks-bolt")) seen.add("king's");
+    }).observe(document.body, { subtree: true, childList: true });
+  });
   await page.evaluate(() => (window as any).match.callKing(true));
   await expect(page.locator(".king-cut .gk-portrait")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".king-cut .kc-label")).toHaveText(name);
+  // The hits on the board: the champion's own (`fx` in champions.ts), never the God King's bolts.
+  const drawn = () => page.evaluate(() => [...(window as any).__fx] as string[]);
+  await expect.poll(drawn, { timeout: 15_000 }).toEqual(["own"]);
   await yourMove(page, { timeout: 60_000 });
   await expect(figure).toHaveAttribute("data-champion", champion);
+  // No charges left: his own "can't" (`cant`), in place of the God King's shake.
+  const no = await tappedSpent(page);
+  await expect.poll(no).toContain("cant");
+  expect(await no()).not.toContain("nope");
+  await expect(figure).toHaveAttribute("data-anim", "idle");
+  expect(await drawn(), "and nothing of the other kind, the whole strike long").toEqual(["own"]);
   expect(errors).toEqual([]);
 });
 
+test("a tablet on its side: his Strike lands on the boss's king and his Play move on the piece he moves (Dec 22: both landed two squares low, the page's frame counted twice)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own screen");
+  test.setTimeout(3 * 60_000);
+  const { width, height } = KEY_SIZES.find((k) => k.name === "tablet across")!;
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await intoBattle(page);
+  await expect(page.locator("html.tablet-across")).toBeAttached();
+  /** Where his hit's ring shows, as a square of the board (a1 is 0.5, 0.5), kept from the first frame it's drawn. */
+  const hit = async (strike: boolean) => {
+    // (He can be called while his last act still shows: its ring is let go first.)
+    await expect(page.locator(".king-command-fx")).toHaveCount(0, { timeout: 30_000 });
+    await expect.poll(() => page.evaluate((s) => (window as any).match.kingCan(s), strike), { timeout: 60_000 }).toBe(true);
+    return page.evaluate(
+      ({ sel, strike }) =>
+        new Promise<{ x: number; y: number; played?: string }>((done) => {
+          const look = () => {
+            const ring = document.querySelector(".kc-fx .ks-hit")?.getBoundingClientRect();
+            if (!ring) return void requestAnimationFrame(look);
+            const b = document.querySelector(sel)!.getBoundingClientRect();
+            done({ x: ((ring.left + ring.width / 2 - b.left) / b.width) * 8, y: ((b.bottom - ring.top - ring.height / 2) / b.height) * 8, played: (window as any).match.phase.mine?.result?.playedMove });
+          };
+          look();
+          (window as any).match.callKing(strike);
+        }),
+      { sel: BOARD_SEL.squares, strike },
+    );
+  };
+  const near = (at: { x: number; y: number }, square: string) => {
+    expect(Math.abs(at.x - (square.charCodeAt(0) - 96.5)), `across, from ${square}'s middle`).toBeLessThan(0.5);
+    expect(Math.abs(at.y - (Number(square[1]) - 0.5)), `up, from ${square}'s middle`).toBeLessThan(0.5);
+  };
+  near(await hit(true), "e8");
+  const move = await hit(false);
+  expect(move.played, "his move on the board as it hits").toBeTruthy();
+  near(move, move.played!.slice(0, 2));
+  await context.close();
+});
 
 type Box = { x: number; r: number; y: number; b: number };
 const boxes = (page: Page) =>

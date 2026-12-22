@@ -1,19 +1,25 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAST_STAND } from "@chessroyale/chess";
-import { CHROMAS, ITEM_COLORS, type ChromaId } from "@chessroyale/core";
+import { CHROMAS, ITEM_COLORS, SHOP, WELCOME_GIFT, bossDef, towerItem, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, kingLines } from "../src/godKing.ts";
-import { championChroma, championId, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
+import { championChroma, championId, championText, championWords, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
 import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
+import { BUNNY_BLACK, BUNNY_PALETTE } from "../src/characters/bunny.ts";
 import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
-import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
+import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, isChampion, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
 import { KING_REACH } from "../src/characters/side-size.ts";
 import { frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
 import { LEAD, glassCloth } from "../src/characters/stained-glass.ts";
+import { powersLine } from "../src/power-words.ts";
+import { SEAL_BUY_ITEM, sealHint } from "../src/town/seal-lines.ts";
+import { TWO_BOARD_LINES } from "../src/two-boards-lines.ts";
 
 const NAMES = Object.keys(GOD_KING.anims) as GodKingAnim[];
+/** The champions who keep some of the God King's own sounds (a cue of `null` in their table). */
+const KEEPS_HIS_SOUNDS: readonly string[] = ["god-queen"];
 const ms = (a: Anim) => a.frames.reduce((t, f) => t + f.ms, 0);
 /** Every cue of an animation and when it comes. */
 const cues = (a: Anim) => {
@@ -101,6 +107,18 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
           expect(edge.filter(Boolean), `${name} frame ${i + 1}`).toEqual([]);
         });
     });
+    it("beside the board, no frame is wider than 101 columns: a window 900 x 700 cuts him after 102 (Dec 22; the Last Stand plays on the board)", () => {
+      // (Counted from 1, from the drawing's left edge: the 101st column is x = 100.)
+      const past = Object.entries(ch.anims).flatMap(([name, a]) =>
+        /^(lastStand|portrait)/.test(name)
+          ? []
+          : a.frames.flatMap((f, i) => {
+              const reach = Math.max(...frameKeys(ch, f).map((row) => row.findLastIndex(Boolean) + 1));
+              return reach > 101 ? [`${name} frame ${i + 1}: ${reach}`] : [];
+            }),
+      );
+      expect(past).toEqual([]);
+    });
     it("stays within the God King's reach at rest and where each beat ends (the dock sizes him by it), his feet on the ground", () => {
       const [l, u, r, d] = KING_REACH;
       for (const name of NAMES) {
@@ -158,7 +176,11 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
       const RATE = 22050;
       const all = [...GOD_KING_SOUNDS.filter((c) => c !== "start"), ...Object.keys(KING_FILE_S)] as ChampionCue[];
       expect(Object.keys(sounds!).sort()).toEqual([...all].sort());
-      for (const cue of all) {
+      // (A cue of `null` is the God King's own sound, kept: playKing plays his. Only the champions listed may, and only a cue he has.)
+      const kept = Object.keys(sounds!).filter((c) => !sounds![c as ChampionCue]);
+      if (!KEEPS_HIS_SOUNDS.includes(id)) expect(kept).toEqual([]);
+      for (const cue of kept) expect((GOD_KING_SOUNDS as readonly string[]).includes(cue) || cue in KING_FILE_S, `${cue}: his own`).toBe(true);
+      for (const cue of all.filter((c) => sounds![c])) {
         const s = championSound(`${id}:${cue}`, RATE);
         const his = cue in KING_FILE_S ? KING_FILE_S[cue as keyof typeof KING_FILE_S] : godKingSound(cue as "cant", RATE).length / RATE;
         expect(Math.abs(s.length / RATE - his), cue).toBeLessThanOrEqual(his * 0.1);
@@ -287,6 +309,13 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
       const flashed = renderFrame(ch, hit, { look: chromaLook("stained-glass", "primary") }).data;
       expect(flashed).toEqual(renderFrame(ch, { ...hit, pal: { ...look, ...hit.pal } }).data);
     });
+  it("the Bunny's fur is white in every chroma's primary look and black in every secondary", () => {
+    for (const { id } of CHROMAS)
+      for (const [side, fur] of [["primary", BUNNY_PALETTE], ["secondary", BUNNY_BLACK]] as const) {
+        const colors: Record<string, string> = { ...BUNNY_PALETTE, ...CHAMPIONS.bunny.ch.looks![chromaLook(id, side)] };
+        for (const key of ["a", "b", "c", "d", "n", "r"] as const) expect(colors[key], `${id} ${side} ${key}`).toBe(fur[key]);
+      }
+  });
   it("one is on when chosen with a champion, and one the game doesn't know is his own look", () => {
     setChampion("ninja");
     expect(championChroma()).toBeNull();
@@ -308,6 +337,30 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
     setChampionColors("secondary");
     setChampion(DEFAULT_CHAMPION);
     expect(looks()).toEqual([undefined, "black"]);
+  });
+});
+
+describe("a text about the champion in play says who that is", () => {
+  const said = () => [
+    `tap to summon ${championWords().him}`,
+    TWO_BOARD_LINES.pickMove,
+    TWO_BOARD_LINES.pickStrike,
+    championText(towerItem("extra-strike").line),
+    championText(powersLine(bossDef("recluse"))),
+    ...SEAL_BUY_ITEM["extra-strike"]!,
+    sealHint(),
+  ];
+  it("the God Queen's, by her name and she and her", () => {
+    setChampion("god-queen");
+    expect(said()).toEqual([
+      "tap to summon her",
+      "Tap the board she plays on.",
+      "Tap the board she strikes.",
+      "The God Queen gets one more Strike this floor.",
+      powersLine(bossDef("recluse")).replace("King", "Queen"),
+      "One more Strike for the God Queen. She'll be pleased.",
+      "Tap your God Queen in a match to use it.",
+    ]);
   });
 });
 
@@ -343,5 +396,12 @@ describe("a champion never breaks a battle", () => {
     expect(championId()).toBe("god-king");
     setChampion("storm-wizard");
     expect(championOn().ch).toBe(GOD_KING);
+  });
+});
+
+describe("the Shop's roll (SHOP.champions.roll) and the Welcome Champion Capsule's (WELCOME_GIFT.championCapsule)", () => {
+  it("have only champions this app can draw, each once, and never the God King, who is everyone's", () => {
+    expect(new Set(WELCOME_GIFT.championCapsule).size).toBe(WELCOME_GIFT.championCapsule.length);
+    for (const id of [...SHOP.champions.roll, ...WELCOME_GIFT.championCapsule]) expect(id !== DEFAULT_CHAMPION && isChampion(id), id).toBe(true);
   });
 });

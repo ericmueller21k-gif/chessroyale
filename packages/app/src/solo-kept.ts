@@ -2,6 +2,12 @@ import { SOLO_ABANDON, ownMoves, type Settings } from "@chessroyale/core";
 import type { SoloRealFacts } from "./account.ts";
 import { readKeptGame, type KeptGame } from "./tower.ts";
 
+/** A token dungeon minion's fight, as its game is kept: who it's against (`FightAsk.minion`'s id) and the theme it plays. */
+export interface KeptFight {
+  minion: string;
+  theme: string;
+}
+
 /**
  * A solo boss battle kept on this device so it can be resumed after a reload (Eric, Nov 22, step 2: "You have a game in progress,
  * Resume or Forfeit?"; docs/decisions/2026-11-22-solo-resume.md). Boss alone and a Solo raid, never the Hidden Boss (his forms and
@@ -25,6 +31,8 @@ export interface KeptSolo {
   bots: boolean;
   /** The boss (the card's portrait and name). */
   boss: string;
+  /** A token dungeon minion's fight (Dec 22): a Resume's result goes back to the maze. */
+  dungeon?: KeptFight;
   /** Its loss row's facts (the 10-move mark's), sent with a Forfeit past the mark. */
   facts: SoloRealFacts;
   /** The game as it stood at its last step. */
@@ -65,6 +73,7 @@ export function readKeptSolo(text: string | null): KeptSolo | null {
     boss: k.boss,
     facts: k.facts,
     kept,
+    ...(typeof k.dungeon?.minion === "string" && typeof k.dungeon.theme === "string" ? { dungeon: { minion: k.dungeon.minion, theme: k.dungeon.theme } } : {}),
     ...(typeof k.tab === "string" ? { tab: k.tab } : {}),
   };
 }
@@ -175,6 +184,8 @@ export class SoloKeep {
       settings: () => Settings;
       facts: () => SoloRealFacts;
       boss: () => string | null;
+      /** A token dungeon minion's fight (KeptSolo.dungeon). */
+      dungeon?: KeptFight;
       /** Another tab took this game over (or ended it): this tab's match stops. */
       lost?: () => void;
     },
@@ -217,14 +228,14 @@ export class SoloKeep {
       this.over = true;
       return this.base.lost?.();
     }
-    if (saveKeptSolo({ v: 1, ...ids, at: this.base.at, settings: this.base.settings(), bots: this.base.bots, boss, facts: this.base.facts(), kept: game, tab: TAB })) this.held = true;
+    if (saveKeptSolo({ v: 1, ...ids, at: this.base.at, settings: this.base.settings(), bots: this.base.bots, boss, ...(this.base.dungeon ? { dungeon: this.base.dungeon } : {}), facts: this.base.facts(), kept: game, tab: TAB })) this.held = true;
   }
 }
 
 // ---------------- The card's answers (components/GameInProgress.tsx; App.tsx registers Resume) ----------------
 
-/** The app's answers (App.tsx registers them): back into a kept game, and a line on home (a Resume or Forfeit refused). */
-type KeptAnswers = { resume: (k: KeptSolo) => void; note: (line: string) => void };
+/** The app's answers (App.tsx registers them): back into a kept game, a line on home (a Resume or Forfeit refused), and a minion's fight lost. */
+type KeptAnswers = { resume: (k: KeptSolo) => void; note: (line: string) => void; lost: (minion: string) => void };
 let answers: KeptAnswers | null = null;
 export function onKeptAnswers(a: KeptAnswers): () => void {
   answers = a;
@@ -236,6 +247,8 @@ export function onKeptAnswers(a: KeptAnswers): () => void {
 export const resumeKeptSolo = (k: KeptSolo): void => answers?.resume(k);
 /** Why a Resume or Forfeit was refused ("That game has already ended.", "Played in another tab."), on home's error line. */
 export const keptNote = (line: string): void => answers?.note(line);
+/** A minion's kept fight forfeited as a loss: a maze on screen takes it as the fight's result (App.tsx). */
+export const keptFightLost = (minion: string): void => answers?.lost(minion);
 
 /** Another solo game about to start with one kept: the question on screen and its answer (true: forfeit it and go on). */
 let asked: { kept: KeptSolo; answer: (go: boolean) => void } | null = null;

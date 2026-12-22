@@ -22,13 +22,14 @@ import { watchErrors } from "./problems.ts";
 import { watchStaleChunks } from "./stale.ts";
 import { prepareAudio, wakeAudio } from "./sound.ts";
 import { holdTheme, watchTheme } from "./theme.ts";
-import { sceneOf, scenePath, type Scene } from "./scenes.ts";
+import { sceneAsked, scenePath, type Scene } from "./scenes.ts";
 import { chosenLang, loadLang, matchLang } from "./i18n/index.ts";
 import { testSwitchesAllowed } from "./test-switches.ts";
 import { applyBoardColors, setAccountBoard } from "./prefs.ts";
 import { mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
 import { bannerPlusAsked } from "./test-switches.ts";
-import { account, accountBoardColors, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
+import { setAccountChampion } from "./champion-on.ts";
+import { account, accountBoardColors, championWorn, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { loadRide } from "./components/rides/load.ts";
 import "./styles.css";
@@ -92,6 +93,8 @@ applyBoardColors();
   onAccountChange(followBoard);
   followBoard();
 }
+// The champion on your account (the Shop's, Dec 21), in the God King's place in your battles.
+onAccountChange(() => setAccountChampion(championWorn()));
 // A tester's ?bannerplus= (test-switches.ts): the banners' extra for the games on this device.
 setBannerPlusSource(bannerPlusAsked);
 // Browsers allow sound only after a tap. iPhones don't count every event as one (a pointerdown alone isn't
@@ -157,7 +160,7 @@ async function openApp() {
   const theme = asked.get("theme");
   const held = () => (theme === "light" || theme === "dark" ? holdTheme(theme) : undefined);
   if (sizesFrame()) held();
-  const scene = sceneOf(asked.get("scene"));
+  const scene = sceneAsked(asked);
   const app = document.getElementById("app")!;
   if (scene?.path) {
     history.replaceState(scene.step ? { ...(history.state ?? {}), front: scene.step } : history.state, "", scenePath(scene, location.search));

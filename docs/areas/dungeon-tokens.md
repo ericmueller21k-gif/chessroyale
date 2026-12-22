@@ -31,7 +31,7 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 - `onLeave()`: the Back button. `over`: a ref the maze keeps true while the run is finished (its end card up). `framed`: the maze is the middle of the town's frame; `covered`: a page lies over it, so it draws nothing.
 
 **The frame** (Eric, Dec 22): on a computer (the town's own test, `COMPUTER`) the maze sits in Chess Town's frame (`WorldFrame` in `town/TownPage.tsx`, one frame for both, so the
-side menu and the right column stay put between them), and every size in it is its box's (`.dt-root`, `@container dungeon`), not the window's. The menu's pages open over it; its other ways out ask "Leave the dungeon?", and so do Back and the back gesture on every screen; with the end card up, the run finished, none of them asks (the town's own history step, `TOWN_STEP`, kept through the town, the maze and its fights; Leave goes where Back goes). The run is saved. A phone, an upright tablet and a window under 1024 px have the whole screen; a tablet on its side is laid out as a laptop, so it has the frame.
+side menu and the right column stay put between them), and every size in it is its box's (`.dt-root`, `@container dungeon`), not the window's. The menu's pages open over it; its other ways out ask "Leave the dungeon?", and so do Back and the back gesture on every screen; with the end card up, the run finished, none of them asks. A kept game's card or question is always on top and alone (`keptAskUp`, GameInProgress.tsx): the gesture and Escape are the question's Cancel, the card waits, and a fight waits (`hold`) while "Leave the dungeon?" or a page is over the maze (the town's own history step, `TOWN_STEP`, kept through the town, the maze and its fights; Leave goes where Back goes). The run is saved. A phone, an upright tablet and a window under 1024 px have the whole screen; a tablet on its side is laid out as a laptop, so it has the frame.
 The bar (`.dt-top`) holds Back, the title and Start over, which asks first. The canvas starts under the bar (`.dt-view`): in Chromium a solid bar over a WebGL canvas's top cut as much off its foot. [2026-12-22-dungeon-in-the-frame.md](../decisions/2026-12-22-dungeon-in-the-frame.md)
 
 The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, the tiles walked, your last move's way, the lit piece and its seed, the pieces picked up, a fight waiting) is kept on the device under
@@ -44,7 +44,12 @@ opens under black (`.dt-cover`), which fades off over `DUNGEON_TOKENS.coverOutMs
 Chess Town's west gate is the second way in (its card's Enter, `docs/areas/dungeon-gate.md`): from there `onLeave` puts you back in the
 town where you stood, and by the address it goes home as before. Leaving drops the last `result`, so coming back in can't settle a fight
 it wasn't for. The host keeps a result for the tab (`kept-result.ts`, sessionStorage) until the maze settles it, so a page loaded again
-under the cover still settles it, once; a fight starting drops it too.
+under the cover still settles it, once; a fight starting drops it too. A minion's fight resumed from home's card (`solo-kept.ts`)
+hands its result back the same way: the kept game names who it's against (`KeptSolo.dungeon`, Dec 22; `e2e/dungeon-save.spec.ts`).
+**Forfeited** past 10 moves, from home's card or as another start asks, it costs a life as a loss does (`forfeit.ts`, loaded only for
+that): settled on this device's run in the same step as the kept game is dropped, then sent to the account's. A maze on screen gets it as a
+result (App.tsx `keptLost`). A game kept as a fight is about to start is answered first, over the maze and before the wipe
+(`beforeFight`): this very fight by home's card (it waits, `hold`), another game by the question, whose Cancel gives your move back. Under 10 moves the fight waits and starts again. A pair's kept match has no card on home, so no Forfeit.
 
 A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `little-snowman`, `little-reindeer`,
 `abominable-snowman`; `docs/areas/dungeon-minions.md`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800).
@@ -77,11 +82,12 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   other (`MinionDef.pair`; `rules.ts` `groupOf`, `groupName`). Either one seeing you stops your walk; both show the "!" and walk up
   together, each to its own tile beside you (`walkUps`; one already next to you stays put, and no walk-up passes through your tile).
   Their fight is a two-board match ([two-boards.md](two-boards.md)) at its default clock, Cocoa on the top board and Nutmeg on the
-  bottom, both at Maia 900 with no powers, each board showing its minion's name. The line reads "Cocoa and Nutmeg spotted you! ...".
+  bottom, both at Maia 900 with no powers, each board with its minion's own bar and figure. The line reads "Cocoa and Nutmeg spotted you! ...".
   Winning both boards beats both (`settle`: the fight's group goes into `beaten`), on the map and the minimap too; a lost or drawn board,
   time or leaving is a loss as against one minion (a life, the token back, the pair still there). App.tsx starts it with
   `startTwoBoards` (`again: false`, so its result's one button is "Back to the dungeon"), hands the result back as a minion's, and the
-  maze's theme carries through it as through a minion's fight. A computer's side menu leaving it counts as a loss too. The balance sim
+  maze's theme carries through it as through a minion's fight. Resigning it (the gear, or a computer's side menu) counts as a loss too, and a
+  reload comes back into it where it stood (`keep`). The balance sim
   counts the pair as one fight whose win chance is both boards' multiplied.
   [2026-12-20-maze-pair.md](../decisions/2026-12-20-maze-pair.md).
 - **The last stretch** (Eric, Dec 19: Santa "in a little workshop that sits at the end of the path"; once "the last minion before Santa
@@ -315,8 +321,8 @@ two extra lives (Dec 21) they cap it at 70% ([2026-12-21-dungeon-easier.md](../d
 - `packages/app/test/dungeon-tokens.test.ts`, the pair: side by side between Sprout and Holly at Maia 900, every way to the goal through
   their sight (with none of Holly's or Sprout's), either one stopping a walk, a win beating both and a loss neither, and their walk-up
   (each to its own tile beside you, never through you). The "no way around a minion" check blocks a pair's two tiles and sights together.
-- `e2e/dungeon-tokens.spec.ts`, the pair: Cocoa stops the rook, the line names both, the minions' wipe opens a two-board match with the
-  boards named Cocoa and Nutmeg, and leaving it shows only "Back to the dungeon", which puts you back where the move started with the
+- `e2e/dungeon-tokens.spec.ts`, the pair: Cocoa stops the rook, the line names both, the minions' wipe opens a two-board match, each
+  board with its minion's bar, and resigning it shows only "Back to the dungeon", which puts you back where the move started with the
   extra life spent.
 - `packages/app/test/dungeon-tokens.test.ts`: a move's steps (`startMove`, `endWalk`, `land`; with `outOfTokens: "over"` an empty tray
   starts over), `stuck: "held"`, every piece's tiles, the pawn's two-step (every way at the start, one tile the way you

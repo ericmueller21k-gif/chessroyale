@@ -16,7 +16,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
 - **The result screen** (the end screen since Nov 20; [2026-11-20-end-screen.md](../decisions/2026-11-20-end-screen.md); `components/EndScreen.tsx`): (since Nov 25 the coin strip sits under the XP bar, as on every end screen: [shop.md](shop.md), "The coin strip"; on a computer the result's column scales with the window's height (height / 870: 0.84 at 1536 × 730, 0.69 at 1280 × 600; a raid's, with its list, height less 24 / 922, and an online raid's buttons above its chat, Dec 22, so Play again and Home are whole in it: [2026-11-25-coin-strip-fit.md](../decisions/2026-11-25-coin-strip-fit.md); and up to 2 on a tall window, so it fills a big monitor: [2026-11-28-boss-result-fill.md](../decisions/2026-11-28-boss-result-fill.md))) "Victory!" / "Defeat" / "A draw" in the
   God King's pixel type and the match's line under it ("Ginger defeated!", "Ginger wins"; a tower floor's: "Floor 3 cleared!", "Floor 4
   lost · 1 life left"; the title fits between the gear and its mirror, its own size wherever that holds it, Dec 5:
-  [2026-12-05-small-fixes.md](../decisions/2026-12-05-small-fixes.md)); then XP EARNED counting up and lobbing into the XP bar, the middle, the bar, the quests the game moved (exactly
+  [2026-12-05-small-fixes.md](../decisions/2026-12-05-small-fixes.md); a line long enough to reach under the gear stands 8 px lower, Dec 22, [2026-12-22-layout-ends.md](../decisions/2026-12-22-layout-ends.md)); then XP EARNED counting up and lobbing into the XP bar, the middle, the bar, the quests the game moved (exactly
   their rows, none kept empty: [2026-11-26-quests-no-empty-rows.md](../decisions/2026-11-26-quests-no-empty-rows.md)), and the review with "Est. rating" under its move line. The middle: a Battle Tower floor's bosses 1-2-1 (`EndDuo`: the first in front, the
   others behind; their defeat on a win, their victory, gloating, on a loss, picked by `overShots` (BossCharacter.tsx), the same rule as `ResultDuo`'s end beat: the kit's name for the moment or its own, then its loop; each stands where his idle puts him and the row keeps room for what his beat draws past it, `lineupRoom`; Dec 17, [2026-12-17-tower-end-beat.md](../decisions/2026-12-17-tower-end-beat.md)) and your pawn; any other boss battle's `ResultDuo` (Nov 9;
   [2026-11-09-boss-result-v2.md](../decisions/2026-11-09-boss-result-v2.md)): no God King, the boss on the left (his bow, his line),
@@ -191,7 +191,7 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
     beside the board. A shadow is a part named for it with no outline (`isGroundShadow`); none is baked into a body part. Specks that mark
     where a boss dropping in will land stay. Only Folio's intro keeps its own (warm, see-through: its paper room draws no other under it).
     Guard: test/stand-on-page.test.ts (every boss drawing marked and none of its shadow drawn; every character under characters/ that lays a
-    ground shadow is a boss's, or an effect named there). [2026-12-13-no-boss-black-shadow.md](../decisions/2026-12-13-no-boss-black-shadow.md).
+    ground shadow is a boss's, or an effect named there), and `e2e/boss-dock.spec.ts` (the button the God King or a champion stands on has no background). [2026-12-13-no-boss-black-shadow.md](../decisions/2026-12-13-no-boss-black-shadow.md).
   - *Centered by his body, soles on one line:* the select's stage stands each boss by his body (characters/stand.ts `bodyOf`: his idle's
     first frame less his shadow, his props (kit `props`: a lollipop, a lasso, Moo's moon; plus `barProps`) and his no-outline glows): the
     mean column of its pixels over the platform's middle, its lowest row on the platform's line (`placeOnStage`, the canvas's `bottom`). A
@@ -1821,6 +1821,8 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
 
 - A CSS animation timed from a moment (a flight, a frost, a pop) takes its `animation-delay` from `useStartDelay` or `<Timed at>`
   (`components/Timed.tsx`), never from each draw's `now`: the layers are drawn every frame (Dec 19, `2026-12-19-start-delay-hook.md`).
+- A layer that wakes itself at a beat (`useWake`: Babur's flight, landing and rings; Puddles' plants) reads `Date.now()` as it draws, never the `now` in its
+  props: your turn's screens draw it only every 200 ms (Dec 22, `2026-12-22-babur-layer-clock.md`; `packages/app/test/tiger-layer.test.ts`, `garden-layer.test.ts`).
 - A kept battle (Boss alone, a Solo raid, a tower floor) never shows what it hasn't kept: it keeps in `SoloMatch.show` (every `set`
   and `emit`) and at each beat a timed moment shows by the clock (Nov 22, "Three review rounds, one cause"). A new timed power (its
   screen changing with its clock while nobody's turn runs, as the Dodge, the Rush and Lights out) exports its beats once, beside its

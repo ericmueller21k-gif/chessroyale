@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { ItemLook } from "@chessroyale/core";
 import { account, onAccountChange } from "../account.ts";
 import { FrontFrame, type FrontNav, type FrontPage } from "../components/FrontMenu.tsx";
-import { FriendToast } from "../components/Friends.tsx";
 import type { Stand } from "./world.ts";
 import { chunk } from "../stale.ts";
 import { pauseEngines } from "../engine.ts";
@@ -76,20 +75,16 @@ type WorldLayer = { page?: FrontPage; node: ComponentChildren; /** A card over t
  * column, the right column"): on a computer (`COMPUTER`) the front door's side menu and right column with the world in the middle, and
  * `layer` a side menu's page over the middle column (App.tsx townLayer); on a phone the world is the whole screen. App.tsx draws it at one
  * place for both, so the columns stay as they are, the chat too, on the way into the dungeon and back. `slot`: the right column's heading.
+ * On a phone `layer` is over the whole screen (PageLayer.tsx), and a new invite or friend request shows under the top bar, as on every
+ * other front-door page.
  */
 export function WorldFrame({ framed, nav, layer, slot, children }: { framed: boolean; nav: FrontNav; layer: WorldLayer; slot?: string; children: ComponentChildren }) {
-  return framed ? (
-    <FrontFrame page="town" nav={nav} layer={layer} slot={slot}>
+  // (Always the one FrontFrame, `bare` on a phone: two different trees closed the town and opened a new one as the window crossed 1024 px,
+  // so a climb just started, your walk and any open card were lost. Dec 22, the layout audit's 18.)
+  return (
+    <FrontFrame page="town" nav={framed ? nav : undefined} layer={layer} slot={slot} bare={!framed}>
       {children}
     </FrontFrame>
-  ) : (
-    // (A phone's: the layer over the whole screen, PageLayer.tsx. A new invite or friend request in the same place as on every other
-    // front-door page, under the top bar: it was a computer's only, Dec 17.)
-    <>
-      {children}
-      {layer?.node}
-      <FriendToast />
-    </>
   );
 }
 

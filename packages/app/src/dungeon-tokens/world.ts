@@ -893,5 +893,7 @@ export class TokenWorld {
 
   dispose(): void {
     this.engine.dispose();
+    // (Its canvas emptied: an old render can keep the element. Dec 22, as the town's.)
+    this.canvas.width = this.canvas.height = 0;
   }
 }

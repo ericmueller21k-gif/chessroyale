@@ -42,7 +42,11 @@
     "px-clock"
    ]
   },
-  "board": null
+  "board": null,
+  "champions": {
+   "owned": [],
+   "on": null
+  }
  },
  "locker": {
   "items": [],
@@ -63,7 +67,8 @@
    "next": 25,
    "unopened": 1,
    "status": "ready",
-   "notice": true
+   "notice": true,
+   "capsule": {}
   }
  },
  "stats": {
@@ -264,7 +269,11 @@
     "px-clock"
    ]
   },
-  "board": null
+  "board": null,
+  "champions": {
+   "owned": [],
+   "on": null
+  }
  },
  "locker": {
   "items": [],
@@ -285,7 +294,8 @@
    "next": 25,
    "unopened": 1,
    "status": "ready",
-   "notice": true
+   "notice": true,
+   "capsule": {}
   }
  },
  "stats": {
@@ -482,7 +492,11 @@
     "px-clock"
    ]
   },
-  "board": "it3-full"
+  "board": "it3-full",
+  "champions": {
+   "owned": [],
+   "on": null
+  }
  },
  "locker": {
   "items": [
@@ -567,7 +581,8 @@
    "unopened": 1,
    "status": "ready",
    "notice": true,
-   "item": "it1-full"
+   "item": "it1-full",
+   "capsule": {}
   }
  },
  "stats": {
@@ -950,7 +965,11 @@
     "px-clock"
    ]
   },
-  "board": "it3-full"
+  "board": "it3-full",
+  "champions": {
+   "owned": [],
+   "on": null
+  }
  },
  "locker": {
   "items": [
@@ -1035,7 +1054,8 @@
    "unopened": 1,
    "status": "ready",
    "notice": true,
-   "item": "it1-full"
+   "item": "it1-full",
+   "capsule": {}
   }
  },
  "stats": {

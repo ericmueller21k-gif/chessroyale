@@ -56,6 +56,9 @@ export function watchTabletAcross(): void {
     const v = viewportNow();
     if (meta.getAttribute("content") !== v) meta.setAttribute("content", v);
     document.documentElement.classList.toggle(ACROSS_CLASS, v !== DEVICE_VIEWPORT);
+    // (How much bigger a size has to be here to be drawn as asked: a silly champion's subtitle.)
+    if (v === DEVICE_VIEWPORT) document.documentElement.style.removeProperty("--across");
+    else document.documentElement.style.setProperty("--across", String(TABLET_ACROSS.width / Math.max(screen.width, screen.height)));
   };
   apply();
   for (const q of [TOUCH, LANDSCAPE]) matchMedia(q).addEventListener("change", apply);

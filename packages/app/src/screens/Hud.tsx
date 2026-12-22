@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { usePane } from "../pane.ts";
 import type { ComponentChildren } from "preact";
 import { LeaderboardSheet } from "../components/LeaderboardSheet.tsx";
 import { LiveNumber } from "../components/LiveNumber.tsx";
@@ -59,6 +60,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
   const [open, setOpen] = useState(false);
   const computer = useMedia(COMPUTER_LAYOUT);
   const mouse = useMedia(MOUSE_LAYOUT);
+  const pane = usePane();
   const frame = useMedia(CROWD_FRAME) && isCrowdFifty(match);
   // During the reveal the round counter has already moved on; show the round just played.
   const shownRound = match.phase.kind === "reveal" ? match.roundsPlayed : match.roundsPlayed + 1;
@@ -100,6 +102,8 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
   // is the top of the screen and says the move; the ⚡, the fish and the gear go at the top of the column beside the board
   // (BossTools, the move list under them). Phones and tablets keep the line. The Hidden Boss's phase change and phase 2 too
   // (Eric, Nov 14: everything but the board stays put), the bar saying "Phase 2" there.
+  // (One board of a two-board match: its boss's bar alone; the gear is the match's, TwoBoards.tsx. A phone's bar says the moves left.)
+  if (boss && pane) return <BossBar boss={boss} match={match} move={computer ? `Move ${Math.min(boss.crowdMoves + 1, boss.maxMoves)}` : undefined} />;
   if (boss && mouse)
     return (
       <>
