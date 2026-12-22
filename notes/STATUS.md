@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:46Z by the clock
+  (Entries with '## 2026-12-22 12:50Z by the clock
+- **#1664 = the battle memory leak** 004f8bea27c1b9d062876a2fd6ef6e1041eb8106 (the memory test now in CI). Merge on green; its helper sends CI's own numbers and a read-only look for the same leak on other screens.
+- **Forfeit costs a life:** built locally by the small-fixes helper (f304f34a3, unpushed until #1663 merges), with a second fix (the forfeit question opened under the fight's black transition: a black screen). Then: its sha, the size sheet, the layout watch, a PR. A stale kept fight costs no life (call).
+
+## 2026-12-22 12:46Z by the clock
 - **Main 8cca9d02's full run: 1,682/0/0.** Next: 5f49cace's.
 - **Battle memory: a real leak, fixed** (claude/battle-memory-dec22 eeabd66a): the closed town stayed in memory through every battle (Town.tsx `shim`'s getContext on the canvas). Battles 41.5 and 53 MB → 5.6 and 17.4; the tower's room 81.7 → 45.9. Its helper (session_01JuCWRsGP9Zq6dHRqsbdAah) takes `@perf` off that one test so CI runs it, then the new sha → PR (notes/pr-body-battle-memory.md, drop its Title line). It merges clean with every open PR.
 
