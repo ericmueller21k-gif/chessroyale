@@ -104,7 +104,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
   (Entries with '## 2026-12-22 11:46Z by the clock
-- Main 552d5868 live 11:44Z. **#1658 at d2fd3763b: layout watch MERGE**; merges when its run is green. Then its helper's follow-up, claude/two-boards-follow-up (cut "Your chances" line at 1536 x 730, his menu's width on computers, a bubble over the figures on an upright tablet).
+- Main 552d5868 live 11:44Z. **#1658 at d2fd3763b: layout watch MERGE**; merges when its run is green. Then its helper's follow-up, pushed to the SAME branch claude/two-boards-like-normal after the merge, as a new PR (its git rule; keep the branch) (cut "Your chances" line at 1536 x 730, his menu's width on computers, a bubble over the figures on an upright tablet).
 - New helper session_01JuCWRshzmtXVbFp1DSVm7i, claude/small-fixes-dec22 (brief small-fixes-dec22.md): unstyled screens, a resumed minion's result, three slow unit tests.
 - Babur's flight: a real app bug by its helper's unit test; final sha to come. Layout fixes 5 archived. Layout watch on #1659.
 
