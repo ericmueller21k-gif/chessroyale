@@ -62,10 +62,14 @@ test("light or dark lives in Settings (Match device / Light / Dark), not on home
     await expect(page.locator(".fd-root").first()).toBeVisible();
     expect(await bg(page, ".fd-root"), path).toBe(LIGHT_GROUND);
   }
-  // (The Shop paints its own background since Dec 13, the Crates tab's fade in mint to peach: its light version.)
+  // (The Shop's four tabs sit on the page's own color since Dec 22, SHOP_TAB_COLORS: each had a fade of its own from Dec 13.)
   await page.goto("/shop");
-  await expect(page.locator(".fd-root").first()).toBeVisible();
-  expect(await page.locator(".crates-bg-mint").evaluate((e) => getComputedStyle(e, "::before").backgroundImage)).toContain("rgb(198, 243, 226)");
+  for (const tab of ["Shop", "Crates", "Champions", "Locker"]) {
+    await page.getByRole("tab", { name: tab, exact: true }).click();
+    const layer = page.locator(".crates-bg-plain");
+    await expect(layer, tab).toHaveCount(1);
+    expect(await layer.evaluate((e) => [getComputedStyle(e, "::before").backgroundImage, getComputedStyle(e, "::before").backgroundColor]), tab).toEqual(["none", LIGHT_GROUND]);
+  }
 
   // Match device: dark again (the device), and it follows the device live.
   await page.goto("/settings");
