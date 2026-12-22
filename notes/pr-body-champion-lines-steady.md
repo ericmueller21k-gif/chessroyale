@@ -1,7 +1,6 @@
 # Three Last Stand lines for every champion, and words that stay put as they type
 
-Three small follow-ups to #1670, from the director: third Last Stand lines, words that stay put while a line types, and the Champions tab's preview effects whole.
-
+Follows #1670.
 ## What players see
 - **Every boss has at least three Last Stand lines for every champion.** Twelve had two left for a champion who isn't a king. Their new `championAttack` lines are used when fewer than three of their own fit.
 - **No word changes rows while a line types.** On main it happened to 393 of 1,279 champion lines at 1536 x 730 and up to 117 of 1,406 boss lines on a phone.
@@ -17,11 +16,7 @@ Three small follow-ups to #1670, from the director: third Last Stand lines, word
 ## Results
 Full sweep by hand (`SWEEP=1`), every line at the nine sizes (eight key sizes and 1536 x 730): **0 of 1,279 champion lines and 0 of 1,442 boss lines move.** It ran before the last two merges of main; the short spec passed again after the first.
 
-Boxes compared with main, every line at the same nine sizes: 3 are a row taller, at one size each. Each stands over empty space, covering no word, button, number or piece, as on main.
-
-The Gardener's "Mind the flower beds." (900 x 700), the God King's "Up again. The fight goes on." and the Bunny's "That tile is hot! Please don't stay long." (tablet across).
-
-Up to 40 champion lines (at most 11 px) and 28 boss lines (at most 18 px) have a wider box at one size, within the boxes' own limits.
+Boxes compared with main, every line at the same nine sizes: 3 are a row taller, at one size each. Each stands over empty space, covering no word, button, number or piece, as on main. The Gardener's "Mind the flower beds." (900 x 700), the God King's "Up again. The fight goes on." and the Bunny's "That tile is hot! Please don't stay long." (tablet across).
 
 Typecheck and unit tests pass (4,751 in the app). After one more merge of main (its Chess Town change and test clock helper): typecheck and the 219 tests nearest this change.
 End to end before that merge: 80 passed; 9 failed beside the unit tests on one loaded machine and all 9 passed on a quiet rerun.
