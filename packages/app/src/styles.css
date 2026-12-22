@@ -6554,9 +6554,7 @@ body:has(.gk-command) > .dk-plus {
   font-family: "Press Start 2P", ui-monospace, monospace;
   /* (Never under 8 px as drawn: a sideways tablet's page is drawn smaller, tablet-across.ts.) */
   font-size: max(9px, calc(8px * var(--across, 1)));
-  /* (Keep: 0.0002 px closer, every run of letters rounds to whole pixels, not a hair over, so no word changes rows as a line types. And "fi"
-     is never joined into one letter. e2e/speech-steady.spec.ts, Dec 22.) */
-  letter-spacing: -0.0002px;
+  /* ("fi" stays two letters: joined, it took one letter's width once typed. Dec 22.) */
   font-variant-ligatures: none;
   line-height: 1.6;
   color: #1a1406;
@@ -6598,7 +6596,6 @@ body:has(.gk-command) > .dk-plus {
   padding: 5px 7px 6px;
   /* (12 px as drawn, 11 where that doesn't fit (SpeechBox's `tight`): a sideways tablet's page is drawn smaller, tablet-across.ts.) */
   font: italic 600 calc(12px * var(--across, 1)) / 1.25 system-ui, sans-serif;
-  letter-spacing: normal;
   font-variant-ligatures: normal;
   color: #fff;
   background: #1a1406;
@@ -6612,8 +6609,13 @@ body:has(.gk-command) > .dk-plus {
 .speech-rest {
   visibility: hidden;
 }
-/* (Whole, a line is one run of letters, and a browser balances one run into rows another way than two: an unseen joiner keeps it two, so its
-   last letter moves no row.) */
+/* (So no word changes rows as its line types (Dec 22, e2e/speech-steady.spec.ts): a browser rounds the typed and the untyped letters' widths
+   apart, so a row that just fits has half a pixel to spare, unseen. Half: letters and boxes are whole pixels, so no row just fits that.) */
+.speech-clip {
+  display: block;
+  margin-right: -0.5px;
+}
+/* (And a whole line stays two runs of letters, by an unseen joiner: balanced as one, its rows can differ.) */
 .speech-rest:empty::after {
   content: "\2060";
 }
@@ -18551,7 +18553,6 @@ img.qicon {
   font-family: "Press Start 2P", ui-monospace, monospace;
   /* (Never under 8 px as drawn: a sideways tablet's page is drawn smaller, tablet-across.ts.) */
   font-size: max(9px, calc(8px * var(--across, 1)));
-  letter-spacing: -0.0002px;
   font-variant-ligatures: none;
   line-height: 1.6;
   color: #1a1406;
@@ -18620,6 +18621,8 @@ img.qicon {
 }
 /* Two rows at most (a line too long for them is shortened, never clamped in the game's own lines): an ellipsis is only a last-resort net. */
 .bc-bar-bubble .speech-clip {
+  /* (Two rows that could break either way, both as long: half a pixel settles which, not the browser's rounding as the line types. Dec 22.) */
+  text-indent: 0.5px;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
