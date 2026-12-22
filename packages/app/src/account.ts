@@ -1,7 +1,8 @@
 import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
-import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
+import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
+import { chunk } from "./stale.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
 import type { BonusRoll, CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
@@ -568,6 +569,8 @@ function followOtherTabs(): void {
 
 /** Why a Resume or Forfeit from the card is refused (shown on home: solo-kept.ts keptNote). */
 export const KEPT_ENDED = "That game has already ended.";
+/** A Forfeit whose code didn't load: the game is still there, and the start that asked doesn't go on. */
+export const KEPT_NOT_LOADED = "Couldn't load the game. Check your connection and try again.";
 /** A tab whose kept game another tab took over, ended or replaced, as it stops (App.tsx lostToTab). */
 export const KEPT_ELSEWHERE = "Played in another tab.";
 /**
@@ -613,14 +616,31 @@ export async function keptSoloOpen(k: KeptSolo): Promise<boolean> {
  * under it, just dropped, nothing recorded. Dropped on the device at once either way: a forfeit that gets no answer leaves a real game on
  * the server, recorded as left at the next load or start. A tab still playing it stops at its next keep (a Forfeit is an explicit loss:
  * never refused for another tab's live note, D3). Null: done; else why not (ended, its result sent instead, never a forfeit over it: I4).
+ *
+ * A dungeon minion's fight past the mark also costs its life (Dec 22; dungeon-tokens/forfeit.ts), taken in the same step as the game is
+ * dropped, so a page closed at any moment has both or neither. The maze's code won't load: nothing is forfeited, and the card stays.
  */
-export async function forfeitKeptSolo(card: KeptSolo): Promise<string | null> {
+export function forfeitKeptSolo(card: KeptSolo): Promise<string | null> {
+  // (A second tap while the maze's code loads is the same Forfeit.)
+  if (forfeiting?.game === card.game) return forfeiting.done;
+  const mine = { game: card.game, done: forfeit(card).finally(() => void (forfeiting === mine && (forfeiting = null))) };
+  forfeiting = mine;
+  return mine.done;
+}
+let forfeiting: { game: string; done: Promise<string | null> } | null = null;
+async function forfeit(card: KeptSolo): Promise<string | null> {
+  const asked = keptNow(card.user);
+  const maze = asked?.dungeon && keptReal(asked) ? await chunk(import("./dungeon-tokens/forfeit.ts")).catch(() => null) : undefined;
+  if (maze === null) return KEPT_NOT_LOADED;
+  // (From here to its request, one step: the card, the life and the kept game go together.)
   if (state.soloKept?.game === card.game) set({ soloKept: null });
   if (keptEnded(card)) return KEPT_ENDED;
   const k = keptNow(card.user);
   if (!k || k.game !== card.game) return KEPT_ENDED;
+  if (k.dungeon) maze?.loseFight(k.dungeon.minion, k.user);
   clearKeptSolo(k.game);
   if (!keptReal(k)) return null;
+  if (k.dungeon) keptFightLost(k.dungeon.minion);
   try {
     await api("/api/xp/solo/forfeit", { method: "POST", body: JSON.stringify({ game: k.game, real: k.facts }) });
     if (state.profile) set({ profile: await api<Profile>(meUrl()) });
