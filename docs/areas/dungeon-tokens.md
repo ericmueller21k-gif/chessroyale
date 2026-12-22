@@ -44,7 +44,8 @@ opens under black (`.dt-cover`), which fades off over `DUNGEON_TOKENS.coverOutMs
 Chess Town's west gate is the second way in (its card's Enter, `docs/areas/dungeon-gate.md`): from there `onLeave` puts you back in the
 town where you stood, and by the address it goes home as before. Leaving drops the last `result`, so coming back in can't settle a fight
 it wasn't for. The host keeps a result for the tab (`kept-result.ts`, sessionStorage) until the maze settles it, so a page loaded again
-under the cover still settles it, once; a fight starting drops it too.
+under the cover still settles it, once; a fight starting drops it too. A minion's fight resumed from home's card (`solo-kept.ts`)
+hands its result back the same way: the kept game names who it's against (`KeptSolo.dungeon`, Dec 22; `e2e/dungeon-save.spec.ts`).
 
 A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `little-snowman`, `little-reindeer`,
 `abominable-snowman`; `docs/areas/dungeon-minions.md`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800).

@@ -1,6 +1,6 @@
 import type { ComponentType } from "preact";
 import { useEffect, useReducer, useState } from "preact/hooks";
-import { chunk, reloadOnTap } from "./stale.ts";
+import { chunk, reloadOnTap, styled } from "./stale.ts";
 
 /**
  * A group of screens that are their own chunk, off the first load (Nov 10, phone load: home starts fast), as the town
@@ -10,13 +10,14 @@ import { chunk, reloadOnTap } from "./stale.ts";
  * and a screen waiting for it says it didn't load, with Try again (Dec 3, the app audit: an empty screen, or the page reloaded to home).
  * While the page loads again for it, `preload()` never settles (stale.ts `chunk`), so nothing goes on as from a failure: a Resume's tap
  * then goes on in the page it loads, not lost to its own "Couldn't load" (Dec 11, xp.spec's Resume: it held only while the match's
- * screens took longer to load than the server took to answer).
+ * screens took longer to load than the server took to answer). Its styles count as part of it (Dec 22, stale.ts `styled`): a screen never
+ * opens without its look.
  */
 export function lazyGroup<M>(load: () => Promise<M | undefined>) {
   let mod: M | null = null;
   let loading: Promise<M | null> | null = null;
   const preload = (): Promise<M | null> =>
-    (loading ??= chunk(load()).then(
+    (loading ??= chunk(load()).then(styled).then(
       (m) => (mod = m),
       () => ((loading = null), null),
     ));
