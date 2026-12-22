@@ -217,7 +217,12 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   expect(await page.evaluate(() => (window as any).__dungeonTokens().lives), "the lost fight spent the extra life").toBe(0);
 
   // Its Back: the town again, you in front of the gate where you stood, no card up.
-  await maze.getByRole("button", { name: "Back", exact: true }).click();
+  // (It asks, as the town's own back button does: Stay keeps you in.)
+  for (const answer of ["Stay", "Leave"] as const) {
+    await maze.getByRole("button", { name: "Back", exact: true }).click();
+    await leaveDungeon(page, "Chess Town").getByRole("button", { name: answer, exact: true }).click();
+    if (answer === "Stay") await expect(page).toHaveURL(/\/dungeon-tokens$/);
+  }
   await expect(maze).toHaveCount(0);
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(page).toHaveURL(/\/town$/);

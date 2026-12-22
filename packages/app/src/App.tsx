@@ -2726,8 +2726,8 @@ export function App() {
   const townNav: FrontNav = {
     ...nav,
     home: () => askLeave(TOWN_BACK_TO, nav.home),
-    // (In the dungeon, which sits in the town's frame: back to the town where you stood, as its Back.)
-    chessTown: () => (townLayer ? closeTownLayer() : showingMaze ? leaveDungeon(true) : nav.chessTown()),
+    // (In the dungeon, which sits in the town's frame: back to the town where you stood, as its Back, which asks too.)
+    chessTown: () => (townLayer ? closeTownLayer() : showingMaze ? setTownAsk({ dest: "Chess Town", go: () => leaveDungeon(true) }) : nav.chessTown()),
     soloBoss: () => askLeave("Boss Battle", nav.soloBoss),
     friends: () => openTownLayer({ page: "friends" }),
     quests: () => openTownLayer({ page: "quests" }),
@@ -2742,7 +2742,7 @@ export function App() {
     friendsList: () => askLeave("your friends", nav.friendsList),
     signIn: () => askLeave("Sign in", nav.signIn!),
   };
-  // (Out of the maze by the back gesture: where its own Back goes.)
+  // (Out of the maze by its Back or the back gesture, which ask the same question: the town, or home if it was opened by its address.)
   townLive.current = { show: showTown && !match && !duel, home: nav.home, maze: showingMaze ? { dest: dungeonFromTown.current ? "Chess Town" : TOWN_BACK_TO, go: () => leaveDungeon() } : null };
   const matchNav = sideNav("match", () => (match ? exitFor(match) : null), () => { if (match) leave(); });
   const duelSnap = duel?.snapshot() ?? null;
@@ -3196,7 +3196,7 @@ export function App() {
         const [seat] = await asked.answer;
         return !seat ? null : "limit" in seat ? SANTA_REFUSED_LINES[seat.limit] : "left" in seat ? { left: seat.left } : null;
       }}
-      onLeave={() => leaveDungeon()}
+      onLeave={(over) => (over ? leaveDungeon() : setTownAsk(townLive.current.maze))}
       prize={() => santaPrizeLine(santaFought.current)}
       prizeLines={PRIZE_LINES}
       onPrizeSaid={(line) => {

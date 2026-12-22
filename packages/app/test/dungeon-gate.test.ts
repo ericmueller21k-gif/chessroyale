@@ -232,7 +232,7 @@ describe("the gate's card (Town.tsx; town.css)", () => {
     expect(app).toMatch(/const dungeonAllowed = testSwitchesAllowed\(\);/);
     expect(app).toMatch(/<DungeonTokensScreen\s+allowed=\{dungeonAllowed\}/);
     expect(app).toMatch(/onDungeon=\{dungeonAllowed \? enterDungeon : undefined\}/);
-    expect(app.slice(app.indexOf("<DungeonTokensScreen"))).toMatch(/^[^>]*[\s\S]*?onLeave=\{\(\) => leaveDungeon\(\)\}/);
+    expect(app.slice(app.indexOf("<DungeonTokensScreen"))).toMatch(/^[^>]*[\s\S]*?onLeave=\{\(over\) => \(over \? leaveDungeon\(\) : setTownAsk\(townLive\.current\.maze\)\)\}/);
     const leave = app.slice(app.indexOf("const leaveDungeon = "));
     const back = leave.slice(0, leave.indexOf("\n  };"));
     expect(back).toMatch(/setDungeonResult\(null\);/);

@@ -776,6 +776,7 @@ test("the dungeon keeps the game's frame on a computer: the side menu and right 
     requestAnimationFrame(look);
   });
   await menu.getByRole("button", { name: "Chess Town", exact: true }).click();
+  await leave.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(maze).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).__moved), "the columns moved or were drawn again").toEqual([]);

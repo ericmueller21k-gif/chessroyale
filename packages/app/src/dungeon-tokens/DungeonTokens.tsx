@@ -75,7 +75,8 @@ export interface TokenMazeProps {
    */
   onMeet?: (a: FightAsk) => Promise<string | { left: number } | null>;
   /** Back out of the maze. */
-  onLeave: () => void;
+  /** The bar's Back. `over`: the run is finished (its end card is up), so leaving needs no question. */
+  onLeave: (over: boolean) => void;
   /** What beating the boss won, as a line for the end card (the host asks its server); null or none: the card says nothing of it. */
   prize?: () => Promise<string | null>;
   /** Every line `prize` can answer: the end card keeps room for the longest from its first frame, so the line's arrival moves nothing. */
@@ -1124,7 +1125,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       </div>
       <header class="dt-top">
         {/* (The town's bar and its buttons, `.fd-icon-btn`, each with its word: Eric, Dec 22, "nobody can see that".) */}
-        <button type="button" class="fd-icon-btn dt-back" aria-label="Back" onClick={onLeave}>
+        <button type="button" class="fd-icon-btn dt-back" aria-label="Back" onClick={() => onLeave(stage === "done")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>

@@ -343,6 +343,10 @@ test("the end card with Santa beaten keeps its size and place when the Claus Cra
     return own.top >= room.top - 0.5 && own.bottom <= room.bottom + 0.5 && own.height > 0;
   });
   expect(fits).toBe(true);
+  // The run is finished, so Back leaves with no question (Dec 22; any other time it asks, dungeon-gate.spec.ts).
+  await page.locator(".dt-top").getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator(".dt-root")).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 });
 
 /**
