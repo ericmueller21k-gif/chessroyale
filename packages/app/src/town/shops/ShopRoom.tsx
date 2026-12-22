@@ -3424,8 +3424,19 @@ function startRoom(
       raf = 0;
       return;
     }
+    // (Under a crate opening or a page: no more frames once nothing is under way. `run` goes on from here.)
+    if (openingUp() && atRest()) {
+      raf = 0;
+      return;
+    }
     raf = requestAnimationFrame(frame);
   };
+  /**
+   * Nothing is under way that the frames carry (Dec 22): no challenge's intro, no walk or run to a door, nobody walking or talking you
+   * through a scene, the camera still and the room warmed. A page can open over any of these (the side menu stays usable on a computer),
+   * and stopped halfway the battle would wait for the page to close, or you'd jump to where you were going as it does.
+   */
+  const atRest = () => !ci && warmLeft === 0 && !you.moving() && !waitFor && !roomFx?.hold?.() && !roomFx?.noCards?.() && !vx && !vy && zoomCur === zoomTarget;
   // (Nov 11, Eric: "just make it take an extra second... and just load the whole inside": the black lifts once the room has drawn a
   // few frames, their first-time costs under it.)
   let warmLeft: number = S.warmFrames;
@@ -3453,9 +3464,10 @@ function startRoom(
     return warmSmooth >= S.warmFrames || warmN >= f.loadWarmMaxFrames;
   };
   if (!settleFirst) warmTimer = window.setTimeout(warmed, S.warmMaxMs);
-  // (No frames under a crate opening, Dec 2: its "Open now" and the claw machine's open over this room. crate-open/cover.ts.)
+  // (No frames under a crate opening, Dec 2: its "Open now" and the claw machine's open over this room; nor under a page, Dec 22.
+  // crate-open/cover.ts. `frame` stops itself there, once at rest: asked to run meanwhile (you're walked on), it runs until it is again.)
   const run = () => {
-    if (raf || !alive || document.hidden || openingUp()) return;
+    if (raf || !alive || document.hidden) return;
     last = performance.now();
     raf = requestAnimationFrame(frame);
   };
@@ -3471,7 +3483,12 @@ function startRoom(
     run();
   };
   document.addEventListener("visibilitychange", onVisibility);
-  const offOpening = onOpeningUp((on) => (on ? halt() : run()));
+  const offOpening = onOpeningUp((on) => {
+    if (on) return;
+    REC?.pause();
+    FPS?.restart();
+    run();
+  });
   const ro = new ResizeObserver(() => {
     if (resize()) draw(performance.now());
   });
@@ -3848,6 +3865,7 @@ function startRoom(
       if (!path.length && off) nudge.at = 0;
       close();
       you.go(path);
+      run();
       return path.length;
     },
     youAt: () => {
@@ -3869,6 +3887,7 @@ function startRoom(
       if (path) {
         close();
         you.go(path);
+        run();
       }
     },
     busy: () => !!roomFx?.busy?.(),
