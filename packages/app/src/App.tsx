@@ -628,6 +628,8 @@ export function App() {
    * fights leaves no dead steps behind. True: the back gesture took it on the way to a fight or in one, so the maze needs a new one.
    */
   const mazeStepGone = useRef(false);
+  /** The maze's run is finished, its end card up (the maze keeps it: DungeonTokens.tsx `over`). */
+  const mazeOver = useRef(false);
   /** How the maze's boss was last fought (the server's refereed match or the device; whether the account had his crate before): the end card's line. */
   const santaFought = useRef<SantaFought>(keptDungeon?.fought ?? { refereed: false, had: null });
   /**
@@ -690,14 +692,18 @@ export function App() {
   // the browser's back gesture took (the town's address), for a back gesture only.
   const [townAsk, setTownAsk] = useState<{ dest: string; go: () => void; stay?: () => void } | null>(null);
   // (In the dungeon: out of it first, then the page asked for opens in its place.)
-  const askLeave = (dest: string, go: () => void) =>
-    setTownAsk({
+  const askLeave = (dest: string, go: () => void) => {
+    if (!showingMaze) return setTownAsk({ dest, go });
+    askLeaveMaze({
       dest,
       go: () => {
-        if (showingMaze) leaveDungeon(false, true);
+        leaveDungeon(false, true);
         go();
       },
     });
+  };
+  /** Out of the maze: "Leave the dungeon?", or at once with the run finished (its end card is up: nothing is left to leave). */
+  const askLeaveMaze = (ask: { dest: string; go: () => void; stay?: () => void }) => (mazeOver.current ? ask.go() : setTownAsk(ask));
   /**
    * Chess Town on a computer (Eric, Nov 22: "you should be able to just click play with friends, daily quests, shop in crates, and
    * profile without exiting out of Chesttown"): the side menu's page open over the town's middle column (PageLayer.tsx), the town under
@@ -1490,7 +1496,7 @@ export function App() {
           mazeStepGone.current = false;
           history.pushState(TOWN_STEP, "", url);
         };
-        return setTownAsk({ ...maze, stay });
+        return askLeaveMaze({ ...maze, stay });
       }
       if (dungeonReturn.current) mazeStepGone.current = true;
       // The phone's or the browser's back in Chess Town (not at a table's game): it has gone back already, so Stay puts the
@@ -2714,6 +2720,7 @@ export function App() {
     // (Its step goes on as the town's; taken by the back gesture, the town pushes its own.)
     const step = mazeStepGone.current ? null : TOWN_STEP;
     mazeStepGone.current = false;
+    mazeOver.current = false;
     if (!page && (back || town)) {
       setTownStand(back && back.c >= 0 ? back : null);
       setTownSeat(null);
@@ -2727,7 +2734,7 @@ export function App() {
     ...nav,
     home: () => askLeave(TOWN_BACK_TO, nav.home),
     // (In the dungeon, which sits in the town's frame: back to the town where you stood, as its Back, which asks too.)
-    chessTown: () => (townLayer ? closeTownLayer() : showingMaze ? setTownAsk({ dest: "Chess Town", go: () => leaveDungeon(true) }) : nav.chessTown()),
+    chessTown: () => (townLayer ? closeTownLayer() : showingMaze ? askLeaveMaze({ dest: "Chess Town", go: () => leaveDungeon(true) }) : nav.chessTown()),
     soloBoss: () => askLeave("Boss Battle", nav.soloBoss),
     friends: () => openTownLayer({ page: "friends" }),
     quests: () => openTownLayer({ page: "quests" }),
@@ -3196,7 +3203,8 @@ export function App() {
         const [seat] = await asked.answer;
         return !seat ? null : "limit" in seat ? SANTA_REFUSED_LINES[seat.limit] : "left" in seat ? { left: seat.left } : null;
       }}
-      onLeave={(over) => (over ? leaveDungeon() : setTownAsk(townLive.current.maze))}
+      over={mazeOver}
+      onLeave={() => askLeaveMaze(townLive.current.maze!)}
       prize={() => santaPrizeLine(santaFought.current)}
       prizeLines={PRIZE_LINES}
       onPrizeSaid={(line) => {
