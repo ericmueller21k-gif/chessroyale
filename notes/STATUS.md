@@ -1902,6 +1902,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Bunny** 2f850f985bff8547ad58f8f4590c71c3a8ffca1c, stills 9ff9c4ea, sheets and lines looked at: good. No PR yet: opens together with the
   Baboon's (one full run, on his), who has the sha. Color sheets' printed odds are old (Inferno 1%, Stained Glass 0.5% in the code).
 - **#1618 (boss banter) MERGED** as f3673ee69b32948da8964476bb218a6806f829fc (599 passed, 0 flaky); its helper archived. Main's run on it covers 0452a8db and 11d7faba too.
+- **#1624 (session read once) MERGED** as 5eab940ef68b573713890225856dd1d95c343ad9 (1,595 passed, 0 flaky); its helper archived.
 - **#1627 (silly tips)**: conflicts with the banter in speech-place.ts and speech.tsx; its run is canceled, its helper merges main and sends a new sha.
 - **crowd-one-copy** reviewed at a742be3b: MERGE (reviewer archived); two small points go in its one push after #1630's final sha; I read that diff.
 - **Bunny**: lazy-art-paint.test.ts was red at 2f850f98 (basket painted at load); her helper sends a new sha to the Baboon's helper and me.
