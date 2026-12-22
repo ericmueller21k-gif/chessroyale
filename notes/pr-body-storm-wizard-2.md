@@ -25,9 +25,9 @@ real battle on phone and laptop, GIFs, chromas, lines and sounds. No sheet: an o
 **Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: the Storm Wizard's strike banner says "God King" → "Storm Wizard"; his
 hits are the God King's bolts → his own scorch; with no charges left, the shake → his own `cant`. Added: the God King's own shake.
 
-**Run locally:** typecheck; the champion, art and sound tests (187 passed, 4 skipped); the boss-dock champion and tablet tests; every line in
-its bubble at the eight key sizes (1,448 checks, none over); three `@perf` tests on the phone with him on. The fourth, the Hidden Boss's
-phase 2, fails on and off on this machine with the God King too, before and after this merge.
+**Run locally:** typecheck; every app unit test (4,374 passed, 4 skipped); the boss-dock champion and tablet tests; at 900 × 700 every frame
+stays inside the window (4 px to spare at the widest). Before the last merges: every line in its bubble at the eight key sizes (1,448
+checks, none over) and three `@perf` tests with him on. The fourth, the Hidden Boss's phase 2, fails on and off here, the God King's too.
 
 **Seen, not changed:** in the raid at 900 × 700 the crowd's list covers part of his bubble, as it does the God King's.
 
