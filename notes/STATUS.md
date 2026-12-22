@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:16Z by the clock
+  (Entries with '## 2026-12-22 12:20Z by the clock
+- **#1660 (capsule) review: MERGE at 377ed61fa** (62 forced database failures, deletion at 33 points, 300,000 rolls against the odds shown: all right). Still needs green + the layout watch, then a small delta review once "god-queen" is added. If a release is ever rolled back past it and then forward: delete `champion_capsules` rows whose user_id isn't in `users`.
+- #1655: its first push 9c32166c1 got no CI (conflict with main); the next push, with main 8cca9d02 in it, starts the run. Eric has the memory figures and the OK question (asked again 12:18Z).
+
+## 2026-12-22 12:16Z by the clock
 - **#1655 (pawn), memory:** the helper corrected its figure (it had left out the GPU's copy). Street with the cart: phone 164 MB on main, 225 with it (+61); Eric's window 161, 284 (+123); no ride +1 to 2; tower on a phone 76, 137. Call: keep it fully sharp. Nov 27's reloads came with about 690 MB, and a battle holds none of the ride. Fallback if his phone reloads: cap at 300 px on phones (about +28 MB, softer at the closest zoom). It pushes once with main 8cca9d02. **Tell Eric +61 MB with the OK question, and ask him to try it on his phone once live.**
 - **To look at (own small job):** the @perf test "memory across two floors" fails on main 552d5868 locally (battle 1: 41.5 MB, battle 2: 53, limit 40, Chromium 159). Not the pawn's. CI's perf job is skipped on pushes.
 
