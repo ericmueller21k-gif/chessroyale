@@ -1,18 +1,32 @@
-Title: town-chat: the scroll-back test holds the page's clock and reads each scroll at rest (flake at :394)
+# Turning chat on in the town shows the lines already said
 
-**Cause.** The test said a line 4 minutes old, which has a minute left, before its slow steps. On a starved runner that minute ran out, or the 5 s polls of the line's place ran out while the page was still answering earlier reads. #1376's error had no "Received", so the predicate never returned. Locally, under 4 workers and 4 CPU burners, all 20 runs failed: the line expired mid-test in 13 and the 5 s polls timed out in 6. The app's touch scroll was right in every run: one swipe reached the top each time, and the box was never picked up.
+`e2e/town-chat.spec.ts`'s "chat off" test failed once on #1612's run and passed on its retry. It was the game, on main already, and has
+nothing to do with #1612.
 
-**Fix (test only, e2e/town-chat.spec.ts:357).** The page's clock is held from the first line to the last scroll, so a line goes only when the test moves the clock. Each scroll is read once it has come to rest (`settled`) instead of polled for 5 s. Then the clock runs one second of the town's frames before the map and walking checks, and time flows again for the computer's wheel-zoom check.
+**The cause:** turning chat on reopens the town's feed, which asks again from line 0. When a live poll sent before the tap was still out,
+its answer ("nothing after line 3") went into the reopened feed and moved its count to 3. The next poll asked only for what came after
+line 3, so the lines already said never came. The failed page's snapshot fits: its log had none of the server's "has entered the town."
+lines either, which any ask from 0 brings back.
 
-**Changed checks (old → new), same claims:**
-- "ALMOST GONE" gone: real wait of up to 15 s → clock moved 3 s, then count 0.
-- "it scrolled back": 5 s poll → read once the scroll is at rest, > 40.
-- "the 4 minute old line is in view": 5 s poll → read once at rest after up to 5 swipes.
+**The fix:** `packages/app/src/live.ts` hands an answer only to riders still on the live line. The new feed already asks for itself as soon
+as the old poll is back. The global chat rides the same way, so it's covered too.
 
-Guard note: impact.mjs flags town-chat.spec.ts as the guard of eric.md:183 (typing). That rule's checks are untouched.
+**What players see:** turning chat on in the town always brings the chat of the last 5 minutes. Before, a tap while a poll was out (one
+every 5 s) showed only new lines. No new text, nothing moves.
 
-**Runs.** After the fix, under the same load: 20 phone + 20 desktop, 40 of 40 passed (with `--retries 0`). Over 50 more phone runs, there was one miss at the earlier "a touch on the stream's empty part" check: `elementFromPoint` hit a DIV. I couldn't get it again in 30 runs with logging, and that check is unchanged. Lane: targeted (the brief's).
+**Changed checks (old → new):**
+- `town-chat.spec.ts`, "chat off": turned chat on at any moment → holds one of Bo's polls out across the tap and answers it once chat is
+  on. Every check it had stays, with the same times.
+- `live.test.ts`: new, an answer to a rider that got off reaches no one, and the rider that took its place asks from its own start.
+
+**Proof:**
+- On the old build the "chat off" test fails with the same error at the same line as CI's run, and the new unit test fails. Both pass now.
+- The whole `town-chat.spec.ts`, three times on each project: phone 48 of 48 passed; desktop 12 passed and 3
+  skipped (one test, by its own rule). The "chat off" test is phone-only, as before, so its three passes are on the phone.
+- The typecheck, and the live, town chat and global chat unit tests: pass.
+
+Lane: targeted. Also a decision note, a lesson and two lines in `docs/areas/chat.md`. No screen changes, so no key-sizes sheet.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
-https://claude.ai/code/session_01JuCWRrLShszHEHDa6tkqwH
+https://claude.ai/code/session_01JuCWRvG9M6u8TCYrPt2Txu
