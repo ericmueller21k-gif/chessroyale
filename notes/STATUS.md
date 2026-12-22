@@ -5961,3 +5961,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **MERGED #1629** (fair-play lists and looks) as 4be4c2759d2a589175870ae2071e5f36a60ceb82, 04:05Z: 1,594 passed, 0 flaky.
 - **#1637** (pool-look-share, 76830cd453d4fbf743a911564c7439e6a32ed8b9, full-e2e) opened; reviewer started (briefs/review-pool-look-share.md). Merge on MERGE + green.
   Reviewer of #1637: session_01JuCWRtJCKTXHa8sqc6QPJ1.
+- **#1620** now 4fd93197826d96e0a6d459a8187989afe1fc4ff3 (its check fixed at the cause, shown failing first; read: good; body replaced). Merge on green, 0 flaky, FIRST of
+  its line; then #1630 (99f6327f), then layout-pages and crowd-one-copy, which both merge 4fd93197 + main 4be4c275 before their one push.
+- The Ninja-effects and Storm Wizard helpers push nothing more; archive both, and Reina's, once #1635 is in.
