@@ -37,17 +37,17 @@ const solid = (what: "egg" | "shell", kind: EggKind) =>
     const cells = cellsOf(what === "egg" ? eggGrid(kind) : shellGrid(kind));
     return paths(cells, ["+", "*", ...new Set(cells.values())]);
   });
-/** The paint where one burst, `size` pixels across its middle's half, `run` (0 to 1) how far it has run down. */
-const paint = (kind: EggKind, size: number, run: number) =>
-  keep(`paint${kind}:${size}:${run}`, () => {
-    const cells = new Map(paintSplat(size, kind, kind + 3, run).map(([x, y, k]) => [`${x},${y}`, k]));
+/** The paint where one burst: fresh, and once it has `run` down a little. */
+const paint = (kind: EggKind, run: boolean) =>
+  keep(`paint${kind}:${run}`, () => {
+    const cells = new Map(paintSplat(7, kind, kind + 3, run ? 0.5 : 0).map(([x, y, k]) => [`${x},${y}`, k]));
     return paths(cells, ["*", ...new Set(cells.values())]);
   });
 
-function Drawn(list: Paths, kind: EggKind, colors: FxAt["colors"], x: number, y: number, size: number, turn = 0, opacity = 1) {
+function Drawn(list: Paths, kind: EggKind, colors: FxAt["colors"], x: number, y: number, size: number, turn = 0) {
   const base = eggGrid(kind)[1]!.replace(/\./g, "")[0]!;
   return (
-    <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size})`} opacity={opacity}>
+    <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size})`}>
       {list.map(([key, d]) => (
         <path key={key} d={d} fill={colors[key === "+" ? "k" : key === "*" ? base : key]} />
       ))}
@@ -59,6 +59,9 @@ function Drawn(list: Paths, kind: EggKind, colors: FxAt["colors"], x: number, y:
 function Flying(kind: EggKind, { from, at, u, colors }: FxAt, s: number, big: number) {
   const spot = (k: number): Xy => ({ x: from.x + (at.x - from.x) * k, y: from.y + (at.y - from.y) * k - 14 * u * 4 * k * (1 - k) });
   const here = spot(s);
+  // (Its burst's shapes are worked out on the way, one a frame, so the frame it lands on has only to show them.)
+  if (s > 0.25) paint(kind, false);
+  if (s > 0.55) solid("shell", kind);
   return (
     <g>
       {[0.2, 0.14, 0.08].map((back, i) => {
@@ -79,8 +82,8 @@ function Burst(kind: EggKind, { at, u, colors }: FxAt, t: number, end: number, b
   const out = 1 - (1 - s) ** 2;
   const size = PIXEL * big * u;
   return (
-    <g opacity={show}>
-      {Drawn(t < 30 ? paint(kind, 5, 0) : t < 70 ? paint(kind, 7, 0) : t < 130 ? paint(kind, 7, 0.3) : paint(kind, 7, 0.6), kind, colors, at.x, at.y, size, 0, 0.92)}
+    <g opacity={show < 1 ? show : undefined}>
+      {Drawn(paint(kind, t > 110), kind, colors, at.x, at.y, size * Math.min(1, 0.7 + t / 180))}
       {Array.from({ length: 8 }, (_, j) => {
         const a = ((j * 45 + 20 + 9 * kind) * Math.PI) / 180;
         const d = (26 + (j % 2 ? 34 : 24) * out) * big * u;
