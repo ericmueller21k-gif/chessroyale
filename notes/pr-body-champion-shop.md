@@ -2,6 +2,7 @@
 
 The Shop's Champions tab sells one random champion in a random color. **Nothing is on sale yet:** `SHOP.champions.roll` lists the champions
 that can be rolled and is empty until the director says which are ready, so the button stays greyed.
+**Built on #1635** (the Goose, with the opening #1615): merge that one first.
 
 **Server**
 - `POST /api/shop/champion` takes 500 coins (a placeholder) and gives the copy in one ledger op. Champions are equally likely, colors follow `CHROMAS`,
@@ -23,11 +24,12 @@ that can be rolled and is empty until the director says which are ready, so the 
 
 **Checks changed (old → new).** None guards a rule in `eric.md`.
 - `shop.spec.ts`, the locker's tabs: 7 → 8; phone rows 4 + 3 → 3 + 3 + 2; computer row 7 → 8.
+- New: `champion-shop.spec.ts` buys each champion there is and watches the opening play for that one.
 - `champion-tab.spec.ts`: odds "1 in N" → percentages; the odds' sentence is core's; `data-look` "secondary" → "black". `champion-tab.test.ts`: its odds checks go (core tests them).
 - `arrival.test.ts`: `/api/me` 23/15 → 24/16 statements, 16 → 17 in the same 3 trips; its saved answers gain `champions`.
 - `account-data.test.ts`, `ledger.test.ts`: the two tables. `payments.test.ts`, `handbook.test.ts`: the returns lines and terms, with and without a roll.
 
-**Run locally:** typecheck, the app's and core's unit tests, `champion-shop`, `champion-tab` and `champion-open` specs. Sheets: `stills/champion-shop`. Full lane: `full-e2e`.
+**Run locally:** typecheck; 8,199 unit tests; `champion-shop`, `champion-tab`, `champion-open` and most of `shop.spec`. Stills: `stills/champion-shop`. Full lane: `full-e2e`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
