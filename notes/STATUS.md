@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:08Z Dec 22 (real clock: 00:22Z)
+- **#1605 champion shop** pushed 21501e0c (main in, no conflict; PR body updated): with its reviewer (second pass) and the layout watch. One more push after #1606 and #1615: "Use" in the
+  preview, the buy button, "Not tradeable" out of the Colors row, one line for "Champions aren't on sale yet.". `championTradeable` lives in core/src/champions.ts; the capsule drops its own.
+- **#1612 host's re-check** pushed e2261fa0 with both fixes; its reviewer reruns the lies; its helper watches CI. Merge on green + "merge".
+- Play-fixes: the layout helper may change Crowd.tsx 157, 519, 717 only.
+
 ## 03:06Z Dec 22 (real clock: 00:21Z)
 - **#1615 the opening: layout watch says FINE** at bf5dd0f6. For the first layout batch: on a tablet held sideways an opening (champion or crate) starts above the screen when the page is
   scrolled (tablet-across.ts, OpenLayer; on main too; low). Next for the watch: #1605's new push or #1618, whichever is up.
