@@ -13,15 +13,14 @@ Branch `claude/pawn-true-size`. Eric, Dec 22: "It keeps getting fixed and it kee
 | This | 42 | 38 | 48 | 21 |
 | Redrawing, default zoom / zoomed in | 5 / 17 | 4 / 14 | 19 / 69 | 3 / 13 |
 
-That is the pictures alone. Counting the GPU's copies, measured with only the cart on, the town holds 123 MB more than main in a 2000 x 1000 window (284 against 161) and 61 MB more on a phone (225 against 164). Without a ride it is about 1 MB more. A battle holds none of the ride.
+That is the pictures alone. With the GPU's copies, the street holds (main → this): phone on the cart 164 → 225 MB, no ride 159 → 160; 2000 x 1000 on the cart 162 → 284, no ride 156 → 158. It stays sharp on phones too: the Nov 27 reloads came at about 690 MB, and a battle holds none of the ride. If a phone ever reloads, a 300 px cap on phones is the next step (not built).
 
 **Limits**
-- A pawn's picture is at most 640 px (`TOWN_FEEL.youPxMost`): without it a 2000 px window at 2x took 95 MB and overfilled the GPU's pages. There the closest views still enlarge you about 1.3 times.
-- A phone at 3x still shows the whole town drawn at 2x. What 3x would cost could not be measured here: this machine's frame rate drifts too much.
+- A pawn's picture is at most 640 px (`TOWN_FEEL.youPxMost`): without it a 2000 px window at 2x took 95 MB and overfilled the GPU's pages. There the closest views still enlarge you about 1.3 times. A phone at 3x still shows the whole town drawn at 2x; what 3x would cost could not be measured here.
 - Everyone else's pawns keep main's one picture and nearest drawing. Shared code changed two things for them: ride frames are cut to what is drawn, and a tilted pawn is turned as shapes. Doing them like yours would take about 20 to 48 MB for each different rider.
 
 **Changed checks (old → new)**
-- `town-street-render.spec.ts` "your pawn and its ride drawn sharp on the street…" (its grey no wider than its own picture's) → removed, replaced by `pawn-size.spec.ts`: the pawn on the screen against the same frame drawn from its shapes, at most 10% of its outline off by more than 40 of 255 (20% only where the 640 px limit enlarges you). Every key size, his windows, ratios 1 to 3, every zoom, running; cart, on foot, bird; street and lobby. Each pixel ratio of his window is its own test. One open town is taken past 1024 px both ways, and a tablet turned and turned back.
+- `town-street-render.spec.ts` "your pawn and its ride drawn sharp on the street…" (its grey no wider than its own picture's) → removed, replaced by `pawn-size.spec.ts`: the pawn on the screen against the same frame drawn from its shapes, at most 10% of its outline off by more than 40 of 255 (20% only where the 640 px limit enlarges you). Every key size, his windows, ratios 1 to 3, every zoom, running; cart, on foot, bird; street and lobby. Each pixel ratio of his window is its own test. One open town is taken past 1024 px both ways, and a tablet turned and turned back. New: his cart's pictures on a phone stay under 25 MB (22.6 now).
 - `battle-tower.spec.ts` "…drawn sharp in the tower" (the same grey) → the same comparison. Its "no ride frames made behind the room" part is unchanged.
 - `docs/rules/eric.md`, the sharp pawn rule: yours is made big and only shrunk; everyone else's rule is the same.
 
@@ -29,6 +28,7 @@ That is the pictures alone. Counting the GPU's copies, measured with only the ca
 
 **Speed, main → this.** Computer 11.7 → 12.0 fps, phone profile 7.2 → 7.1 (software GPU). At 2000 x 1000 and 2x, about 360 ms a frame on both without a graphics card. Town load on a slowed phone: 6.3 to 8.1 → 6.2 to 8.2 reference jobs, limit 8; the first run on this machine goes just over on both. With his cart, about 0.2 to 0.3 s longer to load on a computer; on the slowed phone 8.5 → 9.3 s, noisy.
 
+**Fails on main too (local, Chromium 159):** `battle-tower.spec.ts` `@perf` "memory across two floors", limit 40 MB. First battle: main 41.0 and 41.5, this 42.4. Second battle: main 53.3, this 54.
 Lane: targeted plus town `@perf`; CI runs every spec (a shared foundation changed). Stills: branch `stills/pawn-true-size`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
