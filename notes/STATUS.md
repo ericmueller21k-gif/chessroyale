@@ -112,7 +112,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Layout watch on main 99c0b8f5: 28, 63, 65, 67 fixed, 66 in the 50 v 50; left: 64, 66 in a raid.
 
 ## 2026-12-22 21:10Z by the clock
-- **Champion lines steady: PR opened** at 9ad1cd0b08b0edb0ffa603a0bb21d42aea8ff0d7 (title "Three Last Stand lines…"); needs green + the layout watch, then merge, archive session_01JuCWRw5bP4qLwKzJui1v9E.
+- **Champion lines steady: NOT opened yet.** 9ad1cd0b08b0edb0ffa603a0bb21d42aea8ff0d7 is good, but its decision note is 264 words (cap 250); its helper trims it and sends a new sha. Then open (title "Three Last Stand lines for every champion, and words that stay put as they type"); needs green + the layout watch, then merge, archive session_01JuCWRw5bP4qLwKzJui1v9E.
 - **Asked Eric two yes/no:** (1) #1679's layout in boss battles 1100 to ~1310 px (both pictures sent); (2) me pushing the one-line test fix to claude/champions-on-sale.
 - **#1679 red:** profile.spec.ts:159 desktop, timed out (868 passed); its helper follows it. Not to merge without Eric's yes.
 - Small job, not started: about 27 boss lines say "Mind the…" (British-leaning); list from the champion lines helper's message; ask nothing, do with the next lines job.
