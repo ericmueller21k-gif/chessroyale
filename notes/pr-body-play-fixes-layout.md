@@ -1,0 +1,30 @@
+Fixes what jumped, covered or repeated in the Dec 21 play-through of 50 v 50 and Squads (findings 5, 6, 7, 10, 11, 13's queue and 14). Finding 12 isn't in it.
+
+**What players see**
+- **Side menu:** it stays at the window's left edge through every cut and end page. It used to move in by 50 px at 1280, 93 at 1366 and 294 at 1920. The end page is centered beside it.
+- **Squads, knocked out:** the card is made once, so you see its XP and coins count. The coins sit 12 px under the XP bar, and your place is said once, there and on the end page.
+- **50 v 50, resigned or removed:** the line is clear of the gear, and Play again and Home are right under the rewards. On the podium page, Home is under the rewards too.
+- **Power-ups:** the five ⚡ are clear of « and » on every computer and sideways tablet. The gap is 4 px: at 7 px they still overlapped by 1 to 5 px.
+- **Queue:** the seats no longer move down 28 px when "Unranked: …" appears.
+- **Words:** "lost 0.10 a move" on the podium. "No vote: you're with the crowd." shows only to someone who didn't vote. With one player a side left, the top bar shows no place and no "picked" count.
+- **Small looks:** six-letter names fit a small phone's square, a streak's flame is clear of a two-digit place, and YOUR POINTS is level with the other labels.
+
+**Changed checks (old → new)**
+- `crowd.spec.ts`, podium: "0.94 a move" → "lost 0.94 a move", and whole at 320, 390 and 1280 px.
+- `squads-reward-line.test.ts`: "1 crate" → "You got 1 crate."; "You got 2 crates." is new.
+- `resign.spec.ts` `endPage`, centered: room under Home → room under the page's last line, as words now follow the buttons.
+
+**New checks, in existing specs:** `sizes` (the menu, the coins, the gear, the buttons, Squads' place), `crowd-scoring` (⚡, labels, flame, names, 1 v 1), `squads-play` (one card), `matchmaking` (the queue), `votes` (the line after you vote). Each fails on the build without the fixes. No check that guards a rule in `docs/rules/eric.md` changed.
+
+**Tested here:** typecheck, 4 unit files, and the changed or new e2e tests. The full e2e suite hasn't run: `game.ts` changes, so CI will run all of it.
+
+**Still open**
+- **12, tips after the round's card:** the guard in `squads-three-boards.spec.ts` expects the first tip before your first move, so it needs Eric's OK.
+- **1 v 1:** "Black team is choosing" and "1 vote" are in `Crowd.tsx`, another helper's file.
+- Names over six letters can still break on a small phone's square.
+
+Stills: branch `stills/play-fixes-layout`, before and after, six screens at every key size.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRvBTaEUpqnJgpeDTkQ
