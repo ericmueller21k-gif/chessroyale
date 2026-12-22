@@ -286,8 +286,9 @@ test("computer: PLAY fills the queue in place (the menu, the live panel and your
       expect(ch.y + ch.height).toBeLessThanOrEqual(h);
     } else {
       await expect(card).toBeHidden();
-      // (1024-1279: under the lobby.)
-      expect(ch.y).toBeGreaterThanOrEqual(cancel.y + cancel.height);
+      // (1024-1279: left of the seats, over Exit; it was under the lobby, past the window's bottom, until Dec 22.)
+      expect(ch.x + ch.width).toBeLessThanOrEqual(seats.x);
+      expect(ch.y + ch.height).toBeLessThanOrEqual(cancel.y);
     }
     expect(await sideways(page), `queue ${w}`).toBe(0);
 
@@ -736,6 +737,56 @@ test("a tablet held sideways (Dec 8, Eric: \"reuse the same dimensions that we d
   await expect(menu).toBeHidden();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await ctx.close();
+});
+
+test("the lobby on a tablet held sideways (Dec 22): 50 v 50's chat is whole beside the seats; Squads', with no chat, has the whole width (it was squeezed into the chat's column)", async ({ browser }) => {
+  test.skip(!desktop(), "opens its own tablet window");
+  for (const mode of ["50 v 50", "Squads"] as const) {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await named(page, "Tablet");
+    const box = (sel: string) => page.locator(sel).first().evaluate((el) => el.getBoundingClientRect().toJSON() as { left: number; right: number; bottom: number; width: number });
+    await page.goto(`/?nolanding&debug&pool=tab${Math.random().toString(36).slice(2, 8)}`);
+    await pickMode(page, mode);
+    await page.getByRole("button", { name: "PLAY", exact: true }).click();
+    await expect(page.locator(".fd-queue")).toBeVisible();
+    await expect(page.locator(".fd-queue .fd-seats")).toBeVisible();
+    const [lobby, main] = [await box(".fd-queue"), await box(".fd-home-main")];
+    if (mode === "Squads") {
+      expect(lobby.width, "Squads: the whole column").toBeGreaterThanOrEqual(main.width - 1);
+    } else {
+      const chat = await box(".fd-wait-chat");
+      expect(lobby.width, "50 v 50: the lobby beside its chat").toBeGreaterThanOrEqual(500);
+      expect(chat.right, "the chat left of the seats").toBeLessThanOrEqual(lobby.left);
+      expect(chat.bottom, "the chat's foot on screen").toBeLessThanOrEqual(await page.evaluate(() => document.body.getBoundingClientRect().bottom));
+    }
+    await ctx.close();
+  }
+});
+
+test("a computer window 1024 to 1279 px wide (Dec 22): the 50 v 50 lobby's chat is beside the seats and whole in the window, not under them", async ({ page }) => {
+  test.skip(!desktop(), "a computer's window");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await named(page, "Middle");
+  await page.goto(`/?nolanding&debug&pool=mid${Math.random().toString(36).slice(2, 8)}`);
+  await pickMode(page, "50 v 50");
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect(page.locator(".fd-queue .fd-seats")).toBeVisible();
+  for (const [width, height] of [[1024, 768], [1100, 768], [1200, 768], [1279, 768], [1024, 600]] as const) {
+    await page.setViewportSize({ width, height });
+    const [chat, seats, exit] = await Promise.all([".fd-wait-chat", ".fd-queue .fd-seats", ".fd-queue .fd-exit-row"].map(async (s) => (await page.locator(s).boundingBox())!));
+    const at = `${width} × ${height}`;
+    expect(chat!.height, `${at}: the chat's height`).toBeGreaterThanOrEqual(260);
+    expect(chat!.x + chat!.width, `${at}: the chat left of the seats`).toBeLessThanOrEqual(seats!.x);
+    expect(seats!.width, `${at}: the seats' width`).toBeGreaterThanOrEqual(220);
+    expect(exit!.y, `${at}: Exit under both`).toBeGreaterThanOrEqual(Math.max(chat!.y + chat!.height, seats!.y + seats!.height));
+    expect(exit!.y + exit!.height, `${at}: Exit in the window`).toBeLessThanOrEqual(height);
+    // (The header's words and the field's, whole: they were cut at 1024 and 1100 px.)
+    for (const s of [".qhead-sub", ".qtype-lock"]) {
+      const cut = await page.locator(`.fd-wait-chat ${s}`).evaluate((el) => Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight));
+      expect(cut, `${at}: ${s} is whole`).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 /** A full-length name (the server keeps 16 characters) in the widest letters. */
