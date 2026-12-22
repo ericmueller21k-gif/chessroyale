@@ -104,6 +104,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 19:06Z by the clock
+- **ERIC (18:5xZ): "Yes 500 coins"** → **#1673 has his OK**: review done (nothing blocks), the layout watch's MERGE given; merge on green. Its reviewer is archived. The review's four small findings go in a follow-up by the same helper, claude/champion-price-shown (full lane, delta review): a changed price charged unseen; championPrice() on the button and in the window; the last champion's overlapped retry; "placeholder" words.
+- **ERIC: the colors behind the shop's four tabs off, "I may reenable them later"** → **#1674** (mine, claude/gallant-hamilton-laoi45, 89ca67ba791be5527197cb27022fb66fe568a888): `SHOP_TAB_COLORS` false in settings.ts. Merge on green. A crate's own page and the trade page keep theirs: told him.
+- 146b9926b live 18:5xZ; its full run watched. The layout watch rechecks 58, 61, 62 on main meanwhile.
+- Leaving fixes: session_01JuCWRtmKipDSxFF4VjkA34, claude/leaving-fixes.
+
 ## 2026-12-22 18:52Z by the clock
 - **#1672 MERGED = main 146b9926b671fd2a3af1bb25a0845d72b0e25d1d** (1,713/0/1, only town-tags:66; the watch's MERGE). Helper archived. Deploy and full run watched. Main's runs of 6808c0fac and probably 388d44117 are replaced by this one: it covers #1670, #1655, #1653, #1633 and #1672 together, so read it with care.
 - New finding 67 (small phone): cut item names on each side of a trade ("Candy C…"); next layout batch.
