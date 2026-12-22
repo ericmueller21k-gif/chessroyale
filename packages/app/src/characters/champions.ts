@@ -8,6 +8,10 @@
  * test/champions.test.ts holds him to the contract: the King's animations, timings, box and sizes, and every chroma.
  */
 import { championChroma, championColors, championId, retireChampion } from "../champion-on.ts";
+import { BABOON, BABOON_PORTRAIT, BABOON_TIP } from "./baboon.ts";
+import { BABOON_FX } from "./baboon-fx.tsx";
+import { BUNNY, BUNNY_PORTRAIT, BUNNY_TIP } from "./bunny.ts";
+import { BUNNY_FX } from "./bunny-fx.tsx";
 import { chromaLook } from "./champion-chromas.ts";
 import { KING_FX, type ChampionFx, type FxAt } from "./champion-fx.tsx";
 import { DEFAULT_CHAMPION, type ChampionId } from "./champion-voices.ts";
@@ -44,6 +48,8 @@ export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
   ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT, fx: NINJA_FX },
   reina: { id: "reina", ch: REINA, tip: REINA_TIP, portrait: REINA_PORTRAIT, fx: REINA_FX },
   goose: { id: "goose", ch: GOOSE, tip: GOOSE_TIP, portrait: GOOSE_PORTRAIT, fx: GOOSE_FX },
+  bunny: { id: "bunny", ch: BUNNY, tip: BUNNY_TIP, portrait: BUNNY_PORTRAIT, fx: BUNNY_FX },
+  baboon: { id: "baboon", ch: BABOON, tip: BABOON_TIP, portrait: BABOON_PORTRAIT, fx: BABOON_FX },
 };
 
 export const championOn = (): Champion => CHAMPIONS[championId()];

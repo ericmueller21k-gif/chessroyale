@@ -1,3 +1,4 @@
+import type { RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { english, lang, t, type Key } from "../i18n/index.ts";
 
@@ -32,6 +33,59 @@ export function Fit({ k, vars }: { k: Key; vars?: Record<string, string | number
       {shown}
     </span>
   );
+}
+
+/**
+ * One-line texts with a player's or a bot's name in them (each marked `data-fit` inside `root`): one too long for its box gets a smaller
+ * font until it's whole, down to `min` px, and its box keeps its size (Eric: a smaller text before a bigger box). `data-fit="two"`: a name
+ * still too long at `min` px takes two rows (class `fit-two`, whose styles the screen gives it). Measured before the first paint, all of
+ * them in one layout a round (a list can hold 100), and again when the fonts are in and after a resize. `words`: what they say, so a
+ * change measures them again.
+ */
+export function useFitLines(root: RefObject<HTMLElement>, words: string, min = 11) {
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const go = () => fitLines([...el.querySelectorAll<HTMLElement>("[data-fit]")], min);
+    go();
+    fitting.set(el, go);
+    void document.fonts?.ready.then(() => fitting.has(el) && go());
+    return () => {
+      fitting.delete(el);
+    };
+  }, [words, min]);
+}
+
+function fitLines(els: readonly HTMLElement[], min: number): void {
+  for (const el of els) {
+    el.style.fontSize = "";
+    el.style.lineHeight = "";
+    el.classList.remove("fit-two");
+  }
+  let left = els.map((el) => {
+    const box = el.getBoundingClientRect();
+    return { el, room: box.width, line: box.height, px: parseFloat(getComputedStyle(el).fontSize), width: 0 };
+  });
+  for (let round = 0; round < 4 && left.length; round++) {
+    // (The words' own width: their box as wide as they are, for the moment of the measure.)
+    for (const t of left) t.el.style.width = "max-content";
+    for (const t of left) t.width = t.el.getBoundingClientRect().width;
+    for (const t of left) t.el.style.width = "";
+    left = left.filter((t) => t.width > t.room);
+    for (const t of left) {
+      if (t.px <= min) {
+        if (t.el.dataset.fit !== "two") continue;
+        t.el.classList.add("fit-two");
+        t.el.style.lineHeight = "";
+        continue;
+      }
+      t.px = Math.max(min, (t.px * (t.room - 0.5)) / t.width);
+      t.el.style.fontSize = `${t.px}px`;
+      // (The line keeps its height, so nothing under it moves up.)
+      t.el.style.lineHeight = `${t.line}px`;
+    }
+    left = left.filter((t) => !t.el.classList.contains("fit-two"));
+  }
 }
 
 /** The labels being fitted, each with its fit: all fitted again once a resize settles (a phone turned, a window dragged). */

@@ -63,7 +63,7 @@ export const STORM_WIZARD_LINES: ChampionLines = {
   thaw: ["The ice is cracking! More of ours can move.", "It's melting! More of ours can move.", "Some are free now. The rest come next.", "The ice is going! Back to work.", "It's melting! More can move."],
   thawed: ["The ice is gone. On your feet, all of you!", "All melted! Every piece can move again.", "That storm is over. Mine isn't!"],
   funhouse: ["Upside down? My hat stayed on!", "That clown moved our piece! We'll fix it.", "He moved for us? Fine. We'll work with it.", "Cheap tricks! I know good ones."],
-  showdown: ["We have to take a duel. Pick the right one!", "Three duels, and one is a trap. Look twice!", "We have to draw. Pick the duel that wins!"],
+  showdown: ["We have to take a duel. Pick the right one!", "At least one duel is a trap. Look twice!", "Our next move is a duel. Pick the best one!"],
   fullMoon: ["The moon has made him stronger! Every move counts now.", "I feel his power, and it's close to mine. Be careful!", "The moon filled him up. He plays his very best now!", "I could cover the moon. It would only make him mad."],
   mateThreat: ["Mate is close! Cover the king.", "It threatens mate. Look again!", "It's at the door. Guard the king!"],
   queenLost: ["Our queen is gone. Play on!", "The queen! They'll pay for it.", "They took the queen. Hold steady."],
