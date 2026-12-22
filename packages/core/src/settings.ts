@@ -9146,8 +9146,11 @@ export const DUNGEON_TOKENS = {
    */
   start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
   // start: { pawn: 22, knight: 6, bishop: 6, rook: 7, queen: 3 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
-  /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
-  lives: 1,
+  /**
+   * Lives beyond your first (Eric: "let's add one extra life for this game"; Dec 21, a second one): a lost match costs one; a loss with
+   * none left starts the run over. The tray shows a heart for each.
+   */
+  lives: 2,
   /**
    * What a present holds, by weight (Eric: presents "good", mostly good with several bad): tokens of a piece, or coal (nothing), a lost
    * token (one of a piece you have), or a candy-cane trap (back two tiles along the way you came).
