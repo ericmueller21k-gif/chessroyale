@@ -3,7 +3,7 @@ import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { banCheck, caseOf, decide, isLinked, recordFairPlay, setCase, type CaseMailer } from "../src/fairplay.ts";
+import { banCheck, caseOf, decide, isLinked, queueDeep, recordFairPlay, relevel, setCase, type CaseMailer } from "../src/fairplay.ts";
 import { RECOUNT_BEFORE, deepCheckRun, deepResult, offPeak, recountDeep, type DeepSearch } from "../src/fairplay-deep.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -366,5 +366,129 @@ describe("the deep re-check", () => {
     expect(fens).not.toContain(ninePawns);
     expect(r.matches).toBe(1);
     expect((await sql.first<{ deep_done: number | null }>("SELECT deep_done FROM fairplay_matches"))!.deep_done).toBe(1);
+  });
+});
+
+const DAY = 24 * HOUR;
+/** A real position (27 legal moves: 4 searches), its moves in the order the fake engine ranks them. */
+const OPEN = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+const RANKED = legalMoves(OPEN).sort();
+const rankSearch: DeepSearch = async (_fen, moves) => moves.map((m) => ({ move: m, expected: 0.55 - 0.02 * RANKED.indexOf(m) }));
+/** A match of 20 counted moves (80 searches): an honest 1,900's, or an engine's. */
+const PER_MATCH = 80;
+function matchOf(kind: "honest" | "engine"): FairMove[] {
+  return Array.from({ length: 20 }, (_, i) => {
+    const off = kind === "honest" && i % 3 !== 0;
+    const move = RANKED[kind === "engine" ? 0 : off ? (i % 2 ? 1 : 5) : i % 2 ? 1 : 0]!;
+    return { ply: 14 + 2 * i, fen: OPEN, move, best: off ? RANKED[0]! : move, loss: off ? 10 : 0, bestExp: 0.55, near: 2, gap: 3, crowd: 40, crowdFound: i % 4 === 0 ? 2 : 24, thinkMs: 3500, away: 0, legal: 27, top: RANKED.slice(0, 3) };
+  });
+}
+
+describe("the queue and the crowd's one look (Dec 22)", () => {
+  const LOOK = FAIRPLAY.release.lookAt;
+  const START = QUIET - 5 * HOUR;
+  async function world() {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    let n = 0;
+    const play = (id: string, at: number, kind: "honest" | "engine" = "honest") => recordFairPlay(sql, id, { lobby: `L${n++}`, mode: "crowd", moves: matchOf(kind) }, at);
+    const status = async (id: string) => (await caseOf(sql, id))?.status;
+    /** Reads up to `matches` matches, a run each with its own day's budget: which, in the order they were read. */
+    const read = async (at: number, matches: number) => {
+      const order: string[] = [];
+      const seen: Sql = { ...sql, run: async (q, ...a) => {
+        // (Read to the end: out of the queue. One a run stops halfway is saved still waiting.)
+        if (q.startsWith("UPDATE fairplay_matches SET moves = ?") && a.at(-2) === 0) order.push((await sql.first<{ lobby: string }>("SELECT lobby FROM fairplay_matches WHERE id = ?", a.at(-1)))!.lobby);
+        return sql.run(q, ...a);
+      } };
+      for (let i = 0; i < matches; i++) {
+        await sql.run("DELETE FROM fairplay_budget");
+        await deepCheckRun(seen, rankSearch, at + i, { perRun: PER_MATCH });
+      }
+      return order;
+    };
+    return { sql, play, status, read };
+  }
+  const pool = (sql: Sql, id: string, at: number, mode: "crowd" | "1v1" | null = "crowd") => setCase(sql, id, "pool", "detection", "level ban: one match", at, null, mode);
+
+  /** Days until `pat`, pooled at START, is out, playing two matches a day while `others` play two each and three matches a day are read. */
+  async function daysToRelease(w: Awaited<ReturnType<typeof world>>, pat: string, others: string[]): Promise<number | null> {
+    for (let d = 0; d < 30; d++) {
+      for (let k = 0; k < 2; k++) {
+        await w.play(pat, START + d * DAY + (k * 2 + 1) * 60_000);
+        for (const [i, o] of others.entries()) await w.play(o, START + d * DAY + (k * 2 + 2) * 60_000 + i);
+      }
+      // (A pooled player's are queued as they're played; a watched one's with any match over the line.)
+      for (const o of others) await queueDeep(w.sql, o);
+      await w.read(QUIET + d * DAY, 3);
+      if ((await w.status(pat)) !== "pool") return d + 1;
+    }
+    return null;
+  }
+
+  it("a newly pooled player's look is read though pooled players past theirs keep playing: out the day their 20th match is", async () => {
+    const w = await world();
+    const others = [(await player(w.sql, "Una")).id, (await player(w.sql, "Vic")).id];
+    // (Theirs is done and freed neither: three of its newest ten too strong for a person at their level, short of the bar.)
+    for (const o of others) {
+      await pool(w.sql, o, START - 40 * DAY);
+      for (let i = 1; i <= LOOK; i++) await w.play(o, START - 40 * DAY + i * HOUR);
+      await w.sql.run("UPDATE fairplay_matches SET deep_done = 1, deep_queued = 0, perf = CASE WHEN played_at % 7200000 = ? AND played_at > ? THEN 3200 ELSE perf END WHERE user_id = ?", (START - 40 * DAY) % (2 * HOUR), START - 40 * DAY + (LOOK - 6) * HOUR, o);
+      await relevel(w.sql, o, START - 38 * DAY);
+      expect(await w.status(o)).toBe("pool");
+      expect(await w.sql.first("SELECT locked_at, again, mode FROM anticheat_pool WHERE user_id = ?", o)).toEqual({ locked_at: null, again: 0, mode: "crowd" });
+    }
+    const pat = (await player(w.sql, "Pat")).id;
+    await pool(w.sql, pat, START);
+    expect(await daysToRelease(w, pat, others)).toBe(LOOK / 2);
+    for (const o of others) expect(await w.status(o)).toBe("pool");
+  });
+
+  it("nor do players at watch, who keep playing, hold it up", async () => {
+    const w = await world();
+    const others = [(await player(w.sql, "Wes")).id, (await player(w.sql, "Xan")).id];
+    for (const o of others) await setCase(w.sql, o, "watch", "detection", "a match scored 4", START - DAY);
+    const pat = (await player(w.sql, "Pat")).id;
+    await pool(w.sql, pat, START);
+    expect(await daysToRelease(w, pat, others)).toBe(LOOK / 2);
+    for (const o of others) expect(await w.status(o)).toBe("watch");
+  });
+
+  it("the order: a review's first, then each look's matches, the oldest first and each once, then the rest, the newest first", async () => {
+    const w = await world();
+    const ids = Object.fromEntries(await Promise.all(["Rev", "Pat", "Duo", "Two", "Wat"].map(async (n) => [n, (await player(w.sql, n)).id])));
+    await pool(w.sql, ids.Pat, START);
+    await pool(w.sql, ids.Duo, START, "1v1");
+    await pool(w.sql, ids.Two, START);
+    await w.sql.run("UPDATE anticheat_pool SET again = 1 WHERE user_id = ?", ids.Two);
+    // (L0 to L21: Pat's, two past the look. The first five are read already: they count toward the 20, and aren't read again.)
+    for (let i = 0; i < LOOK + 2; i++) await w.play(ids.Pat, START + (i + 1) * 60_000);
+    await w.sql.run("UPDATE fairplay_matches SET deep_done = 1, deep_queued = 0 WHERE lobby IN ('L0', 'L1', 'L2', 'L3', 'L4')");
+    // (L22 to L25, each newer than the last.)
+    for (const [i, n] of ["Duo", "Two", "Wat", "Rev"].entries()) await w.play(ids[n], START + HOUR + i * 60_000);
+    await setCase(w.sql, ids.Wat, "watch", "detection", "a match scored 4", QUIET - HOUR);
+    await setCase(w.sql, ids.Rev, "review", "detection", "a match scored 9", QUIET - HOUR);
+    const order = await w.read(QUIET, 30);
+    expect(order).toEqual(["L25", ...Array.from({ length: LOOK - 5 }, (_, i) => `L${i + 5}`), ...order.slice(LOOK - 4)]);
+    expect([...order.slice(LOOK - 4)].sort()).toEqual(["L20", "L21", "L22", "L23", "L24"]);
+    expect(new Set(order).size).toBe(order.length);
+  });
+
+  it("never freed on fewer than 20, nor before every one is read; a match played since and still waiting then counts after the release", async () => {
+    const w = await world();
+    const eve = (await player(w.sql, "Eve")).id;
+    await pool(w.sql, eve, START);
+    for (let i = 1; i < LOOK; i++) await w.play(eve, START + i * 60_000);
+    await w.read(QUIET, 30);
+    expect(await w.status(eve)).toBe("pool");
+    // (The 20th, then one at the one-match bar, both waiting: the look reads the 20th, and frees them.)
+    await w.play(eve, QUIET + HOUR);
+    await w.play(eve, QUIET + 2 * HOUR, "engine");
+    expect(await w.read(QUIET + DAY, 1)).toEqual([`L${LOOK - 1}`]);
+    expect(await caseOf(w.sql, eve)).toMatchObject({ status: "watch", decided_by: "anticheat" });
+    // (The closer watch: read next, at a busy hour too, and weighed though it was played before the release.)
+    expect(await w.read(BUSY + DAY, 1)).toEqual([`L${LOOK}`]);
+    expect(await w.status(eve)).toBe("pool");
+    expect(await w.sql.first("SELECT again FROM anticheat_pool WHERE user_id = ?", eve)).toEqual({ again: 1 });
   });
 });

@@ -7,7 +7,7 @@ import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { seatKey } from "../board/yours.ts";
 import { useBossLayout } from "../components/MovePanel.tsx";
 import { play } from "../sound.ts";
-import { championName } from "../champion-on.ts";
+import { theChampion } from "../champion-on.ts";
 import type { BossView, GameView } from "../game.ts";
 import { TWO_BOARD_LINES as L } from "../two-boards-lines.ts";
 import type { TwoBoardMatch } from "../two-boards.ts";
@@ -213,7 +213,7 @@ function BoardRow({ tb, i, game, size, waiting }: { tb: TwoBoardMatch; i: number
             <button
               type="button"
               class="tb-pick"
-              aria-label={`Play the ${championName()}'s ${tb.pick?.strike ? "strike" : "move"} on board ${i + 1}`}
+              aria-label={`Play ${theChampion()}'s ${tb.pick?.strike ? "strike" : "move"} on board ${i + 1}`}
               onClick={() => {
                 play("menuSelect");
                 tb.pickBoard(i);
