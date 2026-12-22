@@ -1,6 +1,6 @@
 # Champions: the Goose
 
-Branch `claude/champion-goose`, part of the champions' train, after the Ninja's effects and the Storm Wizard. Lane: targeted. Note:
+Branch `claude/champion-goose`, part of the champions' train, after the Ninja's effects, the Storm Wizard and Reina. Lane: targeted. Note:
 `docs/decisions/2026-12-21-champion-goose.md`. One of the two silly champions (Eric, Dec 21): a goose with a long neck, a pilot cap and
 goggles, who only quacks. Only testers can fight with him: Settings, Testing, "Champion", or `?champion=goose`.
 
@@ -13,7 +13,7 @@ feathers flying. With no charges left he turns his beak away, offended.
 
 **Where he appears** (`stills/champion-goose`): `sheet-*.png`, every key size, each cell checked by eye: `battle`, `strike`,
 `last-stand-banner`, `last-stand-blows`, `last-stand-fallen`, `santa`, `two-boards`, `tower-floor`, `hidden-boss-phase-2` (greyed, as the
-King is), `settings`, `shop-tab`, `shop-preview`; `shop-preview-moves-8-sizes.png` has his moves there. `clips/` has each effect in a real
+King is), `settings`, `shop-tab`, `shop-preview`; `shop-preview-moves*.png` have his moves there. `clips/` has each effect in a real
 battle, phone and laptop. The GIFs, sounds, chromas and lines are there too. No sheet: online raids, parties, the Crowd's boss final.
 
 **What a player sees change:** the Goose in the shop's Champions tab, with his preview and his line in the odds. Buying is still closed.
@@ -27,8 +27,8 @@ champions with their own effects: the Ninja → the Ninja and the Goose.
 
 **Run locally,** with the Ninja's effects merged in: typecheck of the e2e tests and the build; `champions`, `champion-fx`, `lazy-art-paint`
 and `test-switches` unit tests; the champion tests in `boss-dock` and `champion-tab` on phone and desktop (9 passed, 1 skipped). `@perf`: his
-effects' longest frame is 50 ms against the God King's 67, and the Champions tab passes with him in it. A long battle and two boards passed
-with him on before his head was lowered. All his lines fit his bubble at all 8 key sizes.
+effects' longest frame is 50 ms against the God King's 67, and the Champions tab passes with him in it. A long battle passes with him on;
+two boards passed with him on before his head was lowered. All his lines fit his bubble at all 8 key sizes.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
