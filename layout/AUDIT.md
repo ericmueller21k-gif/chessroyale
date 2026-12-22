@@ -66,8 +66,10 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 37 | The Weekly Cup's window | small phone | The black box and the prize box are 12 px wider than the buttons under them and touch the window's right edge. | [small phone](found/37-small-phone-360x640.webp) |
 | 39 | Home, the Chess Town button | phone, big phone, tablet, small window, desktop | The snowy street stops before the button's sides and leaves a black gap: 12 to 15 px on the phone and the desktop, 31 on the big phone, 43 on the tablet and the small window. The button shows one of two pictures at random. On the phone and the big phone we saw it with the square only, and on the tablet and the small window with the skyline only. | [small window](found/39-small-window-900x700.webp), [phone](found/39-phone-390x844.webp) |
 | 40 | 50 v 50 lobby | laptop, Eric's laptop, desktop | "Everyone here · teams come with the match" breaks into two lines beside "Lobby" and touches the top of its box. | [Eric's laptop](found/40-eric-laptop-1536x730.webp) |
+| 44 | A Welcome Crate's page | all nine, in light only | The heading "Possible rides" is dark purple on dark brown and can hardly be read. In dark it is pale and fine. | [phone](found/44-phone-390x844.webp) |
 | 41 | Shop, all its tabs | all nine | The coin bar at the top ends 10 px before the tabs under it. | [phone](found/41-phone-390x844.webp) |
 | 42 | The picture beside "Draw" in Edit name & icon | all nine | The pawn is drawn about 5 px bigger than its rounded box and covers the box's edge. | none |
+| 45 | A friend's profile | small phone, phone | "Remove Friend" breaks into two lines, and so does "Tap again to remove" after you tap it. | [phone](found/45-phone-390x844.webp) |
 | 43 | Chess Town, when a tablet is turned | both tablets | The town starts over with its loading screen. For a computer window that crosses 1024 px this is written down as a known limit (`docs/areas/town-square.md`), but turning a tablet does it too. | none, it is a moment |
 | 3 | Any window opened while the page is scrolled down, a crate's opening too | tablet across | The window is drawn as far above the screen as the page is scrolled. In Settings, tapping "Purchases" at the foot of the page seems to do nothing, because its window is 1,460 px above the screen. In the locker the windows sit about 100 px too high. A crate's opening has its top cut off. Eric said on December 13 that he doesn't care about this size, so it's last. | [crate](found/03-tablet-across-1024x768.webp), [Settings](found/03-tablet-across-settings-1024x768.webp) |
 
@@ -149,6 +151,9 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
   column next to it.
 - **40, the lobby's words.** `components/QuickChat.tsx:598` (`.qhead-sub`). Smallest fix: smaller or shorter words there on computers, on one line.
 - **41, the coin bar.** `.shop-head` in `styles.css` has three columns with a 10 px gap, and the third is empty now that the crate page's red ring sits inside the bar. Smallest fix: two columns in the shop.
+- **44, "Possible rides".** `styles.css:9252` makes these headings dark purple in light, for headings on the pale page. This one is on the crate's own dark card. Smallest fix: leave out headings
+  inside `.crate-room`.
+- **45, "Remove Friend".** `screens/PublicProfile.tsx:586`. Smallest fix: smaller words in that button on phones, so each fits on one line.
 - **36, the three pawns.** `styles.css:31718` shrinks them with `transform: scale(0.85)`, but they keep their full 50 px of room in a 44 px frame, so they sit off center. Smallest fix: a
   smaller width and smaller pawns there in place of the scale.
 - **37, the Weekly Cup's boxes.** `.ev-swap` (`events/`, line 243) is a grid whose column grows with its widest line. Smallest fix: `grid-template-columns: minmax(0, 1fr)`.
@@ -189,6 +194,7 @@ These may turn out to be nothing. The next look decides.
 | The same pages in dark, by comparing where everything is with light | all nine | dark | Dec 22 | `066e1f1a` | nothing moves |
 | The same pages with the window resized or the tablet turned while they're open, by comparing with a fresh open | desktop to small window, laptop and Eric's laptop; small window to laptop and desktop; tablet both ways | light | Dec 22 | `066e1f1a` | finding 43; everything else ends up where a fresh open puts it |
 | The same pages, the three queues, and every window on home, Friends, your profile and Settings; each Close tapped | computer windows 1024, 1100, 1200 and 1280 px wide | light | Dec 22 | `066e1f1a` | findings 14, 16 and 38; every window fits and closes |
+| A Welcome Crate's page, a crate from its page to its prize, a friend's profile, your public profile, and the options over a live boss battle and a 50 v 50 with bots; signed in | all nine; dark at phone, tablet, laptop and desktop | light and dark | Dec 22 | `066e1f1a` | findings 44 and 45; findings 1 and 13 are still there |
 
 ### The known-good pictures
 
@@ -207,9 +213,8 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 1. Every new thing before it goes live: the next champions one at a time, the Colors rows with all 13 champions, and the capsule.
 2. The rest of the known-good pictures: the matches once their fixes are live, then home, the shop, the locker and the queues.
 3. The matches and their end pages in dark, and with the window resized while they're open.
-4. The windows not seen signed in yet: the options over a live match, a crate opening, another player's profile.
-5. Squads' options and its page to play.
-6. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, two boards, Auto Chess,
+4. Squads' options and its page to play.
+5. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, two boards, Auto Chess,
    the dungeon with Santa, the claw machine, the Weekly Cup, the side menu's windows, the welcome crate and the page where you pick a boss.
 
 ## New things checked before they went live

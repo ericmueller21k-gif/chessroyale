@@ -37,6 +37,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Every window the buttons on home, Friends, your profile and Settings open | `watch-windows` (`WATCH_PAGES`) |
 | The welcome walkthrough; windows opened while scrolled; Daily Quests, the Weekly Cup and Edit name & icon | `watch-walk`, `watch-across`, `watch-quests` |
 | The main pages, for known-good pictures; the same resized while open | `watch-good` (`WATCH_PAGES`, `WATCH_TOP=1` for the top only, `WATCH_FROM=1920x1080`) |
+| Signed in: a crate to its prize, a friend's profile, the options over a live boss battle and a 50 v 50 | `watch-signed` (`WATCH_CASES=crate,people,boss,fifty`) |
 | The shop's cards at any window width; home's Chess Town button with both pictures; the town when the window changes | `watch-shopcards`, `watch-banner`, `watch-turn` |
 | A raid's boss bar | `watch-bar` |
 | Battle Tower floors and the bosses' talk | `watch-tower`, `watch-lines`, `watch-clerk` |
