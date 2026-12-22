@@ -389,7 +389,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   `dangerAt` (0.70) or more fills the meter as the next crowd turn begins (`dangerCharge`, in `prepareTurn`), while he has used none
   this battle (`ults` 0); after his first, never again (a solo test of a passive alone: `?ult=0`, no ultimate, `bossNoUltTest`). Full: a "RAGE!" warning, then the
   ultimate as the next crowd turn begins. Hollow's Lights out, Big Boy's Big Bounce and Alfil's Mammoth Slam come at the
-  start of the boss's turn instead (Lights out's only warning is the full meter). A cap a battle: `ultimateMax` in a boss's rules
+  start of the boss's turn instead (Lights out's only warning is the full meter). A cap a battle: `ultimateMax` in a boss's rules,
+  held by the dispatcher for every boss (`prepareTurn` never clears `ultAt` after the last, so the meter stays spent: Dec 22)
   (Smudgy's `repaintMax`: after his last the meter goes; Timber's `maxUltimates.timber`, 2, Eric, Nov 2: after his second Gnaw the
   meter stays on the bar, empty and dimmed, `spentMeterShown`, its title "Rage: no more ultimates this battle"; Alfil's Mammoth Slam the
   same, `maxUltimates.alfil`, 2, Eric, Dec 8: his `ultimateRunning` holds after his second, so `ultAt` stays and the trigger refuses). A boss whose ultimate is off for the battle (`noUlt`: Wrangler on a Battle Tower floor of several, `BATTLE_TOWER.noUltimate`, Nov 20) shows it the same way all battle, titled "Rage: no ultimate in the Battle Tower". A cap from outside the boss (`ultMax` on his powers: one each on a Battle Tower floor of three, `BATTLE_TOWER.ultsOnFloorOf`, Nov 22) sits on top of his own, the lower winning: the dispatcher's `ultCapped` gates every boss alike (the step, `ultimateNow`, the trigger, the strike, the meter held empty), the meter shown empty and dimmed after his last whoever he is, titled "Rage: no more ultimates on this floor". The meter is full on the ultimate's own turn, then

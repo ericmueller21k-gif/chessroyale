@@ -1806,3 +1806,11 @@ out on your turn: never seconds later" passed, because its stand-in engine serve
 unseen. `birdie.spec.ts` read the bar's figure on a computer too, where it had been in the page but hidden. The PR's own run left that spec
 out (`e2e/areas.json` didn't list it for the figure's file), so it turned red on main. The test now reads the figure that shows, and a
 change to the figure runs every spec that reads it.
+
+### The Snowman's two Avalanches were six (Dec 22, 2026)
+
+The Abominable Snowman's rules said at most two Avalanches a battle (`ultimateMax`). Nothing in the shared code read that number as a turn
+began: each boss was expected to stop himself, and he didn't, so he cast six in 120 turns. Dash did stop casting after his second Time
+Scramble, but his meter filled again and stayed full with nothing coming. The Snowman's test only checked that the number was there. A
+layout helper saw it while checking the rage bars. Now `prepareTurn` keeps every boss's meter spent after his last ultimate, and a test
+plays 150 turns for every boss with such a limit.
