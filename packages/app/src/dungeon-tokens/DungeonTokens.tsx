@@ -18,6 +18,7 @@ import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, isWait
 import { dungeonSave, playerId, yours } from "./server-save.ts";
 import { keepFightResult } from "./kept-result.ts";
 import { BigMap } from "./BigMap.tsx";
+import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import { MINION_SHEETS, type Scene, type TokenWorld } from "./world.ts";
 import "./dungeon-tokens.css";
 
@@ -69,6 +70,8 @@ export interface TokenMazeProps {
   prize?: () => Promise<string | null>;
   /** Every line `prize` can answer: the end card keeps room for the longest from its first frame, so the line's arrival moves nothing. */
   prizeLines?: readonly string[];
+  /** The end card has said `prize`'s line for `DUNGEON_TOKENS.unlockNoticeMs` (the host's notice of a boss unlocked goes over it then). */
+  onPrizeSaid?: (line: string | null) => void;
   /** The maze's wall of ice (`MazeData.wall`; docs/areas/snowman-quest.md), as the host's server says it is for the account. */
   wall?: MazeWall;
 }
@@ -160,10 +163,10 @@ const testSeed = (): number | undefined => {
 /** The admins' page (/dungeon-tokens): the Holiday Dungeon's maze. */
 export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMazeProps, "maze">) {
   if (!props.allowed) return <p class="dt-refused">This page is for admins only.</p>;
-  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onMeet={props.onMeet} onLeave={props.onLeave} prize={props.prize} prizeLines={props.prizeLines} {...(props.wall ? { wall: props.wall } : {})} />;
+  return <TokenMaze maze={HOLIDAY_MAZE} result={props.result} onFight={props.onFight} onMeet={props.onMeet} onLeave={props.onLeave} prize={props.prize} prizeLines={props.prizeLines} onPrizeSaid={props.onPrizeSaid} {...(props.wall ? { wall: props.wall } : {})} />;
 }
 
-export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prizeLines, wall }: TokenMazeProps) {
+export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prizeLines, onPrizeSaid, wall }: TokenMazeProps) {
   // (The run is kept against the whole maze, its last stretch included: the stretch changes no coordinate.)
   const whole = useMemo(() => placeOf(maze), [maze]);
   // (Who's playing as the maze opens (the host opens it once the account is known), and whether this device's run is theirs: another
@@ -940,8 +943,19 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     if (stage !== "done" || !boss || !run.beaten.includes(boss.id) || !prize || asked.current) return;
     asked.current = true;
     let alive = true;
-    void prize().then((line) => alive && setWon(line), () => undefined);
-    return () => void (alive = false);
+    let said = 0;
+    void prize().then(
+      (line) => {
+        if (!alive) return;
+        setWon(line);
+        said = window.setTimeout(() => onPrizeSaid?.(line), DUNGEON_TOKENS.unlockNoticeMs);
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+      clearTimeout(said);
+    };
   }, [stage]);
   const restart = () => {
     meeting.current++;
@@ -1123,6 +1137,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
         </div>
       )}
       {mapOpen && <BigMap place={P} run={run} onClose={() => setMapOpen(false)} />}
+      <UnlockNotice />
     </div>
   );
 }

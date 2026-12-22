@@ -415,7 +415,7 @@ export async function equipLocker(sql: Sql, userId: string, slot: unknown, itemI
  * Puts a copy on: its row in `table` (a worn slot's in `equipped_items`, or a crate board's in the shop's `equipped`). A stored copy goes on
  * only if it is still yours, checked in the statement that writes the row: checked in an earlier read, a trade or a delete landing between
  * the two left a row naming a copy that isn't yours, back on if the copy came home (the review of #1597, S1, Dec 21). An admin copy is never
- * stored, so its row goes in as it is. False: nothing written, the copy isn't yours (anymore).
+ * stored, so its row goes in as it is: the caller checks first that it's an admin's. False: nothing written, the copy isn't yours (anymore).
  */
 export async function wearCopy(sql: Sql, table: "equipped" | "equipped_items", userId: string, slot: string, itemId: string): Promise<boolean> {
   const upsert = "ON CONFLICT (user_id, slot) DO UPDATE SET item_id = excluded.item_id RETURNING item_id";
