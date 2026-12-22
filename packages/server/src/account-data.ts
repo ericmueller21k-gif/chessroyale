@@ -30,7 +30,7 @@
  * known gaps).
  */
 import { GUEST, PAYMENTS } from "@chessroyale/core";
-import { DELETED_ID, getUser, identityHashes, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
+import { DELETED_ID, getUser, identityHashes, sessionEnded, stmt, type Sql, type Stmt, type User } from "./accounts.ts";
 import { caseOf } from "./fairplay.ts";
 import { socialDeletes } from "./friends.ts";
 import { rankedDownload, rankedErase } from "./ranked.ts";
@@ -581,6 +581,7 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
     stmt("DELETE FROM users WHERE id = ?", user.id),
     stmt("DELETE FROM sessions WHERE user_id = ?", user.id),
   ]);
+  sessionEnded();
   return { keptFairPlay: keepFairPlay };
 }
 

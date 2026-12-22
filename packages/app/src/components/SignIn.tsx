@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AGE_STEP_LINE, MONTHS, SIGN_IN, TOO_YOUNG_LINE, birthYears, cleanCode, pausedLine } from "@chessroyale/core";
 import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
+import { BUSY_STEP } from "../loadbar.ts";
 import { useServerStatus } from "../status.ts";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
 
@@ -73,7 +74,7 @@ export function SignIn(props: SignInProps) {
   // (The email boxes live here, so the question's and the ways in's are the same two.)
   const [emails, setEmails] = useState<EmailChoices>(() => ({ updates: !!account().config?.updatesTicked, offers: false }));
   const boxes = { value: emails, set: setEmails };
-  const { age, pending } = account();
+  const { age, pending, inLine } = account();
   // (One way in: the way tapped on a device that hasn't answered, held while the question shows; `skip`: "I already have an account";
   // `asked`: the question has shown here, with the email boxes under it, so the ways in don't show them again once it's answered.)
   const [first, setFirst] = useState<FirstWay | null>(null);
@@ -188,8 +189,14 @@ export function SignIn(props: SignInProps) {
           <>
             {ask && (
               <div key="ask" class="signin-view">
-                <Heading class="signin-title" id="signin-ask">
-                  {ask}
+                {/* (The account waited for: the line in the question's place, whose room stays.) */}
+                <Heading class="signin-title">
+                  <span class="signin-stack">
+                    <span id="signin-ask" class={inLine ? "signin-reserve" : undefined}>
+                      {ask}
+                    </span>
+                    {inLine && <InLine />}
+                  </span>
                 </Heading>
                 <AgeQuestion
                   key={pending ? pending.kind : waiting ? "first" : "up"}
@@ -211,6 +218,9 @@ export function SignIn(props: SignInProps) {
     </div>
   );
 }
+
+/** A sign-in that went through, its account waited for while the servers are busy: the loading screen's own words (account.ts `inLine`). */
+const InLine = () => <span role="status">{BUSY_STEP[1]}</span>;
 
 /** One way in's link under the question a tapped way waits on: on without the question, as Sign in (Nov 12). */
 export const HAVE_ACCOUNT = "I already have an account";
@@ -409,16 +419,15 @@ function SignInOptions({ google, email, next, failed, verb, emails, boxesShown, 
   // (PAUSE_SIGNIN, Dec 3: the ways in show greyed with the line, nothing hidden. Turnstile's check, while the server has it on: its
   // token goes with the code's start, and each try starts a new check.)
   const paused = useServerStatus().paused.includes("signin");
+  const { inLine } = account();
   const siteKey = account().config?.turnstile ?? null;
   const [check, setCheck] = useState<string | null>(null);
   const [round, setRound] = useState(0);
-  // (`fn` may answer the line to show: the server's, when it sent nothing new; else `ok`.)
+  // (`fn` may answer the line to show: the server's, when it sent nothing new; else `ok`. The last line keeps its room, unseen, while busy.)
   const run = async (fn: () => Promise<string | void>, ok?: string) => {
     setBusy(true);
-    setMsg(null);
     try {
-      const line = await fn();
-      if (line || ok) setMsg(line || ok!);
+      setMsg((await fn()) || ok || null);
     } catch (e) {
       setMsg((e as Error).message);
     } finally {
@@ -512,7 +521,12 @@ function SignInOptions({ google, email, next, failed, verb, emails, boxesShown, 
         ))}
       {paused && <p class="muted small signin-msg">{pausedLine("signin")}</p>}
       {emails && boxesShown && <EmailBoxes {...emails} />}
-      {msg && <p class="muted small signin-msg">{msg}</p>}
+      {(msg || inLine) && (
+        <p class="muted small signin-msg signin-stack">
+          {msg && <span class={busy || inLine ? "signin-reserve" : undefined}>{msg}</span>}
+          {inLine && <InLine />}
+        </p>
+      )}
     </div>
   );
 }

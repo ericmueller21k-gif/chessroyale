@@ -622,6 +622,64 @@ test("a slow connection (the review of #1225, S3): a clip that hasn't started wh
   await expect.poll(() => clips).toEqual(["crowd", LANDING_SLIDES[3]!.id]);
 });
 
+test("a sign-in whose account the busy servers can't read yet (Dec 22): the box says you're in line, in the code's step and in the question's, and nothing in it moves", { tag: "@phone-only" }, async ({ page }) => {
+  const LINE = "Servers are busy. You're in line…";
+  const BUSY = { status: 503, json: { busy: true, message: "Servers are busy. Try again in a moment.", retryMs: 2000 } };
+  // (The device answered the question before, and its answer is used up by the sign-in: the settings read again meanwhile say so.)
+  let [busy, answered, asks] = [false, true, false];
+  await page.route("**/api/auth/config", (r) => r.fulfill({ json: { ...signInOn, ...(answered ? { age: "ok" } : {}) } }));
+  await page.route("**/api/auth/email/start", (r) => r.fulfill({ json: { ok: true } }));
+  await page.route("**/api/auth/age", (r) => r.fulfill({ json: { age: "ok" } }));
+  await page.route("**/api/auth/email/verify", (r) => {
+    if (asks) return (asks = false), r.fulfill({ status: 403, json: { message: AGE_STEP_LINE, askAge: true } });
+    [busy, answered] = [true, false];
+    return r.fulfill(BUSY);
+  });
+  await page.route("**/api/me*", (r) => (busy ? r.fulfill(BUSY) : r.fallback()));
+  const line = page.getByRole("status").filter({ hasText: LINE });
+  /** Where each thing in the box is (from its top). */
+  const places = () =>
+    page.evaluate(() => {
+      const box = document.querySelector(".signin-box")!;
+      const top = box.getBoundingClientRect().top;
+      const seen = [...box.querySelectorAll("button, input, select, .signin-check span")].filter((e) => !e.closest(".signin-reserve"));
+      return [box.getBoundingClientRect().height, ...seen.map((e) => e.getBoundingClientRect().top - top)].map(Math.round);
+    });
+  for (const [path, width] of [["/", 390], ["/", 320], ["/settings", 390], ["/settings", 320]] as const)
+    for (const step of ["code", "question"] as const) {
+      const at = `${path} at ${width}, the ${step}'s step`;
+      [busy, answered, asks] = [false, step === "code", step === "question"];
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/");
+      if (path === "/settings") {
+        // (Once: the device keeps its answer.)
+        if (width === 390 && step === "code") await playAsGuest(page);
+        await page.goto(path);
+      }
+      const box = page.locator(".signin-box");
+      await box.getByLabel("Email", { exact: true }).fill("ann@example.com");
+      await box.getByRole("button", { name: "Email me a code" }).click();
+      if (step === "question" && path === "/") await box.getByRole("button", { name: "I already have an account" }).click();
+      await box.getByLabel("6-digit code").fill("123456");
+      const go = box.locator(".btn-primary").filter({ visible: true });
+      if (step === "question") {
+        await go.click();
+        await box.getByLabel("Birth month").selectOption("1");
+        await box.getByLabel("Birth year").selectOption("1990");
+      }
+      const before = await places();
+      // (Once the settings have been read again too, and drawn.)
+      const again = page.waitForResponse("**/api/auth/config");
+      await go.click();
+      await expect(line, at).toBeVisible();
+      await (await again).finished();
+      await page.evaluate(() => new Promise((f) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(f)), 100)));
+      expect(await places(), at).toEqual(before);
+      const [l, b] = [(await line.boundingBox())!, (await box.boundingBox())!];
+      expect(l.x >= b.x && l.x + l.width <= b.x + b.width + 1 && l.y >= b.y && l.y + l.height <= b.y + b.height + 1, at).toBe(true);
+    }
+});
+
 test("a long code (the review of #1193: past the address's wrong codes for the day): the field asks for it and takes it pasted, dash and all", { tag: "@phone-only" }, async ({ page }) => {
   await page.route("**/api/auth/config", (r) => r.fulfill({ json: signInOn }));
   await page.route("**/api/auth/email/start", (r) => r.fulfill({ json: { ok: true, long: true } }));
