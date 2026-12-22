@@ -6021,3 +6021,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **#1636** now 714d2ff06b35bcbd0b909f82103dee75a770d9a0 (line height kept at 320 px; read: good); merge on green, 0 flaky.
 - **#1639 merged** (388 passed, 0 flaky). After its deploy: ask Eric to feel the tap in a boss battle on his phone. Archive session_01JuCWRrkwqutCcmQau7G712.
 - **Layout watch shift 2**: locker and windows done, findings 33 to 37 (AUDIT.md 3215922a). New helper: Layout fixes 3, `claude/layout-windows`, briefs/layout-windows.md.
+- **#1640 reviewed: MERGE**, nothing blocking. Before merging: look at the button at every key size (pictures in scratchpad/coinshots). Nits for the next change there: a failed refresh after a grant shows a
+  false error (`refreshProfile().catch`), the label typed by hand, `2026-11-09-admin-abilities.md` lacks coins and the Nov 25/26 grants.
+- **Layout fixes 3** started: session_01JuCWRs1YvSvCahdwUymWHh (claude/layout-windows). Main watcher for dc0e9fe4 running.
