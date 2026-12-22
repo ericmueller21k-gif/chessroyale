@@ -1,6 +1,6 @@
 # Champions, part 7: the God Queen
 
-Branch `claude/champion-god-queen`, with main as of `743867b5e` (the champion shop) in it. Lane: targeted.
+Branch `claude/champion-god-queen`, with main as of `5f49cace7` (the free champion capsule, the new two boards) in it. Lane: targeted.
 Note: `docs/decisions/2026-12-21-champion-god-queen.md`.
 
 **The figure Eric picked (look A, Dec 22):** tall and slender in fitted armor, with long hair. Her standing pose is the mockup, pixel for
@@ -13,22 +13,22 @@ pixel. She has every animation the God King has, inside his box, frames and time
 
 **She and her:** texts about the champion in play read the name and pronoun from the registry. The God King's texts don't change.
 
-**What a player sees change:** the shop's Champions tab, its odds and preview now show seven champions. She isn't on sale: `SHOP.champions.roll` stays empty, and
-needs `god-queen` when it's filled. The God King doesn't change.
+**What a player sees change:** the free champion capsule can hold her: seven champions, 14.29% each (it was six, 16.67%), and the Handbook names her. The Champions tab
+and its previews show seven. The Shop doesn't sell her yet: `SHOP.champions.roll` is empty, and needs `god-queen` when it's filled. The God King doesn't change.
 
-**Stills** (`stills/champion-god-queen`): 24 sheets at all eight key sizes, each cell checked by eye. The shop's are from the final merge with all seven in the roll (my
-working copy only); the others are from the two merges before it, the clips and gifs older. None of an online raid with other people, parties, or the seal's shop.
+**Stills** (`stills/champion-god-queen`), each checked by eye. From the final commit: the new two boards (390x844, 768x1024, 1536x730, 900x700) and the capsule (360x640 and
+900x700, light and dark). From earlier merges: 23 sheets at all eight key sizes. None of an online raid with other people, parties, or the seal's shop.
 
 **Changed checks (old → new):**
 - `champions.test.ts`, sounds: every champion makes every cue → a champion listed in `KEEPS_HIS_SOUNDS` (only her) may leave a cue to him.
 - `boss-dock.spec.ts`, the champion test: six champions → seven, and each one's "tap to summon him/her" label is checked.
 - `champion-open.spec.ts`, feet on the base's middle: soles read on the lowest row → on the row above it when that one shows no sole (her heels). Same 2-pixel limit.
+- `champion-capsule.spec.ts`: its odds list six names at 16.67% → seven, with God Queen, at 14.29%. The server's capsule test: "all six champions" → "all seven", in its title.
 - New: a test of the texts that name the champion in play.
 
-**Run locally, on the final commit:** typecheck; every app unit test (4,558 passed); `champion-tab`, `champion-open`, `champion-shop`, `boss-dock` (her test) and the
-`boss-speech` long-word test, phone and desktop. With all seven in the roll: `champion-tab` and `champion-shop` pass too. Before the shop's merge: line-fit (1,448 checks,
-all fit) and `@perf`: two boards passed; the long battle with her on passed 3 of 4 (the failed run's boss turn was 50 ms, limit under 50; with the God King 2 of 3,
-same number). The Champions tab's preview failed about half the time with or without her (2 of 4 each): one frame of 50 to 67 ms.
+**Run locally, on the final commit:** typecheck; app (4,565), core and server (3,785) unit tests; `champion-capsule`, `champion-shop` and `champion-tab`, phone and desktop;
+140,000 capsule rolls, each champion within 0.1 points of the odds shown. On `0627b88ae`: the full CI run (1,676 passed). Earlier: line-fit, and `@perf`: the long battle
+with her on passed 3 of 4 (a boss turn of 50 ms, limit under 50; the God King 2 of 3), and the Champions tab's preview failed 2 of 4 with or without her.
 
 **For Eric to judge:** her sounds were measured, not listened to.
 
