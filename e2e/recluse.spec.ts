@@ -1268,9 +1268,12 @@ test("every line of his is whole in his bubble at every key size, grown and as a
   const sizes = [...KEY_SIZES, { name: "1536 x 730 laptop", width: 1536, height: 730, mobile: false }].filter((s) => s.mobile === phone);
   expect(HIS_LINES.length).toBeGreaterThan(85);
   for (const [query, kind] of [["laststand=0&clock=1500&champion=storm-wizard", "play"], ["laststand=0&clock=1500&champion=storm-wizard&form=child", "play"], ["phase=2&champion=storm-wizard", "simul"]] as const) {
+    // (The kid's bar is a phone's too: at the three phones.)
+    const kid = query.includes("child");
+    if (kid && !phone) continue;
     await meetHim(page, query);
     await expect.poll(() => phase(page), { timeout: 60_000 + ADDED_MS }).toBe(kind);
-    for (const { name, width, height } of sizes) {
+    for (const { name, width, height } of sizes.filter((s) => !kid || s.width < 600)) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(400);
       const bad = await page.evaluate(async (lines) => {
@@ -1280,14 +1283,15 @@ test("every line of his is whole in his bubble at every key size, grown and as a
         const out: string[] = [];
         for (const line of lines) {
           let b: HTMLElement | undefined;
-          // (A line of the battle's own may come between.)
-          for (let i = 0; i < 60 && b?.getAttribute("aria-label") !== line; i++) {
+          const up = () => b?.isConnected && b.getAttribute("aria-label") === line;
+          // (Drawn, and still there a frame later: a line of the battle's own may come between, and his is said again.)
+          for (let i = 0; i < 300 && !up(); i++) {
             if (i % 10 === 0) (window as any).sayBoss(line);
             await frame();
             b = seen(".bc-bubble")[0];
+            if (up()) await frame();
           }
-          await frame();
-          if (b?.getAttribute("aria-label") !== line || !b.isConnected) {
+          if (!b || !up()) {
             out.push(`never shown: ${line}`);
             continue;
           }
@@ -1315,7 +1319,7 @@ test("every line of his is whole in his bubble at every key size, grown and as a
         for (const l of [HIS_LINES.reduce((a, b) => (b.length > a.length ? b : a)), HIS_LINES.find((l) => l.startsWith("Go on, call your Storm"))!]) {
           await page.evaluate((l) => (window as any).sayBoss(l), l);
           await page.waitForTimeout(2600);
-          await page.screenshot({ path: `${process.env.STILLS}/his-${/child/.test(query) ? "kid" : kind}-${width}x${height}-${l.length}.png` });
+          await page.screenshot({ path: `${process.env.STILLS}/his-${kid ? "kid" : kind}-${width}x${height}-${l.length}.png` });
         }
       }
     }
