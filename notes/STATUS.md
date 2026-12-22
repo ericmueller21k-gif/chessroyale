@@ -1876,7 +1876,22 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
-## 02:55Z Dec 22 (newest)
+## 03:08Z Dec 22 (newest)
+- **40 machines busy, about 90 jobs waiting:** GitHub's line is simply long. Don't add runs that will be replaced.
+- **#1615 (the reveal):** 1,592 passed, 1 flaky: town-tags.spec.ts:66, which counted wandering guests. I re-ran shard 3 by mistake (run 50950348627,
+  attempt 2); when it ends, re-run shard 12 once, judge again, merge on 0 flaky.
+- **#1633** claude/town-tags-flake 2f205e50: that test places its own three far figures (6 of 6 locally). It edits a guard test:
+  **needs Eric's OK before it merges** (asked 03:08Z).
+- **#1620** now d5bdf049bbe4fc40597d7ce5de1847788d386ba6 (ba1e8e47 was red: it moved the ranked 1 v 1's board; fixed). #1630 held the old one: run
+  canceled, its helper merges d5bdf049 and sends a new sha. Delta reviewer session_01JuCWRvVMbgSAC4GhMtE4yg.
+- **dungeon-save.spec.ts:238 flaky (`__dungeonTile` null) is already fixed on main by #1625.** Runs that began before 02:52Z may still show it. My call:
+  that one flake alone doesn't hold a PR, since merging puts the fix under it. Any other flake does.
+- **#1634 Reina** 15a522dd (her e2e canceled on purpose) and **#1635 Goose** faf8fc51 (full run, holds the Wizard, Ninja, base and Reina): merge the Goose's
+  on green + the layout watch's word, and the rest close with it. Goose's sheets looked at: good. Bunny has his sha.
+- **New:** claude/boss-sprite-sleep, session_01JuCWRrkwqutCcmQau7G712 (hunt finding 1, holds with two conditions).
+- layout-battle also got: a fallen champion's last words cover the charge badge on computers and the tablet across.
+
+## 02:55Z Dec 22
 Main 11d7faba (#1623 town chat, #1625 dungeon test fix merged). Its e2e waits behind e3116881's. Merge each below on ITS OWN green, 0 flaky:
 - #1615 5eeb32e3 reveal (one shard left) · #1618 181cd673 banter · #1620 ba1e8e47 play-fixes layout (watch: fine) · #1624 03d244ff session read once (reviewed) · #1628 6b9aa392 dungeon save stamp (reviewed) · #1629 8d8e9d1b fair play lists (reviewed MERGE) · #1627 f37fc1bc silly tips (WATCH CLEARED it with the Baboon)
 - #1626 9b3333b3 small window: needs the layout watch's word too (he's on it now)
