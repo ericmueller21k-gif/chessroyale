@@ -11,6 +11,8 @@
   two cut a long line's end off, so the bosses' other lines there are whole too.
 - The tower's clerk speaks in his bubble in the lobby: a welcome the first time, good luck as he sends you up (you start for the elevator
   1 s later), and a word when you come down after a floor won or lost.
+- On a computer or a tablet held sideways, a boss's words are drawn over every figure. Before, a boss in front could hide the words of
+  one behind (Grex's horns over Smudgy's).
 - Nothing moves or changes size.
 
 **Lines:** 86 of the bosses' 378 lines rewritten (wrong facts, lines that made no sense, British words, sentences too long for a phone's
@@ -21,7 +23,8 @@ Dec 20 lines have that moment.
 - `tower-banter.test.ts`: a line at most 80 characters → 70, and whole in a phone's boxes; the clerk's moments five → four (`runOver` is gone).
 - `e2e/areas.json`: `characters/tower-banter.ts` ran no spec → runs the tower's.
 
-**New checks:** `tower-banter-pace.test.ts` (when it stays quiet) and one in `battle-tower-shared.spec.ts` ("the bosses talk to each other").
+**New checks:** `tower-banter-pace.test.ts` (when it stays quiet) and one in `battle-tower-shared.spec.ts` ("the bosses talk to each other"; on
+a computer it also checks that no figure covers any boss's words).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
