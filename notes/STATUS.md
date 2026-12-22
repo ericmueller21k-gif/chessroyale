@@ -1893,6 +1893,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Reina's helper is done (session_01JuCWRt3yZjxEGrVzPziHj9): keep until the Goose's full run is green, then archive.
 - layout-battle point 1 (clock over the raised sword, phones) pushed: 1bd5fbc4f. Champions' helpers need do nothing.
 - `@perf`'s long boss battle test skips itself unless the project is named exactly "phone", and all-skipped exits 0: read the count.
+- **Chub & Chirp's bar** claude/chub-bar 83e251e91e71d41ce3dbbc82f2fb1b6bd4f8a611 (holds #1626's 9b3333b3): PR opened 03:10Z, sheets looked at: good.
+  Merge after #1626, on green + the layout watch's word. Its helper session_01JuCWRuTD5PdzfriSJSo8AU is done; archive after the merge.
 - layout-battle also got: a fallen champion's last words cover the charge badge on computers and the tablet across.
 
 ## 02:55Z Dec 22
