@@ -32206,6 +32206,14 @@ body.mo-on .mm-scrim {
   gap: 10px;
   margin: 0;
 }
+/* (The list or your account didn't load: why and Try again, centered where "Loading…" was. Dec 21.) */
+.fp-trouble {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
 /* (Offline: greyed. The dot already says so; the words fade with it.) */
 .fp-offline .fr-row-text {
   opacity: 0.55;
