@@ -8913,6 +8913,16 @@ body:has(.gk-command) > .dk-plus {
 .avatar > .avatar-items.front {
   z-index: 4;
 }
+/* A black pawn's thin light edge, on the dark page only (Dec 22): the same width at every size. The light page keeps the piece. */
+:root:not([data-theme="dark"]) .dark-edged,
+:root[data-theme="dark"] .avatar > piece:has(+ .dark-edged) {
+  display: none;
+}
+:root[data-theme="dark"] .dark-edge {
+  stroke: #f5efe0; /* PAWN_OUTLINE_ON_BLACK */
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
 
 /* ---- Crates and the locker: Final Fantasy-style windows, like the God King's commands ---- */
 .area-tabs {

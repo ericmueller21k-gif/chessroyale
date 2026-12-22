@@ -1832,10 +1832,25 @@ test("your name is whole at every key size (Dec 22): 16 letters, wide ones too, 
   }
 });
 
-test("a black pawn has its light edge off the board (Dec 22), so it shows on the dark page: beside its name here, and yours on home", { tag: "@phone-only" }, async ({ page }) => {
+test("a black pawn off the board has a thin light edge in dark mode only (Dec 22): beside its name here, and yours on home", { tag: "@phone-only" }, async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("brc.pawnColor", "black"));
+  await page.addInitScript(() => localStorage.setItem("brc.theme", new URLSearchParams(location.search).get("t") ?? "dark"));
+  /** Which drawing shows, and the edge's color and width (px). */
+  const drawn = (sel: string) =>
+    page.locator(`${sel} .avatar`).evaluate((a) => {
+      const shows = (q: string) => getComputedStyle(a.querySelector(q)!).display !== "none";
+      const { stroke, strokeWidth } = getComputedStyle(a.querySelector(".dark-edge")!);
+      return { piece: shows("piece.black.pawn"), edged: shows(".dark-edged"), stroke, strokeWidth };
+    });
+  const dark = { piece: false, edged: true, stroke: "rgb(245, 239, 224)", strokeWidth: "1.5px" };
   await openAutoChess(page, FIGHT);
-  await expect(page.locator(".ac-opp .default-black")).toHaveCount(1);
+  await expect(page.locator(".ac-opp .dark-edged")).toHaveCount(1);
+  expect(await drawn(".ac-opp")).toEqual(dark);
   await page.goto("/?nolanding");
-  await expect(page.locator(".fd-hero .default-black")).toHaveCount(1);
+  await expect(page.locator(".fd-hero .dark-edged")).toHaveCount(1);
+  expect(await drawn(".fd-hero")).toEqual(dark);
+  // The light page's pawn is the plain piece, as before.
+  await page.goto("/?nolanding&t=light");
+  await expect(page.locator(".fd-hero .dark-edged")).toHaveCount(1);
+  expect(await drawn(".fd-hero")).toMatchObject({ piece: true, edged: false });
 });

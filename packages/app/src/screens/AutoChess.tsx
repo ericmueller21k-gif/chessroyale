@@ -360,7 +360,7 @@ function HopPawn({ look, side, cfg, badge, live, kick }: { look?: Parameters<typ
       <span class="ac-shadow" aria-hidden="true" />
       <span class="ac-hop">
         <span class="fd-pawn-box">
-          <Avatar look={look} side={side} live={live} outlined />
+          <Avatar look={look} side={side} live={live} outlined="dark" />
         </span>
       </span>
       {badge}
