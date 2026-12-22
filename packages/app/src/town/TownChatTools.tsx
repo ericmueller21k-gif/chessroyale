@@ -122,6 +122,26 @@ function PageButtons({ pages }: { pages: TownPages }) {
   );
 }
 
+/**
+ * The same three in the right column while you're in the Holiday Dungeon (Dec 22), each where it is in the town: the map opens the
+ * dungeon's own map, and the town chat's button and the town's settings are greyed until you're back.
+ */
+export function DungeonTools({ onMap, mapDisabled }: { onMap: () => void; mapDisabled: boolean }) {
+  return (
+    <div class="town-tools">
+      <button type="button" class="town-tool tm-toggle" aria-label="Map of the dungeon" title="Open the map" disabled={mapDisabled} onClick={onMap}>
+        <MapIcon on />
+      </button>
+      <button type="button" class="town-tool tc-mode" aria-label="Town chat" title="The town's chat is in Chess Town" disabled>
+        <ChatIcon mode="off" />
+      </button>
+      <button type="button" class="town-tool" aria-label="Town settings" title="The town's settings are in Chess Town" disabled>
+        <GearIcon size={22} />
+      </button>
+    </div>
+  );
+}
+
 export function TownChatTools({ map = false, mapDisabled = false, pages }: { map?: boolean; mapDisabled?: boolean; pages?: TownPages }) {
   const mode = useChatMode();
   const [open, setOpen] = useState(false);

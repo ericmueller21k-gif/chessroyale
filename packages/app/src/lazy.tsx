@@ -36,9 +36,6 @@ export function lazyGroup<M>(load: () => Promise<M | undefined>) {
         if (drawnWithout) void preload().then((m) => live && (m ? loaded(0) : setFailed("failed")));
         return () => void (live = false);
       }, []);
-      if (Screen) return <Screen {...props} />;
-      // (A piece inside a screen (no fallback) stays out of the way: its screen is up, and it's asked for again next time.)
-      if (!failed || fallback === null) return fallback;
       // Try again: the load again; still failing, the page loads again (an older browser keeps a failed file until it does: stale.ts),
       // unless the device says it's offline, when the page stays and says so again.
       const retry = () => {
@@ -49,6 +46,16 @@ export function lazyGroup<M>(load: () => Promise<M | undefined>) {
           reloadOnTap();
         });
       };
+      // (Back online: tried again by itself, as a tap is. A match goes on meanwhile, and its votes and moves were missed until the tap: Dec 22.)
+      const waits = !Screen && failed === "failed" && fallback !== null;
+      useEffect(() => {
+        if (!waits) return;
+        window.addEventListener("online", retry);
+        return () => window.removeEventListener("online", retry);
+      }, [waits]);
+      if (Screen) return <Screen {...props} />;
+      // (A piece inside a screen (no fallback) stays out of the way: its screen is up, and it's asked for again next time.)
+      if (!failed || fallback === null) return fallback;
       return <LoadFailed trying={failed === "trying"} onRetry={retry} />;
     }
     return Lazy as M[K];

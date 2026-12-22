@@ -3935,6 +3935,11 @@ export const bossBannerMs = (): number => BOSS_BANNER.ms + bannerPlusMs();
  * winner, then its banner) and the banners' extra (Oct 24), Crowd and Squads, solo and online.
  */
 export const voteResultMs = (s: { voteResultSeconds: number }): number => s.voteResultSeconds * 1000 + bannerPlusMs();
+/**
+ * Online, a pre-game vote closes this long (ms) after the last vote it waits for (everyone here, and each bot at its own moment), if
+ * that's before its time is up (Dec 22): long enough for the last pawn to reach its spot (0.7 s).
+ */
+export const VOTE_CLOSE_MS = 1000;
 
 /**
  * How long every speech line stays up, and how lines take turns (Eric, Oct 10: Ginger's line came and went at once).

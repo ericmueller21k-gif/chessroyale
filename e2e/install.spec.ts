@@ -82,4 +82,18 @@ test.describe("never waiting for good, no service worker (a first visit, before 
     await expect(notice).toHaveCount(0, { timeout: 30_000 });
     await expect(page.locator("html[data-match-chunk]")).toBeAttached();
   });
+
+  test("cut off while a screen loads (Dec 22): it says so, and back online it loads by itself, no tap", async ({ page, context }) => {
+    let failing = true;
+    await page.route(/\/assets\/Handbook-[^/]*\.js/, (route) => (failing ? route.abort() : route.fallback()));
+    await page.goto("/handbook");
+    const notice = page.getByRole("alert").filter({ hasText: "This screen didn't load" });
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    await context.setOffline(true);
+    await expect(notice.getByRole("button", { name: "Try again" })).toBeEnabled();
+    failing = false;
+    await context.setOffline(false);
+    await expect(notice).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: /Handbook/ }).first()).toBeVisible();
+  });
 });

@@ -241,8 +241,9 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
       >
         {lock === "off" ? (
           // (Chat's opt-in off: the field's place is a tap that turns it on, the notice first once.)
-          <button type="button" class="qtype-field qtype-lock" onClick={turnOn.ask}>
-            {why}
+          // (Its short words fit the narrowest column, a tablet across's; a screen reader hears the whole line.)
+          <button type="button" class="qtype-field qtype-lock" aria-label={why ?? undefined} onClick={turnOn.ask}>
+            Turn on chat
           </button>
         ) : (
           <input
@@ -595,7 +596,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
         )}
         {/* (A phone's split is narrow: with teams, the Team / All switch takes the title's place.) */}
         {!back && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{lobby ? "Lobby" : "Chat"}</span>}
-        {lobby && !chat.off && <span class="qhead-sub">Everyone here · teams come with the match</span>}
+        {lobby && !chat.off && <span class="qhead-sub">Teams come with the match</span>}
         {teams && !chat.off && <ToSwitch chat={chat} disabled={!!lock} />}
         <span class="qhead-gap" />
         {tab && (typing ? pickButton("lines", "Type a message", "T") : pickButton("lines", "Quick phrases", "T"))}

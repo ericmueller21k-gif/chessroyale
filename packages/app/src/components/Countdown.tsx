@@ -171,7 +171,8 @@ export function TimerBar({
         return null;
       }
       el.style.transform = "";
-      const a = el.animate(k.frames, { duration: k.duration, fill: "forwards", easing: "linear" });
+      // (`both`: a frame begun just before this moment draws the first length, not a full bar for one frame: Dec 22.)
+      const a = el.animate(k.frames, { duration: k.duration, fill: "both", easing: "linear" });
       // (Its start at this moment, not at the next frame's: the same line in time as the clock's.)
       a.startTime = performance.now();
       return a;

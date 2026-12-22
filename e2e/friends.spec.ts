@@ -309,6 +309,33 @@ async function befriend(a: { page: Page; id: string }, b: { page: Page; id: stri
   expect(await post(b.page, "answer", { id: a.id, accept: true })).toBe(200);
 }
 
+test("a friend's profile on a phone (Dec 22): the friend button's words stay on one line, from Cancel Request to Tap again to remove", { tag: "@phone-only" }, async ({ browser }) => {
+  const ann = await player(browser, "Ann Words");
+  const bo = await player(browser, "Bo Words");
+  const button = ann.page.locator(".pp-friend");
+  const oneLine = async (words: string) => {
+    await expect(button).toHaveText(words);
+    for (const width of [360, 390, 430]) {
+      await ann.page.setViewportSize({ width, height: 844 });
+      const { lines, spill } = await button.evaluate((el) => {
+        const r = document.createRange();
+        r.selectNodeContents([...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!);
+        return { lines: r.getClientRects().length, spill: el.scrollWidth - el.clientWidth };
+      });
+      expect(lines, `"${words}" at ${width} px: one line`).toBe(1);
+      expect(spill, `"${words}" at ${width} px: inside the button`).toBeLessThanOrEqual(0);
+    }
+  };
+  await ann.page.goto(`/profile/${bo.id}?nolanding`);
+  await button.click();
+  await oneLine("Cancel Request");
+  await befriend(ann, bo);
+  await ann.page.reload();
+  await oneLine("Remove Friend");
+  await button.click();
+  await oneLine("Tap again to remove");
+});
+
 /** PARTY_SHOTS=<dir>: the 50 v 50 party's stills for Eric (dark, as the mockup's). */
 async function partyShot(page: Page, name: string) {
   const dir = process.env.PARTY_SHOTS;

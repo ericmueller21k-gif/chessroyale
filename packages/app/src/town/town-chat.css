@@ -475,7 +475,7 @@
 .tm-btn-icon.lit .tm-btn-dot {
   fill: #ff3b30;
 }
-.town-tool.tm-toggle:disabled {
+.town-tool:disabled {
   opacity: 0.45;
   cursor: default;
 }

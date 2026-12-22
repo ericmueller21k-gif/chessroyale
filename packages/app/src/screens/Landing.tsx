@@ -10,6 +10,9 @@ import { FRONT_DOOR, GUEST_LINES } from "@chessroyale/core";
 import { CHESS_FIRST } from "../handbook/chess-first.ts";
 import { LANDING_SLIDES, SOUND_CREDIT, type LandingSlide } from "../landing-slides.ts";
 
+/** A computer's layout (styles.css, the landing). */
+const COMPUTER = "(min-width: 900px)";
+
 /**
  * The mode carousel (Eric, Dec 3): one slide at a time, dots under it, a swipe or a dot to change slides, and on its own every
  * `landingSlideMs` until the visitor taps a dot or swipes, while the page is visible. Only the slide on show plays its clip; the others
@@ -26,7 +29,7 @@ function ModeCarousel() {
   const [started, setStarted] = useState<string | null>(null);
   const { theme } = useTheme();
   // (A computer's slides are 16:9 captures of the game's computer screens, a phone's square ones of its own: Eric, Dec 3.)
-  const wide = useMedia("(min-width: 1024px)");
+  const wide = useMedia(COMPUTER);
   const media = (id: string) => `/media/landing/${id}-${theme}${wide ? "-wide" : ""}`;
   const n = LANDING_SLIDES.length;
   // (The slide on show's clip: asked to play, and playing. `slow`: one didn't start in its slide's time, so stills from then on.)
@@ -198,7 +201,7 @@ function Promises() {
 }
 
 /**
- * A computer's layout (styles.css, the landing at 1024 px and up; Eric, Dec 3: "just move the 3 things up, and I want everything above
+ * A computer's layout (styles.css, the landing at 900 px and up; Eric, Dec 3: "just move the 3 things up, and I want everything above
  * that to stay where it was"): the demo keeps its place, centered in the rows above the promises; this measures it and sets three lengths
  * on the page. `--lp-h`: the height everything needs, so a window shorter than that scrolls the page and cuts nothing off (the review of
  * #1225, M1); a window that fits is laid out as before. `--lp-top`: the room above the wordmark, so it starts level with the demo's top,
@@ -211,7 +214,7 @@ const CAPTION_GAP = 24;
 const FOOT_GAP = 12;
 function fitComputer(root: HTMLElement) {
   const st = root.style;
-  if (!matchMedia(media("(min-width: 1024px)")).matches) {
+  if (!matchMedia(media(COMPUTER)).matches) {
     for (const v of ["--lp-top", "--lp-lift", "--lp-h"]) st.removeProperty(v);
     return;
   }

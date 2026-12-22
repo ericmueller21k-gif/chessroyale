@@ -265,3 +265,22 @@ test("the loading view (Eric, Dec 17): a held Weekly Cup page shows the logo and
   expect(await frame()).toEqual(before);
   expect(await page.locator(".ev-page").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(bg);
 });
+
+test("no event coming (Dec 22): the pop-up's words are on one line, and the Events page says so in its middle, with Back", async ({ page }) => {
+  await page.route(
+    (u) => u.pathname === "/api/events",
+    (r) => r.fulfill({ json: { now: Date.now(), events: [], you: {}, refusal: null, prizes: [], chest: "none", paused: false } }),
+  );
+  await page.goto("/?nolanding&noevents");
+  await page.locator(".rd-trio .rd-card").nth(2).click();
+  const none = page.locator(".ev-livebox strong");
+  await expect(none).toHaveText("No event this week");
+  expect((await none.boundingBox())!.height).toBeLessThan(40);
+  await page.goto("/events?nolanding");
+  const line = page.getByText("No events right now. Check back soon.");
+  await expect(line).toBeVisible();
+  const [b, h] = [(await line.boundingBox())!, page.viewportSize()!.height];
+  expect(Math.abs(b.y + b.height / 2 - h / 2), "in the page's middle").toBeLessThan(60);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+});

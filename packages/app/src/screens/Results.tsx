@@ -9,13 +9,13 @@ import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
 import { ordinal } from "./StageBreak.tsx";
 import { LastStandCard } from "../components/LastStand.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
-import { ChatSection, useMedia } from "../components/QuickChat.tsx";
+import { ChatSection, chatOf, useMedia } from "../components/QuickChat.tsx";
 import { GUEST_LINES, bossInText, crowdFinalists, rankedMinHumans } from "@chessroyale/core";
 import { limitedGuest, youngGuest } from "../account.ts";
 import { goSignUp } from "../signup-prompt.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
 import { ResultDuo } from "../components/ResultDuo.tsx";
-import { FlagIcon, MOUSE_LAYOUT, MatchMenu } from "../components/MatchMenu.tsx";
+import { FlagIcon, GAME_MENU, MatchMenu } from "../components/MatchMenu.tsx";
 import { exitFor } from "../match-exit.ts";
 import { TokenBox } from "../components/TokenBox.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
@@ -51,7 +51,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   // its size: an online 50 v 50 that can move your rank, signed in. A match that moved nothing shows your rank still.)
   const [rankRow] = useState(() => isCrowdFifty(match) && !!match.serverPaced && match.ranked !== false && !match.partied && !!yourModeRank("crowd"));
   // A computer has the side bar (its Settings); a boss battle's gear is left out there (Eric, round 2).
-  const sidebar = useMedia(MOUSE_LAYOUT);
+  const sidebar = useMedia(GAME_MENU);
   // Out at a cut (Crowd): the breakdown measures you against the line you missed.
   const elim = elimination.current;
   // (Best and worst from the judged moves only, the ones the stage table averages: one story on the page, Dec 17.)
@@ -262,6 +262,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
       )}
     </div>
   );
+  const overChat = !!bossResult && !tower && !!chatOf(match);
   return (
     <div class={`screen results mm-screen${bossResult ? ` boss-results${hasReview ? "" : " es-no-review"}` : ""} es-screen`}>
       {/* (The top part: a box of its own only on a computer, where a boss battle's review sits beside it.) */}
@@ -307,7 +308,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {/* The rewards (Eric, Nov 20): XP EARNED counting up and lobbing into its bar, the screen's middle, the bar, the quests. */}
         <EndRewards xp={xp} rp={rankRow ? { change: modeRankChange(rank), now: rank?.rank ?? yourModeRank("crowd")?.rank ?? null } : undefined} middle={middle} onDone={() => setRewarded(true)} xpOver={tower?.stack ? <TowerTickets end={tower} go={rewarded} /> : undefined} />
         {/* (Right under the rewards, as on Squads' end page, above the chat, the tables and the boards: they were up to 1,240 px down on a
-            640 px phone, Dec 21. A boss battle's are at its column's foot: it has none of those.) */}
+            640 px phone, Dec 21. A boss battle's are at its column's foot: it has none of those, but for an online raid's chat, below.) */}
         {!bossResult && actions}
         {bossWords && <p class={`team-result ${noResult ? "" : bossResult === "crowd" ? "good" : bossResult === "boss" ? "bad" : ""}`}>{bossWords}</p>}
         {/* What he saved you from: the blunder, the boss's reply, the best move, your chances (tap to open). */}
@@ -338,6 +339,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
                 : "Unranked: solo games don't count for ranking."}
           </p>
         )}
+        {/* (An online raid's buttons, above its chat: under it they were past a computer window's bottom, Dec 22.) */}
+        {overChat && actions}
         {/* Online: quick chat, for the GGs. */}
         <ChatSection match={match} />
         {/* (Boss alone: you'd be the whole list.) */}
@@ -411,7 +414,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           </>
         )}
         {/* (A Battle Tower floor: its own buttons, Continue or the run's end.) */}
-        {tower ? <TowerResult end={tower} onBack={onHome} /> : bossResult ? actions : null}
+        {tower ? <TowerResult end={tower} onBack={onHome} /> : bossResult && !overChat ? actions : null}
       </div>
       {/* A boss battle's review: every move, on the page (the first costly move's board open), no tap needed (Eric's brief). */}
       {hasReview && (

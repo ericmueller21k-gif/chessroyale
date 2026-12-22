@@ -112,7 +112,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     moves play themselves, a wrong move shows red and is taken back, no skip; solved, a word in the board's middle, then the next (at
     random, unsolved on this device first). "Hide puzzles" (Dec 21, [2026-12-21-hide-puzzles.md](../decisions/2026-12-21-hide-puzzles.md)):
     checked, it's remembered on the device (prefs.ts) and no puzzle loads, not even the list (`loadPuzzles` fetches it apart); the board
-    stays in its place, empty and dimmed; a tap during the load or within `SEARCH_PUZZLES.hideTapMs` of the last change is ignored. At the
+    stays in its place, empty and dimmed (where the page is short, the pawns give the board the room, Dec 22: `.dv-puzzling`); a tap during the load or within `SEARCH_PUZZLES.hideTapMs` of the last change is ignored. At the
     bottom one row: Back (home, still searching: below), Locker (your locker, still searching), Random boss fight (a solo boss battle
     against a random boss on this device, the search going on; not kept or recorded, and a found game ends it with the found sound; its
     result's Home is the stage again, Play again another), Cancel. At a town table the stage is the older one: Cancel, and at the widening
