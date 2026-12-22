@@ -35,7 +35,7 @@ in CSS px at 390 × 844 (phone), 768 × 1024 (tablet) and 1366 × 768 (laptop).
 | Board | under the bar | the middle |
 | Boss dock (the God King, your pawn, the status line, the move arrows) | under the board, to the foot | a 34 px line under the board |
 | Move list and players (`.mv-side`) | inside the dock | right column |
-| A raid's or a tower party's scoreboard and chat (`.under-board`) | under the dock | from 1100 px as in the 50 v 50; at 900 to 1023 px a row of their own under the board and the Moves box, as wide as each (Dec 22) |
+| A raid's or a tower party's scoreboard and chat (`.under-board`) | under the dock | from 1100 px as in the 50 v 50; under 1100 px a row of their own under the board and the Moves box, as wide as each (Dec 22); a solo raid's lone scoreboard so only under 1024 px, from there under the Moves box |
 
 ## Squads
 

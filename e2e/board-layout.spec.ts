@@ -362,7 +362,7 @@ test("a computer: Boss alone has no scoreboard and your pawn left of the God Kin
   }
 });
 
-test("an online raid in a small computer window (900 × 700, Dec 22): the scoreboard and the chat in a row of their own under the board and the Moves box, whole, clear of the God King and his words", async ({ browser }) => {
+test("an online raid in a small computer window (900 × 700 and 1024 × 768, Dec 22): the scoreboard and the chat in a row of their own under the board and the Moves box, whole, clear of the God King and his words", async ({ browser }) => {
   test.skip(test.info().project.name !== "desktop", "it opens its own window");
   test.setTimeout(4 * 60_000);
   const { ctx, page } = await open(browser, 900, 700);
@@ -370,25 +370,34 @@ test("an online raid in a small computer window (900 × 700, Dec 22): the scoreb
   await openBossRaid(page);
   await page.getByRole("main").getByRole("button", { name: /^Join a Boss Battle/ }).click();
   await yourMove(page, WAIT);
-  const b = await page.evaluate(() => {
-    const r = (s: string) => {
-      const q = document.querySelector(s)!.getBoundingClientRect();
-      return { x: q.left, y: q.top, r: q.right, b: q.bottom };
-    };
-    return { board: r(".board-area .board-row > .board-wrap"), moves: r(".mv-side"), king: r(".boss-dock .gk-unit"), dock: r(".boss-dock"), list: r(".under-board > .mini-tower"), chat: r(".under-board > .qchat"), send: r(".under-board .qtype-send"), scroll: document.documentElement.scrollHeight - innerHeight };
-  });
-  const at = JSON.stringify(b);
-  expect(b.board.r - b.board.x, `the board's size as before: ${at}`).toBe(400);
-  // The row: under the dock and the God King (his words are over him), inside the window, whichever boss it is (some bars are 8 px taller).
-  for (const box of [b.list, b.chat]) {
-    expect(box.y, `under the dock and the God King: ${at}`).toBeGreaterThanOrEqual(Math.max(b.dock.b, b.king.b));
-    expect(box.b, `inside the window: ${at}`).toBeLessThanOrEqual(700);
-    expect(box.b - box.y, `room for rows: ${at}`).toBeGreaterThanOrEqual(130);
+  // (The boss is any of them: a wide one, Folio, takes 8 px of the board, so its size is held against a tall window's of the same width.)
+  const side = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+    return page.evaluate(() => document.querySelector(".board-area .board-row > .board-wrap")!.getBoundingClientRect().width);
+  };
+  for (const [width, height] of [[900, 700], [1024, 768]] as const) {
+    const tall = await side(width, 1100);
+    expect(await side(width, height), `${width} x ${height}: the row under the board takes nothing from it`).toBe(tall);
+    const b = await page.evaluate(() => {
+      const r = (s: string) => {
+        const q = document.querySelector(s)!.getBoundingClientRect();
+        return { x: q.left, y: q.top, r: q.right, b: q.bottom };
+      };
+      return { board: r(".board-area .board-row > .board-wrap"), moves: r(".mv-side"), king: r(".boss-dock .gk-unit"), dock: r(".boss-dock"), list: r(".under-board > .mini-tower"), chat: r(".under-board > .qchat"), send: r(".under-board .qtype-send"), scroll: document.documentElement.scrollHeight - innerHeight };
+    });
+    const at = `${width} x ${height}: ${JSON.stringify(b)}`;
+    // The row: under the dock and the God King (his words are over him), inside the window, whichever boss it is (some bars are 8 px taller).
+    for (const box of [b.list, b.chat]) {
+      expect(box.y, `under the dock and the God King: ${at}`).toBeGreaterThanOrEqual(Math.max(b.dock.b, b.king.b));
+      expect(box.b, `inside the window: ${at}`).toBeLessThanOrEqual(height);
+      expect(box.b - box.y, `room for rows: ${at}`).toBeGreaterThanOrEqual(130);
+    }
+    // The scoreboard as wide as the board, the chat as wide as the Moves box, Send whole inside it.
+    for (const [box, over] of [[b.list, b.board], [b.chat, b.moves]] as const) for (const k of ["x", "r"] as const) expect(Math.abs(box[k] - over[k]), `${k}: ${at}`).toBeLessThanOrEqual(1);
+    expect(b.send.r, `Send whole: ${at}`).toBeLessThanOrEqual(b.chat.r);
+    expect(b.scroll).toBeLessThanOrEqual(0);
   }
-  // The scoreboard as wide as the board, the chat as wide as the Moves box, Send whole inside it.
-  for (const [box, over] of [[b.list, b.board], [b.chat, b.moves]] as const) for (const k of ["x", "r"] as const) expect(Math.abs(box[k] - over[k]), `${k}: ${at}`).toBeLessThanOrEqual(1);
-  expect(b.send.r, `Send whole: ${at}`).toBeLessThanOrEqual(b.chat.r);
-  expect(b.scroll).toBeLessThanOrEqual(0);
   await ctx.close();
 });
 
