@@ -11,8 +11,8 @@ const CART = { ...OUTFIT, ride: it("shopping-cart", "red") };
 const CHIRP = { ride: it("riding-chirp", "yellow") };
 
 /** A page of the town with you wearing `look`, in a window whose size and pixel ratio `resize` changes. */
-async function dressedTown(browser: Browser, look: object, ratio = 1) {
-  const ctx = await browser.newContext({ viewport: { width: 2000, height: 1000 }, deviceScaleFactor: ratio });
+async function dressedTown(browser: Browser, look: object, ratio = 1, viewport = { width: 2000, height: 1000 }) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: ratio });
   const page = await ctx.newPage();
   await page.route(/\/api\/me(\?.*)?$/, async (route) => {
     const res = await route.fetch();
@@ -63,6 +63,17 @@ for (const [which, some] of [
     console.log(log.join("\n"));
     await ctx.close();
   });
+
+test("on a phone, your pictures on the cart in his outfit stay within their memory (Dec 22; the game reloaded itself for memory on Nov 27)", async ({ browser }, info) => {
+  test.skip(info.project.name !== "desktop", "it opens a phone's size itself");
+  const { ctx, page } = await dressedTown(browser, CART, 3, { width: 390, height: 844 });
+  await enterTown(page, "/town?sky=day&snow=0");
+  const mb = async () => { const y = await page.evaluate(() => (window as any).__townYouSize()); return y.shown === y.px && y.pictures > 40 ? y.bytes / 1e6 : 0; };
+  await expect.poll(mb, { message: "his pictures all made", timeout: 30_000 }).toBeGreaterThan(5);
+  // (22.6 MB on Dec 22. The GPU holds a second copy of each: 61 MB more in all than the old small pictures, docs/decisions/2026-12-22-pawn-at-its-own-size.md.)
+  expect(await mb(), "MB of pictures").toBeLessThan(25);
+  await ctx.close();
+});
 
 for (const [name, look] of [["on foot", OUTFIT], ["on a bird", CHIRP]] as const)
   test(`your pawn ${name} is drawn from its shapes at the size it shows (Eric, Dec 22)`, async ({ browser }, info) => {
