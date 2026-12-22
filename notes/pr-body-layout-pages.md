@@ -13,19 +13,23 @@ From the layout audit, on top of #1620 (merges first). Before and after, plus a 
 - **50 v 50 list on a computer:** the longest bot names fit (13).
 - **1 v 1 queue:** a bigger puzzle board on short screens, e.g. 228 px (was 154) at 1536 x 730 (14).
 - **Squads at 900 x 700:** the gear is in the corner (15).
-- **50 v 50 lobby, tablet across:** the chat is whole, beside the seats (16).
+- **50 v 50 lobby, tablet across:** the chat is whole, beside the seats (16). Squads' lobby has no chat and keeps the whole width.
+- **Raid end page on a computer:** Home is whole at every size (it ran 22 to 32 px past the window), with a tighter list and slightly
+  smaller text (31). An online raid's Play again and Home are above its chat at every size; both were off the window under it.
+- **Squads end page:** the gear at the top right wherever there is no side menu (32).
 
 **Not fixed (18):** make the window small as you walk to the tower's elevator and the climb never starts. Crossing 1024 px puts the town in
 another frame (`TownPage.tsx`), so the town is built again and its walk is dropped. The fix is one frame at every width, as `GameFrame` has.
 
 **Checks changed:** none. **Added:**
-- `match-menu.spec.ts`: an end page's options have nothing over them, and one gear clear of the title (50 v 50, boss, 1 v 1; phone, 900 x 700).
+- `match-menu.spec.ts`: an end page's options have nothing over them, and one gear clear of the title (four end pages; phone, 900 x 700).
 - `shop.spec.ts`, "a crate page": its background runs from the side menu to the right column.
-- Both fail on the code before this PR.
+- `home-layout.spec.ts`: both lobbies' widths on a tablet across. `boss-result.spec.ts`: a raid's Home whole at six computer sizes, chat or not.
+- Each fails without its fix (the online raid's half of the last one was measured before and after instead).
 
 **Tests here:** typecheck; 33 unit tests; the new checks; the landing and `desktop-board` specs; the boss result, 1 v 1 queue,
-Squads small-window and crowd-scoring tests, all green. After the last merge: typecheck, the new checks, landing and crowd-scoring.
-Looked at in all nine sizes, and four in dark.
+Squads small-window, crowd-scoring, `sizes` and `formats` tests, all green. A two-player online raid played to its end page.
+Looked at in all nine sizes, and four in dark. The full suite has not run.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
