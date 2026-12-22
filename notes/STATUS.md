@@ -208,6 +208,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1681 at ce79f0617bdc9d848158d03cbd86cdb15b4bd7f0** (main 617550fe in): the bar measures its rows once. Held for CI in Chromium 141, its helper's full sweep, the layout watch and the new body text.
 - **#1685**: the watch's two fixes (small pawns' edge; 1 v 1 names beside a rank with points at 900x700) go in one push; a new sha follows. Phones' cut 1 v 1 names ("Maximi…" at 390): next layout batch.
 
+## 2026-12-22 23:51Z by the clock (#1685's new sha; main green)
+- **Main 617550fe: 1,764/0/0.**
+- **#1685 at 985391b09281c36baecbe1bd7e86106b43a1bd95**: both fixes in, stills checked by me, body updated. Merge on green + the layout watch's MERGE at this sha (it has the short list). 1293955d's own run was 1,767/0/0.
+- **#1681 ce79f061: red on silly-fit** (Goose's and Baboon's subtitle box 110 px for 96, tablet across, Battle Tower), its helper on it; the moving words are 0 in Chromium 141.
+- Next safety-net check 00:45Z (trig_01Rj4ZCeqr8qSAK2NgubJMcn).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
