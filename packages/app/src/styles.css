@@ -9392,7 +9392,7 @@ body:has(.gk-command) > .dk-plus {
 }
 .shop-head > .gamble-ring {
   top: 50%;
-  right: 12px;
+  right: 2px;
   transform: translateY(-50%);
 }
 /* Choosing a level's boss crate (Nov 9): every live boss's crate as a tile, its token on the corner. */
