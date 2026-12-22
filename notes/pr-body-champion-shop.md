@@ -12,22 +12,26 @@ lists the champions that can be rolled, and it's empty until the director says w
 
 **App**
 - The locker has a Champions tab: your champions, their colors and "Swap colors". A tester's pick still wins on that device.
-- Handbook and terms name the random champion, its price and odds, only once one is on sale.
+- Handbook, privacy and terms name the random champion, its odds and that it can't be returned, only once one is on sale.
+- `account.ts` `takeShop`: a shop save's late answer changes only what it saved (a buy made meanwhile was undone on screen; the board, God King effect and
+  quick chat saves had it too), and a failed pick no longer drops a newer one (champions and boards).
 
 **Still to come on this branch, once #1606 lands:** "Use" in the preview, the buy button and the reveal.
 
 **Player-visible changes**
 - The locker's Champions tab (God King only until champions are sold). Its tabs are three rows of three on a phone (were 4 + 3).
 - 360 × 640: the locker's window is 164 px tall (was 252), so the champions show. A tablet across: the locker no longer runs under the friends panel.
-- Testers: Settings' "His own" color is now "Original". The privacy and terms item lists name champions.
+- Testers: Settings' "His own" color is now "Original".
 
 **Checks changed (old → new).** None guards a rule in `eric.md`.
 - `e2e/shop.spec.ts`, the locker's tabs: 7 → 8 with Champions; phone rows 4 + 3 → 3 + 3 + 2; computer row 7 → 8.
 - `server/test/account-data.test.ts`: the pinned columns gain the two tables; the test account buys and wears a champion.
+- `core/test/payments.test.ts`: the returns line is checked with and without champions on sale. `handbook.test.ts`: "Crate keys can't be returned" also takes
+  "Crate keys and random champions".
 - `server/test/ledger.test.ts`: `champions` joins the balance tables only `ledger.ts` writes; champion buys join the random ops.
 
-**Run locally:** typecheck; the champions, champion-shop, champion-worn, account, ledger, crates, handbook, test-switches and ci-select tests; `champion-shop.spec.ts`
-(phone, desktop, every key size) and the shop, profile and board specs' locker tests. Sheets: `stills/champion-shop` at b9ccb4fc.
+**Run locally:** typecheck; the champions, champion-shop, champion-worn, shop-answers, board-pick, account, ledger, crates, payments, handbook and ci-select tests; `champion-shop.spec.ts`
+(phone, desktop, every key size) and the shop, profile and board specs' locker tests. Sheets: `stills/champion-shop` at 827f9df1.
 
 Full lane: `full-e2e`, an independent review and a delta review.
 
