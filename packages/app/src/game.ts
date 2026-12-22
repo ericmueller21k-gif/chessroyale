@@ -514,6 +514,8 @@ export interface GameView {
   readonly challenges?: ChallengeTracker | null;
   /** Online: a bot takes the seat you leave (the lobby fills seats with bots); else the match goes on without it. */
   readonly seatToBot?: boolean;
+  /** Online: a dungeon boss's refereed match joined from its maze, where leaving takes you back to (after a reload mid-match it goes home). */
+  readonly fromMaze?: boolean;
   /** Online: a matchmade 50 v 50 that counts for the mode's rank (the lobby says so; Dec 5), for the Resign confirm's cost line. */
   readonly modeRanked?: boolean;
   /**
