@@ -15,6 +15,7 @@
  */
 import { GlPen } from "./pen.ts";
 import { SHARP_DOWN } from "../town/sharp.ts";
+import { AVERAGED } from "./averaged.ts";
 import * as THREE from "three";
 import { meshes, packAtlas, type Anim, type Atlas, type MeshData } from "./blocks.ts";
 import { bakePools, lampsOf } from "./lightmap.ts";
@@ -47,6 +48,9 @@ export interface FigureDraw {
    * (an item's loop frame over its pawn's still) is given a hair, so it always comes after it.
    */
   over: number;
+  /** (A picture of its own) Made bigger than it shows, from smooth shapes (your pawn: town/you-figure.ts `yourPx`): each pixel of the
+   *  screen is the average of the picture under it, never the nearest of its pixels (SPRITE_FS). Not for pixel art. */
+  shrunk?: boolean;
 }
 /** A sprite of the game's own picture (`Engine.sprites`). */
 export interface OwnSprite {
@@ -369,6 +373,7 @@ varying float vAlpha;
 #define SOLID 0.5
 #endif
 ${LIT}
+${AVERAGED}
 void main() {
   #ifndef NO_TEST
   if (gone()) discard;
@@ -379,7 +384,11 @@ void main() {
   // choice switched to filtering just under its size (Dec 17: Eric's 2000 px window, zoomed out, drew his pawn 0.94 times and blurred).)
   vec2 tsz = vec2(textureSize(map, 0));
   float rho = max(length(dFdx(vUv) * tsz), length(dFdy(vUv) * tsz));
-  vec4 t = textureLod(map, vUv, log2(max(rho * SHARP_DOWN, 1.0)));
+  vec4 t;
+  if (vLayer > 0.5) {
+    vec2 reach = max(abs(vec2(dFdx(vUv.x), dFdy(vUv.y))) * tsz, 1e-3) * 0.5;
+    t = averaged(map, vUv * tsz, reach, vec4(0.0, 0.0, tsz));
+  } else t = textureLod(map, vUv, log2(max(rho * SHARP_DOWN, 1.0)));
   #elif defined(OWN)
   vec4 t = texture(map, vUv);
   #else
@@ -1789,12 +1798,18 @@ export class Engine {
     return { layers: A.layers, hash: (h >>> 0).toString(16) };
   }
 
+  cssW = 1;
+  cssH = 1;
   resize(W: number, H: number, DPR: number): void {
     this.W = W;
     this.H = H;
     this.DPR = DPR;
     this.renderer.setPixelRatio(DPR);
-    this.renderer.setSize(W, H, false);
+    // (Whole device pixels, the last one past the box's edge: `cssW`, `cssH` are the size its canvas is laid out at, so the page shows
+    // each of its pixels on one of the screen's. Dec 22: 730 px at a ratio of 1.25 is 912.5, and the browser stretched 912 over it.)
+    this.cssW = Math.ceil(W * DPR - 1e-6) / DPR;
+    this.cssH = Math.ceil(H * DPR - 1e-6) / DPR;
+    this.renderer.setSize(this.cssW + 1e-7, this.cssH + 1e-7, false);
   }
 
   /**
@@ -2308,6 +2323,7 @@ export class Engine {
     const x = this.near(f.x);
     const x0 = -f.ax * f.w;
     const z1 = f.ay * f.h;
+    if (f.shrunk && f.img) layer = 1;
     b.add(x, f.y, f.z, x0, x0 + f.w, z1 - f.h, z1, f.flip ? u1 : u0, v0, f.flip ? u0 : u1, v1, f.alpha, layer, Math.min(1, ++this.figures / 255), depth);
   }
   /**
@@ -2341,7 +2357,7 @@ export class Engine {
     u.uRight.value.set(l.right[0]!, l.right[1]!);
     u.uAhead.value.set(l.ahead[0]!, l.ahead[1]!);
     u.uBend.value.set(l.curve, l.curveX, l.upright ? 1 : 0, 0);
-    u.uView.value.set(this.W * this.DPR, this.H * this.DPR);
+    u.uView.value.set(Math.round(this.cssW * this.DPR), Math.round(this.cssH * this.DPR));
     const ax = l.ahead[0]!;
     const ay = l.ahead[1]!;
     cutPlane(u.uCut.value, l, this.cut);

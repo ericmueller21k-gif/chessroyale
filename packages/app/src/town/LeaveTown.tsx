@@ -12,7 +12,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 
 export const LEAVE_TOWN_TITLE = "Leave Chess Town?";
 export const leaveTownText = (dest: string) => `You'll head back to ${dest}.`;
-/** The same question in the Holiday Dungeon, asked by a computer's side menu (Dec 22): nothing is lost by leaving. */
+/** The same question in the Holiday Dungeon, asked by a computer's side menu and the back gesture (Dec 22): nothing is lost by leaving. */
 export const LEAVE_DUNGEON_TITLE = "Leave the dungeon?";
 export const leaveDungeonText = (dest: string) => `Your run is saved. ${leaveTownText(dest)}`;
 

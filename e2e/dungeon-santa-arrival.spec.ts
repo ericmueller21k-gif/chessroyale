@@ -343,6 +343,21 @@ test("the end card with Santa beaten keeps its size and place when the Claus Cra
     return own.top >= room.top - 0.5 && own.bottom <= room.bottom + 0.5 && own.height > 0;
   });
   expect(fits).toBe(true);
+  // The run is finished, so nothing asks as you leave (Dec 22; any other time it does, dungeon-gate.spec.ts): Back, the back gesture and,
+  // on a computer, the side menu.
+  const maze = page.locator(".dt-root");
+  const ways = [() => page.locator(".dt-top").getByRole("button", { name: "Back", exact: true }).click(), () => page.goBack()];
+  if (test.info().project.name === "desktop") ways.push(() => page.locator(".fd-side").getByRole("button", { name: "Settings", exact: true }).click());
+  for (const [i, leave] of ways.entries()) {
+    if (i) {
+      await page.goto("/dungeon-tokens");
+      await expect(card).toBeVisible({ timeout: 30_000 });
+    }
+    await leave();
+    await expect(maze, `way ${i + 1}`).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(new URL(page.url()).pathname).not.toBe("/dungeon-tokens");
+  }
 });
 
 /**

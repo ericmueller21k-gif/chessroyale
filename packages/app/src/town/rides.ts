@@ -30,9 +30,15 @@ import { noteRideFrame, upName } from "./frame-report.ts";
 
 /** The pawn a rider carries: its picture (the square's, dressed or plain), the margin round the pawn's box in it, and its top (a share of the picture, down). */
 export interface RiderPawn {
+  /** The pixels a pawn's box its picture was made at, and its frames are (yours: you-figure.ts `yourPx`); none: PAWN_PX, everyone's. */
+  px?: number;
   img: CanvasImageSource & { width: number; height: number };
   pad: number;
   top: number;
+  /** The part of its picture anything is drawn in (shares of it: left, top, right, bottom); none: all of it. */
+  box?: readonly [number, number, number, number];
+  /** Its shapes (YouArt's `svg`): drawn turned in a frame that tilts it. */
+  svg?: string;
 }
 
 /** A ride (its item id) and its measured views (ride-cells.ts: all a rider's numbers; its drawing loads as its frames are composed). */
@@ -76,6 +82,8 @@ export class RiderView {
     readonly pawn: RiderPawn,
     k: number,
     foot: number,
+    /** Pixels a unit its frames are made at: the box is whole pixels, its foot on one. */
+    s = RIDE_PX,
   ) {
     // (A frame's row: [ms, x, y, tilt, cut], a move's then its dy.)
     const seat = (row: readonly number[]) => row.slice(1, 5);
@@ -85,14 +93,31 @@ export class RiderView {
     this.seats = { idle: m.idle.map((r) => scaledSeat(seat(r), a, k)), move: m.move.map((r) => scaledSeat(seat(r), a, k)) };
     this.lift = m.move.map((r) => -r[5]! * k);
     const p = 100 * pawn.pad;
-    // Room for the pawn's picture raised onto its seat (its items capped 9 units over its square: Items.tsx) and tilted.
-    const lift = Math.min(...this.seats.idle.map((s) => s[1]!), ...this.seats.move.map((s) => s[1]!));
-    this.x0 = Math.min(cx, -p - 12);
-    this.y0 = Math.floor(Math.min(cy, Math.max(-p, -12) + lift - 4));
-    this.w = Math.max(cx + cw, 100 + p + 12) - this.x0;
-    this.h = cy + ch - this.y0;
-    this.footX = (scaledAt(50, a[0], k) - this.x0) / this.w;
-    this.footY = (scaledAt(foot, a[1], k) - this.y0) / this.h;
+    // Room for what's drawn of the pawn, raised onto its seat and tilted round its base (50, 88) on each frame, and a unit round it. (Its
+    // whole picture until Dec 22: two thirds of a frame was empty, and frames made at a phone's or a laptop's pixels are big.)
+    const at = (share: number) => share * (100 + 2 * p) - p;
+    const [l, top, r, b] = (pawn.box ?? [0, 0, 1, 1]).map(at) as [number, number, number, number];
+    let left = cx;
+    let right = cx + cw;
+    let high = cy;
+    for (const [sx, sy, tilt] of [...this.seats.idle, ...this.seats.move] as (readonly [number, number, number, number])[]) {
+      const [cos, sin] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
+      for (const [x, y] of [[l, top], [r, top], [l, b], [r, b]] as const) {
+        const X = sx + 50 + (x - 50) * cos - (y - 88) * sin;
+        left = Math.min(left, X - 1);
+        right = Math.max(right, X + 1);
+        high = Math.min(high, sy + 88 + (x - 50) * sin + (y - 88) * cos - 1);
+      }
+    }
+    const fx = scaledAt(50, a[0], k);
+    const fy = scaledAt(foot, a[1], k);
+    const out = (units: number) => Math.ceil(units * s - 1e-6) / s;
+    this.x0 = fx - out(fx - left);
+    this.y0 = fy - out(fy - high);
+    this.w = out(right - this.x0);
+    this.h = out(cy + ch - this.y0);
+    this.footX = (fx - this.x0) / this.w;
+    this.footY = (fy - this.y0) / this.h;
     // Its top standing: the ride's highest drawn row, or its pawn's top raised onto the seat, whichever is higher.
     const rideTop = cy + k * m.top;
     const pawnTop = -p + pawn.top * (100 + 2 * p) + Math.min(...this.seats.idle.map((s) => s[1]!));
@@ -156,6 +181,8 @@ export class Rider {
   readonly margin: number;
   /** How many people ride on these frames (`shareRider`). */
   users = 0;
+  /** Pixels a unit its frames are made at. */
+  readonly s: number;
   private dead = false;
   private readonly waiting: ((r: Rider) => void)[] = [];
   constructor(
@@ -169,13 +196,14 @@ export class Rider {
     /** The ride's size under its pawn (RIDES.scale; 1: as drawn). */
     readonly scale = 1,
   ) {
+    const s = (this.s = pawn.px ? pawn.px / 100 : RIDE_PX);
     const { id, cells } = art;
     const k = scale;
     // (A HunChess colorway, Nov 6: its ride's feel.)
     const feel = TOWN_FEEL.rides[hunchessBase(id) ?? id] ?? { foot: 96, shadow: 1 };
-    const side = new RiderView("side", cells.side, pawn, k, feel.foot);
-    const back = cells.back ? new RiderView("back", cells.back, pawnBack, k, feel.foot) : side;
-    const front = cells.front ? new RiderView("front", cells.front, pawn, k, feel.foot) : side;
+    const side = new RiderView("side", cells.side, pawn, k, feel.foot, s);
+    const back = cells.back ? new RiderView("back", cells.back, pawnBack, k, feel.foot, s) : side;
+    const front = cells.front ? new RiderView("front", cells.front, pawn, k, feel.foot, s) : side;
     this.views = [side, back, front];
     this.shadow = feel.shadow * k;
     this.margin = 1.5 * Math.max(1, k);
@@ -215,6 +243,7 @@ export class Rider {
       .then((d) => {
         // (Its chunk didn't come: as a picture that fails, below.)
         if (!d) throw new Error(`The ride ${this.id}'s drawing didn't load.`);
+        this.draft = d;
         return this.compose(this.jobs(d));
       })
       .then(
@@ -236,17 +265,23 @@ export class Rider {
   /** Its frames' jobs: every frame of every view, then its trail marks, from the ride's drawing `d`. */
   private jobs(d: RiderDraft): Job[] {
     const k = this.scale;
-    const s = RIDE_PX;
+    const s = this.s;
     const jobs: Job[] = [];
     for (const rv of new Set(this.views)) {
-      const cell = this.art.cells[rv.facing]!.cell;
+      // (Each layer on the frame's whole box, about the saddle at the ride's size: made at the frame's pixels, put down one for one.)
+      const [ax, ay] = rv.anchor;
+      const box = [scaledAt(rv.x0, ax, 1 / k), scaledAt(rv.y0, ay, 1 / k), rv.w / k, rv.h / k] as const;
       for (const anim of ["idle", "move"] as const)
         for (let i = 0; i < rv.seats[anim].length; i++) {
-          // (The ride's layers drawn at its size, so they're put down pixel for pixel.)
-          const layer = (part: "Back" | "Front") => svgText(h(RideLayer, { d, view: rv.facing, c: this.colors, anim, f: i, part }), cell, s * k);
+          const layer = (part: "Back" | "Front") => svgText(h(RideLayer, { d, view: rv.facing, c: this.colors, anim, f: i, part }), box, s * k);
           // (A ride that hides its rider by a shape of its own, behind its seat's lip: the pose's `hide`, in place of the straight cut.)
           const hide = viewOf(d, rv.facing).pose(anim, i).hide;
-          jobs.push({ make: () => [layer("Back"), layer("Front")], done: ([b, f]) => (noteRideFrame(), (rv.frames[anim][i] = this.frame(rv, anim, i, b!, f!, hide))) });
+          // (A tilted pawn: its shapes drawn turned, never its picture.)
+          const turned = rv.seats[anim][i]![2] && rv.pawn.svg ? this.turned(rv, anim, i, rv.pawn.svg) : null;
+          jobs.push({
+            make: () => [layer("Back"), layer("Front"), ...(turned ? [turned] : [])],
+            done: ([b, f, t]) => (noteRideFrame(), (rv.frames[anim][i] = this.frame(rv, anim, i, b!, f!, t, hide))),
+          });
         }
     }
     const tr = this.trail;
@@ -311,6 +346,37 @@ export class Rider {
     if (this.trail) for (const v of this.trail.frames) for (const n of v) for (const c of n) if (c) out.push(c);
     return out;
   }
+  private draft: RiderDraft | null = null;
+  /**
+   * (Tests) The frame `img` as drawings `W` pixels wide, from the back to the front: what it should look like on the screen, whatever way
+   * its picture was made. Null: not a frame of this rider's.
+   */
+  shapesOf(img: HTMLCanvasElement, W: number): string[] | null {
+    const d = this.draft;
+    if (!d) return null;
+    for (const rv of this.views)
+      for (const anim of ["idle", "move"] as const) {
+        const i = rv.frames[anim].indexOf(img);
+        if (i < 0) continue;
+        const [ax, ay] = rv.anchor;
+        const k = rv.k;
+        const s = W / rv.w;
+        const H = Math.round(rv.h * s);
+        const layer = (part: "Back" | "Front") => svgText(h(RideLayer, { d, view: rv.facing, c: this.colors, anim, f: i, part }), [scaledAt(rv.x0, ax, 1 / k), scaledAt(rv.y0, ay, 1 / k), rv.w / k, rv.h / k], s * k);
+        const [px, py, tilt, cut] = rv.seats[anim][i]! as [number, number, number, number];
+        const hide = viewOf(d, rv.facing).pose(anim, i).hide;
+        const seat = `translate(${px} ${py}) rotate(${tilt} 50 88)`;
+        const clip = hide
+          ? `<path clip-rule="evenodd" transform="translate(${ax} ${ay}) scale(${k}) translate(${-ax} ${-ay})" d="${HIDE_ALL} ${hide}"/>`
+          : `<rect transform="${seat}" x="-60" y="-60" width="220" height="${60 + cut}"/>`;
+        // (Upright, the pawn's own margin starts on a whole pixel of the frame, as its picture is put down.)
+        const p = 100 * rv.pawn.pad;
+        const on = (u: number, at0: number) => (tilt ? 0 : Math.round((u - at0 - p) * this.s) / this.s - (u - at0 - p));
+        const pawn = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${rv.x0} ${rv.y0} ${rv.w} ${rv.h}" width="${W}" height="${H}"><clipPath id="seat">${clip}</clipPath><g clip-path="url(#seat)"><g transform="translate(${on(px, rv.x0)} ${on(py, rv.y0)}) ${seat}">${rv.pawn.svg ?? ""}</g></g></svg>`;
+        return [layer("Back"), pawn, layer("Front")];
+      }
+    return null;
+  }
   /** Stops composing and frees its frames (no one rides on them any more, or the town closed). */
   drop(): void {
     // (Whoever drew its frames lets them go first: the world engine's textures, `watchRiderDrops`.)
@@ -323,22 +389,26 @@ export class Rider {
     }
     if (this.trail) for (const v of this.trail.frames) for (const n of v) for (const c of n.splice(0)) if (c) c.width = c.height = 0;
   }
+  /** (`jobs`) A tilted pawn on its seat as SVG, the frame's whole box: its shapes turned round its base (50, 88). */
+  private turned(rv: RiderView, anim: "idle" | "move", i: number, svg: string): string {
+    const [px, py, tilt] = rv.seats[anim][i]! as [number, number, number];
+    const W = Math.round(rv.w * this.s);
+    const H = Math.round(rv.h * this.s);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${rv.x0} ${rv.y0} ${rv.w} ${rv.h}" width="${W}" height="${H}"><g transform="translate(${px} ${py}) rotate(${tilt} 50 88)">${svg}</g></svg>`;
+  }
   /**
    * One frame of a view: the ride's back, the pawn raised onto its seat, tilted and hidden below the seat (its straight cut, or the
-   * ride's own `hide`: a shape on the ride's square, at the ride's size), the ride's front.
+   * ride's own `hide`: a shape on the ride's square, at the ride's size), the ride's front. Every picture in it was made at the frame's
+   * own pixels and is put down one for one: nothing is stretched (Dec 22).
    */
-  private frame(rv: RiderView, anim: "idle" | "move", i: number, back: HTMLImageElement, front: HTMLImageElement, hide?: string): HTMLCanvasElement {
-    const s = RIDE_PX;
+  private frame(rv: RiderView, anim: "idle" | "move", i: number, back: HTMLImageElement, front: HTMLImageElement, turned?: HTMLImageElement, hide?: string): HTMLCanvasElement {
+    const s = this.s;
     const pawn = rv.pawn;
     const c = upName(document.createElement("canvas"), "ride frame");
-    c.width = Math.ceil(rv.w * s);
-    c.height = Math.ceil(rv.h * s);
+    c.width = Math.round(rv.w * s);
+    c.height = Math.round(rv.h * s);
     const g = art2d(c);
-    g.imageSmoothingQuality = "high";
-    // The ride's cell at its scale (its layers drawn at that size).
-    const cx = (rv.cell[0] - rv.x0) * s;
-    const cy = (rv.cell[1] - rv.y0) * s;
-    g.drawImage(back, cx, cy, rv.cell[2] * s, rv.cell[3] * s);
+    g.drawImage(back, 0, 0);
     const [px, py, tilt, seatCut] = rv.seats[anim][i]! as [number, number, number, number];
     g.save();
     if (hide) {
@@ -349,31 +419,21 @@ export class Rider {
       g.translate(-ax, -ay);
       g.clip(new Path2D(`${HIDE_ALL} ${hide}`), "evenodd");
       g.setTransform(1, 0, 0, 1, 0, 0);
-    }
-    // The pawn's square, on its seat: tilted round its base (50, 88), hidden below the seat's cut.
-    const p = 100 * pawn.pad;
-    // (Upright, its picture (PAWN_PX a square, as the frame's) lands on whole pixels and is copied as it is (Dec 17: placed at a seat's
-    // fraction of a pixel and smoothed, every frame held a pawn blurred by half a pixel, which the screen then enlarged: Eric's pawn in
-    // the town shop, soft beside the crisp shoppers). Tilted, it's turned with smoothing, as before.)
-    const upright = !tilt && Math.abs(pawn.img.width - (100 + 2 * p) * s) < 1;
-    if (upright) g.translate(Math.round((px - rv.x0 - p) * s) + p * s, Math.round((py - rv.y0 - p) * s) + p * s);
-    else g.translate((px - rv.x0) * s, (py - rv.y0) * s);
-    if (tilt) {
-      g.translate(50 * s, 88 * s);
+    } else {
+      // Hidden below the seat's cut, which tilts with the pawn round its base (50, 88).
+      g.translate((px - rv.x0 + 50) * s, (py - rv.y0 + 88) * s);
       g.rotate((tilt * Math.PI) / 180);
-      g.translate(-50 * s, -88 * s);
-    }
-    if (!hide) {
       g.beginPath();
-      g.rect(-60 * s, -60 * s, 220 * s, (60 + seatCut) * s);
+      g.rect(-110 * s, -148 * s, 220 * s, (60 + seatCut) * s);
       g.clip();
+      g.setTransform(1, 0, 0, 1, 0, 0);
     }
-    if (upright) {
-      g.imageSmoothingEnabled = false;
-      g.drawImage(pawn.img, -p * s, -p * s);
-    } else g.drawImage(pawn.img, -p * s, -p * s, (100 + 2 * p) * s, (100 + 2 * p) * s);
+    const p = 100 * pawn.pad;
+    if (turned) g.drawImage(turned, 0, 0);
+    // (Upright, its own picture, made at the same size, on whole pixels: a seat's fraction of a pixel would blur it, Dec 17.)
+    else g.drawImage(pawn.img, Math.round((px - rv.x0 - p) * s), Math.round((py - rv.y0 - p) * s));
     g.restore();
-    g.drawImage(front, cx, cy, rv.cell[2] * s, rv.cell[3] * s);
+    g.drawImage(front, 0, 0);
     return c;
   }
 }
@@ -389,7 +449,7 @@ const riders = new Map<string, Rider>();
 export function shareRider(art: RideArt, colors: RideColors, pawnKey: string, pawn: RiderPawn, pawnBack: RiderPawn, done: (r: Rider) => void): Rider {
   // (Its size as it's made: RIDES.scale, or an admin's `?rideScale=` once it counts.)
   const scale = rideScale(art.id);
-  const key = `${art.id}|${colors.color}|${colors.color2}|${colors.side}|${scale}|${pawnKey}`;
+  const key = `${art.id}|${colors.color}|${colors.color2}|${colors.side}|${scale}|${pawn.px ?? ""}|${pawnKey}`;
   let r = riders.get(key);
   if (!r) riders.set(key, (r = new Rider(art, colors, pawn, pawnBack, true, scale)));
   r.users++;
