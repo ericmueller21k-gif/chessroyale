@@ -16,7 +16,7 @@ const DAY = 24 * HOUR;
 /** The ledger check's run, also in the deep re-check's off-peak hours. */
 export const NOW = Date.UTC(2026, 11, 28, 9, 0);
 
-/** The jobs, by the function each one's queries are made in (the first found in the call's stack; the ledger check's reads go together through reads.ts). */
+/** The jobs, by the function each one's queries are made in (the first found in the call's stack). */
 const JOBS = [
   "checkAlerts", "eventsCron", "ledgerCheck", "coinsDay", "purgeIdleGuests", "eraseClosed", "purgeDuelGames", "purgeReplays", "retryRefunds", "stuckRefunds", "sweepCheckouts",
   "eraseOldSales", "payPointsBackNow", "bossGuardRun", "deepCheckRun", "duelRun", "pruneProblems", "purgeEmailCodes", "purgeSessions", "pruneChatMod", "pruneTrades",
@@ -32,7 +32,7 @@ export function countingD1(d1: D1Database) {
     Error.stackTraceLimit = 60;
     const stack = new Error().stack ?? "";
     Error.stackTraceLimit = depth;
-    const job = JOBS.find((j) => new RegExp(`\\b${j}\\b`).test(stack)) ?? (/reads\.ts/.test(stack) ? "ledgerCheck" : /problems\.ts/.test(stack) ? "errors" : "other");
+    const job = JOBS.find((j) => new RegExp(`\\b${j}\\b`).test(stack)) ?? (/problems\.ts/.test(stack) ? "errors" : "other");
     n.queries++;
     n.statements += ss.length;
     n.by[job] = (n.by[job] ?? 0) + 1;

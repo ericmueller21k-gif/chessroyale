@@ -1,6 +1,5 @@
 import { OPS, crateDef, xpDayStart, type BonusRoll, type CrateRoll, type SpendPlan } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
-import { readTogether } from "./reads.ts";
 
 /**
  * The ledger (docs/decisions/2026-11-06-ledger.md; the audit of Nov 6, §1): every change to a balance or an inventory, one row per
@@ -792,12 +791,14 @@ export async function ledgerMismatches(sql: Sql, userId: string): Promise<{ kind
     const k = `${r.kind}\u0000${r.asset}`;
     sums.set(k, { kind: r.kind, asset: r.asset, diff: (sums.get(k)?.diff ?? 0) + r.n });
   };
-  // (All in one trip where the database can, reads.ts: the daily check asks this of up to OPS.ledgerCheck.accounts accounts in one run.)
-  const together = readTogether(sql);
   const legs =
     `SELECT l.asset_kind AS kind, l.asset_id AS asset, -SUM(l.delta) AS n FROM ledger l JOIN ledger_accounts a ON a.account = l.account
      WHERE a.user_id = ? GROUP BY l.asset_kind, l.asset_id`;
-  for (const rows of await Promise.all([...BALANCES, legs].map((q) => together.all<{ kind: string; asset: string; n: number }>(q, userId)))) for (const r of rows) add(r);
+  // (All in one trip where the database can: the daily check asks this of up to OPS.ledgerCheck.accounts accounts in one run. Not through
+  // reads.ts, which imports this file: a circle leaves whichever loads second with nothing from the other.)
+  const asked = [...BALANCES, legs].map((q) => ({ sql: q, params: [userId] }));
+  const answers = sql.read ? await sql.read(asked) : await Promise.all(asked.map((a) => sql.all(a.sql, ...a.params)));
+  for (const rows of answers) for (const r of rows as { kind: string; asset: string; n: number }[]) add(r);
   return [...sums.values()].filter((s) => s.diff !== 0).sort((a, b) => a.kind.localeCompare(b.kind) || a.asset.localeCompare(b.asset));
 }
 
