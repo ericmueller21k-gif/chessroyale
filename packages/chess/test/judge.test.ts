@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CROWD_BOTS, DEFAULT_SETTINGS } from "@chessroyale/core";
 import {
+  againScores,
   applyRecheck,
   blameJudge,
   boardsAgree,
@@ -192,6 +193,25 @@ describe("the re-check's targets", () => {
     expect(out.expectedAfter.b1c3).toBeCloseTo(0.65, 9);
     expect(out.bestMove).toBe("b1c3");
     expect(applyRecheck(ev, ["b1c3"], [{ move: "b1c3", expected: 0.6 }]).expectedAfter).toEqual(ev.expectedAfter);
+  });
+});
+
+describe("a device's answer to a re-check (againScores)", () => {
+  const FEN = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+  const asked = ["f1c4", "a2a3"];
+  const say = (...l: [string, number][]) => l.map(([move, expected]) => ({ move, expected }));
+
+  it("the moves asked, in the order asked, any other legal move left out", () => {
+    expect(againScores(FEN, asked, say(["a2a3", 0.4], ["g2g4", 0.3], ["f1c4", 0.6]))).toEqual(say(["f1c4", 0.6], ["a2a3", 0.4]));
+  });
+
+  it("junk is null; a move missing is undefined, nothing to use and nobody to blame", () => {
+    expect(againScores(FEN, asked, say(["f1c4", 0.6], ["a2a3", 1.2]))).toBeNull();
+    expect(againScores(FEN, asked, say(["f1c4", 0.6], ["a2a3", Number.NaN]))).toBeNull();
+    expect(againScores(FEN, asked, say(["f1c4", 0.6], ["a2a3", 0.4], ["a1a8", 0.4]))).toBeNull();
+    expect(againScores(FEN, asked, say(["f1c4", 0.6], ["a2a3", 0.4], ["a2a3", 0.5]))).toBeNull();
+    expect(againScores(FEN, asked, say(["f1c4", 0.6]))).toBeUndefined();
+    expect(againScores(FEN, asked, [])).toBeUndefined();
   });
 });
 

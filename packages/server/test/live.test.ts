@@ -34,9 +34,9 @@ function memoryDb() {
   const d1 = {
     prepare: (q: string) => stmt(q),
     // (In order. The schema run sends its statements in batches.)
-    batch: async (stmts: { run(): Promise<unknown> }[]) => {
+    batch: async (stmts: { all(): Promise<unknown> }[]) => {
       const out = [];
-      for (const s of stmts) out.push(await s.run());
+      for (const s of stmts) out.push(await s.all());
       return out;
     },
   } as unknown as D1Database;
