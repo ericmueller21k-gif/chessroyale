@@ -16,11 +16,8 @@ pixel. She has every animation the God King has, inside his box, frames and time
 **What a player sees change:** the shop's Champions tab, its odds and preview now show seven champions. She isn't on sale: `SHOP.champions.roll` stays empty, and
 needs `god-queen` when it's filled. The God King doesn't change.
 
-**Stills** (`stills/champion-god-queen`): 24 sheets, each at all eight key sizes, each cell checked by eye. The six shop sheets are from this commit with all seven in the
-roll (in my working copy only), the Last Stand's from the merge before it, the rest from the one before that. Clips and gifs are older. No still of an online raid with
-other people, parties, or the seal's shop.
-
-**Measured (before the merge):** her widest frame ends 12 px inside the window's edge at 900 × 700, solo and on a tower floor.
+**Stills** (`stills/champion-god-queen`): 24 sheets at all eight key sizes, each cell checked by eye. The shop's are from the final merge with all seven in the roll (my
+working copy only); the others are from the two merges before it, the clips and gifs older. None of an online raid with other people, parties, or the seal's shop.
 
 **Changed checks (old → new):**
 - `champions.test.ts`, sounds: every champion makes every cue → a champion listed in `KEEPS_HIS_SOUNDS` (only her) may leave a cue to him.
