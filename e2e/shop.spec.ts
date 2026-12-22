@@ -880,7 +880,7 @@ type ElvesHook = {
 const elvesOf = (p: Page, clear = false) => p.evaluate((c) => (window as unknown as { __shopElves?: (c: boolean) => ElvesHook | null }).__shopElves?.(c) ?? null, clear);
 
 test("Ginger Igloo (Nov 5): Go in (its card its name and Go in), the round igloo: the candy wall, the catwalk and its two staircases, the elves at work; the shopkeeper elf keeps the shop, Ginger's Boss Crate with the Candy Cane Sled; you run up one staircase, along the catwalk and down the other, by taps and by the arrow keys, your feet on the steps all the way; an elf waits while you stand in its way and goes on once you step aside", { tag: "@phone-only" }, async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   // (Ginger is live for everyone, so his igloo is too: a player's town.)
@@ -932,7 +932,9 @@ test("Ginger Igloo (Nov 5): Go in (its card its name and Go in), the round igloo
   // and, until 22 s, the east stairs: you go up and over then.)
   const clear = async () => expect.poll(async () => (await elvesOf(page))!.pairT, { message: "the pair at the lower row's east bins", timeout: 60_000, intervals: [200] }).toBeGreaterThan(7500);
   await tapTo([7, 9]);
-  await expect.poll(async () => (await elvesOf(page))!.pairT, { message: "the pair's loop back at its start", timeout: 60_000, intervals: [200] }).toBeLessThan(3000);
+  // (Their loop is 48 s of the room's own clock, which counts at most 0.1 s a frame: on a loaded runner 58 s moved it 37 (Dec 22), so
+  // the wait has room for a third of real speed.)
+  await expect.poll(async () => (await elvesOf(page))!.pairT, { message: "the pair's loop back at its start", timeout: 150_000, intervals: [200] }).toBeLessThan(3000);
   await clear();
   // (`data-you` names your square as soon as you're on it, before your figure has finished its step there: a lift is read from the
   // last frame drawn once your feet are on the square's middle.)
@@ -982,9 +984,14 @@ test("Ginger Igloo (Nov 5): Go in (its card its name and Go in), the round igloo
   await expect(room(page)).toHaveAttribute("data-you", "14,5", { timeout: 10_000 });
   await page.keyboard.up("ArrowUp");
   await page.keyboard.down("ArrowLeft");
-  // (A step is 90 ms: watched every frame, in the page.)
+  // (A step is 90 ms: watched every frame in the page, and let go there in that frame. A key let go from here lands late on a loaded runner,
+  // and you're down the west stairs by then, Dec 22.)
   // (10,4 or any catwalk square west of it: on a loaded machine a frame can carry two steps, so 10,4 itself may never be seen.)
-  await page.waitForFunction(() => ["10,4", "9,4", "8,4", "7,5"].includes(document.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas")?.dataset.you ?? ""), null, { timeout: 10_000 });
+  await page.waitForFunction(() => {
+    if (!["10,4", "9,4", "8,4", "7,5"].includes(document.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas")?.dataset.you ?? "")) return false;
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", code: "ArrowLeft" }));
+    return true;
+  }, null, { timeout: 10_000 });
   await page.keyboard.up("ArrowLeft");
   await page.waitForTimeout(400);
   const keyed = (await room(page).getAttribute("data-you"))!;
