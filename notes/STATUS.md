@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 19:26Z by the clock
+- **#1674 MERGED = main 17390df8b6cb3f87d328f07edb22c3f43695963d** (512/0/0): the shop's four tabs plain, `SHOP_TAB_COLORS`. Main 388d44117's full run: 1,734/0/0. 146b9926b's and 17390df8b's watched, and the deploy.
+- The layout watch may skip its look at #1674 before the merge; it looks on main.
+
 ## 2026-12-22 19:27Z by the clock
 - **Layout watch: shift 4 done** (audit at 4e9f63a1); shift 5 is session_01JuCWRufEPHP1Uf7ioihR4v (brief layout-watch-shift-5.md): #1676, #1674, #1675's paused line, then champion-lines-steady and wide-columns.
 - **#1675** now 94234b320b69d377e21c59dfcc1123cba7d3b5da (its reviewer told); the watch gave MERGE at e32e9701.
