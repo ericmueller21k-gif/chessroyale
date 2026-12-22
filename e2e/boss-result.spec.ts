@@ -279,3 +279,20 @@ test("the Hidden Boss's loss on a 360 × 640 phone: his row as short as another 
   expect(m.home, "Home's bottom inside the screen").toBeLessThanOrEqual(m.vh);
   await ctx.close();
 });
+
+test("a raid's end page on a computer (Dec 22): Home is whole in the window, with no scroll, for Ginger and for the boss who takes the most room; an online raid's buttons are above its chat, whole too", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's layout");
+  for (const boss of ["gingerbread", "stranger"])
+    for (const [width, height] of [[900, 700], [1280, 600], [1280, 720], [1366, 768], [1536, 730], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/?scene=raid&boss=${boss}`);
+      await expect(page.locator(".scariest li")).toHaveCount(3);
+      const home = (await page.locator(".results-top").getByRole("button", { name: "Home", exact: true }).boundingBox())!;
+      expect(home.y + home.height, `${boss} at ${width} × ${height}: Home's foot`).toBeLessThanOrEqual(height);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${boss} at ${width} × ${height}: no scroll`).toBeLessThanOrEqual(1);
+      await page.goto(`/?scene=raid&boss=${boss}&chat`);
+      const chat = (await page.locator(".results-top .qchat-page").boundingBox())!;
+      const over = (await page.locator(".results-top").getByRole("button", { name: "Home", exact: true }).boundingBox())!;
+      expect(over.y + over.height, `${boss} online at ${width} × ${height}: Home's foot`).toBeLessThanOrEqual(Math.min(height, chat.y));
+    }
+});

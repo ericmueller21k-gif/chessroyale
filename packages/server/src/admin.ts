@@ -665,7 +665,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   };
   const theCase = kept ?? (await caseOf(sql, userId));
   // (Their 1 v 1 games, and their level from the same rows: since the case's last decision; none for a resident or a deleted account.)
-  const duel = await duelEvidence(sql, userId);
+  const duel = await duelEvidence(sql, userId, opts.now ?? Date.now());
   const pointsBack = await pointsBackOf(sql, userId);
   const since = theCase?.decided_at ?? 0;
   return {

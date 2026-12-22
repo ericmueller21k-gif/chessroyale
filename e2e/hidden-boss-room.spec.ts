@@ -209,7 +209,7 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   await page.waitForTimeout(1500);
   await still(page, "fight");
   // (A silly champion's subtitles fit here too, at every size, by the God King's own figure: e2e/silly-fit.spec.ts, the other battles.)
-  if (test.info().project.name === "phone") await sillyFits(page, SILLY[0]!, "the Hidden Boss's room");
+  await sillyFits(page, SILLY[0]!, "the Hidden Boss's room");
   // The online 🏆 (admins only; the server checks): the team's next move beats his form, as a mate's end.
   const trophy = page.getByRole("button", { name: "Win this form (testing)" });
   const yourTurnMove = async () => {

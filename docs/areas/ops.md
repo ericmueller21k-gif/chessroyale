@@ -44,7 +44,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   failure on the same build reloads too (older Chromium, CI's 141, and Safari keep a failed import, so a try again never loads it), and
   Boss Battle is a place, so that reload lands on it ([decision](../decisions/2026-11-25-stale-second-failure-reloads.md)); since Dec 3
   only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
-  still failing, the tap reloads the page, `reloadOnTap`), never a reload to home with no word
+  still failing, the tap reloads the page, `reloadOnTap`; since Dec 22 it tries by itself once the device is back online), never a reload to home with no word
   ([decision](../decisions/2026-12-03-never-wait-forever.md)). The app's page on a return visit is the network's if it answers within
   `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker
   takes over (skipWaiting) only once the old one has no reply still streaming to a page (Chromium; up to 5 minutes), so a theme on
@@ -648,7 +648,11 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   note.
 - **For 30 days** (`OPS.store.keepDays`): the 15-minute cron deletes older errors (by hour) and player reports
   (`pruneProblems`).
-- **The 15-minute cron's jobs**, in order, each failing apart (`scheduled()` in `index.ts`): old errors and reports
+- **The 15-minute cron's D1 queries** (Dec 22): D1 answers 1,000 an invocation, a batch as one. Every job counts on one counter
+  (`query-count.ts`); the short jobs go first, then idle guests, the boss results guard, the deep re-check and 1 v 1's settling share what's
+  left of `OPS.schedule.queries` (800) and go on at the next run. The log's `"ops":"schedule"` line gives each run's count by job. The worst
+  case: `test/scheduled-run.test.ts`. A new job is a `step` there; one with a backlog takes `queries` and a `share`.
+- **The 15-minute cron's jobs**, each failing apart (`scheduled()` in `index.ts`): old errors and reports
   (`pruneProblems`), sign-in code records an hour old (`purgeEmailCodes`), chat moderators' decisions past keeping
   (`pruneChatMod`, [chat.md](chat.md)), refunds whose money failed sent again within 23 hours (`retryRefunds`, Dec 3), a deleted account's
   sales records past 7 years erased (`eraseOldSales`, Dec 3), once a day at `OPS.ledgerCheck.hourUtc` the day's coins in one log line

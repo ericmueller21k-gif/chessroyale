@@ -15,11 +15,14 @@ const WAKE_BEFORE_MS = 30 * 60_000;
 export async function eventsCron(env: Env, sql: Sql, now: number): Promise<void> {
   await ensureSchema(sql);
   await ensureEvents(sql, now);
+  let failed: unknown;
   if (env.EVENTS) {
     for (const ev of await currentEvents(sql, now)) {
-      if ((ev.status === "scheduled" && ev.starts_at - now <= WAKE_BEFORE_MS) || ev.status === "running") await env.EVENTS.get(env.EVENTS.idFromName(ev.id)).wake(ev.id);
+      if ((ev.status === "scheduled" && ev.starts_at - now <= WAKE_BEFORE_MS) || ev.status === "running") await env.EVENTS.get(env.EVENTS.idFromName(ev.id)).wake(ev.id).catch((e: unknown) => (failed = e));
     }
   }
   const r = await advancePayouts(sql, now, eventDeepCheck);
   if (r.checked) console.log(`weekly cup: ${r.checked} prizes checked, waiting for a person's sign-off`);
+  // (A clock that didn't wake: the prizes moved on without it, and /admin/ops hears of it.)
+  if (failed) throw failed;
 }

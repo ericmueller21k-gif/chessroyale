@@ -26,7 +26,7 @@ const shownMs = BOSS_BANNER.ms + plusMs;
 const calm = (want: string[] = []) => ({ wait: { timeout: 60_000 }, want, byName: true, keep: (_: string, m: Move) => !m.captured && !m.promotion });
 const state = (page: Page) => page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.boss?.powers?.allowed ?? null) as string[] | null }));
 
-type Seen = { banner: { first: number; last: number } | null; motion: number | null; gaps: number };
+type Seen = { banner: { first: number; last: number; gone: number | null } | null; motion: number | null; gaps: number };
 /**
  * Watches every painted frame from now: the banner with `text` (from its first frame on the page to the last its band
  * is over the board: it slides off by its length, and QUEEN DOWN!'s stays on the page, off the board, through the
@@ -48,8 +48,9 @@ async function watch(page: Page, text: RegExp, motion: string) {
         const box = el?.getBoundingClientRect();
         const band = el?.querySelector(".fb-band")?.getBoundingClientRect();
         const over = !!box && !!band && Math.min(box.right, band.right) - Math.max(box.left, band.left) > 1;
-        if (el && !out.banner) out.banner = { first: now, last: now };
-        if (over && out.banner) out.banner.last = now;
+        if (el && !out.banner) out.banner = { first: now, last: now, gone: null };
+        if (over && out.banner) [out.banner.last, out.banner.gone] = [now, null];
+        else if (out.banner) out.banner.gone ??= now;
         if (out.banner && out.motion === null && (motion === "play" ? w.match?.phase?.kind === "play" : !!document.querySelector(motion))) out.motion = now;
         if (out.motion === null || now - out.motion < 3000) requestAnimationFrame(frame);
       };
@@ -65,12 +66,15 @@ async function check(page: Page, what: string) {
   await expect.poll(async () => (await seen(page)).motion !== null, { timeout: 60_000 }).toBe(true);
   const s = await seen(page);
   const up = Math.round(s.banner!.last - s.banner!.first);
+  // (The first frame without it. A machine that freezes for a second paints no frame while it's up, so its last frame alone reads as a
+  // banner cut short: 943 ms on Dec 22. One really cut short is gone on the next frame.)
+  const gone = Math.round(s.banner!.gone! - s.banner!.first);
   const after = Math.round(s.motion! - s.banner!.last);
-  console.log(`banner-time: ${what} bannerplus=${plusMs} up=${up}ms next=${after}ms after its last frame (frames over 50 ms: ${s.gaps})`);
+  console.log(`banner-time: ${what} bannerplus=${plusMs} up=${up}ms gone=${gone}ms next=${after}ms after its last frame (frames over 50 ms: ${s.gaps})`);
   test.info().annotations.push({ type: "banner-time", description: `${what}: up ${up} ms, next ${after} ms after it` });
   // (Its band slides off over its last 240 ms (styles.css: --fb-out) and has left the board part-way through: measured
   // 190 to 210 ms before its length at 0 and at 0.75 s alike.)
-  expect(up, `${what}: over the board`).toBeGreaterThanOrEqual(shownMs - 260);
+  expect(gone, `${what}: over the board`).toBeGreaterThanOrEqual(shownMs - 260);
   expect(up, `${what}: over the board`).toBeLessThanOrEqual(shownMs + 70);
   expect(s.motion!, `${what}: nothing after it while it's up`).toBeGreaterThan(s.banner!.last);
 }

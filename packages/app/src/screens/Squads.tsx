@@ -10,7 +10,7 @@ import { account } from "../account.ts";
 import { pawnLook } from "../looks.ts";
 import type { SquadsClient } from "../squads.ts";
 import { ROUND_NAME, placementText, squadColour, squadName, standingsOrder } from "../squads-view.ts";
-import type { VoteView } from "../game.ts";
+import { RECONNECTING, type VoteView } from "../game.ts";
 import { VoteScreen, type VoteHost, type VotePlayer } from "./Vote.tsx";
 import { useQueueExit } from "./Queue.tsx";
 import { SquadsMatchScreen } from "./SquadsMatch.tsx";
@@ -18,7 +18,7 @@ import { TokenBreakdown } from "../components/SquadsBlocks.tsx";
 import { MercenaryShop } from "../components/MercenaryShop.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { SQ_SIDE } from "../components/SquadsParts.tsx";
-import { CROWD_FRAME, FlagIcon, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
+import { CROWD_FRAME, FlagIcon, GAME_MENU, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { BoardFoot } from "../board-foot.ts";
 import { ReplayButton } from "../components/MoveReplay.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
@@ -128,7 +128,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
         <div class="fd-queue-count" aria-live="polite">
           <span class="fd-count-n">{filled ? size : people.length}</span> <span class="fd-count-of">/ {size}</span>
         </div>
-        <div class="fd-queue-line">{line}</div>
+        <div class={`fd-queue-line${client.reconnecting ? " link-down" : ""}`}>{client.reconnecting ? RECONNECTING : line}</div>
         {(lobby?.players.filter((p) => !p.isBot && p.partyId === myParty).length ?? 0) > 1 && <div class="fd-queue-rank">Your party sits together in one squad</div>}
       </div>
       <div class="fd-bar" aria-hidden="true">
@@ -190,8 +190,9 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
       isYou: (id) => id === client.myId,
       castVote: (option) => client.castVote(option),
       settings: { voteYouScale: 1.12 },
+      reconnecting: client.reconnecting,
     }),
-    [lobby, client.myId],
+    [lobby, client.myId, client.reconnecting],
   );
   // (A computer's frame, Nov 26: the column under the cards is the lobby's votes, to the board's foot.)
   const framed = useMedia(CROWD_FRAME);
@@ -399,8 +400,15 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
   const order = standingsOrder(lobby);
   const won = placed?.placement === 1;
   const reward = placed ? squadsRewardLine(placed, !!lobby.test) : "";
+  // (The side menu has Settings: the gear shows where there is none, as on a boss battle's end page. Dec 22.)
+  const sidebar = useMedia(GAME_MENU);
   return (
-    <div class="screen results sq-results es-screen">
+    <div class="screen results mm-screen sq-results es-screen">
+      {!sidebar && (
+        <div class="mm-corner">
+          <MatchMenu exit={null} />
+        </div>
+      )}
       {/* (The end screen's headline, Nov 20: "Victory!" for the champions; your squad's place otherwise.) */}
       <EndHeadline
         title={placed ? (won ? "Victory!" : `${placementText(placed.placement)} of 8`) : "Decided"}

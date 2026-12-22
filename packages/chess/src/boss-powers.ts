@@ -159,7 +159,9 @@ export function prepareTurn(
   // (The quiet window's last turn of an ultimate (ultRan), before it may clear: the turn it came, or this one while it still holds.)
   if (next.ultAt !== undefined) next.ultRan = Math.max(next.ultRan ?? 0, next.ultAt, ultHolds(next, rules, turn, s) ? turn : 0);
   if (next.ultAt !== undefined) {
-    if (!(rules.ultimateRunning ? rules.ultimateRunning(next, turn, s) : turn <= next.ultAt)) {
+    // (After his last (ultimateMax) it's never cleared: his meter stays spent for the rest of the battle, whoever he is (ultimateSpent).)
+    const last = rules.ultimateMax !== undefined && (next.ults ?? 0) >= rules.ultimateMax;
+    if (!last && !(rules.ultimateRunning ? rules.ultimateRunning(next, turn, s) : turn <= next.ultAt)) {
       delete next.warnAt;
       delete next.ultAt;
     }

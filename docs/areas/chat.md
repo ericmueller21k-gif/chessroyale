@@ -10,7 +10,7 @@ Lane: `social`.
   Eric: guests "don't get some different chat version. They just aren't allowed to chat."; "the underage can just read like guests"):
   everyone else sees the same field, greyed with why (`MatchChat.typeLock()`). A guest sees "Sign in to chat." and a device answered
   "too young" "Chat is read-only." (never an invitation to sign in or change the age); both read players' typed lines
-  once chat is on, as in the global chat. With chat off the field says "Turn on chat to read." (or "Turn on chat to type." for a
+  once chat is on, as in the global chat. With chat off the field says "Turn on chat" (a screen reader hears "Turn on chat to read.", or "Turn on chat to type." for a
   signed-in player), and a tap on it turns chat on (the notice first, once). The Team / All switch is greyed with it. The server refuses
   anything a guest or a too-young device sends, typed or a quick line. **Who may send is each socket's own mark** (Dec 4, the review of
   #1228; `typed-chat.ts` `socketRefusal`): a lobby's and a 1 v 1's Durable Object mark a socket as it opens, `typer` for a signed-in

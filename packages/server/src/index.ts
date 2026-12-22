@@ -19,7 +19,7 @@ import { askedRun } from "./santa-run.ts";
 import { SNOWMAN, breakWallResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
-import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type User } from "./accounts.ts";
+import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User } from "./accounts.ts";
 import { guestGate } from "./guest-gate.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
@@ -34,7 +34,7 @@ import { handleSantaUnlock } from "./santa-unlock.ts";
 import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded } from "./reads.ts";
-import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
+import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck, isResident } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -44,7 +44,7 @@ import { handleResidents, residentGate } from "./residents.ts";
 import { residentsHostTick, type ResidentsHostEnv } from "./residents-host.ts";
 import { handleFriendBots } from "./friend-bots.ts";
 import { asksTestSwitches, lobbyOptions } from "./lobby-options.ts";
-import { deepCheckRun, recountDeep } from "./fairplay-deep.ts";
+import { deepCheckRun } from "./fairplay-deep.ts";
 import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
 import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
@@ -58,6 +58,7 @@ import { pruneTrades } from "./trades.ts";
 import { foldEtchings } from "./scoresheets-store.ts";
 import { handleLadder } from "./ladder.ts";
 import { countCall, countRoute, opsStats, routeOf } from "./ops.ts";
+import { counted } from "./query-count.ts";
 import { codeInPath, guardEntries, handleProblems, pruneProblems, serverError } from "./problems.ts";
 import { handleOpsAdmin } from "./ops-admin.ts";
 import { handlePaymentsAdmin } from "./payments-admin.ts";
@@ -143,125 +144,151 @@ export default {
   },
 
   /**
-   * The Worker's schedule (wrangler.jsonc, every 15 minutes): old errors and player reports deleted (problems.ts), chat
-   * moderation's old decisions (chat-mod.ts), Rank Protection's points back not paid yet (rank-protection.ts), ranked 1 v 1's old games and old marks for leaving early (ranked.ts), alerts to Discord (alerts.ts), the residents' host kept up or stopped (residents-host.ts), old boss token drops (boss-tokens.ts), closed accounts past their 90 days erased (account-data.ts eraseClosed), expired sessions and idle guests (accounts.ts purgeSessions, account-data.ts purgeIdleGuests), the judges' replays past their keep (judge-replays.ts), once a day the item ledger's check (ledger.ts), fair play's boss results guard (fairplay-bosses.ts), and fair play's deep re-check of flagged players' moves on the engine
-   * server (cases in review at once, the rest off-peak; fairplay-deep.ts), after its catch-up of summaries older than the near-best count (recountDeep), then ranked 1 v 1's checks (fairplay-duel.ts duelRun). An error is logged and counted like any other; the first job's never skips the second.
+   * The Worker's schedule (wrangler.jsonc, every 15 minutes): the jobs below, each `step` apart: one that throws is logged and counted like
+   * any other error, and the ones after it still run. Every job's D1 queries count on one counter (query-count.ts), as D1 counts a run's:
+   * the short jobs first, each bounded by its own limits, then idle guests and fair play's three share what's left of OPS.schedule.queries.
+   * Each of those takes the ones waiting longest (or its own order) and goes on at the next run, and what one doesn't need goes to the next.
    */
   async scheduled(event: ScheduledController, rawEnv: Env, ctx: ExecutionContext): Promise<void> {
     if (!rawEnv.DB) return;
     const db = rawEnv.DB;
+    const run = counted(d1Sql(db));
+    const by: Record<string, number> = {};
     const failed = (route: string) => (e: unknown) => serverError(rawEnv, { kind: "cron", route }, e, (p) => ctx.waitUntil(p));
+    /** One job, its queries counted; one that throws is logged and answers undefined. */
+    const step = async <T>(route: string, job: (sql: Sql) => Promise<T> | T): Promise<T | undefined> => {
+      const own = counted(run.sql);
+      try {
+        return await job(own.sql);
+      } catch (e) {
+        failed(route)(e);
+        return undefined;
+      } finally {
+        if (own.used()) by[route] = own.used();
+      }
+    };
+    /** What a job may spend when `jobs` of them, itself included, share what's left of the run's queries. */
+    const share = (jobs: number) => Math.max(0, Math.floor((OPS.schedule.queries - run.used()) / jobs));
+
     // Alerts to Discord (alerts.ts): apart from the jobs below, so a database that doesn't answer still pages.
-    ctx.waitUntil(checkAlerts(rawEnv, d1Sql(db), Date.now()).catch(failed("alerts")));
+    ctx.waitUntil(step("alerts", (sql) => checkAlerts(rawEnv, sql, Date.now())));
     // The Weekly Cup (events-cron.ts): this week's and next week's rows, the event's clock woken from half an hour before its start, and
     // the prizes moved on (fair play's checks, then paid or to a person). Apart, so a slow step never holds up the jobs below.
-    ctx.waitUntil(eventsCron(rawEnv, d1Sql(db), Date.now()).catch(failed("events")));
+    ctx.waitUntil(step("events", (sql) => eventsCron(rawEnv, sql, Date.now())));
     // The residents' host (residents-host.ts): kept up while RESIDENTS_HOST_ON is "1", stopped while off or paused. Apart too.
     ctx.waitUntil(
-      residentsHostTick(rawEnv)
-        .then((did) => did && console.log(`residents host: ${did}`))
-        .catch(failed("residents-host")),
+      step("residents-host", async () => {
+        const did = await residentsHostTick(rawEnv);
+        if (did) console.log(`residents host: ${did}`);
+      }),
     );
-    ctx.waitUntil(
-      (async () => {
-        const sql = d1Sql(db);
-        await ensureSchema(sql, db);
-        await pruneProblems(sql, Date.now()).catch(failed("prune"));
-        // Sign-in code records an hour old, or a day once a wrong code was tried (the privacy policy says so).
-        await purgeEmailCodes(sql, Date.now()).catch(failed("codes"));
-        // Expired sessions, and guests unused for GUEST.idleDays erased as Delete account erases them, in batches (Dec 3, the accounts
-        // audit's issue 4: accounts.ts purgeSessions, account-data.ts purgeIdleGuests; the privacy policy says how long each is kept).
-        await purgeSessions(sql, Date.now()).catch(failed("sessions"));
-        await purgeIdleGuests(sql, Date.now(), failed("guests"))
-          .then((r) => r.erased && console.log(`idle guests: ${r.erased} erased${r.kept ? `, ${r.kept} kept (back meanwhile, or failed)` : ""}`))
-          .catch(failed("guests"));
-        // (Dec 2's guest 50 v 50 claims went on Dec 14 with the game they counted: the table is dropped by the schema, accounts.ts.)
-        // The judges' checks waiting for the residents' host past JUDGE_REPLAY.keepHours: deleted unreplayed, striking no one (judge-replays.ts).
-        await purgeReplays(sql, Date.now())
-          .then((n) => n && console.log(`judges: ${n} replays past their keep deleted unreplayed`))
-          .catch(failed("replays"));
-        // Chat moderation's decisions past keeping (chat-mod.ts).
-        await pruneChatMod(sql, Date.now()).catch(failed("chat"));
-        // Friend trades: open ones nobody changed in TRADES.openHours end, records past TRADES.keepDays go (trades.ts).
-        await pruneTrades(sql, Date.now()).catch(failed("trades"));
-        // Santa's matches past the day their limit counts them (santa-match.ts).
-        await pruneSantaMatches(sql, Date.now()).catch(failed("santa"));
-        // (The Abominable Snowman's, the same way: snowman-quest.ts.)
-        await pruneMatches(sql, Date.now(), SNOWMAN.table).catch(failed("snowman"));
-        // Scoresheets: games listed past TRACKERS.voidDays folded into their etchings' counts (scoresheets-store.ts).
-        await foldEtchings(sql, Date.now()).catch(failed("etchings"));
-        // Ranked 1 v 1's games past keeping, slimmed to who, when and the points (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a
-        // player in a fair-play review).
-        await purgeDuelGames(sql, Date.now()).catch(failed("duels"));
-        // Marks for leaving ranked games early past keeping (ranked.ts: LEAVES.keepDays).
-        await purgeConduct(sql, Date.now()).catch(failed("conduct"));
-        // Boss token drops past keeping (boss-tokens.ts: DROPS_KEEP_DAYS; the window needs one day).
-        await purgeTokenDrops(sql, Date.now()).catch(failed("tokens"));
-        // Closed accounts past their PAYMENTS.closed.keepDays days, erased as Delete account erases them (account-data.ts eraseClosed), the
-        // live hub forgetting each as Delete account's route has it do.
+    const jobs = async () => {
+      // (The tables every job reads: without them none can run, so this alone stops the rest.)
+      await ensureSchema(run.sql, db);
+      await step("prune", (sql) => pruneProblems(sql, Date.now()));
+      // Sign-in code records an hour old, or a day once a wrong code was tried (the privacy policy says so).
+      await step("codes", (sql) => purgeEmailCodes(sql, Date.now()));
+      // Expired sessions (accounts.ts; the privacy policy says how long they're kept).
+      await step("sessions", (sql) => purgeSessions(sql, Date.now()));
+      // (Dec 2's guest 50 v 50 claims went on Dec 14 with the game they counted: the table is dropped by the schema, accounts.ts.)
+      // The judges' checks waiting for the residents' host past JUDGE_REPLAY.keepHours: deleted unreplayed, striking no one (judge-replays.ts).
+      await step("replays", async (sql) => {
+        const n = await purgeReplays(sql, Date.now());
+        if (n) console.log(`judges: ${n} replays past their keep deleted unreplayed`);
+      });
+      // Chat moderation's decisions past keeping (chat-mod.ts).
+      await step("chat", (sql) => pruneChatMod(sql, Date.now()));
+      // Friend trades: open ones nobody changed in TRADES.openHours end, records past TRADES.keepDays go (trades.ts).
+      await step("trades", (sql) => pruneTrades(sql, Date.now()));
+      // Santa's matches past the day their limit counts them (santa-match.ts), and the Abominable Snowman's (snowman-quest.ts).
+      await step("santa", (sql) => pruneSantaMatches(sql, Date.now()));
+      await step("snowman", (sql) => pruneMatches(sql, Date.now(), SNOWMAN.table));
+      // Scoresheets: games listed past TRACKERS.voidDays folded into their etchings' counts (scoresheets-store.ts).
+      await step("etchings", (sql) => foldEtchings(sql, Date.now()));
+      // Ranked 1 v 1's games past keeping, slimmed to who, when and the points (ranked.ts: RANKED_1V1.gamesKeepDays, longer for a
+      // player in a fair-play review).
+      await step("duels", (sql) => purgeDuelGames(sql, Date.now()));
+      // Marks for leaving ranked games early past keeping (ranked.ts: LEAVES.keepDays).
+      await step("conduct", (sql) => purgeConduct(sql, Date.now()));
+      // Boss token drops past keeping (boss-tokens.ts: DROPS_KEEP_DAYS; the window needs one day).
+      await step("tokens", (sql) => purgeTokenDrops(sql, Date.now()));
+      // Closed accounts past their PAYMENTS.closed.keepDays days, erased as Delete account erases them (account-data.ts eraseClosed), the
+      // live hub forgetting each as Delete account's route has it do.
+      await step("closed", async (sql) => {
         const forget = rawEnv.LIVE ? (id: string) => liveHub(rawEnv).forgetAccount(id) : undefined;
-        await eraseClosed(sql, Date.now(), forget, failed("closed"))
-          .then((r) => r.erased && console.log(`closed accounts: ${r.erased} erased after ${PAYMENTS.closed.keepDays} days`))
-          .catch(failed("closed"));
-        // Refunds whose money failed to send, sent again (purchases.ts retryRefunds, Dec 3) through Stripe where a key is set (PR 8:
-        // stripe.ts refundSender lists the payment's refunds first, so a retry never refunds twice); ones past the retry hours alert ops.
-        const secrets = await withSecrets(rawEnv);
-        await retryRefunds(sql, Date.now(), refundSender(secrets))
-          .then((n) => n && console.log(`refunds: ${n} sent on a retry`))
-          .catch(failed("refunds"));
-        await stuckRefunds(sql, Date.now())
-          .then((n) => n && failed("refunds")(new Error(`refunds: ${n} still pending past ${PAYMENTS.refundRetryHours} hours: check each payment's refunds in Stripe, then send what's still owed by hand in its Dashboard, which settles ours`)))
-          .catch(failed("refunds"));
-        // Checkouts past their minutes whose Stripe events never came (PR 8, the review's m2): asked of Stripe, expired or credited.
-        const stripe = stripeOf(secrets);
-        if (stripe)
-          await sweepCheckouts(sql, stripe, Date.now(), failed("checkouts"))
-            .then((n) => n && console.log(`checkouts: ${n} settled by the sweep`))
-            .catch(failed("checkouts"));
-        // A deleted account's sales records past PAYMENTS.salesKeepYears (the privacy policy's years), erased (purchases.ts eraseOldSales).
-        await eraseOldSales(sql, Date.now()).catch(failed("sales"));
-        // The item ledger's daily check (ledger.ts): every account whose balances and ledger disagree, logged with what differs, and
-        // one error for /admin/ops saying how many.
-        if (ledgerCheckDue(event.scheduledTime)) {
-          // The day's coins, one line (Dec 3, the money review: coins made by reason and coins taken away, from the ledger).
-          await coinsDay(sql, Date.now())
-            .then((d) => console.log({ ops: "coins", ...d }))
-            .catch(failed("coins"));
-          await ledgerCheck(sql, OPS.ledgerCheck.accounts)
-            .then((off) => {
-              for (const d of off) console.error({ ops: "ledger", user: d.user, account: d.account, mismatches: d.mismatches });
-              if (off.length) failed("ledger")(new Error(`ledger check: ${off.length >= OPS.ledgerCheck.accounts ? "at least " : ""}${off.length} accounts' balances and ledger disagree`));
-            })
-            .catch(failed("ledger"));
-        }
-        // Fair play's boss results guard (fairplay-bosses.ts): players with boss battles it hasn't weighed yet, flagged when their wins are
-        // improbable for their online strength (never a ban, never the pool); then old battles go.
-        await bossGuardRun(sql, Date.now())
-          .then((r) => {
-            if (r.flagged) console.log(`boss results guard: ${r.players} players weighed, ${r.flagged} flagged`);
-            // (A player's weigh that failed: the run went on without them; /admin/ops hears of it.)
-            if (r.failed) failed("boss-guard")(new Error(`boss results guard: ${r.failed} of ${r.players} players' weighs failed`));
-          })
-          .catch(failed("boss-guard"));
-        const env = await withSecrets(rawEnv);
-        // Matches whose summary predates the near-best count, worked out again from their stored deep results (no searches; once each).
-        await recountDeep(sql, Date.now(), { mail: caseMailer(env) }).catch(failed("fairplay-recount"));
-        const search = containerSearch(env);
-        if (search) {
-          const r = await deepCheckRun(sql, search, Date.now(), { mail: caseMailer(env), failed: failed("fairplay-deep") });
-          if (r.searches) console.log(`fair play deep re-check: ${r.searches} searches, ${r.matches} matches done`);
-        }
-        // Ranked 1 v 1's checks (fairplay-duel.ts): games our residents' program didn't score in time settle with what came (its deep
-        // check runs on its own host: residents.ts).
-        await duelRun(sql, Date.now())
-          .then((r) => r.settled && console.log(`fair play 1 v 1: ${r.settled} games settled`))
-          .catch(failed("fairplay-duel"));
-        // Rank Protection's points back (rank-protection.ts), after the other jobs (its statements count toward the invocation's D1
-        // queries last: RANK_PROTECTION.payBatch): what the last day's bans owe, listed again (a game or result written after the ban),
-        // then what isn't paid yet (its own try failed, or PAUSE_POINTS_BACK held it).
-        await payPointsBackNow(sql, rawEnv, Date.now(), { relist: true });
-      })().catch(failed("scheduled")),
-    );
+        const { erased } = await eraseClosed(sql, Date.now(), forget, failed("closed"));
+        if (erased) console.log(`closed accounts: ${erased} erased after ${PAYMENTS.closed.keepDays} days`);
+      });
+      // (Without the secrets nothing is sent: refunds, checkouts and fair play's mail wait for the next run.)
+      const secrets = await step("secrets", () => withSecrets(rawEnv));
+      // Refunds whose money failed to send, sent again (purchases.ts retryRefunds, Dec 3) through Stripe where a key is set (PR 8:
+      // stripe.ts refundSender lists the payment's refunds first, so a retry never refunds twice); ones past the retry hours alert ops.
+      if (secrets)
+        await step("refunds", async (sql) => {
+          const n = await retryRefunds(sql, Date.now(), refundSender(secrets), failed("refunds"));
+          if (n) console.log(`refunds: ${n} sent on a retry`);
+        });
+      await step("refunds-stuck", async (sql) => {
+        const n = await stuckRefunds(sql, Date.now());
+        if (n) failed("refunds")(new Error(`refunds: ${n} still pending past ${PAYMENTS.refundRetryHours} hours: check each payment's refunds in Stripe, then send what's still owed by hand in its Dashboard, which settles ours`));
+      });
+      // Checkouts past their minutes whose Stripe events never came (PR 8, the review's m2): asked of Stripe, expired or credited.
+      if (secrets)
+        await step("checkouts", async (sql) => {
+          const stripe = stripeOf(secrets);
+          const n = stripe ? await sweepCheckouts(sql, stripe, Date.now(), failed("checkouts")) : 0;
+          if (n) console.log(`checkouts: ${n} settled by the sweep`);
+        });
+      // A deleted account's sales records past PAYMENTS.salesKeepYears (the privacy policy's years), erased (purchases.ts eraseOldSales).
+      await step("sales", (sql) => eraseOldSales(sql, Date.now()));
+      // The item ledger's daily check (ledger.ts): every account whose balances and ledger disagree, logged with what differs, and
+      // one error for /admin/ops saying how many.
+      if (ledgerCheckDue(event.scheduledTime)) {
+        // The day's coins, one line (Dec 3, the money review: coins made by reason and coins taken away, from the ledger).
+        await step("coins", async (sql) => console.log({ ops: "coins", ...(await coinsDay(sql, Date.now())) }));
+        await step("ledger", async (sql) => {
+          const off = await ledgerCheck(sql, OPS.ledgerCheck.accounts);
+          for (const d of off) console.error({ ops: "ledger", user: d.user, account: d.account, mismatches: d.mismatches });
+          if (off.length) throw new Error(`ledger check: ${off.length >= OPS.ledgerCheck.accounts ? "at least " : ""}${off.length} accounts' balances and ledger disagree`);
+        });
+      }
+      // Rank Protection's points back (rank-protection.ts): what the last day's bans owe, listed again (a game or result written after
+      // the ban), then what isn't paid yet (its own try failed, or PAUSE_POINTS_BACK held it).
+      await step("points-back", (sql) => payPointsBackNow(sql, rawEnv, Date.now(), { relist: true }));
+
+      // ---- The jobs that share what's left, each going on at the next run ----
+      // Guests unused for GUEST.idleDays erased as Delete account erases them (Dec 3, the accounts audit's issue 4: account-data.ts
+      // purgeIdleGuests; the privacy policy says how long each is kept).
+      await step("guests", async (sql) => {
+        const r = await purgeIdleGuests(sql, Date.now(), failed("guests"), share(4));
+        if (r.erased) console.log(`idle guests: ${r.erased} erased${r.kept ? `, ${r.kept} kept (back meanwhile, or failed)` : ""}`);
+      });
+      // Fair play's boss results guard (fairplay-bosses.ts): players with boss battles it hasn't weighed yet, flagged when their wins are
+      // improbable for their online strength (never a ban, never the pool); then old battles go.
+      await step("boss-guard", async (sql) => {
+        const r = await bossGuardRun(sql, Date.now(), { queries: share(3) });
+        if (r.flagged) console.log(`boss results guard: ${r.players} players weighed, ${r.flagged} flagged`);
+        // (A player's weigh that failed: the run went on without them; /admin/ops hears of it.)
+        if (r.failed) throw new Error(`boss results guard: ${r.failed} of ${r.players} players' weighs failed`);
+      });
+      // Fair play's deep re-check of flagged players' moves on the engine server (cases in review at once, the rest off-peak).
+      const mail = secrets && caseMailer(secrets);
+      await step("fairplay-deep", async (sql) => {
+        const search = containerSearch(rawEnv);
+        if (!search) return;
+        const r = await deepCheckRun(sql, search, Date.now(), { mail, queries: share(2), failed: failed("fairplay-deep") });
+        if (r.searches) console.log(`fair play deep re-check: ${r.searches} searches, ${r.matches} matches done`);
+      });
+      // Ranked 1 v 1's checks (fairplay-duel.ts): games our residents' program didn't score in time settle with what came (its deep
+      // check runs on its own host: residents.ts).
+      await step("fairplay-duel", async (sql) => {
+        const r = await duelRun(sql, Date.now(), { queries: share(1) });
+        if (r.settled) console.log(`fair play 1 v 1: ${r.settled} games settled`);
+        if (r.failed) throw new Error(`fair play 1 v 1: ${r.failed} games failed to settle`);
+      });
+      console.log({ ops: "schedule", queries: run.used(), by });
+    };
+    ctx.waitUntil(jobs().catch(failed("scheduled")));
   },
 } satisfies ExportedHandler<Env>;
 
@@ -496,7 +523,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // in) or { left } (the maze's run missed a loss to him), GET → { prize } (where the account's Claus Crate is). Resting with boss battles or with Santa himself.
     if (url.pathname === "/api/dungeon/santa" && (request.method === "POST" || request.method === "GET")) {
       if (request.method === "GET") {
-        const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
+        const me = await accountOr503(request, env, waitUntil);
+        if (me instanceof Response) return me;
         return santaPrizeResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
       }
       if (isPaused(rawEnv, "raid")) return pausedResponse("raid");
@@ -512,12 +540,14 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // POST /wall → his wall broken with 5 boss tokens picked at random, once. His match rests with boss battles or with him; the wall needs an
     // account alone.
     if (url.pathname === "/api/dungeon/snowman/wall" && request.method === "POST") {
-      const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
+      const me = await accountOr503(request, env, waitUntil);
+      if (me instanceof Response) return me;
       return breakWallResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
     }
     if (url.pathname === "/api/dungeon/snowman" && (request.method === "POST" || request.method === "GET")) {
       if (request.method === "GET") {
-        const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
+        const me = await accountOr503(request, env, waitUntil);
+        if (me instanceof Response) return me;
         return snowmanQuestResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
       }
       if (isPaused(rawEnv, "raid")) return pausedResponse("raid");
@@ -875,7 +905,11 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
   // on: the re-review's R2.)
   if (m[2] && request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
   // (Watching needs an account, the director's call on #1027's review, S6: a guest's socket is opened and closed at once with why.)
-  if (m[2] && url.searchParams.get("watch") === "1" && !isSignedIn(await accountOf(request, env, waitUntil).catch(() => null))) return refusedSocket(WATCH_REFUSED.notAllowed, WATCH_GUEST);
+  if (m[2] && url.searchParams.get("watch") === "1") {
+    const me = await accountOr503(request, env, waitUntil);
+    if (me instanceof Response) return me;
+    if (!isSignedIn(me)) return refusedSocket(WATCH_REFUSED.notAllowed, WATCH_GUEST);
+  }
   const stub = env.DUELS.get(env.DUELS.idFromName(m[1]!.toUpperCase()));
   if (m[2]) return (await stub.exists()) ? stub.fetch(request) : json({ message: "That game has ended." }, 404);
   const status = request.method === "GET" ? await stub.status() : null;

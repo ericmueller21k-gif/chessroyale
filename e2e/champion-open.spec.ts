@@ -4,6 +4,7 @@ import { asAdmin, test } from "./helpers.ts";
 import { chromaLook } from "../packages/app/src/characters/champion-chromas.ts";
 import type { ChampionId } from "../packages/app/src/characters/champion-voices.ts";
 import { CHAMPIONS } from "../packages/app/src/characters/champions.ts";
+import { GOD_KING } from "../packages/app/src/characters/god-king.ts";
 import { renderFrame } from "../packages/app/src/characters/sprite.ts";
 import { OPEN } from "../packages/app/src/champion-open/timeline.ts";
 
@@ -22,6 +23,15 @@ async function pictured(page: Page): Promise<string[]> {
   );
 }
 
+/** The middle column between a champion's feet at rest: the outer edges of his boots, the runs of 7 pixels or more a row over his soles. */
+function feetMiddle(id: ChampionId): number {
+  const { w, data } = renderFrame(CHAMPIONS[id].ch, CHAMPIONS[id].ch.anims.idle!.frames[0]!);
+  const row = [...Array(w).keys()].map((x) => (data[(100 * w + x) * 4 + 3]! > 200 ? "#" : ".")).join("");
+  const boots = [...row.matchAll(/#{7,}/g)];
+  expect(boots.length, `${id}'s boots`).toBeGreaterThan(0);
+  return (boots[0]!.index + boots.at(-1)!.index + boots.at(-1)![0].length) / 2;
+}
+
 test("a champion's opening plays, skips on a tap, and ends on the champion and color it was given", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -37,6 +47,10 @@ test("a champion's opening plays, skips on a tap, and ends on the champion and c
   await expect(open.locator(".cho-chance")).toHaveText(`${CHROMAS.find((c) => c.id === "inferno")!.weight}% chance`);
   await expect(open.locator(".cho-words")).toHaveCSS("opacity", "1");
   expect(await pictured(page)).toEqual(["storm-wizard inferno"]);
+  // (Every champion's feet on the base's middle, within 2 of his pixels: they stood 10 to the right of it, Dec 22.)
+  const [figure, top] = await Promise.all([page.getByTestId("champion-open-figure").boundingBox(), open.locator(".cho-top-glow").boundingBox()]);
+  const middle = (top!.x + top!.width / 2 - figure!.x) / (figure!.width / GOD_KING.w);
+  for (const id of Object.keys(CHAMPIONS) as ChampionId[]) expect(Math.abs(feetMiddle(id) - middle), `${id}: his feet's middle, ${feetMiddle(id)}, and the base's, ${middle}`).toBeLessThanOrEqual(2.05);
   // (The whole of it on the screen: his picture, his words and Done.)
   for (const s of [".cho-champ", ".cho-name", ".cho-done"]) await expect(open.locator(s)).toBeInViewport({ ratio: 0.99 });
   await done.click();

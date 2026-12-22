@@ -43,6 +43,11 @@ removed (old → new) and says whether any of them guards a rule here.
     closed party: its first tile, its first way to play)", phone and computer: the boxes are equal to 1 px with the note showing and
     after its X, and the note is on top (the element at its middle is inside it).
   - Decision: [2026-11-16-notices-on-top.md](../decisions/2026-11-16-notices-on-top.md).
+- **Every screen of the game keeps its frame on a computer (Eric, Dec 22).** The side menu on the left and the right column stay in their
+  places and the screen fills the middle; none takes over the whole window. The Holiday Dungeon sits in Chess Town's own frame.
+  - Guard: `e2e/dungeon-tokens.spec.ts`, "the dungeon keeps the game's frame on a computer…", the computer: the columns in the same places
+    as in the town in every frame of the change, and the maze's box between them.
+  - Decision: [2026-12-22-dungeon-in-the-frame.md](../decisions/2026-12-22-dungeon-in-the-frame.md).
 - **Every computer game screen: one top line, one bottom line, equal gaps (Eric, Nov 25).** Every column shares the board's top and
   bottom line: the left column (the 50 v 50's scoreboard, Squads' team clocks), the board (with its strips) and the right column start and
   end on the same two lines, and the right column's content (status, buttons, chat) fits inside that height: the chat shrinks to fit, never
@@ -89,6 +94,10 @@ removed (old → new) and says whether any of them guards a rule here.
   out in notes/briefs/boss-stage-center.md; its guard test lands with that PR. A solo boss battle's figures (the boss, your pawn, the God
   King) keep Boss alone's size with teammates (Eric, Dec 17). Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17): …", 0, 1 and 2 bots,
   phone and computer.
+- **On your own, nothing is drawn under your pawn in a battle, whatever the mode (Eric, Dec 22: "we can have the shadows when there's like a
+  reason to, but if you're solo, even if it's in a mode, … you don't need that shadow").** The color disc under a pawn is for telling
+  teammates apart, so it shows only beside teammates. Guards: `e2e/dungeon-tokens.spec.ts`, "the Abominable Snowman's clock…" (none alone);
+  `e2e/boss-party.spec.ts`, "solo's party's battle (Eric, Dec 17)…" (three beside two bots).
 - **Your pawn and every figure are always drawn sharp (Eric, Dec 9: "I said that the pawn should always be sharp").** Your pawn, its
   ride, a bot's, a boss, a keeper and a sidekick are drawn at the screen's own pixels: shown bigger than their picture, each of its
   pixels is copied whole (nearest), never smoothed up, and the same down to half their picture's size; only smaller than that are they
