@@ -197,21 +197,21 @@ export function KingAttack({
   const hp = useMemo(() => lastStandHits(`attack:${seed}`, KING_ATTACK.lashes), [seed]);
   // (Boingo's funhouse turns the board a quarter round: everything here goes on the square the board shows the king on.)
   const turn = useContext(BoardTurn);
-  // His line, as he lands: into his voice (his text box, for its time).
-  const landed = t >= KING_ATTACK.landAt;
-  useLayoutEffect(() => {
-    if (!landed || !kit || t > KING_ATTACK.ms) return;
-    const line = pickLine(kit, "kingAttack", seed) ?? kit.lines.kingAttack?.[0];
-    if (line) bossVoice.say(line, `${boss.id}:${boss.startMove}:kingAttack:${seed}`, CRITICAL);
-  }, [landed]);
-  if (!kit || !ka || t < 0) return null;
-  // (At a mate the king stays gone, in the dark, until the result; in the Last Stand it's over when he's gone.)
-  if (!king && t > KING_ATTACK.ms) return null;
   const shown = viewSquare(square, turn);
   const f = shown.charCodeAt(0) - 97;
   const r = Number(shown[1]) - 1;
   const col = orientation === "white" ? f : 7 - f;
   const row = orientation === "white" ? 7 - r : r;
+  // His line, as he lands: into his voice (his text box, for its time). Its key says when he's below the board's top three rows (VoiceBubble).
+  const landed = t >= KING_ATTACK.landAt;
+  useLayoutEffect(() => {
+    if (!landed || !kit || t > KING_ATTACK.ms) return;
+    const line = pickLine(kit, "kingAttack", seed) ?? kit.lines.kingAttack?.[0];
+    if (line) bossVoice.say(line, `${boss.id}:${boss.startMove}:kingAttack:${row >= 3 ? "low:" : ""}${seed}`, CRITICAL);
+  }, [landed]);
+  if (!kit || !ka || t < 0) return null;
+  // (At a mate the king stays gone, in the dark, until the result; in the Last Stand it's over when he's gone.)
+  if (!king && t > KING_ATTACK.ms) return null;
   // He stands on the side toward the board's middle, facing the king; smaller near the board's top (kingAttackPlace).
   const { left, from, mirrored, box, clipTop } = kingAttackPlace(ka, col, row);
   // (A figure with writing on it, Big Boy's shirt, is drawn turned rather than flipped, so it still reads: sprite-kit.ts `turned`.)
