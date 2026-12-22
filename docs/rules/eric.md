@@ -89,6 +89,10 @@ removed (old → new) and says whether any of them guards a rule here.
   out in notes/briefs/boss-stage-center.md; its guard test lands with that PR. A solo boss battle's figures (the boss, your pawn, the God
   King) keep Boss alone's size with teammates (Eric, Dec 17). Guard: `e2e/boss-party.spec.ts`, "Eric's rule (Dec 17): …", 0, 1 and 2 bots,
   phone and computer.
+- **On your own, nothing is drawn under your pawn in a battle, whatever the mode (Eric, Dec 22: "we can have the shadows when there's like a
+  reason to, but if you're solo, even if it's in a mode, … you don't need that shadow").** The color disc under a pawn is for telling
+  teammates apart, so it shows only beside teammates. Guards: `e2e/dungeon-tokens.spec.ts`, "the Abominable Snowman's clock…" (none alone);
+  `e2e/boss-party.spec.ts`, "solo's party's battle (Eric, Dec 17)…" (three beside two bots).
 - **Your pawn and every figure are always drawn sharp (Eric, Dec 9: "I said that the pawn should always be sharp").** Your pawn, its
   ride, a bot's, a boss, a keeper and a sidekick are drawn at the screen's own pixels: shown bigger than their picture, each of its
   pixels is copied whole (nearest), never smoothed up, and the same down to half their picture's size; only smaller than that are they

@@ -3575,6 +3575,15 @@ export function App() {
     );
   }
 
+  // (A matchmade 50 v 50 queues for the next one, or goes back to your party, as Squads' Play again does; a lobby by its code goes home.)
+  const fiftyAgain = () => {
+    const queued = match instanceof NetMatch && match.auto && match.settings.mode === "crowd" && !match.settings.raid ? match : null;
+    const type = queued?.queueType === "botsoff" ? "botsoff" : "default";
+    leave();
+    if (!queued) return;
+    if (queued.partyPass && currentParty("crowd")) void openCrowdParty();
+    else leavingSearchFirst(() => void playNow("crowd", type));
+  };
   const screen = renderPhase(match, {
     // (Home from a match's results, or a lobby's Leave: home itself, not the Boss raid screen it may have started from.
     // Cancel in the queue goes back to where you were.)
@@ -3585,7 +3594,7 @@ export function App() {
     // (Solo again as it was: through the queue screen, or Boss alone straight in.)
     // (A random boss fight while the search goes on: another, if it's still going.)
     // (A dungeon fight has no "again" (Eric, Dec 19): its one way out is "Back to the dungeon", where the next fight is.)
-    again: dungeonReturn.current ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : leave()),
+    again: dungeonReturn.current ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : fiftyAgain()),
     homeText: dungeonReturn.current ? "Back to the dungeon" : townReturn.current ? "Back to town" : undefined,
   });
   // Computers get the leaderboard as a permanent sidebar during the knockout stages (and the pre-game votes, so the
