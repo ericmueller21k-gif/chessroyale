@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SOLO_ABANDON } from "@chessroyale/core";
+import { SOLO_ABANDON, XP } from "@chessroyale/core";
 
 /**
  * A two-board match on the server (Eric, Dec 22: "same xp"; src/two-boards-xp.ts): one solo boss battle, sent as a minion's fight is. Its
@@ -45,7 +45,17 @@ function board(id: string) {
     kingCalled: false,
     subscribe: (f: () => void) => (listeners.add(f), () => void listeners.delete(f)),
     start: () => undefined,
-    resume: async () => undefined,
+    /** As SoloMatch.resume: its moves as kept, the move kept while it was scored played again. */
+    resume: async (g: { moves: { move: string }[]; pending?: { move: string } }) => {
+      view.moves = [...g.moves];
+      if (g.pending) b.mate(g.pending.move);
+    },
+    /** Your mating move as SoloMatch plays it: kept while it's scored, then added to the same list, and nothing kept once it has won. */
+    mate(move: string) {
+      keep({ settings: {}, game: { moves: view.moves, pending: { move } } });
+      view.moves.push({ move });
+      b.end("crowd");
+    },
     callKing: () => undefined,
     kingCan: () => true,
     dispose: () => undefined,
@@ -59,6 +69,7 @@ function board(id: string) {
         listeners.forEach((l) => l());
       }
     },
+    keepNow: () => keep({ settings: {}, game: { moves: view.moves } }),
     /** Decided; `shown`: its last moment has played too. */
     end(result: string, shown = true) {
       b.decided = { bossResult: result };
@@ -71,11 +82,13 @@ function board(id: string) {
 type Board = ReturnType<typeof board>;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-async function pair(opts: { test?: boolean; keep?: string } = {}) {
+async function pair(opts: { test?: boolean; keep?: string; view?: object } = {}) {
   let boards: Board[] = [];
   const tb = new TwoBoardMatch({ opponents: [{ bossId: "a", maia: 900 }, { bossId: "b", maia: 900 }], ...(opts.keep ? { keep: opts.keep, fight: { minion: "cocoa", theme: "t" } } : {}) }, ((_: unknown, i: number) => {
     if (i === 0) boards = [];
-    return (boards[i] = board(`board ${i}`));
+    boards[i] = board(`board ${i}`);
+    Object.assign(boards[i]!.view, opts.view);
+    return boards[i];
   }) as never);
   notePair(tb, {
     test: !!opts.test,
@@ -188,5 +201,86 @@ describe("a two-board match is one solo game on the server", () => {
     again.board(1).end("boss");
     await settle();
     expect(posts.map((x) => x.game)).toEqual(["game1", "game2"]);
+  });
+
+  it("won with a board unfinished (the admins' trophy): the record is a won board's, however many moves the other has", async () => {
+    const { tb, board } = await pair();
+    board(0).play(14);
+    board(1).play(3);
+    (board(0) as { winForm?: () => void }).winForm = (board(1) as { winForm?: () => void }).winForm = () => undefined;
+    tb.winAll();
+    board(1).end("crowd");
+    await settle();
+    expect(posts).toEqual([expect.objectContaining({ board: "board 1", moves: 3, won: true })]);
+  });
+
+  it("lost after winning a board: the record is the board that wasn't won, once it has the moves a game needs to count", async () => {
+    let p = await pair();
+    p.board(0).play(20);
+    p.board(0).end("crowd");
+    p.board(1).play(XP.minMoves);
+    p.board(1).end("boss");
+    await settle();
+    // (Fewer than that there: the board played most, or a long fight would pay nothing.)
+    p = await pair();
+    p.board(0).play(20);
+    p.board(0).end("crowd");
+    p.board(1).play(XP.minMoves - 1);
+    p.board(1).end("boss");
+    await settle();
+    expect(posts).toEqual([expect.objectContaining({ board: "board 1", moves: XP.minMoves, won: false }), expect.objectContaining({ board: "board 0", moves: 20, won: false })]);
+  });
+
+  it("a board won, then three reloads: its moves stay as many as were played", async () => {
+    let p = await pair({ keep: "u:7:cocoa" });
+    p.board(0).play(4);
+    p.board(1).play(2);
+    p.board(0).mate("d1h5");
+    for (let i = 0; i < 3; i++) {
+      p.board(1).play(1);
+      await settle();
+      p = await pair({ keep: "u:7:cocoa" });
+      expect(p.tb.outcomes, `reload ${i + 1}`).toEqual(["won", null]);
+      expect(p.board(0).view.moves, `reload ${i + 1}`).toHaveLength(5);
+      expect(p.board(1).view.moves, `reload ${i + 1}`).toHaveLength(3 + i);
+    }
+  });
+
+  it(`kept ${SOLO_ABANDON.staleHours} hours or more, the server has it as left: the fight starts again, a new game`, async () => {
+    const p = await pair({ keep: "u:7:cocoa" });
+    p.board(0).play(4);
+    p.board(1).play(4);
+    await settle();
+    const began = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(began + SOLO_ABANDON.staleHours * 3_600_000);
+    try {
+      expect(keptPairGame()).toBeNull();
+      const q = await pair({ keep: "u:7:cocoa" });
+      expect(q.board(0).view.moves).toEqual([]);
+      expect(calls.filter((c) => c.startsWith("start"))).toEqual(["start boss", "start boss"]);
+      q.board(0).end("boss");
+      await settle();
+      expect(posts).toEqual([expect.objectContaining({ game: "game2" })]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("left before the first move: no result and nothing kept, as in a fight of one board; from the first move on, a loss", async () => {
+    const p = await pair({ keep: "u:7:cocoa", view: { exitHome: true } });
+    p.board(0).keepNow();
+    p.board(1).keepNow();
+    await settle();
+    expect(keptPairGame()).not.toBeNull();
+    p.tb.leave();
+    await settle();
+    expect(posts).toEqual([]);
+    expect(calls).toEqual(["start boss"]);
+    expect(store.size).toBe(0);
+    const q = await pair({ view: { exitHome: true } });
+    (q.board(1).view as { exitHome?: boolean }).exitHome = false;
+    q.tb.leave();
+    await settle();
+    expect(posts).toEqual([expect.objectContaining({ resigned: true, won: false })]);
   });
 });

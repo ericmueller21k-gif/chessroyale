@@ -461,9 +461,14 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     await endBoard(page, 0, "crowd");
     await expect(page.locator(".tb-pane").nth(0)).toHaveClass(/tb-won/, { timeout: 60_000 });
     await expect.poll(() => waiting(page, 1), { timeout: 60_000 }).toBe(true);
-    await again();
-    await expect.poll(() => waiting(page, 1), { timeout: 90_000 }).toBe(true);
-    expect(await page.evaluate(() => (window as any).twoBoards.outcomes)).toEqual(["won", null]);
+    const movesOnWon = () => page.evaluate(() => (window as any).twoBoards.boards[0].view.moves.length as number);
+    const moved = await movesOnWon();
+    for (let i = 0; i < 2; i++) {
+      await again();
+      await expect.poll(() => waiting(page, 1), { timeout: 90_000 }).toBe(true);
+      expect(await page.evaluate(() => (window as any).twoBoards.outcomes)).toEqual(["won", null]);
+      await expect.poll(movesOnWon, { message: "the won board's moves, none played twice" }).toBe(moved);
+    }
     await endBoard(page, 1, "crowd");
     await expect(page.locator(".es-screen")).toContainText(L.resultWon, { timeout: 60_000 });
     await again();
@@ -528,6 +533,8 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
         await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
         await bothYourMove(page);
       }
+      // (The same quest each: the day deals every account its own.)
+      expect((await page.request.post("/api/quests/test", { data: { quests: [{ kind: "warm-up" }] } })).ok()).toBe(true);
       const begun = starts.length;
       await page.evaluate(() => {
         const w = window as any;
@@ -572,6 +579,49 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     await soloResting(page);
     await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.())).toMatchObject({ fight: null, you: { c: 15, r: 21 }, lives: 1, beaten: ["jingle", "sprout"] });
     expect(await page.evaluate(() => !!(window as any).match)).toBe(false);
+  });
+
+  test("solo resting, with a normal minion's fight kept: Resume says why it can't go on, and it stays kept", async ({ page }) => {
+    await asAdmin(page);
+    await mazeFight(page, "tinsel");
+    const t = await page.evaluate(() => ({ fen: (window as any).match.phase.board.fen as string, allowed: ((window as any).match.runner.crowdAllowed() ?? null) as string[] | null }));
+    await page.evaluate((m) => (window as any).match.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+    const kept = () => page.evaluate(() => localStorage.getItem("brc.soloKept"));
+    await expect.poll(kept).not.toBeNull();
+    await page.route("**/api/status", (r) => r.fulfill({ json: { paused: ["solo"], banner: null } }));
+    await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
+    await page.getByRole("button", { name: "Resume" }).click({ timeout: 60_000 });
+    await expect(page.locator(".dt-root")).toContainText("Solo and Boss alone are resting for a bit. Back soon.", { timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.())).toMatchObject({ lives: 1 });
+    expect(await kept()).not.toBeNull();
+  });
+
+  test("left before the first move: Leave, no result sent and nothing kept, as a normal minion's fight", async ({ browser }) => {
+    test.setTimeout(3 * 60_000);
+    const left = async (minion: "cocoa" | "tinsel") => {
+      const page = await (await browser.newContext()).newPage();
+      const sent: string[] = [];
+      page.on("request", (r) => void (/\/api\/(results|xp\/solo\/real)$/.test(r.url()) && sent.push(r.url())));
+      await asAdmin(page);
+      await mazeAt(page, minion);
+      await page.reload();
+      // (The gear as the boss comes in, its first move not played.)
+      await page.getByRole("button", { name: "Match options" }).click({ timeout: 90_000 });
+      await page.getByRole("menuitem", { name: "Leave" }).or(page.getByRole("button", { name: /^Leave/ })).first().click();
+      const says = await page.locator(".mm-scrim, .mm-confirm").first().innerText();
+      await page.getByRole("button", { name: /^Leave/ }).last().click();
+      await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+      await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.()?.fight)).toBeNull();
+      const { lives, beaten } = await page.evaluate(() => (window as any).__dungeonTokens());
+      const kept = await page.evaluate(() => [localStorage.getItem("brc.pairKept"), localStorage.getItem("brc.soloKept")]);
+      const { stats } = await page.evaluate(async () => (await fetch("/api/me")).json());
+      await page.context().close();
+      return { says, sent, lives, beaten: beaten.filter((b: string) => b !== "tinsel"), kept, stats };
+    };
+    const one = await left("tinsel");
+    expect(one).toMatchObject({ sent: [], kept: [null, null], stats: { all: { matches: 0 } } });
+    expect(await left("cocoa")).toEqual(one);
   });
 
   test("solo resting, a kill switch: no fight, no life lost, and a match begun before stays kept", async ({ page }) => {

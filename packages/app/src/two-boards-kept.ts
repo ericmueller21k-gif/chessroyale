@@ -31,13 +31,14 @@ export interface KeptBoard {
 
 const KEY = "brc.pairKept";
 
-/** The match kept for the fight `key`; null when there's none, or it's another's or damaged. */
-export function loadKeptPair(key: string): KeptPair | null {
-  const k = readKeptPair();
+/** The match kept for the fight `key`; null when there's none, or it's another's, stale or damaged. */
+export function loadKeptPair(key: string, now = Date.now()): KeptPair | null {
+  const k = readKeptPair(now);
   return k?.key === key ? k : null;
 }
 
-function readKeptPair(): KeptPair | null {
+/** (A stale one is none, for every reader: the server has its game as left, so the fight starts again, as a boss battle of one board does.) */
+function readKeptPair(now = Date.now()): KeptPair | null {
   try {
     const k = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<KeptPair> | null;
     if (!k || k.v !== 1 || typeof k.key !== "string" || !Number.isFinite(k.bank) || !Array.isArray(k.outcomes) || !Array.isArray(k.turns) || !Array.isArray(k.boards)) return null;
@@ -45,6 +46,7 @@ function readKeptPair(): KeptPair | null {
     if (!boards.length || !boards.every((b) => b.settings && b.game)) return null;
     const s = k.server;
     const server = typeof s?.user === "string" && typeof s.game === "string" && Number.isFinite(s.at) && s.facts && typeof s.facts === "object" ? s : null;
+    if (server && keptStale(server, now)) return null;
     return { v: 1, key: k.key, bank: k.bank!, charges: typeof k.charges === "number" ? k.charges : null, outcomes: k.outcomes, turns: k.turns, boards: boards as KeptBoard[], ...(server ? { server } : {}) };
   } catch {
     return null;
@@ -69,8 +71,8 @@ export const mostPlayed = <T>(boards: readonly T[], moves: (b: T) => Parameters<
  * kept boss battle's (account.ts). Null: none, one with no game there, or a stale one (the server has it as left).
  */
 export function keptPairGame(now = Date.now()): KeptSolo | null {
-  const k = readKeptPair();
-  if (!k?.server || keptStale(k.server, now)) return null;
+  const k = readKeptPair(now);
+  if (!k?.server) return null;
   const b = mostPlayed(k.boards, (b) => b.game.moves);
   return { v: 1, ...k.server, battle: null, settings: b.settings, bots: false, boss: k.server.facts.bossId ?? "", kept: b.game };
 }

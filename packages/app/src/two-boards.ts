@@ -242,7 +242,9 @@ export class TwoBoardMatch {
   /** Board `i`'s game as it stands: the match is kept with it once every board has one. */
   private keep(i: number, g: KeptBoard): void {
     if (this.result) return;
-    this.kept[i] = g;
+    // (A copy as it stands now: the board goes on adding to its own list of moves, and a save the other board asks for would write a move
+    // both as played and as still being scored, so every reload played it once more.)
+    this.kept[i] = JSON.parse(JSON.stringify(g)) as KeptBoard;
     this.save();
   }
 
@@ -281,9 +283,22 @@ export class TwoBoardMatch {
     this.start();
   }
 
-  /** You resigned (the gear's Resign, or a computer's side menu): a loss, every board stopped. Nothing once it's over. */
+  /** The first move has come on a board: leaving is resigning from here (SoloMatch.exitHome). */
+  get begun(): boolean {
+    return this.boards.some((b) => !b.view?.exitHome);
+  }
+
+  /**
+   * You left (the gear, or a computer's side menu): a loss, every board stopped. Nothing once it's over. Before the first move there's nothing
+   * to record, as in a fight of one board: no result, and nothing kept (the app closes the screen).
+   */
   leave(): void {
     if (this.result) return;
+    if (!this.begun) {
+      this.kept = [];
+      if (this.options.keep) saveKeptPair(null);
+      return this.dispose();
+    }
     this.finish({ won: false, end: "left", board: null, boards: [...this.outcomes] });
   }
 

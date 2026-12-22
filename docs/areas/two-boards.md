@@ -64,10 +64,10 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 - **Words** players read: `two-boards-lines.ts`.
 - **On the server it's one solo boss battle** (Dec 22, Eric: "same xp"; `two-boards-xp.ts`, `notePair`), sent as a minion's fight is (`xp.ts`, App.tsx
   `soloResult`; [accounts.md](accounts.md)): one start, the 10-move mark, one result, so its XP, coins, limits, quests and stats are one fight's. Its record is one
-  board's, never both added up: the board you've made the most moves on (of the won ones, for a win), its moves, accuracy, boss and game. The mark comes at one board's 10th move.
-- **Kept with that game's id** (`KeptPair.server`): a reload goes on with it, never a new start; ended there meanwhile, the match starts again. Another solo game's start asks
+  board's, never both added up: the board you've made the most moves on (of the won ones, for a win; else of the ones you haven't won, once it has 10 moves), its moves, accuracy, boss and game. The mark comes at one board's 10th move.
+- **Kept with that game's id** (`KeptPair.server`): a reload goes on with it, never a new start; ended there meanwhile, or 24 hours old (`readKeptPair`, the one place that decides), the match starts again. Left before the first move (`begun`): no result, nothing kept, as in a fight of one board. Another solo game's start asks
   "Forfeit your game in progress?" first (`account.ts` `keptAny`), and its Forfeit is one loss, a life in the maze too. The test address pays nothing ("No XP: test game.").
-  It sends no boss token calls (`/api/boss/solo/*`): solo pays 0 tokens a day (`SOLO_PAY.tokensPerDay`); raise that and the pair needs them. Solo resting (`PAUSE_SOLO`): called off as a normal minion's is ([dungeon-tokens.md](dungeon-tokens.md)).
+  It sends no boss token calls (`/api/boss/solo/*`): solo pays 0 tokens a day (`SOLO_PAY.tokensPerDay`); raise that and the pair needs them. Solo resting (`PAUSE_SOLO`): called off as a normal minion's is ([dungeon-tokens.md](dungeon-tokens.md)). Not as a fight of one board: two tabs on one kept match both play on, and the first result counts.
 - **The God King's Last Stand** plays on its own board, as in a fight of one board, and he's down for the match. Its line under the
   board is whole in the box's own room, by the one rule for every line there: fewer words, then smaller letters (`DockWords.tsx`).
 - **His menu** opens over the boards, on a computer the size a fight of one board has it in the same window (`BossDock.tsx` `fitCommandMenu`).
@@ -89,7 +89,8 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
   with both waiting; no increment on the first moves; the increment once a move; the strike's and Dash's stall's pauses; running out,
   and a late move losing on time; the board pick, its cancel, the pool and a strike only where it would be taken; win, loss, draw,
   leave and Try again).
-- `packages/app/test/two-boards-xp.test.ts`: one start and one result however it ends, the board it reports, the mark, a kept match's game.
+- `packages/app/test/two-boards-xp.test.ts`: one start and one result however it ends, the board it reports, the mark, a kept match's game (reloads, a day old), left before the first move.
+  `two-boards-pay.test.ts`: a win by mate on both boards, through the server's own replay.
 - `packages/app/test/maia-gate.test.ts`, "a two-board match's one Maia": a memory failure's second try on one fresh worker for both
   boards, the worker closing once no board uses it, and a drop closing it for every board.
 - `e2e/two-boards.spec.ts`: the pay beside a normal minion's, once; a match won (a move by taps, the pick and its cancel, a won board waiting and nothing moving), the admins'

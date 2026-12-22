@@ -11,7 +11,7 @@ import { resetBoardsStrip } from "./components/TinyBoard.tsx";
 import { enginePool, warmEngine } from "./engine.ts";
 import { aloneFrame, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
 import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyResult } from "./net.ts";
-import { exitFor, exitMatch, onExitMatch, setExitTo } from "./match-exit.ts";
+import { exitFor, exitMatch, exitNote, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
 import type { LeftHow } from "@chessroyale/chess";
@@ -2801,7 +2801,13 @@ export function App() {
     history.replaceState(null, "", "/");
   };
   // (A two-board match's: mid-match, a fight's own Resign and its confirm (the gear's and the side menu's), then the page; over, the page at once.)
-  const twoBoardsExit: MatchExit | null = twoBoards && !twoBoards.result ? { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: () => twoBoards.leave() } : null;
+  // (Before the first move: Leave, with nothing recorded, as in a fight of one board. Asked again at the tap: a move may have come meanwhile.)
+  const twoBoardsLeave = () => {
+    const begun = twoBoards!.begun;
+    twoBoards!.leave();
+    if (!begun) leaveTwoBoards();
+  };
+  const twoBoardsExit: MatchExit | null = !twoBoards || twoBoards.result ? null : twoBoards.begun ? { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: twoBoardsLeave } : { kind: "leave", note: exitNote(twoBoards.boards[0]!.view!, "leave"), go: twoBoardsLeave };
   const twoBoardsNav = sideNav(
     "twoBoards",
     () => twoBoardsExit,
@@ -3184,12 +3190,14 @@ export function App() {
         // (A solo battle kept on this device answers first (Dec 22), over the maze, never under the wipe. This very fight: its card,
         // Resume or Forfeit, and the fight waits for it (`hold`). Another game: "Forfeit your game in progress?". Santa's and the
         // Snowman's matches are the server's: they leave a kept game alone. A pair's own match, kept, goes on at once.)
+        // (Solo resting: on to the fight, which is called off with the reason, `onFight`; a kept game stays kept.)
+        if (isPaused("solo")) return "go";
         const user = account().profile?.user.id;
         if (keptSoloFor(user)?.dungeon?.minion === ask.minion.id) {
           reofferKeptSolo();
           if (account().soloKept) return "card";
         }
-        if (ask.bossId === SANTA_MATCH.boss || ask.bossId === SNOWMAN_MATCH.boss || isPaused("solo")) return "go";
+        if (ask.bossId === SANTA_MATCH.boss || ask.bossId === SNOWMAN_MATCH.boss) return "go";
         if (ask.pair && loadKeptPair(pairKey(ask))) return "go";
         return (await askForfeitFirst(user)) ? "go" : "cancel";
       }}
@@ -3208,6 +3216,8 @@ export function App() {
         // device, as a minion's, which wins no crate.)
         // (With it, where the account's crate is now, for the end card's line: "You won" only on the run that won it.)
         const santa = !!ask.minion.boss && ask.bossId === SANTA_MATCH.boss;
+        // (Solo resting, and this very fight is kept on the device, Santa's or the Snowman's too: never a second one on the server beside it.)
+        if (isPaused("solo") && keptSoloFor(account().profile?.user.id)?.dungeon?.minion === ask.minion.id) return backToDungeon({ won: false, none: true, say: pausedLine("solo") });
         // (Asked for at his "!", `onMeet` below; asked for here when that answer is missing or old, a page left in the background.)
         const held = santaAsked.current;
         santaAsked.current = null;
