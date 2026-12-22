@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:50Z Dec 22 (real clock: 00:40Z)
+- **#1612** ebda7f33: final sha, diff read by me, merge on green. **#1617** a33fda7f: six fixes in, second look asked of session_01JuCWRrcgkzVLYtsucUasPf; needs "merge" + green. claude/champion-shop
+  conflicts with it in 3 files (tell the shop helper once it's in).
+- **Bunny** 07084ba6 (American lines); waits for the base's sha.
+
 ## 03:46Z Dec 22 (real clock: 00:48Z)
 - **IMPROVEMENT HUNT STARTED** (six of Dec 21's helpers have finished; Eric: "we'll wait until we're clear of 5 helpers"). Five finders, one file each in notes/hunt/:
   town-engine session_01JuCWRtJwUGWaDu2iHTR1Nt · board session_01JuCWRsFVKchSSPvpZp76XD · crowd session_01JuCWRuc3QX5q83k6JJWZnS · squads session_01JuCWRv4EVuAFLLCdxXbYWq ·
