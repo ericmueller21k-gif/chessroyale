@@ -20,7 +20,8 @@ export const GOD_QUEEN_PALETTE = {
   ...GOD_KING_PALETTE,
   l: "#fff3b0", // the skirt's and the cape's trim: his gold, on keys of its own for the chromas
   L: "#f2c14e",
-  P: "#fbf8f1", // her leggings, white whatever her chroma
+  Y: "#aea59d", // the cape's lining: its fold's own white, the trim's color in a chroma
+  P: "#fbf8f1", // her leggings and her crown's feathers, white whatever her chroma
   Q: "#ddd5ca",
   W: "#aea59d",
   X: "#7a716d",
@@ -117,7 +118,7 @@ const FACE: Record<Face, readonly string[]> = {
 };
 /** Her hair round her face, parted in the middle, from her crown down. */
 const FRINGE = ["....iiIII....", "..iiiIIIIIj..", ".iiIIIIIIIjj.", ".iIIItttIIjj.", "iII.......IjJ", "iI.........jJ", "iI.........jJ", "iI.........jJ", "iI.........jJ", ".I.........j.", ".Ij.......jJ.", "..I.......J.."];
-const WING = ["y...", "gy..", "gmy.", ".gmy", ".Gmg", "..Gg"];
+const WING = ["y...", "gy..", "gPy.", ".gPy", ".GPg", "..Gg"];
 
 /** Which way her hair, skirt and cape go: standing, thrown back as she lunges, streaming up as she drops, trailing down as she leaps. */
 type Flow = "rest" | "swept" | "up" | "trail";
@@ -220,9 +221,9 @@ const CAPE: Record<Flow, { pts: readonly Pt[]; folds: readonly (readonly [Pt, Pt
 const paintCape = (flow: Flow) =>
   placed((cv) => {
     const { pts, folds } = CAPE[flow];
-    poly(cv, pts.map(([x, y]) => [x + PAD, y + PAD] as const), "n");
+    poly(cv, pts.map(([x, y]) => [x + PAD, y + PAD] as const), "Y");
     cv.forEach((r) => r.forEach((c, x) => c !== "." && x - PAD > 38 && (r[x] = "M")));
-    folds.forEach(([a, b], i) => crease(cv, a, b, i % 2 ? "m" : "n"));
+    folds.forEach(([a, b], i) => crease(cv, a, b, i % 2 ? "m" : "Y"));
     edge(cv, 0, flow === "up" ? -1 : 1, "*", "L");
   });
 
@@ -303,7 +304,7 @@ const EYES: Record<NonNullable<KingBeat["eyes"]>, Record<string, string>> = {
   out: {},
 };
 /** A blow landing: her armor, clothes and cape flash red-white. */
-const FLASH: Record<string, string> = { a: "#ffffff", b: "#ffd9d2", c: "#ff9e8f", d: "#c8453b", m: "#ffffff", M: "#ffd9d2", n: "#ff9e8f", N: "#c8453b", P: "#ffffff", Q: "#ffd9d2", W: "#ff9e8f", X: "#c8453b", u: "#ffd9d2", U: "#ff9e8f", v: "#c8453b" };
+const FLASH: Record<string, string> = { a: "#ffffff", b: "#ffd9d2", c: "#ff9e8f", d: "#c8453b", m: "#ffffff", M: "#ffd9d2", n: "#ff9e8f", N: "#c8453b", Y: "#ff9e8f", P: "#ffffff", Q: "#ffd9d2", W: "#ff9e8f", X: "#c8453b", u: "#ffd9d2", U: "#ff9e8f", v: "#c8453b" };
 /** Cracks in her armor and tears in her skirt, worse at each level. */
 const CRACKS: readonly (readonly Pt[])[] = [
   [[22, 20], [23, 21], [22, 22], [33, 25], [32, 26], [33, 27]],
@@ -375,7 +376,7 @@ function queenLayers(b: KingBeat, look: Look = {}): { layers: Layer[]; specks: S
     layer("pauldronL", () => placed((cv) => stamp(cv, 20, 19, PAULDRON)), dx, dy),
     layer("pauldronR", () => placed((cv) => stamp(cv, 34, 19, mirrored(PAULDRON, { g: "G", a: "b", b: "c", c: "d", G: "h" }))), dx, dy),
     layer("wingL", () => placed((cv) => stamp(cv, 20, 0, WING)), dx + head, dy),
-    layer("wingR", () => placed((cv) => stamp(cv, 35, 0, mirrored(WING, { m: "M", y: "g", g: "G" }))), dx + head, dy),
+    layer("wingR", () => placed((cv) => stamp(cv, 35, 0, mirrored(WING, { P: "Q", y: "g", g: "G" }))), dx + head, dy),
     layer(`head:${face}`, () => placed((cv) => (stamp(cv, 25, 7, FACE[face]), stamp(cv, 23, 4, FRINGE))), dx + head, dy),
     { part: "crown", x: OX + 24 + dx + head, y: OY + dy },
   ];
@@ -460,8 +461,14 @@ export const GOD_QUEEN: Character = {
   foot: GOD_KING.foot,
   palette: GOD_QUEEN_PALETTE,
   halo: GOD_KING.halo,
-  // A chroma: her skirt, sleeves and bodice in its color, their trim and her cape's in its partner's, her cape in its deep one.
-  looks: { black: GOD_KING_BLACK, ...chromaLooks(({ cloth: [u, U, v], trim: [l, L], cloak: [m, M, n, N] }) => ({ u, U, v, l, L, m, M, n, N })) },
+  // A chroma: her skirt, sleeves and bodice in its color, their trim and her cape's lining in its partner's, her cape in its deep one (in Stained Glass, panes too).
+  looks: {
+    black: GOD_KING_BLACK,
+    ...chromaLooks(({ cloth: [u, U, v], trim: [l, L, Y], cloak, glass }) => {
+      const [m, M, n, N] = glass ?? cloak;
+      return { u, U, v, l, L, Y, m, M, n, N };
+    }),
+  },
   parts: HERS,
   anims: ANIMS,
 };
