@@ -130,16 +130,16 @@ export class MatchLink {
 
   /**
    * While linked and on screen: a ping when none waits; one with nothing heard back for `deadAfterMs` drops the socket and reconnects, as
-   * does a try that has hung as long. Hidden, it waits: timers are slowed then, and coming back pings afresh.
+   * does a try that hasn't been welcomed in as long (stuck opening, or its hello lost). Hidden, it waits: timers are slowed then, and coming back pings afresh.
    */
   private heartbeat = () => {
     const ws = this.ws;
     if (this.closed || !ws || document.visibilityState !== "visible") return;
     const now = Date.now();
-    if (ws.readyState === WebSocket.CONNECTING) {
+    if (ws.readyState !== WebSocket.CONNECTING && ws.readyState !== WebSocket.OPEN) return;
+    if (!this.linked) {
       if (now - this.startedAt <= DUEL_LINK.deadAfterMs) return;
     } else {
-      if (!this.linked || ws.readyState !== WebSocket.OPEN) return;
       if (this.pingAt === null) {
         this.pingAt = now;
         try {

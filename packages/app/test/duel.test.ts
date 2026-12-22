@@ -583,6 +583,13 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
       await vi.advanceTimersByTimeAsync(DUEL_LINK.pingEveryMs * 2 + DUEL_LINK.deadAfterMs);
       expect(made[n]!.sent, name).toContain(DUEL_PING);
       expect(m.reconnecting, name).toBe(true);
+      // A try that opens and is never welcomed (its hello lost) is given up as one stuck opening is.
+      const hung = made.at(-1)!;
+      expect(hung, name).not.toBe(made[n]);
+      hung.readyState = 1;
+      hung.onopen!();
+      await vi.advanceTimersByTimeAsync(DUEL_LINK.deadAfterMs + DUEL_LINK.pingEveryMs * 2 + DUEL_LINK.reconnectMaxMs);
+      expect(made.at(-1), name).not.toBe(hung);
       m.dispose();
       expect(m.reconnecting, name).toBe(false);
     }
