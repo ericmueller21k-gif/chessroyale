@@ -106,7 +106,7 @@ removed (old → new) and says whether any of them guards a rule here.
   they are currently"), and every boss, keeper and sidekick: one picture, each of its pixels copied whole (nearest) at any size from half its
   own up, smoothed only below that (Dec 9 and 17, `town/sharp.ts` `SHARP_DOWN`).
   - Guard: `e2e/pawn-size.spec.ts` compares the pawn on the screen with the same frame drawn there and then from its shapes (at most 10% of
-    its outline off by more than 40 of 255), at every key size, 2000 x 1000, 1536 x 730, pixel ratios 1 to 3, each zoom, on the street and
+    its outline off by more than 40 of 255, 20% where `youPxMost` has it enlarged), at every key size, 2000 x 1000, 1536 x 730, pixel ratios 1 to 3, each zoom, on the street and
     in the tower's lobby. `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn from their shapes…", does the same by the door, by a
     refresh and back from a floor, phone and computer.
   - Decision: [2026-12-22-pawn-at-its-own-size.md](../decisions/2026-12-22-pawn-at-its-own-size.md),
