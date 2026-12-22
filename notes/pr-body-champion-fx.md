@@ -22,7 +22,7 @@ A champion can now have his own effects for the God King's two commands, in the 
 - `perf.spec.ts` (`@perf`, not in CI): every champion's effects against the God King's bolt on a 4x-slowed phone, one frame (17 ms) of slack. One over it is measured again, up to three battles each, each keeping his best: one battle's longest frame varies by that much on its own.
 - `boss-dock.spec.ts`, "a tablet on its side" (1024 × 768): the Strike's hit and Play move's are within half a square of the target's middle. Before the fix the Strike's was 1.59 squares off and failed it.
 
-**Tested locally:** typecheck of the app, server and e2e; the champion, God King and effects unit tests; the "another champion" battles and the tablet check; the `@perf` test (the Ninja's longest frame 33 ms, the God King's 33).
+**Tested locally:** typecheck of the app, server and e2e; the champion, God King and effects unit tests; the "another champion" battles and the tablet check; line-fit for the Ninja at every key size (1,448 checks, all fit); the `@perf` test on the merged code (95th percentile 33 ms for both; longest frame 83 ms for the Ninja, 100 for the God King, on a busy machine).
 
 Clips and stills (phone, laptop, tablet; his own colors, Royal, Stained Glass): branch `stills/champion-fx`.
 
