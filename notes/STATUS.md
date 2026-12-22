@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:20Z Dec 22 (container restarted 02:16Z; scratchpad survived)
+- **PRs open:** #1625 dungeon save test's fix (fbb7309b, light: merge first; then merge main into #1619 and rerun it); #1623 town chat (1b26af57); #1618 (181cd673, cleared); #1615 (5eeb32e3); #1620 (ba1e8e47, watch looks once more); #1626 small-window (91fbcb2d; new sha coming: boss's name into "Move 1" at 900 x 600); #1627 silly-tips (f37fc1bc; carries the base; stills looked at, good; watch next); #1624 session read once (reviewer: MERGE; two small fixes coming in one push); #1628 dungeon save stamp (d8a593c5, full-e2e; reviewer session_01JuCWRsqxzVy4uryMHbCEss); #1621 (new sha coming: bolt test + nunchucks 6 px off the window at 900 x 700); #1605 shop waits for #1615.
+- I canceled the runs of b209f523, 400c072c, 91fbcb2d and main 636276d0 (all being replaced); main's e3116881 run covers it.
+- **Hunt checker** (session_01JuCWRtJyD1vT1Psvx8XjkS): item 3 done; its fixes: session_01JuCWRurpQTWrSmh8GREkKn, claude/pool-look-order, brief pool-look-order.md, full lane + reviewer. Items 1 (boss sprite loop) and 2 (crowd's votes and messages) coming, then RESULT.md.
+- **Private fair-play job:** session_01JuCWRryMEGuH85CVezjUKQ, claude/duel-slow-evidence; its PR body comes by message; full lane + reviewer. Nothing about why in public files.
+- **Layout watch order:** #1620, silly-tips, small-window's new sha, Ninja's pose once, shop, champions. New for the audit: 1100 x 800 raid/party (no chat height, 320 px board).
+- Archived: Santa's helper, #1624's reviewer.
+
 ## 02:15Z Dec 22 (REAL clock from here on)
 - **MERGED:** #1622 (main's broken test, 2909cd8a), #1610 (Santa's run token, e3116881). Main's run on e3116881 is the one to read.
 - **#1619** (champions' base, c0df1df8): 1586 passed, 0 failed, **1 flaky** = dungeon-save.spec.ts `step()` (taps before the maze is drawn; same cause as main's 0af32cb7). Mine: `claude/dungeon-save-step` (that spec only, `tapTile`), worktree wt-refunds. Merge that first, then merge main into #1619's branch and run it again. (#1621 carries the base too.)
