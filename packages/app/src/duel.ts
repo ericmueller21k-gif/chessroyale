@@ -595,11 +595,12 @@ function reloadOnce(): boolean {
   return true;
 }
 
-/** GET /api/1v1/game/CODE: whether a game is still open (null: no answer). */
+/** GET /api/1v1/game/CODE: whether a game is still open; null when it can't tell (offline, or an answer that doesn't say, like a passing error's). */
 export async function duelStatus(code: string): Promise<{ open: boolean; phase?: string; message?: string } | null> {
   try {
-    const res = await fetch(`/api/1v1/game/${code}`);
-    return (await res.json()) as { open: boolean; phase?: string; message?: string };
+    const res = await fetch(`/api/1v1/game/${code}`, { signal: AbortSignal.timeout(5000) });
+    const body = (await res.json()) as { open: boolean; phase?: string; message?: string };
+    return typeof body.open === "boolean" ? body : null;
   } catch {
     return null;
   }

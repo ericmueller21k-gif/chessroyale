@@ -320,6 +320,20 @@ export async function accountOf(request: Request, env: AccountEnv, waitUntil?: W
   return userFromToken(sql, readCookie(request, SESSION_COOKIE), Date.now(), presenceTouch(env, waitUntil));
 }
 
+/**
+ * accountOf, where someone signed out is turned away or told so: null is nobody signed in, and a read that failed is a 503 to hand back,
+ * never taken for "signed out" (Dec 22: one failed read as a player reconnected ended their Squads match). A room answers it before it
+ * takes the socket, so the app asks the room's status, hears it's open and tries again (link.ts).
+ */
+export async function accountOr503(request: Request, env: AccountEnv, waitUntil?: WaitUntil): Promise<User | null | Response> {
+  try {
+    return await accountOf(request, env, waitUntil);
+  } catch (e) {
+    console.log(`account read: ${String(e)}`);
+    return json({ message: "We couldn't check your account. Try again." }, 503);
+  }
+}
+
 /** The request's country as Cloudflare saw it (`request.cf.country`: two capital letters), or null where there's none (not on Cloudflare). */
 export const countryOf = (request: Request): string | null => {
   const c = (request as { cf?: { country?: unknown } }).cf?.country;

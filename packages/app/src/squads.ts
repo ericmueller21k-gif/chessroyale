@@ -838,7 +838,11 @@ export class SquadsClient {
           // Can't join (full, already started, an old app): no more reconnecting.
           this.error = msg.message;
           this.dispose();
-        } else this.goneNow(msg.message); // (Refused as it came back: the same.)
+        } else {
+          // (Refused as it came back: no more tries here, the seat kept, so a reload can still return to it.)
+          this.gone = msg.message;
+          this.dispose();
+        }
         break;
       case "closed":
         this.goneNow(msg.reason === "idle" ? "That lobby has closed." : "That match has ended.");
@@ -1084,9 +1088,9 @@ export function forgetParty(code: string, kind: PartyKind = "squads") {
 export async function partyStatus(code: string, kind: PartyKind = "squads"): Promise<boolean | null> {
   try {
     const res = await fetch(`/api/${kind}/party/${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(5000) });
-    if (res.status === 404) return false;
-    if (!res.ok) return null;
-    return !!((await res.json()) as { open?: boolean }).open;
+    if (res.status !== 200 && res.status !== 404) return null;
+    const body = (await res.json()) as { open?: boolean };
+    return typeof body.open === "boolean" ? body.open : null;
   } catch {
     return null;
   }
@@ -1167,7 +1171,6 @@ export class PartyClient {
     let opened = false;
     ws.onopen = () => {
       opened = true;
-      this.retry = 0;
       this.send({ t: "hello", v: SQUADS_PROTOCOL, token: stored(partyKey(this.code, this.kind)) ?? undefined, name: playerName(), device: device(), ...(this.kind !== "squads" ? { look: account().profile?.locker?.look ?? {} } : {}) });
     };
     ws.onmessage = (e) => this.onMessage(JSON.parse(e.data as string) as PartyServerMessage);
@@ -1197,6 +1200,7 @@ export class PartyClient {
     switch (msg.t) {
       case "welcome":
         this.memberId = msg.memberId;
+        this.retry = 0; // (Not as the socket opens: one that opens to be refused would be tried again twice a second.)
         store(partyKey(this.code, this.kind), msg.token);
         store(partyCurrentKey(this.kind), this.code);
         break;

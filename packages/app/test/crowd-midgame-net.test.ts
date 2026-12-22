@@ -115,6 +115,26 @@ describe("coming back to a 50 v 50 (Dec 21; docs/decisions/2026-12-21-coming-bac
     }
   });
 
+  it("a party's pick the server has shown back is never the newer one: another tab's change stands after this page's drop", () => {
+    const { m, tell } = app([]);
+    const sent = wire(m);
+    (m as any).party = { seats: { me: 0, p2: 1 }, leader: "me" };
+    tell(round("k1"));
+    m.submit("e2e4");
+    tell({ t: "tally", key: "k1", picks: [{ playerId: "me", move: "e2e4", at: now }] });
+    (m as any).link.host.changed();
+    sent.length = 0;
+    tell(round("k1", { back: { moved: ["me"], pick: "d2d4" } }));
+    expect(m.myPick).toBe("d2d4");
+    expect(sent.filter((x) => x.t === "pick")).toEqual([]);
+    // (Changed here while it's down: the newer one again.)
+    (m as any).link.host.changed();
+    m.submit("g1f3");
+    sent.length = 0;
+    tell(round("k1", { back: { moved: ["me"], pick: "d2d4" } }));
+    expect(sent.filter((x) => x.t === "pick")).toEqual([{ t: "pick", key: "k1", move: "g1f3" }]);
+  });
+
   it("your earlier moves are back for the breakdown, and a reveal sent again isn't counted twice", () => {
     const { m, tell } = app([]);
     const before = { stage: 0, round: 0, fen: START_FEN, move: "e2e4", san: "e4", loss: 0, roundScore: 5 };
