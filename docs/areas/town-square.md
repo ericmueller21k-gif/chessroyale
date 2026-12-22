@@ -657,7 +657,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 Close, at most `TOWN_FEEL.youPxMost` (640). They're only shrunk from there, each pixel of the screen the average of what's under it
 (`world/averaged.ts`: `FigureDraw.shrunk` on the street and in the maze, `imageSmoothingQuality` "high" in a room). A window that grows makes them
 again (`resize`), the old ones shown until the new are on the GPU (`whenUp`). On the cart the town
-holds 123 MB more than with 160 px pictures in a 2000 x 1000 window, 61 MB more on a phone (the canvases and the GPU's copies; a battle holds none).
+holds 123 MB more than with 160 px pictures in a 2000 x 1000 window, 61 MB more on a phone (the canvases and the GPU's copies; a battle holds about 1 MB of it).
 Tests: `__townYouPic()`, `__shopYouPic()`, `__townYouShapes(img, w)` (the same frame as drawings), `__townYouSize()`; `e2e/pawn-size.spec.ts`,
 measured by `e2e/pawn-drawn.ts`. [2026-12-22-pawn-at-its-own-size.md](../decisions/2026-12-22-pawn-at-its-own-size.md).
 **Everyone else's figures (Dec 9 and 17):** drawn nearest down to half their pixels on the screen's own and smoothed only below that

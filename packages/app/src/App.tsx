@@ -80,7 +80,7 @@ import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
-import { keepFightResult, keptFightResult } from "./dungeon-tokens/kept-result.ts";
+import { keepFightResult, keepMazeMatch, keptFightResult, keptMazeMatch, type KeptMazeMatch } from "./dungeon-tokens/kept-result.ts";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaJustUnlocked, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
 import { SNOWMAN_REFUSED_LINES, askSnowmanMatch, breakWallNow, presentLine, snowClockAsked, snowmanQuestNow, wallCan, wallSay, type SnowmanQuest } from "./dungeon/holiday/snowman-net.ts";
 import { challengeIds, challengesSwitch } from "./challenge-start.ts";
@@ -614,6 +614,8 @@ export function App() {
   const dungeonFoe = useRef("");
   /** The minion's fight's theme (its ask's `theme`: the maze's own, carried on from the maze; Santa's his), kept through its result. */
   const dungeonTheme = useRef<string | null>(null);
+  /** The maze's refereed match this page joined again after a reload (kept-result.ts), until its battle shows; null: none. */
+  const mazeMatch = useRef<KeptMazeMatch | null>(null);
   /**
    * The last fight's result, handed back into the maze. Kept for the tab until the maze settles it (kept-result.ts), so a reload while it
    * waits under the black cover still settles it (#1522's final delta review, nit 1): `keptDungeon`, read as the page loads on the maze.
@@ -671,6 +673,7 @@ export function App() {
    */
   const backToDungeon = (r: { won: boolean; none?: boolean; unmet?: boolean; say?: string; left?: number }) => {
     dungeonReturn.current = false;
+    keepMazeMatch(null);
     const next: FightResult = { won: r.won && !r.none, n: ++dungeonN.current, minion: dungeonFoe.current, ...(r.none ? { none: true } : {}), ...(r.unmet ? { unmet: true } : {}), ...(r.say ? { say: r.say } : {}), ...(r.left !== undefined ? { left: r.left } : {}) };
     keepFightResult({ result: next, fought: santaFought.current });
     setDungeonResult(next);
@@ -1458,6 +1461,8 @@ export function App() {
     const off = () => !!m.error || !!m.gone;
     const t0 = Date.now();
     while (m.phase.kind !== "boss" && m.phase.kind !== "results" && !off() && Date.now() - t0 < SANTA_JOIN_WAIT_MS) await new Promise<void>((ok) => setTimeout(ok, 100));
+    // (Kept from his battle on, so a page loaded again during it still goes back to the maze: `mazeMatch`. Not before: nothing is lost then.)
+    if (!off() && !unmet(m)) keepMazeMatch({ lobby: m.code, pass: seat.pass, minion: dungeonFoe.current, theme: dungeonTheme.current, had: santaFought.current.had });
     if (!off()) return true;
     goingHome.current = m;
     m.dispose();
@@ -1516,7 +1521,10 @@ export function App() {
       // The phone's or the browser's back in Chess Town (not at a table's game): it has gone back already, so Stay puts the
       // town's address back and Leave goes home (the front door, as the town's back button does).
       if (!townGame.current && townLive.current.show) {
-        setTownAsk({ dest: TOWN_BACK_TO, go: () => townLive.current.home(), stay: () => void history.pushState(TOWN_STEP, "", location.href) });
+        const stay = () => void history.pushState(TOWN_STEP, "", location.href);
+        // (The tower clerk's "Forfeit your game in progress?" is on top, as in the maze above: the gesture is its Cancel, and nothing else.)
+        if (keptAskUp()) return stay(), forfeitAsk()?.answer(false);
+        setTownAsk({ dest: TOWN_BACK_TO, go: () => townLive.current.home(), stay });
         return;
       }
       // (A table's game in the town: back to the table.)
@@ -1749,6 +1757,15 @@ export function App() {
   // starts (the intro's end), faded out at the result or on leaving. Solo, raids and online alike: it goes by the match shown.
   // (A token dungeon fight plays the theme its ask names, through its result: the maze's own carries on from the maze and back.)
   // (A dungeon pair's two-board match plays it too, from its start through its result.)
+  // (Santa's or the Snowman's match joined again after a reload: the maze's fight again from its battle on, as `onFight` had it.)
+  const again = mazeMatch.current;
+  if (again && match instanceof NetMatch && match.code === again.lobby && !unmet(match)) {
+    mazeMatch.current = null;
+    dungeonReturn.current = true;
+    dungeonFoe.current = again.minion;
+    dungeonTheme.current = again.theme;
+    santaFought.current = { refereed: false, had: again.had };
+  }
   const pairTheme = twoBoards && dungeonReturn.current ? dungeonTheme.current : null;
   useLayoutEffect(() => bossMusic(pairTheme && twoBoards ? { key: twoBoards, boss: pairTheme, theme: pairTheme, live: true } : musicBattle(match, dungeonReturn.current ? dungeonTheme.current : null)));
 
@@ -2053,6 +2070,7 @@ export function App() {
     const bots = fill || !!party;
     const m = new SoloMatch(engines, playerName(), party ? { ...base, ...soloPartySettings(party, base) } : base, practiceOn(), bots);
     m.onChallenges = opts.onChallenges ?? null;
+    m.fromMaze = !!opts.dungeon;
     // (A random boss fight while the search goes on: played, never recorded: no battle or game on the server, not kept, no result saved.)
     if (opts.waiting) {
       waitingBattles.add(m);
@@ -2107,6 +2125,7 @@ export function App() {
     resumeSoloGame(m, k.game, soloWatch(m));
     // (A token dungeon minion's fight: its result goes back into the maze, as it would have with no reload between, Dec 22.)
     dungeonReturn.current = !!k.dungeon;
+    m.fromMaze = !!k.dungeon;
     dungeonFoe.current = k.dungeon?.minion ?? "";
     dungeonTheme.current = k.dungeon?.theme ?? null;
     keepSolo(m, k.bots, lostToTab(m), k.dungeon, k.at, { user: k.user, game: k.game, battle: k.battle });
@@ -2344,6 +2363,9 @@ export function App() {
       m.partyPass = crowd;
       crowdPass.current = crowd;
     }
+    // (The maze's refereed match joined again after a reload: its pass, which says it's the maze's (`fromMaze`), and where leaving goes.)
+    mazeMatch.current = opts.party ? null : keptMazeMatch(code);
+    if (mazeMatch.current) m.partyPass = mazeMatch.current.pass;
     // The queue shows at once (not "Connecting…"); the lobby confirms it.
     if (queue) m.auto = true;
     // A code typed into Join that leads nowhere is "Can't join", not the note.
