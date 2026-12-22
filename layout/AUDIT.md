@@ -137,8 +137,13 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 ## 4. What's next
 
-1. Every new thing before it goes live. First is the branch for finding 24, `claude/wide-columns`, once its helper pushes again (its first push drew a raid's boss at half size). Then the
-   preview's effects from PR #1670, if they're moved off the stage's edge (`watch-champfx`).
+1. Every new thing before it goes live. Waiting now, in this order:
+   - `claude/leaving-fixes` at `0495b943`: finding 67, the words of a minion's "Leave the match?" with each boss's longest name, and going back while "Forfeit your game in progress?" is open.
+   - PR #1674 at `89ca67ba`: the shop's four tabs with no color behind them, light and dark. Look for words that are hard to read now.
+   - PR #1675 (`claude/two-boards-xp`) has a newer version, `94234b32`. Its helper says the layout didn't change after `e32e9701`, the one we checked. New in it: with solo games paused, a
+     dungeon fight is called off and you stay in the maze.
+   - The branch for finding 24, `claude/wide-columns`, once its helper pushes again (its first push drew a raid's boss at half size).
+   - The preview's effects from PR #1670, if they're moved off the stage's edge (`watch-champfx`).
 2. Findings 28 and 63 to 66 on main: PR #1672 has been in main since `146b9926`.
 3. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
 4. The screens our tools reached for the first time this shift (Auto Chess, the Weekly Cup, the claw machine, the boss page, the Welcome Crate, a watched table, the Hidden

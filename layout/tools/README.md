@@ -69,7 +69,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The Last Stand's line with the longest words, his menu's size, whether anything slides, and the minion's words in its attack, in a normal fight and on two boards | `watch-standline` (`SL_PARTS`, `SL_RANKS`), then `standline-report.py <folder>`, or `standline-words.py <folder>` for one row per line with what is cut |
 | The forfeit question and the kept fight's card over the dungeon | `watch-forfeit` (`FF_MOVES`) |
 | A guest who reloads in the middle of a turn: the count of picks, and the chat's words when chat is off | `watch-back` |
-| `watch-handbook.spec.ts` | The Handbook, scrolled to each line that has some words in it (`HB_WORDS="random champion\|Belgium"`): a picture of each, and whether its words pass their box |
+| The Handbook, at each line that has some words in it, and whether they pass their box; `HB_WORDS` picks the words | `watch-handbook` |
 | Any of these with the maintenance banner up | `WATCH_BANNER=1` |
 | Every champion's effects in the shop's preview, and the opening's strike on phones | `watch-champfx` (`FX_WHO`, `FX_PART=open`), then `champfx-report.py <folder>` |
 | The Hidden Boss's lines in his bubble | `watch-hiddenfight` with `HF_LINES=1` (his longest, pictures) or `HF_LINES=all` (which are cut) |
