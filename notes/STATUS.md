@@ -110,6 +110,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Two new helpers**: layout fixes 7 (claude/layout-fixes-7: 63, 64, 28, 27) and the wide columns, finding 24 (claude/wide-columns: needs Eric's OK with its picture).
 - adafac768 live 17:05Z. Sessions: layout fixes 7 = session_01JuCWRrKqEy5kHRs2gVhskA; wide columns = session_01JuCWRu1mP4hBkRDvWzp3w6. layout-battle's helper archived.
 - After #1653: leaving a minion's fight from the maze before move 1 says "You'll go home. Nothing goes on your record.", though it's a loss in the maze (App.tsx must say the fight is from the maze).
+- Same job: after a reload during Santa's fight, leaving it lands you at home, not in the maze (App.tsx doesn't remember where the fight came from).
 - #1655, #1653, #1633 still merge clean on adafac768 and still wait for Eric's OK. Champion words + preview: told to merge main in.
 
 ## 2026-12-22 16:20Z by the clock
