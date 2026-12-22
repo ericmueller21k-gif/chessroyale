@@ -28,7 +28,7 @@ async function intoBattle(page: Page) {
   await yourMove(page, { timeout: 120_000, settleTimeout: 15_000 });
 }
 
-for (const [champion, name, chroma] of [["storm-wizard", "Storm Wizard", ""], ["ninja", "Ninja", "pearl"]] as const)
+for (const [champion, name, chroma, mark] of [["storm-wizard", "Storm Wizard", "", "ellipse"], ["ninja", "Ninja", "pearl", "polygon"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
@@ -53,13 +53,12 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await page.evaluate(() => (window as any).match.callKing(true));
   await expect(page.locator(".king-cut .gk-portrait")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".king-cut .kc-label")).toHaveText(name);
-  // His hits on the board: the Ninja's own cuts (ninja-fx.tsx), or the God King's bolts for a champion with none.
-  const own = champion === "ninja";
-  await expect(page.locator(own ? ".kc-fx polygon" : ".kc-fx .ks-bolt").first()).toBeAttached({ timeout: 15_000 });
-  await expect(page.locator(own ? ".kc-fx .ks-bolt" : ".kc-fx polygon")).toHaveCount(0);
+  // His own hits on the board (`mark`: the wizard's scorch, storm-wizard-fx.tsx; the Ninja's cuts, ninja-fx.tsx), never the God King's bolts.
+  await expect(page.locator(`.kc-fx ${mark}`).first()).toBeAttached({ timeout: 15_000 });
+  await expect(page.locator(".kc-fx .ks-bolt")).toHaveCount(0);
   await yourMove(page, { timeout: 60_000 });
   await expect(figure).toHaveAttribute("data-champion", champion);
-  // No charges left: his own "can't" (`cant`), or the God King's shake.
+  // No charges left: his own "can't" (`cant`), in place of the God King's shake.
   await page.evaluate(() => {
     const w = window as any;
     const r = w.match.runner;
@@ -71,8 +70,8 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   });
   await expect(page.locator(".boss-dock .gk-unit.spent")).toBeVisible();
   await page.locator(".boss-dock .gk-unit-btn").click();
-  await expect.poll(() => page.evaluate(() => (window as any).__cant as string[])).toContain(own ? "cant" : "nope");
-  expect(await page.evaluate(() => (window as any).__cant as string[])).not.toContain(own ? "nope" : "cant");
+  await expect.poll(() => page.evaluate(() => (window as any).__cant as string[])).toContain("cant");
+  expect(await page.evaluate(() => (window as any).__cant as string[])).not.toContain("nope");
   await expect(figure).toHaveAttribute("data-anim", "idle");
   expect(errors).toEqual([]);
 });
