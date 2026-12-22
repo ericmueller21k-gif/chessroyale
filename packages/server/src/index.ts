@@ -44,7 +44,7 @@ import { handleResidents, residentGate } from "./residents.ts";
 import { residentsHostTick, type ResidentsHostEnv } from "./residents-host.ts";
 import { handleFriendBots } from "./friend-bots.ts";
 import { asksTestSwitches, lobbyOptions } from "./lobby-options.ts";
-import { deepCheckRun, recountDeep } from "./fairplay-deep.ts";
+import { deepCheckRun } from "./fairplay-deep.ts";
 import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
 import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
@@ -273,8 +273,6 @@ export default {
       });
       // Fair play's deep re-check of flagged players' moves on the engine server (cases in review at once, the rest off-peak).
       const mail = secrets && caseMailer(secrets);
-      // Matches whose summary predates the near-best count, worked out again from their stored deep results (no searches; once each).
-      await step("fairplay-recount", (sql) => recountDeep(sql, Date.now(), { mail }));
       await step("fairplay-deep", async (sql) => {
         const search = containerSearch(rawEnv);
         if (!search) return;

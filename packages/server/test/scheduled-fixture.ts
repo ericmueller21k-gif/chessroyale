@@ -19,7 +19,7 @@ export const NOW = Date.UTC(2026, 11, 28, 9, 0);
 /** The jobs, by the function each one's queries are made in (the first found in the call's stack; the ledger check's reads go together through reads.ts). */
 const JOBS = [
   "checkAlerts", "eventsCron", "ledgerCheck", "coinsDay", "purgeIdleGuests", "eraseClosed", "purgeDuelGames", "purgeReplays", "retryRefunds", "stuckRefunds", "sweepCheckouts",
-  "eraseOldSales", "payPointsBackNow", "bossGuardRun", "recountDeep", "deepCheckRun", "duelRun", "pruneProblems", "purgeEmailCodes", "purgeSessions", "pruneChatMod", "pruneTrades",
+  "eraseOldSales", "payPointsBackNow", "bossGuardRun", "deepCheckRun", "duelRun", "pruneProblems", "purgeEmailCodes", "purgeSessions", "pruneChatMod", "pruneTrades",
   "pruneMatches", "foldEtchings", "purgeConduct", "purgeTokenDrops", "ensureSchema",
 ];
 

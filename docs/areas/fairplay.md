@@ -337,8 +337,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   that's spent, and what's left when those hours end goes back to reviews and the closer watch.
 - **Near the engine's best** (Eric, Nov 11): a deep-checked pick counts as the engine's best at rank 1 or within `deep.nearBestLoss` (1 point)
   of it (`nearBest`): the share bars read that, and the evidence never counts such a pick as "neither". The review page says "82% near the
-  engine's best" and marks a move "≈ engine". Summaries from before are worked out again from their stored deep results by the schedule, once
-  each (`recountDeep`, matches played before `RECOUNT_BEFORE` only: remove both after a week of catching up nothing). Its numbers: `reports/fairplay.md`, "Near the engine's best" (`fairplay-maia.ts`: Maia 2200-2600 people).
+  engine's best" and marks a move "≈ engine". Its numbers: `reports/fairplay.md`, "Near the engine's best" (`fairplay-maia.ts`: Maia 2200-2600 people).
 - **1 v 1** (Eric, Dec 1: "1v1 is exactly where we need the biggest scrutiny"; [ranked.md](ranked.md); settings `FAIRPLAY.duel`; numbers
   `reports/fairplay-duel.md`): every ranked game is checked automatically (but an admin's test-ladder game against the server's bot: kept
   with `test_ladder` 1, no `pre`, settled at once, no device asked; [ranked.md](ranked.md), "The test ladder"). The decisions, in order:
