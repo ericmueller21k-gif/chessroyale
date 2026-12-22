@@ -77,7 +77,7 @@
 | God King | Bunny |
 |---|---|
 | Well struck! | Nice hop! |
-| A fine move. | A lovely move. |
+| A fine move. | What a move! |
 | Now that's a plan. | Oh, I like that. |
 | Keep that pressure on. | That was very neat. |
 
@@ -359,7 +359,7 @@
 | God King | Bunny |
 |---|---|
 | Well remembered! | What a good memory! |
-| Every piece home. Well done! | Every piece is home. Lovely! |
+| Every piece home. Well done! | Every piece is home. Great job! |
 | Sharp eyes! The board is ours again. | Sharp eyes! The board looks neat again. |
 
 ## ballNo
