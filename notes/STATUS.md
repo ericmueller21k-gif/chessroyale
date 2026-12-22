@@ -1905,8 +1905,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1627 (silly tips)**: conflicts with the banter in speech-place.ts and speech.tsx; its run is canceled, its helper merges main and sends a new sha.
 - **crowd-one-copy** reviewed at a742be3b: MERGE (reviewer archived); two small points go in its one push after #1630's final sha; I read that diff.
 - **Bunny**: lazy-art-paint.test.ts was red at 2f850f98 (basket painted at load); her helper sends a new sha to the Baboon's helper and me.
-- **#1632** now at dcadc176951616583b200bb08f41b738549b3002 (one query, limit 600 unchanged); full run started; delta reviewer
-  session_01JuCWRvg9jUmddJhdj12fwv. Merge on its MERGE + green, then archive helper and reviewer.
+- **#1632** now at dcadc176951616583b200bb08f41b738549b3002 (one query, limit 600 unchanged); full run started; delta
+  review: MERGE (reviewer archived). Merge on green, then archive its helper. Small job after it (fairplay-duel.ts:1443, the case page's
+  query): take up to 60 rows and show 30, as `duelInputs` does; and bound the kept half by `slow.days`.
 - **#1626 small-window CLEARED** by the layout watch at 9b3333b3 (merge on green). Timber, Grex and Dash bars in small raid windows: layout-battle.
 - layout-battle also got (Bunny's sheets): last words over the pawn at 360 and tablet upright; words over the Moves list while an egg is raised.
 - #1630: at c2a64e4a (test fixed; run canceled), one more push coming on the same branch (4 small points; no second branch). Then merge its sha into crowd-one-copy.
