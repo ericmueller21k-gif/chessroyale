@@ -535,7 +535,7 @@ const COIL: Pose = { x: 4, y: 2, tilt: 6, head: [30, 20], tip: 12, bow: 20, gogg
 /** Wings wide over the square, honking at the blows. */
 const DEFY: Pose = { y: 0, x: 1, tilt: 22, head: [18, 11], tip: 8, goggles: "down", eyes: "angry", open: 36, wing: { a: 62 }, far: { a: -62 }, feet: [[26, 57], [42, 57]], lift: 2 };
 /** Landed hard and flat: a squashed goose. */
-const SPLAT: Pose = { y: 6, head: [14, 34], tip: -6, bow: 12, goggles: "down", eyes: "wide", wing: { a: 75 }, far: { a: -75 }, feet: [[22, 57], [46, 57]], lift: 8, flap: 40 };
+const SPLAT: Pose = { y: 6, head: [14, 34], tip: -6, bow: 12, goggles: "down", eyes: "wide", wing: { a: 75, size: 0.92 }, far: { a: -75, size: 0.92 }, feet: [[22, 57], [46, 57]], lift: 8, flap: 40 };
 
 const like = (name: GodKingAnim, frame: (b: KingBeat, i: number, k: number) => Drawn, split?: (i: number) => number) => likeKing(name, frame, split);
 /** His wings beating: the angles at each of 4 beats, up to down. */
@@ -599,10 +599,10 @@ function lastStandFrame(b: KingBeat, i: number): Drawn {
   if (b.arm === "guard") {
     const tired = b.flame === "dim";
     const s = hash(i, 5) - 0.5;
-    if (b.hit) return draw({ ...DEFY, y: 3, hit: true, worn, head: [18 + s * 14, 15 + s * 4], tip: s * 50, eyes: "hurt", open: 44, wing: { a: 80 }, far: { a: -80 }, goggles: tired ? "askew" : "down", cracked: worn > 1, flap: s * 160, phase: i }, [...star([28 + s * 34, 30 + hash(i, 6) * 18], 5, i * 20), ...feathers([32, 34], 3, 0.5, 26, i)]);
+    if (b.hit) return draw({ ...DEFY, y: 3, hit: true, worn, head: [18 + s * 14, 15 + s * 4], tip: s * 50, eyes: "hurt", open: 44, wing: { a: 80, size: 0.8 }, far: { a: -80, size: 0.8 }, goggles: tired ? "askew" : "down", cracked: worn > 1, flap: s * 160, phase: i }, [...star([28 + s * 34, 30 + hash(i, 6) * 18], 5, i * 20), ...feathers([32, 34], 3, 0.5, 26, i)]);
     // Between them (and before the first): flapping, his neck weaving, a honk every few beats.
     const weave = Math.sin(i * 0.9);
-    const p: Pose = { ...DEFY, worn, y: tired ? 3 : 0, head: [18 + weave * 5, (tired ? 17 : 10) + Math.abs(weave) * 2], tip: 8 - weave * 12, open: i % 4 < 2 ? 40 : 8, wing: { a: (tired ? 95 : 55) + (i % 3) * 10 }, far: { a: -(tired ? 95 : 55) - (i % 3) * 10 }, goggles: tired ? "askew" : "down", cracked: worn > 1, eyes: "angry", phase: i, flap: weave * 30 };
+    const p: Pose = { ...DEFY, worn, y: tired ? 3 : 0, head: [18 + weave * 5, (tired ? 17 : 10) + Math.abs(weave) * 2], tip: 8 - weave * 12, open: i % 4 < 2 ? 40 : 8, wing: { a: (tired ? 95 : 55) + (i % 3) * 10, size: 0.8 }, far: { a: -(tired ? 95 : 55) - (i % 3) * 10, size: 0.8 }, goggles: tired ? "askew" : "down", cracked: worn > 1, eyes: "angry", phase: i, flap: weave * 30 };
     return draw(p, i % 4 < 2 && !b.cracks && b.wave !== undefined ? quack(p, i) : b.wave === undefined ? feathers([32, 38], 3, 0.9, 28, i - 1) : []);
   }
   const spent: Pose = { ...READY, y: 4, worn: 3, goggles: "askew", cracked: true, eyes: "hurt", lift: -7, ruffled: true };
@@ -629,7 +629,7 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } =
   cant,
   idle: like("idle", (_, i) => idleFrame(i)),
   // In to land: wings back, feet first, a skid, and he folds up.
-  appear: like("appear", (_, i) => [draw({ ...DEFY, y: -3, tilt: 34, head: [20, 9], eyes: "wide", wing: { a: 20 }, far: { a: -20 }, feet: [[20, 55], [31, 56]], lift: 8 }, [...dust(0.1, 1), ...feathers([34, 30], 6, 0.3, 24, 1)]), draw({ ...DEFY, y: 2, tilt: 14, head: [16, 15], open: 0, wing: { a: 70 }, far: { a: -70 } }, [...dust(0.5, 1), ...feathers([34, 30], 6, 0.6, 28, 1)]), draw({ ...READY, y: 1, head: [18, 11], ruffled: true, lift: 2 }, [...dust(0.9, 1), ...feathers([34, 30], 6, 0.9, 30, 1)])][i]!),
+  appear: like("appear", (_, i) => [draw({ ...DEFY, y: -3, tilt: 34, head: [20, 9], eyes: "wide", wing: { a: 20 }, far: { a: -20 }, feet: [[20, 55], [31, 56]], lift: 8 }, [...dust(0.1, 1), ...feathers([34, 30], 6, 0.3, 24, 1)]), draw({ ...DEFY, y: 2, tilt: 14, head: [16, 15], open: 0, wing: { a: 70, size: 0.92 }, far: { a: -70, size: 0.92 } }, [...dust(0.5, 1), ...feathers([34, 30], 6, 0.6, 28, 1)]), draw({ ...READY, y: 1, head: [18, 11], ruffled: true, lift: 2 }, [...dust(0.9, 1), ...feathers([34, 30], 6, 0.9, 30, 1)])][i]!),
   // His head ducks into his goggles, and his neck shoots up.
   raise: like("raise", (_, i, k) => {
     if (i === 0) return draw({ ...READY, y: 3, head: [22, 26], tip: -10, bow: 18, goggles: "down", eyes: "angry", wing: { a: 100, size: 0.9 }, far: { a: -100, size: 0.9 }, flap: -30 }, star([18, 24], 5, 20));
@@ -662,12 +662,12 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } =
     return draw(hover(2));
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // Down he comes, up go his goggles, and he shakes his feathers flat.
-  lower: like("lower", (_, i, k) => (i ? draw({ ...READY, y: 1, head: [18, 13], ruffled: true, lift: 0 }) : draw({ ...READY, y: k ? 2 : -2, tilt: 10, head: [15, k ? 13 : 4], tip: k ? 0 : 30, goggles: k ? "up" : "down", eyes: k ? "shut" : "angry", ...beating(k + 1), lift: 6 })), (i) => (i ? 1 : 2)),
+  lower: like("lower", (_, i, k) => (i ? draw({ ...READY, y: 1, head: [18, 13], ruffled: true, lift: 0 }) : draw({ ...READY, y: k ? 2 : -2, tilt: 10, head: [15, k ? 13 : 4], tip: k ? 0 : 30, goggles: k ? "up" : "down", eyes: k ? "shut" : "angry", ...beating(k + 1, 0.92), lift: 6 })), (i) => (i ? 1 : 2)),
   // A crouch with his neck folded away, a run-up of one step, and off.
   leap: like("leap", (_, i, k) => {
     if (i === 0) return draw({ ...COIL, x: 0, y: 5, head: [24, 28], bow: 22, wing: { a: 20 }, far: { a: -20 }, eyes: "wide" });
     if (i === 1) return draw({ ...UP, x: -3, y: -6, tilt: 28, head: [4, 2], tip: 50, air: true, lift: -6, flap: 20, open: 40, wing: { a: 100 }, far: { a: -100 }, feet: [[40, 51], [47, 50]] }, [...dust(0.5, 6), ...feathers([36, 48], 5, 0.4, 20, 6)]);
-    return draw({ ...UP, x: -2, y: -12 - k, tilt: 24, head: [8, -7 - k], tip: 45, air: true, lift: -6, flap: 20, eyes: "wide", open: k % 2 ? 10 : 36, ...beating(k + 2), feet: [[42, 43], [49, 42]], phase: k });
+    return draw({ ...UP, x: -2, y: -12 - k, tilt: 24, head: [8, -7 - k], tip: 45, air: true, lift: -6, flap: 20, eyes: "wide", open: k % 2 ? 10 : 36, ...beating(k + 2, 0.94), feet: [[42, 43], [49, 42]], phase: k });
   }, (i) => (i === 2 ? 4 : 1)),
   lastStand: like("lastStand", lastStandFrame),
   lastStandAttacked: like("lastStandAttacked", lastStandFrame),
@@ -676,8 +676,8 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } =
   rise: like("rise", (_, i, k) => {
     if (i === 0) return fallenFrame(0);
     if (i === 1) return draw({ ...READY, y: 8, x: 2, worn: 2, head: [18, k ? 14 : 30], flip: !!k, goggles: "askew", cracked: true, eyes: "wide", feet: [[24, 57], [46, 57]], bow: 3 });
-    if (i === 2) return draw({ ...READY, y: 5, x: 1, worn: 1, head: [18, k ? 20 : 10], goggles: k ? "down" : "askew", eyes: k ? "angry" : "wide", bow: k ? 14 : 4, wing: { a: 100 }, far: { a: -100 }, feet: [[24, 57], [44, 57]] }, k ? star([14, 18], 5, 20) : []);
-    if (i === 3) return draw({ ...DEFY, y: 1 - k, worn: k ? 0 : 1, head: [17, 12 - 2 * k], ...beating(k), ruffled: true }, feathers([34, 36], 6, 0.3 + 0.4 * k, 28, 8));
+    if (i === 2) return draw({ ...READY, y: 5, x: 1, worn: 1, head: [18, k ? 20 : 10], goggles: k ? "down" : "askew", eyes: k ? "angry" : "wide", bow: k ? 14 : 4, wing: { a: 100, size: 0.94 }, far: { a: -100, size: 0.94 }, feet: [[24, 57], [44, 57]] }, k ? star([14, 18], 5, 20) : []);
+    if (i === 3) return draw({ ...DEFY, y: 1 - k, worn: k ? 0 : 1, head: [17, 12 - 2 * k], ...beating(k, 0.9), ruffled: true }, feathers([34, 36], 6, 0.3 + 0.4 * k, 28, 8));
     const p = hover(k, { open: k % 4 < 3 ? 44 : 12 });
     return draw(p, quack(p, k));
   }, (i) => (i === 0 ? 1 : i === 4 ? 4 : 2)),
