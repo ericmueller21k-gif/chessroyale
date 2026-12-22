@@ -6009,3 +6009,8 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   (Small, later: accounts, live, capacity and restore-db tests keep their own copy of the test database, without the new rule.)
 - **#1638** FINAL 1a5b178718e5155a534e946824e9043f02e70f89: both dungeon waits in, read by me, body replaced, full run on; no conflict with #1630, #1620, #1639, #1636. Green → merge, then #1628; archive both.
 - Main 066e1f1a is live (04:06Z build).
+- **layout-battle** d2f9638be666a37dbd91a19c79e399b0cfc068ac (part 1) read by me with all sheets: good. ONE PR with part 2, on the same branch. Asked: your points and the reason stay before the crowd's move; "Missed: a
+  random pick (3 of 3)"; finding 8 (bigger figures, upright tablet) YES for solo and raid (my call, by Eric's size rule; Eric told). Conflicts with #1630/#1620 (Crowd.tsx), #1627 (god-king.md), #1635 (boss-dock.spec.ts):
+  after all three are on main send main's sha → one merge → layout watch shift 2 → PR.
+- **Queued: finding 24** (three columns from 1100 px start too early; ~25 width rules + 4 script constants shared with 50 v 50, Squads, tablets). Its board-size checks at 1280 x 800 include an eric.md guard: needs
+  Eric's OK, with before/after pictures. Own PR, after the layout branches.
