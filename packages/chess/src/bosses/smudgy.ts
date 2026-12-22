@@ -530,8 +530,9 @@ export const SMUDGY: BossRules = {
   ],
   // Repaint: the meter full as a turn begins, its warning that turn; at the start of his turn, after the crowd's move
   // (smudgyBattle.repaintDue). The test switch: warned as the second turn begins. The trigger (`ultNext`, kept): at the
-  // start of his next turn, without the warning. At most repaintMax a battle: then the meter is off.
+  // start of his next turn, without the warning. At most repaintMax a battle: then the meter stays empty.
   ultimateOnHisTurn: true,
+  spentMeterShown: true,
   get ultimateMax() {
     return BOSS_POWERS.repaintMax;
   },

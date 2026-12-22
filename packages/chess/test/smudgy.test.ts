@@ -29,7 +29,7 @@ import {
   passTurn,
   pieceAt,
   powerTurn,
-  rageOf,
+  ragePaused, rageOf,
   repaintFrom,
   repaintOptions,
   rookChecks,
@@ -518,7 +518,7 @@ describe("Repaint", () => {
     expect(rageOf(r.boss)).toBeLessThan(0.2);
   });
 
-  it("waits for his forced moves, and comes at most repaintMax a battle: then the meter is off and the trigger refuses", () => {
+  it("waits for his forced moves, and comes at most repaintMax a battle: then the meter stays empty and the trigger refuses", () => {
     const fen = FEN;
     const pending = stub(fen, { side: "h", step: 1, missed: 0, due: null, square: null }, 6);
     Object.assign(pending.state.boss!.powers!, { warnAt: 3 });
@@ -533,7 +533,8 @@ describe("Repaint", () => {
     // Spent: two made, the last's turn kept as its ultAt.
     const spent = bossOn(fen, null, 20);
     Object.assign(spent.powers!, { repaints: 2, ults: 2, ultAt: 18, turn: 21 });
-    expect(rageOf(spent)).toBeNull();
+    expect(rageOf(spent)).toBe(0);
+    expect(ragePaused(spent)).toBe(true);
     expect(triggerUltimate(spent).ok).toBe(false);
     const done = stub(fen, hidden("g7"), 20);
     Object.assign(done.state.boss!.powers!, { repaints: 2, ults: 2, ultNext: true });

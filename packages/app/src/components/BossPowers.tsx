@@ -462,7 +462,7 @@ export function RageMeter({ boss, floor = false }: { boss: BossView; /** A Battl
   const rules = bossRules(boss);
   // (Or every ultimate a Battle Tower floor of three allows him has come, ultMax: one each, whoever he is.)
   const capped = p?.ultMax !== undefined && (p.ults ?? 0) >= p.ultMax;
-  const spent = paused && (capped || (!!rules?.spentMeterShown && (p?.ults ?? 0) >= (rules?.ultimateMax ?? Infinity)));
+  const spent = paused && (capped || (!!rules?.spentMeterShown && (p?.ults ?? 0) >= (rules?.ultimateMax ?? (rules?.ultimateOnce ? 1 : Infinity))));
   // (No ultimate this battle, a Battle Tower floor's Wrangler: empty and dimmed all battle, as a spent meter.)
   const off = !!p?.noUlt;
   const now = !!p && p.ultAt !== null && !paused;

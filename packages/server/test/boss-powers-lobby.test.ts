@@ -2057,11 +2057,11 @@ describe("Chub & Chirp online (the Carrot Patch)", () => {
     expect(cast.boss.powers!.events.find((e) => e.kind === "carrots")).toEqual({ kind: "carrots", turn: 2, squares: c.squares });
     expect(cast.until - (cast as unknown as { now: number }).now).toBe(bossTurnShowMs(cast.boss));
     expect(L.last("p1", "boss")!.boss.powers).toEqual(cast.boss.powers);
-    // (His whole turn: the board passed with no move of his, a base at its ply; the meter is off from now on.)
+    // (His whole turn: the board passed with no move of his, a base at its ply; the meter stays empty from now on.)
     expect(cast.boss.lastMove).toBeNull();
     expect(cast.boss.board.history).toHaveLength(r0.board!.history.length + 1);
     expect(cast.boss.board.bases).toContainEqual({ ply: cast.boss.board.history.length, fen: cast.boss.board.fen });
-    expect(cast.boss.powers!.rage).toBeNull();
+    expect(cast.boss.powers!.rage).toBe(0);
     const next = toRound(L);
     expect(next.boss!.powers!.carrots).toEqual(c);
     expect(sideToMove(next.board!.fen)).toBe("w");

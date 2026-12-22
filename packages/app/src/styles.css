@@ -6071,6 +6071,9 @@ button.history-label {
 .dk-text.fit-11 :not(svg, svg *) {
   font-size: 11px;
 }
+.dk-text.fit-bare strong {
+  font-weight: 600;
+}
 /* (While it measures: each line at its own whole width.) */
 .dk-text.fitting {
   justify-content: flex-start;
