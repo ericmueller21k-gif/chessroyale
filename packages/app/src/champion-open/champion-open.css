@@ -179,7 +179,7 @@
   -webkit-mask: var(--m-round) center / 100% 100% no-repeat;
   mask: var(--m-round) center / 100% 100% no-repeat;
 }
-/* Him: his foot point (54, 101 of his 108 × 104 picture) on the base's middle. */
+/* Him: the middle between his feet at rest (column 64 to 66 of his 108 for every champion, row 101 of 104) on the base's middle. */
 .cho-champ {
   position: absolute;
   left: 0;
@@ -191,7 +191,7 @@
 }
 .cho-champ canvas {
   position: absolute;
-  left: calc(50% + var(--px) * -54);
+  left: calc(50% + var(--px) * -64);
   top: calc(408px + var(--px) * -101);
   width: calc(var(--px) * 108);
   height: calc(var(--px) * 104);
