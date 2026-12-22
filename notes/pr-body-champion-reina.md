@@ -23,10 +23,11 @@ and dark at 1536 × 730; all twelve chromas; the shop's tab and her preview; her
 with her on.
 **For Eric to judge:** the sounds, which were measured but not listened to.
 
-**Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: Storm Wizard and Ninja → and Reina. No check was removed. The
-contract tests cover her through the registry, unchanged.
+**Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: Storm Wizard and Ninja → and Reina; own effects expected of the Ninja alone →
+of all but the Storm Wizard; the strike's marks looked for on the page (a 120 ms bolt could be missed) → recorded as they're drawn.
+`champion-tab.spec.ts`: new, the button says "Preview Reina", without "the". No check was removed.
 
-**Run locally:** typecheck; `champions`, `champion-fx` and `champion-words` tests; `champion-tab.spec.ts`, phone and desktop (2 passed); line fit, 1,448 checks, all fit. Before her board
+**Run locally:** typecheck; `champions`, `champion-fx` and `champion-words` tests; `champion-tab.spec.ts` (2 passed); the champion test, three times each on phone and desktop (18 passed); line fit, 1,448 checks, all fit. Before her board
 effects were added: `boss-dock`, `boss-speech` and `king-save-altered` (30 passed) and three `@perf` tests with her on. Her effects on a phone slowed 4x: longest frame 67 ms, the God King's 100 ms.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
