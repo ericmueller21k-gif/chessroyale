@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 19:51Z by the clock (two boards)
+- **#1675 now d8a0e2273131d6756158074faf8ba609254e4955** (main 17390df8 in it): the review's five fixed; delta review (session_01JuCWRt7C383okvDLiTzQpX) and the layout watch on it; watcher runs. Known limit in the PR: one kept pair open in two tabs, both play on, the first result counts (pays once).
+- #1674: layout watch MERGE after the fact. Main 146b9926b's full run: 1,735/0/0.
+
 ## 2026-12-22 19:48Z by the clock
 - **champion-price-shown at 23d3f8688: delta review CLEAN**, reviewer archived. Left: after #1673 is in main, its helper merges main, fixes two words, pushes; I compare that push, open the PR (full-e2e), merge on green.
 - **#1673 still at 0d66648f6, waits on Eric's yes** in its helper's window (told him 3 times; don't repeat until he writes or it changes).
