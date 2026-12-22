@@ -64,6 +64,15 @@
 .results-top > .es-head > .es-title.es-title-long[style] {
   font-size: min(15px, (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
 }
+/* The match's line under the title, in the same type: where it's wide enough to run under the gear ("Floor 22 lost · no lives left" on a
+   phone, Dec 22), it stands 8 px lower, clear of the gear's foot. By its letter count as the title's size, so from the first frame. */
+.results-top > .es-head > .es-line[style] {
+  --es-reach: calc(var(--es-n) * 6px);
+  margin-top: clamp(0px, (var(--es-reach) - (50vw - var(--gutter, 14px) - 52px - env(safe-area-inset-right))) * 100, 8px);
+}
+.results-top > .es-head > .es-line.es-line-long[style] {
+  --es-reach: calc(var(--es-n) * 5px);
+}
 /* The line under "You resigned" too: its first row ran under the gear on a phone (Dec 21). */
 .results-top > .left-line {
   padding-inline: 58px;
