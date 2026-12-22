@@ -108,6 +108,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1667 is at e1cb46e320deed72a122438dcb3845428ed41a92**: the "didn't load" notice (e301606f8 was 1,699/0/0, layout watch MERGE) + the stalled-stage fix (stranger.spec, zebra-home.spec) + main 73014e090. Diff read. **Merge on green: it's main's fix.** Then #1655 and #1653 can go, each with Eric's OK (both green, both approved; asked together ~15:12Z).
 - #1665 is live (15:03Z), Eric told; asked again whether the pair pays XP and coins.
 - Later: the Cyclone test in stranger.spec has no excuse for a stall at all.
+- Layout watch: #1667 at e1cb46e32 MERGE. New small findings for the next layout batch ("layout fixes 6", after layout-battle is in): 61 Mercenary's squad list cuts "Round 2 · v Bisho…" (laptop, desktop); 62 the bracket's "Final · Team v…" (tablet across, laptop).
 
 ## 2026-12-22 15:01Z by the clock
 - **#1665 (two boards, follow-up) MERGED = main 73014e0904a140d99a322d684609c37e25de9c6c** (601/0/0); it is also the fix for the 1 px slide that turned 4c81e56a's run red. Deploy and full run watched. Its helper is archived.
