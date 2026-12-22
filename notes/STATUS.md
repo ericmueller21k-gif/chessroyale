@@ -1912,7 +1912,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1624 (session read once) MERGED** as 5eab940ef68b573713890225856dd1d95c343ad9 (1,595 passed, 0 flaky); its helper archived.
 - **#1627 (silly tips)**: conflicts with the banter in speech-place.ts and speech.tsx; its run is canceled, its helper merges main and sends a new sha.
 - **crowd-one-copy** reviewed at a742be3b: MERGE (reviewer archived); two small points go in its one push after #1630's final sha; I read that diff.
-- **Bunny**: lazy-art-paint.test.ts was red at 2f850f98 (basket painted at load); her helper sends a new sha to the Baboon's helper and me.
+- **Bunny** now 3862ea7a6d5f2f2447742b50052c292f6b03cb9b (basket painted on first use; 7,436 frames identical; all app unit tests pass). The Baboon merges it.
 - **#1632** now at dcadc176951616583b200bb08f41b738549b3002 (one query, limit 600 unchanged); full run started; delta
   review: MERGE (reviewer archived). Merge on green, then archive its helper. Small job after it (fairplay-duel.ts:1443, the case page's
   query): take up to 60 rows and show 30, as `duelInputs` does; and bound the kept half by `slow.days`.
