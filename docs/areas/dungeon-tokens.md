@@ -197,6 +197,8 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   as `seen`), the minions (beaten grey), the presents (opened an outline) and a key. It's cropped, never scrolled (the director, Dec 19):
   the tiles you've seen and where you stand with a tile of margin (`seenBox`), fitted to the map's box, which keeps its size and place. A tap anywhere or Close (44 px) shuts it; nothing
   under it takes a tap. One canvas, drawn as it opens and again only if the run or the window's size changes.
+  The maze under it isn't drawn meanwhile (Dec 22), but for a walk or a meeting under way, a turned phone or the app brought back; its
+  story (`sceneAt`) goes on either way.
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across
   framed on you, stopping at the maze's edges (a card over it, under 604 px wide, is as wide as the map's edge, so it covers the map whole; under 360 px the bar's buttons and the tray's gaps and heart are a little smaller, so they fit, Dec 21) (the canvas moved by a CSS transform after a move). Seen paths are light on dark woods, you a bright cyan dot. Tiles
   within 1 of every tile you walk are revealed (`DUNGEON_TOKENS.reveal`; 4 until Dec 19, which showed side paths never reached). It paints only after a move, and only the tiles that changed; never in the frame loop.

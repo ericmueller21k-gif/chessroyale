@@ -560,7 +560,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       const t0 = performance.now();
       const moving = !!anim.current;
       const sc = sceneAt(now);
-      // (Under the big map the maze isn't drawn while nothing moves in it (Dec 22): 87 draw calls a frame nobody saw. The story goes on
+      // (Under the big map the maze isn't drawn while nothing moves in it (Dec 22): nobody sees it. The story goes on
       // (`sceneAt`), and a walk or a meeting under way is drawn to its last frame, so the camera is where it ends.)
       if (mapOpenRef.current && !moving && !stale) return;
       stale = false;

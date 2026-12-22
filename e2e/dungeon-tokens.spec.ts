@@ -306,12 +306,17 @@ test("the token maze: the roll, a token's tiles glow, a tap walks you there, a p
   await page.waitForTimeout(500);
   await expect(page.getByTestId("dt-bigmap")).toHaveAttribute("data-draws", /^\d+$/);
   const draws = await page.getByTestId("dt-bigmap").getAttribute("data-draws");
+  // (The maze under it draws no frames meanwhile, Dec 22, and draws again once it closes.)
+  const mazeDraws = () => page.evaluate(() => (window as any).__dungeonFrames().n as number);
+  await page.evaluate(() => (window as any).__dungeonFrames(true));
   await page.waitForTimeout(500);
+  expect(await mazeDraws(), "the maze under the big map draws nothing").toBe(0);
   await expect(page.getByTestId("dt-bigmap")).toHaveAttribute("data-draws", draws!);
   // (A tap where the rook's token is lands on the map, which closes, and picks nothing.)
   const rookBox = (await page.locator('[data-piece="rook"]').boundingBox())!;
   await page.mouse.click(rookBox.x + rookBox.width / 2, rookBox.y + rookBox.height / 2);
   await expect(big).toBeHidden();
+  await expect.poll(mazeDraws, { message: "the maze draws again" }).toBeGreaterThan(0);
   await expect(page.locator(".dt-root")).toHaveAttribute("data-stage", "idle");
   expect(await mini.boundingBox()).toEqual(miniBox);
 

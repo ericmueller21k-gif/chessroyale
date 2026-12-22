@@ -37,7 +37,7 @@ const room = (p: Page) => p.locator("canvas.town-shop-canvas");
 type Hooks = {
   __townAt?: (k: string, id: string | readonly [number, number]) => { x: number; y: number } | null;
   __shopAt?: (k: string, sq?: readonly [number, number]) => { x: number; y: number } | null;
-  __shopCam?: () => { zoom: number; zoomTarget: number; room: string; focus: [number, number] } | null;
+  __shopCam?: () => { zoom: number; zoomTarget: number; room: string; focus: [number, number]; frames: number } | null;
   __shopRide?: () => { ride: string | null; anim: "" | "idle" | "move"; frame: number; facing: number; view: number; stepMs: number; foot: [number, number] | null } | null;
   __townRide?: () => { you: { ride: string | null; ready: boolean; anim: string; stepMs: number } };
 };
@@ -198,6 +198,22 @@ test("Babur's tent: Go in, start zoomed out, talk to the Shopkeeper, the crate's
   }).toPass({ timeout: 30_000 });
   const at = (await shopAt(page, "door"))!;
   await page.mouse.click(at.x, at.y);
+  // A page opened over the room as you walk (Dec 22): the walk ends under it, then the room draws no frames until the page closes.
+  const drawn = async () => (await shopCam(page))!.frames;
+  await page.getByRole("button", { name: "Shop & crates", exact: true }).click();
+  const over = page.getByTestId("town-layer");
+  await expect(over.getByRole("tab", { name: "Crates" })).toBeVisible();
+  await expect(room(page), "the walk ends under the page").toHaveAttribute("data-you", /^(9|10),18$/, { timeout: 15_000 });
+  const still = async () => {
+    const n = await drawn();
+    await page.waitForTimeout(500);
+    return (await drawn()) - n;
+  };
+  await expect.poll(still, { message: "no frames under the page", timeout: 15_000 }).toBe(0);
+  const covered = await drawn();
+  await over.getByRole("button", { name: "Back" }).first().click();
+  await expect(over).toHaveCount(0);
+  await expect.poll(drawn, { message: "the room draws again" }).toBeGreaterThan(covered);
   const out = page.getByRole("dialog", { name: "Door", exact: true });
   await expect(out).toBeVisible({ timeout: 15_000 });
   await expect(room(page)).toHaveAttribute("data-you", /^(9|10),18$/);

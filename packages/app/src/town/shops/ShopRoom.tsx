@@ -3484,7 +3484,8 @@ function startRoom(
   };
   document.addEventListener("visibilitychange", onVisibility);
   const offOpening = onOpeningUp((on) => {
-    if (on) return;
+    // (At rest it stops at once; else `frame` stops itself once it is.)
+    if (on) return void (atRest() && halt());
     REC?.pause();
     FPS?.restart();
     run();
