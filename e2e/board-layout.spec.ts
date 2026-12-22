@@ -398,6 +398,34 @@ test("an online raid in a small computer window (900 × 700 and 1024 × 768, Dec
     expect(b.send.r, `Send whole: ${at}`).toBeLessThanOrEqual(b.chat.r);
     expect(b.scroll).toBeLessThanOrEqual(0);
   }
+  // The boss's bar at the boards the row makes, 336 px up: the longest name, "Move 100" and the longest status apart, whole, nothing under 11 px,
+  // the bar as tall as with short words. (Until Dec 22 the move lay over the name.)
+  for (const [width, height] of [[900, 600], [900, 640], [900, 700], [1023, 709], [1023, 710], [1024, 768], [1099, 700]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+    const b = await page.evaluate(() => {
+      const parts = [".boss-name strong", ".boss-move", ".boss-next"].map((s) => document.querySelector<HTMLElement>(`.boss-bar ${s}`)!) as [HTMLElement, HTMLElement, HTMLElement];
+      const bar = () => document.querySelector(".boss-bar")!.getBoundingClientRect().height;
+      const say = (words: string[]) => parts.forEach((p, i) => (p.textContent = words[i]!));
+      say(["Grex", "Move 1", "Draw"]);
+      const short = bar();
+      say(["Boingo the Clown", "Move 100", "Strikes after this move"]);
+      const box = (e: HTMLElement) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        const q = r.getBoundingClientRect();
+        return { x: q.left, y: q.top, r: q.right, b: q.bottom };
+      };
+      return { words: parts.map(box), cut: parts[0].scrollWidth - parts[0].clientWidth, font: Math.min(...parts.map((p) => parseFloat(getComputedStyle(p).fontSize))), grown: bar() - short };
+    });
+    const at = `the bar at ${width} x ${height}: ${JSON.stringify(b)}`;
+    const apart = (p: Box, q: Box, gap: number) => p.r + gap <= q.x || q.r + gap <= p.x || p.b <= q.y + 1 || q.b <= p.y + 1;
+    const [name, move, status] = b.words as [Box, Box, Box];
+    expect([apart(name, move, 4), apart(name, status, 4), apart(move, status, 4)], at).toEqual([true, true, true]);
+    expect(b.cut, at).toBeLessThanOrEqual(0);
+    expect(b.font, at).toBeGreaterThanOrEqual(11);
+    expect(Math.abs(b.grown), at).toBeLessThanOrEqual(0.5);
+  }
   await ctx.close();
 });
 

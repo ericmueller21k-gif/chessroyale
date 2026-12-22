@@ -253,6 +253,50 @@
   }
 }
 
+/* The boss's bar over a raid's board under 432 px (Dec 22: "Boingo the Clown" ran into "Move 1" at 900 x 600): his name, "Move 100" and "Strikes
+   after this move" don't fit on one line, so the move goes under the status, in room no boss draws in, and the bar keeps its height. Under
+   about 640 px tall (a board of 336 to 368 px) the name and the status are a little smaller too. */
+@media (min-width: 900px) and (max-width: 939px) and (min-height: 600px) and (hover: hover) and (pointer: fine),
+  (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar .boss-move {
+    grid-column: 3;
+    position: relative;
+    top: 14px;
+    padding-right: 0;
+    font-size: 11px;
+    line-height: 12px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.boss-move) .boss-name strong {
+    font-size: 14px;
+    line-height: 17.25px;
+  }
+  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.boss-move) .boss-next {
+    font-size: 11px;
+  }
+}
+@media (min-width: 900px) and (max-width: 939px) and (min-height: 600px) and (hover: hover) and (pointer: fine),
+  (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar .boss-move {
+    grid-column: 3;
+    position: relative;
+    top: 14px;
+    padding-right: 0;
+    font-size: 11px;
+    line-height: 12px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar:has(.boss-move) .boss-name strong {
+    font-size: 14px;
+    line-height: 17.25px;
+  }
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar:has(.boss-move) .boss-next {
+    font-size: 11px;
+  }
+}
+
 /* ---- The 50 v 50's frame on a computer (Eric, Nov 26: his approved mock, notes/tools/mock-crowd-50.spec.ts; built on the 1 v 1's frame,
  * docs/decisions/2026-11-26-crowd-frame.md; Nov 25's flush line: 2026-11-25-crowd-desktop-flush.md) ----
  * Three columns on one top and one bottom line (Eric's column rule, docs/rules/eric.md): the scoreboard (340 px), the board and the column

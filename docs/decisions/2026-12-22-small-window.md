@@ -7,3 +7,4 @@
   a raid's 536 to 424 at 1099 x 700, 464 to 424 at 1024 x 700, 400 to 336 at 900 x 600. The chat was cut at all of them.
 - **The hearts (phones).** The strip's title moves left where "P1/2" takes its room. The type stays 17 px.
 - A solo raid has no chat: from 1024 px its scoreboard keeps its place under the Moves box, which has its own check.
+- **The boss's bar over those smaller boards (under 432 px).** "Move 1" ran into "Boingo the Clown". It now sits under the status at 11 px, and up to 649 px tall the name is 14 px and the status 11. The bar is no taller.
