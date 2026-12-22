@@ -984,9 +984,14 @@ test("Ginger Igloo (Nov 5): Go in (its card its name and Go in), the round igloo
   await expect(room(page)).toHaveAttribute("data-you", "14,5", { timeout: 10_000 });
   await page.keyboard.up("ArrowUp");
   await page.keyboard.down("ArrowLeft");
-  // (A step is 90 ms: watched every frame, in the page.)
+  // (A step is 90 ms: watched every frame in the page, and let go there in that frame. A key let go from here lands late on a loaded runner,
+  // and you're down the west stairs by then, Dec 22.)
   // (10,4 or any catwalk square west of it: on a loaded machine a frame can carry two steps, so 10,4 itself may never be seen.)
-  await page.waitForFunction(() => ["10,4", "9,4", "8,4", "7,5"].includes(document.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas")?.dataset.you ?? ""), null, { timeout: 10_000 });
+  await page.waitForFunction(() => {
+    if (!["10,4", "9,4", "8,4", "7,5"].includes(document.querySelector<HTMLCanvasElement>("canvas.town-shop-canvas")?.dataset.you ?? "")) return false;
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", code: "ArrowLeft" }));
+    return true;
+  }, null, { timeout: 10_000 });
   await page.keyboard.up("ArrowLeft");
   await page.waitForTimeout(400);
   const keyed = (await room(page).getAttribute("data-you"))!;
