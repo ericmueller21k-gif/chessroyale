@@ -115,6 +115,11 @@ export interface MazeData {
    * server) it's path. `guard`: the minion behind it, who goes wild while you stand next to it.
    */
   wall?: { guard: string };
+  /**
+   * The presents that have moved since runs were first kept, each old tile to its new one, as "c,r": one opened on its old tile stays
+   * opened on the new one (state.ts `runFrom`), so no present can be opened twice.
+   */
+  moved?: Readonly<Record<string, string>>;
 }
 
 export interface Place {
