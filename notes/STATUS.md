@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22, after the forfeit merge (about 14:42Z)
+  (Entries with '## 2026-12-22 14:50Z by the clock
+- **#1667** (claude/small-fixes-dec22, e301606f8): the town's and the Colosseum's "didn't load" notice. Diff and sheet read: good. Merge on green + the layout watch's word.
+- **#1665 is at c485cab0a02ab0b46fb727de51f4c67ee9347a9e** (740b6b66b's app code; a stronger fifth-rank test): merge on green, nothing else needed.
+- layout-battle: all lines fit; takes c485cab0a in, then its final sha → open its PR at once (CI and the watch side by side).
+
+## 2026-12-22, after the forfeit merge (about 14:42Z)
 - **#1655 (pawn) ba594b3e3de5fa479b902e664b42432b989bb302 is GREEN: 1,703/0/0, merges clean, blur proof redone (every drawing test fails on main's drawing).** ONLY Eric's OK is missing (it changes his sharp-pawn rule and its guard tests). Asked again.
 - **#1665**: its helper pushed a revert (d472bf32a) before reading my STOP; its run is cancelled; told to restore 740b6b66b's app code exactly plus its new fifth-rank test. New sha → check `git diff 740b6b66b <sha> -- packages/app/src` is empty → green → merge (the watch's MERGE stands).
 - **#1653**: conflicts with the forfeit question by one line; its helper takes main in and tests the two questions together. Still needs Eric's OK.
