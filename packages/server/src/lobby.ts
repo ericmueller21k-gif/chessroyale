@@ -10,7 +10,7 @@ import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld,
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   BOT_NAMES,
@@ -131,6 +131,19 @@ import { CHECK_ID, assignJudges, cutBubble, drawJudges, emptyStats, measuredNps,
  */
 
 export type Outgoing = ServerMessage extends infer M ? (M extends { now: number } ? Omit<M, "now"> : never) : never;
+
+/**
+ * The text of a message as it's sent, with the time: written out once when the same message goes to one person after another (a
+ * broadcast), and only then. It keeps the last message's text alone, and writes it again once the clock has moved, so nobody is sent an
+ * old `now`. One for each core (lobby-do.ts), so a text never outlives the event it was written in; a message isn't changed after it's sent.
+ */
+export function messageTexts(): (msg: Outgoing, now: number) => string {
+  let last: { msg: Outgoing; now: number; text: string } | null = null;
+  return (msg, now) => {
+    if (last?.msg !== msg || last.now !== now) last = { msg, now, text: JSON.stringify({ ...msg, now }) };
+    return last.text;
+  };
+}
 
 export interface LobbyIO {
   send(playerId: string, msg: Outgoing): void;
@@ -2080,7 +2093,7 @@ export class LobbyCore {
       if (v?.votes[id] && v.result === null) {
         delete v.votes[id];
         this.r.humans = this.r.humans.filter((x) => x.id !== id);
-        for (const o of this.r.humans) this.send(o.id, this.voteMessage());
+        this.broadcast(this.voteMessage());
       }
     } else if (recluseLobby.onBoard(this.r, id)) {
       // (The Hidden Boss's phase 2: everyone's battle is over on the runner, but their board plays on. A loss for them; a bot plays it.)
@@ -2131,7 +2144,7 @@ export class LobbyCore {
   private nobodyToWaitFor() {
     if (this.r.phase === "play" && this.r.round && this.roundDone()) return this.lock();
     if (this.r.phase === "boss" && this.r.lights) hollowLobby.lightsStep(this.bossLobby);
-    this.midVoteDone();
+    this.voteDone();
     // (Boingo's tower: the one who left was the last it waited for.)
     if (this.r.phase === "boss" && this.r.stack) boingoLobby.stackStep(this.bossLobby, true);
   }
@@ -2323,7 +2336,7 @@ export class LobbyCore {
         if (this.r.party && round.picks[playerId] && !this.called(playerId)) delete round.picks[playerId];
         if (this.doneThisRound(playerId)) return;
         (round.kingCalls ??= {})[playerId] = true;
-        for (const h of this.r.humans) this.send(h.id, { t: "moved", key: round.key, playerId }, false);
+        this.broadcast({ t: "moved", key: round.key, playerId }, false);
         this.sendTally();
         // (A party: one member's call is the team's move.)
         if (this.roundDone() || this.settings.kingAnyCall) this.lock();
@@ -2666,21 +2679,34 @@ export class LobbyCore {
     if (!castPregameVote(had ? [{ playerId, option: had.option }] : [], { playerId, option }, this.settings.voteChangeAllowed)) return;
     v.votes[playerId] = { option, at: now };
     const side = this.runner.player(playerId).colour ?? "w";
-    for (const h of this.r.humans) this.send(h.id, { t: "voteCast", key, playerId, option, at: now, side }, false);
-    // Re-sent on reconnect with everyone's votes so far.
-    for (const h of this.r.humans) this.r.last[h.id] = this.voteMessage();
-    this.midVoteDone();
+    this.broadcast({ t: "voteCast", key, playerId, option, at: now, side }, false);
+    // Re-sent on reconnect with everyone's votes so far: one message for everyone, so it's stored once (100 copies were 2.3 MB a vote).
+    const soFar = this.voteMessage();
+    for (const h of this.r.humans) this.r.last[h.id] = soFar;
+    this.voteDone();
   }
 
-  /** A vote during a 50 v 50 closes once everyone who can vote has: the people still in (Dec 21), nobody waiting out its time. */
-  private midVoteDone() {
+  /**
+   * A vote closes once everyone who can vote has, nobody waiting out its time: during a 50 v 50 at once, the people still in (Dec 21); a
+   * pre-game vote VOTE_CLOSE_MS after the last vote, the bots' too, each at its own moment (Dec 22), never later than its time.
+   */
+  private voteDone() {
     const v = this.r.vote;
-    if (this.r.phase !== "vote" || !v?.mid || v.result !== null || this.settings.voteChangeAllowed) return;
+    if (this.r.phase !== "vote" || !v || v.result !== null || this.settings.voteChangeAllowed) return;
     // (Someone whose connection dropped is waited for too: a second's drop never costs a vote. Leaving takes you out of `humans`.)
     const voters = this.r.humans.filter((h) => this.runner!.player(h.id)?.alive);
     if (!voters.length || !voters.every((h) => v.votes[h.id])) return;
-    v.until = Math.min(v.until, this.io.now());
-    this.endMidVote(v);
+    const now = this.io.now();
+    if (v.mid) {
+      v.until = Math.min(v.until, now);
+      return this.endMidVote(v);
+    }
+    const at = Math.max(now, ...v.bots.map((b) => b.at)) + VOTE_CLOSE_MS;
+    if (at >= v.until) return;
+    v.until = at;
+    this.setTimer("voteEnd", at);
+    // (Told again with its new close, so every bar runs to that moment, and a reload in between shows it too.)
+    this.broadcast(this.voteMessage());
   }
 
   private endVote() {
@@ -4216,7 +4242,7 @@ export class LobbyCore {
       ...(typeof away === "number" && away > 0 ? { away: Math.min(50, Math.round(away)) } : {}),
       ...(premoved ? { premove: true as const } : {}),
     };
-    for (const h of this.r.humans) this.send(h.id, { t: "moved", key, playerId }, false);
+    this.broadcast({ t: "moved", key, playerId }, false);
     this.sendTally();
     if (this.roundDone()) this.lock();
   }
@@ -4247,12 +4273,13 @@ export class LobbyCore {
       ...Object.entries(round.botPlan?.picks ?? {}).map(([playerId, move]) => ({ playerId, move, at: round.startedAt + (round.botsDoneIn?.[playerId] ?? 0) })),
     ];
     const playing = new Set(this.roundHumans().map((h) => h.id));
+    const tally: Outgoing = { t: "tally", key: round.key, picks };
     for (const h of this.r.humans) {
       if (only && h.id !== only) continue;
       const alive = runner.player(h.id)?.alive;
       // (A party sees its teammates' picks as they happen, before picking too: Eric, Oct 30.)
       if ((!alive && !this.spectatorsWatch()) || (playing.has(h.id) && !this.doneThisRound(h.id) && !this.r.party)) continue;
-      this.send(h.id, { t: "tally", key: round.key, picks }, false);
+      this.send(h.id, tally, false);
     }
   }
 
@@ -4288,7 +4315,7 @@ export class LobbyCore {
     round.extra = { ...(round.extra ?? {}), [playerId]: used };
     round.deadlines[playerId] = until;
     round.deadline = Math.max(round.deadline, until);
-    for (const h of this.r.humans) this.send(h.id, { t: "extraTime", key: round.key, playerId, until, left: left - used }, false);
+    this.broadcast({ t: "extraTime", key: round.key, playerId, until, left: left - used }, false);
     return until;
   }
 
@@ -4371,7 +4398,7 @@ export class LobbyCore {
       if (priority.length) j.priority = priority;
     }
     this.r.scoreRequest = { key: this.r.round.key, jobs };
-    for (const h of this.r.humans) this.io.send(h.id, { t: "locked", key: this.r.round.key });
+    this.broadcast({ t: "locked", key: this.r.round.key }, false);
     // Many judges: two devices score each board, and the lobby compares their answers.
     if (this.judging()) return this.startJudging();
     // (A refereed match: the turn's scores are the engine server's, never a device's; refereeLock.)
