@@ -17,15 +17,16 @@ king's file, his rank, then both diagonals, crossing on him. Each line ends with
 the board's edge when the king was on the back rank.
 
 **Stills** (`stills/champion-reina`): every mode at every key size, looked at cell by cell; clips of her effects on a phone and a laptop; light
-and dark at 1536 × 730; all twelve chromas; her lines beside the God King's; the sounds.
+and dark at 1536 × 730; all twelve chromas; the shop's tab and her preview; her lines beside the God King's; the sounds.
 
-**What a player sees change:** nothing. Only a tester can turn her on.
+**What a player sees change:** the shop's Champions tab shows her beside the others, with a preview, and she's in its odds. Only a tester can play
+with her on.
 **For Eric to judge:** the sounds, which were measured but not listened to.
 
 **Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: Storm Wizard and Ninja → and Reina. No check was removed. The
 contract tests cover her through the registry, unchanged.
 
-**Run locally:** typecheck; `champions`, `champion-fx` and `champion-words` tests (55 passed); line fit, 1,448 checks, all fit. Before her board
+**Run locally:** typecheck; `champions`, `champion-fx` and `champion-words` tests; `champion-tab.spec.ts`, phone and desktop (2 passed); line fit, 1,448 checks, all fit. Before her board
 effects were added: `boss-dock`, `boss-speech` and `king-save-altered` (30 passed) and three `@perf` tests with her on. Her effects on a phone slowed 4x: longest frame 67 ms, the God King's 100 ms.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
