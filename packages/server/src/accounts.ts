@@ -810,7 +810,12 @@ export async function createSession(sql: Sql, userId: string, now: number): Prom
 
 export async function endSession(sql: Sql, token: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
+  sessionEnded();
 }
+/** Sessions ended by this instance: a gate's read begun before one isn't used after it (userOfRequest). Whatever ends one calls sessionEnded. */
+let sessionsEnded = 0;
+export const sessionEnded = () => void sessionsEnded++;
+export const sessionsEndedSoFar = () => sessionsEnded;
 
 /**
  * Expired sessions go (Dec 3, the accounts audit's issue 4: a sign-in is kept for a year, then nothing of it stays): the Worker's 15-minute
@@ -823,25 +828,49 @@ export async function purgeSessions(sql: Sql, now: number): Promise<void> {
 /** "Sign out everywhere" (Dec 3): every session of the account ends, on every device. */
 export async function endAllSessions(sql: Sql, userId: string): Promise<void> {
   await sql.run("DELETE FROM sessions WHERE user_id = ?", userId);
+  sessionEnded();
 }
 
 export const getUser = (sql: Sql, id: string) =>
   sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident, name_held FROM users WHERE id = ?", id);
 
-/** The user a session token belongs to (null if unknown or expired). */
+/** An account's columns as a session's read brings them (`users` as `u`): userFromToken's read, and the ban gate's (ban-gate.ts). */
+export const SESSION_ACCOUNT = "u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, u.name_held";
+/** A live or expired session's open account and when the session ends; null: no such session, or a closed account's. */
+export type SessionAccount = (User & { expires_at: number }) | null;
 /**
+ * What the ban gate read at the start of a request, for that request alone (Dec 22; docs/decisions/2026-12-22-session-read-once.md): kept
+ * by the Request itself, never by its token, so no other request can meet it. Handed on once, and never after a session ended here: whoever
+ * asks after a sign-in or a sign-out in the same request reads it new.
+ */
+const gateReads = new WeakMap<Request, { token: string; account: SessionAccount; ended: number }>();
+/** (`ended`: sessionsEndedSoFar before the read was asked, so a session that ends while it's on its way back counts too.) */
+export const keepGateRead = (request: Request, token: string, account: SessionAccount, ended: number) => void gateReads.set(request, { token, account, ended });
+
+/** The account behind a request's session `token`: the ban gate's read where it made one just now, else its own (userFromToken). */
+export async function userOfRequest(sql: Sql, request: Request, token: string | null | undefined, now: number, touch?: (userId: string) => unknown): Promise<User | null> {
+  const read = gateReads.get(request);
+  gateReads.delete(request);
+  return userFromToken(sql, token, now, touch, read && read.token === token && read.ended === sessionsEnded ? read.account : undefined);
+}
+
+/**
+ * The user a session token belongs to (null if unknown or expired). `read`: what this request already read of it (userOfRequest).
  * `touch` marks the account as seen: by default a D1 write (at most every 15 s); the Worker passes the live hub's
  * presence instead (presence.ts), which writes D1 at most once a minute.
  */
-export async function userFromToken(sql: Sql, token: string | null | undefined, now: number, touch?: (userId: string) => unknown): Promise<User | null> {
+export async function userFromToken(sql: Sql, token: string | null | undefined, now: number, touch?: (userId: string) => unknown, read?: SessionAccount): Promise<User | null> {
   if (!token) return null;
   // (The session and its account in one read, Nov 10: each D1 read is a round trip, and every signed-in request starts here.)
-  const s = await sql.first<User & { expires_at: number }>(
-    // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
-    // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
-    "SELECT u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, u.name_held, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
-    await sha256(token),
-  );
+  const s =
+    read !== undefined
+      ? read
+      : await sql.first<User & { expires_at: number }>(
+          // (A closed account's session counts for nothing (payments PR 9, the review's finding 6): one made by a sign-in that passed
+          // closedSignIn just before the closing batch, an admin's test account's or a resident's, so no path past the closing holds.)
+          `SELECT ${SESSION_ACCOUNT}, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL`,
+          await sha256(token),
+        );
   if (!s || s.expires_at < now) return null;
   if (touch) touch(s.id);
   else await touchUser(sql, s.id, now);
