@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:28Z by the clock (the stamps above 12:12Z today ran up to 20 min fast)
+  (Entries with '## 2026-12-22 12:32Z by the clock (after 12:28Z's; the one stamped 12:32Z further down is older)
+- **#1660 merged (free champion capsule) = main 5f49cace7d86dc22ce2d4c9817b9f771f652eba0** (1,679/0/0, review and layout watch MERGE); deploy and full run watched.
+- **#1659 (God Queen):** her helper merges main, adds "god-queen" to the capsule (1 in 7), one push after the layout watch's answer. Then: a new full run, a small delta review of the odds (session_01JuCWRvT9PiepLf1cgQqYuG), the watch on the odds window only.
+
+## 2026-12-22 12:28Z by the clock (the stamps above 12:12Z today ran up to 20 min fast)
 - **#1662 merged (Puddles' clock) = main e5f77cbc583dfbcbc76100a40c424de00ac8ffdd** (76/0/0); Babur's helper archived. Main 8cca9d02's full run is still going (run 51052714862); e5f77cbc's follows.
 - **#1660 (capsule) green: 1,679/0/0 at 377ed61f**, review MERGE. **#1659 (God Queen) green: 1,676/0/0.** Both wait only for the layout watch, on its last pass. First MERGE goes first; then the other takes main in, with "god-queen" in `WELCOME_GIFT.championCapsule`.
 - #1663 = the small fixes 54cbe941, queued. #1655 a0880661 running.
