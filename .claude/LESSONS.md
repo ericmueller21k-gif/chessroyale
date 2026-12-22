@@ -750,3 +750,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   a request whose answer can start a timed moment (a queue's ask that meets a waiting opponent, a join) goes out once the screen that shows
   the moment has loaded (its lazy chunk: `game.preload()`), or the moment runs out behind the loading screen on a slow phone. A test of
   such a moment on a page it opens records that page from its first frame (`watchSpans(page, …, { fromNextLoad: true })`), never a read after `goto`.
+- **An answer to a question nobody is asking anymore reaches no one** (Dec 22, [story](../docs/history/lessons.md#turning-chat-on-in-the-town-missed-the-lines-already-said-dec-22-2026)):
+  when a feed reopens or starts over while its request is out, the old answer is dropped, never taken as the new one's (its count skips
+  what the new one still needs). A test holds the old request out across the change (`page.route`), then answers it.
