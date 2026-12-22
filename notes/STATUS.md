@@ -105,7 +105,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
 ## 2026-12-22 19:37Z by the clock
-- **#1676:** layout watch MERGE at 0495b943 (nine sizes, 35 boss names); 444 passed, the one check red; its helper pushes the line height. Then only its trade cards need a new look.
+- **#1676 now 2fb5c57642c4c1a116af18e8c704e6b6a0241d90 (line height fixed):** layout watch MERGE at 0495b943 (nine sizes, 35 boss names); 444 passed, the one check red; its helper pushes the line height. Then only its trade cards need a new look.
 - **champion-price-shown reviewed:** no blocker; four small things with its helper (conflict with #1674's imports; keep the request id on a price refusal; a check with a lower price; Crates.tsx:888). Delta by the same reviewer after #1673 is in main.
 - Main 388d44117: 1,734/0/0. New layout finding 69: on phones "Tradeable Dec 30" covers a held item's name in a trade's locker (next batch, with 68).
 
