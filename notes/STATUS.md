@@ -103,7 +103,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 08:50Z
+  (Entries with '## 2026-12-22 08:58Z
+- **#1635 MERGED** (1,647/0/0): main = **a38e1d431a7626c873091b5bad0676d6e62a79eb**, with #1615, #1621, #1627, #1631, #1634. Main's full run: watcher b794zvtav. Its six helpers archived; layout watch shift 2 too.
+- Sent main's sha to: Baboon (merge, final sha, one PR for both, full run), Shop #1605 (styles.css conflict), two boards (BossDock.tsx conflict). layout-battle holds for two-boards' final sha, then merges that branch.
+- God Queen after the Baboon's sha (conflicts: god-king.md, areas.json, boss-dock.spec.ts, champion-voices.ts, champions.ts).
+- Eric's ears still wanted on the Goose's, Reina's and the Storm Wizard's sounds.
+
+## 2026-12-22 08:50Z
 - **Layout watch shift 3** = session_01JuCWRtmpV6GBNnT3nEu6Y2 (claude/layout-audit). Shift 2 (session_01JuCWRsNAuxPunsbY9QctVX): archive once it answers that all is pushed.
 - **Layout fixes 4** = session_01JuCWRsTWseNUfqRizYjYjE, claude/layout-ends (findings 51, 52, 53, 38, 54; brief layout-fixes-4.md).
 - Two boards at 0a89fbc3; three points open: trophy clear of the bubbles at phone sizes and the upright tablet, side menu as in a normal fight, the boards' line in front of the God King's sword.
