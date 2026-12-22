@@ -54,6 +54,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The matches left open while the window changes | `watch-rematch`, then `good.py check <its folder> 4 <a watch-matches folder>` |
 | Whether anything slides on a queue as the seats fill | `watch-count` |
 | The ladder with 240 players, the best player's line with long names, the ban page | `watch-ends` (`WATCH_CASES`, `WATCH_NAMES`) |
+| Any scene or page at any window size: words cut, covered, on top of each other or past the edge | `watch-widths` (`WATCH_PLACES`, `WATCH_WINDOWS`), then `widths-report.py <folder>` |
 | A short summary of what `watch-pages` found | `pages-report.py <folder>` |
 | Your own pawn in the town, a building and the maze, on main against a branch | `watch-pawn` on both (`PAWN_LOOKS`, `PAWN_PARTS`), then `pawn-report.py <main> <branch>` |
 | The shop's Champions tab, its windows, the Last Stand and the top tabs | `watch-champshop`, then `champshop-report.py <folder>`; resized while open, and the Locker's tabs: `watch-champresize` |

@@ -31,7 +31,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 9 | Boss raid, and a Battle Tower floor with a party | small window, and any computer window up to 1099 px wide | The crowd's list lies over the God King's words. With a party or online, the chat beside it is also cut by the window's right edge. At 1024 to 1099 px a party's chat is almost all off the window, and its list shows only the position numbers. **Being fixed.** | [small window](found/09-small-window-900x700.webp), [1024 px wide](found/09-computer-1024x768.webp) |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Being fixed.** | [1100 × 800](found/24-computer-1100x800.webp) |
 | 29 | Boss raid against Timber, whom only admins can meet for now | small window, tablet across, and computer windows up to 1208 px wide, a little on laptop | The row of pieces he is building lies over "Move 3" and "Strikes after this move", so you can't read them. At the small window the last piece is cut by the bar's right end. | [small window](found/29-small-window-900x700.webp) |
-| 7 | Boss battle, while the God King plays a move | phone, big phone | He raises his sword over your clock and hides the first numbers until his banner is gone. **Being fixed.** | [big phone](found/07-big-phone-430x932.webp), [phone](found/07-phone-390x844.webp) |
+| 7 | Boss battle, while the God King strikes or plays a move | phone, big phone | He raises his sword in front of your clock for about 4 seconds each time (measured on `5f49cace`). On the big phone it hides the "0:" completely, so "0:59" reads as "59" with less than a minute left. With minutes on the clock, the minutes can't be read. On the phone only the left edge of the first number is covered and the time can still be read. On the small phone the flame's tip touches the last number and hides nothing. The God Queen's sword never reaches the clock. **Being fixed.** | [big phone](found/07-strike-big-phone-430x932.webp), [phone](found/07-strike-phone-390x844.webp); a move played: [big phone](found/07-big-phone-430x932.webp), [phone](found/07-phone-390x844.webp) |
 | 8 | Boss battle and Battle Tower matches | tablet | The God King and your pawn are smaller than they are on an ordinary phone, beside a board almost twice as big, and his menu is as small as on a phone. | [tablet](found/08-tablet-768x1024.webp) |
 | 11 | The game review on the results page | tablet | The board is 260 px wide on a 768 px screen, smaller than on any phone. The line over it is cut ("best e…"), and the board runs past the bottom. **Being fixed.** | [tablet](found/11-tablet-768x1024.webp) |
 | 12 | 1 v 1 match | small phone | Short names are cut: "Ann Stills" shows as "Ann…". **Being fixed.** | [small phone](found/12-small-phone-360x640.webp) |
@@ -42,24 +42,13 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 27 | Boss raid against Grex, once his ultimate is under way | small window, and computer windows up to about 1180 px wide | At the small window the row of rockets left is only 86 px wide for 24 rockets, too small to count. In wider windows the rockets' tops touch "Move 3". From 1100 to 1150 px it is smaller still: 20 px wide at 1100. | [1099 × 700](found/27-computer-1099x700.webp) |
 | 28 | Boss raid against Boingo the Clown | small phone | His name is cut to "Boingo the Clo…" while the bar says "Strikes in 3 moves". On a 320 px phone, "Strikes after this move" cuts six names: Wrangler, Chandy, Don Dough, Smudgy, Moo & Moon and Boingo. | [small phone](found/28-small-phone-360x640.webp) |
 | 30 | The Last Stand, with the God King or any champion | phones, small window | The line under the board is cut twice: "Your chances 53% → 47%" loses its end, and so does which move is taken back ("He takes the blow! · h4…"). | [small phone](found/30-small-phone-360x640.webp) |
-| 35 | A window open over the locker: an item's preview or the delete question | tablet across, laptop, Eric's laptop, desktop | The page dims, but the words of the friends and chat column stay on top of the dimming and can still be clicked. In light mode the names in it can hardly be read. It is the same thing as "Turn on chat" over the shop's windows, which was known. Every Close works. | [Eric's laptop](found/35-eric-laptop-1536x730.webp) |
 | 13 | 50 v 50 match | tablet across, laptop, Eric's laptop, desktop | Longer names in the list are cut though there is room beside them. **Being fixed.** | [Eric's laptop](found/13-eric-laptop-1536x730.webp) |
 | 15 | Squads, while you watch | small window | The settings gear is in the middle of the top edge, away from the corner. **Being fixed.** | [small window](found/15-small-window-900x700.webp) |
 | 5 | Battle Tower match | small phone, and phone with a party | The hearts at the top touch the floor number, and with a party they lie over it. **Being fixed.** | [small phone](found/05-small-phone-360x640.webp) |
 | 6 | Boss battle, as a Last Stand begins | big phone | A short opening line from the God King jumps left for about a tenth of a second, and its first letter is off the screen. **Being fixed.** | [big phone](found/06-big-phone-430x932.webp) |
-| 18 | Battle Tower lobby | small window | If you make the window small right after you press Continue, your pawn stays at the desk and the climb doesn't start. We waited 30 seconds. | [small window](found/18-small-window-900x700.webp) |
 | 50 | 1 v 1 match, in dark only | all nine | The black player's pawn beside the name is black on an almost black page, so you can hardly see it. White's is fine. | [laptop](found/50-laptop-1366x768.webp) |
 | 48 | A boss battle, after a boss's last ultimate: seen with Chub & Chirp | small window, tablet across, all computers | His rage bar goes away and his name and level drop 6 px. On phones they stay in place. Most bosses keep the bar, empty and dimmed. | [laptop, before and after](found/48-laptop-1366x768.webp) |
 | 49 | 50 v 50 match, for someone whose chat is off | tablet across | "Turn on chat to read." is cut to "Turn on chat to …". On the laptop and wider it fits. | [tablet across](found/49-tablet-across-1024x768.webp) |
-| 51 | 50 v 50 end page | small phone, phone | A long name on the podium is cut: "King's Indian Kip", one of the game's own bots, shows as "King's India…" on the small phone and "King's Indian …" on the phone. It fits on the big phone. | [small phone](found/51-small-phone-360x640.webp) |
-| 52 | The end page after a Last Stand | all nine | "Move 1: f3?? · your chances 62% → 20%" breaks so that "20%" is alone on a second line. | [phone](found/52-phone-390x844.webp) |
-| 53 | The Battle Tower's "Climb over" page | small phone | The end of "Floor 22 lost · no lives left" touches the bottom of the gear. | [small phone](found/53-small-phone-360x640.webp) |
-| 38 | Shop | tablet across, laptop, and windows about 1240 px wide | What's left of an older finding: each crate's picture, name and price button are a little too far to the right on their card. The button is 4 px off center on the laptop and 6 or 7 px at 1240 px. Everything else in this finding is fixed. | [laptop](found/38-laptop-1366x768.webp) |
-| 54 | "Your guest trial has ended." | tablet across | The words and buttons are about 95 px lower than the middle of the screen. Nothing is cut. | [tablet across](found/54-tablet-across-1024x768.webp) |
-| 55 | Squads queue | all nine; measured on the small phone, phone and laptop | When the tenth player comes in, "/ 32" jumps to the right: 11 px on phones, 29 px on the laptop. The 50 v 50's "/ 100" never moves. | none, it is a moment |
-| 56 | The ladder, for players with three-digit wins and losses | small phone, phone, big phone, small window | The rank badge touches the W – L numbers. On the small phone the points of a Transcendent player are cut too: "Transcendent – 3…". | [small phone](found/56-small-phone-360x640.webp), [phone](found/56-phone-390x844.webp) |
-| 57 | Any shop window opened while the maintenance banner is up | tablet across, laptop, Eric's laptop, desktop | The banner's words are hidden; only its two ends show. | [laptop](found/57-laptop-1366x768.webp) |
-| 43 | Chess Town, when a tablet is turned | both tablets | The town starts over with its loading screen. For a computer window that crosses 1024 px this is written down as a known limit (`docs/areas/town-square.md`), but turning a tablet does it too. | none, it is a moment |
 
 ### The causes, for the helper who fixes them
 
@@ -165,7 +154,6 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 These may turn out to be nothing. The next look decides.
 
 - The Battle Tower's "Climb over" page in dark: Hollow is a dark figure on a dark page, so only his purple outline shows.
-- Boss battle, small window: the board is small, the bottom third is empty, and your pawn touches the board's corner.
 - Babur's Circus room, phones: the bottom quarter is blank.
 - Battle Tower, small phone: as Babur the tiger acts in the boss's bar, the hoops cover part of "59 moves left".
 - Battle Tower with Boingo and two other bosses, computers: the box with Boingo's words bobs up and down with the pogo stick as you read it.
@@ -221,6 +209,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 | The 50 v 50, as you pick | phones, tablet, small window | the wide sizes, until finding 13's names are fixed |
 | The 1 v 1, as you pick the speed | all but the small phone and the phone | finding 12: a 16-letter name is cut on the phone too |
 | Squads, the tower | none | Squads' test page shows two buttons players never see, so its picture has to come from a real match |
+| Computer windows 1024, 1099, 1100, 1199, 1240 and 1299 px wide, 700 px tall: home, the shop and its three other tabs, ladder, friends, events, profile, settings, Handbook, the town, the maze, the 1 v 1 queue, two boards, and the end pages of a boss battle, a raid, a tower floor, a 50 v 50, a 1 v 1 and Squads | six widths, plus a maze pair at thirteen windows from 900 to 1299 px | light | Dec 22 | `5f49cace` | nothing cut, covered or past the edge |
 
 ## 4. What's next
 
@@ -271,6 +260,15 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 - **The mirrored copy of the page behind the options window, tablet across: not our game.** An empty test page with only a blur on it does the same in our test browser when the page is
   drawn wider than the screen and scaled down, which is how the tablet across works. The same window without the scaling is fine. We can't try a real tablet here.
 
+**Fixed, and seen right on main at `5f49cace` (December 22):**
+- 18, the Battle Tower's climb that didn't start in a window made small. The fight now starts on time.
+- 35, the friends and chat column over the locker's dimmed page, and 57, the maintenance banner's words behind a shop window.
+- 38, the last pixels of the shop cards' price buttons. They're centered at nine window widths from 1024 to 1920 px.
+- 43, the town starting over when a tablet is turned.
+- 51, the long names on the 50 v 50's podium, 52, "20%" alone on a line after a Last Stand, and 53, the "Climb over" words under the gear.
+- 54, "Your guest trial has ended." on the tablet across. It's in the middle now.
+- 55, "/ 32" jumping in the Squads queue, and 56, the ladder's badge over three- and four-digit wins and losses.
+
 **Fixed, and seen right on main at `bdcca811` (December 22):**
 - 1, the side menu that disappeared on a crate's page, and 44, the dark heading on a Welcome Crate's page.
 - 2, the sign-in page's picture on the small window.
@@ -288,6 +286,9 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 - 13, its first half: "YOUR POINTS" sits level with the labels beside it. The cut names are still open.
 - 17, the power-up buttons over the arrows beside them.
 - 25, Chub & Chirp's counts over his picture and his health. Looked at from 360 to 1366 px.
+
+**Looks odd, but it was decided:**
+- Boss battle, small window: the board is 400 px and the bottom of the page is empty (`docs/decisions/2026-12-22-small-window.md` keeps that size).
 
 **Looks odd, but Eric chose it:**
 - "Tap here to type" and "Click here to type" in the town are very faint, and hard to read over a roof (November 12).
