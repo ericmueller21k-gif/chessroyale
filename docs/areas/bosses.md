@@ -1003,6 +1003,9 @@ below):
   locked phone layout and the screen's column has 66 px right of the board (`KING_BESIDE_PX`: a phone on its side, his
   words above him as before; the Hidden Boss's phase change and phase 2 keep him under the row in its middle). Tests: `e2e/boss-dock.spec.ts` (the edges
   within 1 px at six sizes, the clock in every frame of three moves), `packages/app/test/boss-clock.test.ts`.
+- **The status box's words (Dec 22):** `components/DockWords.tsx` keeps the line whole at every width. `Long` words go first (or give way to the
+  `Short` beside them), then the letters shrink to 12 and 11 px, then the second part goes. A new line: mark what can go, or add its short form to
+  `SHORTER`. Test: `e2e/boss-dock.spec.ts`, "the dock's line under the reveal". docs/decisions/2026-12-22-layout-battle.md.
 - **The move list and the panel** (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md; `components/MovePanel.tsx`,
   `move-list.ts`): one row per move of the battle (who moved, the move number, the piece and its square, a capture, a
   raid's picks, the time it took as this device saw it), from the match's own history. A phone upright: the panel left of

@@ -514,7 +514,7 @@ const SimulDock = memo(function SimulDock({
           </span>
           <span class="dock-line muted">
             {line === "back" ? (
-              <button type="button" class="rc-back" onClick={onBack}>
+              <button type="button" class="rc-back" aria-label="Back to my board" onClick={onBack}>
                 Back<Long> to my board</Long>
               </button>
             ) : line === "ready" ? (
