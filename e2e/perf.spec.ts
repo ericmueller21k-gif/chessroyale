@@ -1451,7 +1451,7 @@ for (const slow of [1, 4])
     });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
-    await page.goto("/?champion-open=storm-wizard:inferno");
+    await page.goto("/?champion-open=storm-wizard:stained-glass");
     await expect.poll(() => page.evaluate(() => !!(window as any).__choFrames), { timeout: 30_000 }).toBe(true);
     const all = (await page.evaluate(() => (window as any).__choFrames)) as [number, number, number][];
     const [from, to] = slow === 1 ? [OPEN.leadMs, Infinity] : [OPEN.leadMs + OPEN.liftAt, OPEN.leadMs + OPEN.goneAt];

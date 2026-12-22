@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import type { ChromaId } from "@chessroyale/core";
+import { CHROMAS, type ChromaId } from "@chessroyale/core";
 import { asAdmin, test } from "./helpers.ts";
 import { chromaLook } from "../packages/app/src/characters/champion-chromas.ts";
 import type { ChampionId } from "../packages/app/src/characters/champion-voices.ts";
@@ -34,7 +34,7 @@ test("a champion's opening plays, skips on a tap, and ends on the champion and c
   await expect(open).toHaveAttribute("data-ended", "", { timeout: 15_000 });
   await expect(open.locator(".cho-name")).toHaveText("Storm Wizard");
   await expect(open.locator(".cho-color")).toHaveText("Inferno");
-  await expect(open.locator(".cho-chance")).toHaveText("0.5% chance");
+  await expect(open.locator(".cho-chance")).toHaveText(`${CHROMAS.find((c) => c.id === "inferno")!.weight}% chance`);
   await expect(open.locator(".cho-words")).toHaveCSS("opacity", "1");
   expect(await pictured(page)).toEqual(["storm-wizard inferno"]);
   // (The whole of it on the screen: his picture, his words and Done.)
