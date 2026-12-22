@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 19:48Z by the clock
+- **champion-price-shown at 23d3f8688: delta review CLEAN**, reviewer archived. Left: after #1673 is in main, its helper merges main, fixes two words, pushes; I compare that push, open the PR (full-e2e), merge on green.
+- **#1673 still at 0d66648f6, waits on Eric's yes** in its helper's window (told him 3 times; don't repeat until he writes or it changes).
+
 ## 2026-12-22 19:37Z by the clock
 - **#1676 now 2fb5c57642c4c1a116af18e8c704e6b6a0241d90 (line height fixed):** layout watch MERGE at 0495b943 (nine sizes, 35 boss names); 444 passed, the one check red; its helper pushes the line height. Then only its trade cards need a new look.
 - **champion-price-shown reviewed:** no blocker; four small things with its helper (conflict with #1674's imports; keep the request id on a price refusal; a check with a lower price; Crates.tsx:888). Delta by the same reviewer after #1673 is in main.
