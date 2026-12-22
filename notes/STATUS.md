@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 05:55Z
+  (Entries with '## 2026-12-22 06:00Z
+- Opened: #1643 scheduled-run 8943344a (reviewed MERGE, full lane), #1644 no disc under your pawn alone 7688dac8 (Eric's words). Merge each on 0 failed / 0 flaky.
+- Pawn, Eric 05:50Z: ONLY his own pawn has to be exact, others stay as they are; his idea (one picture at the closest zoom's size, only shrunk, with a proper average) is being compared with a redraw per zoom step; use his if it looks as sharp.
+- Scheduled-run reviewer archived.
+
+## 2026-12-22 05:55Z
 - #1641 merged 76fafa341 (main's Birdie red fixed). #1630 now e040c522 (main merged in), #1642 now 0203d163: both running; merge each on 0 failed / 0 flaky.
 - #1635 at 0c6928e1 FAILED: silly-fit.spec:65 (Goose, online, "small window": every line covered) + events.spec:228 flaky (local sql 500). Goose's helper fixes, merges 76fafa341, pushes once.
 - Pawn: first stills (stills/pawn-true-size 1214c5241) NOT sent to Eric: before and after look the same. Helper told to reproduce his still first (side view, dusk, 200-225 px), then the maze.
