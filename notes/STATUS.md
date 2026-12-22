@@ -103,7 +103,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 10:53Z by the clock
+  (Entries with '## 2026-12-22 11:20Z by the clock
+- **Shop live** 10:53Z. Shop helper archived. Main 743867b5's full run waits its turn.
+- **#1655 (pawn) 164182c1: 1,672 passed, 0 failed, 1 FLAKY** (tiger.spec.ts:228, Babur's flight; not the pawn's code). Pawn-size on CI: 17.6 to 59 s a test, fine. Not merging on a flake, and Eric's OK is still open. Fix: helper on claude/babur-flight-flake (brief babur-flight-flake.md) -> merge -> main into the pawn -> new run.
+- **#1658 (two boards)** 569c9c28 was 1,669/0/0; the layout watch found the other minion vanishing during a Last Stand; fixed in a2f5112ae0042177d02f782e0bf57878ad071754, new full run + the watch's final answer needed.
+- **#1657 green** (887/0/0) at be4b7a93f, waits for the layout watch only.
+
+## 2026-12-22 10:53Z by the clock
 - **#1605 merged (champion shop) = main 743867b5e069956f052611d88e962bd5b10ddb88** (1,674/0/0); full run and deploy watched. Roll empty: nothing on sale. Before that: main 750be6648 1,663/0/0.
 - **Capsule** (session_01JuCWRrpXu9XCDQUn3tNfoD) started: merge main, plus the pop-up with both bars and finding 57 (the banner's words hidden behind a shop window). Then the reviewer (session_01JuCWRvT9PiepLf1cgQqYuG) + layout watch.
 - **God Queen** at 50ceb21a8 merges main 743867b5 -> final sha -> PR full-e2e + layout watch.
