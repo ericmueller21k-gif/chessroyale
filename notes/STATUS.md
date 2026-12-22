@@ -5989,3 +5989,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **QUEUED, after #1637 and #1632: one query counter for the whole scheduled run** (fresh helper, full lane). A scheduled run may make 1,000 D1 queries; at its worst it is about
   1,200 (boss guard 302, deep 323, 1 v 1 settling 440, cleanups 35, ledger 50, alerts 20, points back 7, cup 5; rare extras about 750). Fix: one counter every job of the run shares, 1 v 1
   settling and the batch jobs take what's left; or fair play on its own cron with the counter. Counted from the code, only deep is measured: measure first.
+- **THE CHAMPIONS ARE MOVING:** #1615 final a9dc6131e72f55491f1f27c4b3676300c20d0f90 (its run and #1627's canceled: both go in with #1635). The Goose's helper merges main 066e1f1a +
+  1ef97346 + a9dc6131, pushes once. Then: his sha → the Baboon's helper and the shop's helper; judge #1635; merge on 0 flaky.
+- **#1638** covered rooms: one unit test pinned the source text (dungeon-santa-arrival.test.ts); helper fixes, merges main, pushes once; run canceled.
