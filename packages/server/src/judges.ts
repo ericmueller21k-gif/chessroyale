@@ -95,8 +95,8 @@ export interface JudgeTask {
 
 /**
  * A job's close calls re-checked by players' devices, as the engine server can't (lobby.ts deviceCheck): two devices search the same moves
- * at the same nodes, and only numbers two of them give alike are used. One more is asked, once, when the first two differ, or one drops
- * out or is late.
+ * at the same nodes, and only numbers two of them give alike are used. One more is asked, once, when one of the two drops out or is
+ * late; two that differ end it.
  */
 export interface DeviceCheck {
   /** What each device is sent: the job with `again`, its anchor first. */

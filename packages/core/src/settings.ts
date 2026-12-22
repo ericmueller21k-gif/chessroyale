@@ -4707,9 +4707,9 @@ export const JUDGES: JudgeConfig = {
    * least this many nodes in the window (so 1M nodes: about 390k nodes/s on its speed check).
    */
   deepMinNodes: 1_000_000,
-  /** After the quick answers settle, how long the lobby waits for both devices' re-checks before asking the server (a device check: a third device). */
+  /** After the quick answers settle, how long the lobby waits for both devices' re-checks before asking the server (a device check: for a late one, before a third is asked). */
   deepWaitMs: 3_500,
-  /** A dispute settled two of three, or a device check's two that differ: how long it waits for the third device's answer. */
+  /** A dispute settled two of three, or a device check with one late or gone: how long it waits for the third device's answer. */
   refereeWaitMs: 5_000,
 };
 

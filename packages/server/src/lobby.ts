@@ -5381,11 +5381,12 @@ export class LobbyCore {
   /**
    * The close calls' re-check on players' devices, when the engine server can't make it (the day's searches spent, resting, or silent on
    * this one: judgeTick): before, they stood on the quick numbers, and a player really in the top quarter was cut about 2.7 times as often
-   * as with the server (docs/decisions/2026-12-21-host-recheck.md). Two devices, computers first (drawCheckers), and only numbers two give
-   * alike are used (weighCheck). Four rules, each closing a way to cheat (the review of #1612):
+   * as with the server (docs/decisions/2026-12-21-host-recheck.md). Two devices (drawCheckers), and only numbers two give alike are used
+   * (weighCheck). Five rules, each closing a way to cheat (the reviews of #1612):
    * - Nobody re-checks a move he has a stake in: never a device whose own pick is among them.
    * - Every re-check used is replayed after (replayCheck), so only in a public match with a replay queue, by devices with an account.
    * - A re-check strikes nobody by itself: only its replay does.
+   * - Two that differ end it: a third is asked only for one that's late or gone, so one liar can't call in a friend.
    * - No round waits for one past SCORE_TIMEOUT_MS from its start, nor is one judge's answer alone re-checked: it had that whole time.
    * Where one can't be made, the quick numbers stand.
    */
@@ -5405,9 +5406,9 @@ export class LobbyCore {
   }
 
   /**
-   * Devices for a re-check, drawn as judges are (drawJudges: by measured speed, never two of one account, not this round's pair while
-   * others can), computers first where the lobby has enough of them that two accounts claiming to be computers can't make themselves the
-   * pair (JUDGES.pairClassMin, pairClassShare). Never one whose own pick is re-checked, one with no account to strike, one asked already,
+   * Devices for a re-check, drawn as judges are (drawJudges: never two of one account, not this round's pair while others can), but no
+   * speed counts over the median's and no class goes first: a claimed one, or answers that come at once, buys no better chance of being
+   * drawn (the second review of #1612). Never one whose own pick is re-checked, one with no account to strike, one asked already,
    * or one that had the job and hasn't answered it (it would hold this up too).
    */
   private drawCheckers(t: JudgeTask, c: DeviceCheck, count: number): string[] {
@@ -5415,7 +5416,7 @@ export class LobbyCore {
     for (const x of Object.values(this.r.judges?.tasks ?? {})) for (const j of x.check?.waiting ?? []) load.set(j, (load.get(j) ?? 0) + 1);
     const picks = this.r.scoreRequest?.jobs.find((j) => j.boardId === t.boardId)?.humanPicks ?? {};
     const free = (id: string) => !!this.r.accounts?.[id] && !c.job.again!.includes(picks[id] ?? "") && !c.asked.includes(id) && (!t.tried.includes(id) || id in t.reports);
-    return drawJudges(() => this.jrng(), this.judgeDevices().filter((d) => free(d.id)), count, this.jcfg, load, new Set(), "computer", this.apart);
+    return drawJudges(() => this.jrng(), this.judgeDevices().filter((d) => free(d.id)), count, { ...this.jcfg, medianCap: 1 }, load, new Set(), undefined, this.apart);
   }
 
   /**
@@ -5462,8 +5463,8 @@ export class LobbyCore {
   }
 
   /**
-   * A device check so far: two answers alike settle it. No two alike with both in, one dropped out, or `thirdAt` past: one more device, once. None
-   * to ask, or nobody left who could make two alike: the quick numbers stand.
+   * A device check so far: two answers alike settle it, and two that differ end it (the quick numbers stand: honest devices never differ). One out,
+   * or `thirdAt` past: one more device, once. None to ask, or nobody left who could make two alike: the quick numbers stand.
    */
   private weighCheck(t: JudgeTask) {
     const c = t.check;
@@ -5477,14 +5478,14 @@ export class LobbyCore {
       this.jr.stats.deepAgreed++;
       return;
     }
-    if (!c.third && (ids.length >= 2 || ids.length + c.waiting.length < 2 || this.io.now() >= c.thirdAt)) {
+    if (ids.length < 2 && !c.third && (ids.length + c.waiting.length < 2 || this.io.now() >= c.thirdAt)) {
       c.third = true;
       const next = this.drawCheckers(t, c, 1);
       if (!next.length && c.waiting.length) this.jr.stats.deepLate++;
       if (!next.length) c.waiting = [];
       this.sendCheck(c, next);
     }
-    if (c.waiting.length && ids.length + c.waiting.length >= 2) return;
+    if (ids.length < 2 && c.waiting.length && ids.length + c.waiting.length >= 2) return;
     c.found = null;
     if (ids.length >= 2) this.jr.stats.deepDisagreed++;
     console.log(`judges: no two devices' re-checks of ${t.job.id} in ${this.r.code} alike (${ids.length} of ${c.asked.length} answered): the quick numbers stand`);

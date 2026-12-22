@@ -181,25 +181,44 @@ describe("close calls the engine server can't re-check go to players' devices", 
     }
   });
 
-  it("a device that lies about a re-check: a third settles it and two alike score the round. The odd one out isn't struck, so two accounts alike in a lie can't strike an honest device with one", async () => {
-    for (const lying of [[0], [1], [0, 2], [1, 2]]) {
+  it("a device that lies about a re-check: two answers that differ end it, no third asked, so a friend can't be called in to win it; the quick numbers stand and nobody is struck", async () => {
+    for (const liar of [0, 1]) {
       const L = match();
       await L.judgeNext();
       L.serve("refused");
       const asks = L.rechecks.splice(0);
-      const said = (i: number) => (lying.includes(i) ? 0.2 : 0);
-      for (const [i, a] of asks.entries()) answer(L, a, deep(a, said(i)));
-      expect(phase(L)).toBe("scoring");
-      const [third] = L.rechecks.splice(0) as [DeviceAsk];
-      expect(asks.map((a) => a.id)).not.toContain(third.id);
-      expect(third.job).toEqual(asks[0]!.job);
-      answer(L, third, deep(third, said(2)));
+      for (const [i, a] of asks.entries()) answer(L, a, deep(a, i === liar ? 0.2 : 0));
+      expect(L.rechecks).toEqual([]);
       expect(phase(L)).toBe("reveal");
-      expect(shift(L, third)).toBeCloseTo(DEEP + said(2), 9);
+      expect(shift(L, asks[0]!)).toBeCloseTo(0, 9);
       expect(strikes(L)).toEqual({});
-      // (The replay answers for the two whose numbers were used, never the third.)
-      const by = [...asks, third].filter((_, i) => said(i) === said(2)).map((a) => a.id.replace("p", "u"));
-      expect(L.replays.map((x) => [...x.accounts].sort())).toEqual([by.sort()]);
+      expect(L.replays).toEqual([]);
+    }
+  });
+
+  it("a liar that waits, answers junk or leaves so a third is asked wins nothing against an honest answer in hand; the replay answers for the two used", async () => {
+    for (const how of ["waits", "junk", "leaves"] as const) {
+      const L = match();
+      await L.judgeNext();
+      L.serve("refused");
+      const [a, b] = L.rechecks.splice(0) as [DeviceAsk, DeviceAsk];
+      answer(L, b);
+      if (how === "waits") L.advance(JUDGES.deepWaitMs);
+      else if (how === "junk") answer(L, a, []);
+      else L.core.disconnect(a.id);
+      const [third] = L.rechecks.splice(0) as [DeviceAsk];
+      expect(third.job, how).toEqual(b.job);
+      expect([a.id, b.id]).not.toContain(third.id);
+      // (The liar and its friend, the third, alike; or the third honest.)
+      if (how === "waits") {
+        answer(L, a, deep(a, 0.2));
+        answer(L, third, deep(third, 0.2));
+      } else answer(L, third);
+      expect(phase(L), how).toBe("reveal");
+      expect(shift(L, b), how).toBeCloseTo(how === "waits" ? 0 : DEEP, 9);
+      expect(strikes(L)).toEqual({});
+      const by = [b, third].map((x) => x.id.replace("p", "u")).sort();
+      expect(L.replays.map((x) => [...x.accounts].sort()), how).toEqual(how === "waits" ? [] : [by]);
     }
   });
 
@@ -241,7 +260,7 @@ describe("close calls the engine server can't re-check go to players' devices", 
         continue;
       }
       answer(L, asks[0]!);
-      answer(L, asks[1]!, deep(asks[1]!, 0.2));
+      L.advance(JUDGES.deepWaitMs);
       asks.push(...L.rechecks.splice(0));
       expect(asks.map((a) => a.id).sort()).toEqual(["p2", "p3", "p4"]);
       // ("My pick was the best", from someone never asked: ignored.)
@@ -377,28 +396,30 @@ describe("close calls the engine server can't re-check go to players' devices", 
     }
   });
 
-  it("computers before phones, at the server's own depth where they're fast enough; two accounts claiming to be computers in a lobby of phones aren't made the pair", async () => {
-    const draws = async (k: number, computers: number, rounds: number) => {
-      const pairs: { ids: string[]; nodes: number }[] = [];
-      for (let seed = 1; seed <= rounds; seed++) {
-        const L = match({ k, computers, judgeSeed: seed });
-        // (Each measured at 1.2M nodes/s: 250k nodes in about 208 ms.)
-        for (const d of Object.values(L.core.record.judges!.devices)) Object.assign(d, { ms: [208], nps: 1_200_000 });
-        await L.judgeNext();
-        L.serve("refused");
-        pairs.push({ ids: L.rechecks.map((a) => a.id), nodes: L.rechecks[0]!.job.recheck!.recheckNodes });
-      }
-      return pairs;
+  it("two accounts that say they're computers, or whose answers come at once, are drawn no more often than any two; two computers search at the server's own depth where they're fast enough", async () => {
+    const claim = (id: string) => Number(id.slice(1)) <= 2;
+    // (Eleven devices measured at 1.2M nodes/s, 250k nodes in about 208 ms; the first two by `ms`.)
+    const play = async (computers: number, ms = 208) => {
+      const L = match({ k: 11, computers });
+      for (const [id, d] of Object.entries(L.core.record.judges!.devices)) Object.assign(d, { ms: [claim(id) ? ms : 208], nps: 3_000_000 });
+      await L.judgeNext();
+      return L;
     };
-    const isComputer = (n: number) => (id: string) => Number(id.slice(1)) <= n;
-    for (const p of await draws(11, 5, 8)) {
-      expect(p.ids.filter(isComputer(5))).toHaveLength(2);
-      expect(p.nodes).toBe(JUDGES.deepNodes);
+    for (const L of [await play(2), await play(0, 1)]) {
+      const t = Object.values(L.core.record.judges!.tasks!)[0]!;
+      const again = L.serverAsks[0]!.moves;
+      const core = L.core as unknown as { drawCheckers(t: unknown, c: unknown, n: number): string[] };
+      const pairs = Array.from({ length: 2_000 }, () => core.drawCheckers(t, { job: { again }, asked: [] }, 2));
+      // (By chance: 2 of 11 places, 18%, and the pair themselves one time in 55, 2%.)
+      expect(pairs.flat().filter(claim).length / 4_000).toBeLessThan(0.23);
+      expect(pairs.filter((x) => x.every(claim)).length / 2_000).toBeLessThan(0.05);
     }
-    const claimed = await draws(11, 2, 12);
-    expect(claimed.filter((p) => p.ids.every(isComputer(2))).length).toBeLessThan(4);
     // (A phone in the pair: the game's own re-check at most.)
-    for (const p of claimed) if (!p.ids.every(isComputer(2))) expect(p.nodes).toBe(DEFAULT_SETTINGS.recheckNodes);
+    for (const [computers, nodes] of [[11, JUDGES.deepNodes], [0, DEFAULT_SETTINGS.recheckNodes]] as const) {
+      const L = await play(computers);
+      L.serve("refused");
+      expect(L.rechecks[0]!.job.recheck!.recheckNodes).toBe(nodes);
+    }
   });
 
   it("the depth goes by the slower of a device's two speeds: answers ready before the job came read as millions of nodes a second", async () => {
