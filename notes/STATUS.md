@@ -6042,3 +6042,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   second PR. "Tap anywhere" under the box when it's at the top: Eric told (his Nov 7 call was "over the box"), can veto.
 - Small, later: Weekly Cup's "No event this week" on phones wraps and sits left; 1 px light line at the bottom of the tablet across's frame while dimmed.
 - **Baboon + Bunny:** the Bunny talks English, so he gets `talks: true` and no subtitles (my call); the Baboon's helper makes it on claude/champion-baboon, then pushes once.
+- **layout-pages 10b894c7**: layout watch MERGE (every size, chat on and off). Watch shift 1 done, archived. Waits only for #1630 on main (+ its answer on finding 16 at 1024 to 1200) → main's sha → push once → PR.
