@@ -106,7 +106,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   (Entries with '## 2026-12-22 07:25Z
 - **#1643 (scheduled run) merged 76eb82f4 = main.** #1644 is LIVE, Eric told.
 - Mine: claude/small-dark-fixes (audit 49 + 50: "Turn on chat", the outlined black pawn in the 1 v 1). PR opened now.
-- Dungeon's back gesture + the maze's Back button asks: its own branch claude/dungeon-back-gesture, PR after #1649 is on main.
+- Dungeon's back gesture + the maze's Back and Chess Town ask: two commits local with its helper (it may push only its named branch; I can't widen that). When #1649 is on main, tell it: restart claude/dungeon-in-the-frame from main with them, new PR.
+- #1651 = claude/small-dark-fixes a9e08051. #1605's reviewer: MERGE at a3cf41a18, once a full e2e run is green; then the merge range. Scheduled-run helper archived.
 - Shop: the watch says MERGE at 50f36ef2; next push also lowers the preview's leap (Reina's scepter cut) and shows its two new messages to the watch.
 
 ## 2026-12-22 07:10Z
