@@ -216,6 +216,34 @@ test.describe("the two-board match", () => {
     });
   });
 
+  test("the Last Stand hides the attacker's own figure alone: the other board's boss stands where he was", async ({ page }) => {
+    test.setTimeout(2 * 60_000);
+    await page.goto(`${TB}&laststand=1&tb1=little-snowman&tb2=little-reindeer`);
+    await bothYourMove(page);
+    // (Each board's figure, seen or not, in every frame the attacker is on the second board.)
+    const seen = page.evaluate(
+      () =>
+        new Promise<string[]>((done) => {
+          const out = new Set<string>();
+          let was = false;
+          const look = () => {
+            const on = !!document.querySelector(".king-attack.on");
+            if (on) out.add([...document.querySelectorAll(".tb-pane")].map((p) => [...p.querySelectorAll(".boss-char-sprite")].filter((e) => e.getClientRects().length).map((e) => getComputedStyle(e).visibility)).join(" | "));
+            if (was && !on) return done([...out]);
+            was = on;
+            requestAnimationFrame(look);
+          };
+          look();
+        }),
+    );
+    const t = await page.evaluate(() => {
+      const v = (window as any).twoBoards.boards[1].view;
+      return { fen: v.phase.board.fen as string, allowed: (v.boss?.powers?.allowed ?? null) as string[] | null };
+    });
+    await page.evaluate((m) => (window as any).twoBoards.boards[1].view.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+    expect(await seen).toEqual(["visible | hidden"]);
+  });
+
   test("the clock running out loses the match", async ({ page }) => {
     test.setTimeout(2 * 60_000);
     await page.goto(`${TB}&tbclock=3&tbinc=0`);

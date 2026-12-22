@@ -18890,7 +18890,7 @@ img.qicon {
   pointer-events: none;
   filter: drop-shadow(0 0.8cqw 0 rgba(0, 0, 0, 0.3));
 }
-.screen:has(.power-moment:not(.pm-stay)) .boss-char-sprite {
+.screen:where(:not(.tb-screen)):has(.power-moment:not(.pm-stay)) .boss-char-sprite {
   visibility: hidden;
 }
 /* Facing the board there (Nov 17, kits.ts `placeFacing`): a drawing that faces away is mirrored about its feet (`--pm-fx`, their place
@@ -18922,10 +18922,10 @@ img.qicon {
    Nov 4: Hollow's darkness drew him at the board's top-left, half off the window). Its figure there hides only while a moment draws
    it somewhere else (`.boss-moment`: on the board, Wrangler's leap, Boingo's funhouse, Hollow's Lights out…). */
 @media (min-width: 900px) and (min-height: 600px) {
-  .screen:has(.power-moment:not(.pm-stay)) .boss-char.place-side .boss-char-sprite {
+  .screen:where(:not(.tb-screen)):has(.power-moment:not(.pm-stay)) .boss-char.place-side .boss-char-sprite {
     visibility: visible;
   }
-  .screen:has(.power-moment .boss-moment) .boss-char.place-side .boss-char-sprite {
+  .screen:where(:not(.tb-screen)):has(.power-moment .boss-moment) .boss-char.place-side .boss-char-sprite {
     visibility: hidden;
   }
 }
@@ -21382,8 +21382,8 @@ img.qicon {
   z-index: 4;
   pointer-events: none;
 }
-/* While he's on the board, his figure in his corner hides (his words stay). */
-.screen:has(.king-attack.on) .boss-char-sprite {
+/* While he's on the board, his figure in his corner hides (his words stay). (Of two boards, on his own alone: `.tb-screen` holds both.) */
+.screen:where(:not(.tb-screen)):has(.king-attack.on) .boss-char-sprite {
   visibility: hidden;
 }
 
@@ -28183,7 +28183,7 @@ body.mo-on .mm-scrim {
 }
 /* On a computer his figure beside the board hides while he's out in the field (a phone's in the bar hides for every moment). */
 @media (min-width: 900px) and (min-height: 600px) {
-  .screen:has(.power-moment.pm-fullmoon) .boss-char.place-side .boss-char-sprite {
+  .screen:where(:not(.tb-screen)):has(.power-moment.pm-fullmoon) .boss-char.place-side .boss-char-sprite {
     visibility: hidden;
   }
 }
@@ -33171,7 +33171,7 @@ body.cs-on .mm-scrim {
   transform: scaleX(-1);
   transform-origin: calc(var(--mf-fx) / var(--mf-w) * 100%) 0;
 }
-.screen:has(.cd-mate-fig) .boss-char-sprite {
+.screen:where(:not(.tb-screen)):has(.cd-mate-fig) .boss-char-sprite {
   visibility: hidden;
 }
 /* The win beat: his knockout on the center file below the hero banner ("CHECKMATE!" covers the board's middle, about 27% to 72% of
