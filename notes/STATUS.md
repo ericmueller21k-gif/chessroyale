@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:05Z Dec 22 (real clock: 00:20Z)
+- **The champions' base is a0566d76d:** main 2feb16f72, the pronoun and name texts, `FxAt.board`, Stained Glass panes that hold still, `glass` in ChromaPaint. Goose and God Queen told; Reina and Bunny
+  have 053a50417 (enough for them). Everyone gets the sha that follows #1606. The colors' helper is done and archived.
+
 ## 03:00Z Dec 22 (real clock: 00:18Z)
 - **God Queen's three looks sent to Eric** (I recommend B); her helper waits for his pick. Branch at b9a757a8d with the base in it. No PR until she's redrawn.
 - **Play-through of 50 v 50 and Squads done** (14 findings, notes/playtest-core-2026-12-21.md), helper archived. Two fresh helpers: connection and counts session_01JuCWRt4td71r65jpUS34Yy
