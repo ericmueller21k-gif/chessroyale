@@ -17,10 +17,10 @@ picked above, or a random one if none is picked.", "Open", "Play again".
 
 **Shared code:** `sound.ts` `playKing` and `warmChampion` take an optional champion (the same without one); `CrateOpenStage.tsx` exports `animator`; `main.tsx` opens the scene from `?champion-open=`.
 
-**Changed checks (old → new):** none. New: `e2e/champion-open.spec.ts` (plays, skips, ends on the right champion and color by his
-pixels; the tester's button; reduced motion), `champion-open.test.ts` (sounds, light, timing), and two `@perf` in `perf.spec.ts`.
+**Changed checks (old → new):** none. New: `e2e/champion-open.spec.ts` (plays, ends on the right champion and color by his pixels; a
+skip at three moments shows the end at once and stays there; the tester's button; reduced motion), `champion-open.test.ts` (sounds, light, timing), and two `@perf` in `perf.spec.ts`.
 
-**Run locally:** typecheck; the unit files the impact map names and the new one; the new e2e on phone and computer (3 passed). `@perf`,
+**Run locally:** typecheck; the unit files the impact map names and the new one; the new e2e on phone and computer (4 passed). `@perf`,
 the rarest color: at normal speed 2 of 258 frames over 20 ms, longest 33 ms; slowed 4x, the pull and flash, 2 of 49, longest 33 ms. The
 measuring found a 1-second stall in the lift (the sting made on the page mid-show), now fixed. CI runs every spec: `main.tsx` changed.
 
