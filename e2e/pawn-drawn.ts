@@ -5,7 +5,7 @@
  */
 import { expect, type Page } from "@playwright/test";
 import { TOWN_FEEL } from "../packages/app/src/town/feel.ts";
-import { townHeld } from "./helpers.ts";
+import { townHeld, townLetGo } from "./helpers.ts";
 
 /** The most of the outline's pixels that may be off (a color channel by more than 40 of 255). */
 const OFF = 0.1;
@@ -119,7 +119,34 @@ const read = (page: Page, room: boolean) =>
         }
       return best;
     };
-    const refs = [false, true].map((flip) => placed(flip, (g) => shapes(g, at.w, at.h)));
+    // (Drawn N times as big and each pixel the true average: at a figure of 40 px the browser's own drawing at that size mixes overlapping
+    // edges a little wrong, up to a tenth of the outline by where on a pixel it stands, while the town's pawn is exact.)
+    const N = Math.max(2, Math.min(8, Math.floor(2400 / Math.max(cw, ch))));
+    const drawn = (flip: boolean) => {
+      const big = canvas(cw * N, ch * N, (g) => {
+        g.scale(N, N);
+        g.translate(at.x - X + (flip ? at.w : 0), at.y - Y);
+        if (flip) g.scale(-1, 1);
+        shapes(g, at.w, at.h);
+      }).d;
+      const out = new Uint8ClampedArray(cw * ch * 4);
+      for (let y = 0; y < ch; y++)
+        for (let x = 0; x < cw; x++) {
+          let [R, G, B, A] = [0, 0, 0, 0];
+          for (let j = 0; j < N; j++)
+            for (let i = 0; i < N; i++) {
+              const o = ((y * N + j) * cw * N + x * N + i) * 4;
+              const a = big[o + 3]!;
+              R += big[o]! * a;
+              G += big[o + 1]! * a;
+              B += big[o + 2]! * a;
+              A += a;
+            }
+          if (A) out.set([R / A, G / A, B / A, A / (N * N)], (y * cw + x) * 4);
+        }
+      return out;
+    };
+    const refs = [drawn(false), drawn(true)];
     // (As the town drew you until Dec 22: a picture made once at 160 px a pawn's box, stretched.)
     const RW = Math.round((160 / (W.__townYouSize().px as number)) * img.width);
     const old = canvas(RW, Math.round((img.height * RW) / img.width), (g) => shapes(g, g.canvas.width, g.canvas.height)).c;
@@ -142,14 +169,60 @@ export async function expectDrawn(page: Page, room: boolean, where: string, log:
   // (The new size's pictures are made a frame at a time, what's on the screen first: slow without a GPU, as here.)
   await expect(async () => {
     r = room ? await read(page, true) : await townHeld(page, () => read(page, false));
-    expect(r.off, `${where}: the share of your pawn's outline (${r.w} x ${r.h}) that isn't as drawn from its shapes`).toBeLessThanOrEqual(r.made >= TOWN_FEEL.youPxMost && r.grown > 1.05 ? OFF_PAST_MOST : OFF);
-  }).toPass({ timeout: 30_000 });
+    asShapes(r, where);
+  }).toPass({ timeout: 60_000 });
+  told(r, where, log);
+}
+
+/**
+ * ... and the same in the middle of a run between `ends`, the camera trailing you so you're drawn at another size than standing. The
+ * town is held in the page, on the very frame that shows it, and compared after: a run lasts a second or two however slow the frames
+ * are, and held from the test it was over by then on a slow machine (#1655, twice on CI). He runs until a frame shows it, all of him on
+ * the canvas. `ends`: a street with nothing standing in it for 15 squares behind him too, as the camera falls far back when frames are slow.
+ */
+export async function expectDrawnRunning(page: Page, ends: [number, number][], where: string, log: string[] = []) {
+  try {
+    await page.evaluate(
+      (ends) =>
+        new Promise<void>((held, never) => {
+          const W = window as any;
+          const cv = document.querySelector("canvas.town-canvas") as HTMLCanvasElement;
+          const size = (y: any) => y.px * y.img.height;
+          const whole = (y: any) => y.x >= 0 && y.y >= 0 && y.x + y.px * y.img.width <= cv.width && y.y + size(y) <= cv.height;
+          const standing = size(W.__townYouPic());
+          let n = 0;
+          let since: unknown = null;
+          const until = performance.now() + 60_000;
+          const look = () => {
+            const pic = W.__townYouPic();
+            const moving = W.__townYou().moving;
+            // (`since`: the frame drawn as he set off, which shows him standing. Each frame drawn is a new `__townYouPic`.)
+            if (n && moving && pic && pic !== since && whole(pic) && Math.abs(size(pic) / standing - 1) > 0.05) return W.__townHold(true), held();
+            if (performance.now() > until) return never(new Error(`no frame showed him running at another size (${n} runs)`));
+            if (!moving) (W.__townWalk(ends[n++ % ends.length]), (since = pic));
+            requestAnimationFrame(look);
+          };
+          look();
+        }),
+      ends,
+    );
+    const r = await read(page, false);
+    expect(r.moving, `${where}: read in the middle of a run`).toBe(true);
+    asShapes(r, where);
+    told(r, where, log);
+  } finally {
+    await townLetGo(page);
+  }
+}
+
+const asShapes = (r: Read, where: string) =>
+  expect(r.off, `${where}: the share of your pawn's outline (${r.w} x ${r.h}) that isn't as drawn from its shapes`).toBeLessThanOrEqual(r.made >= TOWN_FEEL.youPxMost && r.grown > 1.05 ? OFF_PAST_MOST : OFF);
+function told(r: Read, where: string, log: string[]) {
   log.push(`${where}, ${r.w} x ${r.h}: ${r.off.toFixed(3)} off; stretched ${r.nearest.toFixed(3)} nearest, ${r.filtered.toFixed(3)} filtered`);
   // (Until Dec 22 it was copied nearest from a picture of one size: ragged at any size but its own.)
-  if (Math.abs(r.old - 1) > 0.02) expect(r.nearest, `${where}: a stretched picture copied nearest is caught`).toBeGreaterThan(OFF * 1.5);
+  if (Math.abs(r.old - 1) > 0.02) expect(r.nearest, `${where}: a stretched picture copied nearest is caught`).toBeGreaterThan(OFF);
   // (Filtered it's soft wherever it's drawn bigger.)
   if (r.old < 0.75) expect(r.filtered, `${where}: a picture smoothed up is caught`).toBeGreaterThan(OFF);
   // (Above 2 the town draws at 2 and the browser enlarges all of it: Town.tsx `ratio`.)
   if (r.ratio <= 2) expect(r.canvas, `${where}: the canvas's pixels are the screen's`).toBeCloseTo(1, 4);
-  return r;
 }

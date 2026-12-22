@@ -1,7 +1,7 @@
 /** Your pawn, drawn from its shapes at every size it shows (Eric, Dec 22): how it's measured is pawn-drawn.ts. */
 import { expect, type Browser, type Page } from "@playwright/test";
 import { enterTown, tapInTown, test } from "./helpers.ts";
-import { expectDrawn } from "./pawn-drawn.ts";
+import { expectDrawn, expectDrawnRunning } from "./pawn-drawn.ts";
 import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 
 const it = (def: string, color: string, color2?: string) => ({ def, color, ...(color2 ? { color2 } : {}), blemish: 0, seed: 1 });
@@ -49,6 +49,8 @@ for (const [which, some] of [
     const { ctx, page, resize } = await dressedTown(browser, CART, some[0]!.r);
     const log: string[] = [];
     await enterTown(page, "/town?sky=day&snow=0");
+    // (No bot setting off, to walk in front of you.)
+    await page.evaluate(() => (window as any).__townStill());
     // (One town all the way, past 1024 px too, where the computer's columns come and go: TownPage.tsx `WorldFrame`.)
     const canvas = await page.locator("canvas.town-canvas").elementHandle();
     for (const w of some) {
@@ -82,18 +84,14 @@ for (const [name, look] of [["on foot", OUTFIT], ["on a bird", CHIRP]] as const)
     const { ctx, page } = await dressedTown(browser, look);
     const log: string[] = [];
     await enterTown(page, "/town?debug&sky=day&snow=0");
+    // (To the wide street in the east, nothing standing in it and no bot setting off: by the park, the fountain came in front of you.)
+    await page.evaluate(() => ((window as any).__townStill(), (window as any).__townWalk([53, 25])));
+    await expect.poll(() => page.evaluate(() => { const y = (window as any).__townYou(); return !y.moving && [y.c, y.r].join(); }), { message: "in the street", timeout: 60_000 }).toBe("53,25");
     for (const z of STREET) {
       await zoomTo(page, false, z);
       await expectDrawn(page, false, `${name}, zoom ${z}`, log);
       // (Running up and down the street, the camera trails you: 0.7 to 1.2 times your size standing.)
-      const size = () => page.evaluate(() => { const y = (window as any).__townYouPic(); return y.px * y.img.height; });
-      const standing = await size();
-      let up = z % 2 === 1;
-      await expect(async () => {
-        await page.evaluate((to) => (window as any).__townWalk(to), (up = !up) ? [23, 34] : [23, 20]);
-        await expect.poll(async () => Math.abs((await size()) / standing - 1), { intervals: [50], timeout: 3000 }).toBeGreaterThan(0.05);
-      }).toPass({ timeout: 30_000 });
-      expect((await expectDrawn(page, false, `${name}, running, zoom ${z}`, log)).moving, "read in the middle of a run").toBe(true);
+      await expectDrawnRunning(page, z % 2 ? [[53, 25], [53, 11]] : [[53, 11], [53, 25]], `${name}, running, zoom ${z}`, log);
       await expect.poll(() => page.evaluate(() => (window as any).__townYou().moving), { timeout: 15_000 }).toBe(false);
     }
     console.log(log.join("\n"));
