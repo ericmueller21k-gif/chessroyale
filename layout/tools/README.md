@@ -59,6 +59,9 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The shop's Champions tab, its windows, the Last Stand and the top tabs | `watch-champshop`, then `champshop-report.py <folder>`; resized while open, and the Locker's tabs: `watch-champresize` |
 | One of each pop-up that shares the shop's window | `watch-pops` (`POPS`), then `pops-report.py <folder> [<main's folder>]` |
 | Two boards at once in the maze | `watch-twoboards` (`TB_PARTS`) |
+| Two boards: strikes, a Last Stand on each board, the page resized | `watch-twostand` (`TS_PARTS`), then `twoboards-report.py <folder>` (it reads both tools' folders) |
+| The town, its pages, buildings, the maze and a maze fight while a tablet is turned or a window crosses 1024 px | `watch-towncross` (`CROSS`, `CROSS_WAY`), then `towncross-report.py <folder>` |
+| The ladder's records, Squads' count and "Open this crate?" | `watch-small4` |
 | Any of these with the maintenance banner up | `WATCH_BANNER=1` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
