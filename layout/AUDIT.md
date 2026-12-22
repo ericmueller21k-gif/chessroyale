@@ -33,8 +33,17 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 2 | Sign-in page | small window | The picture at the top is as wide as the window and taller than it, so you see no way to sign in until you scroll past it. On every other size a sign-in button shows right away. | [small window](found/02-small-window-900x700.webp) |
 | 7 | Boss battle, while the God King plays a move | phone, big phone | He raises his sword over your clock and hides the first numbers until his banner is gone. | [big phone](found/07-big-phone-430x932.webp), [phone](found/07-phone-390x844.webp) |
 | 8 | Boss battle and Battle Tower matches | tablet | The God King and your pawn are smaller than they are on an ordinary phone, beside a board almost twice as big, and his menu is as small as on a phone. | [tablet](found/08-tablet-768x1024.webp) |
+| 10 | 50 v 50 and Squads end pages | tablet across, laptop, Eric's laptop, desktop | The side menu moves in from the window's left edge as the page opens, by 93 px on the laptop, 178 on Eric's laptop and 294 on the desktop, and leaves an empty strip beside it. | [Eric's laptop](found/10-eric-laptop-1536x730.webp) |
+| 11 | The game review on the results page | tablet | The board is 260 px wide on a 768 px screen, smaller than on any phone. The line over it is cut ("best e…"), and the board runs past the bottom. | [tablet](found/11-tablet-768x1024.webp) |
+| 12 | 1 v 1 match | small phone | Short names are cut: "Ann Stills" shows as "Ann…". | [small phone](found/12-small-phone-360x640.webp) |
+| 13 | 50 v 50 match | tablet across, laptop, Eric's laptop, desktop | "YOUR POINTS" sits 3 px higher than the labels beside it, right against the window's top. Longer names in the list are cut though there is room beside them. | [Eric's laptop](found/13-eric-laptop-1536x730.webp) |
+| 14 | 1 v 1 queue | tablet across, small window, laptop, Eric's laptop, small phone | The puzzle board is very small, about 155 px wide on Eric's laptop, with empty room around it. Your name also sits lower than "Finding opponent…". | [Eric's laptop](found/14-eric-laptop-1536x730.webp) |
+| 15 | Squads, while you watch | small window | The settings gear is in the middle of the top edge, away from the corner. | [small window](found/15-small-window-900x700.webp) |
 | 5 | Battle Tower match | small phone, and phone with a party | The hearts at the top touch the floor number, and with a party they lie over it. **Being fixed.** | [small phone](found/05-small-phone-360x640.webp) |
 | 6 | Boss battle, as a Last Stand begins | big phone | A short opening line from the God King jumps left for about a tenth of a second, and its first letter is off the screen. | [big phone](found/06-big-phone-430x932.webp) |
+| 16 | 50 v 50 lobby | tablet across | The lobby's chat is pushed off the bottom, and only its title shows. | [tablet across](found/16-tablet-across-1024x768.webp) |
+| 17 | 50 v 50 match | tablet across, a little on laptop | The first and last power-up buttons lie over the arrows beside them. | [tablet across](found/17-tablet-across-1024x768.webp) |
+| 18 | Battle Tower lobby | small window | If you make the window small right after you press Continue, your pawn stays at the desk and the climb doesn't start. We waited 30 seconds. | [small window](found/18-small-window-900x700.webp) |
 | 3 | Opening a crate while the page is scrolled down | tablet across | The opening is drawn as far above the screen as the page is scrolled, so its top is cut off and the page shows under it. Eric said on December 13 that he doesn't care about this size, so it's last. | [tablet across](found/03-tablet-across-1024x768.webp) |
 
 ### Being fixed: the causes, for the helper who fixes them
@@ -60,18 +69,10 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 
 These may turn out to be nothing. The next look decides.
 
-- 50 v 50 lobby, tablet across: the chat is pushed off the bottom, and only its title shows.
-- 50 v 50 and Squads end pages, computers and tablet across: the side menu jumps in from the window's left edge, by 93 to 294 px.
-- Boss battle and tower results, tablet: the review board is small, its line of text is cut, and the board runs past the bottom.
-- 50 v 50 match, tablet across: the power-up buttons are under the arrows.
-- 50 v 50 match, computers: names are cut in the scoreboard with room beside them, and "YOUR POINTS" is 3 px higher than its neighbors.
 - Boss battle, small window: the board is small, the bottom third is empty, and your pawn touches the board's corner.
 - Boss battle, phones and small window: the status line is cut ("He stole time off your c…").
-- 1 v 1, small phone: short names are cut.
-- 1 v 1 queue: the puzzle board is very small on Eric's laptop, laptop, small window, tablet across and small phone.
 - Town, computers: "Click here to type" can hardly be read over roofs and walls.
 - Babur's Circus room, phones: the bottom quarter is blank.
-- Squads while watching, small window: the gear is in the middle of the top edge.
 - Shop, laptop and tablet across: the price buttons on the narrow crate cards look off center.
 
 ## 3. What has been checked
@@ -85,6 +86,8 @@ These may turn out to be nothing. The next look decides.
 | Home, town and its rooms, Colosseum | all nine | light | Dec 21 | `c9292c56` | waiting for a second look |
 | Boss battle with the God King's menu and banner | all nine | light | Dec 22 | `0af32cb7` | findings 7 and 8 |
 | Battle Tower floors of two and three | laptop, Eric's laptop, desktop | light | Dec 22 | `2feb16f7` | nothing wrong seen |
+| 50 v 50 lobby, match and end page, 1 v 1 queue, match and results, boss battle results | all nine | light | Dec 22 | `0af32cb7` | findings 10 to 14, 16 and 17 |
+| Squads party, watching and end page | all but big phone for the last two | light | Dec 22 | `0af32cb7` | findings 10 and 15 |
 | Boss battle, 50 v 50, 1 v 1, Squads, tower, with their lobbies, votes and results | all nine | light | Dec 21 | `c9292c56` | waiting for a second look |
 
 ## 4. What's next
@@ -101,7 +104,7 @@ These may turn out to be nothing. The next look decides.
 | The shop's Champions tab, its odds and the preview | PR #1606 at `91326da9`, all nine sizes, light and dark, resized eight ways | Dec 22 | Fine to go live. One small thing: in the Last Stand preview, the tip of the Storm Wizard's staff is cut off for a moment at the top of the leap, on phone, big phone and both tablets ([phone](found/new-1606-staff-phone-390x844.webp)). Eight champions were tried by copying the two that exist. Reduced motion wasn't checked. |
 | The champion opening | PR #1615 at `bf5dd0f6`, all nine sizes, skipped at five moments, resized six ways, reduced motion; dark at phone and Eric's laptop only | Dec 22 | Fine to go live. It shares finding 3 with the crate opening. Bunny and Reina weren't on that branch yet, so they still need a look. |
 | The locker's Champions tab, and the other seven locker tabs | PR #1605 at `21501e0c` (and `c41a843d` before it), all nine sizes, light and dark, resized nine ways, with the Outfit tab at 17 widths | Dec 22 | Fine to go live. Two small things: the Storm Wizard's name is smaller than the names beside it on the tablet, small window, Eric's laptop and desktop, and "Get champions" runs straight into "Champions aren't on sale yet." |
-| The bosses talking to each other in the Battle Tower, and the clerk's lines | PR #1618 at `2df7780a`: the bosses at eight sizes, all 378 lines on the phones and the upright tablet, the clerk at all nine; light only | Dec 22 | One thing to fix first: on a floor of three with Grex in front, his head covers the words of the boss speaking behind him, on the wide sizes ([Eric's laptop](found/new-1618-grex-eric-laptop-1536x730.webp)). Every line fits on the phones. |
+| The bosses talking to each other in the Battle Tower, and the clerk's lines | PR #1618 at `2df7780a`: the bosses at all nine sizes, all 378 lines on the phones and the upright tablet, the clerk at all nine; light only | Dec 22 | One thing to fix first: on a floor of three with Grex in front, his head covers the words of the boss speaking behind him, on the wide sizes ([Eric's laptop](found/new-1618-grex-eric-laptop-1536x730.webp)). Every line fits on the phones. The small window's floors have since been run too, and nothing is covered there. |
 
 ## 5. Fixed, and "looks odd, but Eric chose it"
 
