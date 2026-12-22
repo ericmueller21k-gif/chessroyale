@@ -5937,3 +5937,10 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 01:42 Birdie softer Train started: session_01JuCWRtxdNeYbjSAa5ifjod (Opus xhigh, alone). Then boingo-stack, recluse-stats.
 - **#1630 FINAL** 99f6327f0262f35d2ec476e893263884d4f6b9ad (Dec 22 03:45Z): read, good; body replaced; merge on green. Sent to crowd-one-copy's helper for its last push.
 - **#1633 GREEN** at 2f205e50 (45 passed, 0 flaky, 03:44Z). NOT merged: it edits a guard test, so it waits for Eric's yes (asked a third time 03:43Z).
+- **#1620 held (03:55Z)**: its own new check (crowd-scoring.spec.ts:107, phone) fails about half the time: it starts mid-reveal and reads the real votes. Its
+  helper (session_01JuCWRvBTaEUpqnJgpeDTkQ) fixes the test and pushes once; run at d5bdf049 canceled. #1630 and crowd-one-copy carry the old check: that one flake
+  alone doesn't hold them once #1620 is on main. #1620 merges FIRST, then #1630.
+- **Layout fixes 2** claude/layout-pages 6d266c4b: read, sheets looked at: good. Left: the logo's TM at 900 px, merge #1620's new sha, push once; then its PR
+  (body notes/pr-body-layout-pages.md). Layout watch asked (after the champions).
+- Jobs from it, later: the tower's climb stops when the window crosses 1024 px (TownPage.tsx: one frame at every width); the Squads end page has no gear at any size.
+- **#1615**: part 12 re-run for the first and only time (03:47Z, run 50950348627 attempt 3); 0 flaky there = merge.
