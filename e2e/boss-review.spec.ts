@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { test, expectSameBoxes } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 import { bossAloneFromHome } from "./helpers.ts";
@@ -149,4 +150,44 @@ test("a boss battle alone: one board stepped with ◀ ▶ (and ← →), startin
   expect(await phase(page)).toBe("results");
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+});
+
+test("the review's line about a move is whole to the points it won or lost, however long, in its one box at every key size (finding 68, Dec 22) @phone-only", async ({ browser }) => {
+  for (const size of KEY_SIZES) {
+    // (Each size as the device it stands for: a computer's window with a mouse has its own layout.)
+    const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile });
+    await page.goto("/?scene=raid");
+    const line = page.locator(".breakdown.inline .bm-step-text");
+    await expect(line, size.name).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const bad = await line.evaluate((el) => {
+      const step = el.closest(".bm-step")!;
+      const box = step.getBoundingClientRect();
+      const [prev, next] = [...step.querySelectorAll("button")].map((b) => b.getBoundingClientRect());
+      const out: string[] = [];
+      const look = (what: string) => {
+        const now = step.getBoundingClientRect();
+        if (now.height !== box.height || now.width !== box.width) out.push(`${what}: the box changed`);
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        for (const q of r.getClientRects()) if (q.left < prev!.right || q.right > next!.left || q.top < now.top - 0.5 || q.bottom > now.bottom + 0.5) out.push(`${what}: "${el.textContent}" outside its box`);
+        for (const e of [el, ...el.querySelectorAll("*")]) if (e.scrollWidth > e.clientWidth && getComputedStyle(e).overflowX !== "visible") out.push(`${what}: cut`);
+        if (parseFloat(getComputedStyle(el).fontSize) < 11) out.push("under 11 px");
+      };
+      look("as it opens");
+      // The longest line a raid has: a capture named by its file with a check, brilliant, a power-up, a promotion, everyone's count.
+      // (The scene's match is your own, with no "found": put in as a raid with others has it.)
+      const score = el.querySelector(".bm-score")!;
+      score.before(document.createElement("span"), " ");
+      const parts = [...el.querySelectorAll(":scope > span")];
+      const bolt = `<svg class="glyph-after" width="12" height="12"></svg>`;
+      const long = ["Move 38 of 40 ·", `Nbxd2+ !!${bolt} ·`, "best exd8=Q+ ·", "50/50 found ·", "-40.25"];
+      if (parts.length !== long.length) out.push(`${parts.length} parts`);
+      parts.forEach((p, i) => (p.innerHTML = long[i]!));
+      look("the longest");
+      return out;
+    });
+    expect(bad, size.name).toEqual([]);
+    await page.close();
+  }
 });

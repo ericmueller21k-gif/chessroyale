@@ -195,6 +195,31 @@ test("Squads (a test lobby): Resign leaves the lobby, a bot plays your seat, and
   expect(await page.evaluate((c) => localStorage.getItem(`brc.squads.${c}`), code)).toBeNull();
 });
 
+test("Squads, a computer's side menu: its question opened in the votes and left open into the bracket says Resign, and resigns", async ({ page }) => {
+  test.skip(phone(), "a computer's side menu");
+  test.setTimeout(3 * 60_000);
+  await named(page, "Tess Side");
+  await page.goto("/squads/test/relay?nolanding&debug&clock=90,0,3,0");
+  const skip = page.getByRole("button", { name: "Skip votes" });
+  await expect(skip).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Leave the match? You'll go home, and a bot takes your seat.");
+  // (The votes skipped under the question, as their clock would end them.)
+  await skip.evaluate((b) => (b as HTMLElement).click());
+  await expect.poll(() => page.evaluate(() => (window as any).squads?.lobby?.phase ?? null), { timeout: 20_000 }).toBe("bracket");
+  await page.evaluate(() => {
+    const [w, s] = [window as any, (window as any).squads];
+    const resign = s.resign.bind(s);
+    w.__resigned = 0;
+    s.resign = () => (w.__resigned++, resign());
+  });
+  await expect(ask).toContainText(/Resign\? You'll leave the lobby and it counts as a loss\./);
+  await ask.getByRole("button", { name: "Resign" }).click();
+  await expect(page.locator(".fd-root.fd-on-settings"), "the page it asked for").toBeVisible({ timeout: 20_000 });
+  expect(await page.evaluate(() => (window as any).__resigned), "it resigned").toBe(1);
+});
+
 /** A second device, the same kind as the project's. */
 const device = (browser: Browser) =>
   browser.newContext(phone() ? ({ ...devices["iPhone 13"], browserName: undefined } as never) : { viewport: { width: 1280, height: 800 } });
