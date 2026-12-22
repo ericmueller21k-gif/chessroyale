@@ -438,8 +438,9 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(), 
     else games.push({ game: r.id, moves, plies: need });
   }
   if (games.length < want) {
-    // (Settled with plies nobody scored, a side still waiting for the deep check: our program's late numbers count.)
-    const late = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE server_wait > 0 AND fair_at IS NOT NULL ORDER BY ended_at LIMIT ?`, RESIDENT_SCAN);
+    // (Settled with plies nobody scored, a side still waiting for the deep check: our program's late numbers count. The index of the few
+    // waiting is named: SQLite would read every game ever played by its end, to save a sort. accounts.ts makes it, AFTER_COLUMNS.)
+    const late = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait > 0 AND fair_at IS NOT NULL ORDER BY ended_at LIMIT ?`, RESIDENT_SCAN);
     for (const r of late) {
       if (games.length >= want) break;
       if (!mine(r.id)) continue;
@@ -941,8 +942,9 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
   const want = Math.max(1, Math.min(RESIDENT_LIST_MAX, Math.floor(limit)));
   const n = FAIRPLAY.duel.deep.candidates;
   const cols = GAME_COLS.split(", ").map((c) => `g.${c}`).join(", ");
+  // (Its index named, as residentsJudgeList's: only the games waiting are read.)
   const first = await sql.all<GameRow>(
-    `SELECT ${cols} FROM ranked_1v1_games g WHERE g.server_wait > 0 AND (
+    `SELECT ${cols} FROM ranked_1v1_games g INDEXED BY ranked_1v1_games_wait WHERE g.server_wait > 0 AND (
        EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
        OR EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool')))
      ORDER BY g.ended_at DESC LIMIT ?`,

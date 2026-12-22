@@ -95,7 +95,14 @@ export const SCENES: readonly Scene[] = [
   { id: "forger-done", name: "Item Forger: Quest complete!", view: "forgerDone" },
   { id: "forge-crate-reveal", name: "Forge Crate: its reveal", view: "forgeCrateReveal" },
   { id: "bundle-bought", name: "Shop: the Crate + Key Bundle bought (its drop; `&crates=` its crates)", view: "bundleBought" },
+  { id: "champion-open", name: "A champion opened, playing (`&champion-open=ninja:opal` which one)", view: "championOpen" },
+  { id: "champion-open-pawn", name: "A champion opened: the big pawn", view: "championOpenPawn" },
+  { id: "champion-open-lift", name: "A champion opened: the pawn lifted off him", view: "championOpenLift" },
+  { id: "champion-open-end", name: "A champion opened: the end", view: "championOpenEnd" },
 ];
+
+/** `?champion-open=<champion>:<color>` (a test switch) opens its scene, with or without `scene`. */
+export const sceneAsked = (q: URLSearchParams): Scene | null => sceneOf(q.get("scene") ?? (q.has("champion-open") ? "champion-open" : null));
 
 export const sceneOf = (id: string | null | undefined): Scene | null => SCENES.find((s) => s.id === id) ?? null;
 

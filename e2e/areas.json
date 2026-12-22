@@ -335,7 +335,8 @@
         "e2e/boss-side.spec.ts",
         "e2e/side-same-size.spec.ts",
         "e2e/boss-speech.spec.ts",
-        "e2e/king-attack.spec.ts"
+        "e2e/king-attack.spec.ts",
+        "e2e/silly-fit.spec.ts"
       ]
     },
     "the boss battle's screen and dock": {
@@ -403,7 +404,8 @@
         "packages/app/src/characters/bunny*.ts",
         "packages/app/src/characters/baboon*.ts",
         "packages/app/src/champion-on.ts",
-        "packages/app/public/sounds/god-king/**"
+        "packages/app/public/sounds/god-king/**",
+        "e2e/silly-fit.ts"
       ],
       "specs": [
         "e2e/champion-tab.spec.ts",
@@ -412,12 +414,17 @@
         "e2e/formats.spec.ts",
         "e2e/king-attack.spec.ts",
         "e2e/king-save-altered.spec.ts",
-        "e2e/recluse.spec.ts"
+        "e2e/recluse.spec.ts",
+        "e2e/silly-fit.spec.ts"
       ]
+    },
+    "Opening a champion (Dec 21; docs/areas/god-king.md)": {
+      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts"],
+      "specs": ["e2e/champion-open.spec.ts"]
     },
     "Power tips (docs/decisions/2026-11-24-power-tips.md: a tip replaces its boss's line for that moment, so every tipped boss's spec)": {
       "paths": ["packages/app/src/power-tips.ts"],
-      "specs": ["e2e/boss-speech.spec.ts", "e2e/birdie.spec.ts", "e2e/hollow.spec.ts", "e2e/sawyer.spec.ts", "e2e/chandy.spec.ts", "e2e/boss-powers.spec.ts", "e2e/boss-character.spec.ts"]
+      "specs": ["e2e/boss-speech.spec.ts", "e2e/silly-fit.spec.ts", "e2e/birdie.spec.ts", "e2e/hollow.spec.ts", "e2e/sawyer.spec.ts", "e2e/chandy.spec.ts", "e2e/boss-powers.spec.ts", "e2e/boss-character.spec.ts"]
     },
     "Alfil": {
       "paths": [

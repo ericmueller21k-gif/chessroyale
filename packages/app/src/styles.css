@@ -6499,9 +6499,30 @@ body:has(.gk-command) > .dk-plus {
   border-bottom: 3px solid #1a1406;
   transform: rotate(45deg);
 }
+/* A silly champion's words in English under his noise, white on black as a film's subtitle (godKing.ts `kingWords`): inside the box, so its
+   placement keeps the two together off everything. */
+.speech-sub {
+  display: block;
+  margin: 7px -5px -3px;
+  padding: 5px 7px 6px;
+  /* (12 px as drawn, 11 where that doesn't fit (SpeechBox's `tight`): a sideways tablet's page is drawn smaller, tablet-across.ts.) */
+  font: italic 600 calc(12px * var(--across, 1)) / 1.25 system-ui, sans-serif;
+  color: #fff;
+  background: #1a1406;
+  text-align: center;
+  text-wrap: pretty;
+}
+.speech-sub.tight {
+  font-size: calc(11px * var(--across, 1));
+}
 /* A speech box at its full size from its first frame: the words not typed yet hold their place, unseen (speech.tsx). */
 .speech-rest {
   visibility: hidden;
+}
+/* (A noise over its subtitle stays on one row, or it goes: SpeechBox.) */
+.speech-clip:has(+ .speech-sub) {
+  display: block;
+  white-space: nowrap;
 }
 /* A box that would run off the screen takes a smaller size first (SpeechBox), then moves back into view. */
 .gk-bubble.fit1,

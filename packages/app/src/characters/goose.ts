@@ -96,17 +96,20 @@ function near(x: number, y: number, a: Pt, b: Pt): { d: number; t: number; dx: n
   const [bx, by] = [b[0] - a[0], b[1] - a[1]];
   const t = Math.max(0, Math.min(1, ((x - a[0]) * bx + (y - a[1]) * by) / (bx * bx + by * by || 1)));
   const [dx, dy] = [x - a[0] - t * bx, y - a[1] - t * by];
-  return { d: Math.hypot(dx, dy), t, dx, dy };
+  return { d: Math.sqrt(dx * dx + dy * dy), t, dx, dy };
 }
 
 // ---- His head. Its own space: the middle of it at (0, 0), his beak to the left. `tip` turns it, his beak up.
 
 type Eyes = "open" | "angry" | "wide" | "shut" | "hurt" | "out";
 type Goggles = "up" | "down" | "askew";
-const unturn = (x: number, y: number, tip: number, flip: boolean): Pt => {
+/** Turns a pixel back into his own space. (The angle's sine and cosine are worked out once a part: a slow phone paints thousands of pixels.) */
+const unturn = (tip: number, flip: boolean) => {
   const [s, c] = [Math.sin((tip * Math.PI) / 180), Math.cos((tip * Math.PI) / 180)];
-  const X = flip ? -x : x;
-  return [X * c + y * s, -X * s + y * c];
+  return (x: number, y: number): Pt => {
+    const X = flip ? -x : x;
+    return [X * c + y * s, -X * s + y * c];
+  };
 };
 const turnPt = ([u, v]: Pt, tip: number, flip: boolean): Pt => {
   const [s, c] = [Math.sin((tip * Math.PI) / 180), Math.cos((tip * Math.PI) / 180)];
@@ -115,14 +118,16 @@ const turnPt = ([u, v]: Pt, tip: number, flip: boolean): Pt => {
 };
 const R = 24;
 /** A piece of his head, painted in its own space and turned. `lit`: how much a pixel faces the light, for a round of radius `r`. */
-const headPiece = (tip: number, flip: boolean, ink: (u: number, v: number, lit: (c: Pt, r: number) => number) => string | null | undefined | false) =>
-  painted(-R, -R, R, R, (x, y) => {
-    const [u, v] = unturn(x, y, tip, flip);
+const headPiece = (tip: number, flip: boolean, ink: (u: number, v: number, lit: (c: Pt, r: number) => number) => string | null | undefined | false) => {
+  const back = unturn(tip, flip);
+  return painted(-R, -R, R, R, (x, y) => {
+    const [u, v] = back(x, y);
     return ink(u, v, (c, r) => {
       const [cx, cy] = turnPt(c, tip, flip);
       return 0.56 - (0.34 * (x - cx)) / r - (0.38 * (y - cy)) / r;
     });
   });
+};
 
 const NEAR_EYE: Pt = [-1.4, 0.2];
 const FAR_EYE: Pt = [-6.4, 0];
@@ -149,9 +154,8 @@ const paintHead = (tip: number, flip: boolean, eyes: Eyes) =>
     return step("dcbbaa", lit([0, 0], 7.7) + 0.12);
   });
 /** An ear flap, hanging by `swing` degrees from straight down whatever way his head is turned. */
-const paintFlap = (swing: number) =>
+const paintFlap = (swing: number, [dx, dy] = way(180 - swing)) =>
   painted(-12, -12, 12, 12, (x, y) => {
-    const [dx, dy] = way(180 - swing);
     const n = near(x, y, [0, 0], [dx * 4.8, dy * 4.8]);
     if (n.d > 2.7 - 0.5 * n.t) return null;
     if (n.t > 0.93) return "M";
@@ -216,10 +220,14 @@ function paintNeck(p: readonly [Pt, Pt, Pt, Pt]): { neck: { part: Part; at: Pt }
   const length = pts.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - pts[i]![0], q[1] - pts[i]![1]), 0);
   // (The scarf sits where his neck leaves his chest, over the seam, as long however far the neck is stretched.)
   const [from, to] = SCARF.map((n) => n / length) as [number, number];
+  // (Half his neck at its thickest, and the longest piece of it.)
+  const far = 5.7 + Math.max(...pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i]![0], q[1] - pts[i]![1])));
   const paint = (scarf: boolean) =>
     painted(...box, (x, y) => {
       let best: { d: number; r: number; t: number; dx: number; dy: number } | null = null;
       for (let i = 0; i < NECK_N; i++) {
+        // (A piece too far from this pixel to reach it, or one the scarf isn't round, is passed over: it's most of them.)
+        if (Math.abs(x - pts[i]![0]) > far || Math.abs(y - pts[i]![1]) > far || (scarf && ((i + 1) / NECK_N < from || i / NECK_N > to))) continue;
         const n = near(x, y, pts[i]!, pts[i + 1]!);
         const t = (i + n.t) / NECK_N;
         const r = scarf ? 4.7 - 1.1 * ((t - from) / (to - from)) : 3 + 2.6 * Math.max(0, 1 - (t * length) / 13) ** 1.5;
@@ -244,9 +252,9 @@ const paintTail = (n: number, lift: number, phase: number) =>
 
 // ---- His body, turned by `tilt` (his chest up), in its own space: the middle at (0, 0), his chest to the left.
 
-const paintBody = (tilt: number, ruffled: boolean) =>
+const paintBody = (tilt: number, ruffled: boolean, back = unturn(tilt, false)) =>
   painted(-26, -22, 26, 22, (x, y) => {
-    const [u, v] = unturn(x, y, tilt, false);
+    const [u, v] = back(x, y);
     const egg = (u / 15) ** 2 + ((v + (u > 0 ? u * 0.1 : 0)) / (8.8 - (u > 0 ? u * 0.16 : 0))) ** 2;
     // His tail: three short feathers, turned up.
     const tail = u > 9 && u < 22 - (Math.floor(v + 12) % 3 === 0 ? 2.5 : 0) && Math.abs(v + 1.5 + (u - 9) * 0.42) < 4.6 - (u - 9) * 0.2;
@@ -258,9 +266,9 @@ const paintBody = (tilt: number, ruffled: boolean) =>
     return step("dcbbaa", light);
   });
 /** His wing folded along his side. */
-const paintFolded = (tilt: number, ruffled: boolean) =>
+const paintFolded = (tilt: number, ruffled: boolean, back = unturn(tilt, false)) =>
   painted(-26, -22, 28, 22, (x, y) => {
-    const [u, v0] = unturn(x, y, tilt, false);
+    const [u, v0] = back(x, y);
     const v = v0 + 1.5;
     const t = (u + 7) / 26;
     if (t < 0 || t > 1) return null;
@@ -285,7 +293,11 @@ function paintWing(a: number, side: 1 | -1, size: number): { part: Part; at: Pt 
     return { from, to: [from[0] + d[0], from[1] + d[1]] as Pt };
   });
   const elbow = at(a, bone);
+  const [ax, ay] = way(a);
+  // (Nothing of it is farther from his shoulder than its bone, its longest feather and half a feather's width; the bone is 4 thick.)
+  const span = Math.max(4 + bone, ...feathers.map((f) => Math.hypot(...f.from) + Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]) + 2.5));
   return painted(-34, -34, 34, 34, (x, y) => {
+    if (x * x + y * y > span * span) return null;
     const n = near(x, y, [0, 0], elbow);
     if (n.d <= 4 - 1.2 * n.t) return step("cbbaa", 0.6 - n.dx * 0.12 - n.dy * 0.12);
     // (The outer feathers over the inner ones.)
@@ -293,7 +305,7 @@ function paintWing(a: number, side: 1 | -1, size: number): { part: Part; at: Pt 
       const f = near(x, y, feathers[i]!.from, feathers[i]!.to);
       const r = 2.5 - 0.6 * f.t;
       if (f.d > r) continue;
-      if (f.d > r - 0.7 && (f.dx * way(a)[0] + f.dy * way(a)[1]) < 0) return "q";
+      if (f.d > r - 0.7 && f.dx * ax + f.dy * ay < 0) return "q";
       return f.t > 0.8 ? "P" : f.t < 0.35 ? "b" : "p";
     }
     return null;
