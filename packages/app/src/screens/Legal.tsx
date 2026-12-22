@@ -231,7 +231,7 @@ export function Privacy() {
             When each match you start against Santa or the Abominable Snowman began and ended. If the prize for a win (the Claus Crate or the
             golden present) waits for a person to check the match, we keep which match it was, when, and what they decided. When you're signed
             in, we also keep your run through the maze so it follows you to another device: where you stand, the minions you've beaten, your
-            tokens and extra life, the presents you've opened, the pieces you've picked up, the part of the map you've seen and the way you've
+            tokens and extra lives, the presents you've opened, the pieces you've picked up, the part of the map you've seen and the way you've
             walked.
           </p>
         }

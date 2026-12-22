@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CAPACITY, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -221,6 +221,23 @@ export function onAccountChange(fn: () => void): () => void {
  * being signed out of the site, and an answer that can't be read a failure (never `{}`). Exported for the season ladder (ladder.ts).
  */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  for (let n = 0; ; n++) {
+    try {
+      return await ask<T>(path, init);
+    } catch (e) {
+      // (The servers busy: a read is asked again by itself, CAPACITY.overload.retry; an action, or a caller with its own time limit, isn't.)
+      if (!isBusy(e) || init?.signal || (init?.method ?? "GET") !== "GET" || n + 1 >= CAPACITY.overload.retry.tries) throw e;
+      await busyWait(n);
+    }
+  }
+}
+/** The server's "busy": its database was overloaded, so nothing was read (server reads.ts busyAnswer, Dec 21). */
+export const isBusy = (e: unknown): boolean => (e as { busy?: boolean })?.busy === true;
+/** The wait before asking busy servers again (`n`: busy answers before this one): longer each time, and random, so it isn't everyone at once. */
+export const busyWait = (n: number) => new Promise((r) => setTimeout(r, Math.min(CAPACITY.overload.retry.maxMs, CAPACITY.overload.retry.firstMs * 2 ** n) * (0.5 + Math.random())));
+
+/** `api` once. */
+async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   // (A time limit, FRONT_DOOR.apiTimeoutMs, unless the caller gives its own `signal`: a request with no answer is given up as no answer at
   // all ("offline"), never waited on for good. Dec 3, the app audit: on a silent connection most buttons waited with no end.)
   const signal = init?.signal ?? (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(FRONT_DOOR.apiTimeoutMs) : undefined);
@@ -251,6 +268,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     throw Object.assign(new Error(body.message ?? `Something went wrong (${res.status}).`), {
       status: res.status,
       ...(body.askAge ? { askAge: true } : {}),
+      ...((body as { busy?: boolean }).busy === true ? { busy: true } : {}),
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
       // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
@@ -325,16 +343,29 @@ const ACTION_RETRY_MS = 800;
 
 /**
  * Your profile, asked a second time after a moment when the first try fails on the way (no answer, or the server's own
- * error): one hiccup shouldn't cost the page its account. A refusal (the age gate, a 4xx) isn't asked again.
+ * error): one hiccup shouldn't cost the page its account. A refusal (the age gate, a 4xx) isn't asked again. While the servers are busy
+ * it's asked again and again, for CAPACITY.overload.retry.accountMs; `waiting` is told at each busy answer and as it's asked again, and
+ * answers false to stop (a newer load is out). `request` is worked out for each ask: what the first one said may not be true any more.
  */
-async function profileFrom(path: string, method: "GET" | "POST" = "GET"): Promise<Profile> {
-  try {
-    return await api<Profile>(path, { ...inTime(), method });
-  } catch (e) {
-    const status = (e as { status?: number }).status;
-    if (status !== undefined && status < 500) throw e;
-    await new Promise((r) => setTimeout(r, PROFILE_RETRY_MS));
-    return api<Profile>(path, { ...inTime(), method });
+async function profileFrom(request: () => { path: string; method: "GET" | "POST" }, waiting: () => boolean): Promise<Profile> {
+  const until = Date.now() + CAPACITY.overload.retry.accountMs;
+  let failed = false;
+  for (let busy = 0; ; ) {
+    try {
+      const { path, method } = request();
+      return await ask<Profile>(path, { ...inTime(), method });
+    } catch (e) {
+      if (isBusy(e)) {
+        if (Date.now() >= until || !waiting()) throw e;
+        await busyWait(busy++);
+        if (!waiting()) throw e;
+        continue;
+      }
+      const status = (e as { status?: number }).status;
+      if (failed || (status !== undefined && status < 500)) throw e;
+      failed = true;
+      await new Promise((r) => setTimeout(r, PROFILE_RETRY_MS));
+    }
   }
 }
 /** A load request given up after FRONT_DOOR.accountTimeoutMs (an error with no status: "offline"), so no screen waits on it for good. */
@@ -387,6 +418,23 @@ export function loadAccount(name?: string): Promise<void> {
   return (latestLoad = runLoad(name));
 }
 let latestLoad: Promise<void> = Promise.resolve();
+/**
+ * The load's ask for your profile, as this device stands now: worked out again each time busy servers are asked (Dec 21), so a game
+ * another tab began meanwhile is never settled as left.
+ */
+function meRequest(name?: string) {
+  // (A solo game left after SOLO_ABANDON.minMoves goes on your record as a loss as the profile is read (`settle`), unless a tab of
+  // this device is still playing it or a finished one's result is still to be sent, whose game is named (`unsent`): server/xp.ts.)
+  const unsent = unsentResult();
+  const q = new URLSearchParams();
+  if (name && !storedTooYoung()) q.set("name", name);
+  if (!unsent && !soloLiveOnDevice()) q.set("settle", "1");
+  // (A solo boss battle this device keeps (step 2): named, so the settle leaves it be unless stale, and the answer says if it's open.)
+  const kept = loadKeptSolo();
+  if (kept && !keptStale(kept)) q.set("resume", kept.game);
+  // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
+  return { path: meUrl(q), method: q.has("settle") ? ("POST" as const) : ("GET" as const), unsent, kept };
+}
 async function runLoad(name?: string): Promise<void> {
   lastName = name;
   retryOnReturn();
@@ -394,26 +442,25 @@ async function runLoad(name?: string): Promise<void> {
   // Your profile is asked for beside the options, not after them (Nov 10: home waits on it, and each request is a round trip). The
   // server plays a device it knows is too young under the default name, whatever name this one sends.
   const storedYoung = storedTooYoung();
-  // (A solo game left after SOLO_ABANDON.minMoves goes on your record as a loss as the profile is read (`settle`), unless a tab of
-  // this device is still playing it or a finished one's result is still to be sent, whose game is named (`unsent`): server/xp.ts.)
-  const unsent = unsentResult();
-  const q = new URLSearchParams();
-  if (name && !storedYoung) q.set("name", name);
-  if (!unsent && !soloLiveOnDevice()) q.set("settle", "1");
-  // (A solo boss battle this device keeps (step 2): named, so the settle leaves it be unless stale, and the answer says if it's open.
-  // Its card, once offered, follows what other tabs do.)
+  // (The card of a solo boss battle this device keeps, once offered, follows what other tabs do.)
   followOtherTabs();
-  const kept = loadKeptSolo();
-  if (kept && !keptStale(kept)) q.set("resume", kept.game);
-  // (A POST when it settles: a write, never on a GET, which a link from another site can send with the cookie. Server api.ts, Dec 3.)
-  const me = profileFrom(meUrl(q), q.has("settle") ? "POST" : "GET");
+  let asked = meRequest(name);
+  const load = ++loads;
+  // (The servers busy: the splash stays up and its line says so, until the account is in; never home without it.)
+  let busy = false;
+  const waiting = () => {
+    if (load !== loads) return false;
+    busy = true;
+    loadStep("busy");
+    return true;
+  };
+  const me = profileFrom(() => (asked = meRequest(name)), waiting);
   me.catch(() => undefined);
   // The splash waits FRONT_DOOR.splashWaitMs for this load, then shows home as offline (`failed`, with Try again where the account shows),
   // while the load goes on to its own limit and fills the account in if it answers (Dec 3, the app audit: a silent connection held the
   // splash for 20 s). (Only the page's first load holds the splash: a Try again, or a load with the account already shown, doesn't.)
-  const load = ++loads;
   const splash = setTimeout(() => {
-    if (load !== loads || !(state.config === null || (state.config.accounts && !state.profile))) return;
+    if (busy || load !== loads || !(state.config === null || (state.config.accounts && !state.profile))) return;
     set({ config: { accounts: false, google: false, email: false, ...(state.config?.testSwitches ? { testSwitches: true } : {}) }, failed: "offline" });
     loadStep("last");
   }, FRONT_DOOR.splashWaitMs);
@@ -430,16 +477,16 @@ async function runLoad(name?: string): Promise<void> {
     if (!gaveUpOnIt) set({ config, age });
     if (young) rememberTooYoung();
     if (!config.accounts) return void ((loadedBy = load), set({ config, age, failed: null }), loadStep("last"));
-    loadStep("account");
+    if (!busy) loadStep("account");
     const { soloOpen, ...profile } = await me;
     if (load < loadedBy) return latestLoad;
     loadedBy = load;
     // (`config` again: the splash's give-up may have put the offline one in its place.)
-    set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(kept, profile.user.id, soloOpen) });
+    set({ config, ...(gaveUpOnIt && !young ? { age } : {}), profile, failed: null, soloKept: keptOnLoad(asked.kept, profile.user.id, soloOpen) });
     // (A board picked while it loaded: saved now. A failure shows the account's board again: saveBoard.)
     void sendBoard().catch(() => undefined);
     loadStep("last");
-    if (unsent) void sendUnsentResult(true);
+    if (asked.unsent) void sendUnsentResult(true);
     // The server forgot (its cookie was cleared): tell it again, which also puts the guest back to the defaults.
     if (young && config.age !== "under") await sendAgeAnswer(false).catch(() => undefined);
   } catch (e) {
@@ -1471,7 +1518,11 @@ export async function verifyEmailCode(email: string, code: string, emails?: Emai
     set({ profile: await api<Profile>("/api/auth/email/verify", { method: "POST", body: JSON.stringify({ email, code, ...(emails ? { emails } : {}) }) }), age: null, pending: null });
   } catch (e) {
     if ((e as { askAge?: boolean }).askAge && !tooYoung()) return set({ pending: { kind: "email", email, code }, ageNote: null });
-    throw e;
+    // (Busy: signed in, the code used, and only the account wasn't read (server api.ts meOrBusy). It's asked for as at a load, in line.)
+    if (!isBusy(e)) throw e;
+    await loadAccount();
+    if (!state.profile?.user.signedIn) throw e;
+    set({ age: null, pending: null });
   }
 }
 
