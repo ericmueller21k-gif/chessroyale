@@ -70,20 +70,23 @@ body {
 
 /* A tablet on its side: the laptop's screen exactly (Eric, Dec 13: "with bars above and below"; tablet-across.ts). Its page is laid out
    1366 px wide, which the browser scales to the screen keeping the screen's shape (1366 × 1024 at 1024 × 768), so here it is the laptop's
-   768 px tall too, centered, with black bars above and below. The app's height is the laptop's; the body's transform makes it the
-   containing block of everything fixed (pop-ups, scrims, notices), so they stay in the 1366 × 768 frame; a taller page scrolls inside it.
+   768 px tall too, centered, with black bars above and below. The app's height is the laptop's; the page's own transform makes it the
+   containing block of everything fixed (pop-ups, scrims, notices), so they stay in the 1366 × 768 frame; a taller page scrolls inside it,
+   in the body, so what's fixed doesn't scroll away with it (Dec 22: the transform was the body's, and a window opened above the screen).
+   Paint containment keeps an effect bigger than the frame off the bars, as the body's own clip did.
    docs/decisions/2026-12-13-tablet-across-bars.md. */
 :root.tablet-across {
   --app-h: calc(768px - var(--banner-h));
+  height: 768px;
+  contain: paint;
+  transform: translateY(calc((100dvh - 768px) / 2));
   background: #000;
   /* (Its own overflow, so the body's isn't handed to the window: the body is the frame that scrolls, never the bars.) */
   overflow: hidden;
 }
 /* (A page taller than the frame scrolls inside it: the tablet's home is the 1024 to 1279 px one, a little taller than the laptop's.) */
 :root.tablet-across body {
-  height: 768px;
   overflow-y: auto;
-  transform: translateY(calc((100dvh - 768px) / 2));
 }
 
 /* No double-tap zoom anywhere (Eric, Nov 6): the browser's own double-tap action is off; the pinch is stopped in main.tsx. */
