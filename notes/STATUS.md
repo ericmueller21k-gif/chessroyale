@@ -103,7 +103,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 11:27Z by the clock
+  (Entries with '## 2026-12-22 11:43Z by the clock
+- **#1657 merged = main 552d586865b5846596b9403c41af0037cdc65abb** (887/0/0, layout watch MERGE); full run and deploy watched. Main 743867b5 (the shop) was 1,674/0/0.
+- **#1655 (pawn)** conflicts with it in battle-tower.spec.ts: its helper settles it locally and waits for Babur's fix before pushing (one run). Eric's OK still open.
+- Layout watch: #1658 at d2fd3763b, then #1659.
+- Small leftover: the maze's big map, open while a window shrinks to 900 x 700, is about 5% smaller than one opened there.
+
+## 2026-12-22 11:27Z by the clock
 - **#1659 = the God Queen** 0627b88ae463ec7d0e63448f1472563e4eababc9, full run; I read her lines and sheets: good. Layout watch's order: #1658 at a2f5112ae, #1657, #1659. Pictures sent to Eric. When she's live: his ears on her sounds; her id for the roll is "god-queen".
 - Small job added: one frame of 50 to 67 ms in the Ninja's preview on the Champions tab (@perf, half the runs, on main too).
 
