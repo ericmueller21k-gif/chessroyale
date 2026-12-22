@@ -483,6 +483,9 @@ export class SoloMatch implements GameView {
     return this.you.alive ? "resign" : "leave";
   }
 
+  /** A token dungeon's fight: leaving goes back to its maze, as a loss (App.tsx sets it; match-exit.ts says it). */
+  fromMaze = false;
+
   get exitHome(): boolean {
     // (A tower floor: leaving before your 2nd move is free, and goes back to the tower: no result.)
     if (this.tower && this.runner?.boss) return leaveIsFree(this.runner.boss.crowdMoves);
