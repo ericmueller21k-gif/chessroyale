@@ -13,7 +13,7 @@ Findings 1, 2, 3, 4, 8 and 9 of the Dec 21 play-through, and from 13 the clock a
 **How**
 - `round.back` and `myMoves` are optional additions to the protocol: an app from before them still works. Only your own pick and moves are sent to you.
 - `packages/app/src/link.ts` is the 1 v 1's reconnect and heartbeat, now shared; `server/src/heartbeat.ts` answers its pings without waking the object. Waits differ by chance (half to all of each step), 8 s at most. A try that opens but is never welcomed is given up after 10 s, and the waits grow until a welcome. Squads and the 1 v 1 stop once the server refuses them; Squads keeps the seat, so a reload can still return.
-- An account read that fails is never taken for "signed out" (`accountOr503` in `api.ts`): the 50 v 50, Squads, parties, the 1 v 1 and its watch, Santa's prize and the Snowman's quest and wall answer 503, and the app tries again. A status answer without `open` is "can't tell", for the 1 v 1 and parties too, never "it's over". A party's reconnect waits grow until a welcome as well.
+- An account read that fails is never taken for "signed out" (`accountOr503` in `api.ts`): the 50 v 50, Squads, parties, the 1 v 1 and its watch, Santa's prize and the Snowman's quest and wall answer 503. The app tries a room again; Santa's and the Snowman's cards say nothing untrue. A status answer without `open` is "can't tell", for the 1 v 1 and parties too, never "it's over". A party's reconnect waits grow until a welcome as well.
 - A party's pick made while the connection was down goes again only if the server never showed it back.
 - The lobby stores your judged moves under a key of their own (`moves`).
 
