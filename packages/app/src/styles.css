@@ -2668,8 +2668,10 @@ p {
 /* "You have a game in progress" (components/GameInProgress.tsx, step 2): the confirm's card, centered, over every screen (the town's
    layers included), the boss's face over his name and your move number, Forfeit and Resume side by side. */
 /* (Over the page layers (85) and the chat's sheets (90): it waits for an answer.) */
+/* (Over a fight's opening transition too, a canvas at 2147483000: Santa's and the Snowman's fights ask under it when their server can't be
+   reached and the fight is played on the device. Dec 22.) */
 .gp-scrim {
-  z-index: 95;
+  z-index: 2147483001;
 }
 .gp-card {
   justify-items: center;

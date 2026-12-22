@@ -31,7 +31,7 @@ import { useTrialOver } from "./trial.ts";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
 import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
-import { SoloKeep, clearKeptSolo, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
+import { SoloKeep, clearKeptSolo, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
@@ -2086,7 +2086,13 @@ export function App() {
     setMatch((cur) => (cur === m ? null : cur));
     setError(KEPT_ELSEWHERE);
   };
-  useEffect(() => onKeptAnswers({ resume: (k) => void resumeKept(k), note: setError }));
+  /** A minion's kept fight forfeited (Dec 22): the maze on screen holds the run as it was, so it's told, as a fight's result is. */
+  const keptLost = (minion: string) => {
+    if (!showingMaze) return;
+    dungeonFoe.current = minion;
+    backToDungeon({ won: false });
+  };
+  useEffect(() => onKeptAnswers({ resume: (k) => void resumeKept(k), note: setError, lost: keptLost }));
   // (The page loaded again while a Resume was loading, stale.ts: that tap goes on as its card comes, before it's drawn, never asked twice.)
   useLayoutEffect(() => {
     if (soloKept && !match && takeCarriedResume(soloKept.game)) void resumeKept(soloKept);
@@ -3113,6 +3119,20 @@ export function App() {
       allowed={dungeonAllowed}
       framed={townFramed}
       covered={!!townLayer && !townLayerSee(townLayer)}
+      // (Resume's load too: the maze shows until the battle is on, and its waiting fight mustn't start meanwhile.)
+      hold={!!soloKept || loading}
+      beforeFight={async (ask) => {
+        // (A solo battle kept on this device answers first (Dec 22), over the maze, never under the wipe. This very fight: its card,
+        // Resume or Forfeit, and the fight waits for it (`hold`). Another game: "Forfeit your game in progress?". Santa's and the
+        // Snowman's matches are the server's, and a pair's is its own: they leave a kept game alone.)
+        const user = account().profile?.user.id;
+        if (keptSoloFor(user)?.dungeon?.minion === ask.minion.id) {
+          reofferKeptSolo();
+          if (account().soloKept) return "card";
+        }
+        if (ask.pair || ask.bossId === SANTA_MATCH.boss || ask.bossId === SNOWMAN_MATCH.boss || isPaused("solo")) return "go";
+        return (await askForfeitFirst(user)) ? "go" : "cancel";
+      }}
       result={dungeonResult}
       onFight={async (ask) => {
         // (Under the maze's wipe (Eric, Dec 19: "never have random shit flashing between screens"): the maze stays until the battle is
