@@ -104,6 +104,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 20:43Z by the clock
+- **Main is green again** (99c0b8f53: 1,739/0/0). **#1678 merged** (ded58dfd5, holdClock shared) and **#1677 merged = main 65778ad36d23895db7402c3325c9e177475fac45** (815/0/0, back closes what's on top). Deploy and main's run watched.
+- The leaving helper (session_01JuCWRtmKipDSxFF4VjkA34) is done: archived.
+- **#1673: asked Eric for a plain yes in my chat** (its helper's prompt may be gone: the chat went idle): with it I push the one-line test fix (profile.spec.ts:915, the refunds sheet adds "Random champions can't be returned.") to claude/champions-on-sale myself.
+
 ## 2026-12-22 20:28Z by the clock
 - **#1675 now 53f2a5e070fb8c297ef46fb8b30a15f1cc798bbc** (main 99c0b8f53 in it): the wrong Leave words, the 15-move mark and the maze's words done; read by me, sheet good; second delta and the layout watch on it; watcher runs.
 
