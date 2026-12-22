@@ -1,33 +1,33 @@
 # Champion shop: one random champion in a random color, for coins
 
-Eric's Champions tab: one button buys a random champion in a random color. **Nothing is on sale yet:** `SHOP.champions.roll` (core settings)
-lists the champions that can be rolled, and it's empty until the director says which are ready.
+The Shop's Champions tab sells one random champion in a random color. **Nothing is on sale yet:** `SHOP.champions.roll` lists the champions
+that can be rolled and is empty until the director says which are ready, so the button stays greyed.
 
 **Server**
-- `POST /api/shop/champion` takes 500 coins (a placeholder) and gives the copy in one ledger op. Champions are equally likely, colors follow the `CHROMAS`
-  weights, and a pair you have is never rolled. A retry answers the first result. Closed in Belgium and while the shop rests, as crates are.
-- `POST /api/shop/champion-on` wears one you own, with its primary or secondary colors, on the account.
-- New tables `champions` (`no_trade` for the free capsule's) and `champion_on`, both in the account's download and its deletion. No champion trades for now.
+- `POST /api/shop/champion` takes 500 coins (a placeholder) and gives the copy in one ledger op. Champions are equally likely, colors follow `CHROMAS`,
+  and a pair you have is never rolled. A retry answers the first result. Closed in Belgium and while the shop rests, as crates are.
+- `POST /api/shop/champion-on` wears one you own, in its primary or secondary colors, on the account.
+- New tables `champions` and `champion_on`, both in the account's download and its deletion. No champion trades for now.
 
 **App**
-- The locker has a Champions tab: your champions, their colors and "Swap colors". A tester's pick still wins on that device.
-- Handbook, privacy and terms name the random champion, its odds and that it can't be returned, only once one is on sale.
-- `account.ts` `takeShop`: a late shop answer changes only what its request did (a buy made meanwhile was undone on screen; the board, God King effect and
-  quick chat saves had it too). A failed pick no longer drops a newer one (champions and boards).
-
-**Still to come here, after #1606 and #1615:** "Use" in the preview, the buy button and the opening.
+- The button opens the Shop's blue window. Bought, champion-reveal's opening plays and ends with Use and Done. It's greyed once you have them all.
+- His preview has your colors, "Swap colors" and Use. The locker has a Champions tab with the same choice. A tester's pick wins on that device.
+- A page too old to draw the champion you got says to reload, and sells no other until then.
+- `account.ts`: coin buys go one at a time, and a late shop answer changes only what its request did (two overlapping buys showed the wrong coins and items;
+  the account was right). A board or champion pick never reaches the next account.
 
 **Player-visible changes**
-- The locker's Champions tab (God King only until champions are sold). Its tabs are three rows of three on a phone (were 4 + 3).
-- 360 × 640: the locker's window is 164 px tall (was 252), so the champions show. A tablet across: the locker no longer runs under the friends panel.
-- Testers: Settings' "His own" color is now "Original".
+- The locker's Champions tab; three rows of three tabs on a phone (were 4 + 3); at 360 × 640 its window is 164 px tall (was 252).
+- 1024 × 768: the locker and the champion preview no longer run under the friends panel; champions stand two a row there.
+- "Show odds" shows your own odds, as percentages. Testers: Settings' "His own" color is now "Original".
 
 **Checks changed (old → new).** None guards a rule in `eric.md`.
-- `shop.spec.ts`, the locker's tabs: 7 → 8 with Champions; phone rows 4 + 3 → 3 + 3 + 2; computer row 7 → 8.
-- `account-data.test.ts`: the pinned columns gain the two tables. `ledger.test.ts`: `champions` joins the tables only `ledger.ts` writes.
-- `payments.test.ts`, `handbook.test.ts`: the returns lines are checked with and without champions on sale.
+- `shop.spec.ts`, the locker's tabs: 7 → 8; phone rows 4 + 3 → 3 + 3 + 2; computer row 7 → 8.
+- `champion-tab.spec.ts`: odds "1 in N" → percentages; the odds' sentence is core's; `data-look` "secondary" → "black". `champion-tab.test.ts`: its odds checks go (core tests them).
+- `arrival.test.ts`: `/api/me` 24/16 → 25/17 statements, 17 → 18 in the same 4 trips; its saved answers gain `champions`.
+- `account-data.test.ts`, `ledger.test.ts`: the two tables. `payments.test.ts`, `handbook.test.ts`: the returns lines and terms, with and without a roll.
 
-**Run locally:** typecheck, the related unit tests, `champion-shop.spec.ts` (every key size). Sheets: `stills/champion-shop` at 0b14f752. Full lane: `full-e2e`.
+**Run locally:** typecheck, the app's and core's unit tests, `champion-shop`, `champion-tab` and `champion-open` specs. Sheets: `stills/champion-shop`. Full lane: `full-e2e`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
