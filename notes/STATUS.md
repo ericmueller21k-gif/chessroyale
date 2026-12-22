@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 09:30Z
+  (Entries with '## 2026-12-22 09:40Z
+- Main a38e1d43's full run: 1,647/0/0.
+- **#1656 = Baboon + Bunny**, claude/champion-baboon c85f0ccd2b2b9d001b300dbd2e353624c7898deb: full run; layout watch said MERGE at 8a9b9f8e; sheets on the merge looked at, good. The God Queen merges that sha.
+- Layout finding 55 (Squads' "/ 32" jumps as the tenth player comes in): for the next small layout batch.
+
+## 2026-12-22 09:30Z
 - **#1655 = the sharp pawn (TOP)**, claude/pawn-true-size c35a21ec065b8005171a3f880f032d55abc35b1d: Eric's own idea (made big once, only shrunk). Diff read, stills good, before/after sent to Eric. Needs green (full run), the layout watch, and **Eric's OK** (it rewrites the sharp-pawn rule in eric.md in his words and replaces its guard tests with stricter ones). Costs about 35 MB more memory and 0.2 to 0.3 s more loading with his cart.
 - Waiting on Eric's OK: #1655, #1653, #1633.
 
