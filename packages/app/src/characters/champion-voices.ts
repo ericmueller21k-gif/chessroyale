@@ -40,7 +40,7 @@ export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
   "god-king": { title: "God King", name: "God King", pronoun: "he", line: "classic", lines: null, sounds: null },
   "storm-wizard": { title: "Storm Wizard", name: "God King", pronoun: "he", line: "classic", lines: null, sounds: null },
   ninja: { title: "Ninja", name: "Ninja", pronoun: "he", line: "classic", lines: NINJA_LINES, sounds: NINJA_SOUNDS },
-  reina: { title: "Reina", name: "Reina", pronoun: "she", line: "classic", lines: REINA_LINES, sounds: REINA_SOUNDS },
+  reina: { title: "Reina", name: "Reina", pronoun: "she", proper: true, line: "classic", lines: REINA_LINES, sounds: REINA_SOUNDS },
 };
 export const isChampion = (id: string | null | undefined): id is ChampionId => !!id && Object.hasOwn(CHAMPION_VOICES, id);
 
