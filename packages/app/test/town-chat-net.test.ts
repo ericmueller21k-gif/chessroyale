@@ -193,6 +193,22 @@ describe("town chat in the app", () => {
     expect(townChatOff()).toBe("Chat is paused.");
   });
 
+  it("a send's answer from before the feed reopened never moves the new feed's count: every line still comes (Dec 22)", async () => {
+    vi.useFakeTimers({ now: T0 + 500_000 }); // (well past any wait an earlier test left)
+    close = openTownFeed(log().sink);
+    live.rider!.take({ town: { n: 3, lines: [line(1), line(2), line(3)] } });
+    let answered!: (r: Response) => void;
+    const sent = sendTownChat("a slow one", (() => new Promise<Response>((r) => (answered = r))) as unknown as typeof fetch);
+    close();
+    const { lines, sink } = log();
+    close = openTownFeed(sink);
+    answered(Response.json({ ok: true, waitMs: 0, town: { n: 4, lines: [line(4, "me", "a slow one")] } }));
+    expect(await sent).toEqual({ ok: true });
+    expect(live.rider!.query(), "still asks from its own start").toBe("town=0");
+    live.rider!.take({ town: { n: 4, lines: [line(1), line(2), line(3), line(4, "me", "a slow one")] } });
+    expect(lines.map((l) => l.n)).toEqual([1, 2, 3, 4]);
+  });
+
   it("sends the name color picked when the town opened with every message, a new one at random each time it opens; a line's color reaches the log (Oct 28, Eric's phone)", async () => {
     vi.useFakeTimers({ now: T0 + 1_000_000 }); // (well past any wait an earlier test left)
     const { lines, sink } = log();
