@@ -21,13 +21,13 @@ Main holds about 7 (worked out, not measured).
 - Everyone else's pawns keep main's one picture and nearest drawing. Shared code changed two things for them: ride frames are cut to what is drawn, and a tilted pawn is turned as shapes. Doing them like yours would take about 20 to 48 MB for each different rider.
 
 **Changed checks (old → new)**
-- `town-street-render.spec.ts` "your pawn and its ride drawn sharp on the street…" (its grey no wider than its own picture's) → removed, replaced by `pawn-size.spec.ts`: the pawn on the screen against the same frame drawn from its shapes, at most 10% of its outline off by more than 40 of 255 (20% where the 640 px limit enlarges you). Every key size, his windows, ratios 1 to 3, every zoom, running; cart, on foot, bird; street and lobby.
+- `town-street-render.spec.ts` "your pawn and its ride drawn sharp on the street…" (its grey no wider than its own picture's) → removed, replaced by `pawn-size.spec.ts`: the pawn on the screen against the same frame drawn from its shapes, at most 10% of its outline off by more than 40 of 255 (20% where the 640 px limit enlarges you). Every key size, his windows, ratios 1 to 3, every zoom, running; cart, on foot, bird; street and lobby. Each pixel ratio of his window is its own test.
 - `battle-tower.spec.ts` "…drawn sharp in the tower" (the same grey) → the same comparison. Its "no ride frames made behind the room" part is unchanged.
 - `docs/rules/eric.md`, the sharp pawn rule: yours is made big and only shrunk; everyone else's rule is the same.
 
 **Proof.** Off by 0 to 8%, and up to 18% where the limit enlarges you. Drawn main's way (main's size and nearest copying put back in this branch), all five parts failed, at 21 to 33%.
 
-**Speed, main → this.** Computer 11.7 → 12.0 fps, phone profile 7.2 → 7.1 (software GPU). Town load on a slowed phone: 6.3 to 8.1 → 6.2 to 8.2 reference jobs, limit 8; the first run on this machine goes just over on both. With his cart, about 0.2 to 0.3 s longer to load on a computer; on the slowed phone 8.5 → 9.3 s, noisy.
+**Speed, main → this.** Computer 11.7 → 12.0 fps, phone profile 7.2 → 7.1 (software GPU). At 2000 x 1000 and 2x, about 360 ms a frame on both without a graphics card. Town load on a slowed phone: 6.3 to 8.1 → 6.2 to 8.2 reference jobs, limit 8; the first run on this machine goes just over on both. With his cart, about 0.2 to 0.3 s longer to load on a computer; on the slowed phone 8.5 → 9.3 s, noisy.
 
 Lane: targeted plus town `@perf`; CI runs every spec (a shared foundation changed). Stills: branch `stills/pawn-true-size`.
 
