@@ -9,12 +9,15 @@
  * (Dec 17: the status, events and quests asks and the heartbeat's busy=1 added, as the app makes them since October's runs. Not
  * faked: many judges (no "speed" is sent, so the host scores every round, as with fewer than two capable devices), the town
  * (/town, a page of its own) and global chat (off until a guest turns it on).)
+ * (Dec 21: a player with a session given (`cookie`, run.ts --signed-in) arrives as the signed-in app does: POST /api/me?settle=1, then its
+ * friends and trades too. Either kind asks /api/me again while it's "busy", as account.ts does.)
  * When the lobby makes it the host, it answers the host's work (scores, bot plans, the boss's move) with
  * deterministic fake numbers at once, so the test measures the servers, not Stockfish.
  */
 import WebSocket from "ws";
 import { Chess } from "chess.js";
 import type { BoardScore, ClientMessage, ScoreJob, ServerMessage } from "../../packages/chess/src/protocol.ts";
+import { CAPACITY } from "@chessroyale/core";
 import type { Metrics } from "./metrics.ts";
 
 export interface PlayerOptions {
@@ -31,6 +34,8 @@ export interface PlayerOptions {
   headers: Record<string, string>;
   /** Keep the WebSocket's heartbeat (GET /api/live every 30 s). */
   heartbeatMs: number;
+  /** This player's signed-in session (none: a guest, whose account GET /api/me makes). */
+  cookie?: string;
 }
 
 type State = "new" | "home" | "inLine" | "queue" | "match" | "done" | "failed";
@@ -79,7 +84,9 @@ export class FakePlayer {
   constructor(
     private readonly o: PlayerOptions,
     private readonly m: Metrics,
-  ) {}
+  ) {
+    this.cookie = o.cookie ?? "";
+  }
 
   private set(s: State) {
     this.m.move(this.state === "new" ? null : this.state, s);
@@ -103,7 +110,8 @@ export class FakePlayer {
       const st = res.headers.get("server-timing")?.match(/app;dur=(\d+)/);
       const serverMs = st ? Number(st[1]) : null;
       if (serverMs !== null) this.m.time(`server ${name}`, serverMs);
-      if (res.status === 429) this.m.count(`429 ${name}`);
+      if (body?.busy && res.status === 503) this.m.count(`busy ${name}`);
+      else if (res.status === 429) this.m.count(`429 ${name}`);
       else if (res.status >= 400) this.m.error(`${name} ${res.status} ${body?.message ?? ""}`);
       return { status: res.status, body, serverMs };
     } catch (e) {
@@ -130,8 +138,17 @@ export class FakePlayer {
   }
 
   private async visit(): Promise<void> {
-    const me = await this.http("GET", "/api/me?name=" + encodeURIComponent(`Load ${this.n}`), "me");
+    const arrived = performance.now();
+    const ask = () => (this.o.cookie ? this.http("POST", "/api/me?settle=1", "me") : this.http("GET", "/api/me?name=" + encodeURIComponent(`Load ${this.n}`), "me"));
+    let me = await ask();
+    const { firstMs, maxMs, accountMs } = CAPACITY.overload.retry;
+    for (let n = 0; me.body?.busy && performance.now() - arrived < accountMs; n++) {
+      await sleep(Math.min(maxMs, firstMs * 2 ** n) * rand(0.5, 1.5));
+      me = await ask();
+    }
     if (me.status !== 200) return this.fail();
+    this.m.time("arrival (to your account)", performance.now() - arrived);
+    if (this.o.cookie) for (const what of ["friends", "trades"]) void this.http("GET", `/api/${what}`, what);
     // Home: your quests (dealt on the day's first read; a guest has them where sign-in isn't set up, as on staging).
     void this.http("GET", "/api/quests", "quests");
     // The home screen: the live line every 5 s.

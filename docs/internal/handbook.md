@@ -242,7 +242,7 @@ Each pick is compared only with the best move in the position on the board now. 
 The deeper re-check
 -------------------
 
-A quick search can now and then misjudge a close call, so close calls get a second, much deeper look (at least 700,000 positions instead of 250,000) before they cost anyone. In every round where a person picked, moves that give away from 5 to 60 points are searched again, the most-picked first, up to 3 moves a board. Online, before a cut, the picks of players within 25 points of the cut line are re-checked first, over 1 to 60 points, up to 5 moves a board. A pick scored above the engine's own choice is searched again too, alongside it, whenever there's a re-check. The deeper numbers replace the quick ones.
+A quick search can now and then misjudge a close call, so close calls get a second, much deeper look (usually at least 700,000 positions instead of 250,000) before they cost anyone. In every round where a person picked, moves that give away from 5 to 60 points are searched again, the most-picked first, up to 3 moves a board. Online, before a cut, the picks of players within 25 points of the cut line are re-checked first, over 1 to 60 points, up to 5 moves a board. A pick scored above the engine's own choice is searched again too, alongside it, whenever there's a re-check. The deeper numbers replace the quick ones.
 
 Brilliant moves
 ---------------

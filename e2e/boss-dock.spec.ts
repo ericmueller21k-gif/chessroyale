@@ -44,7 +44,7 @@ async function tappedSpent(page: Page) {
   return () => page.evaluate(() => (window as any).__cant as string[]);
 }
 
-for (const [champion, name, chroma, mark] of [["storm-wizard", "Storm Wizard", "", "ellipse"], ["ninja", "Ninja", "pearl", "polygon"]] as const)
+for (const [champion, name, chroma] of [["storm-wizard", "Storm Wizard", ""], ["ninja", "Ninja", "pearl"]] as const)
 test(`another champion (?champion=${champion}) stands in the God King's place at his size, strikes at his call, and nothing throws (Eric, Dec 21)`, async ({ page }) => {
   test.setTimeout(3 * 60_000);
   const errors: string[] = [];
@@ -70,12 +70,20 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await settled(page);
   const box = (await king.boundingBox())!;
   for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(box[k] - his[k]), k).toBeLessThan(1);
+  // (What his strike draws, kept as it's drawn: a bolt is gone in about a tenth of a second, between two looks of a test's.)
+  await page.evaluate(() => {
+    const seen = ((window as any).__fx = new Set<string>());
+    new MutationObserver(() => {
+      if (document.querySelector(".kc-fx polygon, .kc-fx ellipse")) seen.add("own"); // (the Ninja's cuts, the wizard's scorch)
+      if (document.querySelector(".kc-fx .ks-bolt")) seen.add("king's");
+    }).observe(document.body, { subtree: true, childList: true });
+  });
   await page.evaluate(() => (window as any).match.callKing(true));
   await expect(page.locator(".king-cut .gk-portrait")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".king-cut .kc-label")).toHaveText(name);
-  // His own hits on the board (`mark`: the wizard's scorch, storm-wizard-fx.tsx; the Ninja's cuts, ninja-fx.tsx), never the God King's bolts.
-  await expect(page.locator(`.kc-fx ${mark}`).first()).toBeAttached({ timeout: 15_000 });
-  await expect(page.locator(".kc-fx .ks-bolt")).toHaveCount(0);
+  // The hits on the board: the champion's own (`fx` in champions.ts), never the God King's bolts.
+  const drawn = () => page.evaluate(() => [...(window as any).__fx] as string[]);
+  await expect.poll(drawn, { timeout: 15_000 }).toEqual(["own"]);
   await yourMove(page, { timeout: 60_000 });
   await expect(figure).toHaveAttribute("data-champion", champion);
   // No charges left: his own "can't" (`cant`), in place of the God King's shake.
@@ -83,6 +91,7 @@ test(`another champion (?champion=${champion}) stands in the God King's place at
   await expect.poll(no).toContain("cant");
   expect(await no()).not.toContain("nope");
   await expect(figure).toHaveAttribute("data-anim", "idle");
+  expect(await drawn(), "and nothing of the other kind, the whole strike long").toEqual(["own"]);
   expect(errors).toEqual([]);
 });
 

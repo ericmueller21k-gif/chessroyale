@@ -14,7 +14,7 @@ import { DEFAULT_SETTINGS, JUDGES, modeSettings, mulberry32, type JudgeConfig } 
 import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import type { JudgeReplay } from "../src/judges.ts";
-import { clockedAsks, serveAll, type Served, type ServerMode } from "./engine-fake.ts";
+import { clockedAsks, deviceRechecks, serveAll, type Served, type ServerMode } from "./engine-fake.ts";
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -45,6 +45,10 @@ type Msg = ServerMessage;
 export function ringMatch(o: {
   k: number;
   bystanders?: number;
+  /** How many of them say they're computers (the first ones; the rest phones). */
+  computers?: number;
+  /** The test answers the devices' re-checks itself (`rechecks`, DeviceAsk); else they're honest, answered as the harness steps on. */
+  byHand?: boolean;
   judges?: Partial<JudgeConfig>;
   judgeSeed?: number;
   server?: boolean;
@@ -59,6 +63,9 @@ export function ringMatch(o: {
   // (The engine server on a clock: the container's one queue, a request's 12 s from when it's sent; engine-fake.ts.)
   const server = clockedAsks(() => now, (t) => advance(Math.max(0, t - now)));
   const serverAsks = server.asks;
+  // (The devices' re-checks when the engine server can't make them: honest, answered as the harness steps on.)
+  const rechecks = deviceRechecks(truth);
+  const flush = () => (o.byHand ? undefined : rechecks.flush(core));
   /** The requests asked while a round was being scored (its scoreRequest out). */
   const askedScoring: string[] = [];
   const sent: Served[] = [];
@@ -70,7 +77,7 @@ export function ringMatch(o: {
       newLobbyRecord("JUDGE", now),
       {
         now: () => now,
-        send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg]),
+        send: (id, msg) => void (rechecks.caught(id, msg) || inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg])),
         judges: { ...JUDGES, ...(o.judges ?? {}) },
         judgeRng: mulberry32(o.judgeSeed ?? 3),
         serverEngine: o.server ?? true,
@@ -90,7 +97,7 @@ export function ringMatch(o: {
     core = make(seed);
     inbox.clear();
     for (let i = 1; i <= o.k; i++) {
-      core.connect(undefined, `P${i}`, "phone", false, null, undefined, `u${i}`);
+      core.connect(undefined, `P${i}`, i <= (o.computers ?? 0) ? "computer" : "phone", false, null, undefined, `u${i}`);
       core.message(`p${i}`, { t: "speed", nps: 300_000 });
     }
     for (let i = 1; i <= (o.bystanders ?? 0); i++) core.connect(undefined, `B${i}`, "phone", false, null, undefined, `v${i}`);
@@ -148,6 +155,7 @@ export function ringMatch(o: {
           core.message(id, { t: "judged", key: m!.key, id: job.id, report: lie ? lie(rep, id) : rep });
         }
       }
+      flush();
       return jobs;
     }
     const host = core.record.hostId;
@@ -161,6 +169,7 @@ export function ringMatch(o: {
       });
       core.message(host, { t: "scores", key: req.key, boards });
     }
+    flush();
     advance(500);
     return undefined;
   };
@@ -183,14 +192,18 @@ export function ringMatch(o: {
   const answerLate = async (id: string) => {
     const m = last(id, "judge")!;
     for (const job of m.jobs as JudgeJob[]) core.message(id, { t: "judged", key: m.key, id: job.id, report: await runJudgeJob(honest, job) });
+    flush();
   };
   /**
    * The engine server answers everything asked of it (engine-fake.ts, the container's rule behind serve's split, on its one queue with a
    * request's 12 s): honestly (null if it ran out of time), not at all (an error or a timeout), refusing for the day's budget, or rejecting
    * it (the container's 400). `sent`: every request served, with its groups, their nodes and its time.
    */
-  const serve = (answer: ServerMode | ((req: ServerScoreRequest) => ServerMode) = "honest") => void sent.push(...serveAll(core, serverAsks, truth, answer, server.clock));
+  const serve = (answer: ServerMode | ((req: ServerScoreRequest) => ServerMode) = "honest") => {
+    sent.push(...serveAll(core, serverAsks, truth, answer, server.clock));
+    flush();
+  };
   /** Ends the match now (its results to everyone): the private finishMatch, as other tests reach it. */
   const finish = () => (core as unknown as { finishMatch(): void }).finishMatch();
-  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, alarms, judgeNext, playOn, answerLate, serve, finish, serverAsks, sent, clock: server.clock, askedScoring, replays };
+  return { get core() { return core; }, get now() { return now; }, ids, bys, last, advance, alarms, judgeNext, playOn, answerLate, serve, finish, serverAsks, rechecks: rechecks.asks, flush, sent, clock: server.clock, askedScoring, replays };
 }
