@@ -55,7 +55,7 @@ describe("the God King, everyone's champion, is unchanged", () => {
     expect([c.ch, c.tip, c.portrait]).toEqual([GOD_KING, KING_TIP, GOD_KING_PORTRAIT]);
     expect(c.ch).toBe(GOD_KING);
     expect(kingLines()).toBe(KING_LINES);
-    expect(CHAMPION_VOICES["god-king"]).toEqual({ title: "God King", name: "God King", lines: null, sounds: null });
+    expect(CHAMPION_VOICES["god-king"]).toEqual({ title: "God King", name: "God King", pronoun: "he", line: "classic", lines: null, sounds: null });
   });
   it("draws every frame of every animation, through the champion path, pixel for pixel as main did", () => {
     withChampion(({ ch }) => {

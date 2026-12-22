@@ -164,6 +164,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
+  text-wrap: balance;
   font-size: 14px;
   line-height: 1.3;
   border-radius: 10px;
@@ -362,27 +363,30 @@
   color: var(--text);
   box-shadow: inset 0 0 0 2px var(--muted);
 }
-/* Your extra life, in the tray beside the tokens: a heart, greyed once it's used. */
+/* Your extra lives, in the tray beside the tokens: a heart each, one above the other in the room one heart had, greyed as it's used (the
+   lower one first). */
 .dt-life {
   width: 34px;
   height: 50px;
   display: flex;
+  flex-direction: column;
+  gap: 2px;
   align-items: center;
   justify-content: center;
 }
 .dt-life svg {
-  width: 28px;
-  height: 28px;
+  width: 23px;
+  height: 23px;
   fill: #e0483c;
   stroke: #fff;
   stroke-width: 1.5;
 }
-.dt-life.dt-used svg {
+.dt-life svg.dt-used {
   fill: #6a6f7a;
   opacity: 0.6;
 }
 /* A phone under 360 px (a 320 px screen): the bar's buttons and title a little tighter so they stay on one line, and the tray's gaps and
-   heart a little smaller so the heart shows whole beside the six 44 px tokens. */
+   hearts a little smaller so they show whole beside the six 44 px tokens. */
 @media (max-width: 359px) {
   .dt-top {
     gap: 6px;

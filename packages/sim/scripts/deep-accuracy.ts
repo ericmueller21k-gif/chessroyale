@@ -9,7 +9,9 @@
  *
  *   npx tsx packages/sim/scripts/deep-accuracy.ts run [nodes]
  *   npx tsx packages/sim/scripts/deep-accuracy.ts summary      (writes reports/deep-accuracy.md)
+ *   npx tsx packages/sim/scripts/deep-accuracy.ts phones       (the lite build at `recheckNodes`, what a phone re-checks at: reports/deep-accuracy-phones.jsonl)
  */
+import { DEFAULT_SETTINGS } from "@chessroyale/core";
 import { STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -21,26 +23,38 @@ type Row = { fen: string; picks: string[]; lite: Record<string, number>; ref: Re
 const rows: Row[] = readdirSync(dir).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(dir + f, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)));
 const out = root + "reports/deep-accuracy.jsonl";
 
+/** The lite build alone at the settings' `recheckNodes`: the devices' re-check with a phone among them (server lobby.ts `checkNodes`). */
+async function phones() {
+  const nodes = DEFAULT_SETTINGS.recheckNodes;
+  const lite = await createNodeEngine({ nodes, hashMb: 16 });
+  const lines: string[] = [];
+  for (const r of rows) lines.push(JSON.stringify({ fen: r.fen, phoneDeep: await deepLosses(lite, r, nodes) }));
+  lite.close();
+  writeFileSync(root + "reports/deep-accuracy-phones.jsonl", lines.join("\n") + "\n");
+}
+
+/** A row's close calls searched again with the quick judge's best: each one's loss. */
+async function deepLosses(e: Awaited<ReturnType<typeof createNodeEngine>>, r: Row, nodes: number): Promise<Record<string, number>> {
+  const best = r.picks.find((m) => r.lite[m] === 0) ?? r.picks[0]!;
+  const flagged = r.picks.filter((m) => m !== best && r.lite[m]! >= 5 && r.lite[m]! <= 60);
+  if (!flagged.length) return {};
+  const s = await e.scoreMovesAt(r.fen, [best, ...flagged], nodes);
+  const top = Math.max(...s.map((x) => x.expected));
+  return Object.fromEntries(flagged.flatMap((m) => {
+    const x = s.find((y) => y.move === m);
+    return x ? [[m, Math.max(0, (top - x.expected) * 100)]] : [];
+  }));
+}
+
 async function run(nodes: number) {
   writeFileSync(out, "");
   const lite = await createNodeEngine({ nodes, hashMb: 16 });
   const full = await createNodeEngine({ nodes, hashMb: 64 }, STOCKFISH_FULL_BUILD);
   let done = 0;
   for (const r of rows) {
-    const best = r.picks.find((m) => r.lite[m] === 0) ?? r.picks[0]!;
-    const flagged = r.picks.filter((m) => m !== best && r.lite[m]! >= 5 && r.lite[m]! <= 60);
-    const deep = async (e: typeof lite) => {
-      if (!flagged.length) return {};
-      const s = await e.scoreMovesAt(r.fen, [best, ...flagged], nodes);
-      const top = Math.max(...s.map((x) => x.expected));
-      return Object.fromEntries(flagged.flatMap((m) => {
-        const x = s.find((y) => y.move === m);
-        return x ? [[m, Math.max(0, (top - x.expected) * 100)]] : [];
-      }));
-    };
-    const row = { fen: r.fen, liteDeep: await deep(lite), fullDeep: await deep(full) };
+    const row = { fen: r.fen, liteDeep: await deepLosses(lite, r, nodes), fullDeep: await deepLosses(full, r, nodes) };
     appendFileSync(out, JSON.stringify(row) + "\n");
-    console.log(`${++done}/${rows.length}: ${flagged.length} re-checked`);
+    console.log(`${++done}/${rows.length}: ${Object.keys(row.liteDeep).length} re-checked`);
   }
   lite.close();
   full.close();
@@ -98,4 +112,5 @@ ships off. (Measured on this machine: the full network in Chrome runs about 260k
 const [cmd, arg] = process.argv.slice(2);
 if (cmd === "run") await run(Number(arg ?? 2_000_000));
 else if (cmd === "summary") summary();
-else console.log("usage: deep-accuracy.ts run [nodes] | summary");
+else if (cmd === "phones") await phones();
+else console.log("usage: deep-accuracy.ts run [nodes] | summary | phones");

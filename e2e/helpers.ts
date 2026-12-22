@@ -3,7 +3,7 @@
 //   playing a battle plays it to its end. Playing real moves to reach the end assumes how long the battle lasts.
 // - A move a spec just needs comes from `pickMove` (never a mate let in), played with `submitMove`.
 import { resolve } from "node:path";
-import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import { test as base, devices, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
 import { xpDayStart } from "@chessroyale/core";
 
@@ -1201,6 +1201,50 @@ export async function townTapPoint(page: Page, kind: TownThing, id: TownId, wait
 /** The town's frames going again after `townTapPoint(…, hold)` (`__townHold(false)`; a page that has gone on is left alone). */
 export const townLetGo = (page: Page) =>
   page.evaluate(() => (window as unknown as { __townHold?: (on: boolean) => void }).__townHold?.(false)).catch(() => undefined);
+
+/** The other players' pages (`anotherPlayer`): their towns stay held once open. */
+const idlePlayers = new WeakSet<Page>();
+
+/**
+ * Another player on a device like this project's (an iPhone, or a computer at 1280×800), in a context of their own. Their town is idle by
+ * default (`enterTown`): held once it has loaded, the last frame staying and nothing moving in it, while who's where, the chat and the
+ * tables' games still come in. A test that reads what their town draws, or drives it, lets it go first: `townLetGo` (beside the others) or
+ * `soloTown` (the others held). Every page here shares one software GPU: three or four towns drawing every frame made each step take
+ * seconds, and a fourth town's load over a minute (main e293eae6; #1333's run 2cff0871; five CI failures, Dec 7-8).
+ */
+export async function anotherPlayer(browser: Browser): Promise<Page> {
+  const ctx = await browser.newContext(test.info().project.name === "phone" ? { ...devices["iPhone 13"] } : { viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  idlePlayers.add(page);
+  return page;
+}
+
+const setTownHeld = (page: Page, on: boolean) =>
+  page.evaluate((on) => (window as unknown as { __townHold?: (on: boolean) => void }).__townHold?.(on), on).catch(() => undefined);
+/** Every other page open in this browser. */
+const otherPages = (page: Page) => (page.context().browser()?.contexts() ?? []).flatMap((c) => c.pages()).filter((p) => p !== page && !p.isClosed());
+
+/**
+ * Opens the town at `url` and waits for its first frame. Every other town in this browser is held while it loads (a town drawing beside it
+ * starves its uploads: Nov 16, 20 to 26 s on a quiet machine, held, 6 s). Then the test's own towns go on, and `anotherPlayer`s' stay held.
+ */
+export async function enterTown(page: Page, url: string, timeout = 40_000): Promise<void> {
+  const others = otherPages(page);
+  await Promise.all(others.map((p) => setTownHeld(p, true)));
+  try {
+    await page.goto(url);
+    await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout });
+  } finally {
+    await Promise.all(others.filter((p) => !idlePlayers.has(p)).map(townLetGo));
+  }
+  if (idlePlayers.has(page)) await setTownHeld(page, true);
+}
+
+/** Only `page`'s town draws: every other one open here held, its own let go. For the town a test drives or reads next. */
+export async function soloTown(page: Page): Promise<void> {
+  await Promise.all(otherPages(page).map((p) => setTownHeld(p, true)));
+  await townLetGo(page);
+}
 
 /**
  * A quick tap on a figure or a place in the street town, on the frame its point was read from (`townTapPoint` with `hold`): no frame

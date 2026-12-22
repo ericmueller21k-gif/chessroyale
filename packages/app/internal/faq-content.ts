@@ -683,7 +683,7 @@ Each pick is compared only with the best move **in the position on the board now
 
 ### The deeper re-check {#recheck}
 
-A quick search can now and then misjudge a close call, so close calls get a second, much deeper look (at least ${num(S.recheckNodes)} positions instead of ${num(S.engineNodes)}) before they cost anyone. In every round where a person picked, moves that give away from ${range(S.recheckLoss)} points are searched again, the most-picked first, up to ${n(S.recheckMax, "move")} a board. Online, before a cut, the picks of players within ${n(S.recheckCutPoints, "point")} of the cut line are re-checked first, over ${range(S.recheckCutLoss)} points, up to ${n(S.recheckCutMax, "move")} a board. A pick scored above the engine's own choice is searched again too, alongside it, whenever there's a re-check. The deeper numbers replace the quick ones.
+A quick search can now and then misjudge a close call, so close calls get a second, much deeper look (usually at least ${num(S.recheckNodes)} positions instead of ${num(S.engineNodes)}) before they cost anyone. In every round where a person picked, moves that give away from ${range(S.recheckLoss)} points are searched again, the most-picked first, up to ${n(S.recheckMax, "move")} a board. Online, before a cut, the picks of players within ${n(S.recheckCutPoints, "point")} of the cut line are re-checked first, over ${range(S.recheckCutLoss)} points, up to ${n(S.recheckCutMax, "move")} a board. A pick scored above the engine's own choice is searched again too, alongside it, whenever there's a re-check. The deeper numbers replace the quick ones.
 
 ### Brilliant moves {#brilliant}
 

@@ -166,6 +166,75 @@ test("the maze open in two tabs, and one picks up a run saved on another device:
   expect(await state(page)).toMatchObject({ you: { c: 17, r: 13 }, beaten: ["jingle"] });
 });
 
+test("in that older tab, a move a minion stops starts no fight (it would count for nothing): you're back where it started, and the line says why", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const root = page.locator(".dt-root");
+  await page.goto("/dungeon-tokens?allpieces");
+  // (Standing where the queen sent north walks into Jingle's line, as in dungeon-tokens.spec.ts.)
+  const run = { at: { c: 17, r: 7 }, beaten: [], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 2, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false };
+  await keepMazeRun(page, run, { onServer: true });
+  await page.reload();
+  await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.locator('[data-piece="queen"]')).toBeEnabled({ timeout: 15_000 });
+  const was = (await held(page)).savedAt!;
+  const theirs = { ...run, at: { c: 17, r: 13 }, beaten: ["jingle"] };
+  expect((await (await page.request.post("/api/dungeon/run", { data: { dungeon: "holiday", run: theirs, savedAt: was + 1, base: [was] } })).json()).saved).toBe(true);
+  const other = await context.newPage();
+  await other.goto("/dungeon-tokens");
+  await expect(other.getByTestId("dt-line")).toHaveText("We picked up your saved run.", { timeout: 30_000 });
+  await page.bringToFront();
+  await page.locator('[data-piece="queen"]').click();
+  await page.waitForTimeout(300);
+  const t = await page.evaluate(() => (window as any).__dungeonTile(17, 10));
+  await page.mouse.click(t.x, t.y);
+  await expect(page.getByTestId("dt-line")).toHaveText("Your run was saved on another device. Leave and come back in to pick it up.");
+  await expect(root).toHaveAttribute("data-stage", "idle", { timeout: 10_000 });
+  // (Past the time his "!" and his walk up take before a fight.)
+  await page.waitForTimeout(2_500);
+  await expect(root).toHaveAttribute("data-stage", "idle");
+  expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 2 });
+  await expect(page.locator(".boss-wipe")).toHaveCount(0);
+});
+
+test("a tab opened before the first one's first move, answered after a save of it: it shows the newer run played on this device since", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.goto("/dungeon-tokens?seed=6");
+  await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 30_000 });
+  const other = await context.newPage();
+  let ask = () => undefined as void;
+  let answer = () => undefined as void;
+  const read = new Promise<void>((done) => (ask = done));
+  const go = new Promise<void>((done) => (answer = done));
+  let asked = false;
+  await other.route(
+    (url) => url.pathname === "/api/dungeon/run",
+    async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      asked = true;
+      await read;
+      const res = await route.fetch();
+      await go;
+      await route.fulfill({ response: res });
+    },
+  );
+  await other.goto("/dungeon-tokens?seed=6");
+  await expect.poll(() => asked, { timeout: 30_000 }).toBe(true);
+  // The first tab: a move, saved as it's hidden; the second tab's answer is read then, and comes after one more move here.
+  await page.bringToFront();
+  await step(page);
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  await expect.poll(async () => (await held(page)).run?.at).toEqual({ c: 10, r: 2 });
+  ask();
+  await other.waitForTimeout(500);
+  const at = await page.evaluate(() => (window as any).__dungeonTile(10, 3));
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(async () => (await state(page)).you).toEqual({ c: 10, r: 3 });
+  answer();
+  await other.bringToFront();
+  await expect(other.getByTestId("dt-line")).toHaveText("We picked up your saved run.", { timeout: 15_000 });
+  await expect.poll(async () => (await state(other)).you).toEqual({ c: 10, r: 3 });
+});
+
 test("a page the browser may bring back with Back isn't left for good: a save lost as it went away is sent again", async ({ page }) => {
   await page.goto("/dungeon-tokens?seed=6");
   await expect(page.locator('[data-piece="pawn"]')).toBeEnabled({ timeout: 30_000 });

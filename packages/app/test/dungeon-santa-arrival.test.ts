@@ -101,7 +101,7 @@ describe("his fight's result", () => {
     expect(l.run.done).toBe(true);
     expect(l.run.at).toEqual({ c: SANTA.c, r: SANTA.r - 2 });
   });
-  it("a loss costs what a minion's does: your extra life, then the run", () => {
+  it("a loss costs what a minion's does: an extra life, then the run", () => {
     const run = met();
     const lost = settle(run, WHOLE, false);
     expect(lost.over).toBe(false);

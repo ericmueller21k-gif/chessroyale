@@ -1,6 +1,7 @@
 import { BATTLE_TOWER, CRYSTAL_BALL, DICE_ITEM, MUSIC, TOWER_SHOP, bossDef, floorBossCount, floorStrength, type BossDifficultyId, type DiceRoll, type Settings, type ShopItemView, type TowerItemId } from "@chessroyale/core";
 import type { RunnerSnapshot } from "@chessroyale/chess";
 import type { MoveRecord } from "./game.ts";
+import { busyWait, isBusy } from "./account.ts";
 import { accountReady } from "./boss-tokens.ts";
 import { SQUAD_HEADS_UP } from "./tower-plan.ts";
 
@@ -200,7 +201,10 @@ export const spentLine = (outcome: FloorOutcome | "left", floor: number, lives: 
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** One ask; asked once more after a moment when it fails on the way or on the server (a refusal, a 4xx, isn't asked again). */
+/**
+ * One ask; asked once more after a moment when it fails on the way or on the server (a refusal, a 4xx, isn't asked again). A 503 is the
+ * tower resting, not asked again either, unless it's a read that busy servers turned away (Dec 21).
+ */
 async function ask<T>(path: string, body?: object): Promise<Answer<T>> {
   // (Your account first: a guest's is made as the app opens, and the tower opened straight from its address asked before it was.)
   await accountReady();
@@ -217,8 +221,9 @@ async function ask<T>(path: string, body?: object): Promise<Answer<T>> {
     }
     const plain = read && typeof read === "object" ? (read as Record<string, unknown>) : null;
     if (status >= 200 && status < 300 && plain) return { ok: true, body: plain as T };
-    if ((status === 0 || (status >= 500 && status !== 503)) && tries === 0) {
-      await sleep(900);
+    const busy = !body && isBusy(plain);
+    if ((status === 0 || busy || (status >= 500 && status !== 503)) && tries === 0) {
+      await (busy ? busyWait(0) : sleep(900));
       continue;
     }
     return { ok: false, status, body: { message: status === 0 ? TOWER_WORDS.offline : undefined, ...(plain ?? {}) } };
