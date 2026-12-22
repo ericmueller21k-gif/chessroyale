@@ -104,7 +104,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
-## 2026-12-22 17:35Z by the clock
+## 2026-12-22 17:36Z by the clock
+- #1670 is now 8c8c48527388d849786bcd10a0ae225a724d4be3 (only `called.ts` in areas.json since c1cdd3068); run watched.
+- The same miss twice in a day (#1668, #1670): rules-common asks for the check before a push, and my small PR from claude/gallant-hamilton-laoi45 makes impact.mjs name such a file.
+
+## 2026-12-22 17:26Z by the clock
 - be5283daf live 17:22Z.
 - **#1670 = champion words + preview** at c1cdd3068f88e2f2e5120b18b34c974381e2fe9f (session_01JuCWRw5bP4qLwKzJui1v9E): code, lines and sheets read, good. Green + the layout watch's MERGE → merge. Its helper writes a third Last Stand line for about ten bosses (I read the list first) and checks lines changing rows at 1536 x 730.
 
