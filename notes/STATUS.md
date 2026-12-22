@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:32Z by the clock (after 12:28Z's; the one stamped 12:32Z further down is older)
+  (Entries with '## 2026-12-22 12:36Z by the clock
+- **The capsule is live** (5f49cace, built 12:30Z); its helper archived. Eric told: one per account, wait for the God Queen if he wants a chance at her; tell him when she's in it.
+- **#1659: layout watch MERGE at 0627b88a.** Her helper pushes main + the capsule's seventh name; then green, the odds delta review, and the watch on two things only (the odds window with seven, her on the new two boards).
+- Finding for the round: the God King's sword crosses the clock in a Strike on the three phones; the watch measures for how long.
+
+## 2026-12-22 12:32Z by the clock (after 12:28Z's; the one stamped 12:32Z further down is older)
 - **#1660 merged (free champion capsule) = main 5f49cace7d86dc22ce2d4c9817b9f771f652eba0** (1,679/0/0, review and layout watch MERGE); deploy and full run watched.
 - **#1659 (God Queen):** her helper merges main, adds "god-queen" to the capsule (1 in 7), one push after the layout watch's answer. Then: a new full run, a small delta review of the odds (session_01JuCWRvT9PiepLf1cgQqYuG), the watch on the odds window only.
 
