@@ -132,6 +132,9 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
   // A test-ladder game (Dec 12; test-ladder.ts): 1, an admin's game against the server's bot (TEST_LADDER.botId in its other seat), which
   // moved only the admin's rank. Written with no `pre` and settled (`fair_at`), so no fair-play check reads it. NULL otherwise.
   { table: "ranked_1v1_games", column: "test_ladder", type: "INTEGER" },
+  // What the slow total keeps of a game whose moves were cleared (Dec 22; ranked.ts purgeDuelGames, core duelKeep): by side, JSON, for
+  // FAIRPLAY.duel.slow.days after the game. NULL on a game still whole, and on one with nothing to keep.
+  { table: "ranked_1v1_games", column: "kept", type: "TEXT", then: ["CREATE INDEX IF NOT EXISTS ranked_1v1_games_kept ON ranked_1v1_games (ended_at) WHERE kept IS NOT NULL"] },
 ];
 
 /**

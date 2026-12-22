@@ -205,6 +205,25 @@ byte for byte, and 47045214388 with):
 - The pool sim's engine users on 30% of moves copy another engine than the judge's and play about 40 games in the 21 days; few are
   pooled in that time (5.6%). The planted read above gives another engine at 30% of moves 26% within 30 games.
 
+## Games spread over 90 days
+
+Dec 22: a game's moves and checks are cleared after 30 days (`RANKED_1V1.gamesKeepDays`), and the slow total then reads the summary the
+game leaves (`docs/decisions/2026-12-22-slow-total-summary.md`). The 1 v 1 simulation's held-out steady people, 30 games each, at the
+settings as they are, the same people both ways:
+
+| Held-out steady people reviewed per 1,000 within 30 games | Seed 1201 (2,000) | Seed 1202 (2,000) | Pooled (4,000) |
+|---|---|---|---|
+| Every game whole | 96.0 | 91.5 | 93.8 |
+| Games 3 days apart, the cleared ones read from their summaries | 96.0 | 91.5 | 93.8 |
+
+- The summary gives the same reviews as the whole games. No setting changed.
+- 93.8 is main's own number today, run on the same people. The 87.3 above is from Dec 2's code, and 93.8 is within its range
+  (78.9 to 96.4).
+- The real games above weren't read again: their files aren't kept in this repo.
+
+`DUEL_EVERY=3 DUEL_GRID=1 DUEL_GROUPS=held DUEL_SEEDS=1201 npx tsx packages/sim/scripts/fairplay-duel-sim.ts 400 30`; without
+`DUEL_EVERY` for the first row.
+
 ## What this can't tell
 
 - 320 clean players bound what the slow total adds at 12 per 1,000; they can't show a rate under that. The scale run
