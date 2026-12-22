@@ -92,7 +92,7 @@ async function realNames(page: Page) {
   }, NAMES);
 }
 
-/** The turn order's rows: one height, the move column in one place, no name wrapped (a long one cut with an ellipsis). */
+/** The turn order's rows: one height, the move column in one place, no name wrapped (a long one cut with an ellipsis) nor cut at its foot. */
 const rowsLaidOut = (page: Page) =>
   page.evaluate(() => {
     const rows = [...document.querySelectorAll(".sq-to-row")];
@@ -102,6 +102,8 @@ const rowsLaidOut = (page: Page) =>
       moveRights: new Set(rows.map((r) => Math.round(r.querySelector(".sq-to-move")!.getBoundingClientRect().right))).size,
       moveWidths: new Set(rows.map((r) => Math.round(r.querySelector(".sq-to-move")!.getBoundingClientRect().width))).size,
       wrapped: names.filter((n) => n.getClientRects().length > 1).length,
+      // (The tails of g, p and y inside the box that hides the rest of a long name: Dec 22.)
+      tails: names.every((n) => n.clientHeight >= parseFloat(getComputedStyle(n).fontSize) * 1.2),
       ellipsis: names.every((n) => getComputedStyle(n).textOverflow === "ellipsis" && getComputedStyle(n).whiteSpace === "nowrap"),
     };
   });
@@ -194,7 +196,7 @@ test("the turn order: one queue for the board on screen, one size on every board
   expect(q0.filter((r) => r.lit)).toHaveLength(1);
   // Real-length names (up to 20 letters): one row height, the move column in one place, nothing wrapped.
   await page.waitForTimeout(300);
-  expect(await rowsLaidOut(page)).toEqual({ heights: 1, moveRights: 1, moveWidths: 1, wrapped: 0, ellipsis: true });
+  expect(await rowsLaidOut(page)).toEqual({ heights: 1, moveRights: 1, moveWidths: 1, wrapped: 0, tails: true, ellipsis: true });
   // All 8, phone and computer (Eric, Nov 7: no fold, no button for the rest).
   expect(q0).toHaveLength(8);
   expect(new Set(q0.map((r) => r.name)).size).toBe(8);
@@ -226,7 +228,7 @@ test("the turn order: one queue for the board on screen, one size on every board
     // Your row: you've moved, so no "Your turn · play now" anywhere (Eric); when you move here next, as every row's.
     expect(Number(await page.locator(".sq-to-row.you").getAttribute("data-place"))).toBeGreaterThanOrEqual(0);
     expect(await page.locator(".sq-to-row.you .sq-to-where").textContent()).toMatch(/^(next|in [2-8])$/);
-    expect(await rowsLaidOut(page)).toEqual({ heights: 1, moveRights: 1, moveWidths: 1, wrapped: 0, ellipsis: true });
+    expect(await rowsLaidOut(page)).toEqual({ heights: 1, moveRights: 1, moveWidths: 1, wrapped: 0, tails: true, ellipsis: true });
   }
   // A few halves on, a row with a last move: its tap shows that board at the position after it.
   s = await nextDuty(page, s.seq);
@@ -367,7 +369,7 @@ test("nothing below the screen's bottom edge at the phone sizes with their brows
     test.info().annotations.push({ type: "rows", description: `${w}×${h}: ${list.whole} of 8 whole` });
     expect((await moveRoom(page)).column, `${w}×${h}`).toBeGreaterThanOrEqual((await moveRoom(page)).longest);
     // The turn order's long names at every width: cut, never wrapped, the move column in place.
-    expect(await rowsLaidOut(page), `${w}×${h}`).toEqual({ heights: 1, moveRights: 1, moveWidths: 1, wrapped: 0, ellipsis: true });
+    expect(await rowsLaidOut(page), `${w}×${h}`).toEqual({ heights: 1, moveRights: 1, moveWidths: 1, wrapped: 0, tails: true, ellipsis: true });
   }
 });
 

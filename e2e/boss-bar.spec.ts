@@ -13,12 +13,13 @@ import { phase, playQuiet } from "./boss-battle.ts";
  * - The free room under it at the right (`.boss-prop`, shown outlined by the test link's `?barslot=1`), clear of the column,
  *   inside the bar, at a size a boss's prop can use.
  * - His words (a phone's bubble) as small as the line: no taller than its lines need, never over the status.
+ * - His name whole, at 11 px or more, beside the longest status, which comes while he's on screen; nothing under it moves for it.
  * - His level follows his strength: lifted in Moo's Full Moon, slashed for the move the King's strike weakens.
- * At 320, 390 and 428 px on a phone, 1280 on a computer.
+ * At 320, 360, 390 and 428 px on a phone, 1280 on a computer.
  */
 const desktop = () => test.info().project.name === "desktop";
 const PLAYABLE = BOSS_ROSTER.filter(isPlayable);
-const SIZES = (): [number, number][] => (desktop() ? [[1280, 800]] : [[320, 568], [390, 844], [428, 777]]);
+const SIZES = (): [number, number][] => (desktop() ? [[1280, 800]] : [[320, 568], [360, 640], [390, 844], [428, 777]]);
 const BASE = "/?debug&pace=quick&clock=60&laststand=0&brain=stockfish";
 
 type R = { x: number; y: number; w: number; h: number; r: number; b: number };
@@ -84,6 +85,7 @@ PLAYABLE.forEach((def) => {
       expect(m.levelSr, `${at}: a screen reader hears it`).toBe(`Level ${level}`);
       const [name, lvl] = [m.name, m.level!];
       expect(m.nameWhole, `${at}: his name whole`).toBe(true);
+      expect(await page.evaluate(besideStatus), `${at}: his name beside the status`).toEqual([]);
       // The column, top to bottom: name, level, the ultimate's bar, the passive's bar, each left aligned with the name.
       expect(lvl.y, `${at}: the level under the name`).toBeGreaterThanOrEqual(name.b - 1);
       expect(lvl.y - name.b, `${at}: right under it`).toBeLessThanOrEqual(6);
@@ -117,9 +119,9 @@ PLAYABLE.forEach((def) => {
       expect(prop.x, `${at}: clear of the column`).toBeGreaterThanOrEqual(m.column.r - 1);
       expect(m.bar.r - prop.r, `${at}: at the bar's right`).toBeLessThanOrEqual(12);
       expect(prop.b, `${at}: inside the bar`).toBeLessThanOrEqual(m.bar.b);
-      // (Nov 4: at 320 px a figure that reaches past the usual name column moved the column right (kits.ts barName), so its room is
+      // (Nov 4: at 320 px (and 360, Dec 22) a figure that reaches past the usual name column moved the column right (kits.ts barName), so its room is
       // narrower: at most 65 px there for Smudgy, the widest. Its figure is whole in the bar; a smaller figure would be the other way.)
-      const wide = w < 360 ? (BOSS_KITS[def.kit!]?.barName ?? 0) > 0 ? 60 : 80 : 120;
+      const wide = w < 390 ? (BOSS_KITS[def.kit!]?.barName ?? 0) > 0 ? 60 : 80 : 120;
       expect(prop.w, `${at}: room to draw in (wide)`).toBeGreaterThanOrEqual(wide);
       // (A computer's bar has no figure to be as tall as: its column's height less the status's row, 22 px for a boss with no passive bar; a phone's is 33 or more.)
       expect(prop.h, `${at}: room to draw in (tall)`).toBeGreaterThanOrEqual(desktop() ? 20 : 30);
@@ -129,6 +131,27 @@ PLAYABLE.forEach((def) => {
     expect(errors).toEqual([]);
   });
 });
+
+/** On the page: the status changed to each of its longest words, as a turn does it: his name beside it. The status gets its own words back. */
+const besideStatus = async () => {
+  const status = document.querySelector(".boss-next")!.firstChild as Text;
+  const own = status.data;
+  const name = document.querySelector<HTMLElement>(".boss-name strong")!;
+  const level = document.querySelector(".boss-level")!;
+  const at = level.getBoundingClientRect().top;
+  const bad: string[] = [];
+  for (const words of ["Strikes in 3 moves", "Strikes after this move"]) {
+    status.data = words;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const px = parseFloat(getComputedStyle(name).fontSize);
+    const cut = name.scrollWidth - name.clientWidth;
+    const gap = document.querySelector(".boss-next")!.getBoundingClientRect().left - name.getBoundingClientRect().right;
+    const moved = level.getBoundingClientRect().top - at;
+    if (cut > 0 || px < 11 || gap < 2.5 || Math.abs(moved) > 0.5) bad.push(`"${words}": ${px} px, cut by ${cut}, ${gap} px from the status, his level moved ${moved}`);
+  }
+  status.data = own;
+  return bad;
+};
 
 /** The phone's bubble over the bar: the opening line, fully typed, measured against the bar's parts. */
 const bubbleOf = (page: Page) =>

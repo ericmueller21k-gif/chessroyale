@@ -1006,7 +1006,10 @@ below):
   within 1 px at six sizes, the clock in every frame of three moves), `packages/app/test/boss-clock.test.ts`.
 - **The status box's words (Dec 22):** `components/DockWords.tsx` keeps the line whole at every width. `Long` words go first (or give way to the
   `Short` beside them), then the letters shrink to 12 and 11 px, then the second part goes. A new line: mark what can go, or add its short form to
-  `SHORTER`. Test: `e2e/boss-dock.spec.ts`, "the dock's line under the reveal". docs/decisions/2026-12-22-layout-battle.md.
+  `SHORTER`. Test: `e2e/boss-dock.spec.ts`, "the dock's line under the reveal". docs/decisions/2026-12-22-layout-battle.md. The narrowest box
+  is 134 px (one board of two at 900 x 700): about 21 letters.
+- **His name in the bar (Dec 22):** `Boss.tsx` `BarName` shrinks a long name until it's whole, never under 11 px, again whenever the bar or
+  the status changes size. No boss has a size of his own. Test: `e2e/boss-bar.spec.ts`, beside "Strikes after this move".
 - **Where a champion's words go (Dec 22):** `speech-place.ts` `wordsHead` holds them where he last stood while he acts; `CAP_SEL` (his ⚡ badge)
   and your pawn are never covered. A computer's bar under 600 px puts a boss's own row at its foot (styles.css, `@container (max-width: 420px)`).
 - **The move list and the panel** (Eric, Oct 25; docs/decisions/2026-10-25-board-layout.md; `components/MovePanel.tsx`,
