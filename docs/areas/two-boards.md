@@ -90,7 +90,7 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
   trophy, a lost board with Play again, a
   computer's side menu leaving after its confirm, the layout, the clock running out, nothing scrolling; and in the maze: a hidden tab, a
   reload mid-match, after one board is won and on the result, and **your pawn, the God King, his menu and the side menu against a real minion's fight
-  at every key size** and 1536 x 730, the Last Stand's line whole there on a computer, a minion's line clear of an attack on the fifth rank, and there the longest line in each minion's bubble and the God King's (each champion's lines too). Its paths are in `e2e/areas.json`.
+  at every key size** and 1536 x 730, the Last Stand's lines whole (a normal fight's on phones too), a minion's line clear of an attack on the fifth rank, and there the longest line in each minion's bubble and the God King's (each champion's lines too). Its paths are in `e2e/areas.json`.
 - `e2e/perf.spec.ts`, "the two-board match on a slow phone": both boards waiting, a move and its answer, the pick's glow.
 
 ## Lessons
