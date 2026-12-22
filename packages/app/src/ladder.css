@@ -399,7 +399,6 @@
 /* A computer: the page in the frame's center column, games and streak as columns of their own. */
 @media (min-width: 1024px) {
   .fd-root.framed .fd-page.ld {
-    height: 100vh;
     padding: 24px 28px 20px;
     gap: 12px;
   }
