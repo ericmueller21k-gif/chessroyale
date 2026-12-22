@@ -34,8 +34,12 @@ export type DeepSearch = (fen: string, moves: readonly string[]) => Promise<{ mo
 /** Takes `n` searches from today's budget, all or none; false when fewer are left (the 1 v 1 check shares it: fairplay-duel.ts). */
 export async function takeBudget(sql: Sql, now: number, n = 1, key = "", cap: number = FAIRPLAY.deep.dailySearches): Promise<boolean> {
   const day = new Date(now).toISOString().slice(0, 10) + key;
-  await sql.run("INSERT INTO fairplay_budget (day, searches) VALUES (?, 0) ON CONFLICT (day) DO NOTHING", day);
-  const took = await sql.first<{ searches: number }>("UPDATE fairplay_budget SET searches = searches + ? WHERE day = ? AND searches + ? <= ? RETURNING searches", n, day, n, cap);
+  const took = await sql.first<{ searches: number }>(
+    "INSERT INTO fairplay_budget (day, searches) SELECT ?1, ?2 WHERE ?2 <= ?3 ON CONFLICT (day) DO UPDATE SET searches = searches + ?2 WHERE searches + ?2 <= ?3 RETURNING searches",
+    day,
+    n,
+    cap,
+  );
   return !!took;
 }
 
@@ -98,6 +102,12 @@ export function deepResult(pick: string, scores: readonly { move: string; expect
   };
 }
 
+/**
+ * A position any engine answers (two kings): asked when a search gets no answer, so a position that never gets one is told from a server
+ * that's down or still starting (it sleeps after 3 idle minutes, so a scheduled run's first search often meets it asleep).
+ */
+export const KNOWN = { fen: "8/8/8/8/8/8/8/K6k w - - 0 1", moves: ["a1a2", "a1b1", "a1b2"] } as const;
+
 interface QueueRow {
   id: number;
   user_id: string;
@@ -151,14 +161,16 @@ async function lookKept(sql: Sql, now: number): Promise<number> {
  * linked to a pooled one (LINKED_SQL) first and at any hour, the rest only off-peak (`all` ignores the hours: an admin asking): next the
  * matches a pooled player's one look reads (LOOK_JOIN), the oldest first whoever's, then the rest of watch's and the pool's, the newest first. While
  * a look waits, its share of the day is kept for it (lookKept), and off-peak its matches go before all others until that's spent, so it
- * never waits for good. A match whose position gets no answer is passed over for the run; after `deep.failTries` times it waits behind every other. Each counted
+ * never waits for good. When a search gets no answer, KNOWN is asked, then the position again: KNOWN silent too, the server is down, so the
+ * run ends and nothing is counted; the position alone silent, its match has had a try and is passed over for the run (at most `failTries`
+ * matches a run), and after `deep.failTries` tries it waits behind every other, in a random order, so each still has its turn. Each counted
  * move is searched once; a match is done when all of them are (or can't be). Outside a review, a ban or the engine pool (off-peak,
  * beside watch) a match is checked only as far as a ban could need (FAIRPLAY.levels.banMatchChecked counted moves), then leaves the queue undone: a review queues the rest again
  * (setCase). The player's level is worked out again afterwards. Returns how many searches it made (a position's whole budget). A
  * resident's matches are never searched (residents.ts: they'd spend the engine server's day before a real player's), nor those of a player
  * locked in the pool (HunChess AntiCheat, Eric, Dec 2: "No need to waste resources"; fairplay-pool.ts).
  */
-export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, opts: { mail?: CaseMailer; all?: boolean; userId?: string; perRun?: number } = {}): Promise<{ searches: number; matches: number }> {
+export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, opts: { mail?: CaseMailer; all?: boolean; userId?: string; perRun?: number; failed?: (e: Error) => void } = {}): Promise<{ searches: number; matches: number }> {
   const dp = FAIRPLAY.deep;
   const perRun = opts.perRun ?? dp.perRun;
   const quiet = opts.all || offPeak(now);
@@ -166,9 +178,9 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   // So is an account linked to a pooled one (Fable 1.4, fairplay.ts LINKED_SQL): first, at any hour and in full.)
   const watched = `((c.status IS NOT NULL AND c.status NOT IN ('pool', 'banned') AND ${RELEASE_WATCH("m.user_id", "?1")}) OR (c.status IS NOT NULL AND ${LINKED_SQL("c", now)}))`;
   let kept = await lookKept(sql, now);
-  const rows = await sql.all<QueueRow & { status: string | null; watched: number; look: number }>(
-    `SELECT m.id, m.user_id, m.played_at, m.moves, c.status, ${watched} AS watched, look.user_id IS NOT NULL AS look ${QUEUE_SQL} ${opts.userId ? "AND m.user_id = ?2" : ""}
-     ORDER BY ${FAILED_SQL("m")}, ${quiet && kept ? "look.user_id IS NULL, " : ""}CASE WHEN c.status = 'review' OR watched THEN 0 WHEN look.user_id IS NOT NULL THEN 1 WHEN c.status IN ('watch', 'pool') THEN 2 ELSE 3 END,
+  const rows = await sql.all<QueueRow & { status: string | null; watched: number; look: number; stuck: number }>(
+    `SELECT m.id, m.user_id, m.played_at, m.moves, ${FAILED_SQL("m")} AS stuck, c.status, ${watched} AS watched, look.user_id IS NOT NULL AS look ${QUEUE_SQL} ${opts.userId ? "AND m.user_id = ?2" : ""}
+     ORDER BY stuck, CASE WHEN ${FAILED_SQL("m")} THEN random() END, ${quiet && kept ? "look.user_id IS NULL, " : ""}CASE WHEN c.status = 'review' OR watched THEN 0 WHEN look.user_id IS NOT NULL THEN 1 WHEN c.status IN ('watch', 'pool') THEN 2 ELSE 3 END,
        CASE WHEN look.user_id IS NOT NULL THEN m.played_at END, m.played_at DESC LIMIT 50`,
     now - FAIRPLAY.release.watchDays * 86_400_000,
     ...(opts.userId ? [opts.userId] : []),
@@ -176,12 +188,12 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
   let searches = 0;
   let matches = 0;
   const touched = new Set<string>();
-  // (The matches whose last search got no answer: their tries count once the server answers another's, so a server that's down counts
-  // against none. As many as `failTries` are passed over in a run, so two such matches at the front don't look like a server that's down.)
-  let unanswered: number[] = [];
+  // (The look's searches this run, counted against its share of the day at the end; the matches passed over.)
+  let looked = 0;
+  let passed = 0;
   for (const row of rows) {
     if (!quiet && row.status !== "review" && !row.watched) continue;
-    if (searches >= perRun) break;
+    if (searches >= perRun || (touched.size >= dp.perRunPlayers && !touched.has(row.user_id))) break;
     let moves: FairMove[];
     try {
       moves = JSON.parse(row.moves) as FairMove[];
@@ -189,16 +201,29 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
       await sql.run("UPDATE fairplay_matches SET deep_done = 1, deep_queued = 0 WHERE id = ?", row.id);
       continue;
     }
-    // (Anyone else's matches leave the look what's kept for it; the look's count against that.)
-    const budget: Budget = row.look
-      ? {
-          take: async (n) => (await takeBudget(sql, now, n)) && takeBudget(sql, now, n, LOOK_KEY),
-          give: async (n) => (await giveBudget(sql, now, n), giveBudget(sql, now, n, LOOK_KEY)),
-        }
-      : { take: (n) => takeBudget(sql, now, n, "", dp.dailySearches - kept), give: (n) => giveBudget(sql, now, n) };
+    // (Anyone else's matches leave the look what's kept for it.)
+    const budget: Budget = { take: (n) => takeBudget(sql, now, n, "", dp.dailySearches - (row.look ? 0 : kept)), give: (n) => giveBudget(sql, now, n) };
     let complete = true;
     let changed = false;
     let silent = false;
+    let unread = "";
+    let down = false;
+    const before = searches;
+    // (No answer: KNOWN, then the position again, both from the day's budget. Not for a match that has had its tries: it's asked once.)
+    const ask: DeepSearch = async (fen, moves) => {
+      const got = await search(fen, moves);
+      if (got || row.stuck) return got;
+      down = true;
+      if (!(await budget.take(2))) return null;
+      searches++;
+      if (!(await search(KNOWN.fen, KNOWN.moves))) {
+        await budget.give(1);
+        return null;
+      }
+      down = false;
+      searches++;
+      return search(fen, moves);
+    };
     // (Outside a review or a ban, as far as a ban could need and no further: the day's budget goes round more players. The review of
     // #610, m4. A banned case is checked in full, as a review's: a person's ban and its appeal rest on every counted move (delta m4-a). So
     // is a pooled one's: a person's Release reads how they play in the pool, and the pool's data is kept (the #618 review, m1). And a
@@ -222,16 +247,15 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
         complete = false;
         break;
       }
-      const { scores, made } = await searchPosition(sql, search, m.fen, groups, now, budget);
+      const { scores, made } = await searchPosition(sql, ask, m.fen, groups, now, budget);
       searches += made;
       if (!scores) {
         // The day's budget is short (nothing sent), or the server didn't answer: try again on a later run.
         complete = false;
         silent = made > 0;
+        unread = m.fen;
         break;
       }
-      for (const id of unanswered) await sql.run("UPDATE fairplay_matches SET deep_fails = COALESCE(deep_fails, 0) + 1 WHERE id = ?", id);
-      unanswered = [];
       const d = deepResult(m.move, scores);
       if (d) {
         m.deep = d;
@@ -242,9 +266,19 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
     if (changed || complete) await saveDeep(sql, row, moves, complete ? (capped ? "capped" : "done") : "waiting");
     if (changed) touched.add(row.user_id);
     if (complete) matches++;
-    else if (!silent || unanswered.push(row.id) >= dp.failTries) break;
-    if (kept) kept = await lookKept(sql, now);
+    if (row.look) {
+      looked += searches - before;
+      kept = Math.max(0, kept - (searches - before));
+    }
+    if (complete) continue;
+    if (!silent || down) break;
+    if (!row.stuck) {
+      const had = await sql.first<{ deep_fails: number }>("UPDATE fairplay_matches SET deep_fails = COALESCE(deep_fails, 0) + 1 WHERE id = ? RETURNING deep_fails", row.id);
+      if (had?.deep_fails === dp.failTries) (opts.failed ?? console.error)(new Error(`fair play deep re-check: match ${row.id} waits behind every other: a position of it got no answer ${dp.failTries} times (${unread})`));
+    }
+    if (++passed >= dp.failTries) break;
   }
+  if (looked) await takeBudget(sql, now, looked, LOOK_KEY, Infinity);
   for (const userId of touched) await relevel(sql, userId, now, opts.mail);
   return { searches, matches };
 }

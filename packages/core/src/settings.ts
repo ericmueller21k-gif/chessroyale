@@ -7468,12 +7468,14 @@ export const FAIRPLAY = {
     /** Searches a day, and per scheduled run. */
     dailySearches: 500,
     perRun: 40,
+    /** Players one scheduled run reads at most (each one's level is worked out again after it, up to about 25 of D1's 1,000 queries a run). */
+    perRunPlayers: 8,
     /**
      * The share of the day's searches kept for the crowd's one look while one waits (`release.lookAt`; Dec 22): its matches go first in the
      * off-peak hours until it's spent, and reviews and the closer watch keep the rest. What it hasn't used when those hours end goes back to them.
      */
     lookShare: 1 / 3,
-    /** A match whose position got no answer this many times, while the engine server answered others, waits behind every other match (never counted as checked). */
+    /** A match whose position got no answer this many times, while the engine server answered a known one, waits behind every other match (never counted as checked). */
     failTries: 3,
     /** Off-peak hours (UTC, from-to): watch cases are checked only then; reviews any time. */
     offPeakUtc: [3, 10] as readonly [number, number],
