@@ -6027,3 +6027,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **#1620 merged** 04:53Z as 81dd63d6d5e16be08c116c819fcf5c35f41ca525 (1,598 passed, 0 flaky; it didn't need to wait for #1630). Its helper session_01JuCWRvBTaEUpqnJgpeDTkQ: archive.
 - **#1630 HELD** at 99f6327f: flaky matchmaking.spec.ts:247 (test cuts the connection before the match screen's chunk has loaded). Helper told: wait for the screen, merge main, push once. Then merge on green.
 - **#1640** looked at at all nine sizes: good. Merge on green.
+- **#1630** now 11b027f5b72d05b7312ff57ca74d03f93a32e7a6 (test waits for the match screen; main 81dd63d6 in; read: good). Merge on green, 0 flaky → then crowd-one-copy's PR and main's sha to layout-pages.
+- **Queued, one small PR of leftovers (mine):** `lazy.tsx`: a screen that didn't load tries once by itself on the browser's `online` event (now a player who doesn't tap "Try again" misses votes and moves), + #1640's nits.
