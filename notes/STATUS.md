@@ -103,7 +103,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 13:15Z by the clock
+  (Entries with '## 2026-12-22 13:30Z by the clock
+- **#1659 (God Queen) final 217e06fe62e681ff8f170e43f5b70025ce944074**: no ground shadow under any champion or the King beside the board; diff and stills good; the odds review: MERGE (only CSS changed since). Waits for its full run and the layout watch's two things. Then tell Eric she's in the capsule and ask his ears.
+- **#1665 7de50f48: green 595/0/0**; waits for the layout watch, which found: better than main everywhere; a normal fight's Last Stand line still cut at 360 and 390 (old; layout-battle's DockWords fixes it).
+- layout-battle: #1665 and main merged in; wider run going, final sha to come.
+- Forfeit follow-up: local 967347928 (with `text-wrap: pretty` on every confirm and the leave sheet); waits for #1663.
+
+## 2026-12-22 13:15Z by the clock
 - **Main 5f49cace (the capsule): full run 1,687/0/0.**
 - **#1663 is at 5e0036e09**: the crowd test shows computer windows at ratio 1. **The hang's cause is NOT proved** (100 rounds at ratio 3 in Chromium 159: none). If the browser hangs there again ("It didn't pause either"), look at the panel's opening, not the ratio.
 - Later, tests only: 11 more phone tests set a window of 1280+ at ratio 3 (autochess-board:1286, boss-select:1017, boss-side:214, crowd-play:187, home-layout:470, kill-switches:113, live-window:24, boss-dock:174, ranked-1v1:829, two-boards:140 and :376); change one when it's touched.
