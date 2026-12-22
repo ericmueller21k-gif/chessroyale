@@ -24,10 +24,8 @@ Lane: targeted. No server change, no new screen, one new line ("You get your mov
 - A pair's kept match has no card on home, so it can't be forfeited there.
 
 ### Every key size, light and dark
-
-The question over the maze, looked at in all eight: centered and whole, both buttons in full. On `claude/director-notes`:
-`notes/sheets/forfeit-question-light.png` and `forfeit-question-dark.png`. In "tablet across" the blurred background is mirrored with black
-bands. Every confirm's layer does that in the emulated tablet, without this change, and not in a real window of the same page width. Not seen on a real tablet.
+Looked at in all eight: centered and whole, both buttons in full (`notes/sheets/forfeit-question-*.png` and `confirm-last-line.png` on
+`claude/director-notes`). No confirm ends on one lone word now (`text-wrap: pretty`; no box changes size).
 
 ### Checks changed (old → new)
 
@@ -36,3 +34,6 @@ bands. Every confirm's layer does that in the emulated tablet, without this chan
   the maze, with no black over the question and its last line more than one word; one resumed from the card over the maze.
 - New in `solo-resume.test`: the life and the kept game go together; no life for a fight under the mark, not waiting, or on another account's
   run; the maze's code not loading.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
