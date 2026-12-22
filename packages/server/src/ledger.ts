@@ -791,13 +791,14 @@ export async function ledgerMismatches(sql: Sql, userId: string): Promise<{ kind
     const k = `${r.kind}\u0000${r.asset}`;
     sums.set(k, { kind: r.kind, asset: r.asset, diff: (sums.get(k)?.diff ?? 0) + r.n });
   };
-  for (const balance of BALANCES) for (const r of await sql.all<{ kind: string; asset: string; n: number }>(balance, userId)) add(r);
-  const legs = await sql.all<{ kind: string; asset: string; n: number }>(
+  const legs =
     `SELECT l.asset_kind AS kind, l.asset_id AS asset, -SUM(l.delta) AS n FROM ledger l JOIN ledger_accounts a ON a.account = l.account
-     WHERE a.user_id = ? GROUP BY l.asset_kind, l.asset_id`,
-    userId,
-  );
-  for (const r of legs) add(r);
+     WHERE a.user_id = ? GROUP BY l.asset_kind, l.asset_id`;
+  // (All in one trip where the database can: the daily check asks this of up to OPS.ledgerCheck.accounts accounts in one run. Not through
+  // reads.ts, which imports this file: a circle leaves whichever loads second with nothing from the other.)
+  const asked = [...BALANCES, legs].map((q) => ({ sql: q, params: [userId] }));
+  const answers = sql.read ? await sql.read(asked) : await Promise.all(asked.map((a) => sql.all(a.sql, ...a.params)));
+  for (const rows of answers) for (const r of rows as { kind: string; asset: string; n: number }[]) add(r);
   return [...sums.values()].filter((s) => s.diff !== 0).sort((a, b) => a.kind.localeCompare(b.kind) || a.asset.localeCompare(b.asset));
 }
 

@@ -5141,8 +5141,8 @@ export const MODE_RANK_WAIT = { waitAskMs: 5000, waitMinutes: 15 };
  *     scored as expected costs about 101 RP at even, 45 at E 0.17 and 4 at E 0.01, so the give-back stays at or under the real cost.
  *     One amount from the game's own odds, since re-placing without that game would replay every placement game;
  *   - `payBatch`: the give-backs one run pays at most, `payChunk` to a D1 batch with one read back (the rest wait for the next run:
- *     the ban's own, then the 15-minute schedule). A run is about 3 statements a give-back, plus the re-listing's 2 a ban (up to
- *     `relistMax`): 50 keeps a run at up to about 260 of D1's 1,000 queries an invocation, beside the schedule's other jobs;
+ *     the ban's own, then the 15-minute schedule). A run is about 7 of D1's queries, and up to 100 more when a
+ *     batch fails and is paid a row at a time;
  *   - `relistHours`, `relistMax`: the schedule lists again what each ban a person decided in the last `relistHours` owes (a game or
  *     result written after the ban), at most `relistMax` bans a run (2 statements each).
  * The kill switch PAUSE_POINTS_BACK rests the paying (the list of what's owed is still written with each ban, and paid once it's off).
@@ -6246,7 +6246,7 @@ export const GUEST = {
   /**
    * A guest account from before Dec 14, or one made where sign-in isn't set up (no email, no Google), unused this many days (its
    * `last_seen`) is erased by the Worker's 15-minute schedule as "Delete account" erases one (Dec 3, the accounts audit's issue 4: server
-   * account-data.ts purgeIdleGuests), at most `purgePerRun` a run (about 2 D1 queries each). Where sign-in is set up no guest account is
+   * account-data.ts purgeIdleGuests), at most `purgePerRun` a run, and within its share of the run's D1 queries (about 2 each; `OPS.schedule`). Where sign-in is set up no guest account is
    * made any more. The privacy page says the days.
    */
   idleDays: 90,
@@ -6486,6 +6486,14 @@ export const OPS = {
    * balances and ledger disagree and logs up to `accounts` of them in full (one error line for /admin/ops says how many).
    */
   ledgerCheck: { hourUtc: 9, accounts: 20 },
+  /**
+   * The 15-minute cron's D1 queries (server/index.ts `scheduled`): every job of a run counts on one counter. The short jobs go first, then
+   * idle guests' erasing, the boss results guard, the deep re-check and 1 v 1's settling share what's left of `queries`, each going on at
+   * the next run. D1 answers 1,000 queries an invocation (a batch is one): the 200 kept back are for the last job's last game, and for the
+   * alerts and the Weekly Cup, which run beside the others (about 130 together at their most).
+   * Don't raise it: with those the worst run adds up to about 980.
+   */
+  schedule: { queries: 800 },
 } as const;
 
 /**
@@ -7476,8 +7484,9 @@ export const FAIRPLAY = {
     /** Searches a day, and per scheduled run. */
     dailySearches: 500,
     perRun: 40,
-    /** Players one scheduled run reads at most (each one's level is worked out again after it, up to about 25 of D1's 1,000 queries a run). */
+    /** Players one scheduled run reads at most: each one's level is worked out again after it, with `levelQueries` of the run's D1 queries (`OPS.schedule`) kept for it. */
     perRunPlayers: 8,
+    levelQueries: 30,
     /**
      * The share of the day's searches kept for the crowd's one look while one waits (`release.lookAt`; Dec 22): its matches go first in the
      * off-peak hours until it's spent, and reviews and the closer watch keep the rest. What it hasn't used when those hours end goes back to them.
@@ -7640,11 +7649,10 @@ export const FAIRPLAY = {
      * The devices' numbers are waited for this long after a game ends; then whatever they didn't agree on (a device that never sent its
      * numbers, a disagreement, two builds) goes to our residents' program, which scores those plies on the same build. A game it hasn't
      * scored within `programWaitHours` settles with what came (those plies left out); the schedule settles the oldest such games first,
-     * until a run has spent `settleQueries` of D1's queries. The daily digest warns when the oldest game waiting is `alertHours` past that.
+     * until a run has spent its share of D1's queries (`OPS.schedule`). The daily digest warns when the oldest game waiting is `alertHours` past that.
      */
     settleMinutes: 30,
     programWaitHours: 24,
-    settleQueries: 400,
     alertHours: 6,
     /** A device judges at most this many of a game's positions (a longer game's last ones go unscored by devices). */
     maxPlies: 160,
