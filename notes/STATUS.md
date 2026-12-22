@@ -103,7 +103,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 06:10Z
+  (Entries with '## 2026-12-22 06:15Z
+- #1647 = claude/layout-windows d923adda (watch 2: MERGE, all ten; full-e2e). layout-pages 4dfd14c5: watch MERGE too; still waits for main's sha after #1630, then merge once, push, PR.
+- #1643 (scheduled run): unit job failed, ledger.ts and reads.ts import each other; its helper fixes, merges main, runs the whole server folder, pushes once. Its e2e run canceled (replaced).
+- The 40 machines are full: nine runs waiting at 06:07Z; #1630 and #1642 run first.
+- #1615, #1621, #1627, #1631, #1634 show conflicts: all inside #1635, nothing to do on them.
+- Check-in re-armed for about 07:00Z.
+
+## 2026-12-22 06:10Z
 - #1645 = claude/load-again 55753e03. #1646 = claude/kill-switches-log dd3b4493 (mine: main 01b1e403 had a flake, the 8789 test server stopped at once, its log lost; now the error carries it).
 - #1605 shop 50f36ef2: full run going, reviewer (session_01JuCWRvT9PiepLf1cgQqYuG) and layout watch 2 both started on it. #1635's merge of main: e2e/areas.json conflicts at king-attack's list, keep both sides (silly-fit + main's six).
 - Dungeon in the frame: first stills (stills/dungeon-frame 7948a087) checked and SENT to Eric 06:05Z; helper goes on (tests, sheet, docs), then layout watch.
