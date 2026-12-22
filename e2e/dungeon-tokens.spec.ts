@@ -641,6 +641,9 @@ test("the Abominable Snowman's clock (a 20 s test clock): your move goes straigh
   // his clock runs out on its own. The result: lost on time.)
   await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind ?? null), { timeout: 30_000 }).toBe("play");
   const fen0 = await page.evaluate(() => (window as any).match.phase.board.fen as string);
+  // (On your own, nothing is drawn under your pawn, though the server runs the match as a party of one. Eric, Dec 22.)
+  await expect(page.locator(".you-pawn .avatar").first()).toBeVisible();
+  await expect(page.locator(".pt-disc")).toHaveCount(0);
   await submitMove(page, pickMove(fen0), fen0);
   await expect.poll(() => page.evaluate((f) => ((p) => p?.kind === "play" && p.board.fen !== f)((window as any).match?.phase), fen0), { timeout: 12_000 }).toBe(true);
   await expect(page.getByText(/won on time\./)).toBeVisible({ timeout: 60_000 });

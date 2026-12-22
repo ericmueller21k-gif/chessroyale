@@ -229,8 +229,10 @@ export function BossDock({
       </div>
       {!wide && !raceInBox && <RaceBadge boss={boss} below />}
       {strip && <div class="dk-panel">{panel}</div>}
+      {/* (Your seat's disc only beside teammates: a battle of one on the server, Santa's or the Abominable Snowman's, is a party too, and
+          alone the color tells nobody apart. Eric, Dec 22: "if you're solo, even if it's in a mode, … you don't need that shadow".) */}
       {pawn && (
-        <YourPawn look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={boss.crowdSide} hopAt={hopAt(match)} seat={match.party && match.myId ? match.party.seats[match.myId] : undefined}>
+        <YourPawn look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={boss.crowdSide} hopAt={hopAt(match)} seat={match.party && match.myId && Object.keys(match.party.seats).length > 1 ? match.party.seats[match.myId] : undefined}>
           {team && <PartyMates match={match} side={boss.crowdSide} />}
         </YourPawn>
       )}

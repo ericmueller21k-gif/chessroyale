@@ -29268,7 +29268,7 @@ body.mo-on .mm-scrim {
 /* ---- Boss Battle's party in the battle (components/BossDock.tsx, PartyMates; docs/decisions/2026-10-30-boss-party.md) ----
    Your teammates' pawns, small, no names, each on a disc of its seat's color (its arrows' color), a check once it has
    picked this turn or "…" while it thinks, and for whoever may kick a small Kick under one who hasn't (grey for the first
-   minute). Your own pawn stands on your color's disc. Placed over the dock's room, so nothing in it moves. */
+   minute). Your own pawn stands on your color's disc beside teammates, on nothing alone. Placed over the dock's room, so nothing in it moves. */
 .pt-disc {
   position: absolute;
   left: 50%;
