@@ -781,6 +781,11 @@ test("a computer window 1024 to 1279 px wide (Dec 22): the 50 v 50 lobby's chat 
     expect(seats!.width, `${at}: the seats' width`).toBeGreaterThanOrEqual(220);
     expect(exit!.y, `${at}: Exit under both`).toBeGreaterThanOrEqual(Math.max(chat!.y + chat!.height, seats!.y + seats!.height));
     expect(exit!.y + exit!.height, `${at}: Exit in the window`).toBeLessThanOrEqual(height);
+    // (The header's words and the field's, whole: they were cut at 1024 and 1100 px.)
+    for (const s of [".qhead-sub", ".qtype-lock"]) {
+      const cut = await page.locator(`.fd-wait-chat ${s}`).evaluate((el) => Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight));
+      expect(cut, `${at}: ${s} is whole`).toBeLessThanOrEqual(0);
+    }
   }
 });
 

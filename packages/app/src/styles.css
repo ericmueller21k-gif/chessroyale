@@ -16610,6 +16610,36 @@ button.fd-seat {
     }
   }
 }
+/* (Under 1200 px that chat is 220 to 280 px wide: smaller text and gaps, so its header's words and its field's show whole. The field's
+   "Turn on chat" words may take two lines. Dec 22.) */
+@media (min-width: 1024px) and (max-width: 1199.98px) {
+  :root:not(.tablet-across) .fd-wait-chat .qhead-title {
+    font-size: 12px;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qhead-sub {
+    margin-left: 6px;
+    text-wrap: balance;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qtype {
+    padding-inline: 6px;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qtype-row {
+    gap: 4px;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qtype-field::placeholder,
+  :root:not(.tablet-across) .fd-wait-chat .qtype-lock {
+    font-size: 11px;
+    line-height: 13px;
+    white-space: normal;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qtype-send {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  :root:not(.tablet-across) .fd-wait-chat .qhead-btn {
+    width: 32px;
+  }
+}
 /* The lobby's chat, under your card (it fills the rest of the column; beside the seats below 1280 px). */
 .fd-wait-chat {
   flex: 1 1 0;
