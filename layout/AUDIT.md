@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026, fourth shift. Three new things checked before they go live, and three new findings: 58 to 60. Newest main checked: `7fa3e37c`.
+**Last update:** December 22, 2026, fourth shift. Three new things checked before they go live, and five new findings: 58 to 62. Newest main checked: `73014e09`.
 
 ## 1. The sizes
 
@@ -50,6 +50,8 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 58 | The Hidden Boss's fight, as he talks | phones | His longer lines end in "…" and you never read the rest: "It made me mad that they thought they could get…". 18 of his 88 lines are cut on the small phone, 7 on the phone and 3 on the big phone. | [small phone](found/58-small-phone-360x640.webp) |
 | 59 | Two boards at once, as you pick a board for the champion's move | small window | "Tap the board she plays on." is cut at both ends, under both boards. | [small window](found/59-small-window-900x700.webp) |
 | 60 | Two boards at once | small window | "Move 1" lies over the minion's name in both bars: "Ginger", "Grex". | [small window](found/60-small-window-900x700.webp) |
+| 61 | Squads, Mercenary: the list of squads at the left | Eric's laptop, desktop | Who a squad plays is cut: "Round 2 · v Bisho…". There are 30 empty pixels to the right of the clock. | [Eric's laptop](found/61-eric-laptop-1536x730.webp) |
+| 62 | Squads, the bracket at the right | tablet across, Eric's laptop | The last round's heading is cut: "Final · Team v…". The other two fit. | [Eric's laptop](found/62-eric-laptop-1536x730.webp) |
 | 48 | A boss battle, after a boss's last ultimate: seen with Chub & Chirp | small window, tablet across, all computers | His rage bar goes away and his name and level drop 6 px. On phones they stay in place. Most bosses keep the bar, empty and dimmed. | [laptop, before and after](found/48-laptop-1366x768.webp) |
 | 49 | 50 v 50 match, for someone whose chat is off | tablet across | "Turn on chat to read." is cut to "Turn on chat to …". On the laptop and wider it fits. | [tablet across](found/49-tablet-across-1024x768.webp) |
 
@@ -154,6 +156,10 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 - **3, windows while scrolled.** `styles.css:83` to `:87`: on a tablet across the body is both what scrolls and what windows are placed in, so they scroll away with the page. Smallest fix:
   let `#app` scroll inside the body.
 
+- **61, the squads' rows.** `styles.css:21593`, `.sq-row-pos` is one line that ends in "…", and Mercenary puts the squad's coins between it and the clock (`.sq-row-top:has(.mc-coins)`). Smallest fix: smaller
+  text for the row's place in Mercenary, or "R2 · v Bishops". The empty space after the clock is kept for its red arrow.
+- **62, the bracket's headings.** `styles.css:22952`, `.sq-bracket-title` is one line at 11 px in a column of a third. Smallest fix: smaller text, or "Final · Vote".
+
 ### Seen once, waiting for a second look
 
 These may turn out to be nothing. The next look decides.
@@ -202,6 +208,7 @@ These may turn out to be nothing. The next look decides.
 
 | The God Queen's Play move on two boards, on each board, a picture every tenth of a second | all nine | light | Dec 22 | `7fa3e37c` | right on both boards; findings 59 and 60 were seen on the way |
 | Every line the Hidden Boss says, in his bubble | phones and tablet | light | Dec 22 | `7fa3e37c` | finding 58; the tablet shows them whole |
+| Squads played through: the three votes, a Relay turn, the cheat lines, the options, the resign question, being knocked out, the Mercenary shop and its match, the final and its results | all nine; phone, tablet across and Eric's laptop in dark | light, dark | Dec 22 | `73014e09` | findings 61 and 62 |
 
 ### The known-good pictures
 
@@ -229,7 +236,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 2. "You have a game in progress": once its last line is fixed, "count." isn't alone any more (`watch-forfeit`).
 3. Findings 59 and 60 on `claude/layout-battle`, which fits the words under two boards in code.
 4. The matches against their known-good pictures again, once the battle screens' fixes are live, and new good pictures of them.
-5. Squads' options and its page to play.
+5. The page where you start Squads (its options and matches are done).
 6. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, Auto Chess, the dungeon with
    Santa, the claw machine, the Weekly Cup, the side menu's windows, the welcome crate and the page where you pick a boss.
 7. Five random spots, different ones than last time (section 3 lists the ten already seen).
@@ -239,7 +246,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
 | Each champion's own effects in the shop's preview, and the bosses' words about the champion | Branch `claude/champion-words-preview` at `be07061a`, all nine sizes, signed in with friends and chat showing: Strike, Play a move and the Last Stand of seven champions in light, Reina and the Baboon in dark; Close tapped; the opening's strike of all eight on the three phones; the Ninja's, the God Queen's and the Storm Wizard's words in a solo battle; every line of the Hidden Boss with the Storm Wizard | Dec 22 | One thing first: the Hidden Boss's lines with "Storm Wizard" in them end in "…" [on the phone](found/new-champion-words-storm-wizard-phone-390x844.webp) and the small phone (finding 58 is the same, for his other lines). The rest is fine. Nobody is cut off by the stage any more, no weapon leaves a phone's screen in the opening, and the champions' words no longer hop with their heads. The tab takes about 0.65 s longer to open. |
-| "This screen didn't load" for Chess Town and the Colosseum | Branch `claude/small-fixes-dec22` at `e301606f`, all nine sizes, light and dark, signed in with friends and chat showing; the code file and the style file refused; resized and turned while open; Try again tapped | Dec 22 | Fine to go live. |
+| "This screen didn't load" for Chess Town and the Colosseum | Branch `claude/small-fixes-dec22` at `e301606f`, and again at `e1cb46e3`, both at all nine sizes, light and dark, signed in with friends and chat showing; the code file and the style file refused; resized and turned while open; Try again tapped | Dec 22 | Fine to go live. In the second version only the small phone's title changed: "This screen / didn't load", two even lines. |
 | "Leave the dungeon?" with the forfeit question and the kept fight's card | PR #1653 at `a8cd457d`, small phone, tablet across and Eric's laptop, light, signed in; Back, the back gesture and Escape at each, every frame read | Dec 22 | Fine to go live. There are never two questions at once, and only the maze's own view moves, with your pawn. |
 | The champion shop's last version, and every pop-up that shares its window | PR #1605 at `8dae8436`, all nine sizes and a tablet across at 1180 × 820 and 1366 × 1024, light and dark, with and without the maintenance banner: the tab with six champions, the buy window and its error, "Your new champion", the odds, six previews, the Last Stand, the top tabs from 1024 to 1240 px, the Locker's nine tabs; three windows resized while open. The shop's, locker's, reward's and notices' pop-ups at four sizes against main `750be664` | Dec 22 | Fine to go live. Without a banner every pop-up is exactly where main has it. Under a banner each is whole and closes. Not seen under a banner: the scoresheet window. Finding 57 was there before. |
 | Your own pawn, made once at its biggest and only shrunk | Branch `claude/pawn-true-size` at `c35a21ec`, against main `a38e1d43`, all nine sizes, light: on foot with the parrot, a tall hat with a cape and staff, the shopping cart and the Riding Chirp, at every zoom beside another player in the same outfit; running (not the tall hat); resized and the tablet turned (cart, tall hat); in and out of the Battle Tower and in the maze (cart, tall hat). Dark with the tall hat only, at small phone and Eric's laptop | Dec 22 | Fine to go live. He stands where he stood, within 3 px of the same size, with his name over his head and nothing cut. No line at the edges of the town at 1536 × 730. The Battle Tower was the only building checked. |

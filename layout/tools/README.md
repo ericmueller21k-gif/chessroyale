@@ -74,6 +74,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | A champion's Play move on each of two boards | `watch-twostand` (`TS_PARTS=play0,play1`) |
 | "This screen didn't load" on the town's and the Colosseum's pages | `watch-notice` |
 | Two questions over the maze: the kept fight's card, the forfeit question and "Leave the dungeon?" | `watch-twoquestions` |
+| Squads: its votes, a Relay turn, cheat lines, options, the resign question, being knocked out, the Mercenary shop and match, the final and its results | `watch-squads`, then `shots-report.py <folder>` (`SQ_PARTS=votes,relay,shop,final`) |
+| Auto Chess, the Weekly Cup, the claw machine, picking a boss, the Welcome Crate, Santa's arrival, a 1 v 1 watched from a town table, the Hidden Boss's rooms | `watch-more`, then `shots-report.py <folder>` (`MO_PARTS=auto,cup,claw,boss,crate,santa,table,hidden`) |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
