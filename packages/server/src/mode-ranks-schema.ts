@@ -120,9 +120,9 @@ export interface ModeRowRead {
   last_at: number | null;
 }
 
-/** A person's row in a mode, as `ModeRowRead` (null: none yet). */
-export const readModeRow = (sql: Sql, userId: string, mode: RankMode): Promise<ModeRowRead | null> =>
-  sql.first<ModeRowRead>("SELECT games, wins, ladder, peak, last_at FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode);
+/** A person's row in a mode, as `ModeRowRead` (null: none yet). (Both modes' in one statement, which a profile's two share: reads.ts.) */
+export const readModeRow = async (sql: Sql, userId: string, mode: RankMode): Promise<ModeRowRead | null> =>
+  (await sql.all<ModeRowRead & { mode: string }>("SELECT mode, games, wins, ladder, peak, last_at FROM ranked_modes WHERE user_id = ?", userId)).find((r) => r.mode === mode) ?? null;
 
 /** What a profile shows of a player's rank in one mode (core's ModeSummary): the rank, counted matches, 1st places and the peak. */
 export async function modeSummary(sql: Sql, userId: string, mode: RankMode, now = Date.now(), read?: Promise<ModeRowRead | null>): Promise<ModeSummary> {
