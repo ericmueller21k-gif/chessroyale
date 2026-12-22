@@ -104,6 +104,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 20:06Z by the clock
+- **#1676 is live** (99c0b8f5, 20:05Z).
+- **#1675 at d8a0e2273: delta NOT YET.** Blocking: the Leave question says "Nothing goes on your record" up to 50 s into play, then records a loss (App doesn't redraw with the match). Also a loss may pay less than one fight (mark 15 moves, not 10). Back with its helper, with main 99c0b8f53 to merge and the maze's words for the pair. Then the same reviewer, the layout watch on that question, merge.
+- **claude/town-back-questions** built, I said go (back closes what's on top, one rule `OnTop`; a second back over "Leave Chess Town?" left the site): three last checks, then its push; I open the PR.
+
 ## 2026-12-22 20:01Z by the clock
 - **#1676 MERGED = main 99c0b8f53cbae4cc5da3846e0138883b9c4be6dd** (446/0/0, layout watch MERGE): leaving fixes, whole trade names. Deploy and main's run watched. Its helper (session_01JuCWRtmKipDSxFF4VjkA34) goes on with claude/town-back-questions: reproduce back over the town's other questions, tell me before pushing.
 - claude/wide-columns must merge this main (e2e/battle-tower.spec.ts: keep both).
