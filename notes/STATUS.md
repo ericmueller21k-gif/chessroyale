@@ -104,6 +104,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 17:22Z by the clock
+- **#1669 MERGED = main be5283daf245980c637e15b1d952b927975c0e63** (620/0/0 + layout watch MERGE); its helper archived. Main's runs of adafac768 and be5283daf are both watched.
+- Open PRs: only #1655, #1653, #1633, all waiting for Eric's OK.
+- Running: layout fixes 7 (63, 64, 28, 27, 65), wide columns (one rule that holds the board's size, no fixed width; the 50 v 50 left alone, Eric approved its frame Nov 26: ask him with a picture), champion words + preview (merging main in), layout watch shift 4 (old findings on main).
+
 ## 2026-12-22 17:10Z by the clock
 - **#1668 MERGED = main adafac768e23cfc6a01bb58654e38131d84656c8** (1,712/0/0, layout watch MERGE). Deploy and full run watched. Its helper (session_01JuCWRuuLi5KofLDtFcTdwH) can be archived.
 - **#1669** now f16976a7f0bbbd5bc17c56a63da396f41a246281: ddebe5bcb was 619/0/1 flaky (recluse.spec:818 played its move before the watch's first look; fixed at the cause). Green + the watch → merge.
