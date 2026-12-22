@@ -119,7 +119,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   deleted is off). A trade, a reversal or a locker delete takes the row with the copy, in the same batch, scoped to the giver (ledger.ts
   `moveCopiesStatements`, `deleteItems`; Dec 21), so a copy traded back comes back off; rows left before then go at the schema run
   (`STALE_BOARD_ROWS` in `AFTER_COLUMNS`, until a later PR drops it). Putting a copy on (a board or a worn slot) checks it's yours in the
-  statement that writes the row (locker.ts `wearCopy`), so a trade landing mid-equip leaves none. While your account loads, the locker opens at once with its frame, tabs and the
+  statement that writes the row (locker.ts `wearCopy`), so a trade landing mid-equip leaves none; a coin item's row checks `inventory` the same way (`equipItem`), so an item return mid-equip leaves none (Dec 21). While your account loads, the locker opens at once with its frame, tabs and the
   Boards tab's free three (`LockerLoading`, Dec 21); the other tabs show the loading view until it comes. A free board picked then is kept and saved once it loads, so the load never puts the account's board back (`boardWanted` in `account.ts`: every board save goes one at a time, the latest pick last, and shows until its own answer; Dec 21). Its locker tile says "On", its reveal's button "Put on", its preview shows the board. Never forged (`ForgeBlock`
   "board"), never hidden by an outfit. The one so far: **Santa's Board** (the Christmas Board until Eric named it, Dec 19; item id still
   `christmas-board`; Mythic, `only: "claus-1"`, one color "Red & Green"): Christmas
@@ -262,8 +262,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   see; the reveal card twists), `ia-twist`, `TUBE_CELL`; [2026-11-27-crate-polish.md](../decisions/2026-11-27-crate-polish.md)), the Parrot's flap and the Tommy Gun's key and puff play (CSS `ia-`
   classes in styles.css, SVG transforms and opacity, no frame loop) only under `.ia-live`: `live` on `ItemArt` / `Avatar`, set where the
   item is the focus (your pawn on screen, the locker's preview, a crate's reveal, a profile's Wearing rows and tiles), and only inside
-  `prefers-reduced-motion: no-preference`. Grids, lists and the power banner stay still. **In Chess Town** (Nov 27) the tube's twist and the
-  cane's strand play from frames painted once ([town-square.md](town-square.md), "You"); the other items there next, a `TOWN_ITEM_FRAMES` line each. A Smiley Face's expression (`SMILEY_EXPRESSIONS`:
+  `prefers-reduced-motion: no-preference`. Grids, lists and the power banner stay still. **In Chess Town** (Nov 27) the tube's twist, the
+  cane's strand and (Dec 21) the crown's flames, the parrot and the Tommy Gun play from frames painted once ([town-square.md](town-square.md), "You"; a `TOWN_ITEM_FRAMES` line each). The tube's confetti rests there: its loop and the twist's don't fit in one. A Smiley Face's expression (`SMILEY_EXPRESSIONS`:
   Smile, Wink, Tongue, Cool, Surprised, Laughing) comes from its seed (`smileyExpression`, its own stream; never stored); `itemName(it)`
   names it ("Smiley Face · Wink") on the reveal card, the locker tile and its label, the delete dialog and the profile; `stackKey` keeps
   each expression its own stack.

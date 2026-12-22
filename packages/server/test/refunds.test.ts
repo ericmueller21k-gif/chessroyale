@@ -337,6 +337,37 @@ describe("item returns: 2 in all, for life, each for its coins back where they c
     expect((await countsOf(sql, ka.id))?.refund_count).toBe(1);
   });
 
+  it("put on as it's returned (Dec 21): the return lands between the equip's read and its write, so no row names it, and bought again it isn't on; a starter and an admin's effect, never in the inventory, still go on", async () => {
+    const { sql, db } = await world();
+    const di = await signedIn(sql, "di@example.com");
+    await earn(sql, di.id, 3000);
+    const row = () => db.prepare("SELECT item_id FROM equipped WHERE user_id = ? AND slot = 'king'").get(di.id);
+    expect(await buyItem(sql, di.id, STORM, T0 + 1)).toMatchObject({ ok: true });
+    // (The equip's read is shopState's: the return lands once its reads have answered, before anything is written.)
+    let armed = true;
+    const racing: Sql = {
+      ...sql,
+      async all<T>(q: string, ...p: unknown[]) {
+        const rows = await sql.all<T>(q, ...p);
+        if (armed && q.startsWith("SELECT item_id FROM inventory")) {
+          armed = false;
+          expect(await returnItem(sql, di.id, STORM, T0 + 2)).toMatchObject({ ok: true });
+        }
+        return rows;
+      },
+    };
+    expect(await equipItem(racing, di.id, STORM)).toEqual({ ok: false, message: "Get it first." });
+    expect(armed).toBe(false);
+    expect(row()).toBeUndefined();
+    expect(await buyItem(sql, di.id, STORM, T0 + 3)).toMatchObject({ ok: true });
+    expect((await shopState(sql, di.id)).equipped.king).toBe("king-holy");
+    // Not racing, it goes on; so does the starter, and an effect an admin doesn't own.
+    expect(await equipItem(sql, di.id, STORM)).toMatchObject({ ok: true, shop: { equipped: { king: STORM } } });
+    expect(await equipItem(sql, di.id, "king-holy")).toMatchObject({ ok: true, shop: { equipped: { king: "king-holy" } } });
+    expect(await equipItem(sql, di.id, VOID)).toEqual({ ok: false, message: "Get it first." });
+    expect(await equipItem(sql, di.id, VOID, true)).toMatchObject({ ok: true, shop: { equipped: { king: VOID } } });
+  });
+
   it("bought with earned coins: back as earned; the purchase it drew on refunded since: that share back as earned too", async () => {
     const { sql } = await world();
     const lu = await signedIn(sql, "lu@example.com");

@@ -423,7 +423,7 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
       run = runFrom(P, server!.run)!;
       saveRun(P, run);
       save.took(server!.savedAt!);
-    }
+    } else if (how === "device" && !played) run = save.joined();
     return { how, run: () => run, move, follow, checkpoint: () => save.checkpoint(run), leave: () => save.leave(run), hide: () => save.leave(run, true) };
   }
   const deep = { ...newRun(P), beaten: ["jingle", "tinsel", "sprout", "holly"] };
@@ -996,13 +996,111 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
     a.checkpoint();
     await settle();
     const server = await b.fetch();
-    expect(b.arrive(server, false)).toBe("take");
-    saveRun(P, runFrom(P, server!.run)!);
-    b.took(server!.savedAt!);
+    expect(b.arrive(server, false)).toBe("device");
+    expect(b.joined().beaten).toEqual(["jingle"]);
     expect(a.move({ ...a.run(), beaten: ["jingle", "tinsel"] })).toBe(true);
     a.checkpoint();
     await settle();
     expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel"]);
+  });
+
+  it("a tab opened before the first one's first move, its answer read after a save of the first one's: it takes the device's newer run, not that older save, and closing either loses nothing (#1602's review, nit 1)", async () => {
+    const c = await cloud();
+    const b = dungeonSave(P, "ann");
+    const a = await visit();
+    a.move({ ...newRun(P), beaten: ["jingle"] });
+    a.checkpoint();
+    await settle();
+    const server = await b.fetch();
+    a.move({ ...a.run(), beaten: ["jingle", "tinsel"] });
+    const kept = readKept(P);
+    expect(b.arrive(server, false)).toBe("device");
+    expect(b.joined().beaten).toEqual(["jingle", "tinsel"]);
+    expect([loadRun(P).beaten, readKept(P)]).toEqual([["jingle", "tinsel"], kept]);
+    // The first tab is closed with no other move: its play goes up, and the second tab still saves over it.
+    a.leave();
+    await settle();
+    expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel"]);
+    expect(b.changed({ ...loadRun(P), beaten: ["jingle", "tinsel", "sprout"] })).toBe(true);
+    b.checkpoint(loadRun(P));
+    await settle();
+    expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel", "sprout"]);
+  });
+
+  it("a fight waiting in the first tab is that tab's: the second one stands where its move started, and the device's run keeps the fight", async () => {
+    await cloud();
+    const b = dungeonSave(P, "ann");
+    const a = await visit();
+    a.move({ ...newRun(P), beaten: ["jingle"] });
+    a.checkpoint();
+    await settle();
+    const server = await b.fetch();
+    a.move({ ...a.run(), at: { c: 17, r: 7 }, fight: { minion: "tinsel", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "pawn" } });
+    expect(b.arrive(server, false)).toBe("device");
+    expect(b.joined()).toMatchObject({ at: { c: 17, r: 7 }, fight: null });
+    expect(loadRun(P).fight?.minion).toBe("tinsel");
+  });
+
+  it("a tab opened before the first one's first move, answered with the save of the move a minion stopped: the first tab's fight still waits on the device, and its result counts (#1614's review, 1)", async () => {
+    const c = await cloud();
+    const b = dungeonSave(P, "ann");
+    const a = await visit();
+    a.move({ ...newRun(P), at: { c: 17, r: 9 }, fight: { minion: "tinsel", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "pawn" } });
+    a.checkpoint();
+    await settle();
+    const server = await b.fetch();
+    // (The same stamp, and the copy up there stands before the fight.)
+    expect([server!.savedAt, (server!.run as Run).fight]).toEqual([readKept(P)!.t, null]);
+    expect(b.arrive(server, false)).toBe("device");
+    expect(b.joined()).toMatchObject({ at: { c: 17, r: 7 }, fight: null });
+    expect(loadRun(P).fight?.minion).toBe("tinsel");
+    b.leave(b.joined());
+    expect(a.move({ ...loadRun(P), beaten: ["tinsel"], fight: null })).toBe(true);
+    a.leave();
+    await settle();
+    expect((await c.held()).run?.beaten).toEqual(["tinsel"]);
+  });
+
+  it("the account's word on the wall of ice, followed in a tab that joined the device's run: only the wall changes there, and the other tab's fight still waits (#1614's review, 2)", async () => {
+    await cloud();
+    const b = dungeonSave(P, "ann");
+    const a = await visit();
+    a.move({ ...newRun(P), beaten: ["jingle"] });
+    a.checkpoint();
+    await settle();
+    const server = await b.fetch();
+    a.move({ ...a.run(), at: { c: 17, r: 9 }, fight: { minion: "tinsel", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "pawn" } });
+    expect(b.arrive(server, false)).toBe("device");
+    for (const down of [true, false]) {
+      b.followed(wallAs(b.joined(), down));
+      expect(loadRun(P)).toMatchObject({ wallDown: down, at: { c: 17, r: 9 }, fight: { minion: "tinsel" } });
+    }
+  });
+
+  it("the wall of ice changing the run between two sends of one stamp, the first one's answer lost: the save is this device's own, and its play is kept (#1602's review, the Should)", async () => {
+    const c = await cloud();
+    const a = await visit();
+    a.move({ ...newRun(P), beaten: ["jingle"] });
+    c.cut(true);
+    a.checkpoint();
+    await settle();
+    c.cut(false);
+    // The account's word reaches the maze: the same run, the same stamp, with the wall down. The phone locks before the next move.
+    a.follow(true);
+    a.hide();
+    await settle();
+    expect(c.posts.map((x) => x.savedAt)).toEqual([c.posts[0]!.savedAt, c.posts[0]!.savedAt]);
+    // Back in the page, you play on: it still saves, and the next visit has all of it.
+    for (const m of ["tinsel", "sprout"]) {
+      a.move({ ...a.run(), beaten: [...a.run().beaten, m] });
+      a.checkpoint();
+      await settle();
+    }
+    a.leave();
+    await settle();
+    expect((await c.held()).run?.beaten).toEqual(["jingle", "tinsel", "sprout"]);
+    const next = await visit();
+    expect([next.how, next.run().beaten]).toEqual(["keep", ["jingle", "tinsel", "sprout"]]);
   });
 
   it("two tabs and another device: once one tab has picked up the other device's run, the older tab neither sends its own nor writes it on the device", async () => {
@@ -1066,16 +1164,18 @@ describe("two devices against the server's own check (server dungeon.ts)", () =>
  * Any order of play over a bad network (#1599's reviews): the real sender on every tab of every device, against the server's own check.
  * Each order is drawn from its seed. A tab moves, reaches checkpoints, is hidden, left, opened again or reloaded, and the other tab is
  * gone to; a device loses its signal for a while and gets it back; each request may land late, lose its answer, never land, or be given
- * up and land after. Each move adds its own name to `beaten`, so a run says whose play it holds.
+ * up and land after. Each move adds its own name to `beaten`, so a run says whose play it holds. A minion stops one move in three: its
+ * fight waits in the run until that tab's next move, its result.
  * (More orders, by hand: `DUNGEON_ORDERS=<first seed>:<how many>`.)
  */
 describe("any order of play over a bad network", () => {
   type Tab = { page: typeof thisPage; on: Device; v: ReturnType<typeof visitOf> | null };
-  type Device = { n: number; store: Map<string, string>; down: boolean; tabs: Tab[]; at: number; last: string[] };
+  type Device = { n: number; store: Map<string, string>; down: boolean; tabs: Tab[]; at: number; last: string[]; fight: boolean };
   type Ask = { by: Tab; body: Record<string, unknown> | null; answer?: unknown; gone: boolean; ok: (a: Response) => void; fail: (e: Error) => void };
   const visitOf = (save: ReturnType<typeof dungeonSave>, run: Run) => ({ save, run, asking: true, played: false, up: true, sends: false });
   const fresh = newRun(P, 6);
-  const [first, many] = (process.env.DUNGEON_ORDERS ?? "160:150").split(":").map(Number) as [number, number];
+  const FIGHT: Run["fight"] = { minion: "tinsel", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "pawn" };
+  const [first, many] = (process.env.DUNGEON_ORDERS ?? "5200:680").split(":").map(Number) as [number, number];
   let clock = 2_000_000_000_000;
   let random: () => number;
   /** The clock of the device in use: even on the first device, odd on the second. */
@@ -1093,7 +1193,7 @@ describe("any order of play over a bad network", () => {
     };
     const me = (who.id = `player-${seed}-${tabs.join("-")}`);
     const devices = tabs.map((n, i) => {
-      const d: Device = { n: i, store: device(), down: false, tabs: [], at: 0, last: [] };
+      const d: Device = { n: i, store: device(), down: false, tabs: [], at: 0, last: [], fight: false };
       d.tabs = Array.from({ length: n }, (_, k) => ({ page: pages[i]![k]!, on: d, v: null }));
       return d;
     });
@@ -1164,19 +1264,34 @@ describe("any order of play over a bad network", () => {
         v.asking = false;
         const how = v.save.arrive(server, mine);
         v.sends = how === "keep" || (how === "take" && !v.played);
-        if (how !== "take" || v.played) return;
+        if (how === "device" && !v.played) {
+          v.run = v.save.joined();
+          v.sends = true;
+        }
+        if (how !== "take" || v.played) return waits(t);
         v.run = runFrom(P, server!.run)!;
         saveRun(P, v.run);
         v.save.took(server!.savedAt!);
-        t.on.last = v.run.beaten;
+        // (With no other device, the copy is one of this device's own, so the play on the device must all be in it.)
+        if (alone && t.on.last.some((m) => !v.run.beaten.includes(m))) wrong.add("an older copy written over the device's newer play");
+        if (!alone) {
+          t.on.last = v.run.beaten;
+          t.on.fight = false;
+        }
+        waits(t);
       });
     };
-    const play = (t: Tab, name: string) => {
+    /** A fight waiting on the device still does, unless a tab played since or another device's copy was taken: its result needs it. */
+    const waits = (t: Tab) => {
+      if (t.on.fight && !loadRun(P).fight) wrong.add("a waiting fight dropped by a tab that hadn't played");
+    };
+    const play = (t: Tab, name: string, stopped = false) => {
       const v = use(t).v!;
-      v.run = { ...v.run, beaten: [...v.run.beaten, name] };
+      v.run = { ...v.run, beaten: [...v.run.beaten, name], fight: stopped && !v.run.fight ? FIGHT : null };
       v.played = true;
       if (v.save.changed(v.run)) {
         t.on.last = v.run.beaten;
+        t.on.fight = !!v.run.fight;
         named(t.page.readKept(P)!.t);
       } else if (alone) wrong.add("a tab stopped with no other device about");
     };
@@ -1187,7 +1302,8 @@ describe("any order of play over a bad network", () => {
       t.v = null;
     };
     const moves: string[] = [];
-    for (const d of devices) come(d.tabs[0]!);
+    // (Every other order, both tabs are open before the first move.)
+    for (const d of devices) for (const e of seed % 4 < 2 ? d.tabs : d.tabs.slice(0, 1)) come(e);
     for (let i = 0; i < 60; i++) {
       await flush();
       clock += 4;
@@ -1198,22 +1314,33 @@ describe("any order of play over a bad network", () => {
       if (what < 0.25) {
         // (Before the answer, only once the wait has run out.)
         if (v.asking && random() < 0.8) continue;
+        // (A fight takes a while.)
+        if (v.run.fight && random() < 0.8) continue;
         moves.push(`d${d.n}-${i}`);
-        play(t, `d${d.n}-${i}`);
+        play(t, `d${d.n}-${i}`, i % 3 === 0);
         if (random() < 0.6) v.save.checkpoint(v.run);
       } else if (what < 0.29) v.save.leave(v.run, true);
-      else if (what < 0.38) {
+      else if (what < 0.31) {
+        // (The account's wall of ice, followed: the run changes under the stamp it has. Real play hears of it about once a run; here it
+        // comes and goes, so it often falls between two sends. Every open tab hears of it.)
+        for (const e of d.tabs) {
+          if (!e.v) continue;
+          e.v.run = wallAs(e.v.run, !e.v.run.wallDown);
+          e.v.save.followed(e.v.run);
+          waits(e);
+        }
+      } else if (what < 0.4) {
         out(t);
         // (A reload: the page's requests may still land, but nothing of it hears their answers.)
-        if (what < 0.32) for (const q of asks) q.gone ||= q.by === t;
+        if (what < 0.34) for (const q of asks) q.gone ||= q.by === t;
         come(t);
-      } else if (what < 0.46 && d.tabs.length > 1) {
+      } else if (what < 0.48 && d.tabs.length > 1) {
         // (The other tab: this one's hidden, or closed.)
         if (random() < 0.7) v.save.leave(v.run, true);
         else out(t);
         d.at = 1 - d.at;
         if (!d.tabs[d.at]!.v) come(d.tabs[d.at]!);
-      } else if (what < 0.5) d.down = seed % 2 === 1 && !d.down;
+      } else if (what < 0.52) d.down = seed % 2 === 1 && !d.down;
       else if (asks.length) {
         const q = any();
         const luck = random();

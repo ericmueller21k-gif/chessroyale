@@ -1,5 +1,5 @@
-import { devices, expect, type Browser, type Page } from "@playwright/test";
-import { asSignedIn, localSql, tapInTown, test, townLetGo, townReady, townTap } from "./helpers.ts";
+import { expect, type Page } from "@playwright/test";
+import { anotherPlayer, asSignedIn, enterTown, localSql, soloTown, tapInTown, test, townReady, townTap } from "./helpers.ts";
 
 /**
  * Ranked at the town's tables (Eric, Nov 27: "let's wire up the actual chessboards in town for ranked ... it just does an overlay ...
@@ -26,26 +26,13 @@ const tag = () => `${test.info().project.name.slice(0, 1)}${Date.now().toString(
 /** A still for Eric (`TOWN_STILLS`: a folder outside the repo; never in CI). */
 const still = async (p: Page, name: string) => void (process.env.TOWN_STILLS && (await p.screenshot({ path: `${process.env.TOWN_STILLS}/${name}-${test.info().project.name}.png` })));
 
-/**
- * Only `page`'s town draws: the other towns open here held (`__townHold`: the last frame stays and nothing in it moves; who's where and
- * the tables' games still come in, a game's players set straight on their stools), its own let go. Up to four towns on a software GPU,
- * each drawing, made every step wait on long frames: on #1333's run (2cff0871) the fourth town took 66 s to load, every call after it 3
- * to 5 s, Bo's Ranked ran out its 15 s and the retry the test's 300 s. A town is let go before it's driven or another's walk is read in it.
- */
-async function solo(page: Page) {
-  const others = (page.context().browser()?.contexts() ?? []).flatMap((c) => c.pages()).filter((p) => p !== page && !p.isClosed());
-  await Promise.all(others.map((p) => p.evaluate(() => (window as unknown as { __townHold?: (on: boolean) => void }).__townHold?.(true)).catch(() => undefined)));
-  await townLetGo(page);
-}
-
 /** A signed-in player named `name`, in this test's town and queue (a phone or a computer, as this project): the only town drawing. */
 async function into(page: Page, name: string, room: string, pool: string) {
   const id = await asSignedIn(page, "tr");
   await localSql(page, "UPDATE users SET name = ? WHERE id = ?", name, id);
-  await solo(page);
-  await page.goto(`/town?sky=day&debug&townroom=${room}&pool=${pool}`);
-  // (Up to four towns load one after another here, beside the other project's: longer than townReady's 40 s on a busy runner.)
-  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 90_000 });
+  // (Up to four towns load one after another here, beside the other project's: longer than the usual 40 s on a busy runner.)
+  await enterTown(page, `/town?sky=day&debug&townroom=${room}&pool=${pool}`, 90_000);
+  await soloTown(page);
   await page.waitForFunction(() => typeof (window as unknown as { __townHere?: unknown }).__townHere === "function");
   // (The town's bots held where they stand, as it opens: off the stools, their first walk 2.5 s in. Free, they sit at the tables now and
   // then, and two at table 3 made its card the bots' game's (Spectate greyed, no Ranked): main e95a01d5, desktop.)
@@ -53,12 +40,6 @@ async function into(page: Page, name: string, room: string, pool: string) {
   // (CPU_THROTTLE=4: a CI runner's pace, to try a timing locally.)
   if (process.env.CPU_THROTTLE) await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.CPU_THROTTLE) });
   return id;
-}
-
-/** Another player on a device like this project's. */
-async function another(browser: Browser) {
-  const ctx = await browser.newContext(test.info().project.name === "phone" ? { ...devices["iPhone 13"] } : { viewport: { width: 1280, height: 800 } });
-  return ctx.newPage();
 }
 
 /** The park's tables used here: 3 at (19, 31), 4 at (26, 31). You walk to the square two before one (a bot or a chip can stand in front of it far off). */
@@ -122,19 +103,18 @@ test("two players found from two tables sit at the first's for a third visitor, 
   test.setTimeout(300_000);
   const room = `tr${tag()}`;
   const pool = `p${tag()}`;
-  const bo = await another(browser);
-  const cy = await another(browser);
+  const bo = await anotherPlayer(browser);
+  const cy = await anotherPlayer(browser);
   // (Gus, a guest: on the phone only. It's the same card on a computer, and a fourth town on both projects at once was more than a
   // machine drew in time: 8 towns, a tap that never landed.)
-  const gus = test.info().project.name === "phone" ? await another(browser) : null;
+  const gus = test.info().project.name === "phone" ? await anotherPlayer(browser) : null;
   const annId = await into(page, "Ann", room, pool);
   const boId = await into(bo, "Bo", room, pool);
   await into(cy, "Cy", room, pool);
   // Gus (no sign-in, his town time off), in the same town: he waits by table 3.
   if (gus) {
-    await solo(gus);
-    await gus.goto(`/town?sky=day&debug&townroom=${room}&pool=${pool}&townguest=off`);
-    await expect(canvas(gus)).toHaveAttribute("data-ready", "1", { timeout: 90_000 });
+    await enterTown(gus, `/town?sky=day&debug&townroom=${room}&pool=${pool}&townguest=off`, 90_000);
+    await soloTown(gus);
     await gus.waitForFunction(() => typeof (window as unknown as { __townHere?: unknown }).__townHere === "function");
     // (His town's bots held too, as `into` holds the others': free, one stood over Ann at table 3 and his tap on her never found her
     // clear for 60 s; #1038's run, phone.)
@@ -142,16 +122,16 @@ test("two players found from two tables sit at the first's for a third visitor, 
     await walkUpTo(gus, 3);
   }
   // Ann searches first, from table 3; Bo from table 4: they meet.
-  await solo(page);
+  await soloTown(page);
   await rankedAt(page, 3);
   const annStool = await youAt(page);
   // (Cy sees Ann seated at table 3, searching, before Bo comes: her walk there drawn in Cy's town.)
-  await solo(cy);
+  await soloTown(cy);
   await expect.poll(async () => (await hereOf(cy)).find((h) => h.uid === annId)?.table ?? null, { timeout: 15_000 }).toBe(3);
-  await solo(bo);
+  await soloTown(bo);
   await rankedAt(bo, 4, false);
   for (const p of [page, bo]) await expect(p.locator(".dv-stage, .board-area").first()).toBeVisible({ timeout: 30_000 });
-  await solo(cy);
+  await soloTown(cy);
   // Cy: both seated at table 3 (the first's), in one game, Bo's own table clear; neither walking anywhere else.
   await expect
     .poll(
@@ -166,13 +146,13 @@ test("two players found from two tables sit at the first's for a third visitor, 
   await still(cy, "seated-pair-far");
   // Gus's tap on Ann: Spectate greyed, with why (watching needs an account: the director's call on #1027's review, S6). Then he goes.
   if (gus) {
-    await solo(gus);
+    await soloTown(gus);
     await tapInTown(gus, "player", annId, card(gus), { glide: [19, 29] });
     await expect(card(gus).getByRole("button", { name: "Spectate", exact: true })).toBeDisabled();
     await expect(card(gus)).toContainText("Make a free account to watch.");
     await still(gus, "guest-spectate");
     await gus.context().close();
-    await solo(cy);
+    await soloTown(cy);
   }
   // Cy walks up (two squares before it) and taps Ann, seated there: her table's card offers Spectate (who's playing), not a seat.
   await walkUpTo(cy, 3);

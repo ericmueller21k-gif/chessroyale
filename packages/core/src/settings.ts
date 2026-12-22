@@ -6593,11 +6593,15 @@ export const RIDES = {
  * - Magician's Staff (Dec 17): the cane's strand, the same parts and timing.
  * - Rabbit in a Hat: the rabbit's duck and pop (4.9 s to 6.5 s of its 7 s).
  * - Puddles' Watering Hose: the squirt (6.2 s to 7.9 s of its 8 s).
- * Next, a line each: the crown's flames, the parrot's flap, the tommy gun's notch and puff, the tube's confetti.
+ * - Fire & Ice Crown (Dec 21): its three flames, over the whole 5 s (each starts its burst at its own moment, one before the loop turns
+ *   over); its embers and the frost's twinkle, on loops of their own lengths, rest.
+ * - Parrot (Dec 21): the wing's double flap (4.68 s to 5.46 s of its 6 s; a frame each 60 ms, so both flaps' peaks are drawn).
+ * - Tommy Gun (Dec 21): the drum's key turning a notch, then the muzzle's puff (3.5 s to 6.16 s of its 7 s).
+ * Not here: the tube's confetti. Its 5.5 s and the twist's 1.5 s meet only every 16.5 s (88 frames), and an item has one loop.
  *
  * `othersLooks`: how many different looks (the same pawn, items and colors share one set of frames) of the players and bots in the town
  * play; one more stands still, so the atlas's spare pages (2, 16 MB each) hold them with the tags. A look's patches: the tube's 8 of 45 x
- * 129 px, the cane's 12 of 52 x 130 (about 0.05 and 0.09 megapixels, padding in), so 6 looks take about a tenth of a page. Yours always plays.
+ * 129 px, the cane's 12 of 52 x 130 (about 0.05 and 0.09 megapixels, padding in; the crown's, the parrot's and the gun's are less than the cane's), so 6 looks take about a tenth of a page. Yours always plays.
  */
 export const TOWN_ITEM_FRAMES = {
   items: {
@@ -6606,6 +6610,9 @@ export const TOWN_ITEM_FRAMES = {
     "magician-staff": { play: ["ia-strand", "ia-mote", "ia-pop"], loopMs: 6500, fromMs: 0, toMs: 2600, n: 12 },
     "rabbit-top-hat": { play: ["ia-peek"], loopMs: 7000, fromMs: 4900, toMs: 6500, n: 8 },
     "puddles-hose": { play: ["ia-squirt"], loopMs: 8000, fromMs: 6200, toMs: 7900, n: 8 },
+    "fire-ice-crown": { play: ["ia-flame"], loopMs: 5000, fromMs: 0, toMs: 5000, n: 24 },
+    parrot: { play: ["ia-flap"], loopMs: 6000, fromMs: 4680, toMs: 5460, n: 13 },
+    "tommy-gun": { play: ["ia-notch", "ia-puff"], loopMs: 7000, fromMs: 3500, toMs: 6160, n: 19 },
   } as Readonly<Record<string, { readonly play: readonly string[]; readonly loopMs: number; readonly fromMs: number; readonly toMs: number; readonly n: number }>>,
   othersLooks: 6,
 };
@@ -9141,8 +9148,11 @@ export const DUNGEON_TOKENS = {
    */
   start: { pawn: null, knight: null, bishop: null, rook: null, queen: null } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
   // start: { pawn: 22, knight: 6, bishop: 6, rook: 7, queen: 3 } as Record<"pawn" | "knight" | "bishop" | "rook" | "queen", number | null>,
-  /** Lives beyond your first (Eric: "let's add one extra life for this game"): a lost match costs one; a loss with none left starts the run over. */
-  lives: 1,
+  /**
+   * Lives beyond your first (Eric: "let's add one extra life for this game"; Dec 21, a second one): a lost match costs one; a loss with
+   * none left starts the run over. The tray shows a heart for each.
+   */
+  lives: 2,
   /**
    * What a present holds, by weight (Eric: presents "good", mostly good with several bad): tokens of a piece, or coal (nothing), a lost
    * token (one of a piece you have), or a candy-cane trap (back two tiles along the way you came).
@@ -9188,6 +9198,8 @@ export const DUNGEON_TOKENS = {
   /** The "!" over a minion that spots you, then its walk up to you (ms a tile), before the fight's card. */
   spotMs: 650,
   minionStepMs: 260,
+  /** The end card says you won the Claus Crate, then this long after (ms), "Santa is now available in Boss Battle" shows over it, once (Dec 21). */
+  unlockNoticeMs: 1500,
   /**
    * Back from a minion's fight, the maze opens under black (Eric, Dec 19: "never have random shit flashing between screens"), which
    * fades off over this (ms) once its first frame is drawn.

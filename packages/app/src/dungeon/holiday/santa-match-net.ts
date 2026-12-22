@@ -102,6 +102,14 @@ export const SANTA_PRIZE_LINES = {
 export interface SantaFought {
   refereed: boolean;
   had: boolean | null;
+  /** "Santa is now available in Boss Battle" has shown for this win (Dec 21): the end card opened again doesn't show it again. */
+  told?: boolean;
+}
+
+/** Whether the end card's line is the win that gave the crate, and so unlocked him, with his notice still to show; marks it shown. */
+export function santaJustUnlocked(line: string | null, f: SantaFought): boolean {
+  if (line !== SANTA_PRIZE_LINES.won || f.told) return false;
+  return (f.told = true);
 }
 
 /** The line for where the crate is after that fight (the review of #1560, N1: "won" only on the run that won it, "device" only after a device fight). */

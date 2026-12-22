@@ -462,3 +462,31 @@ test("the app closed during Santa's match for longer than the match waits: the m
   await expect.poll(async () => (await counted(page)).left, { timeout: 60_000, intervals: [3_000] }).toBe(0);
   await shown(page, 1);
 });
+
+test("the win that gave the Claus Crate: the end card says so, then \"Santa is now available in Boss Battle\" shows over it, once", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.route("**/api/dungeon/santa", (route) => (route.request().method() === "GET" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ prize: "granted" }) }) : route.continue()));
+  await page.goto("/dungeon-tokens?allpieces");
+  // (The maze open and the server's answer in first: as it opens it drops a result kept for the tab, this one too.)
+  await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Start over" })).toBeEnabled({ timeout: 15_000 });
+  // (Back from his refereed match, won: the run waiting on him and the fight's result kept for the tab, as a reload finds them.)
+  await keepMazeRun(page, { at: { c: 17, r: 40 }, beaten: ["jingle", "tinsel", "sprout", "holly"], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion: "santa", from: { c: 17, r: 40 }, at: { c: 17, r: 43 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false }, { onServer: true });
+  await page.evaluate(() => sessionStorage.setItem("hunchess.tokenMaze.result.v1", JSON.stringify({ result: { won: true, n: 9, minion: "santa" }, fought: { refereed: true, had: false } })));
+  await page.reload();
+  await expect(page.getByTestId("dt-prize")).toHaveText("You won the Claus Crate. Each account can win it once.", { timeout: 60_000 });
+  const notice = page.getByRole("dialog", { name: "Santa is now available in Boss Battle" });
+  await expect(notice).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".dt-cover")).toHaveCount(0);
+  const box = (await notice.boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, JSON.stringify(box)).toBe(true);
+  await notice.getByRole("button", { name: /OK/ }).click();
+  await expect(notice).toHaveCount(0);
+  // Once: the end card is still there with its line, and loaded again it says the crate is yours and shows no notice.
+  await expect(page.getByRole("dialog", { name: "The end of the dungeon" }).getByRole("button", { name: "Start over" })).toBeEnabled();
+  await page.reload();
+  await expect(page.getByTestId("dt-prize")).toHaveText("The Claus Crate is yours. Each account can win it once.", { timeout: 60_000 });
+  await page.waitForTimeout(2500);
+  await expect(page.locator(".unlock-notice")).toHaveCount(0);
+});

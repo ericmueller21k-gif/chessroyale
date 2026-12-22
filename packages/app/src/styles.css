@@ -14606,6 +14606,10 @@ a.fd-row-link {
   color: var(--fd-gold-ink);
   font-weight: 800;
 }
+.fd-seg button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 /* Settings → Sound: the Move, Capture and Reveal sound pickers (each option a radio, with its own ▶). */
 .ps-picker {
   display: flex;
@@ -30062,6 +30066,19 @@ body.mo-on .mm-scrim {
   flex: 1;
   min-width: 0;
 }
+/* (The chroma's words, and its Swap colors button at one size whichever coloring it names.) */
+.chroma-head {
+  display: flex;
+}
+.chroma-head .fd-btn {
+  flex: none;
+  width: 124px;
+}
+.chroma-head small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
 .tower-jump-line {
   min-height: 1.4em;
   margin: 0;
@@ -32183,6 +32200,14 @@ body.mo-on .mm-scrim {
   align-items: flex-start;
   gap: 10px;
   margin: 0;
+}
+/* (The list or your account didn't load: why and Try again, centered where "Loading…" was. Dec 21.) */
+.fp-trouble {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
 }
 /* (Offline: greyed. The dot already says so; the words fade with it.) */
 .fp-offline .fr-row-text {
