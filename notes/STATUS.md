@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 09:45Z
+  (Entries with '## 2026-12-22 09:50Z (clock 09:35Z)
+- **#1605 (shop)** 80f4804ee, main merged, roll still empty (nothing on sale); body updated; helper asked to change 100dvh -> --app-h in champions-tab.css (new sha comes; cancel 80f4804ee's run then). Reviewer and layout watch have the range.
+- **Two boards** 76f0e24897: stills and shared-screen diff read, good. Asked: no 7 px pixel font (two tips on the smallest phones in the plain font at 11 px). Then its final sha -> PR + layout watch -> send sha to layout-battle.
+- recluse-room.test.ts "leans in so his reach is short" takes 8 to 9 s alone against a 5 s limit (1.6 s in the full run): with stand-on-page.test.ts, for a small test-speed job.
+
+## 2026-12-22 09:45Z
 - **#1654: layout watch MERGE** at a50e9093; merge on green. The watch now checks the pawn (#1655).
 - Bunny's session archived (all in #1656; keep stills/champion-bunny).
 - Next small layout batch: 55; the ladder on phones (rank badge touches W – L at three digits each; a Transcendent player's points cut at 360 px: smaller text).
