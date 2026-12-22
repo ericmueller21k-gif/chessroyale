@@ -150,8 +150,8 @@ Lane: `social`.
     the hub at most every `TOWN_CHAT.readCacheMs` (2 s) whoever reads, and at once when the reader is ahead of its copy
     (it saw a newer line in its own send's answer), so a stale copy never tells a reader to start over. The copy goes
     from the instance's memory on its next request after those 2 s (`expireTownCache`). No socket.
-    An answer goes only to the riders still on (`live.ts`, Dec 22): turning chat on reopens the feed from line 0, and a poll sent before
-    the tap can't move its count. Guards: `live.test.ts`, and `town-chat.spec.ts`'s "chat off" test, which holds a poll across the tap.
+    An answer goes only to the riders still on (`live.ts`, Dec 22): turning chat on reopens the feed from line 0, and a poll or a send
+    from before it can't move its count. Guards: `live.test.ts`, `town-chat-net.test.ts`, and `town-chat.spec.ts`'s "chat off" test.
   - **Sending:** `POST /api/town/chat {text, since, room, color?}` → the line and the room after it, or why not. A body over 8 KB
     is refused in the Worker (read in pieces and stopped at the cap, never held whole: `body.ts`, Dec 4) and the text cut to 1,024
     characters before it goes to the shared hub. The server's limits

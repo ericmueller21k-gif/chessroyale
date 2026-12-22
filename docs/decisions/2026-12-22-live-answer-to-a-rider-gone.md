@@ -6,4 +6,5 @@
   answered "nothing after line 3" into the reopened feed, whose count jumped to 3, so the lines already said never came.
 - **The call:** `live.ts` hands an answer only to riders still on. The feed that replaced one asks for itself as soon as that poll is back
   (it already did). The global chat rides the same way, so it's covered too.
+- **A send's answer** carries lines too, so the town's feed takes it only if it hasn't reopened since the send (`chat-net.ts`).
 - **The proof:** the "chat off" test now holds a poll out across the tap, every run; `live.test.ts` checks the same without a browser.
