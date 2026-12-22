@@ -5966,3 +5966,7 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - The Ninja-effects and Storm Wizard helpers push nothing more; archive both, and Reina's, once #1635 is in.
 - **#1627** now 1ef97346f69d3843dbc9847a631cccc88e71c3e7 (main 80d9084f in, no conflicts). For the Goose, with the reveal's sha (still to come). A green, 0-flaky run of
   the Goose's new tip may merge #1635 alone: it holds #1627, #1615, #1621, #1631 and #1634, and closes them.
+- **#1637** reviewed at 76830cd4: FIX FIRST (the no-answer counting, two findings; three small ones; the scheduled run's worst query count). Sent to its author
+  (session_01JuCWRurpQTWrSmh8GREkKn); run canceled. New sha → the same reviewer (session_01JuCWRtJCKTXHa8sqc6QPJ1) looks at the change only.
+- **Shop #1605**: ready locally on main 4be4c275; waits for the Goose's NEW sha (which holds #1615), merges it, pushes once → full run, reviewer
+  (session_01JuCWRvT9PiepLf1cgQqYuG) and layout watch at the same time.
