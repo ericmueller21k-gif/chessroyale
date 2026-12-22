@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:00Z Dec 22 (real clock: 00:51Z)
+- **#1618 banter: NOT YET.** Layout watch: a tall front boss (Grex) is drawn over a back boss's bubble on a floor of three (laptop, 1536 x 730, desktop, tablet across). Helper fixes the
+  cause (bubbles above all figures) + a number check, waits for the watch's last message, pushes once; then the watch's second look. CI on 2df7780a canceled.
+
 ## 03:58Z Dec 22 (real clock: 00:49Z)
 - **#1617** a33fda7f: second look says MERGE on green (check + full browser suite). Reviewer archived; its two later items are in briefs/session-read-once.md.
 
