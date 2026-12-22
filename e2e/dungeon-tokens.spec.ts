@@ -717,6 +717,13 @@ test("the dungeon keeps the game's frame on a computer: the side menu and right 
     expect(box.x >= root.x && box.y >= root.y && box.x + box.width <= root.x + root.width && box.y + box.height <= root.y + root.height, JSON.stringify({ box, root })).toBe(true);
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   }
+  // The title keeps clear of both, on the narrowest phone too (at 360 px it ran under Start over).
+  for (const width of computer ? [vp.width] : [360, 320, vp.width]) {
+    await page.setViewportSize({ width, height: vp.height });
+    await expect.poll(async () => (await maze.boundingBox())!.width).toBeLessThanOrEqual(width);
+    const [b, t, o] = [(await back.boundingBox())!, (await page.locator(".dt-title").boundingBox())!, (await over.boundingBox())!];
+    expect(b.x + b.width <= t.x && t.x + t.width <= o.x && o.x + o.width <= width, JSON.stringify({ width, b, t, o })).toBe(true);
+  }
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.waitForTimeout(400);

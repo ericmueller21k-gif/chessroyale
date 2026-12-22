@@ -2,8 +2,8 @@
 
 Eric: the dungeon took over the whole window on a computer, and its Back and Start over were hard to see.
 
-- **One frame.** The dungeon and Chess Town share the town's frame, so the columns never move between them. Phones and tablets keep the
-  whole screen.
+- **One frame.** The dungeon and Chess Town share the town's frame, so the columns never move between them. Phones and upright tablets
+  keep the whole screen; a tablet on its side already shows the laptop's layout, so it gets the frame.
 - **The bar** is solid, with Back, the title and Start over at 44 px.
 - **Start over asks first** with the app's own question box. The end card's Start over doesn't: that run is finished.
 - **Leaving by the side menu asks "Leave the dungeon?"** Nothing is lost: the run is saved.
