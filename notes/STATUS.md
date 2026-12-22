@@ -103,7 +103,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 07:05Z
+  (Entries with '## 2026-12-22 07:10Z
+- **#1644 (no marker under him when alone) merged 532b3398 = main.** Tell Eric when it's live. Main's next full run is on 532b3398 (it covers 35afa888 and 8cad1d35 too).
+
+## 2026-12-22 07:05Z
 - #1649 (dungeon) head is now 4c83c175 (shorter line after a lost fight; it covered the minimap on phones). Body updated, watch told. Helper holds pushes: way-in check + back gesture stay local until the next needed push.
 - All 40 test machines busy; #1644 (marker) had one job left.
 
