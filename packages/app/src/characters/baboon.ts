@@ -131,10 +131,9 @@ function paintFur(bones: readonly Bone[], seed: number): { part: Part; at: Pt } 
 
 /**
  * His trunk, `h` rows from shoulders to hips, wider as it's squashed; his shoulders `lean` pixels to a side of his hips. Its origin is the
- * middle of its top. `show`: his fur; his belly, bare and round, a part of its own over it, so a chroma's panes of glass
- * (stained-glass.ts) are cut from whole fur and keep their colors as he moves; or his fur from behind, with his pink rear.
+ * middle of its top. `back`: seen from behind, his pink rear.
  */
-function paintTrunk(h: number, lean: number, show: "fur" | "belly" | "back"): { part: Part; at: Pt } {
+function paintTrunk(h: number, lean: number, back: boolean): { part: Part; at: Pt } {
   const wide = 1 + (20 - h) * 0.03;
   const half = [8, 10, 11.2, 11.6, 11.6, 11.2, 10.6, 9.8, 9.2, 8.8, 8.6, 8.8, 9.2, 9.6, 9.8, 9.8, 9.4, 8.6, 7.2, 5];
   const W = 30 + 2 * Math.abs(lean);
@@ -149,16 +148,15 @@ function paintTrunk(h: number, lean: number, show: "fur" | "belly" | "back"): { 
       if (Math.abs(nx) > 1) continue;
       const hair = (hash(x + y * 2, Math.floor(y / 3)) - 0.5) * 0.28;
       const light = Math.max(0, Math.min(0.99, 0.6 - 0.34 * nx - 0.3 * (v - 0.4) + hair));
-      if (show !== "belly") {
-        cv[y]![x] = "dcba"[Math.floor(light * 4)]!;
-        continue;
-      }
+      let k = "dcba"[Math.floor(light * 4)]!;
+      // His belly, bare and round.
       const by = (v - 0.68) / 0.27;
       const bx = nx / 0.6;
-      if (bx * bx + by * by < 1) cv[y]![x] = bx + by > 0.35 || (bx * bx + by * by > 0.72 && bx > -0.2) ? "S" : "s";
+      if (!back && bx * bx + by * by < 1) k = bx + by > 0.35 || (bx * bx + by * by > 0.72 && bx > -0.2) ? "S" : "s";
+      cv[y]![x] = k;
     }
   }
-  if (show === "back")
+  if (back)
     for (const side of [-1, 1]) {
       const cx = at(h - 1) + side * 4.4;
       const cy = h - 6.5;
@@ -166,10 +164,7 @@ function paintTrunk(h: number, lean: number, show: "fur" | "belly" | "back"): { 
       ellipse(cv, cx - 0.4, cy - 0.5, 4.2, 4.8, "U");
       ellipse(cv, cx - 1.2, cy - 1.8, 2, 2, "u");
     }
-  // (A neck, always hidden by his mane: the glass is cut along the longer way of a part, and with it that's up and down in every pose.)
-  const neck = show === "fur" ? 10 : 0;
-  for (let y = 0; y < neck; y++) cv.unshift(cv[0]!.map((_, x) => (Math.abs(x + 0.5 - mid) <= 7 ? "b" : ".")));
-  return { part: { grid: toGrid(cv), outline: show !== "belly" }, at: [-at(0), -neck] };
+  return { part: { grid: toGrid(cv) }, at: [-at(0), 0] };
 }
 
 /** Shaggy hair about a middle (0, 0): spikes round an oval, longer to the sides, each lit on its left; `wild` stands them on end. */
@@ -391,8 +386,7 @@ function figure(p: Pose): { layers: Layer[]; specks: Speck[] } {
     ...leg("R"),
     ...(inFront("L") ? [] : arm("L")),
     ...(inFront("R") ? [] : arm("R")),
-    at(part(`trunk:${h}:${lean}:${back}`, () => paintTrunk(h, lean, back ? "back" : "fur")), top),
-    ...(back ? [] : [at(part(`belly:${h}:${lean}`, () => paintTrunk(h, lean, "belly")), top)]),
+    at(part(`trunk:${h}:${lean}:${back}`, () => paintTrunk(h, lean, back)), top),
     ...(back ? [tail] : []),
     mantle,
     mane,
