@@ -4,7 +4,7 @@ import { LAST_STAND } from "@chessroyale/chess";
 import { CHROMAS, ITEM_COLORS, type ChromaId } from "@chessroyale/core";
 import { KING_LINES, kingLines } from "../src/godKing.ts";
 import { championChroma, championId, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
-import { chromaLook, oklab } from "../src/characters/champion-chromas.ts";
+import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
 import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
 import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
@@ -179,6 +179,28 @@ describe("a champion's chromas (Eric, Dec 21)", () => {
     expect(CHROMAS.reduce((t, c) => t + c.weight, 0)).toBe(100);
     const closest = Math.min(...ITEM_COLORS.flatMap((a, i) => ITEM_COLORS.slice(i + 1).map((b) => apart(oklab(a.hex), oklab(b.hex)))));
     expect(closest).toBeGreaterThan(FLOOR);
+  });
+  it("glass is Stained Glass's alone: a champion may name more keys for its panes, and every other chroma paints as it did", () => {
+    const dressed = (withGlass: boolean) =>
+      Object.entries(
+        chromaLooks(({ cloth: [a, b, c, d], trim: [e, f, g, h], cloak: [i, j, k, l], wraps, glass }) => ({
+          ...{ a, b, c, d, e, f, g, h, i, j, k, l },
+          ...(wraps && { m: wraps[0], n: wraps[1], o: wraps[2], p: wraps[3] }),
+          ...(withGlass && glass && { P: glass[0], Q: glass[1], W: glass[2] }),
+        })),
+      ).map(([look, colors]) => [look, Object.entries(colors)] as const);
+    // (Every chroma's colors as they were before `glass`, Dec 22: a color tuned on purpose changes this.)
+    expect(createHash("sha256").update(JSON.stringify(dressed(false))).digest("hex").slice(0, 16)).toBe("ad644711d31424ff");
+    const [before, after] = [dressed(false), dressed(true)];
+    after.forEach(([look, colors], i) => {
+      const more = colors.filter(([k]) => /^[PQW]/.test(k));
+      expect(colors.filter((c) => !more.includes(c)), look).toEqual(before[i]![1]);
+      if (!look.startsWith("stained-glass")) return expect(more, look).toEqual([]);
+      const now = Object.fromEntries(colors);
+      // Each key once plain, then in all five panes and the lines, as the cloth is.
+      expect(more.length, look).toBe(3 * 7);
+      for (let n = 0; n <= LEAD; n++) expect([now[`P${n}`], now[`Q${n}`], now[`W${n}`]], `${look} ${n}`).toEqual([now[`a${n}`], now[`b${n}`], now[`c${n}`]]);
+    });
   });
   it("the God King has none", () => {
     expect(Object.keys(GOD_KING.looks ?? {})).toEqual(["black"]);

@@ -8,3 +8,6 @@ panes; the rest keep them upright. The Ninja and the Storm Wizard look almost th
 
 The old test asked that a part's most common pane never change, which near ties fail with nothing to see: the Goose's helper repainted his
 tufts to pass it. It now measures the jump itself, at most 45% of a part: quick swings reach 41%, the flaw 47 to 78%.
+
+A champion can also put more of his cloth in panes for this chroma alone: the paint's `glass`, null in every other chroma, whose colors a test
+pins as they were.
