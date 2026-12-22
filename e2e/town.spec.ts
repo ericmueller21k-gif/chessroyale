@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { BOTS, STATUES, TABLES, TOWN_LINES } from "../packages/app/src/town/world.ts";
-import { BOARD_SEL, aDeployLanded, tapInTown, test, townTap, townTapPoint } from "./helpers.ts";
+import { BOARD_SEL, aDeployLanded, tapInTown, test, townTap, townTapPoint, watchFor } from "./helpers.ts";
 
 /**
  * The person cards' look, rides and an item that plays: town-looks.spec.ts (split Dec 14 so the two run side by side in CI).
@@ -818,10 +818,19 @@ test("a town bot: a tap opens its card ('<name> (bot)', its rating, Play); Play 
   await page.waitForTimeout(800);
   expect((await bots(page))[i]!.at).toBe(held);
   expect(maia, "nothing of Maia's in the town").toEqual([]);
+  // (You get White, so the loading card's pawn is the bot's black one: its light outline shows it on the dark card, Dec 22.)
+  await page.evaluate(() => {
+    const w = window as unknown as { __random: () => number };
+    w.__random = Math.random;
+    Math.random = () => 0.3;
+  });
+  const loading = await watchFor(page, { outlined: { selector: ".boss-loading-icon .default-black" }, plain: { selector: ".boss-loading-icon piece" } });
   await play.click();
   await expect(card).toBeHidden();
   // You both walk to a table and sit; then the game opens (the town closes).
   await expect(page.locator(".duel-screen")).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => (Math.random = (window as unknown as { __random: () => number }).__random));
+  await expect.poll(() => loading.seen()).toEqual({ outlined: true, plain: false });
   // The loading step (Boss alone's): Maia's worker starts on this device, at the bot's rating.
   await expect.poll(() => maia.some((f) => f.endsWith("maia-worker.js")), { timeout: 30_000 }).toBe(true);
   await expect(page).toHaveURL(/\/town\?.*at=\d+\.[01]\.\d+/);

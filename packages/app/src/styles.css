@@ -21601,6 +21601,10 @@ img.qicon {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* ("SD" in a row: never under 11 px, whatever the row's size.) */
+.sq-row .sq-clock.sd {
+  font-size: 11px;
+}
 /* (Mercenary: who the squad plays whole beside the coins, Dec 22. In a computer's narrow column the row's other words are smaller too, and
    the drain arrow's box uses the row's empty right edge.) */
 .sq-row-top:has(.mc-coins) .sq-row-pos {
@@ -21612,6 +21616,9 @@ img.qicon {
 }
 .sq-side .sq-row-top:has(.mc-coins) > .sq-clock:not(.sd) {
   margin-right: -8px;
+}
+.sq-side .sq-row-top:has(.mc-coins) > .sq-clock.sd {
+  margin-left: 8px;
 }
 .sq-row-members {
   display: flex;

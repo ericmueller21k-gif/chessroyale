@@ -316,7 +316,7 @@ test("the shop between rounds, a Stockfish token, a Time chip and a shield: boug
   expect(await page.evaluate(() => (window as any).__banners)).toContainEqual(expect.objectContaining({ key: s.key, board: canceled.board, kind: "shield" }));
 });
 
-test("who each squad plays, the bracket's headings and its squads' names are whole at every size they show at (Dec 22: \"Round 2 · v Bisho…\", \"Final · Team v…\")", { tag: "@phone-only" }, async ({ browser }) => {
+test("who each squad plays, the bracket's headings and its squads' names are whole at every size they show at (Dec 22: \"Round 2 · v Bisho…\", \"Final · Team v…\"), a squad in sudden death's row too, Mercenary and Classic", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(120_000);
   for (const touch of [false, true]) {
     const page = await (await browser.newContext({ viewport: { width: 1536, height: 730 }, isMobile: touch, hasTouch: touch })).newPage();
@@ -332,11 +332,20 @@ test("who each squad plays, the bracket's headings and its squads' names are who
     });
     await page.getByRole("button", { name: "Watch the bracket" }).click();
     const sizes = touch ? [[1024, 768], [768, 1024], [430, 932], [390, 844], [360, 640]] : [[1536, 730], [1920, 1080], [1366, 768], [1100, 700], [900, 700]];
-    for (const [width, height] of sizes as [number, number][]) {
+    for (const state of ["Mercenary", "Mercenary, sudden death", "Classic, sudden death"]) for (const [width, height] of sizes as [number, number][]) {
       await page.setViewportSize({ width, height });
+      // (Sudden death: every live match's banks run out, in the page. Classic: no coins in the rows.)
+      const sudden = state.endsWith("death");
+      await page.evaluate(([sudden, classic]) => {
+        const s = (window as any).squads;
+        if (sudden) for (const m of s.matches.values()) m.banks = [0, 0];
+        if (classic) s.wallets = [];
+        s.emit();
+      }, [sudden, state.startsWith("Classic")]);
       const sheet = !(touch ? false : width >= 1500);
       if (sheet) await page.locator(".sq-strip").click();
       await expect(page.locator(".sq-row-top").filter({ visible: true }).first()).toBeVisible();
+      if (sudden) await expect(page.locator(".sq-row .sq-clock.sd").filter({ visible: true }).first()).toHaveText("SD");
       // Each wording a row and a card can hold, put in the page's own boxes: how far each runs past its box.
       const cut = await page.evaluate(() => {
         const shown = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].filter((e) => e.checkVisibility());
@@ -360,14 +369,15 @@ test("who each squad plays, the bracket's headings and its squads' names are who
           const copy = row.cloneNode(true) as HTMLElement;
           copy.querySelector(".sq-tag")!.lastChild!.textContent = name;
           copy.querySelector(".sq-row-pos")!.textContent = place;
-          copy.querySelector(".mc-coins")!.lastChild!.textContent = coins;
+          const purse = copy.querySelector(".mc-coins");
+          if (purse) purse.lastChild!.textContent = coins;
           row.replaceWith(copy);
           see(`${name}, ${place}, ${coins}`, copy.querySelector(".sq-row-pos")!);
           copy.replaceWith(row);
         }
         return out;
       });
-      expect.soft(cut, `${width} × ${height}${touch ? ", touch" : ""}`).toEqual([]);
+      expect.soft(cut, `${state}, ${width} × ${height}${touch ? ", touch" : ""}`).toEqual([]);
       if (sheet) await page.keyboard.press("Escape");
     }
     await page.context().close();
