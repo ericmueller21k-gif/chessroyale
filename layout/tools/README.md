@@ -18,6 +18,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 ```
 
 - Playwright starts and stops the local server itself. Give every run its own `E2E_PORT`, about 10 apart. "Address already in use" in the log means you need another one.
+- Always name a tool, as `watch-options` above. Without a name every file is read, and one made for newer code (`watch-lines` needs #1618) stops them all.
 - Three browsers at once is about what the container can take. Long runs go in the background, with the log in a file.
 - `STILLS_SIZES=phone-390x844,laptop-1366x768` picks sizes, and `STILLS_THEME=dark` is dark mode. The size names are in `nine.ts`.
 - `STILLS_720=1` and `STILLS_SHORT=1` add short windows.
