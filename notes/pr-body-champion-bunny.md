@@ -21,14 +21,13 @@ in his chroma's colors. With no charges left he looks in his basket and shakes h
 **For Eric to judge:** the sounds, which were measured but not listened to.
 
 **Changed checks (old → new):**
-- `champions.test.ts`, "no two alike": every pair of chroma looks compared over all the pixels any chroma changes → two looks on the same side compared over the
-  pixels that side's chromas change. The floor stays 0.09. (His fur never changes on a side, which hid how different his accents are.)
-- `champions.test.ts`, how much a chroma colors: more than 200 pixels of him → more than a tenth of him, on each side (the Bunny 19%, the Storm Wizard 49%, the Ninja 54%).
 - `champions.test.ts`, new: his fur is white in every chroma's primary look and black in every secondary.
-- `boss-dock.spec.ts`, the champion test: the Storm Wizard and the Ninja → those two and the Bunny.
+- `boss-dock.spec.ts`, the champion test: the Storm Wizard, the Ninja, Reina and the Goose → those four and the Bunny.
+- `boss-dock.spec.ts`, how it knows a champion's own strike effect: a polygon or an ellipse → those or a rectangle, which the Bunny's paint is made of (the God King's effect has none, so his bolts still fail it).
 
-**Run locally:** typecheck; `champions.test.ts`, `champion-fx.test.ts`, `test-switches.test.ts`; `boss-dock` (his test), `champion-tab` and `king-attack` on phone and desktop; all his
-lines whole in his bubble at all 8 key sizes; `@perf`'s long boss battle with him on. On a phone slowed 4 times his strike takes at most 12 ms of drawing a frame (the King's: 10).
+**Run locally**, on the merge with the Goose and Reina: typecheck; the champion unit tests; `boss-dock`, `king-attack` and `champion-tab` on phone and desktop; all his lines whole
+in his bubble at all 8 key sizes. Before that merge: `@perf`'s long boss battle with him on, and his strike on a phone slowed 4 times (at most 12 ms of drawing a frame; the King's: 10).
+The strike and Play move were filmed in 10 ms steps, phone and laptop, both furs: one egg at a time.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
