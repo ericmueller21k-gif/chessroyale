@@ -20,7 +20,7 @@ import { ShopPop } from "../screens/Shop.tsx";
 import { play, warmChampion } from "../sound.ts";
 import { drawEffect } from "./effects.tsx";
 import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
-import { clipOf, framesOf, HEADROOM, MOVES, type MoveId } from "./moves.ts";
+import { framesOf, HEADROOM, MOVES, type MoveId } from "./moves.ts";
 import { ON_SHOW } from "./odds.ts";
 import { WelcomeCapsule } from "./WelcomeCapsule.tsx";
 import { capsuleShown, championWorn, championsOwned } from "../account.ts";
@@ -58,15 +58,12 @@ export function ChampionsTab() {
         failed.add(id);
       }
     };
-    // (Every move first, the preview's too: a champion's Last Stand put together as his preview opened was a 50 ms frame. Dec 22.)
-    const jobs = ON_SHOW.flatMap((id) => MOVES.map((m) => guard(id, () => void clipOf(CHAMPIONS[id].ch, m.id))));
-    for (const id of ON_SHOW)
-      jobs.push(
-        guard(id, () => {
-          const { ch } = CHAMPIONS[id];
-          for (const f of framesOf(ch, SHOWN_MOVES)) jobs.push(guard(id, () => pictures.of(ch, f, undefined)));
-        }),
-      );
+    const jobs = ON_SHOW.flatMap((id) => {
+      const { ch } = CHAMPIONS[id];
+      let frames: ReturnType<typeof framesOf> = [];
+      guard(id, () => (frames = framesOf(ch, SHOWN_MOVES)))();
+      return frames.map((f) => guard(id, () => pictures.of(ch, f, undefined)));
+    });
     return inSlices(jobs, 10, () => setReady(ON_SHOW.filter((id) => !failed.has(id))));
   }, []);
   return ready ? <Display ids={ready} pictures={pictures} /> : <PageLoading line="Loading champions" />;
@@ -213,6 +210,13 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
   const canvas = useRef<HTMLCanvasElement>(null);
   const fx = useRef<SVGSVGElement>(null);
   const him = useRef<{ figure: Figure; loop: Loop } | null>(null);
+  // (His longer moves put together one at a time once his window is up, as he stands: his Last Stand's, made as it was tapped, was a 50 ms
+  // frame. Never with the tab, which opened 0.65 s later. Dec 22.)
+  useEffect(() => {
+    const jobs = ["leap", "lastStand", "rise"];
+    const timer = setInterval(() => (jobs.length ? void ch.anims[jobs.shift()!]?.frames : clearInterval(timer)), 60);
+    return () => clearInterval(timer);
+  }, [ch]);
   const [playing, setPlaying] = useState<MoveId | null>(null);
   // (He opens in the look you wear him in, else his original colors.)
   useAccount();

@@ -3,7 +3,8 @@ import { Chess } from "chess.js";
 import { BOSS_POWERS, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_TALK } from "@chessroyale/core";
 import { inText, test, watchFor, watchSpans, bossAloneFromHome, readsProfile } from "./helpers.ts";
 import { phase, play, quietMove, tap, yourMove, type YourMoveOptions } from "./boss-battle.ts";
-import { KING_VS_RECLUSE, RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
+import { KING_VS_RECLUSE, RECLUSE_CHILD_LINES, RECLUSE_LINES } from "../packages/app/src/characters/recluse-lines.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { KING_LINES } from "../packages/app/src/godKing.ts";
 import { RECLUSE_PALETTE } from "../packages/app/src/characters/recluse.ts";
 import { pacedLine } from "../packages/app/src/paced-line.ts";
@@ -1252,34 +1253,71 @@ test("phase 2 on a computer (Eric, Nov 16: \"replicate how it is on mobile\"): y
   await expect(page.locator(".rc-mini.you")).toHaveCount(0);
 });
 
-test("his lines about your champion, with the longest name, are whole in his bubble at 360 x 640 and 900 x 700 (Dec 22)", async ({ page }) => {
-  test.setTimeout(3 * 60_000);
-  const said = (lines: readonly string[], from: string, to: string) => lines.find((l) => l.includes(from))!.replace(from, to);
+/** Every line of his whole fight, grown and as a kid, and those about your helper with the longest champion's name in them. */
+const HIS_LINES = (() => {
+  const all = (x: unknown): string[] => (typeof x === "string" ? [x] : x && typeof x === "object" ? Object.values(x).flatMap(all) : []);
+  const lines = [...new Set([...all(RECLUSE_LINES), ...all(RECLUSE_CHILD_LINES)])];
+  const named = lines.map((l) => l.replace("God King", "Storm Wizard").replace(/\b(a) king in armor/i, "$1 Storm Wizard").replace("golden friend", "friend"));
+  return [...new Set([...lines, ...named])];
+})();
+
+test("every line of his is whole in his bubble at every key size, grown and as a kid, in both phases, with the God King or the longest champion's name (Dec 22)", async ({ page }) => {
+  test.setTimeout(8 * 60_000);
   const phone = test.info().project.name === "phone";
-  await page.setViewportSize(phone ? { width: 360, height: 640 } : { width: 900, height: 700 });
-  /** Whether a line is whole: every row of it shown (the bar's bubble cuts a third off with "…"), inside its bubble and the window. */
-  const whole = async (line: string) => {
-    await page.evaluate((l) => (window as any).sayBoss(l), line);
-    const bubble = page.locator(".bc-bubble").filter({ visible: true }).first();
-    await expect(bubble).toHaveAttribute("aria-label", line);
-    // (Every word typed.)
-    await expect.poll(() => bubble.locator(".speech-rest").evaluateAll((r) => r.map((e) => e.textContent).join(""))).toBe("");
-    if (process.env.STILLS) await page.screenshot({ path: `${process.env.STILLS}/hidden-boss-${phone ? "360x640" : "900x700"}-${line.length}.png` });
-    const out = await bubble.evaluate((b) => {
-      const clip = b.querySelector(".speech-clip")!;
-      const text = document.createRange();
-      text.selectNodeContents(clip);
-      const o = b.getBoundingClientRect();
-      const rows = [...text.getClientRects()].filter((r) => r.width > 0);
-      return { rows: rows.length, hidden: clip.scrollHeight - clip.clientHeight > 1, out: rows.filter((r) => r.left < Math.max(0, o.left) || r.top < Math.max(0, o.top) || r.right > Math.min(innerWidth, o.right) || r.bottom > Math.min(innerHeight, o.bottom)).length };
-    });
-    expect(out, line).toEqual({ rows: expect.any(Number), hidden: false, out: 0 });
-    expect(out.rows).toBeGreaterThan(0);
-  };
-  await meetHim(page, "laststand=0&clock=1500&champion=storm-wizard");
-  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
-  await whole(said(RECLUSE_LINES.mock, "Theory, engines, a king in armor", "Engines, a Storm Wizard"));
-  await meetHim(page, "phase=2&champion=storm-wizard");
-  await expect.poll(() => phase(page), { timeout: 60_000 + ADDED_MS }).toBe("simul");
-  await whole(said(RECLUSE_LINES.engine, "Go on, call your God King", "Call your Storm Wizard"));
+  // (A phone's and a tablet's in the phone project, a computer's in the other.)
+  const sizes = [...KEY_SIZES, { name: "1536 x 730 laptop", width: 1536, height: 730, mobile: false }].filter((s) => s.mobile === phone);
+  expect(HIS_LINES.length).toBeGreaterThan(85);
+  for (const [query, kind] of [["laststand=0&clock=1500&champion=storm-wizard", "play"], ["laststand=0&clock=1500&champion=storm-wizard&form=child", "play"], ["phase=2&champion=storm-wizard", "simul"]] as const) {
+    await meetHim(page, query);
+    await expect.poll(() => phase(page), { timeout: 60_000 + ADDED_MS }).toBe(kind);
+    for (const { name, width, height } of sizes) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(400);
+      const bad = await page.evaluate(async (lines) => {
+        const frame = () => new Promise((r) => requestAnimationFrame(r));
+        const seen = (q: string) => [...document.querySelectorAll<HTMLElement>(q)].filter((e) => e.offsetWidth > 0 && e.checkVisibility({ visibilityProperty: true }));
+        const bars = new Set<number>();
+        const out: string[] = [];
+        for (const line of lines) {
+          let b: HTMLElement | undefined;
+          // (A line of the battle's own may come between.)
+          for (let i = 0; i < 60 && b?.getAttribute("aria-label") !== line; i++) {
+            if (i % 10 === 0) (window as any).sayBoss(line);
+            await frame();
+            b = seen(".bc-bubble")[0];
+          }
+          await frame();
+          if (b?.getAttribute("aria-label") !== line || !b.isConnected) {
+            out.push(`never shown: ${line}`);
+            continue;
+          }
+          const clip = b.querySelector<HTMLElement>(".speech-clip")!;
+          for (const a of b.getAnimations()) a.finish();
+          const o = b.getBoundingClientRect();
+          if (clip.scrollHeight > clip.clientHeight + 1) out.push(`cut: ${line}`);
+          if (parseFloat(getComputedStyle(b).fontSize) < 8) out.push(`under 8 px: ${line}`);
+          if (o.left < 0 || o.top < 0 || o.right > innerWidth || o.bottom > innerHeight) out.push(`off the screen: ${line}`);
+          if (!b.classList.contains("bc-bar-bubble")) continue;
+          // (In his bar, which keeps its size, clear of what's in it and round it.)
+          const bar = b.closest(".boss-bar")!.getBoundingClientRect();
+          bars.add(Math.round(bar.height * 10));
+          if (o.top < bar.top || o.bottom > bar.bottom || o.right > bar.right) out.push(`out of his bar: ${line}`);
+          for (const e of seen(".boss-next, .boss-name strong, .hb-board, button")) {
+            const r = e.getBoundingClientRect();
+            if (Math.min(o.right, r.right) - Math.max(o.left, r.left) > 1 && Math.min(o.bottom, r.bottom) - Math.max(o.top, r.top) > 1) out.push(`over ${e.className || e.tagName}: ${line}`);
+          }
+        }
+        if (bars.size > 1) out.push(`his bar changes height: ${[...bars]}`);
+        return out;
+      }, HIS_LINES);
+      expect.soft(bad, `${query}, ${name}, ${width} x ${height}`).toEqual([]);
+      if (process.env.STILLS) {
+        for (const l of [HIS_LINES.reduce((a, b) => (b.length > a.length ? b : a)), HIS_LINES.find((l) => l.startsWith("Go on, call your Storm"))!]) {
+          await page.evaluate((l) => (window as any).sayBoss(l), l);
+          await page.waitForTimeout(2600);
+          await page.screenshot({ path: `${process.env.STILLS}/his-${/child/.test(query) ? "kid" : kind}-${width}x${height}-${l.length}.png` });
+        }
+      }
+    }
+  }
 });

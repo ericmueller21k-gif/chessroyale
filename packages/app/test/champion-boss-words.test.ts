@@ -47,20 +47,20 @@ describe("the Hidden Boss about the champion at your side", () => {
   it("the God King's lines are as written", () => expect(about("god-king")).toEqual([]));
   it("another's name him or her, and no other line changes, his real quotes among them", () => {
     expect(about("ninja")).toEqual([
-      "Engines, a Ninja. None of it is chess!",
+      "Theory, engines, a Ninja. None of it is chess!",
       "You and your friend, picking my games apart together.",
       "A Ninja whispering moves. Is that chess?",
       "Geller, Keres, Petrosian... and now a Ninja!",
-      "Call your Ninja. Oh, that's right.",
+      "Go on, call your Ninja. Oh, that's right.",
     ]);
     expect(about("reina")).toEqual([
-      "Engines, Reina. None of it is chess!",
+      "Theory, engines, Reina. None of it is chess!",
       "You keep looking over at her. Why?",
       "She's feeding you moves. Don't think I can't see it.",
       "You and your friend, picking my games apart together.",
       "Reina whispering moves. Is that chess?",
       "Geller, Keres, Petrosian... and now Reina!",
-      "Call Reina. Oh, that's right.",
+      "Go on, call Reina. Oh, that's right.",
     ]);
   });
   it("none calls another champion a king", () => {
