@@ -11,7 +11,7 @@ import { resetBoardsStrip } from "./components/TinyBoard.tsx";
 import { enginePool, warmEngine } from "./engine.ts";
 import { aloneFrame, cutLabel, elimination, isCrowd, isCrowdFifty, roundLive, scoreDp, towerView, type GameView } from "./game.ts";
 import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyResult } from "./net.ts";
-import { exitFor, exitMatch, onExitMatch, setExitTo } from "./match-exit.ts";
+import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
 import type { LeftHow } from "@chessroyale/chess";
@@ -45,6 +45,8 @@ import { keptAskUp } from "./components/GameInProgress.tsx";
 import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting } from "./town/LeaveTown.tsx";
 import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
+import { loadKeptPair, keptPairGame } from "./two-boards-kept.ts";
+import { notePair } from "./two-boards-xp.ts";
 import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry } from "./tower.ts";
@@ -692,7 +694,7 @@ export function App() {
   const [townStand, setTownStand] = useState<Stand | null>(null);
   // A computer's side menu on a match's screen (Nov 1): its item asks Resign or Leave first (the gear's own confirm), then
   // goes there. `sideAsk`: the confirm on screen, and the item behind it; `sideNext`: the page to go to once the match is out.
-  const [sideAsk, setSideAsk] = useState<{ exit: MatchExit; then: MatchPage } | null>(null);
+  const [sideAsk, setSideAsk] = useState<{ exit: () => MatchExit; then: MatchPage } | null>(null);
   const [sideNext, setSideNext] = useState<{ page: MatchPage; from: SideFrom } | null>(null);
   // Chess Town's "Leave Chess Town?" (town/LeaveTown.tsx): where you asked to go, and what leaving does. `stay`: put back what
   // the browser's back gesture took (the town's address), for a back gesture only.
@@ -1591,6 +1593,8 @@ export function App() {
   };
   useEffect(() => awayMatch?.subscribe(() => rerender(undefined)), [awayMatch]);
   useEffect(() => awaySquads?.subscribe(() => rerender(undefined)), [awaySquads]);
+  // (Only while the side menu's question is open over a two-board match: its words follow the match, whose own screen redraws itself.)
+  useEffect(() => (sideAsk ? twoBoards?.subscribe(() => rerender(undefined)) : undefined), [sideAsk, twoBoards]);
   /** 50 v 50's public queue, still gathering: a lobby you can step out of and stay queued in (not a raid's, a party's, Solo's or a friends' lobby). */
   const steppable = (m: AnyMatch | null): m is NetMatch =>
     m instanceof NetMatch && m.auto && !m.partyPass && !m.settings.raid && m.settings.mode === "crowd" && (m.phase.kind === "lobby" || m.phase.kind === "loading") && !m.gone && !m.error && !m.resuming;
@@ -2203,9 +2207,14 @@ export function App() {
    * caller that names its fight (`keep`: two-boards-kept.ts). `onLeave` (or home) when its result is left.
    */
   const startTwoBoards = async (o: TwoBoardOptions) => {
+    if (isPaused("solo")) return setError(pausedLine("solo"));
+    // (It's one solo game on the server (two-boards-xp.ts), so a kept game asks first, as before a boss battle; not this very match, kept.)
+    const kept = o.keep && loadKeptPair(o.keep) ? keptPairGame() : null;
+    if (!kept && !(await askForfeitFirst(account().profile?.user.id))) return;
     unlockAudio();
     setLoading(true);
-    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null)) ?? [];
+    // (Kept, and its game ended on the server meanwhile (another device's start): dropped there, and the match starts again.)
+    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload(), kept && keptSoloOpen(kept)]).catch(() => null)) ?? [];
     setLoading(false);
     if (!soloCode || !engines) return setError("Couldn't load the game. Check your connection and try again.");
     const maia = soloCode.sharedMaia();
@@ -2239,6 +2248,7 @@ export function App() {
       // (Match challenges, Dec 18: one tracker for the match, counted over both boards; docs/areas/match-challenges.md.)
       { tracker: (ids) => new soloCode.ChallengeTracker(ids), questDone: () => play("questDone") },
     );
+    notePair(tb, { test: soloTestGame(practiceOn()), result: soloResult, facts: (m) => soloWatch(m).facts() });
     if (debugSwitch()) (window as unknown as { twoBoards: TwoBoardMatch }).twoBoards = tb;
     setTwoBoards((was) => (was?.dispose(), tb));
     tb.start();
@@ -2258,6 +2268,8 @@ export function App() {
     const asked = challengesSwitch();
     startTwoBoardMatch({ opponents: testOpponents(q), ...(bank > 0 ? { clock: { bankSeconds: bank, incrementSeconds: inc } } : {}), ...(asked ? { matchChallenges: asked } : {}) });
   }, [config]);
+  /** A maze pair's match as it's kept on this device: the account's, for this run and minion. */
+  const pairKey = (ask: FightAsk) => `${account().profile?.user.id ?? ""}:${ask.run.id}:${ask.minion.id}`;
   /**
    * Leaving a two-board match's result: its caller's way out (onLeave), else home. `page`: a computer's side menu took you to a page of
    * your own (twoBoardsNav), which takes the place of the caller's way out (its onResult was called as the match ended).
@@ -2727,7 +2739,8 @@ export function App() {
         nav[k]();
         return;
       }
-      setSideAsk({ exit: { ...e, go: () => { setSideNext({ page: k, from }); e.go(); } }, then: k });
+      // (Its words as they are at each draw, as the gear's are: the first move may come while it's open.)
+      setSideAsk({ exit: () => ({ ...(exit() ?? e), go: () => { setSideNext({ page: k, from }); e.go(); } }), then: k });
     };
     return { home: page("home"), chessTown: page("chessTown"), soloBoss: page("soloBoss"), friends: page("friends"), quests: page("quests"), shop: page("shop"), profile: page("profile"), settings: page("settings"), friendsList: page("friendsList"), ladder: page("ladder"), handbook: page("handbook"), events: page("events") };
   };
@@ -2802,10 +2815,22 @@ export function App() {
     history.replaceState(null, "", "/");
   };
   // (A two-board match's: mid-match, a fight's own Resign and its confirm (the gear's and the side menu's), then the page; over, the page at once.)
-  const twoBoardsExit: MatchExit | null = twoBoards && !twoBoards.result ? { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: () => twoBoards.leave() } : null;
+  // (Before the first move: Leave, with nothing recorded, as in a fight of one board. Asked again at the tap: a move may have come meanwhile.)
+  const twoBoardsLeave = () => {
+    const begun = twoBoards!.begun;
+    twoBoards!.leave();
+    if (!begun) leaveTwoBoards();
+  };
+  // (Worked out as it's shown, never kept from the app's last draw: the app isn't drawn again at each of the match's updates.)
+  const twoBoardsExit = (): MatchExit | null => {
+    if (!twoBoards || twoBoards.result) return null;
+    if (twoBoards.begun) return { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: twoBoardsLeave };
+    const names = twoBoards.options.opponents.map((_, i) => twoBoards.nameOf(i)).join(" and ");
+    return { kind: "leave", note: twoBoards.options.fight ? leftMazeFight(`${names} win`) : exitNote(twoBoards.boards[0]!.view!, "leave"), go: twoBoardsLeave };
+  };
   const twoBoardsNav = sideNav(
     "twoBoards",
-    () => twoBoardsExit,
+    twoBoardsExit,
     () => leaveTwoBoards(true),
   );
   const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
@@ -2833,7 +2858,7 @@ export function App() {
   });
   const sideConfirm = sideAsk && (
     <div class="mm-scrim" onClick={() => setSideAsk(null)}>
-      <ConfirmExit exit={sideAsk.exit} onCancel={() => setSideAsk(null)} />
+      <ConfirmExit exit={sideAsk.exit()} onCancel={() => setSideAsk(null)} />
     </div>
   );
   // Friends (friends.ts): what an invite can point at (a private lobby still waiting, your party), making one at the
@@ -3184,13 +3209,16 @@ export function App() {
       beforeFight={async (ask) => {
         // (A solo battle kept on this device answers first (Dec 22), over the maze, never under the wipe. This very fight: its card,
         // Resume or Forfeit, and the fight waits for it (`hold`). Another game: "Forfeit your game in progress?". Santa's and the
-        // Snowman's matches are the server's, and a pair's is its own: they leave a kept game alone.)
+        // Snowman's matches are the server's: they leave a kept game alone. A pair's own match, kept, goes on at once.)
+        // (Solo resting: on to the fight, which is called off with the reason, `onFight`; a kept game stays kept.)
+        if (isPaused("solo")) return "go";
         const user = account().profile?.user.id;
         if (keptSoloFor(user)?.dungeon?.minion === ask.minion.id) {
           reofferKeptSolo();
           if (account().soloKept) return "card";
         }
-        if (ask.pair || ask.bossId === SANTA_MATCH.boss || ask.bossId === SNOWMAN_MATCH.boss || isPaused("solo")) return "go";
+        if (ask.bossId === SANTA_MATCH.boss || ask.bossId === SNOWMAN_MATCH.boss) return "go";
+        if (ask.pair && loadKeptPair(pairKey(ask))) return "go";
         return (await askForfeitFirst(user)) ? "go" : "cancel";
       }}
       result={dungeonResult}
@@ -3208,6 +3236,8 @@ export function App() {
         // device, as a minion's, which wins no crate.)
         // (With it, where the account's crate is now, for the end card's line: "You won" only on the run that won it.)
         const santa = !!ask.minion.boss && ask.bossId === SANTA_MATCH.boss;
+        // (Solo resting, and this very fight is kept on the device, Santa's or the Snowman's too: never a second one on the server beside it.)
+        if (isPaused("solo") && keptSoloFor(account().profile?.user.id)?.dungeon?.minion === ask.minion.id) return backToDungeon({ won: false, none: true, say: pausedLine("solo") });
         // (Asked for at his "!", `onMeet` below; asked for here when that answer is missing or old, a page left in the background.)
         const held = santaAsked.current;
         santaAsked.current = null;
@@ -3226,6 +3256,9 @@ export function App() {
           if (!(await santaFight(seat))) return;
         } else if (snow) {
           if (!(await santaFight(snow, true))) return;
+        } else if (isPaused("solo")) {
+          // (Solo resting, a kill switch: no fight, and nothing lost in the maze; a pair's kept match stays kept.)
+          return backToDungeon({ won: false, none: true, say: pausedLine("solo") });
         } else if (ask.pair) {
           // (A pair, Cocoa and Nutmeg (Eric, Dec 20: "a pair of guys that appear and you play 2"): a two-board match, one minion a
           // board, its default clock. Win both boards to beat both. Its result's one button goes back to the maze (no Try again,
@@ -3240,7 +3273,8 @@ export function App() {
             backText: "Back to the dungeon",
             // (Kept as it's played, and on the maze's address: a reload or a deploy comes back through the maze into the same match, where
             // it stood, or with its result once it has one.)
-            keep: `${profile?.user.id ?? ""}:${ask.run.id}:${ask.minion.id}`,
+            keep: pairKey(ask),
+            fight: { minion: ask.minion.id, theme: ask.theme },
             onResult: (r) => {
               end.won = r.won;
               keepFightResult({ result: { won: r.won, n: dungeonN.current + 1, minion: ask.minion.id }, fought: santaFought.current });

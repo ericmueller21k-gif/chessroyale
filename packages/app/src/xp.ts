@@ -144,7 +144,7 @@ export function resumeSoloGame(match: object, game: string, watch: SoloGameWatch
 export const soloGameId = (match: object): Promise<string | null> => soloGames.get(match) ?? Promise.resolve(null);
 
 /** The address's switches that make a solo game a test game (no XP: "No XP: test game."): docs/areas/ops.md, "Test switches". */
-const SOLO_TEST_SWITCHES = ["rounds", "clock", "finalTurns", "limit", "bossMoves", "draw", "power", "format", "speed", "weakbots", "pace", "augments", "start", "win", "item", "dice", "mate", "phase", "laststand", "side", "form", "ults"];
+const SOLO_TEST_SWITCHES = ["rounds", "clock", "finalTurns", "limit", "bossMoves", "draw", "power", "format", "speed", "weakbots", "pace", "augments", "start", "win", "item", "dice", "mate", "phase", "laststand", "side", "form", "ults", "twoboards"];
 /** This solo game is a test's: a test switch is on (only where they apply: testParams), or practice mode. */
 export const soloTestGame = (practice: boolean): boolean => practice || SOLO_TEST_SWITCHES.some((k) => testParams().has(k));
 
@@ -163,6 +163,9 @@ export function settleSoloXp(match: object, xp: XpGrant | null): void {
   else if (!a) answers.set(match, { p: Promise.resolve(xp) });
   if (xp && !xp.none) void refreshProfile().catch(() => undefined);
 }
+
+/** `view` is another view of the solo game `match` (a two-board match's result page): the same XP, asked once. */
+export const sameGameXp = (view: object, match: object): void => void answers.set(view, { p: gameXp(match, { solo: true }) });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

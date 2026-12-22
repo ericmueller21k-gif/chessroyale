@@ -1520,7 +1520,7 @@ for (const slow of [1, 4])
 
 /**
  * The shop's Champions tab (Dec 21, champion-tab/): the display with a champion moving, then the preview through every move, at the
- * device's own speed (Eric, Dec 11: slow phones aren't judged). It's drawn whole before it shows, so its first seconds count too.
+ * device's own speed (Eric, Dec 11: slow phones aren't judged). It shows at once and draws its moves while you look, so its first seconds count too.
  */
 test("the Champions tab: the display's first eight seconds and a preview's every move, every frame within budget (Dec 21)", { tag: "@perf" }, async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough (the phone)");

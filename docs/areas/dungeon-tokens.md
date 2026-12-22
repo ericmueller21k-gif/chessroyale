@@ -27,7 +27,8 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
   then two frames). Nothing else (home) is ever drawn between them.
 - `result: FightResult | null`: the match's result handed back in, `{ won, n, minion }`, with a new `n` for each result and who the
   fight was against (`FightAsk.minion`'s id): it settles only that fight (`isWaiting`, either of a pair). The maze settles it as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs an extra life and puts
-  you back where the move started, token returned; a loss with none left starts the run over.
+  you back where the move started, token returned; a loss with none left starts the run over. Solo resting (`PAUSE_SOLO`): the fight is called
+  off (App.tsx `onFight`): the same move back, no life lost, the resting line said; a kept fight stays kept. Known limit: that kept fight, resumed after the pause, pays but doesn't beat its minion.
 - `onLeave()`: the Back button. `over`: a ref the maze keeps true while the run is finished (its end card up). `framed`: the maze is the middle of the town's frame; `covered`: a page lies over it, so it draws nothing.
 
 **The frame** (Eric, Dec 22): on a computer (the town's own test, `COMPUTER`) the maze sits in Chess Town's frame (`WorldFrame` in `town/TownPage.tsx`, one frame for both, so the
@@ -51,7 +52,7 @@ question says so (`GameView.fromMaze`, `match-exit.ts`).
 **Forfeited** past 10 moves, from home's card or as another start asks, it costs a life as a loss does (`forfeit.ts`, loaded only for
 that): settled on this device's run in the same step as the kept game is dropped, then sent to the account's. A maze on screen gets it as a
 result (App.tsx `keptLost`). A game kept as a fight is about to start is answered first, over the maze and before the wipe
-(`beforeFight`): this very fight by home's card (it waits, `hold`), another game by the question, whose Cancel gives your move back. Under 10 moves the fight waits and starts again. A pair's kept match has no card on home, so no Forfeit.
+(`beforeFight`): this very fight by home's card (it waits, `hold`), another game by the question, whose Cancel gives your move back. Under 10 moves the fight waits and starts again. A pair's kept match has no card on home; another game's question can forfeit it, under the same rule (two-boards.md).
 
 A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `little-snowman`, `little-reindeer`,
 `abominable-snowman`; `docs/areas/dungeon-minions.md`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800).
