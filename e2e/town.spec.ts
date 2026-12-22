@@ -183,7 +183,9 @@ test("a deploy landed while the page was open: the town square's files are gone,
   // (After a deploy the old version's files are gone: the first ask for the town's styles fails as it would then.)
   await aDeployLanded(page);
   let asked = 0;
-  await page.route(/\/assets\/Town-[^/]*\.css$/, (route) => (asked++ === 0 ? route.fulfill({ status: 404, body: "" }) : route.continue()));
+  // (Its styles are town-<hash>.css, from town.css, and Town-<hash>.css while the build gives its chunk a second file: the dungeon shares
+  // the town's chat tools since Dec 22, so there's only the first.)
+  await page.route(/\/assets\/[Tt]own-[^/]*\.css$/, (route) => (asked++ === 0 ? route.fulfill({ status: 404, body: "" }) : route.continue()));
   // (Counted as the page's documents arrive, not by "load": on a slow run the town's chunk is asked for, refused and the page
   // loads again before the first page's own "load" ever fires, Oct 30.)
   // (Documents only: since Nov 14 the town pushes a history step of its own as it shows (App.tsx `TOWN_STEP`, "Leave Chess Town?" on
@@ -191,11 +193,11 @@ test("a deploy landed while the page was open: the town square's files are gone,
   let loads = 0;
   page.on("request", (r) => r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++);
   await page.goto("/town?sky=day");
+  await expect.poll(() => asked, { message: "the town's styles were asked for by that name, and refused", timeout: 20_000 }).toBeGreaterThanOrEqual(1);
   // (After the server's answer that a deploy landed: stale.ts asks /version.json first, Nov 25.)
   await expect.poll(() => loads, { message: "the page loaded again", timeout: 20_000 }).toBe(2);
   // (The second load fetches the town's chunk again, from the network now: a busy runner took over 5 s.)
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
-  expect(asked, "the styles were refused").toBeGreaterThanOrEqual(1);
   expect(loads, "the page loaded again, once").toBe(2);
   expect(await colors(page), "the world is drawn, not blank").toBeGreaterThan(40);
 });
