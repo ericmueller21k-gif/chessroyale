@@ -214,12 +214,17 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 ## 4. What's next
 
-1. Every new thing before it goes live: the next champions one at a time, the Colors rows with all 13 champions, and the capsule.
-2. The rest of the known-good pictures: the matches once their fixes are live.
-3. The matches with the window resized while they're open.
-4. Squads' options and its page to play.
-5. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, two boards, Auto Chess,
-   the dungeon with Santa, the claw machine, the Weekly Cup, the side menu's windows, the welcome crate and the page where you pick a boss.
+1. Every new thing before it goes live. First is the last version of `claude/layout-battle`: it fits the words under the board in code (`watch-standline` reads that too),
+   keeps the God King's sword behind the clock on phones (finding 7), and touches findings 6 to 8, 21 to 23, 30 and 48. An early look at `a2416dcd` found the
+   blunder's line whole on the three phones, the small window and two boards. The line after it, "The God Queen has fallen · She leaves you ×3" under a board, and
+   the exd8=Q+ line on two boards on Eric's laptop still need a look.
+2. "You have a game in progress": once its last line is fixed, "count." isn't alone any more (`watch-forfeit`).
+3. The God Queen's Play move on two boards.
+4. The matches against their known-good pictures again, once the battle screens' fixes are live, and new good pictures of them.
+5. Squads' options and its page to play.
+6. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, Auto Chess, the dungeon with
+   Santa, the claw machine, the Weekly Cup, the side menu's windows, the welcome crate and the page where you pick a boss.
+7. Five random spots, different ones than last time (section 3 lists the ten already seen).
 
 ## New things checked before they went live
 
