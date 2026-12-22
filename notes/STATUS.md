@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 13:55Z by the clock
+  (Entries with '## 2026-12-22 14:01Z by the clock
+- **#1659 (God Queen) MERGED: main 7fa3e37c9dffebb7b6806a6473611084abc87fa6** (1,689/0/0, review MERGE, layout watch MERGE at nine sizes). Main's run and the deploy watched. **When live: tell Eric she's in the capsule (1 in 7) and ask his ears on her sounds.** Her helper stays open for his answer.
+- Layout watch: starts on the forfeit question (#1666) now, then #1665's new sha, then layout-battle.
+
+## 2026-12-22 13:55Z by the clock
 - **#1659 (God Queen) 217e06fe: full run 1,689/0/0, review MERGE, merges clean.** Waits only for the layout watch's word (the odds window with seven, her on the two boards). Then merge, wait for live, tell Eric she's in the capsule.
 - **#1666 = the forfeit question** 6f1ff61d29a51664f41d767643292bc15bf62f24 (claude/small-fixes-dec22): diff read; green + layout watch, then merge.
 - #1663 live 13:43Z. Main efc7854f's full run waits behind 4c81e56a's.
