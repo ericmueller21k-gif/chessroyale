@@ -5981,3 +5981,6 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **crowd-one-copy** FINAL 0a483c5963cc7497c2b4bf6b41db665750674c02 (holds 99f6327f; not 4fd93197): reviewed MERGE at a742be3b, the rest read by me: good. OPEN ITS PR ONLY AFTER
   #1630 AND #1620 ARE ON MAIN (full-e2e; body notes/pr-body-crowd-one-copy.md + footer), so its one run has the fixed test. Nothing to push.
 - Layout watch cleared **#1630** at dcb6794c (board and panels exactly as main at 7-8 windows; "Reconnecting…" moves nothing). Now on layout-pages 6d266c4b.
+- **layout-pages** 7840f2526055d7b9536a395828ef5241223bab8e (logo fits; still looked at: good). PR WAITS for #1630 + #1620 on main; then its helper merges main, pushes once, PR opens
+  (body notes/pr-body-layout-pages.md). Watch: finishing 6d266c4b + sign-in at 900/960/1023.
+- Small, later: on the sign-in page the 50 v 50 preview picture's top row is cut ("YOUR POINTS" half gone) at 900 x 700; check whether main shows it too.
