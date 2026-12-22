@@ -91,3 +91,28 @@ export function BackStep({ onClose }: { onClose: () => void }) {
   useBackStep(onClose);
   return null;
 }
+
+/** The closes of what's open on top of Chess Town or the dungeon, the topmost last (`OnTop`). */
+const onTop: (() => void)[] = [];
+
+/**
+ * A question or a window over Chess Town or the dungeon, drawn inside it (nothing on screen): the back gesture is its Cancel or its Close,
+ * and nothing under it moves (Dec 22). It has no history step of its own: the town's step is taken and put back (App.tsx's popstate).
+ */
+export function OnTop({ close }: { close: () => void }) {
+  const ref = useRef(close);
+  ref.current = close;
+  useLayoutEffect(() => {
+    const mine = () => ref.current();
+    onTop.push(mine);
+    return () => void onTop.splice(onTop.indexOf(mine), 1);
+  }, []);
+  return null;
+}
+
+/** Closes the topmost of them. False: none is open. */
+export function closeOnTop(): boolean {
+  const close = onTop.at(-1);
+  close?.();
+  return !!close;
+}

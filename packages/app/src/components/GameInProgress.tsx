@@ -1,5 +1,6 @@
 import { SOLO_ABANDON, bossDef } from "@chessroyale/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { OnTop } from "../back-steps.ts";
 import { KEPT_NOT_LOADED, account, forfeitKeptSolo } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { forfeitAsk, keptMoves, keptNote, keptReal, onForfeitAsk, resumeKeptSolo, type KeptSolo } from "../solo-kept.ts";
@@ -72,6 +73,8 @@ function KeptCard({ kept: k }: { kept: KeptSolo }) {
   const name = bossName(k.boss);
   return (
     <div class="mm-scrim gp-scrim">
+      {/* (It waits for one of its two: the back gesture does nothing.) */}
+      <OnTop close={() => {}} />
       <div class="mm-confirm gp-card" role="alertdialog" aria-modal="true" aria-labelledby="gp-title" aria-describedby="gp-note" data-testid="game-in-progress">
         <p class="gp-title" id="gp-title">
           You have a game in progress
