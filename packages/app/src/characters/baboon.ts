@@ -532,11 +532,11 @@ function idleFrame(i: number, k: number): Drawn {
     const n = (i - 6) * 2 + k;
     return draw({ ...BASE, y: 1, tall: -1, lean: 1, nod: [2, 1], handR: [23 + (n % 2) * 3, 12 + (n % 4 > 1 ? 1 : 0)], R: "open", bendR: 1, front: "R", mouth: n < 6 ? "shut" : "ooh", eyes: n < 5 ? "shut" : "open", phase: i }, n % 2 ? tufts([25, 10], 3, 7, n) : []);
   }
-  if (i === 11 || i === 12) return draw({ ...COILED, y: i === 11 ? 3 : 6, tall: i === 11 ? -3 : -6, mouth: "ooh", eyes: "wide", phase: i });
+  if (i === 11 || i === 12) return draw({ ...COILED, y: i === 11 ? 2 : 3, tall: i === 11 ? -2 : -4, mouth: "ooh", eyes: "wide", phase: i });
   if (i === 13) return draw({ ...UP, y: -1, tall: 2, handR: [5, 9], handL: [55, 9], R: "open", L: "open", footR: [22, 54], footL: [38, 54], phase: i }, dust(30, 0.5, 2));
   if (i === 14) return draw({ ...UP, y: -6, tall: -3, handR: [3, 11], handL: [57, 11], R: "open", L: "open", footR: [18, 50], footL: [42, 50], phase: i });
   if (i === 15) return draw({ ...UP, y: -2, tall: 1, handR: [4, 6], handL: [56, 6], R: "open", L: "open", footR: [21, 53], footL: [39, 53], phase: i });
-  if (i === 16) return draw({ ...COILED, y: 6, tall: -6, wild: 3, eyes: "shut", phase: i }, dust(30, 0.1, 3));
+  if (i === 16) return draw({ ...COILED, y: 3, tall: -4, wild: 3, eyes: "shut", phase: i }, dust(30, 0.1, 3));
   const n = (i - 17) * 2 + k;
   return draw(thump(n), knock(n));
 }
@@ -604,7 +604,7 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
   // Dropped in from above: flattened on landing, sprung up screaming, and down on his knuckles.
   appear: like("appear", (_, i) => [draw({ ...COILED, y: 7, tall: -7, eyes: "shut", wild: 4 }, dust(30, 0, 1)), draw({ ...UP, y: -5, tall: 6, handR: [3, 10], handL: [57, 10], R: "open", L: "open", footR: [20, 53], footL: [40, 53] }, dust(30, 0.5, 1)), draw({ ...BASE, y: 3, tall: -3, mouth: "scream", wild: 1 }, dust(30, 0.85, 1))][i]!),
   // Coiled on his fists, then up off them, both fists beside his head.
-  raise: like("raise", (_, i, k) => [draw({ ...COILED, y: 7, tall: -7, mouth: "ooh", eyes: "wide" }), draw({ ...UP, y: -2, tall: 2, footR: [23, 55], footL: [37, 55] }, [...dust(30, 0.3, 5), ...streak([4, 40], [4, 10]), ...streak([56, 40], [56, 11])]), draw({ ...UP, y: -3 + k }, [...(k ? [] : star([4, 4], 5, 20)), ...shoutLines(mouthOf(UP), 20, 5 - k * 2)])][i]!, (i) => (i === 2 ? 2 : 1)),
+  raise: like("raise", (_, i, k) => [draw({ ...COILED, y: 3, tall: -4, mouth: "ooh", eyes: "wide" }), draw({ ...UP, y: -2, tall: 2, footR: [23, 55], footL: [37, 55] }, [...dust(30, 0.3, 5), ...streak([4, 40], [4, 10]), ...streak([56, 40], [56, 11])]), draw({ ...UP, y: -3 + k }, [...(k ? [] : star([4, 4], 5, 20)), ...shoutLines(mouthOf(UP), 20, 5 - k * 2)])][i]!, (i) => (i === 2 ? 2 : 1)),
   raised: like("raised", (_, i, k) => {
     const n = i * 2 + k;
     const p = shaking(n);
@@ -614,19 +614,19 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
   point: like("point", (_, i, k) => {
     if (i === 0) return draw({ ...COILED, x: 3, y: 3, tall: -3, lean: 5, handR: [49, 6], handL: [55, 38], R: "banana", L: "open", eyes: "wide", mouth: "ooh", wild: 1 });
     if (i < 3) return draw({ ...HURL, phase: i + k }, i === 1 ? [...streak([24, 16], [-8, 11]), ...sparks(FIST, 5, 5, 1)] : []);
-    if (i === 3) return k ? draw(SLAM, dust(29, 0.1, 9)) : draw({ ...UP, y: 0, tall: 0, lean: -3 });
+    if (i === 3) return k ? draw({ ...SLAM, y: 4, tall: -4 }, dust(29, 0.1, 9)) : draw({ ...UP, y: 0, tall: 0, lean: -3 });
     return draw(shaking(1), dust(30, 0.6, 9));
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // One pounding blow, as a fist lands on the boss's king (baboon-fx.tsx): up beside his head, down on the ground with both, and up again.
   slash: like("slash", (_, i, k) => {
     if (i === 0) return draw({ ...UP, y: 0, tall: 2, handR: [6, 4], handL: [54, 4], footR: [21, 56], footL: [39, 56], air: false });
-    if (i === 1) return draw({ ...SLAM, y: 7, tall: -7 }, [...dust(29, 0, 6), ...sparks([29, 56], 9, 18, 4), ...streak([13, 18], [13, 50]), ...streak([45, 18], [45, 50])]);
-    if (i === 2) return draw({ ...SLAM, y: 6 - k, tall: -6 + k }, dust(29, 0.25 + 0.2 * k, 6));
-    if (i === 3) return draw(k ? { ...UP, y: 0, tall: 0, wild: 3 } : { ...SLAM, y: 3, tall: -3 }, dust(30, 0.65 + 0.2 * k, 6));
+    if (i === 1) return draw({ ...SLAM, y: 4, tall: -4 }, [...dust(29, 0, 6), ...sparks([29, 56], 9, 18, 4), ...streak([13, 18], [13, 50]), ...streak([45, 18], [45, 50])]);
+    if (i === 2) return draw({ ...SLAM, y: 3, tall: -4 + k }, dust(29, 0.25 + 0.2 * k, 6));
+    if (i === 3) return draw(k ? { ...UP, y: 0, tall: 0, wild: 3 } : { ...SLAM, y: 2, tall: -2 }, dust(30, 0.65 + 0.2 * k, 6));
     return draw(shaking(1), dust(30, 0.9, 6));
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // Dropped back to the ground, squashed, and hunched on his knuckles again.
-  lower: like("lower", (_, i, k) => (i ? draw({ ...BASE, y: 1, tall: -2 }) : k ? draw({ ...COILED, y: 6, tall: -6, eyes: "shut" }, dust(30, 0.4, 7)) : draw({ ...UP, y: 0, tall: 1, handR: [3, 14], handL: [57, 14], R: "open", L: "open", footR: [20, 55], footL: [40, 55], mouth: "ooh", wild: 3 })), (i) => (i ? 1 : 2)),
+  lower: like("lower", (_, i, k) => (i ? draw({ ...BASE, y: 1, tall: -2 }) : k ? draw({ ...COILED, y: 3, tall: -4, eyes: "shut" }, dust(30, 0.4, 7)) : draw({ ...UP, y: 0, tall: 1, handR: [3, 14], handL: [57, 14], R: "open", L: "open", footR: [20, 55], footL: [40, 55], mouth: "ooh", wild: 3 })), (i) => (i ? 1 : 2)),
   // A crouch, a spring, and head over heels up out of the dock, his rear going by.
   leap: like("leap", (_, i, k) => {
     if (i === 0) return draw({ ...COILED, y: 7, tall: -7, mouth: "scream", eyes: "wide" });
