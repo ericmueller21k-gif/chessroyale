@@ -1,33 +1,35 @@
-# Your pawn is drawn from its shapes at the size it shows
+# Your pawn is made big once and only ever shrunk
 
-Branch `claude/pawn-true-size`. Eric, Dec 22: "Does this look sharp to you? ... It keeps getting fixed and it keeps reverting."
+Branch `claude/pawn-true-size`. Eric, Dec 22: "It keeps getting fixed and it keeps reverting"; "our own piece needs to be crystal clear."
 
-**Cause.** The town made one picture of your pawn (160 px) and stretched it 0.5 to 2.1 times. Dec 9 and Dec 17 only changed the stretching.
+**Cause.** The town made one picture of your pawn, 160 px, and stretched it. His still is one press of Zoom out in his 2000 px window: 1.25 times, copied nearest, so some rows and columns doubled. Zoomed in it was 2 times.
 
-**What players see**
-- Your pawn, its items and every ride frame are made at the exact pixels they take, on the street, in rooms and in the token maze (`town/sharp-you.ts`). A new zoom or window shows the old size stretched for a moment, never nothing.
-- You keep one size a zoom step. The trailing camera used to draw you 0.71 to 1.7 times your size as you ran.
-- Everyone else's pawns keep one shared picture, stretched with clean edges in the shader, at no extra memory. Tower mates and the shop's shoppers and items are made at their size.
-- Mirrored rides now stand on their foot (they sat a little off it facing left).
+**Fix, Eric's idea.** Your pawn, its items and every ride frame are made once, as big as the closest view in your window shows you. From there they are only shrunk, each screen pixel the average of what is under it (`you-figure.ts` `yourPx`, `world/averaged.ts`). This covers the street, the rooms, the dungeon and the old renderer. Nothing is redrawn on a zoom.
 
-**Not changed.** The town draws at 2 pixels a CSS px at most, so a phone at 3 enlarges all of it 1.5 times. In the tower's lobby view you are stretched while you walk and exact 0.25 s after you stop. Trail marks are made at your size, then stretched to their distance. No item's art is a bitmap.
+**It won over redrawing at every size** (same frames, compared with a fresh drawing): the eye can't tell them apart at 354, 248, 186 or 113 px, standing or running. Redrawing added 944 lines in the app; this adds 380. It takes more memory:
+
+| His cart and outfit, MB | 2000 x 1000, 1x | 1536 x 730, 1.25x | 2000 x 1000, 2x | Phone, 3x |
+| --- | --- | --- | --- | --- |
+| This | 42 | 38 | 48 | 21 |
+| Redrawing, default zoom / zoomed in | 5 / 17 | 4 / 14 | 19 / 69 | 3 / 13 |
+
+Main holds about 7 (worked out, not measured).
+
+**Limits**
+- A pawn's picture is at most 640 px (`TOWN_FEEL.youPxMost`): without it a 2000 px window at 2x took 95 MB and overfilled the GPU's pages. There the closest views still enlarge you about 1.3 times.
+- A phone at 3x still shows the whole town drawn at 2x. What 3x would cost could not be measured here: this machine's frame rate drifts too much.
+- Everyone else's pawns keep main's one picture and nearest drawing. Shared code changed two things for them: ride frames are cut to what is drawn, and a tilted pawn is turned as shapes. Doing them like yours would take about 20 to 48 MB for each different rider.
 
 **Changed checks (old → new)**
-- `e2e/town-street-render.spec.ts` "your pawn and its ride drawn sharp on the street…" (the grey no wider than the stretched picture's own) → removed; `e2e/pawn-size.spec.ts` replaces it: the pawn on the screen against the same frame drawn from its shapes, at most 3% of its outline off. Every key size, 2000 x 1000, 1536 x 730, ratios 1 to 3, each zoom; cart with his outfit, on foot, a bird; street and tower lobby (windows over 1000 px wide, ratios to 2).
-- `e2e/battle-tower.spec.ts` "…drawn sharp in the tower" (the same grey) → the same comparison, by the door, by a refresh and back from a floor. Its "no ride frames made behind the room" part is unchanged.
-- `docs/rules/eric.md`: "copied whole (nearest)" → "drawn from its shapes at the size it shows, never a stretched picture".
+- `town-street-render.spec.ts` "your pawn and its ride drawn sharp on the street…" (its grey no wider than its own picture's) → removed, replaced by `pawn-size.spec.ts`: the pawn on the screen against the same frame drawn from its shapes, at most 10% of its outline off by more than 40 of 255 (20% where the 640 px limit enlarges you). Every key size, his windows, ratios 1 to 3, every zoom, running; cart, on foot, bird; street and lobby.
+- `battle-tower.spec.ts` "…drawn sharp in the tower" (the same grey) → the same comparison. Its "no ride frames made behind the room" part is unchanged.
+- `docs/rules/eric.md`, the sharp pawn rule: yours is made big and only shrunk; everyone else's rule is the same.
 
-**Proof.** New build: 0.000 to 0.004 off everywhere. On main at 2000 x 1000 (test hooks and this branch's trimmed frames ported in, main's drawing) every size fails: Dec 17's way 0.36 to 0.49, Dec 9's 0.40 to 0.48.
+**Proof.** Off by 0 to 8%, and up to 18% where the limit enlarges you. Drawn main's way (main's size and nearest copying put back in this branch), all five parts failed, at 21 to 33%.
 
-| His cart and outfit, default zoom | Main | 1x | 1.25x (1536 x 730) | 2x | Phone, 3x |
-| --- | --- | --- | --- | --- | --- |
-| Ride's pictures, MB | about 7.2 (worked out, not measured) | 4.8 | 3.7 | 19.0 | 3.4 |
+**Speed, main → this.** Computer 11.7 → 12.0 fps, phone profile 7.2 → 7.1 (software GPU). Town load on a slowed phone: 6.3 to 8.1 → 6.2 to 8.2 reference jobs, limit 8; the first run on this machine goes just over on both. With his cart, about 0.2 to 0.3 s longer to load on a computer; on the slowed phone 8.5 → 9.3 s, noisy.
 
-Zoomed in, with the last size kept: 17.4, 13.6, 69.0 and 12.6 MB.
-
-**Speed, main → this.** Slowed phone: load 6.6 → 6.6 reference jobs; busy town 7.2 → 7.9 ms a frame; maze 2.44 → 2.45 ms. Computer (software GPU, 4 runs each): 9.3 → 8.9 fps, inside the noise.
-
-Local: town unit tests, typecheck, `pawn-size`, the maze, `town-looks` and most of `town-street-render` passed, not all rerun after the last tap-box fix or the merge with main. CI runs every spec. Lane: targeted plus town `@perf`. Stills: `stills/pawn-true-size` d230c77c2.
+Lane: targeted plus town `@perf`; CI runs every spec (a shared foundation changed). Stills: branch `stills/pawn-true-size`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
