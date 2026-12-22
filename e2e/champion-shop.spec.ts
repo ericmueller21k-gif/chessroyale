@@ -114,16 +114,16 @@ test("the locker's Champions tab at every key size, with the God King alone and 
   await look("alone");
   await setCoins(page, SHOP.champions.price * 3);
   for (const n of [1, 2, 3]) await buy(page, n, ["ninja"]);
-  await localSql(page, `INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) VALUES ('${await pageAccountId(page)}', 'storm-wizard', 'opal', 1, 1)`);
-  await page.request.post("/api/shop/champion-on", { data: { champion: "storm-wizard", chroma: "opal", colors: "primary" } });
+  await localSql(page, `INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) VALUES ('${await pageAccountId(page)}', 'storm-wizard', 'stained-glass', 1, 1)`);
+  await page.request.post("/api/shop/champion-on", { data: { champion: "storm-wizard", chroma: "stained-glass", colors: "primary" } });
   await look("owned");
   // (Nothing on sale here: the way to the Shop's champions is greyed, and says so.)
   await expect(page.locator(".locker-champions").getByRole("button", { name: "Get champions" })).toBeEnabled({ enabled: SHOP.champions.roll.length > 0 });
   if (!SHOP.champions.roll.length) await expect(page.locator(".locker-champions")).toContainText(CHAMPION_LINES.soon);
-  // (The longest name a color could have beside it still fits the row, in the narrowest column.)
+  // (The longest color name beside its "Not tradeable" fits its row, in the narrowest columns.)
   for (const [width, height] of [[360, 640], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });
-    await page.locator(".champ-colors-name > span").first().evaluate((e) => (e.textContent = "Stained Glass"));
+    await expect(page.locator(".champ-colors-name")).toContainText("Stained Glass");
     expect(await page.locator(".champ-colors-head").evaluate((e) => Math.max(...[...e.children].map((c) => c.getBoundingClientRect().height)) <= e.clientHeight && e.scrollWidth <= e.clientWidth), `${width}`).toBe(true);
   }
   // (Two "Not tradeable": the free Storm Wizard's tile and his color's.)
