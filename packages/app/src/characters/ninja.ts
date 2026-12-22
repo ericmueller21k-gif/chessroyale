@@ -3,12 +3,12 @@
  * nunchucks. Drawn facing front, light from the top left, in the God King's frame (god-king.ts: 60 x 60, his feet at the bottom center).
  *
  * Only the God King's timing is his (`likeKing`: the frames' times and cues); every move is his own (Eric, Dec 21): he crouches
- * ready and twirls the nunchucks, whirls them over his head on one leg, whips them out for the bolt, strikes in a flurry, somersaults
+ * ready and twirls the nunchucks, whirls them over his head on one leg, throws stars from his free hand for the bolt, strikes in a flurry, somersaults
  * into his Last Stand, spins them as a shield against the blows, and kicks himself back up. A pose is a set of joints (`Pose`), so
- * his arms, legs and nunchucks go anywhere. The bolt leaves the free stick's end. The `black` look, his own secondary colors, recolors his garb only.
+ * his arms, legs and nunchucks go anywhere. The strike leaves the free stick's end. The `black` look, his own secondary colors, recolors his garb only.
  */
 import { canvas, ellipse, poly, shade, toGrid } from "./paint.ts";
-import { lieDown, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, lieDown, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
@@ -167,6 +167,8 @@ function paintBones(bones: readonly Bone[]): { part: Part; x: number; y: number 
 const fist: Part = { grid: [".ttt.", "ttttT", "tTtTT", "tTTTS", ".TSS."] };
 /** A flat hand, its fingers up: his guard. */
 const palm: Part = { grid: [".t.t.", "ttttT", "ttttT", "ttttT", "tttTT", ".tTTS", ".TTS."] };
+/** His hand flung open as he throws, its fingers toward the board. */
+const openHand: Part = { grid: ["t..t...", ".t.tt..", "..ttttT", "tttttTT", "..tttTS", "...TTS."] };
 /** A split-toed boot, its toe to the left. */
 const boot: Part = { grid: ["....bbbc.", "..abbbcc.", "abbbbcccd", "abdbbcccd", "ddddddddd"] };
 /** The same in the air, its toes down. */
@@ -277,6 +279,8 @@ interface Pose {
   armL: Limb;
   /** His left hand: flat unless closed. */
   shutL?: boolean;
+  /** The nunchucks are in his left hand (`armL`), his right one open to throw. */
+  throws?: boolean;
   /** Knee and foot, on the ground's own place. */
   legR: Limb;
   legL: Limb;
@@ -311,7 +315,8 @@ const TEARS: readonly (readonly Pt[])[] = [
 
 const key = (l: Limb) => l.flat().map((n) => rounded(n * 2) / 2).join(",");
 /** Where a pose's hand and the nunchucks' free end are, in his drawing space. */
-const handAt = (p: Pose): Pt => [p.armR[1][0] + (p.x ?? 0) + (p.lean ?? 0), p.armR[1][1] + (p.y ?? 0)];
+const handOf = (p: Pose, [, hand]: Limb): Pt => [hand[0] + (p.x ?? 0) + (p.lean ?? 0), hand[1] + (p.y ?? 0)];
+const handAt = (p: Pose): Pt => handOf(p, p.throws ? p.armL : p.armR);
 function endAt(p: Pose): Pt {
   const { end } = sticks(handAt(p), p.held, p.free);
   return [rounded(end[0]), rounded(end[1])];
@@ -341,7 +346,8 @@ function figure(p: Pose): { layers: Layer[]; specks: Speck[] } {
     p.air === "both" || p.air === side ? at(plain("toes", () => toes), f[0] - 2, f[1] - 1) : at(plain("boot", () => boot), side === "R" ? f[0] - 6 : f[0] - 2, f[1] - 2, side === "L" ? { flipX: true } : {});
   const sx = x + lean;
   const [hx, hy] = handAt(p);
-  const [px, py] = [p.armL[1][0] + sx, p.armL[1][1] + y];
+  const [px, py] = handOf(p, p.armL);
+  const [rx, ry] = handOf(p, p.armR);
   const st = part(`sticks:${rounded(p.held)}:${rounded(p.free)}`, () => {
     const s = paintSticks(rounded(p.held), rounded(p.free));
     return { part: s.part, x: -s.r, y: -s.r };
@@ -363,10 +369,10 @@ function figure(p: Pose): { layers: Layer[]; specks: Speck[] } {
     }),
     limb("armL", SHOULDER_L, p.armL, sx, y, arm),
     at(plain(`head:${p.eyes ?? "open"}`, () => paintHead(p.eyes ?? "open")), 18 + sx + nx, 6 + y + ny),
-    p.shutL ? at(plain("fist", () => fist), px - 2, py - 2, { flipX: true }) : at(plain("palm", () => palm), px - 2, py - 4, { flipX: true }),
+    ...(p.throws ? [at(st.part, hx + st.x, hy + st.y)] : []),
+    p.shutL || p.throws ? at(plain("fist", () => fist), px - 2, py - 2, { flipX: true }) : at(plain("palm", () => palm), px - 2, py - 4, { flipX: true }),
     limb("armR", SHOULDER_R, p.armR, sx, y, arm),
-    at(st.part, hx + st.x, hy + st.y),
-    at(plain("fist", () => fist), hx - 2, hy - 2),
+    ...(p.throws ? [at(plain("open", () => openHand), rx - 3, ry - 3)] : [at(st.part, hx + st.x, hy + st.y), at(plain("fist", () => fist), hx - 2, hy - 2)]),
   ];
   const specks: Speck[] = p.swing ? blur(p) : [];
   for (const tear of TEARS.slice(0, p.tears ?? 0)) tear.forEach(([X, Y], i) => specks.push([OX + X + rounded(sx), OY + Y + rounded(y), i % 3 === 2 ? "T" : "s"]));
@@ -409,6 +415,8 @@ function star([x, y]: Pt, r: number, turn = 0): Speck[] {
   }
   return out;
 }
+/** A throwing star in his hand, edge to edge five pixels. */
+const held = ([x, y]: Pt): Speck[] => [speck(x, y, "k"), ...[1, 2].flatMap((d) => [speck(x, y - d, "y"), speck(x - d, y, "y"), speck(x + d, y, "g"), speck(x, y + d, "G")])];
 /** Sparks flying out from a point: `n` of them, `d` away. */
 const sparks = ([x, y]: Pt, n: number, d: number, seed: number): Speck[] =>
   Array.from({ length: n }, (_, j) => {
@@ -507,7 +515,7 @@ const CRANE: Pose = {
   free: 0,
   lift: 7,
 };
-/** The bolt: a deep lunge, the nunchucks whipped out straight from his hand. */
+/** His cuts: a deep lunge, the nunchucks whipped out straight from his hand. */
 const WHIP: Pose = {
   x: -3,
   y: 4,
@@ -520,6 +528,8 @@ const WHIP: Pose = {
   free: -45,
   lift: 9,
 };
+/** His throw: the same lunge, his open hand flung out at the board, the nunchucks passed to the other and held back. */
+const CAST: Pose = { ...WHIP, throws: true, armR: [[14, 20], [5, 9]], armL: [[48, 37], [52, 30]], held: 35, free: 165, eyes: "wide" };
 /** Crouched on three points: one hand on the ground, the nunchucks held back. */
 const LANDED: Pose = {
   y: 9,
@@ -643,17 +653,34 @@ function lastStandFrame(b: KingBeat, i: number): Drawn {
   return draw({ ...SPENT, x: b.dx, y: 6 + (b.bob ?? 0), phase: i });
 }
 
-const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
+/** No charges left: his forearms snapped into an X before him, knocked together twice (his sound's two knocks), his head shaking "no". */
+const REFUSES: Pose = { ...READY, lean: 0, y: 3, armR: [[17, 39], [37, 29]], armL: [[43, 39], [23, 29]], shutL: true, held: 24, free: 200, eyes: "shut" };
+const cant = lazyAnim((): Anim => ({
+  loop: false,
+  frames: [
+    { ms: 70, ...draw({ ...REFUSES, y: 5, nod: [0, 1] }, sparks([30, 33], 6, 5, 1)) },
+    { ms: 50, ...draw({ ...REFUSES, y: 3, armR: [[15, 39], [33, 31]], armL: [[45, 39], [27, 31]], nod: [-1, 0] }) },
+    { ms: 60, ...draw({ ...REFUSES, y: 5, nod: [-2, 1], phase: 1 }, sparks([30, 33], 6, 4, 2)) },
+    { ms: 80, ...draw({ ...REFUSES, y: 4, nod: [2, 0], phase: 2 }) },
+    { ms: 80, ...draw({ ...REFUSES, y: 4, nod: [-2, 0], phase: 3, eyes: "open" }) },
+    { ms: 60, ...draw({ ...READY, y: 3, phase: 4 }) },
+  ],
+}));
+
+const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } = {
+  cant,
   idle: like("idle", (_, i, k) => idleFrame(i, k), (i) => (i >= 9 && i <= 16 ? 2 : 1)),
   // Out of a puff of smoke: landed low on one hand, then up into his stance.
   appear: like("appear", (_, i) => [draw({ ...LANDED, eyes: "wide" }, smoke(0, 1)), draw({ ...LANDED, y: 7, free: 140, swing: 60 }, smoke(0.5, 1)), draw({ ...READY, y: 4, free: 200 }, smoke(0.85, 1))][i]!),
   // A low sweep that snaps up over his head as he rises onto one leg.
   raise: like("raise", (_, i, k) => [draw({ ...WIND, y: 7, held: 235, free: 268, swing: -70, armR: [[13, 35], [8, 38]] }), draw(whirl(-30, { y: 0, swing: 190, eyes: "wide" })), draw(whirl(70 + k * 110, { eyes: "wide" }), k ? [] : star([12, -9], 6, 20))][i]!, (i) => (i === 2 ? 2 : 1)),
   raised: like("raised", (_, i, k) => draw(whirl((i * 2 + k) * 60, { y: i >= 3 ? -2 : -3, phase: i * 2 + k, eyes: "wide" }), (i * 2 + k) % 3 ? [] : sparks([12, -10], 4, 19, i)), () => 2),
+  // Three stars fanned in his hand by his ear, then thrown (they leave from it: ninja-fx.tsx); the nunchucks caught again after.
   point: like("point", (_, i, k) => {
-    if (i === 0) return draw({ ...WIND, eyes: "wide" });
-    if (i < 3) return draw({ ...WHIP, eyes: "wide", phase: i + k, swing: i === 1 ? 100 : 0 }, [...star(endAt(WHIP), i === 1 ? 6 : 8 - 2 * k, k * 22), ...sparks(endAt(WHIP), 7, i === 1 ? 6 : 9 + 3 * k, i + k)]);
-    if (i === 3) return draw({ ...WHIP, x: -2, y: 3, held: -35, free: 20 + k * 80, swing: 90, phase: 4 });
+    if (i === 0) return draw({ ...WIND, throws: true, armR: [[11, 24], [14, 11]], armL: [[45, 38], [47, 31]], held: 35, free: 175, eyes: "wide" }, [-4, 0, 4].flatMap((d) => held([17 + d, 6 + Math.abs(d) / 2])));
+    if (i < 3) return draw({ ...CAST, phase: i + k }, i === 1 ? crescent([17, 32], 25, 50, -38, false) : k ? [] : crescent([17, 32], 25, 0, -38, true));
+    if (i === 3 && !k) return draw({ ...CAST, x: -2, y: 3, armR: [[13, 25], [5, 18]], held: 20, free: 15, swing: -45, phase: 4 });
+    if (i === 3) return draw({ ...WHIP, x: -2, y: 3, eyes: "wide", held: -35, free: 100, swing: 110, phase: 5 });
     return draw(whirl(-70, { y: 1, legR: [[17, 47], [16, 55]], swing: 120 }));
   }, (i) => (i === 2 || i === 3 ? 2 : 1)),
   // A flurry: across, back up, and across again before his hand comes home.
@@ -706,8 +733,8 @@ export const NINJA: Character = {
   anims: ANIMS,
 };
 
-/** Where the free stick's end is, from the top-left of his square, in squares: whipped out, and whirling straight up (KING_TIP). */
+/** Where his throwing hand is, and the free stick's end whirling straight up, from the top-left of his square, in squares (KING_TIP). */
 const inSquares = ([x, y]: Pt): Pt => [x / SIZE, y / SIZE];
-export const NINJA_TIP = { point: inSquares(endAt(WHIP)), raised: inSquares(endAt(whirl(0))) };
+export const NINJA_TIP = { point: inSquares(handOf(CAST, CAST.armR)), raised: inSquares(endAt(whirl(0))) };
 /** The part of him his banners show. */
 export const NINJA_PORTRAIT = { x: OX + 5, y: OY + 2, w: 50, h: 37 } as const;
