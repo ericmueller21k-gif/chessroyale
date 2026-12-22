@@ -1,58 +1,48 @@
 /*
- * The two-board match's screen (TwoBoards.tsx; docs/areas/two-boards.md). One column on every screen: the top line, the boards taking
- * the room left, the boss battle's dock under them. The boards are stacked, each with its boss's portrait at its left, or side by side
- * (`.tb-side`), each with its portrait's row above it: whichever gives the bigger squares (useBoardSize). The page never scrolls: the
- * column is the app's height, and the boards are sized from the room they're given, never the other way round.
+ * The two-board match's screen (TwoBoards.tsx; docs/areas/two-boards.md): the line at the top, the two boards' panes, and your pawn and the
+ * God King under them at the right. Every size comes from characters/two-boards-size.ts (its TWO_BOARDS_ROOM is these gaps). A pane holds
+ * a boss battle's own screen (`.tb-one`), so its parts look as they do there; this file only places them. The page never scrolls.
  */
-.tb-screen {
-  /* (The portrait's column beside a stacked board; its row's height above a board side by side; the room kept right of the boards.) */
-  --tb-who: 64px;
-  --tb-who-h: 52px;
-  --tb-aside: 0px;
-  --tb-gap: 8px;
-  --tb-leave-w: 136px;
+.screen.game.tb-screen {
+  position: relative;
   display: flex;
   flex-direction: column;
-  height: var(--app-h, 100dvh);
-  max-height: var(--app-h, 100dvh);
-  overflow: hidden;
-  box-sizing: border-box;
-  padding: 6px var(--gutter, 14px) 8px;
-  /* (The window's whole width (a computer's: beside the side menu, game-frame.css --win-w), past the screens' usual column (--col,
-     1100 px): side by side, the boards are as big as the room lets them be. Never wider than the window: a tablet would zoom out.) */
+  align-items: center;
+  gap: 8px;
   width: var(--win-w, 100vw);
-  position: relative;
+  max-width: none;
+  height: var(--app-h, 100dvh);
+  min-height: 0;
+  padding: 6px 14px 8px;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 .tb-top {
   flex: none;
-  height: 36px;
+  align-self: stretch;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
+  height: 30px;
 }
-.tb-title {
-  font-size: 1rem;
-  letter-spacing: 0.02em;
+/* Your one clock, in the middle of the line. */
+.tb-clock {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
 }
-.tb-leave {
-  flex: none;
-  /* (As wide as its second tap's words, so neither it nor the challenges' tab beside it moves when they change.) */
-  width: var(--tb-leave-w);
-  min-height: 32px;
-  white-space: nowrap;
+.tb-clock .dk-clock {
+  font-size: 20px;
 }
-/* The match's challenges (MatchChallenges.tsx): their tab in the top line, left of Leave, in its place for the whole match; its list opens
-   down over the top board's corner. The intro's cards come over the screen (the nearest placed box), no wider than over one board. */
+/* The challenges' tab beside the gear; its list opens down from the screen's right edge. */
 .tb-top .mc-box {
   position: relative;
   right: auto;
   bottom: auto;
-  margin-left: auto;
 }
-/* (Its right edge at Leave's, the screen's: from the tab's own right it would run off a phone's left.) */
 .tb-top .mc-box > .mc-list {
-  right: calc(-8px - var(--tb-leave-w));
+  right: -44px;
 }
 .tb-screen .mc-intro {
   container-type: size;
@@ -60,8 +50,7 @@
 .tb-screen .mc-card {
   width: min(86%, 420px);
 }
-/* (Each card flies into the tab: from the screen's middle to the top line, left of Leave. The tab's middle: the gutter, Leave, the gap
-   and half the tab in from the right; half the top line down.) */
+/* (Each card flies into the tab: from the screen's middle to the top line's right end.) */
 @media (prefers-reduced-motion: no-preference) {
   .tb-screen .mc-card {
     animation-name: tb-mc-card;
@@ -81,107 +70,67 @@
     opacity: 1;
   }
   100% {
-    transform: translate(-50%, -50%) translate(calc(50cqw - var(--gutter, 14px) - var(--tb-leave-w) - 40px), calc(24px - 50cqh)) scale(0.12);
+    transform: translate(-50%, -50%) translate(calc(50cqw - 90px), calc(24px - 50cqh)) scale(0.12);
     opacity: 0;
   }
 }
-.tb-leave.sure {
-  color: var(--bad, #c0392b);
-}
 .tb-boards {
-  flex: 1 1 0;
-  min-height: 0;
+  flex: none;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--tb-gap);
+  gap: 12px;
 }
-/* (Side by side: each board with its boss's portrait, name and state in a row above it.) */
 .tb-side .tb-boards {
   flex-direction: row;
 }
-.tb-side .tb-row {
-  flex-direction: column;
-}
-.tb-side .tb-who {
-  width: var(--tb-size);
-  height: var(--tb-who-h);
-  flex-direction: row;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 0 6px;
-  text-align: left;
-}
-.tb-side .tb-name {
-  overflow-wrap: normal;
-  white-space: nowrap;
-}
-.tb-row {
-  display: flex;
-  align-items: center;
-  gap: 0;
-}
-.tb-who {
-  width: var(--tb-who);
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 2px;
-  padding-right: 6px;
-  box-sizing: border-box;
-  font-size: 0.72rem;
-  line-height: 1.15;
-}
-.tb-face {
-  width: 44px;
-  height: 44px;
-}
-.tb-name {
-  font-size: 0.78rem;
-  overflow-wrap: anywhere;
-}
-.tb-state {
-  color: var(--muted, #6d6470);
-  min-height: 1.15em;
-}
-.tb-waiting .tb-state {
-  color: var(--good, #2e8b57);
-  font-weight: 700;
-}
-.tb-board {
+.tb-pane {
   position: relative;
+}
+/* A board's own screen: the column left of the board, then the board. */
+.screen.tb-one {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tb-who) var(--tb-size);
+  align-content: start;
+  gap: 8px 0;
+  width: auto;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.screen.game.tb-screen .tb-one > .board-area {
+  display: block;
+  grid-row: auto;
+  grid-column: 2;
+  width: var(--tb-size);
+}
+.screen.game.tb-screen .tb-one .board-area .board-row > .board-wrap {
+  width: var(--tb-size);
+  min-width: 0;
   flex: none;
 }
-.tb-board > * {
+.tb-one > .boss-dock {
+  display: block;
+}
+.tb-one > .boss-dock > .boss-dock-main {
   width: 100%;
+  margin: 0;
 }
-/* (A won board stays on screen while you finish the other: dimmed, its line over it.) */
-.tb-won .tb-board {
-  opacity: 0.75;
-}
-.tb-mark,
-.tb-note {
+/* The God King's board pick: a soft glow breathing on each board he can act on, a tap anywhere on it picks it. */
+.tb-pick {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 5;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(20, 18, 24, 0.85);
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.85rem;
-  text-align: center;
-  pointer-events: none;
-  max-width: 85%;
-}
-/* The God King's board pick: a soft glow breathing on each board he can act on (TWO_BOARDS.glowMs), a tap anywhere on it picks it. */
-.tb-glow .tb-board {
+  right: 0;
+  top: 0;
+  z-index: 7;
+  width: var(--tb-size);
+  height: var(--tb-size);
+  padding: 0;
+  border: 0;
   border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
   animation: tb-glow 1.6s ease-in-out infinite;
 }
 @keyframes tb-glow {
@@ -197,109 +146,193 @@
       0 0 22px 7px rgba(255, 214, 90, 0.85);
   }
 }
-.tb-pick {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.tb-ask {
-  color: var(--gold-text, #8a6a00);
-}
-.tb-dock {
-  flex: none;
-  position: relative;
-}
-/* (A phone's strip: the panel left of the God King holds nothing here, so it's drawn as nothing.) */
-.tb-dock .dk-panel {
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
-/* (The result over the boards: its line, Try again and Back.) */
-.tb-result {
-  position: absolute;
-  left: 50%;
-  top: 40%;
-  transform: translate(-50%, -50%);
-  z-index: 20;
-  width: min(320px, calc(100% - 32px));
-  box-sizing: border-box;
-  padding: 18px 16px;
-  border-radius: 12px;
-  background: var(--card, #fff);
-  color: var(--text, #222);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  text-align: center;
-}
-.tb-result-line {
-  font-size: 1.05rem;
-}
-.tb-result-buttons {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-}
-.tb-result-buttons .btn {
-  flex: 1;
-  min-height: 44px;
-}
-/* A computer: the portraits' column wider, the faces bigger. */
-@media (min-width: 900px) and (min-height: 600px) {
-  .tb-screen {
-    --tb-who: 120px;
-    --tb-who-h: 80px;
-    --tb-aside: 170px;
-    --tb-gap: 10px;
-  }
-  .tb-face {
-    width: 72px;
-    height: 72px;
-  }
-  .tb-who {
-    font-size: 0.85rem;
-  }
-  .tb-name {
-    font-size: 0.95rem;
-  }
-  /* (The dock's line under the boards, as wide as them and their portraits; your pawn and the God King by the bottom (or right) board's
-     right corner, as Boss alone has them by its board's.) */
-  .tb-dock {
-    align-self: center;
-    width: var(--tb-span);
-    margin-right: var(--tb-aside);
-  }
-  /* (The room for your pawn and the God King right of the boards: the boards and the dock centered in what's left.) */
-  .tb-boards {
-    padding-right: var(--tb-aside);
-  }
-  .tb-dock .boss-dock {
-    position: relative;
-  }
-  .tb-dock .you-pawn,
-  .tb-dock .gk-unit {
-    position: absolute;
-    bottom: 100%;
-  }
-  .tb-dock .you-pawn {
-    left: calc(100% + 12px);
-  }
-  .tb-dock .gk-unit {
-    left: calc(100% + 84px);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .tb-glow .tb-board {
+  .tb-pick {
     animation: none;
     box-shadow:
       0 0 0 3px rgba(255, 224, 138, 1),
       0 0 16px 5px rgba(255, 214, 90, 0.7);
+  }
+}
+/* (A won board stays on screen while you finish the other: dimmed, its line under it.) */
+.tb-won .board-row .board-wrap {
+  opacity: 0.75;
+}
+
+/* A computer: the bar over each board, the row and the moves under it, and the minion by the board's bottom left corner. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .screen.tb-one {
+    grid-template-rows: 45px var(--tb-size) 34px var(--tb-strip);
+  }
+  .tb-one > :is(.boss-bar, .boss-dock) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .tb-one > .boss-bar {
+    grid-row: 1;
+  }
+  .screen.game.tb-screen .tb-one > .board-area {
+    grid-row: 2;
+  }
+  .tb-one > .boss-dock {
+    grid-row: 3;
+  }
+  /* (From under the minion, both as wide as the right one can be left of your pawn.) */
+  .tb-one > .mv-side {
+    grid-column: 1 / 3;
+    grid-row: 4;
+    width: var(--tb-list);
+    height: auto;
+    max-height: none;
+  }
+  .tb-pick {
+    top: 53px;
+  }
+  .tb-one .boss-char.place-side {
+    --bc-scale: var(--side-s, 2);
+    right: calc(var(--side-d) - 24px * var(--bc-scale));
+    bottom: 0;
+    width: calc(48px * var(--bc-scale));
+    height: calc(60px * var(--bc-scale));
+  }
+}
+/* A phone: the minion's bar as a column at the board's left (his name, his level, the moves left, his figure at his usual size), and under
+   it his line over the two arrows. */
+@media (max-width: 899px), (max-height: 599px) {
+  .screen.tb-one {
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 4px 0;
+    height: var(--tb-size);
+  }
+  .screen.game.tb-screen .tb-one > .board-area {
+    grid-row: 1 / 3;
+  }
+  .tb-one > .mv-side {
+    display: none;
+  }
+  .tb-one > :is(.boss-bar, .boss-dock) {
+    grid-column: 1;
+    margin-right: 6px;
+  }
+  .tb-one > .boss-bar.has-char {
+    grid-row: 1;
+    flex-direction: column-reverse;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0;
+    min-height: 0;
+    padding: 5px 4px;
+  }
+  .tb-one .boss-char.place-bar {
+    align-self: center;
+  }
+  .tb-one > .boss-bar .boss-main {
+    flex: none;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 0;
+    text-align: center;
+  }
+  .tb-one > .boss-bar .boss-name {
+    align-items: center;
+  }
+  .tb-one > .boss-bar .boss-name strong {
+    font-size: 12px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  .tb-one > .boss-bar .boss-next {
+    align-self: center;
+    font-size: 10px;
+    text-align: center;
+  }
+  /* (His words over his head, as many rows as they need: the column is too narrow for the bar's one or two.) */
+  .tb-one > .boss-bar .bc-bubble.bc-bar-bubble {
+    left: -2px;
+    right: -2px;
+    top: auto;
+    bottom: -6px;
+    width: auto;
+    max-width: none;
+    padding: 6px 4px;
+    font-size: 7px;
+    text-align: center;
+  }
+  .tb-one > .boss-bar .bc-bar-bubble .speech-clip {
+    -webkit-line-clamp: 6;
+  }
+  .tb-one > .boss-bar .bc-bubble.bc-bar-bubble::after {
+    top: auto;
+    bottom: -7px;
+    left: calc(50% - 5px);
+    rotate: -90deg;
+  }
+  .tb-one > .boss-dock > .boss-dock-main {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    height: auto;
+  }
+  .tb-one .boss-dock-main > .nav-btn {
+    height: 30px;
+  }
+  .tb-one .boss-dock-status {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    height: 44px;
+    padding: 0 3px;
+    font-size: 11px;
+    line-height: 13px;
+  }
+  .tb-one .dk-text,
+  .tb-one .dk-text > * {
+    display: block;
+    white-space: normal;
+  }
+}
+
+/* Your pawn and the God King, as big as in a fight of one board, on one line at the bottom right. */
+.screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) {
+  position: absolute;
+  right: 14px;
+  bottom: 8px;
+  display: flex;
+  align-items: flex-end;
+  width: auto;
+  flex: none;
+}
+.tb-screen > .boss-dock > .dk-panel {
+  display: none;
+}
+.screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > :is(.you-pawn, .gk-unit) {
+  position: relative;
+  left: auto;
+  bottom: auto;
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  /* (Room under his feet for his crowns, which are drawn past his box. And a gap between the two, his raised sword's, so his words
+     never open over your pawn.) */
+  .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) {
+    right: calc(14px + 6px * var(--king-k, 1));
+    bottom: calc(8px + 30px * var(--king-k, 1) - 14px);
+    gap: calc(18px * var(--king-k, 1));
+  }
+  /* (His words where speech-place.ts finds no room by his head: left of your pawn, over the moves, never over the row above him.) */
+  .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) .gk-bubble:not([data-tail]) {
+    top: 10px;
+    right: calc(100% + 138px * var(--king-k, 1) + 14px);
+    bottom: auto;
+    left: auto;
+    max-width: 200px;
+  }
+  .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) .gk-bubble:not([data-tail])::after {
+    top: 10px;
+    right: -11px;
+    bottom: auto;
+    left: auto;
+    border: 0;
+    border-top: 3px solid #1a1406;
+    border-right: 3px solid #1a1406;
   }
 }

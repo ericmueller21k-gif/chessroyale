@@ -1,5 +1,6 @@
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { SideFigures } from "./TowerBar.tsx";
+import { usePane } from "../pane.ts";
 import { onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { BOSS_POWERS, CROWD_MIDGAME, extraTimeAt } from "@chessroyale/core";
@@ -139,8 +140,11 @@ export function PlayScreen({
   const onExtra = !!extra?.used;
   const ownDeadline = deadline;
   deadline = extra ? extra.until : deadline;
+  // (One board of a two-board match: your one clock, both boards', drains its time bars and counts its last 3-2-1.)
+  const pane = usePane();
+  if (pane) deadline = !waiting && pane.clock ? pane.clock.deadline : 0;
   const lastExtra = !extras || (extra?.used ?? 0) >= extras;
-  const total = onExtra ? extraMs : (allowedMs ?? match.settings.moveClockSeconds * 1000);
+  const total = pane ? pane.total : onExtra ? extraMs : (allowedMs ?? match.settings.moveClockSeconds * 1000);
   const secsLeft = Math.ceil((deadline - now) / 1000);
   // (Dash's Time Scramble: its own 3-2-1 stands in for the round's end count, ScrambleCount.)
   // (A floor of several: each boss's own things from his own part of the view, whoever is to move: audit 2, finding 1. Else the boss.)
@@ -223,7 +227,7 @@ export function PlayScreen({
   const dark = useMemo(() => (hollow?.powers?.dark ?? []).map((d) => d.square), [hollow?.powers?.dark?.map((d) => d.square).join()]);
   const note = match.darkNote;
   // (Boss alone, his bulbs: no move of yours while the dark moves for you, nor once the last bulb is out.)
-  const canMove = !waiting && !intro && !shown.replaying && !history.browsing && !striking && !stallHolding(stall, now) && !note?.pending && !note?.forced && !note?.blackout;
+  const canMove = !waiting && !pane?.hold && !intro && !shown.replaying && !history.browsing && !striking && !stallHolding(stall, now) && !note?.pending && !note?.forced && !note?.blackout;
   // His word on each wrong move into the dark (a taunt at random, never the same twice running; Eric, Nov 5), and in Boss
   // alone the dark's move for you and the blackout, each with its sound.
   const strand = hollow?.powers?.strand;
@@ -294,7 +298,7 @@ export function PlayScreen({
   }, [board.fen, strike?.at, waiting]);
 
   return (
-    <div class={fifty ? "screen game crowd-50" : bossFramed(match) ? "screen game bf-frame" : "screen game"}>
+    <div class={pane ? "screen tb-one" : fifty ? "screen game crowd-50" : bossFramed(match) ? "screen game bf-frame" : "screen game"}>
       <Hud match={match} />
       <div class="board-area">
         {/* (A boss battle has no line above its board: its dock says what's happening, and "N/M picked" is in it, Eric, Oct 24.) */}
@@ -339,7 +343,7 @@ export function PlayScreen({
             {match.boss?.powers && (!history.browsing || dark.length > 0) && partsOf(match.boss).map((b) => <PowerBoard key={b.id} boss={b} orientation={orientation} fen={fen} />)}
             {match.boss && !history.browsing && <ItemBoard boss={match.boss} orientation={orientation} />}
             {/* (Match challenges, Dec 18: the same tab as on the boss's turn, its state kept by the match.) */}
-            {match.challenges && <MatchChallenges tracker={match.challenges} ready />}
+            {match.challenges && !pane && <MatchChallenges tracker={match.challenges} ready />}
             {note && !note.pending && <DarkCost square={note.move.slice(2, 4)} since={note.at} now={now} orientation={orientation} points={!strand} />}
             {note?.forced && <DarkForced since={note.at} now={now} />}
             {match.boss && wipPower() && <WipPreview fen={fen} orientation={orientation} crowd={match.boss.crowdSide} />}

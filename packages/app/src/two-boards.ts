@@ -130,6 +130,10 @@ export class TwoBoardMatch {
   /** Each board's outcome so far (null: being played). */
   outcomes: (BoardOutcome | null)[] = [];
   result: TwoBoardResult | null = null;
+  /** The result page is due: the match has ended and the board that ended it has shown its last moment, as a fight of one board does. */
+  over = false;
+  /** The board whose end ended the match (the last one won; the first after a loss on time or a leave): the result page's. */
+  last = 0;
   /** The God King's command waiting for a board, while you pick one. */
   pick: KingPick | null = null;
   /** How many times the match has started (Try again adds one): the screen's boards start afresh with each. */
@@ -140,6 +144,8 @@ export class TwoBoardMatch {
   private readonly challengeIds: readonly ChallengeId[] | null;
   /** His charges, the match's pool (null until a board's boss is there). */
   private charges: number | null = null;
+  /** The board decided last. */
+  private newest = 0;
   /** Your bank while it stands still (ms). */
   private bank = 0;
   /** Your bank while it runs: from `startsAt` to `deadline`. */
@@ -169,6 +175,8 @@ export class TwoBoardMatch {
   start(): void {
     this.round++;
     this.result = null;
+    this.over = false;
+    this.last = 0;
     this.pick = null;
     this.bank = this.clock.bankSeconds * 1000;
     this.run = null;
@@ -226,6 +234,11 @@ export class TwoBoardMatch {
   /** Your clock as the dock draws it: its run while it runs; undefined while it stands still (the dock holds what it showed). */
   clockRun(): BankRun | undefined {
     return this.run ?? undefined;
+  }
+
+  /** Your clock's time at the start (seconds). */
+  get bankSeconds(): number {
+    return this.clock.bankSeconds;
   }
 
   /** The increment your clock adds as each move of yours begins (seconds). */
@@ -292,7 +305,11 @@ export class TwoBoardMatch {
 
   /** Any board changed (and the clock's own timer): the pool, the outcomes, the clock and the pick brought up to date. */
   private update(): void {
-    if (this.result) return this.emit();
+    if (this.result) {
+      // (Its last moment shown: every board stopped, and the result page.)
+      if (!this.over && this.boards[this.last]?.phase.kind === "results") this.stopBoards(), (this.over = true);
+      return this.emit();
+    }
     const now = Date.now();
     // (Your clock ran out before this news came (a late timer, a woken phone): a loss on time, whatever came after it.)
     if (this.run && now >= this.run.deadline) return this.finish({ won: false, end: "time", board: null, boards: [...this.outcomes] });
@@ -310,6 +327,7 @@ export class TwoBoardMatch {
     this.boards.forEach((b, i) => {
       const d = b.decided;
       if (!d || this.outcomes[i]) return;
+      this.newest = i;
       this.outcomes[i] = d.bossResult === "crowd" ? "won" : d.bossResult === "draw" ? "draw" : "lost";
     });
     const ended = this.outcomes.findIndex((o) => o === "lost" || (o === "draw" && TWO_BOARDS.drawLoses));
@@ -387,7 +405,13 @@ export class TwoBoardMatch {
     const done = t?.doneAt.size ?? 0;
     const cr = t && !t.result ? t.finish(r.won) : null;
     if (t && t.doneAt.size > done) this.kit?.questDone?.();
-    this.stopBoards();
+    // (The board that ended it plays its last moment out (the mate on it, its boss's line); the others stop now. A loss on time or a
+    // leave goes to the result at once, as in a fight of one board.)
+    const last = r.end === "time" || r.end === "left" ? -1 : (r.board ?? this.newest);
+    this.last = Math.max(0, last);
+    this.over = last < 0 || this.boards[last]!.phase.kind === "results";
+    if (this.over) this.stopBoards();
+    else this.boards.forEach((b, i) => i !== last && b.dispose());
     this.emit();
     if (cr) this.options.onChallenges?.(cr);
     this.options.onResult?.(r);

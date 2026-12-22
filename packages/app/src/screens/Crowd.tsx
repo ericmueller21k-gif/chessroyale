@@ -37,6 +37,7 @@ import { play } from "../sound.ts";
 import { Hud } from "./Hud.tsx";
 import { CROWD_FRAME } from "../components/MatchMenu.tsx";
 import { exitMatch } from "../match-exit.ts";
+import { usePane } from "../pane.ts";
 import { ordinal } from "./StageBreak.tsx";
 
 const sideName = (s: "w" | "b") => (s === "w" ? "White" : "Black");
@@ -283,6 +284,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   const [start] = useState(Date.now());
   const now = useFrameNow();
   const layout = useBossLayout();
+  const pane = usePane();
   const animate = useBoardAnimations();
   const trail = useMotionTrail();
   // Boss battle: the God King's Last Stand on this move (it plays out after the move lands, in its own extra time).
@@ -718,7 +720,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   return (
     // (A boss battle's reveal, the God King's move and his Last Stand among it, takes the battle's shared frame like every other screen of it
     // (bossFramed, game.ts): without it its columns had other sizes and the whole page moved as it came in. Eric, Dec 2.)
-    <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}${bossFramed(match) ? " bf-frame" : ""}`} onClick={() => played && !stand && match.skipReveal()}>
+    <div class={pane ? "screen tb-one" : `screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}${bossFramed(match) ? " bf-frame" : ""}`} onClick={() => played && !stand && match.skipReveal()}>
       {hud}
       <div class={`board-area${stand && ts >= LAST_STAND.crashAt && ts < LAST_STAND.crashAt + 450 ? " ls-shake" : ""}`}>
         {/* (A boss battle has no line above its board: the dock says what's happening, and "N votes" is in it, Eric, Oct 24.) */}

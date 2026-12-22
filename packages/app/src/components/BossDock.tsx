@@ -27,55 +27,11 @@ import { diceRow } from "./DiceBlock.tsx";
 import { itemRows, type ItemRow } from "./TowerItemChip.tsx";
 import { TowerItemIcon } from "./TowerItemIcon.tsx";
 import { Glyph, type GlyphId } from "./Glyph.tsx";
+import { usePane } from "../pane.ts";
 import { useStartDelay } from "./Timed.tsx";
 
-/**
- * Boss battle: everything below the board, the same on every screen (your move,
- * the reveal, the boss's turn) so nothing moves from one to the next:
- *
- * - one row, the board's width and lined up with its edges: the arrows for
- *   stepping through the game either side of a status box. In the box, centered,
- *   what's happening right now (one line: Eric, Oct 25), or which move you're looking
- *   at while you step back; at its right, your clock, always there (DockClock); during Chub & Chirp's carrot race,
- *   the race's count (RaceBadge): at the box's left where it has the room, else at the left of the God King's line;
- * - the God King himself, standing by and breathing, with his charges at his
- *   feet: on a phone, on a line of his own under the row (beside it where the
- *   screen has room right of the board). He says a few words now and then (`cues`). Tap him
- *   and his commands pop up above his head, like an old Final Fantasy battle
- *   menu: play this move, or strike the boss. Tap him again to close it.
- *   After his Last Stand he lies there fallen, and the charges he had left are
- *   the crowd's power-ups: a ⚡ button with the count, above his fallen figure,
- *   where his menu was (the engine's top 3 moves, as in Crowd).
- *
- * On a computer (styles.css, .boss-dock) the God King stands by the board's
- * bottom-right corner instead, facing the boss across the board (Eric, Oct 11);
- * his words and menu open outwards there.
- *
- * Boss alone also has your own pawn, as your profile wears it, at his size and on his line: left of him in a phone's strip,
- * by the board's corner with him to its right on a computer (Eric, Oct 28; YourPawn). Where the phone's strip is tall enough,
- * the two stand in one column instead, he on top, each as big as the strip's height lets them be (Eric, Nov 11: `dk-stack`,
- * stackScale).
- */
-export function BossDock({
-  match,
-  nav,
-  canCall = false,
-  strike,
-  status,
-  wide = false,
-  side = "w",
-  cues = [],
-  away = false,
-  leaping = false,
-  command,
-  fallen: fallenNow,
-  charges: chargesShown,
-  powerUp,
-  king,
-  clock,
-  gagAt,
-  panel,
-}: {
+/** What a boss screen tells its dock (a two-board match's board passes them on: pane.ts). */
+export interface BossDockProps {
   match: GameView;
   /** Your move: step back through the game (the arrows are grayed out elsewhere). */
   nav?: { view: ReturnType<typeof useHistoryView>; total: number };
@@ -126,8 +82,66 @@ export function BossDock({
    * moves and scoreboard beside the board, and a phone on its side keeps its old dock.
    */
   panel?: ComponentChildren;
-}) {
+  /**
+   * A two-board match's own dock (TwoBoards.tsx): your pawn and the God King alone, this many times a phone strip's size (each board has
+   * its own row under it: pane.ts).
+   */
+  figures?: number;
+}
+
+/**
+ * Boss battle: everything below the board, the same on every screen (your move,
+ * the reveal, the boss's turn) so nothing moves from one to the next:
+ *
+ * - one row, the board's width and lined up with its edges: the arrows for
+ *   stepping through the game either side of a status box. In the box, centered,
+ *   what's happening right now (one line: Eric, Oct 25), or which move you're looking
+ *   at while you step back; at its right, your clock, always there (DockClock); during Chub & Chirp's carrot race,
+ *   the race's count (RaceBadge): at the box's left where it has the room, else at the left of the God King's line;
+ * - the God King himself, standing by and breathing, with his charges at his
+ *   feet: on a phone, on a line of his own under the row (beside it where the
+ *   screen has room right of the board). He says a few words now and then (`cues`). Tap him
+ *   and his commands pop up above his head, like an old Final Fantasy battle
+ *   menu: play this move, or strike the boss. Tap him again to close it.
+ *   After his Last Stand he lies there fallen, and the charges he had left are
+ *   the crowd's power-ups: a ⚡ button with the count, above his fallen figure,
+ *   where his menu was (the engine's top 3 moves, as in Crowd).
+ *
+ * On a computer (styles.css, .boss-dock) the God King stands by the board's
+ * bottom-right corner instead, facing the boss across the board (Eric, Oct 11);
+ * his words and menu open outwards there.
+ *
+ * Boss alone also has your own pawn, as your profile wears it, at his size and on his line: left of him in a phone's strip,
+ * by the board's corner with him to its right on a computer (Eric, Oct 28; YourPawn). Where the phone's strip is tall enough,
+ * the two stand in one column instead, he on top, each as big as the strip's height lets them be (Eric, Nov 11: `dk-stack`,
+ * stackScale).
+ */
+export function BossDock(props: BossDockProps) {
+  const {
+    match,
+    nav,
+    canCall = false,
+    strike,
+    status,
+    wide = false,
+    side = "w",
+    cues = [],
+    away = false,
+    leaping = false,
+    command,
+    fallen: fallenNow,
+    charges: chargesShown,
+    powerUp,
+    king,
+    clock,
+    gagAt,
+    panel,
+    figures,
+  } = props;
   const boss = match.boss;
+  // (One board of a two-board match: its row alone, and what it asks of the God King goes to the match's one dock.)
+  const pane = usePane();
+  useLayoutEffect(() => pane?.dock(props));
   const fallen = fallenNow ?? !!boss?.lastStand;
   const charges = fallen ? 0 : (chargesShown ?? boss?.kingCharges ?? 0);
   // His leftover charges, as your power-ups (one in use this move already counts as spent).
@@ -152,10 +166,10 @@ export function BossDock({
   const [beside, setBeside] = useState(false);
   // Chub & Chirp's carrot race count: in the status box where it has the room (a computer, or the God King beside the
   // row), else at the left of the God King's line under the row (a phone: the box keeps the room for its words).
-  const strip = !!panel;
+  const strip = !!panel || (!!figures && !computer);
   // Your pawn, in Boss alone's and a party's screens (the Hidden Boss's phase change and phase 2 too: Eric, Nov 14, "your pawns
   // aren't here anymore"), where there's a strip or a computer's corner for it.
-  const pawn = !!boss && (bossAlone(match) || !!match.party) && (strip || computer);
+  const pawn = !!boss && !pane && (bossAlone(match) || !!match.party) && (strip || computer);
   // (A Boss Battle party's battle takes Boss alone's frame and sizes (aloneFrame; Eric, Dec 17: the boss "should stay the same"): your
   // pawn and the God King where and as big as alone, your teammates behind your pawn (`dk-team`). A tower party's floor and the Hidden
   // Boss's room keep the raid's corner (`dk-party`).)
@@ -176,7 +190,7 @@ export function BossDock({
   const ready = kingReady || yours.length > 0;
   const cueKey = cues.map((c) => c.key).join("|");
   // Fallen, he says nothing more (but his last words, and his return if the crowd wins).
-  useEffect(() => setKingFallen(fallen), [fallen]);
+  useEffect(() => void (!pane && setKingFallen(fallen)), [fallen]);
   useEffect(() => {
     for (const c of cues) if (kingSay(c.cue, c.key)) break;
   }, [cueKey]);
@@ -187,17 +201,15 @@ export function BossDock({
   const dockRef = useRef<HTMLDivElement>(null);
   // (A phone's strip with your pawn, not a party's: the pawn and he in one column where its height has room: stackScale.)
   const [stack, setStack] = useState(false);
-  const stacks = strip && pawn && (!match.party || team);
-  useLayoutEffect(() => lineUpWithBoard(dockRef.current!, strip ? undefined : setBeside, stacks ? setStack : undefined), [strip, stacks]);
+  const stacks = strip && pawn && !figures && (!match.party || team);
+  useLayoutEffect(() => figures ? undefined : lineUpWithBoard(dockRef.current!, strip ? undefined : setBeside, stacks ? setStack : undefined), [strip, stacks]);
   // (His "can't" made ahead in the sound worker, so its first tap never stalls a slow phone.)
   // (His sounds and the battle's START!, made in code: made ahead in the sound worker, never on a frame that plays one.)
   useEffect(() => {
     warmSounds(["kingCant", "bannerStart", ...GOD_KING_MADE]);
     warmChampion();
   }, []);
-  return (
-    <>
-    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${stacks && stack ? " dk-stack" : ""}`} ref={dockRef}>
+  const row = (
       <div class={`history-nav boss-dock-main${view?.browsing ? " browsing" : ""}${wide ? " wide" : ""}`}>
         {!wide && (
           <button type="button" class="nav-btn" aria-label="Previous move" disabled={!view || view.ply === 0} onClick={() => view?.go(view.ply - 1)}>
@@ -213,11 +225,11 @@ export function BossDock({
                 Move {moveNo(view.ply)} · {view.ply}/{nav!.total} · back to live
               </button>
             ) : (
-              status
+              (pane?.ask ?? status)
             )}
           </div>
           {/* (Lights out's prompt takes the whole box, as it takes the arrows' room.) */}
-          {!wide && clock !== null && <DockClock match={match} boss={boss} run={clock} gagAt={gagAt} />}
+          {!wide && !pane && clock !== null && <DockClock match={match} boss={boss} run={clock} gagAt={gagAt} />}
         </div>
         {!wide && (
           <button type="button" class="nav-btn" aria-label="Next move" disabled={!view?.browsing} onClick={() => view?.go(view.ply + 1)}>
@@ -225,6 +237,17 @@ export function BossDock({
           </button>
         )}
       </div>
+  );
+  if (pane)
+    return (
+      <div class="boss-dock" ref={dockRef}>
+        {row}
+      </div>
+    );
+  return (
+    <>
+    <div class={`boss-dock${strip ? " dk-strip" : ""}${pawn ? " dk-pawn" : ""}${pawn && match.party ? (team ? " dk-team" : " dk-party") : ""}${(stacks && stack) || (strip && figures) ? " dk-stack" : ""}`} ref={dockRef} style={figures ? { "--dk-k": figures, "--king-k": figures } : undefined}>
+      {!figures && row}
       {!wide && !raceInBox && <RaceBadge boss={boss} below />}
       {strip && <div class="dk-panel">{panel}</div>}
       {pawn && (
@@ -974,7 +997,8 @@ function fitCommandMenu(m: HTMLElement | null) {
   m.style.animation = "none";
   // (Twice as big only where he stands beside the board (a computer, a tablet held across). Under the board (a phone, a tablet upright)
   // his menu opens over the board, and twice as big would cover half of it: the old size there. The director's call, Dec 8.)
-  const beside = matchMedia("(min-width: 900px) and (min-height: 600px)").matches;
+  // (A two-board match on a computer: he stands under the boards, so the old size there too.)
+  const beside = matchMedia("(min-width: 900px) and (min-height: 600px)").matches && !(board && u.bottom > board.bottom + u.height / 2);
   for (const k of beside ? MENU_SCALES : ([1] as const)) {
     m.style.setProperty("--gkm", String(k));
     m.style.transform = "none";

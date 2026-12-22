@@ -2706,10 +2706,11 @@ export function App() {
     setShowAutoChess(false);
     history.replaceState(null, "", "/");
   };
-  // (A two-board match's: mid-match, its confirm (a loss, as its own Leave), then the page; over, the page at once.)
+  // (A two-board match's: mid-match, a fight's own Resign and its confirm (the gear's and the side menu's), then the page; over, the page at once.)
+  const twoBoardsExit: MatchExit | null = twoBoards && !twoBoards.result ? { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: () => twoBoards.leave() } : null;
   const twoBoardsNav = sideNav(
     "twoBoards",
-    () => (twoBoards && !twoBoards.result ? { kind: "leave", note: TWO_BOARD_LINES.leaveNote, go: () => twoBoards.leave(), row: TWO_BOARD_LINES.leave, ask: TWO_BOARD_LINES.leaveAsk } : null),
+    () => twoBoardsExit,
     () => leaveTwoBoards(true),
   );
   const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
@@ -2979,7 +2980,7 @@ export function App() {
     return (
       <>
         <GameFrame nav={twoBoardsNav}>
-          <TwoBoardsScreen tb={twoBoards} onLeave={() => leaveTwoBoards()} />
+          <TwoBoardsScreen tb={twoBoards} draw={(g) => renderPhase(g as AnyMatch, { leave: () => {} })} exit={twoBoardsExit} onLeave={() => leaveTwoBoards()} />
         </GameFrame>
         {sideConfirm}
       </>

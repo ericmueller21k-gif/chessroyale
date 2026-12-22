@@ -1,0 +1,110 @@
+import { SIDE_FEEL, SIDE_TALLEST, SIDE_WIDEST } from "./side-size.ts";
+
+/**
+ * A two-board match's sizes (Eric, Dec 22: the figures "reasonable", as in a normal minion's fight; docs/areas/two-boards.md). The figures
+ * come first: your pawn, the God King and the two minions are the size a fight of one board draws them at in the same window, and the two
+ * boards take the room left. Pure: TwoBoards.tsx measures the window and sets what this answers. e2e/two-boards.spec.ts holds each size
+ * against a real fight at every key size.
+ */
+
+/** The window: the screen's width (a computer's: beside the side menu) and height, and which of the three layouts it has. */
+export interface FightWindow {
+  w: number;
+  h: number;
+  /** A computer or a tablet across (COMPUTER_LAYOUT): the figures beside the board. Else a phone or a tablet upright. */
+  computer: boolean;
+  /** With a mouse (MOUSE_LAYOUT): the shared frame's sums. */
+  mouse: boolean;
+  /** The side menu's right edge (0: none). */
+  menu: number;
+}
+
+const down = (v: number, step: number) => Math.round(Math.floor(v / step + 1e-6) * step * 100) / 100;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** A one-board fight's room in a phone's strip for the God King over your pawn (px): the window less its board and everything round it. */
+const STRIP_REST = 205;
+/** The two of them stacked at 1× (BossDock.tsx stackScale), and the most they grow. */
+const STACK_PX = 124;
+const STACK_MOST = 2;
+/** Your pawn's box and the God King's drawing beside it at 1× (px), as BossCharacter.tsx fitSides measures them. */
+const PAWN_AND_KING = 248;
+
+/** The sizes a one-board fight has in this window: its minion's screen px a sprite px (`s`), your pawn's and the God King's (`k`). */
+export function oneBoardFigures(win: FightWindow): { s: number; k: number } {
+  if (!win.computer) {
+    const board = Math.min(win.w - 28, win.h - 330);
+    const k = Math.min(STACK_MOST, Math.floor(((win.h - STRIP_REST - board) / STACK_PX) * 100) / 100);
+    return { s: 2, k: k >= 1 ? k : 1 };
+  }
+  // The board and its left edge (board-size.css, `.bf-frame`; a touch screen's: 0.4687 of its width, measured).
+  let board: number;
+  let left: number;
+  if (win.mouse && win.w >= 1100) {
+    const free = win.w - 316;
+    const most = Math.min(win.h - 123, free - 280);
+    board = Math.floor(most / 8) * 8;
+    left = 278 + Math.floor(Math.max(0, free - most - 340) / 2);
+  } else if (win.mouse) return { s: 2, k: 1 };
+  else {
+    board = Math.min(win.h - 123, win.w * 0.4687);
+    left = win.w * 0.262;
+  }
+  const over = board * SIDE_FEEL.over;
+  const s = Math.max(SIDE_FEEL.min, down(Math.min(SIDE_FEEL.max, board / SIDE_FEEL.boardPerPx, (left + over - 10 - SIDE_FEEL.margin) / SIDE_WIDEST, (board + 50) / SIDE_TALLEST), SIDE_FEEL.step));
+  const k = clamp(down(Math.min(s / 2, (SIDE_FEEL.kingFill * (win.w - SIDE_FEEL.margin - (left + board - over))) / PAWN_AND_KING), SIDE_FEEL.step), 1, SIDE_FEEL.kingMax);
+  return { s, k };
+}
+
+/** The room round the boards (px), matched by two-boards.css. */
+export const TWO_BOARDS_ROOM = {
+  /** The top line (your clock, the challenges, the gear), its gap with the padding over it. */
+  top: 44,
+  /** The gap between the two boards' panes, and the screen's side padding (each side). */
+  gap: 12,
+  edge: 14,
+  /** A computer's pane: the boss's bar over the board and its gap; the row under it and its gap. */
+  bar: 45 + 8,
+  row: 8 + 34,
+  /** Between the panes and the figures' line, and under it. */
+  foot: 8,
+  /** A phone's pane: the column left of its board (the boss's name, figure, line and arrows). */
+  who: 78,
+} as const;
+
+/** What the screen is laid out from: `side`, the boards side by side; `board`, each board's side; `who`, the column left of each. */
+export interface TwoBoardSizes {
+  s: number;
+  k: number;
+  side: boolean;
+  board: number;
+  who: number;
+  /** The height the line under the boards keeps for your pawn and the God King. */
+  strip: number;
+  /** A computer's move lists under the boards: as wide as the right one can be left of your pawn. */
+  list: number;
+}
+
+/** `reach`: the widest of the two bosses' drawings (sprite px), for a computer's column left of each board. */
+export function twoBoardSizes(win: FightWindow, reach: number): TwoBoardSizes {
+  const R = TWO_BOARDS_ROOM;
+  const fig = oneBoardFigures(win);
+  const w = win.w - 2 * R.edge;
+  const step = (v: number) => Math.max(64, Math.floor(v / 8) * 8);
+  if (win.computer) {
+    // (A roster boss, the test page's, may be twice a minion's width: at most a fifth of the window for his column.)
+    const s = Math.min(fig.s, down((win.w / 5 - 12) / reach, SIDE_FEEL.step));
+    const who = Math.ceil(reach * s) + 12;
+    // (His feet, and the crowns under them.)
+    const strip = Math.ceil(150 * fig.k);
+    const board = step(Math.min(win.h - R.top - R.bar - R.row - strip - 2 * R.foot, (w - R.gap) / 2 - who));
+    const free = (w - R.gap) / 2 - who - board;
+    const list = Math.floor(Math.min(340, who + board + free - (PAWN_AND_KING + 31) * fig.k));
+    return { s, k: fig.k, side: true, board, who, strip, list };
+  }
+  const strip = Math.ceil(62 * fig.k);
+  const h = win.h - R.top - strip - 2 * R.foot;
+  const stacked = Math.min((h - R.gap) / 2, w - R.who);
+  const across = Math.min(h, (w - R.gap) / 2 - R.who);
+  return { ...fig, side: across > stacked, board: step(Math.max(stacked, across)), who: R.who, strip, list: 0 };
+}
