@@ -19,6 +19,7 @@ import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { Bolt } from "./PowerUpButton.tsx";
 import { useMedia } from "./QuickChat.tsx";
 import { VoiceBubble } from "../speech.tsx";
+import { Long, useFitWords } from "./DockWords.tsx";
 import { clockShown } from "../clock-text.ts";
 import { bulletIncrementOn, bulletOn, kingBlocked, mockKingHelp } from "./Recluse.tsx";
 import { RaceBadge } from "./Hopper.tsx";
@@ -184,6 +185,8 @@ export function BossDock({
     if (!ready) setMenu(false);
   }, [ready]);
   const dockRef = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  useFitWords(words, !wide);
   // (A phone's strip with your pawn, not a party's: the pawn and he in one column where its height has room: stackScale.)
   const [stack, setStack] = useState(false);
   const stacks = strip && pawn && (!match.party || team);
@@ -206,10 +209,10 @@ export function BossDock({
         <div class="boss-dock-status">
           {/* (Chub & Chirp's carrot race: the count and your moves left, at the box's left, for as long as it's on.) */}
           {!wide && raceInBox && <RaceBadge boss={boss} />}
-          <div class="dk-text" role="status" aria-live="polite">
+          <div class="dk-text" role="status" aria-live="polite" ref={words}>
             {view?.browsing ? (
               <button type="button" class="history-label" onClick={() => view.live()} aria-label="Back to the live position">
-                Move {moveNo(view.ply)} · {view.ply}/{nav!.total} · back to live
+                Move {moveNo(view.ply)}<Long> · {view.ply}/{nav!.total}</Long> · back to live
               </button>
             ) : (
               status

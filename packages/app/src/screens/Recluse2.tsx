@@ -14,6 +14,7 @@ import { boardSize } from "../board/logic.ts";
 import { SpriteAnim } from "../components/BossEffect.tsx";
 import { BossSide } from "../components/BossCharacter.tsx";
 import { BossDock, clockLeft, type DockClockRun } from "../components/BossDock.tsx";
+import { Extra, Long, Say } from "../components/DockWords.tsx";
 import { CenterCount, useFrameNow, useTicks } from "../components/Countdown.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
@@ -507,14 +508,14 @@ const SimulDock = memo(function SimulDock({
       status={
         <>
           <span class="dock-line">
-            <strong>{status}</strong>
+            <strong>{line === "ready" ? <>{status.split(" ")[0]}<Extra> {status.split(" ").slice(1).join(" ")}</Extra></> : <Say>{status}</Say>}</strong>
             {/* (Freestyle: FIDE's name for the Chess960 boards, the variant the players see; the line above the board said it.) */}
-            <span class="muted"> · Freestyle</span>
+            <Long><span class="muted"> · Freestyle</span></Long>
           </span>
           <span class="dock-line muted">
             {line === "back" ? (
               <button type="button" class="rc-back" onClick={onBack}>
-                Back to my board
+                Back<Long> to my board</Long>
               </button>
             ) : line === "ready" ? (
               "No added time."

@@ -577,7 +577,8 @@ export function BossTag({ boss, live = true }: { boss: Pick<BossView, "name" | "
   return (
     <span class="boss-tag">
       <BossFace boss={boss} class="boss-tag-face" label="" live={live} />
-      {boss.name.replace(/^The /, "")}
+      {/* (In the dock, his name is left out first where the line doesn't fit, his face says who: DockWords.tsx.) */}
+      <span class="dk-long">{boss.name.replace(/^The /, "")}</span>
     </span>
   );
 }

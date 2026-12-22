@@ -20,6 +20,7 @@ import { CROWD_FRAME } from "../components/MatchMenu.tsx";
 import { BossPanel, besideBoard, useBossLayout } from "../components/MovePanel.tsx";
 import { PowerUps } from "../components/PowerUpButton.tsx";
 import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
+import { Extra, Long, Say } from "../components/DockWords.tsx";
 import { BossFace } from "../components/BossCharacter.tsx";
 import { KingCommand, KingSummon, kingSquare } from "../components/GodKing.tsx";
 import { LiveGhosts, OneVOneBanner, SlotIdle, SlotSkeleton, useExtraWait } from "./Crowd.tsx";
@@ -384,26 +385,26 @@ export function PlayScreen({
             striking ? (
               <span>
                 <strong>
-                  <Glyph id="crown" /> He strikes the boss!
+                  <Glyph id="crown" /> He strikes<Long> the boss</Long>!
                 </strong> <span class="muted">Clock stopped.</span>
               </span>
             ) : stalling ? (
               // (Dash's stall skit: the clock stands still for it; DashStall.tsx.)
               <span>
-                <strong>{stall!.beat === "slam" ? "Hurry up!" : "He moved again?!"}</strong> <span class="muted">Clock stopped.</span>
+                <strong>{stall!.beat === "slam" ? "Hurry up!" : "He moved again?!"}</strong> <Extra><span class="muted">Clock stopped.</span></Extra>
               </span>
             ) : waiting && alone && picked ? (
               // Alone, your move is simply played: the boss is already thinking about its reply. (A floor of several: the boss to move
               // next, by name: audit 2, finding 1.)
               <span>
-                <Dots /> <strong>{sideOf(match.boss) ? match.boss.name : "The boss"}</strong> is thinking…
+                <Dots /> <strong>{sideOf(match.boss) ? match.boss.name : "The boss"}</strong><Extra> is thinking</Extra>…
               </span>
             ) : waiting ? (
               <span>
                 {/* (How many have picked: a raid's crowd, "16/50 picked", as the line above the board said.) */}
                 <Dots /> <strong>{picked ? "Move in." : note?.out ? "Out of tries." : "Time's up."}</strong>{" "}
-                {!alone && <span class="muted">{doneCount}/{alive.length} picked</span>}
-                {alive.length > 1 && <span class="muted"> · Waiting for the others</span>}
+                {!alone && <span class="muted">{doneCount}/{alive.length}<Extra> picked</Extra></span>}
+                {alive.length > 1 && <Long><span class="muted"> · Waiting for the others</span></Long>}
               </span>
             ) : intro ? (
               <span class="muted">Get ready…</span>
@@ -411,7 +412,7 @@ export function PlayScreen({
               <span>
                 <strong>Strike called.</strong>{" "}
                 <span class="muted">
-                  {strike.calls}/{strike.needed} needed. Pick your move.
+                  {strike.calls}/{strike.needed} needed.<Long> Pick your move.</Long>
                 </span>
               </span>
             ) : duelTurn(own("pig")!) ? (
@@ -423,12 +424,12 @@ export function PlayScreen({
             ) : refusedNow ? (
               // A move of yours a power refused: why, the dock's whole line for a moment (refused.ts; the box around
               // it is the dock's live region, read out as it changes).
-              <span class="refused-note">{refusedNow}</span>
+              <span class="refused-note"><Say>{refusedNow}</Say></span>
             ) : through && hint === null && !barred && !match.boss.staggerNext ? (
               // The boss's only move went through a power: said through your turn, in place of "Your move." (as the
               // duel's line is), so it's whole on a narrow phone. Until the God King's strike lands: then "Your move.
               // Boss staggered.", the newer news (there's no room for both at 320 px).
-              <span class="through-note">{through}</span>
+              <span class="through-note"><Say>{through}</Say></span>
             ) : partyPick ? (
               // A party: your pick is your arrow, and can change until the last pick resolves the turn.
               <span>
@@ -442,7 +443,8 @@ export function PlayScreen({
             ) : (
               <span>
                 <strong>Your move.</strong>{" "}
-                {!alone && <span class="muted">{doneCount}/{alive.length} picked </span>}
+                {/* (How many have picked goes first when something else is said after it.) */}
+                {!alone && (note || hint !== null || barred || bulletOn(match.boss) || match.boss.staggerNext ? <Long><span class="muted">{doneCount}/{alive.length} picked </span></Long> : <span class="muted">{doneCount}/{alive.length} picked </span>)}
                 {note && !note.pending && strand ? (
                   // Boss alone: your own attempt into the dark wasn't legal: a bulb out, and how many are left.
                   <span class="dark-note" role="status">
@@ -457,7 +459,7 @@ export function PlayScreen({
                   <span class="muted">Into the dark…</span>
                 ) : hint !== null ? (
                   <span class="muted">
-                    <Glyph id="bolt" /> {hint.length ? "Top 3" : "Asking the engine…"}
+                    <Glyph id="bolt" /> {hint.length ? "Top 3" : <>Asking<Extra> the engine</Extra>…</>}
                   </span>
                 ) : barred ? (
                   <span class="muted barred-note">✕ {seenSan(board.fen, barred)}</span>

@@ -433,6 +433,34 @@ test("the dock's line under the reveal: the verdict first and whole at 320, 360 
       expect(m.scroll, where).toBeLessThanOrEqual(0);
     }
   }
+  // Every line whole (Dec 22, DockWords.tsx): the longest champion's name and moves in the dock's own marks, fitted again as the width
+  // changes. Fewer words, then smaller letters (never under 11 px), then the second part left out: never a "…".
+  const long = (x: string) => `<span class="dk-long">${x}</span>`;
+  const short = (x: string) => `<span class="dk-short" data-s="${x}"></span>`;
+  const lines = [
+    [`<strong>He takes ${long("the blow")}${short("it")}!</strong>`, `a3 ${long("is ")}taken back`],
+    [`<strong>${long("The Storm Wizard")}${short("He")} has fallen</strong>`, `${long("The crowd picks")}${short("Pick")} again`],
+    [`${long("3.8 not counted · opening")}${short("3.8 not counted")}`, `<strong>Crowd${long(" plays")}${short(":")} Nf3</strong>${long(" · 34/50")}`],
+    [`<strong>Storm Wizard${long(" plays")}${short(":")} Nbxd7+</strong>`, `${long("35 of 50 called him · ")}no score`],
+  ];
+  for (const [i, line] of lines.entries()) {
+    for (const [width, height] of [[430, 932], [390, 844], [360, 640]] as const) {
+      await page.evaluate((line) => (document.querySelector(".boss-dock .dk-text")!.innerHTML = line.map((x) => `<span class="dock-line">${x}</span>`).join("")), line);
+      await page.setViewportSize({ width: width + 20, height });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const m = await page.evaluate(() => {
+        const shown = [...document.querySelectorAll<HTMLElement>(".boss-dock .dk-text > .dock-line")].filter((e) => e.offsetWidth);
+        return { shown: shown.length, cut: shown.map((e) => e.scrollWidth - e.clientWidth), size: Math.min(...shown.map((e) => parseFloat(getComputedStyle(e).fontSize))), cls: shown[0]!.parentElement!.className };
+      });
+      const where = `line ${i} at ${width} px: ${JSON.stringify(m)}`;
+      expect(Math.max(...m.cut), where).toBeLessThanOrEqual(0);
+      expect(m.size, where).toBeGreaterThanOrEqual(11);
+      // (Both parts, but for the last line at 360 px, where the move he plays stays.)
+      expect(m.shown, where).toBe(i === 3 && width === 360 ? 1 : 2);
+    }
+  }
 });
 
 /**

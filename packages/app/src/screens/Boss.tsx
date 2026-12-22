@@ -26,6 +26,7 @@ import { Hud } from "./Hud.tsx";
 import { SideFigures } from "./TowerBar.tsx";
 import { moverOf, onSide, partOf, partsOf, sideOf } from "../boss-side.ts";
 import { BossDock, Dots, matchClockRun } from "../components/BossDock.tsx";
+import { Extra, Long, Say, Short } from "../components/DockWords.tsx";
 import { SnowmanTimeUp, timeUpFen } from "../dungeon/holiday/SnowmanTimeUp.tsx";
 import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
 import { SantaMissing, boardBeforeLanding, missingInAir } from "../dungeon/holiday/SantaMissing.tsx";
@@ -543,17 +544,17 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
               {rushLines ? (
                 // (Boingo's tower: its line alone, short enough for a 360 px phone beside the clock; his name would cut it.)
                 stack ? (
-                  <strong>{rushLines.line}</strong>
+                  <strong><Say>{rushLines.line}</Say></strong>
                 ) : (
                   <>
-                    <BossTag boss={boss} />: <strong>{rushLines.line}</strong>
+                    <BossTag boss={boss} /><Long>:</Long> <strong><Say>{rushLines.line}</Say></strong>
                   </>
                 )
               ) : lightsStart ? (
-                <strong>Remember where his pieces are.</strong>
+                <strong><Say>Remember where his pieces are.</Say></strong>
               ) : snacking ? (
                 <>
-                  <BossTag boss={boss} />: <strong>You start a pawn down.</strong>
+                  <BossTag boss={boss} /><Long>:</Long> <strong>You start a pawn down.</strong>
                 </>
               ) : intro ? (
                 <strong>{boss.raid ? (alone ? "You vs the boss." : "All of you vs the boss.") : finalistsLine()}</strong>
@@ -569,7 +570,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 // (Short enough for a phone's dock with the move in it: his icon says who.)
                 <>
                   {/* (Only his picture here, as the line always had: the name would push "Not scored." out of a phone's dock.) */}
-                  <BossFace boss={own("clown")} class="boss-tag-face" label={own("clown").name} live /> Plays <strong>your</strong> move{funPlayed ? <>: <strong>{funMove.san}</strong></> : "…"}
+                  <BossFace boss={own("clown")} class="boss-tag-face" label={own("clown").name} live /> Plays <strong>your</strong>{funPlayed ? <><Long> move:</Long> <strong>{funMove.san}</strong></> : " move…"}
                 </>
               ) : diceLine ? (
                 <>
@@ -578,7 +579,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 </>
               ) : momentLine ? (
                 <>
-                  <BossTag boss={casterOf(boss, moment)} />: <strong>{momentLine}</strong>
+                  <BossTag boss={casterOf(boss, moment)} /><Long>:</Long> <strong><Say>{momentLine}</Say></strong>
                 </>
               ) : victim ? (
                 <strong class="bad">
@@ -586,12 +587,12 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 </strong>
               ) : burnLine ? (
                 <>
-                  <Glyph id="fire" /> <strong>{burnLine}</strong>
+                  <Glyph id="fire" /> <strong><Say>{burnLine}</Say></strong>
                 </>
               ) : thinking ? (
                 <>
                   {/* (A floor of several: the boss to move, by name.) */}
-                  <Dots /> <strong>{sideOf(boss) ? boss.name : "The boss"}</strong> is thinking…
+                  <Dots /> <strong>{sideOf(boss) ? boss.name : "The boss"}</strong><Extra> is thinking</Extra>…
                 </>
               ) : boss.lastMove ? (
                 <>
@@ -600,13 +601,13 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 </>
               ) : noMove ? (
                 <>
-                  <BossTag boss={mover} />: <strong>{noMove}</strong>
+                  <BossTag boss={mover} /><Long>:</Long> <strong><Say>{noMove}</Say></strong>
                 </>
               ) : null}
             </span>
             <span class="dock-line muted">
               {rushLines
-                ? rushLines.sub
+                ? <Say>{rushLines.sub}</Say>
                 : lightsStart
                 ? "Clocks stopped."
                 : intro
@@ -618,14 +619,14 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                   ? "Not scored."
                   : victim
                   ? youStruck
-                    ? `You played worst. You finish ${match.placement}${ordinal(match.placement ?? 0)}.`
+                    ? <><Long>You played worst. </Long>You finish {match.placement}{ordinal(match.placement ?? 0)}.</>
                     : "Worst moves since its last strike."
                   : boss.lastMove?.staggered && !thinking
-                    ? "Staggered: a weaker move."
+                    ? <>Staggered<Long>: a weaker move</Long>.</>
                     : left !== null && left > 0 && !alone
                       ? `Your move in ${left}`
                       : boss.kills.length
-                        ? `Struck down: ${boss.kills.map((k) => name(k.id)).join(", ")}`
+                        ? <><Long>Struck down: {boss.kills.map((k) => name(k.id)).join(", ")}</Long><Short>{`${boss.kills.length} struck down`}</Short></>
                         : ""}
             </span>
           </>

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { applyMove, toSan } from "@chessroyale/chess";
 import { Board } from "../components/Board.tsx";
 import { BossDock, Dots } from "../components/BossDock.tsx";
+import { Say } from "../components/DockWords.tsx";
 import { BossFace } from "../components/BossCharacter.tsx";
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { seatKey } from "../board/yours.ts";
@@ -89,9 +90,9 @@ function dockLine(tb: TwoBoardMatch, games: GameView[], waiting: boolean[]) {
   if (mine.length === 1) return <strong>{L.oneBoard(mine[0]!)}</strong>;
   // (A board not waiting and not over: its boss is thinking, or your move there is going in.)
   const thinking = games.flatMap((g, i) => (!tb.outcomes[i] && !waiting[i] && g.phase.kind !== "loading" && !(g.phase.kind === "boss" && g.phase.intro) ? [i] : []));
-  if (thinking.length === 2) return (<><Dots /> <strong>{L.bothThinking}</strong></>);
-  if (thinking.length === 1) return (<><Dots /> <strong>{L.oneThinking(tb.nameOf(thinking[0]!))}</strong></>);
-  return games.some((g) => g.phase.kind === "loading" || (g.phase.kind === "boss" && g.phase.intro)) ? <strong>{L.starting}</strong> : null;
+  if (thinking.length === 2) return (<><Dots /> <strong><Say>{L.bothThinking}</Say></strong></>);
+  if (thinking.length === 1) return (<><Dots /> <strong><Say>{L.oneThinking(tb.nameOf(thinking[0]!))}</Say></strong></>);
+  return games.some((g) => g.phase.kind === "loading" || (g.phase.kind === "boss" && g.phase.intro)) ? <strong><Say>{L.starting}</Say></strong> : null;
 }
 
 /**

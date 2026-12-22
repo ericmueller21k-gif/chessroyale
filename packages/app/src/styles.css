@@ -6023,6 +6023,37 @@ button.history-label {
 .dk-text > span:only-child:not(.dock-line) {
   display: block;
 }
+/* The status box's words, whole at every width (Dec 22): DockWords.tsx tries these classes in turn, fewer words before smaller letters. */
+.dk-short {
+  display: none;
+}
+.dk-text.fit-short .dk-long,
+.dk-text.fit-tight .dk-extra,
+.dk-text.fit-lead > .dock-line ~ .dock-line:not(:has(button)) {
+  display: none;
+}
+.dk-text.fit-short .dk-short {
+  display: inline;
+}
+.dk-short::before {
+  content: attr(data-s);
+}
+.dk-text.fit-12,
+.dk-text.fit-12 :not(svg, svg *) {
+  font-size: 12px;
+}
+.dk-text.fit-11,
+.dk-text.fit-11 :not(svg, svg *) {
+  font-size: 11px;
+}
+/* (While it measures: each line at its own whole width.) */
+.dk-text.fitting {
+  justify-content: flex-start;
+}
+.dk-text.fitting > * {
+  flex-shrink: 0;
+  max-width: none;
+}
 /* Your clock: bold, m:ss (whole seconds rounded up, as the big 3-2-1). Running on your move (red in its last
    TICK_FROM_SECONDS), dimmed while it holds between your moves. */
 .dk-clock {
@@ -11363,21 +11394,6 @@ body:has(.gk-command) > .dk-plus {
 .dock-line.blunder-words {
   font-size: 12px;
   font-weight: 600;
-}
-.dock-line.blunder-words .narrow-only,
-.dock-line.allowance-words .narrow-only {
-  display: none;
-}
-/* (Up to 379 px: the dock's row is the board's width, its clock at the right; Oct 15.) */
-@media (max-width: 379px) {
-  .dock-line.blunder-words .wide-only,
-  .dock-line.allowance-words .wide-only {
-    display: none;
-  }
-  .dock-line.blunder-words .narrow-only,
-  .dock-line.allowance-words .narrow-only {
-    display: inline;
-  }
 }
 @keyframes gk-fallen-in {
   from {
