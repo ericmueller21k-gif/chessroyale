@@ -114,9 +114,10 @@ const WRITTEN = {
   bigCheer: ["A queen! Prize of the county fair!", "Now that's what I call a harvest!"],
   shrug: ["Hm. Dry year.", "Next season."],
   ownEaten: ["Not that one! Bad plant!", "Well… it was hungry."],
-  victory: ["Another fine harvest.", "Everything in its season."],
+  victory: ["A fine harvest.", "Everything in its season."],
   defeat: ["Trampled… my whole garden…", "I'll replant. I always do."],
   kingAttack: ["Hold still, majesty. Looking thirsty.", "Spritz! Spritz! Spritz!", "A royal soaking!"],
+  championAttack: ["Don't worry, it's only water.", "You'll grow two inches after this.", "Time to trim the hedges."],
 };
 
 describe("his lines", () => {

@@ -29,9 +29,10 @@ export const GARDENER_LINES: Partial<Record<Beat, readonly string[]>> = {
   bigCheer: ["A queen! Prize of the county fair!", "Now that's what I call a harvest!", "Oh, a flower worthy of a crown!"],
   shrug: ["Hm. Dry year.", "Next season.", "Some seasons are like that."],
   ownEaten: ["Not that one! Bad plant!", "Well… it was hungry.", "Oops. Which one ate my lettuce?"],
-  victory: ["Another fine harvest.", "Everything in its season.", "Harvest is in. Good year."],
+  victory: ["A fine harvest.", "Everything in its season.", "Harvest is in. Good year."],
   defeat: ["Trampled… my whole garden…", "I'll replant. I always do.", "Next spring, I'll plant twice as many."],
   kingAttack: ["Hold still, majesty. Looking thirsty.", "Spritz! Spritz! Spritz!", "A royal soaking!"],
+  championAttack: ["Don't worry, it's only water.", "You'll grow two inches after this.", "Time to trim the hedges."],
 };
 
 /** How often each moment speaks: Moo's, plus the opening five seeds, the watering, its reactions and a killer plant's meal always, and the 30 s seed rarely (Moo's moon, flurry and daze have no counterpart here). */

@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { CHAMPION_LINES, CHROMAS, SHOP } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/characters/champion-voices.js";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asSignedIn, expectSameBoxes, test } from "./helpers.js";
 
 /**
@@ -108,4 +109,76 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   await expect(preview).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe("/shop");
   expectSameBoxes(await boxes(), before);
+});
+
+test("no champion's effect is cut by the preview's edges, at any key size (Dec 22)", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const phone = test.info().project.name === "phone";
+  const sizes = [...KEY_SIZES, { name: "laptop", width: 1536, height: 730, mobile: false }].filter((s) => s.mobile === phone);
+  // (Drawn at one size, the big phone or a computer's window; how far one reaches, in the square's sides, is the same at every size.)
+  const drawn = sizes.find((s) => s.width === (phone ? 430 : 1366))!;
+  await page.setViewportSize(drawn);
+  await asSignedIn(page, "champedge");
+  await page.goto("/shop");
+  await page.getByRole("tab", { name: "Champions", exact: true }).click();
+  const cells = page.getByRole("button", { name: /^Preview / });
+  await expect(cells).toHaveCount(NAMES.length);
+
+  /** Plays a move of the one in the preview: how far his effect's pixels reach left and up of the square's middle, and the middle's place, in the square's sides. */
+  const play = (move: string) =>
+    page.evaluate(async (move) => {
+      const svg = document.querySelector<SVGSVGElement>(".ct-fx")!;
+      [...document.querySelectorAll<HTMLElement>(".ct-moves button")].find((b) => b.textContent!.trim() === move)!.click();
+      const shots = new Set<string>();
+      let square: SVGRectElement | null = null;
+      for (const t0 = performance.now(); performance.now() - t0 < 4000; ) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const now = svg.querySelector("rect");
+        if (!now && square) break;
+        if (!now) continue;
+        square ??= now.cloneNode() as SVGRectElement;
+        // (The effect alone, without the square and what's on it.)
+        shots.add([...svg.children].slice(1).map((e) => e.outerHTML).join(""));
+      }
+      const [x, y, side] = ["x", "y", "width"].map((a) => Number(square!.getAttribute(a))) as [number, number, number];
+      const middle = [x + side / 2, y + side / 2] as const;
+      const [w, h, out] = [svg.clientWidth, svg.clientHeight, side];
+      const cv = Object.assign(document.createElement("canvas"), { width: w + out, height: h + out });
+      const g = cv.getContext("2d", { willReadFrequently: true })!;
+      let [left, top] = [Infinity, Infinity];
+      for (const shot of shots) {
+        const im = new Image();
+        im.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${cv.width}" height="${cv.height}" viewBox="${-out} ${-out} ${cv.width} ${cv.height}">${shot}</svg>`)}`;
+        await im.decode();
+        g.clearRect(0, 0, cv.width, cv.height);
+        g.drawImage(im, 0, 0);
+        const { data } = g.getImageData(0, 0, cv.width, cv.height);
+        for (let i = 3; i < data.length; i += 4)
+          if (data[i]! > 40) {
+            const at = (i - 3) / 4;
+            left = Math.min(left, (at % cv.width) - out);
+            top = Math.min(top, Math.floor(at / cv.width) - out);
+          }
+      }
+      return { shots: shots.size, reach: [(middle[0] - left) / side, (middle[1] - top) / side] as const, middle: [middle[0] / side, middle[1] / side] as const };
+    }, move);
+
+  const far = [0, 0];
+  for (const cell of await cells.all()) {
+    await cell.click();
+    for (const move of ["Strike", "Play a move"]) {
+      const { shots, reach } = await play(move);
+      expect(shots, `${await cell.getAttribute("aria-label")}, ${move}: frames of an effect`).toBeGreaterThan(5);
+      for (const i of [0, 1]) far[i] = Math.max(far[i]!, reach[i]!);
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".ct-stage")).toHaveCount(0);
+  }
+  await cells.first().click();
+  for (const { name, width, height } of sizes) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    const { middle } = await play("Strike");
+    for (const [i, edge] of ["left", "top"].entries()) expect.soft(middle[i], `${name}, ${width} x ${height}: room at the stage's ${edge}`).toBeGreaterThanOrEqual(far[i]!);
+  }
 });

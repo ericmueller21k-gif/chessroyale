@@ -1053,6 +1053,7 @@ export const ALFIL_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonl
   ultimate: ["What goes up…", "Up you go!", "Fly, little pieces!", "Rise and fall. That's the rule!"],
   ultimateHit: ["…must come down.", "And down they come.", "Welcome back. Miss me?"],
   kingAttack: ["Poke! Poke! Poke!", "Out of my way, little king!", "Remember me now?"],
+  championAttack: ["Big feet. Nowhere to hide.", "Tusks first, sorry later.", "The ground shakes for you."],
 };
 export const ALFIL_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {
   entrance: 1,

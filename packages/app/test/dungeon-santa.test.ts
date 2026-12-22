@@ -242,7 +242,7 @@ describe("Santa's figure", () => {
 
 describe("Santa's lines", () => {
   it("has at least three for every moment of a battle, none said twice, none another boss's", () => {
-    const beats = ["entrance", "move", "capture", "check", "hurt", "thinking", "smug", "rattled", "defeat", "victory", "strike", "kingAttack", "ultimateWarn", "ultimate"] as const;
+    const beats = ["entrance", "move", "capture", "check", "hurt", "thinking", "smug", "rattled", "defeat", "victory", "strike", "kingAttack", "championAttack", "ultimateWarn", "ultimate"] as const;
     for (const b of beats satisfies readonly Beat[]) {
       // (The battle's own picker finds one of his.)
       expect(SANTA_LINES[b]).toContain(pickLine({ lines: kit.lines, chance: { [b]: 1 } }, b, "a match"));
