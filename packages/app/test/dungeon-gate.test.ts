@@ -236,8 +236,8 @@ describe("the gate's card (Town.tsx; town.css)", () => {
     const leave = app.slice(app.indexOf("const leaveDungeon = "));
     const back = leave.slice(0, leave.indexOf("\n  };"));
     expect(back).toMatch(/setDungeonResult\(null\);/);
-    expect(back).toMatch(/const back = dungeonFromTown\.current;\s*dungeonFromTown\.current = null;\s*if \(!page && \(back \|\| town\)\) \{\s*setTownStand\(back && back\.c >= 0 \? back : null\);/);
-    expect(back).toMatch(/history\.replaceState\(null, "", "\/town"\);/);
+    expect(back).toMatch(/const back = dungeonFromTown\.current;\s*dungeonFromTown\.current = null;[\s\S]*?if \(!page && \(back \|\| town\)\) \{\s*setTownStand\(back && back\.c >= 0 \? back : null\);/);
+    expect(back).toMatch(/history\.replaceState\(step, "", "\/town"\);/);
   });
 });
 
