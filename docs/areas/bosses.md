@@ -1821,6 +1821,8 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
 
 - A CSS animation timed from a moment (a flight, a frost, a pop) takes its `animation-delay` from `useStartDelay` or `<Timed at>`
   (`components/Timed.tsx`), never from each draw's `now`: the layers are drawn every frame (Dec 19, `2026-12-19-start-delay-hook.md`).
+- A layer that wakes itself at a beat (`useWake`: Babur's flight, landing and rings) reads `Date.now()` as it draws, never the `now` in its
+  props: your turn's screens draw it only every 200 ms (Dec 22, `2026-12-22-babur-layer-clock.md`; `packages/app/test/tiger-layer.test.ts`).
 - A kept battle (Boss alone, a Solo raid, a tower floor) never shows what it hasn't kept: it keeps in `SoloMatch.show` (every `set`
   and `emit`) and at each beat a timed moment shows by the clock (Nov 22, "Three review rounds, one cause"). A new timed power (its
   screen changing with its clock while nobody's turn runs, as the Dodge, the Rush and Lights out) exports its beats once, beside its

@@ -2,6 +2,8 @@ import { TWO_BOARDS, matchChallengeList, type ChallengeId, type ChallengeResult,
 import type { GameView, Phase } from "./game.ts";
 import type { ChallengeTracker } from "./match-challenges.ts";
 import type { SoloMatch } from "./solo.ts";
+import type { KeptGame } from "./tower.ts";
+import { loadKeptPair, saveKeptPair, type KeptBoard } from "./two-boards-kept.ts";
 
 /**
  * The two-board match (Eric, Dec 17; docs/areas/two-boards.md): you play several opponents at once, each on its own board (two for now).
@@ -75,6 +77,11 @@ export interface TwoBoardOptions {
   matchChallenges?: MatchChallengesOption;
   /** Told the challenges' result once at the match's end, before onResult (each round's: Try again's too). */
   onChallenges?: (r: ChallengeResult) => void;
+  /**
+   * Keeps the match on this device as it's played, under this name (the maze's: the run and the minion): the same fight started again
+   * picks it up where it stood (two-boards-kept.ts). Unset: a reload starts it again.
+   */
+  keep?: string;
 }
 
 /** What the app gives the match for its challenges: their tracker (with the game's code, so not loaded with the page) and their sound. */
@@ -104,8 +111,14 @@ export interface BoardGame {
   kingCharges(): number | null;
   /** Sets them (the match's pool). */
   setKingCharges(n: number): void;
+  /** Its next move of yours wins it (SoloMatch.winForm, the admins' 🏆). */
+  winForm?(): void;
   /** Reads its moves into the match's challenges (`t`, every board's) in slot `i` (SoloMatch.shareChallenges). */
   shareChallenges?(t: ChallengeTracker, i: number): void;
+  /** Told its game as it stands, before each of its updates shows (SoloMatch.kept). */
+  keepTo?(fn: (g: KeptBoard) => void): void;
+  /** Starts it from a kept game; rejects when that can't be played on. */
+  resume?(g: KeptGame): Promise<void>;
 }
 
 /** Your clock as the dock draws it (BossDock's DockClockRun): running from `startsAt` to `deadline`; undefined while it stands still. */
@@ -130,16 +143,24 @@ export class TwoBoardMatch {
   /** Each board's outcome so far (null: being played). */
   outcomes: (BoardOutcome | null)[] = [];
   result: TwoBoardResult | null = null;
+  /** The result page is due: the match has ended and the board that ended it has shown its last moment, as a fight of one board does. */
+  over = false;
+  /** The board whose end ended the match (the last one won; the first after a loss on time or a leave): the result page's. */
+  last = 0;
   /** The God King's command waiting for a board, while you pick one. */
   pick: KingPick | null = null;
   /** How many times the match has started (Try again adds one): the screen's boards start afresh with each. */
   round = 0;
+  /** The admins' 🏆 is pressed: your next move on either board wins both (winAll). */
+  winArmed = false;
   /** This round's challenges and their progress over both boards (null: a match without them). */
   challenges: ChallengeTracker | null = null;
   /** The match's three (the start's option, a seed's pick made once). */
   private readonly challengeIds: readonly ChallengeId[] | null;
   /** His charges, the match's pool (null until a board's boss is there). */
   private charges: number | null = null;
+  /** The board decided last. */
+  private newest = 0;
   /** Your bank while it stands still (ms). */
   private bank = 0;
   /** Your bank while it runs: from `startsAt` to `deadline`. */
@@ -150,11 +171,16 @@ export class TwoBoardMatch {
   private unsubs: (() => void)[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly clock: { bankSeconds: number; incrementSeconds: number };
+  /** Each board's game as last kept (`options.keep`). */
+  private kept: (KeptBoard | null)[] = [];
+  /** The page is hidden: your clock stands still, as in a fight of one board (solo.ts goneAway). */
+  private away = false;
+  private unwatch: (() => void) | null = null;
 
   constructor(
     readonly options: TwoBoardOptions,
     /** Makes board `i`'s game against its opponent (a solo boss battle in the app). */
-    private readonly make: (opponent: TwoBoardOpponent, i: number) => BoardGame,
+    private readonly make: (opponent: TwoBoardOpponent, i: number, kept?: KeptBoard) => BoardGame,
     /** Called once the match is over or left, after the boards are stopped: the app closes the shared Maia here. */
     private readonly onStop: () => void = () => {},
     /** The challenges' tracker and sound (only with `options.matchChallenges`). */
@@ -165,23 +191,61 @@ export class TwoBoardMatch {
     this.challengeIds = options.matchChallenges && kit ? matchChallengeList(options.matchChallenges).map((c) => c.id) : null;
   }
 
-  /** Starts every board at once, your clock full, the God King's charges the first board's. */
+  /** Starts every board at once, your clock full, the God King's charges the first board's; or from where this fight was kept. */
   start(): void {
+    const kept = this.options.keep ? loadKeptPair(this.options.keep) : null;
+    const from = kept?.boards.length === this.options.opponents.length ? kept : null;
     this.round++;
     this.result = null;
+    this.over = false;
+    this.last = 0;
     this.pick = null;
-    this.bank = this.clock.bankSeconds * 1000;
+    this.winArmed = false;
+    this.bank = from?.bank ?? this.clock.bankSeconds * 1000;
     this.run = null;
-    this.boards = this.options.opponents.map((o, i) => this.make(o, i));
+    this.watchAway();
+    this.boards = this.options.opponents.map((o, i) => this.make(o, i, from?.boards[i]));
+    this.kept = this.boards.map((_, i) => from?.boards[i] ?? null);
+    if (this.options.keep) this.boards.forEach((b, i) => b.keepTo?.((g) => this.keep(i, g)));
     // (A fresh tracker each round, so Try again shows the three again from nothing.)
     const t = (this.challenges = this.challengeIds && this.kit ? this.kit.tracker(this.challengeIds) : null);
     if (t) this.boards.forEach((b, i) => b.shareChallenges?.(t, i));
-    this.outcomes = this.boards.map(() => null);
-    this.turns = this.boards.map(() => null);
+    this.outcomes = this.boards.map((_, i) => from?.outcomes[i] ?? null);
+    this.turns = this.boards.map((_, i) => from?.turns[i] ?? null);
     this.unsubs = this.boards.map((b) => b.subscribe(() => this.update()));
-    this.charges = null;
-    for (const b of this.boards) b.start();
+    this.charges = from?.charges ?? null;
+    const round = this.round;
+    this.boards.forEach((b, i) => {
+      if (!from || !b.resume) return b.start();
+      // (A kept game this version can't play on: dropped, and the match starts again.)
+      void b.resume(from.boards[i]!.game).catch(() => {
+        if (this.round !== round || this.result) return;
+        saveKeptPair(null);
+        this.again();
+      });
+    });
     this.update();
+  }
+
+  /** Board `i`'s game as it stands: the match is kept with it once every board has one. */
+  private keep(i: number, g: KeptBoard): void {
+    if (this.result) return;
+    this.kept[i] = g;
+    const boards = this.kept;
+    if (boards.every((b): b is KeptBoard => !!b)) saveKeptPair({ v: 1, key: this.options.keep!, bank: this.bankLeft(), charges: this.charges, outcomes: this.outcomes, turns: this.turns, boards });
+  }
+
+  /** While the page is hidden your clock stands still. */
+  private watchAway(): void {
+    if (this.unwatch || typeof document === "undefined") return;
+    const changed = () => {
+      const hidden = document.visibilityState === "hidden";
+      if (hidden === this.away || this.result) return;
+      this.away = hidden;
+      this.update();
+    };
+    document.addEventListener("visibilitychange", changed);
+    this.unwatch = () => document.removeEventListener("visibilitychange", changed);
   }
 
   /** Board `i`'s opponent's name: its own (`TwoBoardOpponent.name`), else its boss's. */
@@ -195,7 +259,7 @@ export class TwoBoardMatch {
     this.start();
   }
 
-  /** You left mid-match (the menu's Leave): a loss, every board stopped. Nothing once it's over. */
+  /** You resigned (the gear's Resign, or a computer's side menu): a loss, every board stopped. Nothing once it's over. */
   leave(): void {
     if (this.result) return;
     this.finish({ won: false, end: "left", board: null, boards: [...this.outcomes] });
@@ -226,6 +290,11 @@ export class TwoBoardMatch {
   /** Your clock as the dock draws it: its run while it runs; undefined while it stands still (the dock holds what it showed). */
   clockRun(): BankRun | undefined {
     return this.run ?? undefined;
+  }
+
+  /** Your clock's time at the start (seconds). */
+  get bankSeconds(): number {
+    return this.clock.bankSeconds;
   }
 
   /** The increment your clock adds as each move of yours begins (seconds). */
@@ -288,11 +357,26 @@ export class TwoBoardMatch {
     this.emit();
   }
 
+  /**
+   * Testing, admins: the 🏆 ("Win this match", as in a fight of one board): your next move, on either board, wins every board, and the
+   * match ends as a win does (the maze has it beaten).
+   */
+  winAll(): void {
+    if (this.result) return;
+    this.winArmed = true;
+    this.boards.forEach((b, i) => !this.outcomes[i] && b.winForm?.());
+    this.emit();
+  }
+
   // ---------------- Each board's news ----------------
 
   /** Any board changed (and the clock's own timer): the pool, the outcomes, the clock and the pick brought up to date. */
   private update(): void {
-    if (this.result) return this.emit();
+    if (this.result) {
+      // (Its last moment shown: every board stopped, and the result page.)
+      if (!this.over && this.boards[this.last]?.phase.kind === "results") this.stopBoards(), (this.over = true);
+      return this.emit();
+    }
     const now = Date.now();
     // (Your clock ran out before this news came (a late timer, a woken phone): a loss on time, whatever came after it.)
     if (this.run && now >= this.run.deadline) return this.finish({ won: false, end: "time", board: null, boards: [...this.outcomes] });
@@ -310,7 +394,10 @@ export class TwoBoardMatch {
     this.boards.forEach((b, i) => {
       const d = b.decided;
       if (!d || this.outcomes[i]) return;
+      this.newest = i;
       this.outcomes[i] = d.bossResult === "crowd" ? "won" : d.bossResult === "draw" ? "draw" : "lost";
+      // (The admins' 🏆: one board won is the match.)
+      if (this.winArmed && this.outcomes[i] === "won") this.outcomes.fill("won");
     });
     const ended = this.outcomes.findIndex((o) => o === "lost" || (o === "draw" && TWO_BOARDS.drawLoses));
     if (ended >= 0) return this.finish({ won: false, end: this.outcomes[ended] as "lost" | "draw", board: ended, boards: [...this.outcomes] });
@@ -341,7 +428,7 @@ export class TwoBoardMatch {
       left += inc;
       added = inc > 0;
     });
-    const runs = this.boards.some((_, i) => this.waiting(i, now));
+    const runs = !this.away && this.boards.some((_, i) => this.waiting(i, now));
     if (!runs) {
       this.bank = left;
       this.run = null;
@@ -381,13 +468,20 @@ export class TwoBoardMatch {
     this.run = null;
     this.pick = null;
     this.result = r;
+    if (this.options.keep) saveKeptPair(null);
     // (The challenges' verdict: a win-only one comes now. Every board's moves are read already: each board reads its own before it tells
     // the match its news.)
     const t = this.challenges;
     const done = t?.doneAt.size ?? 0;
     const cr = t && !t.result ? t.finish(r.won) : null;
     if (t && t.doneAt.size > done) this.kit?.questDone?.();
-    this.stopBoards();
+    // (The board that ended it plays its last moment out (the mate on it, its boss's line); the others stop now. A loss on time or a
+    // leave goes to the result at once, as in a fight of one board.)
+    const last = r.end === "time" || r.end === "left" ? -1 : (r.board ?? this.newest);
+    this.last = Math.max(0, last);
+    this.over = last < 0 || this.boards[last]!.phase.kind === "results";
+    if (this.over) this.stopBoards();
+    else this.boards.forEach((b, i) => i !== last && b.dispose());
     this.emit();
     if (cr) this.options.onChallenges?.(cr);
     this.options.onResult?.(r);
@@ -395,6 +489,9 @@ export class TwoBoardMatch {
 
   /** Every board stopped (its timers, its engine answers); the shared Maia closed (onStop). */
   private stopBoards(): void {
+    this.unwatch?.();
+    this.unwatch = null;
+    this.away = false;
     for (const u of this.unsubs) u();
     this.unsubs = [];
     for (const b of this.boards) b.dispose();
@@ -423,6 +520,7 @@ export function soloBoard(m: SoloMatch): BoardGame {
     start: () => m.start(),
     callKing: (strike) => m.callKing(strike),
     kingCan: (strike, now) => m.kingCan(strike, now),
+    winForm: () => m.winForm(),
     dispose: () => m.dispose(),
     kingCharges: () => {
       const b = m.runner?.state.boss;
@@ -433,6 +531,8 @@ export function soloBoard(m: SoloMatch): BoardGame {
       if (b) m.runner.state = { ...m.runner.state, boss: { ...b, kingCharges: n } };
     },
     shareChallenges: (t, i) => m.shareChallenges(t, i),
+    keepTo: (fn) => void (m.kept = { keep: (game) => fn({ settings: m.settings, game }), end: () => {} }),
+    resume: (g) => m.resume(g),
   };
 }
 

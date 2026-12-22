@@ -521,6 +521,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - Before calling a flake a stall, check that the rules did the same as the passing retry (moves, events, line-up) and that the turn ran
     its full length: a stalled page runs long, a cut-short moment runs short.
   - A power that can come to nothing (no pick) still shows on something real: Big Boy's free bounce spots land on the crowd's pieces.
+- **A layer that woke by a clock that had stopped** (Dec 22, [story](../docs/history/lessons.md#a-layer-that-woke-by-a-clock-that-had-stopped-dec-22-2026)):
+  - A part that redraws itself at its own times (`useWake`) reads `Date.now()` as it draws. A `now` from its props is when its parent last
+    drew, so by it the beat it woke for hasn't come. A unit test draws it once and never draws its parent again.
 
 ## Eric's rules hold
 

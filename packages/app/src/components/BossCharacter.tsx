@@ -28,6 +28,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { media } from "../media";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
+import { usePane } from "../pane.ts";
 
 /**
  * A raid boss as a character (if it has one: see characters/kits.ts), standing across the board from the God King: on a
@@ -347,6 +348,7 @@ export function BossCharacter({ match, place }: { match: GameView; place: "bar" 
 }
 
 function Character({ boss, stage, result, place, muteFall, yourTurn = false, children }: { boss: BossView; stage: Stage; result: "crowd" | "boss" | "draw" | null; place: "bar" | "side" | "results"; muteFall?: boolean; yourTurn?: boolean; children?: ComponentChildren }) {
+  const pane = usePane();
   // (A form of its own: the Hidden Boss's child, his growing figure; his age followed by a figure run, RecluseChild.ts.)
   const full = bossKitOf(boss);
   useLayoutEffect(() => {
@@ -608,7 +610,7 @@ function Character({ boss, stage, result, place, muteFall, yourTurn = false, chi
       {/* Its words: a pixel text box beside it that types itself out and fades at the end (like the God King's). In the
           boss bar, the bar holds them instead, in its name's room (BossBar): never over its status or the board. Beside the board, placed
           by his head (speech-place.ts: above it where there's room, Eric, Dec 2); on the results, centered above him (its CSS, Nov 7). */}
-      {place !== "bar" && <VoiceBubble voice={bossVoice} class="bc-bubble" speaker={place === "side" ? ".boss-char-sprite" : undefined} />}
+      {place !== "bar" && <VoiceBubble voice={bossVoice} class="bc-bubble" speaker={place === "side" && !pane ? ".boss-char-sprite" : undefined} mine={pane ? (k) => k.startsWith(`${boss.id}:`) : undefined} />}
       {children}
     </div>
   );
@@ -880,6 +882,14 @@ export const SIDES = "(min-width: 1100px) and (min-height: 600px), (min-width: 9
 /** From 1100 px; from 900 px on a computer only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there keeps 1x. */
 export const WIDE_SIDES = "(min-width: 1100px) and (min-height: 600px)";
 export const sidesOn = (wide = matchMedia(media(WIDE_SIDES)).matches, sides = matchMedia(media(SIDES)).matches): boolean => sides && (wide || !!document.querySelector(".arena > .tower-space"));
+/** How far a boss's drawing reaches left of, right of and over his feet as he stands beside the board (sprite px at 1×; null: no drawing). */
+export function sideReach(name: string): { left: number; right: number; up: number } | null {
+  const kit = bossKit(name);
+  const r = kit && SIDE_REACH[kit.ch.id];
+  if (!r) return null;
+  return placeFacing(kit, kit.ch, "side").mirror ? { left: r[2], right: r[0], up: r[1] } : { left: r[0], right: r[2], up: r[1] };
+}
+
 /**
  * The figures' sizes and places on this screen for the room beside its board (sideSizes): `--side-s` (the boss's size), `--side-d` (his
  * box's middle, px left of his anchor), `--side-room` (the room his words open into, from his box's right edge to the side menu's), `--king-k`
@@ -892,7 +902,8 @@ export const sidesOn = (wide = matchMedia(media(WIDE_SIDES)).matches, sides = ma
  */
 export function fitSides(side: HTMLElement | null, name: string, turntable = false) {
   const screen = side?.closest<HTMLElement>(".screen");
-  if (!side || !screen) return;
+  // (One board of a two-board match: he stands in the column left of it, at the size he has in a fight of his own: two-boards.css.)
+  if (!side || !screen || screen.classList.contains("tb-one")) return;
   const vars = ["--side-s", "--side-d", "--side-lift", "--side-room", "--king-k", "--first-d", "--king-room"];
   const at = (screen.closest<HTMLElement>(".arena") ?? screen).style;
   if (!sidesOn()) {

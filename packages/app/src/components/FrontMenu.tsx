@@ -286,6 +286,8 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
     if (!on || !el) return;
     let board: Element | null = null;
     const fit = () => {
+      // (A two-board match sizes its boards itself, so it says: TwoBoards.tsx useSizes.)
+      if (el.querySelector(".tb-screen")) return;
       const wrap = el.querySelector(".board-area .board-row > .board-wrap");
       const area = wrap?.closest(".board-area");
       if (!wrap || !area) {

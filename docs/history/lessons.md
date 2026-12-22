@@ -1827,3 +1827,11 @@ Eric's own idea fixed it: make the picture once as big as the closest view needs
 pixel under each one on the screen; copied nearest, it dropped rows again. The new guard draws the same frame from its shapes and compares.
 Its first version passed on the street without reading a pixel (it compared with `undefined`, and `NaN > 16` is false); the numbers of the
 lobby, which failed, gave it away (`docs/decisions/2026-12-22-pawn-at-its-own-size.md`).
+
+## A layer that woke by a clock that had stopped (Dec 22, 2026)
+
+`e2e/tiger.spec.ts:228` missed Babur's balloon flight once on a phone. `TigerLayer` set a timer for the flight's start and drew itself again
+then, but by the `now` its parent had given it, which was from before the start, so it drew nothing. The flight showed only when the
+your-turn screen drew next (every 200 ms). On a healthy page it came about 180 ms late, the board empty after the pump let go. With the
+screen's own timer held back and frames still drawn, it never came. The test had passed because it counted looks and not when they began.
+The layer now reads its own clock, and a unit test draws it once and lets only its own timers run.
