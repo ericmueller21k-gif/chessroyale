@@ -758,3 +758,5 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   what the new one still needs). A test holds the old request out across the change (`page.route`), then answers it.
 - **What the player is waiting for never waits for an engine's answer that can't change it** (Dec 22, [story](../docs/history/lessons.md#the-snowmans-clock-ran-out-then-20-seconds-of-nothing-dec-22-2026)):
   a turn with no move in it is ended, not scored. A test of a timed ending runs with the engine silent too (`hold.on`), not only with one that answers at once.
+- **Taking something off the page: search the specs for it first** (Dec 22, [story](../docs/history/lessons.md#birdies-test-read-a-figure-that-wasnt-on-the-page-dec-22-2026)):
+  a spec may read a hidden copy (`.place-bar` on a computer). Search `e2e/` for its class, and list those specs for its file in `e2e/areas.json`.

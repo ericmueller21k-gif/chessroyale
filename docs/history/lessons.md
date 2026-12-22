@@ -1794,8 +1794,15 @@ The deep re-check's count for the crowd's one look was written with a cap of `In
 that ran the statement on wrangler's local D1 found it before the merge. The tests' database (`packages/server/test/memory-db.ts`) now
 throws on a value D1 wouldn't keep.
 
-## The Snowman's clock ran out, then 20 seconds of nothing (Dec 22, 2026)
+### The Snowman's clock ran out, then 20 seconds of nothing (Dec 22, 2026)
 
 Eric's clock against the Abominable Snowman reached 0:00 and his blizzard came 20 seconds later. A turn that ran out was still sent to be
 scored, with no move in it, and the end waited for an answer the engine server had lost (asked for again after 20 s). The test for "run
 out on your turn: never seconds later" passed, because its stand-in engine server answers at once. The new tests keep it silent.
+
+### Birdie's test read a figure that wasn't on the page (Dec 22, 2026)
+
+#1639 stopped mounting the boss's hidden second figure (a phone's bar has one, a computer's board side the other) so it wouldn't animate
+unseen. `birdie.spec.ts` read the bar's figure on a computer too, where it had been in the page but hidden. The PR's own run left that spec
+out (`e2e/areas.json` didn't list it for the figure's file), so it turned red on main. The test now reads the figure that shows, and a
+change to the figure runs every spec that reads it.
