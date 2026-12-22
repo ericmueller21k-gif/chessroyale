@@ -209,7 +209,7 @@ describe("opening it", () => {
     for (const f of readdirSync(src).filter((x) => x.endsWith(".ts"))) expect(readFileSync(join(src, f), "utf8"), f).not.toMatch(/UPDATE\s+(?:OR\s+\w+\s+)?champions\b/);
   });
 
-  it("pays and costs nothing: your coins, XP, crates and keys are the same after it, and all six champions can come out", async () => {
+  it("pays and costs nothing: your coins, XP, crates and keys are the same after it, and all seven champions can come out", async () => {
     const { sql, db, id } = await account();
     await grantReward(sql, id, 7, 0, undefined, T0);
     await grantCapsule(sql, id, T0);
