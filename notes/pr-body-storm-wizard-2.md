@@ -14,7 +14,7 @@ God King's name, lines and sounds. He's now a full one. Only testers can pick hi
 
 **With the God King on, nothing changes:** the tests still match his frames and his bolt and slashes to main's.
 
-**Shared code touched:** `ninja-sounds.ts` exports its building blocks, the identical change to the one on `claude/champion-baboon`.
+**Shared code touched:** `ninja-sounds.ts` exports its building blocks, as on `claude/champion-baboon`.
 
 **What a player sees change:** nothing. Only a tester can turn him on.
 **Stills:** `stills/storm-wizard-2`: thirteen sheets of the eight key sizes, each cell checked by eye (battle, strike, a hit, Last Stand's
@@ -22,12 +22,15 @@ banner, blows and fall, two boards, Santa, the Hidden Boss's phase 2, solo's par
 real battle on phone and laptop, GIFs, chromas, lines and sounds. No sheet: an online raid with other players, and a tower party.
 **For Eric to judge:** the sounds, which were measured but not listened to.
 
-**Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: the Storm Wizard's strike banner says "God King" → "Storm Wizard".
+**Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: the Storm Wizard's strike banner says "God King" → "Storm Wizard"; his
+hits are the God King's bolts → his own scorch, and none of the King's bolts; with no charges left, the King's shake → his own `cant`. No
+browser test covers a champion without his own effects now; `champion-fx.test.ts` does, except for the shake.
 
-**Run locally:** typecheck; `champions.test.ts` and `champion-fx.test.ts` (46 passed, 5 skipped); the boss-dock champion test; every line in its
-bubble at the eight key sizes (1,448 checks, none over); four `@perf` tests on the phone with him on. No frame over 20 ms in his strike or Play move at normal speed.
+**Run locally:** typecheck; the champion, art and sound tests (187 passed, 4 skipped); the boss-dock champion and tablet tests; every line in
+its bubble at the eight key sizes (1,448 checks, none over); three `@perf` tests on the phone with him on. The fourth, the Hidden Boss's
+phase 2, fails on and off on this machine with the God King too, before and after this merge.
 
-**Seen, not changed:** in the raid at 900 × 700 the crowd's list covers part of every champion's bubble, the God King's too.
+**Seen, not changed:** in the raid at 900 × 700 the crowd's list covers part of his bubble, as it does the God King's.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
