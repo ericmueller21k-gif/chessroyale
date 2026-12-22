@@ -22,7 +22,7 @@ import { LastStand, clearSquare, lastStandBoard } from "../components/LastStand.
 import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale/chess";
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { SideFigures } from "./TowerBar.tsx";
-import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, finalName, isCrowdFifty, myTeam, oneEach, oneVOneBegins, scoreDp, stagesAhead, stagesLine, versus, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
+import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, finalName, isCrowdFifty, myTeam, oneVOneBegins, scoreDp, stagesAhead, stagesLine, versus, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
 import { GavelPiece } from "../components/Gavel.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -154,7 +154,7 @@ export function WatchScreen({
       <Hud match={match} />
       <div class="board-area">
         <div class="opening-name">
-          <strong>{sideName(side)}{oneEach(match) ? "" : " team"}</strong> is choosing<span class="on-team"> · {spectating ? "you're watching" : <>you're on <strong>{sideName(team)}</strong></>}</span>
+          <strong>{sideName(side)}{choosing.length === 1 ? "" : " team"}</strong> is choosing<span class="on-team"> · {spectating ? "you're watching" : <>you're on <strong>{sideName(team)}</strong></>}</span>
         </div>
         <div class="board-row">
           <EvalBar fen={board.fen} orientation={team} evaluate={(f) => match.evaluate(f)} />
@@ -516,7 +516,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                     ) : (
                       <>
                         <Dots /> <strong>Counting the votes…</strong>
-                        {!bossAlone(match) && !oneEach(match) && <span class="muted"> · {voters} {voters === 1 ? "vote" : "votes"}</span>}
+                        {!bossAlone(match) && voters !== 1 && <span class="muted"> · {voters} votes</span>}
                       </>
                     )
                   ) : mine.king ? (
@@ -714,7 +714,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
         {/* (A boss battle has no line above its board: the dock says what's happening, and "N votes" is in it, Eric, Oct 24.) */}
         {!match.boss && (
           <div class="opening-name">
-            <strong>{sideName(sideToMove(fen))}</strong>{!oneEach(match) && ` · ${voters} ${voters === 1 ? "vote" : "votes"}`}
+            <strong>{sideName(sideToMove(fen))}</strong>{voters !== 1 && ` · ${voters} votes`}
           </div>
         )}
         {/* Same row as the play screen (eval bar + board), so the board never moves or resizes between phases. */}

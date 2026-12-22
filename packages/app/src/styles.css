@@ -2159,12 +2159,13 @@ p {
   font-weight: 600;
   animation: none;
 }
-/* (A first 50 v 50's coach line in the same box, Dec 3: the text's own color, one line.) */
+/* (A first 50 v 50's coach line in the same box, Dec 3: the text's own color, one line on a phone. In a computer's narrow column one row
+   would need type under 12 px, so its 56 px box holds the line on two rows there: Dec 22, it was cut off after "Your te".) */
 .waiting-banner.slot-idle.slot-coach {
   color: var(--text);
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 1.25;
 }
 .waiting-banner.slot-idle > i {
   flex: none;
@@ -22608,6 +22609,10 @@ button.sq-tiny {
   --es-gap: 12px;
   text-align: center;
   box-shadow: inset 0 0 0 2px var(--danger);
+}
+.sq-out .fd-btn {
+  padding: 0 6px;
+  white-space: nowrap;
 }
 .sq-out .muted {
   margin: 0;

@@ -96,6 +96,19 @@ test("the pages a match ends on: the side menu at the window's edge and the page
   await scene(phone, "squads-out");
   const gap = await phone.evaluate(() => document.querySelector(".sq-out .es-coin-strip")!.getBoundingClientRect().top - document.querySelector('.sq-out [data-testid="es-track-xp"]')!.getBoundingClientRect().bottom);
   expect(gap, "the coins under the XP bar").toBeGreaterThanOrEqual(8);
+  // (Its buttons' words whole on one row: Dec 22, "Spectate the bracket" took two.)
+  for (const width of [320, 360]) {
+    await phone.setViewportSize({ width, height: 640 });
+    const rows = await phone.locator(".sq-out .fd-btn").evaluateAll((els) =>
+      els.map((e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return { words: e.textContent, rows: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size, cut: e.scrollWidth > e.clientWidth };
+      }),
+    );
+    expect(rows, `${width} px`).toEqual([{ words: "Watch the bracket", rows: 1, cut: false }, { words: "Queue again", rows: 1, cut: false }]);
+  }
+  await phone.setViewportSize({ width: 360, height: 640 });
 
   // (Squads' end page says your place once, in its headline.)
   await scene(phone, "squads");

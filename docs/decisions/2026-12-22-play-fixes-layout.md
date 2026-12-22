@@ -7,6 +7,8 @@ The director's calls on the play-through's findings 5, 6, 7, 10, 11, 13 and 14, 
 - **Home moves up on the podium page too**, under the rewards. A boss battle's buttons stay at the foot.
 - **The 1 v 1's words change once one player a side is left**, since a stage called 1 v 1 can hold more when ties go through.
 - **A long name in one word still breaks on a small phone's square** ("Knightowl" at 360 px); six-letter names fit now.
+  The director: leave those.
+- **A first game's coach line takes two rows in a computer's status box**, at 14 px: one row would need type under 12 px.
 
 Not done: finding 12 (tips after the round's card). The test that guards the tips expects the first one before your first move, so it needs
 Eric's OK.

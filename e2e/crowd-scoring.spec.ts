@@ -155,6 +155,33 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
   const long = (await settled(page, () => rows(page, scope))).list.filter((r) => r.fire);
   for (const r of long) expect(r.fire, `two digits: ${r.id}`).toMatchObject({ onRank: true, inRow: true, clear: true });
 
+  // A first game's coach line, whole in a computer's status box at every width, never under 12 px (Dec 22: cut off after "Your te").
+  if (!phone)
+    for (const [width, height] of [[900, 700], [1100, 700], [1280, 800], [1366, 768], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(400);
+      const fits = await page.evaluate(() => {
+        const real = document.querySelector<HTMLElement>(".screen.game .play-slot, .screen.game > .poll")!;
+        const slot = document.createElement("div");
+        const box = document.createElement("div");
+        slot.className = "play-slot";
+        slot.style.cssText = `position:absolute;width:${real.getBoundingClientRect().width}px`;
+        box.className = "waiting-banner slot-idle slot-coach";
+        slot.append(box);
+        document.querySelector(".screen.game.crowd-50")!.append(slot);
+        const cut = ["Tap a piece, then a square. Your team's picks decide.", "You score more the closer you get to the best move.", "The lowest 16 on each side are cut after move 14."].filter((words) => {
+          box.textContent = words;
+          return box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight;
+        });
+        const out = { cut, height: box.offsetHeight, type: parseFloat(getComputedStyle(box).fontSize) };
+        slot.remove();
+        return out;
+      });
+      expect(fits.cut, `${width} px: coach lines cut off`).toEqual([]);
+      expect(fits.height, `${width} px: the box's height`).toBe(56);
+      expect(fits.type, `${width} px`).toBeGreaterThanOrEqual(12);
+    }
+
   // A computer's top row and power-ups (Dec 21): the labels level (YOUR POINTS' was 2 to 3 px higher), and the five ⚡ clear of « and » (they
   // lay 1 to 5 px over them; each at rest, as one just given back swells for a moment about its own middle).
   if (!phone)
@@ -213,10 +240,21 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
     m.emit();
   });
   await expect(words).toHaveCount(0);
-  // Nor "Black team is choosing", nor a count of votes, over a phone's board or in the vote box, through a move of each side.
+  // Nor "Black team is choosing", nor "1 vote", over a phone's board or in the vote box, through a move of each side (each reveal with
+  // one pick, the played one, as the 1 v 1's has).
   if (phone) {
     await page.evaluate(() => {
       const w = window as any;
+      let phase = w.match.phase;
+      Object.defineProperty(w.match, "phase", {
+        configurable: true,
+        get: () => phase,
+        set: (p: any) => {
+          const r = p.kind === "reveal" ? p.mine?.result : null;
+          const one = r?.players.find((x: any) => x.move === r.playedMove);
+          phase = one ? { ...p, mine: { ...p.mine, result: { ...r, players: r.players.map((x: any) => (x === one ? x : { ...x, move: null })) } } } : p;
+        },
+      });
       w.__said = { watching: [], reveal: [] };
       const look = () => {
         const kind = w.match?.phase.kind;

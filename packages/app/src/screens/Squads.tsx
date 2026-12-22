@@ -285,7 +285,7 @@ function OutCard({ client, actions, onSpectate }: { client: SquadsClient; action
       <SquadsXp client={client} />
       <div class="sq-card-actions">
         <button type="button" class="fd-btn" onClick={onSpectate}>
-          Spectate the bracket
+          Watch the bracket
         </button>
         <button type="button" class="fd-btn primary" onClick={actions.onAgain}>
           {actions.party ? "Back to your party" : "Queue again"}
