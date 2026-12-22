@@ -109,6 +109,32 @@ test("the phone's back gesture asks too: Stay puts the town back as it was, Leav
   expect(new URL(page.url()).pathname).toBe("/");
 });
 
+test("the back gesture closes what's on top and nothing else: Town settings, the large map, and \"Leave Chess Town?\" itself, which it never leaves the site from (Dec 22)", async ({ page }) => {
+  const square = await openTown(page);
+  const settings = page.getByRole("dialog", { name: "Town settings" });
+  const map = page.getByRole("dialog", { name: "Map of the town" });
+  for (const [button, window] of [["Town settings", settings], ["Open the map", map]] as const) {
+    await page.getByRole("button", { name: button }).click();
+    await expect(window).toBeVisible();
+    await page.goBack();
+    await expect(window).toHaveCount(0);
+    await expectStayed(page, square);
+  }
+  await page.goBack();
+  await expect(leaveDialog(page)).toBeVisible();
+  await page.goBack();
+  await expectStayed(page, square);
+  // (Asked by the town's back button, the same.)
+  if (test.info().project.name === "phone") {
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(leaveDialog(page)).toBeVisible();
+    await page.goBack();
+    await expectStayed(page, square);
+  }
+  await page.goBack();
+  await expect(leaveDialog(page)).toBeVisible();
+});
+
 // (Settings since Nov 22: Shop & crates, Profile, Daily Quests and Play with friends open over the town and don't leave it, town-desktop.spec.ts.)
 test("a computer's side menu asks first: 'You'll head back to Settings.'; Stay keeps the town, Leave opens Settings", async ({ page }) => {
   onlyComputer();

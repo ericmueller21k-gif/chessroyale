@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { CHAT } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
-import { asServerAdmin, asSignedIn, chatOnFor, test, enterTown, expectSameBoxes, settled } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, chatOnFor, test, enterTown, expectSameBoxes, holdClock, settled } from "./helpers.ts";
 
 /**
  * This file: the box itself (its place and look, the stream and its scrolling, what's kept, moving it, the edge chips, the
@@ -329,17 +329,6 @@ async function scrollFwd(p: Page, phone: boolean, at: { x: number; y: number }, 
   }
 }
 
-/** Holds the page's clock (installed before the page opened) a second from now; on a starved runner that second can pass before the call lands: again. */
-async function holdClock(p: Page) {
-  for (let n = 0; ; n++) {
-    try {
-      return await p.clock.pauseAt(await p.evaluate(() => Date.now() + 1000));
-    } catch (e) {
-      if (n >= 4 || !String(e).includes("to the past")) throw e;
-    }
-  }
-}
-
 test("the stream takes touches itself and scrolls back, by finger on a phone and by wheel on a computer, to a line 4 minutes old (5 minutes are kept); the map under the box doesn't pan or zoom; a line is gone for good 5 minutes after it was said", async ({ page }, info) => {
   const phone = info.project.name === "phone";
   // (The page's clock, held from the first line to the last scroll (Dec 12, #1376's flake): the 4 minute line has a minute left, and a
@@ -545,7 +534,7 @@ test("always on never fades: after the wait, after minutes, with the lines still
   // (The clock held from here, so each jump below is exactly its length: with time flowing, the clock's own catch-up, running
   // a slow frame's timer as a jump starts, can set the time back when it ends and undo the jump. Software WebGL's frames
   // are slow enough to do it about one run in four.)
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await holdClock(page);
   await say(page, "Hollow", "said at noon", "boss");
   const lg = await rectOf(page, ".tc-log");
   const touchable = () => page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest(".town-chat"), { x: lg.x + lg.w - 14, y: lg.y + lg.h - 12 });
@@ -603,7 +592,7 @@ test("the text's tone flips with the clock when the sky does: ink before 19:30 a
   await page.waitForFunction(() => typeof (window as any).__townSay === "function");
   await page.evaluate(() => (window as any).__townChatter(false));
   // (The clock held from here, so each jump is exactly its length: as "always on never fades" says.)
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await holdClock(page);
   await say(page, "Hollow", "The park gets quiet after dark.", "boss");
   expect(await colorOf(page, ".tc-boss"), "ink").toBe(INK.day);
   // It's read about once a minute: three minutes on, past the threshold at 19:30, it is night (one tick, due timers fire once).

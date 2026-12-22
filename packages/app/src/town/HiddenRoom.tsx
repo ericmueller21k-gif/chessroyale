@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { HIDDEN_ROOM } from "@chessroyale/core";
+import { OnTop } from "../back-steps.ts";
 import { countText, type HiddenRoomClient } from "./hidden-net.ts";
 
 /**
@@ -78,6 +79,7 @@ export function RoomNote({ text, onOk }: { text: string; onOk: () => void }) {
   }, []);
   return (
     <div class="fd-sheet-scrim hb-note-scrim" onClick={(e) => e.target === e.currentTarget && onOk()}>
+      <OnTop close={onOk} />
       <div class="fd-sheet hb-note" role="alertdialog" aria-modal="true" aria-label={text}>
         <p class="fd-sub hb-note-text">{text}</p>
         <button type="button" class="fd-btn primary" ref={ok} onClick={onOk}>
