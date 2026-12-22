@@ -123,3 +123,18 @@ export const theTitle = (id: ChampionId): string => the(CHAMPION_VOICES[id].titl
 export const TheChampion = (): string => (championVoice().proper ? championName() : `The ${championName()}`);
 /** A text written about the God King (an item's line, a boss's rule, a refusal) in the name of the champion in play. */
 export const championText = (text: string): string => text.replace("The God King", TheChampion()).replace("the God King", theChampion()).replace("God King", championName());
+/**
+ * A line of the Hidden Boss's about the God King at your side ("a king in armor", "your golden friend", "him"), said about the champion in
+ * play ("a Ninja", "your friend", "her"); about the God King, as written.
+ */
+export function hisHelper(line: string): string {
+  if (championId() === DEFAULT_CHAMPION) return line;
+  const { proper } = championVoice();
+  const { He, him } = championWords();
+  const name = championName();
+  return championText(line.replace("your God King", proper ? name : `your ${name}`))
+    .replace(/\b(a) king in armor/i, (_, a: string) => (proper ? name : `${a} ${name}`))
+    .replace("your golden friend", "your friend")
+    .replace("looking over at him", `looking over at ${him}`)
+    .replace("He's feeding", `${He}'s feeding`);
+}

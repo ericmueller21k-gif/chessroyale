@@ -4,6 +4,8 @@
  * function of that shared state, so online every player sees the same animation and the same line at the same
  * moment (but the entrance's line: said.ts), with nothing added to the protocol. Lines are picked by a hash of the moment (its key), not at random.
  */
+import { championId, championVoice } from "../champion-on.ts";
+import { DEFAULT_CHAMPION } from "./champion-voices.ts";
 import { notTwice, onceFor } from "./said.ts";
 import { fenAtPly, inCheck, type Base } from "@chessroyale/chess";
 
@@ -109,7 +111,9 @@ export type Beat =
   | "squashed"
   | "clink"
   // A boss's attack on a king (its kit's `kingAttack`): the God King in his Last Stand, the crowd's king at its mate.
-  | "kingAttack";
+  | "kingAttack"
+  // The same, said to a champion who is no king, where fewer than two of its own lines fit (`toChampion`).
+  | "championAttack";
 /** The loops it rests in between moments (`ready`: Wrangler's, his meter full). */
 export type Loop = "idle" | "thinking" | "smug" | "rattled" | "defeat" | "victory" | "ready";
 
@@ -196,9 +200,26 @@ export function hash(s: string): number {
   return h >>> 0;
 }
 
+const toOthers = new WeakMap<readonly string[], Partial<Record<"majesty" | "other", readonly string[]>>>();
+/**
+ * What a boss says as it attacks the champion in play in the Last Stand: only the God King is called king, and only he and the God Queen
+ * majesty (champion-voices.ts). For another, its lines without those words, and its `championAttack` where that leaves fewer than two.
+ * The same list each time (said.ts `notTwice` remembers by it).
+ */
+function toChampion(cfg: BeatLines): readonly string[] | undefined {
+  const all = cfg.lines.kingAttack;
+  if (!all || championId() === DEFAULT_CHAMPION) return all;
+  let made = toOthers.get(all);
+  if (!made) toOthers.set(all, (made = {}));
+  const who = championVoice().majesty ? "majesty" : "other";
+  const fit = all.filter((l) => !(who === "majesty" ? /\bking\b/i : /\b(king|majesty)\b/i).test(l));
+  return (made[who] ??= fit.length < 2 ? [...fit, ...(cfg.lines.championAttack ?? [])] : fit);
+}
+
 /** The line for a moment, or none: the key decides both whether it speaks and which line, the same everywhere (its entrance: of the lines not yet said this visit, characters/said.ts). */
 export function pickLine(cfg: BeatLines, beat: Beat, key: string): string | null {
-  const lines = cfg.lines[beat];
+  // (KingAttack.tsx's key: `laststand:` is the champion's Last Stand; at a mate, `mate:`, the line is to the king piece and stays.)
+  const lines = beat === "kingAttack" && key.startsWith("laststand:") ? toChampion(cfg) : cfg.lines[beat];
   if (!lines?.length) return null;
   const h = hash(key);
   if ((h % 1000) / 1000 >= (cfg.chance[beat] ?? 0)) return null;

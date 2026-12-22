@@ -37,6 +37,8 @@ export interface ChampionVoice {
   proper?: true;
   /** What texts call the champion. */
   pronoun: "he" | "she";
+  /** The bosses may call the champion majesty, as they do the God King (boss-beats.ts `toChampion`). */
+  majesty?: true;
   /** Which champions it stands with in the shop (Eric, Dec 21: "our silly champions line"). */
   line: "classic" | "silly";
   /** A silly champion who speaks English (the Bunny). The others only make noises, so their lines that teach are subtitled (`onlyNoise`). */
@@ -57,7 +59,7 @@ export const CHAMPION_VOICES: Readonly<Record<ChampionId, ChampionVoice>> = {
   "storm-wizard": { title: "Storm Wizard", name: "Storm Wizard", pronoun: "he", line: "classic", lines: STORM_WIZARD_LINES, sounds: STORM_WIZARD_SOUNDS },
   ninja: { title: "Ninja", name: "Ninja", pronoun: "he", line: "classic", lines: NINJA_LINES, sounds: NINJA_SOUNDS },
   reina: { title: "Reina", name: "Reina", pronoun: "she", proper: true, line: "classic", lines: REINA_LINES, sounds: REINA_SOUNDS },
-  "god-queen": { title: "God Queen", name: "God Queen", pronoun: "she", line: "classic", lines: GOD_QUEEN_LINES, sounds: GOD_QUEEN_SOUNDS },
+  "god-queen": { title: "God Queen", name: "God Queen", pronoun: "she", majesty: true, line: "classic", lines: GOD_QUEEN_LINES, sounds: GOD_QUEEN_SOUNDS },
   goose: { title: "Goose", name: "Goose", pronoun: "he", line: "silly", lines: GOOSE_LINES, sounds: GOOSE_SOUNDS },
   bunny: { title: "Bunny", name: "Bunny", pronoun: "he", line: "silly", talks: true, lines: BUNNY_LINES, sounds: BUNNY_SOUNDS },
   baboon: { title: "Baboon", name: "Baboon", pronoun: "he", line: "silly", lines: BABOON_LINES, sounds: BABOON_SOUNDS },

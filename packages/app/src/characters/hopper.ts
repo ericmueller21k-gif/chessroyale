@@ -1153,6 +1153,7 @@ export const HOPPER_LINES: Partial<Record<import("./boss-beats.ts").Beat, readon
   turfHop: ["Hop, hop, hop… mine!", "Our turf now, Chirp!", "Hop! That square's ours."],
   doubleHop: ["Again, Chirp! Again!", "One more hop!", "Chirp wants another go!"],
   kingAttack: ["Eat your veggies, your majesty!", "Carrots away! And away! And away!", "Open wide, King!"],
+  championAttack: ["Open wide! It's carrot time!"],
 };
 /** How often each moment speaks (the lines' draft: about 5 moves, 5 captures and 5 lost pieces a game have a line). */
 export const HOPPER_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {
