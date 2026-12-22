@@ -695,8 +695,8 @@ export const GOOSE: Character = {
   foot: GOD_KING.foot,
   palette: GOOSE_PALETTE,
   halo: "#3a3f52",
-  // A chroma: his feathers in its color, his wings' long ones in its deep one, his scarf in its partner's. His cap stays leather.
-  looks: { black: GOOSE_BLACK, ...chromaLooks(({ cloth: [a, b, c, d], cloak: [p, P, q], trim: [r, R, Q] }) => ({ a, b, c, d, p, P, q, r, R, Q })) },
+  // A chroma: his feathers in its color, his wings' long ones in its deep one, his scarf in its partner's. His cap stays leather. In Stained Glass his wings are glass too.
+  looks: { black: GOOSE_BLACK, ...chromaLooks(({ cloth: [a, b, c, d], cloak: [p, P, q], trim: [r, R, Q], glass }) => ({ a, b, c, d, p, P, q, r, R, Q, ...(glass && { p: glass[1], P: glass[2], q: glass[3] }) })) },
   parts: PARTS,
   anims: ANIMS,
 };
