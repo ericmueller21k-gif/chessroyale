@@ -1489,9 +1489,10 @@
 /*
  * An upright tablet's boss result (Dec 2; Eric, the same day: "why aren't you doing it based on the available height"; media.ts): one
  * column from the top of the window, and the move by move's board as big as the room under the result lets it be: the window's width less
- * the gutters, or the height left down to the window's bottom less the review's lines around the board, whichever is smaller. Nothing
- * scrolls. The result above it takes less height with the end page's gaps tightened (8 px and 4 px, the same one gap between every
- * container); nothing in it is hidden or smaller.
+ * the gutters, or the height left down to the window's bottom less the review's lines around the board, whichever is smaller. Never under
+ * 320 px (Dec 22: at 768 × 1024 the boss battle's was 260 px, smaller than a phone's, its title on two lines and the move's line cut): where
+ * that doesn't fit, the page scrolls, as a phone's does. The result above it takes less height with the end page's gaps tightened (8 px and
+ * 4 px, the same one gap between every container); nothing in it is hidden or smaller.
  * - `.results-review` takes the screen's leftover height (flex) and is a size container, so its board reads that height (cqh).
  * - `--bm-lines`: the review's lines around the board: its title (29), the stepper (36), "Est. rating" (23 with its margins), three lines
  *   of text under the board (48, the longest; the board never moves as you step) and the four gaps; a brilliant-move line adds 25.
@@ -1500,21 +1501,25 @@
   .screen.results.boss-results:not(.es-no-review) {
     --es-gap: 8px;
     --es-gap-in: 4px;
-    height: var(--app-h);
+    min-height: var(--app-h);
     justify-content: flex-start;
   }
+  /* (Its least height: the lines around the board and a 320 px board.) */
   .boss-results:not(.es-no-review) > .results-review {
     flex: 1 1 0;
-    min-height: 0;
+    min-height: calc(29px + 36px + 23px + 48px + 4 * var(--es-gap) + 320px);
     container-type: size;
   }
   .boss-results > .results-review > .breakdown.inline {
     --bm-lines: calc(29px + 36px + 23px + 48px + 4 * var(--es-gap));
     gap: var(--es-gap);
-    width: max(260px, min(100cqw, 100cqh - var(--bm-lines)));
+    width: max(320px, min(100cqw, 100cqh - var(--bm-lines)));
   }
   .boss-results > .results-review > .breakdown.inline:has(> .brilliant-line) {
     --bm-lines: calc(29px + 36px + 23px + 48px + 25px + 5 * var(--es-gap));
+  }
+  .boss-results:not(.es-no-review) > .results-review:has(.brilliant-line) {
+    min-height: calc(29px + 36px + 23px + 48px + 25px + 5 * var(--es-gap) + 320px);
   }
   .boss-results > .results-review > .breakdown.inline .bm-text {
     min-height: 48px;
@@ -1530,15 +1535,8 @@
      never under 320 px (its title, "The game, move by move", stays one line); where that doesn't fit (768 × 1024) the review keeps it and
      the page scrolls down to the chat, as a phone's does. The review's least height: its title and stepper (29 + 36), their two gaps and
      the 320 px board.) */
-  .screen.results.boss-results.dv-end {
-    height: auto;
-    min-height: var(--app-h);
-  }
   .boss-results.dv-end > .results-review {
     min-height: calc(29px + 36px + 2 * var(--es-gap) + 320px);
-  }
-  .boss-results.dv-end > .results-review > .breakdown.inline {
-    width: max(320px, min(100cqw, 100cqh - var(--bm-lines)));
   }
 }
 

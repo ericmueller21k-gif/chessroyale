@@ -15,7 +15,7 @@ import { limitedGuest, youngGuest } from "../account.ts";
 import { goSignUp } from "../signup-prompt.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
 import { ResultDuo } from "../components/ResultDuo.tsx";
-import { FlagIcon, MOUSE_LAYOUT, MatchMenu } from "../components/MatchMenu.tsx";
+import { FlagIcon, GAME_MENU, MatchMenu } from "../components/MatchMenu.tsx";
 import { exitFor } from "../match-exit.ts";
 import { TokenBox } from "../components/TokenBox.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
@@ -51,7 +51,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   // its size: an online 50 v 50 that can move your rank, signed in. A match that moved nothing shows your rank still.)
   const [rankRow] = useState(() => isCrowdFifty(match) && !!match.serverPaced && match.ranked !== false && !match.partied && !!yourModeRank("crowd"));
   // A computer has the side bar (its Settings); a boss battle's gear is left out there (Eric, round 2).
-  const sidebar = useMedia(MOUSE_LAYOUT);
+  const sidebar = useMedia(GAME_MENU);
   // Out at a cut (Crowd): the breakdown measures you against the line you missed.
   const elim = elimination.current;
   // (Best and worst from the judged moves only, the ones the stage table averages: one story on the page, Dec 17.)

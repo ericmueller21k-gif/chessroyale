@@ -3708,6 +3708,11 @@ button.history-label {
   right: calc(var(--gutter) + env(safe-area-inset-right));
   z-index: 2;
 }
+/* (Its window opens inside this corner, so its own layer, 65, counted only in here and the page's figures, score and pieces were drawn over
+   it: the corner takes that layer while the window is open. Dec 22.) */
+.mm-corner:has(.mm-scrim) {
+  z-index: 65;
+}
 
 /* The evaluation bar sits left of the board; a matching gap on the right keeps the board centered. */
 .board-row:has(.eval-bar)::after {
@@ -9175,7 +9180,12 @@ body:has(.gk-command) > .dk-plus {
   .screen.shop:has(.crates-tab) {
     isolation: isolate;
   }
-  .screen.shop > .area-backdrop.crates-backdrop::before,
+  /* (Its pop-ups are kept inside that layer, under the right column, so "Turn on chat" stayed bright beside a dimmed shop: the middle comes
+     to the front while one is open. Dec 22.) */
+  .fd-root.framed > .fd-center:has(> .screen.shop .locker-dialog-back) {
+    z-index: 60;
+  }
+  .screen.shop > .crates-backdrop::before,
   .screen.shop .crates-tab::before {
     left: var(--fd-menu, 0px);
     right: var(--fd-rail, 0px);
@@ -16514,6 +16524,14 @@ button.fd-seat {
     color: var(--fd-text);
   }
 }
+/* (A tablet on its side: the chat beside the lobby, as on a laptop; under it, only its title was on the screen. Dec 22.) */
+:root.tablet-across .fd-root.framed .fd-home.queueing .fd-home-main {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+:root.tablet-across .fd-root.framed .fd-home.queueing .fd-wait-side {
+  order: 0;
+}
 /* The lobby's chat, under your card (it fills the rest of the column; under the lobby below 1280 px). */
 .fd-wait-chat {
   flex: 1 1 0;
@@ -22949,6 +22967,12 @@ button.sq-tiny {
     width: min(100%, calc(var(--app-h) - 250px));
   }
 }
+/* (No column frame here: the top line runs the page's width, so the gear is in its corner, as in a 1 v 1. Dec 22.) */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game.sq-game > .hud-row {
+    grid-column: 1 / -1;
+  }
+}
 @media (min-width: 1100px) and (min-height: 600px) {
   .screen.game.sq-game .sq-panel {
     grid-row: 3;
@@ -24534,7 +24558,8 @@ button.sq-tiny {
 /* (Level names (Dec 17): a long name took two lines where the other's took one (three on a laptop's narrow stage), so each name has two
    lines' room, its words at the foot, and its size at most a tenth of its column, so 16 letters take two lines: the two names' last lines
    and their rank pills stay level. Inside the room `.dv-st-id` already keeps, so nothing moves.) */
-.dv-stage .dv-st-name {
+/* ("Finding opponent…" too, Dec 22: it sat at the top of that room, a line above your name.) */
+.dv-stage :is(.dv-st-name, .dv-st-finding) {
   font-size: min(var(--dv-name), calc(var(--dv-pw) / 10));
   min-height: 2.4em;
   display: flex;
@@ -24687,6 +24712,15 @@ button.sq-tiny {
 .dv-puzzling .dv-st-pair,
 .fd-root.framed .dv-puzzling .dv-st-pair {
   --dv-pw: min(50cqi - 6px - var(--dv-over), var(--app-h) * 0.22, 300px);
+}
+/* (A short window left the puzzle about 155 px on a laptop: under 820 px tall the pawns shrink on their platforms, to two thirds at the
+   least, and the names keep two lines at the size they're drawn at, no more. What they give up is the board's. Dec 22.) */
+.dv-puzzling .dv-st-pair,
+.fd-root.framed .dv-puzzling .dv-st-pair {
+  --dv-sw: calc(clamp(var(--dv-pw) * 0.66, var(--dv-pw) - (820px - var(--app-h)), var(--dv-pw)) + 2 * var(--dv-over));
+}
+.dv-puzzling .dv-st-id {
+  min-height: calc(2.4 * min(var(--dv-name), var(--dv-pw) / 10) + 3 * var(--dv-pill) + 8px);
 }
 .dv-puzzling .dv-st-foot {
   flex: 1 1 0;
@@ -25019,9 +25053,9 @@ button.sq-tiny {
   container-type: inline-size;
 }
 /* A narrow strip (a 360 px phone's is 290 px, Dec 17): the rank pill gives up its points ("Gold III", the emblem and the Ranks pop-up say
-   the rest) and the clock its spare width, so a 10-letter name reads whole instead of "An…". */
+   the rest; placements "0/5", Dec 22) and the clock its spare width, so a 10-letter name reads whole instead of "An…". */
 @container (max-width: 330px) {
-  .dv-strip .dv-rank-pts {
+  .dv-strip :is(.dv-rank-pts, .dv-rank-word) {
     display: none;
   }
   .dv-strip .dv-clock {
@@ -35261,8 +35295,9 @@ body:has(.lp) {
    left; the wordmark, the sign-in and the links on the right, the wordmark level with the demo's top; the three promises in a row under
    both, just under the mode's caption. The demo keeps the place it has filling the rows above the promises' (centered there; Eric: "I want
    everything above that to stay where it was"); two lengths the page measures (Landing.tsx, `fitComputer`) start the right column at the
-   demo's top (`--lp-top`) and lift the promises to just under the caption (`--lp-lift`, a transform, so nothing above them moves). */
-@media (min-width: 1024px) {
+   demo's top (`--lp-top`) and lift the promises to just under the caption (`--lp-lift`, a transform, so nothing above them moves).
+   (From 900 px since Dec 22: a small window had the phone's column, its square slide taller than the window over the sign-in.) */
+@media (min-width: 900px) {
   .screen.landing.lp {
     /* (The window's height, or what the page needs where that's more (`--lp-h`): then the page scrolls and nothing is cut off. 100%,
        as 100vw would run under a scrollbar.) */
