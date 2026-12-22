@@ -5992,3 +5992,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **THE CHAMPIONS ARE MOVING:** #1615 final a9dc6131e72f55491f1f27c4b3676300c20d0f90 (its run and #1627's canceled: both go in with #1635). The Goose's helper merges main 066e1f1a +
   1ef97346 + a9dc6131, pushes once. Then: his sha → the Baboon's helper and the shop's helper; judge #1635; merge on 0 flaky.
 - **#1638** covered rooms: one unit test pinned the source text (dungeon-santa-arrival.test.ts); helper fixes, merges main, pushes once; run canceled.
+- **#1636** now be8e863ff040eeff96bcf78fc8e53d99782f596b (main 066e1f1a in, same work); merge on green, 0 flaky; archive its helper after.
