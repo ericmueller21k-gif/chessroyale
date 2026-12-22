@@ -1079,8 +1079,9 @@ below):
   left column is 196 px, 240 without the eval bar (Nov 1, round 2: 216 before; room for the boss's text box, up to 220 px, inside the window); Babur's is `clamp(240, 0.35 × the window's height − 40, 340)` px (Nov 1, round 2: 240 at 1280 × 800, 338 at 1920 × 1080, with or without the bar; was `153 + 0.175 × (the window's height − 200)` px with the bar, 170 before), so his pump,
   which grows with the board, keeps its place beside him at every size (`pumpPlace` sizes it for the board this layout
   draws: the board's own element, not the squares' last size, which flipped it between there and the taller bar).
-  Beside two columns a raid's boss is drawn at 1× by the eval bar, so he's whole in the window; the board makes room only
-  if it must (`--bs-reach`, `--bs-need` in styles.css; Oct 14). From 1100 px he's 2× (2 screen px a sprite px). **Since Dec 8, Boss alone
+  Under 1100 px a raid's boss is drawn at 1× by the eval bar, so he's whole in the window; the board makes room only
+  if it must (`--bs-reach`, `--bs-need` in styles.css; Oct 14). From 1100 px he's 2× (2 screen px a sprite px); beside two columns the whole
+  battle moves right by what his widest frame needs (`--bs-room`, `--bs-shift`; Dec 22), so he never stands over the side menu. **Since Dec 8, Boss alone
   and a tower floor on a computer (a mouse) from 900 px take the 1100 px layout:** the boss's column (`.tower-space`, 170 px), the boss
   at his real size and your pawn and the God King sized as there (`SIDES`, `sidesOn`; the scoped block at the end of styles.css), the
   column beside the board at its least (190 px) and the board the rest (900 × 700: 336 → 400 px; 1024 × 768: 464 → 528 px). A raid there and a tablet on its side keep the 1× rules below.

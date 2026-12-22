@@ -1204,7 +1204,8 @@ export const townLetGo = (page: Page) =>
 
 /**
  * A boss battle's board never steps down as a computer's window widens, 1024 to 1400 px, light and dark, and once its three columns are on
- * they stay on (packages/app/src/wide-columns.ts; Dec 22: a raid's board went from 536 to 320 px as the window reached 1100 px).
+ * they stay on. Its boss never gets smaller either (from 1099 px) or stands over the side menu, and nothing passes the window's right edge
+ * (packages/app/src/wide-columns.ts; Dec 22: a raid's board went from 536 to 320 px as the window reached 1100 px).
  */
 export async function boardNeverShrinks(page: Page, at: string) {
   const was = page.viewportSize()!;
