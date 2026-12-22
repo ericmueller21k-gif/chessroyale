@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 07:32Z
+  (Entries with '## 2026-12-22 07:36Z
+- **#1650 (menus and end pages) merged: main = ba9ea3e7** (1,615/0/0). Its helper archived. Main watcher on ba9ea3e7 (covers #1645, #1648, #1647, #1652, #1651, #1650).
+- Left to merge: #1649 (dungeon), #1635 (champions), both queued on GitHub.
+
+## 2026-12-22 07:32Z
 - **Merged: #1647 (ten layout fixes, 1,613/0/0), #1652 (boss ultimate limit, 378/0/0), #1651 (chat field, black pawn, 240/0/0). main = 129b2423.** Its full run covers these and #1645, #1648; being watched. Layout fixes 3's helper archived.
 - #1650 (pages): watch says MERGE; 1,536 passed so far, last shard running. #1649 and #1635 queued. All three merge cleanly with 83509730.
 - Layout watch: on the Baboon + Bunny at 8a9b9f8e.
