@@ -92,7 +92,7 @@ const MAX_HEIGHT = {
 const MAX_WIDTH_DESKTOP = 520;
 const slideKind = (i: number) => (i <= 9 ? "spot" : i === 10 ? "handbook" : i === 11 ? "anywhere" : "crates");
 
-test("the box is compact: at most half today's height (the phone's two centered slides about 70%), 520 px wide on a computer, no overflow; Tap anywhere sits above it, centered, with no glow; the last slide has none", async ({ page }, testInfo) => {
+test("the box is compact: at most half today's height (the phone's two centered slides about 70%), 520 px wide on a computer, no overflow; Tap anywhere sits above it (under it when the box is at the top, Dec 22: it was over the logo), centered, with no glow; the last slide has none", async ({ page }, testInfo) => {
   await page.goto("/");
   const desktop = testInfo.project.name === "desktop";
   for (let i = 0; i <= LAST; i++) {
@@ -108,11 +108,14 @@ test("the box is compact: at most half today's height (the phone's two centered 
         height: r.height,
         overflowY: box.scrollHeight - box.clientHeight,
         overflowX: box.scrollWidth - box.clientWidth,
+        tapTop: tap ? tap.top : null,
         tapBottom: tap ? tap.bottom : null,
         tapCenter: tap ? tap.left + tap.width / 2 : null,
         boxCenter: r.left + r.width / 2,
         tapShadow: tapEl ? getComputedStyle(tapEl).textShadow : null,
         boxTop: r.top,
+        boxBottom: r.bottom,
+        atTop: !!document.querySelector(".wt-dock-top"),
         tapColor: tapEl ? getComputedStyle(tapEl).color : null,
         tapText: tapEl?.textContent ?? null,
       };
@@ -124,9 +127,10 @@ test("the box is compact: at most half today's height (the phone's two centered 
     expect(m.overflowY, `slide ${i + 1} text overflow (down)`).toBeLessThanOrEqual(0);
     expect(m.overflowX, `slide ${i + 1} text overflow (across)`).toBeLessThanOrEqual(0);
     if (i < LAST) {
-      // The gold line: outside the box, just above it, centered over the box, plain text (no glow) in PLAY's gold.
+      // The gold line: outside the box, just above it (under a box at the top), centered over the box, plain text (no glow) in PLAY's gold.
       expect(m.tapText).toBe("Tap anywhere to continue");
-      expect(m.tapBottom!).toBeLessThanOrEqual(m.boxTop + 0.5);
+      if (m.atTop) expect(m.tapTop!).toBeGreaterThanOrEqual(m.boxBottom - 0.5);
+      else expect(m.tapBottom!).toBeLessThanOrEqual(m.boxTop + 0.5);
       expect(Math.abs(m.tapCenter! - m.boxCenter)).toBeLessThanOrEqual(2);
       expect(m.tapShadow).toBe("none");
       expect(m.tapColor).toBe("rgb(242, 193, 78)");

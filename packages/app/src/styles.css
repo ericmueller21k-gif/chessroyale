@@ -30787,10 +30787,11 @@ body.mo-on .mm-scrim {
 .wt-lit[aria-disabled="true"] { opacity: 1; }
 /* The box: one row (title and "1 of 13" on the left, the explanation beside it, Skip at the far right). It's as wide as its content
    allows (520 px at most, the phone's width less 12 px a side) and no taller than the row. The "Tap anywhere" line sits outside
-   the box, centered over it, in plain PLAY gold with a soft fade (no glow). */
+   the box, centered over it, in plain PLAY gold with a soft fade (no glow); under the box when that's at the top, so it's never over the
+   logo and the icons (Dec 22). */
 .wt-dock { position: absolute; left: 0; right: 0; margin: 0 auto; width: min(520px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; cursor: default; transition: opacity 220ms ease; }
 .wt-dock-bottom { bottom: max(16px, env(safe-area-inset-bottom)); }
-.wt-dock-top { top: max(16px, env(safe-area-inset-top)); }
+.wt-dock-top { top: max(16px, env(safe-area-inset-top)); flex-direction: column-reverse; gap: 1px; }
 .wt-dock.wt-moving { opacity: 0; transition-duration: 180ms; }
 .wt-bubble { padding: 12px 14px; border-radius: 14px; background: #fff; color: #1d2230; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); max-height: calc(100vh - 48px); overflow: hidden; }
 .wt-text { animation: wt-fade-in 200ms ease; }
