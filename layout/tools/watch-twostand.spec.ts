@@ -8,13 +8,14 @@ import { SIX, THEME, viewportContext } from "./nine.ts";
 
 /**
  * Two boards at once with a champion: his longest noise over his longest tip, whole; a strike and a Last Stand on each board, a picture every 0.7 s; and the fight resized while
- * open (TS_PARTS=stand0,stand1,resize). Each board's visit has another champion (Goose, Baboon; Bunny in the resize). ts--<part>--<size>.json holds what a bubble or a figure covers or passes, by picture.
+ * open (TS_PARTS=stand0,stand1,resize; TS_WHO=god-queen for one champion throughout). Each board's visit has another champion (Goose, Baboon; Bunny in the resize). ts--<part>--<size>.json holds what a bubble or a figure covers or passes, by picture.
  */
 const OUT = process.env.STILLS_OUT!;
 mkdirSync(OUT, { recursive: true });
 test.describe.configure({ mode: "parallel" });
 const PARTS = (process.env.TS_PARTS ?? "stand0,stand1,resize").split(",");
 const WHO = { stand0: "goose", stand1: "baboon", resize: "bunny" } as Record<string, keyof typeof CHAMPION_VOICES>;
+if (process.env.TS_WHO) for (const k of Object.keys(WHO)) WHO[k] = process.env.TS_WHO as keyof typeof CHAMPION_VOICES;
 const g = <T>(p: Page, f: (a: any) => T, a?: unknown) => p.evaluate(f as any, a) as Promise<T>;
 const waiting = (p: Page, i: number) => g(p, (i) => !!(window as any).twoBoards?.waiting(i), i).catch(() => false);
 const both = (p: Page) => expect.poll(async () => (await waiting(p, 0)) && (await waiting(p, 1)), { timeout: 60_000 }).toBe(true);

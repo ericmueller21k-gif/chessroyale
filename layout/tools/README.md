@@ -60,12 +60,14 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The shop's Champions tab, its windows, the Last Stand and the top tabs | `watch-champshop`, then `champshop-report.py <folder>`; resized while open, and the Locker's tabs: `watch-champresize` |
 | One of each pop-up that shares the shop's window | `watch-pops` (`POPS`), then `pops-report.py <folder> [<main's folder>]` |
 | Two boards at once in the maze | `watch-twoboards` (`TB_PARTS`) |
-| Two boards: strikes, a Last Stand on each board, the page resized | `watch-twostand` (`TS_PARTS`), then `twoboards-report.py <folder>` (it reads both tools' folders) |
+| Two boards: strikes, a Last Stand on each board, the page resized | `watch-twostand` (`TS_PARTS`, `TS_WHO`), then `twoboards-report.py <folder>` (it reads both tools' folders) |
 | The town, its pages, buildings, the maze and a maze fight while a tablet is turned or a window crosses 1024 px | `watch-towncross` (`CROSS`, `CROSS_WAY`), then `towncross-report.py <folder>` |
 | The ladder's records, Squads' count and "Open this crate?" | `watch-small4` |
 | A champion's drawn pixels in the dock, frame by frame: over the clock, the turn line, past the window | `watch-figure` (`WATCH_CHAMPION="god-queen,god-king"`) |
 | A champion in the Hidden Boss's fight, and worn in the Locker | `watch-hiddenfight` (`WATCH_CHAMPION`, `WATCH_NAME`) |
 | The Welcome Champion Capsule: the notice, its card, window, odds and opening, with 0, 48 and 96 px of bars | `watch-capsule` |
+| The Last Stand's line with the longest words, his menu's size, whether anything slides, and the minion's words in its attack, in a normal fight and on two boards | `watch-standline` (`SL_PARTS`, `SL_RANKS`), then `standline-report.py <folder>` |
+| The forfeit question and the kept fight's card over the dungeon | `watch-forfeit` (`FF_MOVES`) |
 | Any of these with the maintenance banner up | `WATCH_BANNER=1` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
