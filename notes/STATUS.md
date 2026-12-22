@@ -108,6 +108,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1635** now at **a539a5435012cb3e92554c190f4c4a3b97dd59ac**: 7 failures at 2ea126c7 were one cause (CI's Chromium 141 loses the mouse for good on Emulation.setTouchEmulationEnabled; call removed), 1 flake (banner-time: a frozen machine read as a cut banner; measured to the first frame without it). Full run on it.
 - **Baboon and Shop branches still hold the old e2e/silly-fit.ts call**: gone when they merge main with #1635.
 - **#1653** b2c25c0b: green 603/0/0, layout watch MERGE. **Waits only for Eric's OK** (guard test of the frame rule).
+- **Baboon + Bunny: layout watch MERGE at 8a9b9f8e** (light at nine sizes, dark in part); only the small push after it (God King's two long words) is unwatched. They wait for main with #1635.
+- For the "champion words and preview" job: in the Battle Tower with four players on a 360 x 640 phone, a long line (God King's too, on main today) covers the lower half of your own pawn and part of the players' table. Smaller text, never over your pawn. Picture: claude/layout-audit, new-tower-bubble-small-phone-360x640.webp.
 - Two boards 533bdf2b: pictures sent to Eric. Sent back: bubble over the trophy at 360 and 768 upright, side menu as in a normal fight at 1366. Then watch, PR. Conflicts with #1635 in BossDock.tsx.
 - Ask Eric with the two boards' final pictures: should the pair pay XP and coins like a normal minion?
 - CI's browser for local checks: scratchpad/cr141 (headless shell build 1194) + snowclock/local141.config.ts.
