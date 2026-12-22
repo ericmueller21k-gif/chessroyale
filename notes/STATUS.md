@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 08:58Z
+  (Entries with '## 2026-12-22 09:20Z
+- Champions live (a38e1d43 confirmed 08:52Z); Eric told how to pick them and asked for his ears and the scarf.
+- **#1654** = claude/layout-ends a50e9093f9d4c11023290d9247911a8ccf2a7725 (findings 38, 51 to 54, ladder on a tablet across): sheets looked at, good; full run (shared files); layout watch shift 3 checking. Then merge, archive session_01JuCWRsTWseNUfqRizYjYjE.
+- Shop told: `100dvh` in champions-tab.css is wrong on a tablet across (use `var(--app-h)`).
+
+## 2026-12-22 08:58Z
 - **#1635 MERGED** (1,647/0/0): main = **a38e1d431a7626c873091b5bad0676d6e62a79eb**, with #1615, #1621, #1627, #1631, #1634. Main's full run: watcher b794zvtav. Its six helpers archived; layout watch shift 2 too.
 - Sent main's sha to: Baboon (merge, final sha, one PR for both, full run), Shop #1605 (styles.css conflict), two boards (BossDock.tsx conflict). layout-battle holds for two-boards' final sha, then merges that branch.
 - God Queen after the Baboon's sha (conflicts: god-king.md, areas.json, boss-dock.spec.ts, champion-voices.ts, champions.ts).
