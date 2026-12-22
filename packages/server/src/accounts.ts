@@ -69,9 +69,10 @@ import {
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, wearCopy, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
-import { WELCOME_SCHEMA, grantWelcomeCrate } from "./welcome.ts";
+import { WELCOME_SCHEMA, finishedGames, grantWelcomeCrate } from "./welcome.ts";
 import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
+import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
@@ -109,6 +110,8 @@ export interface Sql {
   all<T>(sql: string, ...params: unknown[]): Promise<T[]>;
   /** Runs statements as one transaction: all of them or none (D1's batch). */
   batch(statements: readonly Stmt[]): Promise<void>;
+  /** Several SELECTs' rows in one round trip, each statement's in its place (reads.ts readTogether). Missing: they're asked one by one. */
+  read?(statements: readonly Stmt[]): Promise<unknown[][]>;
 }
 
 /** A statement for `Sql.batch`. */
@@ -136,6 +139,10 @@ export function d1Sql(db: D1Database): Sql {
     async batch(statements) {
       for (const s of statements) countD1(s.sql);
       if (statements.length) await db.batch(statements.map((s) => db.prepare(s.sql).bind(...s.params)));
+    },
+    async read(statements) {
+      for (const s of statements) countD1(s.sql);
+      return (await db.batch(statements.map((s) => db.prepare(s.sql).bind(...s.params)))).map((r) => r.results);
     },
   };
 }
@@ -523,6 +530,13 @@ function LATEST_RATING(userId: string) {
 /** A result row counts for ranking (online; ranked, or from before the rule; not held by a fair-play review). */
 const countsForRanking = (r: { online: number; ranked: number | null; held?: number | null }) => r.online === 1 && r.ranked !== 0 && !r.held;
 
+/** An account's 10 latest results, each with the account's latest rating that counts (LATEST_RATING). */
+const latestResults = (sql: Sql, userId: string) =>
+  sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; played_at: number; rating: number | null }>(
+    `SELECT mode, online, placement, players, team_won, played_at, ${LATEST_RATING("?1")} AS rating FROM results WHERE user_id = ?1 ORDER BY played_at DESC, id DESC LIMIT 10`,
+    userId,
+  );
+
 /** Sets an account's ranking rating from its results again (after results are held or released by fair play). */
 export async function refreshRating(sql: Sql, userId: string): Promise<void> {
   await sql.run(`UPDATE users SET rating = ${LATEST_RATING("users.id")} WHERE id = ?`, userId);
@@ -772,14 +786,18 @@ export interface User {
 export async function createGuest(sql: Sql, now: number, name = "Player"): Promise<{ user: User; token: string }> {
   const id = randomToken(12);
   // (A guest is never staff: "HunChess" and staff's words in its name are refused, Eric Nov 27 and Dec 3: isReservedName.)
-  await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, cleanName(name) ?? "Player", now, now);
-  const token = await createSession(sql, id, now);
-  return { user: (await getUser(sql, id))!, token };
+  // (The account and its session in one trip, both or neither.)
+  const token = randomToken();
+  const called = cleanName(name) ?? "Player";
+  await sql.batch([stmt("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, called, now, now), sessionInsert(await sha256(token), id, now)]);
+  // (The row as it was just written, never read back: a read that failed here left the guest behind, and the next ask made another.)
+  return { user: { id, name: called, icon: "♟", email: null, google_sub: null, created_at: now, pawn_color: null, resident: null, name_held: null }, token };
 }
 
+const sessionInsert = (hash: string, userId: string, now: number) => stmt("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", hash, userId, now, now + SESSION_DAYS * DAY);
 export async function createSession(sql: Sql, userId: string, now: number): Promise<string> {
   const token = randomToken();
-  await sql.run("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", await sha256(token), userId, now, now + SESSION_DAYS * DAY);
+  await sql.batch([sessionInsert(await sha256(token), userId, now)]);
   return token;
 }
 
@@ -1512,17 +1530,6 @@ export async function lobbyResult(sql: Sql, userId: string, code: string): Promi
   return row ? { mode: row.mode, placement: row.placement, players: row.players, playedAt: row.played_at } : null;
 }
 
-/** One mode's results added up for an account (profile's stats): SQL's sums, null over no rows. */
-interface ModeSums {
-  mode: string;
-  matches: number;
-  wins: number | null;
-  finals: number | null;
-  total: number | null;
-  best: number | null;
-  team_wins: number | null;
-}
-
 export interface ModeStats {
   matches: number;
   wins: number;
@@ -1593,12 +1600,20 @@ export async function profile(
   sql: Sql,
   user: User,
   admins: AdminCheck = NO_ADMINS,
-  opts: { leaves?: boolean; after?: Promise<unknown>; modes?: Partial<Record<RankMode, boolean>>; country?: string | null } = {},
+  opts: { leaves?: boolean; after?: (sql: Sql) => Promise<unknown>; modes?: Partial<Record<RankMode, boolean>>; country?: string | null } = {},
 ): Promise<Profile> {
   const admin = admins(user);
+  // (Dec 21: this answer's reads go together, each table read once: reads.ts. A part that can't be read has its fallback, but an overload
+  // of the database fails the whole answer, which the app then asks for again: never an account that looks empty. The one exception is the
+  // flag's country, saved below: the next load saves it.)
+  sql = readTogether(sql);
+  const settled = opts.after ? opts.after(sql) : Promise.resolve();
+  // (Asked for with the first reads; asked again after `after` only if it wrote something.)
+  if (opts.after) for (const early of [resultSums, latestResults]) early(sql, user.id).catch(() => undefined);
   // The Welcome Crate's backfill (Nov 6): an account that has finished enough games gets it here, on its next sign-in or app load,
   // once ever (welcome.ts). Never in the way of the profile. The locker's holdings are read after it; nothing else waits on it.
-  const welcome = grantWelcomeCrate(sql, user.id, Date.now()).catch((e: unknown) => console.log(`welcome crate for ${user.id}: ${String(e)}`));
+  const finished = () => settled.then(() => finishedGames(sql, user.id));
+  const welcome = orElse(grantWelcomeCrate(sql, user.id, Date.now(), async () => (user.email || user.google_sub ? finished() : null)), [], `welcome crate for ${user.id}`);
   // Every part's reads at once (Nov 10): each D1 read is a round trip (about 40 ms from a Worker), and the app's home waits on this.
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
   // (The results: each mode's numbers added up, the latest rating that counts and the 10 latest games, never every row of the account: the
@@ -1608,42 +1623,26 @@ export async function profile(
   const modeOn = (m: RankMode) => !!opts.modes?.[m];
   // (One read of each mode's row for its summary and its leave rules: the review of #1258, N2.)
   const modeRow = { crowd: modeOn("crowd") ? readModeRow(sql, user.id, "crowd") : null, squads: modeOn("squads") ? readModeRow(sql, user.id, "squads") : null };
-  const modeLeave = (m: RankMode) => (opts.leaves === false || !modeRow[m] ? null : rankedLeaves(sql, user.id, now, m, modeRow[m]!).catch(() => null));
-  const modeRank = (m: RankMode) => (modeRow[m] ? modeSummary(sql, user.id, m, now, modeRow[m]!).catch(() => null) : null);
-  const [[byMode, ratingRow, rows], chatMod, chatOnRow, shop, locker, ranked1v1, xp, leaves, pointsBack, streak, crowdRank, squadsRank, crowdLeaves, squadsLeaves, beatSanta] = await Promise.all([
-    (opts.after ?? Promise.resolve()).then(() =>
-      Promise.all([
-        sql.all<ModeSums>(
-          "SELECT mode, COUNT(*) AS matches, SUM(placement = 1) AS wins, SUM(placement <= 4) AS finals, SUM(placement) AS total, MIN(placement) AS best, SUM(team_won = 1) AS team_wins FROM results WHERE user_id = ? GROUP BY mode",
-          user.id,
-        ),
-        sql.first<{ rating: number | null }>(`SELECT ${LATEST_RATING("?")} AS rating`, user.id),
-        sql.all<{ mode: string; online: number; placement: number; players: number; team_won: number | null; played_at: number }>(
-          "SELECT mode, online, placement, players, team_won, played_at FROM results WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT 10",
-          user.id,
-        ),
-      ]),
-    ),
-    chatStanding(sql, user.id, Date.now()).catch(() => null),
-    sql
-      .first<{ chat_on: number | null; email_updates: number | null; email_offers: number | null; chargebacks: number; chargeback_seen: number; country: string | null; flag_off: number | null }>(
-        "SELECT chat_on, email_updates, email_offers, chargebacks, chargeback_seen, country, flag_off FROM users WHERE id = ?",
-        user.id,
-      )
-      .catch(() => null),
+  const modeLeave = (m: RankMode) => (opts.leaves === false || !modeRow[m] ? null : orElse(rankedLeaves(sql, user.id, now, m, modeRow[m]!), null));
+  const modeRank = (m: RankMode) => (modeRow[m] ? orElse(modeSummary(sql, user.id, m, now, modeRow[m]!), null) : null);
+  const me = accountRow(sql, user.id);
+  const [[byMode, rows], chatMod, account, shop, locker, ranked1v1, leaves, pointsBack, streak, crowdRank, squadsRank, crowdLeaves, squadsLeaves, beatSanta] = await Promise.all([
+    settled.then(() => Promise.all([resultSums(sql, user.id), latestResults(sql, user.id)])),
+    orElse(chatStanding(sql, user.id, Date.now()), null),
+    me,
     shopState(sql, user.id, admin),
-    lockerState(sql, user.id, admin, welcome),
+    lockerState(sql, user.id, admin, welcome, true),
     rankedSummary(sql, user.id, admins),
-    xpOf(sql, user.id),
-    opts.leaves === false ? null : rankedLeaves(sql, user.id, Date.now()).catch(() => null),
-    pointsBackNotice(sql, user.id).catch(() => null),
-    userStreak(sql, user.id, Date.now()).catch(() => null),
+    opts.leaves === false ? null : orElse(rankedLeaves(sql, user.id, Date.now(), "1v1", me.then(rankedRow)), null),
+    orElse(pointsBackNotice(sql, user.id), null),
+    orElse(userStreak(sql, user.id, Date.now()), null),
     modeRank("crowd"),
     modeRank("squads"),
     modeLeave("crowd"),
     modeLeave("squads"),
-    clausCrateWon(sql, user.id).catch(() => false),
+    orElse(clausCrateWon(sql, user.id), false),
   ]);
+  const chatOnRow = account.known ? account : null;
   const stats = (ms: readonly ModeSums[]): ModeStats => {
     const sum = (k: "matches" | "wins" | "finals" | "total" | "team_wins") => ms.reduce((s, m) => s + (m[k] ?? 0), 0);
     const matches = sum("matches");
@@ -1684,9 +1683,9 @@ export async function profile(
     shop,
     locker,
     stats: { all: stats(byMode), classic: stats(byMode.filter((m) => m.mode === "classic")), crowd: stats(byMode.filter((m) => m.mode === "crowd")), boss: stats(byMode.filter((m) => m.mode === "boss")) },
-    rating: ratingRow?.rating ?? null,
+    rating: rows[0]?.rating ?? null,
     ranked1v1,
-    xp,
+    xp: account.xp ?? 0,
     leaves,
     crowdRank,
     squadsRank,
@@ -1707,7 +1706,7 @@ export async function profile(
     flag: { country, show: chatOnRow?.flag_off !== 1 },
     // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
     ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
-    ...(chatOnRow && chatOnRow.chargebacks > chatOnRow.chargeback_seen ? { chargebackNotice: true as const } : {}),
+    ...(chatOnRow && (chatOnRow.chargebacks ?? 0) > (chatOnRow.chargeback_seen ?? 0) ? { chargebackNotice: true as const } : {}),
   };
 }
 
@@ -1977,18 +1976,10 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
  * admin's are what they really own.
  */
 export async function shopState(sql: Sql, userId: string, admin = false): Promise<ShopState> {
-  // (Its four reads at once: every D1 read is a round trip, and /api/me waits on this.)
-  const [inventory, rows, wallet, picks] = await Promise.all([
-    sql.all<{ item_id: string }>("SELECT item_id FROM inventory WHERE user_id = ?", userId),
-    // (A crate board's row names one of your locker's copies, Dec 19: its item read with it, in the same read.)
-    sql.all<{ slot: string; item_id: string; def: string | null }>(
-      "SELECT e.slot, e.item_id, i.def FROM equipped e LEFT JOIN items i ON i.id = e.item_id AND i.user_id = e.user_id WHERE e.user_id = ?",
-      userId,
-    ),
-    sql.first<{ coins: number }>("SELECT coins FROM wallets WHERE user_id = ?", userId),
-    storedChatPicks(sql, userId),
-  ]);
-  const stored = inventory.map((r) => r.item_id).filter((id) => shopItem(id));
+  // (Two reads at once, which /api/me shares with its other parts: reads.ts.)
+  const [wear, me] = await Promise.all([wearRows(sql, userId), accountRow(sql, userId)]);
+  const rows = wear.filter((r) => r.kind === "on");
+  const stored = wear.filter((r) => r.kind === "own").map((r) => r.item_id).filter((id) => shopItem(id));
   const starters = SHOP_ITEMS.filter((i) => i.starter).map((i) => i.id);
   const all = [...new Set([...starters, ...stored])];
   const copies = admin ? adminShopCopies(all) : [];
@@ -2003,12 +1994,11 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
     else if (!item && r.slot === "board" && crateBoardOf(r.def ?? (admin ? adminCopyDef(r.item_id)?.id : null))) board = r.item_id;
     else if (item && item.slot !== "chat" && item.slot !== "board" && item.slot === r.slot && owned.includes(item.id)) equipped[item.slot] = item.id;
   }
-  return { coins: wallet?.coins ?? 0, owned, equipped, chat: chatPicks(picks, all), board, ...(copies.length ? { admin: copies } : {}) };
+  return { coins: me.coins ?? 0, owned, equipped, chat: chatPicks(storedChatPicks(me), all), board, ...(copies.length ? { admin: copies } : {}) };
 }
 
 /** Quick chat picks as stored (each kind a list, or null for the defaults). */
-async function storedChatPicks(sql: Sql, userId: string): Promise<StoredChatPicks> {
-  const row = await sql.first<{ lines: string | null; emoji: string | null }>("SELECT lines, emoji FROM chat_picks WHERE user_id = ?", userId);
+function storedChatPicks(row: { lines: string | null; emoji: string | null }): StoredChatPicks {
   const list = (v: string | null | undefined): string[] | null => {
     if (v === null || v === undefined) return null;
     try {
@@ -2018,7 +2008,7 @@ async function storedChatPicks(sql: Sql, userId: string): Promise<StoredChatPick
       return null;
     }
   };
-  return { lines: list(row?.lines), emoji: list(row?.emoji) };
+  return { lines: list(row.lines), emoji: list(row.emoji) };
 }
 
 async function storeChatPicks(sql: Sql, userId: string, kind: ChatPickKind, ids: readonly string[] | null): Promise<void> {

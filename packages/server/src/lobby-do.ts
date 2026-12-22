@@ -246,8 +246,8 @@ export class Lobby extends DurableObject<Env> {
     }
   }
 
-  /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't). */
-  private async recheckOnServer(boards: Extract<ClientMessage, { t: "scores" }>["boards"]) {
+  /** Re-checks each board's close calls on the engine server (the host's numbers stand where it can't: `failed`). */
+  private async recheckOnServer(boards: Extract<ClientMessage, { t: "scores" }>["boards"], failed: (refused: boolean) => void) {
     const jobs = this.record?.scoreRequest?.jobs ?? [];
     return Promise.all(
       boards.map(async (b) => {
@@ -259,7 +259,7 @@ export class Lobby extends DurableObject<Env> {
         const t = Date.now();
         // (Sawyer's Saw Swap: the host's look past the job's moves, as the runner will take it: on the final numbers, never sent.)
         const swapped = Object.fromEntries(Object.entries(b.swapped ?? {}).filter(([m, e]) => !!job.swap && Object.hasOwn(job.swap, m) && typeof e === "number" && Number.isFinite(e) && e >= 0 && e <= 1));
-        const out = await serverRecheck(this.env, job.fen, { bestMove: b.bestMove, bestExpected: b.bestExpected, expectedAfter: b.expectedAfter }, picks, DEFAULT_SETTINGS, jobs.length, job.priority, swapped);
+        const out = await serverRecheck(this.env, job.fen, { bestMove: b.bestMove, bestExpected: b.bestExpected, expectedAfter: b.expectedAfter }, picks, DEFAULT_SETTINGS, jobs.length, job.priority, swapped, failed);
         const changed = Object.keys(out.expectedAfter).filter((m) => out.expectedAfter[m] !== b.expectedAfter[m]);
         if (changed.length) console.log(`engine re-check: ${changed.length} moves in ${Date.now() - t} ms`);
         return { ...b, ...out };
@@ -876,9 +876,10 @@ export class Lobby extends DurableObject<Env> {
       }
     }
     // The host's scores: the engine server re-checks the close calls first (before the lobby is touched, so
-    // nothing changes under it while it waits), and its numbers are the ones used.
-    if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
-      msg = { ...msg, boards: await this.recheckOnServer(msg.boards) };
+    // nothing changes under it while it waits), and its numbers are the ones used. (Not those of a host told to re-check them itself.)
+    let unchecked: "refused" | "silent" | null = null;
+    if (msg.t === "scores" && this.engineUp && !residentsOnly(this.record!) && this.record?.scoreRequest?.key === msg.key && this.record.scoreRequest.serverRecheck && attached?.playerId === this.record.hostId && !this.record.judges?.tasks) {
+      msg = { ...msg, boards: await this.recheckOnServer(msg.boards, (refused) => void (unchecked = refused ? "refused" : "silent")) };
     }
     // Who's joining (their name, icon, chat packs, stored rating, any chat ban and what they wear), read before the lobby is touched, as above.
     const joining = msg.t === "hello" && this.env.DB && attached?.userId && !attached.guest ? await this.joiningProfileOf(attached.userId, !!attached.admin) : null;
@@ -900,6 +901,8 @@ export class Lobby extends DurableObject<Env> {
     // Nothing from here to persist() waits on anything but storage: a core held across D1, KV or a fetch would store its stale board over
     // the match's (persist refuses one: staleCore).
     const core = this.core(this.record.code);
+    // (The engine server couldn't re-check the host's close calls: this round stands on its numbers, and its own re-check starts next round.)
+    if (unchecked) core.hostUnchecked(unchecked === "refused");
     if (msg.t === "hello") {
       if (attached?.guest) {
         ws.send(JSON.stringify({ t: "error", message: SIGN_IN_TO_PLAY, now: Date.now() }));

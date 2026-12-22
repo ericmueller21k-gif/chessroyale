@@ -1341,8 +1341,8 @@ export class NetMatch implements GameView {
 
   /**
    * Many judges: score the lobby's jobs (each board's position and picks, no names) and send each answer back. The
-   * quick part of every job first; then any job's re-check of its close calls (deep checks: this computer is one of
-   * two re-checking them), sent on its own. A knocked-out player's page judges too, as long as it's open.
+   * quick part of every job first; then any job's re-check of its close calls (this device is one of two re-checking
+   * them: the engine server couldn't, or deep checks are on), sent on its own. A knocked-out player's page judges too, as long as it's open.
    */
   private async judge(key: string, jobs: JudgeJob[]) {
     const engines = await this.engines().catch(() => [] as UciEngine[]);
@@ -1359,7 +1359,8 @@ export class NetMatch implements GameView {
         }),
       );
     };
-    await each(jobs, async (engine, job) => {
+    // (A job that asks only for a re-check, `again`: no quick part, just its search below.)
+    await each(jobs.filter((j) => !j.again), async (engine, job) => {
       // The top moves were searched while players thought (the prefetch), so usually only the picks are left.
       // (Sawyer's Saw Swap's boards too: prefetched alike.)
       const report = await runQuickJob(engine, job, this.top.get(engine, job.fen), (f) => this.top.get(engine, f));
@@ -1367,9 +1368,9 @@ export class NetMatch implements GameView {
       this.send({ t: "judged", key, id: job.id, report });
     });
     await each(
-      jobs.filter((j) => j.recheck && quick.has(j.id)),
+      jobs.filter((j) => j.again || (j.recheck && quick.has(j.id))),
       async (engine, job) => {
-        const deep = await deepCheck(engine, job, quick.get(job.id)!);
+        const deep = await deepCheck(engine, job, quick.get(job.id));
         if (deep) this.send({ t: "judgedDeep", key, id: job.id, deep });
       },
     );

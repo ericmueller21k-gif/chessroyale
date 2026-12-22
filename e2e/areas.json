@@ -93,7 +93,7 @@
     "packages/server/src/heartbeat.ts",
     "packages/server/src/socket-limits.ts",
     "packages/server/src/lobby-options.ts",
-    "packages/server/src/accounts.ts",
+    "packages/server/src/accounts.ts", "packages/server/src/reads.ts",
     "packages/server/src/account-data.ts",
     "packages/server/src/access.ts",
     "packages/server/src/admin.ts",

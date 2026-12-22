@@ -1,5 +1,6 @@
 import { PLAYER_COUNTS, WEEKLY_CUP, WEEKLY_CUP_TEXT, cupStart, type CupFeatured, type CupPage } from "@chessroyale/core";
 import { d1Sql, ensureSchema, type Sql, type User } from "./accounts.ts";
+import { orElse } from "./reads.ts";
 import { accountOf, countryOf, isSignedIn, type WaitUntil } from "./api.ts";
 import { ADMIN_TABS, adminPage, adminSession, esc, isAdmin, staleAdmin, when } from "./admin.ts";
 import {
@@ -94,7 +95,8 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
     if ("stale" in session) return staleAdmin(request);
     return adminRoute(request, env, url, sql, session.user, now);
   }
-  const me = await accountOf(request, env, waitUntil).catch(() => null);
+  // (An overload is thrown, so the answer is "busy": read as no account, your entries and prizes would look gone.)
+  const me = await orElse(accountOf(request, env, waitUntil), null);
   const paused = isPaused(env, "events");
   const path = url.pathname.replace(/\/+$/, "");
   if (path === "/api/events" && request.method === "GET") {

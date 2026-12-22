@@ -25,6 +25,7 @@ import {
   type Rng,
 } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
+import { CLAUS_OP, orElse, profileOps, stockRows, wearRows } from "./reads.ts";
 import { bossCrateStock, tokenHoldings } from "./boss-tokens.ts";
 import { welcomeState, type WelcomeState } from "./welcome.ts";
 import { applyOp, bonusAsset, bonusLegs, cond, deleteItems, firstLeg, keyFor, leg, ledgerAccount, openedBonus, opKeys, type Cond } from "./ledger.ts";
@@ -108,11 +109,13 @@ export interface LockerState {
 }
 
 /** A player's locker. `admin`: theirs is an admin's, so it has an admin copy of every item they don't own. */
-export async function lockerState(sql: Sql, userId: string, admin = false, before?: Promise<unknown>): Promise<LockerState> {
+export async function lockerState(sql: Sql, userId: string, admin = false, before?: Promise<unknown>, ahead = false): Promise<LockerState> {
   // Two waves of reads, each at once (Nov 10: every D1 read is a round trip, about 40 ms from a Worker, and home waits on this):
   // the items, what's worn and the old crates' move (with `before`, a write the holdings must see: the profile's Welcome Crate);
-  // then the holdings.
-  const [stored, rows] = await Promise.all([
+  // then the holdings. (`ahead`, the profile's: the holdings are asked for with the first wave, and used if nothing is written in between:
+  // reads.ts readTogether, Dec 21.)
+  if (ahead) stockRows(sql, userId, "series").catch(() => undefined);
+  const [stored, wear] = await Promise.all([
     // (Its crate and the top spin, Dec 17: only for the Forge's picker's `blocks` below and, with no_trade, its `noTrade` mark (Dec 18);
     // not answered with the items.)
     sql.all<LockerCopy & { crate?: string; fischer?: number; no_trade?: number | null }>(
@@ -120,11 +123,12 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
       userId,
     ),
     // (Worn slots only: equipLocker stores no other. A crate board goes on your boards in the shop's `equipped` row, accounts.ts.)
-    sql.all<{ slot: WornSlot; item_id: string }>("SELECT slot, item_id FROM equipped_items WHERE user_id = ?", userId),
+    wearRows(sql, userId),
     // (Crates held before Nov 9 had no series: they're Winter Crates from now on, moved once as the locker is read: rewards.ts.)
-    seriesFromWallet(sql, userId, Date.now()).catch((e: unknown) => console.log(`crates to series: ${String(e)}`)),
+    orElse(seriesFromWallet(sql, userId, Date.now()), undefined, "crates to series"),
     before,
   ]);
+  const rows = wear.filter((r) => r.kind === "worn") as { slot: WornSlot; item_id: string }[];
   const open = trackersOpen(admin);
   const blocks: Record<string, ForgeBlock> = {};
   for (const it of stored) {
@@ -358,9 +362,7 @@ export async function grantClausCrate(sql: Sql, userId: string, matchId: string,
  * read: the op's key from the account's ledger id, joined in the same statement, never making a ledger id for an account without one.
  */
 export async function clausCrateWon(sql: Sql, userId: string): Promise<boolean> {
-  // (The op's key is opKeys.clausCrate's: its prefix and the account's ledger id.)
-  const prefix = keyFor(opKeys.clausCrate, { user: userId, account: "" });
-  return !!(await sql.first("SELECT 1 AS n FROM ledger_accounts a JOIN ledger l ON l.op_id = ? || a.account AND l.leg = 0 WHERE a.user_id = ?", prefix, userId));
+  return (await profileOps(sql, userId)).some((id) => id.startsWith(CLAUS_OP));
 }
 
 /** An opening's etching as stored (Dec 17, scoresheets: the item's own, its crate slot): which, and its tier. */

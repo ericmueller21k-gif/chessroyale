@@ -40,12 +40,16 @@ export function memoryDb() {
     run: async () => (db.prepare(q).run(...(params as never[])), { success: true }),
     first: async () => db.prepare(q).get(...(params as never[])) ?? null,
     all: async () => ({ results: db.prepare(q).all(...(params as never[])) }),
-    // (For a batch: run at once, so its transaction holds it, and a statement that fails undoes them all, as D1's.)
-    runNow: () => db.prepare(q).run(...(params as never[])),
+    // (For a batch: run at once, so its transaction holds it, and a statement that fails undoes them all, as D1's. A read's rows come back.)
+    runNow: () => ({ success: true, results: db.prepare(q).all(...(params as never[])) }),
   });
   const d1 = {
     prepare: (q: string) => stmt(q),
-    batch: async (stmts: { runNow(): unknown }[]) => (transaction(stmts.map((s) => () => s.runNow())), stmts.map(() => ({ success: true }))),
+    batch: async (stmts: { runNow(): unknown }[]) => {
+      const answers: unknown[] = [];
+      transaction(stmts.map((s) => () => answers.push(s.runNow())));
+      return answers;
+    },
   } as unknown as D1Database;
   return { db, sql, d1 };
 }
