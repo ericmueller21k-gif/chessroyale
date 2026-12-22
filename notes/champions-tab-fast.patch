@@ -1,0 +1,199 @@
+From 50707731f74bf7db0f3ce20308e47fe23fb7a84c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 21:41:48 +0000
+Subject: [PATCH] The Champions tab shows at once and draws the moves while you
+ look
+
+Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
+---
+ .claude/LESSONS.md                            |  3 +-
+ docs/areas/shop.md                            |  4 +-
+ .../2026-12-22-champions-tab-fast.md          | 11 +++++
+ e2e/champion-capsule.spec.ts                  |  3 +-
+ e2e/champion-tab.spec.ts                      | 14 +++++--
+ e2e/perf.spec.ts                              |  2 +-
+ .../app/src/champion-tab/ChampionsTab.tsx     | 40 ++++++++-----------
+ 7 files changed, 45 insertions(+), 32 deletions(-)
+ create mode 100644 docs/decisions/2026-12-22-champions-tab-fast.md
+
+diff --git a/.claude/LESSONS.md b/.claude/LESSONS.md
+index 3c0448b6a..f206f5681 100644
+--- a/.claude/LESSONS.md
++++ b/.claude/LESSONS.md
+@@ -459,7 +459,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long
+   - A margin between something read from the page and an action sent after it (a clock's pause, a hold) is bigger than the round trips
+     between them on a busy runner (0.2 to 0.7 s beside a WebGL town), or both go to the browser together (CDP).
+     Pausing the page's clock once a page is up is `holdClock` (`e2e/helpers.ts`), never a bare `pauseAt` a second on: it tries again (Dec 22).
+-    A wait for something on a room's or the town's own clock (at most 0.1 s a frame) is sized for a third of real speed, never its bare length; so is one for something drawn a slice a frame (the Champions tab: 30 s, not the usual 5) (Dec 22).
++    A wait for something on a room's or the town's own clock (at most 0.1 s a frame) is sized for a third of real speed, never its bare length (Dec 22).
++    A page shows as soon as what's in sight is drawn; what comes later is made while it's looked at (the Champions tab drew every move first: 1.5 s, and 6 s on a slow phone, Dec 22).
+   - A wait that has another way through (a glide) gives up as soon as it can tell, counted in frames, not after a fixed time.
+   - A town load costs 5 to 9 s on software WebGL: a spec opens the town once it needs it, signed in first.
+   - A test of a game's real-time window (the town chat's 15 s wait) holds the page's date (`page.clock.setFixedTime`) and moves it,
+diff --git a/docs/areas/shop.md b/docs/areas/shop.md
+index c136764d2..dfec4a5ec 100644
+--- a/docs/areas/shop.md
++++ b/docs/areas/shop.md
+@@ -185,8 +185,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
+   the coin packs, the notes). How it works: [payments.md](payments.md), "The coin screen". Back from Stripe's page (`/shop?paid=…`, PR 8) the shop opens with it showing how the payment went.
+ - **The Champions tab** (Dec 21; [2026-12-21-champion-tab.md](../decisions/2026-12-21-champion-tab.md); `champion-tab/`, a chunk of its own): one random champion in a random color
+   (`SHOP.champions.price`, the buy: "Champions for coins", below), "Show odds" (core `championOdds` with your own champions), and every champion but the God King standing idle, one at a time doing a
+-  move. A new champion shows up from his rows alone. A tap opens his preview: his six moves (`moves.ts`, from his battle animations and sounds; a strike's and a played move's effects are the battle's own, `effects.tsx`, on a board square beside him), his colors, "Swap colors" and Use. Two a row on a phone and at 1024 to 1239 px; his window is one column at 1024 to 1299 px, or the friends panel covers it. It shows once every
+-  picture is drawn (his longer moves are put together as his preview opens); one loop (`figures.ts`) moves only the figures on screen and rests under a window or on a hidden page. Test: `e2e/champion-tab.spec.ts`.
++  move. A new champion shows up from his rows alone. A tap opens his preview: his six moves (`moves.ts`, from his battle animations and sounds; a strike's and a played move's effects are the battle's own, `effects.tsx`, on a board square beside him), his colors, "Swap colors" and Use. Two a row on a phone and at 1024 to 1239 px; his window is one column at 1024 to 1299 px, or the friends panel covers it. It shows at
++  once, every champion standing, and makes the pictures of their moves a few a frame after that (Dec 22; his longer moves as his preview opens); one loop (`figures.ts`) moves only the figures on screen and rests under a window or on a hidden page. Test: `e2e/champion-tab.spec.ts`.
+ - **Champions for coins** (Dec 21; [2026-12-21-champion-shop.md](../decisions/2026-12-21-champion-shop.md)): core `champions.ts` rolls (`SHOP.champions`: the price, and `roll`, the ones on sale; empty, nothing is), server `champions.ts`
+   buys (`POST /api/shop/champion`: one ledger op per request id, `leg.champion`; two buys that roll the same: one lands, the other rolls again, uncharged) and wears (`/api/shop/champion-on`, on the account; it
+   works while the shop rests). Tables `champions` (`no_trade` 1: never tradeable) and `champion_on`. The app: `champion-shop/` (the locker's Champions tab, the colors and "Swap colors", the buy's window `ChampionBuy.tsx`, which waits for the opening's files before it pays, then `ChampionGot.tsx`: `ChampionOpen` with Use, or a plain window if that fails; `wear.ts`), then `champion-on.ts` gives the battle
+diff --git a/docs/decisions/2026-12-22-champions-tab-fast.md b/docs/decisions/2026-12-22-champions-tab-fast.md
+new file mode 100644
+index 000000000..54a43fe67
+--- /dev/null
++++ b/docs/decisions/2026-12-22-champions-tab-fast.md
+@@ -0,0 +1,11 @@
++# The Champions tab shows at once (Dec 22)
++
++The shop's Champions tab drew every picture of every champion's standing and moves (about 450) before it showed anyone, a slice a frame.
++"Loading champions" stayed 1.5 s on a fast machine and 6.2 s with the processor slowed 4 times. It turned two test runs red, which is how
++it was found.
++
++Now each champion's first picture is drawn and the tab shows. The rest are made a few each frame while they stand, as the preview already
++did; a move that comes first makes its own. "Loading champions" still shows while the tab's files load.
++
++Measured on the phone project, tap to shown: 1.5 s to 0.5 s; slowed 4 times, 6.2 s to 1.8 s; 6 times, 10.4 s to 2.4 s. Frames in the
++display's first eight seconds: none over 20 ms.
+diff --git a/e2e/champion-capsule.spec.ts b/e2e/champion-capsule.spec.ts
+index 283dd5e03..ba0c5f240 100644
+--- a/e2e/champion-capsule.spec.ts
++++ b/e2e/champion-capsule.spec.ts
+@@ -13,8 +13,7 @@ test.use({ actionTimeout: 15_000 });
+ const toTab = async (page: Page, search = "") => {
+   await page.goto(`/shop${search}`);
+   await page.getByRole("tab", { name: "Champions", exact: true }).click();
+-  // (The champions show once all are drawn, a slice a frame: over 5 s on a loaded runner, Dec 22.)
+-  await expect(page.locator(".ct-champion").first()).toBeVisible({ timeout: 30_000 });
++  await expect(page.locator(".ct-champion").first()).toBeVisible();
+ };
+ 
+ test("the Welcome Champion Capsule: locked with your level, then opened once to a champion never tradeable, kept until it's watched, then gone (Dec 21)", async ({ page }) => {
+diff --git a/e2e/champion-tab.spec.ts b/e2e/champion-tab.spec.ts
+index d2408424a..ab2cd68cc 100644
+--- a/e2e/champion-tab.spec.ts
++++ b/e2e/champion-tab.spec.ts
+@@ -4,7 +4,7 @@ import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/character
+ import { asSignedIn, expectSameBoxes, test } from "./helpers.js";
+ 
+ /**
+- * The shop's Champions tab (Eric, Dec 21; docs/areas/shop.md): "Loading champions" alone until every figure is drawn, then the greyed buy,
++ * The shop's Champions tab (Eric, Dec 21; docs/areas/shop.md): "Loading champions" alone until its files are here, then the greyed buy,
+  * every champion under his name with one of them moving now and then, the odds from the lists, and the preview: his moves, his two colors,
+  * and Back or a tap outside closing it, one step. (A figure's canvas says the move he's in: `data-move`.)
+  */
+@@ -22,16 +22,24 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
+   await expect(loading).toBeVisible();
+   await expect(page.getByText("One random champion")).toHaveCount(0);
+   await expect(page.locator(".ct-champion")).toHaveCount(0);
++  // (The page's frames held: the display waits for none of them, however slow the device, Dec 22.)
++  await page.evaluate(() => {
++    const w = window as any;
++    const raf = window.requestAnimationFrame;
++    const later: FrameRequestCallback[] = [];
++    window.requestAnimationFrame = (f) => (later.push(f), -1);
++    w.__framesOn = () => ((window.requestAnimationFrame = raf), later.forEach((f) => raf(f)));
++  });
+   letGo();
+ 
+   // Everyone at once, whole: every figure drawn, inside the page, and nothing moves around them after.
+-  // (Shown once all are drawn, a slice a frame: over 5 s on a loaded runner, Dec 22.)
+   const cells = page.locator(".ct-champion");
+-  await expect(cells).toHaveCount(NAMES.length, { timeout: 30_000 });
++  await expect(cells).toHaveCount(NAMES.length);
+   await expect(loading).toHaveCount(0);
+   expect((await cells.locator("strong").allTextContents()).sort()).toEqual([...NAMES].sort());
+   const drawn = await cells.locator("canvas").evaluateAll((all) => (all as HTMLCanvasElement[]).map((c) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0)));
+   expect(drawn).toEqual(NAMES.map(() => true));
++  await page.evaluate(() => (window as any).__framesOn());
+   const boxes = () => page.locator(".ct-buy, .ct-champion, .area-tabs").evaluateAll((els) => els.map((e) => (({ x, y, width, height }) => ({ x, y, width, height }))(e.getBoundingClientRect())));
+   const before = await boxes();
+   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+diff --git a/e2e/perf.spec.ts b/e2e/perf.spec.ts
+index 42272cd64..eef56ed50 100644
+--- a/e2e/perf.spec.ts
++++ b/e2e/perf.spec.ts
+@@ -1520,7 +1520,7 @@ for (const slow of [1, 4])
+ 
+ /**
+  * The shop's Champions tab (Dec 21, champion-tab/): the display with a champion moving, then the preview through every move, at the
+- * device's own speed (Eric, Dec 11: slow phones aren't judged). It's drawn whole before it shows, so its first seconds count too.
++ * device's own speed (Eric, Dec 11: slow phones aren't judged). It shows at once and draws its moves while you look, so its first seconds count too.
+  */
+ test("the Champions tab: the display's first eight seconds and a preview's every move, every frame within budget (Dec 21)", { tag: "@perf" }, async ({ page }) => {
+   test.skip(test.info().project.name !== "phone", "one run is enough (the phone)");
+diff --git a/packages/app/src/champion-tab/ChampionsTab.tsx b/packages/app/src/champion-tab/ChampionsTab.tsx
+index 9df151399..d355c899b 100644
+--- a/packages/app/src/champion-tab/ChampionsTab.tsx
++++ b/packages/app/src/champion-tab/ChampionsTab.tsx
+@@ -3,8 +3,8 @@
+  * champion to buy across the top with its odds, and every champion standing over his name. Now and then one of them does a move. A tap
+  * on one opens his preview: he stands large, with a button for each thing he does and one to swap his two colors.
+  *
+- * A chunk of its own, with the champions' drawings (Shop.tsx loads it as the tab opens). It shows once every picture the display uses is
+- * drawn, so nothing pops in after. Its figures and their one loop: figures.ts; what each move is: moves.ts.
++ * A chunk of its own, with the champions' drawings (Shop.tsx loads it as the tab opens). It shows at once, every champion standing; the
++ * rest of the pictures the display uses are made a few each frame while they stand (Dec 22). Its figures and their one loop: figures.ts; what each move is: moves.ts.
+  */
+ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+ import { CHAMPION_LINES, SHOP, championOdds, ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
+@@ -15,7 +15,6 @@ import { CHAMPIONS } from "../characters/champions.ts";
+ import { GOD_KING } from "../characters/god-king.ts";
+ import type { Character } from "../characters/sprite.ts";
+ import { Coin } from "../components/Coin.tsx";
+-import { PageLoading } from "../components/PageLoading.tsx";
+ import { ShopPop } from "../screens/Shop.tsx";
+ import { play, warmChampion } from "../sound.ts";
+ import { drawEffect } from "./effects.tsx";
+@@ -47,26 +46,21 @@ const crispNear = (want: number) => (crisp(want) < want * 0.75 ? crisp(want + 1
+ 
+ export function ChampionsTab() {
+   const pictures = useMemo(() => new Pictures(), []);
+-  const [ready, setReady] = useState<readonly ChampionId[] | null>(null);
+-  useEffect(() => {
+-    // (One whose drawing fails is left out of the display: a champion never breaks a page.)
+-    const failed = new Set<ChampionId>();
+-    const guard = (id: ChampionId, job: () => void) => () => {
+-      try {
+-        if (!failed.has(id)) job();
+-      } catch {
+-        failed.add(id);
+-      }
+-    };
+-    const jobs = ON_SHOW.flatMap((id) => {
+-      const { ch } = CHAMPIONS[id];
+-      let frames: ReturnType<typeof framesOf> = [];
+-      guard(id, () => (frames = framesOf(ch, SHOWN_MOVES)))();
+-      return frames.map((f) => guard(id, () => pictures.of(ch, f, undefined)));
+-    });
+-    return inSlices(jobs, 10, () => setReady(ON_SHOW.filter((id) => !failed.has(id))));
+-  }, []);
+-  return ready ? <Display ids={ready} pictures={pictures} /> : <PageLoading line="Loading champions" />;
++  // (One whose drawing fails is left out of the display: a champion never breaks a page.)
++  const ids = useMemo(
++    () =>
++      ON_SHOW.filter((id) => {
++        try {
++          return !!pictures.of(CHAMPIONS[id].ch, CHAMPIONS[id].ch.anims.idle!.frames[0]!, undefined);
++        } catch {
++          return false;
++        }
++      }),
++    [],
++  );
++  // (A move that comes before its pictures makes its own.)
++  useEffect(() => inSlices(ids.flatMap((id) => framesOf(CHAMPIONS[id].ch, SHOWN_MOVES).map((f) => () => void pictures.of(CHAMPIONS[id].ch, f, undefined))), 4), []);
++  return <Display ids={ids} pictures={pictures} />;
+ }
+ 
+ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pictures }) {
+-- 
+2.43.0
+
