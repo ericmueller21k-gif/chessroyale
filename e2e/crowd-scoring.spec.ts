@@ -145,6 +145,75 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
     await expect(page.locator(".tower-sheet")).toHaveCount(0);
   }
 
+  // Ten in a row and more, beside two-digit ranks too: still clear of the rank (Dec 21: it lay up to 6 px over it).
+  await page.evaluate(() => {
+    const m = (window as any).match;
+    m.runner.state.players.forEach((p: any, i: number) => (p.streak = 10 + (i % 7)));
+    m.emit();
+  });
+  await expect(page.locator(`${scope} .streak-fire.two`).first()).toBeVisible();
+  const long = (await settled(page, () => rows(page, scope))).list.filter((r) => r.fire);
+  for (const r of long) expect(r.fire, `two digits: ${r.id}`).toMatchObject({ onRank: true, inRow: true, clear: true });
+
+  // A computer's top row and power-ups (Dec 21): the labels level (YOUR POINTS' was 2 to 3 px higher), and the five ⚡ clear of « and » (they
+  // lay 1 to 5 px over them; each at rest, as one just given back swells for a moment about its own middle).
+  if (!phone)
+    for (const [width, height] of [[1280, 800], [1440, 900], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(400);
+      const g = await page.evaluate(() => {
+        const at = (e: HTMLElement) => {
+          const b = e.getBoundingClientRect();
+          const mid = b.left + b.width / 2;
+          return { left: mid - e.offsetWidth / 2, right: mid + e.offsetWidth / 2, top: b.top };
+        };
+        const all = (s: string) => [...document.querySelectorAll<HTMLElement>(s)].map(at);
+        return { labels: all(".screen.game > .hud-row .cf-stat > i").map((x) => x.top), dots: all(".history-nav .pu-dot"), arrows: all(".history-nav > .nav-btn") };
+      });
+      expect(g.labels.length).toBeGreaterThanOrEqual(5);
+      expect(Math.max(...g.labels) - Math.min(...g.labels), `${width} px: the labels level`).toBeLessThanOrEqual(0.5);
+      expect(g.dots[0]!.left - g.arrows[0]!.right, `${width} px: the first power-up clear of «`).toBeGreaterThanOrEqual(0);
+      expect(g.arrows[1]!.left - g.dots.at(-1)!.right, `${width} px: the last power-up clear of »`).toBeGreaterThanOrEqual(0);
+    }
+
+  // A name over the board, on a small phone: a six-letter word isn't broken in two (Dec 21: "Skewe/r Sue"). A tag as the board draws one.
+  if (phone) {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.waitForTimeout(400);
+    const broken = await page.evaluate(() => {
+      const tag = document.createElement("div");
+      tag.className = "shade-tag crowd-tag";
+      document.querySelector(".board-wrap .hb-container")!.append(tag);
+      const range = document.createRange();
+      const out = ["Skewer Sue", "Rookie", "Bishop Bea"].filter((name) => {
+        tag.innerHTML = "<span></span>";
+        tag.firstElementChild!.textContent = name;
+        range.setStart(tag.firstElementChild!.firstChild!, 0);
+        range.setEnd(tag.firstElementChild!.firstChild!, 6);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+      });
+      tag.remove();
+      return out;
+    });
+    expect(broken, "names broken inside a word").toEqual([]);
+  }
+
+  // The 1 v 1 (one a side left, as the page's own standings would say it): no "P1/1" and no "0/1 picked" (Dec 21).
+  const words = page.locator(".screen.game .hud-rank, .screen.game .pick-count");
+  await expect(words.first()).toBeAttached();
+  await page.evaluate(() => {
+    const m = (window as any).match;
+    const real = m.standings.bind(m);
+    m.standings = () => {
+      const all = real();
+      const you = all.find((s: any) => s.isYou);
+      const them = all.find((s: any) => s.team !== you.team);
+      return all.map((s: any) => (s === you || s === them ? s : { ...s, out: true }));
+    };
+    m.emit();
+  });
+  await expect(words).toHaveCount(0);
+
   // Reduced motion (and the dark theme): the same fire, standing still.
   const still = await (await browser.newContext({ ...test.info().project.use, reducedMotion: "reduce", colorScheme: "dark" } as any)).newPage();
   await sized(still);

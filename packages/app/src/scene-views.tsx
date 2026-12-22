@@ -434,7 +434,8 @@ function TowerScene({ ids = ["clown"], won = true, out = false, newBest = false 
 
 /** A 50 v 50's end (the podium): your team won, you 7th of 100; ranked (your rank's change) or not. */
 /** `unscored`: no device could score some of its moves, so it pays as a solo game (Results' UNSCORED_LINE; the review of #1508). */
-function CrowdScene({ ranked, unscored }: { ranked: boolean; unscored?: boolean }) {
+/** `left`: you resigned, or were removed for being away, before the end: last of 100, a bot in your seat, no podium. */
+function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: boolean; left?: "resigned" | "afk" }) {
   const [match] = useState(() => {
     const settings = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings;
     const total = 100;
@@ -463,7 +464,9 @@ function CrowdScene({ ranked, unscored }: { ranked: boolean; unscored?: boolean 
         ...(unscored ? { unvouched: true, unscored: true } : {}),
         moves: sampleMoves(),
         slots: () => [{ fen: fenAfter(UCI) } as never],
-        phase: { kind: "results", placement: 7, winner: "Knightowl", youWon: true, gameWinner: "w", podium: { winner: "p1", best: "p2" } },
+        phase: left
+          ? { kind: "results", placement: 100, winner: "", youWon: false, left: { how: left, bot: true, ...(left === "afk" ? { misses: 4 } : {}) } }
+          : { kind: "results", placement: 7, winner: "Knightowl", youWon: true, gameWinner: "w", podium: { winner: "p1", best: "p2" } },
       },
       standings,
     );
@@ -471,13 +474,14 @@ function CrowdScene({ ranked, unscored }: { ranked: boolean; unscored?: boolean 
     sceneGame(m, sampleXp(true), rank);
     return m;
   });
-  return <ResultsScreen match={match} placement={7} winner="Knightowl" onAgain={noop} onHome={noop} />;
+  return <ResultsScreen match={match} placement={left ? 100 : 7} winner="Knightowl" onAgain={noop} onHome={noop} />;
 }
 
 // ---------------- Squads ----------------
 
-/** A Squads lobby at its results: eight squads of four placed, yours 2nd; the client never connects. */
-function SquadsScene() {
+/** A Squads lobby at its results: eight squads of four placed, yours 2nd; the client never connects. `out`: the bracket still on, your squad
+ *  knocked out in round 1 (its card over the screen). */
+function SquadsScene({ out = false }: { out?: boolean }) {
   const [client] = useState(() => {
     const c = new SquadsClient("SCENE");
     const names = [youName(), ...CROWD_NAMES, "Pinner", "Skewer", "Outpost", "Endgame", "Opposition", "Battery", "Overload", "Tactician", "Swindler", "Kibitzer", "Patzer", "Blitzer", "Bullet", "Classical", "Rapid", "Armageddon", "Underpromo", "Kingwalk", "Sacker"];
@@ -499,7 +503,8 @@ function SquadsScene() {
       clocks: [],
       wallets: [],
     } as unknown as SquadsClient["lobby"];
-    c.placed = { squadId: 0, placement: 2, coins: 40, crates: 1, recorded: true };
+    if (out) c.lobby!.phase = "bracket";
+    c.placed = out ? { squadId: 0, placement: 5, coins: 15, crates: 0, recorded: true } : { squadId: 0, placement: 2, coins: 40, crates: 1, recorded: true };
     sceneGame(c.placed, sampleXp(true), { mode: "squads" as ShownModeRank["mode"], counted: true, rp: 12, rank: goldRank(12) });
     return c;
   });
@@ -600,7 +605,18 @@ export const VIEWS: Record<string, () => VNode> = {
       <CrowdScene ranked={false} unscored />
     </GameFrame>
   ),
+  crowdResigned: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked left="resigned" />
+    </GameFrame>
+  ),
+  crowdAway: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked left="afk" />
+    </GameFrame>
+  ),
   squads: () => <SquadsScene />,
+  squadsOut: () => <SquadsScene out />,
   // (A guest's trial over, Dec 14: the whole screen, its buttons doing nothing here.)
   trialEnded: () => <TrialEnded young={false} onSignUp={() => undefined} onSignIn={() => undefined} />,
   // (The loading view, Dec 17: the Weekly Cup's page while it loads, held there; components/PageLoading.tsx.)

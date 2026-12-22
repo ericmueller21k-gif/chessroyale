@@ -64,6 +64,10 @@
 .results-top > .es-head > .es-title.es-title-long[style] {
   font-size: min(15px, (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
 }
+/* The line under "You resigned" too: its first row ran under the gear on a phone (Dec 21). */
+.results-top > .left-line {
+  padding-inline: 58px;
+}
 .es-line {
   margin: 0;
   height: 22px;

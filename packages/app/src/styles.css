@@ -1620,7 +1620,7 @@ p {
 /* A streak's fire is a badge on the rank square's bottom-right corner (it reaches into the gap beside it, never into the
    name's cell), and the rank moves left to make room: the name keeps all its width. */
 .t-pos.streak {
-  padding-right: 8px;
+  padding-right: 10px;
 }
 .t-pos .streak-fire {
   position: absolute;
@@ -1638,6 +1638,16 @@ p {
 .t-pos .streak-fire svg {
   width: 6px;
   height: 8px;
+}
+/* (10 in a row and up: a size smaller, so the badge is clear of a two-digit rank. Dec 21.) */
+.t-pos .streak-fire.two {
+  padding: 0;
+  font-size: 7px;
+  letter-spacing: -0.4px;
+}
+.t-pos .streak-fire.two svg {
+  width: 5px;
+  height: 7px;
 }
 .tower-row.p1 .t-pos {
   background: #d4a531;
@@ -4252,7 +4262,8 @@ button.history-label {
   text-align: center;
   font-size: clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px);
   line-height: 1.2;
-  padding: 0 3px;
+  /* (1 px sides on a phone's board, so a six-letter name fits its square; 3 px from a tablet's up. Dec 21.) */
+  padding: 0 clamp(1px, calc(var(--board-size) * 0.006 - 1px), 3px);
 }
 /* "+N": everyone else who picked it, a badge on the piece's top-right corner. */
 .crowd-count {
@@ -22571,7 +22582,11 @@ button.sq-tiny {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* (The end page's gap between the rewards, and its centered words: the card isn't an `.es-screen`, so the gap was 0 and the coins lay on the
+   XP bar. Dec 21.) */
 .sq-out {
+  --es-gap: 12px;
+  text-align: center;
   box-shadow: inset 0 0 0 2px var(--danger);
 }
 .sq-out .muted {

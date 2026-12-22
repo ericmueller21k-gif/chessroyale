@@ -8,7 +8,8 @@ import { NO_REWARD, squadsRewardLine } from "../src/screens/Squads.tsx";
  */
 describe("Squads: the placement's reward line", () => {
   it("its crates, never its coins (the strip shows them)", () => {
-    expect(squadsRewardLine({ crates: 1 }, false)).toBe("1 crate");
+    expect(squadsRewardLine({ crates: 1 }, false)).toBe("You got 1 crate.");
+    expect(squadsRewardLine({ crates: 2 }, false)).toBe("You got 2 crates.");
     expect(squadsRewardLine({ crates: 0 }, false)).toBe("");
   });
 

@@ -266,7 +266,7 @@ export const NO_REWARD: Record<"daily", string> = {
  */
 export function squadsRewardLine(p: { crates: number; why?: "daily" }, test: boolean): string {
   if (test) return "Test lobby: no rewards.";
-  return p.why ? NO_REWARD[p.why] : p.crates ? `${p.crates} crate` : "";
+  return p.why ? NO_REWARD[p.why] : p.crates ? `You got ${p.crates} ${p.crates === 1 ? "crate" : "crates"}.` : "";
 }
 
 /**
@@ -274,15 +274,13 @@ export function squadsRewardLine(p: { crates: number; why?: "daily" }, test: boo
  */
 function OutCard({ client, actions, onSpectate }: { client: SquadsClient; actions: SquadsActions; onSpectate: () => void }) {
   const p = client.placed!;
-  const test = !!client.lobby?.test;
+  const reward = squadsRewardLine(p, !!client.lobby?.test);
   return (
     <div class="fd-sheet-scrim sq-out-scrim">
     <div class="fd-sheet sq-out" role="dialog" aria-modal="true" aria-label="Knocked out">
       <div class="sq-card-title">Knocked out · {placementText(p.placement)}</div>
-      <p class="muted small">
-        {squadName(p.squadId)} placed {placementText(p.placement)} of 8 squads.{" "}
-        {squadsRewardLine(p, test)}
-      </p>
+      {/* (Your place is the title's, said once. Known from the first frame, so nothing under it moves.) */}
+      {reward && <p class="muted small">{reward}</p>}
       <SquadsRank client={client} />
       <SquadsXp client={client} />
       <div class="sq-card-actions">
@@ -358,7 +356,6 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
   const through = !!mine && !live && !placed && lobby.bracket.some((b) => b.squads.includes(mine.id) && b.state !== "over");
   const panel = (
     <>
-      {placed && !spectating && <OutCard client={client} actions={actions} onSpectate={() => setSpectating(true)} />}
       {placed && spectating && (
         <div class="sq-card">
           <div class="sq-card-title">Spectating · {squadName(placed.squadId)} placed {placementText(placed.placement)}</div>
@@ -385,6 +382,9 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
   return (
     <>
       <SquadsMatchScreen client={client} panel={panel} onNextRound={() => client.nextRound()} onLeave={actions.onHome} exit={squadsExit(client, actions)} />
+      {/* (Beside the match view, never in its panel: that is made again for each board it shows, and the card with it, its XP already counted.
+          Dec 21, the play-through's finding 6.) */}
+      {placed && !spectating && <OutCard client={client} actions={actions} onSpectate={() => setSpectating(true)} />}
       {/* Mercenary: your squad's shop, while it waits for its next match. */}
       <MercenaryShop client={client} />
     </>
@@ -398,21 +398,20 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
   const placed = client.placed;
   const order = standingsOrder(lobby);
   const won = placed?.placement === 1;
+  const reward = placed ? squadsRewardLine(placed, !!lobby.test) : "";
   return (
     <div class="screen results sq-results es-screen">
       {/* (The end screen's headline, Nov 20: "Victory!" for the champions; your squad's place otherwise.) */}
       <EndHeadline
         title={placed ? (won ? "Victory!" : `${placementText(placed.placement)} of 8`) : "Decided"}
-        line={placed ? (won ? "Champions!" : `${squadName(placed.squadId)} · ${placementText(placed.placement)}`) : "The bracket is decided"}
+        line={placed ? (won ? "Champions!" : squadName(placed.squadId)) : "The bracket is decided"}
         tone={won ? "win" : placed ? "loss" : "draw"}
       />
-      {placed && (
+      {/* (Your place is the headline's, said once: Dec 21.) */}
+      {placed && (won || reward) && (
         <p class="muted">
-          {won ? `${squadName(placed.squadId)} won the Squads final.` : `${squadName(placed.squadId)} placed ${placementText(placed.placement)}.`}{" "}
-          {(() => {
-            const line = squadsRewardLine(placed, !!lobby.test);
-            return line && !/[.]$/.test(line) ? `${line}.` : line;
-          })()}
+          {won ? `${squadName(placed.squadId)} won the Squads final. ` : ""}
+          {reward}
         </p>
       )}
       {placed && <SquadsRank client={client} />}

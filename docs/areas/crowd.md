@@ -121,7 +121,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   reveal message's `brilliant`). The
   standings carry `streak` from `streakFrom` (`NetStanding.streak`), and the scoreboard draws our own fire as a badge on the
   rank square's corner, never in the name's cell, so a name keeps all its room (`components/StreakFire.tsx`, in `RaceTower`'s `.t-pos`: orange, red from 2 more, a white-blue core from 4 more; a flicker, still under reduced
-  motion). A phone's 50 v 50 reveal puts the streak ("🔥+0.50") in its one result line; the others' reveal adds "+0.50
+  motion; from 10 in a row a size smaller, `.two`, to clear the rank). With one a side left (`oneEach` in game.ts) the top bar shows no place and no "picked" count. A phone's 50 v 50 reveal puts the streak ("🔥+0.50") in its one result line; the others' reveal adds "+0.50
   streak bonus" under your score, and "counted in full · gave up a piece" after the allowance.
   Test switches (solo): `?streaks=1` (every seat on a streak, 3 to 9), `?shoutout=1` (your first pick gets a shoutout).
 - **A raid's scoring** (Eric, Oct 25: "Raids should use the 50 v 50 math"; docs/decisions/2026-10-25-raid-scoring.md;
@@ -391,9 +391,9 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   player the watching rounds, tallies and reveals (`LobbyCore.spectatorsWatch`), and not tapping either spectates once the break
   ends; solo plays on before you once you tap Spectate (`watchesToEnd`), else the rest is played out at once to your result, as
   before (unit `packages/app/test/solo-cut-out.test.ts`). The results (`components/Podium.tsx`, mockup `crowd-podium`): the
-  mode line, how the game ended (`endWords`), the podium (2nd, 1st tallest, 3rd; each player's own dressed pawn, name, points a move;
+  mode line, how the game ended (`endWords`), the podium (2nd, 1st tallest, 3rd; each player's own dressed pawn, name, "lost 0.94 a move";
   "Winner" and "Best player" tags), a fixed best-player line, your row (place, out at move, points a move, RP's spot greyed until
-  C5) and the chart of all 100 in a 330 px box that scrolls inside, your row pinned at its foot. "Your game, move by move" covers the whole window, its column in the middle (Dec 3). Solo the rows' `outAtMove` / `perMove`
+  C5) and the chart of all 100 in a 330 px box that scrolls inside, your row pinned at its foot. Home (and Play again when you resigned or were removed: no podium) is right under the rewards, above the tables (Dec 21). "Your game, move by move" covers the whole window, its column in the middle (Dec 3). Solo the rows' `outAtMove` / `perMove`
   come from `runner.crowdResults()` (`SoloMatch.crowdRows`), online from the results message; the phase carries `podium`. 50 v 50 has no flag fall (an empty
   bank still gets its increment; a side's last seat always goes to a bot). Test switches: `?limit=N` (the move limit), and `?format=`
   only skips the votes.

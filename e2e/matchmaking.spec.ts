@@ -137,9 +137,15 @@ test("Bots off: people only, it waits; one tap switches to Default, keeping your
   await expect.poll(() => code(page)).not.toBe(first);
   await expect(page.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50");
   await expect(page.locator(".fd-seat.you")).toHaveCount(1);
+  // (Its line's room is kept until then, so the seats don't move as it comes: Dec 21, 28 px.)
+  const seatsTop = () => page.locator(".fd-seats").evaluate((e) => e.getBoundingClientRect().top);
+  await expect(page.locator(".fd-count-n")).not.toHaveText("100");
+  const kept = await seatsTop();
   // The bots fill in, and it says this one won't count.
   await expect(page.locator(".fd-count-n")).toHaveText("100", { timeout: 15_000 });
+  await expect(page.locator(".fd-queue-rank")).toBeVisible();
   await expect(page.locator(".fd-queue-rank")).toHaveText("Unranked: fewer than 30 real players");
+  expect(Math.abs((await seatsTop()) - kept), "the seats where they were").toBeLessThanOrEqual(1);
   await expect.poll(() => phase(page), { timeout: 15_000 }).toBe("vote");
   // The other one is still waiting, people only, in their lobby.
   await expect(other.locator(".fd-count-n")).toHaveText("1");
