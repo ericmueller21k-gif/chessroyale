@@ -1,5 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { TRADES, TRADE_LINES, pausedLine } from "@chessroyale/core";
+import { ITEM_DEFS, TRADES, TRADE_LINES, itemName, pausedLine, tradeable } from "@chessroyale/core";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asServerAdmin, asSignedIn, giveItems, localSql, named, test } from "./helpers.ts";
 
 /**
@@ -217,4 +218,44 @@ test("two admin friends trade through the screens: Trade on the profile (its bad
   expect(await lockerNames(bo.page)).toContain("Santa Hat, Sage");
   expect(await lockerNames(ann.page)).toContain("Candy Cane, Cobalt");
   expect(await lockerNames(ann.page)).not.toContain("Santa Hat, Sage");
+});
+
+test("a trade's cards show every item's name and color whole, at every key size (finding 67, Dec 22) @phone-only", async ({ page }) => {
+  // (Every name a tradeable copy can have, a two-color one with the longest pair of colors, put in the cards as the page draws them.)
+  const cards = ITEM_DEFS.filter((d) => tradeable(d.id)).flatMap((d) => {
+    const names = new Set(Array.from({ length: 40 }, (_, seed) => itemName({ def: d.id, seed })));
+    return [...names].map((name) => ({ name, color: d.colors === 2 || d.id === "gift-tube" ? "Midnight & Emerald" : "Midnight" }));
+  });
+  for (const size of KEY_SIZES) {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto("/?scene=trade");
+    await expect(page.locator(".trade-side .locker-item .item-art svg").first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const cut = await page.evaluate((cards) => {
+      const bad: string[] = [];
+      for (const cell of [document.querySelector(".trade-side .locker-item")!, document.querySelector(".trade-locker .locker-item")!]) {
+        const [name, color] = [cell.querySelector("strong")!, cell.querySelector(".small")!];
+        const height = cell.getBoundingClientRect().height;
+        for (const c of cards) {
+          name.textContent = c.name;
+          color.textContent = c.color;
+          const box = cell.getBoundingClientRect();
+          const inner = { left: box.left + 2, right: box.right - 2, top: box.top + 2, bottom: box.bottom - 5 };
+          const lines = [...cell.querySelectorAll("strong, .small")].flatMap((e) => {
+            const r = document.createRange();
+            r.selectNodeContents(e);
+            const own = e.scrollWidth > e.clientWidth ? [`${c.name}: "${e.textContent}" cut`] : [];
+            return [...own, ...[...r.getClientRects()].filter((q) => q.left < inner.left - 0.5 || q.right > inner.right + 0.5 || q.top < inner.top - 0.5 || q.bottom > inner.bottom + 0.5).map(() => `${c.name}: "${e.textContent}" outside the card`)];
+          });
+          const art = cell.querySelector(".item-art")!.getBoundingClientRect();
+          if (lines.length) bad.push(lines[0]!);
+          if (art.height < 14) bad.push(`${c.name}: its picture ${art.height.toFixed(1)} px`);
+          if (Math.abs(box.height - height) > 0.5) bad.push(`${c.name}: the card grew`);
+          if (parseFloat(getComputedStyle(name).fontSize) < 11 || parseFloat(getComputedStyle(color).fontSize) < 11) bad.push("under 11 px");
+        }
+      }
+      return bad;
+    }, cards);
+    expect(cut, size.name).toEqual([]);
+  }
 });

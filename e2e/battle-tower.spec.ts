@@ -164,6 +164,28 @@ async function floorThenMatch(page: Page, n: number, bosses: number) {
   await expect(page.locator(".tw-strip, .tw-col-title").first()).toContainText(`Floor ${n}`);
 }
 
+test("the back gesture over the clerk's \"Forfeit your game in progress?\" is its Cancel, and nothing under it asks (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  await intoTower(page);
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  const start = clerk.getByRole("button", { name: "Start", exact: true });
+  await expect(start).toBeEnabled({ timeout: 20_000 });
+  const user = await pageAccountId(page);
+  await page.evaluate((user) => localStorage.setItem("brc.soloKept", JSON.stringify({ v: 1, user, game: "g1", battle: null, at: Date.now(), settings: {}, bots: false, boss: "wrangler", facts: {}, kept: { snapshot: { state: {}, boards: [] }, moves: [], intro: true } })), user);
+  const forfeit = page.getByRole("alertdialog", { name: "Forfeit your game in progress?" });
+  const leave = page.getByRole("alertdialog", { name: "Leave Chess Town?" });
+  await start.click();
+  await expect(forfeit).toBeVisible();
+  await page.goBack();
+  await expect(forfeit).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(leave).toHaveCount(0);
+  await expect(room(page)).toHaveAttribute("data-room", "tower");
+  expect(new URL(page.url()).pathname).toBe("/town");
+  // (The town's step is back: the next gesture asks, as ever.)
+  await page.goBack();
+  await expect(leave).toBeVisible();
+});
+
 test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as the result showed: no card), up to floor 2, a reload rejoins; a loss costs a life and the climb goes on, the third ends the run, in front of the clerk", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(8 * 60_000);
   await page.addInitScript(cardProbe);

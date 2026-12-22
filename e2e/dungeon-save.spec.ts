@@ -400,6 +400,24 @@ test("a minion's fight left for home and resumed from its card goes back to the 
   }
 });
 
+test("a minion's fight left before move 1 says it's a loss and goes back to the maze, and it is one there (Dec 22)", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  await asAdmin(page);
+  await page.goto("/?debug");
+  await keepMazeRun(page, { ...BY_JINGLE, fight: { minion: "jingle", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "queen" } }, { onServer: true });
+  // (Seen before your first move's clock starts: the app's own question, asked as soon as the fight can be left.)
+  await page.goto("/dungeon-tokens?debug");
+  await page.waitForFunction(() => (window as any).match?.exit === "leave", null, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: "Leave the match" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Leave the match?" });
+  await expect(ask).toContainText("You'll go back to the maze, and the Gingerbread Man wins this fight. It counts as a loss.");
+  await ask.getByRole("button", { name: "Leave", exact: true }).click();
+  await mazeShown(page);
+  await expect(page.getByTestId("dt-line")).toHaveText("Jingle won. You get your move back, with no extra lives left.");
+  expect(await state(page)).toMatchObject(LOST);
+});
+
 /** After the loss: back where the move started, the one extra life gone, and no fight waiting. */
 const LOST = { you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 0 };
 const deviceRun = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("hunchess.tokenMaze.holiday.v1")!));
