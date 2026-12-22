@@ -202,7 +202,7 @@ export function ChampionOpen({ champion, chroma, onDone, still }: { champion: Ch
   }, [ready]);
 
   // Escape skips, then closes, one step at a time.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopImmediatePropagation();
