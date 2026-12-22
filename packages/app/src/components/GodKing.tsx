@@ -7,7 +7,7 @@ import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, commandMoment, kingFrameAt, 
 import { FX_MS, boltPath, type Xy } from "../characters/champion-fx.tsx";
 import { championFx, championLook, championOn, withChampion } from "../characters/champions.ts";
 import { DEFAULT_CHAMPION } from "../characters/champion-voices.ts";
-import { championName } from "../champion-on.ts";
+import { championName, TheChampion } from "../champion-on.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
@@ -258,7 +258,7 @@ export function KingSummon({
   const pct = (v: number) => `${v / 8}%`;
   const hideClass = present ? ` hide-king-${side}` : "";
   return (
-    <div class={`king-summon ${mode}${hideClass}`} style={kingEffectStyle()} aria-label={mode === "move" ? `The ${championName()} plays the move` : `The ${championName()} strikes the boss`}>
+    <div class={`king-summon ${mode}${hideClass}`} style={kingEffectStyle()} aria-label={mode === "move" ? `${TheChampion()} plays the move` : `${TheChampion()} strikes the boss`}>
       <svg class="ks-fx" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <radialGradient id="ks-glow">
@@ -433,7 +433,7 @@ export function KingCommand({
     </div>
   ) : null;
   return (
-    <div ref={ref} class={`king-command ${mode}`} aria-label={mode === "move" ? `The ${championName()} plays the move` : `The ${championName()} strikes the boss`}>
+    <div ref={ref} class={`king-command ${mode}`} aria-label={mode === "move" ? `${TheChampion()} plays the move` : `${TheChampion()} strikes the boss`}>
       {t >= C.cutAt && t < C.cutAt + C.cutMs && <KingCutIn mode={mode} side={side} san={san} piece={piece} bossIcon={bossIcon} ms={C.cutMs} />}
       {fx && createPortal(fx, document.body)}
     </div>
@@ -508,7 +508,7 @@ export function KingCutIn({
   ms?: number;
 }) {
   return (
-    <div class="fight-banner king-cut" style={bannerLength(ms)} role="alert" aria-label={mode === "move" ? `The ${championName()} plays ${san}` : `The ${championName()} strikes`}>
+    <div class="fight-banner king-cut" style={bannerLength(ms)} role="alert" aria-label={mode === "move" ? `${TheChampion()} plays ${san}` : `${TheChampion()} strikes`}>
       <div class="fb-flash" />
       <div class="fb-band">
         <div class="fb-lines" />
