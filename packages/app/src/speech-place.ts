@@ -13,6 +13,8 @@
  *   right beside his head (your pawn by the God King in a phone's strip), past it, its tail still level with his head.
  * - **Never over a figure** (FIGURE_SEL: your pawn), above or beside (Eric's rule, nothing touches; Dec 5: the God King's opening
  *   line covered your pawn at 360 × 640).
+ * - **Clear of the other bosses' heads** on a tower floor of several beside the board (`liftOver`): a box above its speaker that would
+ *   cover another boss is lifted straight up past his top, its tail still pointing down at its speaker.
  * - Neither fits: null, and the box keeps its own place (SpeechBox then only keeps it on the screen).
  *
  * `choosePlace` is pure (unit-tested); `placeBubble` reads the page and calls it.
@@ -35,6 +37,8 @@ export interface Place {
   width?: number;
   /** In the speech font's smaller size (`fit1`, 8 px) as well: the narrowest rooms. */
   small?: boolean;
+  /** Lifted this far (px) clear of another boss (`liftOver`). */
+  lift?: number;
 }
 
 /** The gap between the bubble's edge and the head it points at: the tail's length and a little air. */
@@ -226,9 +230,9 @@ export const TAIL_TIP = 10;
  * Whether a bubble `e` standing at `box` (page px), its tail pointing `tail`, still fits by a speaker whose head is `head`: its tail still
  * reaches his head (over it, or level with it beside him, no more than TAIL_REACH further off than it was placed), it's clear of his head
  * and a tail's length around it, inside its room, and over none of the things it never covers (nor, above him, those it keeps off
- * there). A line keeps its place while it does (SpeechBox).
+ * there). A line keeps its place while it does (SpeechBox). `lift`: how far it was lifted over another boss, added to its tail's reach.
  */
-export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away = false): boolean {
+export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away = false, lift = 0): boolean {
   const far = BUBBLE_GAP + TAIL_REACH;
   const figs = visibleBoxes(FIGURE_SEL, e).filter((o) => !hits(o, head));
   // (Beside him, past a figure standing right beside his head (choosePlace): its tail reaches over that figure.)
@@ -241,7 +245,7 @@ export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away 
   const off = tail === "down" ? head.top - box.bottom : tail === "left" ? box.left - head.right : head.left - box.right;
   const reaches =
     tail === "down"
-      ? box.left < head.right && box.right > head.left && off <= far && off >= TAIL_TIP
+      ? box.left < head.right && box.right > head.left && off <= far + lift && off >= TAIL_TIP
       : box.top < head.bottom && box.bottom > head.top && (past || (off <= far && off >= TAIL_TIP));
   if (!reaches) return false;
   const b = bubbleBounds(e);
@@ -252,6 +256,29 @@ export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away 
   // (Above him, clear of what it keeps off there too, as placed (placeBubble: what stands on his head aside): a teammate or the chat
   // come in under a line carried from a screen without them.)
   return tail !== "down" || visibleBoxes(SOFT_SEL, e).every((o) => !hits(box, o) || hits(o, head));
+}
+
+/**
+ * How far up a box goes to clear everyone in `others` it would lie over, with room for its pop-in's dip, its top no higher than `top`; 0
+ * with nobody under it. (The lowest first: lifted past one, it may meet a taller one.)
+ */
+export function liftOver(box: Box, others: readonly Box[], top: number): number {
+  let lift = 0;
+  for (const o of [...others].sort((a, b) => b.top - a.top))
+    if (hits({ ...box, top: box.top - lift, bottom: box.bottom - lift + BUBBLE_DIP }, o)) lift = Math.ceil(box.bottom + BUBBLE_DIP - o.top);
+  return clamp(lift, 0, Math.max(0, Math.floor(box.top - top)));
+}
+/**
+ * The other bosses beside the board (TowerBar.tsx TowerSide), none elsewhere: each one's head's columns as drawn now, from the top of his
+ * idle's highest frame (his `.tw-fig-box`: so his breath or his hop never reaches a box lifted over him) to his feet.
+ */
+function otherBosses(e: Element): Box[] {
+  return [...(e.closest(".tw-side")?.querySelectorAll(".tw-side-fig") ?? [])].flatMap((f) => {
+    const cv = f.contains(e) ? null : f.querySelector<HTMLCanvasElement>(".tw-fig");
+    const head = cv && getComputedStyle(cv).visibility !== "hidden" && drawnHead(cv);
+    const r = cv?.closest(".tw-fig-box")?.getBoundingClientRect();
+    return head && r ? [{ left: head.left, right: head.right, top: r.top, bottom: r.bottom }] : [];
+  });
 }
 
 /** The narrowest a bubble is made to fit a room (px, its border box): a word or two a row in the speech font. */
@@ -282,7 +309,16 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
   const soft = visibleBoxes(SOFT_SEL, e).filter((b) => !hits(b, head));
   const figs = visibleBoxes(FIGURE_SEL, e).filter((b) => !hits(b, head));
   const bounds = bubbleBounds(e);
-  let place = choosePlace(w, h, head, bounds, hard, soft, figs);
+  const others = otherBosses(e);
+  const choose = (w: number, h: number): Place | null => {
+    const p = choosePlace(w, h, head, bounds, hard, soft, figs);
+    if (p?.tail !== "down") return p;
+    const b = { left: p.left, top: p.top, right: p.left + w, bottom: p.top + h };
+    // (Up to the screen's top, or the lowest thing over him that it never covers.)
+    const lift = liftOver(b, others, Math.max(bounds.top, ...hard.filter((o) => o.left < b.right && o.right > b.left && o.bottom <= b.top).map((o) => o.bottom)));
+    return lift ? { ...p, top: p.top - lift, lift } : p;
+  };
+  let place = choose(w, h);
   // (Narrower a step at a time; then in the smaller font, from its own width down.)
   const small = ownSmall;
   for (const fit of small ? [true] : [false, true]) {
@@ -291,7 +327,7 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
     e.style.width = "";
     for (let tw = e.offsetWidth - (fit ? 0 : 16); !place && tw >= BUBBLE_MIN_W * (fit ? 8 / 9 : 1); tw -= 8) {
       e.style.width = `${tw}px`;
-      const p = choosePlace(e.offsetWidth, e.offsetHeight, head, bounds, hard, soft, figs);
+      const p = choose(e.offsetWidth, e.offsetHeight);
       if (p) place = { ...p, width: tw, ...(fit && !small ? { small: true } : {}) };
     }
   }
