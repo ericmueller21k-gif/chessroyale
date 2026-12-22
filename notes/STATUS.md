@@ -104,6 +104,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 19:25Z by the clock
+- **#1676 = leaving fixes** 0495b94375349537c63bff395ceaa8d7ae5b3158 (session_01JuCWRtmKipDSxFF4VjkA34): read, sheets good; the layout watch, then merge on green. Left from it: other questions in town ("Cancel your game request?" in the Hidden Boss's room) may have no back handling; reproduce first.
+- **#1673** needs one more push (profile.spec.ts's refund line, old words): its helper pushes after reading every shard; new sha to come; then merge on green (Eric's OK, review and watch are in).
+- #1675: its next push also fixes a normal minion costing a life while solo games are paused.
+
 ## 2026-12-22 19:15Z by the clock
 - **#1675 = the two-board fight's XP** e32e970107388af3fd9aa9ed39697860987aa6fe (session_01JuCWRuQrx9euAtCNocaBoE), full-e2e: read by me, good; a fresh reviewer on it (brief review-two-boards-xp.md). One more push after the findings (the solo pause switch too), then a delta review → merge.
 - Champion lines steady: option 1 chosen (no joined letters, CSS only), trims for the lines a row taller, the spec under a minute a test.
