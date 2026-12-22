@@ -5960,3 +5960,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   5) the shop (#1605) merges the Goose's new sha too, then the capsule. Lesson: merge a shared base before branches that contain it get their last run.
 - **MERGED #1629** (fair-play lists and looks) as 4be4c2759d2a589175870ae2071e5f36a60ceb82, 04:05Z: 1,594 passed, 0 flaky.
 - **#1637** (pool-look-share, 76830cd453d4fbf743a911564c7439e6a32ed8b9, full-e2e) opened; reviewer started (briefs/review-pool-look-share.md). Merge on MERGE + green.
+  Reviewer of #1637: session_01JuCWRtJCKTXHa8sqc6QPJ1.
