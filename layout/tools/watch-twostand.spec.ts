@@ -8,13 +8,13 @@ import { SIX, THEME, viewportContext } from "./nine.ts";
 
 /**
  * Two boards at once with a champion: his longest noise over his longest tip, whole; a strike and a Last Stand on each board, a picture every 0.7 s; and the fight resized while
- * open (TS_PARTS=stand0,stand1,resize; TS_WHO=god-queen for one champion throughout). Each board's visit has another champion (Goose, Baboon; Bunny in the resize). ts--<part>--<size>.json holds what a bubble or a figure covers or passes, by picture.
+ * open (TS_PARTS=stand0,stand1,resize; play0,play1: her Play move on each board, frame after frame; TS_WHO=god-queen for one champion throughout). Each board's visit has another champion (Goose, Baboon; Bunny in the resize). ts--<part>--<size>.json holds what a bubble or a figure covers or passes, by picture.
  */
 const OUT = process.env.STILLS_OUT!;
 mkdirSync(OUT, { recursive: true });
 test.describe.configure({ mode: "parallel" });
 const PARTS = (process.env.TS_PARTS ?? "stand0,stand1,resize").split(",");
-const WHO = { stand0: "goose", stand1: "baboon", resize: "bunny" } as Record<string, keyof typeof CHAMPION_VOICES>;
+const WHO = { stand0: "goose", stand1: "baboon", resize: "bunny", play0: "god-queen", play1: "god-queen" } as Record<string, keyof typeof CHAMPION_VOICES>;
 if (process.env.TS_WHO) for (const k of Object.keys(WHO)) WHO[k] = process.env.TS_WHO as keyof typeof CHAMPION_VOICES;
 const g = <T>(p: Page, f: (a: any) => T, a?: unknown) => p.evaluate(f as any, a) as Promise<T>;
 const waiting = (p: Page, i: number) => g(p, (i) => !!(window as any).twoBoards?.waiting(i), i).catch(() => false);
@@ -66,6 +66,17 @@ for (const v of SIX)
         await page.goto(url(false)); await both(page);
         for (const [i, [w, h]] of sizes.entries()) { await page.setViewportSize({ width: w!, height: h! }); await say(); live.push(await at(i, "live")); }
         for (const [i, [w, h]] of sizes.entries()) { await page.setViewportSize({ width: w!, height: h! }); await page.goto(url(false)); await both(page); await say(); const f = await at(i, "fresh"); out[`${i} ${w}x${h}`] = { same: JSON.stringify(f) === JSON.stringify(live[i]), live: live[i], fresh: f }; }
+      } else if (part.startsWith("play")) {
+        const i = +part.slice(-1);
+        await page.goto(url(false)); await both(page);
+        await step("play", async () => {
+          await page.locator(".tb-screen > .boss-dock .gk-unit-btn").click();
+          await page.locator(".gk-command").getByText("Play move", { exact: true }).click();
+          await page.waitForTimeout(400); await shoot(`${part}-pick`);
+          await page.locator(".tb-pane").nth(i).locator(".tb-pick").click();
+          const t0 = Date.now(); let k = 0;
+          for (; Date.now() - t0 < 6500; k++) { await shoot(`${part}-${String(k).padStart(2, "0")}`); (out[`${part}-${String(k).padStart(2, "0")}`] as any).ms = Date.now() - t0; }
+        });
       } else {
         const i = +part.slice(-1);
         await page.goto(url(false)); await both(page);

@@ -8,8 +8,8 @@ export const ITEMS = [
   { def: "puddles-hose", color: "oceanic" }, { def: "gift-tube", color: "midnight" }, { def: "riding-chirp", color: "cobalt", blemish: 0 },
   { def: "bigboy-buggy-hunchess", color: "oceanic" }, { def: "christmas-board", color: "holly" },
 ];
-export async function account(browser: Browser, v: Viewport, { outfit = false } = {}): Promise<Page> {
-  const page = await (await viewportContext(browser, v)).newPage();
+export async function account(browser: Browser, v: Viewport, { outfit = false, extra = {} as import("@playwright/test").BrowserContextOptions } = {}): Promise<Page> {
+  const page = await (await viewportContext(browser, v, extra)).newPage();
   page.setDefaultTimeout(20_000);
   await page.addInitScript((t) => localStorage.setItem("brc.theme", t), THEME);
   await named(page, "Maximilian Wolfe");

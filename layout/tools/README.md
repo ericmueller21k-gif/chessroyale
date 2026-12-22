@@ -69,6 +69,11 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The Last Stand's line with the longest words, his menu's size, whether anything slides, and the minion's words in its attack, in a normal fight and on two boards | `watch-standline` (`SL_PARTS`, `SL_RANKS`), then `standline-report.py <folder>`, or `standline-words.py <folder>` for one row per line with what is cut |
 | The forfeit question and the kept fight's card over the dungeon | `watch-forfeit` (`FF_MOVES`) |
 | Any of these with the maintenance banner up | `WATCH_BANNER=1` |
+| Every champion's effects in the shop's preview, and the opening's strike on phones | `watch-champfx` (`FX_WHO`, `FX_PART=open`), then `champfx-report.py <folder>` |
+| The Hidden Boss's lines in his bubble | `watch-hiddenfight` with `HF_LINES=1` (his longest, pictures) or `HF_LINES=all` (which are cut) |
+| A champion's Play move on each of two boards | `watch-twostand` (`TS_PARTS=play0,play1`) |
+| "This screen didn't load" on the town's and the Colosseum's pages | `watch-notice` |
+| Two questions over the maze: the kept fight's card, the forfeit question and "Leave the dungeon?" | `watch-twoquestions` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.

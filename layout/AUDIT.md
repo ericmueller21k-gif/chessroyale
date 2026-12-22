@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026, third shift. The queues are looked at and saved as known good, and the end pages stay right when the window changes while they're open. Newest main checked: `bdcca811`.
+**Last update:** December 22, 2026, fourth shift. Three new things checked before they go live, and three new findings: 58 to 60. Newest main checked: `7fa3e37c`.
 
 ## 1. The sizes
 
@@ -47,6 +47,9 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 5 | Battle Tower match | small phone, and phone with a party | The hearts at the top touch the floor number, and with a party they lie over it. **Being fixed.** | [small phone](found/05-small-phone-360x640.webp) |
 | 6 | Boss battle, as a Last Stand begins | big phone | A short opening line from the God King jumps left for about a tenth of a second, and its first letter is off the screen. **Being fixed.** | [big phone](found/06-big-phone-430x932.webp) |
 | 50 | 1 v 1 match, in dark only | all nine | The black player's pawn beside the name is black on an almost black page, so you can hardly see it. White's is fine. | [laptop](found/50-laptop-1366x768.webp) |
+| 58 | The Hidden Boss's fight, as he talks | phones | His longer lines end in "…" and you never read the rest: "It made me mad that they thought they could get…". 18 of his 88 lines are cut on the small phone, 7 on the phone and 3 on the big phone. | [small phone](found/58-small-phone-360x640.webp) |
+| 59 | Two boards at once, as you pick a board for the champion's move | small window | "Tap the board she plays on." is cut at both ends, under both boards. | [small window](found/59-small-window-900x700.webp) |
+| 60 | Two boards at once | small window | "Move 1" lies over the minion's name in both bars: "Ginger", "Grex". | [small window](found/60-small-window-900x700.webp) |
 | 48 | A boss battle, after a boss's last ultimate: seen with Chub & Chirp | small window, tablet across, all computers | His rage bar goes away and his name and level drop 6 px. On phones they stay in place. Most bosses keep the bar, empty and dimmed. | [laptop, before and after](found/48-laptop-1366x768.webp) |
 | 49 | 50 v 50 match, for someone whose chat is off | tablet across | "Turn on chat to read." is cut to "Turn on chat to …". On the laptop and wider it fits. | [tablet across](found/49-tablet-across-1024x768.webp) |
 
@@ -135,6 +138,8 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 - **56, the ladder's badge and numbers.** `ladder.css:100`: the W – L column is 58 px wide and "700 – 480" needs about 65 px, so it runs over the 6 px gap to the badge. Smallest fix: smaller text for the W – L numbers and for the rank's line on a phone.
 - **57, the banner behind the shop's window.** `styles.css:9262` (in main `750be664`) puts the shop's middle column at z-index 60 while a window is open, over the banner's 48 (`styles.css:24272`). Smallest fix: start that column under the banner, or put the banner above it.
   `minWidth` there.
+- **58, the Hidden Boss's lines.** `styles.css:18552` keeps every boss's words to two rows in the bar. `e2e/boss-bar-same.spec.ts` measures every line of the playable bosses, and he isn't one of them, so nobody
+  saw it. Smallest fix: smaller words for a line that needs three rows, as the tower's bar has (`tower.css:727`), and his lines in that test.
 - **50, the black pawn in dark.** `screens/Duel.tsx:329` and `:333` draw the board's own pawn, whose outline is black too. Smallest fix: a thin light outline round
   `.dv-strip-pawn` in dark.
 - **49, "Turn on chat to read."** The words are in `chat-on.ts:16`. The chat beside the board is 4 px narrower there than on the laptop. Smallest fix: slightly smaller words in that field.
@@ -195,6 +200,9 @@ These may turn out to be nothing. The next look decides.
 | A boss battle, a raid, Squads, the 50 v 50 and the 1 v 1 in play, with the window resized or the tablet turned while they're open, by comparing with a fresh open | the five computer sizes; tablet both ways | light | Dec 22 | `bdcca811` | nothing wrong |
 | The ladder with 240 players, long names and three-digit wins | all nine | light | Dec 22 | `a38e1d43` | finding 56 |
 
+| The God Queen's Play move on two boards, on each board, a picture every tenth of a second | all nine | light | Dec 22 | `7fa3e37c` | right on both boards; findings 59 and 60 were seen on the way |
+| Every line the Hidden Boss says, in his bubble | phones and tablet | light | Dec 22 | `7fa3e37c` | finding 58; the tablet shows them whole |
+
 ### The known-good pictures
 
 They are in `good/`, a picture and the places of its main parts for each. A picture is there only if someone looked at it at full size and saw nothing wrong. All are light and show the top of the page.
@@ -219,7 +227,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
    blunder's line whole on the three phones, the small window and two boards. The line after it, "The God Queen has fallen · She leaves you ×3" under a board, and
    the exd8=Q+ line on two boards on Eric's laptop still need a look.
 2. "You have a game in progress": once its last line is fixed, "count." isn't alone any more (`watch-forfeit`).
-3. The God Queen's Play move on two boards.
+3. Findings 59 and 60 on `claude/layout-battle`, which fits the words under two boards in code.
 4. The matches against their known-good pictures again, once the battle screens' fixes are live, and new good pictures of them.
 5. Squads' options and its page to play.
 6. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, Auto Chess, the dungeon with
@@ -230,6 +238,9 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
+| Each champion's own effects in the shop's preview, and the bosses' words about the champion | Branch `claude/champion-words-preview` at `be07061a`, all nine sizes, signed in with friends and chat showing: Strike, Play a move and the Last Stand of seven champions in light, Reina and the Baboon in dark; Close tapped; the opening's strike of all eight on the three phones; the Ninja's, the God Queen's and the Storm Wizard's words in a solo battle; every line of the Hidden Boss with the Storm Wizard | Dec 22 | One thing first: the Hidden Boss's lines with "Storm Wizard" in them end in "…" [on the phone](found/new-champion-words-storm-wizard-phone-390x844.webp) and the small phone (finding 58 is the same, for his other lines). The rest is fine. Nobody is cut off by the stage any more, no weapon leaves a phone's screen in the opening, and the champions' words no longer hop with their heads. The tab takes about 0.65 s longer to open. |
+| "This screen didn't load" for Chess Town and the Colosseum | Branch `claude/small-fixes-dec22` at `e301606f`, all nine sizes, light and dark, signed in with friends and chat showing; the code file and the style file refused; resized and turned while open; Try again tapped | Dec 22 | Fine to go live. |
+| "Leave the dungeon?" with the forfeit question and the kept fight's card | PR #1653 at `a8cd457d`, small phone, tablet across and Eric's laptop, light, signed in; Back, the back gesture and Escape at each, every frame read | Dec 22 | Fine to go live. There are never two questions at once, and only the maze's own view moves, with your pawn. |
 | The champion shop's last version, and every pop-up that shares its window | PR #1605 at `8dae8436`, all nine sizes and a tablet across at 1180 × 820 and 1366 × 1024, light and dark, with and without the maintenance banner: the tab with six champions, the buy window and its error, "Your new champion", the odds, six previews, the Last Stand, the top tabs from 1024 to 1240 px, the Locker's nine tabs; three windows resized while open. The shop's, locker's, reward's and notices' pop-ups at four sizes against main `750be664` | Dec 22 | Fine to go live. Without a banner every pop-up is exactly where main has it. Under a banner each is whole and closes. Not seen under a banner: the scoresheet window. Finding 57 was there before. |
 | Your own pawn, made once at its biggest and only shrunk | Branch `claude/pawn-true-size` at `c35a21ec`, against main `a38e1d43`, all nine sizes, light: on foot with the parrot, a tall hat with a cape and staff, the shopping cart and the Riding Chirp, at every zoom beside another player in the same outfit; running (not the tall hat); resized and the tablet turned (cart, tall hat); in and out of the Battle Tower and in the maze (cart, tall hat). Dark with the tall hat only, at small phone and Eric's laptop | Dec 22 | Fine to go live. He stands where he stood, within 3 px of the same size, with his name over his head and nothing cut. No line at the edges of the town at 1536 × 730. The Battle Tower was the only building checked. |
 | Layout fixes 4: findings 38 and 51 to 54, and the ladder on a tablet across | PR #1654 at `a50e9093`, all nine sizes, light and dark: nine end pages, the shop, the ladder with 240 players, the longest names and 16 W's, the ban page; resized six ways; the shop's cards also at nine widths from 900 to 1920 px | Dec 22 | Fine to go live. All of them are fixed. Only a name of sixteen W's still ends in "…" in the best player's line and the chart at 360 and 390 px, as its note says. |
