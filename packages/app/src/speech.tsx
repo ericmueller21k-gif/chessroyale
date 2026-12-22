@@ -434,6 +434,12 @@ function keepPlacing(key: string, p: Placing) {
   if (placings.size > 24) placings.delete(placings.keys().next().value!);
 }
 
+/** Whether a word in the box `e` reaches its frame: wider than the room between its paddings, it runs through the right one. */
+function wordOnFrame(e: HTMLElement): boolean {
+  const right = e.getBoundingClientRect().right - e.clientLeft;
+  return [...e.querySelectorAll(".speech-line > span")].some((s) => [...s.getClientRects()].some((r) => r.width > 0 && r.right > right));
+}
+
 /**
  * A speech box: the words typing out, at the box's full size from its first frame (the words not typed yet hold their
  * place, unseen), fading over its last moments. Its fit is settled once per line, before its first paint: a box that
@@ -490,8 +496,11 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       e.style.width = "";
       e.classList.toggle("fit1", ownSmall.current);
       const [w, h] = [e.offsetWidth, e.offsetHeight];
+      const wide = !sub && !ownSmall.current && e.matches(".gk-bubble") && wordOnFrame(e);
       e.style.width = wasW;
       e.classList.toggle("fit1", wasSmall);
+      // (A champion's word as wide as his box, on its frame: "everywhere," in a window from 900 to 1099 px. This line in the smaller size.)
+      if (wide && fits) return setFit({ step: 1, dx: 0, dy: 0 });
       // (A line carried from the last screen takes its place at once, before this screen's figure has drawn his first frame; it's
       // checked against his head once he has.)
       const kept = !placedRef.current && lineKey ? placings.get(lineKey) : undefined;
@@ -553,7 +562,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       clearInterval(t);
       removeEventListener("resize", run);
     };
-  }, [text, speaker, tight]);
+  }, [text, speaker, tight, fit.step]);
   // (Drawn as the words alone: shown.)
   useLayoutEffect(() => {
     if (plain && el.current) el.current.style.visibility = "";
