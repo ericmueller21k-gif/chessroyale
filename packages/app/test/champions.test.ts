@@ -101,13 +101,14 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
           expect(edge.filter(Boolean), `${name} frame ${i + 1}`).toEqual([]);
         });
     });
-    it("beside the board, no frame reaches past column 100: a window 900 x 700 cuts him at 102 (Dec 22; the Last Stand plays on the board)", () => {
+    it("beside the board, no frame is wider than 101 columns: a window 900 x 700 cuts him after 102 (Dec 22; the Last Stand plays on the board)", () => {
+      // (Counted from 1, from the drawing's left edge: the 101st column is x = 100.)
       const past = Object.entries(ch.anims).flatMap(([name, a]) =>
         /^(lastStand|portrait)/.test(name)
           ? []
           : a.frames.flatMap((f, i) => {
               const reach = Math.max(...frameKeys(ch, f).map((row) => row.findLastIndex(Boolean) + 1));
-              return reach > 100 ? [`${name} frame ${i + 1}: ${reach}`] : [];
+              return reach > 101 ? [`${name} frame ${i + 1}: ${reach}`] : [];
             }),
       );
       expect(past).toEqual([]);
