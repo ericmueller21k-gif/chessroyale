@@ -951,6 +951,8 @@ test("ranks in the game (Eric, Nov 25: \"the emblem next to everyone... click on
     expect(rank.x).toBeGreaterThanOrEqual(flag.x + flag.width);
     await expect(page.locator(`.dv-strip.dv-${who === "you" ? "them" : "you"} .dv-flag`)).toHaveCount(0);
   }
+  // (The black player's pawn beside the name has a light outline, on both pages: a plain black one can't be seen on the dark page.)
+  for (const page of [a, b]) await expect(page.locator('.dv-strip[data-side="b"] .dv-strip-pawn .default-black')).toHaveCount(1);
   await expect(strip("them").locator(".dv-rank")).toHaveText("Gold III – 40");
   await expect(strip("them").locator(".dv-strip-emblem .re-box")).toHaveAttribute("data-emblem", "gold-d3");
   // (Placements: the emblem's box at its size, empty, as on the stage: nothing moves when a rank arrives.)
