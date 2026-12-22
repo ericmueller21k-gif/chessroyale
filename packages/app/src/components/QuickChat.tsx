@@ -241,8 +241,9 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
       >
         {lock === "off" ? (
           // (Chat's opt-in off: the field's place is a tap that turns it on, the notice first once.)
-          <button type="button" class="qtype-field qtype-lock" onClick={turnOn.ask}>
-            {why}
+          // (Its short words fit the narrowest column, a tablet across's; a screen reader hears the whole line.)
+          <button type="button" class="qtype-field qtype-lock" aria-label={why ?? undefined} onClick={turnOn.ask}>
+            Turn on chat
           </button>
         ) : (
           <input
