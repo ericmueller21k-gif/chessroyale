@@ -1876,6 +1876,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:46Z Dec 22 (real clock: 01:24Z)
+- **MERGED:** #1617 the arrival load (main 00f99ad4), #1612 the devices' re-check (main 636276d0). Archived: arrival load, Champions tab, dungeon easier, host's re-check.
+- **#1620** play-fixes-layout bfbead78: full run; its helper (session_01JuCWRvBTaEUpqnJgpeDTkQ) watches it; merge on green + the layout watch's word.
+- **Town chat:** the flake is a real bug on main: a poll sent before "Turn on chat" moves the reopened feed's count, so the last minutes' lines never come. claude/town-chat-flake, session_01JuCWRvG9M6u8TCYrPt2Txu.
+- **NEW: session-read-once** (brief of that name; claude/session-read-once, session_01JuCWRss3jLsy1rvQomohWX), full lane + a reviewer.
+- **After #1610 merges:** start dungeon-save-stamp (brief ready).
+- **For Eric, when he has a moment:** the staging run for 1,000 arrivals (about 12 cents by its helper's sums) with the restore drill.
+
 ## 04:40Z Dec 22 (real clock: 01:22Z)
 - **Eric, Dec 22:** God Queen **A** (told her helper: draw everything); **Stained Glass 0.5%, Inferno 1%**; wants to see the Baboon (video sent). Asked: Squads' first tip (picture sent).
 - **MERGED:** #1614 (main 3cb75e6c), #1606 the Champions tab (main 43635a18).
