@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:00Z Dec 22 (real clock: 00:18Z)
+- **God Queen's three looks sent to Eric** (I recommend B); her helper waits for his pick. Branch at b9a757a8d with the base in it. No PR until she's redrawn.
+- **Play-through of 50 v 50 and Squads done** (14 findings, notes/playtest-core-2026-12-21.md), helper archived. Two fresh helpers: connection and counts session_01JuCWRt4td71r65jpUS34Yy
+  (claude/play-fixes-connection), layout and words session_01JuCWRvBTaEUpqnJgpeDTkQ (claude/play-fixes-layout; layout watch checks it). Left for Eric some day: Squads' first vote has one choice.
+- #1605's run on c41a843d canceled (977512d14 replaces it); its helper merges main and pushes once.
+
 ## 02:55Z Dec 22 (real clock: 00:25Z)
 - **#1606: layout watch says FINE** at 91326da9; merge on green. Later push of the tab: the Storm Wizard's staff tip cut 12-16 px at the top of his Last Stand leap in the preview.
 - **#1618 boss banter open** (2df7780a, boss lane), clip sent to Eric; layout watch checks it after the opening and #1605's locker.
