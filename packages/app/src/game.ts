@@ -1,9 +1,12 @@
 import type { FloorPlay, TowerStripInfo } from "./tower.ts";
 import type { ChallengeTracker } from "./match-challenges.ts";
-import { toSan, type BoardRound, type Base, type BoardSlot, type Capture, type LivePick, type NetBoss, type NetFinal, type NetLightsOut, type NetStanding, type NetVote, type Phase2Seat } from "@chessroyale/chess";
-import { brilliance, timeoutRandom, type MaterialSlip } from "@chessroyale/core";
+import { type BoardRound, type Base, type BoardSlot, type Capture, type LivePick, type MoveRecord, type NetBoss, type NetFinal, type NetLightsOut, type NetStanding, type NetVote, type Phase2Seat } from "@chessroyale/chess";
+import { timeoutRandom, type MaterialSlip } from "@chessroyale/core";
 import { roundsInStage, type Augment, type Settings } from "@chessroyale/core";
 import type { MatchChat } from "./chat.ts";
+
+// (Your own judged moves: the match room builds the same ones, so they live in the chess package.)
+export { moveRecordFrom, type MoveRecord } from "@chessroyale/chess";
 
 /**
  * What the screens need from a match, whether it runs in this browser (solo)
@@ -46,36 +49,6 @@ export interface Hint {
   expected: number;
 }
 
-export interface MoveRecord {
-  stage: number;
-  round: number;
-  fen: string;
-  move: string | null;
-  san: string;
-  loss: number | null;
-  /** The loss as it counted for points, when the opening allowance took something off; or why it didn't (material). */
-  counted?: number;
-  material?: MaterialSlip;
-  roundScore: number;
-  /** The engine's best move (after the re-check), and how many of those who picked found it (within 1.5 points). */
-  bestMove?: string;
-  found?: number;
-  pickers?: number;
-  /** Everyone's average loss that turn, as it counted for points (the round score is measured from it). */
-  avgLoss?: number | null;
-  /** The same before the opening allowance, when that differs. */
-  avgRaw?: number;
-  /** Your pick separated the field (a brilliant move, made without a power-up). */
-  brilliant?: boolean;
-  usedPowerUp?: boolean;
-  /**
-   * No move of your own, but your turn (core's OwnTurn: XP's minimum counts it, ownMoves): you called the God King to play it
-   * (`abstained`), or Hollow's dark ended it at your last wrong try (`darkOut`, solo: online the match room counts it).
-   */
-  abstained?: boolean;
-  darkOut?: boolean;
-}
-
 /**
  * Crowd 50 v 50's miss on the reveal (CrowdMisses, Eric, Nov 4), so a removal is never a surprise: the kind of move picked for
  * you (it doesn't count in the vote: safe, or past TIMEOUT_MOVE.safeAllowed misses a random one, the timeout limit of Dec 3), and
@@ -87,6 +60,21 @@ export function missLine(p: { move: string | null; defaultMove?: string; missNo?
   const kind = timeoutRandom(p.missNo) ? "random" : "safe";
   return `Missed: a ${kind} ${short ? "pick" : "move was picked"} (${p.missNo} of ${allowed})`;
 }
+
+/** Your misses in a 50 v 50 so far (each miss's reveal says its number). */
+export const missesSoFar = (moves: readonly Pick<MoveRecord, "missNo">[]): number => Math.max(0, ...moves.map((m) => m.missNo ?? 0));
+
+/**
+ * The status box on your own turn in a 50 v 50: "Your move.", and once your misses are used up, that the next one removes you
+ * (CrowdMisses: `allowed`, undefined where misses don't remove anyone).
+ */
+export function yourMoveLine(moves: readonly Pick<MoveRecord, "missNo">[], allowed: number | undefined): { text: string; last: boolean } {
+  const last = allowed !== undefined && missesSoFar(moves) >= allowed;
+  return { text: last ? "Your move. Miss this one and you're out." : "Your move.", last };
+}
+
+/** What the screens say while the match's connection is being made again (GameView.reconnecting). */
+export const RECONNECTING = "Reconnecting…";
 
 /**
  * The opening allowance on a pick, in a few plain words for the reveal (one line, even at 320 px), one number at most:
@@ -119,34 +107,6 @@ export function allowanceShort(p: { loss: number | null; counted?: number; mater
   if (p.material || p.uncapped || p.counted === undefined) return allowanceNote(p, true);
   const pts = (x: number) => x.toFixed(1).replace(/\.0$/, "");
   return `${pts(p.counted < 0.05 ? p.loss : p.loss - p.counted)} ${ALLOWANCE_WORDS.off}`;
-}
-
-/** Your move from a reveal, with what the elimination breakdown needs (null if you weren't picking). */
-export function moveRecordFrom(stage: number, round: number, mine: GroupReveal, isYou: (id: string) => boolean): MoveRecord | null {
-  const players = mine.result.players;
-  const me = players.find((p) => isYou(p.playerId));
-  if (!me) return null;
-  const picked = players.filter((p) => p.move && p.loss !== null);
-  const bril = brilliance(players);
-  return {
-    stage,
-    round,
-    fen: mine.fenBefore,
-    move: me.move,
-    san: me.move ? toSan(mine.fenBefore, me.move) : "—",
-    loss: me.loss,
-    ...(me.counted !== undefined ? { counted: me.counted } : {}),
-    ...(me.material ? { material: me.material } : {}),
-    roundScore: me.roundScore,
-    bestMove: mine.bestMove,
-    found: picked.filter((p) => p.loss! <= 1.5).length,
-    pickers: picked.length,
-    avgLoss: picked.length ? picked.reduce((s, p) => s + (p.counted ?? p.loss!), 0) / picked.length : null,
-    ...(picked.some((p) => p.counted !== undefined) ? { avgRaw: picked.reduce((s, p) => s + p.loss!, 0) / picked.length } : {}),
-    brilliant: !!(mine.result.brilliant ?? bril)?.players.includes(me.playerId),
-    usedPowerUp: !!me.usedPowerUp,
-    ...(me.abstained ? { abstained: true } : {}),
-  };
 }
 
 /**
@@ -404,6 +364,8 @@ export interface GameView {
    * the status line ("Waiting for Knightowl's extra time"). Online only (solo, only your own runs: your own clock shows it).
    */
   readonly extraWait?: { playerId: string; name: string; until: number; key: string } | null;
+  /** Online: the connection dropped and is being made again. The screens say so in a line they already have. */
+  readonly reconnecting?: boolean;
   /** Uses a power-up on the current move: the engine's top 3 moves. */
   usePowerUp(): void;
   /** White's expected score in a position (for the evaluation bar), from this device's engine. */
@@ -644,6 +606,12 @@ type CutSettings = Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stage
 /** "4 v 4": a stage's size a side. */
 export const versus = (n: number) => `${n} v ${n}`;
 
+/** Who's really left, both sides counted ("21 v 15", White first): ties at the line go through, so a stage can hold more than its plan. */
+export function sidesLeft(left: readonly Pick<Standing, "team">[]): string {
+  const black = left.filter((p) => p.team === "b").length;
+  return `${left.length - black} v ${black}`;
+}
+
 /**
  * The 50 v 50 rework's top bar, after "Move 31" (C3; the design's rule 3): "cut in 2" counting down in moves as the board numbers
  * them, "4 v 4 next" on a cut's own move (the size it leaves), "1 v 1 from move 43" through the last stage before it ("1 v 1
@@ -694,15 +662,18 @@ export function stagesAhead(s: CutSettings, stage: number, fromMove: number): { 
 /** A 50 v 50's side (CROWD_LOBBY_SIZE / 2). */
 const CROWD_SIDE = 50;
 
-/** The rework's stages in words, from the next ("The 4 v 4 plays moves 34-39, then 2 v 2, then the 1 v 1 from move 43."). */
-export function stagesLine(ahead: readonly { size: number; from: number; to: number }[]): string {
+/**
+ * The rework's stages in words, from the next ("The 4 v 4 plays moves 34-39, then 2 v 2, then the 1 v 1 from move 43."). `now`: who's
+ * really in the next one ("21 v 15", sidesLeft), in place of its planned size.
+ */
+export function stagesLine(ahead: readonly { size: number; from: number; to: number }[], now?: string): string {
   const [next, ...rest] = ahead;
   if (!next) return "";
   const span = (a: { from: number; to: number }) => (a.from === a.to ? `move ${a.from}` : `moves ${a.from}-${a.to}`);
   if (next.size === 1) return `The 1 v 1 plays ${span(next)}.`;
   const one = rest.find((a) => a.size === 1);
   const between = rest.filter((a) => a.size > 1).map((a) => versus(a.size));
-  return `The ${versus(next.size)} plays ${span(next)}, ${between.length ? `then ${between.join(", ")}, ` : ""}then the 1 v 1${one ? ` from move ${one.from}` : ""}.`;
+  return `The ${now ?? versus(next.size)} plays ${span(next)}, ${between.length ? `then ${between.join(", ")}, ` : ""}then the 1 v 1${one ? ` from move ${one.from}` : ""}.`;
 }
 
 /**

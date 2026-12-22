@@ -28,6 +28,8 @@ import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
 import { LINKED_SQL, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
 import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
+import { counted } from "./query-count.ts";
+import { overloaded } from "./reads.ts";
 
 type Color = "w" | "b";
 const other = (c: Color): Color => (c === "w" ? "b" : "w");
@@ -914,7 +916,11 @@ async function lookup(sql: Sql, rows: readonly GameRow[], now: number): Promise<
   const users = none ? [] : await sql.all<{ id: string; resident: number | null }>(`SELECT id, ${unchecked("users")} AS resident FROM users WHERE id IN (${marks(ids.length)})`, ...ids);
   const cases = none ? [] : await sql.all<{ user_id: string; status: string; linked: number }>(`SELECT c.user_id, c.status, ${LINKED_SQL("c", now)} AS linked FROM fairplay_cases c WHERE c.user_id IN (${marks(ids.length)})`, ...ids);
   const ratings = none ? [] : await sql.all<{ user_id: string; rating: number }>(`SELECT user_id, rating FROM ranked_1v1 WHERE user_id IN (${marks(ids.length)})`, ...ids);
-  const reports = codes.length ? await sql.all<{ target: string; match: string }>(`SELECT DISTINCT target, match FROM reports WHERE match IN (${marks(codes.length)})`, ...codes) : [];
+  // (By the games' own players, whose reports have an index: by the match alone, every report ever sent was read. Lists, as D1 takes at
+  // most 100 values a statement.)
+  const reports = none
+    ? []
+    : await sql.all<{ target: string; match: string }>("SELECT DISTINCT target, match FROM reports WHERE target IN (SELECT value FROM json_each(?)) AND match IN (SELECT value FROM json_each(?))", JSON.stringify(ids), JSON.stringify(codes));
   return {
     resident: new Map(users.map((u) => [u.id, u.resident === 1])),
     status: new Map(cases.map((c) => [c.user_id, c.status])),
@@ -1084,50 +1090,49 @@ export async function residentDeep(sql: Sql, body: unknown, now: number): Promis
   return { ok: true, done: true };
 }
 
-/** An Sql that counts its queries (a batch counts its statements), for a job with a query budget. */
-function counted(sql: Sql): { sql: Sql; used: () => number } {
-  let n = 0;
-  return {
-    sql: {
-      run: (q, ...p) => (n++, sql.run(q, ...p)),
-      first: (q, ...p) => (n++, sql.first(q, ...p)),
-      all: (q, ...p) => (n++, sql.all(q, ...p)),
-      batch: (st) => ((n += st.length), sql.batch(st)),
-    },
-    used: () => n,
-  };
-}
-
 /**
  * The schedule's 1 v 1 pass: games between two residents marked settled; then games past `duel.programWaitHours` settle with what came
- * (our program didn't score them in time: those plies left out, the side asking for the deep check), the oldest first, until the run has
- * spent `duel.settleQueries` of D1's queries (the review's S4: most games settle as their last numbers come in). Games from before the
- * checks (no `pre`) are left as they were.
+ * (our program didn't score them in time: those plies left out, the side asking for the deep check), the oldest first, until it has spent
+ * `queries` of D1's (its share of the scheduled run's, index.ts; the review's S4: most games settle as their last numbers come in). Games
+ * from before the checks (no `pre`) are left as they were. A game that fails to settle is logged and counted (`failed`, only when there's
+ * one) and the rest still settle. It's tried again at the next run if it failed before its `fair_at` was written; after that it counts as
+ * settled, and what was left (its players' levels, the ask for the deep check) isn't done again.
  */
-export async function duelRun(sql: Sql, now: number, opts: { queries?: number } = {}): Promise<{ settled: number }> {
+export async function duelRun(sql: Sql, now: number, opts: { queries?: number } = {}): Promise<{ settled: number; failed?: number }> {
   const d = FAIRPLAY.duel;
-  await endStaleWaits(sql, now);
-  await sql.run(
+  const budget = opts.queries ?? Infinity;
+  const c = counted(sql);
+  await endStaleWaits(c.sql, now);
+  await c.sql.run(
     `UPDATE ranked_1v1_games SET fair_at = ? WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ?
      AND EXISTS (SELECT 1 FROM users w WHERE w.id = white_id AND ${unchecked("w")}) AND EXISTS (SELECT 1 FROM users b WHERE b.id = black_id AND ${unchecked("b")})`,
     now,
     now - d.settleMinutes * 60_000,
   );
-  const budget = opts.queries ?? d.settleQueries;
-  const c = counted(sql);
   let settled = 0;
+  let failed = 0;
   const tried = new Set<string>();
   while (c.used() < budget) {
-    const due = await c.sql.all<{ id: string }>(`SELECT id FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ? ORDER BY ended_at LIMIT 20`, now - d.programWaitHours * 3_600_000);
-    const next = due.filter((r) => !tried.has(r.id));
+    const next = await c.sql.all<{ id: string }>(
+      `SELECT id FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL AND ended_at < ? AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY ended_at LIMIT 20`,
+      now - d.programWaitHours * 3_600_000,
+      JSON.stringify([...tried]),
+    );
     if (!next.length) break;
     for (const { id } of next) {
       if (c.used() >= budget) break;
       tried.add(id);
-      if (await settleGame(c.sql, id, now)) settled++;
+      try {
+        if (await settleGame(c.sql, id, now)) settled++;
+      } catch (e) {
+        failed++;
+        console.error(`fair play 1 v 1: settling ${id} failed: ${String(e)}`);
+        // (The database has too much to do: the rest wait for the next run.)
+        if (overloaded(e)) return { settled, failed };
+      }
     }
   }
-  return { settled };
+  return { settled, ...(failed ? { failed } : {}) };
 }
 
 /**
@@ -1427,33 +1432,39 @@ function readFor(input: DuelGameInput | null, moves: readonly DuelMove[], deepRe
   };
 }
 
+/** The games the case page shows. */
+const SHOWN = 30;
+
 /**
- * A player's kept 1 v 1 games for the case page (the newest 30: each with its opponent, whether it was reported, and its checks), and the
- * same games as core's duelLevel reads them, with what the slow total kept of cleared ones (`inputs`; the case page's level comes from
- * these, with no read of its own).
+ * A player's kept 1 v 1 games for the case page (the newest 30: each with its opponent, whether it was reported, and its checks), and their
+ * games as core's duelLevel reads them, with what the slow total kept of cleared ones (`inputs`; the case page's level comes from these,
+ * with no read of its own). The inputs are read as detection reads them (duelInputs): from twice as many of the newest games, as some
+ * have nothing to read, and the cleared ones within `slow.days`.
  */
-export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: DuelEvidence[]; inputs: DuelGameInput[] }> {
+export async function duelEvidence(sql: Sql, userId: string, now: number): Promise<{ games: DuelEvidence[]; inputs: DuelGameInput[] }> {
   const reported = new Set((await sql.all<{ match: string }>("SELECT DISTINCT match FROM reports WHERE target = ? AND match IS NOT NULL", userId)).map((r) => r.match));
   const mine = `SELECT g.id, g.white_id, g.black_id, g.control, g.result, g.reason, g.moves, g.times, g.away, g.ended_at, g.checked, g.pre, g.kept, u.name FROM ranked_1v1_games g
      LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END WHERE (g.white_id = ?1 OR g.black_id = ?1) AND`;
   // (Whole games and cleared ones' summaries in one query: the pool's download runs this for each of its 50 players, within D1's queries
   // a request.)
   const rows = await sql.all<GameRow & { reason: string; kept: string | null; name: string | null }>(
-    `SELECT * FROM (${mine} g.moves != '' ORDER BY g.ended_at DESC LIMIT ?2) UNION ALL SELECT * FROM (${mine} g.kept IS NOT NULL ORDER BY g.ended_at DESC LIMIT ?2)`,
+    `SELECT * FROM (${mine} g.moves != '' ORDER BY g.ended_at DESC LIMIT ?2) UNION ALL SELECT * FROM (${mine} g.kept IS NOT NULL AND g.ended_at > ?3 ORDER BY g.ended_at DESC LIMIT ?2)`,
     userId,
-    // (At least the slow total's games, so the page's level is the one detection worked out.)
-    Math.max(30, FAIRPLAY.duel.slow.games),
+    Math.max(SHOWN, FAIRPLAY.duel.windowGames, FAIRPLAY.duel.slow.games) * 2,
+    now - FAIRPLAY.duel.slow.days * DAY,
   );
   const inputs: DuelGameInput[] = [];
-  const games = rows.filter((r) => r.kept === null).map((r): DuelEvidence => {
+  const games: DuelEvidence[] = [];
+  for (const r of rows.filter((x) => x.kept === null)) {
     const color: Color = r.white_id === userId ? "w" : "b";
     const checks = parseJson<Checks>(r.checked) ?? {};
     const check = readCheck(checks[color], splitMoves(r), splitTimes(r), splitAway(r));
     const pre = parseJson<Pre>(r.pre) ?? {};
     const input = inputOf(r, color, check, checks[color], checks[other(color)]);
     if (input && (input.moves.length || input.disputed || input.caused)) inputs.push(input);
+    if (games.length >= SHOWN) continue;
     const { moves: _m, deep: _d, ...rest } = check ?? { moves: [], deep: undefined };
-    return {
+    games.push({
       id: r.id,
       color,
       opponent: { id: color === "w" ? r.black_id : r.white_id, name: r.name ?? "Deleted player" },
@@ -1467,8 +1478,8 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: D
       deep: check?.deep?.length ? readFor(input, check.deep, true) : null,
       rating: pre[color]?.r ?? null,
       opp: pre[other(color)]?.r ?? null,
-    };
-  });
+    });
+  }
   for (const r of rows) {
     const input = keptInput(r, r.white_id === userId ? "w" : "b");
     if (input) inputs.push(input);

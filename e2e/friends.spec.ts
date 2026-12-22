@@ -309,6 +309,33 @@ async function befriend(a: { page: Page; id: string }, b: { page: Page; id: stri
   expect(await post(b.page, "answer", { id: a.id, accept: true })).toBe(200);
 }
 
+test("a friend's profile on a phone (Dec 22): the friend button's words stay on one line, from Cancel Request to Tap again to remove", { tag: "@phone-only" }, async ({ browser }) => {
+  const ann = await player(browser, "Ann Words");
+  const bo = await player(browser, "Bo Words");
+  const button = ann.page.locator(".pp-friend");
+  const oneLine = async (words: string) => {
+    await expect(button).toHaveText(words);
+    for (const width of [360, 390, 430]) {
+      await ann.page.setViewportSize({ width, height: 844 });
+      const { lines, spill } = await button.evaluate((el) => {
+        const r = document.createRange();
+        r.selectNodeContents([...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!);
+        return { lines: r.getClientRects().length, spill: el.scrollWidth - el.clientWidth };
+      });
+      expect(lines, `"${words}" at ${width} px: one line`).toBe(1);
+      expect(spill, `"${words}" at ${width} px: inside the button`).toBeLessThanOrEqual(0);
+    }
+  };
+  await ann.page.goto(`/profile/${bo.id}?nolanding`);
+  await button.click();
+  await oneLine("Cancel Request");
+  await befriend(ann, bo);
+  await ann.page.reload();
+  await oneLine("Remove Friend");
+  await button.click();
+  await oneLine("Tap again to remove");
+});
+
 /** PARTY_SHOTS=<dir>: the 50 v 50 party's stills for Eric (dark, as the mockup's). */
 async function partyShot(page: Page, name: string) {
   const dir = process.env.PARTY_SHOTS;
@@ -591,4 +618,33 @@ test("50 v 50 Party: a search stopped because everyone was away says so on the p
   await note.getByRole("button", { name: "Dismiss" }).click();
   await expect(note).toHaveCount(0);
   await same();
+});
+
+test("50 v 50 Party: Play again on the results goes back to the party you came with, ready to find another match (Dec 21: it went home)", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const { page } = await player(browser, "Ann Again");
+  await page.goto(`/?nolanding&debug&pool=pag-${Date.now().toString(36).slice(-5)}`);
+  await pickMode(page, "50 v 50");
+  await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Party/ }).click();
+  await page.getByRole("button", { name: "PLAY", exact: true }).click();
+  const find = page.getByRole("button", { name: "Find match" });
+  const party = () => page.evaluate(() => localStorage.getItem("brc.crowdparty.current"));
+  await expect(find).toBeEnabled();
+  const before = await party();
+  expect(before).toMatch(/^[A-Z2-9]{5}$/);
+  await find.click();
+  // Past the votes, then resigned: your results.
+  await expect.poll(() => phaseOf(page), { timeout: 90_000 }).toMatch(/^(play|watching)$/);
+  const first = await page.evaluate(() => (window as any).match.code as string);
+  await page.getByRole("button", { name: "Match options" }).click();
+  await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^Resign$/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Resign/ }).click();
+  await expect.poll(() => phaseOf(page), { timeout: 10_000 }).toBe("results");
+  await page.getByRole("button", { name: "Play again" }).click();
+  await expect(page.locator(".fd-queue-mode")).toHaveText("Crowd · 50 v 50 · Party", { timeout: 15_000 });
+  await expect(find).toBeEnabled({ timeout: 15_000 });
+  expect(await party(), "the same party").toBe(before);
+  // And it finds another match.
+  await find.click();
+  await expect.poll(async () => (await lobbyOf(page)) ?? first, { timeout: 20_000 }).not.toBe(first);
 });

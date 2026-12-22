@@ -23,6 +23,7 @@ import {
   type SquadsServerMessage,
 } from "@chessroyale/chess/squads";
 import { account, playerName } from "./account.ts";
+import { MatchLink } from "./link.ts";
 import { crumb } from "./problems.ts";
 import { enginePool, engineSpeed } from "./engine.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
@@ -244,6 +245,8 @@ export class SquadsClient {
    * a Relay move stays on your board, a pick never blinks out when someone else's choice arrives first.
    */
   private mine: { key: string; seq: number; move: string; lock: boolean } | null = null;
+  /** `mine` as a reconnect was welcomed: sent again if the server's match doesn't have it. */
+  private unheard: SquadsClient["mine"] = null;
   /** Each match's choices and locks as the server last said (the screen shows them with `mine` on top). */
   private server = new Map<string, { visible: Record<string, string>; locked: string[] }>();
   note: SquadsNote | null = null;
@@ -273,11 +276,32 @@ export class SquadsClient {
   readonly viewers = new Map<string, readonly string[]>();
   /** The board this screen shows full size, as told to the server ("r0m1/2"; null: none). */
   private viewing: string | null = null;
-  private ws: WebSocket | null = null;
+  /** The socket to the lobby: reconnected when it drops (link.ts). */
+  private readonly link = new MatchLink({
+    label: "squads",
+    url: () => `${wsBase()}/api/squads/lobby/${this.code}/ws`,
+    opened: () => {
+      const token = squadsSeat(this.code) ?? undefined;
+      this.send({ t: "hello", v: SQUADS_PROTOCOL, token, name: playerName(), device: device(), ...(this.party && !token ? { party: this.party } : {}), look: account().profile?.locker?.look ?? {} });
+    },
+    message: (data) => this.onMessage(JSON.parse(data) as SquadsServerMessage),
+    // (A lobby that's gone refuses every connection.)
+    refused: async () => {
+      const s = await squadsStatus(this.code);
+      if (!s || s.open || this.closed) return false;
+      this.goneNow("That match has ended.");
+      return true;
+    },
+    changed: () => this.emit(),
+  });
+  private get closed(): boolean {
+    return this.link.closed;
+  }
+  /** The connection dropped and is being made again: the screens say "Reconnecting…". */
+  get reconnecting(): boolean {
+    return this.link.down;
+  }
   private offset = 0;
-  private retry = 0;
-  private retryTimer: ReturnType<typeof setTimeout> | null = null;
-  private closed = false;
   private listeners = new Set<() => void>();
   private ticker: ReturnType<typeof setInterval> | null = null;
 
@@ -327,36 +351,9 @@ export class SquadsClient {
 
   connect() {
     if (this.closed) return;
-    const ws = new WebSocket(`${wsBase()}/api/squads/lobby/${this.code}/ws`);
-    this.ws = ws;
-    let opened = false;
-    ws.onopen = () => {
-      opened = true;
-      this.retry = 0;
-      const token = squadsSeat(this.code) ?? undefined;
-      this.send({ t: "hello", v: SQUADS_PROTOCOL, token, name: playerName(), device: device(), ...(this.party && !token ? { party: this.party } : {}), look: account().profile?.locker?.look ?? {} });
-    };
-    ws.onmessage = (e) => this.onMessage(JSON.parse(e.data as string) as SquadsServerMessage);
-    ws.onclose = () => {
-      if (this.closed) return;
-      const again = () => {
-        if (this.closed) return;
-        this.retryTimer = setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.retry++));
-      };
-      if (opened) return again();
-      // Refused before it opened: a lobby that's gone refuses every connection, so ask.
-      void squadsStatus(this.code).then((s) => (s && !s.open ? this.goneNow("That match has ended.") : again()));
-    };
+    this.link.connect();
     if (!this.ticker) this.ticker = setInterval(() => this.tick(), 100);
-    document.addEventListener("visibilitychange", this.onVisible);
   }
-
-  private onVisible = () => {
-    if (document.visibilityState !== "visible" || this.closed || !this.retryTimer) return;
-    clearTimeout(this.retryTimer);
-    this.retryTimer = null;
-    this.connect();
-  };
 
   private goneNow(why: string) {
     this.gone = why;
@@ -366,21 +363,14 @@ export class SquadsClient {
   }
 
   dispose() {
-    this.closed = true;
-    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.link.dispose();
     if (this.resignTimer && !this.resigning) clearTimeout(this.resignTimer);
     if (this.ticker) clearInterval(this.ticker);
     this.ticker = null;
-    document.removeEventListener("visibilitychange", this.onVisible);
-    try {
-      this.ws?.close();
-    } catch {
-      // Already closed.
-    }
   }
 
   private send(msg: SquadsClientMessage) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+    this.link.send(msg);
   }
 
   // ---------------- Actions ----------------
@@ -482,7 +472,7 @@ export class SquadsClient {
     forgetSquads(this.code);
     // (No reconnecting from here on: the server closes the socket, and a new hello without the seat's token would take a
     // new seat. A moment for the message to go before this side closes it.)
-    this.closed = true;
+    this.link.end();
     setTimeout(() => this.dispose(), 150);
     this.emit();
   }
@@ -495,7 +485,7 @@ export class SquadsClient {
   resign() {
     this.send({ t: "leave" });
     forgetSquads(this.code);
-    this.closed = true;
+    this.link.end();
     this.resigning = true;
     this.emit();
     this.resignTimer = setTimeout(() => {
@@ -627,6 +617,7 @@ export class SquadsClient {
     this.offset = msg.now - Date.now();
     switch (msg.t) {
       case "welcome":
+        this.link.welcomed();
         this.myId = msg.playerId;
         this.test = msg.test;
         if (!msg.test) this.cheatLines = false;
@@ -636,6 +627,8 @@ export class SquadsClient {
         void this.reportSpeed();
         // (A reconnect: the server dropped what this screen was watching.)
         if (this.viewing) this.sendView();
+        // (And a choice made as the connection dropped may never have reached it: "match", below.)
+        this.unheard = this.mine;
         break;
       case "lobby":
         this.lobby = this.localLobby(msg.lobby);
@@ -645,7 +638,11 @@ export class SquadsClient {
         break;
       case "vote": {
         const v = msg.vote;
-        this.vote = { ...v, startsAt: this.local(v.startsAt), until: this.local(v.until), votes: v.votes.map((x) => ({ ...x, at: this.local(x.at) })), ...(v.nextAt ? { nextAt: this.local(v.nextAt) } : {}) };
+        // (Your vote cast as the connection dropped: again, and it stays on screen.)
+        const cast = this.vote?.key === v.key && v.result === null ? this.vote.votes.find((x) => x.playerId === this.myId) : undefined;
+        const lost = cast && !v.votes.some((x) => x.playerId === this.myId) ? cast : undefined;
+        if (lost) this.send({ t: "vote", key: v.key, option: lost.option });
+        this.vote = { ...v, startsAt: this.local(v.startsAt), until: this.local(v.until), votes: [...v.votes.map((x) => ({ ...x, at: this.local(x.at) })), ...(lost ? [lost] : [])], ...(v.nextAt ? { nextAt: this.local(v.nextAt) } : {}) };
         break;
       }
       case "voteCast": {
@@ -678,6 +675,15 @@ export class SquadsClient {
         for (const b of m.placed) m.blockAt[blockKey(b)] ??= Date.now();
         this.serverChoices(m, msg.visible, msg.locked);
         this.matches.set(m.key, m);
+        // (Back after a drop with a choice the server doesn't have: again, as `mine` still says.)
+        const again = this.unheard;
+        if (again?.key === m.key) {
+          this.unheard = null;
+          if (this.mine === again) {
+            if (msg.visible[this.myId!] !== again.move) this.send({ t: "choose", key: again.key, seq: again.seq, move: again.move });
+            if (again.lock) this.send({ t: "lock", key: again.key, seq: again.seq });
+          }
+        }
         break;
       }
       case "block": {
@@ -831,6 +837,10 @@ export class SquadsClient {
         else if (!this.myId) {
           // Can't join (full, already started, an old app): no more reconnecting.
           this.error = msg.message;
+          this.dispose();
+        } else {
+          // (Refused as it came back: no more tries here, the seat kept, so a reload can still return to it.)
+          this.gone = msg.message;
           this.dispose();
         }
         break;
@@ -1078,9 +1088,9 @@ export function forgetParty(code: string, kind: PartyKind = "squads") {
 export async function partyStatus(code: string, kind: PartyKind = "squads"): Promise<boolean | null> {
   try {
     const res = await fetch(`/api/${kind}/party/${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(5000) });
-    if (res.status === 404) return false;
-    if (!res.ok) return null;
-    return !!((await res.json()) as { open?: boolean }).open;
+    if (res.status !== 200 && res.status !== 404) return null;
+    const body = (await res.json()) as { open?: boolean };
+    return typeof body.open === "boolean" ? body.open : null;
   } catch {
     return null;
   }
@@ -1161,14 +1171,13 @@ export class PartyClient {
     let opened = false;
     ws.onopen = () => {
       opened = true;
-      this.retry = 0;
       this.send({ t: "hello", v: SQUADS_PROTOCOL, token: stored(partyKey(this.code, this.kind)) ?? undefined, name: playerName(), device: device(), ...(this.kind !== "squads" ? { look: account().profile?.locker?.look ?? {} } : {}) });
     };
     ws.onmessage = (e) => this.onMessage(JSON.parse(e.data as string) as PartyServerMessage);
     ws.onclose = () => {
       if (this.done) return;
       const again = () => {
-        if (!this.done) this.retryTimer = setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.retry++));
+        if (!this.done) this.retryTimer = setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.retry++) * (0.5 + Math.random() / 2)); // (Random, as link.ts: a restart doesn't bring every party back at once.)
       };
       if (opened) return again();
       void partyStatus(this.code, this.kind).then((open) => {
@@ -1191,6 +1200,7 @@ export class PartyClient {
     switch (msg.t) {
       case "welcome":
         this.memberId = msg.memberId;
+        this.retry = 0; // (Not as the socket opens: one that opens to be refused would be tried again twice a second.)
         store(partyKey(this.code, this.kind), msg.token);
         store(partyCurrentKey(this.kind), this.code);
         break;

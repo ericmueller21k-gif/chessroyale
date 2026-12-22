@@ -6,7 +6,7 @@ import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/ch
 import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";
 import { caseDetail, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
 import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
-import { acceptJudging, checkDuelGames, duelDigestLine, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
+import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { purgeDuelGames, recordDuel, type FinishedDuel } from "../src/ranked.ts";
@@ -1136,7 +1136,77 @@ describe("the human-move check (v2): the level and our program's prices", () => 
   });
 });
 
-describe("the schedule and the digest", () => {
+describe("the schedule and the digest", { timeout: 60_000 }, () => {
+  it("the same games settled a few queries a run read as they do settled at once: the same numbers, levels and cases", async () => {
+    const answers = async (queries: number) => {
+      const { sql, ann, bob, play } = await setup();
+      const who = { w: () => engine, b: human };
+      for (let k = 0; k < 14; k++) {
+        const moves = line(700 + k);
+        const id = await play(moves, T0 + k * 10 * MIN);
+        // (One ply neither device scored, so the game waits for our program, and settles by the schedule.)
+        const { [String(duelJudgePlies(moves).at(-1)!)]: _, ...some } = reports(moves, who);
+        await post(sql, ann, id, some, T0 + k * 10 * MIN);
+        await post(sql, bob, id, some, T0 + k * 10 * MIN);
+      }
+      const late = T0 + (FAIRPLAY.duel.programWaitHours * 60 + 200) * MIN;
+      let runs = 0;
+      while (await sql.first("SELECT 1 AS n FROM ranked_1v1_games WHERE fair_at IS NULL")) {
+        await duelRun(sql, late, { queries });
+        if (++runs > 20) throw new Error("the games never all settled");
+      }
+      await price(sql, { w: RARE, b: PLAIN }, late + MIN);
+      const said = JSON.stringify([await sql.all("SELECT id, checked, fair_at, server_wait FROM ranked_1v1_games ORDER BY id"), await sql.all("SELECT user_id, status, reason, opened_at FROM fairplay_cases")]);
+      return { runs, cases: await sql.all<{ user_id: string }>("SELECT user_id FROM fairplay_cases"), ann, said: said.replaceAll(ann.id, "Ann").replaceAll(bob.id, "Bob") };
+    };
+    const [full, small] = [await answers(Infinity), await answers(40)];
+    expect(full.runs).toBe(1);
+    expect(small.runs).toBeGreaterThan(5);
+    expect(small.said).toBe(full.said);
+    expect(full.cases.map((c) => c.user_id)).toEqual([full.ann.id]);
+  });
+
+  it("the case page's level is detection's when the newest games have nothing to read, and a cleared game past the slow total's days isn't one of its inputs", async () => {
+    const s = await setup();
+    for (let k = 0; k < 6; k++) {
+      await agreed(s, line(10 + k), T0 + k * 10 * MIN);
+      await price(s.sql, { w: RARE, b: PLAIN }, T0 + k * 10 * MIN + 2 * MIN);
+    }
+    const none = JSON.stringify({ done: true, src: "devices", at: 1, m: [] });
+    const add = (id: string, at: number, moves: string, checked: string | null, keep: string | null) =>
+      s.sql.run(
+        "INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce, checked, kept, fair_at) VALUES (?, ?, ?, 'blitz', '1-0', 'resign', ?, '1,1', ?, ?, 'x', ?, ?, 1)",
+        id, s.ann.id, s.bob.id, moves, at, at, checked, keep,
+      );
+    for (let k = 0; k < 28; k++) await add(`S${k}`, T0 + 70 * MIN + k, "e2e4 e7e5", `{"w":${none},"b":${none}}`, null);
+    const now = T0 + 90 * MIN;
+    const kept = JSON.stringify({ w: { a: [[], []] } });
+    await add("OLD", now - (FAIRPLAY.duel.slow.days + 1) * 86_400_000, "", null, kept);
+    await add("NEW", now - (FAIRPLAY.duel.slow.days - 1) * 86_400_000, "", null, kept);
+    const level = (await duelVerdict(s.sql, s.ann.id, now))!.level;
+    expect(level).toBe("review");
+    const d = (await caseDetail(s.sql, s.ann.id, { email: false, now }))!;
+    expect(d.duel).toMatchObject({ level });
+    expect(d.duels).toHaveLength(30);
+    expect((await duelEvidence(s.sql, s.ann.id, now)).inputs.filter((g) => g.kept).map((g) => g.id)).toEqual(["NEW"]);
+  });
+
+  it("a game's reports are looked up by its own players: a report of someone else for the same match isn't theirs, and the index of a player's reports is used", async () => {
+    const s = await setup();
+    const id = await agreed(s, line(960), T0);
+    const cy = (await createGuest(s.sql, T0, "Cy")).user;
+    const report = (target: string) => s.sql.run("INSERT INTO reports (reporter, target, match, reason, at) VALUES (?, ?, ?, 'cheating', ?)", cy.id, target, id.slice(0, 5), T0);
+    const asked: { q: string; p: unknown[] }[] = [];
+    const seen = { ...s.sql, all: (q: string, ...p: unknown[]) => (q.includes("FROM reports WHERE") && asked.push({ q, p }), s.sql.all(q, ...p)) } as Sql;
+    await report(s.ann.id);
+    await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w.want', 'x', '$.w.t', 3, '$.b.want', 'x', '$.b.t', 3), server_wait = 4 WHERE id = ?", id);
+    const { sides } = await residentsDeepList(seen, 20, T0 + 10 * MIN);
+    expect(sides[0]).toMatchObject({ game: id, side: "w" });
+    const plan = (await s.sql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${asked[0]!.q}`, ...asked[0]!.p)).map((r) => r.detail).join("; ");
+    expect(plan).toContain("reports_target");
+    expect(plan).not.toMatch(/SCAN reports/);
+  });
+
   it("S4: settling goes on until the run's query budget; the digest gives the deep check's queue by tier and warns when the oldest waits too long", async () => {
     const { sql, play } = await setup();
     for (let k = 0; k < 14; k++) await play(line(140 + k, 12), T0 + k * 1000);

@@ -190,6 +190,8 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   await expect(lobby(ann).getByRole("textbox", { name: "Send a message" })).toBeVisible();
   for (const p of [ann, cy]) await expect(lobby(p).locator(".qbuttons")).toHaveCount(0);
   await expect(lobby(cy).getByRole("button", { name: "Turn on chat to read.", exact: true })).toBeVisible();
+  // (Its words are short, so they're whole in a tablet across's narrow column too: 107 px there, less than half of this one.)
+  await expect(lobby(cy).locator(".qtype-lock")).toHaveText("Turn on chat");
   await expect(lobby(cy).getByRole("textbox")).toHaveCount(0);
   // Ann types, with an emoji from the picker; Bo sees it with the emoji drawn; Cy never gets it.
   await lobby(ann).getByRole("textbox", { name: "Send a message" }).fill("hi all");

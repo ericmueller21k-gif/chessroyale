@@ -1,8 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
+import { answerPings } from "./heartbeat.ts";
 import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid } from "@chessroyale/core";
-import { DUEL_PING, DUEL_PONG, DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
+import { DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
 import { DuelCore, RECORD_RETRY_MS, newDuelRecord, type DuelRecord } from "./duel-room.ts";
-import { accountOf, ageAnswer, isSignedIn, signInRequired, withSecrets } from "./api.ts";
+import { accountOr503, ageAnswer, isSignedIn, signInRequired, withSecrets } from "./api.ts";
 import { d1Sql, ensureSchema, shopState } from "./accounts.ts";
 import { chatBlock } from "./chat-mod.ts";
 import { recordDuel, recordEventGame, type FinishedDuel } from "./ranked.ts";
@@ -61,9 +62,7 @@ export class DuelGame extends DurableObject<Env> {
     void ctx.blockConcurrencyWhile(async () => {
       this.record = (await ctx.storage.get<DuelRecord>("game")) ?? null;
     });
-    // The app's heartbeat (Dec 18, DUEL_LINK): its ping is answered by the runtime itself, without waking the game or reaching
-    // webSocketMessage, so no socket limit counts it (a watcher's included). (Node's unit tests have no such class.)
-    if (typeof WebSocketRequestResponsePair === "function") ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(DUEL_PING, DUEL_PONG));
+    answerPings(ctx);
   }
 
   private socketsOf(c: Color): WebSocket[] {
@@ -399,7 +398,8 @@ export class DuelGame extends DurableObject<Env> {
     // an account with the code (the Worker turns a guest away, S6), at most TOWN_TABLES.watchersMax at once; it hears the game as both
     // players do and nothing it sends reaches the game (webSocketMessage answers only its one hello). Refused: the socket is opened and
     // closed at once with why (#1027's review, S5: a refused upgrade says nothing, and the app tried again for as long as the game lasted).
-    const account = await accountOf(request, this.env, (p) => this.ctx.waitUntil(p)).catch(() => null);
+    const account = await accountOr503(request, this.env, (p) => this.ctx.waitUntil(p));
+    if (account instanceof Response) return account;
     const players = this.record.players;
     const color: Color | null = account?.id === players.w.uid ? "w" : account?.id === players.b.uid ? "b" : null;
     if (new URL(request.url).searchParams.get("watch") === "1") {
