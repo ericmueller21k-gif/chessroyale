@@ -18447,13 +18447,15 @@ img.qicon {
 /* Beside two columns from 1100 px (a raid, a tower party's floor; Dec 22) he keeps the size and place he has beside three, and the whole battle moves
    right into the free room there by what he needs (`--bs-shift`), so he never stands over the side menu: his widest frame's reach
    (`--bs-room`: 44 sprite px from his box's middle, or more, `--bs-head`) less the room left of the board. The board keeps its size, and the
-   column beside it takes what's left (23 px: its gap and the window's edge). */
+   column beside it takes what's left (23 px: its gap and the window's edge), up to 340 px. Past that the battle is one block in the middle of the
+   room right of the menu: half of what's still free (`--bs-free`) on each side (Eric's spacing rule, Dec 22). */
 @media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .gm-frame:not([data-wide]) .arena:not(:has(> .tower-space)) .screen.game:has(.board-row > .boss-side) {
     --bs-reach: 0px;
     --bs-room: calc(156px + var(--gk-off, 2px) + var(--bs-out, 0px) + var(--bs-head, 0px));
     --side-w: clamp(280px, calc(var(--win-w) - var(--bs-room) - var(--bd-h) - var(--gk-off, 2px) - 23px), 340px);
-    --bs-shift: max(0px, var(--bs-room) - (var(--win-w) - var(--gk-screen)) / 2 - var(--gutter) - (var(--gk-column) - var(--gk-board)) / 2);
+    --bs-free: max(0px, calc(var(--win-w) - var(--bs-room) - var(--bd-h) - var(--gk-off, 2px) - 23px - var(--side-w)));
+    --bs-shift: max(0px, var(--bs-room) + var(--bs-free) / 2 - (var(--win-w) - var(--gk-screen)) / 2 - var(--gutter) - (var(--gk-column) - var(--gk-board)) / 2);
     position: relative;
     left: var(--bs-shift);
   }

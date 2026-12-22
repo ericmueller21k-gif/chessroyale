@@ -65,7 +65,7 @@ const MAIN_BOARD_BOX: Record<string, { x: number; y: number; w: number }> = {
  * A raid's board box at 1280 × 800 (its scoreboard beside it keeps the board width-bound there). Round 2: x 488 → 468, 376 → 456.
  * Nov 1 (the eval bar off for everyone): x 468 → 444, 456 → 504. Nov 26, the shared frame: x 444 → 458 (28 px off the scoreboard).
  */
-const RAID_BOARD_BOX: Record<string, { x: number; y: number; w: number }> = { "1280x800": { x: 242, y: 63.3, w: 536 } };
+const RAID_BOARD_BOX: Record<string, { x: number; y: number; w: number }> = { "1280x800": { x: 311, y: 63.3, w: 536 } };
 /** …and the move list's height, twice: the board's half less 73 px, at least 120 px (styles.css, `--mv-h`; Nov 1: a smaller board). */
 const mainSideH = (board: number) => Math.max(240, board - 146);
 
