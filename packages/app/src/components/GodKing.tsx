@@ -1,12 +1,13 @@
 import { BoardTurn, viewSquare, type QuarterTurn } from "../board-view.ts";
 import { boardSquares } from "../board/dom.ts";
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, commandMoment, kingFrameAt, summonMoment, type GodKingAnim } from "../characters/god-king.ts";
-import { championLook, championOn, withChampion } from "../characters/champions.ts";
+import { FX_MS, boltPath, type Xy } from "../characters/champion-fx.tsx";
+import { championFx, championLook, championOn, withChampion } from "../characters/champions.ts";
 import { DEFAULT_CHAMPION } from "../characters/champion-voices.ts";
-import { championName } from "../champion-on.ts";
+import { championName, TheChampion } from "../champion-on.ts";
 import { renderFrame, type Character, type Frame } from "../characters/sprite.ts";
 import { useFrameNow } from "./Countdown.tsx";
 import { bannerLength } from "./FightBanner.tsx";
@@ -74,7 +75,7 @@ const STEP_MS = 16;
  * drawing space, one board square; his sword and cape reach outside it without ever taking a tap. Another champion on is drawn in his
  * place (characters/champions.ts).
  */
-export function GodKingSprite({ side, anim = "idle", since = 0, then, class: cls = "" }: { side: "w" | "b"; anim?: GodKingAnim; since?: number; then?: GodKingAnim; class?: string }) {
+export function GodKingSprite({ side, anim = "idle", since = 0, then, class: cls = "" }: { side: "w" | "b"; anim?: GodKingAnim | "cant"; since?: number; then?: GodKingAnim; class?: string }) {
   const box = useRef<HTMLSpanElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   // Drawn before the paint (no empty first frame), then whenever the picture changes: it sleeps until its next frame is
@@ -142,21 +143,6 @@ export function squareXY(real: string, orientation: "white" | "black", turn: Qua
   const col = orientation === "white" ? f : 7 - f;
   const row = orientation === "white" ? 7 - r : r;
   return { x: col * 100 + 50, y: row * 100 + 50 };
-}
-
-/** A thin jagged bolt from (x1, y1) to (x2, y2); `amp`: how far it zigzags (in the board's 0-800 units by default). */
-function boltPath(x1: number, y1: number, x2: number, y2: number, seed: number, amp = 46) {
-  const steps = 6;
-  let d = `M${x1} ${y1}`;
-  const nx = -(y2 - y1);
-  const ny = x2 - x1;
-  const len = Math.hypot(nx, ny) || 1;
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps;
-    const jitter = (((seed * 9301 + i * 49297) % 233280) / 233280 - 0.5) * amp * (1 - t * 0.6);
-    d += ` L${x1 + (x2 - x1) * t + (nx / len) * jitter} ${y1 + (y2 - y1) * t + (ny / len) * jitter}`;
-  }
-  return `${d} L${x2} ${y2}`;
 }
 
 /** The square a side's king stands on. */
@@ -272,7 +258,7 @@ export function KingSummon({
   const pct = (v: number) => `${v / 8}%`;
   const hideClass = present ? ` hide-king-${side}` : "";
   return (
-    <div class={`king-summon ${mode}${hideClass}`} style={kingEffectStyle()} aria-label={mode === "move" ? `The ${championName()} plays the move` : `The ${championName()} strikes the boss`}>
+    <div class={`king-summon ${mode}${hideClass}`} style={kingEffectStyle()} aria-label={mode === "move" ? `${TheChampion()} plays the move` : `${TheChampion()} strikes the boss`}>
       <svg class="ks-fx" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <radialGradient id="ks-glow">
@@ -361,7 +347,7 @@ export function KingSummon({
  * the piece he moves ("move": the screen plays it at KING_COMMAND.moveAt), or three bolts and slashes land on the
  * boss's king ("strike", each with a yellow "−N" adding up to `hp`). The bolts cross from the dock to the board, so
  * they're drawn over the whole page (in its coordinates, measured from his figure and the board); the cut-in stays on
- * the board. `startAt` is a Date.now() value.
+ * the board. Another champion may have effects of his own in place of the bolts and slashes (characters/champion-fx.tsx). `startAt` is a Date.now() value.
  */
 export function KingCommand({
   side,
@@ -394,7 +380,7 @@ export function KingCommand({
   const turn = useContext(BoardTurn);
   // Where his sword's tip is (pointed and raised) and the target square, in the page's pixels. Measured as he starts
   // and when the page changes size or scrolls (his figure and the board don't move otherwise).
-  const [geo, setGeo] = useState<{ point: Xy; raised: Xy; at: Xy; u: number } | null>(null);
+  const [geo, setGeo] = useState<{ point: Xy; raised: Xy; at: Xy; u: number; board: Xy } | null>(null);
   useLayoutEffect(() => {
     const measure = () => {
       const board = boardSquares(ref.current)?.getBoundingClientRect();
@@ -403,7 +389,7 @@ export function KingCommand({
       const tip = ([x, y]: readonly [number, number]): Xy => ({ x: him.left + x * him.width, y: him.top + y * him.height });
       const sq = squareXY(target, orientation, turn);
       const { point, raised } = withChampion((c) => c.tip);
-      setGeo({ point: tip(point), raised: tip(raised), at: { x: board.left + (sq.x / 800) * board.width, y: board.top + (sq.y / 800) * board.height }, u: board.width / 800 });
+      setGeo({ point: tip(point), raised: tip(raised), at: { x: board.left + (sq.x / 800) * board.width, y: board.top + (sq.y / 800) * board.height }, u: board.width / 800, board: { x: board.left, y: board.top } });
     };
     measure();
     addEventListener("resize", measure);
@@ -413,6 +399,7 @@ export function KingCommand({
       removeEventListener("scroll", measure, true);
     };
   }, [target, orientation]);
+  const [flight] = useState(() => !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const hits = slashes(hp ?? 10);
   // His sounds, in time with his figure: the sword raised, the cut-in, the bolt or the slashes.
   useEffect(() => {
@@ -432,39 +419,8 @@ export function KingCommand({
   const fx = g ? (
     <div class="king-command-fx" style={kingEffectStyle()} aria-hidden="true">
       <svg class="kc-fx">
-        {/* His bolt to the piece he moves. */}
-        {!strike && t >= C.boltAt && t < C.boltAt + 300 && (
-          <path class="ks-bolt" d={boltPath(g.point.x, g.point.y, g.at.x, g.at.y, 13, 46 * g.u)} style={{ strokeWidth: Math.max(2, 3.5 * g.u * 1.6), opacity: t < C.boltAt + 150 ? 1 : (C.boltAt + 300 - t) / 150 }} />
-        )}
-        {!strike && t >= C.boltAt + 50 && t < C.boltAt + 450 && (
-          <circle class="ks-hit" cx={g.at.x} cy={g.at.y} r={(20 + (t - C.boltAt - 50) / 8) * g.u} style={{ strokeWidth: 3 * g.u, opacity: 1 - (t - C.boltAt - 50) / 400 }} />
-        )}
-        {/* The strike: three quick slashes on the boss's king, each a bolt from his raised blade and a cut across the square. */}
-        {strike &&
-          C.slashAt.map((at, i) => {
-            const age = t - at;
-            if (age < -60 || age > 380) return null;
-            // Alternate the cut's direction: \, /, then straight across.
-            const dir = [
-              [-1, -1, 1, 1],
-              [1, -1, -1, 1],
-              [-1, 0, 1, 0],
-            ][i]!;
-            const r = 46 * g.u;
-            const sweep = Math.min(1, Math.max(0, (age + 60) / 110));
-            const x1 = g.at.x + dir[0]! * r;
-            const y1 = g.at.y + dir[1]! * r;
-            const x2 = x1 + (g.at.x + dir[2]! * r - x1) * sweep;
-            const y2 = y1 + (g.at.y + dir[3]! * r - y1) * sweep;
-            const fade = age < 160 ? 1 : Math.max(0, 1 - (age - 160) / 220);
-            return (
-              <g key={i}>
-                {age < 120 && <path class="ks-bolt strike" d={boltPath(g.raised.x, g.raised.y, g.at.x, g.at.y, 21 + i, 46 * g.u)} style={{ strokeWidth: Math.max(2, 3 * g.u * 1.6), opacity: age < 0 ? 0.6 : 1 - age / 120 }} />}
-                <line class="ks-slash" x1={x1} y1={y1} x2={x2} y2={y2} style={{ strokeWidth: 7 * g.u, opacity: fade }} />
-                {age >= 0 && <circle class="ks-hit" cx={g.at.x} cy={g.at.y} r={(18 + age / 7) * g.u} style={{ strokeWidth: 3 * g.u, opacity: Math.max(0, 1 - age / 380) }} />}
-              </g>
-            );
-          })}
+        {!strike && t >= C.boltAt && t < C.boltAt + FX_MS.move && championFx("move", side, { t: t - C.boltAt, from: g.point, at: g.at, u: g.u, board: g.board, flight })}
+        {strike && C.slashAt.map((at, i) => t >= at - FX_MS.lead && t <= at + FX_MS.strike && <Fragment key={i}>{championFx("strike", side, { t: t - at, i, from: g.raised, at: g.at, u: g.u, board: g.board, flight })}</Fragment>)}
       </svg>
       {strike &&
         C.slashAt.map((at, i) =>
@@ -477,13 +433,12 @@ export function KingCommand({
     </div>
   ) : null;
   return (
-    <div ref={ref} class={`king-command ${mode}`} aria-label={mode === "move" ? `The ${championName()} plays the move` : `The ${championName()} strikes the boss`}>
+    <div ref={ref} class={`king-command ${mode}`} aria-label={mode === "move" ? `${TheChampion()} plays the move` : `${TheChampion()} strikes the boss`}>
       {t >= C.cutAt && t < C.cutAt + C.cutMs && <KingCutIn mode={mode} side={side} san={san} piece={piece} bossIcon={bossIcon} ms={C.cutMs} />}
       {fx && createPortal(fx, document.body)}
     </div>
   );
 }
-type Xy = { x: number; y: number };
 
 /** His figure in the dock while he commands from his spot (KingCommand): the animation, from when, and what loops after. */
 export function kingCommandAct(mode: "move" | "strike", startAt: number, now: number): { anim: GodKingAnim; since: number; then: GodKingAnim } | undefined {
@@ -553,7 +508,7 @@ export function KingCutIn({
   ms?: number;
 }) {
   return (
-    <div class="fight-banner king-cut" style={bannerLength(ms)} role="alert" aria-label={mode === "move" ? `The ${championName()} plays ${san}` : `The ${championName()} strikes`}>
+    <div class="fight-banner king-cut" style={bannerLength(ms)} role="alert" aria-label={mode === "move" ? `${TheChampion()} plays ${san}` : `${TheChampion()} strikes`}>
       <div class="fb-flash" />
       <div class="fb-band">
         <div class="fb-lines" />

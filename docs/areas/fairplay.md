@@ -52,7 +52,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     of 8+ counted moves, each deep-checked, human together) applied automatically, once, to their first `release.lookAt` (20) pool
     matches (`crowdPoolAct`: a fixed set, read when every one of them is deep-checked; the delta review's D2). First the lock over them
     as it would have read after each of them (`playerLevel` over the first m at the m-th's time, for each m), so one of the first ones at
-    the ban level still locks when the deep re-check (newest first) finds it after newer ones (the delta 2 review's m1). Every crowd match
+    the ban level still locks when the deep re-check finds it after newer ones (the delta 2 review's m1). The deep re-check reads the
+    look's matches first after reviews and the closer watch, the oldest first (Dec 22: `LOOK_JOIN`), so newer matches of others never hold
+    it up; a match played after the look's last counts once it frees them (`weighedTo`). Every crowd match
     of a pooled player is queued for the deep re-check, quiet ones too, so the look and the lock read them all (`recordFairPlay`; the
     delta 2 review's P1). The sim with the lock after every match
     (`reports/fairplay-release.md`, 1,000 a kind, 60 matches): a look after every match freed 465 and 554 per 1,000 of the part-time
@@ -436,7 +438,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       newest `windowGames` allows `slow.step` (0.3) of evidence; the bars are the run's own. Up to ten games nothing changed. On real
       games it reviewed no clean player today's rules don't (320 of them) and takes the engine on 30% of moves from 43% to 62%
       reviewed within 30 games. The sims' honest people, the upper bound, pay: steady held-out people reviewed 87 per 1,000 within 30
-      games from 67, pooled 31.8 per 1,000 in 21 days from 27.4, none locked. The server reads those games for every relevel (`duelInputs`), the case page the same ones. Results
+      games from 67, pooled 31.8 per 1,000 in 21 days from 27.4, none locked. The server reads those games for every relevel (`duelInputs`), the case page the same ones.
+      A game cleared after `gamesKeepDays` is read from the summary it leaves (Dec 22; `kept`, core `duelKeep`: each side's weights in the
+      evidence, no moves), so the total reads all its games for all its days; the newest ten are always whole games.
+      A summary keeps the settings of the day it was made, and `signals.slow.summaries` counts the ones read. Results
       as evidence were measured and left out (they reviewed an honest improver wherever they added catch): a fact on the case page.
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.

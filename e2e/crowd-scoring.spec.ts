@@ -245,25 +245,32 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
   });
   await expect(words).toHaveCount(0);
   // Nor "Black team is choosing", nor "1 vote", over a phone's board or in the vote box, through a move of each side (each reveal with
-  // one pick, the played one, as the 1 v 1's has).
+  // one pick, the played one, as the 1 v 1's has: the phase it starts in too, and a reveal it starts in isn't noted, as its 50 votes are
+  // already on the page).
   if (phone) {
     await page.evaluate(() => {
       const w = window as any;
-      let phase = w.match.phase;
+      const onePick = (p: any) => {
+        const r = p.kind === "reveal" ? p.mine?.result : null;
+        const one = r?.players.find((x: any) => x.move === r.playedMove);
+        return one ? { ...p, mine: { ...p.mine, result: { ...r, players: r.players.map((x: any) => (x === one ? x : { ...x, move: null })) } } } : p;
+      };
+      let phase = onePick(w.match.phase);
+      let startedInReveal = phase.kind === "reveal";
       Object.defineProperty(w.match, "phase", {
         configurable: true,
         get: () => phase,
         set: (p: any) => {
-          const r = p.kind === "reveal" ? p.mine?.result : null;
-          const one = r?.players.find((x: any) => x.move === r.playedMove);
-          phase = one ? { ...p, mine: { ...p.mine, result: { ...r, players: r.players.map((x: any) => (x === one ? x : { ...x, move: null })) } } } : p;
+          phase = onePick(p);
+          if (phase.kind !== "reveal") startedInReveal = false;
         },
       });
+      w.match.emit();
       w.__said = { watching: [], reveal: [] };
       const look = () => {
         const kind = w.match?.phase.kind;
         const text = [...document.querySelectorAll(".board-area > .opening-name, .screen.game .poll, .screen.game .waiting-banner")].map((e) => (e as HTMLElement).innerText).join(" | ");
-        if (w.__said[kind] && text && !w.__said[kind].includes(text)) w.__said[kind].push(text);
+        if (!startedInReveal && w.__said[kind] && text && !w.__said[kind].includes(text)) w.__said[kind].push(text);
         requestAnimationFrame(look);
       };
       look();

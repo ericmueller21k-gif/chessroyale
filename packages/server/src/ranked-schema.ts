@@ -101,7 +101,7 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
   // JSON; null for games from before); the devices' numbers until the game's check settles (`judged`, then null); when it settled
   // (`fair_at`); whether a side waits for the deep check (our residents' host since Dec 1, simplified; the engine server before) and at
   // which tier (`server_wait`: 0 not waiting, else the most urgent side's tier + 1, read in that order: the review of #1120, S3). Each
-  // index reads only the few rows waiting.
+  // index reads only the few rows waiting (`server_wait`'s: accounts.ts, AFTER_COLUMNS).
   { table: "ranked_1v1_games", column: "pre", type: "TEXT" },
   { table: "ranked_1v1_games", column: "judged", type: "TEXT" },
   { table: "ranked_1v1_games", column: "fair_at", type: "INTEGER" },
@@ -111,7 +111,6 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
     type: "INTEGER NOT NULL DEFAULT 0",
     then: [
       "CREATE INDEX IF NOT EXISTS ranked_1v1_games_settle ON ranked_1v1_games (ended_at) WHERE fair_at IS NULL AND pre IS NOT NULL",
-      "CREATE INDEX IF NOT EXISTS ranked_1v1_games_wait ON ranked_1v1_games (server_wait, ended_at DESC) WHERE server_wait > 0",
     ],
   },
   // The human-move check (v2): a side waits for our residents' program to price its moves (`human_wait`: 0 not waiting; 1 a side's own
@@ -133,6 +132,9 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
   // A test-ladder game (Dec 12; test-ladder.ts): 1, an admin's game against the server's bot (TEST_LADDER.botId in its other seat), which
   // moved only the admin's rank. Written with no `pre` and settled (`fair_at`), so no fair-play check reads it. NULL otherwise.
   { table: "ranked_1v1_games", column: "test_ladder", type: "INTEGER" },
+  // What the slow total keeps of a game whose moves were cleared (Dec 22; ranked.ts purgeDuelGames, core duelKeep): by side, JSON, for
+  // FAIRPLAY.duel.slow.days after the game. NULL on a game still whole, and on one with nothing to keep.
+  { table: "ranked_1v1_games", column: "kept", type: "TEXT", then: ["CREATE INDEX IF NOT EXISTS ranked_1v1_games_kept ON ranked_1v1_games (ended_at) WHERE kept IS NOT NULL"] },
 ];
 
 /**

@@ -62,6 +62,8 @@ export interface ChromaPaint {
   cloak: Ramp;
   /** Bandages and other pale cloth, where the usual gray would vanish on the color; null: the champion's own. */
   wraps: Ramp | null;
+  /** Stained Glass: the cloth's panes again, for what only it cuts from glass (the God Queen's white panel); null in every other chroma. */
+  glass: Ramp | null;
 }
 type Dress = (paint: ChromaPaint) => Readonly<Record<string, string>>;
 
@@ -113,7 +115,7 @@ function paintOf(id: ChromaId, colors: ChampionColors): ChromaPaint {
   const cloth = mix.cloth[second ? 1 : 0];
   const cloak = mix.cloak ? ramp(second ? darker(mix.cloak) : mix.cloak) : ramp(cloth[2]);
   const wraps = mix.wraps ? ramp(second ? darker(mix.wraps) : mix.wraps) : null;
-  return { cloth, trim: ramp(trim), cloak, wraps };
+  return { cloth, trim: ramp(trim), cloak, wraps, glass: mix.glass ? cloth : null };
 }
 
 /** A chroma's look's name in a champion's `looks`. */
@@ -128,10 +130,10 @@ function lookOf(dress: Dress, id: ChromaId, colors: ChampionColors): Readonly<Re
   const look = { ...dress(paint) };
   const glass = MIXES[id]().glass?.[colors === "secondary" ? 1 : 0];
   if (!glass) return look;
-  const bare = dress({ ...paint, cloth: ["", "", "", ""] });
+  const bare = dress({ ...paint, cloth: ["", "", "", ""], glass: ["", "", "", ""] });
   const cloth = Object.keys(bare).filter((k) => bare[k] === "");
   [...glass.panes, glass.lead].forEach((ramp, pane) => {
-    const dressed = dress({ ...paint, cloth: ramp });
+    const dressed = dress({ ...paint, cloth: ramp, glass: ramp });
     for (const k of cloth) look[`${k}${pane}`] = dressed[k]!;
   });
   return look;

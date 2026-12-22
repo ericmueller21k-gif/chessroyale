@@ -121,6 +121,8 @@ using an engine on a share of them (`signals.p`; at critical moments, where a pe
 than from that person; `signals.finds` counts moves near the engine's best that a person at that level almost never finds. Each read's
 `human` and each move's `person` (the chance a person at that level plays it), `crit` and `find` show where it comes from. Weigh the moves
 a person almost never finds: a strong player has some, an engine user has many, and in the critical moments.
+When a reason names the slow total, `signals.slow` says how many older games it read and how many of those were already cleared and read
+from the small summary kept of each (`summaries`), which `duels` doesn't list.
 **The evidence alone decides** the level: over their newest games a watch from `levels.watch` and a review from `levels.review`; one
 game (or two in a row) through the fast path (`signals.fast`: read that game's moves); and past Maia's range their own bars (below).
 `signals.anchoredGames`: games whose level was held below their rating by where they were 50 games before; they count toward a watch
