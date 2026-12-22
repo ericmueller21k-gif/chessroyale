@@ -5935,3 +5935,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - 01:30 Main fff3422f (#1406 + #1407) 1427/0/0, live. Main green.
 - 01:40 Soul Blade review: no blockers; director pushed its fixes (69e5d31a); CI watcher running. Next Opus: birdie-train-softer (xhigh, alone) now.
 - 01:42 Birdie softer Train started: session_01JuCWRtxdNeYbjSAa5ifjod (Opus xhigh, alone). Then boingo-stack, recluse-stats.
+- **#1630 FINAL** 99f6327f0262f35d2ec476e893263884d4f6b9ad (Dec 22 03:45Z): read, good; body replaced; merge on green. Sent to crowd-one-copy's helper for its last push.
