@@ -313,6 +313,8 @@ export interface YouArt {
   pad: number;
   /** The top of what's drawn (a hat over the head), down its box: your name tag sits on it. */
   top: number;
+  /** The part of `img` anything is drawn in (shares of it: left, top, right, bottom): a ride's frame is made no bigger than it needs. */
+  box?: readonly [number, number, number, number];
   /** The same shapes as SVG, on the pawn's 100 x 100 square: a ride's frame that tilts the pawn draws them turned (rides.ts). */
   svg?: string;
   /**
@@ -3897,7 +3899,7 @@ export class Renderer {
       seen.facing = flip;
       seen.view = rv === rd.views[0] ? 0 : view;
     }
-    this.drawSprite(it, img, sq, rv.footX, rv.footY, rv.w / rv.h, lift, 0, flip, rd.shadow, rv.top + lift / sq);
+    this.drawSprite(it, img, sq, rv.footX, rv.footY, rv.w / rv.h, lift, 0, flip, rd.shadow, rv.top + lift / sq, false, Infinity);
     // Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach, so a tap on the square beside a
     // rider walks there as it does beside a pawn.
     const half = (box * (1 + 2 * rd.pawn.pad) * this.p.k) / 2;

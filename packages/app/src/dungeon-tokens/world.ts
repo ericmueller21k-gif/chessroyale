@@ -12,7 +12,8 @@ import { SKY_STOPS } from "../town/sky.ts";
 import { setLens, type LensSet } from "../world/lens.ts";
 import type { Engine, FigureDraw, LabelDraw } from "../world/engine.ts";
 import type { Sprite, WorldData } from "../world/types.ts";
-import type { YouFigure } from "../town/you-figure.ts";
+import { fits, type SharpYou } from "../town/sharp-you.ts";
+import { loopAt } from "../town/render.ts";
 import { GINGERBREAD_MAN_SHEET, LITTLE_REINDEER_SHEET, LITTLE_SNOWMAN_SHEET } from "../dungeon/holiday/minions/sheets.ts";
 import { ABOMINABLE_SNOWMAN_SHEET } from "../dungeon/holiday/abominable-snowman-sheet.ts";
 import { SANTA_MAZE_SHEET, SANTA_SWIRL_SHEET } from "../dungeon/holiday/santa-maze-sheet.ts";
@@ -453,11 +454,10 @@ export class TokenWorld {
   private readonly bangLabel: LabelDraw;
   private bang: HTMLCanvasElement;
   private readonly pawn = paintPawn();
-  /** Your figure as the town draws you (town/you-figure.ts): null until it's made (the plain pawn meanwhile). */
-  private you: YouFigure | null = null;
-  /** Its pictures still to go up to the GPU (a few a frame, so no frame waits on them), and whether its rider's have. */
-  private warming: TexImageSource[] = [];
-  private riderUp = false;
+  /** Your figure as the town draws you (`dress`): null until it's asked for (the plain pawn meanwhile). */
+  private you: SharpYou | null = null;
+  /** Its pictures put on the GPU this frame (a few a frame, so no frame waits on them). */
+  private warmed = 0;
   /** The way you face across the screen (1 right, -1 left), kept while you walk up or down it, as in the town (engine3d.ts `faceOf`). */
   private facing: 1 | -1 = 1;
   /** (Tests, `__dungeonTokens`) Your figure as the last frame drew it. */
@@ -764,77 +764,81 @@ export class TokenWorld {
     e.draw(dt);
   }
 
-  /** Your figure (town/you-figure.ts), made: its pictures go up to the GPU over the next frames, and it's drawn from the frame they're there. */
-  dress(y: YouFigure): void {
+  /** Your figure (town/sharp-you.ts): made at the size you show here, and drawn from the frame it's on the GPU. */
+  dress(y: SharpYou): void {
     this.you = y;
-    this.riderUp = false;
-    this.warming = [y.plain, ...(y.art ? [y.art.img, ...(y.art.loop?.frames ?? [])] : [])];
   }
+  /** (`drawYou`) All of these are on the GPU; those that aren't go up, a few a frame. */
+  private readonly allUp = (imgs: readonly HTMLCanvasElement[]): boolean => {
+    let up = true;
+    for (const c of imgs)
+      if (!this.engine.has(c)) {
+        up = false;
+        if (this.warmed < 3) (this.warmed++, this.engine.warm(c));
+      }
+    return up;
+  };
 
   /**
    * (`draw`) You, as the town draws you (engine3d.ts's people, Eric Dec 19: "the pawn should run the same way they do in the town or if
    * you have a rider etc, that stays the same"): on your ride, its idle standing and one cycle of its move a tile, lifted by its hop, seen
    * from the side you walked (its side mirrored going west, its back going north, its front going south); on foot, your dressed pawn (or
    * the plain one) hopping a tile's hobble, with an item that plays in the town playing. At the town's size (`youSquares`) and with its
-   * two shadows.
+   * two shadows; drawn from your shapes at the pixels you take here (Dec 22), which never change as you walk: the camera is on you.
    */
   private drawYou(now: number, you: Scene["you"]): void {
     const e = this.engine;
     const f = this.fig;
-    const fy = this.you;
     const shown = this.youShown;
-    // (A few pictures a frame up to the GPU; a rider's once its frames are composed.)
-    if (fy?.rider?.ready && !this.riderUp) {
-      this.riderUp = true;
-      this.warming.push(...fy.rider.pictures());
-    }
-    for (let n = 0; n < 3 && this.warming.length; n++) e.warm(this.warming.shift()!);
-    const up = (img: TexImageSource | null | undefined): img is TexImageSource => !!img && e.has(img);
     if (you.dc) this.facing = you.dc < 0 ? -1 : 1;
     const view = Math.abs(you.dc) > Math.abs(you.dr) ? 0 : you.dr > 0 ? 1 : 2;
-    const sq = PAWN_SQ;
     f.x = you.x + OX;
     f.y = you.y + OY;
     f.u0 = f.v0 = 0;
     f.u1 = f.v1 = 1;
     f.over = 0;
-    const rd = fy?.rider?.ready && this.riderUp && !this.warming.length ? fy.rider : null;
-    if (rd) {
-      const rv = rd.views[view];
+    this.warmed = 0;
+    const k = (e.project(f.x, f.y, 0, this.pt) ? this.pt.k : 0) * this.DPR;
+    this.you?.want(PAWN_SQ * k);
+    /** Your size in tiles from a figure made at `px`: its own to the pixel when that's what shows, put down one pixel for one. */
+    const sized = (px: number): number => ((f.whole = fits(px, PAWN_SQ * k)) ? px / k : PAWN_SQ);
+    const riding = this.you?.ride(view, you.step ? "move" : "idle", this.allUp);
+    if (riding) {
+      const { rd, rv } = riding;
       const step = you.step ? rv.moveIndex(you.t) : -1;
       const frame = step >= 0 ? step : rv.idleIndex(now);
-      const img = step >= 0 ? rv.frames.move[step] : rv.frames.idle[frame];
-      if (img?.width && up(img)) {
-        f.img = img;
-        f.h = (sq * rv.h) / 100;
-        f.w = (f.h * rv.w) / rv.h;
-        f.ax = rv.footX;
-        f.ay = rv.footY;
-        f.z = you.z + (step >= 0 ? (rv.lift[step]! * sq) / 100 : 0);
-        f.flip = rv.facing === "side" && this.facing < 0;
-        this.shade(rd.shadow, f.w, f.z, false);
-        e.figure(f);
-        Object.assign(shown, { pic: "ride", anim: step >= 0 ? "move" : "idle", frame, view: rv === rd.views[0] ? 0 : view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: rv.moveEnds });
-        f.flip = false;
-        return;
-      }
+      const sq = sized(riding.px);
+      f.img = step >= 0 ? rv.frames.move[step]! : rv.frames.idle[frame]!;
+      f.h = (sq * rv.h) / 100;
+      f.w = (f.h * rv.w) / rv.h;
+      f.flip = rv.facing === "side" && this.facing < 0;
+      f.ax = f.flip ? 1 - rv.footX : rv.footX;
+      f.ay = rv.footY;
+      f.z = you.z + (step >= 0 ? (rv.lift[step]! * sq) / 100 : 0);
+      this.shade(rd.shadow, rd.shadow, f.z, false);
+      e.figure(f);
+      Object.assign(shown, { pic: "ride", anim: step >= 0 ? "move" : "idle", frame, view: rv === rd.views[0] ? 0 : view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: rv.moveEnds });
+      f.flip = f.whole = false;
+      return;
     }
-    // (On foot: dressed once its picture is on the GPU, plain until then.)
-    const art = fy?.art && up(fy.art.img) ? fy.art : null;
+    // (On foot: the plain pawn until yours is on the GPU.)
+    const own = this.you?.pawn(this.allUp) ?? null;
+    const art = own?.art ?? null;
+    const sq = own ? sized(own.px) : PAWN_SQ;
     const pad = art?.pad ?? 0;
-    const k = 1 + 2 * pad;
-    f.img = art?.img ?? (up(fy?.plain) ? fy!.plain : this.pawn);
+    const box = 1 + 2 * pad;
+    f.img = art?.img ?? this.pawn;
     f.z = you.z + (you.step ? Math.sin(Math.PI * you.t) * TOWN_FEEL.youHop : 0);
-    f.w = f.h = sq * k;
+    f.w = f.h = sq * box;
     f.ax = 0.5;
-    f.ay = (pad + PAWN_FOOT) / k;
+    f.ay = (pad + PAWN_FOOT) / box;
     f.flip = this.facing < 0;
     this.shade(1, sq, f.z, true);
     e.figure(f);
-    Object.assign(shown, { pic: art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: NO_ENDS });
+    Object.assign(shown, { pic: this.you?.dressed && art ? "dressed" : "pawn", anim: you.step ? "move" : "idle", frame: 0, view, flip: f.flip, h: f.h, z: f.z, t: you.t, ends: NO_ENDS });
     // (An item that plays in the town: its loop's frame, a patch over the still in the same place.)
-    const patch = art?.loop ? fy!.loop(now) : null;
-    if (art && patch && up(patch)) {
+    const patch = art?.loop && this.allUp(art.loop.frames) ? loopAt(art.loop, now) : null;
+    if (art && patch) {
       const iw = art.img.width;
       const ih = art.img.height;
       const lp = art.loop!;
@@ -848,7 +852,7 @@ export class TokenWorld {
       e.figure(f);
       f.over = 0;
     }
-    f.flip = false;
+    f.flip = f.whole = false;
   }
 
   /**

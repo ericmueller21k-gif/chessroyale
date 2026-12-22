@@ -33,6 +33,8 @@ export interface RiderPawn {
   img: CanvasImageSource & { width: number; height: number };
   pad: number;
   top: number;
+  /** The part of its picture anything is drawn in (shares of it: left, top, right, bottom); none: all of it. */
+  box?: readonly [number, number, number, number];
   /** Its shapes (YouArt's `svg`): drawn turned in a frame that tilts it. */
   svg?: string;
 }
@@ -89,14 +91,28 @@ export class RiderView {
     this.seats = { idle: m.idle.map((r) => scaledSeat(seat(r), a, k)), move: m.move.map((r) => scaledSeat(seat(r), a, k)) };
     this.lift = m.move.map((r) => -r[5]! * k);
     const p = 100 * pawn.pad;
-    // Room for the pawn's picture raised onto its seat (its items capped 9 units over its square: Items.tsx) and tilted.
-    const lift = Math.min(...this.seats.idle.map((s) => s[1]!), ...this.seats.move.map((s) => s[1]!));
+    // Room for what's drawn of the pawn, raised onto its seat and tilted round its base (50, 88) on each frame, and a unit round it. (Its
+    // whole picture until Dec 22: two thirds of a frame was empty, and frames made at a phone's or a laptop's pixels are big.)
+    const at = (share: number) => share * (100 + 2 * p) - p;
+    const [l, top, r, b] = (pawn.box ?? [0, 0, 1, 1]).map(at) as [number, number, number, number];
+    let left = cx;
+    let right = cx + cw;
+    let high = cy;
+    for (const [sx, sy, tilt] of [...this.seats.idle, ...this.seats.move] as (readonly [number, number, number, number])[]) {
+      const [cos, sin] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
+      for (const [x, y] of [[l, top], [r, top], [l, b], [r, b]] as const) {
+        const X = sx + 50 + (x - 50) * cos - (y - 88) * sin;
+        left = Math.min(left, X - 1);
+        right = Math.max(right, X + 1);
+        high = Math.min(high, sy + 88 + (x - 50) * sin + (y - 88) * cos - 1);
+      }
+    }
     const fx = scaledAt(50, a[0], k);
     const fy = scaledAt(foot, a[1], k);
     const out = (units: number) => Math.ceil(units * s - 1e-6) / s;
-    this.x0 = fx - out(fx - Math.min(cx, -p - 12));
-    this.y0 = fy - out(fy - Math.floor(Math.min(cy, Math.max(-p, -12) + lift - 4)));
-    this.w = out(Math.max(cx + cw, 100 + p + 12) - this.x0);
+    this.x0 = fx - out(fx - left);
+    this.y0 = fy - out(fy - high);
+    this.w = out(right - this.x0);
     this.h = out(cy + ch - this.y0);
     this.footX = (fx - this.x0) / this.w;
     this.footY = (fy - this.y0) / this.h;
@@ -229,6 +245,7 @@ export class Rider {
       .then((d) => {
         // (Its chunk didn't come: as a picture that fails, below.)
         if (!d) throw new Error(`The ride ${this.id}'s drawing didn't load.`);
+        this.draft = d;
         return this.compose(this.jobs(d));
       })
       .then(
@@ -354,6 +371,37 @@ export class Rider {
     for (const rv of new Set(this.views)) for (const c of [...rv.frames.idle, ...rv.frames.move]) if (c) out.push(c);
     if (this.trail) for (const v of this.trail.frames) for (const n of v) for (const c of n) if (c) out.push(c);
     return out;
+  }
+  private draft: RiderDraft | null = null;
+  /**
+   * (Tests) The frame `img` as drawings `W` pixels wide, from the back to the front: what it should look like on the screen, whatever way
+   * its picture was made. Null: not a frame of this rider's.
+   */
+  shapesOf(img: HTMLCanvasElement, W: number): string[] | null {
+    const d = this.draft;
+    if (!d) return null;
+    for (const rv of this.views)
+      for (const anim of ["idle", "move"] as const) {
+        const i = rv.frames[anim].indexOf(img);
+        if (i < 0) continue;
+        const [ax, ay] = rv.anchor;
+        const k = rv.k;
+        const s = W / rv.w;
+        const H = Math.round(rv.h * s);
+        const layer = (part: "Back" | "Front") => svgText(h(RideLayer, { d, view: rv.facing, c: this.colors, anim, f: i, part }), [scaledAt(rv.x0, ax, 1 / k), scaledAt(rv.y0, ay, 1 / k), rv.w / k, rv.h / k], s * k);
+        const [px, py, tilt, cut] = rv.seats[anim][i]! as [number, number, number, number];
+        const hide = viewOf(d, rv.facing).pose(anim, i).hide;
+        const seat = `translate(${px} ${py}) rotate(${tilt} 50 88)`;
+        const clip = hide
+          ? `<path clip-rule="evenodd" transform="translate(${ax} ${ay}) scale(${k}) translate(${-ax} ${-ay})" d="${HIDE_ALL} ${hide}"/>`
+          : `<rect transform="${seat}" x="-60" y="-60" width="220" height="${60 + cut}"/>`;
+        // (Upright, the pawn's own margin starts on a whole pixel, as its picture is put down.)
+        const p = 100 * rv.pawn.pad;
+        const on = (u: number, at0: number) => (tilt ? 0 : Math.round((u - at0 - p) * s) / s - (u - at0 - p));
+        const pawn = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${rv.x0} ${rv.y0} ${rv.w} ${rv.h}" width="${W}" height="${H}"><clipPath id="seat">${clip}</clipPath><g clip-path="url(#seat)"><g transform="translate(${on(px, rv.x0)} ${on(py, rv.y0)}) ${seat}">${rv.pawn.svg ?? ""}</g></g></svg>`;
+        return [layer("Back"), pawn, layer("Front")];
+      }
+    return null;
   }
   /** Stops composing and frees its frames (no one rides on them any more, or the town closed). */
   drop(): void {

@@ -77,6 +77,7 @@ import { LOOKS, SKY_STOPS, look, roomLight, skyNow, type RoomLight } from "../sk
 import { rideMoving, rideStep } from "../../ride-sound.ts";
 import { chunk } from "../../stale.ts";
 import { onOpeningUp, openingUp } from "../../crate-open/cover.ts";
+import { HeldSize, fits, putWhole, type SharpYou } from "../sharp-you.ts";
 import { smoothDown } from "../sharp.ts";
 import { INTRO_HOOK_NONE, type IntroFig, type IntroFx, type RoomKit, type RoomScene, type SheetFig, type Up } from "./room-kit.ts";
 
@@ -647,7 +648,7 @@ export interface RoomIntro {
   onDone: () => void;
 }
 
-export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onReady, ctl, pen = () => null, onPenDone = () => {}, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** The engine's ordered layer the room is drawn with (the town's engine's: world/pen.ts), and the room done with its canvas. None: the room on its own 2D canvas. */ pen?: () => GlPen | null; onPenDone?: () => void; /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and End run). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomScene | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
+export function ShopRoom({ room, youArt, youRider, youSharp = () => null, youName, onZoom, onOut, onReady, ctl, pen = () => null, onPenDone = () => {}, intro = null, zzz = () => false, arrived = false, onPass, onChallenge, canChallenge = false, fx = null, challengeCard = null, talkCard = null, asideCard, passCard, at = null, atKeeper = false, settle = false }: { /** The engine's ordered layer the room is drawn with (the town's engine's: world/pen.ts), and the room done with its canvas. None: the room on its own 2D canvas. */ pen?: () => GlPen | null; onPenDone?: () => void; /** (Dec 9) Opened straight in: ready once its frames have settled (startRoom's `settleFirst`). */ settle?: boolean; /** You start in talking range of the Shopkeeper, its card open (the town chat's "Go to the tower": by the clerk, Nov 20; a `tapOnly` room's card stays closed until he's tapped, Dec 9). */ atKeeper?: boolean; /** The second keeper's own page in place of his card's Talk alone, given what closes it (the Battle Tower's seal's shop, Dec 5: town/TowerShop.tsx, a page over the room). */ asideCard?: (close: () => void) => ComponentChildren; /** The boss's card's own challenge (the Hidden Boss's room, Nov 13: its count, Challenge and Cancel), in place of Challenge alone. */ challengeCard?: ComponentChildren; /** The keeper's card's own buttons in place of Talk (the Battle Tower's clerk, Nov 19: Start, or Continue and End run). */ talkCard?: ComponentChildren; /** A door's card's own buttons, by the room it leads to, in place of its one button (the Battle Tower's elevator and way down); null: as usual. */ passCard?: (to: RoomPart) => ComponentChildren | null; /** You start on this square (the Battle Tower's floor, back from its match: on your mark), not at a door. */ at?: Sq | null; /** The room's own scene (RoomFx), or none. */ fx?: RoomScene | null; /** You're away (afk.ts): a "zzz" over your pawn. */ zzz?: () => boolean; room: LoadedRoom; youArt: () => YouArt | null; /** The town's rider you're on (its frames ready), or null: on foot. */ youRider: () => Rider | null; /** You drawn at the size you show (town/sharp-you.ts), or null. */ youSharp?: () => SharpYou | null; youName: () => string; onZoom: (out: boolean) => void; onOut: () => void; onReady: () => void; ctl: { current: ShopCtl | null }; /** A boss's challenge to play here (none: the shop as usual). */ intro?: RoomIntro | null; /** You came in through the door from the home's other room (you start just inside it; the room you left, when a room has more than one such door: the walk-up's landing). */ arrived?: boolean | RoomPart; /** Through a door to another of the home's rooms (Rolling Dough's, the walk-up's stairs): the room it leads to. */ onPass?: (to: RoomPart) => void; /** The boss's challenge (Don Dough's: once his beat and the walk-out from his back room have played). */ onChallenge?: () => void; /** His boss is in the game to fight (none yet: Challenge greyed). */ canChallenge?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
@@ -660,7 +661,7 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
   const lockedN = useRef(0);
   const { def } = room;
   useLayoutEffect(() => {
-    const r = (eng.current = startRoom(box.current!, canvas.current!, cardEl.current!, room, youArt, youRider, youName, onZoom, (c, to) => {
+    const r = (eng.current = startRoom(box.current!, canvas.current!, cardEl.current!, room, youArt, youRider, youSharp, youName, onZoom, (c, to) => {
       setCard(c);
       setPassTo(to);
       setMsg("");
@@ -914,6 +915,7 @@ function startRoom(
   loaded: LoadedRoom,
   youArt: () => YouArt | null,
   youRider: () => Rider | null,
+  youSharp: () => SharpYou | null,
   youName: () => string,
   onZoom: (out: boolean) => void,
   onCard: (c: ShopCard | null, to: RoomPart | null) => void,
@@ -1338,6 +1340,21 @@ function startRoom(
   const tall: CamSet = { ...f.camTall };
   const wide: CamSet = { ...f.camWide };
   const sets: CamPair = { tall, wide };
+  /** The camera's height, reach and tilt at `zoom`, into a pair of cameras. */
+  const zoomCams = (zoom: number, out: CamPair) => {
+    for (const k of CAM_KEYS) {
+      out.tall[k] = S.close[k] + (f.camTall[k] - S.close[k]) * zoom;
+      out.wide[k] = S.close[k] + (f.camWide[k] - S.close[k]) * zoom;
+    }
+  };
+  /** CSS px a square where the camera looks, at `zoom`: your size as you stand there. */
+  const restV = newView();
+  const restSets: CamPair = { tall: { ...tall }, wide: { ...wide } };
+  const restK = (zoom: number): number => {
+    zoomCams(zoom, restSets);
+    setView(restV, W, H, 0, 1, 0, 0, restSets, zoom);
+    return restV.kf;
+  };
   // (A challenge: its own framing, CHALLENGE_FEEL.cam for its layout, from the start.)
   // (Ginger's own, centred on his table: BossIntro.cam.)
   const cam = marks && ci ? introCam(ci.def, marks.layout) : null;
@@ -1739,20 +1756,22 @@ function startRoom(
       rg.fill();
     }
   };
+  const ratio = () => Math.min(2, window.devicePixelRatio || 1);
   const resize = () => {
     const rc = box.getBoundingClientRect();
     const w = Math.max(1, rc.width);
     const h = Math.max(1, rc.height);
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = ratio();
     if (w === W && h === H && dpr === DPR) return false;
     if (dpr !== DPR) tagArt.clear();
     W = w;
     H = h;
     DPR = dpr;
-    cv.width = Math.round(W * DPR);
-    cv.height = Math.round(H * DPR);
-    cv.style.width = `${W}px`;
-    cv.style.height = `${H}px`;
+    // (Whole device pixels, the last past the box's edge, laid out at that size: the page never stretches the canvas. Dec 22, engine.ts.)
+    cv.width = Math.ceil(W * DPR - 1e-6);
+    cv.height = Math.ceil(H * DPR - 1e-6);
+    cv.style.width = `${cv.width / DPR}px`;
+    cv.style.height = `${cv.height / DPR}px`;
     drawRoof();
     pen?.touch(roof);
     gb?.roofChanged();
@@ -2314,9 +2333,28 @@ function startRoom(
    * You on your ride (town/rides.ts' frames, as the town's drawRider draws them): its idle standing, its move a cycle a step,
    * lifted by its hop; its shadows as the town's (smaller and lighter as it lifts); your tag over its top standing.
    */
+  const size = new HeldSize();
+  let sizedAt = 0;
+  /**
+   * CSS px a square you're drawn at now (P at your foot): your standing size while the camera follows you, else where you stand's. Asks for
+   * your figure at that size, so call it before taking a frame (`youSharp`): the last size asked for may be let go.
+   */
+  const youK = (now: number): number => {
+    const on = follow && !marks && !(art.fixCam && zoomTarget === 1) && !roomFx?.closeUp?.e();
+    const k = size.at(pt.k, v.kf, on, DPR, now, Math.min(0.1, Math.max(0, now - sizedAt) / 1000));
+    sizedAt = now;
+    // (Before the room shows, your whole ride at once: none of it is left to make behind the room.)
+    const px = on ? f.youSquares * restK(zoomTarget) * DPR : warmLeft > 0 ? f.youSquares * k * DPR : size.steady(now);
+    if (px) youSharp()?.want(px, warmLeft > 0);
+    return k;
+  };
   const drawRiding = (rd: Rider, now: number) => {
     const view = you.view;
-    const rv = rd.views[view];
+    // (Your frames at the size you show here, sharp-you.ts; until they're made, the ones everyone's are.)
+    const k = youK(now);
+    const own = youSharp()?.ride(view, pose.step ? "move" : "idle") ?? null;
+    const rv = own?.rv ?? rd.views[view];
+    const whole = !!own && fits(own.px, f.youSquares * k * DPR);
     const flip = rv.facing === "side" ? you.facing : 1;
     const box = f.youSquares;
     let img: HTMLCanvasElement;
@@ -2328,8 +2366,8 @@ function startRoom(
       lift = (rv.lift[i]! * box) / 100;
     } else img = rv.frames.idle[(i = rv.idleIndex(now))]!;
     lift += hopLift("you");
-    Object.assign(seen, { ride: rd.id, anim: pose.step ? "move" : "idle", frame: i, facing: flip, view: rv === rd.views[0] ? 0 : view });
-    const h = ((box * rv.h) / 100) * pt.k;
+    Object.assign(seen, { ride: rd.id, anim: pose.step ? "move" : "idle", frame: i, facing: flip, view: rv.facing === "side" ? 0 : view });
+    const h = whole ? img.height / DPR : ((box * rv.h) / 100) * k;
     const w = (h * rv.w) / rv.h;
     const x0 = pt.x - rv.footX * w;
     const y0 = pt.y - rv.footY * h - lift * pt.k;
@@ -2346,7 +2384,7 @@ function startRoom(
     g.fillStyle = SHADOW;
     g.globalAlpha = f.shadowAlpha * (0.5 + 0.5 * fade);
     g.beginPath();
-    g.ellipse(pt.x, pt.y, Math.min(w * 0.42, pt.k * 0.42 * soft) * grow, pt.k * 0.12 * soft * grow, 0, 0, Math.PI * 2);
+    g.ellipse(pt.x, pt.y, pt.k * 0.42 * soft * grow, pt.k * 0.12 * soft * grow, 0, 0, Math.PI * 2);
     g.fill();
     g.globalAlpha = f.contactShadowAlpha * fade;
     g.beginPath();
@@ -2355,22 +2393,25 @@ function startRoom(
     g.globalAlpha = 1;
     }
     const wading = inWater && wadeIn(pt.y, pt.k);
-    g.save();
-    if (flip < 0) {
-      g.translate(pt.x, 0);
-      g.scale(-1, 1);
-      g.translate(-pt.x, 0);
+    if (whole) putWhole(g, img, DPR, flip < 0 ? 2 * pt.x - x0 - w : x0, y0, flip < 0);
+    else {
+      g.save();
+      if (flip < 0) {
+        g.translate(pt.x, 0);
+        g.scale(-1, 1);
+        g.translate(-pt.x, 0);
+      }
+      // (Sharp: smoothed only drawn smaller than its pixels on the screen's own, sharp.ts.)
+      g.imageSmoothingEnabled = smoothDown(h / img.height, DPR);
+      g.drawImage(img, x0, y0, w, h);
+      g.restore();
     }
-    // (Sharp: smoothed only drawn smaller than its pixels on the screen's own, sharp.ts.)
-    g.imageSmoothingEnabled = smoothDown(h / img.height, DPR);
-    g.drawImage(img, x0, y0, w, h);
-    g.restore();
     seen.box = [flip < 0 ? 2 * pt.x - x0 - w : x0, y0, w, h];
     seen.scale = (h * DPR) / img.height;
     youPic = img;
     g.imageSmoothingEnabled = false;
     if (wading) {
-      unwade(pt.x, pt.y, pt.k, w * 0.6, now);
+      unwade(pt.x, pt.y, pt.k, pt.k * 1.6, now);
       splashFrom("you", pose.x + youOx(now), pose.y + youOy(now), now);
       drawSpray(now);
     }
@@ -2399,10 +2440,15 @@ function startRoom(
     const rd = riding();
     if (rd) return drawRiding(rd, now);
     seen.ride = null;
-    const a = youArt();
+    const tint = introFx?.youTint?.() ?? 0;
+    const k = youK(now);
+    // (From your shapes at the size you show here, sharp-you.ts; Hollow's intro greys the plain pawn, drawn below.)
+    const own = tint ? null : (youSharp()?.pawn() ?? null);
+    const a = tint && !youArt() ? null : (own?.art ?? youArt());
     const pad = a?.pad ?? 0;
     const kk = 1 + 2 * pad;
-    const h = f.youSquares * kk * pt.k;
+    const whole = !!own && fits(own.px, f.youSquares * k * DPR);
+    const h = whole ? own.art.img.height / DPR : f.youSquares * kk * k;
     const fy = (pad + PAWN_FOOT) / kk;
     const head = Math.min(a?.top ?? 1, (pad + PAWN_HEAD) / kk);
     const lift = (pose.hop * f.youHop + hopLift("you")) * pt.k;
@@ -2416,11 +2462,20 @@ function startRoom(
     // (Lifted out of the water (Chandy's platform): no waterline, no ripple.)
     const wading = castLift("you") < 0.02 && wadeIn(footY, footK);
     seen.wading = wading;
+    if (whole) {
+      const img = youSharp()!.lean(pose.tilt * (you.facing < 0 ? -1 : 1)) ?? own.art.img;
+      putWhole(g, img, DPR, pt.x - h / 2, y0, you.facing < 0);
+      seen.box = [pt.x - h / 2, y0, h, h];
+      seen.scale = (h * DPR) / img.height;
+      youPic = img;
+    }
     g.save();
     g.translate(pt.x, pt.y);
     if (pose.tilt) g.rotate((pose.tilt * f.hobbleTilt * Math.PI) / 180);
     if (you.facing < 0) g.scale(-1, 1);
-    if (a) {
+    if (whole) {
+      // (Drawn above.)
+    } else if (a) {
       g.imageSmoothingEnabled = smoothDown(h / a.img.height, DPR);
       g.drawImage(a.img, -h / 2, y0 - pt.y, h, h);
       seen.box = [pt.x - h / 2, y0, h, h];
@@ -2432,7 +2487,6 @@ function startRoom(
       g.translate(-h / 2, y0 - pt.y);
       g.scale(u, u);
       // (Hollow's intro: its light drawn off, the pawn greys a touch, to a light grey-lilac.)
-      const tint = introFx?.youTint?.() ?? 0;
       g.fillStyle = tint ? `rgb(${Math.round(255 - 38 * tint)},${Math.round(255 - 38 * tint)},${Math.round(255 - 26 * tint)})` : "#ffffff";
       g.fill(PAWN);
       g.lineWidth = 1.5;
@@ -3051,10 +3105,7 @@ function startRoom(
     const cu = roomFx?.closeUp;
     const cuE = cu ? cu.e() : 0;
     const zoomNow = cu ? zoomCur * (1 - cuE) : zoomCur;
-    for (const k of CAM_KEYS) {
-      tall[k] = S.close[k] + (f.camTall[k] - S.close[k]) * zoomNow;
-      wide[k] = S.close[k] + (f.camWide[k] - S.close[k]) * zoomNow;
-    }
+    zoomCams(zoomNow, sets);
     setView(v, W, H, 0, 1, 0, 0, sets);
     if (cu && cuE > 0) cu.lens();
     // (`?report`: the room's parts under the town's names, frame-report.ts: the ceiling and what's past the walls as the sky, the floor
@@ -3359,6 +3410,8 @@ function startRoom(
     raf = 0;
     if (!alive) return;
     framesN++;
+    // (The window on a screen of another pixel ratio, its box as it was.)
+    if (DPR !== ratio()) resize();
     // (`?report`, frame-report.ts: the room's frames go into the town's run, marked "in a room"; `?fps` counts them.)
     REC?.begin(now);
     const gap = now - last;
@@ -3418,7 +3471,8 @@ function startRoom(
     draw(now);
     REC?.end(you.moving(), NaN, NaN, RF.room);
     FPS?.tick(now);
-    if (warmLeft > 0 && (settleFirst ? settled(gap) : --warmLeft === 0)) warmed();
+    // (You first, at the size you show here: sharp-you.ts.)
+    if (warmLeft > 0 && (youSharp()?.shows() ?? true) && (settleFirst ? settled(gap) : --warmLeft === 0)) warmed();
     // (An intro whose transition takes the room's last frame: the room stops drawing, so that has the page's thread to itself.)
     if (introFx?.stopsWhenDone && introDone) {
       raf = 0;

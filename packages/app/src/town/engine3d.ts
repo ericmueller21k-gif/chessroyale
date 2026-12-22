@@ -14,7 +14,7 @@ import { mirrorFor } from "../characters/sprite-kit.ts";
 import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { boxPoint, pxOf, type BoxInst } from "./boxes.ts";
 import { artOf } from "./houses/index.ts";
-import type { SharpYou } from "./sharp-you.ts";
+import { HeldSize, type SharpYou } from "./sharp-you.ts";
 import { PARK_LAMP, PARK_LAMP_HEAD } from "./houses/park.ts";
 import { frameKeys } from "../characters/sprite.ts";
 import { layout, renderLines } from "./sign-font.ts";
@@ -399,33 +399,12 @@ export class Town3D {
   /** (Tests, `__townYou`) Your item's loop frame the last frame drew over your pawn, or null: its still alone. */
   youDrawn: HTMLCanvasElement | null = null;
   /** (Tests, `__townYouPic`) The picture your figure was drawn from in the last frame (your ride's frame, or your pawn), and how many
-   *  device pixels a pixel of it took (town/sharp.ts: nearest from SHARP_DOWN up); null: not drawn. */
-  youPic: { img: HTMLCanvasElement; px: number; whole: boolean } | null = null;
+   *  device pixels a pixel of it took, and where its corner is in them (town/sharp.ts: nearest from SHARP_DOWN up); null: not drawn. */
+  youPic: { img: HTMLCanvasElement; px: number; x: number; y: number } | null = null;
   /** (Town.tsx) The camera is on you: following you, not gliding off or in close on a statue. */
   onYou = true;
-  /** How far your size is held to the zoom's own (1), or is where you stand's (0): it eases between, so it never jumps. */
-  private hold = 1;
-  /**
-   * The device pixels your pawn's box takes, as the last frame drew it, and since when it's been that. Walking, the camera trails you by up
-   * to 1.6 squares (3.2 on Cheetah Shoes), which at the default zoom drew you 0.71 times your size running up the street and 1.7 times
-   * running down it: no picture of yours fits that. So while the camera's on you, you're the size you are standing: one size a zoom step.
-   */
-  youPx = 0;
-  private youPxAt = 0;
-  /** Your pawn's size on the screen now (CSS px a square), standing where the true size is `k`. */
-  private youK(k: number, now: number, dt: number): number {
-    const to = this.onYou ? 1 : 0;
-    this.hold += (to - this.hold) * (1 - Math.exp(-8 * dt));
-    if (Math.abs(this.hold - to) < 0.002) this.hold = to;
-    const shown = this.hold === 1 ? this.view.kf : k ** (1 - this.hold) * this.view.kf ** this.hold;
-    const px = TOWN_FEEL.youSquares * shown * this.DPR;
-    if (Math.abs(px - this.youPx) > 0.25) ((this.youPx = px), (this.youPxAt = now));
-    return shown;
-  }
-  /** The camera's off you and your size has held still: the size to make you at (0: not now; on you, Town.tsx asks ahead, `youSize`). */
-  steadyPx(now: number): number {
-    return !this.onYou && now - this.youPxAt > 250 ? this.youPx : 0;
-  }
+  /** The size you're drawn at (sharp-you.ts `HeldSize`). */
+  readonly size = new HeldSize();
   /** Your destination's ring was drawn in the last frame (the test hook's `ring`). */
   ringShown = false;
   /**
@@ -938,7 +917,7 @@ export class Town3D {
       let sq: number = p.you ? f.youSquares : f.botSquares;
       const mine = p.you ? looks.youSharp : null;
       const onK = p.you && e.project(fig.x, fig.y, 0, this.pt) ? this.pt.k : 0;
-      if (onK) sq *= this.youK(onK, now, dt) / onK;
+      if (onK) sq *= this.size.at(onK, this.view.kf, this.onYou, this.DPR, now, dt) / onK;
       fig.whole = false;
       // On its ride (rides.ts; not at a table): one picture, the pawn on its seat. Standing, the ride's idle; stepping, its move,
       // one cycle a step, lifted by the move's hop. Seen the way it last walked: its side (mirrored to face its walk), its back or front.
@@ -964,13 +943,14 @@ export class Town3D {
           if (own && onK) sq = this.fitYou(own.px, sq, onK);
           fig.h = (sq * rv.h) / 100;
           fig.w = (fig.h * rv.w) / rv.h;
-          fig.ax = rv.footX;
+          // (Mirrored in its box: its foot stays where it is.)
+          fig.flip = rv.facing === "side" && facing < 0;
+          fig.ax = fig.flip ? 1 - rv.footX : rv.footX;
           fig.ay = rv.footY;
           fig.z = step >= 0 ? (rv.lift[step]! * sq) / 100 : 0;
-          fig.flip = rv.facing === "side" && facing < 0;
-          this.shade(rd.shadow, fig.w, fig.z);
+          this.shade(rd.shadow, rd.shadow, fig.z);
           this.putFig(d, rv.top);
-          if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, whole: !!fig.whole };
+          if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, x: d.x0 * this.DPR, y: d.y0 * this.DPR };
           fig.whole = false;
           // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach: render.ts `drawRider`.)
           if (d.on) {
@@ -1001,7 +981,7 @@ export class Town3D {
       fig.ay = (pad + PAWN_FOOT) / k;
       this.shade(table ? 0 : 1, sq, fig.z, true);
       this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
-      if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, whole: !!fig.whole };
+      if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, x: d.x0 * this.DPR, y: d.y0 * this.DPR };
       // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
       if (art?.loop) this.warmLoop(art.loop);
       const loop = art ? loopAt(art.loop, now) : null;

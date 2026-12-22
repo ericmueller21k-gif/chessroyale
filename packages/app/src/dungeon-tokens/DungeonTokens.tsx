@@ -572,9 +572,8 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
         setDrawn(true);
       }
     };
-    // (Your figure as the town draws you, made meanwhile: the plain pawn stands in until it's ready. Its share of your rider given back
-    // as the maze goes.)
-    const figure = import("../town/you-figure.ts").then((m) => m.yourFigure());
+    // (Your figure as the town draws you, at the size you show here: the plain pawn stands in until it's made. Let go as the maze goes.)
+    const figure = import("../town/sharp-you.ts").then((m) => m.yourFigure((imgs) => alive && imgs.forEach((i) => world?.engine.forget(i))));
     void import("./world.ts")
       .then((m) => m.TokenWorld.start(cv, P, !testParams().has("notrees")))
       .then((w) => {
@@ -585,7 +584,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
         fit();
         setReady(true);
         raf = requestAnimationFrame(frame);
-        void figure.then((y) => y.ready).then((y) => alive && w.dress(y), () => undefined);
+        void figure.then((y) => alive && w.dress(y), () => undefined);
       })
       .catch(() => alive && setFailed(true));
     addEventListener("resize", fit);
@@ -595,7 +594,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       cancelAnimationFrame(raf);
       removeEventListener("resize", fit);
       document.removeEventListener("visibilitychange", back);
-      void figure.then((y) => y.done(), () => undefined);
+      void figure.then((y) => y.close(), () => undefined);
       world?.dispose();
       worldRef.current = null;
     };

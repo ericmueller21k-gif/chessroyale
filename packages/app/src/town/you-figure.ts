@@ -49,37 +49,3 @@ export const ride = (on: NonNullable<ItemLook["ride"]>, art: YouArt | null, back
   return ra ? shareRider(ra, rideColors(on, side), pawnKey, art ?? bare, back ?? art ?? bare, done) : null;
 };
 
-/** Your figure for a screen of its own: your plain pawn, dressed (null: nothing worn), and your rider (null: on foot; drawn once `ready`). */
-export interface YouFigure {
-  plain: HTMLCanvasElement;
-  art: YouArt | null;
-  rider: Rider | null;
-  /** An item that plays in the town (Nov 27): its loop's frame at `now`, a patch over the dressed still (render.ts `loopAt`), or null. */
-  loop: (now: number) => HTMLCanvasElement | null;
-}
-/**
- * Your figure made for a screen besides the town (the token maze): `ready` with your dressed pawn and your rider (its frames composed
- * in one go, rides.ts `hurry`; drawn from the frame they're ready), `done` gives your share of the rider back as the screen goes. A
- * guest, or nothing worn: the plain pawn on foot, the town's default.
- */
-export function yourFigure(): { ready: Promise<YouFigure>; done: () => void } {
-  const { on, color, side, wear } = yourLook();
-  const plain: PlainPawn = { side, tint: null };
-  let over = false;
-  let rider: Rider | null = null;
-  const ready = dressed(wear, plain, !!on, sideOfPawn(color)).then(([art, back]): YouFigure => {
-    if (!over && on) {
-      rider = ride(on, art, back, plain, sideOfPawn(color), `${side}||${lookKey(wear)}`, () => {});
-      rider?.hurry();
-    }
-    return { plain: pawnImage(side, null), art, rider, loop: (now) => loopAt(art?.loop, now) };
-  });
-  return {
-    ready,
-    done: () => {
-      over = true;
-      if (rider) leaveRider(rider);
-      rider = null;
-    },
-  };
-}

@@ -145,13 +145,8 @@ export async function dressedPawn(look: ItemLook | null | undefined, pawn: Plain
     const g = art2d(c);
     // Its top (a hat rises over the pawn's head): your name tag sits over it.
     const d = g.getImageData(0, 0, S, S).data;
-    let first = d.length;
-    for (let j = 3; j < d.length; j += 4)
-      if (d[j]! > 24) {
-        first = j;
-        break;
-      }
-    const art: YouArt = { img: c, pad: PAD, top: Math.floor(first / 4 / S) / S, svg };
+    const box = drawnIn(d, S);
+    const art: YouArt = { img: c, pad: PAD, top: box[1], box, svg };
     if (spec && frameLayers.length) art.loop = { ...patches(d, frameLayers.map(compose), S), loopMs: spec.loopMs, fromMs: spec.fromMs, toMs: spec.toMs };
     return art;
   } catch {
@@ -162,6 +157,20 @@ export async function dressedPawn(look: ItemLook | null | undefined, pawn: Plain
   }
 }
 
+/** The part of a picture S pixels a side that anything is drawn in (its pixels `d`), as shares of it: left, top, right, bottom. */
+function drawnIn(d: Uint8ClampedArray, S: number): [number, number, number, number] {
+  let [x0, y0, x1, y1] = [S, S, 0, 0];
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++)
+      if (d[(y * S + x) * 4 + 3]! > 24) {
+        if (x < x0) x0 = x;
+        if (x >= x1) x1 = x + 1;
+        if (y < y0) y0 = y;
+        y1 = y + 1;
+      }
+  return x1 ? [x0 / S, y0 / S, x1 / S, y1 / S] : [0, 1, 1, 1];
+}
+
 /** The plain pawn as a dressed one's picture is (its margin, its shapes): `px` pixels a pawn's box. */
 export function plainPawn(pawn: PlainPawn, px: number): YouArt {
   const S = Math.round(px * (1 + 2 * PAD));
@@ -169,7 +178,7 @@ export function plainPawn(pawn: PlainPawn, px: number): YouArt {
   const c = upName(document.createElement("canvas"), "pawn");
   c.width = c.height = S;
   paintPawn(art2d(c), pawn, PAD * s, PAD * s, s);
-  return { img: c, pad: PAD, top: (PAD + PAWN_HEAD - 0.75 / 45) / (1 + 2 * PAD), svg: pawnSvg(pawn) };
+  return { img: c, pad: PAD, top: (PAD + PAWN_HEAD - 0.75 / 45) / (1 + 2 * PAD), box: drawnIn(art2d(c).getImageData(0, 0, S, S).data, S), svg: pawnSvg(pawn) };
 }
 
 /** A picture's size that comes out in whole pixels, margin and all: the nearest to `px` pixels a pawn's box. */

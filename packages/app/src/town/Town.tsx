@@ -1456,6 +1456,7 @@ export function TownScreen({
             room={inside.room}
             youArt={() => ctl.current?.youArt() ?? null}
             youRider={() => ctl.current?.youRider() ?? null}
+            youSharp={() => ctl.current?.youSharp() ?? null}
             youName={playerName}
             onZoom={setShopOut}
             onOut={() => askIfWaiting(() => void goOut())}
@@ -2154,7 +2155,7 @@ function startTown(
    */
   const sizeYou = (hurry = false) => {
     if (dressLater || (!hurry && !drawable())) return;
-    const px = eng?.steadyPx(performance.now()) || (!eng || eng.onYou ? streetPx(r.W, r.H, r.DPR, zoomTarget) : 0);
+    const px = eng?.size.steady(performance.now()) || (!eng || eng.onYou ? streetPx(r.W, r.H, r.DPR, zoomTarget) : 0);
     if (px) sharp.want(px, hurry);
   };
   /**
@@ -2501,13 +2502,14 @@ function startTown(
   };
   const chipXY = chipEls.map(() => ({ x: NaN, y: NaN, a: NaN }));
 
+  /** Device pixels a CSS px: 2 at most (`?dpr=1.5`, a pixel change for Eric to try, caps it lower: test-switches.ts `drawAsked`). */
+  const ratio = () => Math.min(TOWN_ASKED.draw.dpr, window.devicePixelRatio || 1);
   /** Sizes the canvas to its box; true if it changed. (Setting a canvas's size clears it, even to the same size.) */
   const resize = () => {
     const rc = box.getBoundingClientRect();
     const W = Math.max(1, rc.width);
     const H = Math.max(1, rc.height);
-    // (2 at most; `?dpr=1.5`, a pixel change for Eric to try, caps it lower: test-switches.ts `drawAsked`.)
-    const DPR = Math.min(TOWN_ASKED.draw.dpr, window.devicePixelRatio || 1);
+    const DPR = ratio();
     if (W === r.W && H === r.H && DPR === r.DPR) return false;
     cv.width = Math.round(W * DPR);
     cv.height = Math.round(H * DPR);
@@ -2638,6 +2640,8 @@ function startTown(
   const frame = (now: number) => {
     raf = 0;
     if (!alive || failed) return;
+    // (The window on a screen of another pixel ratio: its box can be as it was, so nothing else says so.)
+    if (r.DPR !== ratio()) resize();
     REC?.begin(now);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -3839,7 +3843,11 @@ function startTown(
   // ... `__townYouPic()` (Dec 17): the picture your figure was drawn from in the last frame and the device pixels a pixel of it took (the
   // street's engine; null without it), for a test reading your figure's own pixels against the screen's (town/sharp.ts).
   const hookYouPic = () => (testSwitchesAllowed() && eng ? eng.youPic : null);
-  const offHooks = setHooks({ __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d, __townYouPic: hookYouPic });
+  /** (Tests) A picture you were drawn from as drawings `W` pixels wide, from the back to the front: what it should look like (e2e/pawn-size.spec.ts). */
+  const hookYouShapes = (img: HTMLCanvasElement, W: number) => (testSwitchesAllowed() ? (sharp.shapes(img, W) ?? r.youRider?.shapesOf(img, W) ?? null) : null);
+  /** (Tests) What your pictures at the size you show hold (sharp-you.ts `state`). */
+  const hookYouSize = () => (testSwitchesAllowed() ? sharp.state() : null);
+  const offHooks = setHooks({ __townYouShapes: hookYouShapes, __townYouSize: hookYouSize, __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d, __townYouPic: hookYouPic });
 
   /**
    * The loading screen (Nov 11, Eric: "loads it all in at once and then it stays there if you go in and out of buildings"): every
@@ -4461,6 +4469,8 @@ function startTown(
     youArt: () => r.youArt,
     /** The rider you're on as the town draws you (its frames ready), or null: on foot. Inside a shop it comes in with you. */
     youRider: () => r.youRider,
+    /** You drawn from your shapes at the size you show: a room asks for its own (sharp-you.ts). */
+    youSharp: () => sharp,
     chip: goChip,
     stop: () => {
       alive = false;
