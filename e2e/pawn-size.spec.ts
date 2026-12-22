@@ -35,25 +35,30 @@ const windows = [
   ...sizes.map((s) => ({ name: s.name, width: s.width, height: s.height, r: s.mobile ? 3 : 1 })),
 ];
 
-test("your pawn on the street is drawn from its shapes at the size it shows (Eric, Dec 22): on the cart in his outfit, every window, pixel ratio and zoom", async ({ browser }, info) => {
-  test.skip(info.project.name !== "desktop", "one page goes through every size");
-  test.setTimeout(6 * 60_000);
-  const { ctx, page, resize } = await dressedTown(browser, CART);
-  const log: string[] = [];
-  await enterTown(page, "/town?sky=day&snow=0");
-  for (const w of windows) {
-    await resize(w.width, w.height, w.r);
-    // (Between the computer's columns and a phone's full screen the town loads again: TownPage.tsx `WorldFrame`.)
-    await page.waitForTimeout(500);
-    await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
-    for (const z of STREET) {
-      await zoomTo(page, false, z);
-      await expectDrawn(page, false, `${w.name} at ${w.r}, zoom ${z}`, log);
+for (const [which, some] of [
+  ["Eric's window at every pixel ratio", windows.filter((w) => w.name === "Eric's window")],
+  ["the other computer windows", windows.filter((w) => w.name !== "Eric's window" && w.r < 3)],
+  ["phones and tablets", windows.filter((w) => w.name !== "Eric's window" && w.r === 3)],
+] as const)
+  test(`your pawn on the street is drawn from its shapes at the size it shows (Eric, Dec 22): on the cart in his outfit, every zoom, ${which}`, async ({ browser }, info) => {
+    test.skip(info.project.name !== "desktop", "one page goes through every size");
+    test.setTimeout(5 * 60_000);
+    const { ctx, page, resize } = await dressedTown(browser, CART);
+    const log: string[] = [];
+    await enterTown(page, "/town?sky=day&snow=0");
+    for (const w of some) {
+      await resize(w.width, w.height, w.r);
+      // (Between the computer's columns and a phone's full screen the town loads again: TownPage.tsx `WorldFrame`.)
+      await page.waitForTimeout(500);
+      await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+      for (const z of STREET) {
+        await zoomTo(page, false, z);
+        await expectDrawn(page, false, `${w.name} at ${w.r}, zoom ${z}`, log);
+      }
     }
-  }
-  console.log(log.join("\n"));
-  await ctx.close();
-});
+    console.log(log.join("\n"));
+    await ctx.close();
+  });
 
 for (const [name, look] of [["on foot", OUTFIT], ["on a bird", CHIRP]] as const)
   test(`your pawn ${name} is drawn from its shapes at the size it shows (Eric, Dec 22)`, async ({ browser }, info) => {
