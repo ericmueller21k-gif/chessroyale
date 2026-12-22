@@ -103,6 +103,35 @@ test.describe("never waiting for good, no service worker (a first visit, before 
     expect(loads, "no reload").toBe(1);
   });
 
+  // (The town's and the Colosseum's pages, Dec 22: an empty page for a failed code file, no look for a failed style file.)
+  for (const { name, path, file, screen } of [
+    { name: "Chess Town", path: "/town?sky=day", file: "[Tt]own", screen: ".town-screen" },
+    { name: "the Colosseum", path: "/colosseum", file: "Colosseum", screen: ".col-screen .col-bar" },
+  ] as const)
+    for (const kind of ["js", "css"] as const)
+      test(`${name}'s ${kind === "js" ? "code" : "styles alone"} won't load (Dec 22): it says so, and Try again opens it`, { tag: "@phone-only" }, async ({ page }) => {
+        test.setTimeout(90_000);
+        let failing = true;
+        let refused = 0;
+        await page.route(new RegExp(`/assets/${file}-[^/]*\\.${kind}$`), (r) => (failing ? (refused++, r.abort("connectionreset")) : r.continue()));
+        let loads = 0;
+        page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
+        await page.goto(path);
+        const notice = page.getByRole("alert").filter({ hasText: "This screen didn't load" });
+        await expect(notice).toContainText("Check your connection and try again.", { timeout: 30_000 });
+        await expect(page.locator(screen)).toHaveCount(0);
+        expect(refused).toBeGreaterThan(0);
+        expect(loads, "no reload").toBe(1);
+        failing = false;
+        await notice.getByRole("button", { name: "Try again" }).click();
+        await expect(page.locator(screen)).toBeVisible({ timeout: 40_000 });
+        await expect(notice).toHaveCount(0);
+        // (Its own style file is in.)
+        expect(await page.locator(screen).evaluate((e) => getComputedStyle(e).display)).toBe("flex");
+        // (A code file an older browser won't ask for twice comes with the page loaded again by the tap: stale.ts.)
+        if (kind === "css") expect(loads, "no reload").toBe(1);
+      });
+
   test("cut off while a screen loads (Dec 22): it says so, and back online it loads by itself, no tap", async ({ page, context }) => {
     let failing = true;
     await page.route(/\/assets\/Handbook-[^/]*\.js/, (route) => (failing ? route.abort() : route.fallback()));

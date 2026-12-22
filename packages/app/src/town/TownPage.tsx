@@ -4,7 +4,7 @@ import type { ItemLook } from "@chessroyale/core";
 import { account, onAccountChange } from "../account.ts";
 import { FrontFrame, type FrontNav, type FrontPage } from "../components/FrontMenu.tsx";
 import type { Stand } from "./world.ts";
-import { chunk } from "../stale.ts";
+import { LoadFailed, lazyGroup } from "../lazy.tsx";
 import { pauseEngines } from "../engine.ts";
 import { holdOpening } from "../crate-open/cover.ts";
 
@@ -96,26 +96,31 @@ const accountKnown = () => {
 /** The longest the town waits for your account before it loads without it (ms). */
 const ACCOUNT_WAIT_MS = 3000;
 
+/** The town's code and styles. */
+const town = lazyGroup(() => import("./Town.tsx"));
+
 /**
- * The town square's page (/town), loaded when it opens: its code, art and styles are their own chunk, never in the main
- * bundle. Until it arrives (a moment) the page is its plain background: no loading bar. `onBossAlone`: a boss's card's
- * "Challenge alone", confirmed: out of the town square to the Boss raid screen, that boss's tile picked. `onBossChallenge`: the
- * same for a boss with an intro (Pokémon-gym style: town/shops/challenge.ts), its battle started at once under its transition;
- * `stand`: back from that battle, where you stood. `onPlayBot`:
- * you and a bot sit down at a table, and the game opens; `seat`: back from that game, you sit at that table again, the
- * bot across.
+ * The town square's page (/town), loaded when it opens: its code, art and styles are their own chunk, never in the main bundle. Until
+ * it arrives (a moment) the page is its plain background: no loading bar; not arriving, it says so, with Try again (lazy.tsx).
+ * `onBossAlone`: a boss's card's "Challenge alone", confirmed: out of the town square to the Boss raid screen, that boss's tile picked.
+ * `onBossChallenge`: the same for a boss with an intro (Pokémon-gym style: town/shops/challenge.ts), its battle started at once under
+ * its transition; `stand`: back from that battle, where you stood. `onPlayBot`: you and a bot sit down at a table, and the game opens;
+ * `seat`: back from that game, you sit at that table again, the bot across.
  */
 export function TownPage({ framed, layer, ...props }: Props & { framed: boolean; layer: WorldLayer }) {
   const [Town, setTown] = useState<Screen | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (failed) return;
     let live = true;
     /** What the town didn't take of your pawn made ready (Town.tsx readyYou), given back as the page closes. */
     let release = () => {};
-    // (No module when its chunk was gone after a deploy: the page is loading again, stale.ts.) The town shows once your pawn is ready on
-    // its ride (Eric, Nov 10: "your rider doesnt appear for a few seconds"), or after a moment (TOWN_FEEL.youWaitMs) without it.
+    // The town shows once your pawn is ready on its ride (Eric, Nov 10: "your rider doesnt appear for a few seconds"), or after a moment
+    // (TOWN_FEEL.youWaitMs) without it.
     const load = () =>
-      void chunk(import("./Town.tsx")).then((m) => {
-        if (!live || !m) return;
+      void town.preload().then((m) => {
+        if (!live) return;
+        if (!m) return setFailed(true);
         const you = m.readyYou();
         release = you.done;
         // (In a task of its own: the town's start isn't added to the long task that composed your ride, Nov 10.)
@@ -143,7 +148,7 @@ export function TownPage({ framed, layer, ...props }: Props & { framed: boolean;
       live = false;
       release();
     };
-  }, []);
+  }, [failed]);
   // (Stockfish's workers end while the town is open and start again as it closes (engine.ts pauseEngines; Nov 27): nothing in the town
   // asks them anything, and back from a battle they were up to four of about 56 MB each beside the town's pictures on a phone, which
   // iOS reloads when a page runs out of memory.)
@@ -156,5 +161,6 @@ export function TownPage({ framed, layer, ...props }: Props & { framed: boolean;
   // round. A layout effect: the room is drawn again in the frame the page goes, never a frame late.)
   const hides = !!layer && !layer.see;
   useLayoutEffect(() => (hides ? holdOpening() : undefined), [hides]);
+  if (failed) return <LoadFailed load={town.preload} onLoad={() => setFailed(false)} />;
   return Town ? <Town {...props} framed={framed} covered={!!layer} /> : <div class="screen" />;
 }
