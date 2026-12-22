@@ -78,12 +78,15 @@ const FIST = [
 /** A jagged burst about the middle, `r` across its points: behind a blow as it lands. */
 const burst = (r: number, turn: number) => Array.from({ length: 20 }, (_, i) => `${Math.cos((i / 10) * Math.PI + turn) * r * (i % 2 ? 0.6 : 1)},${Math.sin((i / 10) * Math.PI + turn) * r * (i % 2 ? 0.6 : 1)}`).join(" ");
 const fade = (t: number, from: number, to: number) => Math.max(0, Math.min(1, (to - t) / (to - from)));
-/** Bits thrown out from the middle, `far` of the way (0 to 1) to `r`: squares on the pixel grid, `size` across. */
-const bits = (n: number, r: number, far: number, size: number, turn: number, keys: string, colors: FxAt["colors"]) =>
+/** Bits thrown out from the middle, `far` of the way (0 to 1) to `r`: squares on the pixel grid, `size` across; none off the board. */
+const bits = (n: number, r: number, far: number, size: number, turn: number, keys: string, { at, u, board, colors }: FxAt) =>
   Array.from({ length: n }, (_, i) => {
     const angle = ((i + turn) / n) * 2 * Math.PI;
     const d = r * far * (i % 2 ? 0.72 : 1);
-    return <rect key={i} x={Math.cos(angle) * d - size / 2} y={Math.sin(angle) * d - size / 2} width={size} height={size} fill={colors[keys[i % keys.length]!]} />;
+    const [x, y] = [Math.cos(angle) * d - size / 2, Math.sin(angle) * d - size / 2];
+    const inside = (v: number, middle: number, edge: number) => middle + v * u >= edge && middle + (v + size) * u <= edge + 800 * u;
+    if (board && !(inside(x, at.x, board.x) && inside(y, at.y, board.y))) return null;
+    return <rect key={i} x={x} y={y} width={size} height={size} fill={colors[keys[i % keys.length]!]} />;
   });
 
 /** When the banana lands: the piece moves at 350. */
@@ -92,7 +95,8 @@ const SPLAT_AT = 200;
 const FISTS = [[{ x: -10, tilt: 14, flip: 1 }], [{ x: 10, tilt: -14, flip: -1 }], [{ x: -26, tilt: 8, flip: 1 }, { x: 26, tilt: -8, flip: -1 }]] as const;
 
 export const BABOON_FX: ChampionFx = {
-  move: ({ t, from, at, u, colors, flight }) => {
+  move: (fx) => {
+    const { t, from, at, u, colors, flight } = fx;
     if (t < SPLAT_AT) {
       if (!flight) return null;
       const k = t / SPLAT_AT;
@@ -107,11 +111,12 @@ export const BABOON_FX: ChampionFx = {
     return (
       <g transform={`translate(${at.x} ${at.y})`} opacity={fade(a, 120, 235)} shape-rendering="crispEdges">
         <g transform={`scale(${5.2 * u * Math.min(1, 0.7 + a / 100)} ${5.2 * u * Math.min(1, 0.55 + a / 90)})`}>{draw(SPLAT, colors)}</g>
-        <g transform={`scale(${u})`}>{bits(10, 78, Math.min(1, 0.4 + a / 200), 9, 0.3, "ymYM", colors)}</g>
+        <g transform={`scale(${u})`}>{bits(10, 78, Math.min(1, 0.4 + a / 200), 9, 0.3, "ymYM", fx)}</g>
       </g>
     );
   },
-  strike: ({ t, i, at, u, colors }) => {
+  strike: (fx) => {
+    const { t, i, at, u, colors } = fx;
     // It drops the last 60 ms, lands flat and wide, springs back, then lifts away.
     const y = t < 0 ? t : t < 60 ? 6 : 6 - Math.min(24, (t - 60) / 6);
     const flat = t < 0 ? 0 : Math.max(0, 1 - t / 90);
@@ -121,7 +126,7 @@ export const BABOON_FX: ChampionFx = {
       <g transform={`translate(${at.x} ${at.y}) scale(${u})`} shape-rendering="crispEdges">
         {t >= 0 && (
           <g opacity={fade(t, 120, 360)}>
-            {bits(both ? 16 : 12, both ? 90 : 80, Math.min(1, 0.45 + t / 220), both ? 11 : 9, i * 0.37, "iIGhj", colors)}
+            {bits(both ? 16 : 12, both ? 90 : 80, Math.min(1, 0.45 + t / 220), both ? 11 : 9, i * 0.37, "iIGhj", fx)}
           </g>
         )}
         {t >= 0 && t < 130 && (
