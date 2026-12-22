@@ -214,7 +214,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   board turns but the order doesn't: the zones are taken the other way round (`voteZoneFor`), and the cards never
   flip. A default is named by its option's id (`optionIndex`), never by its place. Non-voters (and `voteBotSkip` of the bots) join
   the winner, then the winner's banner. Online a vote closes `VOTE_CLOSE_MS` (1 s) after the last vote it waits for, everyone here and
-  each bot at its own moment, if that's before its 8 s are up (`voteDone`, Dec 22). Each result shows `voteResultSeconds` (4.2 s since Eric's Oct 15 "every banner a
+  each bot at its own moment, if that's before its 8 s are up; everyone is told the new time, so the bar runs to it (`voteDone`, Dec 22). Each result shows `voteResultSeconds` (4.2 s since Eric's Oct 15 "every banner a
   second longer"; was 3.2). `?speed=bullet|blitz|rapid` skips the vote for tests (old ids map over: normal → rapid, variable →
   blitz; an unknown id gets Blitz).
 - **Between the votes nobody walks back** (Eric, Nov 28; [2026-11-28-vote-reset-pop.md](../decisions/2026-11-28-vote-reset-pop.md)): the pawns

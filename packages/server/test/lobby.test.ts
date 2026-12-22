@@ -547,9 +547,18 @@ describe("lobby: Crowd mode", () => {
     expect(L.core.nextAlarm).toBe(v.until);
     L.core.connect(token, "Cy", "computer");
     L.advance(1000);
+    for (const id of ["p1", "p2", "p3"]) L.take(id);
     L.core.message("p3", { t: "vote", key: v.key, option: 1 });
     expect(L.core.nextAlarm).toBe(L.now + VOTE_CLOSE_MS);
     expect(L.core.record.vote!.result, "the last pawn still walks").toBeNull();
+    // Everyone is told its new close, once, and someone reloading in that second gets it too.
+    for (const id of ["p1", "p2", "p3"]) {
+      const again = L.take(id).filter((m) => m.t === "vote");
+      expect(again.map((m) => m.vote), id).toMatchObject([{ key: v.key, startsAt: v.startsAt, until: L.now + VOTE_CLOSE_MS, result: null }]);
+      expect(again[0]!.vote.votes.map((x) => x.playerId).sort()).toEqual(["p1", "p2", "p3"]);
+    }
+    L.core.resendTo("p2");
+    expect(L.last("p2", "vote")!.vote.until).toBe(L.now + VOTE_CLOSE_MS);
     L.advance(VOTE_CLOSE_MS);
     expect(L.last("p2", "vote")!.vote).toMatchObject({ index: 0, result: 1, until: L.now });
     expect(L.now).toBeLessThan(v.until);

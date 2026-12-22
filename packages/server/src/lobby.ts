@@ -2704,6 +2704,8 @@ export class LobbyCore {
     if (at >= v.until) return;
     v.until = at;
     this.setTimer("voteEnd", at);
+    // (Told again with its new close, so every bar runs to that moment, and a reload in between shows it too.)
+    this.broadcast(this.voteMessage());
   }
 
   private endVote() {

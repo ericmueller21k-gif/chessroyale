@@ -178,13 +178,13 @@ describe("a vote stored once, a message written once (Dec 22)", () => {
     t.clear();
     await t.send(t.people[1]!, cast(key, 0));
     for (const p of [...t.people, tab]) expect(p.take().map((m) => m.t), p.name).toEqual(["voteCast"]);
-    // One tab closed: the other still gets everything, once; Ann is still here.
+    await t.send(t.people[2]!, cast(key, 1));
+    for (const p of [...t.people, tab]) expect(p.take().map((m) => m.t), p.name).toEqual(["voteCast"]);
+    // One tab closed: Ann is still here, and nobody is told anything.
     await t.drop(t.people[0]!);
     expect(t.read<LobbyRecord>("lobby").humans.find((h) => h.id === "p1")!.connected).toBe(true);
-    await t.send(t.people[2]!, cast(key, 1));
-    expect(tab.take().map((m) => m.t)).toEqual(["voteCast"]);
-    // Both gone (the second right after the first, no event between): she's away, and the rest are told once.
-    t.clear();
+    expect(tab.sent).toEqual([]);
+    // The other right after it, no event between (so a list kept from before still has the closed tab): she's away, and the rest are told once.
     await t.drop(tab);
     expect(t.read<LobbyRecord>("lobby").humans.find((h) => h.id === "p1")!.connected).toBe(false);
     for (const p of t.people.slice(1)) expect(p.take().map((m) => m.t), p.name).toEqual(["lobby"]);
