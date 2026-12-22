@@ -5,11 +5,12 @@
  * Only the God King's timing is his (`likeKing`: the frames' times and cues); every move is his own (Eric, Dec 21): he crouches
  * ready and twirls the nunchucks, whirls them over his head on one leg, whips them out for the bolt, strikes in a flurry, somersaults
  * into his Last Stand, spins them as a shield against the blows, and kicks himself back up. A pose is a set of joints (`Pose`), so
- * his arms, legs and nunchucks go anywhere. The bolt leaves the free stick's end. The `black` look recolors his garb only.
+ * his arms, legs and nunchucks go anywhere. The bolt leaves the free stick's end. The `black` look, his own secondary colors, recolors his garb only.
  */
 import { canvas, ellipse, poly, shade, toGrid } from "./paint.ts";
 import { lieDown, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
+import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
 
 export const NINJA_PALETTE = {
@@ -18,9 +19,11 @@ export const NINJA_PALETTE = {
   b: "#474b5a",
   c: "#2f323e",
   d: "#1f212a",
-  r: "#ff6250", // headband and sash (and the few stylized drops), light to dark
+  r: "#ff6250", // headband and sash, light to dark
   R: "#d8302c",
   q: "#8c1a22",
+  v: "#ff6250", // the few stylized drops (red whatever his chroma)
+  V: "#d8302c",
   m: "#d5d8e2", // the wraps on his forearms and shins
   M: "#9ba1b2",
   n: "#646a7c",
@@ -685,7 +688,7 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
   }, (i) => (i === 0 ? 1 : i === 4 ? 4 : 2)),
   // His portraits: the nunchucks held out before him, the chain pulled tight; and battle-worn.
   portrait: like("portrait", () => draw({ ...READY, y: 0, lean: 0, armR: [[13, 38], [11, 31]], armL: [[48, 37], [46, 28]], held: -8, free: 24, swing: 70, eyes: "wide", lift: 7, phase: 2 })),
-  portraitHurt: like("portraitHurt", () => draw({ ...READY, y: 1, lean: 0, armL: [[48, 37], [48, 44]], shutL: true, eyes: "hurt", tears: 3, lift: -2, phase: 3, armR: [[13, 38], [12, 30]] }, [[22, 19, "r"], [22, 20, "R"], [35, 22, "r"], [35, 23, "R"], [28, 34, "r"]].map(([x, y, k]) => speck(x as number, y as number, k as string)))),
+  portraitHurt: like("portraitHurt", () => draw({ ...READY, y: 1, lean: 0, armL: [[48, 37], [48, 44]], shutL: true, eyes: "hurt", tears: 3, lift: -2, phase: 3, armR: [[13, 38], [12, 30]] }, [[22, 19, "v"], [22, 20, "V"], [35, 22, "v"], [35, 23, "V"], [28, 34, "v"]].map(([x, y, k]) => speck(x as number, y as number, k as string)))),
 };
 
 export const NINJA: Character = {
@@ -697,7 +700,8 @@ export const NINJA: Character = {
   foot: GOD_KING.foot,
   palette: NINJA_PALETTE,
   halo: "#4f2c33",
-  looks: { black: NINJA_BLACK },
+  // A chroma: his garb in its color, his headband and sash in its partner's.
+  looks: { black: NINJA_BLACK, ...chromaLooks(({ cloth: [a, b, c, d], trim: [, r, R, q], wraps }) => ({ a, b, c, d, r, R, q, ...(wraps && { m: wraps[0], M: wraps[1], n: wraps[2] }) })) },
   parts: PARTS,
   anims: ANIMS,
 };
