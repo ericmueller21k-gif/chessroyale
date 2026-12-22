@@ -23,8 +23,7 @@ real battle on phone and laptop, GIFs, chromas, lines and sounds. No sheet: an o
 **For Eric to judge:** the sounds, which were measured but not listened to.
 
 **Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: the Storm Wizard's strike banner says "God King" → "Storm Wizard"; his
-hits are the God King's bolts → his own scorch, and none of the King's bolts; with no charges left, the King's shake → his own `cant`. No
-browser test covers a champion without his own effects now; `champion-fx.test.ts` does, except for the shake.
+hits are the God King's bolts → his own scorch; with no charges left, the shake → his own `cant`. Added: the God King's own shake.
 
 **Run locally:** typecheck; the champion, art and sound tests (187 passed, 4 skipped); the boss-dock champion and tablet tests; every line in
 its bubble at the eight key sizes (1,448 checks, none over); three `@perf` tests on the phone with him on. The fourth, the Hidden Boss's
