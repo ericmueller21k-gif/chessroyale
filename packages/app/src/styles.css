@@ -3378,6 +3378,19 @@ button.history-label {
 .tower-mini .t-avg {
   font-size: 11px;
 }
+/* A raid's list leaves out the average, so the names have its room (RaceTower's `avg`; the phone's does too). */
+.tower-noavg .tower-head,
+.tower-noavg .tower-row {
+  grid-template-columns: 30px minmax(0, 1fr) 46px 46px 38px 20px;
+}
+.tower-noavg.tower-nobank:not(.tower-mini) .tower-head,
+.tower-noavg.tower-nobank:not(.tower-mini) .tower-row {
+  grid-template-columns: 30px minmax(0, 1fr) 46px 46px 20px;
+}
+.tower-noavg .tower-head span:nth-child(4),
+.tower-noavg .t-avg {
+  display: none;
+}
 @media (min-width: 1100px) and (min-height: 600px) {
   .mini-tower {
     display: none;
@@ -28509,6 +28522,7 @@ body.mo-on .mm-scrim {
   min-height: 0;
 }
 .bp-tower {
+  container: bp-tower / inline-size;
   overflow: hidden;
   cursor: pointer;
 }
@@ -29030,6 +29044,17 @@ body.mo-on .mm-scrim {
 .bp-tower .tower-mini .tower-head span:nth-child(4),
 .bp-tower .tower-mini .t-avg {
   display: none;
+}
+/* (A party's list on a small phone, beside your friends' pawns: the rating goes too, so the names can be read.) */
+@container bp-tower (max-width: 205px) {
+  .bp-tower .tower-mini:not(.tower-room) .tower-head,
+  .bp-tower .tower-mini:not(.tower-room) .tower-row {
+    grid-template-columns: 26px minmax(0, 1fr) 50px 18px;
+  }
+  .bp-tower .tower-mini:not(.tower-room) .tower-head span:nth-child(5),
+  .bp-tower .tower-mini:not(.tower-room) .t-elo {
+    display: none;
+  }
 }
 /* The Hidden Boss's room (RaceTower `room`; Eric, Dec 6: "You're all on the same team, so it can just show you the 4 players"): no
    place column, its room the names'. The phone's box shares its height among the four rows (TowerFit). The head's first span stays

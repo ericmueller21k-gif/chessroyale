@@ -37,6 +37,7 @@ export function RaceTower({
   cutLabel = "Cut line",
   floats,
   bank = true,
+  avg = true,
   dp = 1,
   teams = false,
   marks = false,
@@ -66,6 +67,8 @@ export function RaceTower({
    * own clock then, on its tag, and the bank would show a clock nobody plays on).
    */
   bank?: boolean;
+  /** The average column (off in a raid's list, whose names need its room; the phone's leaves it out too). */
+  avg?: boolean;
   /** Decimals on the points (scoreDp: 2 in Crowd 50 v 50). */
   dp?: number;
   /** Everyone's rows ("All"): a small mark in each row's name cell for its team (white or black). */
@@ -181,7 +184,7 @@ export function RaceTower({
 
   return (
     <div
-      class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${pin ? " tower-pinned" : ""}${room ? " tower-room" : ""}`}
+      class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${avg ? "" : " tower-noavg"}${pin ? " tower-pinned" : ""}${room ? " tower-room" : ""}`}
       style={{ "--row": `${ROW}px` }}
     >
       <div class="tower-head">
