@@ -5980,3 +5980,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **#1636**: false conflict after #1626; its helper merges main and pushes once.
 - **crowd-one-copy** FINAL 0a483c5963cc7497c2b4bf6b41db665750674c02 (holds 99f6327f; not 4fd93197): reviewed MERGE at a742be3b, the rest read by me: good. OPEN ITS PR ONLY AFTER
   #1630 AND #1620 ARE ON MAIN (full-e2e; body notes/pr-body-crowd-one-copy.md + footer), so its one run has the fixed test. Nothing to push.
+- Layout watch cleared **#1630** at dcb6794c (board and panels exactly as main at 7-8 windows; "Reconnecting…" moves nothing). Now on layout-pages 6d266c4b.
