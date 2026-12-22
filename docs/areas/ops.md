@@ -46,7 +46,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   only on a screen with a place: elsewhere the screen waiting for the file says "This screen didn't load" with **Try again** (`lazy.tsx`;
   still failing, the tap reloads the page, `reloadOnTap`; since Dec 22 it tries by itself once the device is back online), never a reload to home with no word
   ([decision](../decisions/2026-12-03-never-wait-forever.md)). A screen whose CSS file alone fails is the same (Dec 22): the file is asked
-  for once more at once, then the notice (`styled` in `stale.ts`; `lazyGroup` screens only, install.spec's "a screen whose styles alone"). The app's page on a return visit is the network's if it answers within
+  for once more at once, then the notice (`styled` in `stale.ts`; install.spec's "a screen whose styles alone"). Chess Town's and the Colosseum's pages do both too (Dec 22; install.spec's "won't load"). The app's page on a return visit is the network's if it answers within
   `APP_CACHE.pageWaitMs` (3 s), else the kept copy, so a connection that has stopped answering still opens the app. A new worker
   takes over (skipWaiting) only once the old one has no reply still streaming to a page (Chromium; up to 5 minutes), so a theme on
   its way (the town's music download) can hold it a while: unseen, as every page load comes from the network

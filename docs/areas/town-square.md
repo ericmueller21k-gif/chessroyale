@@ -19,7 +19,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 ## How it works
 
 - **The page.** `App.tsx` mounts it at `/town` the way it mounts `/autochess`; `town/TownPage.tsx` loads the rest with a
-  dynamic `import()`, so none of its code, art or styles are in the main bundle. The back button goes home (and the
+  dynamic `import()`, so none of its code, art or styles are in the main bundle. If its code or its styles don't load, the page says "This screen didn't
+  load" with Try again, as every other screen does (`lazy.tsx`, Dec 22). The back button goes home (and the
   address back to `/`). Stockfish isn't warmed on this page, and nothing of Maia's loads
   while you walk round it (Eric's frame-rate rule, `docs/rules/eric.md`); a game with a bot loads it when it opens.
 - **Layout.** A slim bar, then the world fills the rest of the screen. **A phone's bar (Nov 22, Eric: "I don't think we need the word

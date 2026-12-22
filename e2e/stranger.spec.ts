@@ -1,9 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { STORM_SCENE } from "@chessroyale/chess";
+import { SOUL_SCENE, STORM_SCENE, bannerLeadMs } from "@chessroyale/chess";
 import { STRANGER_FAREWELL } from "../packages/app/src/town/shops/tower-floor.ts";
 import { STRANGER_BLADE_FALL_LINES, STRANGER_BLADE_LINES, STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_POOF_LINES } from "../packages/app/src/characters/stranger-lines.ts";
-import { localSql, openBossRaid, pickMove, submitMove, tapInTown, test, watchFrames } from "./helpers.ts";
+import { localSql, openBossRaid, pickMove, stepsDrawn, submitMove, tapInTown, test } from "./helpers.ts";
 import { chooseMove, phase, yourMove } from "./boss-battle.ts";
 
 // (The dome's sheet: its opening's frames, then its loop's, then its fade's; components/Stranger.tsx WELL_ART.)
@@ -855,16 +855,22 @@ test("his Soul Blade (?power=soulblade; on his floors from 20): its banner, his 
   await page.addInitScript(() => {
     const w = window as any;
     w.__soundLog = [];
-    w.__sb = { stages: [] as string[], first: {} as Record<string, number>, last: {} as Record<string, number>, drawn: [] as string[], squares: null as null | { minor: string; rook: string }, board: [] as string[], off: [] as number[][], twice: 0, lines: [] as string[], banners: [] as string[] };
+    w.__sb = { steps: [] as { step: string; first: number; last: number }[], drawn: [] as string[], squares: null as null | { minor: string; rook: string }, board: [] as string[], off: [] as number[][], twice: 0, lines: [] as string[], banners: [] as string[] };
+    // (Each stage with its first and last frame, read once the frame is drawn: read in the frame's own callback, before the scene draws
+    // in it, the frame that ended a stall still said the stage before the stall, Dec 22.)
+    const drawn = new MessageChannel();
+    drawn.port1.onmessage = ({ data: now }) => {
+      const step = document.querySelector(".pm-soulblade")?.getAttribute("data-stage");
+      if (!step) return;
+      const at = w.__sb.steps.at(-1);
+      if (at?.step === step) at.last = now;
+      else w.__sb.steps.push({ step, first: now, last: now });
+    };
     const look = () => {
+      drawn.port2.postMessage(performance.now());
       const pm = document.querySelector(".pm-soulblade");
       if (pm) {
         const stage = pm.getAttribute("data-stage") ?? "";
-        if (w.__sb.stages.at(-1) !== stage) w.__sb.stages.push(stage);
-        // (When each stage was first and last drawn: a stage a stalled page never drew is excused only by a stall over its whole window.)
-        const now = performance.now();
-        w.__sb.first[stage] ??= now;
-        w.__sb.last[stage] = now;
         const minor = pm.getAttribute("data-square");
         const rook = pm.getAttribute("data-rook");
         if (minor && rook) w.__sb.squares = { minor, rook };
@@ -900,7 +906,6 @@ test("his Soul Blade (?power=soulblade; on his floors from 20): its banner, his 
   await page.getByRole("main").getByRole("button", { name: /^Boss alone/ }).click();
   await expect.poll(() => phase(page), { timeout: 45_000 }).toBe("play");
   expect(await page.evaluate(() => (window as any).match.boss.powers.stranger.ult)).toBe("soulblade");
-  const frames = await watchFrames(page);
   // Your two moves, quiet ones; it's warned as your 2nd turn begins and comes at the start of his turn after it.
   const first = await turnIn(page);
   await submitMove(page, moveBut(first, null)!, first.fen);
@@ -916,19 +921,15 @@ test("his Soul Blade (?power=soulblade; on his floors from 20): its banner, his 
   expect(new Chess(blade.before).get(blade.minor as any)).toMatchObject({ type: "b", color: white ? "b" : "w" });
   expect(new Chess(blade.before).get(blade.rook as any)).toMatchObject({ type: "r", color: white ? "w" : "b" });
   await turnIn(page);
-  const seen: { stages: string[]; first: Record<string, number>; last: Record<string, number>; drawn: string[]; squares: { minor: string; rook: string }; board: string[]; off: number[][]; twice: number; lines: string[]; banners: string[] } = await page.evaluate(() => (window as any).__sb);
-  // Its scene in Eric's order, every stage drawn; one the page never drew is excused only when no frame was drawn from the last of the
-  // stage before it to the first of the one after (docs/decisions/2026-12-13-scene-stalls.md).
-  const ORDER = ["banner", "hop", "draw", "stab", "lift", "skewer", "tear", "absorb", "charge", "leap", "combo", "shatter", "back", "done"];
-  expect(seen.stages).toEqual(ORDER.filter((x) => seen.stages.includes(x)));
-  const stalls = await frames.stalls(250);
-  for (const [i, stage] of ORDER.slice(0, -1).entries()) {
-    if (seen.stages.includes(stage)) continue;
-    const before = [...ORDER.slice(0, i)].reverse().find((x) => seen.last[x] !== undefined);
-    const after = ORDER.slice(i + 1).find((x) => seen.first[x] !== undefined);
-    const excused = !!before && !!after && stalls.some(([a, b]) => a <= seen.last[before]! + 1 && b >= seen.first[after]! - 1);
-    expect(excused, `${stage} never drawn; stalls ${JSON.stringify(stalls)}`).toBe(true);
-  }
+  const seen: { steps: { step: string; first: number; last: number }[]; drawn: string[]; squares: { minor: string; rook: string }; board: string[]; off: number[][]; twice: number; lines: string[]; banners: string[] } = await page.evaluate(() => (window as any).__sb);
+  // Its scene in Eric's order, every stage drawn; one the page never drew is excused only when the frames on either side of it are at
+  // least its length apart (stepsDrawn; docs/decisions/2026-12-13-scene-stalls.md). "done" is the moment's last 0.36 s: drawn or not.
+  const S = SOUL_SCENE;
+  const starts = { banner: -bannerLeadMs("soulblade"), hop: 0, draw: S.landAt, stab: S.stabAt, lift: S.liftAt, skewer: S.stab2At, tear: S.tearAt, absorb: S.absorbAt, charge: S.chargeAt, leap: S.leapAt, combo: S.hits[0], shatter: S.heavyAt, back: S.backAt, done: S.homeAt };
+  const ORDER = Object.keys(starts);
+  const at = [...Object.values(starts), Infinity];
+  const steps = stepsDrawn(seen.steps, ORDER.map((stage, i) => [stage, at[i + 1]! - at[i]!] as const));
+  expect(steps, `the stages drawn: ${JSON.stringify(seen.steps.map((s) => [s.step, Math.round(s.first), Math.round(s.last)]))}`).toEqual(steps.at(-1) === "done" ? ORDER : ORDER.slice(0, -1));
   expect(seen.squares).toEqual({ minor: blade.minor, rook: blade.rook });
   for (const k of ["whole", "left", "right", "rook", "shard"]) expect(seen.drawn, k).toContain(k);
   expect(seen.off).toEqual([]);
