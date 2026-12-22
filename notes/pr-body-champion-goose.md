@@ -14,8 +14,8 @@ feathers flying. With no charges left he turns his beak away, offended.
 `last-stand-banner`, `last-stand-blows`, `last-stand-fallen`, `santa`, `two-boards`, `tower-floor`, `hidden-boss-phase-2` (greyed, as the
 King is), `settings`. The sheets were taken before his effects were added. `clips/` has each effect in a real battle, phone and laptop. The
 GIFs, sounds, chromas and lines are there too. No sheet: online raids, parties, the Crowd's boss final.
-
 **What a player sees change:** nothing. Only a tester can turn him on.
+**Known gap:** the boss power tips and the Freeze item's line still put the God King's English in his bubble (`claude/silly-tips` settles it).
 
 **For Eric to judge:**
 - The sounds: measured for loudness, but nobody has listened to them.
