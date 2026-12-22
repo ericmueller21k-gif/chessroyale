@@ -6,7 +6,7 @@
 set -e
 H=$(cd "$(dirname "$0")" && pwd); D="$1/scripts/screen-stills"
 cp "$H"/nine.ts "$H"/watch-measure.ts "$D"/
-cp "$H"/watch-scenes.mjs "$H"/look.mjs "$H"/watch-matches.spec.ts "$H"/watch-scenes.spec.ts "$D"/
+cp "$H"/watch-scenes.mjs "$H"/look.mjs "$H"/watch-*.spec.ts "$D"/
 sed -e 's#"../../e2e/viewports.ts"#"./nine.ts"#' \
     -e 's#^import { SIX#import { watchMeasure } from "./watch-measure.ts";\nimport { SIX#' \
     -e 's#size: v.id, url: page.url(), ...m, ...extra#size: v.id, url: page.url(), ...m, watch: await watchMeasure(page), ...extra#' \

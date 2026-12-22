@@ -1,0 +1,49 @@
+# The layout watch's tools
+
+They open the game in our test browser at each screen size, take pictures and measure what they see. They change nothing in the game.
+
+## Setting up
+
+1. Make a checkout of what you want to look at (main, or a branch at its sha), away from this one. Run `npm install` there if it has no `node_modules`.
+2. From this branch: `sh layout/tools/setup.sh <checkout>`. It copies every tool into the checkout's `scripts/screen-stills/`. Never commit them there.
+3. In the checkout: `TOWN_DOUBLED=1 npm run build`. **Wait until the command itself has ended** (3 to 5 minutes). A run started before that looks at the old build.
+
+## Running one
+
+In the checkout:
+
+```sh
+export PW_CHROME=/opt/pw-browsers/chromium E2E_PREBUILT=1
+E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills/playwright.config.ts watch-options --workers 2 --trace off > <a log> 2>&1
+```
+
+- Playwright starts and stops the local server itself. Give every run its own `E2E_PORT`, about 10 apart. "Address already in use" in the log means you need another one.
+- Three browsers at once is about what the container can take. Long runs go in the background, with the log in a file.
+- `STILLS_SIZES=phone-390x844,laptop-1366x768` picks sizes, and `STILLS_THEME=dark` is dark mode. The size names are in `nine.ts`.
+- `STILLS_720=1` and `STILLS_SHORT=1` add short windows.
+- The other settings are at the top of each file.
+
+## Which one to use
+
+| To look at | Tool |
+| --- | --- |
+| Any page or test page (`packages/app/src/scenes.ts`), at any window | `watch-pages` (`WATCH_PAGES`, `WATCH_AT`; `WATCH_SIGNIN=1` for the sign-in page) |
+| The options window over each end page | `watch-options` |
+| The shop, its pop-ups and the crate page; the 50 v 50 with the widest names and points | `watch-shoppops` |
+| The locker; the shop's Champions tab; a champion being opened | `watch-locker`, `watch-champtab`, `watch-champopen` |
+| A champion's Strike, Play move and Last Stand | `watch-champion`, `watch-stand`; a silly champion's words: `watch-silly` |
+| A raid's boss bar | `watch-bar` |
+| Battle Tower floors and the bosses' talk | `watch-tower`, `watch-lines`, `watch-clerk` |
+| The queue pages; the 50 v 50 from start to end | `watch-queue`, `watch-play` |
+| Whether a change moved the board: run on main and on the branch, then compare the `gaps-*.json` files | `watch-gaps` |
+| "Reconnecting…" | `watch-link` |
+| Everything else in a match (menus, votes, reveals) | `watch-matches` |
+
+`watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
+
+## Recording a finding
+
+- `python3 layout/tools/circle.py <picture> layout/found/<number>-<size>.webp x,y,w,h` draws the red box and saves the picture.
+- `python3 layout/tools/report.py <folder>` lists what the numbers flag. Look at the picture before you believe a number: "spill" on the XP count (`es-earned-num`) is only its line height.
+- Before calling something new on a branch, run the same tool on main.
+- Pull before each push. More than one session pushes to this branch.
