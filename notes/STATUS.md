@@ -104,6 +104,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 20:17Z by the clock
+- **#1677 = claude/town-back-questions** f2275ec59789dac926d8e668a1d8b53975324a76: read by me, good, no words or layout changed, so no layout watch; merge on green. Then archive session_01JuCWRtmKipDSxFF4VjkA34.
+
 ## 2026-12-22 20:06Z by the clock
 - **#1676 is live** (99c0b8f5, 20:05Z).
 - **#1675 at d8a0e2273: delta NOT YET.** Blocking: the Leave question says "Nothing goes on your record" up to 50 s into play, then records a loss (App doesn't redraw with the match). Also a loss may pay less than one fight (mark 15 moves, not 10). Back with its helper, with main 99c0b8f53 to merge and the maze's words for the pair. Then the same reviewer, the layout watch on that question, merge.
