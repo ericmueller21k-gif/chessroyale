@@ -120,6 +120,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 2026-12-22 21:12Z by the clock
 - **#1679 now c676c54eaf4040fee55742e744a32cdd5cce70e4**: its red was its own (a name tapped in the left scoreboard, gone at 1280x800): test changed, and a profile from an online raid's scoreboard takes two taps there. Still waits for Eric's yes. Its note is 268 words: trim on the next push.
 
+## 2026-12-22 21:16Z by the clock (leave question)
+- **#1682 opened: claude/leave-questions-2** 5f13c203fa5ef04d382f1e779d7ba09723c12080, on top of #1675 (merge #1675 FIRST). Read by me, stills good (findings 68, 69 fixed). Runs every spec. Needs green + the layout watch, then merge, archive session_01JuCWRuYKfFZZuNajsKZ9fB.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
