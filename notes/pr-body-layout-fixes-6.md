@@ -6,7 +6,7 @@ The layout audit's findings 61 and 62, and one test.
 - Squads, Mercenary, the computer's list of squads (1536 × 730 and wider): who each squad plays is whole ("Round 2 · v Bishops"). The row's
   name and clock are 12 px (were 14), who it plays 11 (was 12), and the clock sits 8 px further right, in the row's empty edge. In the
   list a phone or tablet opens, only who it plays changes (12 to 11 px).
-- Squads, the bracket in a computer's side panel (1100 px and wider): "Final · Team vote" is whole, and so are names beside a score
+- Squads, the bracket in the side panel (a computer from 1100 px, a tablet on its side): "Final · Team vote" is whole, and so are names beside a score
   ("Bishops 1½" was cut too). Three equal columns, the cards' text 11 px (was 12).
 - No new words.
 
