@@ -472,7 +472,7 @@ export function SpeechBox({ class: cls, text, at, until, now, fits = 0, balanced
         const m = new DOMMatrixReadOnly(getComputedStyle(e).transform);
         const top = r.top - m.m42;
         const left = r.left - m.m41;
-        if (stillFits(e, { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight }, head, cur.place.tail, !!away, cur.place.lift)) return wait(false);
+        if (stillFits(e, { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight }, head, cur.place.tail, !!away, cur.place.lift, cur.place.loose)) return wait(false);
       }
       const res = placeBubble(e, head, ownSmall.current, !!away);
       if (!res) return;
