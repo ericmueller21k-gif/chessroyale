@@ -81,7 +81,7 @@ for (const v of SIX)
         await route.fulfill({ response: res, json: { ...body, locker: { ...(body.locker ?? {}), look } } });
       });
       const into = async () => {
-        await enterTown(page, `/town?debug&pace=quick&sky=day&snow=0&theme=${THEME}`);
+        await enterTown(page, `/town?debug${only === "peak" ? "" : "&pace=quick"}&sky=day&snow=0&theme=${THEME}`);
         await W(page, "__townStill");
         await W(page, "__townPlayer", "watch-1", "Sample", undefined, 1200, look);
         await page.waitForTimeout(2500);
@@ -102,6 +102,29 @@ for (const v of SIX)
           await page.waitForTimeout(300);
           await expect.poll(async () => ((await W(page, "__townYou")) as any).moving, { timeout: 20_000 }).toBe(false);
         }
+      });
+      // The biggest he gets in one run toward you at the closest zoom, read every frame at the town's own pace (with nothing else running).
+      await part("peak", async () => {
+        await zoomTo(page, false, 0);
+        const home = ((await W(page, "__townRide")) as any).you.at as [number, number];
+        const runs: unknown[] = [];
+        for (const way of [-1, 1, 1, -1]) {
+          const from = ((await W(page, "__townRide")) as any).you.at as [number, number];
+          runs.push(await page.evaluate(async ([c, r]) => {
+            const g = window as any, all: number[][] = [];
+            g.__townWalk([c, r]);
+            const t0 = performance.now();
+            for (;;) {
+              await new Promise(requestAnimationFrame);
+              const b = g.__townRide().you.box, t = performance.now() - t0;
+              all.push([Math.round(t), b ? Math.round(b.fy - b.hy) : -1, b ? Math.round(b.hy) : -1]);
+              if ((t > 600 && !g.__townYou().moving) || t > 9000) break;
+            }
+            return { frames: all.length, ms: all.at(-1)![0], biggest: Math.max(...all.map((x) => x[1]!)), start: all[0]![1], lost: all.filter((x) => x[1] === -1).length };
+          }, [from[0], from[1] + 7 * way] as const));
+          await page.waitForTimeout(1200);
+        }
+        out.peak = { home, runs };
       });
       await part("tower", async () => {
         await zoomTo(page, false, 1);

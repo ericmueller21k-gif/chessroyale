@@ -9,7 +9,8 @@ def load(d):
         _, size, look, part = os.path.basename(f)[:-5].split("--")
         j = json.load(open(f))
         for e in j.pop("errors"): print("ERROR", d, size, look, part, e[:160])
-        for k, o in j.items(): out[size, look, k] = o
+        for k, o in j.items():
+            if k != "peak": out[size, look, k] = o
     return out
 def vis(o):
     p = o.get("pic")
