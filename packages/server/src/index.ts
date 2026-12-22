@@ -34,7 +34,7 @@ import { handleSantaUnlock } from "./santa-unlock.ts";
 import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded } from "./reads.ts";
-import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
+import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck, isResident } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -496,7 +496,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // in) or { left } (the maze's run missed a loss to him), GET → { prize } (where the account's Claus Crate is). Resting with boss battles or with Santa himself.
     if (url.pathname === "/api/dungeon/santa" && (request.method === "POST" || request.method === "GET")) {
       if (request.method === "GET") {
-        const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
+        const me = await accountOr503(request, env, waitUntil);
+        if (me instanceof Response) return me;
         return santaPrizeResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
       }
       if (isPaused(rawEnv, "raid")) return pausedResponse("raid");
@@ -512,12 +513,14 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // POST /wall → his wall broken with 5 boss tokens picked at random, once. His match rests with boss battles or with him; the wall needs an
     // account alone.
     if (url.pathname === "/api/dungeon/snowman/wall" && request.method === "POST") {
-      const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
+      const me = await accountOr503(request, env, waitUntil);
+      if (me instanceof Response) return me;
       return breakWallResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
     }
     if (url.pathname === "/api/dungeon/snowman" && (request.method === "POST" || request.method === "GET")) {
       if (request.method === "GET") {
-        const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
+        const me = await accountOr503(request, env, waitUntil);
+        if (me instanceof Response) return me;
         return snowmanQuestResponse(env.DB ? d1Sql(env.DB) : null, me?.id);
       }
       if (isPaused(rawEnv, "raid")) return pausedResponse("raid");
@@ -875,7 +878,11 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
   // on: the re-review's R2.)
   if (m[2] && request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
   // (Watching needs an account, the director's call on #1027's review, S6: a guest's socket is opened and closed at once with why.)
-  if (m[2] && url.searchParams.get("watch") === "1" && !isSignedIn(await accountOf(request, env, waitUntil).catch(() => null))) return refusedSocket(WATCH_REFUSED.notAllowed, WATCH_GUEST);
+  if (m[2] && url.searchParams.get("watch") === "1") {
+    const me = await accountOr503(request, env, waitUntil);
+    if (me instanceof Response) return me;
+    if (!isSignedIn(me)) return refusedSocket(WATCH_REFUSED.notAllowed, WATCH_GUEST);
+  }
   const stub = env.DUELS.get(env.DUELS.idFromName(m[1]!.toUpperCase()));
   if (m[2]) return (await stub.exists()) ? stub.fetch(request) : json({ message: "That game has ended." }, 404);
   const status = request.method === "GET" ? await stub.status() : null;

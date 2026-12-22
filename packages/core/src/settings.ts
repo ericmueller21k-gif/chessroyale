@@ -4872,14 +4872,18 @@ export const SEARCH_PUZZLES = {
 /**
  * A 1 v 1 game's link to its server (the Dec 17 playtest's F04; docs/decisions/2026-12-17-duel-reconnect.md). Your move waiting on the
  * server's answer this long is shown as waiting (its squares in the premove color, "Sending your move…"); at once while the socket is being
- * reconnected ("Reconnecting…"). Each try to connect again waits twice the last, from 0.5 s, at most `reconnectMaxMs` (other modes wait up
- * to 8 s: here your clock runs meanwhile).
+ * reconnected ("Reconnecting…"). Each try to connect again waits twice the last, from 0.5 s, at most `reconnectMaxMs` (your clock runs
+ * meanwhile), less up to half at random, so a restarted server doesn't hear from everyone at once.
  * The heartbeat (Dec 18, docs/decisions/2026-12-18-duel-heartbeat.md): a socket can stay open with nothing getting through (a phone
  * changing networks, a router dropping it), and the browser can take minutes to notice. While the game is linked and on screen, the app
  * pings every `pingEveryMs`; a ping with nothing at all heard back for `deadAfterMs` drops the socket and reconnects, so a silent link shows
  * "Reconnecting…" within `pingEveryMs + deadAfterMs` at most. Coming back to the page sends a ping at once.
+ * The 50 v 50 and Squads reconnect by the same rules (Dec 21, the app's link.ts), with MATCH_LINK's longer waits once a server stays down;
+ * a 1 v 1's come after `quickTries` (about 30 s), your clock running (Dec 22: a server refusing everyone was asked 185 times in 5 minutes).
  */
-export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, pingEveryMs: 5_000, deadAfterMs: 10_000 };
+export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000 };
+/** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart. */
+export const MATCH_LINK = { quickTries: 8, slowMs: 8_000 };
 
 export const RANKED_1V1 = {
   /**

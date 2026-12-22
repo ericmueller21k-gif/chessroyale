@@ -7,7 +7,6 @@ import {
   clampToZone,
   rosterWithout,
   isMidgameVote,
-  CROWD_MIDGAME,
   voteHomeSpots,
   voteZoneAt,
   voteZoneBox,
@@ -27,7 +26,7 @@ import { Board } from "../components/Board.tsx";
 import { TimerBar, useNowAt } from "../components/Countdown.tsx";
 import { EvalBar } from "../components/EvalBar.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
-import { versus, type GameView, type VoteView } from "../game.ts";
+import { RECONNECTING, sidesLeft, type GameView, type VoteView } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { underBoardView } from "../prefs.ts";
 import { play } from "../sound.ts";
@@ -153,6 +152,8 @@ export interface VoteHost {
   /** (A Crowd match's settings say which votes it holds: pregameVotes, through heldVotes; Squads passes its own `def`.) */
   settings: { voteYouScale?: number } & Partial<Pick<Settings, "mode" | "crowdTeams" | "augments" | "crowdCuts" | "crowdMidgame" | "moveClockSeconds" | "openingMoves" | "crowdStart">>;
   evaluate?: GameView["evaluate"];
+  /** The connection dropped and is being made again (GameView). */
+  reconnecting?: boolean;
 }
 
 /**
@@ -247,10 +248,6 @@ export function VoteScreen({
   // and the game's pieces drop back in, as after the pre-game votes: the same position, or after a restart the new game's start.
   const mid = isMidgameVote(vote.id) && !!vote.fen;
   const restarted = mid && !!vote.patch?.crowdStageFrom;
-  // (Its stage as the top bar names it, by the cut it follows: "34 v 34", "4 v 4".)
-  const midgame = match.settings.crowdMidgame ?? CROWD_MIDGAME;
-  const midKeep = match.settings.crowdCuts?.[(vote.id === "restart" ? midgame.restartAfterCut : midgame.timeAfterCut) - 1]?.keep;
-  const midStage = midKeep ? versus(midKeep) : "";
   const after = mid && !restarted ? vote.fen! : start;
   const boardFen = dropping ? after : EMPTY_FEN;
   // A vote after the first: each pawn pops up on its side as it opens, one after another (VOTE_RESET; yours first). None without
@@ -261,6 +258,8 @@ export function VoteScreen({
 
   // Everyone in the match (during the game, everyone still in), their look, and their starting spot (seeded by id: the same in every vote).
   const players = useMemo(() => match.standings().filter((p) => !mid || !p.out), [vote.key]);
+  // (A vote during the game: who's really in it, both sides counted, "34 v 35".)
+  const midStage = mid ? sidesLeft(players) : "";
   const me = players.find((p) => p.isYou) ?? null;
   const spots = useMemo(() => voteHomeSpots(players.map((p) => ({ id: p.id, side: p.team === "b" ? "b" : "w" }))), [players]);
   // (Each look kept from vote to vote while it's the same: a pawn drawn once isn't gone over again for a look that's new only on paper.)
@@ -426,8 +425,8 @@ export function VoteScreen({
         {menu ?? <MuteButton />}
       </div>
       <div class="board-area">
-        <div class="opening-name vote-hint" aria-live="polite">
-          {hint}
+        <div class={`opening-name vote-hint${match.reconnecting ? " link-down" : ""}`} aria-live="polite">
+          {match.reconnecting ? RECONNECTING : hint}
         </div>
         <div class={`board-row vote-board-row${dropping ? " dropping" : ""}`}>
           {evalBar && <EvalBar fen={after} orientation={side} evaluate={match.evaluate ? (f) => match.evaluate!(f) : undefined} />}

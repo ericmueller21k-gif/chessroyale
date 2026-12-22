@@ -10,7 +10,7 @@ import { account } from "../account.ts";
 import { pawnLook } from "../looks.ts";
 import type { SquadsClient } from "../squads.ts";
 import { ROUND_NAME, placementText, squadColour, squadName, standingsOrder } from "../squads-view.ts";
-import type { VoteView } from "../game.ts";
+import { RECONNECTING, type VoteView } from "../game.ts";
 import { VoteScreen, type VoteHost, type VotePlayer } from "./Vote.tsx";
 import { useQueueExit } from "./Queue.tsx";
 import { SquadsMatchScreen } from "./SquadsMatch.tsx";
@@ -128,7 +128,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
         <div class="fd-queue-count" aria-live="polite">
           <span class="fd-count-n">{filled ? size : people.length}</span> <span class="fd-count-of">/ {size}</span>
         </div>
-        <div class="fd-queue-line">{line}</div>
+        <div class={`fd-queue-line${client.reconnecting ? " link-down" : ""}`}>{client.reconnecting ? RECONNECTING : line}</div>
         {(lobby?.players.filter((p) => !p.isBot && p.partyId === myParty).length ?? 0) > 1 && <div class="fd-queue-rank">Your party sits together in one squad</div>}
       </div>
       <div class="fd-bar" aria-hidden="true">
@@ -190,8 +190,9 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
       isYou: (id) => id === client.myId,
       castVote: (option) => client.castVote(option),
       settings: { voteYouScale: 1.12 },
+      reconnecting: client.reconnecting,
     }),
-    [lobby, client.myId],
+    [lobby, client.myId, client.reconnecting],
   );
   // (A computer's frame, Nov 26: the column under the cards is the lobby's votes, to the board's foot.)
   const framed = useMedia(CROWD_FRAME);
