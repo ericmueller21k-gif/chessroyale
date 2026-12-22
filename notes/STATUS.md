@@ -103,7 +103,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:05Z by the clock
+  (Entries with '## 2026-12-22 12:10Z by the clock
+- Two boards live 12:04Z. **#1661 merged (Babur's flight) = main 8cca9d02053302d88d71f40fe98c0f9e0bb327fa** (77/0/0, targeted); full run watched. The pawn's helper merges it and pushes once; Babur's helper pushes Puddles' fix to its same branch for a new PR.
+
+## 2026-12-22 12:05Z by the clock
 - **#1658 merged (two boards) = main 34d135c93ec95a8b2dd2eb90a6606db95c70f190** (1,682/0/0, layout watch MERGE); full run and deploy watched (it covers 552d5868 too). Follow-up comes on the same branch as a new PR.
 - **#1659 (God Queen) green: 1,676/0/0**; waits for the layout watch only.
 - **#1661 (Babur)** a28d7341 and #1660 (capsule) 377ed61f: runs queued. Puddles' same bug fixed locally by Babur's helper, next PR after #1661; no other boss has it.
