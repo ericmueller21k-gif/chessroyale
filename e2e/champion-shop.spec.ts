@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { CHAMPION_LINES, CHROMAS, SHOP } from "@chessroyale/core";
+import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/characters/champion-voices.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asSignedIn, bossAloneFromHome, localSql, pageAccountId, setCoins, test } from "./helpers.ts";
 
@@ -180,6 +181,36 @@ test("buying a champion: the window's price and coins, one charge, his opening w
   await expect(page.getByText(CHAMPION_LINES.all)).toBeVisible();
   await shot(page, "all");
   expect((await champions(page)).champions.owned).toHaveLength(CHROMAS.length);
+  expect(errors).toEqual([]);
+});
+
+test("each champion, bought: the opening plays to its end and shows that one, in the color bought, and Use wears that one", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await asSignedIn(page, "champeach");
+  const all = Object.entries(CHAMPION_VOICES).filter(([id]) => id !== DEFAULT_CHAMPION);
+  await setCoins(page, SHOP.champions.price * all.length);
+  for (const [id, { title }] of all) {
+    await page.goto(`/shop?championRoll=${id}`);
+    await page.getByRole("tab", { name: "Champions", exact: true }).click();
+    await page.getByRole("button", { name: `${SHOP.champions.price} coins`, exact: true }).click();
+    await page.getByRole("dialog", { name: "Random Champion" }).getByRole("button", { name: "Buy", exact: true }).click();
+    const opening = page.getByTestId("champion-open");
+    // (Not skipped: every beat plays.)
+    await expect(opening, id).toHaveClass(/ready/, { timeout: 20_000 });
+    await expect(opening, id).toHaveAttribute("data-ended", "", { timeout: 20_000 });
+    await expect(opening.locator(".cho-name")).toHaveText(title);
+    const color = await opening.locator(".cho-color").textContent();
+    const chroma = CHROMAS.find((c) => c.name === color)!.id;
+    // (The picture on the stage is drawn, not blank.)
+    expect(await page.getByTestId("champion-open-figure").evaluate((c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0)), id).toBe(true);
+    await shot(page, `opened-${id}`);
+    await page.getByTestId("champion-open-use").click();
+    await expect(opening).toHaveCount(0);
+    await expect.poll(async () => (await champions(page)).champions.on, { message: id }).toEqual({ champion: id, chroma, colors: "primary" });
+  }
+  expect((await champions(page)).coins).toBe(0);
   expect(errors).toEqual([]);
 });
 
