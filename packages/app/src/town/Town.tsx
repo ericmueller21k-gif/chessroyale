@@ -2153,6 +2153,13 @@ function startTown(
   let squeezed = false;
   /** The town has drawn its first frame (the canvas's `data-ready`); declared before `dress`, which reads it. */
   let ready = false;
+  /** `then`, as soon as the world engine has all of these, while they're still `wanted`: what you wore is drawn until it does, never a gap. */
+  const whenUp = (imgs: readonly HTMLCanvasElement[], wanted: () => boolean, then: () => void): void => {
+    if (!alive || !wanted()) return;
+    // (Inside a building the town draws nothing, and the room draws you from these themselves.)
+    if (!ready || !eng || !drawable() || eng.up(imgs)) then();
+    else requestAnimationFrame(() => whenUp(imgs, wanted, then));
+  };
   const dress = () => {
     // (Unseen under a page, Nov 30: dressed as the town shows again, `squeeze`. A locker tap's pick then isn't held up by your pictures.)
     if (squeezed) return;
@@ -2168,11 +2175,10 @@ function startTown(
     const mount = (art: YouArt | null, back: YouArt | null) => {
       const prev = youRide;
       youRide = on
-        ? ride(on, art, back, { side, tint: null }, sideOfPawn(color), `${side}||${lookKey(wear)}`, (rd) => {
-            if (rd !== youRide || !alive) return;
+        ? ride(on, art, back, { side, tint: null }, sideOfPawn(color), `${side}||${lookKey(wear)}`, (rd) => whenUp(rd.pictures(), () => rd === youRide, () => {
             if (youShown && youShown !== rd) leaveRider(youShown);
             youShown = r.youRider = rd;
-          }, px)
+          }), px)
         : null;
       if (prev && (prev !== youShown || prev === youRide)) leaveRider(prev);
       // (Its frames on their way, the drawing's chunk first: you walk on foot meanwhile, in its box, under its tag.)
@@ -2204,7 +2210,7 @@ function startTown(
       dressing.push(
         dressed(wear, { side, tint: null }, !!on, sideOfPawn(color), !on, px).then(([art, back]) => {
           if (youLook !== key || !alive) return;
-          youArtIs(art);
+          whenUp(art ? [art.img] : [], () => youLook === key, () => youArtIs(art));
           mount(art, back);
         }),
       );

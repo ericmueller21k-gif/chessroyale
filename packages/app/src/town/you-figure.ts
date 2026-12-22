@@ -7,7 +7,7 @@ import { ITEM_COLORS, PREVIEW_TOWN, itemDef, mountOf, secondColor, shownLook, si
 import { account, myPawnColor } from "../account.ts";
 import { PREVIEW, TOWN_ASKED, townRideAsked } from "../test-switches.ts";
 import { newView, setView, stepCams } from "./camera.ts";
-import { TOWN_FEEL } from "./feel.ts";
+import { SHOP_FEEL, TOWN_FEEL } from "./feel.ts";
 import { PAWN_HEAD, PAWN_PX, loopAt, pawnImage, pawnSvg, type PlainPawn, type YouArt } from "./render.ts";
 import { leaveRider, rideArt, shareRider, type Rider, type RiderPawn } from "./rides.ts";
 import { dressedPawn, lookKey, offFace, offRide } from "./you-look.ts";
@@ -26,22 +26,27 @@ export function yourLook() {
 }
 /**
  * The pixels a pawn's box your own pictures are made at (Eric, Dec 22: "whenever you zoom out, it won't look blurry no matter what. And
- * then you don't have to keep redrawing it if you change your zoom"): as big as the closest zoom shows you in this window, once, and only
- * ever shrunk from there, each pixel of the screen the average of what's under it (world/engine.ts `FigureDraw.shrunk`; a room's canvas
- * smooths). Everyone else's stay PAWN_PX. It only grows: a window that got bigger (Town.tsx `resize`), a sharper screen.
+ * then you don't have to keep redrawing it if you change your zoom"): as big as the closest view in this window shows you, the street's
+ * zoom steps or a room up close (every room's one camera), made once and only ever shrunk from there, each pixel of the screen the
+ * average of what's under it (world/averaged.ts). Everyone else's stay PAWN_PX. It only grows: a window that got bigger, a sharper
+ * screen (Town.tsx `resize`). At most TOWN_FEEL.youPxMost, for the memory: only a big window at a pixel ratio of 2 wants more.
  */
 export function yourPx(): number {
-  const { streetZoomSteps, camStreetTall, camStreetWide, youSquares } = TOWN_FEEL;
+  const ratio = Math.min(TOWN_ASKED.draw.dpr, devicePixelRatio || 1);
+  const at = `${innerWidth}|${innerHeight}|${ratio}`;
+  if (at === asked) return biggest;
+  asked = at;
+  const { streetZoomSteps: steps, camStreetTall, camStreetWide, camTall, camWide, youSquares, youPxMost } = TOWN_FEEL;
   const v = newView();
-  let most = 0;
-  for (let z = 0; z < streetZoomSteps.length; z++) {
-    setView(v, innerWidth, innerHeight, 0, 1, 0, 0, stepCams(streetZoomSteps, z, { tall: { ...camStreetTall }, wide: { ...camStreetWide } }), z);
+  setView(v, innerWidth, innerHeight, 0, 1, 0, 0, { tall: { ...camTall, ...SHOP_FEEL.close }, wide: { ...camWide, ...SHOP_FEEL.close } });
+  let most = v.kf;
+  for (let z = 0; z < steps.length; z++) {
+    setView(v, innerWidth, innerHeight, 0, 1, 0, 0, stepCams(steps, z, { tall: { ...camStreetTall }, wide: { ...camStreetWide } }), z);
     most = Math.max(most, v.kf);
   }
-  const px = Math.ceil(youSquares * most * Math.min(TOWN_ASKED.draw.dpr, devicePixelRatio || 1));
-  if (px > biggest) biggest = px;
-  return biggest;
+  return (biggest = Math.max(biggest, Math.min(youPxMost, Math.ceil(youSquares * most * ratio))));
 }
+let asked = "";
 let biggest = 0;
 /**
  * A pawn's dressed picture, and (`riding`: its ride has a back view) the same seen from behind, its face items left off (Nov 1,

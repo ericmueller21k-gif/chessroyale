@@ -25,10 +25,10 @@ async function dressedTown(browser: Browser, look: object) {
 
 const zoomTo = async (page: Page, room: boolean, to: number) => {
   const cam = () => page.evaluate((room) => { const c = (window as any)[room ? "__shopCam" : "__townCam"](); return [c.zoom, c.zoomTarget] as [number, number]; }, room);
-  for (let i = 0; i < 4 && (await cam())[1] !== to; i++) await page.getByRole("button", { name: (await cam())[1] > to ? "Zoom in" : "Zoom out" }).click();
+  for (let i = 0; i < 6 && (await cam())[1] !== to; i++) await page.getByRole("button", { name: (await cam())[1] > to ? "Zoom in" : "Zoom out" }).click();
   await expect.poll(async () => (await cam())[0], { timeout: 10_000 }).toBe(to);
 };
-const STREET = [0, 1, 2];
+const STREET = [0, 1, 2, 3, 4];
 const windows = [
   ...[1, 1.25, 1.5, 2, 3].map((r) => ({ name: "Eric's window", width: 2000, height: 1000, r })),
   { name: "his window at 1.25", width: 1536, height: 730, r: 1.25 },

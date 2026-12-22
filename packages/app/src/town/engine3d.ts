@@ -675,6 +675,12 @@ export class Town3D {
     return false;
   }
   private readonly queued = new WeakSet<object>();
+  /** All of these are on the GPU; those that aren't are on their way. */
+  up(imgs: readonly HTMLCanvasElement[]): boolean {
+    let all = true;
+    for (const c of imgs) if (!this.ready(c)) all = false;
+    return all;
+  }
   /**
    * (Dec 17) An item's loop goes up whole, with its wearer's still: every frame queued at once, so under the loading card (`warmUp`) all
    * of them are on the GPU before the town shows, and later each frame is there when the clock first picks it. One at a time, as the
@@ -923,7 +929,7 @@ export class Town3D {
           fig.flip = rv.facing === "side" && facing < 0;
           this.shade(rd.shadow, rd.shadow, fig.z);
           this.putFig(d, rv.top);
-          if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, x: d.x0 * this.DPR, y: d.y0 * this.DPR };
+          if (p.you && d.on) this.youPic = { img, ...this.shownAt(fig.h * d.k, img.height, d) };
           // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach: render.ts `drawRider`.)
           if (d.on) {
             const half = (sq * (1 + 2 * rd.pawn.pad) * d.k) / 2;
@@ -939,7 +945,9 @@ export class Town3D {
       const art = dressed && this.ready(dressed.img) ? dressed : null;
       const pad = art?.pad ?? 0;
       const k = 1 + 2 * pad;
-      const img = art?.img ?? (isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint, p.you ? yourPx() : undefined));
+      // (You in nothing: your big plain pawn, once it's on the GPU.)
+      const big = p.you && !art && !isSprite(lk) ? this.pawn(lk.side, lk.tint, yourPx()) : null;
+      const img = art?.img ?? (big && this.ready(big) ? big : isSprite(lk) ? this.pawn("light", null) : this.pawn(lk.side, lk.tint));
       // (A pawn's picture new to the GPU: drawn from the frame it's there; it's fading in as it comes meanwhile.)
       if (!this.ready(img)) continue;
       this.figOwn(img);
@@ -951,7 +959,7 @@ export class Town3D {
       fig.ay = (pad + PAWN_FOOT) / k;
       this.shade(table ? 0 : 1, sq, fig.z, true);
       this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
-      if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, x: d.x0 * this.DPR, y: d.y0 * this.DPR };
+      if (p.you && d.on) this.youPic = { img, ...this.shownAt(fig.h * d.k, img.height, d) };
       // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
       if (art?.loop) this.warmLoop(art.loop);
       const loop = art ? loopAt(art.loop, now) : null;
@@ -1051,6 +1059,12 @@ export class Town3D {
   private figPage(pic: Pic): void {
     this.fig.pic = pic;
     this.fig.img = null;
+  }
+  /** (`youPic`) In the canvas's own pixels: it's a part of a pixel bigger than its box at a ratio like 1.25 (world/engine.ts `cssW`). */
+  private shownAt(h: number, pixels: number, d: Drawn): { px: number; x: number; y: number } {
+    const kx = (this.DPR * this.engine.cssW) / this.W;
+    const ky = (this.DPR * this.engine.cssH) / this.H;
+    return { px: (h * ky) / pixels, x: d.x0 * kx, y: d.y0 * ky };
   }
   /** (`draw`) The figure's picture: one of the game's own (a pawn, a ride's frame), all of it. */
   private figOwn(img: TexImageSource): void {
