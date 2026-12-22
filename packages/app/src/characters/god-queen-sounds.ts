@@ -1,18 +1,44 @@
 /**
  * The God Queen's sounds (god-queen.ts), made here from nothing: her voice, wherever the God King's is heard (the shout as she raises
- * her sword, the "can't", her Last Stand's grunts and her fall). Each is as long as his and as loud (`peak`, set by measuring: her
- * loudest 30 ms as the ear weighs it, A-weighting, matches his). The sword, the thunder, the banner and the rest are his own (null).
+ * her sword, the "can't", her Last Stand's grunts and her fall), her sword's light on the board (god-queen-fx.tsx): `bolt`, `hit`
+ * and `slash`, and `lastCrash`, her sword driven into the square. Each is as long as his and as loud (`peak`, set by measuring: her loudest 30 ms as the ear weighs it, A-weighting,
+ * matches his). Her arrival, the banner, the leap and the blows are his own (null).
  */
 import type { ChampionCue, ChampionSounds } from "./champion-voices.ts";
 import { echo, env, glide, highpass, steep } from "./god-king-made.ts";
 import { cry } from "./ninja-sounds.ts";
-import { MOVE_PEAK, osc, render, sine, type Voice } from "./synth.ts";
+import { MOVE_PEAK, bandpass, noise, osc, render, sine, type Voice } from "./synth.ts";
 
-type Voiced = "shout" | "cant" | "lastGrunt1" | "lastGrunt2" | "lastGroan";
+type Hers = "shout" | "cant" | "bolt" | "hit" | "slash" | "lastCrash" | "lastGrunt1" | "lastGrunt2" | "lastGroan";
 const finish = (rate: number, len: number, v: Voice) => render(rate, len, highpass(rate, 120, steep(rate, 15000, v, 2)));
 
-/** Each voiced sound's length (s), its peak as a share of a move's (synth.ts MOVE_PEAK) and how it's made. */
-const MADE: Record<Voiced, { length: number; peak: number; make: (rate: number, length: number) => Float32Array }> = {
+const TAU = 2 * Math.PI;
+/** Her blade ringing from `at`: a few clear, slightly sour tones over `hz`, dying in about `tau` seconds. */
+const ring = (at: number, hz: number, tau: number): Voice => (t) => {
+  const a = t - at;
+  if (a < 0) return 0;
+  const tone = (k: number, gain: number, dies: number) => gain * Math.sin(TAU * hz * k * a) * Math.exp(-a / (tau * dies));
+  return Math.min(1, a / 0.002) * (tone(1, 1, 1) + tone(1.506, 0.6, 0.8) + tone(2.02, 0.4, 0.55) + tone(2.74, 0.22, 0.35));
+};
+/** The air her blade parts from `at` for `len`, its pitch going `from` to `to` Hz, loudest `peak` of the way in. */
+function sweep(rate: number, at: number, len: number, from: number, to: number, seed: number, peak: number): Voice {
+  const n = noise(seed);
+  const k = (t: number) => Math.max(0, Math.min(1, (t - at) / len));
+  const band = bandpass(rate, (t) => from * (to / from) ** k(t), 1.3, () => n(0));
+  return (t) => {
+    const [v, x] = [band(t), k(t)];
+    const swell = x < peak ? x / peak : (1 - x) / (1 - peak);
+    return v * swell * swell * (3 - 2 * swell);
+  };
+}
+/** The weight under a blow. */
+const thud = (at: number, hz: number, tau: number): Voice => (t) => {
+  const a = t - at;
+  return a < 0 ? 0 : Math.min(1, a / 0.002) * Math.exp(-a / tau) * Math.sin(TAU * hz * (a + 0.02 * (1 - Math.exp(-a / 0.02))));
+};
+
+/** Each one's length (s), its peak as a share of a move's (synth.ts MOVE_PEAK), how hard its sharpest peaks are rounded off (`drive`, for a blow as loud as his), and how it's made. */
+const MADE: Record<Hers, { length: number; peak: number; drive?: number; make: (rate: number, length: number) => Float32Array }> = {
   // "Haah!": a breath, then a clear open "ah" that leaps up and holds, a commander's shout.
   shout: {
     length: 0.32,
@@ -36,6 +62,49 @@ const MADE: Record<Voiced, { length: number; peak: number; make: (rate: number, 
       const [hi, lo] = [note(392), note(294)];
       const swell = (age: number, len: number) => (age < 0 || age > len ? 0 : Math.max(0, Math.sin((Math.PI * age) / len)) ** 0.8);
       return render(rate, len, steep(rate, 2200, (t) => swell(t, 0.09) * hi(t) + swell(t - 0.11, 0.13) * lo(t), 1));
+    },
+  },
+  // Play move: her blade rings as it sweeps, and the light leaves it with a rush.
+  bolt: {
+    length: 0.325,
+    peak: 0.595,
+    drive: 3,
+    make: (rate, len) => {
+      const [air, steel, low] = [sweep(rate, 0, 0.3, 1100, 4200, 301, 0.3), ring(0.012, 1175, 0.075), thud(0, 120, 0.05)];
+      return finish(rate, len, (t) => Math.min(1, (len - t) / 0.03) * (2.2 * air(t) + 0.5 * steel(t) + 0.7 * low(t)));
+    },
+  },
+  // The boss is hurt: the edge bites, a short ring over a thud.
+  hit: {
+    length: 0.114,
+    peak: 0.846,
+    drive: 5,
+    make: (rate, len) => {
+      const [air, steel, low] = [sweep(rate, 0, 0.06, 5200, 1800, 311, 0.12), ring(0, 880, 0.03), thud(0, 135, 0.032)];
+      return finish(rate, len, (t) => Math.min(1, (len - t) / 0.02) * (2 * air(t) + 0.55 * steel(t) + 0.9 * low(t)));
+    },
+  },
+  // One strike's cut: down, back, and the long one across, the blade singing after it.
+  slash: {
+    length: 0.408,
+    peak: 0.719,
+    drive: 3,
+    make: (rate, len) => {
+      const airs = [sweep(rate, 0, 0.12, 4800, 1700, 321, 0.25), sweep(rate, 0.085, 0.12, 1800, 4600, 322, 0.4), sweep(rate, 0.17, 0.22, 5200, 1100, 323, 0.25)];
+      const [first, last] = [ring(0.02, 1319, 0.05), ring(0.2, 988, 0.08)];
+      return finish(rate, len, (t) => Math.min(1, (len - t) / 0.04) * (2.2 * airs.reduce((sum, v) => sum + v(t), 0) + 0.3 * first(t) + 0.45 * last(t)));
+    },
+  },
+  // Her Last Stand: she lands and drives her sword into the square. The ground shakes, the blade sings, her "hah!" on top.
+  lastCrash: {
+    length: 0.565,
+    peak: 0.809,
+    drive: 5,
+    make: (rate, len) => {
+      const [deep, low, air, steel] = [thud(0, 62, 0.17), thud(0.004, 118, 0.07), sweep(rate, 0, 0.34, 3600, 300, 331, 0.06), ring(0.012, 784, 0.12)];
+      const v = cry(rate, glide([[0, 470], [0.05, 560], [0.16, 410]]), [() => 900, () => 1450, () => 2900], () => 0.22, 0.3, 332);
+      const level = env([[0, -30], [0.02, -8], [0.05, 0], [0.11, -5], [0.17, -24], [0.2, -60]]);
+      return finish(rate, len, (t) => Math.min(1, (len - t) / 0.06) * (1.1 * deep(t) + 0.7 * low(t) + 2.6 * air(t) + 0.4 * steel(t) + (t < 0.2 ? 0.8 * level(t) * v(t) : 0)));
     },
   },
   // Hurt under the blows: a short "hnh!" through her teeth.
@@ -70,18 +139,28 @@ const MADE: Record<Voiced, { length: number; peak: number; make: (rate: number, 
   },
 };
 
-function leveled(cue: Voiced, rate: number): Float32Array {
-  const { length, make, peak } = MADE[cue];
-  const raw = make(rate, length);
-  const top = raw.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || 1;
+function leveled(cue: Hers, rate: number): Float32Array {
+  const { length, make, peak, drive } = MADE[cue];
+  const topOf = (v: Float32Array) => v.reduce((m, x) => Math.max(m, Math.abs(x)), 0) || 1;
+  let raw = make(rate, length);
+  if (drive) {
+    const k = drive / topOf(raw);
+    const round = raw.map((v) => Math.tanh(k * v));
+    raw = render(rate, length, steep(rate, 14000, (t) => round[Math.min(round.length - 1, Math.round(t * rate))]!, 2));
+  }
+  const top = topOf(raw);
   return raw.map((v) => (v * peak * MOVE_PEAK) / top);
 }
 
-const HIS: Record<Exclude<ChampionCue, Voiced>, null> = { warn: null, summon: null, appear: null, bolt: null, hit: null, slash: null, cutIn: null, leave: null, lastLeap: null, lastCrash: null, lastSlashes: null };
+const HIS: Record<Exclude<ChampionCue, Hers>, null> = { warn: null, summon: null, appear: null, cutIn: null, leave: null, lastLeap: null, lastSlashes: null };
 export const GOD_QUEEN_SOUNDS: ChampionSounds = {
   ...HIS,
   shout: (rate) => leveled("shout", rate),
   cant: (rate) => leveled("cant", rate),
+  bolt: (rate) => leveled("bolt", rate),
+  hit: (rate) => leveled("hit", rate),
+  slash: (rate) => leveled("slash", rate),
+  lastCrash: (rate) => leveled("lastCrash", rate),
   lastGrunt1: (rate) => leveled("lastGrunt1", rate),
   lastGrunt2: (rate) => leveled("lastGrunt2", rate),
   lastGroan: (rate) => leveled("lastGroan", rate),
