@@ -424,7 +424,9 @@ const like = (name: GodKingAnim, look: (b: KingBeat, i: number) => Look = () => 
   likeKing(name, (b, i) => {
     if (b.fallen !== undefined) return fallenFrame(b.fallen);
     const light = GOD_KING.anims[name]!.frames[i]!.specks ?? [];
-    return draw(b, look(b, i), light.slice(kingLayers(b).specks.length));
+    // (Not the glints at his eyes: hers are elsewhere, and have their own glow.)
+    const beside = ([x, y]: Speck) => x < OX + 14 || x > OX + 46 || y < OY + 4 || y > OY + 22;
+    return draw(b, look(b, i), light.slice(kingLayers(b).specks.length).filter(beside));
   });
 
 /** Down on one knee. */
@@ -448,8 +450,9 @@ const ANIMS: Record<GodKingAnim | "cant", Anim> = {
   lastStandAttacked: like("lastStandAttacked", lastStand),
   fallen: like("fallen"),
   rise: like("rise", (_, i) => (i === 1 ? KNEEL : {})),
-  portrait: like("portrait"),
-  portraitHurt: likeKing("portraitHurt", (b) => draw(b, {}, [[OX + 26, OY + 18, "r"], [OX + 26, OY + 19, "R"], [OX + 26, OY + 26, "r"], [OX + 27, OY + 27, "R"], [OX + 21, OY + 24, "r"]])),
+  // (Both with her sword held out beside her, so the banner shows all of it.)
+  portrait: likeKing("portrait", (b) => draw({ ...b, arm: "mid" }, { off: "back" })),
+  portraitHurt: likeKing("portraitHurt", (b) => draw({ ...b, arm: "mid" }, {}, [[OX + 26, OY + 18, "r"], [OX + 26, OY + 19, "R"], [OX + 26, OY + 26, "r"], [OX + 27, OY + 27, "R"], [OX + 21, OY + 24, "r"]])),
 };
 
 export const GOD_QUEEN: Character = {
@@ -474,4 +477,4 @@ export const GOD_QUEEN: Character = {
 };
 /** Her sword is his, so her light leaves from the same spots. */
 export const GOD_QUEEN_TIP = KING_TIP;
-export const GOD_QUEEN_PORTRAIT = GOD_KING_PORTRAIT;
+export const GOD_QUEEN_PORTRAIT = { ...GOD_KING_PORTRAIT, x: OX - 7, y: OY - 9 };

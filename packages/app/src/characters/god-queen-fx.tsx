@@ -38,7 +38,7 @@ function flying({ from, at, u, colors }: FxAt, k: number, r: number) {
   const len = Math.hypot(at.x - from.x, at.y - from.y) || 1;
   const [dx, dy] = [(at.x - from.x) / len, (at.y - from.y) / len];
   const p = between(from, at, k);
-  return crescent({ x: p.x - dy * r - dx * r * 0.7, y: p.y + dx * r - dy * r * 0.7 }, { x: p.x + dy * r - dx * r * 0.7, y: p.y - dx * r - dy * r * 0.7 }, -r * 0.75, -r * 0.8, colors);
+  return crescent({ x: p.x - dy * r - dx * r * 0.7, y: p.y + dx * r - dy * r * 0.7 }, { x: p.x + dy * r - dx * r * 0.7, y: p.y - dx * r - dy * r * 0.7 }, r * 0.75, r * 0.8, colors);
 }
 
 /** Each cut's ends, in hundredths of a square from the target's middle, and how far it bows: down each slant, then across. */
