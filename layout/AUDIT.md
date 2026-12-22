@@ -48,6 +48,8 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 27 | Boss raid against Grex, once his ultimate is under way | small window, and computer windows up to about 1180 px wide | At the small window the row of rockets left is only 86 px wide for 24 rockets, too small to count. In wider windows the rockets' tops touch "Move 3". From 1100 to 1150 px it is smaller still: 20 px wide at 1100. | [1099 × 700](found/27-computer-1099x700.webp) |
 | 28 | Boss raid against Boingo the Clown | small phone | His name is cut to "Boingo the Clo…" while the bar says "Strikes in 3 moves". On a 320 px phone, "Strikes after this move" cuts six names: Wrangler, Chandy, Don Dough, Smudgy, Moo & Moon and Boingo. | [small phone](found/28-small-phone-360x640.webp) |
 | 30 | The Last Stand, with the God King or any champion | phones, small window | The line under the board is cut twice: "Your chances 53% → 47%" loses its end, and so does which move is taken back ("He takes the blow! · h4…"). | [small phone](found/30-small-phone-360x640.webp) |
+| 32 | Squads end page | phones, tablet, small window | There is no gear, so you can't reach the options, turn off the sound or report a bug from this page. The other modes' end pages have one. Seen on the test page that draws this screen. | [phone](found/32-phone-390x844.webp) |
+| 31 | Raid end page | small window, laptop, Eric's laptop, desktop | The "Home" button runs past the bottom of the window by 22 to 32 px, so you have to scroll to see all of it. A solo boss battle's page fits. Seen on the test page that draws this screen. | [Eric's laptop](found/31-eric-laptop-1536x730.webp) |
 | 13 | 50 v 50 match | tablet across, laptop, Eric's laptop, desktop | "YOUR POINTS" sits 3 px higher than the labels beside it, right against the window's top. Longer names in the list are cut though there is room beside them. **The label is fixed on a branch that isn't live yet.** **Being fixed.** | [Eric's laptop](found/13-eric-laptop-1536x730.webp) |
 | 14 | 1 v 1 queue | tablet across, small window, laptop, Eric's laptop, small phone | The puzzle board is very small, about 155 px wide on Eric's laptop, with empty room around it. Your name also sits lower than "Finding opponent…". **Being fixed.** | [Eric's laptop](found/14-eric-laptop-1536x730.webp) |
 | 15 | Squads, while you watch | small window | The settings gear is in the middle of the top edge, away from the corner. **Being fixed.** | [small window](found/15-small-window-900x700.webp) |
@@ -109,6 +111,9 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
   a little smaller at 360 px.
 - **30, the Last Stand's line.** `screens/Crowd.tsx:481` to `:503` puts two sentences side by side in one line, about 55 to 70 px too long at 360 px. Smallest fix: on phones and at
   the small window, "Chances 53% → 47%" alone after "??", and "h4 taken back" alone after "Blow taken!".
+- **31, the raid's Home button.** The list "Most dangerous players this match" (`screens/Results.tsx:324`) adds about 90 px that a solo battle's page doesn't have. Smallest fix:
+  smaller gaps in that column when the list is there, or the two buttons side by side.
+- **32, no gear after Squads.** `screens/Squads.tsx:228` draws the gear in the match only. Smallest fix: the same gear at the top right of the end page wherever there is no side menu.
 - **20, no gear at the small window.** `screens/Results.tsx:250` hides the gear from 900 px because the side menu has Settings, but the side menu only
   shows from 1024 px (`GAME_MENU` in `components/MatchMenu.tsx:40`). Smallest fix: hide the gear on `GAME_MENU` instead of `MOUSE_LAYOUT`.
 
@@ -128,8 +133,6 @@ These may turn out to be nothing. The next look decides.
 - Boss battle, small window: the board is small, the bottom third is empty, and your pawn touches the board's corner.
 - Town, computers: "Click here to type" can hardly be read over roofs and walls.
 - Babur's Circus room, phones: the bottom quarter is blank.
-- Options window in a match, tablet across: the blurred page behind it is drawn twice, the second time as a mirror image. We have only seen this in our test
-  browser, and a real iPad may not do it.
 - Shop, laptop and tablet across: the price buttons on the narrow crate cards look off center.
 - Battle Tower, small phone: as Babur the tiger acts in the boss's bar, the hoops cover part of "59 moves left".
 - Battle Tower with Boingo and two other bosses, computers: the box with Boingo's words bobs up and down with the pogo stick as you read it.
@@ -167,6 +170,8 @@ These may turn out to be nothing. The next look decides.
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
+| Layout fixes 2: the menus and the end pages | Branch `claude/layout-pages` at `6d266c4b`, light only. The options window on ten end pages, sign-in at 17 windows, the 1 v 1 queue at 17 windows, every shop pop-up and the crate page, names with long points, the 50 v 50 and Squads queues at six sizes, and the board's place against today's game at seven windows. | Dec 22 | Not yet: one thing to fix. On a tablet across, the Squads queue is squeezed into a narrow strip and its words run under "Exit" ([picture](found/new-layout-pages-squads-queue-tablet-across-1024x768.webp)). Today's game doesn't do this. Everything else is fine. |
+| Coming back after a lost connection | PR #1630 at `dcb6794c`, light only. "Reconnecting…" at phone and laptop. The board and what's beside it against today's game: the 1 v 1, the 50 v 50 and Squads in play at seven windows, and the 1 v 1's win page at eight. | Dec 22 | Fine to go live. Everything sits where it did. A second lost connection in the 50 v 50 on the phone wasn't seen, and neither were the 50 v 50 and Squads end pages. |
 | Three champions: the Storm Wizard, Reina and the Goose | PR #1635 at `faf8fc51`, which holds all three. Last Stands on the a- and h-files at all nine sizes. Strike, Play move and "no charges" in a raid and on a tower floor, with the corners, at small phone, phone, small window and laptop. The shop's tab and preview at eight sizes. Light only, and no party of four. | Dec 22 | Fine to go live, once the branch with the silly champions' words is in too. Without it, the Goose's words jump 48 px to the right during his Strike and cover your pawn ([small phone](found/new-1635-goose-words-small-phone-360x640.webp)). With both merged, they stay in place. One small thing: in the shop's preview, the top of Reina's wand is cut off for a moment in her Last Stand, on phone, big phone and both tablets ([phone](found/new-1635-reina-wand-phone-390x844.webp)). |
 | Chub & Chirp's bar | Branch `claude/chub-bar` at `83e251e9`, 20 windows from 320 × 568 to 1920 × 1080, with each power's explanation opened; 17 other bosses at 320, 360 and 1100 to 1208 px; light only | Dec 22 | Fine to go live. It also takes "Move 100" off Grex's name at 1100 px. |
 | The shop's Champions tab, its odds and the preview | PR #1606 at `91326da9`, all nine sizes, light and dark, resized eight ways | Dec 22 | Fine to go live. One small thing: in the Last Stand preview, the tip of the Storm Wizard's staff is cut off for a moment at the top of the leap, on phone, big phone and both tablets ([phone](found/new-1606-staff-phone-390x844.webp)). Eight champions were tried by copying the two that exist. Reduced motion wasn't checked. |
@@ -183,6 +188,9 @@ These may turn out to be nothing. The next look decides.
 | A raid and a tower party in a small computer window, the tower lobby's chat, and a party's hearts on phones | Branch `claude/small-window` at `2c129c02`, windows 900 to 1024 px wide at several heights, three phones, light; Floor 12 on two phones | Dec 22 | The final answer is in the row above, for the newer version. The list, the chat and the clerk are right from 900 to 1023 px. Two things to fix: in a window 640 px tall or less, a long boss name runs into "Move 1"; and at 360 px on Floor 12 the hearts cover part of the "2" when the admins' trophy button is there ([small phone](found/new-hearts-floor12-360x640.webp)). |
 
 ## 5. Fixed, and "looks odd, but Eric chose it"
+
+- **The mirrored copy of the page behind the options window, tablet across: not our game.** An empty test page with only a blur on it does the same in our test browser when the page is
+  drawn wider than the screen and scaled down, which is how the tablet across works. The same window without the scaling is fine. We can't try a real tablet here.
 
 **Fixed:** nothing yet.
 
