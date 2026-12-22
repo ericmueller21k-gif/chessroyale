@@ -6821,7 +6821,7 @@ export const BOSS_CRATE_PRICE = {
  * `grantMax`: the most an admin's test grant gives at once of one boss's tokens; `keysGrantMax` of crate keys (Eric, Nov 9: an admin
  * grants themselves up to 100 keys at once, now that crates take one: docs/decisions/2026-11-09-xp-phase2-keys.md); `cratesGrantMax` of one
  * crate, a series crate or a boss crate (Eric, Nov 25: "how do I get more crates? ... I'm literally out of crates and I don't see a way to
- * generate more").
+ * generate more"); `coinsGrantMax` of coins (Eric, Dec 21: "I just need to refill my ... coins. ... put 100,000 coins in my account").
  */
 export const BOSS_TOKENS = {
   moves: 10,
@@ -6833,6 +6833,7 @@ export const BOSS_TOKENS = {
   grantMax: 10,
   keysGrantMax: 100,
   cratesGrantMax: 10,
+  coinsGrantMax: 100_000,
 } as const;
 
 /**
