@@ -6615,10 +6615,6 @@ body:has(.gk-command) > .dk-plus {
   display: block;
   margin-right: -0.5px;
 }
-/* (And a whole line stays two runs of letters, by an unseen joiner: balanced as one, its rows can differ.) */
-.speech-rest:empty::after {
-  content: "\2060";
-}
 /* (A noise over its subtitle stays on one row, or it goes: SpeechBox.) */
 .speech-clip:has(+ .speech-sub) {
   display: block;
@@ -18590,7 +18586,7 @@ img.qicon {
 }
 /* A phone's boss bar (Eric, Oct 24): his words inside the bar, from the name column's left edge to the bar's right padding, under
    the status (the grid's second row, so never over the status; it may cover the name's lower bars and the boss's prop for its
-   moment). One row when the line is short, else two balanced rows (`text-wrap: balance`; SpeechBox sets its width to half the
+   moment). One row when the line is short, else two balanced rows (speech.tsx's bubbleFit; SpeechBox sets its width to half the
    line, `balanced`), at most three. Its font is the speech font: 9 px, 8 px on a 320 px screen, so the longest line (64 characters)
    still takes three rows. Its bottom sits 4 px into the bar's bottom padding; the row's height (72 px under the status in the bar) holds
    three rows. */
@@ -18604,7 +18600,6 @@ img.qicon {
   /* (Two rows under the name, LVL and meter, in the God King's font size: the line's pitch is 1.4, so two rows and the box's frame fit the
      bar's 99 px under the meter, 5 px clear: e2e/boss-bubble-header.spec.ts. A line too long for two rows is shortened: lines.test.ts.) */
   line-height: 1.4;
-  text-wrap: balance;
   /* (Its shadow drops 2 px, not 4: its bottom sits 2 px over the bar's, so the shadow ends on the bar's edge, never on the board's line
      under it. Nov 14's visual check of the Hidden Boss's fight.) */
   box-shadow: 4px 2px 0 rgba(26, 20, 6, 0.85);
@@ -18621,18 +18616,14 @@ img.qicon {
 }
 /* Two rows at most (a line too long for them is shortened, never clamped in the game's own lines): an ellipsis is only a last-resort net. */
 .bc-bar-bubble .speech-clip {
-  /* (Two rows that could break either way, both as long: the first row in by one pixel of the font settles which, not the browser's rounding
-     as the line types. The room past the right edge makes up for it, so the box is no wider. Dec 22.) */
-  text-indent: 0.125em;
-  margin-right: -1.5px;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-/* Three rows (a line too long for two at the room's width): the text wraps to fill the box, not balanced into narrow rows. */
-.bc-bar-bubble.wide3 {
-  text-wrap: wrap;
+/* (Two balanced rows: the width they wrap at, speech.tsx's bubbleFit. Three fill the box.) */
+.bc-bar-bubble > .speech-clip {
+  max-width: var(--rows, none);
 }
 /* (The Hidden Boss's keep every word, his real quotes first: three smaller rows in the height of two, 3 x 8.4 px for 2 x 12.6. Dec 22.) */
 .boss-bar:has([class*="ch-recluse"]) .bc-bar-bubble.wide3 {

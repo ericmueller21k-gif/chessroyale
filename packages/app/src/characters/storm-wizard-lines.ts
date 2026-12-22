@@ -30,7 +30,7 @@ export const STORM_WIZARD_LINES: ChampionLines = {
     "Impress me. It's been a while.",
     "This boss is loud. I'll be louder.",
     "Play calmly. Leave the yelling to the sky.",
-    "Everyone ready? Good. Mind your hair near the staff.",
+    "Everyone ready? Good. Keep your hair off the staff.",
   ],
   idle: ["No hurry. I'm very old.", "My beard is full of static.", "Think it through.", "I once waited a century for a move.", "I read a long book on this position once…"],
   nudge: ["Tap me for some weather.", "I'm right here, crackling away.", "Say when, and the sky falls."],

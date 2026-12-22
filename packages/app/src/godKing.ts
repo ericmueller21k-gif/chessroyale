@@ -152,7 +152,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
     "Careful on that tile, don't stand there too long!",
     "That square's burning! Don't linger.",
     "Hot ground! Step off before it flares.",
-    "Mind the fire underfoot. Move soon!",
+    "Fire underfoot! Move soon!",
   ],
   // Don Dough's lump landing on the board (Nov 11): once a drop.
   dough: ["Squash it before it rises!", "Squash it before it grows!", "Press it flat before it rises."],
