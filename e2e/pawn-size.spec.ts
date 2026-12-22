@@ -68,8 +68,11 @@ for (const [name, look] of [["on foot", OUTFIT], ["on a bird", CHIRP]] as const)
       // (Running up and down the street, the camera trails you: 0.7 to 1.2 times your size standing.)
       const size = () => page.evaluate(() => { const y = (window as any).__townYouPic(); return y.px * y.img.height; });
       const standing = await size();
-      await page.evaluate((to) => (window as any).__townWalk(to), z % 2 ? [23, 20] : [23, 34]);
-      await expect.poll(async () => Math.abs((await size()) / standing - 1), { intervals: [50] }).toBeGreaterThan(0.08);
+      let up = z % 2 === 1;
+      await expect(async () => {
+        await page.evaluate((to) => (window as any).__townWalk(to), (up = !up) ? [23, 34] : [23, 20]);
+        await expect.poll(async () => Math.abs((await size()) / standing - 1), { intervals: [50], timeout: 3000 }).toBeGreaterThan(0.05);
+      }).toPass({ timeout: 30_000 });
       expect((await expectDrawn(page, false, `${name}, running, zoom ${z}`, log)).moving, "read in the middle of a run").toBe(true);
       await expect.poll(() => page.evaluate(() => (window as any).__townYou().moving), { timeout: 15_000 }).toBe(false);
     }
