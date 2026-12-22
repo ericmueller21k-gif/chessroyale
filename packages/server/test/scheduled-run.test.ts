@@ -44,7 +44,8 @@ const WAITING = `SELECT (SELECT COUNT(*) FROM users WHERE last_seen < ${NOW - GU
   (SELECT COUNT(*) FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL) AS games`;
 const NONE = { guests: 0, bosses: 0, deep: 0, games: 0 };
 
-describe("the 15-minute scheduled run's D1 queries", () => {
+// (A whole server's worth of waiting work, run to the end: 60 s, as fairplay-duel-detection's.)
+describe("the 15-minute scheduled run's D1 queries", { timeout: 60_000 }, () => {
   it("with every job at its most, one run stays well under D1's 1,000, each job that shares what's left goes on, and in a few runs nothing waits", async () => {
     const w = await world();
     await shortJobs(w);

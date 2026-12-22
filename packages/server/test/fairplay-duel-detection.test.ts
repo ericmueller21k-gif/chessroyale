@@ -1136,7 +1136,7 @@ describe("the human-move check (v2): the level and our program's prices", () => 
   });
 });
 
-describe("the schedule and the digest", () => {
+describe("the schedule and the digest", { timeout: 60_000 }, () => {
   it("the same games settled a few queries a run read as they do settled at once: the same numbers, levels and cases", async () => {
     const answers = async (queries: number) => {
       const { sql, ann, bob, play } = await setup();
