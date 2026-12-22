@@ -13,7 +13,7 @@ Branch `claude/pawn-true-size`. Eric, Dec 22: "It keeps getting fixed and it kee
 | This | 42 | 38 | 48 | 21 |
 | Redrawing, default zoom / zoomed in | 5 / 17 | 4 / 14 | 19 / 69 | 3 / 13 |
 
-Main holds about 7 (worked out, not measured).
+That is the pictures alone. Counting the GPU's copies, measured with only the cart on, the town holds 123 MB more than main in a 2000 x 1000 window (284 against 161) and 61 MB more on a phone (225 against 164). Without a ride it is about 1 MB more. A battle holds none of the ride.
 
 **Limits**
 - A pawn's picture is at most 640 px (`TOWN_FEEL.youPxMost`): without it a 2000 px window at 2x took 95 MB and overfilled the GPU's pages. There the closest views still enlarge you about 1.3 times.
@@ -21,7 +21,7 @@ Main holds about 7 (worked out, not measured).
 - Everyone else's pawns keep main's one picture and nearest drawing. Shared code changed two things for them: ride frames are cut to what is drawn, and a tilted pawn is turned as shapes. Doing them like yours would take about 20 to 48 MB for each different rider.
 
 **Changed checks (old → new)**
-- `town-street-render.spec.ts` "your pawn and its ride drawn sharp on the street…" (its grey no wider than its own picture's) → removed, replaced by `pawn-size.spec.ts`: the pawn on the screen against the same frame drawn from its shapes, at most 10% of its outline off by more than 40 of 255 (20% where the 640 px limit enlarges you). Every key size, his windows, ratios 1 to 3, every zoom, running; cart, on foot, bird; street and lobby. Each pixel ratio of his window is its own test.
+- `town-street-render.spec.ts` "your pawn and its ride drawn sharp on the street…" (its grey no wider than its own picture's) → removed, replaced by `pawn-size.spec.ts`: the pawn on the screen against the same frame drawn from its shapes, at most 10% of its outline off by more than 40 of 255 (20% only where the 640 px limit enlarges you). Every key size, his windows, ratios 1 to 3, every zoom, running; cart, on foot, bird; street and lobby. Each pixel ratio of his window is its own test. One open town is taken past 1024 px both ways, and a tablet turned and turned back.
 - `battle-tower.spec.ts` "…drawn sharp in the tower" (the same grey) → the same comparison. Its "no ride frames made behind the room" part is unchanged.
 - `docs/rules/eric.md`, the sharp pawn rule: yours is made big and only shrunk; everyone else's rule is the same.
 
