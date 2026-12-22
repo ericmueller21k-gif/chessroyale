@@ -7,3 +7,4 @@ Eric, Dec 21: "A goose with a long neck and a pilot cap and goggles after him, j
 - **His scarf is red.** White, the brief's first idea, disappeared on a white goose. His secondary colors are a gray goose's.
 - **Chromas:** his feathers are the cloth, his wing feathers the cloak and his scarf the trim. His leather cap keeps its color.
 - **He only quacks:** as many lines for each cue as the God King, each about as long, and 16 quacks made in code at the King's lengths and loudness.
+- **His own effects** (`goose-fx.tsx`): Play move is a honk that rolls out to the square in rings, Strike is three pecks with feathers flying, and with no charges left he turns his beak away, offended.

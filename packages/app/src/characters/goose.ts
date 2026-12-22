@@ -9,7 +9,7 @@
  * The `black` look is a gray goose: his feathers only.
  */
 import { canvas, toGrid } from "./paint.ts";
-import { type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
+import { lazyAnim, type Anim, type Character, type Frame, type Layer, type Part, type Speck } from "./sprite.ts";
 import { GOD_KING, GOD_KING_BOX, type GodKingAnim, type KingBeat } from "./god-king.ts";
 import { chromaLooks } from "./champion-chromas.ts";
 import { likeKing } from "./champion-frames.ts";
@@ -610,7 +610,20 @@ function lastStandFrame(b: KingBeat, i: number): Drawn {
   return draw({ ...spent, x: dx, head: [18 + dx * 5, 16 + (b.bob ?? 0) * 2], tip: dx * 12, bow: 9 - dx * 4, open: 12, eyes: i % 2 ? "out" : "hurt", feet: [[29 + dx, 57], [39 - dx * 2, 57]], flap: dx * 30 }, dizzy([18 + dx * 5, 16], i));
 }
 
-const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> = {
+/** No charges left: his beak goes up and his head turns away, eyes shut, with one offended huff (400 ms, the God King's shake's). */
+const cant = lazyAnim((): Anim => ({
+  loop: false,
+  frames: [
+    { ms: 60, ...draw({ ...READY, eyes: "wide", head: [16, 9], open: 18, flap: 20 }) },
+    { ms: 70, ...draw({ ...READY, eyes: "shut", head: [20, 7], tip: 26, flip: true, bow: 5, ruffled: true, flap: -30 }) },
+    { ms: 90, ...draw({ ...READY, eyes: "shut", head: [22, 7], tip: 30, flip: true, bow: 5, ruffled: true, flap: -10 }, feathers([40, 34], 2, 0.3, 12, 4)) },
+    { ms: 90, ...draw({ ...READY, eyes: "shut", head: [21, 8], tip: 26, flip: true, bow: 5 }, feathers([40, 34], 2, 0.7, 12, 4)) },
+    { ms: 90, ...draw({ ...READY, head: [18, 10], tip: 8, flip: true, bow: 5 }) },
+  ],
+}));
+
+const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } = {
+  cant,
   idle: like("idle", (_, i) => idleFrame(i)),
   // In to land: wings back, feet first, a skid, and he folds up.
   appear: like("appear", (_, i) => [draw({ ...DEFY, y: -3, tilt: 34, head: [20, 9], eyes: "wide", wing: { a: 20 }, far: { a: -20 }, feet: [[20, 55], [31, 56]], lift: 8 }, [...dust(0.1, 1), ...feathers([34, 30], 6, 0.3, 24, 1)]), draw({ ...DEFY, y: 2, tilt: 14, head: [16, 15], open: 0, wing: { a: 70 }, far: { a: -70 } }, [...dust(0.5, 1), ...feathers([34, 30], 6, 0.6, 28, 1)]), draw({ ...READY, y: 1, head: [18, 11], ruffled: true, lift: 2 }, [...dust(0.9, 1), ...feathers([34, 30], 6, 0.9, 30, 1)])][i]!),
