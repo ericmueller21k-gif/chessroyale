@@ -174,13 +174,13 @@ test("the review's line about a move is whole to the points it won or lost, howe
         if (parseFloat(getComputedStyle(el).fontSize) < 11) out.push("under 11 px");
       };
       look("as it opens");
-      // The longest line a raid can have: two-digit moves, a capture named by its square with a check, brilliant, a power-up, everyone's count.
+      // The longest line a raid has: a capture named by its file with a check, brilliant, a power-up, a promotion, everyone's count.
       // (The scene's match is your own, with no "found": put in as a raid with others has it.)
       const score = el.querySelector(".bm-score")!;
       score.before(document.createElement("span"), " ");
       const parts = [...el.querySelectorAll(":scope > span")];
       const bolt = `<svg class="glyph-after" width="12" height="12"></svg>`;
-      const long = ["Move 58 of 60 ·", `Qa1xb2+ !!${bolt} ·`, "best Nb1xd2+ ·", "50/50 found ·", "\u2212100.0"];
+      const long = ["Move 38 of 40 ·", `Nbxd2+ !!${bolt} ·`, "best exd8=Q+ ·", "50/50 found ·", "-40.25"];
       if (parts.length !== long.length) out.push(`${parts.length} parts`);
       parts.forEach((p, i) => (p.innerHTML = long[i]!));
       look("the longest");

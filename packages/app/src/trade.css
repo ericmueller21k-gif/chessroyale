@@ -166,7 +166,7 @@
   color: #2e7d32;
 }
 /* Can't go in now: greyed in place, with why over the picture's foot, never over its words (finding 69, Dec 22): the picture is never
-   shorter than the line, which takes no room of its own. A phone's narrow card has it in two rows. */
+   shorter than the line, which takes no room of its own. A phone's narrow card has the line in two rows. */
 .trade-cell .trade-held {
   --held-h: 17px;
 }
@@ -193,7 +193,11 @@
 }
 @media (max-width: 599px) {
   .trade-cell .trade-held {
-    --held-h: 26px;
+    --held-h: 23px;
+  }
+  /* (Its lines a little closer: the longest name takes three rows, "Puddles' Watering Hose", and its two colors two.) */
+  .trade-cell .trade-held :is(strong, .small, .trade-held-line) {
+    line-height: 1;
   }
 }
 .trade-line {

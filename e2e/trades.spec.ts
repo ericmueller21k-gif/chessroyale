@@ -274,6 +274,7 @@ test("a held item in a trade's locker: why it's held and its name are both read,
       const rects = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()]; };
       const height = [...document.querySelectorAll(".trade-locker .locker-item")].find((e) => e !== cell)!.getBoundingClientRect().height;
       const out: string[] = [];
+      // (Within 1 px: a row's rectangle is a pixel taller than its line.)
       for (const day of days) for (const { n, c } of cards) {
         why.textContent = day;
         name.textContent = n;
@@ -281,7 +282,7 @@ test("a held item in a trade's locker: why it's held and its name are both read,
         const box = cell.getBoundingClientRect();
         const w = why.getBoundingClientRect();
         if (Math.abs(box.height - height) > 0.5) out.push(`${n}: the card is ${box.height} px`);
-        if (rects(why).some((q) => q.left < box.left + 2 || q.right > box.right - 2 || q.top < Math.max(box.top + 2, w.top - 0.5) || q.bottom > w.bottom + 0.5)) out.push(`${n}: "${day}" isn't whole`);
+        if (rects(why).some((q) => q.left < box.left + 2 || q.right > box.right - 2 || q.top < Math.max(box.top + 2, w.top) - 1 || q.bottom > w.bottom + 1)) out.push(`${n}: "${day}" isn't whole`);
         for (const e of cell.querySelectorAll("strong, .small")) if (rects(e).some((q) => q.top < w.bottom - 1 || q.bottom > box.bottom - 2)) out.push(`${n}: "${e.textContent}" covered or cut`);
         if (parseFloat(getComputedStyle(why).fontSize) < 11) out.push("under 11 px");
       }
