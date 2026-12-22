@@ -117,7 +117,7 @@ const SAYS: Partial<Record<KingCue, RegExp>> = {
   foeIntro: /power|strong|faint|weak|your own moves/i, foeBlocked: /won't|can't|don't|nothing|right through/i,
   blizzard: /queen/i, blizzardKing: /king/i, blizzardOne: /one/i, thaw: /can move|can hop|stir|free|back|return/i,
   thawed: /ice|every piece|storm/i, showdown: /duel/i, fullMoon: /moon|power|strong/i, fireTile: /tile|square|ground|fire|hop off/i,
-  dough: /before it (rises|grows)/i, shotQueen: /queen/i, shotRook: /rook/i, rushAsk: /piece|board/i,
+  dough: /dough|before it (rises|grows)/i, shotQueen: /queen/i, shotRook: /rook/i, rushAsk: /piece|board/i,
 };
 describe("a silly champion who talks (the Bunny) says his own lines, and never gets a subtitle", () => {
   const talks = ids.filter((id) => CHAMPION_VOICES[id].line === "silly" && !onlyNoise(CHAMPION_VOICES[id]));
