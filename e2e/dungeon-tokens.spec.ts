@@ -479,16 +479,15 @@ test("the token maze: the pair, Cocoa and Nutmeg, both see you and their fight i
   expect(s.stage).toBe("fight");
   expect(s.fight).toMatchObject({ minion: "cocoa", from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" });
   await expect(page.getByTestId("dt-line")).toHaveText("Cocoa and Nutmeg spotted you! If you lose, you use your last extra life.");
-  // Their fight: under the minions' wipe, a two-board match, each board named for its minion.
+  // Their fight: under the minions' wipe, a two-board match, each board with its minion's own bar.
   await expect(page.locator('.boss-wipe[data-boss="dungeon-minion"]')).toBeAttached({ timeout: 10_000 });
-  await expect(page.locator(".tb-name")).toHaveText(["Cocoa", "Nutmeg"], { timeout: 60_000 });
+  await expect(page.locator(".tb-pane .boss-bar .boss-name strong")).toHaveText(["Little Snowman", "Little Reindeer"], { timeout: 60_000 });
   await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 10_000 });
-  // Left (two taps), it's lost; its one way out is back to the maze (no Try again, as a minion's result has no Play again).
-  const leave = page.locator(".tb-leave");
-  await leave.click();
-  await leave.click();
-  await expect(page.locator(".tb-result-line")).toHaveText("You left the match.");
-  await expect(page.locator(".tb-result-buttons .btn")).toHaveText(["Back to the dungeon"]);
+  // Resigned (the gear's Resign and its confirm, as in a minion's fight), it's lost; its one way out is back to the maze.
+  await page.locator(".tb-top .mm-more").click();
+  await page.locator(".mm-list").getByText("Resign", { exact: true }).click();
+  await page.locator(".mm-confirm .mm-go").click();
+  await expect(page.locator(".es-screen .actions .btn")).toHaveText(["Back to the dungeon"], { timeout: 15_000 });
   await page.getByRole("button", { name: "Back to the dungeon" }).click();
   await expect(root).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });

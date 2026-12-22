@@ -314,6 +314,71 @@ describe("the result", () => {
     expect(m.kingCharges).toBe(3);
   });
 
+  it("while the page is hidden your clock stands still, however long (Dec 22: a hidden tab lost the match on time)", () => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    vi.stubGlobal("document", doc);
+    const turn = (to: "hidden" | "visible") => ((doc.visibilityState = to), doc.dispatchEvent(new Event("visibilitychange")));
+    try {
+      const { m } = match(() => {});
+      vi.advanceTimersByTime(10 * SEC);
+      turn("hidden");
+      const left = m.bankLeft();
+      vi.advanceTimersByTime(3600 * SEC);
+      expect(m.bankLeft()).toBe(left);
+      expect(m.result).toBeNull();
+      turn("visible");
+      vi.advanceTimersByTime(10 * SEC);
+      expect(m.bankLeft()).toBe(left - 10 * SEC);
+      m.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("kept (`keep`): the same fight started again goes on with its clock, charges and won board; another fight's, or one that ended, starts fresh", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
+    const game = { snapshot: { state: {}, boards: [] }, moves: [], intro: true };
+    const made: (FakeBoard & { resumed?: boolean })[] = [];
+    const start = (keep: string) => {
+      made.length = 0;
+      const m = new TwoBoardMatch({ opponents: [{ bossId: "a", maia: 900 }, { bossId: "b", maia: 900 }], keep }, (_o, i) => {
+        const b: FakeBoard & { resumed?: boolean } = new FakeBoard(i);
+        Object.assign(b, {
+          keepTo: (fn: (g: unknown) => void) => void b.subscribe(() => fn({ settings: {}, game })),
+          resume: async () => ((b.resumed = true), b.start()),
+        });
+        made.push(b);
+        return b;
+      });
+      m.start();
+      return m;
+    };
+    try {
+      const first = start("run:cocoa");
+      vi.advanceTimersByTime(30 * SEC);
+      made[0]!.callKing();
+      made[0]!.end("crowd");
+      made[1]!.emit();
+      const left = first.bankLeft();
+      expect(left).toBe(BANK - 30 * SEC);
+      first.dispose();
+      const back = start("run:cocoa");
+      expect(made.map((b) => !!b.resumed)).toEqual([true, true]);
+      expect(back.outcomes).toEqual(["won", null]);
+      expect([back.bankLeft(), back.kingCharges]).toEqual([left, 2]);
+      back.dispose();
+      const other = start("run2:cocoa");
+      expect(made.some((b) => b.resumed)).toBe(false);
+      expect(other.bankLeft()).toBe(BANK);
+      made[0]!.emit();
+      other.leave();
+      expect(store.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("each board shows its opponent's own name when given (a dungeon pair's), else its boss's", () => {
     const m = new TwoBoardMatch({ opponents: [{ bossId: "little-snowman", maia: 900, name: "Cocoa" }, { bossId: "grex", maia: 900 }], again: false }, (_o, i) => new FakeBoard(i));
     m.start();

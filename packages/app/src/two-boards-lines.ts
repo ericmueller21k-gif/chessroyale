@@ -19,6 +19,6 @@ export const TWO_BOARD_LINES = {
   resultLost: (name: string) => `${name} beat you, so the match is lost.`,
   resultDraw: (name: string) => `Your game with ${name} was a draw, and a draw loses the match.`,
   resultTime: "Your clock ran out.",
-  resultLeft: "You left the match.",
+  resultLeft: "It counts as a loss.",
   back: "Back",
 } as const;

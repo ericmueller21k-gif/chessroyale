@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { BossDock, DockClock, type BossDockProps } from "../components/BossDock.tsx";
 import { sideReach } from "../components/BossCharacter.tsx";
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
-import { COMPUTER_LAYOUT, MOUSE_LAYOUT, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
+import { COMPUTER_LAYOUT, GAME_MENU, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { twoBoardSizes, type TwoBoardSizes } from "../characters/two-boards-size.ts";
 import { PaneProvider, type Pane } from "../pane.ts";
@@ -12,6 +12,7 @@ import { theChampion } from "../champion-on.ts";
 import type { GameView } from "../game.ts";
 import { TWO_BOARD_LINES as L } from "../two-boards-lines.ts";
 import type { TwoBoardMatch } from "../two-boards.ts";
+import { settleSoloXp } from "../xp.ts";
 import { ResultsScreen } from "./Results.tsx";
 import "./two-boards.css";
 
@@ -110,16 +111,20 @@ function BoardPane({ tb, i, game, size, asks, redraw, draw }: { tb: TwoBoardMatc
     },
     [i],
   );
-  const hold = !!pick || (!!run && tb.bankLeft(now) <= 0);
+  const hold = !!pick || !!outcome || (!!run && tb.bankLeft(now) <= 0);
   const ask = glow ? (pick!.strike ? L.pickStrike : L.pickMove) : outcome === "won" ? L.wonMark : null;
   const pane = useMemo<Pane>(() => ({ i, clock: run, total: tb.bankSeconds * 1000, hold, ask, dock }), [i, run, hold, ask, dock, tb]);
+  // (A board won first stays as its last move left it while you finish the other: never its own result page.)
+  const shown = useRef(game.phase);
+  if (game.phase.kind !== "results") shown.current = game.phase;
+  const drawn = useMemo(() => viewOf(game, (k) => (k === "phase" ? { v: shown.current } : null)), [game]);
   const boss = game.boss;
   const reach = boss ? sideReach(boss.name) : null;
   // (His feet: his drawing 12 px off the board, as in a fight of one board; BossCharacter.tsx fitSides sets the same there.)
   const place = reach ? { "--side-s": size.s, "--side-d": `${12 + reach.right * size.s}px`, "--side-lift": "0px" } : {};
   return (
     <div class={`tb-pane${glow ? " tb-glow" : ""}${outcome ? ` tb-${outcome}` : ""}`} data-board={i} style={place}>
-      <PaneProvider value={pane}>{draw(game)}</PaneProvider>
+      <PaneProvider value={pane}>{draw(drawn)}</PaneProvider>
       {glow && (
         <button
           type="button"
@@ -138,24 +143,21 @@ function BoardPane({ tb, i, game, size, asks, redraw, draw }: { tb: TwoBoardMatc
 /** The sizes for this window (characters/two-boards-size.ts), again whenever it changes. */
 function useSizes(games: readonly GameView[]): TwoBoardSizes {
   const computer = useMedia(COMPUTER_LAYOUT);
-  const mouse = useMedia(MOUSE_LAYOUT);
   const reach = Math.max(0, ...games.map((g) => (g.boss ? sideReach(g.boss.name) : null)).map((r) => (r ? r.left + r.right : 0))) || 40;
-  const measure = () => {
-    const menu = Math.max(0, document.querySelector(".gm-frame > .fd-side")?.getBoundingClientRect().right ?? 0);
-    const banner = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--banner-h")) || 0;
-    return { w: document.documentElement.clientWidth - menu, h: innerHeight - banner, menu };
-  };
+  const menu = useMedia(GAME_MENU);
+  // (The screen's height, `--app-h`: a tablet across is laid out shorter than its window. The window's until the screen is there.)
+  const measure = () => ({ w: innerWidth, h: document.querySelector<HTMLElement>(".tb-screen")?.offsetHeight ?? innerHeight });
   const [win, setWin] = useState(measure);
   useLayoutEffect(() => {
     const again = () => setWin((was) => ((n) => (n.w === was.w && n.h === was.h ? was : n))(measure()));
     again();
-    const ro = new ResizeObserver(again);
-    const menu = document.querySelector(".gm-frame > .fd-side");
-    if (menu) ro.observe(menu);
     addEventListener("resize", again);
-    return () => (ro.disconnect(), removeEventListener("resize", again));
+    return () => removeEventListener("resize", again);
   }, []);
-  return useMemo(() => twoBoardSizes({ ...win, computer, mouse }, reach), [win, computer, mouse, reach]);
+  const size = useMemo(() => twoBoardSizes({ ...win, computer, menu }, reach), [win, computer, menu, reach]);
+  // (The side menu's labels are this screen's to say: FrontMenu.tsx useMenuLabels leaves them to it.)
+  useLayoutEffect(() => void document.querySelector(".gm-frame")?.classList.toggle("gm-labels", size.labels), [size.labels]);
+  return size;
 }
 
 /**
@@ -164,7 +166,12 @@ function useSizes(games: readonly GameView[]): TwoBoardSizes {
 function PairResults({ tb, games, onLeave }: { tb: TwoBoardMatch; games: GameView[]; onLeave: () => void }) {
   const r = tb.result!;
   const game = games[tb.last] ?? games[0]!;
-  const view = useMemo(() => resultView(tb, game), [tb, tb.round, game]);
+  const view = useMemo(() => {
+    const v = resultView(tb, game);
+    // (No game of the server's, so no XP is on its way: the page doesn't wait for any.)
+    settleSoloXp(v, null);
+    return v;
+  }, [tb, tb.round, game]);
   const name = r.board !== null ? tb.nameOf(r.board) : "";
   const line = r.won ? L.resultWon : r.end === "time" ? L.resultTime : r.end === "left" ? L.resultLeft : r.end === "draw" ? L.resultDraw(name) : L.resultLost(name);
   return (

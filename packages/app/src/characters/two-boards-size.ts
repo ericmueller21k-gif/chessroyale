@@ -7,17 +7,18 @@ import { SIDE_FEEL, SIDE_TALLEST, SIDE_WIDEST } from "./side-size.ts";
  * against a real fight at every key size.
  */
 
-/** The window: the screen's width (a computer's: beside the side menu) and height, and which of the three layouts it has. */
+/** The window: its width and height, and which of the three layouts it has. */
 export interface FightWindow {
   w: number;
   h: number;
   /** A computer or a tablet across (COMPUTER_LAYOUT): the figures beside the board. Else a phone or a tablet upright. */
   computer: boolean;
-  /** With a mouse (MOUSE_LAYOUT): the shared frame's sums. */
-  mouse: boolean;
-  /** The side menu's right edge (0: none). */
-  menu: number;
+  /** The side menu stands beside the match (GAME_MENU). */
+  menu: boolean;
 }
+
+/** The side menu's width (px; game-frame.css): its icons alone, or with their labels. */
+const MENU = { icons: 80, labels: 232 };
 
 const down = (v: number, step: number) => Math.round(Math.floor(v / step + 1e-6) * step * 100) / 100;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -37,22 +38,19 @@ export function oneBoardFigures(win: FightWindow): { s: number; k: number } {
     const k = Math.min(STACK_MOST, Math.floor(((win.h - STRIP_REST - board) / STACK_PX) * 100) / 100);
     return { s: 2, k: k >= 1 ? k : 1 };
   }
-  // The board and its left edge (board-size.css, `.bf-frame`; a touch screen's: 0.4687 of its width, measured).
-  let board: number;
-  let left: number;
-  if (win.mouse && win.w >= 1100) {
-    const free = win.w - 316;
-    const most = Math.min(win.h - 123, free - 280);
-    board = Math.floor(most / 8) * 8;
-    left = 278 + Math.floor(Math.max(0, free - most - 340) / 2);
-  } else if (win.mouse) return { s: 2, k: 1 };
-  else {
-    board = Math.min(win.h - 123, win.w * 0.4687);
-    left = win.w * 0.262;
-  }
+  // (The menu's labels show where the board keeps its size with them: FrontMenu.tsx useMenuLabels.)
+  const most = (w: number) => Math.min(win.h - 123, w - 316 - 280);
+  const fit = (w: number) => Math.floor(most(w) / 8) * 8;
+  const icons = win.w - (win.menu ? MENU.icons : 0);
+  const labels = win.w - (win.menu ? MENU.labels : 0);
+  const w = labels >= 1100 && fit(labels) === fit(icons) ? labels : icons;
+  if (w < 1100) return { s: 2, k: 1 };
+  // The board and its left edge (board-size.css, `.bf-frame`).
+  const board = fit(w);
+  const left = 278 + Math.floor(Math.max(0, w - 316 - most(w) - 340) / 2);
   const over = board * SIDE_FEEL.over;
   const s = Math.max(SIDE_FEEL.min, down(Math.min(SIDE_FEEL.max, board / SIDE_FEEL.boardPerPx, (left + over - 10 - SIDE_FEEL.margin) / SIDE_WIDEST, (board + 50) / SIDE_TALLEST), SIDE_FEEL.step));
-  const k = clamp(down(Math.min(s / 2, (SIDE_FEEL.kingFill * (win.w - SIDE_FEEL.margin - (left + board - over))) / PAWN_AND_KING), SIDE_FEEL.step), 1, SIDE_FEEL.kingMax);
+  const k = clamp(down(Math.min(s / 2, (SIDE_FEEL.kingFill * (w - SIDE_FEEL.margin - (left + board - over))) / PAWN_AND_KING), SIDE_FEEL.step), 1, SIDE_FEEL.kingMax);
   return { s, k };
 }
 
@@ -83,28 +81,37 @@ export interface TwoBoardSizes {
   strip: number;
   /** A computer's move lists under the boards: as wide as the right one can be left of your pawn. */
   list: number;
+  /** The side menu shows its labels: wherever the boards keep their size with them. */
+  labels: boolean;
 }
 
 /** `reach`: the widest of the two bosses' drawings (sprite px), for a computer's column left of each board. */
 export function twoBoardSizes(win: FightWindow, reach: number): TwoBoardSizes {
   const R = TWO_BOARDS_ROOM;
   const fig = oneBoardFigures(win);
-  const w = win.w - 2 * R.edge;
   const step = (v: number) => Math.max(64, Math.floor(v / 8) * 8);
   if (win.computer) {
+    const icons = across(win.w - (win.menu ? MENU.icons : 0));
+    if (!win.menu) return icons;
+    const labels = across(win.w - MENU.labels);
+    return labels.board === icons.board && labels.s === icons.s ? { ...labels, labels: true } : icons;
+  }
+  const w = win.w - 2 * R.edge;
+  const strip = Math.ceil(62 * fig.k);
+  const h = win.h - R.top - strip - 2 * R.foot;
+  const stacked = Math.min((h - R.gap) / 2, w - R.who);
+  const beside = Math.min(h, (w - R.gap) / 2 - R.who);
+  return { ...fig, side: beside > stacked, board: step(Math.max(stacked, beside)), who: R.who, strip, list: 0, labels: false };
+  function across(full: number): TwoBoardSizes {
+    const w = full - 2 * R.edge;
     // (A roster boss, the test page's, may be twice a minion's width: at most a fifth of the window for his column.)
-    const s = Math.min(fig.s, down((win.w / 5 - 12) / reach, SIDE_FEEL.step));
+    const s = Math.min(fig.s, down((full / 5 - 12) / reach, SIDE_FEEL.step));
     const who = Math.ceil(reach * s) + 12;
     // (His feet, and the crowns under them.)
     const strip = Math.ceil(150 * fig.k);
     const board = step(Math.min(win.h - R.top - R.bar - R.row - strip - 2 * R.foot, (w - R.gap) / 2 - who));
     const free = (w - R.gap) / 2 - who - board;
     const list = Math.floor(Math.min(340, who + board + free - (PAWN_AND_KING + 31) * fig.k));
-    return { s, k: fig.k, side: true, board, who, strip, list };
+    return { s, k: fig.k, side: true, board, who, strip, list, labels: false };
   }
-  const strip = Math.ceil(62 * fig.k);
-  const h = win.h - R.top - strip - 2 * R.foot;
-  const stacked = Math.min((h - R.gap) / 2, w - R.who);
-  const across = Math.min(h, (w - R.gap) / 2 - R.who);
-  return { ...fig, side: across > stacked, board: step(Math.max(stacked, across)), who: R.who, strip, list: 0 };
 }

@@ -497,7 +497,7 @@ export class SoloMatch implements GameView {
    * A solo boss battle kept on this device after every step, as a floor is (step 2, Resume / Forfeit: solo-kept.ts; App.tsx sets it for
    * Boss alone and a Solo raid, never a test game or the Hidden Boss).
    */
-  kept: SoloKeep | null = null;
+  kept: Pick<SoloKeep, "keep" | "end"> | null = null;
   /** What keeps this game on the device as it's played: a tower floor's, or a solo boss battle's. */
   private get keeper(): Pick<SoloKeep, "keep"> | null {
     return this.tower ?? this.kept;

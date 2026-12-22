@@ -215,6 +215,7 @@
     margin-right: 6px;
   }
   .tb-one > .boss-bar.has-char {
+    position: relative;
     grid-row: 1;
     flex-direction: column-reverse;
     justify-content: space-between;
@@ -227,6 +228,7 @@
     align-self: center;
   }
   .tb-one > .boss-bar .boss-main {
+    position: static;
     flex: none;
     align-self: stretch;
     display: flex;
@@ -250,13 +252,13 @@
   }
   /* (His words over his head, as many rows as they need: the column is too narrow for the bar's one or two.) */
   .tb-one > .boss-bar .bc-bubble.bc-bar-bubble {
-    left: -2px;
-    right: -2px;
+    left: 2px;
+    right: 2px;
     top: auto;
-    bottom: -6px;
+    bottom: 104px;
     width: auto;
     max-width: none;
-    padding: 6px 4px;
+    padding: 5px 1px;
     font-size: 7px;
     text-align: center;
   }
