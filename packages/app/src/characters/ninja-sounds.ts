@@ -35,7 +35,7 @@ const steel = (at: number, hz: number, tau: number): Voice => (t) => {
   return Math.min(1, a / 0.001) * (tone(1, 1, 1) + tone(1.53, 0.6, 0.7) + tone(2.18, 0.35, 0.4));
 };
 /** Air cut by a stick or a blade from `at` for `len`: a rush swelling to its loudest `peak` of the way in, its pitch going `from` to `to` Hz. */
-function swish(rate: number, at: number, len: number, from: number, to: number, seed: number, peak = 0.4): Voice {
+export function swish(rate: number, at: number, len: number, from: number, to: number, seed: number, peak = 0.4): Voice {
   const n = noise(seed);
   const k = (t: number) => Math.max(0, Math.min(1, (t - at) / len));
   const band = bandpass(rate, (t) => from * (to / from) ** k(t), 1.6, () => n(0));
@@ -48,7 +48,7 @@ function swish(rate: number, at: number, len: number, from: number, to: number, 
   };
 }
 /** A deep drum at `at`, its skin falling to `hz`. */
-const drum = (at: number, hz: number, tau: number): Voice => (t) => {
+export const drum = (at: number, hz: number, tau: number): Voice => (t) => {
   const a = t - at;
   if (a < 0) return 0;
   // (The pitch falls from about twice `hz`: its phase, worked out whole.)
@@ -56,7 +56,7 @@ const drum = (at: number, hz: number, tau: number): Voice => (t) => {
   return Math.min(1, a / 0.002) * Math.exp(-a / tau) * (Math.sin(TAU * phase) + 0.25 * Math.sin(TAU * 1.59 * phase) * Math.exp(-a / 0.03));
 };
 /** A puff of smoke at `at`: soft noise whose top falls from `top` Hz. */
-function puff(rate: number, at: number, len: number, top: number, seed: number): Voice {
+export function puff(rate: number, at: number, len: number, top: number, seed: number): Voice {
   const n = noise(seed);
   const v = falling(rate, (t) => 250 + top * Math.exp(-Math.max(0, t - at) / (len * 0.28)), () => n(0), 2);
   return (t) => {
@@ -69,7 +69,7 @@ function puff(rate: number, at: number, len: number, top: number, seed: number):
  * His voice: a buzz at `f0(t)` with a throat's roughness (`rasp`) and breath (`air(t)`, 0 to 1), through three resonances whose
  * places `mouth` gives in Hz at `t`: an "ee" is about 300, 2300 and 3000, an "ah" 800, 1250 and 2600.
  */
-function cry(rate: number, f0: (t: number) => number, mouth: readonly [(t: number) => number, (t: number) => number, (t: number) => number], air: (t: number) => number, rasp: number, seed: number): Voice {
+export function cry(rate: number, f0: (t: number) => number, mouth: readonly [(t: number) => number, (t: number) => number, (t: number) => number], air: (t: number) => number, rasp: number, seed: number): Voice {
   const r = rng(seed);
   const n = noise(seed + 1);
   let [phase, rough, bend] = [0, 1, 0];
@@ -90,19 +90,19 @@ function cry(rate: number, f0: (t: number) => number, mouth: readonly [(t: numbe
   const bands = [bandpass(rate, mouth[0], 5, buzz), bandpass(rate, mouth[1], 8, () => src), bandpass(rate, mouth[2], 10, () => src)];
   return (t) => Math.tanh(1.6 * (bands[0]!(t) + 0.75 * bands[1]!(t) + 0.4 * bands[2]!(t))) / 1.6;
 }
-const mix = (...vs: readonly Voice[]): Voice => (t) => {
+export const mix = (...vs: readonly Voice[]): Voice => (t) => {
   let s = 0;
   for (const v of vs) s += v(t);
   return s;
 };
-const at = (gain: number, v: Voice): Voice => (t) => gain * v(t);
+export const at = (gain: number, v: Voice): Voice => (t) => gain * v(t);
 /** The top of every sound: no harsher than the God King's. */
-const finish = (rate: number, len: number, v: Voice) => render(rate, len, highpass(rate, 35, steep(rate, 14000, v, 2)));
+export const finish = (rate: number, len: number, v: Voice) => render(rate, len, highpass(rate, 35, steep(rate, 14000, v, 2)));
 
 // ---- The sounds ----
 
 /** `drive`: how hard its sharpest peaks are rounded off, so a short knock is as loud as his with no higher a peak. */
-type Made = { drive?: number; length: number; make: (rate: number, length: number) => Float32Array };
+export type Made = { drive?: number; length: number; make: (rate: number, length: number) => Float32Array };
 const MADE: Record<ChampionCue, Made> = {
   // No charges left: two soft knocks on a hollow block, the second lower.
   cant: {
@@ -252,8 +252,8 @@ const PEAK: Record<ChampionCue, number> = {
   lastLeap: 0.503, lastCrash: 0.918, lastSlashes: 0.924, lastGrunt1: 0.529, lastGrunt2: 0.403, lastGroan: 0.632,
 };
 
-function leveled(cue: ChampionCue, rate: number): Float32Array {
-  const { length, make, drive } = MADE[cue];
+/** One of a champion's sounds, made and set to its peak. */
+export function leveled(cue: ChampionCue, { length, make, drive }: Made, peak: number, rate: number): Float32Array {
   let raw = make(rate, length);
   const topOf = () => raw.reduce((top, v) => Math.max(top, Math.abs(v)), 0);
   if (drive) {
@@ -262,8 +262,8 @@ function leveled(cue: ChampionCue, rate: number): Float32Array {
     raw = render(rate, round.length / rate, steep(rate, 14000, (t) => round[Math.min(round.length - 1, Math.round(t * rate))]!, 2));
   }
   const top = topOf();
-  const gain = top > 0 ? (PEAK[cue] * MOVE_PEAK * (cue === "warn" ? GOD_KING_WARN.level : 1)) / top : 0;
+  const gain = top > 0 ? (peak * MOVE_PEAK * (cue === "warn" ? GOD_KING_WARN.level : 1)) / top : 0;
   return raw.map((v) => v * gain);
 }
 
-export const NINJA_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, rate)])) as ChampionSounds;
+export const NINJA_SOUNDS = Object.fromEntries((Object.keys(MADE) as ChampionCue[]).map((cue) => [cue, (rate: number) => leveled(cue, MADE[cue], PEAK[cue], rate)])) as ChampionSounds;
