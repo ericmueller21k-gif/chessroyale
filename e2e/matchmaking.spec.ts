@@ -266,6 +266,8 @@ test("opening the app from scratch during a live match puts you back in it; leav
   expect(path(again)).toBe(`/lobby/${live}`);
 
   // The connection lost and back: "Reconnecting…" shows in a line that's already there, then the match goes on (Dec 21: nothing said so).
+  // (Once the match's own screen is drawn: its part of the app loads on its own, and cut off before it's here, there's no line to show.)
+  await expect(again.locator(".screen.game .board-area").first()).toBeVisible({ timeout: 20_000 });
   await ctx.setOffline(true);
   await expect(again.getByText("Reconnecting…").first()).toBeVisible({ timeout: 10_000 });
   await ctx.setOffline(false);
