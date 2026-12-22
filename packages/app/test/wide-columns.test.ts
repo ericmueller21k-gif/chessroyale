@@ -21,6 +21,9 @@ describe("where a boss battle's three columns start (wide-columns.ts)", () => {
     expect(from(900, KINDS.alone!)).toBe(1276);
     expect(from(680, KINDS["an online raid"]!)).toBe(1186);
     expect(from(600, KINDS["an online raid"]!)).toBeGreaterThanOrEqual(FRAME_FROM);
+    // (With a chat, never a board under 402 px beside three: the chat under the moves has two whole lines from there.)
+    expect(from(600, KINDS["an online raid"]!)).toBe(1178);
+    expect(from(600, KINDS["a raid with bots"]!)).toBe(1253);
   });
   it.each(Object.entries(KINDS))("%s: on for good once on, in every window 600 to 1400 px tall, and always at the key sizes from 1366 px", (_, b) => {
     for (let h = 600; h <= 1400; h += 10) {

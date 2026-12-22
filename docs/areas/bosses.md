@@ -1051,7 +1051,7 @@ below):
   `e2e/hopper.spec.ts`, `e2e/boss-character.spec.ts`.
 - **Where a boss battle's three columns start (Dec 22; [decision](../decisions/2026-12-22-wide-columns.md)).** `packages/app/src/wide-columns.ts`
   is the one place that says: as soon as they leave the board as big as two columns do. That is 1312 px wide for a raid, 1276 for Boss alone, and
-  sooner in a short window. The frame carries the answer (`data-wide`), which the stylesheets and `useWide()` read. Until then the two columns
+  sooner in a short window (with a chat, never beside a board under 402 px: the chat under the moves has two whole lines). The frame carries the answer (`data-wide`), which the stylesheets and `useWide()` read. Until then the two columns
   keep their 1099 px board (536 px in a raid, 600 alone). Every other game starts its three at 1100 px. Guard: `boardNeverShrinks` (e2e/helpers.ts).
 - **The shared game frame on a computer (Nov 26; [decision](../decisions/2026-11-26-boss-frame.md)).** With three columns and a mouse, Boss
   alone and a raid (solo or online; `bossFramed` in `game.ts` puts `bf-frame` on every screen of the battle: Play, Boss, Reveal, the

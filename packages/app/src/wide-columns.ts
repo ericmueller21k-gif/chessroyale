@@ -36,6 +36,8 @@ const ROOM = {
   /** The row under the board, and the least board it leaves (`--bd-h`). */
   row: 147,
   rowLeast: 336,
+  /** The least board beside three columns with a chat under the moves: two whole lines of it, and two rows of moves (board-size.css). */
+  chat: 402,
 };
 /** The two-column board at its most: its size in a 1099 px window (px; the frame's `--bd-two`). */
 export const twoColumnBoard = (b: BossColumns): number => (b.scoreboard ? 536 : 600);
@@ -44,7 +46,7 @@ export const twoColumnBoard = (b: BossColumns): number => (b.scoreboard ? 536 : 
 export function bossWide(w: number, h: number, b: BossColumns): boolean {
   const tall = h - ROOM.over - (b.tower ? ROOM.tower : 0);
   const two = Math.min(b.row ? Math.max(ROOM.rowLeast, tall - ROOM.row) : tall, twoColumnBoard(b));
-  return w >= FRAME_FROM && w - (b.scoreboard ? ROOM.beside.scoreboard : ROOM.beside.boss) >= two;
+  return w >= FRAME_FROM && w - (b.scoreboard ? ROOM.beside.scoreboard : ROOM.beside.boss) >= Math.max(two, b.row ? ROOM.chat : 0);
 }
 
 const now = (b: BossColumns | null) => matchMedia(media(FRAME)).matches && (!b || bossWide(innerWidth, innerHeight, b));

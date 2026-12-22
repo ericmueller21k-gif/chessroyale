@@ -18476,11 +18476,15 @@ img.qicon {
   }
   /* (A solo raid's scoreboard, under the Moves box: its place and width, as the chat's. The box gives it the room over the God King's words.) */
   .gm-frame:not([data-wide]) .arena:not(:has(> .tower-space)) .screen.game:has(> .mv-side):has(> .mini-tower) {
-    --mv-h: clamp(96px, calc(var(--board-px, 456px) / 2 - 73px), calc(var(--board-px, 456px) - 336px));
+    --mv-h: clamp(96px, calc(var(--board-px, 456px) / 2 - 73px), calc(var(--board-px, 456px) - 342px));
   }
   .gm-frame:not([data-wide]) .arena:not(:has(> .tower-space)) .screen.game:has(> .mv-side) > .mini-tower {
     margin-left: 0;
     translate: calc(-15px - (var(--gk-column) - var(--board-px, 456px)) / 2) 0;
+  }
+  /* (The God King's words run wider into the free room right of him, so his longest take a row less and stay off that scoreboard.) */
+  .gm-frame:not([data-wide]) .arena:not(:has(> .tower-space)) .screen.game:has(> .mv-side):has(> .mini-tower) > .boss-dock .gk-bubble {
+    max-width: 300px;
   }
   /* (What passes the window's right edge is the screen's own empty room: cut, not scrolled to.) */
   #app:has(.gm-frame:not([data-wide]) .screen.game > .boss-dock) {

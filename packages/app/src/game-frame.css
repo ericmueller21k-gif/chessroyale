@@ -7,7 +7,7 @@
  * - The side menu: the front door's (components/FrontMenu.tsx, SideMenu, `game`), on every game screen with a board. 232 px with its
  *   labels (`gm-labels`) wherever the board keeps its size: the column beside the board narrows first, down to its least (280 px), and the
  *   frame keeps the labels where the board is the same size and inside its column (Eric's order, Nov 25: FrontMenu.tsx useMenuLabels).
- *   Elsewhere icons only (80 px), the labels as tooltips and read by screen readers. A page without a board: the labels from 1800 px. The
+ *   Elsewhere, and in a boss battle beside two columns (wide-columns.ts), icons only (80 px), the labels as tooltips and read by screen readers. A page without a board: the labels from 1800 px. The
  *   screens lay out in what's left (`--win-w`, read by board-size.css and styles.css).
  * - The chat beside the board: its emoji in one row whatever the column's width (below), so the column's least keeps every row it has.
  * - A boss battle: no title line. The boss's bar is the top of the screen (its "Move N" left of the status), and the ⚡, the

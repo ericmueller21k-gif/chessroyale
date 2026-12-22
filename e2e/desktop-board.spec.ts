@@ -1,5 +1,6 @@
 import { devices, expect, type Browser, type Page } from "@playwright/test";
 import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
+import { LONGEST_LINE } from "../packages/app/src/power-tips.ts";
 import { BOARD_SEL, REAL_SCREENS, asAdmin, boardNeverShrinks, boardTarget, bossAloneFromHome, engineTop, named, openBossRaid, realLayout, realScreenContext, soloFromHome, submitMove, test, type RealScreen } from "./helpers.ts";
 
 /**
@@ -370,7 +371,7 @@ for (const [name, enter] of Object.entries({
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await ctx.newPage();
     await enter(page);
-    await boardNeverShrinks(page, name);
+    await boardNeverShrinks(page, name, name === "a raid with bots" ? LONGEST_LINE : "");
     await ctx.close();
   });
 async function intoHidden(page: Page, query: string, at: string) {

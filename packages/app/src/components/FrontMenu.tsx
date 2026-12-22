@@ -14,7 +14,7 @@ import { Pic } from "../home-art/Pic.tsx";
 import { ARENA_TOWN_BADGE } from "../home-art/arena-town-badge.ts";
 import { GAME_MENU } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
-import { Columns, FRAME_FROM, twoColumnBoard, useWideColumns, type BossColumns } from "../wide-columns.ts";
+import { Columns, twoColumnBoard, useWideColumns, type BossColumns } from "../wide-columns.ts";
 import { questsForYou } from "../quests.ts";
 import { StreakBadge, yourStreak } from "./StreakTrack.tsx";
 import { QuestsDot } from "./QuestsOverlay.tsx";
@@ -265,7 +265,7 @@ export function GameFrame({ children, nav, boss = null }: { children: ComponentC
   const wide = useWideColumns(boss);
   const column = !!boss && !boss.scoreboard;
   const columns = useMemo(() => ({ wide, column }), [wide, column]);
-  useMenuLabels(frame, mouse, boss, wide);
+  useMenuLabels(frame, mouse, !!boss && !wide);
   return (
     <Columns.Provider value={columns}>
       <div class="gm-frame" data-wide={wide ? "" : undefined} style={boss && !wide ? { "--bd-two": `${twoColumnBoard(boss)}px` } : undefined} ref={frame}>
@@ -284,13 +284,14 @@ export function GameFrame({ children, nav, boss = null }: { children: ComponentC
  * (board-size.css `--side-w`: every screen's chat lines, emoji row, panel and status still fit there, game-frame.css); (4) icons only where
  * the board would still shrink or leave its column. So the frame tries the labels (`gm-labels`, game-frame.css: 232 px in place of the 80 px
  * icons) and keeps them where the board is the same size and still inside its own column, at every width. A screen without a board (a
- * result page) has the old rule: the labels from 1800 px. Done before the screen is drawn (a layout effect, a resize, the board resizing or
+ * result page) has the old rule: the labels from 1800 px. `icons`: icons only (a boss battle beside two columns, Dec 22), so the labels come
+ * once as a window widens, with the three columns or after. Done before the screen is drawn (a layout effect, a resize, the board resizing or
  * a new screen), so nothing is seen to move.
  */
-function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean, boss: BossColumns | null, wide: boolean) {
+function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean, icons: boolean) {
   useLayoutEffect(() => {
     const el = frame.current;
-    if (!on || !el) return;
+    if (!on || icons || !el) return;
     let board: Element | null = null;
     const fit = () => {
       // (A two-board match sizes its boards itself, so it says: TwoBoards.tsx useSizes.)
@@ -307,16 +308,11 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean, b
         return { w: b.width, inside: b.left >= a.left - 0.5 && b.right <= a.right + 0.5 };
       };
       el.classList.remove("gm-labels");
-      const icons = read();
+      const plain = read();
       el.classList.add("gm-labels");
       const labels = read();
-      // (Beside two columns from FRAME_FROM px, Dec 22: a raid's battle moves right to give its boss his room (styles.css `--bs-shift`), so the
-      // labels wait until its moves still end inside the window; a boss with his own column would shrink for them, so they wait for the three.)
-      const two = innerWidth >= FRAME_FROM && !!boss && !wide;
-      const moves = el.querySelector(".screen.game > .mv-side")?.getBoundingClientRect().right ?? 0;
-      const figures = !two || (boss.scoreboard && moves <= innerWidth - 8);
       // (The column beside the board takes the labels' room first: its width is free down to its least, `--side-w`'s 280 px.)
-      el.classList.toggle("gm-labels", figures && labels.inside && Math.abs(labels.w - icons.w) < 0.5);
+      el.classList.toggle("gm-labels", labels.inside && Math.abs(labels.w - plain.w) < 0.5);
     };
     // (Its board: watched for its size, and found again when the screen changes.)
     const sized = new ResizeObserver(fit);
@@ -339,7 +335,7 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean, b
       removeEventListener("resize", fit);
       el.classList.remove("gm-labels");
     };
-  }, [on, wide, boss?.scoreboard]);
+  }, [on, icons]);
 }
 
 /**

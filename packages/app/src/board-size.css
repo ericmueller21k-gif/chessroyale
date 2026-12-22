@@ -948,6 +948,13 @@
     height: var(--mv-h);
     margin-bottom: 0;
   }
+  /* (The chat keeps two whole lines (121 px) beside a small board: the moves give them their room. Dec 22; a tower party's too.) */
+  :where([data-wide]) .screen.game.bf-frame:has(> .mv-side):has(> .under-board.side) {
+    --mv-h: max(68px, min(calc(var(--board-px, 456px) / 2 - 73px), calc(var(--board-px, 456px) - 333px)));
+  }
+  :where([data-wide]) .screen.game:has(> .mv-side):has(> .boss-dock.dk-party):has(.tw-col-title, .tw-strip) {
+    --mv-h: max(calc(var(--board-px, 456px) - 374px), clamp(68px, calc(var(--board-px, 456px) - 333px), 120px));
+  }
   :where([data-wide]) .screen.game.bf-frame > .under-board.side {
     translate: none;
     align-self: stretch;
