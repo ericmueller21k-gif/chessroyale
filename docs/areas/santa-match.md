@@ -202,7 +202,8 @@ search and loads no Maia network for his moves or the scores.
     server there is no engine server, so that match is the unvouched kind: it plays on the device and wins no crate.
   - A seat in a lobby that isn't there: back in the maze with nothing lost, and no "Can't join" screen in any frame.
   - The end card with Santa beaten is the same size and in the same place before and after the crate's line arrives.
-  - A loss the device missed: closed on its result with two, one and no extra lives left, and closed during the match.
+  - A loss the device missed: closed on its result with two, one and no extra lives left, closed during the match, and told
+    at his "!" on a device that walks up to him.
   A refereed match end to end has no browser check; the server's tests cover it.
 
 ## Open

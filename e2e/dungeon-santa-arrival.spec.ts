@@ -431,6 +431,28 @@ for (const lives of [2, 1, 0])
     await shown(page, lives);
   });
 
+test("a loss to Santa missed on this device is told at his \"!\", before his lines, as you walk up to him @phone-only", async ({ page }) => {
+  test.setTimeout(180_000);
+  // (The same run on another device, say: no fight waits here, and the server counted a loss since this copy.)
+  await page.goto("/?nolanding");
+  await keepMazeRun(page, { at: { c: 17, r: 40 }, beaten: WAY, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 2, fight: null, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false, id: 7 }, { onServer: true });
+  const me = await pageAccountId(page);
+  await localSql(page, "UPDATE dungeon_runs SET santa_lives = 1 WHERE user_id = ? AND dungeon = 'holiday'", me);
+  await page.goto("/dungeon-tokens?allpieces");
+  const root = page.locator(".dt-root");
+  await expect(root).toHaveAttribute("data-drawn", "1", { timeout: 30_000 });
+  await page.locator('[data-piece="rook"]').click();
+  await expect(root).toHaveAttribute("data-stage", "picked");
+  await page.waitForTimeout(300);
+  const at = await page.evaluate(() => (window as any).__dungeonTile(17, 43));
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId("dt-line")).toContainText("Santa Claus won this time", { timeout: 60_000 });
+  expect(await state(page)).toMatchObject({ stage: "idle", fight: null, lives: 1, said: 0, you: { c: 17, r: 40 }, beaten: WAY });
+  await page.waitForTimeout(2_000);
+  await expect(page.locator(".boss-wipe")).toHaveCount(0);
+  expect((await counted(page)).matches).toBe(0);
+});
+
 test("the app closed during Santa's match for longer than the match waits: the maze shows the loss when it's opened again @phone-only", async ({ page }) => {
   test.setTimeout(330_000);
   await facing(page, 1);
