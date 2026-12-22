@@ -20905,8 +20905,8 @@ img.qicon {
 .hp-count b {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  /* (Two digits' room always, so the words keep their places as the counts change.) */
-  min-width: 2ch;
+  /* (Two digits' room always, so the words keep their places as the counts change. The half pixel: text is rounded up to 1/64 px, `ch` down.) */
+  min-width: calc(2ch + 0.5px);
   text-align: right;
 }
 .hp-count-mark {

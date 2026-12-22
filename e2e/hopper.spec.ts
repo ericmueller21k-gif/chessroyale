@@ -500,6 +500,7 @@ test("Chub & Chirp's bar in a raid's tightest sizes (Dec 22): the counts and his
     }
     expect(most!.cut, at).toBe(false);
     expect(most!.font, at).toBeGreaterThanOrEqual(11);
-    expect(few, `nothing moves as the counts change, ${at}`).toEqual(most);
+    const moved = (["x", "y", "r", "b"] as const).flatMap((side) => keys.filter((k) => Math.abs(few!.parts[k]![side] - most!.parts[k]![side]) > 0.5).map((k) => `${k}.${side}: ${few!.parts[k]![side]} to ${most!.parts[k]![side]}`));
+    expect(moved, `nothing moves as the counts change, ${at}`).toEqual([]);
   }
 });
