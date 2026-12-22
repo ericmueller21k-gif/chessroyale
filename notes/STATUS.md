@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 19:26Z by the clock (champions)
+- **#1673 waits on Eric:** its helper's permission check refused the push of the one-line test fix (f19becc2e, only in its container: profile.spec.ts:915). Approve/deny is up in the window "HunChess helper: champions on sale, ready for a price". Never push it from another session instead. After it: new sha, fresh run, merge on green.
+- **Follow-up claude/champion-price-shown at 67195095a:** read by me, good; its review runs (brief review-champion-price-shown.md). Its PR (full-e2e) opens once #1673 is in main and main is merged into it, so its run isn't red from the known test.
+
 ## 2026-12-22 19:26Z by the clock
 - **#1674 MERGED = main 17390df8b6cb3f87d328f07edb22c3f43695963d** (512/0/0): the shop's four tabs plain, `SHOP_TAB_COLORS`. Main 388d44117's full run: 1,734/0/0. 146b9926b's and 17390df8b's watched, and the deploy.
 - The layout watch may skip its look at #1674 before the merge; it looks on main.
