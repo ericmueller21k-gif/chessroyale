@@ -5,7 +5,7 @@
 #   node scripts/screen-stills/watch-sheet.mjs <out>          STILLS_THEME=dark for dark, STILLS_SIZES=<id,id> for some sizes
 set -e
 H=$(cd "$(dirname "$0")" && pwd); D="$1/scripts/screen-stills"
-cp "$H"/nine.ts "$H"/watch-measure.ts "$D"/
+cp "$H"/nine.ts "$H"/watch-measure.ts "$H"/watch-account.ts "$D"/
 cp "$H"/watch-scenes.mjs "$H"/look.mjs "$H"/watch-*.spec.ts "$D"/
 sed -e 's#"../../e2e/viewports.ts"#"./nine.ts"#' \
     -e 's#^import { SIX#import { watchMeasure } from "./watch-measure.ts";\nimport { SIX#' \

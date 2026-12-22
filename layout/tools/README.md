@@ -33,6 +33,9 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The shop, its pop-ups and the crate page; the 50 v 50 with the widest names and points | `watch-shoppops` |
 | The locker; the shop's Champions tab; a champion being opened | `watch-locker`, `watch-champtab`, `watch-champopen` |
 | A champion's Strike, Play move and Last Stand | `watch-champion`, `watch-stand`; a silly champion's words: `watch-silly` |
+| The locker's previews and delete questions, signed in with friends and chat | `watch-lockerpops` |
+| Every window the buttons on home, Friends, your profile and Settings open | `watch-windows` (`WATCH_PAGES`) |
+| The welcome walkthrough; windows opened while scrolled; Daily Quests, the Weekly Cup and Edit name & icon | `watch-walk`, `watch-across`, `watch-quests` |
 | A raid's boss bar | `watch-bar` |
 | Battle Tower floors and the bosses' talk | `watch-tower`, `watch-lines`, `watch-clerk` |
 | The queue pages; the 50 v 50 from start to end | `watch-queue`, `watch-play` |

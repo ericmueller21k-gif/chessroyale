@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026, first shift. Every screen has been looked at once in light, and the matches twice. Newest main checked: `e3116881`.
+**Last update:** December 22, 2026, second shift. The locker and every window on home, Friends, your profile and Settings have been looked at signed in, with friends and chat showing. Newest main checked: `066e1f1a`.
 
 ## 1. The sizes
 
@@ -29,6 +29,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | --- | --- | --- | --- | --- |
 | 4 | Battle Tower lobby | small window | The town chat's box is see-through but lies over the clerk, so clicking him does nothing. We found no way to start a climb at this size. For a guest, clicking the desk's sign opens the sign-up page. **Being fixed.** | [small window](found/04-small-window-900x700.webp) |
 | 9 | Boss raid, and a Battle Tower floor with a party | small window, and any computer window up to 1099 px wide | The crowd's list lies over the God King's words. With a party or online, the chat beside it is also cut by the window's right edge. At 1024 to 1099 px a party's chat is almost all off the window, and its list shows only the position numbers. **Being fixed.** | [small window](found/09-small-window-900x700.webp), [1024 px wide](found/09-computer-1024x768.webp) |
+| 33 | The welcome walkthrough, which every new player sees first | both tablets | The light doesn't land on the button the words are about. On a tablet across it is 128 px too low: "PLAY, tap here to start a match" lights Chess Town. On a tablet it is up to 23 px too low and 15 px too far right, so a blank strip shows beside the button. Phones and computers are right. | [tablet across](found/33-tablet-across-1024x768.webp), [tablet](found/33-tablet-768x1024.webp) |
 | 19 | Options window on the end pages | all nine on the 50 v 50's page; phones and tablet on the 1 v 1's, a boss's and the tower's | When you tap the gear on an end page, the pawns, the score, the review board's pieces and the white table header show on top of the dimmed page. On the 50 v 50's page the three pawns cover the names of the options. The buttons still work. **Being fixed.** | [Eric's laptop](found/19-eric-laptop-1536x730.webp), [phone](found/19-phone-390x844.webp) |
 | 20 | Boss battle, raid and Battle Tower end pages | small window | There is no gear and no side menu, so you can't reach the options, turn off the sound or report a bug from this page. **Being fixed.** | [small window](found/20-small-window-900x700.webp) |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Being fixed.** | [1100 × 800](found/24-computer-1100x800.webp) |
@@ -48,6 +49,8 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 27 | Boss raid against Grex, once his ultimate is under way | small window, and computer windows up to about 1180 px wide | At the small window the row of rockets left is only 86 px wide for 24 rockets, too small to count. In wider windows the rockets' tops touch "Move 3". From 1100 to 1150 px it is smaller still: 20 px wide at 1100. | [1099 × 700](found/27-computer-1099x700.webp) |
 | 28 | Boss raid against Boingo the Clown | small phone | His name is cut to "Boingo the Clo…" while the bar says "Strikes in 3 moves". On a 320 px phone, "Strikes after this move" cuts six names: Wrangler, Chandy, Don Dough, Smudgy, Moo & Moon and Boingo. | [small phone](found/28-small-phone-360x640.webp) |
 | 30 | The Last Stand, with the God King or any champion | phones, small window | The line under the board is cut twice: "Your chances 53% → 47%" loses its end, and so does which move is taken back ("He takes the blow! · h4…"). | [small phone](found/30-small-phone-360x640.webp) |
+| 34 | The welcome walkthrough | phones, tablet, small window | When its box is at the top, "Tap anywhere to continue" is drawn over the HunChess logo and the icons beside it, and is hard to read. | [small phone](found/34-small-phone-360x640.webp) |
+| 35 | A window open over the locker: an item's preview or the delete question | tablet across, laptop, Eric's laptop, desktop | The page dims, but the words of the friends and chat column stay on top of the dimming and can still be clicked. In light mode the names in it can hardly be read. It is the same thing as "Turn on chat" over the shop's windows, which was known. Every Close works. | [Eric's laptop](found/35-eric-laptop-1536x730.webp) |
 | 32 | Squads end page | phones, tablet, small window | There is no gear, so you can't reach the options, turn off the sound or report a bug from this page. The other modes' end pages have one. Seen on the test page that draws this screen. | [phone](found/32-phone-390x844.webp) |
 | 31 | Raid end page | small window, laptop, Eric's laptop, desktop | The "Home" button runs past the bottom of the window by 22 to 32 px, so you have to scroll to see all of it. A solo boss battle's page fits. Seen on the test page that draws this screen. | [Eric's laptop](found/31-eric-laptop-1536x730.webp) |
 | 13 | 50 v 50 match | tablet across, laptop, Eric's laptop, desktop | "YOUR POINTS" sits 3 px higher than the labels beside it, right against the window's top. Longer names in the list are cut though there is room beside them. **The label is fixed on a branch that isn't live yet.** **Being fixed.** | [Eric's laptop](found/13-eric-laptop-1536x730.webp) |
@@ -58,7 +61,9 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 16 | 50 v 50 lobby | tablet across | The lobby's chat is pushed off the bottom, and only its title shows. **Being fixed.** | [tablet across](found/16-tablet-across-1024x768.webp) |
 | 17 | 50 v 50 match | tablet across, a little on laptop | The first and last power-up buttons lie over the arrows beside them. **Fixed on a branch that isn't live yet.** | [tablet across](found/17-tablet-across-1024x768.webp) |
 | 18 | Battle Tower lobby | small window | If you make the window small right after you press Continue, your pawn stays at the desk and the climb doesn't start. We waited 30 seconds. | [small window](found/18-small-window-900x700.webp) |
-| 3 | Opening a crate while the page is scrolled down | tablet across | The opening is drawn as far above the screen as the page is scrolled, so its top is cut off and the page shows under it. Eric said on December 13 that he doesn't care about this size, so it's last. | [tablet across](found/03-tablet-across-1024x768.webp) |
+| 36 | Daily Quests | small window, tablet across, laptop, Eric's laptop, a little on small phone | The three pawns of "Squad Up" stick out of their dark frame at the bottom and the right. | [Eric's laptop](found/36-eric-laptop-1536x730.webp) |
+| 37 | The Weekly Cup's window | small phone | The black box and the prize box are 12 px wider than the buttons under them and touch the window's right edge. | [small phone](found/37-small-phone-360x640.webp) |
+| 3 | Any window opened while the page is scrolled down, a crate's opening too | tablet across | The window is drawn as far above the screen as the page is scrolled. In Settings, tapping "Purchases" at the foot of the page seems to do nothing, because its window is 1,460 px above the screen. In the locker the windows sit about 100 px too high. A crate's opening has its top cut off. Eric said on December 13 that he doesn't care about this size, so it's last. | [crate](found/03-tablet-across-1024x768.webp), [Settings](found/03-tablet-across-settings-1024x768.webp) |
 
 ### The causes, for the helper who fixes them
 
@@ -126,6 +131,18 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
   the power-ups leave the names about 20 px. In our matches the rating only held a dash. Smallest fix: leave the rating out of a party's list at this size, as the
   narrow list already does (`.mini-tower.narrow`, `styles.css:17044`).
 
+- **33, the walkthrough's light.** `components/Walkthrough.tsx:128` (`boxOf`) measures the button from the screen's corner, but the light is placed inside `.wt-root`, which
+  doesn't start there on a tablet. Across, the whole page is moved down (`styles.css:86`). Upright, the column is enlarged by `zoom: var(--tz)` (`styles.css:464`). Smallest fix:
+  take away the corner of `.wt-root` and divide by that zoom.
+- **34, the words over the logo.** `styles.css:30754` puts the box 16 px from the top and the words above it. Smallest fix: put the words under the box when the box is at the top.
+- **35, the bright chat.** `styles.css:9183` (`isolation: isolate`) keeps the locker's windows inside the shop's own layer, and the chat column is drawn after it. Smallest fix: draw these
+  windows outside the page, as the profile's and Settings' windows are.
+- **36, the three pawns.** `styles.css:31718` shrinks them with `transform: scale(0.85)`, but they keep their full 50 px of room in a 44 px frame, so they sit off center. Smallest fix: a
+  smaller width and smaller pawns there in place of the scale.
+- **37, the Weekly Cup's boxes.** `.ev-swap` (`events/`, line 243) is a grid whose column grows with its widest line. Smallest fix: `grid-template-columns: minmax(0, 1fr)`.
+- **3, windows while scrolled.** `styles.css:83` to `:87`: on a tablet across the body is both what scrolls and what windows are placed in, so they scroll away with the page. Smallest fix:
+  let `#app` scroll inside the body.
+
 ### Seen once, waiting for a second look
 
 These may turn out to be nothing. The next look decides.
@@ -155,12 +172,14 @@ These may turn out to be nothing. The next look decides.
 | The moments in a raid, a 50 v 50, its vote, a 1 v 1 and Squads: the options, the resign question, a full chat, a long name | all nine | light | Dec 22 | `0af32cb7` | findings 21 and 22 |
 | The options window on every end page | all nine | light | Dec 22 | `0af32cb7` | findings 19 and 20 |
 | Boss battle, 50 v 50, 1 v 1, Squads, tower, with their lobbies, votes and results | all nine | light | Dec 21 | `c9292c56` | waiting for a second look |
+| The locker, every tab, five previews and both delete questions; each Close tapped; signed in, friends and chat showing | all nine | light and dark | Dec 22 | `066e1f1a` | finding 35 |
+| Every window on home, Friends, your profile and Settings; each Close tapped; signed in, friends and chat showing | all nine; dark at phone, tablet and Eric's laptop | light and dark | Dec 22 | `066e1f1a` | findings 3, 36 and 37 |
+| The welcome walkthrough, all 13 steps | all nine | light | Dec 22 | `066e1f1a` | findings 33 and 34 |
 
 ## 4. What's next
 
 1. Every new thing before it goes live: the next champions one at a time, the Colors rows with all 13 champions, and the capsule.
-2. The locker and every window that opens over the game, signed in, with the friends and chat panel showing where the size has one. Tap each window's Close. The shop's own
-   pop-ups and the crate page are done at all nine sizes, on the branch with layout fixes 2 (`watch-shoppops`). Also look at windows wider than their column at 1024 to 1299 px.
+2. Windows wider than their column at 1024 to 1299 px, signed in with the friends and chat panel.
 3. The same screens in dark, and with the window resized while they're open.
 4. The first known-good pictures.
 5. Squads' options and its page to play.
