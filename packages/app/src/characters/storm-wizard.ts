@@ -55,8 +55,8 @@ export const STORM_WIZARD_PALETTE = {
   X: "#3d4664",
 } as const;
 
-/** Black: charcoal robes, a step lighter than black so he reads on the dark ground. Everything else stays. */
-export const STORM_WIZARD_BLACK = { a: "#a4aabd", b: "#6a7085", c: "#474c5e", d: "#2d303d" } as const;
+/** His own secondary: silver robes and a dark cloak, far from every chroma (the charcoal before was close to Pearl's plum gray). */
+export const STORM_WIZARD_BLACK = { a: "#dfe5f0", b: "#a9b2c4", c: "#7d869b", d: "#555d71", p: "#3b4256", P: "#2a3040", q: "#1b1f2b" } as const;
 
 type Pt = readonly [number, number];
 const { x: OX, y: OY, size: SIZE } = GOD_KING_BOX;
