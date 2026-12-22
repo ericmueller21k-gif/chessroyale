@@ -58,12 +58,14 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
   step through the moves). Board sides: 248 px (360 x 640), 280 (390 x 844), 320 (430 x 932), 440 (768 x 1024), 344 (900 x 700), 416
   (1366 x 768), 352 (1536 x 730), 688 (1920 x 1080), 704 (2000 x 1114).
 - **Speech bubbles.** A minion's keeps one place and covers no words: over its head inside its column on a computer (`--tb-head`), beside its
-  head over its board on a phone; the God King's (`--tb-say`) stays left of your pawn, or over his head on a phone
+  head over its board on a phone (its line as it attacks the God King on the lower half: by the upper half, `attack-low`, clear of the two of them); the God King's (`--tb-say`) stays left of your pawn, or over his head on a phone
   with room under the boards (`over`), so no champion's reach moves it over a button, a board or your pawn;
   a tip too tall for it there is in the subtitles' plain font, 11 px (`speech.tsx`; the pixel font is never under 8 px). A computer draws each board's line in front of the God King's raised sword.
 - **Words** players read: `two-boards-lines.ts`.
 - **Not on the server.** No game is recorded, so no XP or coins: the result page says so (the caller decides what a win gives).
-- **The God King's Last Stand** plays on its own board, as in a fight of one board, and he's down for the match.
+- **The God King's Last Stand** plays on its own board, as in a fight of one board, and he's down for the match. Its line under the
+  board is whole in the box's own room: smaller, then shorter words (`styles.css`, `.stand-line`; a normal fight's too).
+- **His menu** opens over the boards, on a computer the size a fight of one board has it in the same window (`BossDock.tsx` `fitCommandMenu`).
 - **Not checked yet:** a roster boss's power banners and cinematics on two boards (`tbpowers=1`). Minions have no powers.
 
 ## Settings
@@ -87,8 +89,8 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 - `e2e/two-boards.spec.ts`: a match won (a move by taps, the pick and its cancel, a won board waiting and nothing moving), the admins'
   trophy, a lost board with Play again, a
   computer's side menu leaving after its confirm, the layout, the clock running out, nothing scrolling; and in the maze: a hidden tab, a
-  reload mid-match, after one board is won and on the result, and **your pawn, the God King and the side menu against a real minion's fight
-  at every key size**, and there the longest line in each minion's bubble and the God King's (each champion's lines too). Its paths are in `e2e/areas.json`.
+  reload mid-match, after one board is won and on the result, and **your pawn, the God King, his menu and the side menu against a real minion's fight
+  at every key size** and 1536 x 730, the Last Stand's line whole there, and there the longest line in each minion's bubble and the God King's (each champion's lines too). Its paths are in `e2e/areas.json`.
 - `e2e/perf.spec.ts`, "the two-board match on a slow phone": both boards waiting, a move and its answer, the pick's glow.
 
 ## Lessons

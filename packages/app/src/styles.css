@@ -11470,13 +11470,37 @@ body:has(.gk-command) > .dk-plus {
 }
 /* (Up to 379 px: the dock's row is the board's width, its clock at the right; Oct 15.) */
 @media (max-width: 379px) {
-  .dock-line.blunder-words .wide-only,
   .dock-line.allowance-words .wide-only {
     display: none;
   }
-  .dock-line.blunder-words .narrow-only,
   .dock-line.allowance-words .narrow-only {
     display: inline;
+  }
+}
+/* The Last Stand's lines: the blunder and what it loses, whole in the box's own room ("?? Blunder: Nbxd7+ · Your chances 53% → 50%"; Dec 22): the text
+   smaller first, then its shorter words, then without its "??". (A tablet across is drawn smaller already, so there the words alone.) */
+@container dock-words (max-width: 312px) {
+  :root:not(.tablet-across) .dock-line.stand-line {
+    font-size: 11px;
+  }
+  :root.tablet-across .dock-line.blunder-words .wide-only {
+    display: none;
+  }
+  :root.tablet-across .dock-line.blunder-words .narrow-only {
+    display: inline;
+  }
+}
+@container dock-words (max-width: 262px) {
+  .dock-line.blunder-words .wide-only {
+    display: none;
+  }
+  .dock-line.blunder-words .narrow-only {
+    display: inline;
+  }
+}
+@container dock-words (max-width: 236px) {
+  .blunder-mark .blunder-q {
+    display: none;
   }
 }
 @keyframes gk-fallen-in {
