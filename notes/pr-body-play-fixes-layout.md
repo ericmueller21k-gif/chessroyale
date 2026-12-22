@@ -5,7 +5,7 @@ Fixes what jumped, covered or repeated in the Dec 21 play-through of 50 v 50 and
 - **Squads, knocked out:** the card is made once, so you see its XP and coins count. The coins sit 12 px under the XP bar, and your place is said once, there and on the end page.
 - **50 v 50, resigned or removed:** the line is clear of the gear, and Play again and Home are right under the rewards. On the podium page, Home is under the rewards too.
 - **Power-ups:** the five ⚡ are clear of « and » on every computer and sideways tablet. The gap is 4 px: at 7 px they still overlapped by 1 to 5 px.
-- **Queue:** the seats no longer move down 28 px when "Unranked: …" appears.
+- **Queue:** the seats no longer move down 28 px when "Unranked: …" appears. The grid is a little smaller on short phones and upright tablets, so the page fits the screen before and after the bots come (it was 25 px too tall at 360 × 640 once they had).
 - **Words:** "lost 0.10 a move" on the podium. "No vote: you're with the crowd." shows only to someone who didn't vote. With one player a side left, the top bar shows no place and no "picked" count. The line over the board says "Black is choosing" when that side has one player, and leaves out "1 vote".
 - **A first game's coach line** ("Tap a piece, then a square. Your team's picks decide.") is whole on computers and sideways tablets, on two rows in the same box.
 - **"Watch the bracket"** replaces "Spectate the bracket", on one row at 320 px and up.
@@ -16,9 +16,9 @@ Fixes what jumped, covered or repeated in the Dec 21 play-through of 50 v 50 and
 - `squads-reward-line.test.ts`: "1 crate" → "You got 1 crate."; "You got 2 crates." is new.
 - `resign.spec.ts` `endPage`, centered: room under Home → room under the page's last line, as words now follow the buttons.
 
-**New checks, in existing specs:** `sizes` (the menu, the coins, the gear, the buttons and their words, Squads' place), `crowd-scoring` (⚡, labels, flame, names, the coach line, 1 v 1), `squads-play` (one card), `matchmaking` (the queue), `votes` (the line after you vote). Each fails on the build without the fixes. No check that guards a rule in `docs/rules/eric.md` changed.
+**New checks, in existing specs:** `sizes` (the menu, the coins, the gear, the buttons and their words, Squads' place), `crowd-scoring` (⚡, labels, flame, names, the coach line, 1 v 1), `squads-play` (one card), `matchmaking` (the queue), `lobby-chat` (the queue page fits 320 × 568, 360 × 640 and 768 × 1024), `votes` (the line after you vote). Each fails on the build without the fixes. No check that guards a rule in `docs/rules/eric.md` changed.
 
-**Tested here:** typecheck, 4 unit files, and the changed or new e2e tests. The full e2e suite hasn't run: `game.ts` changes, so CI will run all of it.
+**Tested here:** typecheck, 4 unit files, and the changed or new e2e tests. CI runs the full e2e suite, as `game.ts` changes. Its first run failed `lobby-chat`: the kept "Unranked" room made the queue page 23 px too tall. Fixed.
 
 **Still open**
 - **12, tips after the round's card:** the guard in `squads-three-boards.spec.ts` expects the first tip before your first move, so it needs Eric's OK.
