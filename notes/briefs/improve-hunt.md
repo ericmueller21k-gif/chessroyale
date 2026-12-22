@@ -1,4 +1,4 @@
-# Brief: the improvement hunt (Eric, Dec 21). HELD: starts once five of the helpers running on Dec 21 have finished
+# Brief: the improvement hunt (Eric, Dec 21). STARTED Dec 22, 00:38Z
 
 Eric: "we're essentially fishing for areas of improvement in especially improving performance of the game, looking where code is not being used, where things are being redrawn
 [...] Wherever there's graphics, if they're being redrawn in a way that's not optimized or efficient, those are like the major things."

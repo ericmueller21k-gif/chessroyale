@@ -1876,6 +1876,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:46Z Dec 22 (real clock: 00:48Z)
+- **IMPROVEMENT HUNT STARTED** (six of Dec 21's helpers have finished; Eric: "we'll wait until we're clear of 5 helpers"). Five finders, one file each in notes/hunt/:
+  town-engine session_01JuCWRtJwUGWaDu2iHTR1Nt · board session_01JuCWRsFVKchSSPvpZp76XD · crowd session_01JuCWRuc3QX5q83k6JJWZnS · squads session_01JuCWRv4EVuAFLLCdxXbYWq ·
+  anticheat session_01JuCWRvk7MwpKCPL1FdZSKw. When all five are in: ONE fresh checker (brief improve-hunt.md) -> notes/hunt/RESULT.md, then the fixes.
+- **Figures over the board or a menu are fine** (Eric, Nov 4, rules-common.md); only the page's edge may never cut one. Told the layout watch.
+
 ## 03:42Z Dec 22 (real clock: 00:44Z)
 - **#1610:** reviewer says merge at ab0052dd; its helper merges main after #1614 and pushes once, then merge on that full green run (a conflict in dungeon.ts, santa-run.ts, santa-match.ts or
   lobby-do.ts needs a fresh read). Reviewer archived. Helpers finished tonight: restore, colors, play-through, town items, two reviewers.
@@ -2092,7 +2098,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 00:25Z Dec 22
 - **Layout watch (Eric, Dec 21): running, several days, one helper at a time in shifts.** Brief layout-watch.md; its file is `layout/AUDIT.md` on branch claude/layout-audit.
   When a shift reports: check its sheets, batch the fixes to a helper, start the next shift (a fresh session, the same brief, "shift N").
-- **Improvement hunt (Eric, Dec 21): HELD.** Brief improve-hunt.md: five finders, then one checker. Start it when five of tonight's helpers have finished
+- **Improvement hunt (Eric, Dec 21): STARTED 00:38Z Dec 22 (top of this file).** Brief improve-hunt.md: five finders, then one checker. Start it when five of tonight's helpers have finished
   (the director's reading of "until we're clear of 5 helpers"; told Eric).
 
 ## 00:15Z Dec 22
