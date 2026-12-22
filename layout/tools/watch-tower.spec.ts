@@ -77,7 +77,29 @@ const bubble = (page: Page) =>
     const w = b.querySelector<HTMLElement>(".speech-clip");
     if (w && w.scrollHeight > w.clientHeight + 1) cut.push("its own rows");
     if (w && w.scrollWidth > w.clientWidth + 1) cut.push("its own width");
-    return { who: b.closest("[data-boss]")?.getAttribute("data-boss") ?? "?", text: b.getAttribute("aria-label")!, cut, font: getComputedStyle(b).fontSize, box: [r.x, r.y, r.width, r.height].map(Math.round), typed: (w?.textContent ?? "").length };
+    // How much of its words' room the figures drawn over it hide (a boss in front of the one speaking), in percent, and whose.
+    const tr = (w ?? b).getBoundingClientRect();
+    const z = Number(b.closest<HTMLElement>(".tw-side-fig")?.style.zIndex || 0);
+    const over: Record<string, number> = {};
+    for (const c of document.querySelectorAll<HTMLCanvasElement>(".tw-side canvas")) {
+      const slot = c.closest<HTMLElement>(".tw-side-fig");
+      if (!slot || slot.contains(b) || Number(slot.style.zIndex || 0) <= z) continue;
+      const q = c.getBoundingClientRect();
+      const g = q.width && c.width ? c.getContext("2d") : null;
+      if (!g) continue;
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      const flip = new DOMMatrixReadOnly(getComputedStyle(c).transform).a < 0;
+      let [hit, all] = [0, 0];
+      for (let y = tr.top; y < tr.bottom; y += 2)
+        for (let x = tr.left; x < tr.right; x += 2) {
+          all++;
+          const u = ((flip ? q.right - x : x - q.left) / q.width) * c.width;
+          const t = ((y - q.top) / q.height) * c.height;
+          if (u >= 0 && t >= 0 && u < c.width && t < c.height && d[(Math.floor(t) * c.width + Math.floor(u)) * 4 + 3]! > 40) hit++;
+        }
+      if (hit) over[slot.dataset.boss ?? "?"] = Math.round((hit / all) * 100);
+    }
+    return { over, who: b.closest("[data-boss]")?.getAttribute("data-boss") ?? "?", text: b.getAttribute("aria-label")!, cut, font: getComputedStyle(b).fontSize, box: [r.x, r.y, r.width, r.height].map(Math.round), typed: (w?.textContent ?? "").length };
   });
 
 for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
@@ -86,6 +108,8 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
       test.setTimeout(170_000);
       const name = `tw-${bosses.join("-")}`;
       const page = await (await viewportContext(browser, v)).newPage();
+      // (At 900 × 700 the town's chat covers the clerk, an older problem in the list: a wider window until he has been tapped.)
+      if (v.id.startsWith("small-window")) await page.setViewportSize({ width: 1366, height: 768 });
       const n = bosses.length === 2 ? 2 : 4;
       const met = n === 2 ? [["moo"], bosses] : [["moo"], ["gardener", "folio"], ["bigboy", "sawyer"], bosses];
       await page.goto("/town?debug&pace=quick&sky=day");
@@ -111,8 +135,16 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
         await expect(clerk).toBeVisible({ timeout: 5000 });
       }).toPass({ timeout: 25_000 });
       await clerk.getByRole("button", { name: `Continue: floor ${n}` }).click();
+      // (WATCH_SHRINK=early: the window made small as you walk to the elevator, with a picture of where that leaves you.)
+      const shrink = () => page.setViewportSize({ width: v.width, height: v.height });
+      if (process.env.WATCH_SHRINK) {
+        await shrink();
+        for (const t of [2, 12, 30]) await page.waitForTimeout(t * 1000), await page.screenshot({ path: `${OUT}/${name}-shrunk${t}--${v.id}.png`, scale: "css" }), console.log("shrunk", t, await page.evaluate(() => [(window as any).match?.phase?.kind ?? null, document.querySelector("canvas.town-shop-canvas")?.getAttribute("data-part") ?? null, document.querySelector("canvas.town-shop-canvas")?.getAttribute("data-you") ?? null]));
+        return;
+      }
       const inPlay = (count = 0) => expect.poll(() => page.evaluate((k) => { const m = (window as any).match; return m?.phase?.kind === "play" && (m.boss?.side?.bosses?.length ?? 0) === k[0] && m.boss.crowdMoves >= k[1]!; }, [bosses.length, count]), { timeout: 60_000 }).toBe(true);
       await inPlay();
+      if (v.id.startsWith("small-window")) await shrink();
       const said: unknown[] = [];
       const hear = async (tag: string, want: number, ms: number) => {
         const end = Date.now() + ms;
@@ -130,7 +162,8 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
           await page.screenshot({ path: `${OUT}/${name}-${tag}${++got}--${v.id}.png`, scale: "css" });
         }
       };
-      await hear("line", 4, 17_000);
+      // (WATCH_QUIET: the figures alone, no waiting for their words.)
+      if (!process.env.WATCH_QUIET) await hear("line", 4, 17_000);
       const at: Record<string, unknown> = {};
       for (let i = 0; i < bosses.length; i++) {
         await page.waitForTimeout(900);
