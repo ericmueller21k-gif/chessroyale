@@ -5945,3 +5945,8 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - Jobs from it, later: the tower's climb stops when the window crosses 1024 px (TownPage.tsx: one frame at every width); the Squads end page has no gear at any size.
 - **#1615**: part 12 re-run for the first and only time (03:47Z, run 50950348627 attempt 3); 0 flaky there = merge.
 - **#1627 silly tips** now 464970f0f3d6bbbb3404264f51c43eea4419ec09 (#1618 merged in; the conflict's resolution read: good; cleared by the watch earlier). Merge on green.
+- **MERGED #1619** (champions' base + odds) as 80d9084f43ceaa576660932828e4b36a718f110a, 03:52Z: reviewed (MERGE, reviewer archived), its one flake is dungeon-save:238
+  (fixed on main). Its review also clears the base part of #1631, #1635 and the later champions.
+- Small follow-up (phone dock, `styles.css` near `.dock-roomy`, `Crowd.tsx:495-534`): the cutoffs 214/254 px go by the dock, not the name, so the God King's
+  "God King plays e4" (133 px) says "He" in 172 px of room; and "He takes the blow! · c3 is taken back" is still cut on phones (`dock-roomy` on that part when
+  `blow`). Goes with the small job "bosses call every champion King". KingSummon behind `kingOnBoard` (off) draws the God King's bolts for everyone.
