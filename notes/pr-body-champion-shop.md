@@ -13,9 +13,9 @@ that can be rolled and is empty until the director says which are ready, so the 
 **App**
 - The button opens the Shop's blue window. Bought, champion-reveal's opening plays and ends with Use and Done. It's greyed once you have them all.
 - His preview has your colors, "Swap colors" and Use. The locker has a Champions tab with the same choice. A tester's pick wins on that device.
-- A page too old to draw the champion you got says to reload, and sells no other until then.
+- Nothing is paid until the opening's files are here; if it fails as it draws, a plain window names your champion. A page too old to draw it says to reload.
 - `account.ts`: coin buys go one at a time, and a late shop answer changes only what its request did (two overlapping buys showed the wrong coins and items;
-  the account was right). A board or champion pick never reaches the next account.
+  the account was right), nor does a late profile read undo a buy. A chat pack's lines show as it's bought. A pick never reaches the next account.
 
 **Player-visible changes**
 - The locker's Champions tab; three rows of three tabs on a phone (were 4 + 3); at 360 × 640 its window is 164 px tall (was 252).
@@ -24,7 +24,7 @@ that can be rolled and is empty until the director says which are ready, so the 
 
 **Checks changed (old → new).** None guards a rule in `eric.md`.
 - `shop.spec.ts`, the locker's tabs: 7 → 8; phone rows 4 + 3 → 3 + 3 + 2; computer row 7 → 8.
-- New: `champion-shop.spec.ts` buys each champion there is and watches the opening play for that one.
+- New: `champion-shop.spec.ts` buys each champion there is and watches the opening play for that one; the opening's files missing, late or failing. `areas.json`: the tab and the opening run it too.
 - `champion-tab.spec.ts`: odds "1 in N" → percentages; the odds' sentence is core's; `data-look` "secondary" → "black". `champion-tab.test.ts`: its odds checks go (core tests them).
 - `arrival.test.ts`: `/api/me` 23/15 → 24/16 statements, 16 → 17 in the same 3 trips; its saved answers gain `champions`.
 - `account-data.test.ts`, `ledger.test.ts`: the two tables. `payments.test.ts`, `handbook.test.ts`: the returns lines and terms, with and without a roll.
