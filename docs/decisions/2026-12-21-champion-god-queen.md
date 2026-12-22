@@ -8,3 +8,4 @@ Eric, Dec 21: "Let's add one more, which is the female version of the God King [
 - **Chromas** color her skirt, sleeves and cape. Her armor, leggings, crown and hair stay.
 - **She and her:** texts about the champion in play take the name and pronoun from the registry. On the board it's always "the queen piece".
 - **She's in the free capsule** (`WELCOME_GIFT.championCapsule`): each of the seven champions is a 1 in 7 chance.
+- **No shadow on the ground under any champion beside the board** (Eric, Dec 13). The Ninja's flat one is gone, and the God King's, mostly behind his robes.
