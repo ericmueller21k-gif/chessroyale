@@ -5944,3 +5944,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   (body notes/pr-body-layout-pages.md). Layout watch asked (after the champions).
 - Jobs from it, later: the tower's climb stops when the window crosses 1024 px (TownPage.tsx: one frame at every width); the Squads end page has no gear at any size.
 - **#1615**: part 12 re-run for the first and only time (03:47Z, run 50950348627 attempt 3); 0 flaky there = merge.
+- **#1627 silly tips** now 464970f0f3d6bbbb3404264f51c43eea4419ec09 (#1618 merged in; the conflict's resolution read: good; cleared by the watch earlier). Merge on green.
