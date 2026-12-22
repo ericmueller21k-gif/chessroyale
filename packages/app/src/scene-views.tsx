@@ -37,6 +37,7 @@ import { TradePage } from "./components/Trade.tsx";
 import { BuyPop } from "./screens/Shop.tsx";
 import { AcceptedToast } from "./components/Friends.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
+import { ChampionOpenScene, OPEN_STILLS } from "./champion-open/scenes.tsx";
 import { setScoresheetsScene } from "./scoresheets/EndScoresheets.tsx";
 import { holdPops } from "./scoresheets/DuelEtchings.tsx";
 import type { ItemInstance, TradeView } from "@chessroyale/core";
@@ -675,6 +676,11 @@ export const VIEWS: Record<string, () => VNode> = {
       </FrontFrame>
     );
   },
+  // (`&champion-open=ninja:opal`: which champion and color.)
+  championOpen: () => <ChampionOpenScene />,
+  championOpenPawn: () => <ChampionOpenScene still={OPEN_STILLS.pawn} />,
+  championOpenLift: () => <ChampionOpenScene still={OPEN_STILLS.lift} />,
+  championOpenEnd: () => <ChampionOpenScene still={OPEN_STILLS.end} />,
 };
 
 /** Friend trades' page (Dec 16) with a made-up trade with "Maya": your locker of nine, one copy still waiting after a coin purchase. */

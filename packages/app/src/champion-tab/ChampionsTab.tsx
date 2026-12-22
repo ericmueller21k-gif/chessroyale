@@ -9,6 +9,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SHOP, type ChampionColors } from "@chessroyale/core";
 import { BackStep } from "../back-steps.ts";
+import { theTitle } from "../champion-on.ts";
 import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions.ts";
 import { GOD_KING } from "../characters/god-king.ts";
@@ -127,7 +128,7 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
       </section>
       <div class="ct-row">
         {ids.map((id) => (
-          <button type="button" key={id} class="ct-champion" data-id={id} aria-label={`Preview the ${CHAMPION_VOICES[id].title}`} onClick={() => show(id)}>
+          <button type="button" key={id} class="ct-champion" data-id={id} aria-label={`Preview ${theTitle(id)}`} onClick={() => show(id)}>
             <span class="ct-figure">
               <canvas width={W} height={H} aria-hidden="true" />
             </span>

@@ -22,7 +22,7 @@ import { watchErrors } from "./problems.ts";
 import { watchStaleChunks } from "./stale.ts";
 import { prepareAudio, wakeAudio } from "./sound.ts";
 import { holdTheme, watchTheme } from "./theme.ts";
-import { sceneOf, scenePath, type Scene } from "./scenes.ts";
+import { sceneAsked, scenePath, type Scene } from "./scenes.ts";
 import { chosenLang, loadLang, matchLang } from "./i18n/index.ts";
 import { testSwitchesAllowed } from "./test-switches.ts";
 import { applyBoardColors, setAccountBoard } from "./prefs.ts";
@@ -160,7 +160,7 @@ async function openApp() {
   const theme = asked.get("theme");
   const held = () => (theme === "light" || theme === "dark" ? holdTheme(theme) : undefined);
   if (sizesFrame()) held();
-  const scene = sceneOf(asked.get("scene"));
+  const scene = sceneAsked(asked);
   const app = document.getElementById("app")!;
   if (scene?.path) {
     history.replaceState(scene.step ? { ...(history.state ?? {}), front: scene.step } : history.state, "", scenePath(scene, location.search));
