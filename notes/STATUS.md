@@ -105,9 +105,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
 ## 2026-12-22 16:20Z by the clock
-- #1667 live 15:54Z. Main f9f2531d3's full run is going.
+- #1667 live 15:54Z. Main f9f2531d3's full run: 1,703/0/0, green.
 - **#1668 (layout-battle) at 082df1c02cd040a3775a715791b6ed62c828cb66**: small change since cae86daff, read; full run going; waits for the layout watch too.
-- **#1669 = layout fixes 6** 3f00db3be6a207ff6af19614bbd5db536b9bd604 (61, 62, the Cyclone test; 26, 49, 50 were already fixed): read, sheet good; green + the watch → merge. Its helper keeps two more small ones ready (sudden death's row, the bot game's loading card in dark).
+- **#1669 = layout fixes 6** now ddebe5bcbfe3543dd07a310a2f5be86dd97cc75b (adds "SD" in the computer list and the bot card's outlined pawn; read) (61, 62, the Cyclone test; 26, 49, 50 were already fixed): read, sheet good; green + the watch → merge. Its helper keeps two more small ones ready (sudden death's row, the bot game's loading card in dark).
 
 ## 2026-12-22 15:52Z by the clock
 - **#1667 MERGED = main f9f2531d3c2680869ebb9242969fcd2ce6683cbe** (1,703/0/0): the "didn't load" notice and the stalled-stage test fix. Deploy and full run watched; its helper archived.
