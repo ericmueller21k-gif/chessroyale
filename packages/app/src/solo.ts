@@ -916,6 +916,11 @@ export class SoloMatch implements GameView {
     if (!votes) return;
     v.votes = votes;
     this.set({ kind: "vote", vote: { ...v } });
+    // (A vote during the game closes once everyone who can vote has, as online: you're the only one here, Dec 21.)
+    if ((v.id === "restart" || v.id === "time") && !this.settings.voteChangeAllowed) {
+      if (this.timer) clearTimeout(this.timer);
+      this.endVote();
+    }
   }
 
   private endVote() {

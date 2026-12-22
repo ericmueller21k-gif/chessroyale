@@ -5,7 +5,7 @@ import { BOSS_PARTY, BOSS_POWERS, isTowerItem, type ItemLook } from "@chessroyal
 import { PARTY_COLORS } from "../board/logic.ts";
 import { bossRules, hangOnClock, hangOnTimeline } from "@chessroyale/chess";
 import { account } from "../account.ts";
-import { aloneFrame, bossAlone, bossTeam, type GameView, type StrikeState } from "../game.ts";
+import { aloneFrame, bossAlone, bossTeam, RECONNECTING, type GameView, type StrikeState } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
 import { championName, championWords, TheChampion } from "../champion-on.ts";
@@ -213,6 +213,8 @@ export function BossDock({
               <button type="button" class="history-label" onClick={() => view.live()} aria-label="Back to the live position">
                 Move {moveNo(view.ply)} · {view.ply}/{nav!.total} · back to live
               </button>
+            ) : match.reconnecting ? (
+              <strong class="link-down">{RECONNECTING}</strong>
             ) : (
               status
             )}
