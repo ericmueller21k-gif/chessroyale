@@ -39,7 +39,7 @@ export const UNAUDITED_LINE = "Our server couldn't check your part of this match
 /** A 50 v 50 you played in a party of friends (CROWD_PARTY.ranked off): why yours didn't count, in place of the unranked line. */
 export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't change.";
 
-export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home" }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string }) {
+export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home", pair }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string; /** A two-board match: its own line in place of the boss's, and both bosses (TwoBoards.tsx). */ pair?: { line: string; names: readonly string[] } }) {
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
   // XP (Nov 9): an online game's by its lobby code, as its room writes it; a solo game's with its result (App.tsx).
@@ -134,6 +134,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const name = boss ? bossInText(boss.name, true) : "";
   const headLine = tower
     ? tower.line
+    : pair
+    ? pair.line
     : boss
       ? noResult
         ? "No result"
@@ -155,7 +157,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             : "";
   // (A boss battle's line under the bosses: only what the headline doesn't say (Eric, Nov 20: no "You beat X"): a crowd's result, his
   // win's way (on time, the carrots, the bulbs), the Hidden Boss's boards, no result.)
-  const bossWords = !boss
+  const bossWords = !boss || pair
     ? null
     : noResult
       ? `${NO_RESULT_LINE} ${noResult === "board" ? "Nothing counts for or against you." : "Your place stands."}`
@@ -178,6 +180,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
     boss ? (
       match.tower || match.towerParty ? (
         <EndDuo names={partsOf(boss).map((b) => b.name)} result={tone} hopAt={hopAt} side={boss.crowdSide} />
+      ) : pair ? (
+        <EndDuo names={pair.names} result={tone} hopAt={hopAt} side={boss.crowdSide} />
       ) : (
         <ResultDuo match={match} result={bossResult!} hopAt={hopAt} />
       )

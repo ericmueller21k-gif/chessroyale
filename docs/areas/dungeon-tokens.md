@@ -78,11 +78,12 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   other (`MinionDef.pair`; `rules.ts` `groupOf`, `groupName`). Either one seeing you stops your walk; both show the "!" and walk up
   together, each to its own tile beside you (`walkUps`; one already next to you stays put, and no walk-up passes through your tile).
   Their fight is a two-board match ([two-boards.md](two-boards.md)) at its default clock, Cocoa on the top board and Nutmeg on the
-  bottom, both at Maia 900 with no powers, each board showing its minion's name. The line reads "Cocoa and Nutmeg spotted you! ...".
+  bottom, both at Maia 900 with no powers, each board with its minion's own bar and figure. The line reads "Cocoa and Nutmeg spotted you! ...".
   Winning both boards beats both (`settle`: the fight's group goes into `beaten`), on the map and the minimap too; a lost or drawn board,
   time or leaving is a loss as against one minion (a life, the token back, the pair still there). App.tsx starts it with
   `startTwoBoards` (`again: false`, so its result's one button is "Back to the dungeon"), hands the result back as a minion's, and the
-  maze's theme carries through it as through a minion's fight. A computer's side menu leaving it counts as a loss too. The balance sim
+  maze's theme carries through it as through a minion's fight. Resigning it (the gear, or a computer's side menu) counts as a loss too, and a
+  reload comes back into it where it stood (`keep`). The balance sim
   counts the pair as one fight whose win chance is both boards' multiplied.
   [2026-12-20-maze-pair.md](../decisions/2026-12-20-maze-pair.md).
 - **The last stretch** (Eric, Dec 19: Santa "in a little workshop that sits at the end of the path"; once "the last minion before Santa
@@ -316,8 +317,8 @@ two extra lives (Dec 21) they cap it at 70% ([2026-12-21-dungeon-easier.md](../d
 - `packages/app/test/dungeon-tokens.test.ts`, the pair: side by side between Sprout and Holly at Maia 900, every way to the goal through
   their sight (with none of Holly's or Sprout's), either one stopping a walk, a win beating both and a loss neither, and their walk-up
   (each to its own tile beside you, never through you). The "no way around a minion" check blocks a pair's two tiles and sights together.
-- `e2e/dungeon-tokens.spec.ts`, the pair: Cocoa stops the rook, the line names both, the minions' wipe opens a two-board match with the
-  boards named Cocoa and Nutmeg, and leaving it shows only "Back to the dungeon", which puts you back where the move started with the
+- `e2e/dungeon-tokens.spec.ts`, the pair: Cocoa stops the rook, the line names both, the minions' wipe opens a two-board match, each
+  board with its minion's bar, and resigning it shows only "Back to the dungeon", which puts you back where the move started with the
   extra life spent.
 - `packages/app/test/dungeon-tokens.test.ts`: a move's steps (`startMove`, `endWalk`, `land`; with `outOfTokens: "over"` an empty tray
   starts over), `stuck: "held"`, every piece's tiles, the pawn's two-step (every way at the start, one tile the way you

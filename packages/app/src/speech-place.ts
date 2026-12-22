@@ -281,6 +281,13 @@ export function stillFits(e: HTMLElement, box: Box, head: Box, tail: Tail, away 
   return tail !== "down" || visibleBoxes(SOFT_SEL, e).every((o) => !hits(box, o) || hits(o, head));
 }
 
+/** A box whose CSS gives it one place (two-boards.css) lies over a board or its row there: its pop-in's move aside. */
+export function overHard(e: HTMLElement): boolean {
+  const r = e.getBoundingClientRect();
+  const up = new DOMMatrixReadOnly(getComputedStyle(e).transform).m42;
+  return visibleBoxes(HARD_SEL, e).some((o) => hits({ left: r.left, right: r.right, top: r.top - up, bottom: r.bottom - up }, o));
+}
+
 /**
  * What a noise over a subtitle never covers more of than his longest line does (SpeechBox): anything to tap but the speaker himself, the
  * chat, and your pawn as drawn (the middle of its picture), which FIGURE_SEL lets go where his head reaches into its box (the Goose's beak).

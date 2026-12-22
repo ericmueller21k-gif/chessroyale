@@ -1390,7 +1390,7 @@ test("the two-board match on a slow phone (Dec 17): two boards waiting, a move o
   const move = frameStats((await page.evaluate(() => (window as any).__perf.frames.splice(0))).map((f: [number, number]) => f[0]));
   // The God King's board pick: both boards glowing, 4 s.
   await page.evaluate(() => (window as any).twoBoards.callKing(false));
-  await expect(page.locator(".tb-row.tb-glow")).toHaveCount(2);
+  await expect(page.locator(".tb-pane.tb-glow")).toHaveCount(2);
   await page.evaluate(() => ((window as any).__perf.frames = []));
   await page.waitForTimeout(4000);
   const glow = frameStats((await page.evaluate(() => (window as any).__perf.frames.splice(0))).map((f: [number, number]) => f[0]));
