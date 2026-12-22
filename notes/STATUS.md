@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 19:15Z by the clock
+- **#1675 = the two-board fight's XP** e32e970107388af3fd9aa9ed39697860987aa6fe (session_01JuCWRuQrx9euAtCNocaBoE), full-e2e: read by me, good; a fresh reviewer on it (brief review-two-boards-xp.md). One more push after the findings (the solo pause switch too), then a delta review → merge.
+- Champion lines steady: option 1 chosen (no joined letters, CSS only), trims for the lines a row taller, the spec under a minute a test.
+
 ## 2026-12-22 19:06Z by the clock
 - **ERIC (18:5xZ): "Yes 500 coins"** → **#1673 has his OK**: review done (nothing blocks), the layout watch's MERGE given; merge on green. Its reviewer is archived. The review's four small findings go in a follow-up by the same helper, claude/champion-price-shown (full lane, delta review): a changed price charged unseen; championPrice() on the button and in the window; the last champion's overlapped retry; "placeholder" words.
 - **ERIC: the colors behind the shop's four tabs off, "I may reenable them later"** → **#1674** (mine, claude/gallant-hamilton-laoi45, 89ca67ba791be5527197cb27022fb66fe568a888): `SHOP_TAB_COLORS` false in settings.ts. Merge on green. A crate's own page and the trade page keep theirs: told him.
