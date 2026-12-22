@@ -104,7 +104,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
   (Entries with '## 2026-12-22 06:00Z
-- Opened: #1643 scheduled-run 8943344a (reviewed MERGE, full lane), #1644 no disc under your pawn alone 7688dac8 (Eric's words). Merge each on 0 failed / 0 flaky.
+- Opened: #1643 scheduled-run 8943344a (reviewed MERGE, full lane), #1644 no disc under your pawn alone 7688dac8 (Eric's words). Merge each on 0 failed / 0 flaky. Also opened: claude/load-again 55753e03 (mine).
 - Pawn, Eric 05:50Z: ONLY his own pawn has to be exact, others stay as they are; his idea (one picture at the closest zoom's size, only shrunk, with a proper average) is being compared with a redraw per zoom step; use his if it looks as sharp.
 - Scheduled-run reviewer archived.
 
