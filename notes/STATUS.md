@@ -1889,6 +1889,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1634 Reina** 15a522dd (her e2e canceled on purpose) and **#1635 Goose** faf8fc51 (full run, holds the Wizard, Ninja, base and Reina): merge the Goose's
   on green + the layout watch's word, and the rest close with it. Goose's sheets looked at: good. Bunny has his sha.
 - **New:** claude/boss-sprite-sleep, session_01JuCWRrkwqutCcmQau7G712 (hunt finding 1, holds with two conditions).
+- **#1632** reviewed MERGE at 79310add: merge on green. Its small points: claude/duel-summary-followup, same helper, full lane, after it.
+- Reina's helper is done (session_01JuCWRt3yZjxEGrVzPziHj9): keep until the Goose's full run is green, then archive.
+- layout-battle point 1 (clock over the raised sword, phones) pushed: 1bd5fbc4f. Champions' helpers need do nothing.
+- `@perf`'s long boss battle test skips itself unless the project is named exactly "phone", and all-skipped exits 0: read the count.
 - layout-battle also got: a fallen champion's last words cover the charge badge on computers and the tablet across.
 
 ## 02:55Z Dec 22
