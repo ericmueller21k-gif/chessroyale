@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 14:50Z by the clock
+  (Entries with '## 2026-12-22 14:55Z by the clock
+- **#1653 is at a8cd457db2575c1bc575cbb8ba035d0582d266ac**: main taken in, the two questions never up together; diff read. Green + the watch's short look + **Eric's OK** → merge.
+- Queue, small: Chess Town's back gesture while a table's "Forfeit?" is up asks to leave the town under it (from reading the code; reproduce first). After #1653.
+
+## 2026-12-22 14:50Z by the clock
 - **#1667** (claude/small-fixes-dec22, e301606f8): the town's and the Colosseum's "didn't load" notice. Diff and sheet read: good. Merge on green + the layout watch's word.
 - **#1665 is at c485cab0a02ab0b46fb727de51f4c67ee9347a9e** (740b6b66b's app code; a stronger fifth-rank test): merge on green, nothing else needed.
 - layout-battle: all lines fit; takes c485cab0a in, then its final sha → open its PR at once (CI and the watch side by side).
