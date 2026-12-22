@@ -6041,3 +6041,4 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **layout-windows 70902e1b9** (33, 34, 36, 37, 3): read, every sheet looked at: good. Watch shift 2 checking (tablet across's frame moved to <html>). MERGE → PR (body notes/pr-body-layout-windows.md; full-e2e, as it touches every page there). 38 to 42 follow as a
   second PR. "Tap anywhere" under the box when it's at the top: Eric told (his Nov 7 call was "over the box"), can veto.
 - Small, later: Weekly Cup's "No event this week" on phones wraps and sits left; 1 px light line at the bottom of the tablet across's frame while dimmed.
+- **Baboon + Bunny:** the Bunny talks English, so he gets `talks: true` and no subtitles (my call); the Baboon's helper makes it on claude/champion-baboon, then pushes once.
