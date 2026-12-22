@@ -522,7 +522,7 @@ function backdrop(name: string, make: () => readonly Speck[], outline = false): 
   return m;
 }
 /** A lightning bolt from one point to another: jagged, white-hot, a blue edge, `forks` splitting off it. */
-export function lightning(a: Pt, b: Pt, seed: number, { forks = 0, thin = false, rough = 0.16 } = {}): Speck[] {
+function lightning(a: Pt, b: Pt, seed: number, { forks = 0, thin = false, rough = 0.16 } = {}): Speck[] {
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
   const len = Math.hypot(dx, dy) || 1;
   const n = Math.max(2, Math.round(len / 5));
@@ -589,7 +589,9 @@ export function cloud([cx, cy]: Pt, w: number, phase: number, lit = false): Spec
   const side = Math.max(1, w * 0.06);
   for (let y = Math.floor(cy - w * 0.42); y <= base; y++)
     for (let x = Math.floor(cx - w / 2 - side); x <= cx + w / 2 + side; x++) {
-      const heap = heaps.filter(([hx, hy, r]) => (x - hx) ** 2 + (y - hy) ** 2 <= r * r).at(-1);
+      let i = n - 1;
+      while (i >= 0 && (x - heaps[i]![0]) ** 2 + (y - heaps[i]![1]) ** 2 > heaps[i]![2] ** 2) i--;
+      const heap = heaps[i];
       if (!heap) continue;
       const [hx, hy, r] = heap;
       const l = 0.54 - (0.32 * (x - hx)) / r - (0.42 * (y - hy)) / r - 0.12 * ((y - cy) / (w * 0.2));
@@ -895,8 +897,9 @@ const ANIMS: Record<GodKingAnim, ReturnType<typeof likeKing>> & { cant: Anim } =
   }, (i) => (i === 0 ? 1 : i === 4 ? 3 : 2)),
   // His portraits: the storm at his back, his beard in the wind and lightning in his hand; and battle-worn, his hat singed.
   portrait: like("portrait", () => {
-    const p: Pose = { ...EYE, y: 0, armL: [[49, 29], [52, 20]], wind: 0.625, phase: 2, eyes: "hot", charge: "flare" };
-    return draw(p, [...crackle(crystalOf(p), 5, 5, 6), ...crackle([52, 16], 8, 3, 4), ...eyeFlare(p, 3)], [cloudAt([46, 4], 30, 1, true), cloudAt([22, 3], 34, 0)]);
+    const p: Pose = { ...EYE, y: 0, armL: [[47, 29], [46, 19]], wind: 0.625, phase: 2, eyes: "hot", charge: "flare" };
+    // (One cloud, whole inside the banner's crop: STORM_WIZARD_PORTRAIT.)
+    return draw(p, [...crackle(crystalOf(p), 5, 5, 6), ...lightning([41, 10], [45, 16], 8, { forks: 1 }), ...eyeFlare(p, 3)], [], {}, [cloudAt([39, 8], 19, 1, true)]);
   }),
   portraitHurt: like("portraitHurt", () => {
     const p: Pose = { ...EYE, y: 1, armL: [[47, 33], [48, 39]], wind: 0.125, tears: 3, eyes: "dim", charge: "lit", nod: [-1, 1] };
