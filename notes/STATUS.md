@@ -1876,6 +1876,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:58Z Dec 22 (real clock: 00:49Z)
+- **#1617** a33fda7f: second look says MERGE on green (check + full browser suite). Reviewer archived; its two later items are in briefs/session-read-once.md.
+
 ## 03:55Z Dec 22 (real clock: 00:46Z)
 - **Baboon done:** claude/champion-baboon cf33bcae, clips and chromas sent to Eric. Last push after champion-fx and storm-wizard-2 (sheets again, PR body brought up to date).
 - Layout watch also measures: hearts over "Floor 1" at 360 and 390 (tower party), the chat box cut by the page's edge at 900 x 700 (tower party, online raid).

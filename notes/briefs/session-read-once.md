@@ -18,3 +18,9 @@
 - A sign-in or sign-out inside a request never uses the row read at its start.
 - The gate still lets a request through when its read fails; `userFromToken` then reads for itself, and an overload there is "busy".
 - `arrival.test.ts`: lower its per-call numbers in the same PR. `ban-sign-in.test.ts` and `sign-in-races.test.ts` pass unchanged.
+
+## Also in this job (from #1617's second look, Dec 22; both read in the code, not run)
+- **A sign-in that waits says nothing.** The loading screen is gone by then, so `loadStep("busy")` shows nothing and the sign-in button stays busy for up to two minutes. Show the busy
+  line's own words in the sign-in box, in room it already has (nothing moves), at every key size.
+- **The wrong account until the next load.** `verifyEmailCode` takes `state.profile.user.signedIn` as "the wait worked". Already signed in to another account, with the two minutes run
+  out, the old profile passes. Check `state.failed` too, with a test that fails without it.

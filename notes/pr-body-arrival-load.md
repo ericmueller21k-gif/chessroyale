@@ -1,8 +1,6 @@
-# 1,000 players arriving at once: /api/me reads each table once, and an overload waits in line
-
 **Lane: full** (accounts and sign-in): `full-e2e` label, and an independent review.
 
-**What players see.** Only when the database is overloaded: the loading screen says "Servers are busy. You're in line…" and their account loads by itself. Before, some got an error or an account that looked empty. PLAY puts them in line the same way, and a sign-in waits there already signed in.
+**What players see.** Only when the database is overloaded: the loading screen says "Servers are busy. You're in line…" and their account loads by itself. Before, some got an error or an account that looked empty. PLAY puts them in line the same way. A sign-in keeps its session and tries again by itself; its button stays busy, with no words about a line yet.
 
 **What changed**
 - `/api/me` answers from shared reads (`packages/server/src/reads.ts`): one trip for reads asked together, each table once. The answers match main's word for word (`arrival.test.ts`, a snapshot made on main).
