@@ -285,8 +285,8 @@ export function Privacy() {
             your moves for {FAIRPLAY.evidenceDaysUnflagged} days, or {FAIRPLAY.evidenceDays} days if you were reported or flagged,
             and longer only while a review of your account is open. Boss battles for {FAIRPLAY.bosses.keepDays} days, and longer only
             while a flag on them stands. When we delete a ranked 1 v 1 game's moves, we keep a small part of its fair-play check for up to{" "}
-            {FAIRPLAY.duel.slow.days} days after the game. It's a set of numbers for how each player's moves compared, and the moves
-            aren't in it. The rest until you delete your account, unless fair play has acted on it (below).
+            {FAIRPLAY.duel.slow.days} days after the game. It's a set of numbers from the check, and it doesn't include the
+            moves. The rest until you delete your account, unless fair play has acted on it (below).
           </>
         }
       />
