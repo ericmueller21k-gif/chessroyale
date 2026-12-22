@@ -1777,3 +1777,12 @@ account: a request dropped on the way left the page on "Loading…" until someth
 on Nov 20; the friends list, with a fetch of its own, had not. It now asks twice, then says why with Try again. The trace kept was only the
 retry's, so what dropped the request isn't known. The new test drops it on purpose and fails on the old build
 (`docs/decisions/2026-12-21-friends-list-asks-again.md`).
+
+## Turning chat on in the town missed the lines already said (Dec 22, 2026)
+
+`e2e/town-chat.spec.ts`'s "chat off" test failed once on #1612's run (phone) and passed on its retry. Turning chat on reopens the town's
+feed, which asks from line 0. When a live poll sent before the tap was still out, its answer ("nothing after line 3") went into the
+reopened feed and moved its count to 3, so the next poll asked only for what came after. A player would have missed up to the last
+5 minutes of chat. The failed page's snapshot showed it: its log had none of the server's "has entered the town." lines either, which any
+ask from 0 brings back. The live line now answers only riders still on it. The test holds a poll out across the tap, and fails on the old
+build every time (`docs/decisions/2026-12-22-live-answer-to-a-rider-gone.md`).

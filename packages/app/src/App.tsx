@@ -629,7 +629,7 @@ export function App() {
    * is asked once a meeting.
    */
   const santaAsked = useRef<{ at: number; answer: ReturnType<typeof askSanta> } | null>(null);
-  const askSanta = () => Promise.all([askSantaMatch(), santaPrizeNow()]);
+  const askSanta = (run: FightAsk["run"]) => Promise.all([askSantaMatch(run), santaPrizeNow()]);
   /**
    * The Abominable Snowman's side quest for the account (snowman-net.ts; docs/areas/snowman-quest.md): his wall, what it takes, the tokens
    * held and where the golden present is, asked each time the maze shows (after his fight too, so the golden present's card says where
@@ -653,11 +653,12 @@ export function App() {
   };
   /**
    * Back into the token maze from a fight with its result (a draw or a leave counts as a loss). `none`: nothing is won or lost (Santa's
-   * refereed match ended with no result; `unmet`: it never reached its battle; `say`: the fight was never made, and why).
+   * refereed match ended with no result; `unmet`: it never reached its battle; `say`: the fight was never made, and why). `left`: a loss to
+   * Santa the maze missed, with the extra lives the server counts left.
    */
-  const backToDungeon = (r: { won: boolean; none?: boolean; unmet?: boolean; say?: string }) => {
+  const backToDungeon = (r: { won: boolean; none?: boolean; unmet?: boolean; say?: string; left?: number }) => {
     dungeonReturn.current = false;
-    const next: FightResult = { won: r.won && !r.none, n: ++dungeonN.current, minion: dungeonFoe.current, ...(r.none ? { none: true } : {}), ...(r.unmet ? { unmet: true } : {}), ...(r.say ? { say: r.say } : {}) };
+    const next: FightResult = { won: r.won && !r.none, n: ++dungeonN.current, minion: dungeonFoe.current, ...(r.none ? { none: true } : {}), ...(r.unmet ? { unmet: true } : {}), ...(r.say ? { say: r.say } : {}), ...(r.left !== undefined ? { left: r.left } : {}) };
     keepFightResult({ result: next, fought: santaFought.current });
     setDungeonResult(next);
     setDungeonTokens(true);
@@ -3095,11 +3096,13 @@ export function App() {
           // (Asked for at his "!", `onMeet` below; asked for here when that answer is missing or old, a page left in the background.)
           const held = santaAsked.current;
           santaAsked.current = null;
-          const [seat, prize] = !santa ? [null, null] : await (held && Date.now() - held.at < SANTA_ASK_KEEP_MS ? held.answer : askSanta());
+          const [seat, prize] = !santa ? [null, null] : await (held && Date.now() - held.at < SANTA_ASK_KEEP_MS ? held.answer : askSanta(ask.run));
           santaFought.current = { refereed: false, had: prize ? prize === "granted" : null };
           // (One of the account's two limits refused it, and its answer came after his lines had begun his fight: no fight at all. Back
           // in the maze under the same wipe, with the reason.)
           if (seat && "limit" in seat) return backToDungeon({ won: false, none: true, say: SANTA_REFUSED_LINES[seat.limit] });
+          // (A loss to him this device missed, the app closed during his match or on its result: shown now, and no fight.)
+          if (seat && "left" in seat) return backToDungeon({ won: false, left: seat.left });
           // (The Abominable Snowman, past his wall (Dec 21; snowman-net.ts): his match refereed by the server as Santa's, on his 3-minute
           // clock, with the golden present as its prize. No answer: a boss battle on the device, which wins no present.)
           const snow = !santa && ask.bossId === SNOWMAN_MATCH.boss ? await askSnowmanMatch() : null;
@@ -3132,10 +3135,10 @@ export function App() {
           // his lines: the director's second browser check, Dec 19. The lobby waits `SANTA_MATCH.joinWaitSec` for you, longer than his
           // arrival; one nobody comes to closes then and frees the account.)
           if (!ask.minion.boss || ask.bossId !== SANTA_MATCH.boss) return null;
-          const asked = { at: Date.now(), answer: askSanta() };
+          const asked = { at: Date.now(), answer: askSanta(ask.run) };
           santaAsked.current = asked;
           const [seat] = await asked.answer;
-          return seat && "limit" in seat ? SANTA_REFUSED_LINES[seat.limit] : null;
+          return !seat ? null : "limit" in seat ? SANTA_REFUSED_LINES[seat.limit] : "left" in seat ? { left: seat.left } : null;
         }}
         onLeave={() => {
           setDungeonTokens(false);

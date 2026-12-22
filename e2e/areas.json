@@ -101,6 +101,7 @@
     "packages/server/src/ban-*.ts",
     "packages/server/src/locker.ts",
     "packages/server/src/santa-match.ts",
+    "packages/server/src/santa-run.ts",
     "packages/server/src/snowman-quest.ts",
     "packages/server/src/bosses/santa-ride.ts",
     "packages/server/src/boss-tokens.ts",

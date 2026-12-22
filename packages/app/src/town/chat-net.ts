@@ -108,6 +108,8 @@ class TownFeed {
   waitUntil = 0;
   /** Your name color for this visit to the town: picked at random when it opens, sent with each message, the same all session. */
   color = pickNameColor();
+  /** How many times it has opened: a send's answer from before a reopening isn't the new feed's (Dec 22). */
+  opened = 0;
   private sink: TownSink | null = null;
 
   /** The server's answer: the live line's `town`, or a send's. Lines from muted or blocked players never reach the log. */
@@ -137,6 +139,7 @@ class TownFeed {
   open(sink: TownSink): () => void {
     if (!mayHearTown()) return () => undefined;
     this.sink = sink;
+    this.opened++;
     this.color = pickNameColor();
     this.last = 0;
     this.room = null;
@@ -254,6 +257,7 @@ export async function sendTownChat(raw: string, fetcher: typeof fetch = fetch): 
   const waitMs = townSendWaitMs();
   if (waitMs > 0) return { ok: false, reason: "wait", waitMs };
   const testRoom = chatTestRoom();
+  const { opened } = feed;
   try {
     const res = await fetcher("/api/town/chat", {
       method: "POST",
@@ -262,7 +266,8 @@ export async function sendTownChat(raw: string, fetcher: typeof fetch = fetch): 
       body: JSON.stringify({ text, since: feed.last, color: feed.color, ...(feed.room ? { room: feed.room } : {}), ...(testRoom ? { townroom: testRoom } : {}) }),
     });
     const body = (await res.json().catch(() => ({}))) as { town?: unknown; waitMs?: number; retryMs?: number; reason?: string; message?: string; block?: ChatBlock; paused?: string };
-    feed.take(body.town);
+    // (Its lines are those after the count it was sent with: a feed reopened meanwhile gets them, yours too, from its own next poll.)
+    if (feed.opened === opened) feed.take(body.town);
     if (res.ok) {
       feed.waitUntil = Date.now() + (body.waitMs ?? TOWN_CHAT.gapMs);
       setChatBlock(null);
