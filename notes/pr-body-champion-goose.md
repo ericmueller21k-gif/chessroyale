@@ -22,13 +22,13 @@ battle, phone and laptop. The GIFs, sounds, chromas and lines are there too. No 
 
 **For Eric to judge:** the sounds (measured for loudness, but nobody has listened to them) and his red scarf (white disappears on him).
 
-**Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: the Storm Wizard and the Ninja → those two and the Goose; `own`, the
-champions with their own effects: the Ninja → the Ninja and the Goose.
+**Changed checks (old → new):** `boss-dock.spec.ts`, the champion test's list: the Storm Wizard, the Ninja and Reina → those three and the
+Goose. Nothing else changed: Reina's version already expects every champion's own effects.
 
-**Run locally,** with the Ninja's effects merged in: typecheck of the e2e tests and the build; `champions`, `champion-fx`, `lazy-art-paint`
-and `test-switches` unit tests; the champion tests in `boss-dock` and `champion-tab` on phone and desktop (9 passed, 1 skipped). `@perf`: his
-effects' longest frame is 50 ms against the God King's 67, and the Champions tab passes with him in it. A long battle passes with him on;
-two boards passed with him on before his head was lowered. All his lines fit his bubble at all 8 key sizes.
+**Run locally,** with Reina merged in: the typecheck and the build; `champions` (with Reina's new check that no frame beside the board passes
+column 101), `champion-fx`, `champion-words`, `lazy-art-paint` and `test-switches`; the champion tests in `boss-dock` and `champion-tab` on
+phone and desktop (11 passed, 1 skipped). `@perf`, run before Reina was merged: his effects' longest frame is 50 ms against the God King's
+67; the Champions tab passes with him in it; a long battle passes with him on; two boards passed with him on before his head was lowered.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
