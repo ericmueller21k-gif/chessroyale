@@ -6019,3 +6019,13 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **Dec 22 04:42Z, ERIC: "put 100,000 coins in my account."** No coins grant existed. Made **#1640** (claude/admin-coins e8ec468d, full-e2e, mine): "+100,000 coins" in the shop's Crates tab, "Admin: test
   grants". Unit tests green; fresh read-only reviewer (sub-agent) reading it. Merge on green + MERGE verdict, then tell Eric to tap it. No hand write to the live database.
 - **#1636** now 714d2ff06b35bcbd0b909f82103dee75a770d9a0 (line height kept at 320 px; read: good); merge on green, 0 flaky.
+- **#1639 merged** (388 passed, 0 flaky). After its deploy: ask Eric to feel the tap in a boss battle on his phone. Archive session_01JuCWRrkwqutCcmQau7G712.
+- **Layout watch shift 2**: locker and windows done, findings 33 to 37 (AUDIT.md 3215922a). New helper: Layout fixes 3, `claude/layout-windows`, briefs/layout-windows.md.
+- **#1640 reviewed: MERGE**, nothing blocking. Before merging: look at the button at every key size (pictures in scratchpad/coinshots). Nits for the next change there: a failed refresh after a grant shows a
+  false error (`refreshProfile().catch`), the label typed by hand, `2026-11-09-admin-abilities.md` lacks coins and the Nov 25/26 grants.
+- **Layout fixes 3** started: session_01JuCWRs1YvSvCahdwUymWHh (claude/layout-windows). Main watcher for dc0e9fe4 running.
+- **#1620 merged** 04:53Z as 81dd63d6d5e16be08c116c819fcf5c35f41ca525 (1,598 passed, 0 flaky; it didn't need to wait for #1630). Its helper session_01JuCWRvBTaEUpqnJgpeDTkQ: archive.
+- **#1630 HELD** at 99f6327f: flaky matchmaking.spec.ts:247 (test cuts the connection before the match screen's chunk has loaded). Helper told: wait for the screen, merge main, push once. Then merge on green.
+- **#1640** looked at at all nine sizes: good. Merge on green.
+- **#1630** now 11b027f5b72d05b7312ff57ca74d03f93a32e7a6 (test waits for the match screen; main 81dd63d6 in; read: good). Merge on green, 0 flaky → then crowd-one-copy's PR and main's sha to layout-pages.
+- **Queued, one small PR of leftovers (mine):** `lazy.tsx`: a screen that didn't load tries once by itself on the browser's `online` event (now a player who doesn't tap "Try again" misses votes and moves), + #1640's nits.
