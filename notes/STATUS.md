@@ -1876,6 +1876,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 02:32Z Dec 22 (real clock: 00:05Z)
+- **#1605 (champion-shop):** all of the review's fixes and mine are done at 977512d14, pushed once c41a843d's run ends; then the reviewer's second pass (send it the sha). Preview + buy
+  button are a second push after #1606 and #1615.
+- **#1612's e2e run (1dc2e722) canceled** so #1606 tests first; start it again (`rerun`) if its review is clean.
+- `Fit.tsx` never shrinks English text: for one row in English, a font size by the card's width in CSS (champion-shop's cards).
+- Main's e2e for 69782aa7 still queued since 23:30Z (all 40 machines busy); 1ec853db's waits behind it. Next check-in about 00:55Z real time.
+
 ## 02:23Z Dec 22
 - **#1617 conflicts with main in friends.ts (#1609); no CI yet.** Its helper merges main locally (main's version, no second ask on "busy") and pushes once with the review's fixes.
 - #1615's run at 5dfd8347 canceled on purpose (its next push after #1606 replaces it).
