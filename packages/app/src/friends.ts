@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
-import { account, api, failureOf, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
+import { account, api, failureOf, isBusy, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
 import { liveNow, onLive } from "./live.ts";
 import { onTradesChange, tradesWaiting } from "./trades.ts";
 
@@ -211,7 +211,8 @@ export async function loadFriends(): Promise<void> {
   try {
     const ask = () => api<FriendsAnswer>("/api/friends");
     const answer = await ask().catch(async (e: { status?: number }) => {
-      if (status !== "unknown" || (e.status !== undefined && e.status < 500)) throw e;
+      // (Busy servers were already asked a few times, spaced out, by `api`: never again right after.)
+      if (status !== "unknown" || isBusy(e) || (e.status !== undefined && e.status < 500)) throw e;
       await new Promise((r) => setTimeout(r, FIRST_RETRY_MS));
       return ask();
     });

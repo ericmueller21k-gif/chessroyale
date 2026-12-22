@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENGINE_SERVER, JUDGES, modeSettings } from "@chessroyale/core";
-import { legalMoves, runJudgeJob, type JudgeJob } from "@chessroyale/chess";
+import { legalMoves, runJudgeJob, type JudgeJob, type ScoreJob } from "@chessroyale/chess";
 import { createGuest, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { checksCap } from "../src/engine.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
@@ -10,17 +10,19 @@ import { honest, truth } from "./judges-ring.ts";
 // (The engine container needs the Workers runtime: a stand-in whose warm-up never answers, so the lobby never woke it (engineUp). It holds
 // the container's own rule (engine/server.mjs: more than ENGINE_SERVER.movesMax moves is a 400), and answers a search honestly when
 // `honest` is set, else not at all (a 503). engine.ts itself is real: its budget, its split, and its word that the day's checks are spent.)
-const searched = vi.hoisted(() => ({ n: 0, max: 0, honest: false, sizes: [] as number[] }));
+const searched = vi.hoisted(() => ({ n: 0, max: 0, honest: false, up: false, hang: 0, sizes: [] as number[] }));
 vi.mock("@cloudflare/containers", () => ({
   Container: class {},
   getContainer: () => ({
     fetch: async (url: string, init?: { body: string }) => {
-      if (url.endsWith("/ping")) return new Response("", { status: 503 });
+      if (url.endsWith("/ping")) return new Response("", { status: searched.up ? 200 : 503 });
       searched.n++;
       const body = JSON.parse(init!.body) as { fen: string; moves: string[] };
       const moves = [...new Set(body.moves)];
       searched.sizes.push(moves.length);
       if (moves.length > searched.max) return new Response("", { status: 400 });
+      // (`hang`: it answers only after this long; Infinity, never.)
+      if (searched.hang) await new Promise((r) => searched.hang < Infinity && setTimeout(r, searched.hang));
       if (!searched.honest) return new Response("", { status: 503 });
       return new Response(JSON.stringify({ moves: moves.map((move) => ({ move, expected: truth(body.fen, move) })) }));
     },
@@ -57,8 +59,9 @@ type Stmt = { bind(...p: unknown[]): Stmt; first(): Promise<unknown>; all(): Pro
  * A public 50 v 50 on a fake runtime with the engine server set up; `counting`: D1 counts the engine's searches with the day's checks
  * spent, errs, or counts them with checks left (`healthy`: the container then answers honestly).
  */
-async function audited(counting: "spent" | "broken" | "healthy") {
-  vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ["Date"] });
+async function audited(counting: "spent" | "broken" | "healthy" | "daySpent", host = false) {
+  vi.useFakeTimers({ now: 1_700_000_000_000, toFake: host ? ["Date", "setTimeout", "clearTimeout"] : ["Date"] });
+  searched.up = host;
   const store = new Map<string, unknown>();
   const sockets: FakeSocket[] = [];
   const background: Promise<unknown>[] = [];
@@ -86,6 +89,7 @@ async function audited(counting: "spent" | "broken" | "healthy") {
   await sql.run("CREATE TABLE IF NOT EXISTS engine_usage (day TEXT PRIMARY KEY, searches INTEGER NOT NULL)");
   // (The day's checks spent: the row "<day>:audit" at its cap, ENGINE_DAILY_SEARCHES unset, so 3,000 a day.)
   if (counting !== "healthy") await sql.run("INSERT INTO engine_usage (day, searches) VALUES (?, ?)", `${day}:audit`, checksCap(3000));
+  if (counting === "daySpent") await sql.run("INSERT INTO engine_usage (day, searches) VALUES (?, ?)", day, 3000);
   searched.honest = counting === "healthy";
   const real = d1 as unknown as { prepare(q: string): Stmt; batch(s: unknown[]): Promise<unknown> };
   const fail = (s: Stmt): Stmt => ({ bind: () => fail(s), first: () => Promise.reject(new Error("D1 is down")), all: () => Promise.reject(new Error("D1 is down")), run: () => Promise.reject(new Error("D1 is down")) });
@@ -102,14 +106,14 @@ async function audited(counting: "spent" | "broken" | "healthy") {
     await settle();
   };
   const devices: FakeSocket[] = [];
-  for (const name of ["Ann", "Bo"]) {
+  for (const name of host ? ["Ann"] : ["Ann", "Bo"]) {
     const guest = await createGuest(sql, Date.now(), name);
     const userId = (await signInWithIdentity(sql, guest.user, "email", `${name.toLowerCase()}@example.com`, {}, Date.now())).id;
     const ws = new FakeSocket();
     ws.serializeAttachment({ userId, guest: false, banned: false });
     sockets.push(ws);
     await send(ws, { t: "hello", name, device: "phone" });
-    await send(ws, { t: "speed", nps: 300_000 });
+    if (!host) await send(ws, { t: "speed", nps: 300_000 });
     devices.push(ws);
   }
   const tick = async () => {
@@ -148,7 +152,7 @@ async function audited(counting: "spent" | "broken" | "healthy") {
       await tick();
     }
   };
-  return { rec, untilAnAudit, settle, tick, sql, ids: () => rec().humans.map((h) => h.id) };
+  return { rec, untilAnAudit, settle, tick, send, lobby, devices, sql, ids: () => rec().humans.map((h) => h.id) };
 }
 
 describe("the judges' checks through the lobby's Durable Object (the delta review of #1194, S3 and N2)", () => {
@@ -157,6 +161,8 @@ describe("the judges' checks through the lobby's Durable Object (the delta revie
     vi.useRealTimers();
     (JUDGES as { auditShare: number }).auditShare = share;
     searched.honest = false;
+    searched.up = false;
+    searched.hang = 0;
     searched.sizes = [];
   });
 
@@ -211,5 +217,90 @@ describe("the judges' checks through the lobby's Durable Object (the delta revie
     expect(j.restUntil).toBeUndefined();
     expect(j.owed ?? {}).toEqual({});
     expect(L.rec().unaudited).toBeUndefined();
+  });
+});
+
+/**
+ * A round the host scores (fewer than two devices can judge), its close calls left to the engine server, which can't: the round stands on
+ * the host's numbers in hand, and a host fast enough does its own re-check from the next round (lobby.ts hostUnchecked;
+ * docs/decisions/2026-12-21-host-recheck.md). The host's own is told apart by its number for its pick: OWN more than the quick one.
+ */
+describe("the host's close calls when the engine server can't re-check them", () => {
+  const OWN = 0.05;
+  type Ask = { t: string; key: string; jobs: ScoreJob[]; serverRecheck?: boolean };
+  /** On to a round Ann picks in, scored: her pick is a close call. `asks`: the score requests she's had. */
+  const play = async (counting: "healthy" | "daySpent") => {
+    const L = await audited(counting, true);
+    const [ws] = L.devices as [FakeSocket];
+    const asks = () => ws.sent.filter((m) => m.t === "scoreRequest") as unknown as Ask[];
+    /** The host's app: every move scored, its own re-check in the number of her pick unless the server does it. */
+    const scores = (req: Ask) => ({
+      t: "scores",
+      key: req.key,
+      boards: req.jobs.map((j) => {
+        const mine = Object.values(j.humanPicks).find((m) => !!m);
+        const expectedAfter = Object.fromEntries(legalMoves(j.fen).map((m) => [m, truth(j.fen, m) + (m === mine && !req.serverRecheck ? OWN : 0)]));
+        const best = Object.keys(expectedAfter).reduce((a, b) => (truth(j.fen, b) > truth(j.fen, a) ? b : a));
+        return { boardId: j.boardId, bestMove: best, bestExpected: expectedAfter[best]!, expectedAfter, botPicks: Object.fromEntries(j.bots.map((b) => [b.id, best])), botThinkMs: {} };
+      }),
+    });
+    let pick = "";
+    const toHers = async () => {
+      pick = "";
+      const before = asks().length;
+      for (let i = 0; i < 200; i++) {
+        const round = [...ws.sent].reverse().find((m) => m.t === "round") as { key: string; board?: { fen: string }; watching?: boolean } | undefined;
+        if (L.rec().phase === "play" && round?.board && !round.watching && L.rec().round?.key === round.key && !L.rec().round!.picks[L.ids()[0]!]) {
+          const fen = round.board.fen;
+          pick = legalMoves(fen).sort((a, b) => truth(fen, b) - truth(fen, a))[9]!;
+          await L.send(ws, { t: "pick", key: round.key, move: pick });
+        }
+        const req = asks().at(-1);
+        if (L.rec().phase === "scoring" && req && asks().length > before) {
+          if (Object.values(req.jobs[0]!.humanPicks).includes(pick)) return req;
+          await L.send(ws, scores(req));
+        } else await L.tick();
+      }
+      throw new Error("no round of hers");
+    };
+    const shift = () => {
+      const reveal = [...ws.sent].reverse().find((m) => m.t === "reveal") as { expectedAfter: Record<string, number>; fenBefore?: string } | undefined;
+      return (fen: string) => reveal!.expectedAfter[pick]! - truth(fen, pick);
+    };
+    return { L, ws, asks, scores, toHers, shift };
+  };
+
+  it("over budget or silent: the round is scored at once on the numbers in hand, the host never asked for it twice; it does its own from the next round if it's fast enough, never a slow or unmeasured phone", async () => {
+    for (const how of ["refused", "silent"] as const) for (const nps of [600_000, 150_000, undefined]) {
+      const { L, ws, asks, scores, toHers, shift } = await play(how === "refused" ? "daySpent" : "healthy");
+      if (nps) await L.send(ws, { t: "speed", nps });
+      const req = await toHers();
+      expect(req.serverRecheck).toBe(true);
+      searched.hang = how === "silent" ? Infinity : 0;
+      const n = asks().length;
+      const first = L.lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify(scores(req)));
+      // (Silent: the server's own 12 s a request, as ever.)
+      if (how === "silent") await vi.advanceTimersByTimeAsync(12_100);
+      await first;
+      await L.settle();
+      expect(asks(), `${how} ${nps}`).toHaveLength(n);
+      expect(L.rec().phase, `${how} ${nps}`).not.toBe("scoring");
+      expect(shift()(req.jobs[0]!.fen)).toBeCloseTo(0, 9);
+      searched.hang = 0;
+      const next = await toHers();
+      expect(next.serverRecheck, `${how} ${nps}`).toBe(nps === 600_000 ? undefined : true);
+      await L.send(ws, scores(next));
+      expect(shift()(next.jobs[0]!.fen)).toBeCloseTo(nps === 600_000 ? OWN : 0, 9);
+    }
+  });
+
+  it("the server up: its re-check, as ever, and the host is never asked for its own", async () => {
+    const { L, ws, scores, toHers, shift } = await play("healthy");
+    for (let i = 0; i < 2; i++) {
+      const req = await toHers();
+      expect(req.serverRecheck).toBe(true);
+      await L.send(ws, scores(req));
+      expect(shift()(req.jobs[0]!.fen)).toBeCloseTo(0, 9);
+    }
   });
 });
