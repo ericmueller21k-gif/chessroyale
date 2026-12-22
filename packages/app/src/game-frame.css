@@ -32,6 +32,11 @@
     grid-template-columns: var(--gm-menu) minmax(0, 1fr);
     align-items: start;
   }
+  /* (Never the 1 v 1's: its frame is as wide as its screen, so the menu's edge is as far from the board as the panel is: Eric's column rule,
+     docs/rules/eric.md. Its end page keeps the match's frame.) */
+  .gm-frame:has(> .gm-main > :is(.duel-screen, .dv-end, .dv-gone)) {
+    width: auto;
+  }
   .gm-main {
     display: block;
     min-width: 0;
