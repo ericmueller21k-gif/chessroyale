@@ -78,8 +78,8 @@ He speaks no English. The capitals and punctuation carry the mood.
 
 | God King | Baboon |
 |---|---|
-| Well struck! | Ooh! Haa haa! |
-| A fine move. | Hoo-hoo! Ook. |
+| Well struck! | Hoo-haa!! |
+| A fine move. | Ook! Ook! |
 | Now that's a plan. | Ooh ooh aah! Ook! |
 | Keep that pressure on. | Ook ook! Hoo-haa, ooh! |
 
