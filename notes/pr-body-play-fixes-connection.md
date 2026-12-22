@@ -24,13 +24,12 @@ Findings 1, 2, 3, 4, 8 and 9 of the Dec 21 play-through, and from 13 the clock a
 - `crowd-play.spec.ts`, the votes during the game: "34 v 34" and "4 v 4" → the sides really in.
 - `desktop-board.spec.ts`, "a computer's 50 v 50" (not the column rule's guard): `Waiting…` → `Your move.` (and #1620's "is choosing")
 - `server/test/crowd-midgame.test.ts`, "a cut player's vote isn't counted": counts votes cast, as the vote now closes on the last one; `withExtraTime` no longer waits out the vote.
+- `e2e/matchmaking.spec.ts`, "opening the app from scratch" (this PR's own part): offline as soon as the phase is set → once the match's screen is drawn too, as its files load on their own.
 - `app/test/squads-view.test.ts`: the socket is read from `link` (setup only).
 - `app/test/duel.test.ts`, "a dropped socket": the first 6 tries at most 2 s apart → the first 18, then further apart. The shared link's test also covers Squads being refused coming back.
 
 **Checks added:** one or more per fix, in `crowd-midgame.test.ts`, `lobby-do-stale-core.test.ts`, `crowd-midgame-net.test.ts`, `results-rows.test.ts`, `progress.test.ts`, `account-read-failed.test.ts`, `squads-view.test.ts`, `duel.test.ts`, and e2e `matchmaking`, `crowd`, `crowd-play`, `friends` (Play again from a party). No guard test is changed.
 
-**Checked:** typecheck; all of the app's, server's and core's unit tests (8,072 passed). In a browser: the e2e tests changed here, #1620's on the same screens with the column rule's guard, a dropped 1 v 1 socket, and the tower, Squads and 50 v 50 parties; the reopened app's test 6 times, twice on a Random opening; a real drop and reconnect in the queue, Squads, the raid and the cut screen at all eight key sizes.
+**Checked:** typecheck; all of the app's, server's and core's unit tests (8,072 passed), before main with #1620 was merged in last. In a browser: the e2e tests changed here, #1620's on the same screens with the column rule's guard, a dropped 1 v 1 socket, and the tower, Squads and 50 v 50 parties; the reopened app's test 6 times in a row with three at once; a real drop and reconnect in the queue, Squads, the raid and the cut screen at all eight key sizes.
 
-**Built on #1620** (`d5bdf049`, merged in here): both sides are kept in `Play.tsx`, `Queue.tsx` and `Crowd.tsx`, so its changes show in this diff until it merges.
-
-**Stills:** eleven key-size sheets, branch `stills/play-fixes-connection`, commit `0aceb4b26241217f25a15556adc7e9987a8a59fd`. All but `queue`, `out` and `outdown` were taken before #1620 was merged in.
+**Stills:** eleven key-size sheets, branch `stills/play-fixes-connection`, commit `0aceb4b26241217f25a15556adc7e9987a8a59fd`. All but `queue`, `out` and `outdown` were taken before #1620 was merged in, which is on main now.
