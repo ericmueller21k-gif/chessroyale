@@ -17,8 +17,7 @@
 
 **New checks:** `champion-boss-words.test.ts` (every boss, every champion); two per champion in `champion-tab.test.ts`; e2e for the preview's effects, the Ninja's and the Bunny's words, the opening's strike at four sizes, every line of the Hidden Boss's at every key size and 1536 x 730 (both phases, the God King and "Storm Wizard"; the kid at the three phones), and the card's last line.
 
-**Results:** typecheck clean; 4,692 `packages/app` unit tests pass on the merge with main (#1667). The new and touched e2e pass on phone and computer; the Hidden Boss's passes 3 of 3 and fails without the fix, as the words and opening tests do without theirs.
-**Fails here on main too:** `boss-bar-same.spec.ts`, "every line inside its bar": this container's browser breaks a short line in two at 320 px. Folio's three misses are the same on main; `claude/layout-battle` fixes that measuring.
+**Results:** typecheck clean; 4,692 `packages/app` unit tests pass on the merge with main (#1668). The new and touched e2e pass on phone and computer, and so does every boss's bar in `boss-bar-same.spec.ts`, unedited; the Hidden Boss's passes 3 of 3 and fails without the fix, as the words and opening tests do without theirs.
 **Frame rate (`@perf`, this container):** the Champions tab passes 3 of 3 (longest 33 ms) and opens as fast as main. A champion's longer moves are put together as his preview opens, while he stands: one frame of 45 to 210 ms (the Goose's the longest), where main had it as Last Stand was tapped. The opening missed its budget in 7 of 8 runs with this change and 7 of 8 without it, so this machine can't judge it.
 
 **Lane:** targeted. Docs: `god-king.md`, `shop.md`, `2026-12-22-champion-words.md`. Sheets (every key size and 1536 x 730, light and dark): branch `stills/champion-words-preview`.
