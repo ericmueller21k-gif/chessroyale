@@ -67,7 +67,9 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 41 | Shop, all its tabs | all nine | The coin bar at the top ends 10 px before the tabs under it. **Fixed on a branch that isn't live yet.** | [phone](found/41-phone-390x844.webp) |
 | 42 | The picture beside "Draw" in Edit name & icon | all nine | The pawn is drawn about 5 px bigger than its rounded box and covers the box's edge. **Fixed on a branch that isn't live yet.** | none |
 | 45 | A friend's profile | small phone, phone | "Remove Friend" breaks into two lines, and so does "Tap again to remove" after you tap it. | [phone](found/45-phone-390x844.webp) |
+| 50 | 1 v 1 match, in dark only | all nine | The black player's pawn beside the name is black on an almost black page, so you can hardly see it. White's is fine. | [laptop](found/50-laptop-1366x768.webp) |
 | 48 | A boss battle, after a boss's last ultimate: seen with Chub & Chirp | small window, tablet across, all computers | His rage bar goes away and his name and level drop 6 px. On phones they stay in place. Most bosses keep the bar, empty and dimmed. | [laptop, before and after](found/48-laptop-1366x768.webp) |
+| 49 | 50 v 50 match, for someone whose chat is off | tablet across | "Turn on chat to read." is cut to "Turn on chat to …". On the laptop and wider it fits. | [tablet across](found/49-tablet-across-1024x768.webp) |
 | 46 | The Weekly Cup's window when no event is coming | small phone, phone | "No event this week" breaks into two lines at the left of its box. The live game keeps the next two Saturdays ready, so players should rarely see it. | [phone](found/46-phone-390x844.webp) |
 | 47 | The side menu's "Events" when no event is coming | tablet across, computers; a phone gets there only by the address | The page is empty, with no title and no way back on it. As rare as 46. | [laptop](found/47-laptop-1366x768.webp) |
 | 43 | Chess Town, when a tablet is turned | both tablets | The town starts over with its loading screen. For a computer window that crosses 1024 px this is written down as a known limit (`docs/areas/town-square.md`), but turning a tablet does it too. | none, it is a moment |
@@ -154,6 +156,9 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 - **44, "Possible rides".** `styles.css:9252` makes these headings dark purple in light, for headings on the pale page. This one is on the crate's own dark card. Smallest fix: leave out headings
   inside `.crate-room`.
 - **45, "Remove Friend".** `screens/PublicProfile.tsx:586`. Smallest fix: smaller words in that button on phones, so each fits on one line.
+- **50, the black pawn in dark.** `screens/Duel.tsx:329` and `:333` draw the board's own pawn, whose outline is black too. Smallest fix: a thin light outline round
+  `.dv-strip-pawn` in dark.
+- **49, "Turn on chat to read."** The words are in `chat-on.ts:16`. The chat beside the board is 4 px narrower there than on the laptop. Smallest fix: slightly smaller words in that field.
 - **48, the rage bar.** `chess/src/boss-powers.ts:461` gives no bar once the last ultimate is spent, unless the boss's rules say `spentMeterShown`. Chub & Chirp's
   (`bosses/hopper.ts:436`) don't, and by the code neither do Smudgy's or the Abominable Snowman's. Smallest fix: `spentMeterShown: true` for them, as Timber and seven others have.
 - **46, "No event this week".** `events/EventsUI.tsx:432`. Smallest fix: smaller words there, so they fit on one line.
@@ -202,6 +207,7 @@ These may turn out to be nothing. The next look decides.
 | A Welcome Crate's page, a crate from its page to its prize, a friend's profile, your public profile, and the options over a live boss battle and a 50 v 50 with bots; signed in | all nine; dark at phone, tablet, laptop and desktop | light and dark | Dec 22 | `066e1f1a` | findings 44 and 45; findings 1 and 13 are still there |
 | The 50 v 50 and Squads end pages; the 50 v 50 match | all nine | light | Dec 22 | `e1c27eb4`, the match at `01b1e403` | findings 10, 17 and the label of 13 are gone |
 | The known-good pictures against the new version | the 49 saved | light | Dec 22 | `01b1e403` | nothing moved |
+| A boss battle, a raid, a Last Stand, the 50 v 50 with its votes, the 1 v 1 and Squads, by comparing with light and by eye | all nine | dark | Dec 22 | `76fafa34` | finding 50; nothing moves |
 
 ### The known-good pictures
 
@@ -213,13 +219,16 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 | Home | small phone, tablet across, laptop, Eric's laptop | the other five, until finding 39 is fixed |
 | The shop and the locker | none | finding 41, a 10 px gap, is on every one |
 | The queues | none | findings 14, 16 and 40, and a new version of these pages is on its way |
-| A boss battle, the 50 v 50, the 1 v 1, Squads, the tower | none | not looked at yet for this; their fixes come first |
+| A boss battle, as the boss thinks | all but the tablet and the small window | the tablet until finding 8 is fixed; the small window's empty bottom third is still waiting for a decision |
+| The 50 v 50, as you pick | phones, tablet, small window | the wide sizes, until finding 13's names are fixed |
+| The 1 v 1, as you pick the speed | all but the small phone and the phone | finding 12: a 16-letter name is cut on the phone too |
+| Squads, the tower | none | Squads' test page shows two buttons players never see, so its picture has to come from a real match |
 
 ## 4. What's next
 
 1. Every new thing before it goes live: the next champions one at a time, the Colors rows with all 13 champions, and the capsule.
 2. The rest of the known-good pictures: the matches once their fixes are live, then home, the shop, the locker and the queues.
-3. The matches and their end pages in dark, and with the window resized while they're open.
+3. The end pages in dark, and the matches and end pages with the window resized while they're open.
 4. Squads' options and its page to play.
 5. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, two boards, Auto Chess,
    the dungeon with Santa, the claw machine, the Weekly Cup, the side menu's windows, the welcome crate and the page where you pick a boss.
@@ -266,6 +275,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 - The Colosseum's flat board is small on a phone (December 2).
 - The end pages with little on them sit in the middle of the screen (December 2).
 - A boss, the God King or your pawn may stand over the board or a menu (November 4). Only the window's edge may not cut them.
+- In a 1 v 1 the side menu starts 15 to 102 px in from the window's left edge, so that it is as far from the board as the chat is (his column rule in `docs/rules/eric.md`).
 - The very small phone may use smaller figures and tighter gaps than the other phones (December 6).
 
 **Already known, being fixed:** the God King's strike lands two squares low on tablet across (right on PR #1621, not live yet). "Turn on chat" stays bright over a dimmed shop window.

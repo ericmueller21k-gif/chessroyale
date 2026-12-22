@@ -14,7 +14,7 @@ mkdirSync(OUT, { recursive: true });
 test.describe.configure({ mode: "parallel" });
 const ONLY = process.env.STILLS_SIZES?.split(",");
 const SIZES = SIX.filter((v) => !ONLY || ONLY.includes(v.id));
-const LONG = "WWMWWMWWMWWMWWMW"; // 16 letters, the longest name allowed, in the widest letter
+const LONG = process.env.WATCH_NAME ?? "WWMWWMWWMWWMWWMW"; // 16 letters, the longest name allowed, in the widest letter
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 
 async function shoot(page: Page, screen: string, v: Viewport) {
@@ -155,7 +155,7 @@ const CASES: Case[] = [
       // Two players with the longest names, their chat on: long lines, the options, a draw offer.
       const pool = `lw${Math.random().toString(36).slice(2, 8)}`;
       const ps: Page[] = [];
-      for (const n of [LONG, "MWMMWMMWMMWMMWMM"]) {
+      for (const n of [LONG, process.env.WATCH_NAME ? "Fool's Mate Finn" : "MWMMWMMWMMWMMWMM"]) {
         const p = await open(b, v, n);
         await p.goto("/?nolanding");
         await chatTyper(p);
