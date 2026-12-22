@@ -132,6 +132,20 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
   await still(ann.page, "party-walk-in");
   for (const p of [ann.page, bo.page]) await expect.poll(() => phase(p), { timeout: 120_000 }).toBe("play");
   await expect(ann.page.locator(".tw-strip, .tw-col-title").first()).toContainText("Floor 1");
+  // (Dec 22: beside "P1/2" the hearts lay over "Floor 1" at 360 and 390 px. The title ends before them, all of it on screen, on their row.)
+  const size = ann.page.viewportSize()!;
+  for (const [width, height] of [[360, 640], [390, 844]] as const) {
+    await ann.page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        ann.page.evaluate(() => {
+          const [t, h] = [".tw-strip-top", ".tw-strip-lives"].map((s) => document.querySelector(s)!.getBoundingClientRect()) as [DOMRect, DOMRect];
+          return { apart: h.left - t.right >= 4, whole: t.left >= 0 && h.right <= innerWidth, row: Math.abs(t.top + t.height / 2 - h.top - h.height / 2) <= 2 };
+        }),
+      { message: `the title and the hearts at ${width} x ${height}` })
+      .toEqual({ apart: true, whole: true, row: true });
+  }
+  await ann.page.setViewportSize(size);
 
   // (Ann's floor pays a level-up, as the server's answer says: a one-move floor pays no XP itself.)
   await ann.page.route("**/api/xp?game=*", (route) =>
