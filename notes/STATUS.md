@@ -5996,3 +5996,7 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **Shop #1605**: sheets at stills/champion-shop af6feaf0 (buy, opening, locker, preview) looked at: good; two sent to Eric. Its helper waits for the Goose's sha.
 - **Boss sprite sleep** claude/boss-sprite-sleep c97c923e3cf0f84237353ead33b3859f735ccf48 (session_01JuCWRrkwqutCcmQau7G712): read: good; PR opened 04:22Z; merge on green, 0 flaky; archive after.
   Left: @perf Sawyer and Chandy's beam fail on main too, locally (queue with the @perf flakes). After its deploy ask Eric to feel the tap on his phone.
+- **#1628** 6b9aa392: 1,593 passed, 1 FLAKY: dungeon-tokens.spec.ts:494 (desktop), a test on main that reads `wallShown` before the maze's first drawing (trace read; players never see it). Fix goes in with
+  #1638. MY CALL: once #1638 is on main, that one flake doesn't hold #1628 (nothing to push): merge it then.
+- **#1637** second review at 0f20df87: FIX FIRST, one line (`Infinity` is null on D1, so the look's count is never kept) + a check + memory-db.ts as D1. Author on it; run canceled; I read the last change
+  myself, then full run, merge. Reviewer done: archive session_01JuCWRtJCKTXHa8sqc6QPJ1.
