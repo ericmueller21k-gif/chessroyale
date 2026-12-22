@@ -556,6 +556,9 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
       // (Then the look's one match, 80 searches, and what's left of its share to the review.)
       expect(early + (await schedule(w.sql, MIDNIGHT, 3, 24))).toBe(daily);
       expect((await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches WHERE user_id = ? AND deep_done = 1", pat))!.n).toBe(waits ? 1 : 0);
+      // (Its searches, over the runs they took, are on the look's own row: what's kept for it is worked out from that.)
+      const look = await w.sql.first<{ searches: number }>("SELECT searches FROM fairplay_budget WHERE day = ?", `${new Date(MIDNIGHT).toISOString().slice(0, 10)}:look`);
+      expect(look?.searches ?? 0).toBe(waits ? PER_MATCH : 0);
     }
   });
 

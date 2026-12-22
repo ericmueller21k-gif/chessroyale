@@ -278,7 +278,8 @@ export async function deepCheckRun(sql: Sql, search: DeepSearch, now: number, op
     }
     if (++passed >= dp.failTries) break;
   }
-  if (looked) await takeBudget(sql, now, looked, LOOK_KEY, Infinity);
+  // (Within the day's limit by itself: each of them is in the day's count too.)
+  if (looked) await takeBudget(sql, now, looked, LOOK_KEY);
   for (const userId of touched) await relevel(sql, userId, now, opts.mail);
   return { searches, matches };
 }
