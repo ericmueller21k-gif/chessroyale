@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, openSync, rmSync } from "node:fs";
+import { mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
@@ -39,7 +39,11 @@ test.beforeAll(async ({}, info) => {
   );
   const until = Date.now() + 120_000;
   while (!(await up())) {
-    if (Date.now() > until || server.exitCode !== null) throw new Error(`The test server on ${PORT} didn't start (its log: ${join(storage, "wrangler.log")}).`);
+    // (Its log's end in the error: the file goes with the server, and on Dec 22 a start that failed on main left no reason.)
+    if (Date.now() > until || server.exitCode !== null) {
+      const said = readFileSync(join(storage, "wrangler.log"), "utf8").slice(-3000);
+      throw new Error(`The test server on ${PORT} didn't start (${server.exitCode === null ? "not up in 120 s" : `it stopped with code ${server.exitCode}`}). Its log ends:\n${said}`);
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
 });
