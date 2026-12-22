@@ -5972,3 +5972,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
   (session_01JuCWRvT9PiepLf1cgQqYuG) and layout watch at the same time.
 - **Covered rooms** claude/covered-rooms ea0125b6294f4ff16b27b8eef4f7c0a02b8954fc (session_01JuCWRtjz6x1fNq3xLLw3PQ): read, pictures looked at: good; PR opened 04:08Z
   (targeted; runs every spec). No screen changes, so no layout watch. Merge on green, 0 flaky; archive after.
+- **Baboon** f6dee7ea pushed; his lines and four of his sheets (strike, shop tab, tower party, Last Stand) read: approved. Waits for the Goose's NEW sha → merges it, runs silly-fit with him, pushes once.
+  #1638 (covered rooms) running at ea0125b6.
