@@ -1,0 +1,29 @@
+Two boards: the last differences from a normal fight
+
+Follow-up to #1658. Eric, Dec 22: "The only difference should be 2 boards than our normal goddamn code."
+
+**What players see**
+- The Last Stand's line under a board is whole ("?? Blunder: Nbxd7+ · Chances 53% → 50%"): smaller text (11 px) where the box is short, then shorter words, then without its "??". It was cut at 1536 x 730 and 900 x 700. A normal fight follows the same rule, phones too.
+- The God King's menu on a computer is the size a normal fight has it in the same window (it was half). It may lie over a board while open.
+- On a phone or a tablet upright, a minion's line as it attacks the God King on the board's lower half stands by the upper half, clear of the two of them. It keeps its place for the whole line.
+- Nothing can slide the match inside its screen any more. Bringing a button into view could move it up to 18 px.
+
+**Not changed**
+- "Move 1" over a name at 900 x 700 happens only with the test page's Ginger. Cocoa and Nutmeg both have room.
+- A normal fight's figures at 1536 x 730 are 1.40x or 1.45x, depending on the window's size before. The pair is always 1.45x.
+
+**Changed checks** (`e2e/two-boards.spec.ts`, old → new)
+- Key sizes: the eight → and 1536 x 730, where the figures may be one size step (4%) off a normal fight's; the eight keep 3%.
+- God King's menu: whole inside the window → and as wide as a normal fight's.
+- Last Stand: only the attacker's figure hides → and his line is clear of the two figures. The phone project runs it at 768 x 1024.
+- New: the Last Stand's longest lines whole and at least 11 px on computers, in both fights; the match can't be scrolled inside its screen.
+
+**Tests run**: typecheck; app unit tests (before the last CSS line); all of `two-boards.spec.ts`; the Last Stand and menu tests of `formats`, `boss-side` and `king-attack`. The menu, line and bubble checks fail on the old code.
+
+**Sheets** (every key size and 1536 x 730): `follow-up-menu.png`, `follow-up-words.png`, `follow-up-attack.png` on branch `stills/two-boards`.
+
+Lane: targeted.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRuR2NVNvxAKd31csJs
