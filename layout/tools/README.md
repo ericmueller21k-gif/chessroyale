@@ -31,6 +31,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Any page or test page (`packages/app/src/scenes.ts`), at any window | `watch-pages` (`WATCH_PAGES`, `WATCH_AT`; `WATCH_SIGNIN=1` for the sign-in page) |
 | The options window over each end page | `watch-options` |
 | The shop, its pop-ups and the crate page; the 50 v 50 with the widest names and points | `watch-shoppops` |
+| The Holiday Dungeon: its screens, the pages over it, the way in and out, resizes | `watch-dungeon` |
 | The locker; the shop's Champions tab; a champion being opened; one being bought | `watch-locker`, `watch-champtab`, `watch-champopen`, `watch-champbuy` |
 | A champion's Strike, Play move and Last Stand | `watch-champion`, `watch-stand`; a silly champion's words: `watch-silly` |
 | The locker's previews and delete questions, signed in with friends and chat | `watch-lockerpops` |
