@@ -1895,6 +1895,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - `@perf`'s long boss battle test skips itself unless the project is named exactly "phone", and all-skipped exits 0: read the count.
 - **Chub & Chirp's bar** claude/chub-bar 83e251e91e71d41ce3dbbc82f2fb1b6bd4f8a611 (holds #1626's 9b3333b3): PR opened 03:10Z, sheets looked at: good.
   Merge after #1626, on green + the layout watch's word. Its helper session_01JuCWRuTD5PdzfriSJSo8AU is done; archive after the merge.
+- **claude/duel-summary-followup** 425597a7c1bbce870665271724138302d96a1e8f (body saved): open with full-e2e after #1632 merges.
+- **#1630** delta review: MERGE. Its helper adds the d5bdf049 merge + two small points in one push (or claude/connection-followup).
 - layout-battle also got: a fallen champion's last words cover the charge badge on computers and the tablet across.
 
 ## 02:55Z Dec 22
