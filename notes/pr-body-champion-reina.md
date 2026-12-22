@@ -23,13 +23,13 @@ and dark at 1536 × 730; all twelve chromas; the shop's tab and her preview; her
 with her on.
 **For Eric to judge:** the sounds, which were measured but not listened to.
 
-**Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: Storm Wizard and Ninja → and Reina; own effects expected of the Ninja alone →
-of all but the Storm Wizard; the strike's marks looked for on the page (a 120 ms bolt could be missed) → recorded as they're drawn.
-`champion-tab.spec.ts`: new, the button says "Preview Reina", without "the". **Check added** to `champions.test.ts`, for every champion: beside the
-board, no frame is wider than 101 columns (a window 900 × 700 cuts after 102; the Last Stand, on the board, is left out). No check was removed.
+**Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: Storm Wizard and Ninja → and Reina. `champion-tab.spec.ts`: new, the button
+says "Preview Reina", without "the". **Check added** to `champions.test.ts`, for every champion: beside the board, no frame is wider than 101
+columns (a window 900 × 700 cuts after 102; the Last Stand, on the board, is left out). No check was removed.
 
-**Run locally:** typecheck; `champions`, `champion-fx` and `champion-words` tests; `champion-tab.spec.ts` (2 passed); the champion test, three times each on phone and desktop (18 passed); line fit, 1,448 checks, all fit. Before her board
-effects were added: `boss-dock`, `boss-speech` and `king-save-altered` (30 passed) and three `@perf` tests with her on. Her effects on a phone slowed 4x: longest frame 67 ms, the God King's 100 ms.
+**Run locally, on top of the Storm Wizard:** typecheck; the champion unit tests (81 passed); the champion battle test, the Champions tab and the
+sideways tablet (9 passed). Line fit, 1,448 checks, all fit. Not rerun since her board effects were added: `boss-speech`, `king-save-altered`, `@perf`.
+Her effects on a phone slowed 4x: longest frame 67 ms, the God King's 100 ms.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
