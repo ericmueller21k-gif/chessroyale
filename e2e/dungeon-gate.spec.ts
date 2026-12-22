@@ -144,6 +144,9 @@ test("the dungeon open: the candy trail's poles and strings stand in the world; 
   expect(errors).toEqual([]);
 });
 
+/** "Leave the dungeon?", saying where Leave goes. */
+const leaveDungeon = (p: Page, dest: string) => p.getByRole("alertdialog", { name: "Leave the dungeon?" }).filter({ hasText: `Your run is saved. You'll head back to ${dest}.` });
+
 test("the gate's Enter takes you into the dungeon's maze; a minion's fight there returns you to the maze, and its Back puts you back in Chess Town in front of the gate", async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
@@ -162,6 +165,17 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   const columns = () => page.evaluate(() => [".fd-side", ".fd-right"].map((q) => { const b = document.querySelector(q)?.getBoundingClientRect(); return b ? [b.x, b.y, b.width, b.height] : null; }));
   const inTown = await columns();
   if (test.info().project.name === "desktop") expect(inTown.every(Boolean), JSON.stringify(inTown)).toBe(true);
+  // (Going in, every frame: the very same two columns, never moved nor drawn again.)
+  await page.evaluate(() => {
+    const w = window as any;
+    const first = [".fd-side", ".fd-right"].map((q) => document.querySelector(q));
+    const at = () => [".fd-side", ".fd-right"].map((q, i) => { const e = document.querySelector(q); const b = e?.getBoundingClientRect(); return e !== first[i] ? "another" : b ? `${b.x},${b.y},${b.width},${b.height}` : "none"; }).join(" ");
+    const start = at();
+    w.__moved = [];
+    w.__watching = true;
+    const look = () => { if (!w.__watching) return; const now = at(); if (now !== start) w.__moved.push(now); requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  });
   await card.getByRole("button", { name: "Enter", exact: true }).click();
 
   // The maze, on its own page; the town is gone meanwhile.
@@ -170,6 +184,7 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   await expect(canvas(page)).toHaveCount(0);
   expect(await columns(), "the columns, into the maze").toEqual(inTown);
+  expect(await page.evaluate(() => { (window as any).__watching = false; return (window as any).__moved; }), "the columns moved or were drawn again, going in").toEqual([]);
 
   // A minion's fight: Jingle sees the queen and walks up; the match loads, is resigned, and "Back to the dungeon" (or the maze at once)
   // puts you back in the maze, its address the maze's.
@@ -194,11 +209,20 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   await expect(maze).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
   await expect(page.locator(".dt-cover")).toHaveCount(0, { timeout: 10_000 });
   expect(await columns(), "the columns, back from a fight").toEqual(inTown);
+  // The back gesture after a fight still has the maze's own step to take: it asks, and Stay keeps you in.
+  await page.goBack();
+  await leaveDungeon(page, "Chess Town").getByRole("button", { name: "Stay" }).click();
+  await expect(page).toHaveURL(/\/dungeon-tokens$/);
   await expect(page).toHaveURL(/\/dungeon-tokens$/);
   expect(await page.evaluate(() => (window as any).__dungeonTokens().lives), "the lost fight spent the extra life").toBe(0);
 
   // Its Back: the town again, you in front of the gate where you stood, no card up.
-  await maze.getByRole("button", { name: "Back", exact: true }).click();
+  // (It asks, as the town's own back button does: Stay keeps you in.)
+  for (const answer of ["Stay", "Leave"] as const) {
+    await maze.getByRole("button", { name: "Back", exact: true }).click();
+    await leaveDungeon(page, "Chess Town").getByRole("button", { name: answer, exact: true }).click();
+    if (answer === "Stay") await expect(page).toHaveURL(/\/dungeon-tokens$/);
+  }
   await expect(maze).toHaveCount(0);
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await expect(page).toHaveURL(/\/town$/);
@@ -207,6 +231,40 @@ test("the gate's Enter takes you into the dungeon's maze; a minion's fight there
   await expect(page.locator(".town-card").filter({ visible: true })).toHaveCount(0);
   // (As colosseum.spec.ts: a canvas torn down and another started can log the browser's own WebGL notes.)
   expect(errors.filter((e) => !/WebGL|GPU stall|willReadFrequently/i.test(e))).toEqual([]);
+});
+
+test("the back gesture in the maze asks \"Leave the dungeon?\": Stay keeps you in, Leave goes where Back goes (the town at the gate, or home by its address)", async ({ page }) => {
+  // (Eric's rule: leaving asks, never surprises. As the town's own back gesture, e2e/town-leave.spec.ts. Before Dec 22 the gesture left the
+  // maze on screen under the town's address, and a second one left the site.)
+  test.setTimeout(120_000);
+  const maze = page.getByTestId("dungeon-tokens");
+  // By its address, nothing of the app's before it: Leave is home.
+  await page.goto("/dungeon-tokens");
+  await expect(maze).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  for (const answer of ["Stay", "Leave"] as const) {
+    await page.goBack();
+    await expect(maze).toBeVisible();
+    await leaveDungeon(page, "the main menu").getByRole("button", { name: answer, exact: true }).click();
+    if (answer === "Stay") await expect(page).toHaveURL(/\/dungeon-tokens$/);
+  }
+  await expect(maze).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/");
+
+  // From the gate: Leave is the town where you stood, whose own gesture asks its own question.
+  await page.goto("/town?sky=day");
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  const card = page.getByRole("dialog", { name: "Holiday Dungeon", exact: true });
+  await tapInTown(page, GATE, 0, card, { glide: [door.c, door.r] });
+  await card.getByRole("button", { name: "Enter", exact: true }).click();
+  await expect(maze).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await page.goBack();
+  await leaveDungeon(page, "Chess Town").getByRole("button", { name: "Leave", exact: true }).click();
+  await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+  await expect(page).toHaveURL(/\/town$/);
+  expect(await you(page), "back at the gate's door square").toEqual([door.c, door.r]);
+  await page.goBack();
+  await expect(page.getByRole("alertdialog", { name: "Leave Chess Town?" })).toBeVisible();
 });
 
 test("the dungeon shut: no candy trail; the west gate is a wall as before (no \"!\" over it, a tap on it opens no card) and the large map has no wreath", async ({ page }) => {

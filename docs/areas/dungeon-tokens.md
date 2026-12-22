@@ -28,10 +28,10 @@ One component, `TokenMaze` in `packages/app/src/dungeon-tokens/DungeonTokens.tsx
 - `result: FightResult | null`: the match's result handed back in, `{ won, n, minion }`, with a new `n` for each result and who the
   fight was against (`FightAsk.minion`'s id): it settles only that fight (`isWaiting`, either of a pair). The maze settles it as it mounts or as `n` changes: a win leaves you where the move stopped and the minion is gone; a loss costs an extra life and puts
   you back where the move started, token returned; a loss with none left starts the run over.
-- `onLeave()`: the Back button. `framed`: the maze is the middle of the town's frame; `covered`: a page lies over it, so it draws nothing.
+- `onLeave()`: the Back button. `over`: a ref the maze keeps true while the run is finished (its end card up). `framed`: the maze is the middle of the town's frame; `covered`: a page lies over it, so it draws nothing.
 
 **The frame** (Eric, Dec 22): on a computer (the town's own test, `COMPUTER`) the maze sits in Chess Town's frame (`WorldFrame` in `town/TownPage.tsx`, one frame for both, so the
-side menu and the right column stay put between them), and every size in it is its box's (`.dt-root`, `@container dungeon`), not the window's. The menu's pages open over it; its other ways out ask "Leave the dungeon?", and the run is saved. A phone, an upright tablet and a window under 1024 px have the whole screen; a tablet on its side is laid out as a laptop, so it has the frame.
+side menu and the right column stay put between them), and every size in it is its box's (`.dt-root`, `@container dungeon`), not the window's. The menu's pages open over it; its other ways out ask "Leave the dungeon?", and so do Back and the back gesture on every screen; with the end card up, the run finished, none of them asks. A kept game's card or question is always on top and alone (`keptAskUp`, GameInProgress.tsx): the gesture and Escape are the question's Cancel, the card waits, and a fight waits (`hold`) while "Leave the dungeon?" or a page is over the maze (the town's own history step, `TOWN_STEP`, kept through the town, the maze and its fights; Leave goes where Back goes). The run is saved. A phone, an upright tablet and a window under 1024 px have the whole screen; a tablet on its side is laid out as a laptop, so it has the frame.
 The bar (`.dt-top`) holds Back, the title and Start over, which asks first. The canvas starts under the bar (`.dt-view`): in Chromium a solid bar over a WebGL canvas's top cut as much off its foot. [2026-12-22-dungeon-in-the-frame.md](../decisions/2026-12-22-dungeon-in-the-frame.md)
 
 The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, the tiles walked, your last move's way, the lit piece and its seed, the pieces picked up, a fight waiting) is kept on the device under
@@ -206,7 +206,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   the maze over the maze's box with the same fog: you, your trail (`Run.trail`, every tile walked, one character a tile
   as `seen`), the minions (beaten grey), the presents (opened an outline) and a key. It's cropped, never scrolled (the director, Dec 19):
   the tiles you've seen and where you stand with a tile of margin (`seenBox`), fitted to the map's box, which keeps its size and place. A tap anywhere or Close (44 px) shuts it; nothing
-  under it takes a tap. One canvas, drawn as it opens and again only if the run or its box's size changes. On a computer the right column's map button opens it too.
+  under it takes a tap. One canvas, drawn as it opens and again only if the run or its box's size changes. Escape closes it (and "Start over?"). On a computer the right column's map button opens it too, greyed while a page covers the maze.
   The maze under it isn't drawn meanwhile (Dec 22), but for a walk or a meeting under way, a turned phone or the app brought back; its
   story (`sceneAt`) goes on either way.
 - **The minimap** (`minimap.ts`): one canvas pixel a tile, scaled up with `image-rendering: pixelated`, in a window 9 tiles across

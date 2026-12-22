@@ -38,7 +38,7 @@ Colosseum. This page covers the gate only. The maze behind it is `dungeon-tokens
   with the dungeon's name, a clock with the days left ("42 days left", "1 day left", "Last day"; no line with no last day set) and
   **Enter**. You never walk through the gate.
 - **Enter**: out of the town and into the dungeon's maze (`docs/areas/dungeon-tokens.md`), at its address `/dungeon-tokens`. The maze's
-  **Back** puts you back in Chess Town on the square where you stood at the gate; a minion's fight in between changes nothing about
+  **Back** asks "Leave the dungeon?", then puts you back in Chess Town on the square where you stood at the gate; a minion's fight in between changes nothing about
   that. The app gives the town this way in (`App.tsx`, `enterDungeon` as `onDungeon`) only where the dungeon's page itself is allowed
   (`dungeonAllowed`: admins and the test switches for now, one answer for the page and for Enter). Anywhere else Enter is greyed and
   says "Coming soon".
