@@ -380,7 +380,7 @@ export function KingCommand({
   const turn = useContext(BoardTurn);
   // Where his sword's tip is (pointed and raised) and the target square, in the page's pixels. Measured as he starts
   // and when the page changes size or scrolls (his figure and the board don't move otherwise).
-  const [geo, setGeo] = useState<{ point: Xy; raised: Xy; at: Xy; u: number } | null>(null);
+  const [geo, setGeo] = useState<{ point: Xy; raised: Xy; at: Xy; u: number; board: Xy } | null>(null);
   useLayoutEffect(() => {
     const measure = () => {
       const board = boardSquares(ref.current)?.getBoundingClientRect();
@@ -389,7 +389,7 @@ export function KingCommand({
       const tip = ([x, y]: readonly [number, number]): Xy => ({ x: him.left + x * him.width, y: him.top + y * him.height });
       const sq = squareXY(target, orientation, turn);
       const { point, raised } = withChampion((c) => c.tip);
-      setGeo({ point: tip(point), raised: tip(raised), at: { x: board.left + (sq.x / 800) * board.width, y: board.top + (sq.y / 800) * board.height }, u: board.width / 800 });
+      setGeo({ point: tip(point), raised: tip(raised), at: { x: board.left + (sq.x / 800) * board.width, y: board.top + (sq.y / 800) * board.height }, u: board.width / 800, board: { x: board.left, y: board.top } });
     };
     measure();
     addEventListener("resize", measure);
@@ -419,8 +419,8 @@ export function KingCommand({
   const fx = g ? (
     <div class="king-command-fx" style={kingEffectStyle()} aria-hidden="true">
       <svg class="kc-fx">
-        {!strike && t >= C.boltAt && t < C.boltAt + FX_MS.move && championFx("move", side, { t: t - C.boltAt, from: g.point, at: g.at, u: g.u, flight })}
-        {strike && C.slashAt.map((at, i) => t >= at - FX_MS.lead && t <= at + FX_MS.strike && <Fragment key={i}>{championFx("strike", side, { t: t - at, i, from: g.raised, at: g.at, u: g.u, flight })}</Fragment>)}
+        {!strike && t >= C.boltAt && t < C.boltAt + FX_MS.move && championFx("move", side, { t: t - C.boltAt, from: g.point, at: g.at, u: g.u, board: g.board, flight })}
+        {strike && C.slashAt.map((at, i) => t >= at - FX_MS.lead && t <= at + FX_MS.strike && <Fragment key={i}>{championFx("strike", side, { t: t - at, i, from: g.raised, at: g.at, u: g.u, board: g.board, flight })}</Fragment>)}
       </svg>
       {strike &&
         C.slashAt.map((at, i) =>
