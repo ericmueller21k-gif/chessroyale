@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026, second shift. The locker and every window on home, Friends, your profile and Settings have been looked at signed in, with friends and chat showing. Newest main checked: `066e1f1a`.
+**Last update:** December 22, 2026, second shift. The first known-good pictures are in, the main pages have been looked at in dark and with the window resized, and so have computer windows 1024 to 1280 px wide. Newest main checked: `066e1f1a` (the one merge after it, `15b45cdc`, changes no screen but a legal page's words).
 
 ## 1. The sizes
 
@@ -33,6 +33,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 19 | Options window on the end pages | all nine on the 50 v 50's page; phones and tablet on the 1 v 1's, a boss's and the tower's | When you tap the gear on an end page, the pawns, the score, the review board's pieces and the white table header show on top of the dimmed page. On the 50 v 50's page the three pawns cover the names of the options. The buttons still work. **Being fixed.** | [Eric's laptop](found/19-eric-laptop-1536x730.webp), [phone](found/19-phone-390x844.webp) |
 | 20 | Boss battle, raid and Battle Tower end pages | small window | There is no gear and no side menu, so you can't reach the options, turn off the sound or report a bug from this page. **Being fixed.** | [small window](found/20-small-window-900x700.webp) |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Being fixed.** | [1100 × 800](found/24-computer-1100x800.webp) |
+| 38 | Shop | computer windows 1024 to about 1240 px wide; a little off center on laptop and tablet across | The crate cards are narrower than what's on them. At 1024 px each card covers the one before it, so the price "200" and the names are cut, and the "Locker" tab sticks out of its row. At 1200 px the price buttons run 4 px past their cards. | [1024 px](found/38-window-1024x768.webp), [1200 px](found/38-window-1200x768.webp) |
 | 1 | A crate's own page, and the crate as it opens | tablet across, laptop, Eric's laptop, desktop | The page's background is painted over the whole side menu, so the menu disappears, and it shows through the friends and chat column. The Shop, Crates and Locker tabs are right (Eric asked for that on December 13 and 14). **Being fixed.** | [Eric's laptop](found/01-eric-laptop-1536x730.webp), [laptop](found/01-laptop-1366x768.webp) |
 | 2 | Sign-in page | small window | The picture at the top is as wide as the window and taller than it, so you see no way to sign in until you scroll past it. On every other size a sign-in button shows right away. **Being fixed.** | [small window](found/02-small-window-900x700.webp) |
 | 25 | Boss raid against Chub & Chirp | small window, tablet across, and computer windows up to 1099 px wide | The counts of squares ("Chub 17, You 16, Open 31") lie over the boss's picture, his level and his health bar. At the small window they also run off the bar's left end, so "Chub" is cut. On the small phone the first button touches his level. **Fixed on a branch that isn't live yet.** | [small window](found/25-small-window-900x700.webp) |
@@ -58,11 +59,16 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 15 | Squads, while you watch | small window | The settings gear is in the middle of the top edge, away from the corner. **Being fixed.** | [small window](found/15-small-window-900x700.webp) |
 | 5 | Battle Tower match | small phone, and phone with a party | The hearts at the top touch the floor number, and with a party they lie over it. **Being fixed.** | [small phone](found/05-small-phone-360x640.webp) |
 | 6 | Boss battle, as a Last Stand begins | big phone | A short opening line from the God King jumps left for about a tenth of a second, and its first letter is off the screen. **Being fixed.** | [big phone](found/06-big-phone-430x932.webp) |
-| 16 | 50 v 50 lobby | tablet across | The lobby's chat is pushed off the bottom, and only its title shows. **Being fixed.** | [tablet across](found/16-tablet-across-1024x768.webp) |
+| 16 | 50 v 50 lobby | tablet across, and computer windows 1024 to 1200 px wide | The lobby's chat is pushed off the bottom, and only its title shows. **Being fixed.** | [tablet across](found/16-tablet-across-1024x768.webp), [1024 px window](found/16-window-1024x768.webp) |
 | 17 | 50 v 50 match | tablet across, a little on laptop | The first and last power-up buttons lie over the arrows beside them. **Fixed on a branch that isn't live yet.** | [tablet across](found/17-tablet-across-1024x768.webp) |
 | 18 | Battle Tower lobby | small window | If you make the window small right after you press Continue, your pawn stays at the desk and the climb doesn't start. We waited 30 seconds. | [small window](found/18-small-window-900x700.webp) |
 | 36 | Daily Quests | small window, tablet across, laptop, Eric's laptop, a little on small phone | The three pawns of "Squad Up" stick out of their dark frame at the bottom and the right. | [Eric's laptop](found/36-eric-laptop-1536x730.webp) |
 | 37 | The Weekly Cup's window | small phone | The black box and the prize box are 12 px wider than the buttons under them and touch the window's right edge. | [small phone](found/37-small-phone-360x640.webp) |
+| 39 | Home, the Chess Town button | phone, big phone, tablet, small window, desktop | The snowy street stops before the button's sides and leaves a black gap: 12 to 15 px on the phone and the desktop, 31 on the big phone, 43 on the tablet and the small window. The button shows one of two pictures at random. On the phone and the big phone we saw it with the square only, and on the tablet and the small window with the skyline only. | [small window](found/39-small-window-900x700.webp), [phone](found/39-phone-390x844.webp) |
+| 40 | 50 v 50 lobby | laptop, Eric's laptop, desktop | "Everyone here · teams come with the match" breaks into two lines beside "Lobby" and touches the top of its box. | [Eric's laptop](found/40-eric-laptop-1536x730.webp) |
+| 41 | Shop, all its tabs | all nine | The coin bar at the top ends 10 px before the tabs under it. | [phone](found/41-phone-390x844.webp) |
+| 42 | The picture beside "Draw" in Edit name & icon | all nine | The pawn is drawn about 5 px bigger than its rounded box and covers the box's edge. | none |
+| 43 | Chess Town, when a tablet is turned | both tablets | The town starts over with its loading screen. For a computer window that crosses 1024 px this is written down as a known limit (`docs/areas/town-square.md`), but turning a tablet does it too. | none, it is a moment |
 | 3 | Any window opened while the page is scrolled down, a crate's opening too | tablet across | The window is drawn as far above the screen as the page is scrolled. In Settings, tapping "Purchases" at the foot of the page seems to do nothing, because its window is 1,460 px above the screen. In the locker the windows sit about 100 px too high. A crate's opening has its top cut off. Eric said on December 13 that he doesn't care about this size, so it's last. | [crate](found/03-tablet-across-1024x768.webp), [Settings](found/03-tablet-across-settings-1024x768.webp) |
 
 ### The causes, for the helper who fixes them
@@ -137,6 +143,12 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 - **34, the words over the logo.** `styles.css:30754` puts the box 16 px from the top and the words above it. Smallest fix: put the words under the box when the box is at the top.
 - **35, the bright chat.** `styles.css:9183` (`isolation: isolate`) keeps the locker's windows inside the shop's own layer, and the chat column is drawn after it. Smallest fix: draw these
   windows outside the page, as the profile's and Settings' windows are.
+- **38, the shop's cards.** `styles.css:7274` puts four cards in a row from a 1024 px window, but with the friends and chat column there the cards have only 307 px. A price button is at least 96 px
+  wide, and so is the crate's picture. Smallest fix: choose two, four or six cards by the room the cards have (`@container shop-cards`, as the six already do), four from about 470 px.
+- **39, the street's gap.** `home-art/Pic.tsx:123` and `:124` fill the gap by stretching the picture's outermost column, and that column looks to be the drawing's dark outline. Smallest fix: stretch the
+  column next to it.
+- **40, the lobby's words.** `components/QuickChat.tsx:598` (`.qhead-sub`). Smallest fix: smaller or shorter words there on computers, on one line.
+- **41, the coin bar.** `.shop-head` in `styles.css` has three columns with a 10 px gap, and the third is empty now that the crate page's red ring sits inside the bar. Smallest fix: two columns in the shop.
 - **36, the three pawns.** `styles.css:31718` shrinks them with `transform: scale(0.85)`, but they keep their full 50 px of room in a 44 px frame, so they sit off center. Smallest fix: a
   smaller width and smaller pawns there in place of the scale.
 - **37, the Weekly Cup's boxes.** `.ev-swap` (`events/`, line 243) is a grid whose column grows with its widest line. Smallest fix: `grid-template-columns: minmax(0, 1fr)`.
@@ -148,9 +160,7 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 These may turn out to be nothing. The next look decides.
 
 - Boss battle, small window: the board is small, the bottom third is empty, and your pawn touches the board's corner.
-- Town, computers: "Click here to type" can hardly be read over roofs and walls.
 - Babur's Circus room, phones: the bottom quarter is blank.
-- Shop, laptop and tablet across: the price buttons on the narrow crate cards look off center.
 - Battle Tower, small phone: as Babur the tiger acts in the boss's bar, the hoops cover part of "59 moves left".
 - Battle Tower with Boingo and two other bosses, computers: the box with Boingo's words bobs up and down with the pogo stick as you read it.
 - Two boards at once, big phone: the God King's longest line ends 2 px below the screen.
@@ -175,13 +185,29 @@ These may turn out to be nothing. The next look decides.
 | The locker, every tab, five previews and both delete questions; each Close tapped; signed in, friends and chat showing | all nine | light and dark | Dec 22 | `066e1f1a` | finding 35 |
 | Every window on home, Friends, your profile and Settings; each Close tapped; signed in, friends and chat showing | all nine; dark at phone, tablet and Eric's laptop | light and dark | Dec 22 | `066e1f1a` | findings 3, 36 and 37 |
 | The welcome walkthrough, all 13 steps | all nine | light | Dec 22 | `066e1f1a` | findings 33 and 34 |
+| Home, the shop, the locker, picking a boss, your profile, Friends, Settings and the town, signed in, at full size, the top of each page | all nine | light | Dec 22 | `066e1f1a` | findings 38, 39 and 41 |
+| The same pages in dark, by comparing where everything is with light | all nine | dark | Dec 22 | `066e1f1a` | nothing moves |
+| The same pages with the window resized or the tablet turned while they're open, by comparing with a fresh open | desktop to small window, laptop and Eric's laptop; small window to laptop and desktop; tablet both ways | light | Dec 22 | `066e1f1a` | finding 43; everything else ends up where a fresh open puts it |
+| The same pages, the three queues, and every window on home, Friends, your profile and Settings; each Close tapped | computer windows 1024, 1100, 1200 and 1280 px wide | light | Dec 22 | `066e1f1a` | findings 14, 16 and 38; every window fits and closes |
+
+### The known-good pictures
+
+They are in `good/`, a picture and the places of its main parts for each. A picture is there only if someone looked at it at full size and saw nothing wrong. All are light and show the top of the page.
+
+| Screen | Sizes | What's missing |
+| --- | --- | --- |
+| Picking a boss, Friends, your profile, Settings, the town | all nine | |
+| Home | small phone, tablet across, laptop, Eric's laptop | the other five, until finding 39 is fixed |
+| The shop and the locker | none | finding 41, a 10 px gap, is on every one |
+| The queues | none | findings 14, 16 and 40, and a new version of these pages is on its way |
+| A boss battle, the 50 v 50, the 1 v 1, Squads, the tower | none | not looked at yet for this; their fixes come first |
 
 ## 4. What's next
 
 1. Every new thing before it goes live: the next champions one at a time, the Colors rows with all 13 champions, and the capsule.
-2. Windows wider than their column at 1024 to 1299 px, signed in with the friends and chat panel.
-3. The same screens in dark, and with the window resized while they're open.
-4. The first known-good pictures.
+2. The rest of the known-good pictures: the matches once their fixes are live, then home, the shop, the locker and the queues.
+3. The matches and their end pages in dark, and with the window resized while they're open.
+4. The windows not seen signed in yet: the options over a live match, a crate opening, another player's profile.
 5. Squads' options and its page to play.
 6. The screens our tools can't reach yet: a 1 v 1 watched from a town table, a 50 v 50 watched after you're cut, the Hidden Boss's rooms, two boards, Auto Chess,
    the dungeon with Santa, the claw machine, the Weekly Cup, the side menu's windows, the welcome crate and the page where you pick a boss.
@@ -215,6 +241,8 @@ These may turn out to be nothing. The next look decides.
 **Fixed:** nothing yet.
 
 **Looks odd, but Eric chose it:**
+- "Tap here to type" and "Click here to type" in the town are very faint, and hard to read over a roof (November 12).
+- The "?" tile where you pick a boss is smaller than the others on phones and tablets (October 29).
 - Tablet across has black bars above and below the game (December 13).
 - Home, the shop and the other pages have empty room on both sides on a computer (December 2).
 - The Colosseum's flat board is small on a phone (December 2).

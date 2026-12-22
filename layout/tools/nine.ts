@@ -1,8 +1,9 @@
-// The nine sizes the layout watch looks at: the eight key sizes and Eric's own laptop (1536 x 730). STILLS_720=1 adds 1280 x 720, STILLS_SHORT=1 adds 320 x 568 and 390 x 664. Copied into scripts/screen-stills/ by setup.sh.
+// The nine sizes the layout watch looks at: the eight key sizes and Eric's own laptop (1536 x 730). STILLS_720=1 adds 1280 x 720, STILLS_SHORT=1 adds 320 x 568 and 390 x 664. STILLS_AT=1024x768,1200x768 uses those computer windows instead. Copied into scripts/screen-stills/ by setup.sh.
 import LIST from "../../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 export type Viewport = { id: string; label: string; width: number; height: number; scale: number; phone: boolean };
 const id = (n: string, w: number, h: number) => `${n.replace(/ /g, "-")}-${w}x${h}`;
-export const SIX: readonly Viewport[] = [...LIST, { name: "eric laptop", width: 1536, height: 730, mobile: false }, ...(process.env.STILLS_720 ? [{ name: "laptop 720", width: 1280, height: 720, mobile: false }] : []), ...(process.env.STILLS_SHORT ? [{ name: "tiny phone", width: 320, height: 568, mobile: true }, { name: "short phone", width: 390, height: 664, mobile: true }] : [])].map((s) => ({
+const AT = process.env.STILLS_AT?.split(",").map((w) => { const [width, height] = w.split("x").map(Number) as [number, number]; return { name: "window", width, height, mobile: false }; });
+export const SIX: readonly Viewport[] = (AT ?? [...LIST, { name: "eric laptop", width: 1536, height: 730, mobile: false }, ...(process.env.STILLS_720 ? [{ name: "laptop 720", width: 1280, height: 720, mobile: false }] : []), ...(process.env.STILLS_SHORT ? [{ name: "tiny phone", width: 320, height: 568, mobile: true }, { name: "short phone", width: 390, height: 664, mobile: true }] : [])]).map((s) => ({
   id: id(s.name, s.width, s.height),
   label: `${s.name} ${s.width}×${s.height}`,
   width: s.width,

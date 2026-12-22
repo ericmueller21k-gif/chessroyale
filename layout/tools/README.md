@@ -21,7 +21,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 - Always name a tool, as `watch-options` above. Without a name every file is read, and one made for newer code (`watch-lines` needs #1618) stops them all.
 - Three browsers at once is about what the container can take. Long runs go in the background, with the log in a file.
 - `STILLS_SIZES=phone-390x844,laptop-1366x768` picks sizes, and `STILLS_THEME=dark` is dark mode. The size names are in `nine.ts`.
-- `STILLS_720=1` and `STILLS_SHORT=1` add short windows.
+- `STILLS_720=1` and `STILLS_SHORT=1` add short windows. `STILLS_AT=1024x768,1200x768` uses those computer windows instead of the nine sizes.
 - The other settings are at the top of each file.
 
 ## Which one to use
@@ -36,6 +36,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The locker's previews and delete questions, signed in with friends and chat | `watch-lockerpops` |
 | Every window the buttons on home, Friends, your profile and Settings open | `watch-windows` (`WATCH_PAGES`) |
 | The welcome walkthrough; windows opened while scrolled; Daily Quests, the Weekly Cup and Edit name & icon | `watch-walk`, `watch-across`, `watch-quests` |
+| The main pages, for known-good pictures; the same resized while open | `watch-good` (`WATCH_PAGES`, `WATCH_TOP=1` for the top only, `WATCH_FROM=1920x1080`) |
+| The shop's cards at any window width; home's Chess Town button with both pictures; the town when the window changes | `watch-shopcards`, `watch-banner`, `watch-turn` |
 | A raid's boss bar | `watch-bar` |
 | Battle Tower floors and the bosses' talk | `watch-tower`, `watch-lines`, `watch-clerk` |
 | The queue pages; the 50 v 50 from start to end | `watch-queue`, `watch-play` |
@@ -44,6 +46,13 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
+
+## Known-good pictures
+
+- `python3 layout/tools/good.py check <folder>` compares a `watch-good` run with `layout/good/` and lists what moved. In a dark run, Settings always shows the Light and Dark buttons trading places.
+  Friends' rows change from run to run, so "Invite" buttons that moved mean nothing.
+- `good.py check <folder> 4 <another folder>` compares two runs, for example dark with light.
+- `good.py save <folder> <screens> [sizes]` keeps pictures as known good. Look at each one at full size first.
 
 ## Recording a finding
 

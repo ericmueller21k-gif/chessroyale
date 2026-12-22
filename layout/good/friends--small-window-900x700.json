@@ -1,0 +1,20 @@
+{
+"div#app": [0, 0, 900, 928],
+"div.fd-root.framed.fd-on-friends": [0, 0, 900, 928],
+"main.fd-center": [170, 0, 560, 928],
+"div.fd-page.fr-page.fp-page": [170, 0, 560, 928],
+"header.fd-page-head": [188, 20, 524, 44],
+"div.fp-search": [188, 80, 524, 52],
+"label.fp-box": [188, 80, 524, 52],
+"input.fp-input": [232, 82, 424, 48],
+"button.fp-private": [188, 148, 524, 56],
+"strong.fp-name": [206, 160, 470, 16],
+"h2#fp-online.fd-label": [188, 220, 524, 14],
+"button.fd-btn.small.fr-invite": [645, 248, 59, 44],
+"button.fd-btn.small.fr-invite (2)": [645, 342, 59, 44],
+"button.fd-btn.small.fr-invite (3)": [645, 406, 59, 44],
+"button.fd-btn.small.fr-invite (4)": [645, 470, 59, 44],
+"button.fd-btn.small.fr-invite (5)": [645, 534, 59, 44],
+"button.fd-btn.small.fr-invite (6)": [645, 598, 59, 44],
+"button.fd-btn.small.fr-invite (7)": [645, 662, 59, 44]
+}

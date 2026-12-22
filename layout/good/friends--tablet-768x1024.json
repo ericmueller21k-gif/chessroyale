@@ -1,0 +1,15 @@
+{
+"div#app": [0, 0, 768, 1024],
+"div.fd-root.framed.fd-on-friends": [0, 0, 768, 1024],
+"main.fd-center": [97, 0, 573, 1024],
+"div.fd-page.fr-page.fp-page": [97, 0, 573, 1024],
+"header.fd-page-head": [116, 20, 537, 45],
+"div.fp-search": [116, 82, 537, 53],
+"label.fp-box": [116, 82, 537, 53],
+"input.fp-input": [161, 84, 434, 49],
+"button.fp-private": [116, 152, 537, 57],
+"strong.fp-name": [134, 164, 482, 16],
+"h2#fp-online.fd-label": [116, 225, 537, 15],
+"button.fd-row-link": [116, 816, 537, 49],
+"button.fd-row-link (2)": [116, 874, 537, 49]
+}

@@ -1,0 +1,21 @@
+{
+"div#app": [0, 0, 768, 1024],
+"div.town-screen": [0, 0, 768, 1024],
+"header.town-bar": [0, 0, 768, 52],
+"div.town-tools": [436, 4, 314, 44],
+"div.town-box": [0, 52, 768, 972],
+"canvas.town-canvas": [0, 52, 768, 972],
+"div.town-hint": [299, 645, 171, 27],
+"div.town-overlay": [0, 52, 768, 972],
+"canvas.town-chips": [0, 52, 768, 972],
+"div.town-chat": [8, 60, 300, 224],
+"div.tc-back": [8, 60, 300, 224],
+"div.tc-log": [8, 60, 300, 194],
+"div.tc-hint": [16, 254, 284, 30],
+"button.tm-small": [590, 60, 170, 142],
+"canvas": [591, 61, 168, 140],
+"div.town-controls": [614, 868, 140, 142],
+"div.town-keys": [614, 868, 140, 92],
+"div.town-hud": [614, 966, 140, 44],
+"div.town-zoom": [614, 966, 92, 44]
+}
