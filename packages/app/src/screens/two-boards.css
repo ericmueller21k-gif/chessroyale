@@ -315,9 +315,13 @@
     display: block;
     white-space: normal;
   }
-  /* (Its narrow box holds the first of a verdict's two lines: "?? Blunder: g4".) */
-  .tb-one .boss-dock-status .dock-line ~ .dock-line {
+  /* (Its narrow box, three short rows, holds the first of a verdict's two lines; both of the Last Stand's, whose second has the numbers:
+     "Nbxd7+", "53% → 50%". DockWords.tsx fits them by their height here.) */
+  .tb-one .boss-dock-status .dock-line ~ .dock-line:not(.stand-line) {
     display: none;
+  }
+  .tb-one .dk-text > .dock-line + .stand-line::before {
+    content: none;
   }
 }
 

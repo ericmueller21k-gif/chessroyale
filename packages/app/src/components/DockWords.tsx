@@ -86,8 +86,17 @@ export function fitWords(el: HTMLElement): void {
   tries.push(`${tries[tries.length - 1]!} fit-bare`);
   const room = el.getBoundingClientRect().width;
   if (!room) return;
+  // (A pair's narrow box beside its board, two-boards.css: its words wrap, so they fit by their rows' height.)
+  const wraps = getComputedStyle(el).whiteSpace === "normal";
   for (const t of tries) {
     el.className = `${t} fitting`;
+    if (wraps) {
+      if (el.offsetHeight <= el.parentElement!.clientHeight && el.scrollWidth <= el.clientWidth) {
+        el.className = t;
+        return;
+      }
+      continue;
+    }
     let [left, right] = [Infinity, -Infinity];
     for (const c of el.children) {
       const r = c.getBoundingClientRect();

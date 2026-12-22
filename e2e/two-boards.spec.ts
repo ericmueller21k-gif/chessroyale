@@ -312,15 +312,30 @@ const blunderCut = async () => {
     await frames();
   };
   const bad: string[] = [];
-  for (const [words, short] of [["Your chances 53% → 50%", "Chances 53% → 50%"], ["Throws the game away", "Throws the game away"]] as const) {
+  const long = (x: string) => `<span class="dk-long">${x}</span>`;
+  const short = (x: string) => `<span class="dk-short" data-s="${x}"></span>`;
+  const extra = (x: string) => `<span class="dk-extra">${x}</span>`;
+  const crown = extra(`<span class="glyph glyph-crown"><svg viewBox="0 0 24 24"></svg></span> `);
+  const blunder = (move: string) => `${extra("?? ")}${long("Blunder: ")}${move}`;
+  const chances = (x: string) => `${long("Your chances ")}${extra(short("Chances "))}${x}`;
+  const lines = [
+    [blunder("Nbxd7+"), chances("53% → 50%")],
+    [blunder("Nbxd7+"), chances("100% → 44%")],
+    [blunder("a3"), chances("100% → 44%")],
+    [blunder("Nbxd7+"), `${long("Throws the game away")}${short("Loses the game")}`],
+    [blunder("Nbxd7+"), "Loses your knight"],
+    [`${crown}He takes ${long("the blow")}${short("it")}!`, `Nbxd7+ ${long("is taken back")}${short("undone")}`],
+    [`${crown}${long("The Storm Wizard")}${short("He")} has fallen`, `${long("The crowd picks")}${short("Pick")} again`],
+  ] as const;
+  for (const [a, b] of lines) {
     const d = document.createElement("div");
-    d.innerHTML = `<span class="dock-line"><strong class="bad blunder-mark">?? <span class="dk-long">Blunder: </span>Nbxd7+</strong></span><span class="dock-line blunder-words"><span class="dk-long">${words}</span><span class="dk-short" data-s="${short}"></span></span>`;
+    d.innerHTML = `<span class="dock-line"><strong class="bad blunder-mark">${a}</strong></span><span class="dock-line stand-line ${a.includes("Blunder") ? "blunder-words" : "muted"}">${b}</span>`;
     t.replaceChildren(...d.childNodes);
     await refit();
-    const lines = [...t.children] as HTMLElement[];
-    const cut = t.scrollWidth > t.clientWidth || lines.some((e) => !e.offsetWidth || e.scrollWidth > e.clientWidth);
-    const small = lines.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11);
-    if (cut || small) bad.push(`${words} in ${t.clientWidth} px, ${t.className}${cut ? ", cut" : ""}${small ? ", too small" : ""}`);
+    const parts = [...t.children] as HTMLElement[];
+    const cut = t.scrollWidth > t.clientWidth || t.offsetHeight > t.parentElement!.clientHeight || parts.some((e) => !e.offsetWidth || e.scrollWidth > e.clientWidth);
+    const small = parts.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11);
+    if (cut || small) bad.push(`${t.textContent} in ${t.clientWidth} px, ${t.className}${cut ? ", cut" : ""}${small ? ", too small" : ""}`);
   }
   t.replaceChildren(...own);
   await refit();
@@ -439,8 +454,8 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
             });
             expect(font.px, `${s.name}: ${font.pixel ? "pixel" : "plain"} font, "${line}"`).toBeGreaterThanOrEqual(font.pixel ? 8 : 10.99);
           }
-          // (A computer: the Last Stand's line whole, in a normal fight too.)
-          if (!mobile) expect(await page.evaluate(blunderCut), `${s.name}, ${minion}`).toEqual([]);
+          // (The Last Stand's line whole, its move and its numbers in it, in a normal fight too.)
+          expect.soft(await page.evaluate(blunderCut), `${s.name}, ${minion}`).toEqual([]);
           // (His menu opens whole inside the window, a normal fight's size.)
           let menuWidth = 0;
           {

@@ -406,8 +406,8 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   const plunge = stand && played && stand.after !== undefined && ts >= LAST_STAND.badgeAt && ts < LAST_STAND.slideAt ? (crowdSide === "w" ? stand.after : 1 - stand.after) : null;
   // (In the words of the board the crowd sees: a boss reply only the hidden rook could make isn't named.)
   const verdict = useMemo(() => (stand ? capitalised(blunderWords(seenFen(fen), stand)) : ""), [mine]);
-  // (Where it doesn't fit, "Your chances 52% → 9%" is shortened to "Chances 52% → 9%" to fit the dock.)
-  const shortVerdict = verdict.replace(/^Your chances/, "Chances");
+  // (Where it doesn't fit, "Your chances 52% → 9%" is "Chances 52% → 9%", then the numbers alone: never without them.)
+  const chances = verdict.match(/^Your chances (.+)$/)?.[1];
   const voters = picks.filter((p) => p.move).length;
   const rows = useMemo(() => {
     const byMove = new Map<string, { move: string; votes: number; you: boolean }>();
@@ -482,23 +482,26 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                 // The warning: the blunder, and what it loses, in plain words (no numbers but the chances).
                 <>
                   <span class="dock-line">
-                    <strong class="bad blunder-mark">?? <Long>Blunder: </Long>{seenSan(fen, stand.move)}</strong>
+                    <strong class="bad blunder-mark"><Extra>?? </Extra><Long>Blunder: </Long>{seenSan(fen, stand.move)}</strong>
                   </span>
-                  <span class="dock-line blunder-words">
-                    <Long>{verdict}</Long>
-                    <Short>{shortVerdict}</Short>
+                  <span class="dock-line stand-line blunder-words">
+                    {chances ? (
+                      <><Long>Your chances </Long><Extra><Short>{"Chances "}</Short></Extra>{chances}</>
+                    ) : (
+                      <><Long>{verdict}</Long><Short>{verdict.replace(/^Throws the game away$/, "Loses the game")}</Short></>
+                    )}
                   </span>
                 </>
               ) : (
                 <>
                   <span class="dock-line">
                     <strong class="gold">
-                      <Glyph id="crown" /> {blow ? <>{championWords().He} takes <Long>the blow</Long><Short>it</Short>!</> : <><Long>{TheChampion()}</Long><Short>{championWords().He}</Short> has fallen</>}
+                      <Extra><Glyph id="crown" /> </Extra>{blow ? <>{championWords().He} takes <Long>the blow</Long><Short>it</Short>!</> : <><Long>{TheChampion()}</Long><Short>{championWords().He}</Short> has fallen</>}
                     </strong>
                   </span>
-                  <span class="dock-line muted">
+                  <span class="dock-line stand-line muted">
                     {blow
-                      ? <>{seenSan(fen, stand.move)} <Long>is </Long>taken back</>
+                      ? <>{seenSan(fen, stand.move)} <Long>is taken back</Long><Short>undone</Short></>
                       : (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps > 0
                         ? <><Long>{championWords().He} leaves you </Long><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}<Short> for you</Short></>
                         : alone
