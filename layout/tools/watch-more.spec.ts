@@ -1,12 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { clawWins, mulberry32 } from "@chessroyale/core";
-import { asSignedIn, enterTown, keepMazeRun, localSql, tapInTown, test } from "../../e2e/helpers.ts";
+import { asSignedIn, BOARD_SEL, enterTown, keepMazeRun, localSql, tapInTown, test } from "../../e2e/helpers.ts";
 import { SIX, THEME } from "./nine.ts";
 import { account } from "./watch-account.ts";
 import { only, shooter } from "./shots.ts";
 /**
  * The screens the other tools don't reach: Auto Chess (its intro, shop, bench, fight, result), the Weekly Cup (its page before and after signing up, its game, its result, its pop-ups), the claw machine, picking a boss,
- * the Welcome Crate, Santa's arrival and his fight, a 1 v 1 watched from a town table, and the Hidden Boss's rooms. MO_PARTS=auto,cup,claw,boss,crate,santa,table,hidden. Read it with shots-report.py.
+ * the Welcome Crate, Santa's arrival and his fight (SA_MOVE=1: resigned after a move, to its end page), a 1 v 1 watched from a town table, and the Hidden Boss's rooms. MO_PARTS=auto,cup,claw,boss,crate,santa,table,hidden. Read it with shots-report.py.
  */
 const ALL = ["auto", "cup", "claw", "boss", "crate", "santa", "table", "hidden"], PARTS = (process.env.MO_PARTS ?? ALL.join(",")).split(",");
 test.describe.configure({ mode: "parallel" });
@@ -14,6 +14,8 @@ const w = (p: Page, f: string, ...a: unknown[]) => p.evaluate(([f, a]) => (windo
 /** One of the local server's admin addresses (playwright.config.ts, ADMINS), another one for each page, so pages side by side don't take each other's. */
 const FILES = ["problems", "profile", "shop", "claw", "xp-rewards", "fairplay", "hidden-boss-room", "battle-tower", "tower-party", "ranked-1v1", "trades", "scoresheets"];
 const admin = async (p: Page, n: number) => { const mail = `ops-admin-${FILES[n % 12]}-${n < 12 ? "phone" : "desktop"}@e2e.test`, id = await asSignedIn(p, "watch"); await localSql(p, `UPDATE users SET email = NULL WHERE email = '${mail}'; UPDATE users SET email = '${mail}' WHERE id = '${id}'`); };
+/** Taps a move, white at the bottom. */
+const tapMove = async (p: Page, uci: string) => { const b = (await p.locator(`.board-area ${BOARD_SEL.squares}`).first().boundingBox())!; for (const q of [uci.slice(0, 2), uci.slice(2, 4)]) await p.mouse.click(b.x + (q.charCodeAt(0) - 96.5) * (b.width / 8), b.y + (8.5 - Number(q[1])) * (b.height / 8)); };
 const room = (p: Page) => p.locator("canvas.town-shop-canvas"), town = (p: Page) => p.locator("canvas.town-canvas");
 const seed = (win: boolean) => { for (let s = 1; ; s++) if (clawWins(mulberry32(s)()) === win) return s; };
 async function at(p: Page, kind: string, s?: unknown) { const xy = (await w(p, "__shopAt", kind, s)) as { x: number; y: number } | null, cv = xy && (await room(p).boundingBox()); return xy && cv ? { x: cv.x + xy.x, y: cv.y + xy.y } : null; }
@@ -106,6 +108,8 @@ for (const [vi, v] of SIX.entries()) if (only([v]).length)
           await page.locator('[data-piece="rook"]').click(); await wait(400); const tile = (await w(page, "__dungeonTile", 17, 43)) as { x: number; y: number }; await page.mouse.click(tile.x, tile.y); await expect(page.getByTestId("dt-bang")).toBeVisible({ timeout: 15_000 }).then(() => page.screenshot({ path: `${process.env.STILLS_OUT}/sa-bang--${v.id}.png`, scale: "css" }), () => null);
           for (let i = 1; i <= 3; i++) { const say = page.locator(`[data-testid=dt-say][data-line="${i}"]`); await expect(say).toBeVisible({ timeout: 60_000 }); await wait(400); await shoot(`sa-line-${i}`); await say.dispatchEvent("pointerup"); }
           await expect(page.getByRole("status", { name: /Santa, threat/ })).toBeVisible({ timeout: 60_000 }); await expect(page.locator(".boss-wipe")).toHaveCount(0, { timeout: 20_000 }); await wait(1500); await shoot("sa-fight");
+          // (SA_MOVE=1: one move first, so leaving is a resignation, with its own question and end page.)
+          if (process.env.SA_MOVE) { await expect(page.getByText(/^Your move/).first()).toBeVisible({ timeout: 40_000 }); await wait(600); await tapMove(page, "e2e4"); await wait(3500); await shoot("sa-moved"); }
           await page.getByRole("button", { name: "Match options" }).click(); await wait(400); await shoot("sa-options"); await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /^(Resign|Leave the match)$/ }).click(); await wait(300); await shoot("sa-resign"); await page.getByRole("alertdialog").getByRole("button", { name: /Resign|Leave/ }).click(); await wait(4000); await shoot("sa-after");
         });
         await step("santa-end", async () => { await page.goto("/dungeon-tokens?allpieces"); await keepMazeRun(page, run({ done: true, beaten: ["jingle", "tinsel", "sprout", "holly", "santa"] })); await page.reload(); await expect(page.getByRole("dialog", { name: "The end of the dungeon" })).toBeVisible({ timeout: 40_000 }); await wait(700); await shoot("sa-end"); });
