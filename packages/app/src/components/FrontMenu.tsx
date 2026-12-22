@@ -334,7 +334,7 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
  * the home screen, in the same frame: see HomeScreen.) `layer`: a page over the center (Chess Town's on a computer, Nov 22:
  * PageLayer.tsx), its side menu item lit in place of the page's.
  */
-export function FrontFrame({ children, page, nav, layer }: { children: ComponentChildren; page?: FrontPage; nav?: FrontNav; layer?: { page?: FrontPage; node: ComponentChildren } | null }) {
+export function FrontFrame({ children, page, nav, layer, slot }: { children: ComponentChildren; page?: FrontPage; nav?: FrontNav; layer?: { page?: FrontPage; node: ComponentChildren } | null; /** The right column's heading, where it isn't the page's own (the dungeon's, in the town's frame). */ slot?: string }) {
   return (
     <div class={`fd-root${nav ? " framed" : ""}${page ? ` fd-on-${page}` : ""}`}>
       {nav && <SideMenu page={layer ? layer.page : page} nav={nav} />}
@@ -343,7 +343,7 @@ export function FrontFrame({ children, page, nav, layer }: { children: Component
         {layer?.node}
       </main>
       {/* (The global chat on every page with the column: it was home's and the town's only, so the queue, 1 v 1's search among them, had none. Nov 7.) */}
-      {nav && <RightPanel onFriends={nav.friendsList} onSignIn={nav.signIn} slot={page === "town" ? "TOWN" : page === "autochess" ? "AUTO CHESS" : undefined} />}
+      {nav && <RightPanel onFriends={nav.friendsList} onSignIn={nav.signIn} slot={slot ?? (page === "town" ? "TOWN" : page === "autochess" ? "AUTO CHESS" : undefined)} />}
       {/* A new invite or friend request: front-door pages only (never over a match, nor in the queue; nor on the friends page, whose
           list shows them). */}
       {nav && page !== "queue" && page !== "friends" && <FriendToast />}

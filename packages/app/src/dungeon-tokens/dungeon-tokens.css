@@ -1,12 +1,29 @@
 /* The token dungeon (Dec 18, admins only: docs/areas/dungeon-tokens.md): the world under everything, a top bar, one line, the tray. */
 .dt-root {
   position: fixed;
-  inset: 0;
+  inset: var(--banner-h, 0px) 0 0 0;
   overflow: hidden;
+  /* (Every size below goes by this box, not the window: on a computer it's the frame's middle column.) */
+  container: dungeon / inline-size;
+  /* The bar's height, a phone's notch included. */
+  --dt-bar: calc(52px + env(safe-area-inset-top, 0px));
+  font-family: Archivo, system-ui, sans-serif;
   background: #e4ebf3;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+}
+/* On a computer the dungeon sits in the town's frame (town/TownPage.tsx WorldFrame; Eric, Dec 22), as the town does: the middle column, the
+   window's height, between the side menu and the right column. */
+.dt-root.in-frame {
+  position: relative;
+  inset: auto;
+  height: var(--app-h);
+}
+/* The maze's box: everything under the bar. */
+.dt-view {
+  position: absolute;
+  inset: var(--dt-bar) 0 0;
 }
 .dt-canvas {
   position: absolute;
@@ -112,29 +129,82 @@
   text-align: center;
   color: var(--text);
 }
+/* The bar: the town's (52 px, the page's own background), so its buttons read over the snow and the trees in light and dark. Its two
+   buttons are the town bar's (`.fd-icon-btn`, 44 px), here with a word and an edge; the title keeps the middle. */
 .dt-top {
   position: absolute;
-  top: calc(8px + env(safe-area-inset-top, 0px));
-  left: 8px;
-  right: 8px;
-  display: flex;
+  inset: 0 0 auto;
+  height: var(--dt-bar);
+  padding: env(safe-area-inset-top, 0px) calc(12px + env(safe-area-inset-right, 0px)) 0 calc(12px + env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  pointer-events: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
 }
-.dt-top > * {
-  pointer-events: auto;
+.dt-top .fd-icon-btn.dt-back,
+.dt-top .fd-icon-btn.dt-over {
+  width: auto;
+  min-width: 44px;
+  height: 44px;
+  gap: 6px;
+  padding: 0 14px 0 10px;
+  border: 1.5px solid var(--fd-muted);
+  font: 700 15px/1 Archivo, system-ui, sans-serif;
+  white-space: nowrap;
 }
-/* The line's backing, so the title reads over the forest at every size. */
+.dt-top .fd-icon-btn.dt-back {
+  justify-self: start;
+}
+.dt-top .fd-icon-btn.dt-over {
+  justify-self: end;
+}
+.dt-top .fd-icon-btn svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
 .dt-title {
-  font-weight: 800;
-  font-size: 18px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: rgba(22, 24, 29, 0.72);
-  color: #fff;
+  margin: 0;
+  font: 400 18px/1 "Archivo Black", Archivo, sans-serif;
+  white-space: nowrap;
 }
+/* A phone: Back is the town bar's own arrow, and the title a little smaller, so the three keep one line. */
+@container dungeon (max-width: 479px) {
+  .dt-top {
+    padding-left: calc(8px + env(safe-area-inset-left, 0px));
+    padding-right: calc(8px + env(safe-area-inset-right, 0px));
+  }
+  .dt-back-word {
+    display: none;
+  }
+  .dt-top .fd-icon-btn.dt-back {
+    padding: 0;
+  }
+  .dt-top .fd-icon-btn.dt-over {
+    padding: 0 10px 0 8px;
+    font-size: 14px;
+  }
+  .dt-top .fd-icon-btn.dt-over svg {
+    width: 18px;
+    height: 18px;
+  }
+  .dt-title {
+    font-size: 15px;
+  }
+}
+/* The app's loading view until the maze's first frame, over everything but the bar. */
+.dt-loading {
+  position: absolute;
+  inset: var(--dt-bar) 0 0;
+  z-index: 4;
+  display: flex;
+  background: var(--fd-bg);
+}
+/* The big map's Close. */
 .dt-btn {
   min-height: 44px;
   padding: 0 14px;
@@ -142,20 +212,19 @@
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
-  font-weight: 700;
+  font: 700 15px/1 Archivo, system-ui, sans-serif;
   box-shadow: var(--shadow);
 }
-/* Start over while the server's answer is awaited as you come in (DungeonTokens.tsx `asking`): greyed in place. */
-.dt-btn:disabled {
+.dt-top .fd-icon-btn:disabled {
   opacity: 0.45;
 }
 /* The one line under the bar: always its height, so nothing moves as it changes. */
 .dt-line {
   position: absolute;
-  top: calc(60px + env(safe-area-inset-top, 0px));
+  top: calc(var(--dt-bar) + 8px);
   left: 50%;
   transform: translateX(-50%);
-  width: min(92vw, 520px);
+  width: min(92%, 520px);
   min-height: 44px;
   margin: 0;
   padding: 6px 12px;
@@ -182,7 +251,7 @@
   left: 50%;
   transform: translate(-50%, -50%);
   width: max-content;
-  max-width: min(84vw, 360px);
+  max-width: min(84%, 360px);
   margin: 0;
   padding: 16px 22px;
   box-sizing: border-box;
@@ -276,7 +345,7 @@
   font: 700 12px/20px system-ui, sans-serif;
 }
 /* A phone: the tokens a thumb's 44 px, the gaps tighter, so the tray still fits a 360 px screen. */
-@media (max-width: 440px) {
+@container dungeon (max-width: 440px) {
   .dt-token {
     width: 44px;
     height: 44px;
@@ -295,9 +364,9 @@
 .dt-card {
   position: absolute;
   left: 50%;
-  top: calc(110px + env(safe-area-inset-top, 0px));
+  top: calc(var(--dt-bar) + 58px);
   transform: translateX(-50%);
-  width: min(92vw, 400px);
+  width: min(92%, 400px);
   padding: 12px 14px;
   box-sizing: border-box;
   border-radius: 14px;
@@ -308,7 +377,7 @@
 }
 /* A phone: the card as wide as the minimap's edge (8 px in), so it covers the map whole. Below 604 px a 400 px card's right edge falls inside
    the minimap (94 px wide, 8 px in), which left a sliver of it showing beside the card. */
-@media (max-width: 603px) {
+@container dungeon (max-width: 603px) {
   .dt-card {
     width: calc(100% - 16px);
   }
@@ -385,20 +454,14 @@
   fill: #6a6f7a;
   opacity: 0.6;
 }
-/* A phone under 360 px (a 320 px screen): the bar's buttons and title a little tighter so they stay on one line, and the tray's gaps and
-   hearts a little smaller so they show whole beside the six 44 px tokens. */
-@media (max-width: 359px) {
+/* A phone under 360 px (a 320 px screen): the title smaller so the bar stays on one line, and the tray's gaps and hearts a little smaller
+   so they show whole beside the six 44 px tokens. */
+@container dungeon (max-width: 359px) {
   .dt-top {
     gap: 6px;
   }
-  .dt-btn {
-    padding: 0 10px;
-    white-space: nowrap;
-  }
   .dt-title {
-    font-size: 15px;
-    padding: 6px 8px;
-    white-space: nowrap;
+    font-size: 13px;
   }
   .dt-tray {
     gap: 2px;
@@ -418,7 +481,7 @@
   --dt-map-px: 10px;
   position: absolute;
   right: 8px;
-  top: calc(112px + env(safe-area-inset-top, 0px));
+  top: calc(var(--dt-bar) + 60px);
   overflow: hidden;
   padding: 0;
   border: 2px solid rgba(255, 255, 255, 0.85);
@@ -433,7 +496,7 @@
   image-rendering: pixelated;
   transform-origin: 0 0;
 }
-@media (min-width: 700px) {
+@container dungeon (min-width: 700px) {
   .dt-map {
     --dt-map-px: 13px;
   }
@@ -539,9 +602,10 @@
   animation: count-pop 240ms ease-out;
 }
 /* Back from a minion's fight: black over the maze until its first frame is drawn, then it fades off (Eric, Dec 19: nothing flashes
-   between screens). Over everything, taking every tap while it shows. */
+   between screens). Over the maze's box (the frame's columns show beside it), taking every tap on the page while it shows (`::before`):
+   the side menu mustn't leave before the fight's result is settled. */
 .dt-cover {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 2147483000;
   background: #000;
@@ -554,4 +618,49 @@
 .dt-cover[data-phase="out"] {
   opacity: 0;
   pointer-events: none;
+}
+.dt-cover::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+}
+/* A big window's middle column: the tray, the minimap and the line a size up, so none is lost in a corner of it (Eric, Dec 22). */
+@container dungeon (min-width: 940px) {
+  .dt-map {
+    --dt-map-px: 18px;
+    right: 14px;
+    top: calc(var(--dt-bar) + 14px);
+  }
+  .dt-tray {
+    left: 14px;
+    bottom: 14px;
+    gap: 9px;
+    padding: 9px;
+    border-radius: 44px;
+  }
+  .dt-token {
+    width: 66px;
+    height: 66px;
+  }
+  .dt-piece {
+    inset: 7px 9px 12px;
+  }
+  .dt-count {
+    min-width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 24px;
+  }
+  .dt-life {
+    width: 42px;
+    height: 66px;
+  }
+  .dt-life svg {
+    width: 30px;
+    height: 30px;
+  }
+  .dt-line {
+    font-size: 16px;
+  }
 }
