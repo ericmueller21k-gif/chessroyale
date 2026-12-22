@@ -12,8 +12,8 @@ import { play } from "../sound.ts";
 import { theChampion } from "../champion-on.ts";
 import type { GameView } from "../game.ts";
 import { TWO_BOARD_LINES as L } from "../two-boards-lines.ts";
-import type { TwoBoardMatch } from "../two-boards.ts";
-import { settleSoloXp } from "../xp.ts";
+import { pairPhase, type TwoBoardMatch } from "../two-boards.ts";
+import { sameGameXp } from "../xp.ts";
 import { ResultsScreen } from "./Results.tsx";
 import "./two-boards.css";
 
@@ -28,7 +28,7 @@ import "./two-boards.css";
  * The God King's board pick: once his command is picked from his menu, the boards he can act on glow and their rows ask for one; a tap on
  * a glowing board sends him there, a tap anywhere else drops the pick (the charge kept).
  */
-export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch; draw: (game: GameView) => ComponentChildren; exit: MatchExit | null; onLeave: () => void }) {
+export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch; draw: (game: GameView) => ComponentChildren; exit: () => MatchExit | null; onLeave: () => void }) {
   const [, bump] = useState(0);
   const redraw = useCallback(() => bump((n) => n + 1), []);
   useEffect(() => tb.subscribe(redraw), [tb]);
@@ -81,7 +81,7 @@ export function TwoBoardsScreen({ tb, draw, exit, onLeave }: { tb: TwoBoardMatch
             <WinForm match={tools} icon />
           </span>
         )}
-        <MatchMenu exit={exit} crowd />
+        <MatchMenu exit={exit()} crowd />
       </div>
       <div class="tb-boards">
         {games.map((g, i) => (
@@ -184,8 +184,8 @@ function PairResults({ tb, games, onLeave }: { tb: TwoBoardMatch; games: GameVie
   const game = games[tb.last] ?? games[0]!;
   const view = useMemo(() => {
     const v = resultView(tb, game);
-    // (No game of the server's, so no XP is on its way: the page doesn't wait for any.)
-    settleSoloXp(v, null);
+    // (One game on the server for both boards: its XP and coins are the page's.)
+    sameGameXp(v, tb.soloGame);
     return v;
   }, [tb, tb.round, game]);
   const lost = r.board !== null ? games[r.board]?.boss?.name : undefined;
@@ -218,8 +218,7 @@ function viewOf(game: GameView, over: (k: string | symbol) => { v: unknown } | n
 
 /** The deciding board's game as the result page reads it: over, with the match's result, whichever board or clock ended it, and every board's moves. */
 function resultView(tb: TwoBoardMatch, game: GameView): GameView {
-  const r = tb.result!;
-  const phase = { kind: "results", placement: 1, winner: "", youWon: r.won, bossResult: r.won ? "crowd" : r.end === "draw" ? "draw" : "boss", ...(r.end === "left" ? { left: { how: "resigned" } } : {}), ...(r.end === "time" ? { timeout: true } : {}) };
+  const phase = pairPhase(tb.result!);
   return viewOf(game, (k) => (k === "phase" ? { v: phase } : null));
 }
 

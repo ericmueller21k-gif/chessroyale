@@ -32,6 +32,9 @@ export function exitFor(m: GameView): MatchExit | null {
   return kind ? { kind, note: exitNote(m, kind), go: exitMatch } : null;
 }
 
+/** A maze's fight left before your first move: `who` wins it ("Santa wins"; a pair's match, "Cocoa and Nutmeg win"). */
+export const leftMazeFight = (who: string) => `You'll go back to the maze, and ${who} this fight. It counts as a loss.`;
+
 /** The confirm's line: what happens if you go now. */
 export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" | "totalPlayers" | "standings" | "simul" | "tower" | "towerParty" | "modeRanked" | "settings" | "fromMaze">, kind: ExitKind): string {
   const online = !!m.serverPaced;
@@ -51,7 +54,7 @@ export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" 
   if (kind === "leave") {
     if (out) return online ? "You're already out, so your result stands. You'll go home." : "You're already out, so your result stands. You'll see it now.";
     // (A token dungeon's fight, on the device or refereed with nobody else in it: left before your first move, it's a loss in the maze.)
-    if (m.fromMaze && m.boss) return `You'll go back to the maze, and ${bossInText(m.boss.name)} wins this fight. It counts as a loss.`;
+    if (m.fromMaze && m.boss) return leftMazeFight(`${bossInText(m.boss.name)} wins`);
     if (!online) return exitTo === "town" ? "You'll go back to the town square. Nothing goes on your record." : "You'll go home. Nothing goes on your record.";
     if (oneSeat(m)) return "You'll go home. Nothing goes on your record.";
     // (A party's tower floor goes back to the Battle Tower's floor room, never home: Eric, Nov 22.)
