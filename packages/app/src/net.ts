@@ -328,6 +328,8 @@ export class NetMatch implements GameView {
   });
   /** The round this page's connection dropped in, till it's back: a party's pick changed meanwhile is the newer one ("round"). */
   private droppedIn: string | null = null;
+  /** The server has shown this page's own latest pick back (a party's tally): one it has heard is never the newer one. */
+  private pickHeard = false;
   private get closed(): boolean {
     return this.link.closed;
   }
@@ -773,8 +775,8 @@ export class NetMatch implements GameView {
         // (Back in a round: your pick as the server has it, else the one made here as the connection dropped, which goes again below.)
         const kept = same ? this.myPick : null;
         // (A party's pick can change: one changed here while the connection was down is kept over the server's older one. Only on the page
-        // that dropped: another tab's older pick never comes back. The round can come once before the welcome and once after.)
-        const newer = !!this.party && kept !== null && this.droppedIn === m.key;
+        // that dropped, and only a pick the server never showed back: an older one of this page's never replaces another tab's. The round can come once before the welcome and once after.)
+        const newer = !!this.party && kept !== null && this.droppedIn === m.key && !this.pickHeard;
         if (!this.link.down) this.droppedIn = null;
         const mine = m.back?.pick !== undefined && !newer ? m.back.pick : kept;
         this.key = m.key;
@@ -901,6 +903,7 @@ export class NetMatch implements GameView {
       }
       case "tally":
         if (m.key !== this.key) return;
+        if (m.picks.some((p) => p.playerId === this.myId && p.move === this.myPick)) this.pickHeard = true;
         this.tally = m.picks.map((p) => ({ ...p, at: this.local(p.at) }));
         return this.emit();
       case "scoreRequest":
@@ -1675,6 +1678,7 @@ export class NetMatch implements GameView {
       if (move === this.myPick) return;
       const first = this.myPick === null;
       this.myPick = move;
+      this.pickHeard = false;
       if (first) this.myPickAt = Date.now();
       this.send({ t: "pick", key: this.key, move, ...(premove ? { premove: true as const } : {}) });
       crumb(`pick ${move}`);

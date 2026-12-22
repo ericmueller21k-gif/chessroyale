@@ -423,9 +423,9 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     expect(d.snapshot().reconnecting).toBeUndefined();
     expect(d.snapshot().pending?.move).toBe("g1f3");
     // Down for longer (each try refused before it opens: the game asked about, then tried again): the tries never wait more than
-    // reconnectMaxMs (8 s in other modes).
+    // reconnectMaxMs for the first quickTries (the other modes: MATCH_LINK.quickTries).
     let at = Date.now();
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < DUEL_LINK.quickTries - 2; i++) {
       made.at(-1)!.onclose!({ code: 1006, reason: "" });
       const n = made.length;
       await vi.advanceTimersByTimeAsync(DUEL_LINK.reconnectMaxMs);
@@ -434,6 +434,18 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
       at = Date.now();
     }
     expect(d.snapshot().reconnecting).toBe(true);
+    // Refused for minutes (a server turning everyone away; Dec 22): the tries come further apart, at most MATCH_LINK.slowMs.
+    const before = made.length;
+    for (let i = 0; i < 3000; i++) {
+      const ws = made.at(-1)!;
+      if (ws.readyState === 0) {
+        ws.readyState = 3;
+        ws.onclose!({ code: 1006, reason: "" });
+      }
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(made.length - before).toBeLessThan(90);
+    expect(made.length - before).toBeGreaterThan(40);
     // Back after the move was played meanwhile (it reached the server before the drop): nothing sent again, nothing waiting.
     open(made.at(-1)!, ["e2e4", "e7e5", "g1f3"]);
     expect(made.at(-1)!.sent).toEqual([{ t: "hello", v: 1 }]);
@@ -557,6 +569,8 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ open: true }))));
     vi.useFakeTimers();
     vi.setSystemTime(1_000_000);
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
     const { NetMatch } = await import("../src/net.ts");
     const { SquadsClient } = await import("../src/squads.ts");
     for (const [name, m, welcome] of [
@@ -620,6 +634,9 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
         expect(m.reconnecting).toBe(true);
         ws.onmessage!({ data: JSON.stringify({ t: "error", message: "No way back in.", now: Date.now() }) });
         expect(m.gone).toBe("No way back in.");
+        // (The seat is kept, so a reload can still return to it.)
+        expect(kept.get("brc.squads.current")).toBe("ABCDE");
+        expect([...kept.values()]).toContain("t");
         expect(m.reconnecting).toBe(false);
         const n = made.length;
         await vi.advanceTimersByTimeAsync(60_000);
@@ -643,6 +660,85 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     }
     expect(waits.size).toBeGreaterThan(4);
     for (const w of waits) expect(w).toBeLessThanOrEqual(500);
+  });
+});
+
+describe("a room's status that doesn't say (Dec 22, the review of #1630)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("a passing 429, 500 or 503, or a page in place of an answer, is \"can't tell\" in every mode, never \"it's over\"; the room's own word is heard", async () => {
+    const { duelStatus } = await import("../src/duel.ts");
+    const { lobbyStatus } = await import("../src/net.ts");
+    const { partyStatus, squadsStatus } = await import("../src/squads.ts");
+    let answer = () => new Response("");
+    const asked = vi.fn(async (_: string, _init?: RequestInit) => answer());
+    vi.stubGlobal("fetch", asked);
+    const all = () => Promise.all([duelStatus("ABCDE"), lobbyStatus("ABCDE"), squadsStatus("ABCDE"), partyStatus("ABCDE", "tower")]);
+    for (const [status, body] of [[429, '{"message":"Too many","retryMs":900}'], [500, "{}"], [503, '{"message":"Busy"}'], [404, '{"message":"Not found"}'], [200, "{}"], [200, "<html>"]] as const) {
+      answer = () => new Response(body, { status });
+      expect(await all(), `${status} ${body}`).toEqual([null, null, null, null]);
+    }
+    answer = () => new Response('{"open":false,"message":"Over."}', { status: 404 });
+    expect((await all()).map((s) => (typeof s === "object" ? s?.open : s))).toEqual([false, false, false, false]);
+    // (Each gives up on a server that never answers.)
+    for (const [url, init] of asked.mock.calls) expect(init?.signal, url).toBeInstanceOf(AbortSignal);
+    answer = () => new Response('{"open":true}');
+    expect((await all()).map((s) => (typeof s === "object" ? s?.open : s))).toEqual([true, true, true, true]);
+  });
+
+  it("a party's tries that open only to be closed wait longer each time, until a welcome", async () => {
+    const made: { readyState: number; onopen: () => void; onclose: () => void; onmessage: (e: { data: string }) => void }[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        static OPEN = 1;
+        readyState = 0;
+        constructor() {
+          made.push(this as never);
+        }
+        send() {}
+        close() {}
+      },
+    );
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test" });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.useFakeTimers();
+    const { PartyClient } = await import("../src/squads.ts");
+    const p = new PartyClient("ABCDE", () => {}, "tower");
+    p.connect();
+    made[0]!.onopen();
+    made[0]!.onmessage({ data: JSON.stringify({ t: "welcome", memberId: "m1", token: "t", now: Date.now() }) });
+    for (let i = 0; i < 600; i++) {
+      const ws = made.at(-1)!;
+      if (ws.readyState === 0) {
+        ws.readyState = 1;
+        ws.onopen();
+        ws.readyState = 3;
+        ws.onclose();
+      }
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(made.length).toBeLessThan(25);
+    p.close();
+    // (Each wait is partly random: a restart doesn't bring every party back at the same moment.)
+    for (const [r, ms] of [[0, 250], [0.999, 499]] as const) {
+      vi.spyOn(Math, "random").mockReturnValue(r);
+      const q = new PartyClient("ABCDE", () => {}, "tower");
+      q.connect();
+      const ws = made.at(-1)!;
+      const n = made.length;
+      ws.onopen();
+      ws.onclose();
+      await vi.advanceTimersByTimeAsync(ms - 2);
+      expect(made.length, `random ${r}`).toBe(n);
+      await vi.advanceTimersByTimeAsync(4);
+      expect(made.length, `random ${r}`).toBe(n + 1);
+      q.close();
+    }
   });
 });
 

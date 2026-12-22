@@ -3,7 +3,7 @@ import { answerPings } from "./heartbeat.ts";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
 import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
-import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
+import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
 import { payTickets, useTowerItem } from "./tower-shop.ts";
@@ -840,7 +840,8 @@ export class Lobby extends DurableObject<Env> {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
     if (!this.record || (await this.closeIfDue())) return new Response("No such lobby", { status: 404 });
     // The player id is attached to the socket after "hello"; the account (from the session cookie) now.
-    const account = await accountOf(request, this.env, (p) => this.ctx.waitUntil(p)).catch(() => null);
+    const account = await accountOr503(request, this.env, (p) => this.ctx.waitUntil(p));
+    if (account instanceof Response) return account;
     // Online play needs a signed-in account (once sign-in is set up); a guest is told so on "hello". So is a player
     // banned for fair play (only someone new to this lobby: a seat already taken stays, the ban counts from the next).
     // (Where sign-in is set up a guest's socket never gets here: the guest gate refuses it first, guest-gate.ts.)

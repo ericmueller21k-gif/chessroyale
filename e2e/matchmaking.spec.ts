@@ -1,4 +1,5 @@
 import { devices, expect, type Page } from "@playwright/test";
+import { legalMoves } from "@chessroyale/chess";
 import { MATCHMAKING, MODE_RANKS } from "@chessroyale/core";
 import { named, test, watchFor, openBossRaid, pickMode, leaveQueue, localSql, soloFromHome } from "./helpers.ts";
 
@@ -273,19 +274,28 @@ test("opening the app from scratch during a live match puts you back in it; leav
   // Your move, then the app closed and opened again twice: the move is still in, and after it's judged it's still among your moves for
   // the breakdown (Dec 21: a reload forgot the pick, and every move judged before it).
   await expect.poll(() => phase(again), { timeout: 90_000, intervals: [100] }).toBe("play");
-  const mv = await again.evaluate(() => {
-    const m = (window as any).match;
-    return new Promise<string>((ok) => {
-      // (Once the clock is on; a pawn, as the vote may have shuffled the back rows.)
-      const uci = m.phase.board.fen.split(" ")[1] === "w" ? "e2e4" : "e7e5";
-      const go = () => {
-        if (m.myPick) return ok(m.myPick);
-        m.submit(uci);
-        setTimeout(go, 100);
-      };
-      go();
-    });
-  });
+  // (A move that's legal on the board shown: the vote may have picked Random opening or shuffled the back rows. Sent once the clock is on.)
+  let mv = "";
+  await expect
+    .poll(
+      async () => {
+        const at = await again.evaluate(() => {
+          const m = (window as any).match;
+          return { fen: m.phase.kind === "play" ? (m.phase.board.fen as string) : null, pick: (m.myPick ?? "") as string };
+        });
+        if (at.fen && !at.pick)
+          await again.evaluate(
+            ({ fen, uci }) => {
+              const m = (window as any).match;
+              if (m.phase.kind === "play" && m.phase.board.fen === fen) m.submit(uci);
+            },
+            { fen: at.fen, uci: legalMoves(at.fen)[0]! },
+          );
+        return (mv = at.pick);
+      },
+      { timeout: 60_000, intervals: [100] },
+    )
+    .not.toBe("");
   const mine = (p: Page) => p.evaluate(() => (window as any).match?.moves.map((m: any) => m.move) ?? []).catch(() => []);
   await again.reload();
   await expect.poll(() => mine(again), { timeout: 60_000 }).toEqual([mv]);
