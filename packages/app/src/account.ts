@@ -1278,10 +1278,11 @@ async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: strin
     const status = (e as { status?: number }).status;
     // (Only a refusal from our server, a 4xx, says nothing was bought: nothing is recorded under its id, so the next buy is a new id.
     // The shop resting (503, pausedLine) counts as lost, so its id is kept: nothing is recorded under it either, and the next tap buys
-    // once. Keep it that way: a new id there gains nothing.)
+    // once. Keep it that way: a new id there gains nothing. So does another price: this buy's first try may still be running on the version
+    // before, at the price shown, and the next Buy is then answered as that one, never charged again.)
     const lost = status === undefined || status < 400 || status >= 500;
-    if (!lost) asked.delete(what);
     const { price } = e as { price?: number };
+    if (!lost && price === undefined) asked.delete(what);
     if (price !== undefined) (told.set(what, price), set({}));
     if (lost || status === 402) void readAfterBuy().catch(() => undefined);
     if (!lost) throw e;

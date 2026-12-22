@@ -237,7 +237,7 @@ describe("the price shown", () => {
   });
 
   for (const [what, buy] of BUYS)
-    it(`goes with a ${what} buy; the server's is another: refused, then shown and sent with the next buy, a new one`, async () => {
+    it(`goes with a ${what} buy; the server's is another: refused, then shown and sent with the next buy, under the same id (a first try still on its way is never paid for twice)`, async () => {
       const sent: { request: string; price: number }[] = [];
       const { priceMoved } = await core();
       vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
@@ -259,7 +259,7 @@ describe("the price shown", () => {
       expect(BUYS.map(([w]) => m.priceNow(w) === 123)).toEqual(BUYS.map(([w]) => w === what));
       await buy();
       expect(sent.map((x) => x.price)).toEqual([shown, 123]);
-      expect(sent[1]!.request).not.toBe(sent[0]!.request);
+      expect(sent[1]!.request).toBe(sent[0]!.request);
       expect(m.account().profile!.shop!.coins).toBe(177);
     });
 });

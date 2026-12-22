@@ -441,6 +441,9 @@ test("a price that changed while the page was open (Dec 22): nothing is charged,
   await expect(page.locator(".shop-coins-buy")).toHaveAttribute("aria-label", "45 coins. Get coins");
   // (Short of a higher price: greyed, and the line stays the one that says why.)
   await setCoins(page, key + 5);
+  await localSql(page, `INSERT INTO series_crates (user_id, crate, n) VALUES ('${await pageAccountId(page)}', 'winter-1', 1)`);
+  // (No key, so the crate's page says what one costs.)
+  await localSql(page, `UPDATE wallets SET crate_keys = 0 WHERE user_id = '${await pageAccountId(page)}'`);
   await page.reload();
   await page.getByRole("tab", { name: "Shop", exact: true }).click();
   await changed("**/api/shop/key", key + 20);
@@ -448,6 +451,21 @@ test("a price that changed while the page was open (Dec 22): nothing is charged,
   await keyBuy.click();
   await expect(keyPop.locator(".shop-pop-say")).toHaveText(priceMoved(key + 20));
   await expect(keyBuy).toBeDisabled();
+  // (The Crates tab's line has the new price too.)
+  await keyPop.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("tab", { name: "Crates", exact: true }).click();
+  await page.locator('.series-crate-row[data-crate="winter-1"]').click();
+  await expect(page.locator(".crate-open-why")).toContainText(`the Shop sells them for ${key + 20} coins.`);
+  // A price that went down is no discount: nothing is struck through.
+  await page.reload();
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
+  await changed("**/api/shop/key", key - 20);
+  await card.click();
+  await keyBuy.click();
+  await expect(keyPop.locator(".shop-pop-say")).toHaveText(priceMoved(key - 20));
+  await expect(card).toHaveAttribute("aria-label", `${key - 20} coins`);
+  await expect(card.locator("s")).toHaveCount(0);
+  await expect(card).toHaveText(String(key - 20));
 });
 
 test("the opening's files: missing, Buy says so and nothing is paid; late, Buy waits greyed and one buy goes out once they're here; one that fails as it draws still says which champion you got", async ({ page }) => {
