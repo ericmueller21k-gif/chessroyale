@@ -48,9 +48,9 @@ const open = async (b: Browser, v: Viewport, who: string, rich: boolean) => {
       { def: "riding-chirp", color: "cobalt", blemish: 0 },
       { def: "christmas-board", color: "holly" },
     ]);
-    const own = [["storm-wizard", "midnight", 1], ["storm-wizard", "opal", 1], ["storm-wizard", "red", 1], ["ninja", "inferno", 0], ["ninja", "midnight", 0]];
+    const own = [["storm-wizard", "stained-glass", 1], ["storm-wizard", "opal", 1], ["storm-wizard", "red", 1], ["ninja", "inferno", 0], ["ninja", "midnight", 0]];
     await localSql(page, `INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) VALUES ${own.map(([c, k, n], i) => `('${id}', '${c}', '${k}', ${i + 1}, ${n})`).join(", ")}`);
-    const r = await page.request.post("/api/shop/champion-on", { data: { champion: "storm-wizard", chroma: "midnight", colors: "primary" } });
+    const r = await page.request.post("/api/shop/champion-on", { data: { champion: "storm-wizard", chroma: "stained-glass", colors: "primary" } });
     if (!r.ok()) throw new Error(`champion-on ${r.status()} ${await r.text()}`);
   }
   return page;
@@ -113,9 +113,11 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
             const c = from.cloneNode(true) as HTMLElement;
             c.querySelector("canvas")!.getContext("2d")!.drawImage(from.querySelector("canvas")!, 0, 0);
             c.querySelector("strong")!.textContent = n;
+            c.querySelector("strong")!.style.setProperty("--letters", String(n.length));
             row.append(c);
           }
         });
+        moved.names = await page.locator(".champ-list strong").evaluateAll((l) => l.map((e) => [e.textContent, getComputedStyle(e).fontSize, Math.round(e.getBoundingClientRect().height), e.scrollWidth > e.clientWidth]));
         await shoot(page, "lk-eight", v, true);
       }
       writeFileSync(`${OUT}/facts--${kind}--${v.id}.json`, JSON.stringify({ first, frames, him, champ, moved }, null, 1));
