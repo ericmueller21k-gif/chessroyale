@@ -18,7 +18,7 @@ that can be rolled and is empty until the director says which are ready, so the 
 
 **Player-visible changes**
 - The locker's Champions tab; three rows of three tabs on a phone (were 4 + 3); at 360 × 640 its window is 164 px tall (was 252).
-- 1024 × 768: the locker and the champion preview no longer run under the friends panel; champions stand two a row there.
+- 1024 × 768: the locker and the champion preview no longer run under the friends panel; champions stand two a row there, and the Shop's four tabs no longer stick out of the column.
 - "Show odds" shows your own odds, as percentages. Testers: Settings' "His own" color is now "Original".
 
 **Checks changed (old → new).** None guards a rule in `eric.md`.

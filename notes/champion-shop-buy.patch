@@ -41,7 +41,7 @@ index 7786d779c..8f16eac24 100644
 +- **Outfit keeps the locker's ninth tab place**.
  - **Not sold in Belgium**, as crates aren't: it's a random result for coins that can be bought.
 diff --git a/e2e/champion-shop.spec.ts b/e2e/champion-shop.spec.ts
-index b9c167d24..d5b7b356e 100644
+index b9c167d24..f382eb3e0 100644
 --- a/e2e/champion-shop.spec.ts
 +++ b/e2e/champion-shop.spec.ts
 @@ -87,6 +87,148 @@ test("a champion you bought is worn from the locker's Champions tab: his colors,
@@ -193,7 +193,7 @@ index b9c167d24..d5b7b356e 100644
  test("the locker's Champions tab at every key size, with the God King alone and with champions: the way to the Shop and the first champions in view, the figure whole in his window, nothing wider than the shop's column", async ({ page }) => {
    test.skip(test.info().project.name !== "desktop", "it sets every size itself");
    test.setTimeout(3 * 60_000);
-@@ -131,3 +273,65 @@ test("the locker's Champions tab at every key size, with the God King alone and
+@@ -131,3 +273,67 @@ test("the locker's Champions tab at every key size, with the God King alone and
    // ("Not tradeable" on each champion but the God King: none trades for now.)
    await expect(page.locator(".locker-champions .not-tradeable")).toHaveCount(2);
  });
@@ -238,6 +238,8 @@ index b9c167d24..d5b7b356e 100644
 +    }
 +    // (No champion's name wraps or runs into the next one's.)
 +    expect(await page.locator(".ct-champion strong").evaluateAll((all) => all.every((n) => n.getClientRects().length === 1 && (n as HTMLElement).offsetHeight < 24 && (n as HTMLElement).offsetWidth <= n.parentElement!.clientWidth)), size.name).toBe(true);
++    // (The Shop's four tabs stay in its column: on a tablet across they ran 14 px out of it.)
++    expect(await page.locator(".area-tabs").evaluate((e) => e.scrollWidth <= e.clientWidth && [...e.children].every((b) => b.scrollWidth <= b.clientWidth)), size.name).toBe(true);
 +    await expect(button).toBeEnabled();
 +    await shot(page, `tab-${size.width}x${size.height}`);
 +    await page.getByRole("button", { name: "Preview the Storm Wizard" }).click();
@@ -949,6 +951,21 @@ index d22355897..d15f5fad5 100644
        <span class="shop-pop-note">{note}</span>
        <div class="locker-dialog-actions">
          {step.at === "done" ? (
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+index 70eeb705b..38a0a2b8e 100644
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -8803,8 +8803,8 @@ body:has(.gk-command) > .dk-plus {
+   font-weight: 800;
+   cursor: pointer;
+ }
+-/* (Four tabs on a phone: "Champions" fits its button at 360 px.) */
+-@media (max-width: 480px) {
++/* (Four tabs on a phone: "Champions" fits its button at 360 px. A tablet across, beside the side panels, has a phone's column.) */
++@media (max-width: 480px), (min-width: 1024px) and (max-width: 1239px) {
+   .area-tabs {
+     grid-template-columns: 1fr 1fr 1.35fr 1fr;
+   }
 diff --git a/packages/app/test/champion-tab.test.ts b/packages/app/test/champion-tab.test.ts
 index d272cf7dc..be611fa6b 100644
 --- a/packages/app/test/champion-tab.test.ts
