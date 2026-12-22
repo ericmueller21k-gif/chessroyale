@@ -14,7 +14,7 @@ The 15-minute scheduled run: every job counts on one count of D1's queries, and 
 - One counter (`query-count.ts`). Short jobs first; idle guests, the boss guard, the deep re-check and 1 v 1's settling share what's left of `OPS.schedule.queries` (800) and go on at the next run. In the test nothing waits after a few runs. `settleQueries` is gone.
 - The ledger check reads each account in one trip. The points back now come before the shared jobs.
 - Each job is a step of its own: one that throws is logged and the rest still run. The tables' check (`ensureSchema`) still stops the run's main chain, as every job there needs it. One failing match, level, 1 v 1 game, refund or Cup clock no longer stops the others.
-- A match that throws in the deep re-check counts as a try, so after `failTries` it waits behind the others.
+- A match that throws in the deep re-check counts as a try, so after `failTries` it waits behind the others. Our database being down (overloaded, connection lost) counts against no match.
 - `recountDeep` removed: it read only matches from before Nov 15, all past the 30 days a level reads since Dec 15.
 - A match's reports are read by its own players (`reports_target`, no new index). The case page reads twice as many of the newest games as before and still shows 30, and its cleared games are bounded by `slow.days`, so its level is detection's.
 - The log has one `"ops":"schedule"` line a run, with each job's count.
@@ -25,7 +25,7 @@ The 15-minute scheduled run: every job counts on one count of D1's queries, and 
 
 **Player-visible changes:** none.
 
-**Changed checks, old → new:** two `recountDeep` tests in `fairplay-deep.test.ts` → removed with it. No other check changed. New: 4 in `scheduled-run.test.ts`, 3 in `fairplay-duel-detection.test.ts`. No guard of `docs/rules/eric.md` touched.
+**Changed checks, old → new:** two `recountDeep` tests in `fairplay-deep.test.ts` → removed with it. No other check changed. New: 6 in `scheduled-run.test.ts`, 3 in `fairplay-duel-detection.test.ts`. No guard of `docs/rules/eric.md` touched.
 
 **Tests:** typecheck and the touched areas' unit tests pass locally. CI hasn't run: it needs a PR. `index.ts` is a shared foundation, so the PR runs the whole e2e suite.
 
