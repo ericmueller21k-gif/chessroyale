@@ -292,6 +292,15 @@
     display: block;
     white-space: normal;
   }
+  /* (Its narrow box holds the first of a verdict's two lines: "?? Blunder: g4".) */
+  .tb-one .boss-dock-status .dock-line ~ .dock-line {
+    display: none;
+  }
+}
+
+/* (A pane goes from its move to the reveal and back with no fade: beside a board that stands still it reads as a flash.) */
+.screen.tb-one {
+  animation: none;
 }
 
 /* Your pawn and the God King, as big as in a fight of one board, on one line at the bottom right. */

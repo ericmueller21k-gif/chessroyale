@@ -53,12 +53,12 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 - **Sizes** (`characters/two-boards-size.ts`): the figures come first, each as big as a fight of one board draws it in the same window, and
   the boards take the room left. Side by side on a computer, your pawn and the God King on one line under the right board and the move
   lists under both; stacked on a phone, each minion's bar a column at its board's left. Left out on a phone: the move list (the arrows
-  step through the moves). Board sides: 248 px (360 x 640), 280 (390 x 844), 320 (430 x 932), 440 (768 x 1024), 320 (900 x 700), 416
+  step through the moves). Board sides: 248 px (360 x 640), 280 (390 x 844), 320 (430 x 932), 440 (768 x 1024), 344 (900 x 700), 416
   (1366 x 768), 352 (1536 x 730), 688 (1920 x 1080), 704 (2000 x 1114).
 - **Words** players read: `two-boards-lines.ts`.
 - **Not on the server.** No game is recorded, so no XP or coins: the result page says so (the caller decides what a win gives).
-- **Not drawn yet:** a boss's power moments (banners, cinematics) and the Last Stand's dive. A power still acts by its rules, and a Last
-  Stand shows as "The God King took your move back." on its board. Minions have no powers, so the dungeon needs neither.
+- **The God King's Last Stand** plays on its own board, as in a fight of one board, and he's down for the match.
+- **Not checked yet:** a roster boss's power banners and cinematics on two boards (`tbpowers=1`). Minions have no powers.
 
 ## Settings
 
