@@ -14,11 +14,11 @@ Restoring the database, checks that tell the truth, and link previews
 **Changed checks (old → new):** none changed or removed. New: `restore-db.test.ts` (6) and `share-tags.test.ts` (2). `e2e/areas.json` lists the two new public files as needing no spec.
 
 **Not tried**
-- The restore has never run against a real database. It ran against real SQLite in the tests, and the real wrangler ran a restore against a stand-in for Cloudflare. The undo ran only in the tests. The staging drill waits for Eric's yes.
+- The restore has never run against a real database. It ran against real SQLite in the tests, and the real wrangler ran a restore and its undo against a stand-in for Cloudflare. The staging drill waits for Eric's yes.
 - The monitor's steps come from UptimeRobot's and Cloudflare's own pages. Nobody signed up.
 - The link preview can't be seen in Discord while Access guards the site.
 
-**Expect one test line in Eric's Discord:** a PR that changes `uptime.yml` posts it. It pings nobody.
+**Expect test lines in Eric's Discord:** each push to a PR that changes `uptime.yml` posts one. They ping nobody.
 
 Decision: `docs/decisions/2026-12-21-restore-and-checks.md`.
 
