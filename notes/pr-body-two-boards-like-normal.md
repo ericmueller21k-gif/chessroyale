@@ -1,5 +1,4 @@
 # Two boards: a normal minion's fight with a second board
-
 Eric, Dec 22: "Look at how small my guy is on the right … I also lost my trophy to automatically … The only difference should be 2 boards than our normal goddamn code."
 
 **What a player sees**
@@ -15,8 +14,7 @@ Eric, Dec 22: "Look at how small my guy is on the right … I also lost my troph
 | Gear (sound, music, look, Resign with its confirm) | yes | Leave, two taps | the same gear |
 | Boss bar, level, moves left | yes | name and portrait | the same bar; a column on a phone |
 | Minion's figure and speech | yes | none | the same |
-| Row under the board, arrows back and forward | yes | none | the same, one per board |
-| Move list | yes | none | one per board; left out on a phone for room |
+| Row under the board with its arrows; move list | yes | none | one each per board; a phone has no move list, for room |
 | The God King's Last Stand | dive and banner | one line of text | the same dive and banner, on its board |
 | Admins' trophy and engine move | yes | none on a computer | in the normal fight's places; the trophy wins both boards |
 | Result page | yes | its own | the same page, both minions on it |
