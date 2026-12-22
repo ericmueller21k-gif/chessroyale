@@ -268,7 +268,7 @@
 
 | God King | Goose |
 |---|---|
-| His strength surges with the moon! Every move counts now. | QUAAAACK! Quack quack-quack QUACK quack! Quack, quack QUACK! |
+| His strength surges with the moon! Every move counts now. | QUAAAACK! Quack quack, QUACK quack! Quack quack QUACK! |
 | I sense his power nearly matching mine. Be on your guard! | Quack… quack-quack… QUACK?! QUAAAACK! Quack quack-quack! |
 | The moon made him mighty. He plays his very best now! | Quack… QUAAAAACK! Quack-quack QUACK quack quack! |
 | Moonlight, hold steady. We'll see it through. | Quaaaaack… quack. Quack-quack quack, quack. |
@@ -334,7 +334,7 @@
 
 | God King | Goose |
 |---|---|
-| He's aiming down our queen's file. Put a piece in front of her! | QUACK! Quack quack-quack QUACK… quack. QUACK quack-quack QUACK! |
+| He's aiming down our queen's file. Put a piece in front of her! | QUACK! Quack quack… QUACK quack! Quack quack, QUACK QUACK! |
 | That rifle's on our queen. Get her behind a pawn! | Quack-QUACK! QUACK quack… quack-quack QUAAACK! |
 | Lock-on! Block the line to our queen! | QUACK QUACK! Quack-quack QUAAAACK! |
 
@@ -342,7 +342,7 @@
 
 | God King | Goose |
 |---|---|
-| He's aiming down our rook's file. Put a piece in front of it! | QUACK! Quack-quack quack QUACK. Quack… quack QUACK-QUACK! |
+| He's aiming down our rook's file. Put a piece in front of it! | QUACK! Quack quack QUACK. Quack quack… QUACK QUACK! |
 | That rifle's on our rook. Get it behind a pawn! | Quack-QUACK! Quack… QUACK quack-quack QUACK! |
 | Lock-on! Block the line to our rook! | QUACK QUACK! Quack quack QUAAACK! |
 
