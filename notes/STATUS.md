@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 14:20Z by the clock
+  (Entries with '## 2026-12-22 14:30Z by the clock
+- **Main 4c81e56a's run was RED: flaky only (1)**: two-boards.spec.ts:70 (desktop), the whole two-board screen stood 1 px up (scrolled), then back. A real slide; **#1665's `overflow: clip` is its fix, so #1665 merges first; nothing else until then.** Main 7fa3e37c's run is going.
+- **#1666 (forfeit) green 1,693/0/0, layout watch MERGE**: merges right after #1665. Then its helper does the town's and Colosseum's notice (a failed code file and a failed CSS file, both pages).
+- #1665 stays at 740b6b66b (its helper was told not to revert).
+
+## 2026-12-22 14:20Z by the clock
 - **#1655 (pawn) is at ba594b3e3de5fa479b902e664b42432b989bb302**: the running test's cause fixed (one page call holds the town in the frame); new run watched. Its helper redoes, locally, the proof that the changed comparison still fails on the old blurry drawing, and the memory figures. Needs Eric's OK.
 - **#1665 is at 740b6b66b0c290cd1a32ca4ba626839bee23569a**: rank 5 and the phones' Last Stand lines; new run and the layout watch, then merge. layout-battle takes it in and keeps DockWords as the one way of fitting (words when short: "Chances", "Loses the game", "taken back").
 - Champion words: part 1 read and approved at 580f2ea65 (four new lines); one PR with the preview.
