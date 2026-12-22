@@ -2236,20 +2236,6 @@ test("the Shop tab's page (Eric's mockup, Nov 9): the special offer, six cards a
       }),
     );
     expect(fit, "the six cards fit at 1366 × 768").toEqual([]);
-    // Each card's picture, name and price in its middle, six a row and four (Dec 22: a picture wider than the card's inside pushed all three
-    // 4 to 7 px to the right).
-    for (const width of [1366, 1240]) {
-      await page.setViewportSize({ width, height: 768 });
-      const off = await cards.evaluateAll((els) =>
-        els.flatMap((c) =>
-          [".shop-price", ".shop-card-art", "strong"].map((sel) => {
-            const [b, r] = [c, c.querySelector(sel)!].map((e) => e.getBoundingClientRect());
-            return Math.abs(r!.left + r!.right - b!.left - b!.right) / 2;
-          }),
-        ),
-      );
-      expect(Math.max(...off), `${width} px: the farthest off its card's middle`).toBeLessThanOrEqual(0.5);
-    }
     await page.setViewportSize(vp);
   }
   // The pop-ups: the HunChess Crate's "Buying opens soon" (no HunChess crate exists yet: SHOP.cardCrates); nothing moves while it shows.

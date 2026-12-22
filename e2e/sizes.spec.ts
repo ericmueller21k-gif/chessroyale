@@ -133,12 +133,12 @@ test("the pages a match ends on: the side menu at the window's edge and the page
 });
 
 /**
- * The layout watch's findings 51 to 54 (docs/decisions/2026-12-22-layout-ends.md), each at the size it failed: the 50 v 50 podium's names
+ * The layout watch's findings 38 and 51 to 54 (docs/decisions/2026-12-22-layout-ends.md), each at the size it failed: the 50 v 50 podium's names
  * whole at 11 px or more (its longest bot names, and sixteen W's, the widest name a player can have, on two rows); the Last Stand card's
  * line broken between its two parts; the tower's longest line clear of the gear; and, on a tablet across, the ended trial in the frame's
- * middle and the ladder no taller than the frame.
+ * middle and the ladder no taller than the frame; and the shop's cards on a computer, each one's picture, name and price in its middle.
  */
-test("the end pages' words whole and clear on a phone, the ended trial and the ladder inside a sideways tablet's frame (Dec 22)", async ({ browser }) => {
+test("the end pages' words whole and clear on a phone, the ended trial and the ladder inside a sideways tablet's frame, the shop's cards centered (Dec 22)", async ({ browser }) => {
   test.skip(test.info().project.name === "phone", "it opens its own windows");
   const open = async (w: number, h: number) => (await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage();
   const phone = await open(360, 640);
@@ -202,4 +202,21 @@ test("the end pages' words whole and clear on a phone, the ended trial and the l
   await across.goto("/ladder");
   await expect(across.locator(".fd-page.ld")).toBeVisible({ timeout: 20_000 });
   expect(await across.evaluate(() => document.querySelector(".fd-page.ld")!.getBoundingClientRect().bottom - document.documentElement.getBoundingClientRect().bottom), "the ladder inside the frame").toBeLessThanOrEqual(0.5);
+
+  // (Finding 38: a crate's picture wider than its card's inside pushed the picture, the name and the price 2 to 7 px to the right.)
+  const pc = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
+  await pc.goto("/?scene=shop");
+  await expect(pc.locator(".shop-card")).toHaveCount(6, { timeout: 20_000 });
+  for (const width of [1366, 1240]) {
+    await pc.setViewportSize({ width, height: 768 });
+    const offs = await pc.locator(".shop-card").evaluateAll((els) =>
+      els.flatMap((c) =>
+        [".shop-price", ".shop-card-art", "strong"].map((sel) => {
+          const [b, r] = [c, c.querySelector(sel)!].map((e) => e.getBoundingClientRect());
+          return Math.abs(r!.left + r!.right - b!.left - b!.right) / 2;
+        }),
+      ),
+    );
+    expect(Math.max(...offs), `${width} px: the farthest off its card's middle`).toBeLessThanOrEqual(0.5);
+  }
 });
