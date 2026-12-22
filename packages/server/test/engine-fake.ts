@@ -13,7 +13,7 @@
 // And the container's skip (Dec 4, the outside audit's finding 3; the review of #1246, E1): a search whose turn comes after its caller
 // stopped waiting (`within`) is answered 503 with no search, so it takes none of the queue from the requests behind it.
 import { ENGINE_SERVER } from "@chessroyale/core";
-import type { MoveScore } from "@chessroyale/chess";
+import type { JudgeJob, MoveScore, ServerMessage } from "@chessroyale/chess";
 import { groupNodes, judgeGroups, mergeGroups, serveNodes } from "../src/judges.ts";
 import type { ServerScoreRequest } from "../src/lobby.ts";
 
@@ -151,4 +151,32 @@ export function serveAll(core: Scored, asks: ServerScoreRequest[], score: Score,
     }
   }
   return out;
+}
+
+/** One re-check a device was asked for (lobby.ts deviceCheck: a judge job with `again`). */
+export interface DeviceAsk {
+  id: string;
+  key: string;
+  job: JudgeJob;
+}
+
+/**
+ * The devices' side of a re-check the engine server couldn't make: `caught` takes such a request out of a harness's `send` (kept in
+ * `asks`), `flush` answers them all as today's app does (net.ts judge: the moves asked, searched again, "judgedDeep" alone), the ones that
+ * brings too. A test about the re-check itself reads `asks` and answers by hand; any other flushes, its devices being honest.
+ */
+export function deviceRechecks(score: Score) {
+  const asks: DeviceAsk[] = [];
+  return {
+    asks,
+    caught: (id: string, msg: { t: string }): boolean => {
+      const m = msg as Extract<ServerMessage, { t: "judge" }>;
+      if (m.t !== "judge" || !m.jobs.every((j) => j.again)) return false;
+      for (const job of m.jobs) asks.push({ id, key: m.key, job });
+      return true;
+    },
+    flush: (core: { message(id: string, msg: { t: "judgedDeep"; key: string; id: string; deep: MoveScore[] }): void }) => {
+      for (let a = asks.shift(); a; a = asks.shift()) core.message(a.id, { t: "judgedDeep", key: a.key, id: a.job.id, deep: a.job.again!.map((move) => ({ move, expected: score(a!.job.fen, move) })) });
+    },
+  };
 }

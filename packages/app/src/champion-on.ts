@@ -95,8 +95,11 @@ const PRONOUNS = {
   she: { He: "She", he: "she", him: "her", His: "Her" },
 } as const;
 export const championWords = (): (typeof PRONOUNS)["he" | "she"] => PRONOUNS[championVoice().pronoun];
+const the = (name: string, v: ChampionVoice): string => (v.proper ? name : `the ${name}`);
 /** The champion in play inside a sentence and at its start: "the God King", "The God King"; one named as a person goes without "the" (`proper`). */
-export const theChampion = (): string => (championVoice().proper ? championName() : `the ${championName()}`);
+export const theChampion = (): string => the(championName(), championVoice());
+/** Any champion by his title, the same way: "the Ninja", "Reina". */
+export const theTitle = (id: ChampionId): string => the(CHAMPION_VOICES[id].title, CHAMPION_VOICES[id]);
 export const TheChampion = (): string => (championVoice().proper ? championName() : `The ${championName()}`);
 /** A text written about the God King (an item's line, a boss's rule, a refusal) in the name of the champion in play. */
 export const championText = (text: string): string => text.replace("The God King", TheChampion()).replace("the God King", theChampion()).replace("God King", championName());

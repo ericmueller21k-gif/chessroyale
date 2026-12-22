@@ -15,7 +15,11 @@ import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP } from "./god-king.ts";
 import { GOOSE_FX } from "./goose-fx.tsx";
 import { GOOSE, GOOSE_PORTRAIT, GOOSE_TIP } from "./goose.ts";
 import { NINJA, NINJA_PORTRAIT, NINJA_TIP } from "./ninja.ts";
+import { NINJA_FX } from "./ninja-fx.tsx";
+import { REINA, REINA_PORTRAIT, REINA_TIP } from "./reina.ts";
+import { REINA_FX } from "./reina-fx.tsx";
 import { STORM_WIZARD, STORM_WIZARD_PORTRAIT, STORM_WIZARD_TIP } from "./storm-wizard.ts";
+import { STORM_WIZARD_FX } from "./storm-wizard-fx.tsx";
 import type { Anim, Character } from "./sprite.ts";
 
 export interface Champion {
@@ -36,8 +40,9 @@ export interface Champion {
 
 export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
   "god-king": { id: "god-king", ch: GOD_KING, tip: KING_TIP, portrait: GOD_KING_PORTRAIT },
-  "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT },
-  ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT },
+  "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT, fx: STORM_WIZARD_FX },
+  ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT, fx: NINJA_FX },
+  reina: { id: "reina", ch: REINA, tip: REINA_TIP, portrait: REINA_PORTRAIT, fx: REINA_FX },
   goose: { id: "goose", ch: GOOSE, tip: GOOSE_TIP, portrait: GOOSE_PORTRAIT, fx: GOOSE_FX },
 };
 

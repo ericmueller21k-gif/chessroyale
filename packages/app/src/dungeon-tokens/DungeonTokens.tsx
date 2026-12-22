@@ -30,6 +30,8 @@ export interface FightAsk {
   maia: number;
   /** The music it plays (a key in themes.json, state.ts `themeOf`): the maze's own carries on from the maze, through the fight and back. */
   theme: string;
+  /** The run it's fought in: its own number, and its extra lives (Santa's match is asked for with them: santa-match-net.ts). */
+  run: { id: number; lives: number };
   /** The match's challenges (claude/match-challenges' `matchChallenges` option): none until that lands. */
   matchChallenges?: unknown;
   /**
@@ -51,6 +53,8 @@ export interface FightResult {
   unmet?: boolean;
   /** With `none`: the fight was never made, and this is the host's line for why (the maze's note, as given). */
   say?: string;
+  /** A loss: the extra lives left by the host's count, when that's fewer than the run's own less one (-1: the run is over). */
+  left?: number;
 }
 export interface TokenMazeProps {
   maze: MazeData;
@@ -61,9 +65,10 @@ export interface TokenMazeProps {
   /**
    * The boss has seen you (his "!"): the host may ask for his match already, so that an answer of "not now" comes before his lines and
    * not after them (the director's second browser check, Dec 19: a refusal came only after the whole arrival, about 17 s). Answers
-   * the line to say when there will be no fight, or null to go on. `onFight` still starts the fight.
+   * the line to say when there will be no fight, `{left}` when the run lost to him before and never heard (`FightResult.left`), or null to
+   * go on. `onFight` still starts the fight.
    */
-  onMeet?: (a: FightAsk) => Promise<string | null>;
+  onMeet?: (a: FightAsk) => Promise<string | { left: number } | null>;
   /** Back out of the maze. */
   onLeave: () => void;
   /** What beating the boss won, as a line for the end card (the host asks its server); null or none: the card says nothing of it. */
@@ -405,6 +410,15 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     toFight.current = false;
     setNote(say);
   };
+  /** A fight lost: the run after it (state.ts `settle`; `over`: a new one), kept, sent, and said. */
+  const lost = (name: string, next: Run, over: boolean) => {
+    setRun(next);
+    checkpoint();
+    setStage("idle");
+    // (As in `calledOff`: a loss told at the boss's "!" leaves no fight ahead.)
+    toFight.current = false;
+    setNote(over ? `${name} beat you with no extra lives left, so your run starts over.` : lostLine(name, next.lives));
+  };
   const resultRef = useRef(result);
   resultRef.current = result;
   /**
@@ -430,7 +444,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
     // browser check, Dec 19. "…, so nothing was lost. Walk up again when you're ready." made the line's box taller, over the minimap.)
     if (result.none) return calledOff(result.say ?? `Your match with ${name} ${result.unmet ? "couldn't start" : "had no result"}. Nothing was lost.`);
     const had = runRef.current.tokens;
-    const { run: next, over } = settle(runRef.current, P, result.won);
+    const { run: next, over } = settle(runRef.current, P, result.won, result.left);
     if (result.won) {
       // (The tokens its win gave, if any are counted: `MinionDef.gives`.)
       const won = TOKENS.filter((k) => (next.tokens[k] ?? 0) > (had[k] ?? 0)).map((k) => countOf(k, next.tokens[k]! - had[k]!));
@@ -441,10 +455,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
       checkpoint();
       return;
     }
-    setRun(next);
-    checkpoint();
-    setStage("idle");
-    setNote(over ? `${name} beat you with no extra lives left, so your run starts over.` : lostLine(name, next.lives));
+    lost(name, next, over);
   }
 
   // The server's copy, asked for once as you come in, and weighed against this device's run (server-save.ts `weigh`). Taken only before
@@ -842,7 +853,11 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
           if (n !== meeting.current || !on || fighting.current || runRef.current.fight?.minion !== m.id) return;
           anim.current = null;
           setSaid(0);
-          calledOff(say);
+          if (typeof say === "string") calledOff(say);
+          else {
+            const { run: next, over } = settle(runRef.current, P, false, say.left);
+            lost(groupName(groupOf(P, m)), next, over);
+          }
         };
         // (Never before his "!" has had its beat: an answer that comes at once would snap you back as your walk stops, with no sign
         // of who stopped it.)
@@ -918,7 +933,7 @@ export function TokenMaze({ maze, result, onFight, onMeet, onLeave, prize, prize
   // (A pair's fight: the first of the two in the place's order is `minion`, the top board; the other is `pair`, the bottom one.)
   const askOf = (spotted: Minion): FightAsk => {
     const [m, o] = groupOf(P, spotted) as [Minion, Minion | undefined];
-    return { minion: m, bossId: bossOf(m), maia: maiaOf(m), theme: themeOf(m, P.maze), ...(o ? { pair: { minion: o, bossId: bossOf(o), maia: maiaOf(o) } } : {}) };
+    return { minion: m, bossId: bossOf(m), maia: maiaOf(m), theme: themeOf(m, P.maze), run: { id: runRef.current.id, lives: runRef.current.lives }, ...(o ? { pair: { minion: o, bossId: bossOf(o), maia: maiaOf(o) } } : {}) };
   };
   const fight = () => {
     const f = runRef.current.fight;
