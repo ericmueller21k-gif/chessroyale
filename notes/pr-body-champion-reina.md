@@ -26,7 +26,7 @@ with her on.
 **Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: Storm Wizard and Ninja → and Reina; own effects expected of the Ninja alone →
 of all but the Storm Wizard; the strike's marks looked for on the page (a 120 ms bolt could be missed) → recorded as they're drawn.
 `champion-tab.spec.ts`: new, the button says "Preview Reina", without "the". **Check added** to `champions.test.ts`, for every champion: beside the
-board, no frame reaches past column 100 (a window 900 × 700 cuts at 102; the Last Stand, on the board, is left out). No check was removed.
+board, no frame is wider than 101 columns (a window 900 × 700 cuts after 102; the Last Stand, on the board, is left out). No check was removed.
 
 **Run locally:** typecheck; `champions`, `champion-fx` and `champion-words` tests; `champion-tab.spec.ts` (2 passed); the champion test, three times each on phone and desktop (18 passed); line fit, 1,448 checks, all fit. Before her board
 effects were added: `boss-dock`, `boss-speech` and `king-save-altered` (30 passed) and three `@perf` tests with her on. Her effects on a phone slowed 4x: longest frame 67 ms, the God King's 100 ms.
