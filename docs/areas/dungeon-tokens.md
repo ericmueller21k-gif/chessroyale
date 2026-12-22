@@ -264,7 +264,9 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   host's word wherever it's loaded, the server's copy too (`wallAs`), and following it isn't play (`follow`: no stamp, nothing sent,
   and only the wall written on the device, over a run of yours, `followed`). The run's stamp stays, so one stamp can go up twice
   with the wall standing and down: the server leaves the wall out as it compares (`saveDungeonRun`), says `saved` to both and keeps the copy that landed first.
-  Nothing else changes a run under its stamp while tokens are unlimited. With counted tokens (`DUNGEON_TOKENS.start`) a load can roll a stuck run again (`mended`): stamp that first.
+  Loading (`mended`) can change a run under its stamp too: after an app update that adds a field's default or moves a present, and, with counted tokens
+  (`DUNGEON_TOKENS.start`), when it rolls a stuck run again. A second send is then refused, and that visit's play is lost. So whoever adds a `Run` field with a
+  default, moves a present or turns counted tokens on stamps the changed run anew.
   Breaking it isn't a checkpoint; the Snowman's fight it starts is, like any fight.
 - **Only the mazes in `DUNGEON_TOKENS.saved`** have runs kept: a save or a read for any other id is a 400, so an account holds one row a
   maze and no more. A new maze adds its id there (a unit test checks every maze's id is in the list).

@@ -1200,7 +1200,8 @@ describe("any order of play over a bad network", () => {
   type Ask = { by: Tab; body: Record<string, unknown> | null; answer?: unknown; gone: boolean; ok: (a: Response) => void; fail: (e: Error) => void };
   const visitOf = (save: ReturnType<typeof dungeonSave>, run: Run) => ({ save, run, asking: true, played: false, up: true, sends: false });
   const fresh = newRun(P, 6);
-  const FIGHT: Run["fight"] = { minion: "tinsel", from: { c: 17, r: 7 }, at: { c: 17, r: 9 }, piece: "pawn" };
+  /** A fight waiting, its move started where the run stands. */
+  const fightOf = (r: Run): Run["fight"] => ({ minion: "tinsel", from: { ...r.at }, at: { c: 17, r: 9 }, piece: "pawn" });
   const [first, many] = (process.env.DUNGEON_ORDERS ?? "5200:680").split(":").map(Number) as [number, number];
   let clock = 2_000_000_000_000;
   let random: () => number;
@@ -1313,7 +1314,7 @@ describe("any order of play over a bad network", () => {
     };
     const play = (t: Tab, name: string, stopped = false) => {
       const v = use(t).v!;
-      v.run = { ...v.run, beaten: [...v.run.beaten, name], fight: stopped && !v.run.fight ? FIGHT : null };
+      v.run = { ...v.run, beaten: [...v.run.beaten, name], fight: stopped && !v.run.fight ? fightOf(v.run) : null };
       v.played = true;
       if (v.save.changed(v.run)) {
         t.on.last = v.run.beaten;
