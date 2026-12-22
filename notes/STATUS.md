@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:20Z by the clock
+  (Entries with '## 2026-12-22 12:25Z by the clock
+- **#1662 = Puddles' clock fix** e0b9829bd0c92f8afdb60621ef89004cbcea3ef2 (claude/babur-flight-flake again), targeted, no screen change: merge on green, then archive its helper session_01JuCWRt7Nh8jUpHdaTGDfrf.
+- New job: a battle's picture memory over its limit, brief `briefs/battle-memory-dec22.md`, branch claude/battle-memory-dec22.
+
+## 2026-12-22 12:20Z by the clock
 - **#1660 (capsule) review: MERGE at 377ed61fa** (62 forced database failures, deletion at 33 points, 300,000 rolls against the odds shown: all right). Still needs green + the layout watch, then a small delta review once "god-queen" is added. If a release is ever rolled back past it and then forward: delete `champion_capsules` rows whose user_id isn't in `users`.
 - #1655: its first push 9c32166c1 got no CI (conflict with main); the next push, with main 8cca9d02 in it, starts the run. Eric has the memory figures and the OK question (asked again 12:18Z).
 
