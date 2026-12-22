@@ -6,24 +6,26 @@ stands in the God King's place, goes wild, and speaks only gibberish. Only teste
 
 **What a player sees change:** nothing. Only a tester can turn him on.
 
-**What's his:** all 14 animations at the God King's frame times and cues, 16 sounds made in code at the King's lengths, 165 lines of
-baboon sounds, and his name on every label. A chroma colors his fur, its trim color his mane, and his face stays red and blue.
+**What's his:** 14 animations at the God King's frame times and cues, and a shrug for when he has no charges left. Play move is a banana
+he hurls, which splats on the square. A strike is his fists pounding the boss's king: one, the other, then both. He has 16 sounds made in
+code and 165 lines of baboon sounds. A chroma colors his fur, its trim color his mane, and his face stays red and blue.
+**In the dock** his arms stay bent and his crouches shallow, so he never covers the clock and his bubble never covers his hands.
 **Shared code:** `ninja-sounds.ts` exports its building blocks so his sounds can use them; the Ninja's own calculation is the same.
 
-**Where he appears** (`stills/champion-baboon`, `stills/sheet-*.png`, every key size, each cell checked by eye): `battle`, `strike`,
-`last-stand-banner`, `last-stand-blows`, `last-stand-fallen`, `two-boards`. The same branch has a GIF of each animation, the chroma
-sheet, the sounds and the lines. Still to come: Santa, the hidden boss's phase 2, the tower floor and Settings. None planned: online
-raids, parties, the Crowd's boss final.
+**Every mode he appears in** (`stills/champion-baboon`, `stills/sheet-*.png`, every key size, each cell checked by eye): battle, strike,
+Last Stand (banner, blows, fallen), two boards, Santa, the Hidden Boss's phase 2, a tower floor, a tower party, solo's party, the online
+raid and Settings. The Crowd's boss final has no sheet: no player can reach it (`docs/areas/crowd.md`). `stills/clips` has the banana, the
+strike and the shrug on a real board, phone and laptop.
 
-**Known gap:** two lines in his bubble are still English, because every champion shares them: the tip for a boss's power
-(`power-tips.ts`) and the Freeze item's line (`dice-lines.ts`).
+**Known gaps:** two lines every champion shares are still English in his bubble (`power-tips.ts`, `dice-lines.ts`): `claude/silly-tips`
+has them. On "tablet across" the strike lands two squares low, as every champion's does: the effects helper has it.
 **For Eric to judge:** the sounds, which were measured but not listened to.
 
-**Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: the Storm Wizard and the Ninja → also the Baboon.
-`champions.test.ts` is unchanged and covers him through the registry.
+**Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: the Storm Wizard and the Ninja → also the Baboon. No other check
+changed; `champions.test.ts` and `champion-fx.test.ts` cover him through the registry.
 
-**Run locally so far:** typecheck; `champions.test.ts`, `test-switches.test.ts`, `lazy-art-paint.test.ts`; all 165 lines measured whole
-in his bubble at all 8 key sizes. Still to run: the champion's browser test, the boss specs and `@perf`.
+**Run locally:** typecheck; `champions`, `champion-fx`, `test-switches` and `lazy-art-paint` tests; the champion's browser test on phone and
+desktop (6 passed); five `@perf` tests on the phone with him on (5 passed); his strike's frames beside the God King's (p95 17.4 ms, his 17.6).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
