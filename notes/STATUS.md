@@ -106,7 +106,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   (Entries with '## 2026-12-22 07:10Z
 - **#1644 (no marker under him when alone) merged 532b3398 = main.** Tell Eric when it's live. Main's next full run is on 532b3398 (it covers 35afa888 and 8cad1d35 too).
 
-- #1605 shop: all five findings fixed locally (a3cf41a18; backup notes/patches/champion-shop-five-findings.patch), waits for main's sha with #1635.
+- #1605 shop: all five findings fixed, pushed at a3cf41a18 (reviewer has 50f36ef2..a3cf41a18; I canceled its full e2e, `check` runs). Waits for main's sha with #1635: merge, retest, push, full run.
+- Helpers' stop hook makes them push before ending a turn: "hold the push" doesn't hold on a branch with an open PR. Cancel the replaced e2e run instead.
 - Queue, own small job after #1645: a lazy screen whose CSS file alone fails opens unstyled and never asks again until a reload (Vite; `stale.ts` prevents its error). Seen by the shop's helper in Chromium.
 - Watch: @perf, the champion opening at full speed: a 50 ms frame against "under 50" in 3 of 8 runs on the Goose's branch (maybe this container).
 
