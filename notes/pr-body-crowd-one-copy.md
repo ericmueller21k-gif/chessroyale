@@ -21,7 +21,7 @@ Built on #1630 at 99f6327f (`claude/play-fixes-connection`), which merges first.
 | Everything stored per vote | 2,332 KB | 88 KB |
 | Stored in a 24-turn match | 967 MB | 158 MB |
 
-- "After" is before the early vote close. With it, one run did 2.1 s of work, playing more turns in the same 52 s (147 picks, about 105 before). The slowest 5% of picks varied too much to compare: 43 and 151 ms before, 75 and 28 ms after, 18 ms in the last run.
+- All measured before the merge of 99f6327f, and not repeated since. "After" is before the early vote close. With it, one run did 2.1 s of work, playing more turns in the same 52 s (147 picks, about 105 before). The slowest 5% of picks varied too much to compare: 43 and 151 ms before, 75 and 28 ms after, 18 ms in the last run.
 - Before the early close, a 24-turn match sent every player the same bytes in the same order as the old code. A 20-person, 10-round raid still does.
 - Old code read the new store and new code read the old one, in a vote and mid-turn: the same messages both ways (a one-off check).
 - 1 v 1 and Squads have their own rooms, which this doesn't touch.
@@ -30,9 +30,7 @@ Built on #1630 at 99f6327f (`claude/play-fixes-connection`), which merges first.
 - New: `server/test/lobby-do-one-copy.test.ts` (6): one copy stored; the old store read; a second tab, a drop and a return; a refused resident; who sees picks; the text never old. Three fail if `attach` stops clearing the list.
 - New in `lobby.test.ts`: when a pre-game vote closes (someone still to vote, dropped or leaving; with bots).
 - Changed or removed: none. No guard in `docs/rules/eric.md` was touched.
-- Local, on 99f6327f: typecheck; server and core unit tests (3,709) and the app's (4,370) pass, 4 of the app's skipped. One app test (`stand-on-page.test.ts`) passed its 5 s limit with three jobs running at once, and passes alone.
-- E2e, all green: on a phone, two players' queue chat, the online clock and all of `matchmaking.spec.ts` (8 tests); on a computer, "Play now" (the votes before the game). The reopened app's test passed 3 more times in a row.
-- The measurements above were made before that merge and not repeated.
+- Local, on 99f6327f: typecheck; server and core unit tests (3,709) and the app's (4,370) pass, 4 of the app's skipped. One app test (`stand-on-page.test.ts`) timed out at 5 s with three jobs running at once, and passes alone. E2e, all green: on a phone, two players' queue chat, the online clock and all of `matchmaking.spec.ts` (8 tests); on a computer, "Play now" (the votes before the game). The reopened app's test passed 3 more times in a row.
 
 ## Lane
 Full (`full-e2e`), with a fresh review before the merge. Look first at `sendList` and `attach` in `lobby-do.ts`.
