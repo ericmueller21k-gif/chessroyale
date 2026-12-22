@@ -11,7 +11,8 @@ Title: Puddles' gone plants clear on time (the same clock bug as Babur's flight)
 **Tests:**
 - New: `packages/app/test/garden-layer.test.ts` draws the layer, takes the plant away and lets only its own timers run. It fails on the old code.
 - The stand-in page for it and `tiger-layer.test.ts` moved to `packages/app/test/fake-page.ts`. No check in `tiger-layer.test.ts` changed.
-- The 99 Babur and garden unit tests and the typecheck pass. No e2e was run locally: CI runs `gardener.spec.ts` on this PR.
+- The 99 Babur and garden unit tests and the typecheck pass.
+- `e2e/gardener.spec.ts`, phone and desktop: 12 passed, 4 skipped (each runs on the other project only).
 
 **Checks changed:** none.
 
