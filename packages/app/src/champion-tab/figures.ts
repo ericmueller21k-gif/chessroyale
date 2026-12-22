@@ -71,6 +71,8 @@ export class Figure {
     /** Reduced motion: he stands still between moves. */
     private readonly still = false,
     private readonly onEnd?: () => void,
+    /** Draws his own effect at `t` of a move that has one, every frame of it, then once with no move, to clear it (the preview). */
+    private readonly effect?: (look: Look, clip: Clip | null, t: number) => void,
   ) {
     this.g = canvas.getContext("2d");
   }
@@ -88,6 +90,7 @@ export class Figure {
       this.rest = this.clip.then;
       this.clip = null;
       this.canvas.dataset.move = "";
+      this.effect?.(this.look, null, 0);
       this.onEnd?.();
     }
     const clip = this.clip;
@@ -114,7 +117,8 @@ export class Figure {
     const leaping = clip?.leap && t < clip.leap.until ? clip.leap : null;
     const high = leaping ? leaping.up(t) : 0;
     if (high !== this.high) this.canvas.style.translate = `0 ${(-100 * (this.high = high)) / this.ch.h}%`;
-    return leaping ? 0 : Math.min(at.left, clip?.sounds[this.sounded] ? clip.sounds[this.sounded]!.at - t : Infinity);
+    if (clip) this.effect?.(this.look, clip, t);
+    return leaping || (clip?.fx && this.effect) ? 0 : Math.min(at.left, clip?.sounds[this.sounded] ? clip.sounds[this.sounded]!.at - t : Infinity);
   }
 }
 

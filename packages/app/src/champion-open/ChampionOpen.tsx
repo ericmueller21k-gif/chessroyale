@@ -83,7 +83,14 @@ function figure(id: ChampionId, chroma: ChromaId) {
     for (let i = 3; i < src.data.length; i += 4) if (src.data[i]! > 60) out.data.set([9, 8, 16, 255], i - 3);
     return out;
   };
-  return { ch, at, image, dark, warm };
+  /** How far left of his feet a frame reaches, in his pixels (his weapon's tip in the strike). */
+  const reach = (f: Frame) => {
+    const { width, data } = image(f);
+    let x = width;
+    for (let i = 3; i < data.length; i += 4) if (data[i]) x = Math.min(x, ((i - 3) / 4) % width);
+    return ch.foot[0] - x;
+  };
+  return { ch, at, image, dark, warm, reach };
 }
 
 /**
@@ -149,7 +156,13 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }
     let shown: Frame | null = null;
     const draw = () => {
       const f = fig.at(Number(clock.currentTime ?? 0), reduced);
-      if (f !== shown) g.putImageData(fig.image((shown = f)), 0, 0);
+      if (f !== shown) {
+        g.putImageData(fig.image((shown = f)), 0, 0);
+        // (A narrow phone: a frame whose weapon's tip would leave the screen stands that much further in.)
+        const px = parseFloat(root.style.getPropertyValue("--px"));
+        const room = root.parentElement!.clientWidth / 2 / parseFloat(root.style.getPropertyValue("--fit")) / px;
+        lit.current!.style.translate = `${Math.max(0, Math.ceil(fig.reach(f) - room)) * px}px 0`;
+      }
       if (still === undefined) raf = requestAnimationFrame(draw);
     };
     if (still !== undefined) {
@@ -405,7 +418,8 @@ function build(root: HTMLElement, power: number, big: boolean, reduced: boolean)
   ];
   const pullMs = O.goneAt - O.liftAt;
   at($(".cho-lid"), pull((up, turn) => ({ transform: `translateY(${-up}px) rotate(${turn}deg)` })), O.liftAt, pullMs);
-  at($(".cho-champ"), pull((up) => ({ clipPath: `inset(${CHAMP_RIM - up}px 0 0 0)` })), O.liftAt, pullMs);
+  // (Clipped from the top alone: his strike reaches past the stage's sides on a computer, where the staff's star was cut. Dec 22.)
+  at($(".cho-champ"), pull((up) => ({ clipPath: `inset(${CHAMP_RIM - up}px -60px 0 -60px)` })), O.liftAt, pullMs);
   at($(".cho-hollow"), [{ opacity: 0, transform: "scaleY(0.3)" }, { opacity: 1, transform: "scaleY(1)", offset: 0.5 }, { opacity: 1, transform: "scaleY(1.7)" }], O.looseAt + 60, 380);
   // He's there from the moment it's loose, behind it.
   at($(".cho-champ"), [{ opacity: 0 }, { opacity: 1 }], O.looseAt, 40);

@@ -1112,6 +1112,7 @@ export const PIG_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonly 
   ready: ["I've got you in my sights.", "Reckon you're next, varmint.", "Draw! Your move, partner."],
   ultimate: ["Too small for all six of us.", "It's high noon!", "Yee-haw, here comes the stampede!", "Hold on to your hats, partner!"],
   kingAttack: ["Dance, little king!", "Crack! Crack! Yee-haw!", "Git along, your majesty!"],
+  championAttack: ["Dance, partner, dance!", "Hold on to yer hat!", "Here comes the rope!"],
 };
 export const PIG_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {
   entrance: 1,

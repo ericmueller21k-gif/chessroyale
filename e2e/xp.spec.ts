@@ -631,6 +631,20 @@ test(`a solo battle left mid-game: the reload's card, "You have a game in progre
   await expect(card).toContainText("You have a game in progress");
   await expect(card).toContainText(`Ginger · Move ${SOLO_ABANDON.minMoves - 1}`);
   await expect(card).toContainText(`Under ${SOLO_ABANDON.minMoves} moves, forfeiting doesn't count.`);
+  // (Its last line is never one word alone, at any width: "count." was.)
+  const { width, height } = page.viewportSize()!;
+  for (const w of [360, 390, 430, width]) {
+    await page.setViewportSize({ width: w, height });
+    const lastLine = await card.locator(".gp-note").evaluate((el) => {
+      const text = el.firstChild as Text, r = document.createRange();
+      const top = (i: number) => (r.setStart(text, i), r.setEnd(text, i + 1), r.getBoundingClientRect().top);
+      let from = text.length - 1;
+      while (from > 0 && Math.abs(top(from - 1) - top(text.length - 1)) < 4) from--;
+      return text.data.slice(from).trim();
+    });
+    expect(lastLine, `${w} wide`).toContain(" ");
+    if (process.env.STILLS) await card.screenshot({ path: `${process.env.STILLS}/card-${test.info().project.name}-${w}.png` });
+  }
   await card.getByRole("button", { name: "Forfeit" }).click();
   await expect(card).toHaveCount(0);
   expect(marks).toEqual([]);
