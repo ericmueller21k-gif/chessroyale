@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 09:40Z
+  (Entries with '## 2026-12-22 09:45Z
+- **#1654: layout watch MERGE** at a50e9093; merge on green. The watch now checks the pawn (#1655).
+- Bunny's session archived (all in #1656; keep stills/champion-bunny).
+- Next small layout batch: 55; the ladder on phones (rank badge touches W – L at three digits each; a Transcendent player's points cut at 360 px: smaller text).
+
+## 2026-12-22 09:40Z
 - Main a38e1d43's full run: 1,647/0/0.
 - **#1656 = Baboon + Bunny**, claude/champion-baboon c85f0ccd2b2b9d001b300dbd2e353624c7898deb: full run; layout watch said MERGE at 8a9b9f8e; sheets on the merge looked at, good. The God Queen merges that sha.
 - Layout finding 55 (Squads' "/ 32" jumps as the tenth player comes in): for the next small layout batch.
