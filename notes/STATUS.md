@@ -199,6 +199,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 2026-12-22 23:24Z by the clock (#1679's pictures sent to Eric)
 - **#1679 at 93dbc87a65b9dfbadc67fcfb6aa15798c7033ae9: green (870/0/0), body updated, both pictures sent to Eric with the yes/no question** (his Nov 25 column rule doesn't hold in boss raids at about 1100 to 1310 px). Never merge without his yes AND the layout watch's MERGE at this sha.
 
+## 2026-12-22 23:31Z by the clock (main green; #1684 back for a flake)
+- **Main 700c3cfd: 1,756/0/0.** 64501422's run was replaced by 617550fe's, which covers it (watcher b60j9fmbo).
+- **#1684 6f9b261a3: 1,759/0/1 flaky, not merged**: its own new test, champion-shop.spec.ts:408 on phone (the Champions tab's buy button never showed after a reload). Its helper reads the trace, fixes the cause, merges main in and sends a new sha.
+- #1685's small-pawn fix is ready with its helper; it pushes after the layout watch's full answer.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
