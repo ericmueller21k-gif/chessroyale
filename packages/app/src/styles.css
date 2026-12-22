@@ -30794,7 +30794,11 @@ body.mo-on .mm-scrim {
    logo and the icons (Dec 22). */
 .wt-dock { position: absolute; left: 0; right: 0; margin: 0 auto; width: min(520px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; cursor: default; transition: opacity 220ms ease; }
 .wt-dock-bottom { bottom: max(16px, env(safe-area-inset-bottom)); }
-.wt-dock-top { top: max(16px, env(safe-area-inset-top)); flex-direction: column-reverse; gap: 1px; }
+.wt-dock-top { top: max(16px, env(safe-area-inset-top)); flex-direction: column-reverse; }
+/* (A small phone: closer, so the line is clear of your level under it.) */
+@media (max-width: 374px) {
+  .wt-dock-top { gap: 1px; }
+}
 .wt-dock.wt-moving { opacity: 0; transition-duration: 180ms; }
 .wt-bubble { padding: 12px 14px; border-radius: 14px; background: #fff; color: #1d2230; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); max-height: calc(100vh - 48px); overflow: hidden; }
 .wt-text { animation: wt-fade-in 200ms ease; }
