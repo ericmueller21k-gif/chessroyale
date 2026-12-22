@@ -277,6 +277,30 @@ test("friend bots (Eric, Nov 20): an admin's Add puts bots on their own friends 
   await expect(page.locator(".fr-list .fr-row")).toHaveCount(0);
 });
 
+test("the friends page never stays on \"Loading…\" (Dec 21): one dropped request is asked again by itself; the server failing, it says so, and Try again brings the list", async ({ browser }) => {
+  const { page } = await player(browser, "Drop Pal");
+  // (`fails`: how many of the next list requests are dropped on the way, as a lost connection is, or answered with the server's error.)
+  let fails = 1;
+  let how: "drop" | "error" = "drop";
+  await page.route("**/api/friends", (route) => (fails-- > 0 ? (how === "drop" ? route.abort("connectionreset") : route.fulfill({ status: 500, json: { message: "down" } })) : route.fallback()));
+  await page.goto("/friends?nolanding");
+  await expect(page.locator("#fp-offline")).toHaveText("OFFLINE · 0");
+  expect(fails, "the dropped request, then its second try").toBe(-1);
+
+  fails = Infinity;
+  how = "error";
+  await page.reload();
+  const trouble = page.locator(".fp-trouble");
+  await expect(trouble).toContainText("HunChess couldn't load your friends just now. Please try again.");
+  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await expect(page.locator("#fp-offline")).toHaveCount(0);
+  await shot(page, "trouble");
+  fails = 0;
+  await trouble.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#fp-offline")).toHaveText("OFFLINE · 0");
+  await expect(trouble).toHaveCount(0);
+});
+
 /** Two players made friends through the API (a request and its answer), each on their own page. */
 async function befriend(a: { page: Page; id: string }, b: { page: Page; id: string }) {
   const post = (p: Page, action: string, body: object) =>
