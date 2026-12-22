@@ -1860,6 +1860,10 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   animation (`TimerBar`, `transform: scaleX`) and renders only when its seconds or color change. A value that moves smoothly with time
   is a compositor animation (transform, opacity) or a timer to its next change, not a `width` written each frame (`e2e/perf.spec.ts`,
   layouts at rest under 15 a second).
+- **His figure sleeps between his pictures at rest** (Dec 22, `BossCharacter.tsx`): in a loop he rests in, the next look is a timer to the next
+  picture; anything playing (an entrance, a wince, a run, a power) looks every frame. Whatever changes his picture outside a render calls
+  `wakeFigure` (`boss-figure.ts`); a render looks again by itself. Only the figure that shows is mounted: the bar's or the side's, by
+  `COMPUTER_LAYOUT`, as the CSS shows them (not `SIDES`). `docs/decisions/2026-12-22-boss-figure-sleeps.md`.
 - Tables keyed by a closed set (powers, events) are typed by it (`Record<PowerId, …>`).
 - Text a player must read to play (Lights out's prompt) stays on screen as long as it applies, outside the speech box.
 - A boss's words go into its voice (`speech.tsx`), never into a box a screen or a moment owns: a line lives as long as
