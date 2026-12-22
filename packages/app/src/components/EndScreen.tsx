@@ -75,7 +75,7 @@ export function EndHeadline({ title, line, tone, plain = false }: { title: Compo
       {/* (The match's line when it has one. A screen whose headline has none (you resigned, out in the crowd) never gets one later, so
           no blank line is kept: it was a gap three times the one under the title, Nov 25.) */}
       {line && (
-        <p class={`es-line${line.length > 22 ? " es-line-long" : ""}`} data-testid="es-line" style={plain ? undefined : pixelCentered(line)}>
+        <p class={`es-line${line.length > 22 ? " es-line-long" : ""}`} data-testid="es-line" style={plain ? undefined : { "--es-n": String(line.length), ...pixelCentered(line) }}>
           {line}
         </p>
       )}
