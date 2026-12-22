@@ -19,18 +19,12 @@ Full sweep by hand (`SWEEP=1`), every line at the nine sizes (eight key sizes an
 
 Boxes compared with main, every line at the same nine sizes: 3 are a row taller, at one size each. Each stands over empty space, covering no word, button, number or piece, as on main.
 
-| Line | Size | Box on main | Now |
-|---|---|---|---|
-| The Gardener: "Mind the flower beds." | 900 x 700 | 206 x 37 | 206 x 52 |
-| The God King: "Up again. The fight goes on." | tablet across | 173 x 57 | 173 x 74 |
-| The Bunny: "That tile is hot! Please don't stay long." | tablet across | 173 x 78 | 173 x 91 |
+The Gardener's "Mind the flower beds." (900 x 700), the God King's "Up again. The fight goes on." and the Bunny's "That tile is hot! Please don't stay long." (tablet across).
 
 Up to 40 champion lines (at most 11 px) and 28 boss lines (at most 18 px) have a wider box at one size, within the boxes' own limits.
 
 Typecheck and unit tests pass (4,751 in the app). After one more merge of main (its Chess Town change and test clock helper): typecheck and the 219 tests nearest this change.
-
-End to end, before that last merge: the speech, bubble, boss bar, silly champion, Hidden Boss and Champions tab specs, phone and desktop. 80 passed and 9 failed while the unit tests ran beside them on the same machine (load about 20); all 9 passed on a quiet rerun. CI is the check that counts.
-
+End to end before that merge: 80 passed; 9 failed beside the unit tests on one loaded machine and all 9 passed on a quiet rerun.
 Still, the God King's line at tablet across, main left and this PR right: branch `stills/champion-lines-steady`.
 
 ## Checks changed (old → new)
