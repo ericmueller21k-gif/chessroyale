@@ -7,8 +7,8 @@ import { LONGEST_LINE, TEACHING_LINES } from "../packages/app/src/power-tips.ts"
 /**
  * A silly champion's subtitled lines measured on the page (Eric, Dec 21: "is something getting cut off? Is it forcing something weird in
  * a different place?"): every line that teaches, under his longest noise, at every key size and on a 1536 × 730 laptop: the phones and
- * the tablet in the phone project, the computer windows in the desktop one. (A phone's page made into a window has no mouse on CI's
- * browser, so it was laid out as no computer's is: Dec 22.)
+ * the tablet in the phone project, the computer windows in the desktop one. (Its touch is left as the project has it: CI's Chromium 141
+ * takes the mouse away for good on Emulation.setTouchEmulationEnabled, "off" too, and the page is laid out as no computer's is: Dec 22.)
  */
 const SIZES = [...KEY_SIZES, { name: "1536 × 730 laptop", width: 1536, height: 730, mobile: false }];
 
@@ -29,7 +29,6 @@ async function eachSize<T>(page: Page, where: string, look: (size: string) => Pr
   const { touch, scale } = await page.evaluate(() => ({ touch: matchMedia("(pointer: coarse)").matches, scale: devicePixelRatio }));
   const out: T[] = [];
   for (const s of SIZES.filter((s) => s.mobile === touch)) {
-    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: s.mobile, maxTouchPoints: s.mobile ? 5 : 1 });
     await page.setViewportSize({ width: s.width, height: s.height });
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: s.width, height: s.height, deviceScaleFactor: 1, mobile: s.mobile, screenWidth: s.width, screenHeight: s.height });
     // (The screen's size: a tablet across is laid out as a computer's window, scaled down, tablet-across.ts.)
@@ -39,7 +38,6 @@ async function eachSize<T>(page: Page, where: string, look: (size: string) => Pr
     out.push(await look(`${where}, ${s.name}`));
   }
   // (The page as it was, for a spec that goes on.)
-  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: touch, maxTouchPoints: touch ? 5 : 1 });
   await page.setViewportSize(was);
   await cdp.send("Emulation.setDeviceMetricsOverride", { ...was, deviceScaleFactor: scale, mobile: touch, screenWidth: was.width, screenHeight: was.height });
   await page.waitForTimeout(700);
