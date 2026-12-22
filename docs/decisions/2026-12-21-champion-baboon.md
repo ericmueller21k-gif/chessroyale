@@ -1,4 +1,4 @@
-# The Baboon: the first silly champion
+# The Baboon: a silly champion
 
 Eric, Dec 21: "Let's add a baboon that goes fucking ape shit no pun intended, doesn't actually use English just gibberish".
 
