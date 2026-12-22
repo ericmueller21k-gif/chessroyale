@@ -1721,7 +1721,6 @@ export class LobbyCore {
     if (this.r.phase === "play" && this.r.round && this.roundDone()) this.lock();
     // (Nor Boingo's tower: if everyone here has sent their run, its verdict comes now, not at its longest. The review of #1413, M1.)
     if (this.r.phase === "boss" && this.r.stack) boingoLobby.stackStep(this.bossLobby, true);
-    this.midVoteDone();
   }
 
   /** Leaving before the match starts (Cancel in the queue, Leave in a lobby): the seat is free again. */
@@ -2660,11 +2659,12 @@ export class LobbyCore {
     this.midVoteDone();
   }
 
-  /** A vote during a 50 v 50 closes once everyone who can vote has: the people still in who are here (Dec 21), nobody waiting out its time. */
+  /** A vote during a 50 v 50 closes once everyone who can vote has: the people still in (Dec 21), nobody waiting out its time. */
   private midVoteDone() {
     const v = this.r.vote;
     if (this.r.phase !== "vote" || !v?.mid || v.result !== null || this.settings.voteChangeAllowed) return;
-    const voters = this.r.humans.filter((h) => h.connected && this.runner!.player(h.id)?.alive);
+    // (Someone whose connection dropped is waited for too: a second's drop never costs a vote. Leaving takes you out of `humans`.)
+    const voters = this.r.humans.filter((h) => this.runner!.player(h.id)?.alive);
     if (!voters.length || !voters.every((h) => v.votes[h.id])) return;
     v.until = Math.min(v.until, this.io.now());
     this.endMidVote(v);

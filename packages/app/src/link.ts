@@ -59,7 +59,6 @@ export class MatchLink {
     let opened = false;
     ws.onopen = () => {
       opened = true;
-      this.tries = 0;
       this.host.opened();
     };
     ws.onmessage = (e) => {
@@ -81,8 +80,9 @@ export class MatchLink {
     globalThis.addEventListener?.("offline", this.onOffline);
   }
 
-  /** The server's welcome: linked from here. */
+  /** The server's welcome: linked from here, and the waits start short again (a socket that opens to be refused doesn't shorten them). */
   welcomed() {
+    this.tries = 0;
     this.linked = this.wasLinked = true;
   }
 

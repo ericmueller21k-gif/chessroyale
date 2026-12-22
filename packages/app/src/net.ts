@@ -321,8 +321,13 @@ export class NetMatch implements GameView {
       this.goneNow("unknown", s);
       return true;
     },
-    changed: () => this.emit(),
+    changed: () => {
+      this.droppedIn = this.key;
+      this.emit();
+    },
   });
+  /** The round this page's connection dropped in, till it's back: a party's pick changed meanwhile is the newer one ("round"). */
+  private droppedIn: string | null = null;
   private get closed(): boolean {
     return this.link.closed;
   }
@@ -767,7 +772,11 @@ export class NetMatch implements GameView {
         const same = m.key === this.key;
         // (Back in a round: your pick as the server has it, else the one made here as the connection dropped, which goes again below.)
         const kept = same ? this.myPick : null;
-        const mine = m.back?.pick !== undefined ? m.back.pick : kept;
+        // (A party's pick can change: one changed here while the connection was down is kept over the server's older one. Only on the page
+        // that dropped: another tab's older pick never comes back. The round can come once before the welcome and once after.)
+        const newer = !!this.party && kept !== null && this.droppedIn === m.key;
+        if (!this.link.down) this.droppedIn = null;
+        const mine = m.back?.pick !== undefined && !newer ? m.back.pick : kept;
         this.key = m.key;
         this.kingCalled = !!m.back?.king;
         this.darkNote = null;
@@ -805,7 +814,7 @@ export class NetMatch implements GameView {
           const stall = m.stall ? { ...m.stall, at: this.local(m.stall.at), until: this.local(m.stall.until) } : undefined;
           const paused = m.stall ? stallPausedMs(m.stall) : 0;
           // (Your turn went in already, or goes in now: the board waits for the others with your move on it, as it did.)
-          const unsent = mine !== null && m.back?.pick === undefined;
+          const unsent = mine !== null && (m.back?.pick === undefined || (newer && m.back.pick !== mine));
           if (unsent) {
             this.send({ t: "pick", key: m.key, move: mine });
             if (this.myId) this.progress.mark(this.myId);
@@ -821,7 +830,9 @@ export class NetMatch implements GameView {
         }
         return this.emit();
       // (Back in the match: your own judged moves so far, for the breakdown, the result page and the miss warning.)
+      // (Fewer than this page has, from a match that began before the server kept them: this page's stay.)
       case "myMoves":
+        if (m.moves.length < this.moves.length) return;
         this.moves = m.moves;
         this.judgedKey = m.upTo;
         return this.emit();

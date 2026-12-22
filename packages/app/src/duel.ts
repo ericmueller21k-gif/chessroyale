@@ -455,6 +455,7 @@ export class NetDuel implements DuelSession {
         // An app on an older protocol: reload once for the new one (twice in a minute: say so instead).
         if (msg.reload && reloadOnce()) return;
         this.gone = msg.message;
+        this.link.end();
         break;
       case "closed":
         this.link.end();

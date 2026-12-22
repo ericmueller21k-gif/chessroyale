@@ -359,7 +359,7 @@ describe("the review of #1186: who votes during the game", () => {
     expect(L.last("p2", "midVote")!.vote.result).toBe(1);
   });
 
-  it("it closes once everyone who can vote has: not while one of them is still to vote, and at once when that one goes (Dec 21)", () => {
+  it("it closes once everyone who can vote has: not while one of them is still to vote, a dropped connection included, and at once when that one leaves (Dec 21)", () => {
     const L = atRestartBreak([]);
     L.advance(L.core.record.timer!.at - L.now);
     const v = L.last("p1", "midVote")!.vote;
@@ -372,9 +372,27 @@ describe("the review of #1186: who votes during the game", () => {
     L.core.message("p2", { t: "vote", key: v.key, option: 1 });
     expect(L.last("p2", "midVote")!.vote).toMatchObject({ result: 1, until: L.now });
     expect(L.now).toBeLessThan(v.until);
-    // (The one it waited for has gone: nobody left to wait for.)
+    // (The one it waits for drops for a second: still waited for, and their vote counts once they're back.)
+    const token = M.core.record.humans[1]!.token;
     M.core.disconnect("p2");
-    expect(M.last("p1", "midVote")!.vote.result).toBe(1);
+    expect(M.core.record.vote!.result).toBeNull();
+    M.advance(1000);
+    M.core.connect(token, "Bo", "phone");
+    M.core.message("p2", { t: "vote", key: M.core.record.vote!.key, option: 0 });
+    expect(M.core.record.vote!.votes.p2).toMatchObject({ option: 0 });
+    expect(M.core.record.vote!.result).not.toBeNull();
+    // (Down already as the other votes: waited for the same.)
+    const D = atRestartBreak([]);
+    D.advance(D.core.record.timer!.at - D.now);
+    D.core.disconnect("p2");
+    D.core.message("p1", { t: "vote", key: D.core.record.vote!.key, option: 1 });
+    expect(D.core.record.vote!.result).toBeNull();
+    // (One who resigns isn't waited for.)
+    const N = atRestartBreak([]);
+    N.advance(N.core.record.timer!.at - N.now);
+    N.core.message("p1", { t: "vote", key: N.core.record.vote!.key, option: 1 });
+    N.core.message("p2", { t: "resign" });
+    expect(N.last("p1", "midVote")!.vote.result).toBe(1);
   });
 
   it("a turn of bots alone shows the seconds they take, never \"0 s\" (Dec 21)", () => {

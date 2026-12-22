@@ -838,7 +838,7 @@ export class SquadsClient {
           // Can't join (full, already started, an old app): no more reconnecting.
           this.error = msg.message;
           this.dispose();
-        }
+        } else this.goneNow(msg.message); // (Refused as it came back: the same.)
         break;
       case "closed":
         this.goneNow(msg.reason === "idle" ? "That lobby has closed." : "That match has ended.");

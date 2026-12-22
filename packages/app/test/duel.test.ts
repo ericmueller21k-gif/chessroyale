@@ -283,6 +283,14 @@ describe("watching a game from the town (#1027's review, S5)", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(made.at(-1)!.url).toContain("?watch=1");
     expect(d.snapshot().gone).toBeNull();
+    // (Told to update, or refused any other way: said, and never tried again.)
+    made.at(-1)!.onopen!();
+    made.at(-1)!.onmessage!({ data: JSON.stringify({ t: "error", message: "Reload for the new version.", now: Date.now() }) });
+    made.at(-1)!.onclose!({ code: 1008, reason: "" });
+    expect(d.snapshot().gone).toBe("Reload for the new version.");
+    const sockets = made.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(made.length).toBe(sockets);
     d.dispose();
   });
 });
@@ -590,6 +598,33 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
       hung.onopen!();
       await vi.advanceTimersByTimeAsync(DUEL_LINK.deadAfterMs + DUEL_LINK.pingEveryMs * 2 + DUEL_LINK.reconnectMaxMs);
       expect(made.at(-1), name).not.toBe(hung);
+      // Tries that open only to be closed wait longer each time, as ones that never open do (it was about 150 a minute).
+      const before = made.length;
+      for (let i = 0; i < 600; i++) {
+        const ws = made.at(-1)!;
+        if (ws.readyState === 0 && ws.onopen) {
+          ws.readyState = 1;
+          ws.onopen!();
+          ws.readyState = 3;
+          ws.onclose!({ code: 1008 });
+        }
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      expect(made.length - before, name).toBeLessThan(30);
+      // Refused as it comes back: over, never "Reconnecting…" for good.
+      if (m instanceof SquadsClient) {
+        on.online!();
+        const ws = made.at(-1)!;
+        ws.readyState = 1;
+        ws.onopen!();
+        expect(m.reconnecting).toBe(true);
+        ws.onmessage!({ data: JSON.stringify({ t: "error", message: "No way back in.", now: Date.now() }) });
+        expect(m.gone).toBe("No way back in.");
+        expect(m.reconnecting).toBe(false);
+        const n = made.length;
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(made.length).toBe(n);
+      }
       m.dispose();
       expect(m.reconnecting, name).toBe(false);
     }

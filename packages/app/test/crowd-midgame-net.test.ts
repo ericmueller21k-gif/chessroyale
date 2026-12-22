@@ -94,6 +94,27 @@ describe("coming back to a 50 v 50 (Dec 21; docs/decisions/2026-12-21-coming-bac
     expect(m.phase).toMatchObject({ kind: "scoring", move: "e2e4" });
   });
 
+  it("a party's pick changed while the connection was down is kept and sent; on a page that never dropped, the server's stands", () => {
+    const party = { seats: { me: 0, p2: 1 }, leader: "me" };
+    for (const dropped of [true, false]) {
+      const { m, tell } = app([]);
+      const sent = wire(m);
+      (m as any).party = party;
+      tell(round("k1"));
+      m.submit("e2e4");
+      if (dropped) (m as any).link.host.changed();
+      m.submit("d2d4");
+      sent.length = 0;
+      tell(round("k1", { back: { moved: ["me"], pick: "e2e4" } }));
+      expect(m.myPick).toBe(dropped ? "d2d4" : "e2e4");
+      expect(m.phase.kind).toBe("play");
+      expect(sent.filter((x) => x.t === "pick")).toEqual(dropped ? [{ t: "pick", key: "k1", move: "d2d4" }] : []);
+      // (Once back, the next round sent again is the server's word.)
+      tell(round("k1", { back: { moved: ["me"], pick: "g1f3" } }));
+      expect(m.myPick).toBe("g1f3");
+    }
+  });
+
   it("your earlier moves are back for the breakdown, and a reveal sent again isn't counted twice", () => {
     const { m, tell } = app([]);
     const before = { stage: 0, round: 0, fen: START_FEN, move: "e2e4", san: "e4", loss: 0, roundScore: 5 };
@@ -105,6 +126,9 @@ describe("coming back to a 50 v 50 (Dec 21; docs/decisions/2026-12-21-coming-bac
     expect(m.moves).toHaveLength(1);
     tell(round("k2"));
     tell(reveal("k2"));
+    expect(m.moves).toHaveLength(2);
+    // Fewer than this page has (a match that began before the server kept them): this page's stay.
+    tell({ t: "myMoves", moves: [before], upTo: "k2" });
     expect(m.moves).toHaveLength(2);
   });
 });
