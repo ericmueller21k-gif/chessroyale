@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:10Z Dec 22 (real clock: 00:24Z)
+- **Ninja's effects done:** claude/champion-fx f424675f (open throwing hand, Stained Glass trails, the tablet-across fix for the God King too, `FxAt.board` from the layer's corner). Clips sent to
+  Eric. First champions' PR after #1606 (send it the base's sha; body notes/pr-body-champion-fx.md).
+
 ## 03:08Z Dec 22 (real clock: 00:22Z)
 - **#1605 champion shop** pushed 21501e0c (main in, no conflict; PR body updated): with its reviewer (second pass) and the layout watch. One more push after #1606 and #1615: "Use" in the
   preview, the buy button, "Not tradeable" out of the Colors row, one line for "Champions aren't on sale yet.". `championTradeable` lives in core/src/champions.ts; the capsule drops its own.
