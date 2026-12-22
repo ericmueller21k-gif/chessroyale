@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { answerPings } from "./heartbeat.ts";
 import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@chessroyale/chess";
 import openings from "@chessroyale/chess/data/openings.json";
-import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
+import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOf, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
 import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
@@ -108,6 +108,12 @@ export class Lobby extends DurableObject<Env> {
    */
   private built = new WeakMap<LobbyCore, number>();
   private stores = 0;
+  /**
+   * Every player's sockets, listed once an event for what the lobby sends (searching them all for each person was 10,000 reads a message
+   * in a full 50 v 50). Null: listed again at the next send, as after every new core and whenever a socket's player changes (`attach`).
+   * Only for sending: who's still connected is always read from the sockets themselves (socketsOf).
+   */
+  private sendList: Map<string, WebSocket[]> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -190,6 +196,8 @@ export class Lobby extends DurableObject<Env> {
 
   private core(code: string): LobbyCore {
     this.record ??= newLobbyRecord(code, Date.now());
+    this.sendList = null;
+    const textOf = messageTexts();
     const core = new LobbyCore(this.record, {
       now: () => Date.now(),
       serverEngine: this.engineUp,
@@ -210,8 +218,8 @@ export class Lobby extends DurableObject<Env> {
       // (His phase 2 ended with no result: the health view counts them, the review of #683, M2.)
       phase2NoResult: () => this.ctx.waitUntil(countRecluseNoResult(this.env)),
       send: (playerId, msg) => {
-        const text = JSON.stringify({ ...msg, now: Date.now() } as ServerMessage);
-        for (const ws of this.socketsOf(playerId)) {
+        const text = textOf(msg, Date.now());
+        for (const ws of (this.sendList ??= this.socketsByPlayer()).get(playerId) ?? []) {
           try {
             ws.send(text);
           } catch {
@@ -271,6 +279,24 @@ export class Lobby extends DurableObject<Env> {
   /** Sockets belonging to a player (identified after "hello" via the socket's attachment). */
   private socketsOf(playerId: string): WebSocket[] {
     return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment() as { playerId?: string } | null)?.playerId === playerId);
+  }
+
+  private socketsByPlayer(): Map<string, WebSocket[]> {
+    const by = new Map<string, WebSocket[]>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const id = (ws.deserializeAttachment() as { playerId?: string } | null)?.playerId;
+      if (!id) continue;
+      const mine = by.get(id);
+      if (mine) mine.push(ws);
+      else by.set(id, [ws]);
+    }
+    return by;
+  }
+
+  /** Writes a socket's attachment: the only way here, so the list the sends use is never behind it. */
+  private attach(ws: WebSocket, attachment: object) {
+    ws.serializeAttachment(attachment);
+    this.sendList = null;
   }
 
   /**
@@ -843,7 +869,7 @@ export class Lobby extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
+    this.attach(server, { userId: account?.id, guest, banned, ...(apart ? { apart } : {}), ...(admin ? { admin } : {}), ...(typer ? { typer } : {}), ...(young ? { young } : {}), ...(resident ? { resident } : {}) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -948,7 +974,7 @@ export class Lobby extends DurableObject<Env> {
       // (the outside review of Dec 3: a signed-out socket's hellos in a loop kept the container up). (Not for a resident: a lobby of
       // residents alone never asks it, lobby.ts residentsOnly; a real person's hello wakes it.)
       if (!attached?.resident) this.ctx.waitUntil(warmEngine(this.env).then((up) => void (this.engineUp = up)));
-      ws.serializeAttachment({ playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
+      this.attach(ws, { playerId: result.playerId, userId: attached?.userId, ...(attached?.admin ? { admin: true } : {}), ...(attached?.typer ? { typer: true } : {}), ...(attached?.young ? { young: true } : {}), ...(attached?.resident ? { resident: true } : {}) });
       core.keepModeSeat(result.playerId, modeSeat);
       // (Is the account's chat on: read from a `typer` socket only, signed in and not too young. Another socket's hello leaves it as it
       // was, so a device too young never turns typing off for the same account's other device: the review of #1228, S1.)
@@ -1016,7 +1042,7 @@ export class Lobby extends DurableObject<Env> {
     } catch {
       // Socket already closed.
     }
-    ws.serializeAttachment({ resident: true });
+    this.attach(ws, { resident: true });
     try {
       ws.close(1008, RESIDENTS_PAUSED);
     } catch {
