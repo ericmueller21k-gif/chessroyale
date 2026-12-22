@@ -62,6 +62,9 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   await expect(odds).toHaveCount(0);
   await expect(cells).toHaveCount(NAMES.length);
 
+  // (A champion named as a person goes without "the".)
+  await expect(page.getByRole("button", { name: "Preview Reina", exact: true })).toBeVisible();
+
   // The preview: a tap plays a move, another cuts to it, and the fall keeps him down.
   await page.evaluate(() => ((window as unknown as { __soundLog: string[] }).__soundLog = []));
   const open = () => page.getByRole("button", { name: "Preview the Ninja" }).click();
