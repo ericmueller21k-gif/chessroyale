@@ -879,8 +879,22 @@ test("chat off (Dec 3, the town audit's S3): a signed-in account that hasn't tur
   await openTyping(bo);
   await expect(bo.locator(".tc-form input")).toBeDisabled();
   await expect(bo.locator(".tc-form input")).toHaveAttribute("placeholder", "Turn on chat to type.");
+  // Bo's next poll, asked with chat still off, is answered only after the tap: its "nothing new" must not count as the new ask's (Dec 22).
+  let asking!: () => void;
+  let answer!: () => void;
+  const asked1 = new Promise<void>((r) => (asking = r));
+  const answered = new Promise<void>((r) => (answer = r));
+  await bo.route(/\/api\/live\?.*town=/, async (route) => {
+    const res = await route.fetch();
+    asking();
+    await answered;
+    await route.fulfill({ response: res });
+  }, { times: 1 });
+  await asked1;
   await bo.getByRole("button", { name: "Turn on chat to type.", exact: true }).click();
   await bo.getByRole("dialog", { name: "Turn on chat?" }).getByRole("button", { name: "Turn on chat", exact: true }).click();
+  await expect(bo.locator(".tc-form input"), "chat is on").toBeEnabled();
+  answer();
   await expect(lineOf(bo, `chat off test ${run}`)).toHaveCount(1, { timeout: 12_000 });
   await expect(bo.locator(".tc-form input")).toBeEnabled();
 });
