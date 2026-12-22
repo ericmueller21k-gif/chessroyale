@@ -91,7 +91,7 @@ removed (old → new) and says whether any of them guards a rule here.
   phone and computer.
 - **Your pawn is drawn from its shapes at the size it shows, never a stretched picture (Eric, Dec 22: "Fix the fucking blurriness of the
   pawn ... It keeps getting fixed and it keeps reverting ... render the fucking thing"; Dec 9: "the pawn should always be sharp").** Your
-  pawn, what it wears, every frame of its ride and its trail are made from their drawings at the exact pixels they take, and put down one
+  pawn, what it wears and every frame of its ride are made from their drawings at the exact pixels they take, and put down one
   pixel for one: on the street, in the rooms and in the token maze (`town/sharp-you.ts`). A new size (a zoom, a window) shows the last one
   stretched for the moment it takes to make. Other players' and bots' pawns share one size a look and are stretched with their edges kept
   clean. Pixel art (bosses, keepers, sidekicks) stays nearest, smoothed only under half its size (`town/sharp.ts` `SHARP_DOWN`).

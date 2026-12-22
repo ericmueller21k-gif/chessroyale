@@ -323,10 +323,10 @@ export interface Looks {
   botArt: ReadonlyMap<string, YouArt>;
   readonly chips: Chip[];
   /** Your ride, if you're on one, and the others' by their person's id (rides.ts: every frame a picture, composed once). */
-  youRider: Rider | null;
+  readonly youRider: Rider | null;
   readonly riders: ReadonlyMap<string, Rider>;
   /** A ride whose frames are on their way (its drawing loading, its frames being composed): yours, and the others' by id. */
-  youSoon: Rider | null;
+  readonly youSoon: Rider | null;
   readonly ridersSoon: ReadonlyMap<string, Rider>;
   readonly keepClear: { x: number; y: number; w: number; h: number };
   /** Statue `i`'s finer close-up drawing, once made (on the loading screen: render.ts `askAhead`), or null. */
@@ -426,7 +426,7 @@ export class Town3D {
   private readonly drops = Array.from({ length: 8 }, () => ({ c: 0, r: 0, t0: -1e9 }));
   private dropNext = 0;
   private dropAt = -1e9;
-  private readonly trail = Array.from({ length: 24 }, () => ({ c: 0, r: 0, t0: -1e9, view: 0, flip: 1, n: 0, tr: null as RiderTrail | null, whole: false }));
+  private readonly trail = Array.from({ length: 24 }, () => ({ c: 0, r: 0, t0: -1e9, view: 0, flip: 1, n: 0, tr: null as RiderTrail | null }));
   private trailNext = 0;
   private trailRun = 0;
   private lastC = -1;
@@ -572,7 +572,7 @@ export class Town3D {
    * on foot (a small gold ring; never on a ride or while its frames are on their way: Eric, Nov 27, "only when we're not on
    * anything"), and the pressed square. `rd`: your ride as drawn (null on foot), `soon`: one on its way.
    */
-  private marks(now: number, rd: Rider | null, soon: Rider | null, sharp: SharpYou | null): void {
+  private marks(now: number, rd: Rider | null, soon: Rider | null): void {
     const f = TOWN_FEEL;
     const e = this.engine;
     const you = this.town.you;
@@ -594,9 +594,7 @@ export class Town3D {
           m.view = dc ? 0 : dr > 0 ? 1 : 2;
           m.flip = dc < 0 ? -1 : 1;
           m.n = this.trailRun - 1;
-          const own = sharp?.trail(this.allUp) ?? null;
-          m.tr = own ?? tr;
-          m.whole = !!own;
+          m.tr = tr;
         }
       } else if (this.lastC >= 0 && now - this.dropAt >= f.trailEveryMs) {
         const d = this.drops[this.dropNext++ % this.drops.length]!;
@@ -628,10 +626,7 @@ export class Town3D {
       fig.flip = m.flip < 0;
       fig.alpha = 1;
       fig.over = 0;
-      // (Yours, made at your size as your pawn is: one pixel for one, where it lies.)
-      fig.whole = m.whole && this.onYou;
       e.figure(fig);
-      fig.whole = false;
     }
     for (const d of this.drops) {
       const a = (now - d.t0) / f.trailLifeMs;
@@ -835,7 +830,7 @@ export class Town3D {
     // The sun or the moon and the clouds (the stars are the engine's own): the clouds slide across as the camera turns; the sun stays put.
     this.skyArt.place(v, camX, camY, dt, (heading / 90) * this.W * f.streetTurnClouds, this.putSky);
     const youTable = seated(this.town.you);
-    this.marks(now, youTable ? null : looks.youRider, youTable ? null : looks.youSoon, looks.youSharp ?? null);
+    this.marks(now, youTable ? null : looks.youRider, youTable ? null : looks.youSoon);
     this.tables.step(now, e);
     const town = this.town;
     const fig = this.fig;
@@ -923,7 +918,8 @@ export class Town3D {
       fig.whole = false;
       // On its ride (rides.ts; not at a table): one picture, the pawn on its seat. Standing, the ride's idle; stepping, its move,
       // one cycle a step, lifted by the move's hop. Seen the way it last walked: its side (mirrored to face its walk), its back or front.
-      const rd = table ? null : p.you ? looks.youRider : (looks.riders.get(p.id) ?? null);
+      // (Yours once all of it can be drawn: a first step never finds its move missing.)
+      const rd = table ? null : p.you ? (mine?.made(this.allUp) ? looks.youRider : null) : (looks.riders.get(p.id) ?? null);
       if (rd?.ready) {
         this.warmRider(rd);
         const view = this.viewOf(w);
@@ -956,9 +952,9 @@ export class Town3D {
           fig.whole = false;
           // (Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach: render.ts `drawRider`.)
           if (d.on) {
-            const half = (sq * (1 + 2 * rd.pawn.pad) * d.k) / 2;
-            d.x0 = Math.max(d.x0, d.fx - half);
-            d.x1 = Math.min(d.x1, d.fx + half);
+            const half = (sq * (rd.pawn.bare ? 1 : 1 + 2 * rd.pawn.pad) * d.k) / 2;
+            d.x0 = d.fx - half;
+            d.x1 = d.fx + half;
           }
           continue;
         }
@@ -984,6 +980,14 @@ export class Town3D {
       this.shade(table ? 0 : 1, sq, fig.z, true);
       this.putFig(d, Math.min(art?.top ?? 1, (pad + PAWN_HEAD) / k));
       if (p.you && d.on) this.youPic = { img, px: (fig.h * d.k * this.DPR) / img.height, x: d.x0 * this.DPR, y: d.y0 * this.DPR };
+      // (Taps, the plain pawn: its own box, without its picture's margin.)
+      if (art?.bare && d.on) {
+        const m = pad * sq * d.k;
+        d.x0 += m;
+        d.x1 -= m;
+        d.y0 += m;
+        d.y1 -= m;
+      }
       // An item that plays in the town (Nov 27): its loop's frame, a patch over the still in the same place (render.ts `drawSprite`).
       if (art?.loop) this.warmLoop(art.loop);
       const loop = art ? loopAt(art.loop, now) : null;

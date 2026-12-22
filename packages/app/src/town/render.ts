@@ -309,6 +309,8 @@ export const PAWN_FOOT = (39.5 + 0.75) / 45;
 
 /** Your own pawn's picture: the plain pawn, or your dressed pawn (`pad`: the margin round the pawn's box for its items). */
 export interface YouArt {
+  /** The plain pawn: nothing worn, so its picture's margin (`pad`) is empty and takes no taps. */
+  bare?: boolean;
   img: HTMLCanvasElement;
   pad: number;
   /** The top of what's drawn (a hat over the head), down its box: your name tag sits on it. */
@@ -884,14 +886,18 @@ export class Renderer {
    * Your ride with you on it, and anyone else's by person id (Oct 31: rides.ts; set by Town.tsx once every frame is
    * composed, so nothing is made here): drawn in place of the pawn while not seated at a table.
    */
-  youRider: Rider | null = null;
+  get youRider(): Rider | null {
+    return this.youSharp?.rider ?? null;
+  }
   readonly riders = new Map<string, Rider>();
   /**
    * The riders asked for, yours and anyone else's (Nov 1, rides lazy: set by Town.tsx as a look is put on): while one's frames are
    * on their way (its drawing's chunk loading, then its frames composed) its person walks on foot, but in the box and under the tag
    * the rider will have (measured ahead: ride-cells.ts), so nothing moves when the ride appears.
    */
-  youSoon: Rider | null = null;
+  get youSoon(): Rider | null {
+    return this.youSharp?.soon ?? null;
+  }
   readonly ridersSoon = new Map<string, Rider>();
   /** (Tests) Your ride as the last frame drew it: the animation ("" on foot), its frame, which way it faced, its view (0 side, 1 back, 2 front). */
   readonly youRide = { anim: "" as "" | "idle" | "move", frame: -1, facing: 1, view: 0 };
@@ -3904,9 +3910,9 @@ export class Renderer {
     this.drawSprite(it, img, sq, rv.footX, rv.footY, rv.w / rv.h, lift, 0, flip, rd.shadow, rv.top + lift / sq, false, Infinity);
     // Taps: only the pawn's own box across (its picture's, as on foot), not the ride's reach, so a tap on the square beside a
     // rider walks there as it does beside a pawn.
-    const half = (box * (1 + 2 * rd.pawn.pad) * this.p.k) / 2;
-    it.x0 = Math.max(it.x0, it.fx - half);
-    it.x1 = Math.min(it.x1, it.fx + half);
+    const half = (box * (rd.pawn.bare ? 1 : 1 + 2 * rd.pawn.pad) * this.p.k) / 2;
+    it.x0 = it.fx - half;
+    it.x1 = it.fx + half;
   }
 
   /** (Tests) Your trail now: the ride's marks showing (by view: side, back, front) and the droplets showing. */

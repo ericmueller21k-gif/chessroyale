@@ -178,7 +178,7 @@ export function plainPawn(pawn: PlainPawn, px: number): YouArt {
   const c = upName(document.createElement("canvas"), "pawn");
   c.width = c.height = S;
   paintPawn(art2d(c), pawn, PAD * s, PAD * s, s);
-  return { img: c, pad: PAD, top: (PAD + PAWN_HEAD - 0.75 / 45) / (1 + 2 * PAD), box: drawnIn(art2d(c).getImageData(0, 0, S, S).data, S), svg: pawnSvg(pawn) };
+  return { img: c, pad: PAD, bare: true, top: (PAD + PAWN_HEAD - 0.75 / 45) / (1 + 2 * PAD), box: drawnIn(art2d(c).getImageData(0, 0, S, S).data, S), svg: pawnSvg(pawn) };
 }
 
 /** A picture's size that comes out in whole pixels, margin and all: the nearest to `px` pixels a pawn's box. */

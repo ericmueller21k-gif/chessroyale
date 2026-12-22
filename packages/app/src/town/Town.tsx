@@ -75,8 +75,9 @@ import { TownMap, type MapFace } from "./TownMap.tsx";
 import { baseHeading, stripAt } from "./strips.ts";
 import { StreetZoom, parkSide } from "./zoom-steps.ts";
 import { SharpYou, streetPx } from "./sharp-you.ts";
-import { Renderer, pawnImage, type Hit, type PlainPawn, type YouArt } from "./render.ts";
-import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
+import { PAWN_PX, Renderer, pawnImage, type Hit, type PlainPawn, type YouArt } from "./render.ts";
+import { loadRide } from "../components/rides/load.ts";
+import { dropRiders, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
@@ -117,7 +118,7 @@ import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts"
 import { UnlockNotice } from "../components/UnlockNotice.tsx";
 import type { LivePawn, RecluseScene } from "./shops/recluse-scene.ts";
 import { tooYoung } from "../account.ts";
-import { lookKey, loopOf, offRide } from "./you-look.ts";
+import { dressedPawn, lookKey, loopOf, offRide } from "./you-look.ts";
 import { dressed, ride, yourLook } from "./you-figure.ts";
 import type { ItemLook } from "@chessroyale/core";
 import type { BotGameAsk } from "./TownPage.tsx";
@@ -1863,37 +1864,31 @@ function padPress(e: PointerEvent, d: Dir, down: boolean): void {
 /** One step the way a quarter faces (north, east, south, west): columns east, rows north. */
 const AHEAD: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
-/** Your pawn made ready before the town shows (readyYou): its dressed pictures and its rider (a share of it held), for its look's key. */
-let prepared: { key: string; art: YouArt | null; back: YouArt | null; rider: Rider | null } | null = null;
+/** Your dressed pawn made ready before the town shows (readyYou), for its look's key. */
+let prepared: { key: string; art: YouArt | null } | null = null;
 
 /**
  * Your pawn made ready before the town shows (Eric, Nov 10: "a big bug happens every town load, your rider doesnt appear for a few
- * seconds"): its dressed pictures, and its rider's frames composed in one go (rides.ts `hurry`; one an animation frame took 1.5 to
- * 2 s), so the town's first frame has you on your ride. `ready` once they are, or after TOWN_FEEL.youWaitMs (the town then shows
- * with you on foot, and the ride appears the moment it's ready); `done` gives back what the town didn't take (TownPage, as it closes).
+ * seconds"): its dressed pictures, and its ride's drawing fetched; the ride's frames are made under the loading card, once the town knows
+ * the size you show (`sizeYou`). `ready` once they are, or after TOWN_FEEL.youWaitMs; `done` lets go what the town didn't take (TownPage, as it closes).
  */
 export function readyYou(): { ready: Promise<void>; done: () => void } {
   const { on, color, side, key, wear } = yourLook();
-  const plain: PlainPawn = { side, tint: null };
   let over = false;
   let mine: typeof prepared = null;
+  if (on) void loadRide(on.def);
   const ready = new Promise<void>((go) => {
     setTimeout(go, TOWN_FEEL.youWaitMs);
-    void dressed(wear, plain, !!on, sideOfPawn(color)).then(([art, back]) => {
-      if (over) return go();
-      const rider = on ? ride(on, art, back, plain, sideOfPawn(color), `${side}||${lookKey(wear)}`, () => go()) : null;
-      rider?.hurry();
-      prepared = mine = { key, art, back, rider };
-      if (!rider) go();
+    void dressedPawn(wear, { side, tint: null }, PAWN_PX, sideOfPawn(color), !on).then((art) => {
+      if (!over) prepared = mine = { key, art };
+      go();
     });
   });
   return {
     ready,
     done: () => {
       over = true;
-      if (prepared !== mine || !mine) return;
-      prepared = null;
-      if (mine.rider) leaveRider(mine.rider);
+      if (prepared === mine) prepared = null;
     },
   };
 }
@@ -2175,50 +2170,18 @@ function startTown(
     sharp.wear({ plain: { side, tint: null }, side: sideOfPawn(color), wear, on: on ?? null });
     // (Your ride's pace, Nov 1: Cheetah Shoes walk twice as fast; RIDES.speed. As the look is put on, before its frames are ready.)
     town.you.walker.stepMs = f.youStepMs / rideSpeed(on?.def);
-    // (The ride drawn now stays drawn until the new one's frames are ready; then it's given back. One share of a rider each.)
-    const mount = (art: YouArt | null, back: YouArt | null) => {
-      const prev = youRide;
-      youRide = on
-        ? ride(on, art, back, { side, tint: null }, sideOfPawn(color), `${side}||${lookKey(wear)}`, (rd) => {
-            if (rd !== youRide || !alive) return;
-            if (youShown && youShown !== rd) leaveRider(youShown);
-            youShown = r.youRider = rd;
-          })
-        : null;
-      if (prev && (prev !== youShown || prev === youRide)) leaveRider(prev);
-      // (Its frames on their way, the drawing's chunk first: you walk on foot meanwhile, in its box, under its tag.)
-      r.youSoon = youRide;
-      // (A ride put on once the town has shown (the inventory over it, an account come late): its moving sound made now, off any
-      // frame, so your first step only starts it. Before then the town's first frame warms it: below.)
-      if (ready) warmRideSound(youRide?.id);
-      // (Its frames already composed, as the town opens (readyYou): drawn from this frame on, not the next.)
-      if (youRide?.ready && youShown !== youRide) {
-        if (youShown) leaveRider(youShown);
-        youShown = r.youRider = youRide;
-      }
-      if (!youRide) {
-        if (youShown) leaveRider(youShown);
-        youShown = r.youRider = null;
-      }
-    };
-    // (Made ready before the town showed, readyYou: in its first frame. Its share of the rider given back once mount has its own.)
+    // (Made at once for the size you show, under the loading card; after it, a frame at a time, what you wore shown until it's ready.)
+    if (!ready) sizeYou(true);
+    // (A ride put on once the town has shown (the inventory over it, an account come late): its moving sound made now, off any
+    // frame, so your first step only starts it. Before then the town's first frame warms it: below.)
+    else warmRideSound(on?.def);
+    // (Your picture at everyone's size, for the edge chips and until yours is made. Made ready before the town showed: readyYou.)
     const pre = prepared?.key === key ? prepared : null;
     if (pre) {
       prepared = null;
       youArtIs(pre.art);
-      mount(pre.art, pre.back);
-      if (pre.rider) leaveRider(pre.rider);
-    } else if (!lookKey(wear)) {
-      youArtIs(null);
-      mount(null, null);
-    } else
-      dressing.push(
-        dressed(wear, { side, tint: null }, !!on, sideOfPawn(color)).then(([art, back]) => {
-          if (youLook !== key || !alive) return;
-          youArtIs(art);
-          mount(art, back);
-        }),
-      );
+    } else if (!lookKey(wear)) youArtIs(null);
+    else dressing.push(dressedPawn(wear, { side, tint: null }, PAWN_PX, sideOfPawn(color), !on).then((art) => youLook === key && alive && youArtIs(art)));
   };
   /** Your dressed pawn now `art`: the world engine lets the old one's texture go, unless someone here still wears it. */
   const youArtIs = (art: YouArt | null) => {
@@ -2241,9 +2204,6 @@ function startTown(
   };
   /** (A ride's frames freed, rides.ts: the world engine's textures of them go too.) */
   const offRiderDrops = watchRiderDrops((rd) => eng?.forgetRider(rd));
-  /** The rider your look asked for last (its frames may still be coming), and the one drawn now: each holds a share. */
-  let youRide: Rider | null = null;
-  let youShown: Rider | null = null;
   /**
    * (Nov 26) The pawns' crate items on their way (the bots', yours as the town opens): the loading screen waits for them (with no time
    * cap since Nov 28: `loadTown`) and keeps their pictures. A bot's dressed pawn was made just after it and uploaded the first time it showed.
@@ -2516,6 +2476,8 @@ function startTown(
     cv.style.width = `${W}px`;
     cv.style.height = `${H}px`;
     r.resize(W, H, DPR);
+    // (Loading: you made at the size this box shows you at.)
+    if (!ready) sizeYou(true);
     eng?.resize(W, H, DPR);
     // (The box's shape sets how far the camera reaches: a district within it is never let go, district-load.ts.)
     if (districts) districts.reach = testReach() ?? r.reachAll();
@@ -3666,7 +3628,7 @@ function startTown(
   // size (px), null: none.)
   const hookYou = () => {
     if (!testSwitchesAllowed()) return null;
-    const lp = r.youArt?.loop;
+    const lp = (sharp.art ?? r.youArt)?.loop;
     const item = lp ? { frames: lp.frames.length, drawn: lp.frames.indexOf((eng ?? r).youDrawn!), w: lp.frames[0]?.width ?? 0, h: lp.frames[0]?.height ?? 0 } : null;
     return { ...standOf(town.you.walker), moving: town.you.walker.moving(), way: [town.you.walker.wdc, town.you.walker.wdr], item };
   };
@@ -3844,7 +3806,7 @@ function startTown(
   // street's engine; null without it), for a test reading your figure's own pixels against the screen's (town/sharp.ts).
   const hookYouPic = () => (testSwitchesAllowed() && eng ? eng.youPic : null);
   /** (Tests) A picture you were drawn from as drawings `W` pixels wide, from the back to the front: what it should look like (e2e/pawn-size.spec.ts). */
-  const hookYouShapes = (img: HTMLCanvasElement, W: number) => (testSwitchesAllowed() ? (sharp.shapes(img, W) ?? r.youRider?.shapesOf(img, W) ?? null) : null);
+  const hookYouShapes = (img: HTMLCanvasElement, W: number) => (testSwitchesAllowed() ? sharp.shapes(img, W) : null);
   /** (Tests) What your pictures at the size you show hold (sharp-you.ts `state`). */
   const hookYouSize = () => (testSwitchesAllowed() ? sharp.state() : null);
   const offHooks = setHooks({ __townYouShapes: hookYouShapes, __townYouSize: hookYouSize, __townChips: hookChips, __townMapDot: hookMapDot,__townAt: hookAt, __townPick: hookPick, __townGlide: hookGlide, __townGather: hookGather, __townCam: hookCam, __townSeat: hookSeat, __townTables: hookTables, __townCall: hookCall, __townBots: hookBots, __townTurns: hookTurns, __townPlayer: hookPlayer, __townFull: hookFull, __townBossBack: hookBossBack, __townTags: hookTags, __townNames: hookNames, __townHold: hookHold, __townGround: hookGround, __townPaint: hookPaint, __townBench: hookBench, __townGrid: hookGrid, __townWalk: hookWalk, __townPace: hookPace, __townHeading: hookHeading, __townHush: hookHush, __townSky: hookSky, __townStill: hookStill, __townRide: hookRide, __townYou: hookYou, __townHere: hookHere, __townReport: hookReport, __townPictureSum: hookPictureSum, __townPadding: hookPadding, __town3d: hook3d, __townYouPic: hookYouPic });
@@ -3951,7 +3913,7 @@ function startTown(
       bar.say("items");
       await wait("items", dressing);
       bar.say("rides");
-      const riders = new Set([r.youSoon, ...r.ridersSoon.values()].filter((rd): rd is Rider => !!rd));
+      const riders = new Set(r.ridersSoon.values());
       // (You at the size you'll show first, from your shapes: sharp-you.ts.)
       sizeYou(true);
       await wait("rides", [...[...riders].map((rd) => new Promise<void>((go) => rd.settled(go))), sharp.settled()]);
@@ -4483,7 +4445,6 @@ function startTown(
       bare?.dispose();
       bare = null;
       // (Every rider's frames freed: they'd stay in memory into a game otherwise.)
-      r.youRider = r.youSoon = null;
       r.riders.clear();
       r.ridersSoon.clear();
       offRiderDrops();

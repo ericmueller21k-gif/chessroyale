@@ -30,6 +30,8 @@ import { noteRideFrame, upName } from "./frame-report.ts";
 
 /** The pawn a rider carries: its picture (the square's, dressed or plain), the margin round the pawn's box in it, and its top (a share of the picture, down). */
 export interface RiderPawn {
+  /** The plain pawn: nothing worn, so its picture's margin (`pad`) is empty and takes no taps. */
+  bare?: boolean;
   img: CanvasImageSource & { width: number; height: number };
   pad: number;
   top: number;

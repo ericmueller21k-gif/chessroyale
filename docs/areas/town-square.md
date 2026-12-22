@@ -503,8 +503,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   [2026-11-01-rides-lazy.md](../decisions/2026-11-01-rides-lazy.md)). A rider's frames are composed once from the ride's own drawing (`components/rides/draw.tsx`: each layer of each frame as SVG,
   made into an image, in the ride's colors at the rider's size, as `dressedPawn` makes your dressed pawn), with the pawn on its seat
   (its back, the pawn, its front), **one frame an animation frame** (`Rider` in `town/rides.ts`), every view, then its trail marks
-(**yours all at once, before the town shows**, Nov 10: `readyYou` in Town.tsx, `Rider.hurry`; the town waits up to `TOWN_FEEL.youWaitMs`,
-1 s, so its first frame has you on your ride: [2026-11-10-town-rider.md](../decisions/2026-11-10-town-rider.md)); each
+(**yours all at once, under the loading card**, Nov 10, at the size you show since Dec 22: "Figures sharp" below, `Rider.hurry`, so the
+town's first frame has you on your ride: [2026-11-10-town-rider.md](../decisions/2026-11-10-town-rider.md)); each
   view's box comes from `town/ride-cells.ts` (measured ahead by `scripts/measure-rides.ts`, with each view's frames' seats, times and lift,
   the tile's box and the trail's numbers; a hash test keeps it fresh). Until that's done (its drawing loaded, then about 2 s on a phone)
   the person walks on foot, **in the box and under the tag the rider will have** (Nov 1, rides lazy: the renderer's `youSoon` and
@@ -651,7 +651,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
 
 **Figures sharp (Eric's rule: docs/rules/eric.md):** your pawn is made from its shapes at the pixels it takes (Dec 22, `town/sharp-you.ts`
 `SharpYou`), for the street, the rooms, the token maze and the old renderer. Whoever draws you asks for a size (`want`), and takes the
-picture and the size it was made at (`pawn`, `ride`, `lean`, `trail`); at that size it goes down one pixel for one (`FigureDraw.whole` on
+picture and the size it was made at (`pawn`, `ride`, `lean`); at that size it goes down one pixel for one (`FigureDraw.whole` on
 the street, `putWhole` in a room). A new size is made off to the side, a frame an animation frame, what shows first; the last size is shown
 stretched until then and kept while it's under 24 MB. Under a loading card or a room's black it's made in one go.
 - **One size a zoom step** (`HeldSize`): the camera trails you by up to 1.6 squares, which drew you 0.71 to 1.7 times your size as you ran.

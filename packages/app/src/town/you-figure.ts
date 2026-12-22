@@ -6,9 +6,9 @@
 import { ITEM_COLORS, PREVIEW_TOWN, itemDef, mountOf, secondColor, shownLook, sideOfPawn, type ItemLook } from "@chessroyale/core";
 import { account, myPawnColor } from "../account.ts";
 import { PREVIEW, townRideAsked } from "../test-switches.ts";
-import { PAWN_HEAD, PAWN_PX, loopAt, pawnImage, pawnSvg, type PlainPawn, type YouArt } from "./render.ts";
+import { PAWN_HEAD, PAWN_PX, pawnImage, pawnSvg, type PlainPawn, type YouArt } from "./render.ts";
 import { rideScale } from "../components/rides/scale.ts";
-import { Rider, leaveRider, rideArt, shareRider, type RiderPawn } from "./rides.ts";
+import { Rider, rideArt, shareRider, type RiderPawn } from "./rides.ts";
 import { dressedPawn, lookKey, offFace, offRide } from "./you-look.ts";
 
 /** Your look as the town dresses you (dress(), readyYou): what's drawn (an outfit, Nov 10: only it and any eyewear, the outfit by the

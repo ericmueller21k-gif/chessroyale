@@ -5,7 +5,7 @@
  * ride are made at that size, and put down one pixel for one on whole pixels.
  *
  * They're made off to the side, a frame an animation frame, what's on the screen first. Until the new size's set is whole the last one is
- * shown stretched (or, with none, your figure everyone's size is made at: rides.ts RIDE_PX), so you're never missing.
+ * shown stretched, so you're never missing; the first is made under a loading card.
  */
 import { sideOfPawn, type ItemLook } from "@chessroyale/core";
 import { newView, setView, stepCams } from "./camera.ts";
@@ -14,7 +14,7 @@ import { svgImage } from "../components/rides/draw.tsx";
 import { upName } from "./frame-report.ts";
 import { art2d } from "./paint.ts";
 import { PAWN_FOOT, type PlainPawn, type YouArt } from "./render.ts";
-import type { Rider, RiderTrail, RiderView } from "./rides.ts";
+import type { Rider, RiderView } from "./rides.ts";
 import type { Pen } from "../world/pen.ts";
 import { dressed, ownRider, yourLook } from "./you-figure.ts";
 import { lookKey, plainPawn, wholePx } from "./you-look.ts";
@@ -125,10 +125,11 @@ class Figure {
   /** Done, or failed (your everyday figure is shown then). */
   readonly settled: Promise<void>;
   constructor(
-    l: SharpLook,
+    readonly look: SharpLook,
     readonly px: number,
     hurry: boolean,
   ) {
+    const l = look;
     this.settled = dressed(l.wear, l.plain, !!l.on, l.side, !l.on, px).then(([art, back]) => {
       // (Something worn whose pictures didn't come: never you undressed.)
       if (this.over || (!art && lookKey(l.wear))) return;
@@ -182,13 +183,27 @@ export class SharpYou {
   get dressed(): boolean {
     return !!lookKey(this.look?.wear);
   }
+  /** Your ride with every frame made, at whichever size is there: what you're drawn on. Null: on foot, or it's still being made. */
+  get rider(): Rider | null {
+    if (!this.look?.on) return null;
+    return [this.cur, this.next].find((f) => f?.rider?.ready)?.rider ?? null;
+  }
+  /** (Tests) Your pawn's picture held now. */
+  get art(): YouArt | null {
+    return (this.cur ?? this.next)?.art ?? null;
+  }
+  /** Your ride, made or on its way. */
+  get soon(): Rider | null {
+    return this.look?.on ? (this.next?.rider ?? this.cur?.rider ?? null) : null;
+  }
   /** You're dressed as `l` from now on (null: not shown). */
   wear(l: SharpLook | null): void {
     this.look = l;
-    this.drop(this.cur);
     this.drop(this.next);
     this.drop(this.was);
-    this.cur = this.next = this.was = null;
+    this.next = this.was = null;
+    // (What you wore stays on the screen until the new look is made.)
+    if (!l) this.cur = (this.drop(this.cur), null);
     this.make(false);
   }
   /**
@@ -205,7 +220,8 @@ export class SharpYou {
     if (!this.look || !this.asked) return;
     this.drop(this.next);
     this.next = null;
-    if (this.cur?.px === this.asked) return;
+    const { cur } = this;
+    if (cur?.px === this.asked && cur.look === this.look) return;
     if (this.was?.px === this.asked) return void (([this.cur, this.was] = [this.was, this.cur?.whole ? this.cur : (this.drop(this.cur), null)]));
     this.next = new Figure(this.look, this.asked, hurry);
   }
@@ -225,7 +241,7 @@ export class SharpYou {
     this.was = this.cur;
     this.cur = this.next;
     this.next = null;
-    if (this.was && bytesOf(this.was) > KEEP_MB * 1e6) this.was = (this.drop(this.was), null);
+    if (this.was && (this.was.look !== this.look || bytesOf(this.was) > KEEP_MB * 1e6)) this.was = (this.drop(this.was), null);
   }
   /** The size asked for can be drawn now, standing (or never will be: its pictures didn't come). */
   shows(): boolean {
@@ -266,11 +282,6 @@ export class SharpYou {
       return { rd, rv: rd.views[view], px: f.px };
     }
     return null;
-  }
-  /** Your ride's trail marks at the size shown, if it leaves any and they're made. */
-  trail(up: (imgs: readonly HTMLCanvasElement[]) => boolean): RiderTrail | null {
-    const rd = this.cur?.px === this.asked ? this.cur.rider : null;
-    return rd?.ready && rd.trail && up(rd.trail.frames.flat(2)) ? rd.trail : null;
   }
   /** Every picture held now, for the GPU to have before it's needed. */
   pictures(): HTMLCanvasElement[] {
