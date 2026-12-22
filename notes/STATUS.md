@@ -103,7 +103,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 12:55Z by the clock
+  (Entries with '## 2026-12-22 12:58Z by the clock
+- **#1664's head is now 4fe62348124f4573420d6a706cc977f5b2c2ce70**: the leak plus the light job (room bubbles, dungeon and Colosseum canvases) in one PR; diff read, body updated, new run watched.
+- **#1665 = the two-board follow-up** 7de50f482: needs green + the layout watch.
+- Forfeit question: asked its helper to show it over the maze, before the black transition.
+
+## 2026-12-22 12:55Z by the clock
 - **Two boards follow-up: PR opened** from claude/two-boards-like-normal 7de50f48255b9c9b307429f6e08f44953270c731 (diff read, three sheets looked at: good). Needs green + the layout watch.
 - Layout-battle conflicts with it in Crowd.tsx and styles.css: whichever merges second settles it.
 - Battle memory's helper also does a light job next: room bubbles cleared as a room closes, the dungeon's and Colosseum's canvases emptied (same branch, after #1664).
