@@ -1,6 +1,6 @@
 # 50 v 50: a vote stored once, a message to everyone written once
 
-Built on `claude/play-fixes-connection` (0541939), which merges first. The hunt's findings 1 and 2 (`notes/hunt/crowd.md`), and its early vote close.
+Built on #1630 at 99f6327f (`claude/play-fixes-connection`), which merges first. The hunt's findings 1 and 2 (`notes/hunt/crowd.md`), and its early vote close.
 
 ## What changed
 - **A vote** kept its own copy of the whole vote for each of 100 people. Everyone now shares one, so it's stored once (`castVote`).
@@ -30,7 +30,9 @@ Built on `claude/play-fixes-connection` (0541939), which merges first. The hunt'
 - New: `server/test/lobby-do-one-copy.test.ts` (6): one copy stored; the old store read; a second tab, a drop and a return; a refused resident; who sees picks; the text never old. Three fail if `attach` stops clearing the list.
 - New in `lobby.test.ts`: when a pre-game vote closes (someone still to vote, dropped or leaving; with bots).
 - Changed or removed: none. No guard in `docs/rules/eric.md` was touched.
-- Local: typecheck; server and core unit tests (3,707) and the app's (4,364) pass. E2e on a phone: 7 passed, 1 failed, 1 skipped (two players' queue chat, Play now, the online clock, matchmaking). The one that failed (`matchmaking.spec.ts:246`) also failed without this change, and `claude/play-fixes-connection` has since fixed it. To be rerun on that branch's final commit.
+- Local, on 99f6327f: typecheck; server and core unit tests (3,709) and the app's (4,370) pass, 4 of the app's skipped. One app test (`stand-on-page.test.ts`) passed its 5 s limit with three jobs running at once, and passes alone.
+- E2e, all green: on a phone, two players' queue chat, the online clock and all of `matchmaking.spec.ts` (8 tests); on a computer, "Play now" (the votes before the game). The reopened app's test passed 3 more times in a row.
+- The measurements above were made before that merge and not repeated.
 
 ## Lane
 Full (`full-e2e`), with a fresh review before the merge. Look first at `sendList` and `attach` in `lobby-do.ts`.
