@@ -169,6 +169,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1681 at 0811c1abdfe0980771feadc71575aeaecf8f83c7** (new CSS fix): hold for CI (Chromium 141), its helper's sweep, the layout watch, and new body text.
 - #1682 0d7ecf698 and #1673 fb1b0849 running.
 
+## 2026-12-22 22:51Z by the clock (CHAMPIONS ON SALE)
+- **#1673 merged (1,746/0/0): main 64501422870bb35d3b4c00e87ea923e9cc4cd4d9.** Tell Eric once it's live. Its helper (session_01JuCWRvv1Qpz8Zqjhxsa3Gj) asked to merge main into claude/champion-price-shown, fix two words, push; then I read the push, open the PR (full-e2e), merge on green.
+- **#1682 0d7ecf698** running; may turn "dirty" on GitHub again after #1673: check before merging.
+- **Layout fixes 8** b0ee54f88 done, one round back: the pawn's light edge in dark only and thin, sheets to stills/layout-fixes-8. **To ask Eric (later, with a picture): the light edge on his own black pawn beside the board in dark (edits a guard, boss-side.spec.ts).**
+- **#1681:** red in CI's Chromium 141 (its text-wrap: balance in the phone's boss bar); helper measures the line once instead; also takes two "Mind the" lines (God King, Storm Wizard).
+- #1679: being centered; new sha to come.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
