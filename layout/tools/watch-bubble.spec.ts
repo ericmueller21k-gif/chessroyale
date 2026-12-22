@@ -5,7 +5,8 @@ import { SIX, THEME, viewportContext } from "./nine.ts";
 
 /**
  * The God King's opening line, frame by frame: several battles begun at each size, his bubble's box recorded on every frame it shows, and a
- * picture taken when any of it is past the window's edge. WATCH_LASTSTAND: with a first move that brings his Last Stand while he speaks. STILLS_OUT, STILLS_SIZES, STILLS_THEME; WATCH_TIMES battles a size (4).
+ * picture taken when any of it is past the window's edge. WATCH_LASTSTAND: with a first move that brings his Last Stand while he speaks. STILLS_OUT, STILLS_SIZES, STILLS_THEME; WATCH_TIMES battles a size (4). WATCH_CHAMPION=ninja, any champion.
+ * `sizes` lists every width and height the box had while the line was up (more than one: it changed as the words were typed).
  */
 const OUT = process.env.STILLS_OUT!;
 mkdirSync(OUT, { recursive: true });
@@ -22,7 +23,7 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
       await asAdmin(page);
       await page.addInitScript(() => {
         localStorage.setItem("hunchess.tutorial.dismissed", "1");
-        const log: Record<string, { text: string; frames: number; off: number; worst: number; first: number; last: number; box: number[] }> = {};
+        const log: Record<string, { text: string; frames: number; off: number; worst: number; first: number; last: number; box: number[]; sizes: string[] }> = {};
         (window as any).__bub = log;
         const tick = () => {
           for (const e of document.querySelectorAll<HTMLElement>(".gk-bubble")) {
@@ -31,7 +32,8 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
             if (!r.width || s.visibility === "hidden" || Number(s.opacity) < 0.05) continue;
             const text = e.getAttribute("aria-label") || e.textContent || "";
             const past = Math.max(-r.left, -r.top, r.right - innerWidth, r.bottom - innerHeight, 0);
-            const l = (log[text] ??= { text, frames: 0, off: 0, worst: 0, first: performance.now(), last: 0, box: [] });
+            const l = (log[text] ??= { text, frames: 0, off: 0, worst: 0, first: performance.now(), last: 0, box: [], sizes: [] });
+            const now = `${Math.round(e.offsetWidth)}x${Math.round(e.offsetHeight)}`; if (l.sizes.at(-1) !== now) l.sizes.push(now);
             l.frames++;
             l.last = performance.now();
             if (past > 0.5) l.off++;
@@ -41,7 +43,7 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
         };
         requestAnimationFrame(tick);
       });
-      await page.goto("/?nolanding&debug&pace=quick&clock=60&" + (LAST ? "boss=1600&laststand=1" : "laststand=0"));
+      await page.goto("/?nolanding&debug&pace=quick&clock=60&" + (LAST ? "boss=1600&laststand=1" : "laststand=0") + (process.env.WATCH_CHAMPION ? `&champion=${process.env.WATCH_CHAMPION}` : ""));
       await bossAloneFromHome(page);
       await expect.poll(() => page.evaluate(() => Object.keys((window as any).__bub).length), { timeout: 40_000, intervals: [50] }).toBeGreaterThan(0);
       if (LAST) {

@@ -8,7 +8,8 @@ import { account, windowFacts } from "./watch-account.ts";
  * Every champion's preview in the shop, signed in with friends and chat showing: each of the six moves played, every frame of his canvas and of the effects over it (`.ct-fx`) measured against
  * his stage, a sheet of stage pictures as he strikes and plays a move, the Last Stand at its highest, and Close tapped. FX_WHO=ninja,reina for some. fx--<size>.json: `past` is how far a
  * drawing passes the stage's left, top, right, bottom (above 0: cut off), `slow` the longest gap between two frames.
- * FX_PART=open: the opening's strike instead, every 20 ms of it, on the phones: how far his weapon passes the screen.
+ * FX_PART=open: the opening's strike instead, every 20 ms of it, on the phones (FX_OPEN_ALL=1: every size): how far his weapon passes the screen, and
+ * `edge`, how many moments paint touches his canvas's own left or right side (cut there).
  */
 const OUT = process.env.STILLS_OUT!, ONLY = process.env.STILLS_SIZES?.split(","), WHO = process.env.FX_WHO?.split(","), PART = process.env.FX_PART ?? "preview";
 mkdirSync(OUT, { recursive: true });
@@ -37,7 +38,7 @@ const watch = (page: Page, ms: number) =>
     return { fig, fx, square, seen, slow, errors };
   }, ms);
 
-for (const v of SIX.filter((s) => (!ONLY || ONLY.includes(s.id)) && (PART !== "open" || s.width < 600)))
+for (const v of SIX.filter((s) => (!ONLY || ONLY.includes(s.id)) && (PART !== "open" || s.width < 600 || !!process.env.FX_OPEN_ALL)))
   test(`champion effects (${PART}) on ${v.label} (${THEME})`, async ({ browser }) => {
     test.setTimeout(400_000);
     const out: Record<string, any> = { errors: [] }, save = () => writeFileSync(`${OUT}/fx--${v.id}.json`, JSON.stringify(out, null, 1));
@@ -49,7 +50,7 @@ for (const v of SIX.filter((s) => (!ONLY || ONLY.includes(s.id)) && (PART !== "o
         const ok = await page.waitForFunction(() => "__championSeek" in window, null, { timeout: 20_000 }).then(() => true, () => false);
         if (!ok) { out[who] = "no such opening"; continue; }
         out[who] = await page.getByTestId("champion-open-figure").evaluate((c: HTMLCanvasElement) => {
-          const o = { left: 999, right: 999, top: 999, at: 0, shift: 0 };
+          const o = { left: 999, right: 999, top: 999, at: 0, shift: 0, edge: 0 };
           for (let t = 0; t < 6000; t += 20) {
             (window as any).__championSeek(t);
             const { data } = c.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height), r = c.getBoundingClientRect(), k = r.width / c.width;
@@ -57,6 +58,7 @@ for (const v of SIX.filter((s) => (!ONLY || ONLY.includes(s.id)) && (PART !== "o
             let [l, tp, rt] = [c.width, c.height, -1];
             for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (data[(y * c.width + x) * 4 + 3]! > 40) (l = Math.min(l, x)), (rt = Math.max(rt, x)), (tp = Math.min(tp, y));
             if (rt < 0) continue;
+            if (l === 0 || rt === c.width - 1) o.edge++;
             if (r.left + l * k < o.left) (o.left = Math.round(r.left + l * k)), (o.at = t);
             o.right = Math.min(o.right, Math.round(innerWidth - r.left - (rt + 1) * k)); o.top = Math.min(o.top, Math.round(r.top + tp * k));
           }
