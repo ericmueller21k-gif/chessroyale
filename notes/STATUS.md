@@ -103,7 +103,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 06:55Z
+  (Entries with '## 2026-12-22 07:00Z
+- Baboon's held push also fixes the showdown lines (God King, Ninja, Bunny, any other champion): "draw", "three duels" and "the duel that wins" were wrong (2 or 3 duels, one or more wrong, the best can still leave him ahead). God Queen's helper: same check when she merges the Baboon's sha.
+
+## 2026-12-22 06:55Z
 - 8cad1d35 is LIVE (Snowman at 0:00 + the connection fix); Eric told.
 - #1650 = claude/layout-pages 5c841219 (holds main 35afa888, findings 44-47). Layout watch told: it looks at it after #1649 and #1605.
 
