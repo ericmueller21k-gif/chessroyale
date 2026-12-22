@@ -6,7 +6,8 @@ import { watchMeasure } from "./watch-measure.ts";
 /**
  * The matches with the window changed while they're open: one page opens each match at the first size, stays in the same turn, and goes through the
  * others. It saves the same names as watch-matches (m-boss-first, m-raid-first, m-crowd-pick, m-duel-start, m-squads-pairs), so
- * `good.py check <this run> 4 <a watch-matches run>` lists what differs from a fresh opening. WATCH_CASES picks matches, -g "tablet" the device.
+ * `good.py check <this run> 4 <a watch-matches run>` lists what differs from a fresh opening.
+ * (The page keeps the first window's pixel ratio, so a board that snaps to whole pixels is up to 5 px off a fresh one at 1536 x 730's 1.25.) WATCH_CASES picks matches, -g "tablet" the device.
  */
 const OUT = process.env.STILLS_OUT!;
 mkdirSync(OUT, { recursive: true });

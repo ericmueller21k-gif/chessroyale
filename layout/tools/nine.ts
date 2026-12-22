@@ -12,5 +12,10 @@ export const SIX: readonly Viewport[] = (AT ?? [...LIST, { name: "eric laptop", 
   phone: s.mobile,
 }));
 export const THEME = (process.env.STILLS_THEME === "dark" ? "dark" : "light") as "dark" | "light";
-export const viewportContext = (browser: import("@playwright/test").Browser, v: Viewport, extra: import("@playwright/test").BrowserContextOptions = {}) =>
-  browser.newContext({ viewport: { width: v.width, height: v.height }, deviceScaleFactor: v.scale, isMobile: v.phone, hasTouch: v.phone, colorScheme: THEME, ...extra });
+/** A page at one of the sizes. WATCH_BANNER=1 (or its words) shows the maintenance banner, as the server's /api/status would. */
+export const viewportContext = async (browser: import("@playwright/test").Browser, v: Viewport, extra: import("@playwright/test").BrowserContextOptions = {}) => {
+  const ctx = await browser.newContext({ viewport: { width: v.width, height: v.height }, deviceScaleFactor: v.scale, isMobile: v.phone, hasTouch: v.phone, colorScheme: THEME, ...extra });
+  const says = process.env.WATCH_BANNER;
+  if (says) await ctx.route("**/api/status", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), banner: says === "1" ? "Online play is back at 3:00 PM. You can still play the bosses alone." : says } }); });
+  return ctx;
+};
