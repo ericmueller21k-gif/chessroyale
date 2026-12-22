@@ -43,6 +43,11 @@ removed (old → new) and says whether any of them guards a rule here.
     closed party: its first tile, its first way to play)", phone and computer: the boxes are equal to 1 px with the note showing and
     after its X, and the note is on top (the element at its middle is inside it).
   - Decision: [2026-11-16-notices-on-top.md](../decisions/2026-11-16-notices-on-top.md).
+- **Every screen of the game keeps its frame on a computer (Eric, Dec 22).** The side menu on the left and the right column stay in their
+  places and the screen fills the middle; none takes over the whole window. The Holiday Dungeon sits in Chess Town's own frame.
+  - Guard: `e2e/dungeon-tokens.spec.ts`, "the dungeon keeps the game's frame on a computer…", the computer: the columns in the same places
+    as in the town in every frame of the change, and the maze's box between them.
+  - Decision: [2026-12-22-dungeon-in-the-frame.md](../decisions/2026-12-22-dungeon-in-the-frame.md).
 - **Every computer game screen: one top line, one bottom line, equal gaps (Eric, Nov 25).** Every column shares the board's top and
   bottom line: the left column (the 50 v 50's scoreboard, Squads' team clocks), the board (with its strips) and the right column start and
   end on the same two lines, and the right column's content (status, buttons, chat) fits inside that height: the chat shrinks to fit, never
@@ -93,17 +98,19 @@ removed (old → new) and says whether any of them guards a rule here.
   reason to, but if you're solo, even if it's in a mode, … you don't need that shadow").** The color disc under a pawn is for telling
   teammates apart, so it shows only beside teammates. Guards: `e2e/dungeon-tokens.spec.ts`, "the Abominable Snowman's clock…" (none alone);
   `e2e/boss-party.spec.ts`, "solo's party's battle (Eric, Dec 17)…" (three beside two bots).
-- **Your pawn is drawn from its shapes at the size it shows, never a stretched picture (Eric, Dec 22: "Fix the fucking blurriness of the
-  pawn ... It keeps getting fixed and it keeps reverting ... render the fucking thing"; Dec 9: "the pawn should always be sharp").** Your
-  pawn, what it wears and every frame of its ride are made from their drawings at the exact pixels they take, and put down one
-  pixel for one: on the street, in the rooms and in the token maze (`town/sharp-you.ts`). A new size (a zoom, a window) shows the last one
-  stretched for the moment it takes to make. Other players' and bots' pawns share one size a look and are stretched with their edges kept
-  clean. Pixel art (bosses, keepers, sidekicks) stays nearest, smoothed only under half its size (`town/sharp.ts` `SHARP_DOWN`).
-  - Guard: `e2e/pawn-size.spec.ts` compares the pawn on the screen with the same frame drawn there and then from its shapes (at most 3% of
-    its outline off), at every key size, 2000 x 1000, 1536 x 730, pixel ratios 1 to 3, each zoom, on the street and in the tower's lobby;
-    it also shows that a stretched picture fails at each size. `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn from their shapes…",
-    does the same by the door, by a refresh and back from a floor, phone and computer.
-  - Decision: [2026-12-22-pawn-at-its-own-size.md](../decisions/2026-12-22-pawn-at-its-own-size.md).
+- **Your pawn is always crystal clear (Eric, Dec 22: "our own piece needs to be crystal clear"; Dec 9: "the pawn should always be sharp").**
+  Your pawn, what it wears and every frame of its ride are made from their drawings once, as big as the closest view in your window shows
+  you, and only ever shrunk from there, each pixel of the screen the average of what's under it (Eric: "whenever you zoom out, it won't look
+  blurry no matter what. And then you don't have to keep redrawing it"). On the street, in the rooms, in the token maze and in the old
+  renderer (`town/you-figure.ts` `yourPx`, `world/averaged.ts`). Everyone else ("It's fine if the other pawns in town are done whatever way
+  they are currently"), and every boss, keeper and sidekick: one picture, each of its pixels copied whole (nearest) at any size from half its
+  own up, smoothed only below that (Dec 9 and 17, `town/sharp.ts` `SHARP_DOWN`).
+  - Guard: `e2e/pawn-size.spec.ts` compares the pawn on the screen with the same frame drawn there and then from its shapes (at most 10% of
+    its outline off by more than 40 of 255), at every key size, 2000 x 1000, 1536 x 730, pixel ratios 1 to 3, each zoom, on the street and
+    in the tower's lobby. `e2e/battle-tower.spec.ts`, "your pawn and its ride drawn from their shapes…", does the same by the door, by a
+    refresh and back from a floor, phone and computer.
+  - Decision: [2026-12-22-pawn-at-its-own-size.md](../decisions/2026-12-22-pawn-at-its-own-size.md),
+    [2026-12-17-figures-sharp-down-to-half.md](../decisions/2026-12-17-figures-sharp-down-to-half.md).
 - **Really small phones get the easiest fix that makes sense (Eric, Dec 6).** "For these really small phones, you can just do what you
   want ... just do what's the easiest fix that makes the most sense. I don't want to fuck around with small phones." A really small phone
   is a window under 900 px wide and 650 px tall or less (360 × 640 among the key sizes; the end screen's `@media (max-width: 899px) and

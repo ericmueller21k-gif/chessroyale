@@ -52,7 +52,7 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   stencil), so it never cuts into a foot. The art's see-through pixels (a prop's soft shadow, the fountain's spray) are blended after
   everything solid.
 - **Smooth figures.** Your pawn, a bot's and a ride's frames are smooth pictures shown at any size: shown smaller than their pixels,
-  filtered and mipmapped; shown bigger, nearest, or with clean edges for smooth shapes (`FigureDraw.lines`); made at its own size, one pixel for one (`FigureDraw.whole`, your pawn: docs/rules/eric.md); their color
+  filtered and mipmapped; shown bigger, nearest, never smoothed up (Eric's rule, Dec 9: docs/rules/eric.md, `town/sharp.ts`); yours is made big and only shrunk, each pixel an average (`FigureDraw.shrunk`, `world/averaged.ts`, Dec 22; in a room, the pen's `imageSmoothingQuality` "high"); their color
   stored times their alpha (held to 0..1 as it's lit), blended after everything solid and after the lights' glows, the farthest first
   (`engine.ts` `SMOOTH`): the meshes by their farthest figure, and two sharing a picture within their mesh (`Batch` `sorts`). They write
   no depth (Dec 8, the audit's section 6 #1: a nearer pawn's soft edge cut a hole in one behind it); a snowflake just behind one is

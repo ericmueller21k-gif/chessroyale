@@ -239,9 +239,10 @@
 .ev-pop {
   gap: 12px;
 }
-/* (Its two views share one grid cell: the card is as tall as the taller, so swapping moves nothing.) */
+/* (Its two views share one grid cell, as wide as the card and no wider: the card is as tall as the taller, so swapping moves nothing.) */
 .ev-swap {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .ev-view {
   grid-area: 1 / 1;
@@ -390,6 +391,15 @@
     Archivo,
     system-ui,
     sans-serif;
+}
+/* (No event, or why it was called off: on a phone, words that fit the box, Dec 22.) */
+.ev-livebox.none {
+  text-align: center;
+}
+@media (max-width: 480px) {
+  .ev-livebox.none strong {
+    font-size: 22px;
+  }
 }
 .ev-livebox span:last-child {
   font-size: 13px;

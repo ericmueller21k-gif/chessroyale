@@ -1,5 +1,5 @@
 /**
- * Your pawn is drawn from its shapes at the size it shows (Eric, Dec 22; docs/rules/eric.md, town/sharp-you.ts). The pawn on the screen is
+ * Your pawn looks as if drawn from its shapes at the size it shows (Eric, Dec 22; docs/rules/eric.md, town/you-figure.ts `yourPx`). The pawn on the screen is
  * compared, pixel by pixel along its outlines, with the same frame drawn here straight from its shapes at that size. A picture made at any
  * other size and stretched, nearest or filtered, misses a fifth of those pixels or more, and each size's check shows it does.
  */

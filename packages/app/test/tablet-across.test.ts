@@ -17,7 +17,8 @@ describe("tablet across: the laptop's layout, scaled to fit", () => {
     expect(TABLET_ACROSS.height).toBe(768);
     const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
     expect(css).toContain(`--app-h: calc(${TABLET_ACROSS.height}px - var(--banner-h));`);
-    expect(css).toMatch(new RegExp(`:root\\.tablet-across body \\{\\s*height: ${TABLET_ACROSS.height}px;`));
+    // (On the page itself since Dec 22, so a window opened on a scrolled page is on the screen: its frame's transform is <html>'s now.)
+    expect(css).toMatch(new RegExp(`:root\\.tablet-across \\{[^}]*\\n  height: ${TABLET_ACROSS.height}px;`));
   });
   it("upright tablets, phones, big screens and mice keep the device's own width", () => {
     expect(touch(768, 1024, false)).toBeNull();

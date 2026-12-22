@@ -1807,15 +1807,23 @@ unseen. `birdie.spec.ts` read the bar's figure on a computer too, where it had b
 out (`e2e/areas.json` didn't list it for the figure's file), so it turned red on main. The test now reads the figure that shows, and a
 change to the figure runs every spec that reads it.
 
+### The Snowman's two Avalanches were six (Dec 22, 2026)
+
+The Abominable Snowman's rules said at most two Avalanches a battle (`ultimateMax`). Nothing in the shared code read that number as a turn
+began: each boss was expected to stop himself, and he didn't, so he cast six in 120 turns. Dash did stop casting after his second Time
+Scramble, but his meter filled again and stayed full with nothing coming. The Snowman's test only checked that the number was there. A
+layout helper saw it while checking the rage bars. Now `prepareTurn` keeps every boss's meter spent after his last ultimate, and a test
+plays 150 turns for every boss with such a limit.
+
 ## Eric's pawn ragged a fourth time (Dec 22, 2026)
 
-"Does this look sharp to you? ... It keeps getting fixed and it keeps reverting." In his still every outline of his pawn in the shopping cart was ragged
-and soft. Nothing had reverted. The pawn, its items and its ride are vector drawings, but the town made one picture of them (160 px a pawn)
-and stretched it 0.5 to 2.1 times. Dec 9 chose nearest over smoothing when it's drawn bigger, Dec 17 when it's drawn a little smaller. Smoothed, it blurs; nearest, some
-rows of an outline double and others vanish. The Dec 17 guard measured the width of the grey against the stretched picture itself, so a
-ragged pawn passed.
+"Does this look sharp to you? ... It keeps getting fixed and it keeps reverting." In his still every outline of his pawn in the shopping cart
+was ragged. Nothing had reverted. The pawn, its items and its ride are vector drawings, but the town made one picture of them, 160 px a pawn,
+and stretched it 0.5 to 2.1 times. Dec 9 chose nearest over smoothing when it's drawn bigger, Dec 17 when it's drawn a little smaller.
+Smoothed up it blurs; nearest, some rows of an outline double and others vanish: his still was 1.25 times, one press of Zoom out. The Dec 17
+guard measured the grey of the outline against the stretched picture itself, so a ragged pawn passed.
 
-The picture is now made from the drawings at the pixels it takes and put down one for one (`town/sharp-you.ts`). The new guard draws the same frame
-from its shapes and compares: 0% of the outline is off, against 20% to 80% for either way of stretching. Its first version passed on the street
-without reading a pixel (it compared with `undefined`, and `NaN > 16` is false); the numbers of the lobby, which failed, gave it away
-(`docs/decisions/2026-12-22-pawn-at-its-own-size.md`).
+Eric's own idea fixed it: make the picture once as big as the closest view needs, and only ever shrink it. The shrink has to average every
+pixel under each one on the screen; copied nearest, it dropped rows again. The new guard draws the same frame from its shapes and compares.
+Its first version passed on the street without reading a pixel (it compared with `undefined`, and `NaN > 16` is false); the numbers of the
+lobby, which failed, gave it away (`docs/decisions/2026-12-22-pawn-at-its-own-size.md`).

@@ -319,7 +319,8 @@ interface StripEtch {
  */
 function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ranked, etch }: { p: DuelSide; c: Color; you: boolean; ranked: boolean; ms: number; running: boolean; clockShownNow: boolean; away: boolean; lead?: ComponentChildren; tail?: ComponentChildren; etch?: StripEtch }) {
   const low = clockShownNow && ms < 20_000;
-  const pawn = p.face ? <img class="dv-face" src={p.face} alt="" /> : <Avatar look={p.look ?? undefined} side={c} />;
+  // (`outlined`: a black pawn's outline is light, so it shows on the dark page.)
+  const pawn = p.face ? <img class="dv-face" src={p.face} alt="" /> : <Avatar look={p.look ?? undefined} side={c} outlined />;
   const onPawn = etch?.onPawn;
   return (
     <div class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c}>

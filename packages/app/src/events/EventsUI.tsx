@@ -428,7 +428,7 @@ export function EventsPopup({
                 <Countdown at={ev.startsAt} />
               </>
             ) : (
-              <div class="ev-livebox">
+              <div class="ev-livebox none">
                 <strong>{ev?.note ?? "No event this week"}</strong>
               </div>
             )}
@@ -798,6 +798,20 @@ export function EventLoading({ onBack }: { onBack: () => void }) {
         <span class="fd-head-spacer" />
       </header>
       <PageLoading />
+    </div>
+  );
+}
+
+/** The side menu's Events with no event coming: one line in the page's middle, as the ladder's empty list (Dec 22: it was an empty page). */
+export function NoEvents({ onBack }: { onBack: () => void }) {
+  return (
+    <div class="fd-page ld ev-page">
+      <header class="fd-page-head ld-head">
+        <BackButton onClick={onBack} />
+        <h1>Events</h1>
+        <span class="fd-head-spacer" />
+      </header>
+      <p class="ld-empty">No events right now. Check back soon.</p>
     </div>
   );
 }

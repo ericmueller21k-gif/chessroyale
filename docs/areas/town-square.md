@@ -38,7 +38,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   the cards and the chat box are all inside the box. A computer is a window 1024 px wide or more **with a mouse** (`(hover: hover)
   and (pointer: fine)`, `COMPUTER` in `TownPage.tsx`, the same test the desktop board uses): phones, tablets (a tablet on its side
   included: touch) and a mouse window narrower than 1024 px have the whole screen and both icons at the right, as before.
-  `TownPage` wraps the town in `FrontFrame page="town"` there (`fd-on-town`, 1080 px at most, as home's), and the town adds
+  `WorldFrame` (`TownPage.tsx`; the Holiday Dungeon shares it, Dec 22) wraps the town in `FrontFrame page="town"` there (`fd-on-town`, 1080 px at most, as home's), and the town adds
   `in-frame` to its screen (`town.css`: in the page's flow, the window's height, not fixed). On a computer **the chat icon sits right
   after the "Town square" title and the gear alone at the right end** (`town-chat.css`: the tools' box `display: contents`, the gear
   `margin-left: auto`): the chat's place was hard to see at the far right. **The side menu's Play with friends, Daily Quests, Shop & crates and Profile open
@@ -503,8 +503,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   [2026-11-01-rides-lazy.md](../decisions/2026-11-01-rides-lazy.md)). A rider's frames are composed once from the ride's own drawing (`components/rides/draw.tsx`: each layer of each frame as SVG,
   made into an image, in the ride's colors at the rider's size, as `dressedPawn` makes your dressed pawn), with the pawn on its seat
   (its back, the pawn, its front), **one frame an animation frame** (`Rider` in `town/rides.ts`), every view, then its trail marks
-(**yours all at once, under the loading card**, Nov 10, at the size you show since Dec 22: "Figures sharp" below, `Rider.hurry`, so the
-town's first frame has you on your ride: [2026-11-10-town-rider.md](../decisions/2026-11-10-town-rider.md)); each
+(**yours all at once, before the town shows**, Nov 10: `readyYou` in Town.tsx, `Rider.hurry`; the town waits up to `TOWN_FEEL.youWaitMs`,
+1 s, so its first frame has you on your ride: [2026-11-10-town-rider.md](../decisions/2026-11-10-town-rider.md)); each
   view's box comes from `town/ride-cells.ts` (measured ahead by `scripts/measure-rides.ts`, with each view's frames' seats, times and lift,
   the tile's box and the trail's numbers; a hash test keeps it fresh). Until that's done (its drawing loaded, then about 2 s on a phone)
   the person walks on foot, **in the box and under the tag the rider will have** (Nov 1, rides lazy: the renderer's `youSoon` and
@@ -649,21 +649,16 @@ town's first frame has you on your ride: [2026-11-10-town-rider.md](../decisions
 
 ## Inside a shop (Nov 2, round 1)
 
-**Figures sharp (Eric's rule: docs/rules/eric.md):** your pawn is made from its shapes at the pixels it takes (Dec 22, `town/sharp-you.ts`
-`SharpYou`), for the street, the rooms, the token maze and the old renderer. Whoever draws you asks for a size (`want`), and takes the
-picture and the size it was made at (`pawn`, `ride`, `lean`); at that size it goes down one pixel for one (`FigureDraw.whole` on
-the street, `putWhole` in a room). A new size is made off to the side, a frame an animation frame, what shows first; the last size is shown
-stretched until then and kept while it's under 24 MB. Under a loading card or a room's black it's made in one go.
-- **One size a zoom step** (`HeldSize`): the camera trails you by up to 1.6 squares, which drew you 0.71 to 1.7 times your size as you ran.
-  While it follows you you're the size you are standing. In a room whose view is fixed (the tower's lobby) you're the size where you stand:
-  made again once you stop, stretched as you walk.
-- **Everyone else** shares one size a look (`RIDE_PX`, `PAWN_PX`), stretched with clean edges (`FigureDraw.lines`, `SPRITE_FS`). Party mates and
-  the town shop's shoppers and items are made at their size (`SharpPic`). A ride's frame is cut to what's drawn in it (rides.ts).
-- **Pixel art** is nearest down to half its pixels (`town/sharp.ts` `SHARP_DOWN`, `smoothDown`; the street's shader reads the same constant).
-- The canvas is whole device pixels, 2 a CSS px at most: at a pixel ratio of 3 the browser enlarges the whole town 1.5 times.
-- Tests: `__townYouPic()`, `__shopYouPic()` (the picture last drawn), `__townYouShapes(img, w)` (the same frame as drawings), `__townYouSize()` (sizes,
-  bytes held); `e2e/pawn-size.spec.ts`, measured by `e2e/pawn-drawn.ts`. [2026-12-22-pawn-at-its-own-size.md](../decisions/2026-12-22-pawn-at-its-own-size.md).
-
+**Your pawn sharp (Dec 22, Eric's rule: docs/rules/eric.md):** your pawn, dressed, and your ride's frames are made from their drawings once, at
+`yourPx()` pixels a pawn's box (`town/you-figure.ts`): as big as the closest view in this window shows you, the street's steps or a room's
+Close, at most `TOWN_FEEL.youPxMost` (640). They're only shrunk from there, each pixel of the screen the average of what's under it
+(`world/averaged.ts`: `FigureDraw.shrunk` on the street and in the maze, `imageSmoothingQuality` "high" in a room). A window that grows makes them
+again (`resize`), the old ones shown until the new are on the GPU (`whenUp`). A rider at 598 px (2000 x 1000) is 42 MB, on a phone 21 MB.
+Tests: `__townYouPic()`, `__shopYouPic()`, `__townYouShapes(img, w)` (the same frame as drawings), `__townYouSize()`; `e2e/pawn-size.spec.ts`,
+measured by `e2e/pawn-drawn.ts`. [2026-12-22-pawn-at-its-own-size.md](../decisions/2026-12-22-pawn-at-its-own-size.md).
+**Everyone else's figures (Dec 9 and 17):** drawn nearest down to half their pixels on the screen's own and smoothed only below that
+(`town/sharp.ts` `SHARP_DOWN`, 0.5, through `smoothDown(cssPxAPixel, DPR)`; room scenes get the room's `dpr` in `FxDraw`; the street's figure
+shader reads the same constant). [2026-12-17-figures-sharp-down-to-half.md](../decisions/2026-12-17-figures-sharp-down-to-half.md).
 The room's pieces are its pixel art, always nearest: `drawUp` sets it for each piece, and `drawFig` turns smoothing off before and after every figure
 (Dec 13: the town shop's shoppers left it on and the boards table blurred). `__shopStill().upsSmooth` counts pieces drawn smoothed (always
 0; guard: `e2e/board-colors.spec.ts`, the board keeper's test). [2026-12-13-room-pieces-nearest.md](../decisions/2026-12-13-room-pieces-nearest.md).
