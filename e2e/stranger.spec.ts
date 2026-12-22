@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
-import { SOUL_SCENE, STORM_SCENE, bannerLeadMs } from "@chessroyale/chess";
+import { CYCLONE_SCENE, SOUL_SCENE, STORM_SCENE, bannerLeadMs } from "@chessroyale/chess";
 import { STRANGER_FAREWELL } from "../packages/app/src/town/shops/tower-floor.ts";
 import { STRANGER_BLADE_FALL_LINES, STRANGER_BLADE_LINES, STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_POOF_LINES } from "../packages/app/src/characters/stranger-lines.ts";
 import { localSql, openBossRaid, pickMove, stepsDrawn, submitMove, tapInTown, test } from "./helpers.ts";
@@ -759,15 +759,31 @@ test("his Cyclone (?power=cyclone; floors 20 to 90): its banner, his hop and spi
   await page.addInitScript(() => {
     const w = window as any;
     w.__soundLog = [];
-    w.__cy = { stages: [] as string[], frames: [] as number[], flung: 0, boards: [] as string[], off: [] as number[][], poofs: [] as string[], lines: [] as string[], banners: [] as string[], twice: 0 };
+    type Step = { step: string; first: number; last: number };
+    w.__cy = { steps: [] as Step[], twister: [] as Step[], poof: [] as Step[], flung: 0, boards: [] as string[], off: [] as number[][], poofs: [] as string[], lines: [] as string[], banners: [] as string[], twice: 0 };
+    // (Each stage, and each part of the twister's sheet, with its first and last frame, read once the frame is drawn, as Soul Blade's below:
+    // docs/decisions/2026-12-22-steps-by-their-frame.md.)
+    const seen = (list: Step[], step: string, now: number) => {
+      const at = list.at(-1);
+      if (at?.step === step) at.last = now;
+      else list.push({ step, first: now, last: now });
+    };
+    const drawn = new MessageChannel();
+    drawn.port1.onmessage = ({ data: now }) => {
+      // (The poof of the fake you take, half a second of its moment.)
+      const poof = document.querySelector(".pm-cyclone-poof");
+      seen(w.__cy.poof, !poof ? "none" : poof.querySelector(".sg-poof") ? "poof" : "gone", now);
+      const pm = document.querySelector(".pm-cyclone");
+      const stage = pm?.getAttribute("data-stage");
+      if (!pm || !stage) return;
+      seen(w.__cy.steps, stage, now);
+      const f = Number(pm.querySelector(".sg-twister")?.getAttribute("data-frame") ?? -1);
+      seen(w.__cy.twister, f < 0 ? (["banner", "hop", "spin"].includes(stage) ? "before" : "after") : f < 8 ? "rise" : f < 20 ? "loop" : "close", now);
+    };
     const look = () => {
+      drawn.port2.postMessage(performance.now());
       const pm = document.querySelector(".pm-cyclone");
       if (pm) {
-        const stage = pm.getAttribute("data-stage") ?? "";
-        if (w.__cy.stages.at(-1) !== stage) w.__cy.stages.push(stage);
-        const tw = pm.querySelector(".sg-twister");
-        const f = Number(tw?.getAttribute("data-frame") ?? -1);
-        if (f >= 0 && !w.__cy.frames.includes(f)) w.__cy.frames.push(f);
         w.__cy.flung = Math.max(w.__cy.flung, pm.querySelectorAll(".sg-flung").length);
         // (His figure and the twister whole on the screen, every frame: Eric's rule, sprites always on screen.)
         for (const el of pm.querySelectorAll(".sg-fig, .sg-twister")) {
@@ -820,25 +836,36 @@ test("his Cyclone (?power=cyclone; floors 20 to 90): its banner, his hop and spi
     .moves({ verbose: true })
     .find((m) => cy.squares.includes(m.to) && m.to !== cy.from && (!next.allowed || next.allowed.includes(m.lan)));
   expect(fake, "a capture of a fake").toBeTruthy();
-  const seen: { stages: string[]; frames: number[]; flung: number; boards: string[]; off: number[][]; twice: number } = await page.evaluate(() => (window as any).__cy);
-  // Its scene in Eric's order; the twister from its sheet, rising, spinning and winding down; three pieces flung out of it.
-  expect(seen.stages).toEqual(["banner", "hop", "spin", "twister", "split", "wind", "back", "done"].filter((x) => seen.stages.includes(x)));
-  for (const stage of ["banner", "hop", "spin", "twister", "split", "wind", "back"]) expect(seen.stages).toContain(stage);
-  expect(seen.frames.some((f) => f < 8)).toBe(true);
-  expect(seen.frames.some((f) => f >= 8 && f < 20)).toBe(true);
-  expect(seen.frames.some((f) => f >= 20)).toBe(true);
-  expect(seen.flung).toBe(3);
+  type Step = { step: string; first: number; last: number };
+  const seen: { steps: Step[]; twister: Step[]; flung: number; boards: string[]; off: number[][]; twice: number } = await page.evaluate(() => (window as any).__cy);
+  // Its scene in Eric's order, every stage drawn, and the twister from its sheet, rising, spinning and winding down; one the page never drew
+  // is excused only when the frames on either side of it are at least its length apart (stepsDrawn). Each list's last: drawn or not.
+  const S = CYCLONE_SCENE;
+  const inOrder = (drawn: Step[], starts: Record<string, number>) => {
+    const order = Object.keys(starts);
+    const at = [...Object.values(starts), Infinity];
+    const steps = stepsDrawn(drawn, order.map((step, i) => [step, at[i + 1]! - at[i]!] as const));
+    expect(steps, `drawn: ${JSON.stringify(drawn.map((s) => [s.step, Math.round(s.first), Math.round(s.last)]))}`).toEqual(steps.at(-1) === order.at(-1) ? order : order.slice(0, -1));
+  };
+  inOrder(seen.steps, { banner: -bannerLeadMs("cyclone"), hop: 0, spin: S.landAt, twister: S.twisterAt, split: S.splitAt, wind: S.splitAt + S.flyMs, back: S.backAt, done: S.homeAt });
+  // (The sheet's 8 rising frames and 7 closing ones, at 12 a second: CYCLONE_ART.)
+  inOrder(seen.twister, { before: -bannerLeadMs("cyclone"), rise: S.spinAt, loop: S.spinAt + (8 / 12) * 1000, close: S.windAt, after: S.windAt + (7 / 12) * 1000 });
+  const drew = (...stages: string[]) => seen.steps.some((s) => stages.includes(s.step));
+  // Three pieces flung out of it, in every frame drawn of the split.
+  expect(seen.flung).toBe(drew("split") ? 3 : 0);
   expect(seen.off).toEqual([]);
   expect(seen.twice).toBe(0);
   // The board: his one queen first (through the banner), none while they're in the twister, then all three.
   expect(seen.boards[0]).toBe(cy.from);
-  expect(seen.boards).toContain("");
+  if (drew("twister", "split")) expect(seen.boards).toContain("");
   expect(seen.boards.at(-1)).toBe([...cy.squares].sort().join(" "));
   await submitMove(page, fake!.lan, next.fen);
   await turnIn(page);
-  const after: { poofs: string[]; lines: string[]; banners: string[] } = await page.evaluate(() => (window as any).__cy);
+  const after: { poof: Step[]; poofs: string[]; lines: string[]; banners: string[] } = await page.evaluate(() => (window as any).__cy);
   // Your knight took a fake: its poof where it stood, his line, its own sound; and no QUEEN SLAIN! for it.
-  expect(after.poofs).toContain(fake!.to);
+  // (Excused as its scene's steps are: its 9 frames at 18 a second.)
+  expect(stepsDrawn(after.poof, [["none", 0], ["poof", 500], ["gone", 1400]]).slice(0, 3)).toEqual(["none", "poof", "gone"]);
+  if (after.poof.some((s) => s.step === "poof")) expect(after.poofs).toContain(fake!.to);
   expect(after.lines.some((l) => (STRANGER_POOF_LINES as readonly string[]).includes(l))).toBe(true);
   expect(after.banners.filter((b) => /QUEEN SLAIN/.test(b))).toEqual([]);
   expect(await page.evaluate(() => ((window as any).__soundLog as string[]).some((l) => l.startsWith("strangerCyclonePoof:")))).toBe(true);

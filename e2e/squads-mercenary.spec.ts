@@ -315,3 +315,61 @@ test("the shop between rounds, a Stockfish token, a Time chip and a shield: boug
   const canceled = (await ours())[0];
   expect(await page.evaluate(() => (window as any).__banners)).toContainEqual(expect.objectContaining({ key: s.key, board: canceled.board, kind: "shield" }));
 });
+
+test("who each squad plays, the bracket's headings and its squads' names are whole at every size they show at (Dec 22: \"Round 2 · v Bisho…\", \"Final · Team v…\")", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(120_000);
+  for (const touch of [false, true]) {
+    const page = await (await browser.newContext({ viewport: { width: 1536, height: 730 }, isMobile: touch, hasTouch: touch })).newPage();
+    await named(page, "Tess");
+    await page.goto(`/squads/test/relay?${new URLSearchParams({ nolanding: "", debug: "", clock: "120,0,3,0", mode: "mercenary" })}`);
+    await page.getByRole("button", { name: "Skip votes" }).click({ timeout: 40_000 });
+    await expect(page.locator(".sq-game")).toBeVisible({ timeout: 30_000 });
+    // (Knocked out and watching, set in the page: the bracket shows in the panel with the lobby's own squads.)
+    await page.evaluate(() => {
+      const s = (window as any).squads;
+      s.placed = { squadId: s.mySquad.id, placement: 5, coins: 0, crates: 0, recorded: false };
+      s.emit();
+    });
+    await page.getByRole("button", { name: "Watch the bracket" }).click();
+    const sizes = touch ? [[1024, 768], [768, 1024], [430, 932], [390, 844], [360, 640]] : [[1536, 730], [1920, 1080], [1366, 768], [1100, 700], [900, 700]];
+    for (const [width, height] of sizes as [number, number][]) {
+      await page.setViewportSize({ width, height });
+      const sheet = !(touch ? false : width >= 1500);
+      if (sheet) await page.locator(".sq-strip").click();
+      await expect(page.locator(".sq-row-top").filter({ visible: true }).first()).toBeVisible();
+      // Each wording a row and a card can hold, put in the page's own boxes: how far each runs past its box.
+      const cut = await page.evaluate(() => {
+        const shown = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].filter((e) => e.checkVisibility());
+        const past = (el: Element) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return words.getBoundingClientRect().right - el.getBoundingClientRect().right;
+        };
+        const out: string[] = [];
+        const see = (what: string, el: Element) => past(el) > 0.5 && out.push(`${what}: ${past(el).toFixed(1)} px`);
+        for (const t of shown(".sq-bracket-title")) see(t.textContent!, t);
+        for (const line of shown(".sq-bracket-round").map((r) => r.querySelector(".sq-bline")!)) {
+          const copy = line.cloneNode() as HTMLElement;
+          copy.innerHTML = '<span class="sq-tag"><i></i>Bishops</span><span class="sq-bpts">1½</span>';
+          line.replaceWith(copy);
+          see("Bishops 1½", copy.querySelector(".sq-tag")!);
+          copy.replaceWith(line);
+        }
+        const row = shown(".sq-row-top")[0]!;
+        for (const [name, place, coins] of [["Bishops", "Round 1 · v Knights", "0"], ["Knights", "Round 2 · v Bishops", "685"], ["Bishops", "Through · won Round 1", "685"], ["Knights", "Final · v Bishops", "1,281"]] as const) {
+          const copy = row.cloneNode(true) as HTMLElement;
+          copy.querySelector(".sq-tag")!.lastChild!.textContent = name;
+          copy.querySelector(".sq-row-pos")!.textContent = place;
+          copy.querySelector(".mc-coins")!.lastChild!.textContent = coins;
+          row.replaceWith(copy);
+          see(`${name}, ${place}, ${coins}`, copy.querySelector(".sq-row-pos")!);
+          copy.replaceWith(row);
+        }
+        return out;
+      });
+      expect.soft(cut, `${width} × ${height}${touch ? ", touch" : ""}`).toEqual([]);
+      if (sheet) await page.keyboard.press("Escape");
+    }
+    await page.context().close();
+  }
+});
