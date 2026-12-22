@@ -8874,8 +8874,8 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 800;
   cursor: pointer;
 }
-/* (Four tabs on a phone: "Champions" fits its button at 360 px. A computer's smallest windows leave the shop a phone's width, Dec 22.) */
-@media (max-width: 480px), (min-width: 1024px) and (max-width: 1100px) {
+/* (Four tabs on a phone: "Champions" fits its button at 360 px. A tablet across and a computer's smallest windows, beside the side panels, leave the shop a phone's column.) */
+@media (max-width: 480px), (min-width: 1024px) and (max-width: 1239px) {
   .area-tabs {
     grid-template-columns: 1fr 1fr 1.35fr 1fr;
   }
@@ -9259,7 +9259,7 @@ body:has(.gk-command) > .dk-plus {
   }
   /* (Its pop-ups are kept inside that layer, under the right column, so "Turn on chat" stayed bright beside a dimmed shop: the middle comes
      to the front while one is open. Dec 22.) */
-  .fd-root.framed > .fd-center:has(> .screen.shop .locker-dialog-back) {
+  .fd-root.framed > .fd-center:has(> .screen.shop :is(.locker-dialog-back, .crate-confirm-overlay)) {
     z-index: 60;
   }
   .screen.shop > .crates-backdrop::before,
@@ -10456,6 +10456,10 @@ body:has(.gk-command) > .dk-plus {
   color: #000;
   text-shadow: -1px 0 #fff, 1px 0 #fff, 0 -1px #fff, 0 1px #fff;
 }
+.locker-pawn-letter:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .locker-pawn-letter:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
@@ -10576,16 +10580,17 @@ body:has(.gk-command) > .dk-plus {
   padding-left: 4px;
   padding-right: 4px;
 }
-/* Seven tabs since the Boards tab (Dec 19), eight with the secret Outfit tab (only once you own an outfit, Nov 10): two even rows of
-   four on a phone, one row of eight places on a wider screen. Outfit takes the eighth place, so nothing moves when it comes; never a
-   lone stretched tab. */
+/* Eight tabs since Champions (Dec 21), nine with the secret Outfit tab (only once you own an outfit, Nov 10): three rows of three on a
+   phone, one row of nine places on a wider screen, Champions' a little wider. Outfit takes the ninth place, so nothing moves when it
+   comes; never a lone stretched tab. (A tablet across keeps the three rows too: beside the side panels its column is as narrow as a phone,
+   and one row ran under them.) */
 .locker-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
 }
-@media (min-width: 600px) {
+@media (min-width: 600px) and (max-width: 1023px), (min-width: 1240px) {
   .locker-tabs {
-    grid-template-columns: repeat(8, 1fr);
+    grid-template-columns: repeat(7, 1fr) 1.45fr 1fr;
   }
 }
 /* The locker's Boards tab (Dec 19, BoardsTab; Settings' board list before): its boards in rows of three on a phone, more where there's
@@ -10630,7 +10635,8 @@ body:has(.gk-command) > .dk-plus {
   z-index: 60;
   display: grid;
   place-items: center;
-  padding: 16px;
+  /* (In the middle of what's under the maintenance banner or the search bar, when one shows: --banner-h is 0 otherwise.) */
+  padding: calc(16px + var(--banner-h)) 16px 16px;
   background: rgba(5, 8, 30, 0.6);
 }
 .locker-dialog {
@@ -11854,6 +11860,10 @@ body:has(.gk-command) > .dk-plus {
   --fd-link: #2563eb;
   --fd-shine: #8ab8f7;
   --fd-shadow: 0.16;
+}
+/* (A phone's town: FrontMenu.tsx `bare`.) */
+.fd-bare {
+  display: contents;
 }
 body:has(.fd-root) {
   background: var(--fd-bg);
@@ -15223,7 +15233,7 @@ a.fd-row-link {
   font-size: 34px;
   line-height: 1.2;
 }
-/* (Its min-width, the total's digits, is set inline: Queue.tsx.) */
+/* (Its min-width, the total's digits, is set inline: Queue.tsx, Squads.tsx.) */
 .fd-count-n {
   display: inline-block;
   text-align: right;

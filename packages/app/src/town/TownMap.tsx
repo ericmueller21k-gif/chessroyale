@@ -73,9 +73,10 @@ export function TownMap({ hidden, faces, onHome, dungeon = false }: { hidden: bo
   useLayoutEffect(() => {
     const box = anchor.current?.closest<HTMLElement>(".town-box");
     if (!box) return;
-    const computer = !!box.closest(".town-screen.in-frame");
     const chatEl = box.querySelector<HTMLElement>(".town-chat");
     const measure = () => {
+      // (Read each time: the town lives on as the window crosses the frame's width.)
+      const computer = !!box.closest(".town-screen.in-frame");
       setBoxSize((o) => (o.w === box.clientWidth && o.h === box.clientHeight && o.computer === computer ? o : { w: box.clientWidth, h: box.clientHeight, computer }));
       // (The chat's box as laid out: its size changes as it shows, hides or the box resizes. A chat carried over the map is the player's
       // choice: the map doesn't chase it.)

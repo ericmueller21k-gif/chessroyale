@@ -15,7 +15,12 @@
  * - **Never name the Hidden Boss.**
  */
 import { CHESS_FIRST, type PledgePoint } from "./chess-first.ts";
+import { CHAMPION_VOICES, isChampion } from "../characters/champion-voices.ts";
 import {
+  CHAMPION_LINES,
+  SHOP,
+  championOdds,
+  championPrice,
   TRADES,
   TRACKERS,
   ETCH_TIERS,
@@ -135,6 +140,8 @@ export interface HandbookSources {
    * offerPrice), and what the Boss Crate and the bundle give with their odds, in the words their buy pop-ups show (core's offerLine).
    */
   shopCrates: { winter: number; beta: number; spring: number; boss: number; bundle: number; bossLine: string; bundleLine: string };
+  /** The random champion (Dec 21): its price and the champions in the roll (none: not on sale, so not said). */
+  champions: { price: number; roll: readonly string[] };
   /** The timeout limit (TIMEOUT_MOVE.safeAllowed): how many timeouts in a game get the safe move before a random one. */
   timeout: { safeAllowed: number };
   /** The quiet around an ultimate (BOSS_POWERS.ultQuiet): no other power of a boss's the turn before, during, and after it. */
@@ -182,6 +189,7 @@ export const HANDBOOK_DEFAULTS: HandbookSources = {
     bossLine: offerLine("boss"),
     bundleLine: offerLine("bundle"),
   },
+  champions: { price: championPrice(), roll: SHOP.champions.roll },
 };
 
 // ---------------- Numbers as words ----------------
@@ -485,6 +493,16 @@ function crates(src: HandbookSources): HandbookSection {
   };
   const prize = (myOdds.find((x) => isPrize(my, x.item))?.weight ?? 0) / 100;
   const mythic = [myTier("legendary"), myTier("mythic"), prize ? `its own Mythic prize, ${pct(prize, 1)}` : ""].filter(Boolean).join("; ");
+  // (The random champion, Dec 21, with the odds its "Show odds" has.)
+  const C = src.champions;
+  const odds = championOdds([], C.roll);
+  const names = odds.champions.map((c) => (isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id));
+  const champion = C.roll.length
+    ? `
+- **A random champion costs ${n(C.price, "coin")}.** Your champion fights in the God King's place in your boss battles, and only you see it. In Belgium, the Shop doesn't sell champions.
+- **You get ${names.length === 1 ? names[0] : `one of ${n(names.length, "champion")}, each as likely`}${names.length === 1 ? ".**" : `:** ${list(names, "or")}.`} ${CHAMPION_LINES.again}
+- **The champion's color is random:** ${list(odds.chromas.map((c) => `${c.name} (${pct(c.chance, 2)})`), "or")}.`
+    : "";
   return {
     id: "crates",
     title: "Crates and items",
@@ -493,7 +511,7 @@ function crates(src: HandbookSources): HandbookSection {
 
 - **Each crate opens with one key, except a boss's crate, which needs none.** You earn crates and keys as you play (see [XP, quests and coins](#xp)) and in Squads, and the Shop sells both for coins.
 - **The Shop sells crates for coins.** ${series}, and each opens with a key. A Boss Crate costs ${n(S.boss, "coin")}. ${S.bossLine} In Belgium, the Shop doesn't sell crates or crate keys for coins.
-- **The Crate + Key Bundle costs ${n(S.bundle, "coin")}.** ${S.bundleLine}
+- **The Crate + Key Bundle costs ${n(S.bundle, "coin")}.** ${S.bundleLine}${champion}
 - **Boss battles that earn full coins can also give you boss tokens.** A boss's shop in Chess Town sells its crate for ${n(bp.tokens, "token")}, or for ${n(bp.withKey.tokens, "token")} and ${n(bp.withKey.keys, "key")}.
 - **Boingo's claw machine** takes one boss token a play and wins that boss's crate ${pct(src.clawWinChance, 0)} of the time.
 - **Each item rolls a tier, a color and a purity.** ${purityLookWords()} Our server opens every crate.
@@ -590,7 +608,7 @@ function refunds(src: HandbookSources): HandbookSection {
 - **You get back the price of the coins you haven't spent, and the tax on it,** the way you paid. Those coins come off your balance. Refunds can take 5 to 10 days to reach your account.
 - **Coins you earn by playing are spent before coins you buy,** so the coins you bought stay refundable for as long as they can.
 - **Anything you've already spent coins on stays yours** as a thanks for trying HunChess, including every crate you've opened.
-- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. Crate keys can't be returned.
+- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. ${src.champions.roll.length ? "Crate keys and random champions" : "Crate keys"} can't be returned.
 - **After a refund, you can tell us what we could do better** in an optional box.
 - **Deleting your account** offers your refundable coins back first.
 - **For anything else, email ${SUPPORT_EMAIL} with your order number,** which is in Purchases. That includes a refund after ${n(P.refundDays, "day")}, and a purchase someone made on your account without your permission, such as your child. We refund that purchase in full and take its coins back, even ones already spent.

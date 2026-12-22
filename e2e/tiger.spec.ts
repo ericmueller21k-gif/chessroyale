@@ -1,9 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_POWERS } from "@chessroyale/core";
-import { hoopStops, hoopsValid } from "@chessroyale/chess";
+import { TIGER_ANIM, hoopStops, hoopsValid } from "@chessroyale/chess";
 import { PUMP_OVER, PUMP_OVER_MAX } from "../packages/app/src/characters/side-size.ts";
-import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes, matchScreens } from "./helpers.ts";
+import { FLY_MS, LAND_MS, POP_MS, landBeats, popReactAt } from "../packages/app/src/tiger-show.ts";
+import { test, bossAloneFromHome, createLobbyFromHome, submitMove, expectSameBoxes, matchScreens, watchFrames } from "./helpers.ts";
 import { phase, quiet, yourMove } from "./boss-battle.ts";
 
 /**
@@ -44,6 +45,7 @@ async function watchKinds(page: Page) {
 const kinds = (page: Page) => page.evaluate(() => (window as any).__kinds as string[]);
 
 type Rec = {
+  /** The page's clock (performance.now, as watchFrames' stretches). */
   now: number;
   pump: string | null;
   pumpBox: { x: number; y: number; w: number; h: number } | null;
@@ -78,7 +80,7 @@ async function record(page: Page) {
       const pump = document.querySelector(".tg-pump")?.getBoundingClientRect();
       const sq = w.__tgSquare as string | undefined;
       w.__tg.push({
-        now: Date.now(),
+        now: performance.now(),
         pump: slot?.getAttribute("data-anim") ?? null,
         pumpBox: pump && pump.width ? { x: pump.x, y: pump.y, w: pump.width, h: pump.height } : null,
         bar: bar && barBox && barBox.width ? { anim: bar.dataset.anim, translate: bar.style.translate, faces: bar.dataset.faces, left: barBox.left, right: barBox.right } : null,
@@ -116,6 +118,7 @@ async function record(page: Page) {
       const a = e.getAttribute("data-anim");
       const list = e.matches(".tg-pump-slot") ? w.__tgPump : e.matches(".boss-char.place-side") ? w.__tgSide : null;
       if (a && list && list.at(-1) !== a) list.push(a);
+      if (a === "place" && list === w.__tgSide) w.__tgPlaceAt ??= performance.now();
     };
     for (const e of document.querySelectorAll(".tg-pump-slot, .boss-char.place-side")) note(e);
     new MutationObserver((list) => {
@@ -132,6 +135,22 @@ async function record(page: Page) {
 }
 const recorded = (page: Page) => page.evaluate(() => (window as any).__tg as Rec[]);
 
+/**
+ * Expects a short beat of his, `ms` long from `from` (the page's clock), to have been drawn (`seen`). His beats keep to the clock, so a
+ * page that draws nothing for a whole beat skips it, as every screen would: missed, it passes only if one stretch with no frame
+ * (watchFrames) covers all of it, 50 ms either side. Missed on a page that was drawing, it fails (Dec 13; Dec 22, main's flight).
+ */
+function expectBeat(stalls: [number, number][], what: string, seen: boolean, from: number, ms: number) {
+  const undrawn = stalls.some(([a, z]) => a <= from + 50 && z >= from + ms - 50);
+  expect(seen || undrawn, `${what}, ${Math.round(from)} to ${Math.round(from + ms)} (no frame drawn: ${JSON.stringify(stalls)})`).toBe(true);
+}
+/** The last look with the pump still at `anim`: what comes next starts within a frame of it. */
+const lastPump = (rec: Rec[], anim: string) => {
+  const last = rec.filter((r) => r.pump === anim).at(-1);
+  expect(last, `the pump at ${anim}`).toBeTruthy();
+  return last!.now;
+};
+
 test("Babur: his move, then the hoops (HOOPS! with nothing under it, the throw), then your turn; the walls for exactly two of your moves: three rings burning, a move through one refused, dying, then out", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
@@ -141,6 +160,7 @@ test("Babur: his move, then the hoops (HOOPS! with nothing under it, the throw),
   await yourMove(page);
   await watchKinds(page);
   await record(page);
+  const frames = await watchFrames(page);
   const first = await state(page);
   expect(first.boss.id).toBe("tiger");
   // Your moves until he has cast (the warning as the second turn begins, the cast after his move on his turn after it).
@@ -220,7 +240,8 @@ test("Babur: his move, then the hoops (HOOPS! with nothing under it, the throw),
   expect(after.boss.powers.hoops).toBeNull();
   await expect.poll(() => kinds(page), { timeout: 10_000 }).toContain("hoopsOut");
   rec = await recorded(page);
-  expect(rec.some((r) => r.rings.length > 0 && r.rings.every((x) => x.endsWith(":out"))), "the rings going out").toBe(true);
+  const dying = rec.filter((r) => r.rings.some((x) => x.endsWith(":dying"))).at(-1)!;
+  expectBeat(await frames.stalls(250), "the rings going out", rec.some((r) => r.rings.length > 0 && r.rings.every((x) => x.endsWith(":out"))), dying.now, TIGER_ANIM.ringOut);
   expect(rec.at(-1)!.rings).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -250,6 +271,7 @@ test("Babur: a forced balloon lands at the end of his turn as his pawn: released
     requestAnimationFrame(look);
   });
   await record(page);
+  const frames = await watchFrames(page);
   await submitMove(page, quiet(first.fen, first.allowed), first.fen);
   await yourMove(page);
   const s = await state(page);
@@ -268,25 +290,29 @@ test("Babur: a forced balloon lands at the end of his turn as his pawn: released
   // On screen: the pump's release, the flight to the square, the landing there, his piece drawn only from the landing's puff.
   await page.waitForTimeout(2600);
   const rec = await recorded(page);
-  expect(rec.some((r) => r.pump === "releasePawn"), "the release").toBe(true);
+  const stalls = await frames.stalls(250);
+  const ready = lastPump(rec, "readyPawn");
+  const release = rec.find((r) => r.pump === "releasePawn");
+  expectBeat(stalls, "the release", !!release, ready, TIGER_ANIM.pumpRelease);
+  const beats = landBeats(release?.now ?? ready);
   const fly = rec.filter((r) => r.fly === last.square);
   const land = rec.filter((r) => r.land === last.square);
-  expect(fly.length, "the flight").toBeGreaterThan(3);
-  expect(land.length, "the landing").toBeGreaterThan(3);
+  expectBeat(stalls, `the flight (${fly.length} looks)`, fly.length > 3, beats.flyAt, FLY_MS);
+  expectBeat(stalls, `the landing (${land.length} looks)`, land.length > 3, beats.landAt, LAND_MS);
   expect(fly.every((r) => r.piece === false), "no piece on the square while the balloon flies").toBe(true);
-  const landAt = land[0]!.now;
+  const landAt = land[0]?.now ?? beats.landAt;
   // (Its frames, not the clock: the first look at a landing can trail it, and the puff starts 470 ms in, frame 6. Frames 0 to 5 are the
   // drift and the touch-down: no piece then.)
   expect(
     land.filter((r) => r.frame !== null && Number(r.frame.split(":")[1]) <= 5).every((r) => r.piece === false),
-    `none as it drifts down (first seen at ${land[0]!.frame})`,
+    `none as it drifts down (first seen at ${land[0]?.frame})`,
   ).toBe(true);
-  expect(land.some((r) => r.piece), "his piece under the puff").toBe(true);
+  expectBeat(stalls, "his piece under the puff", land.some((r) => r.piece), beats.poofAt, beats.reactAt - beats.poofAt);
   expect(rec.at(-1)!.piece, "his piece there").toBe(true);
   // (Before his move shows, nothing of it: the square stays empty from the moment the end is in the view.)
   expect(rec.filter((r) => r.piece !== null && r.now < landAt).every((r) => r.piece === false)).toBe(true);
   // His cheer where he stands (the bar on a phone, by the board on a computer).
-  expect(rec.some((r) => (desktop() ? r.side : r.bar?.anim) === "cheer"), "his cheer").toBe(true);
+  expectBeat(stalls, "his cheer", rec.some((r) => (desktop() ? r.side : r.bar?.anim) === "cheer"), beats.reactAt, TIGER_ANIM.cheer);
   expect(rec.at(-1)!.pump, "the nozzle bare after").toBe("bare");
   expect(errors).toEqual([]);
 });
@@ -299,6 +325,7 @@ test("Babur: a fake queen pops on the pump at the end of his turn, and he winces
   await bossAloneFromHome(page);
   await yourMove(page);
   await record(page);
+  const frames = await watchFrames(page);
   const first = await state(page);
   await submitMove(page, quiet(first.fen, first.allowed), first.fen);
   await yourMove(page);
@@ -307,9 +334,12 @@ test("Babur: a fake queen pops on the pump at the end of his turn, and he winces
   expect(s.boss.powers.balloons).toMatchObject({ landed: 0, popped: 1 });
   await page.waitForTimeout(1600);
   const rec = await recorded(page);
-  expect(rec.some((r) => r.pump === "pop4Queen"), "the pop").toBe(true);
+  const stalls = await frames.stalls(250);
+  const ready = lastPump(rec, "readyQueen");
+  const pop = rec.find((r) => r.pump === "pop4Queen");
+  expectBeat(stalls, "the pop", !!pop, ready, POP_MS);
   expect(rec.some((r) => r.fly || r.land), "nothing flies").toBe(false);
-  expect(rec.some((r) => (desktop() ? r.side : r.bar?.anim) === "wince"), "his wince").toBe(true);
+  expectBeat(stalls, "his wince", rec.some((r) => (desktop() ? r.side : r.bar?.anim) === "wince"), popReactAt(pop?.now ?? ready), TIGER_ANIM.wince);
   expect(rec.at(-1)!.pump).toBe("bare");
   expect(errors).toEqual([]);
 });
@@ -323,6 +353,7 @@ test("Babur: a balloon put on the pump at the start of his turn (a phone: his ho
   await bossAloneFromHome(page);
   await yourMove(page);
   await record(page);
+  const frames = await watchFrames(page);
   await watchKinds(page);
   expect((await recorded(page)).at(-1)!.pump, "the nozzle bare before his first turn").toBe("bare");
   const first = await state(page);
@@ -341,9 +372,10 @@ test("Babur: a balloon put on the pump at the start of his turn (a phone: his ho
   expect(b, "a balloon on the nozzle").toBeTruthy();
   const piece = ({ p: "Pawn", n: "Knight", b: "Bishop", r: "Rook", q: "Queen" } as Record<string, string>)[b.shape]!;
   if (desktop()) {
-    const seen = (await page.evaluate(() => ({ side: (window as any).__tgSide, limp: (window as any).__tgLimp }))) as { side: string[]; limp: boolean };
+    const seen = (await page.evaluate(() => ({ side: (window as any).__tgSide, limp: (window as any).__tgLimp, placeAt: (window as any).__tgPlaceAt }))) as { side: string[]; limp: boolean; placeAt: number };
     expect(seen.side, "his place where he stands").toContain("place");
-    expect(seen.limp, "the limp balloon tossed to the pump").toBe(true);
+    // (Its flight, LIMP_FLY_MS in components/Tiger.tsx: 380 ms from his paw's touch.)
+    expectBeat(await frames.stalls(250), "the limp balloon tossed to the pump", seen.limp, seen.placeAt + TIGER_ANIM.placeTouchAt, 380);
     expect(rec.every((r) => !r.bar)).toBe(true);
   } else {
     const trip = rec.filter((r) => r.bar && r.bar.translate);

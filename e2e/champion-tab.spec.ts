@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { CHROMAS, SHOP } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, SHOP } from "@chessroyale/core";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION } from "../packages/app/src/characters/champion-voices.js";
 import { asSignedIn, expectSameBoxes, test } from "./helpers.js";
 
@@ -42,8 +42,9 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   });
   expect(covered).toBe(0);
 
-  // The buy: its price, greyed.
-  await expect(page.getByRole("button", { name: `${SHOP.champions.price} coins. Buying opens soon` })).toBeDisabled();
+  // The buy: its price, greyed while nothing is on sale.
+  const onSale = SHOP.champions.roll.length > 0;
+  await expect(page.getByRole("button", { name: `${SHOP.champions.price} coins${onSale ? "" : ". Buying opens soon"}`, exact: true })).toBeEnabled({ enabled: onSale });
 
   // Now and then one of them does a move, one at a time.
   const moving = () => cells.locator("canvas").evaluateAll((all) => (all as HTMLCanvasElement[]).filter((c) => c.dataset.move).length);
@@ -55,9 +56,9 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   const odds = page.getByRole("dialog", { name: "Champion odds" });
   const all = CHROMAS.reduce((t, c) => t + c.weight, 0);
   const rows = await odds.locator("dl > div").evaluateAll((els) => els.map((e) => [e.querySelector("dt")!.textContent, e.querySelector("dd")!.textContent]));
-  expect(rows.slice(0, NAMES.length).sort()).toEqual(NAMES.map((n) => [n, `1 in ${NAMES.length}`]).sort());
+  expect(rows.slice(0, NAMES.length).sort()).toEqual(NAMES.map((n) => [n, `${Number((100 / NAMES.length).toFixed(2))}%`]).sort());
   expect(rows.slice(NAMES.length)).toEqual(CHROMAS.map((c) => [c.name, `${Number(((100 * c.weight) / all).toFixed(2))}%`]));
-  await expect(odds).toContainText("If you already have that champion in that color, it rolls again until you get one you don't have.");
+  await expect(odds).toContainText(CHAMPION_LINES.again);
   await page.goBack();
   await expect(odds).toHaveCount(0);
   await expect(cells).toHaveCount(NAMES.length);
@@ -89,7 +90,7 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
     return [a, read()];
   });
   expect(now === was).toBe(false);
-  await expect(figure).toHaveAttribute("data-look", "secondary");
+  await expect(figure).toHaveAttribute("data-look", "black");
   await expect(figure).toHaveAttribute("data-move", "lastStand");
 
   // Back closes the window alone; so does a tap outside; then Back leaves the shop.

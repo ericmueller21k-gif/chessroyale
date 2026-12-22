@@ -379,8 +379,10 @@ describe("refunds (payments PR 9): refundOffer, the comment, the returns' line",
     expect(cleanComment(42)).toBeNull();
     expect(cleanComment("x".repeat(PAYMENTS.commentMax))).toHaveLength(PAYMENTS.commentMax);
     expect(cleanComment("x".repeat(PAYMENTS.commentMax + 1))).toBeNull();
-    expect(returnsLeftLine(2)).toBe("You can return 2 more items that you bought with coins, and get those coins back.");
-    expect(returnsLeftLine(1)).toBe("You can return 1 more item that you bought with coins, and get those coins back.");
-    expect(returnsLeftLine(0)).toBe(REFUND_LINES.returnsUsed);
+    expect(returnsLeftLine(2, false)).toBe("You can return 2 more items that you bought with coins, and get those coins back.");
+    // (Once champions are on sale: they were bought with coins too. #1605's review.)
+    expect(returnsLeftLine(2, true)).toBe("You can return 2 more items that you bought with coins, and get those coins back. Random champions can't be returned.");
+    expect(returnsLeftLine(1, false)).toBe("You can return 1 more item that you bought with coins, and get those coins back.");
+    expect(returnsLeftLine(0, true)).toBe(REFUND_LINES.returnsUsed);
   });
 });

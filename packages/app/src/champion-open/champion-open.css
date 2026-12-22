@@ -3,6 +3,10 @@
  * (`.cox-light`, crate-open.css) coming up out of the pawn's base. Each part starts here as its animation's first frame. The stage is
  * 390 × 720 px, scaled whole by --fit.
  */
+/* (The Shop reads this before a buy, to know these styles are in: champion-shop/ChampionGot.tsx.) */
+:root {
+  --champion-open: 1;
+}
 .cho {
   position: absolute;
   inset: 0;
@@ -242,8 +246,12 @@
   top: 656px;
   left: 50%;
   z-index: 9;
-  min-width: 150px;
-  min-height: 50px;
+  display: flex;
+  gap: 14px;
   translate: -50% 0;
   opacity: 0;
+}
+.cho-done .ff-button {
+  min-width: 150px;
+  min-height: 50px;
 }
