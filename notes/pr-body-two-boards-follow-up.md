@@ -3,9 +3,9 @@ Two boards: the last differences from a normal fight
 Follow-up to #1658. Eric, Dec 22: "The only difference should be 2 boards than our normal goddamn code."
 
 **What players see**
-- The Last Stand's line under a board is whole ("?? Blunder: Nbxd7+ · Chances 53% → 50%"): smaller text (11 px) where the box is short, then shorter words, then without its "??". It was cut at 1536 x 730 and 900 x 700. A normal fight follows the same rule, phones too.
+- The Last Stand's lines are whole, in the pair and in a normal fight, phones too. Smaller text (11 px) where the box is short, then shorter words: "?? Blunder: a3 · Chances 53% → 50%", "Blunder: a3 · Chances 53→50%", and on a small phone "?? a3 · Odds 53→50%". "a3 is taken back" becomes "a3 undone"; a small phone shows "He takes the blow!" alone.
 - The God King's menu on a computer is the size a normal fight has it in the same window (it was half). It may lie over a board while open.
-- On a phone or a tablet upright, a minion's line as it attacks the God King on the board's lower half stands by the upper half, clear of the two of them. It keeps its place for the whole line.
+- On a phone or a tablet upright, a minion's line as it attacks the God King below the board's top three rows stands at the board's top, clear of the two of them. It keeps its place for the whole line.
 - Nothing can slide the match inside its screen any more. Bringing a button into view could move it up to 18 px.
 
 **Not changed**
@@ -16,9 +16,9 @@ Follow-up to #1658. Eric, Dec 22: "The only difference should be 2 boards than o
 - Key sizes: the eight → and 1536 x 730, where the figures may be one size step (4%) off a normal fight's; the eight keep 3%.
 - God King's menu: whole inside the window → and as wide as a normal fight's.
 - Last Stand: only the attacker's figure hides → and his line is clear of the two figures. The phone project runs it at 768 x 1024.
-- New: the Last Stand's longest lines whole and at least 11 px on computers, in both fights; the match can't be scrolled inside its screen.
+- New: the Last Stand's longest lines whole and at least 11 px, in a normal fight at every size and in the pair on computers; the line clear of both figures for a blunder on the fifth rank at 390 x 844; the match can't be scrolled inside its screen.
 
-**Tests run**: typecheck; app unit tests (before the last CSS line); all of `two-boards.spec.ts`; the Last Stand and menu tests of `formats`, `boss-side` and `king-attack`. The menu, line and bubble checks fail on the old code.
+**Tests run**: typecheck; app unit tests; all of `two-boards.spec.ts`; the Last Stand and menu tests of `formats`, `boss-side` and `king-attack`. The menu, computer line and tablet bubble checks fail on the old code. The Last Stand was also played in a normal fight at 360, 390, 430 and 900 px: no line cut.
 
 **Sheets** (every key size and 1536 x 730): `follow-up-menu.png`, `follow-up-words.png`, `follow-up-attack.png` on branch `stills/two-boards`.
 
