@@ -349,7 +349,7 @@ describe("item returns: 2 in all, for life, each for its coins back where they c
       ...sql,
       async all<T>(q: string, ...p: unknown[]) {
         const rows = await sql.all<T>(q, ...p);
-        if (armed && q.startsWith("SELECT item_id FROM inventory")) {
+        if (armed && q.includes("FROM inventory")) {
           armed = false;
           expect(await returnItem(sql, di.id, STORM, T0 + 2)).toMatchObject({ ok: true });
         }

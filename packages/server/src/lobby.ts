@@ -939,6 +939,18 @@ export interface PartyLobby {
    * turns come from the engine server alone, never from a device (refereed()), so its result can be trusted with a prize.
    */
   referee?: true;
+  /** Santa's (Dec 21). Absent: another boss's match, or one from before. */
+  santaRun?: SantaRun;
+}
+
+/** What the account's saved run through the maze said as its match against Santa was asked for (santa-run.ts, which reads it). */
+export interface SantaRun {
+  /** The lives this match is played on (0: the last): the saved run had got to him with them left. Null: no run that gives the right. */
+  lives: number | null;
+  /** The saved run's stamp then (null: none saved, or not read): a finished run proves a win only when it was saved since. */
+  at: number | null;
+  /** The saved run's own number (dungeon.ts `DungeonRun.id`): a loss spends a life of that run alone. Absent: none read, or a run without one. */
+  id?: number;
 }
 
 /**
