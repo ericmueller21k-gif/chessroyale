@@ -20,9 +20,11 @@
 
 **Checks added:** `boss-dock` (the clock over the sword, the lines whole, your part first, the tablet's size, the words' size on a tablet on its side), `boss-side` (his words during a raise, last words), `timber` (Timber's and Dash's rows at five sizes), `hopper` (the bar stays), `carrots.test.ts` (every boss with a last ultimate keeps his bar).
 
-**Tests:** typecheck passes. App, carrots, Smudgy and lobby unit tests: 4662 passed, 4 skipped. e2e on the merged code, phone and desktop: 254 passed, 32 skipped, none flaky (boss-dock, boss-side, boss-party, boss-speech, boss-bubble-header, two-boards, silly-fit, timber, hopper, dash, grex). `boss-bar-same` on phones: all 15 pass, 320 px included.
+**Tests:** typecheck passes. App, carrots, Smudgy and lobby unit tests: 4690 passed, 4 skipped.
+- On the merge with #1658: 254 e2e passed on phone and desktop (boss-dock, boss-side, boss-party, boss-speech, boss-bubble-header, two-boards, silly-fit, timber, hopper, dash, grex). `boss-bar-same` on phones: all 15 pass, 320 px included.
+- With main on top (boss-dock, boss-side, boss-speech, two-boards, tiger, sizes): 197 passed, 2 failed on a busy machine. One was this branch's own check of his words during a raise, now fixed at its cause (16 of 16 under load). The other is Babur's forced balloon in `tiger.spec.ts`, which this branch doesn't touch: it passed 14 of 14 when repeated.
 
-**With main:** merged with #1658 at 569c9c28b, which has main 750be6648 in it, so #1658 merges first. #1619's own way of fitting the lines is replaced by `DockWords.tsx`.
+**With main:** merged at 8cca9d020 (#1657, #1658 and #1661 are in it). #1619's own way of fitting the lines is replaced by `DockWords.tsx`.
 
 **Known, not fixed here**
 - A raid in an 1100 px window has 142 px for the line, so many lines are still cut. That's finding 24, which needs its own PR. A 20-letter name in "Struck down:" still ends in "…".
