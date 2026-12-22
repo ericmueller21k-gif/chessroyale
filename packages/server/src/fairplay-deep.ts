@@ -15,7 +15,7 @@
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
-import type { Sql } from "./accounts.ts";
+import { databaseDown, type Sql } from "./accounts.ts";
 import { LINKED_SQL, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 import { moveGroups } from "./judges.ts";
 import { counted } from "./query-count.ts";
@@ -293,7 +293,8 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
     if (complete) continue;
     if (!silent || down) break;
     if (broke) failed(new Error(`fair play deep re-check: match ${row.id} failed: ${unread}`));
-    if (!row.stuck) {
+    // (Our database down is no fault of the match: passed over for this run, never counted.)
+    if (!row.stuck && !(broke && databaseDown(broke))) {
       // (Not written: the match is only tried again sooner.)
       const had = await sql.first<{ deep_fails: number }>("UPDATE fairplay_matches SET deep_fails = COALESCE(deep_fails, 0) + 1 WHERE id = ? RETURNING deep_fails", row.id).catch(() => null);
       if (had?.deep_fails === dp.failTries) failed(new Error(`fair play deep re-check: match ${row.id} waits behind every other: a position of it got no answer ${dp.failTries} times (${unread})`));

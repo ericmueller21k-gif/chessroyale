@@ -1095,7 +1095,8 @@ export async function residentDeep(sql: Sql, body: unknown, now: number): Promis
  * (our program didn't score them in time: those plies left out, the side asking for the deep check), the oldest first, until it has spent
  * `queries` of D1's (its share of the scheduled run's, index.ts; the review's S4: most games settle as their last numbers come in). Games
  * from before the checks (no `pre`) are left as they were. A game that fails to settle is logged and counted (`failed`, only when there's
- * one) and tried again at the next run; the rest still settle.
+ * one) and the rest still settle. It's tried again at the next run if it failed before its `fair_at` was written; after that it counts as
+ * settled, and what was left (its players' levels, the ask for the deep check) isn't done again.
  */
 export async function duelRun(sql: Sql, now: number, opts: { queries?: number } = {}): Promise<{ settled: number; failed?: number }> {
   const d = FAIRPLAY.duel;

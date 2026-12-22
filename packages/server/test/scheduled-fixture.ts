@@ -23,9 +23,9 @@ const JOBS = [
   "pruneMatches", "foldEtchings", "purgeConduct", "purgeTokenDrops", "ensureSchema",
 ];
 
-/** D1 over the test's database, its queries counted, in all and by job; `fail` may refuse one. */
+/** D1 over the test's database, its queries counted, in all and by job; `fail` may refuse one (true), or fail it with an error of its own words. */
 export function countingD1(d1: D1Database) {
-  const n = { queries: 0, statements: 0, by: {} as Record<string, number>, fail: null as ((job: string, q: string, params: unknown[]) => boolean) | null };
+  const n = { queries: 0, statements: 0, by: {} as Record<string, number>, fail: null as ((job: string, q: string, params: unknown[]) => boolean | string) | null };
   type S = { sql: string; params: unknown[]; bind(...p: unknown[]): S; run(): Promise<unknown>; first(): Promise<unknown>; all(): Promise<unknown> };
   const ask = (ss: S[]) => {
     const depth = Error.stackTraceLimit;
@@ -36,7 +36,8 @@ export function countingD1(d1: D1Database) {
     n.queries++;
     n.statements += ss.length;
     n.by[job] = (n.by[job] ?? 0) + 1;
-    if (ss.some((s) => n.fail?.(job, s.sql, s.params))) throw new Error("D1_ERROR: refused by the test");
+    const no = ss.map((s) => n.fail?.(job, s.sql, s.params)).find(Boolean);
+    if (no) throw new Error(typeof no === "string" ? no : "D1_ERROR: refused by the test: SQLITE_AUTH");
   };
   const inner = new WeakMap<S, S>();
   const wrap = (s: S): S => {

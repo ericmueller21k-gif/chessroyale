@@ -6,6 +6,7 @@ vi.mock("../src/fairplay-engine.ts", () => ({ containerSearch: () => engineSearc
 
 import { FAIRPLAY, GUEST, OPS } from "@chessroyale/core";
 import worker from "../src/index.ts";
+import { databaseDown } from "../src/accounts.ts";
 import { bossGuardRun } from "../src/fairplay-bosses.ts";
 import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { duelRun } from "../src/fairplay-duel.ts";
@@ -167,5 +168,27 @@ describe("the 15-minute scheduled run's D1 queries", { timeout: 60_000 }, () => 
     n.fail = null;
     await run(db, NOW + 15 * 60_000);
     expect(await w.sql.first(WAITING)).toMatchObject({ deep: 0 });
+  });
+
+  it("the database down for a while counts against no match: nothing waits behind the others for it, and all are read once it answers", async () => {
+    for (const down of ["D1_ERROR: D1 DB is overloaded. Requests queued for too long.", "Network connection lost."]) {
+      const w = await world();
+      const { db, n } = countingD1(w.d1);
+      await deepMatches(w, 4, 2);
+      const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      n.fail = (job, q) => job === "deepCheckRun" && q.startsWith("UPDATE fairplay_matches SET moves") && down;
+      for (let i = 0; i < 4; i++) await run(db, NOW + i * 15 * 60_000);
+      errors.mockRestore();
+      expect(await w.sql.first("SELECT COUNT(*) AS waiting, SUM(COALESCE(deep_fails, 0)) AS fails FROM fairplay_matches WHERE deep_queued = 1"), down).toEqual({ waiting: 4, fails: 0 });
+      n.fail = null;
+      await run(db, NOW + 60 * 60_000);
+      expect(await w.sql.first(WAITING)).toMatchObject({ deep: 0 });
+    }
+  });
+
+  it("tells the database down from a statement it refused, and from an error of ours that names the square d1", () => {
+    for (const e of ["D1_ERROR: D1 DB is overloaded. Requests queued for too long.", "D1_ERROR: Network connection lost.", "Network connection lost.", "Error: Internal error in D1 DB storage caused object to be reset."])
+      expect(databaseDown(new Error(e)), e).toBe(true);
+    for (const e of ["D1_ERROR: not authorized: SQLITE_AUTH", "D1_TYPE_ERROR: Type 'undefined' not supported", "Invalid move: d1d2"]) expect(databaseDown(new Error(e)), e).toBe(false);
   });
 });

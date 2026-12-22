@@ -6486,6 +6486,7 @@ export const OPS = {
    * idle guests' erasing, the boss results guard, the deep re-check and 1 v 1's settling share what's left of `queries`, each going on at
    * the next run. D1 answers 1,000 queries an invocation (a batch is one): the 200 kept back are for the last job's last game, and for the
    * alerts and the Weekly Cup, which run beside the others (about 130 together at their most).
+   * Don't raise it: with those the worst run adds up to about 980.
    */
   schedule: { queries: 800 },
 } as const;
