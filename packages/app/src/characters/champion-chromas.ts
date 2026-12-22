@@ -1,9 +1,11 @@
 /**
- * How a chroma (core `CHROMAS`) dresses a champion: his cloth takes its color and his trim a partner's, so the ten read apart and a red
+ * How a chroma (core `CHROMAS`) dresses a champion: his cloth takes its color and his trim a partner's, so they all read apart and a red
  * sash never vanishes on red cloth. A palette change only (sprite.ts `looks`), in two colorings the player swaps between, whichever
  * side they play: primary, and secondary (darker). Skin, eyes, beards, weapons' sparks and the board's effects stay the champion's own.
  *
  * Nothing is shaded as a champion's file loads: a look is worked out when it's first drawn, once (test/lazy-art-paint.test.ts).
+ *
+ * Stained Glass alone has a cloth of several colors, in panes: stained-glass.ts lays them.
  *
  * Each color is shaded from one hex in OKLab (even steps of lightness to the eye); a color that turns muddy that way is hand-picked.
  */
@@ -60,7 +62,10 @@ export interface ChromaPaint {
   cloak: Ramp;
   /** Bandages and other pale cloth, where the usual gray would vanish on the color; null: the champion's own. */
   wraps: Ramp | null;
+  /** Stained Glass: the cloth's panes again, for what only it cuts from glass (the God Queen's white panel); null in every other chroma. */
+  glass: Ramp | null;
 }
+type Dress = (paint: ChromaPaint) => Readonly<Record<string, string>>;
 
 /** What each chroma's trim is, and its cloth in each coloring. `[primary, secondary]`. */
 interface Mix {
@@ -68,7 +73,16 @@ interface Mix {
   cloak?: string;
   cloth: readonly [Ramp, Ramp];
   wraps?: string;
+  /** Stained Glass: the cloth in panes of these five, and the lines between them. `[primary, secondary]`. (`cloth` is for what has no panes.) */
+  glass?: readonly [Glass, Glass];
 }
+interface Glass {
+  panes: readonly Ramp[];
+  lead: Ramp;
+}
+/** Emerald, amber (toward orange, or it's lost in the gold), amethyst, ruby, sapphire; and the same at night. */
+const JEWELS = ["#0f9f5c", "#f2741a", "#8a3fd0", "#d01c3c", "#2158dc"] as const;
+const NIGHT = ["#0a5637", "#a0430f", "#4a2180", "#7a1128", "#17338a"] as const;
 const hexOf = Object.fromEntries(CHROMAS.map((c) => [c.id, c])) as Record<ChromaId, (typeof CHROMAS)[number]>;
 const two = (id: ChromaId): string => hexOf[id].hex2!;
 const MIXES: Readonly<Record<ChromaId, () => Mix>> = {
@@ -82,6 +96,16 @@ const MIXES: Readonly<Record<ChromaId, () => Mix>> = {
   oceanic: () => ({ trim: two("oceanic"), cloth: [ramp(hexOf.oceanic.hex, { lit: two("oceanic") }), ramp("#0a5263", { lit: two("oceanic") })] }),
   pearl: () => ({ trim: ["#a583dc", two("pearl")], cloak: two("pearl"), cloth: [["#ffffff", hexOf.pearl.hex, two("pearl"), "#a898c8"], ["#a08799", "#6d5468", "#50394c", "#352533"]], wraps: "#c9b2ee" }),
   inferno: () => ({ trim: ["#ff8420", "#c22a14"], cloth: [["#ff8a2c", "#3d2325", hexOf.inferno.hex, "#140b0d"], ["#a62c14", "#231416", "#170c0e", "#0c0607"]] }),
+  royal: () => ({ trim: ["#f5bd3e", "#a9812e"], cloak: "#b3162f", cloth: [["#8b4bd6", hexOf.royal.hex, "#42147a", "#2a0b54"], ["#472668", "#26123f", "#190b2b", "#0f061c"]], wraps: "#c2243c" }),
+  "stained-glass": () => ({
+    trim: ["#f6c548", "#b9c3d6"],
+    cloak: "#4a1a5c",
+    cloth: [ramp(JEWELS[4]), ramp(NIGHT[4])],
+    glass: [
+      { panes: JEWELS.map((c) => ramp(c)), lead: ["#fff0b8", "#ffd766", "#e6b13c", "#b98427"] },
+      { panes: NIGHT.map((c) => ramp(c)), lead: ["#e6ecf6", "#b9c3d6", "#8f9ab0", "#69748a"] },
+    ],
+  }),
 };
 
 function paintOf(id: ChromaId, colors: ChampionColors): ChromaPaint {
@@ -91,12 +115,30 @@ function paintOf(id: ChromaId, colors: ChampionColors): ChromaPaint {
   const cloth = mix.cloth[second ? 1 : 0];
   const cloak = mix.cloak ? ramp(second ? darker(mix.cloak) : mix.cloak) : ramp(cloth[2]);
   const wraps = mix.wraps ? ramp(second ? darker(mix.wraps) : mix.wraps) : null;
-  return { cloth, trim: ramp(trim), cloak, wraps };
+  return { cloth, trim: ramp(trim), cloak, wraps, glass: mix.glass ? cloth : null };
 }
 
 /** A chroma's look's name in a champion's `looks`. */
 export const chromaLook = (id: ChromaId, colors: ChampionColors): string => `${id}-${colors}`;
 
+/**
+ * One look. Stained Glass dresses him once more for each pane and for the lines, and keeps his cloth's keys from each under the pane's
+ * number (stained-glass.ts).
+ */
+function lookOf(dress: Dress, id: ChromaId, colors: ChampionColors): Readonly<Record<string, string>> {
+  const paint = paintOf(id, colors);
+  const look = { ...dress(paint) };
+  const glass = MIXES[id]().glass?.[colors === "secondary" ? 1 : 0];
+  if (!glass) return look;
+  const bare = dress({ ...paint, cloth: ["", "", "", ""], glass: ["", "", "", ""] });
+  const cloth = Object.keys(bare).filter((k) => bare[k] === "");
+  [...glass.panes, glass.lead].forEach((ramp, pane) => {
+    const dressed = dress({ ...paint, cloth: ramp, glass: ramp });
+    for (const k of cloth) look[`${k}${pane}`] = dressed[k]!;
+  });
+  return look;
+}
+
 /** Every chroma's two looks for a champion: `dress` says which of his palette's keys take which color (each worked out when first drawn). */
-export const chromaLooks = (dress: (paint: ChromaPaint) => Readonly<Record<string, string>>): Record<string, Readonly<Record<string, string>>> =>
-  Object.fromEntries(CHROMAS.flatMap(({ id }) => (["primary", "secondary"] as const).map((colors) => [chromaLook(id, colors), lazyTable(() => dress(paintOf(id, colors)))])));
+export const chromaLooks = (dress: Dress): Record<string, Readonly<Record<string, string>>> =>
+  Object.fromEntries(CHROMAS.flatMap(({ id }) => (["primary", "secondary"] as const).map((colors) => [chromaLook(id, colors), lazyTable(() => lookOf(dress, id, colors))])));

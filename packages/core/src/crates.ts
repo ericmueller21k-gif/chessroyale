@@ -92,12 +92,12 @@ export const CARROT_COLORS: readonly { id: string; name: string; hex: string; we
 export const CHRISTMAS_BOARD_COLORS: readonly { id: string; name: string; hex: string; weight: number }[] = [{ id: "holly", name: "Red & Green", hex: "#c8362f", weight: 100 }];
 
 /**
- * A champion's chromas (Eric, Dec 21: "10 chromas to each champion ... same rarities as crate color scheme"): the crates' nine colors, read
- * from ITEM_COLORS so their names, hexes and odds never part, and Inferno, a champion's only, as rare as Pearl: Red and Yellow give up
- * its half between them, so the ten total 100. One roll gives a chroma with both of its colorings (`ChampionColors`). How each colors a
+ * A champion's chromas (Eric, Dec 21: "10 chromas to each champion ... same rarities as crate color scheme", then two more): the crates'
+ * nine colors, read from ITEM_COLORS so their names, hexes and odds never part, and three of the champions' own: Inferno,
+ * Royal and Stained Glass, the rarest with Pearl. Red and Yellow, the likeliest, make room for the three evenly, so they total 100. One roll gives a chroma with both of its colorings (`ChampionColors`). How each colors a
  * champion: the app's characters/champion-chromas.ts.
  */
-export type ChromaId = "red" | "yellow" | "sage" | "opal" | "cobalt" | "midnight" | "emerald" | "oceanic" | "pearl" | "inferno";
+export type ChromaId = "red" | "yellow" | "sage" | "opal" | "cobalt" | "midnight" | "emerald" | "oceanic" | "pearl" | "inferno" | "royal" | "stained-glass";
 export interface Chroma {
   id: ChromaId;
   name: string;
@@ -105,11 +105,16 @@ export interface Chroma {
   hex2?: string;
   weight: number;
 }
-const INFERNO: Chroma = { id: "inferno", name: "Inferno", hex: "#241619", hex2: "#ff6a1a", weight: 0.5 };
-const GIVES_TO_INFERNO: ReadonlySet<string> = new Set(["red", "yellow"]);
+const CHAMPIONS_OWN: readonly Chroma[] = [
+  { id: "inferno", name: "Inferno", hex: "#241619", hex2: "#ff6a1a", weight: 1 },
+  { id: "royal", name: "Royal", hex: "#5a1f9e", hex2: "#f0b73c", weight: 2 },
+  { id: "stained-glass", name: "Stained Glass", hex: "#1f56c8", hex2: "#c9203f", weight: 0.5 },
+];
+const MAKE_ROOM: ReadonlySet<string> = new Set(["red", "yellow"]);
+const room = CHAMPIONS_OWN.reduce((t, c) => t + c.weight, 0) / MAKE_ROOM.size;
 export const CHROMAS: readonly Chroma[] = [
-  ...ITEM_COLORS.map((c) => ({ ...c, id: c.id as ChromaId, weight: GIVES_TO_INFERNO.has(c.id) ? c.weight - INFERNO.weight / GIVES_TO_INFERNO.size : c.weight })),
-  INFERNO,
+  ...ITEM_COLORS.map((c) => ({ ...c, id: c.id as ChromaId, weight: MAKE_ROOM.has(c.id) ? c.weight - room : c.weight })),
+  ...CHAMPIONS_OWN,
 ];
 /** Every look of a champion but the God King's comes in two colorings, and the player taps to swap them, whichever side they play (Eric, Dec 21). */
 export type ChampionColors = "primary" | "secondary";

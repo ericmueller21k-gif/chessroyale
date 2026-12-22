@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
+import { AccountTrouble, FRIENDS_TROUBLE } from "../components/AccountTrouble.tsx";
 import { FRIENDS, pausedLine, type FriendEntry, type PlayerSearchEntry } from "@chessroyale/core";
 import { FdButton, BackButton } from "../components/FrontDoor.tsx";
 import { FriendRow, InviteButton, InviteRow, friendStatus } from "../components/Friends.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { UserIcon } from "../components/PixelIcon.tsx";
-import { answerFriend, cancelFriendRequest, findPlayers, inviteMode, keepSearch, keptSearch, noticesSeen, openInvites, unblockPlayer, useFriends } from "../friends.ts";
+import { answerFriend, cancelFriendRequest, findPlayers, friendsTrouble, inviteMode, loadFriends, keepSearch, keptSearch, noticesSeen, openInvites, unblockPlayer, useFriends } from "../friends.ts";
 import { openProfile } from "../profile-nav.ts";
 import { watchLive } from "../live.ts";
 import { useInnerStep } from "../back-steps.ts";
+import { useAccount } from "./Profile.tsx";
 
 /**
  * Friends (/friends; Eric, Nov 11: "We just need this friends page", docs/decisions/2026-11-11-friends-page.md): a page, with Back,
@@ -31,6 +33,8 @@ export function FriendsScreen({
   onSignIn: () => void;
 }) {
   const { state, status } = useFriends(true);
+  const trouble = friendsTrouble();
+  const { failed: accountFailed } = useAccount();
   const [more, setMore] = useState(false);
   // (The page's own address, back from a profile opened here too: a reload or a shared link lands on it. Its query and hash
   // stay: test switches and links, Nov 11.)
@@ -85,7 +89,12 @@ export function FriendsScreen({
         </div>
       )}
       {status === "off" && <p class="fd-note fp-empty">{pausedLine("friends")}</p>}
-      {status === "unknown" && <PageLoading />}
+      {/* (Your account or the list didn't load: why, with Try again, never "Loading…" for good. Dec 21.) */}
+      {status === "unknown" && (accountFailed || trouble ? (
+        <div class="fp-trouble">{accountFailed ? <AccountTrouble failed={accountFailed} /> : <AccountTrouble failed={trouble!} onRetry={loadFriends} lines={FRIENDS_TROUBLE} />}</div>
+      ) : (
+        <PageLoading />
+      ))}
       {on && (
         <>
           <section class="fd-section" aria-labelledby="fp-online">
