@@ -1876,6 +1876,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:32Z Dec 22 (real clock: 00:36Z)
+- **#1605 second review:** four fixes in its last push: one queue for coin buys; the Handbook and terms tests with a filled roll (they'd go red the day champions go on sale); a board pick
+  never sent as the next account; Buy greyed after "reload". Then the reviewer (session_01JuCWRvT9PiepLf1cgQqYuG) looks at that sha, then at the capsule's.
+- **Before champions go on sale:** fill the roll locally and run all app, core and server tests first.
+
 ## 03:28Z Dec 22 (real clock: 00:35Z)
 - **#1613 merged** (town's moving items) -> main 996c5fd55680fc5d6ba09506572687ef4a2db870; its helper archived.
 - **#1605:** locker FINE at 21501e0c (13 colors); run canceled, one more push after #1606 and #1615 (names in one size, one line for "Champions aren't on sale yet.").
