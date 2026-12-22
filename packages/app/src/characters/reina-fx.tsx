@@ -7,6 +7,11 @@ import type { ChampionFx, FxAt, Xy } from "./champion-fx.tsx";
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const between = (a: Xy, b: Xy, k: number): Xy => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+/** How far she may draw from the square's middle toward (x, y), up to `want`: a queen's line ends with the board. */
+function room({ at, u, board }: FxAt, x: number, y: number, want: number): number {
+  const to = (d: number, from: number, start: number) => (d > 0 ? (start + 800 * u - from) / d : d < 0 ? (start - from) / d : Infinity);
+  return board ? Math.max(0, Math.min(want, to(x, at.x, board.x), to(y, at.y, board.y))) : want;
+}
 /** The queen's eight ways, straight then slantwise. */
 const WAYS = [[0, -1], [1, 0], [0, 1], [-1, 0], [0.71, -0.71], [0.71, 0.71], [-0.71, 0.71], [-0.71, -0.71]] as const;
 
@@ -34,6 +39,8 @@ export const REINA_FX: ChampionFx = {
   move(a) {
     const { t, from, at, u, colors: c, flight } = a;
     const k = clamp(t / 130);
+    // (Over the piece's head; on the far rank it sits lower, so it stays on the board.)
+    const crownAt = (up: number): Xy => ({ x: at.x, y: at.y - room(a, 0, -1, (up + 22) * u) + 22 * u });
     const open = clamp((t - 130) / 130);
     const fade = clamp((430 - t) / 170);
     return (
@@ -41,10 +48,13 @@ export const REINA_FX: ChampionFx = {
         {flight && flightOf(a, k, (t - 90) / 130)}
         {open > 0 && (
           <g style={{ opacity: fade }}>
-            {WAYS.map(([x, y]) => light({ x: at.x + x * (28 + 30 * open) * u, y: at.y + y * (28 + 30 * open) * u }, { x: at.x + x * (36 + 58 * open) * u, y: at.y + y * (36 + 58 * open) * u }, 9 * u, c))}
+            {WAYS.map(([x, y]) => {
+              const [near, far] = [room(a, x, y, (28 + 30 * open) * u), room(a, x, y, (36 + 58 * open) * u)];
+              return far - near > 4 * u && light({ x: at.x + x * near, y: at.y + y * near }, { x: at.x + x * far, y: at.y + y * far }, 9 * u, c);
+            })}
           </g>
         )}
-        {(flight || k === 1) && <g style={{ opacity: fade }}>{crown(k < 1 ? between(from, { x: at.x, y: at.y - 46 * u }, k) : { x: at.x, y: at.y - (46 + 14 * open) * u }, 25 * u, c)}</g>}
+        {(flight || k === 1) && <g style={{ opacity: fade }}>{crown(k < 1 ? between(between(from, at, k), crownAt(46), k ** 6) : crownAt(46 + 14 * open), (15 + 10 * k ** 6) * u, c)}</g>}
       </>
     );
   },
@@ -53,8 +63,11 @@ export const REINA_FX: ChampionFx = {
     // Each line runs the way she swings the wand: down, across toward her left, and up the slant.
     const grown = clamp((t + 40) / 90);
     const out = clamp((370 - t) / 210);
-    const line = ([x, y]: readonly [number, number], w: number, k = grown) =>
-      light({ x: at.x - x * 94 * u, y: at.y - y * 94 * u }, { x: at.x + x * 94 * (2 * k - 1) * u, y: at.y + y * 94 * (2 * k - 1) * u }, w * (0.45 + 0.55 * out) * u, c);
+    const line = ([x, y]: readonly [number, number], w: number, k = grown) => {
+      const [back, on] = [room(a, -x, -y, 94 * u), room(a, x, y, 94 * u)];
+      const end = (back + on) * k - back;
+      return light({ x: at.x - x * back, y: at.y - y * back }, { x: at.x + x * end, y: at.y + y * end }, w * (0.45 + 0.55 * out) * u, c);
+    };
     const far = (26 + 50 * clamp(t / 260)) * u;
     const chip = 8 * u;
     return (
@@ -65,7 +78,10 @@ export const REINA_FX: ChampionFx = {
             {i === 0 && line([0, 1], 14)}
             {i === 1 && line([-1, 0], 14)}
             {i === 2 && [line([0, 1], 7, 1), line([-1, 0], 7, 1), line([0.92, -0.92], 11), line([-0.92, -0.92], 11)]}
-            {i === 2 && t > 0 && WAYS.map(([x, y], n) => <rect key={n} x={at.x + (x * 0.92 - y * 0.38) * far - chip} y={at.y + (y * 0.92 + x * 0.38) * far - chip} width={chip * 2} height={chip * 2} fill={n % 2 ? c.l : c.n} stroke={c.e} stroke-width={1.5 * u} />)}
+            {i === 2 && t > 0 && WAYS.map(([x, y], n) => {
+              const [dx, dy] = [x * 0.92 - y * 0.38, y * 0.92 + x * 0.38];
+              return room(a, dx, dy, far + 1.5 * chip) === far + 1.5 * chip && <rect key={n} x={at.x + dx * far - chip} y={at.y + dy * far - chip} width={chip * 2} height={chip * 2} fill={n % 2 ? c.l : c.n} stroke={c.e} stroke-width={1.5 * u} />;
+            })}
           </g>
         )}
       </>

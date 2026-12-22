@@ -23,7 +23,7 @@ export const REINA_LINES: ChampionLines = {
     "Everybody needs a queen. Tonight you have me!",
     "Look at the whole board first. I'll keep watch.",
     "Lights up, crowns on. Here we go!",
-    "Look after your queen. We queens stick together.",
+    "Protect your queen. We queens stick together.",
     "The pieces are ready, and so am I. Your move!",
     "A brave opening suits this crowd.",
     "I did my hair for this fight, so let's win it.",
