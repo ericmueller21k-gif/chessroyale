@@ -2563,6 +2563,11 @@ p {
   font-size: 14px;
   line-height: 1.3;
 }
+/* (Never one word alone on the last line, here and in "Leave the dungeon?". Dec 22.) */
+.mm-confirm-text,
+.town-leave .fd-sub {
+  text-wrap: pretty;
+}
 .mm-confirm-title {
   display: inline-flex;
   align-items: center;

@@ -10,3 +10,5 @@ and starts again. "Forfeit your game in progress?" follows the same rule.
 - The question used to open under the fight's black transition, a black screen with nothing to tap. It now comes first, over the maze;
   Cancel gives your move back. If the kept game is this very fight, the card shows instead: a Cancel there would lose the fight's place.
 - A kept fight left so long that it goes stale still costs no life: nobody was told it would.
+- The confirm's line, and "Leave the dungeon?"'s, no longer ends on one word alone ("loss.", "menu."): `text-wrap: pretty`. `balance` was
+  tried too: it moved the lines of questions that were fine, and broke "5-minute" across two.

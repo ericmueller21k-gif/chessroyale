@@ -471,6 +471,15 @@ test("a minion's fight forfeited over the maze is lost there: from the card, whi
   await walkIn("tinsel");
   await expect(ask).toBeVisible({ timeout: 30_000 });
   await expect(wipe).toHaveCount(0);
+  // (Its last line is never one word alone: "loss." was.)
+  const lastLine = await ask.locator(".mm-confirm-note").evaluate((el) => {
+    const text = el.firstChild as Text, r = document.createRange();
+    const top = (i: number) => (r.setStart(text, i), r.setEnd(text, i + 1), r.getBoundingClientRect().top);
+    let from = text.length - 1;
+    while (from > 0 && Math.abs(top(from - 1) - top(text.length - 1)) < 4) from--;
+    return text.data.slice(from).trim();
+  });
+  expect(lastLine).toContain(" ");
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(line).toHaveText("You get your move back.");
   expect(await state(page)).toMatchObject({ you: { c: 17, r: 7 }, fight: null, lives: 1 });
