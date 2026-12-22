@@ -36,7 +36,7 @@ export const BUNNY_LINES: ChampionLines = {
   queenDanger: ["Your queen is under attack!", "Help the queen!", "Oh no, your queen! She's in danger!", "They're chasing your queen. Move her or cover her!"],
   inCheck: ["Your king's in check! Help him.", "Check! Cover the king.", "Quick, your king is under attack!"],
   greatMove: ["Wonderful! My ears stood up.", "That one deserves an egg!", "Beautiful! The boss is upset."],
-  goodMove: ["Nice hop!", "A lovely move.", "Oh, I like that.", "That was very neat."],
+  goodMove: ["Nice hop!", "What a nice move.", "Oh, I like that.", "That was very neat."],
   badMove: ["Oh. That's all right.", "Careful… it saw that one.", "Ouch. We can fix it.", "Slow down, the boss liked that."],
   crowdCapture: ["Into the basket!", "That's one less to worry about.", "Got it! Thank you!"],
   crowdCheck: ["Check! Sorry, boss.", "Their king is hopping away. Chase it!", "Stay with them. They're nearly stuck!"],
@@ -79,6 +79,6 @@ export const BUNNY_LINES: ChampionLines = {
   shotQueen: ["He's aiming down our queen's file. Put a piece in front of her!", "He's aiming at our queen. Hide her behind a pawn!", "He's locked on! Block the line to our queen!"],
   shotRook: ["He's aiming down our rook's file. Put a piece in front of it!", "He's aiming at our rook. Hide it behind a pawn!", "He's locked on! Block the line to our rook!"],
   rushAsk: ["Please put the pieces back where they were. Hurry!", "Every piece to its own square. Quick, quick!", "You saw the board. Clean it up, fast!"],
-  rushWell: ["What a good memory!", "Every piece is home. Lovely!", "Sharp eyes! The board looks neat again."],
+  rushWell: ["What a good memory!", "Every piece is home. Great job!", "Sharp eyes! The board looks neat again."],
   ballNo: ["The Crystal Ball can't be used now.", "The Crystal Ball is napping now.", "No ball now. Let's use our eyes."],
 };
