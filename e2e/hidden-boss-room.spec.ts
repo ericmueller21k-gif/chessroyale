@@ -167,6 +167,13 @@ test("his room (Eric, Nov 12 and 13): Challenge is 1 of 4; leaving asks; an admi
   await expect(ask).toBeHidden();
   await expect(room(page)).toHaveAttribute("data-part", "top");
   await expect(count).toHaveText(/1 of 4/);
+  // The back gesture over the question is its Stay, and nothing asks over it (Dec 22).
+  await (await stairsCard(page, "landing")).getByRole("button", { name: "Go down" }).click();
+  await expect(ask).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(room(page)).toHaveAttribute("data-part", "top");
+  await expect(count).toHaveText(/1 of 4/);
   // The admin's bots: three stand in the room, and join the request one by one, as players would.
   const card = await hisCard(page);
   const counts: string[] = [];

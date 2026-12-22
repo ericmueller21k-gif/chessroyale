@@ -1630,3 +1630,14 @@ export async function oneXpDay(minutes: number, testInfo?: { timeout: number; se
   testInfo?.setTimeout(testInfo.timeout + left + 5_000);
   await new Promise((r) => setTimeout(r, left + 5_000));
 }
+
+/** Holds the page's clock (installed before the page opened) a second from now; on a starved runner that second can pass before the call lands: again. */
+export async function holdClock(p: Page) {
+  for (let n = 0; ; n++) {
+    try {
+      return await p.clock.pauseAt(await p.evaluate(() => Date.now() + 1000));
+    } catch (e) {
+      if (n >= 4 || !String(e).includes("to the past")) throw e;
+    }
+  }
+}

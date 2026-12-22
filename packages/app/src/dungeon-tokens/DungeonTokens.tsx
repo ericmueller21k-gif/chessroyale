@@ -10,6 +10,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { DUNGEON_TOKENS, SNOWMAN_WALL, WALL_BROKE, WALL_NOTE, WALL_TITLE, wallTakenLine } from "@chessroyale/core";
+import { OnTop } from "../back-steps.ts";
 import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
@@ -1279,6 +1280,7 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
           </button>
         </div>
       )}
+      {mapOpen && <OnTop close={() => setMapOpen(false)} />}
       {mapOpen && <BigMap place={P} run={run} onClose={() => setMapOpen(false)} />}
       <UnlockNotice />
     </div>

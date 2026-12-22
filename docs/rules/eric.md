@@ -264,8 +264,8 @@ removed (old → new) and says whether any of them guards a rule here.
   building alike: the side menu, the town's back button, the phone's or browser's back gesture (the town keeps a step of its own in the
   history, so back never leaves the site unasked), an invite's Accept (its Join until Nov 16), a profile's Challenge, the chat's sign-in. Stay changes nothing.
   Stepping out of a building onto the street (still the town), boss challenges, the AFK drop and forced exits don't ask.
-  - Guard: `e2e/town-leave.spec.ts`, "the town's back button asks…", "the phone's back gesture asks too…", "a computer's side menu
-    asks first…", "inside a room…", "a computer's side menu inside a room…", "inside a room, an invite's Join asks first…", "a boss's
+  - Guard: `e2e/town-leave.spec.ts`, "the town's back button asks…", "the phone's back gesture asks too…", "the back gesture closes
+    what's on top…", "a computer's side menu asks first…", "inside a room…", "a computer's side menu inside a room…", "inside a room, an invite's Join asks first…", "a boss's
     challenge from the town…", "no input for the limit…", phone and computer; `packages/app/test/friends.test.ts`, "in Chess Town, Stay…".
   - Decisions: [2026-11-07-leave-town-confirm.md](../decisions/2026-11-07-leave-town-confirm.md),
     [2026-11-13-town-leave-everywhere.md](../decisions/2026-11-13-town-leave-everywhere.md).
