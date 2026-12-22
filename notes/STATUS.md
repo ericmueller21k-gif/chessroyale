@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:42Z Dec 22 (real clock: 00:44Z)
+- **#1610:** reviewer says merge at ab0052dd; its helper merges main after #1614 and pushes once, then merge on that full green run (a conflict in dungeon.ts, santa-run.ts, santa-match.ts or
+  lobby-do.ts needs a fresh read). Reviewer archived. Helpers finished tonight: restore, colors, play-through, town items, two reviewers.
+
 ## 03:38Z Dec 22 (real clock: 00:41Z)
 - **Bunny done:** claude/champion-bunny e88a9267, clips and chromas sent to Eric; two lines and new sheets in his last push after #1606 and claude/champion-fx.
 - **#1612:** one timing line from the reviewer (devices asked at 8.5 s) + two tests, pushed once; NO further review, merge on green. Its reviewer archived.
