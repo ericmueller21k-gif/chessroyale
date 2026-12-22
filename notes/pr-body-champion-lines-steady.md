@@ -16,7 +16,7 @@ Three small follow-ups to #1670, from the director: third Last Stand lines, word
 
 ## Results
 
-Full sweep by hand (`SWEEP=1`), every line at the nine sizes (eight key sizes and 1536 x 730): **0 of 1,279 champion lines and 0 of 1,442 boss lines move.** Before the last merge of main.
+Full sweep by hand (`SWEEP=1`), every line at the nine sizes (eight key sizes and 1536 x 730): **0 of 1,279 champion lines and 0 of 1,442 boss lines move.** It ran before the last two merges of main; the short spec passed again after the first.
 
 Boxes compared with main, every line at the same nine sizes: 3 are a row taller, at one size each. Each stands over empty space, covering no word, button, number or piece, as on main.
 
@@ -28,9 +28,9 @@ Boxes compared with main, every line at the same nine sizes: 3 are a row taller,
 
 Up to 40 champion lines (at most 11 px) and 28 boss lines (at most 18 px) have a wider box at one size, within the boxes' own limits.
 
-Typecheck and unit tests pass (4,751 in the app after merging main; the two small merges after that: typecheck and the 219 tests of the files changed here).
+Typecheck and unit tests pass (4,751 in the app). After one more merge of main (its Chess Town change and test clock helper): typecheck and the 219 tests nearest this change.
 
-End to end, on the merged code: the speech, bubble, boss bar, silly champion, Hidden Boss and Champions tab specs, phone and desktop. 80 passed and 9 failed while the unit tests ran beside them on the same machine (load about 20); all 9 passed on a quiet rerun. CI is the check that counts.
+End to end, before that last merge: the speech, bubble, boss bar, silly champion, Hidden Boss and Champions tab specs, phone and desktop. 80 passed and 9 failed while the unit tests ran beside them on the same machine (load about 20); all 9 passed on a quiet rerun. CI is the check that counts.
 
 Still, the God King's line at tablet across, main left and this PR right: branch `stills/champion-lines-steady`.
 
