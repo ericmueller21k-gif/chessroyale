@@ -9,7 +9,8 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const between = (a: Xy, b: Xy, k: number): Xy => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
 /** How far she may draw from the square's middle toward (x, y), up to `want`: a queen's line ends with the board. */
 function room({ at, u, board }: FxAt, x: number, y: number, want: number): number {
-  const to = (d: number, from: number, start: number) => (d > 0 ? (start + 800 * u - from) / d : d < 0 ? (start - from) / d : Infinity);
+  // (7 u short of the edge: a line's own thickness, slantwise.)
+  const to = (d: number, from: number, start: number) => (d > 0 ? (start + 793 * u - from) / d : d < 0 ? (start + 7 * u - from) / d : Infinity);
   return board ? Math.max(0, Math.min(want, to(x, at.x, board.x), to(y, at.y, board.y))) : want;
 }
 /** The queen's eight ways, straight then slantwise. */
@@ -32,7 +33,7 @@ const crown = ({ x, y }: Xy, r: number, c: FxAt["colors"]) => (
     <circle cx="0" cy="0.25" r="0.2" fill={c.Z} />
   </g>
 );
-/** The light from her wand to the square, its head there at `lands` and its tail after it. */
+/** The light from her wand to the square: its head `k` of the way there, its tail `tail` of it. */
 const flightOf = ({ from, at, u, colors }: FxAt, k: number, tail: number) => (k > 0 && tail < 1 ? light(between(from, at, clamp(tail)), between(from, at, clamp(k)), 9 * u, colors, 0.8) : null);
 
 export const REINA_FX: ChampionFx = {
