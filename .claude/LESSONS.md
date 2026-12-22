@@ -459,6 +459,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   - A margin between something read from the page and an action sent after it (a clock's pause, a hold) is bigger than the round trips
     between them on a busy runner (0.2 to 0.7 s beside a WebGL town), or both go to the browser together (CDP).
     Pausing the page's clock once a page is up is `holdClock` (`e2e/helpers.ts`), never a bare `pauseAt` a second on: it tries again (Dec 22).
+    A wait for something on a room's or the town's own clock (at most 0.1 s a frame) is sized for a third of real speed, never its bare length (Dec 22).
   - A wait that has another way through (a glide) gives up as soon as it can tell, counted in frames, not after a fixed time.
   - A town load costs 5 to 9 s on software WebGL: a spec opens the town once it needs it, signed in first.
   - A test of a game's real-time window (the town chat's 15 s wait) holds the page's date (`page.clock.setFixedTime`) and moves it,
