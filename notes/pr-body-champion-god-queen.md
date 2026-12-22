@@ -24,8 +24,7 @@ King loses the sliver of it that showed beside his shins; nothing else about him
 - `champions.test.ts`, sounds: every champion makes every cue → a champion listed in `KEEPS_HIS_SOUNDS` (only her) may leave a cue to him.
 - `boss-dock.spec.ts`, the champion test: six champions → seven, each one's "tap to summon him/her" label is checked, and the button he, she or the King stands on has no background.
 - `champion-open.spec.ts`, feet on the base's middle: soles read on the lowest row → on the row above it when that one shows no sole (her heels). Same 2-pixel limit.
-- `champion-capsule.spec.ts`: its odds list six names at 16.67% → seven, with God Queen, at 14.29%. The server's capsule test: "all six champions" → "all seven", in its title.
-- New: a test of the texts that name the champion in play.
+- `champion-capsule.spec.ts`: its odds list six names at 16.67% → seven, with God Queen, at 14.29%. The server's capsule test: "all six champions" → "all seven", in its title. New: a test of the texts that name the champion.
 
 **Run locally, on the final commit:** typecheck; app unit tests (4,565); `boss-dock`'s champion tests, phone and desktop. On `8fb90e056`, before the shadow went: core and
 server unit tests (3,785); `champion-capsule`, `champion-shop`, `champion-tab`; 140,000 capsule rolls within 0.1 points of the odds shown. On `0627b88ae`: the full CI run
