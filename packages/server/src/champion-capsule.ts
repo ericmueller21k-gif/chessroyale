@@ -1,4 +1,4 @@
-import { CAPSULE_TEXT, CHAMPION_LINES, SHOP, WELCOME_OPEN_XP, isChroma, mulberry32, rollChampion, type CapsuleState, type ChampionCopy, type Rng } from "@chessroyale/core";
+import { CAPSULE_TEXT, CHAMPION_LINES, WELCOME_OPEN_XP, capsuleRoll, isChroma, mulberry32, rollChampion, type CapsuleState, type ChampionCopy, type Rng } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { championsOf } from "./champions-schema.ts";
 import { applyOp, cond, keyFor, leg, ledgerAccount, opKeys } from "./ledger.ts";
@@ -27,11 +27,10 @@ const GETS_ONE = "EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NUL
 
 /**
  * Gives the account its capsule if it's due one: on every profile load, as the Welcome Crate, so accounts from before get theirs on their
- * next visit. None while no champion is in the roll. Answers whether this call gave it.
+ * next visit (profile() asks only for an account that can get one; the op checks it again). None while no champion is in the roll. Answers whether this call gave it.
  */
-export async function grantCapsule(sql: Sql, userId: string, now: number, roll: readonly string[] = SHOP.champions.roll): Promise<boolean> {
-  if (!roll.length) return false;
-  if (!(await sql.first(`SELECT 1 AS due WHERE ${GETS_ONE} AND NOT EXISTS (SELECT 1 FROM champion_capsules WHERE user_id = ?)`, userId, userId))) return false;
+export async function grantCapsule(sql: Sql, userId: string, now: number, roll: readonly string[] = capsuleRoll()): Promise<boolean> {
+  if ((await rowOf(sql, userId)) || !roll.length) return false;
   const me = await ledgerAccount(sql, userId);
   if (!me) return false;
   const done = await applyOp(sql, me, {
@@ -45,19 +44,23 @@ export async function grantCapsule(sql: Sql, userId: string, now: number, roll: 
 }
 
 const rowOf = (sql: Sql, userId: string) =>
-  sql.first<{ champion: string | null; chroma: string | null; shown_at: number | null; xp: number }>(
-    "SELECT champion, chroma, shown_at, COALESCE((SELECT xp FROM wallets WHERE user_id = ?1), 0) AS xp FROM champion_capsules WHERE user_id = ?1",
+  sql.first<{ opened_at: number | null; champion: string | null; chroma: string | null; shown_at: number | null; xp: number }>(
+    "SELECT opened_at, champion, chroma, shown_at, COALESCE((SELECT xp FROM wallets WHERE user_id = ?1), 0) AS xp FROM champion_capsules WHERE user_id = ?1",
     userId,
   );
 const gaveOf = (r: { champion: string | null; chroma: string | null } | null | undefined): ChampionCopy | undefined =>
   r?.champion && isChroma(r.chroma) ? { champion: r.champion, chroma: r.chroma, noTrade: true } : undefined;
 
-/** The account's capsule while there's one to show (undefined: none, or opened and seen, or closed while no champion is in the roll). */
-export async function capsuleState(sql: Sql, userId: string, roll: readonly string[] = SHOP.champions.roll): Promise<CapsuleState | undefined> {
+/**
+ * The account's capsule while there's one to show (undefined: none, or opened and seen, or closed while no champion is in the roll,
+ * or opened to a color this server doesn't know: a newer one's, rolled back).
+ */
+export async function capsuleState(sql: Sql, userId: string, roll: readonly string[] = capsuleRoll()): Promise<CapsuleState | undefined> {
   const r = await rowOf(sql, userId);
+  if (!r || r.shown_at !== null) return undefined;
+  if (r.opened_at === null) return roll.length ? {} : undefined;
   const got = gaveOf(r);
-  if (!r || r.shown_at !== null || (!got && !roll.length)) return undefined;
-  return got ? { got } : {};
+  return got && { got };
 }
 
 /** How often an opening rolls again when a buy at the same moment took what it rolled. */
@@ -74,12 +77,13 @@ export async function openCapsule(
   now: number,
   opts: { rng?: Rng; roll?: readonly string[] } = {},
 ): Promise<{ ok: true; got: ChampionCopy; again: boolean } | { ok: false; message: string }> {
-  const roll = opts.roll ?? SHOP.champions.roll;
+  const roll = opts.roll ?? capsuleRoll();
   const rng = opts.rng ?? mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]!);
   for (let i = 0; i < ROLLS; i++) {
     const r = await rowOf(sql, userId);
     const before = gaveOf(r);
     if (before) return { ok: true, got: before, again: true };
+    if (r && r.opened_at !== null) return { ok: false, message: CAPSULE_TEXT.reload };
     const me = r && (await ledgerAccount(sql, userId));
     if (!r || !me) return { ok: false, message: CAPSULE_TEXT.none };
     if (r.xp < WELCOME_OPEN_XP) return { ok: false, message: CAPSULE_TEXT.tooLow };

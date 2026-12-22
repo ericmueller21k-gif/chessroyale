@@ -191,8 +191,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   works while the shop rests). Tables `champions` (`no_trade` 1: never tradeable) and `champion_on`. The app: `champion-shop/` (the locker's Champions tab, the colors and "Swap colors", `wear.ts`), then `champion-on.ts` gives the battle
   the one worn. Tests: `champion-shop.test.ts`, core `champions.test.ts`, app `champion-worn.test.ts`, `e2e/champion-shop.spec.ts`. A test server takes the buy's own `roll` (`?championRoll=ninja`).
 - **The Welcome Champion Capsule** (Dec 21; [2026-12-21-champion-capsule.md](../decisions/2026-12-21-champion-capsule.md)): one free random champion per account, given beside the first Welcome Crate, opened from
-  `WELCOME_GIFT.openLevel` on the Champions tab's card (`champion-tab/WelcomeCapsule.tsx`), with the shop's roll and odds; none while `SHOP.champions.roll` is empty. Server `champion-capsule.ts` (table `champion_capsules`,
-  ledger `champion_capsule`): `POST /api/shop/capsule` opens it once (again: the same champion), `/shown` once it's watched, and the card goes. The champion is `no_trade`: whatever comes to trade champions asks core
+  `WELCOME_GIFT.openLevel` on the Champions tab's card (`champion-tab/WelcomeCapsule.tsx`), with the shop's roll and odds; none while its switch (`WELCOME_GIFT.championCapsule`) is off or `SHOP.champions.roll` is empty. Server `champion-capsule.ts` (table `champion_capsules`,
+  ledger `champion_capsule`): `POST /api/shop/capsule` opens it once (again: the same champion), `/shown` once it's watched, and the card goes. The champion is `no_trade`, and no champion trades for now: whatever comes to trade them asks core
   `championTradeable`. Tests: server `champion-capsule.test.ts`, `e2e/champion-capsule.spec.ts`.
 - **The Shop tab's page** (Eric's mockup, Nov 9; [2026-11-09-shop-page.md](../decisions/2026-11-09-shop-page.md); `ShopPage` in
   `screens/Shop.tsx`). Every price but the HunChess Crate's sells (above); its shows the pop-up "Buying opens soon." (who may buy coins is decided on

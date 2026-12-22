@@ -67,12 +67,13 @@ export function WelcomeNotice({ refresh = false, held = false, home = false }: {
           <strong>{title}</strong>
         </p>
         <p class="small welcome-thanks">{WELCOME_TEXT.thanks}</p>
-        <p class="small">
-          {both
-            ? `The crate is in your inventory's Crates and the capsule is in Champions.${below ? ` You can open both at level ${WELCOME_GIFT.openLevel}.` : ""}`
-            : `It's in your inventory's Crates${below ? `: see what's inside now, and open it at level ${WELCOME_GIFT.openLevel}` : ""}.`}{" "}
-          {WELCOME_TEXT.notTradeable}.
-        </p>
+        {both ? (
+          <p class="small welcome-where">{below ? CAPSULE_TEXT.whereLocked : CAPSULE_TEXT.where}</p>
+        ) : (
+          <p class="small">
+            It's in your inventory's Crates{below ? `: see what's inside now, and open it at level ${WELCOME_GIFT.openLevel}` : ""}. {WELCOME_TEXT.notTradeable}.
+          </p>
+        )}
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={close}>
             ▶ OK

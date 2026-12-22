@@ -186,8 +186,8 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, still }: { cha
     skip.current = () => {
       cancelAnimationFrame(raf);
       quiet();
-      // (A start in the past, never play(): that rewinds an animation already over to its beginning.)
-      const start = performance.now() - OPEN.endAt;
+      // (By their start, never `play()`: it takes one that's past its end back to its beginning.)
+      const start = Number(document.timeline.currentTime) - OPEN.endAt;
       for (const a of all) a.startTime = start;
       draw();
       // (Done takes a tap a beat later, so a double tap that skips doesn't close it too.)

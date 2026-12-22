@@ -1604,8 +1604,9 @@ export async function profile(
   // The Welcome Crate's backfill (Nov 6): an account that has finished enough games gets it here, on its next sign-in or app load,
   // once ever (welcome.ts). Never in the way of the profile. The locker's holdings are read after it; nothing else waits on it.
   const welcome = grantWelcomeCrate(sql, user.id, Date.now()).catch((e: unknown) => console.log(`welcome crate for ${user.id}: ${String(e)}`));
-  // (The Welcome Champion Capsule beside it, Dec 21: champion-capsule.ts.)
-  const capsule = grantCapsule(sql, user.id, Date.now()).catch((e: unknown) => console.log(`champion capsule for ${user.id}: ${String(e)}`));
+  // (The Welcome Champion Capsule beside it, Dec 21: champion-capsule.ts. Never a guest's or a resident's, so nothing is read for one.)
+  const getsCapsule = !!(user.email || user.google_sub) && user.resident !== 1;
+  const capsule = getsCapsule && grantCapsule(sql, user.id, Date.now()).catch((e: unknown) => console.log(`champion capsule for ${user.id}: ${String(e)}`));
   // Every part's reads at once (Nov 10): each D1 read is a round trip (about 40 ms from a Worker), and the app's home waits on this.
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
   // (The results: each mode's numbers added up, the latest rating that counts and the 10 latest games, never every row of the account: the

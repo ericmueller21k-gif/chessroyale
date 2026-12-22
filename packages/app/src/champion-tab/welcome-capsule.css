@@ -23,22 +23,31 @@
   filter: grayscale(0.85);
   opacity: 0.65;
 }
+/* (Its name, and "Free" with its tag, each on one row at every width: the type follows the card's own width, never its rows, so the card is one
+   height at every size.) */
 .capsule-words {
+  container-type: inline-size;
   display: grid;
   gap: 6px;
+  min-width: 0;
 }
 .capsule-words strong {
   font-family: "Press Start 2P", ui-monospace, monospace;
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: clamp(8px, 98cqi / var(--letters), 11px);
+  line-height: 16px;
+  white-space: nowrap;
   text-shadow: 2px 2px 0 #0b0b1a;
 }
 .capsule-free {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  font-size: 13px;
+  gap: 6px;
+  height: 18px;
+  font-size: min(13px, 5.6cqi);
+  white-space: nowrap;
+}
+.capsule-free .not-tradeable {
+  font-size: min(11px, 4.8cqi);
 }
 /* (One height locked or ready, so the card is the same size in both.) */
 .capsule-state {
@@ -56,10 +65,12 @@
   font-weight: 700;
 }
 .capsule-pop {
+  container-type: inline-size;
   width: min(360px, 100%);
 }
 .capsule-pop .ff-title {
-  line-height: 1.5;
+  font-size: clamp(8px, 98cqi / (var(--letters) * 1.04), 13px);
+  white-space: nowrap;
 }
 .capsule-pop .capsule-pic {
   width: 110px;

@@ -30689,6 +30689,10 @@ body.mo-on .mm-scrim {
   gap: 12px;
   width: 204px;
 }
+/* (Its rows even, so none is one word alone.) */
+.welcome-notice .welcome-where {
+  text-wrap: balance;
+}
 /* "The Stranger is now available in Boss Battle" (UnlockNotice.tsx): the same blue window, his face in it, drawn as pixels. */
 .unlock-notice .unlock-notice-art {
   display: block;

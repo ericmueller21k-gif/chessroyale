@@ -42,6 +42,10 @@ test("the Welcome Champion Capsule: locked with your level, then opened once to 
   // Locked: your level, and a window that says what it is; Back closes only the window.
   await expect(card).toContainText("Free, one per account");
   await expect(card).toContainText("Not tradeable");
+  // (Its name on one row, in letters of at least 8 px, on the narrowest phone too.)
+  const name = await card.locator("strong").evaluate((e) => ({ rows: e.getClientRects().length && e.getBoundingClientRect().height / 16, over: e.scrollWidth - e.clientWidth, px: parseFloat(getComputedStyle(e).fontSize) }));
+  expect(name).toMatchObject({ rows: 1, over: 0 });
+  expect(name.px).toBeGreaterThanOrEqual(8);
   await expect(card).toContainText("Level 1/5");
   await expect(card).toContainText("Reach level 5 to open");
   const locked = await boxes();
@@ -98,7 +102,7 @@ test("the first Welcome Crate's notice names the capsule too, once (Dec 21)", as
   await give(page);
   await page.goto("/");
   const notice = page.getByRole("dialog", { name: "A Welcome Crate and a Champion Capsule are waiting for you" });
-  await expect(notice).toContainText("The crate is in your inventory's Crates and the capsule is in Champions. You can open both at level 5. Not tradeable.");
+  await expect(notice).toContainText("The crate is under Crates and the capsule is under Champions. Both open at level 5, and neither can be traded.");
   const seen = page.waitForResponse((r) => r.url().endsWith("/api/locker/welcome/seen"));
   await notice.getByRole("button", { name: "OK" }).click();
   await expect(notice).toHaveCount(0);

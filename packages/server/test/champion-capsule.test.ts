@@ -1,11 +1,15 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CAPSULE_TEXT, CHAMPION_LINES, CHROMAS, SHOP, WELCOME_OPEN_XP, championPool, championPrice, championTradeable } from "@chessroyale/core";
-import { createGuest, createSession, ensureSchema, grantReward, profile, shopState, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { CAPSULE_TEXT, CHAMPION_LINES, CHROMAS, SHOP, TRADE_LINES, WELCOME_GIFT, WELCOME_OPEN_XP, championPool, championPrice, championTradeable } from "@chessroyale/core";
+import { createGuest, createSession, ensureSchema, getUser, grantReward, profile, shopState, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { capsuleShown, capsuleState, grantCapsule, openCapsule } from "../src/champion-capsule.ts";
 import { buyChampion, wearChampion } from "../src/champions.ts";
 import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
+import { openTrade, setOffer, type TradeCtx } from "../src/trades.ts";
 import { welcomeState } from "../src/welcome.ts";
 import { setTestXp } from "../src/xp.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -27,6 +31,17 @@ async function account(guest = false) {
   return { sql, db, d1, id: user.id, user };
 }
 const atLevel = (sql: Sql, id: string) => setTestXp(sql, id, WELCOME_OPEN_XP, T0);
+/** `run` with the shop's roll and the capsule's switch set, then both as they were. */
+async function withSettings(roll: readonly string[], on: boolean, run: () => Promise<void>) {
+  const was = [SHOP.champions.roll, WELCOME_GIFT.championCapsule] as const;
+  const [shop, gift] = [SHOP.champions as { roll: readonly string[] }, WELCOME_GIFT as { championCapsule: boolean }];
+  [shop.roll, gift.championCapsule] = [roll, on];
+  try {
+    await run();
+  } finally {
+    [shop.roll, gift.championCapsule] = was;
+  }
+}
 const count = (db: Db, table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
 const capsuleOps = (db: Db) =>
   (db.prepare("SELECT asset_kind, asset_id, delta FROM ledger WHERE reason LIKE 'champion capsule%' ORDER BY created_at, reason, leg").all() as { asset_kind: string; asset_id: string; delta: number }[]).map((l) => [l.asset_kind, l.asset_id, l.delta]);
@@ -75,13 +90,29 @@ describe("getting one", () => {
     expect(await capsuleState(sql, id, ROLL)).toEqual({});
   });
 
-  it("a profile load gives it and shows it in the locker's welcome, as the setting's roll says", async () => {
-    const { sql, db, id } = await account();
-    const user = (await sql.first<User>("SELECT id, name, icon, email, google_sub, created_at FROM users WHERE id = ?", id))!;
-    const { welcome } = (await profile(sql, user)).locker;
-    expect(welcome.notice).toBe(true);
-    expect(welcome.capsule).toEqual(SHOP.champions.roll.length ? {} : undefined);
-    expect(count(db, "champion_capsules")).toBe(SHOP.champions.roll.length ? 1 : 0);
+  it("a profile load gives it and shows it in the locker's welcome, while champions are in the shop's roll and its switch is on", async () => {
+    const load = async (guest = false) => {
+      const { sql, db, id } = await account(guest);
+      const { welcome } = (await profile(sql, (await getUser(sql, id))!)).locker;
+      return { capsule: welcome.capsule, rows: count(db, "champion_capsules") };
+    };
+    await withSettings([], true, async () => expect(await load()).toEqual({ capsule: undefined, rows: 0 }));
+    await withSettings(ROLL, false, async () => expect(await load()).toEqual({ capsule: undefined, rows: 0 }));
+    await withSettings(ROLL, true, async () => {
+      expect(await load()).toEqual({ capsule: {}, rows: 1 });
+      expect(await load(true)).toEqual({ capsule: undefined, rows: 0 });
+    });
+  });
+
+  it("its switch off: one already given is hidden, can't be opened, and waits", async () => {
+    const { sql, id } = await account();
+    await grantCapsule(sql, id, T0, ROLL);
+    await atLevel(sql, id);
+    await withSettings(ROLL, false, async () => {
+      expect(await capsuleState(sql, id)).toBeUndefined();
+      expect(await openCapsule(sql, id, T0)).toEqual({ ok: false, message: CHAMPION_LINES.soon });
+    });
+    await withSettings(ROLL, true, async () => expect(await openCapsule(sql, id, T0)).toMatchObject({ ok: true }));
   });
 });
 
@@ -129,6 +160,40 @@ describe("opening it", () => {
     await capsuleShown(sql, id, T0 + 2);
     expect(await capsuleState(sql, id, ROLL)).toBeUndefined();
     expect(await openCapsule(sql, id, T0 + 3, first)).toMatchObject({ ok: true, again: true });
+  });
+
+  it("opened to a color this server doesn't know (a newer one's, rolled back): no card, and a second open says where the champion is", async () => {
+    const { sql, db, id } = await account();
+    await grantCapsule(sql, id, T0, ROLL);
+    await atLevel(sql, id);
+    await openCapsule(sql, id, T0 + 1, first);
+    db.prepare("UPDATE champion_capsules SET chroma = 'from-tomorrow'").run();
+    expect(await capsuleState(sql, id, ROLL)).toBeUndefined();
+    expect(await openCapsule(sql, id, T0 + 2, first)).toEqual({ ok: false, message: CAPSULE_TEXT.reload });
+    expect(count(db, "champions")).toBe(1);
+  });
+
+  it("never trades: a friend trade refuses the champion on either side, and nothing in the server moves a champion to another account", async () => {
+    const { sql, db, id } = await account();
+    const g = await createGuest(sql, T0, "Bo");
+    const bo = await signInWithIdentity(sql, g.user, "email", "bo@example.com", {}, T0);
+    await sql.run("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, ?), (?, ?, ?)", id, bo.id, T0, bo.id, id, T0);
+    await grantCapsule(sql, id, T0, ROLL);
+    await atLevel(sql, id);
+    await openCapsule(sql, id, T0 + 1, first);
+    const now = T0 + 30 * 86_400_000;
+    const ctx: TradeCtx = { now, sessionAt: T0, isAdmin: () => true };
+    const t = await openTrade(sql, id, bo.id, ctx);
+    if (!t.ok) throw new Error(t.message);
+    for (const him of ["ninja:red", "ninja"]) {
+      expect(await setOffer(sql, id, t.trade.id, { version: t.trade.version, give: [him], get: [] }, ctx)).toMatchObject({ ok: false, message: TRADE_LINES.notYours });
+      expect(await setOffer(sql, bo.id, t.trade.id, { version: t.trade.version, give: [], get: [him] }, ctx)).toMatchObject({ ok: false });
+    }
+    expect(db.prepare("SELECT user_id, no_trade FROM champions").all()).toEqual([{ user_id: id, no_trade: 1 }]);
+    // (Bought ones don't trade either, for now. A path that comes to move one writes its row's owner: this fails, and it asks championTradeable.)
+    expect([{ champion: "ninja", chroma: "red" } as const, { champion: "ninja", chroma: "red", noTrade: true } as const].map(championTradeable)).toEqual([false, false]);
+    const src = join(dirname(fileURLToPath(import.meta.url)), "../src");
+    for (const f of readdirSync(src).filter((x) => x.endsWith(".ts"))) expect(readFileSync(join(src, f), "utf8"), f).not.toMatch(/UPDATE\s+(?:OR\s+\w+\s+)?champions\b/);
   });
 
   it("never one you have: a buy of the same pair at the same moment leaves two different ones; with every one owned, it waits", async () => {

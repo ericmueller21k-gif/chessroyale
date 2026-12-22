@@ -4,7 +4,7 @@
  * Open (greyed while it's locked).
  */
 import { useState } from "preact/hooks";
-import { CAPSULE_TEXT, WELCOME_GIFT, levelOf, welcomeOpens, type ChromaId } from "@chessroyale/core";
+import { CAPSULE_TEXT, WELCOME_GIFT, isChroma, levelOf, welcomeOpens, type ChromaId } from "@chessroyale/core";
 import { openCapsule } from "../account.ts";
 import { BackStep } from "../back-steps.ts";
 import { isChampion, type ChampionId } from "../characters/champion-voices.ts";
@@ -19,6 +19,9 @@ export interface CapsuleGave {
   champion: ChampionId;
   chroma: ChromaId;
 }
+
+/** Its name on one row at every width: the pixel font follows the box (welcome-capsule.css). */
+const LETTERS = { "--letters": CAPSULE_TEXT.name.length };
 
 /**
  * `xp`: yours. `preload`: fetches the champion's opening. `onGave`: the server opened it, and the opening is ready to play. (Opened before
@@ -37,7 +40,8 @@ export function WelcomeCapsule({ xp, preload, onGave }: { xp: number; preload: (
       // (The opening's code first: a connection that can't bring it leaves the capsule closed.)
       if (!(await preload())) throw new Error(CAPSULE_TEXT.busy);
       const { champion, chroma } = await openCapsule(championRollAsked() ?? undefined);
-      if (!isChampion(champion)) throw new Error(CAPSULE_TEXT.reload);
+      // (Newer than this open page, either one: nothing here can draw it.)
+      if (!isChampion(champion) || !isChroma(chroma)) throw new Error(CAPSULE_TEXT.reload);
       return onGave({ champion, chroma });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -59,7 +63,7 @@ export function WelcomeCapsule({ xp, preload, onGave }: { xp: number; preload: (
       <button type="button" class={`ff-window capsule-card${locked ? " locked" : ""}`} data-capsule={locked ? "locked" : "ready"} onClick={() => (play("menuSelect"), setAsked(true), locked || void preload())}>
         {art}
         <span class="capsule-words">
-          <strong>{CAPSULE_TEXT.name}</strong>
+          <strong style={LETTERS}>{CAPSULE_TEXT.name}</strong>
           <span class="capsule-free">
             {CAPSULE_TEXT.free} <NotTradeable />
           </span>
@@ -70,7 +74,7 @@ export function WelcomeCapsule({ xp, preload, onGave }: { xp: number; preload: (
         <ShopPop label={CAPSULE_TEXT.name} class="capsule-pop" onClose={close}>
           <BackStep onClose={close} />
           {art}
-          <h2 class="ff-title shop-pop-title">{CAPSULE_TEXT.name}</h2>
+          <h2 class="ff-title shop-pop-title" style={LETTERS}>{CAPSULE_TEXT.name}</h2>
           <NotTradeable />
           <p>{CAPSULE_TEXT.inside}</p>
           <p>{CAPSULE_TEXT.never}</p>
