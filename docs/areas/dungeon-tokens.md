@@ -49,7 +49,7 @@ hands its result back the same way: the kept game names who it's against (`KeptS
 **Forfeited** past 10 moves, from home's card or as another start asks, it costs a life as a loss does (`forfeit.ts`, loaded only for
 that): settled on this device's run in the same step as the kept game is dropped, then sent to the account's. A maze on screen gets it as a
 result (App.tsx `keptLost`). A game kept as a fight is about to start is answered first, over the maze and before the wipe
-(`beforeFight`): this very fight by home's card (it waits, `hold`), another game by the question, whose Cancel gives your move back. Under 10 moves the fight waits and starts again. A pair's kept match has no card on home, so no Forfeit.
+(`beforeFight`): this very fight by home's card (it waits, `hold`), another game by the question, whose Cancel gives your move back. Under 10 moves the fight waits and starts again. A pair's kept match has no card on home; another game's question can forfeit it, under the same rule (two-boards.md).
 
 A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `little-snowman`, `little-reindeer`,
 `abominable-snowman`; `docs/areas/dungeon-minions.md`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800).

@@ -330,8 +330,8 @@ test.describe("the two-board match", () => {
 });
 
 /** The maze with a run stopped by `minion`, whose fight then starts (the pair's: Cocoa). */
-async function mazeFight(page: Page, minion: "cocoa" | "tinsel", more = "") {
-  await page.goto(`/dungeon-tokens?debug&brain=stockfish&nolanding${more}`);
+async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
+  await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
   const beaten = minion === "cocoa" ? ["jingle", "tinsel", "sprout"] : ["jingle", "sprout"];
   await keepMazeRun(page, { id: 7, at: { c: 15, r: 21 }, beaten, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion, from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
   await page.reload();
@@ -494,18 +494,22 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
 
   test("the match pays what one normal minion's fight pays, once: a reload mid-match, then its result sent again", async ({ browser }) => {
     test.setTimeout(4 * 60_000);
-    // (Eric, Dec 22: "same xp". A new account each, their fights counted as 12 minutes (?xpgame), won by the trophy.)
+    // (Eric, Dec 22: "same xp". A new account each, their fights counted as 12 minutes (?xpgame, put in the start itself: a match's
+    // address carries no switches), won by the trophy.)
     const fight = async (minion: "cocoa" | "tinsel") => {
       const page = await (await browser.newContext()).newPage();
       const sent: { body: any; xp: any }[] = [];
       const starts: string[] = [];
-      page.on("request", (r) => void (r.url().endsWith("/api/xp/solo/start") && starts.push(r.url())));
+      await page.route("**/api/xp/solo/start", (route) => {
+        starts.push(route.request().url());
+        return route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), xpgame: 12 }) });
+      });
       page.on("response", async (r) => {
         if (!r.url().endsWith("/api/results")) return;
         sent.push({ body: r.request().postDataJSON(), xp: (await r.json().catch(() => null))?.xp });
       });
       await asAdmin(page);
-      await mazeFight(page, minion, "&xpgame=12");
+      await mazeFight(page, minion);
       if (minion === "cocoa") {
         const t = await turnOn(page, 0);
         await page.evaluate((m) => (window as any).twoBoards.boards[0].view.submit(m), pickMove(t.fen, { allowed: t.allowed }));
@@ -535,7 +539,8 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
       return { shown, grant: sent[0]!.xp, coins: me.shop?.coins, stats: me.stats, begun };
     };
     const [one, pair] = [await fight("tinsel"), await fight("cocoa")];
-    expect(one.grant.gained).toBeGreaterThan(0);
+    expect(one.grant.after - one.grant.before).toBeGreaterThan(0);
+    expect(one.grant.coins.play).toBeGreaterThan(0);
     expect(pair.grant).toEqual(one.grant);
     expect(pair.shown).toEqual(one.shown);
     expect(pair.coins).toBe(one.coins);

@@ -1,0 +1,9 @@
+# The two-board fight pays what one minion's fight pays (Dec 22, 2026)
+
+Eric, asked whether it should pay the same as one normal minion: "same xp". It paid nothing before.
+
+- **One solo game on the server**, through the path a minion's fight takes. The server's code and every number stay as they were.
+- **It reports one board, never both added up:** the one you made the most moves on. Added up, two boards would reach the daily reward's 15 moves
+  and the 10-move mark in half the moves. The ending board alone would pay nothing for a long fight lost early on the other board.
+- **The time is the server's clock**, as for any fight.
+- **A kept match names its game**, so a reload goes on with it, and another solo game's start asks before giving it up, as for a minion's fight.
