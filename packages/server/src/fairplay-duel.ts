@@ -1432,16 +1432,18 @@ function readFor(input: DuelGameInput | null, moves: readonly DuelMove[], deepRe
  */
 export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: DuelEvidence[]; inputs: DuelGameInput[] }> {
   const reported = new Set((await sql.all<{ match: string }>("SELECT DISTINCT match FROM reports WHERE target = ? AND match IS NOT NULL", userId)).map((r) => r.match));
-  const rows = await sql.all<GameRow & { control: string; reason: string; name: string | null }>(
-    `SELECT g.id, g.white_id, g.black_id, g.control, g.result, g.reason, g.moves, g.times, g.away, g.ended_at, g.checked, g.pre, u.name FROM ranked_1v1_games g
-     LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END
-     WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.moves != '' ORDER BY g.ended_at DESC LIMIT ?2`,
+  const mine = `SELECT g.id, g.white_id, g.black_id, g.control, g.result, g.reason, g.moves, g.times, g.away, g.ended_at, g.checked, g.pre, g.kept, u.name FROM ranked_1v1_games g
+     LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END WHERE (g.white_id = ?1 OR g.black_id = ?1) AND`;
+  // (Whole games and cleared ones' summaries in one query: the pool's download runs this for each of its 50 players, within D1's queries
+  // a request.)
+  const rows = await sql.all<GameRow & { reason: string; kept: string | null; name: string | null }>(
+    `SELECT * FROM (${mine} g.moves != '' ORDER BY g.ended_at DESC LIMIT ?2) UNION ALL SELECT * FROM (${mine} g.kept IS NOT NULL ORDER BY g.ended_at DESC LIMIT ?2)`,
     userId,
     // (At least the slow total's games, so the page's level is the one detection worked out.)
     Math.max(30, FAIRPLAY.duel.slow.games),
   );
   const inputs: DuelGameInput[] = [];
-  const games = rows.map((r): DuelEvidence => {
+  const games = rows.filter((r) => r.kept === null).map((r): DuelEvidence => {
     const color: Color = r.white_id === userId ? "w" : "b";
     const checks = parseJson<Checks>(r.checked) ?? {};
     const check = readCheck(checks[color], splitMoves(r), splitTimes(r), splitAway(r));
@@ -1465,12 +1467,7 @@ export async function duelEvidence(sql: Sql, userId: string): Promise<{ games: D
       opp: pre[other(color)]?.r ?? null,
     };
   });
-  const cleared = await sql.all<Pick<GameRow, "id" | "white_id" | "ended_at"> & { kept: string | null }>(
-    "SELECT id, white_id, ended_at, kept FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND kept IS NOT NULL ORDER BY ended_at DESC LIMIT ?2",
-    userId,
-    FAIRPLAY.duel.slow.games,
-  );
-  for (const r of cleared) {
+  for (const r of rows) {
     const input = keptInput(r, r.white_id === userId ? "w" : "b");
     if (input) inputs.push(input);
   }
