@@ -4,8 +4,7 @@ From the layout audit. Before and after, plus a sheet for each point: branch `st
 
 **What players see**
 - **End pages:** nothing is drawn over the open options any more (19). The boss result has its gear at 900 to 1023 px wide (20).
-- **Crate page:** its background stops at the side menu and the friends column (1).
-- **Shop:** a pop-up dims the whole window, "Turn on chat" included.
+- **Crate page:** its background stops at the side menu and the friends column (1). **Shop:** a pop-up dims the whole window, "Turn on chat" included.
 - **Sign-in at 900 x 700:** the ways in show beside a smaller demo, without scrolling (2). The computer layout starts at 900 px (was 1024), with a
   smaller logo under 1024 px so it fits its column.
 - **Boss result, upright tablet:** its board is 320 px (was 260), its title and line whole. The page scrolls, as the 1 v 1's does (11).
