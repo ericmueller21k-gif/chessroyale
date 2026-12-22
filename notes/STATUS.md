@@ -104,6 +104,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
 
+## 2026-12-22 18:05Z by the clock
+- **#1670** 8c8c48527388d849786bcd10a0ae225a724d4be3: 660/0/0; waits only for the layout watch.
+- **#1672 = layout fixes 7** a784a0661b46dfade940461722bc410377705694 (session_01JuCWRrKqEy5kHRs2gVhskA): code and sheet read, good; every spec runs; green + the watch → merge.
+
 ## 2026-12-22 17:50Z by the clock
 - **Eric wrote (17:4xZ): when does buying open for the champions, and what did he miss overnight.** Told: today, as soon as he picks a price (recommended 500 coins, about $5 at the pack prices), a few hours after it; the overnight list; asked again: price, the two-board fight's XP and coins (I'd say yes, like one minion), and the OK for #1655, #1653, #1633.
 - **New helper: champions on sale**, session_01JuCWRvv1Qpz8Zqjhxsa3Gj, claude/champions-on-sale (roll filled, price 500 placeholder; full lane, a fresh reviewer after it; don't merge before Eric's price).
