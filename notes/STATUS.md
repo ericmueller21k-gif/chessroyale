@@ -5984,3 +5984,8 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **layout-pages** 7840f2526055d7b9536a395828ef5241223bab8e (logo fits; still looked at: good). PR WAITS for #1630 + #1620 on main; then its helper merges main, pushes once, PR opens
   (body notes/pr-body-layout-pages.md). Watch: finishing 6d266c4b + sign-in at 900/960/1023.
 - Small, later: on the sign-in page the 50 v 50 preview picture's top row is cut ("YOUR POINTS" half gone) at 900 x 700; check whether main shows it too.
+- **#1637** new version 0f20df87812c328c87ef93df114fc35e6e152c79 (body replaced, read by me: good); second look by session_01JuCWRtJCKTXHa8sqc6QPJ1; merge on MERGE + green.
+- **#1631** (Storm Wizard + Ninja + base) green at 288f5217: 1,595 passed, 0 flaky; goes in with #1635.
+- **QUEUED, after #1637 and #1632: one query counter for the whole scheduled run** (fresh helper, full lane). A scheduled run may make 1,000 D1 queries; at its worst it is about
+  1,200 (boss guard 302, deep 323, 1 v 1 settling 440, cleanups 35, ledger 50, alerts 20, points back 7, cup 5; rare extras about 750). Fix: one counter every job of the run shares, 1 v 1
+  settling and the batch jobs take what's left; or fair play on its own cron with the counter. Counted from the code, only deep is measured: measure first.
