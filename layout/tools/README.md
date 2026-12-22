@@ -80,6 +80,15 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Auto Chess, the Weekly Cup, the claw machine, picking a boss, the Welcome Crate, Santa's arrival, a 1 v 1 watched from a town table, the Hidden Boss's rooms | `watch-more`, then `shots-report.py <folder>` (`MO_PARTS=auto,cup,claw,boss,crate,santa,table,hidden`) |
 | A line you choose in a boss's bubble or the God King's: its rows, its letters' size, past the window or not | `watch-say` (`SAY_BOSS=gingerbread`, `SAY_LINES="one\|two"`, `SAY_WHO=king`) |
 | A town bot's "Loading the bot…" card, held up, with a black and a white pawn | `watch-botcard` |
+| The trade page, natural and with the longest names in every card | `watch-trade` |
+| The shop's four tabs: contrast and boxes, against main | `watch-shoptabs`, then `shoptabs-report.py <folder> [<main's folder>]`. It misreads words on a gradient (1.0 to 1), so look at the picture |
+| A minion's fight left before a move, with every boss's name in the question, then "Resign?" | `watch-leaveminion` |
+| The question to leave a maze fight, a minion's or the pair's: held open, tapped, and what follows | `watch-leaverace` (`LR_WHO=tinsel,cocoa`, `LR_HOLD=0,16000`) |
+| Going back over "Forfeit your game in progress?" in the tower's lobby | `watch-towerback` |
+| The maze with solo games paused, and the pair left, picked up again and won | `watch-pairrest` (`PR_PARTS=rest,leave,pair`, best one at a time). It may say the forfeit question was "not asked": that's the test address, which can start before the account has loaded |
+| Another game started with the pair kept, by the tower's clerk | `watch-pairforfeit` (`PF_WAY=tower`) |
+| How easy the players' names in the list are to read | `watch-names` (`NA_PARTS=fifty`; `raid` doesn't reach the match yet). A low number on a row called "jump" is only the row fading in |
+| The review's line under a result, with long lines put in | `watch-reviewline` (`RL_SCENES`, `RL_LINES`) |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.

@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026, fourth shift. Nine new things checked before they go live, eleven new findings (58 to 68), and 25 findings seen fixed. Newest main checked: `388d4411`.
+**Last update:** December 22, 2026, fifth shift. Three new things checked before they go live, one new finding (69), and five more findings seen fixed on main. Newest main checked: `99c0b8f5`.
 
 ## 1. The sizes
 
@@ -28,13 +28,9 @@ A finding is listed here once it has been seen twice, the second time on the new
 | No. | Screen | Size | What's wrong | Picture |
 | --- | --- | --- | --- | --- |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Being fixed.** | [1100 × 800](found/24-computer-1100x800.webp) |
-| 28 | Boss raid against Boingo the Clown | small phone | **Fixed on #1672.** His name is cut to "Boingo the Clo…" while the bar says "Strikes in 3 moves". On a 320 px phone, "Strikes after this move" cuts six names: Wrangler, Chandy, Don Dough, Smudgy, Moo & Moon and Boingo. | [small phone](found/28-small-phone-360x640.webp) |
-| 63 | The Holiday Dungeon, leaving the fight with Santa | all nine | **Fixed on #1672.** The questions' words are wrong. "Leave the match?" says "You'll go home, and your seat is freed.", but you land back in the maze and Santa has won. After the first move, "Resign?" says "It goes on without you", and the end page says "Out in 1st place of 1. The match goes on without you.", though you were the only player. | [phone, before and after](found/63-phone-390x844.webp) |
-| 64 | Two boards at once, during the champion's strike | small window | **Fixed on #1672.** The line under the board is cut: "She strikes! Clock st…" on main since PR #1668. Before that it cut "She strikes the boss!" there. | [small window](found/64-small-window-900x700.webp) |
-| 65 | Squads, the Relay: the list of who moves next | all but the big phone and the tablet, which weren't looked at this closely | **Fixed on #1672.** The tails of g, p and y are cut off: "Castling", "Tempo", "Discovery". On the tablet across, the small robots after the names lose the top of their heads. | [small window, three times its size](found/65-small-window-900x700.webp) |
-| 66 | 50 v 50, boss raid and Battle Tower with a party: the players' list | the 50 v 50 on phones, the tablet and the small window; a raid and a party in any computer window from 900 to 1099 px wide; light only | **Fixed on #1672.** The names are hard to read. Until a player has picked, the name is pale gray on white (contrast 1.9 to 1), and after that light green on white (1.6 to 1). Easy reading takes about 4.5 to 1. In dark, and on the wide sizes' dark list, they're fine. | [computer window, 1099 px](found/66-computer-1099x700.webp) |
-| 67 | A trade, the items each side gives | small phone; on the tablet across and the laptop only the longest name | Item names are cut: "Candy C…", "Gift-Wrap…" ("Gift-Wrap Tu…" on the wide sizes). The last step, "Check your trade", shows them whole. | [small phone](found/67-small-phone-360x640.webp) |
-| 68 | The game review under a result, "Your game, move by move" | tablet; phone when the line also says how many found the move | The line about a move is cut before its end, the points it won or lost: "Move 1 of 2 · no move · best e4 · +…". Longer games have longer lines, so more would be cut there; those weren't tried. | [tablet](found/68-tablet-768x1024.webp) |
+| 66 | 50 v 50, boss raid and Battle Tower with a party: the players' list | the 50 v 50 on phones, the tablet and the small window; a raid and a party in any computer window from 900 to 1099 px wide; light only | **Fixed in the 50 v 50** (seen on main at `99c0b8f5`, all nine sizes); a raid and a party are still to be looked at again there. The names were hard to read. Until a player has picked, the name is pale gray on white (contrast 1.9 to 1), and after that light green on white (1.6 to 1). Easy reading takes about 4.5 to 1. In dark, and on the wide sizes' dark list, they're fine. | [computer window, 1099 px](found/66-computer-1099x700.webp) |
+| 68 | The game review under a result, "Your game, move by move" | tablet; all three phones in a match with other people | The line about a move is cut before its end, the points it won or lost: "Move 1 of 2 · no move · best e4 · +…". The tablet has the least room of all and cuts everyday lines. The phones cut everyday lines that also say how many found the move. The numbers are under "The causes". | [tablet](found/68-tablet-768x1024.webp) |
+| 69 | A trade, "Your locker": an item you can't trade yet | the three phones, light and dark | "Tradeable Dec 30" takes two lines and covers the item's name. At 390 and 430 px, "30" is alone on its line. From the tablet up it's one line, and the name shows. | [phone](found/69-phone-390x844.webp) |
 
 ### The causes, for the helper who fixes them
 
@@ -54,17 +50,27 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
   The board is as big again as at 1099 px from about 1320 px in a raid or a party, and from 1280 px alone. Smallest fix: start the three columns there, and keep the layout
   for 1024 to 1099 px below it (the many `min-width: 1100px` rules in `styles.css`, with `WIDE_SIDES` in `components/BossCharacter.tsx:825`,
   `WIDE` in `components/QuickChat.tsx:25` and `CROWD_FRAME` in `components/MatchMenu.tsx:44`).
-- **28, Boingo's name.** The bar gives the status its full width and the name what is left (`styles.css:5261`), and "Strikes in 3 moves" is a few px too wide. Smallest fix: his name
-  a little smaller at 360 px.
-- **63, leaving Santa's fight** (lines at `73014e09`). `match-exit.ts:50-58`, `exitNote` knows the tower and a party's floor, but not a fight from the dungeon, and it takes any online match for one with other players. Smallest fix: a
-  dungeon case ("You'll go back to the maze, and Santa wins this one."), and no "without you" when `m.totalPlayers` is 1, here and on the end page.
-- **64, the strike's line.** `screens/Play.tsx:401` (line at `adafac76`): "Clock stopped." isn't marked to be left out where there's no room. Line 406, the same words for Boingo, is (`<Extra>`).
-- **65, the cut tails** (lines at `73014e09`). `styles.css:30673`, `.sq-to-row` has `line-height: 1`, and the name inside it hides what's outside its box. Smallest fix: `line-height: 1.3` on the name. The row's height is fixed, so nothing moves.
 - **66, the pale names** (lines at `adafac76`). `styles.css:2135`, `.tower-row.thinking .t-name` is `#b7bfcc`, and `:2128`, `.tower-row.done .t-name`, is `#5fe39a`. Both were picked for the dark list. The list is white on phones and in a small window when the light theme is on. Smallest fix: a darker gray and a darker green for the white list only.
-- **67, the names in a trade** (lines at `388d4411`). `trade.css`, `.trade-cell .locker-item strong` is one line at 11 px that ends in "…". Two lines, or slightly smaller letters
-  for a long name, would show it whole. "Check your trade" shows how much room the longest name needs.
 - **68, the review's line** (lines at `388d4411`). `components/Breakdown.tsx:191-196`, `.bm-step-text` is one line, and the points come last, so they're the first to go. Smaller
   letters where the line is long, or the points kept outside the part that can be cut, would do it.
+  Measured at `99c0b8f5` with long lines put in the end pages of a raid and Boss Battle, 12 px letters:
+
+  | Room for the line | px |
+  | --- | --- |
+  | Tablet | 220 |
+  | Small phone, phone, big phone | 228, 258, 298 |
+  | Small window | 377 |
+  | Tablet across and the three computer sizes | at least 394 |
+
+  | What a line needs | px |
+  | --- | --- |
+  | "Move 12 of 38 · Nf3 · best Bxe5 · +8.42" (Boss Battle, everyday) | 231 |
+  | "Move 38 of 40 · Nbxd2+ · best exd8=Q+ · -40.25" (Boss Battle, long) | 288 |
+  | "Move 12 of 38 · Nf3 · best Bxe5 · 7/50 found · +8.42" (with people, everyday) | 307 |
+  | "Move 38 of 40 · Nbxd2+ · best exd8=Q+ · 50/50 found · -40.25" (with people, long) | 371, or 394 with "!!" and the power-up sign |
+
+  The long lines are made up from the code's format, not seen in a real game.
+- **69, the trade's date.** `trade.css`, `.trade-held-line` starts at 34% of the card's height, whatever the name under it needs. Smaller letters that keep it on one line on phones, or its own row above the name, would do it.
 
 ### Seen once, waiting for a second look
 
@@ -117,6 +123,8 @@ These may turn out to be nothing. The next look decides.
 | Findings 4 to 9, 11 to 13, 15, 21 to 23, 26, 29, 30, 48 to 50, 59 and 60 again, each at the sizes where it was seen; a reload in the middle of a turn in a raid and a 50 v 50 | all nine for the reload; a raid and a party also at six computer windows | light; 50 in dark | Dec 22 | `adafac76` (the matches on `claude/layout-battle` at `082df1c0`, whose battle code is the same) | all fixed; finding 66 |
 | The main menu with Squads picked, and the "Squads party" window | all nine shot; looked at on small phone, phone, both tablets, small window and Eric's laptop | light | Dec 22 | `388d4411` | nothing wrong |
 | Auto Chess, the Weekly Cup, the claw machine, the boss page, the Welcome Crate, a watched table, the Hidden Boss's rooms and Santa's match | the three phones, both tablets and the small window | light | Dec 22 | `73014e09` | finding 63 |
+| Findings 28, 63 to 65 and 67 again: every boss's bar beside "Strikes after this move" at 320, 360, 390 and 900 px; Santa's match left before a move, and "Resign?" after one; a Relay turn; the God Queen's strike on two boards; the trade page. The names in a 50 v 50 through two turns | all nine; the strike on the small window, the bars at four | light | Dec 22 | `99c0b8f5` | all five fixed, and 66 in the 50 v 50; finding 69 |
+| The review's line under a result, with long lines put in | all nine | light | Dec 22 | `99c0b8f5` | finding 68, with its numbers |
 
 ### The known-good pictures
 
@@ -138,13 +146,10 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 ## 4. What's next
 
 1. Every new thing before it goes live. Waiting now, in this order:
-   - `claude/leaving-fixes` at `0495b943`: finding 67, the words of a minion's "Leave the match?" with each boss's longest name, and going back while "Forfeit your game in progress?" is open.
-   - PR #1674 at `89ca67ba`: the shop's four tabs with no color behind them, light and dark. Look for words that are hard to read now.
-   - PR #1675 (`claude/two-boards-xp`) has a newer version, `94234b32`. Its helper says the layout didn't change after `e32e9701`, the one we checked. New in it: with solo games paused, a
-     dungeon fight is called off and you stay in the maze.
-   - The branch for finding 24, `claude/wide-columns`, once its helper pushes again (its first push drew a raid's boss at half size).
-   - The preview's effects from PR #1670, if they're moved off the stage's edge (`watch-champfx`).
-2. Findings 28 and 63 to 66 on main: PR #1672 has been in main since `146b9926`.
+   - `claude/wide-columns` at `4d82ccee` (finding 24): a raid with bots, an online raid with chat on, a tower party, Boss alone and the Hidden Boss's phase 2, from 1100 to 1320 px wide, 700 and 800 px tall, light and dark.
+   - `claude/champion-lines-steady` at `fe1cc6f6`: the shop's preview, whose struck square moved in from the stage's edge (`watch-champfx`), and speech boxes whose words no longer change rows as they type.
+   - `claude/leave-questions-2`: findings 68 and 69, once its helper pushes.
+2. Finding 66 on main in a raid and a party (`watch-names`; its raid part doesn't reach the match yet).
 3. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
 4. The screens our tools reached for the first time this shift (Auto Chess, the Weekly Cup, the claw machine, the boss page, the Welcome Crate, a watched table, the Hidden
    Boss's rooms, Santa's match): the computer sizes and dark are left (`watch-more`).
@@ -155,6 +160,9 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
+| Leaving the maze's fight on two boards, the pair picked up again, and "resting for a bit" | PR #1675 (`claude/two-boards-xp`) at `53f2a5e0`, signed in with friends and chat showing. "Leave the match?" before your turn and "Resign?" once it's your move, each tapped, all nine sizes, light and dark; held open until the fight began on two sizes. The pair after a reload, with its options, question and result: all nine in light, four in dark. The line in the maze while solo games are paused: all nine, light, at `d8a0e227` | Dec 22 | Fine to go live. The version before it (`d8a0e227`) wasn't: "Leave the match?" said "Nothing goes on your record." and then counted a loss. Now the words say what happens, and they change to "Resign?" by themselves. Not tried: the same question from a computer's side menu, and a reload during Santa's or the Snowman's match. |
+| The names in a trade, leaving a minion's fight, and going back in the tower's lobby | PR #1676 (`claude/leaving-fixes`) at `0495b943`: the trade page with the longest names, all nine sizes, light and dark; "Leave the match?" with all 35 bosses' names and back over "Forfeit your game in progress?", all nine, light. At `2fb5c576`, the trade page at four sizes, light | Dec 22 | Fine to go live. 67 is fixed and no card grew. One back closes only the question on top. In today's game too: 69. |
+| The shop's four tabs with no color behind them | PR #1674 at `89ca67ba`, all nine sizes, light and dark, against main | Dec 22 | Fine to go live. Nothing moved. In light, the words on a locked Welcome Crate are slightly paler ("Reach level 5 to open" 3.95 to 1, it was 4.26). |
 | The result page of the fight on two boards, with its XP and coins | Branch `claude/two-boards-xp` at `e32e9701`, all nine sizes, signed in, light and dark: a win and a loss that ended before move 10 | Dec 22 | Fine to go live. Nothing is cut or covered. On the small phone the figures are bigger than a normal minion's, but they cover nothing. The page with +120 XP and +22 coins was only seen on its helper's sheet (light, eight sizes). Not tried: leaving the fight and coming back to it, and the forfeit question. |
 | Champions on sale | PR #1673 at `0d66648f`, all nine sizes, signed in with friends and chat showing, light and dark: the shop's tab with its price, the buy window with enough coins, too few, no answer and "Reload the page", the odds with seven champions, the opening after a buy (all seven champions in light, the Goose and the God Queen in dark), the locker's Champions tab and the Handbook's lines; the tab, the odds and the preview resized while open, in light | Dec 22 | Fine to go live. Nothing wrong found. |
 | Findings 28 and 63 to 66 | PR #1672 (`claude/layout-fixes-7`) at `a784a066`, light, and a party's floor on two phones in dark too: Santa's match left before a move and resigned after one, with its end page, the Relay, a raid and a 50 v 50, and a strike on two boards, all at all nine sizes; a party's floor and a raid at 900, 1024 and 1099 px; every boss's bar beside "Strikes after this move" at 320, 360, 390, 430, 900 and 1180 px; the trade page at all nine | Dec 22 | Fine to go live. All five are fixed. Every boss's name is whole, at 320 px too. A party's list on phones is dark even in light, and its names were always easy to read. |
@@ -202,6 +210,12 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 - **The mirrored copy of the page behind the options window, tablet across: not our game.** An empty test page with only a blur on it does the same in our test browser when the page is
   drawn wider than the screen and scaled down, which is how the tablet across works. The same window without the scaling is fine. We can't try a real tablet here.
+
+**Fixed, and seen right on main at `99c0b8f5` (December 22):**
+- 28, Boingo's cut name. All 19 bosses' names are whole beside "Strikes after this move", on a 320 px phone too.
+- 63, the words when you leave Santa's fight: "You'll go back to the maze, and Santa wins this fight. It counts as a loss."
+- 64, the line under the board during the champion's strike on two boards, and 65, the cut tails of g, p and y in the Relay's list.
+- 67, the cut item names in a trade. A long name takes two lines.
 
 **Fixed, and seen right on main at `adafac76` (December 22):**
 - 4, the town chat over the clerk in the Battle Tower's lobby. Clicking him, his name or his desk opens his window again.
