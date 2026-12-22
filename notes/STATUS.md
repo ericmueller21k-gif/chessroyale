@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 03:28Z Dec 22 (real clock: 00:35Z)
+- **#1613 merged** (town's moving items) -> main 996c5fd55680fc5d6ba09506572687ef4a2db870; its helper archived.
+- **#1605:** locker FINE at 21501e0c (13 colors); run canceled, one more push after #1606 and #1615 (names in one size, one line for "Champions aren't on sale yet.").
+
 ## 03:24Z Dec 22 (real clock: 00:34Z)
 - **Champions' base is now 0ff5179ea** (the dock's champion lines whole at every size: `dock-roomy`/`dock-tight`, `dock-long`/`dock-short`). Every "base sha" sent after #1606 comes from here.
 - **Reina done:** claude/champion-reina 1bd7f034 (pushed), clips sent to Eric; merges the base after #1606, looks at tablet across again, one push, PR (body notes/pr-body-champion-reina.md).
