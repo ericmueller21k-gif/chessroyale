@@ -5950,3 +5950,7 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - Small follow-up (phone dock, `styles.css` near `.dock-roomy`, `Crowd.tsx:495-534`): the cutoffs 214/254 px go by the dock, not the name, so the God King's
   "God King plays e4" (133 px) says "He" in 172 px of room; and "He takes the blow! · c3 is taken back" is still cut on phones (`dock-roomy` on that part when
   `blow`). Goes with the small job "bosses call every champion King". KingSummon behind `kingOnBoard` (off) draws the God King's bolts for everyone.
+- **#1635 (Goose, with Reina, the Storm Wizard and the Ninja's effects) CLEARED** by the layout watch at faf8fc51 (03:52Z). Order: #1627 (silly tips) FIRST, then
+  #1635 on its green, 0 flaky: without #1627 the Goose's words jump over your pawn on a small phone's tower floor. #1635's merge closes #1621, #1631, #1634.
+- Follow-up job "champion words and preview" (after the champions are in): the bosses' "King"; the dock's cutoffs; finding 30 (`Crowd.tsx:481-503`: "Chances 53% →
+  47%" alone, "h4 taken back" alone); the shop preview's `moves.ts:62` LEAP_UP 22 → 11 (Reina's crown and the wizard's staff tip cut); the preview plays board effects.
