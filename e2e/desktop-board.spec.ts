@@ -531,7 +531,7 @@ test("a computer's 50 v 50 (Eric, Nov 26): the labeled top row on the board, cle
     // The status box always shows (Eric, Nov 26): on your own pick "Your move." (Dec 21), in the waiting line's place and size.
     expect(g.status!.height, `${at}: the status box`).toBeCloseTo(56, 0);
   }
-  await expect(page.locator(".screen.game > .play-footer .play-slot")).toContainText(/Your move\.|is voting/);
+  await expect(page.locator(".screen.game > .play-footer .play-slot")).toContainText(/Your move\.|is choosing/);
   // The scoreboard (Eric, Dec 2: "it should only scroll how you want it to scroll"; "show your name above number 1, pinned there at the
   // top. And it still says what place you're in"): your row pinned under the header, over row 1, with your real place; the rows scroll
   // inside the table, and where the player leaves them is where they stay through the next picks and two reveals (re-sorts, new scores), the

@@ -9,6 +9,9 @@ The director's calls on the play-through's findings 5, 6, 7, 10, 11, 13 and 14, 
 - **A long name in one word still breaks on a small phone's square** ("Knightowl" at 360 px); six-letter names fit now.
   The director: leave those.
 - **A first game's coach line takes two rows in a computer's status box**, at 14 px: one row would need type under 12 px.
+  The other team's turn is the same size there.
+- **"Choosing", never "voting", for the other team's turn** (the director), over the board and in the status box. The 1 v 1's box says
+  "White is choosing. You move next.", with no count.
 - **The queue's grid is a little smaller on short phones and upright tablets** (264 px wide, was 300, at 360 × 640), to make the room
   kept for the "Unranked" line. The page used to be 25 px too tall there once the bots came.
 
