@@ -46,6 +46,8 @@ town where you stood, and by the address it goes home as before. Leaving drops t
 it wasn't for. The host keeps a result for the tab (`kept-result.ts`, sessionStorage) until the maze settles it, so a page loaded again
 under the cover still settles it, once; a fight starting drops it too. A minion's fight resumed from home's card (`solo-kept.ts`)
 hands its result back the same way: the kept game names who it's against (`KeptSolo.dungeon`, Dec 22; `e2e/dungeon-save.spec.ts`).
+A refereed match (Santa's, the Snowman's) does too after a reload during it (`keepMazeMatch`, Dec 22). Left before move 1, any fight here is a loss, and the
+question says so (`GameView.fromMaze`, `match-exit.ts`).
 **Forfeited** past 10 moves, from home's card or as another start asks, it costs a life as a loss does (`forfeit.ts`, loaded only for
 that): settled on this device's run in the same step as the kept game is dropped, then sent to the account's. A maze on screen gets it as a
 result (App.tsx `keptLost`). A game kept as a fight is about to start is answered first, over the maze and before the wipe

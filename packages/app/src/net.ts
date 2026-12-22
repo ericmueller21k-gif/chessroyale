@@ -432,7 +432,7 @@ export class NetMatch implements GameView {
     return (!this.botsOff && !(this.settings.raid && !this.auto)) || (!!this.final && this.final.order.includes(this.myId ?? "")) || this.phase2Seat;
   }
 
-  /** (Its seat's pass is the maze's, held until the page is loaded again: App.tsx `santaFight`.) */
+  /** (Its seat's pass is the maze's: App.tsx `santaFight`, and `joinLobby` after a reload.) */
   get fromMaze(): boolean {
     return oneSeat(this) && !!this.partyPass;
   }
