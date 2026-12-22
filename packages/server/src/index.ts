@@ -15,6 +15,7 @@ import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
 import { openLobbyCode } from "./codes.ts";
 import { pruneMatches, pruneSantaMatches, santaPrizeResponse, startSantaMatch } from "./santa-match.ts";
+import { askedRun } from "./santa-run.ts";
 import { SNOWMAN, breakWallResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
@@ -489,8 +490,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
         return json({ message: "Couldn't find a match. Try again." }, 500);
       }
     }
-    // Santa's match, refereed here (Dec 18; santa-match.ts): POST → { lobby, pass, seat } (a one-seat lobby only this account can sit
-    // in), GET → { prize } (where the account's Claus Crate is). Resting with boss battles or with Santa himself.
+    // Santa's match, refereed here (Dec 18; santa-match.ts): POST { run } → { lobby, pass, seat } (a one-seat lobby only this account can sit
+    // in) or { left } (the maze's run missed a loss to him), GET → { prize } (where the account's Claus Crate is). Resting with boss battles or with Santa himself.
     if (url.pathname === "/api/dungeon/santa" && (request.method === "POST" || request.method === "GET")) {
       if (request.method === "GET") {
         const me = env.DB ? await accountOf(request, env, waitUntil).catch(() => null) : null;
@@ -502,7 +503,7 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
       if (may instanceof Response) return may;
       // (An account's two limits, SANTA_MATCH.atOnce and perDay: counted in the database, a lobby asked whether its match is still on.)
       const limits = env.DB ? { sql: d1Sql(env.DB), live: (c: string, uid: string) => env.LOBBIES.get(env.LOBBIES.idFromName(c)).refereeing(uid) } : null;
-      return startSantaMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits);
+      return startSantaMatch(may.uid, async (c, overrides, party) => (await env.LOBBIES.get(env.LOBBIES.idFromName(c)).create(c, overrides, undefined, undefined, party)) !== false, limits, Date.now(), askedRun(await readJson(request, 1024)));
     }
     // The Abominable Snowman's side quest (Dec 21; snowman-quest.ts): GET → his wall, what it costs and the boss tokens held, and where
     // the golden present is; POST → his refereed match as Santa's (a one-seat lobby only this account can sit in), once his wall is broken;

@@ -75,6 +75,8 @@ export interface Run {
    * kept before the wall, or none known yet): it stands.
    */
   wallDown?: boolean;
+  /** The run's own number, drawn as it starts and kept to its end: Santa's match is asked for from this very run (server santa-run.ts). */
+  id: number;
 }
 
 /** What stands in the way for this run now (rules.ts `Board`): the minions not beaten, and the wall of ice unless it's down. */
@@ -87,7 +89,7 @@ export const keyOf = (t: Tile) => `${t.c},${t.r}`;
 
 /** A new run, its rolls drawn from `seed` (a random one when none is given). */
 export function newRun(p: Place, seed: number = (Math.random() * 2 ** 32) >>> 0): Run {
-  const fresh: Run = { at: { ...p.start }, beaten: [], tokens: { ...DUNGEON_TOKENS.start }, lives: DUNGEON_TOKENS.lives, fight: null, opened: [], golden: false, seen: "0".repeat(p.w * p.full), done: false, trail: "0".repeat(p.w * p.full), last: null, roll: "knight", seed: seed >>> 0, next: null, grabbed: [] };
+  const fresh: Run = { at: { ...p.start }, beaten: [], tokens: { ...DUNGEON_TOKENS.start }, lives: DUNGEON_TOKENS.lives, fight: null, opened: [], golden: false, seen: "0".repeat(p.w * p.full), done: false, trail: "0".repeat(p.w * p.full), last: null, roll: "knight", seed: seed >>> 0, next: null, grabbed: [], id: seed >>> 0 };
   return rollAfter(tread(reveal(fresh, p, p.start), p, [p.start]), p).run;
 }
 
@@ -154,10 +156,12 @@ function mended(r: Run, p: Place): Run {
   const last = DIRS.includes(r.last as Dir) ? r.last : null;
   // (A run kept before the roll gets its first roll from a new seed; a damaged one is drawn again.)
   const seed = Number.isInteger(r.seed) && r.seed >= 0 && r.seed < 2 ** 32 ? r.seed : (Math.random() * 2 ** 32) >>> 0;
+  // (A run kept before it had a number takes its seed as it stands: the same on every device that loads this copy.)
+  const id = Number.isInteger(r.id) && r.id >= 0 && r.id < 2 ** 32 ? r.id : seed;
   const roll = SPECIALS.includes(r.roll) ? r.roll : null;
   const next = r.next && (["knight", "bishop", "rook", "queen"] as const).includes(r.next) ? r.next : null;
   const grabbed = Array.isArray(r.grabbed) ? r.grabbed.filter((k) => typeof k === "string") : [];
-  const run = tread({ ...r, trail, last, seed, next, grabbed, roll: roll ?? "knight" }, p, [r.at]);
+  const run = tread({ ...r, trail, last, seed, id, next, grabbed, roll: roll ?? "knight" }, p, [r.at]);
   return roll && (usable(run, p, "pawn") || usable(run, p, roll)) ? run : rollAfter(run, p).run;
 }
 /**
@@ -187,7 +191,7 @@ export function runFrom(p: Place, v: unknown): Run | null {
   const r = v as Run | null;
   const seen = r && typeof r === "object" && typeof r.seen === "string" ? sized(r.seen, p) : null;
   // (The tiles round where you stand are always seen.)
-  if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && seen) return reveal(mended({ ...newRun(p), ...r, seen }, p), p, r.at);
+  if (r && typeof r.at?.c === "number" && Array.isArray(r.beaten) && r.tokens && seen) return reveal(mended({ ...newRun(p), ...r, seen, id: r.id ?? -1 }, p), p, r.at);
   return null;
 }
 /** The run kept on this device, or a new one (its rolls from `seed`, when given). */
@@ -232,9 +236,9 @@ export function spend(t: Tokens, p: Piece, n = -1): Tokens {
  * the first time only), and the move's way your last (`Fight.dir`). A loss (or a
  * draw, or leaving) costs a life: you're back where the move started, the token given back, and your last way as it was before the move.
  * With no life left the run starts over (Eric: "If you lose, you lose the whole challenge. Actually let's add one extra life"). `over`: it
- * did.
+ * did. `left`: a loss the server counted and this device missed (Santa's: `FightResult.left`), so the lives go down to its count.
  */
-export function settle(r: Run, p: Place, won: boolean): { run: Run; over: boolean } {
+export function settle(r: Run, p: Place, won: boolean, left: number = r.lives - 1): { run: Run; over: boolean } {
   const f = r.fight;
   if (!f) return { run: r, over: false };
   if (won) {
@@ -249,8 +253,9 @@ export function settle(r: Run, p: Place, won: boolean): { run: Run; over: boolea
     const beaten = [...r.beaten, ...ids.filter((id) => !r.beaten.includes(id))];
     return { run: { ...r, at: { ...f.at }, tokens, beaten, fight: null, last: f.dir ?? r.last }, over: false };
   }
-  if (r.lives <= 0) return { run: newRun(p), over: true };
-  return { run: { ...r, at: { ...f.from }, tokens: spend(r.tokens, f.piece, 1), lives: r.lives - 1, fight: null }, over: false };
+  const lives = Math.min(r.lives - 1, left);
+  if (lives < 0) return { run: newRun(p), over: true };
+  return { run: { ...r, at: { ...f.from }, tokens: spend(r.tokens, f.piece, 1), lives, fight: null }, over: false };
 }
 
 /**

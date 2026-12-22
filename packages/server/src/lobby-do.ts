@@ -1286,8 +1286,9 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // (Strict even when the save has turned lenient: a failed step holds nothing, and it's safe to run again, so the save retries it.)
   // (How many of their turns went unjudged for his powers: the prize's own check, santa-match.ts TOO_MANY_UNCOUNTED.)
   if (santaWin(rec, p)) await settleSantaWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length, ...(rec.party?.santaRun ? { run: rec.party.santaRun } : {}) });
-  // (Won or lost, the life of the maze's run it was played on is spent, so a run gives one match a life: santa-run.ts. Never by an admin's test.)
-  if (rec.party?.santaRun && !rec.overrides?.tested) await soft("santaRun", spendRun(c.sql, p.userId, rec.party.santaRun), undefined);
+  // (Lost, the life of the maze's run it was played on is spent, so a run gives one match a life: santa-run.ts. A win spends none: his crate is
+  // given once anyway, and a win closed on its result must not reach the maze as a loss. Never by an admin's test.)
+  if (rec.party?.santaRun && !p.result.teamWon && !rec.overrides?.tested) await soft("santaRun", spendRun(c.sql, p.userId, rec.party.santaRun), undefined);
   // The Abominable Snowman's golden present (Dec 21; snowman-quest.ts), the same way: a refereed, vouched win against him grants it once
   // per account ever, or holds it for a person. (His frozen turns are his powers' skips, as Santa's hat rule's are.)
   if (refereedWin(rec, p, SNOWMAN_MATCH.boss)) await settleSnowmanWin(c.sql, { userId: p.userId, matchId: santaMatchId(rec), at: p.at, fair, powerSkips: moves.filter((m) => skipReason(m) === "bossPower").length });

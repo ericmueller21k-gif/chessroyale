@@ -21,6 +21,14 @@ export interface SantaRefusal {
 }
 
 /**
+ * In place of a match: this run lost to him in a match the device never heard the end of (the app closed during it, or on its result), and
+ * `left` is the extra lives the server counts left (-1: the run is over). The maze shows that loss (DungeonTokens.tsx).
+ */
+export interface SantaMissed {
+  left: number;
+}
+
+/**
  * What the maze says when the server won't start his match (docs/rules/writing.md). Nothing is lost in the maze either way. Each fits
  * the maze's line in two rows at a phone's narrowest (the director's second browser check, Dec 19: the longer lines took three and
  * the line's box grew over the minimap): `SANTA_LINE_MAX` characters at the most, held by a test and measured in a browser on the PR.
@@ -39,13 +47,16 @@ export const SANTA_LINE_MAX = 62;
 export const SANTA_ASK_KEEP_MS = (SANTA_MATCH.joinWaitSec - 15) * 1000;
 
 /**
- * Asks the server for his match (POST /api/dungeon/santa). A refusal by one of the account's two limits (the answer's `limit`, "on" or
- * "day": SANTA_MATCH.atOnce and perDay): the caller calls the fight off and says why. Null: it can't be had now (no answer, Santa or boss
+ * Asks the server for his match (POST /api/dungeon/santa) from `run`: the maze's run, its own number and its extra lives. A refusal by one of
+ * the account's two limits (the answer's `limit`, "on" or "day": SANTA_MATCH.atOnce and perDay): the caller calls the fight off and says why.
+ * A loss it missed (`SantaMissed`): the caller shows it. Null: it can't be had now (no answer, Santa or boss
  * battles resting, any other refusal): the caller plays him on the device instead, which wins no crate.
  */
-export async function askSantaMatch(): Promise<SantaSeat | SantaRefusal | null> {
+export async function askSantaMatch(run: { id: number; lives: number }): Promise<SantaSeat | SantaRefusal | SantaMissed | null> {
   try {
-    const r = await api<Partial<SantaSeat>>("/api/dungeon/santa", { method: "POST" });
+    const r = await api<Partial<SantaSeat & SantaMissed>>("/api/dungeon/santa", { method: "POST", body: JSON.stringify({ run: { id: run.id, lives: run.lives } }) });
+    // (Below its own lives only: an answer that isn't changes nothing.)
+    if (typeof r.left === "number" && Number.isInteger(r.left) && r.left < run.lives) return { left: r.left };
     return typeof r.lobby === "string" && !!r.lobby && typeof r.pass === "string" && typeof r.seat === "number" ? { lobby: r.lobby, pass: r.pass, seat: r.seat } : null;
   } catch (e) {
     // (By the answer's own `limit`, never its status alone: the play rate limit answers 429 too, and "Come back tomorrow." would be

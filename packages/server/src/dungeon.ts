@@ -68,6 +68,8 @@ export interface DungeonRun {
    * (snowman-quest.ts `snowmanWallBroken`), and the app's run follows that wherever it's loaded (state.ts `wallAs`). Optional as the rest.
    */
   wallDown?: boolean;
+  /** The run's own number, drawn as it starts and kept to its end (Dec 21): Santa's match is asked for from this very run (santa-run.ts). */
+  id?: number;
 }
 
 /** The bounds a run is checked against: well above the Holiday maze (21 by 48 tiles, eight minions, seven presents, six pieces to pick up). */
@@ -170,6 +172,10 @@ export function dungeonRunOf(v: unknown): DungeonRun | null {
   if (r.wallDown !== undefined) {
     if (typeof r.wallDown !== "boolean") return null;
     run.wallDown = r.wallDown;
+  }
+  if (r.id !== undefined) {
+    if (!count(r.id, 0xffffffff)) return null;
+    run.id = r.id;
   }
   return JSON.stringify(run).length <= DUNGEON_LIMITS.run ? run : null;
 }

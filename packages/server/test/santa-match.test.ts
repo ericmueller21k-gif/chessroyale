@@ -11,6 +11,7 @@ import { handleAdmin } from "../src/admin.ts";
 import { caseOf, decide, raiseCase, setCase, type FairRecord } from "../src/fairplay.ts";
 import { clausCrateWon, lockerState } from "../src/locker.ts";
 import { SANTA_DAY_FULL, SANTA_MATCH_ON, SIGN_IN_FOR_SANTA, TOO_FEW_JUDGED, TOO_MANY_UNCOUNTED, clausHoldOf, pruneSantaMatches, releaseClausHold, santaMatchId, santaParty, santaPrize, santaPrizeResponse, settleSantaWin, startSantaMatch, voidClausHold, type SantaLimits } from "../src/santa-match.ts";
+import { askedRun } from "../src/santa-run.ts";
 import { library } from "./lobby-fixture.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -1026,7 +1027,7 @@ describe("the review page: a person decides a held crate on the player's case", 
  */
 describe("his crate needs a run that got to him", () => {
   const WAY = ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"];
-  const START = { at: { c: 10, r: 1 }, beaten: [] as string[], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [] as string[], golden: false, seen: "01", done: false };
+  const START = { at: { c: 10, r: 1 }, beaten: [] as string[], tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: null, opened: [] as string[], golden: false, seen: "01", done: false, id: 7 };
   type Run = typeof START;
   const REACHED: Run = { ...START, at: { c: 17, r: 24 }, beaten: WAY };
   const DONE: Run = { ...REACHED, beaten: [...WAY, "santa"], done: true };
@@ -1069,7 +1070,15 @@ describe("his crate needs a run that got to him", () => {
         battle: { moves: 30, ms: 500_000 },
       });
     const prize = async () => ((await (await santaPrizeResponse(sql, user.id)).json()) as { prize: string }).prize;
-    return { sql, user, save, meet, end, prize, crates: () => crates(sql, user.id) };
+    /** His match asked for with what the device has of its run: the server's answer, with the lobbies and places it made for it. */
+    const ask = async (asked: unknown) => {
+      let lobbies = 0;
+      const places = async () => (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM santa_matches"))!.n;
+      const before = await places();
+      const r = await startSantaMatch(user.id, async () => (lobbies++, true), { sql, live: async () => false }, T0 + 60_000 * ++games, askedRun(asked));
+      return { body: (await r.json()) as { lobby?: string; left?: number }, lobbies, places: (await places()) - before };
+    };
+    return { sql, user, save, meet, ask, end, prize, crates: () => crates(sql, user.id) };
   }
 
   it("the whole way: a run saved past Holly, his match won, the crate", async () => {
@@ -1181,6 +1190,63 @@ describe("his crate needs a run that got to him", () => {
       await n.end(await n.meet(), "won");
       expect(await n.crates(), `start saved: ${saved}`).toBe(1);
     }
+  });
+
+  it.each([2, 1, 0])("a loss the device missed (the app closed), %i extra lives left: the answer says what's left, and claims no place and makes no lobby", async (lives) => {
+    const m = await maze();
+    await m.save({ ...REACHED, lives });
+    await m.end(await m.meet(), "lost");
+    expect(await m.ask({ run: { id: REACHED.id, lives } })).toEqual({ body: { left: lives - 1 }, lobbies: 0, places: 0 });
+    // The device took it: the next one is a match, and its win gives the crate. (Below zero the run started over: a new one that gets there.)
+    if (lives > 0) await m.save({ ...REACHED, lives: lives - 1 });
+    else {
+      await m.save({ ...START, id: 8 });
+      await m.save({ ...REACHED, id: 8 });
+    }
+    const next = await m.ask({ run: lives > 0 ? { id: REACHED.id, lives: lives - 1 } : { id: 8, lives: 1 } });
+    expect(next).toMatchObject({ body: { seat: 0 }, lobbies: 1, places: 1 });
+    await m.end(await m.meet(), "won");
+    expect(await m.prize()).toBe("granted");
+  });
+
+  it("one loss missed and the rest lost as usual: every loss counts once", async () => {
+    const m = await maze();
+    await m.save({ ...REACHED, lives: 2 });
+    await m.end(await m.meet(), "lost");
+    expect((await m.ask({ run: { id: REACHED.id, lives: 2 } })).body).toEqual({ left: 1 });
+    await m.save({ ...REACHED, lives: 1 });
+    await m.end(await m.meet(), "lost");
+    await m.save({ ...REACHED, lives: 0 });
+    expect((await m.ask({ run: { id: REACHED.id, lives: 0 } })).body).toMatchObject({ seat: 0 });
+    await m.end(await m.meet(), "won");
+    expect(await m.prize()).toBe("granted");
+  });
+
+  it("a new run whose saves haven't landed, a run with no name (an older app) and a device already lower: none is told of a loss", async () => {
+    const m = await maze();
+    await m.save({ ...REACHED, lives: 0 });
+    await m.end(await m.meet(), "lost");
+    for (const asked of [{ run: { id: 8, lives: 1 } }, {}, { run: null }, { run: { lives: 1 } }, { run: { id: "7", lives: 1 } }, { run: { id: 7, lives: -3 } }]) expect((await m.ask(asked)).body, JSON.stringify(asked)).toMatchObject({ seat: 0 });
+    const lower = await maze();
+    await lower.save(REACHED);
+    await lower.end(await lower.meet(), "lost");
+    expect((await lower.ask({ run: { id: REACHED.id, lives: 0 } })).body).toMatchObject({ seat: 0 });
+  });
+
+  it("a win whose result screen was closed is never told as a loss", async () => {
+    const m = await maze();
+    await m.save({ ...REACHED, lives: 0 });
+    await m.end(await m.meet(), "won");
+    expect((await m.ask({ run: { id: REACHED.id, lives: 0 } })).body).toMatchObject({ seat: 0 });
+  });
+
+  it("a failed read tells nobody of a loss: he fights", async () => {
+    const m = await maze();
+    await m.save(REACHED);
+    await m.end(await m.meet(), "lost");
+    const down: Sql = { ...m.sql, first: (async (q: string, ...p: unknown[]) => (q.includes("dungeon_runs") ? Promise.reject(new Error("D1 is down")) : m.sql.first(q, ...p))) as Sql["first"] };
+    const r = await startSantaMatch(m.user.id, async () => true, { sql: down, live: async () => false }, T0, { id: REACHED.id, lives: 1 });
+    expect(await r.json()).toMatchObject({ seat: 0 });
   });
 
   it("a match with no result, or one nobody came to, spends nothing", async () => {

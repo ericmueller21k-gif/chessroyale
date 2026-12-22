@@ -9,6 +9,9 @@ import type { SantaRun } from "./lobby.ts";
  * with the lobby (lobby.ts `SantaRun`); the win's settle reads it back (santa-match.ts settleSantaWin). A run that got to him gives the right to one
  * match a life it had left: a loss there spends one (`dungeon_runs.santa_lives`), whatever the device saves after.
  *
+ * The device may not know of a loss: the app closed during the match, or on its result. So it asks for his match with its run's own number and
+ * its lives (`AskedRun`), and a run with fewer left here is told so in place of a match (`missedLoss`).
+ *
  * Nobody is refused his match over it. The server can't tell a skipped maze from an honest run whose saves haven't landed, so he fights,
  * and a win with no run behind it waits (`claus_crate_holds`, status "waiting") until a save proves one.
  *
@@ -51,7 +54,28 @@ export async function runProves(sql: Sql, userId: string, met: SantaRun): Promis
   return !!s && livesFor(s) !== null && (!s.run.done || s.savedAt !== met.at);
 }
 
-/** His match is over with a result: the life it was played on is spent for the saved run (never twice for one match: a retried save sets the same). */
+/** The device's run, as it asks for his match: the run's own number (dungeon.ts `DungeonRun.id`) and the extra lives it has left there. */
+export interface AskedRun {
+  id: number;
+  lives: number;
+}
+/** It from the request's body, or null: none sent (an app from before it), or not one. */
+export function askedRun(body: unknown): AskedRun | null {
+  const r = (body as { run?: { id?: unknown; lives?: unknown } | null } | null)?.run;
+  const ok = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+  return r && ok(r.id) && ok(r.lives) ? { id: r.id, lives: r.lives } : null;
+}
+
+/**
+ * The lives left of the device's run when it missed a loss to him (-1: the run is over), or null: it missed none. Only for the very run
+ * asked from, by its own number, so an older run still saved here never costs a new one a life. A failed read says nothing.
+ */
+export async function missedLoss(sql: Sql, userId: string, asked: AskedRun): Promise<number | null> {
+  const s = await savedRun(sql, userId).catch(() => null);
+  return s && s.run.id === asked.id && !s.run.done && s.left !== null && s.left < asked.lives ? s.left : null;
+}
+
+/** His match is lost: the life it was played on is spent for the saved run (never twice for one match: a retried save sets the same). */
 export async function spendRun(sql: Sql, userId: string, met: SantaRun): Promise<void> {
   if (met.lives === null) return;
   const s = await savedRun(sql, userId);

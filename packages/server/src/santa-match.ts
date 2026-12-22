@@ -5,7 +5,7 @@ import { clausCrateWon, grantClausCrate } from "./locker.ts";
 import { unlockBoss } from "./tower.ts";
 import { openLobbyCode } from "./codes.ts";
 import type { LobbyRecord, PartyLobby, SantaRun } from "./lobby.ts";
-import { runProves, santaRunNow } from "./santa-run.ts";
+import { missedLoss, runProves, santaRunNow, type AskedRun } from "./santa-run.ts";
 
 /**
  * Santa's match on the server and its prize (Eric, Dec 18: "Yes to Santa: Claus Crate as the prize, server-refereed match"; the
@@ -422,8 +422,14 @@ export async function startRefereedMatch(m: RefereedMatch, userId: string | unde
   }
   return lobby ? json({ lobby, pass, seat: 0 }) : json({ message: m.notStarted }, 500);
 }
-/** Santa's, with what the account's saved run says of getting to him (santa-run.ts). No run never refuses it: the win's crate waits for one. */
-export async function startSantaMatch(userId: string | undefined, make: SantaLobbyMaker, limits: SantaLimits | null, now = Date.now()): Promise<Response> {
+/**
+ * Santa's, with what the account's saved run says of getting to him (santa-run.ts). No run never refuses it: the win's crate waits for one.
+ * `asked`: the device's run. One that missed a loss to him is answered {left}, the lives it has left (-1: it starts over), and no place is
+ * claimed and no lobby made: the maze shows the loss, and his match is asked for again as you walk up to him.
+ */
+export async function startSantaMatch(userId: string | undefined, make: SantaLobbyMaker, limits: SantaLimits | null, now = Date.now(), asked: AskedRun | null = null): Promise<Response> {
+  const left = userId && limits && asked ? await missedLoss(limits.sql, userId, asked) : null;
+  if (left !== null) return json({ left });
   const santaRun: SantaRun = userId && limits ? await santaRunNow(limits.sql, userId) : { lives: null, at: null };
   return startRefereedMatch(SANTA, userId, make, limits, now, { santaRun });
 }

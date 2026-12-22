@@ -96,6 +96,9 @@ describe("a fight's result kept for the tab (kept-result.ts)", () => {
     expect(isWaiting(newRun(P), P, kept.result.minion)).toBe(false);
     // (A pair's fight is against the first of them, whichever saw you.)
     expect(["cocoa", "nutmeg", "jingle"].map((id) => isWaiting(facing(id), P, "cocoa"))).toEqual([true, true, false]);
+    // (A loss the device missed keeps the lives the server counts left through a reload: Dec 21, Santa's.)
+    keepFightResult({ result: { won: false, n: 2, minion: "santa", left: -1 }, fought });
+    expect(keptFightResult()!.result).toEqual({ won: false, n: 2, minion: "santa", left: -1 });
     // One that names nobody reads as none.
     tab.forEach((_, k) => tab.set(k, JSON.stringify({ result: { won: true, n: 1 }, fought })));
     expect(keptFightResult()).toBeNull();
