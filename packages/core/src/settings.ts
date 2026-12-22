@@ -9179,7 +9179,7 @@ export const DUNGEON_TOKENS = {
    * its own copy. Above the checkpoints of a whole run (about 25), hidden pages too. With the copy last agreed on it stays within `saveBaseMax`.
    */
   saveSentKept: 60,
-  /** The copies one save may name as grown from, at most (server dungeon.ts). With the save's own 7 values, under D1's 100 a statement. */
+  /** The copies one save may name as grown from, at most (server dungeon.ts). With the save's own 8 values, under D1's 100 a statement. */
   saveBaseMax: 64,
   /** A side boss (the golden present's guard) never plays below this Maia rating (Eric: "this boss always run 1800 or higher"). */
   sideMaiaMin: 1800,

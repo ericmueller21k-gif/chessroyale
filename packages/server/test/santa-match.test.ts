@@ -1233,6 +1233,25 @@ describe("his crate needs a run that got to him", () => {
     expect((await lower.ask({ run: { id: REACHED.id, lives: 0 } })).body).toMatchObject({ seat: 0 });
   });
 
+  it.each([0, 1])("a new run whose first save to land is already past Holly, %i extra lives: the old run's loss is never told to it", async (lives) => {
+    const m = await maze();
+    await m.save({ ...REACHED, lives });
+    await m.end(await m.meet(), "lost");
+    await m.save({ ...REACHED, id: 8, lives });
+    expect((await m.ask({ run: { id: 8, lives } })).body).toMatchObject({ seat: 0 });
+    await m.end(await m.meet(), "won");
+    expect(await m.prize()).toBe("granted");
+  });
+
+  it("an old run's loss written once a new run has got to him spends nothing of the new run's", async () => {
+    const m = await maze();
+    await m.save({ ...REACHED, lives: 0 });
+    const old = await m.meet();
+    await m.save({ ...REACHED, id: 8, lives: 0 });
+    await m.end(old, "lost");
+    expect((await m.ask({ run: { id: 8, lives: 0 } })).body).toMatchObject({ seat: 0 });
+  });
+
   it("a win whose result screen was closed is never told as a loss", async () => {
     const m = await maze();
     await m.save({ ...REACHED, lives: 0 });

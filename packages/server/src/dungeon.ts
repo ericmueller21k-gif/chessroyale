@@ -212,7 +212,7 @@ const baseOf = (v: unknown): number[] | null => (Array.isArray(v) && v.length <=
  * copy on its next visit (the app's server-save.ts `weigh`). `savedAt` is kept as sent: it's the device's name for this copy, and stamps
  * only rise along a device's run, so it's above the copy it grew from. Answers what the server holds afterwards, and whether it was this save.
  *
- * `santa_lives` stays with its run: a save that hasn't got to Santa, has more lives than the last or isn't finished when the last was is a
+ * `santa_lives` stays with its run: a save with another number (`id`), that hasn't got to Santa, has more lives than the last or isn't finished when the last was is a
  * new run's (within a run none of the three happens), and starts it again at null.
  */
 export async function saveDungeonRun(
@@ -232,7 +232,7 @@ export async function saveDungeonRun(
   await sql.run(
     `INSERT INTO dungeon_runs (user_id, dungeon, run, saved_at) VALUES (?, ?, ?, ?)
      ON CONFLICT (user_id, dungeon) DO UPDATE SET run = excluded.run, saved_at = excluded.saved_at,
-       santa_lives = CASE WHEN ? AND json_extract(dungeon_runs.run, '$.lives') >= ? AND json_extract(dungeon_runs.run, '$.done') <= ? THEN dungeon_runs.santa_lives END
+       santa_lives = CASE WHEN ? AND json_extract(dungeon_runs.run, '$.lives') >= ? AND json_extract(dungeon_runs.run, '$.done') <= ? AND json_extract(dungeon_runs.run, '$.id') IS ? THEN dungeon_runs.santa_lives END
      WHERE excluded.saved_at > dungeon_runs.saved_at AND ${grewFrom}`,
     userId,
     dungeon,
@@ -241,6 +241,7 @@ export async function saveDungeonRun(
     reachedSanta(run) ? 1 : 0,
     run.lives,
     run.done ? 1 : 0,
+    run.id ?? null,
     ...base,
   );
   const held = await dungeonRun(sql, userId, dungeon);

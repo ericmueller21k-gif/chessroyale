@@ -40,7 +40,7 @@ function livesFor(s: Saved): number | null {
 /** What the saved run says as his match is asked for. A failed read says nothing, and never stops the match. */
 export async function santaRunNow(sql: Sql, userId: string): Promise<SantaRun> {
   const s = await savedRun(sql, userId).catch(() => null);
-  return s ? { lives: s.run.done ? null : livesFor(s), at: s.savedAt } : { lives: null, at: null };
+  return s ? { lives: s.run.done ? null : livesFor(s), at: s.savedAt, ...(s.run.id === undefined ? {} : { id: s.run.id }) } : { lives: null, at: null };
 }
 
 /**
@@ -79,8 +79,8 @@ export async function missedLoss(sql: Sql, userId: string, asked: AskedRun): Pro
 export async function spendRun(sql: Sql, userId: string, met: SantaRun): Promise<void> {
   if (met.lives === null) return;
   const s = await savedRun(sql, userId);
-  // (A run started over meanwhile keeps its own lives.)
-  if (!s || !reachedSanta(s.run)) return;
+  // (A run started over meanwhile keeps its own lives, one that has got to him already too.)
+  if (!s || !reachedSanta(s.run) || s.run.id !== met.id) return;
   const left = met.lives - 1;
   await sql.run("UPDATE dungeon_runs SET santa_lives = ? WHERE user_id = ? AND dungeon = ? AND (santa_lives IS NULL OR santa_lives > ?)", left, userId, SANTA_MATCH.dungeon, left);
 }

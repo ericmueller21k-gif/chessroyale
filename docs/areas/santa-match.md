@@ -111,6 +111,8 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
     run's own number (`Run.id`, drawn as it starts) and its lives. When the server counts fewer for that very run, it answers `{ left }`
     and claims no place and makes no lobby (`missedLoss`). The maze shows the loss by its usual line, and below zero the run starts over.
     An older run still saved never costs a new one a life, and a failed or late answer changes nothing.
+  - Accepted: a win spends no life, so a player whose win waits can close the app and play again on the same last life. It still
+    takes a clean refereed win within the day's 20 matches.
   - **He's never refused for it.** The server can't tell a skipped maze from saves that haven't landed. A clean win with no run
     waits (`claus_crate_holds`, status "waiting", no case raised; GET answers "waiting"), and `grantWaiting` gives the crate when a
     save proves a run, or when the maze next asks. A finished run counts only if it was saved after the match was asked for.

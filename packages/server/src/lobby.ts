@@ -932,6 +932,8 @@ export interface SantaRun {
   lives: number | null;
   /** The saved run's stamp then (null: none saved, or not read): a finished run proves a win only when it was saved since. */
   at: number | null;
+  /** The saved run's own number (dungeon.ts `DungeonRun.id`): a loss spends a life of that run alone. Absent: none read, or a run without one. */
+  id?: number;
 }
 
 /**
