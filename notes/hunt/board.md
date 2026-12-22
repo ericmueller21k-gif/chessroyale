@@ -3,7 +3,7 @@
 Main at `996c5fd5`. No game code was changed. Everything below ran on a local server with the production build.
 
 **In short:** the board itself is in good shape. In a boss battle, though, a tap takes two to three times as long to show as it does on two boards, and one loop in the boss's
-drawing causes it. That is finding 1, and it is worth far more than the rest. There are three findings with a tested fix and two measured problems whose cause is still open.
+drawing causes it. That is finding 1, and it is worth far more than the rest. There are three findings with a tested fix, a small fourth with none, and two measured problems whose cause is still open.
 
 ## Read this before using the numbers
 
@@ -22,7 +22,7 @@ drawing causes it. That is finding 1, and it is worth far more than the rest. Th
 | 2. The boss's sprite loop runs every frame | **Still there**, and it costs more than busy time: finding 1 |
 | 3. The vote screen renders every frame | Fixed in the code (`useNowAt`). Not measured again |
 | 4. `LiveGhosts` renders every frame (`Crowd.tsx:57`) | Still there, but small: 50 v 50 from your pick through the reveal uses 9 ms of script a second in all, with no frame over 20 ms |
-| 5. A speech bubble's placement every frame | Better: the placement runs 10 times a second (`speech.tsx:467`). The line itself still renders every frame while it shows (`speech.tsx:261`) |
+| 5. A speech bubble's placement every frame | Better: the placement runs 10 times a second (`speech.tsx:467`). The line itself still renders every frame while it shows (`speech.tsx:261`). Finding 4 |
 | 6 and 7. Home's shine, the engines after a battle | Not checked |
 
 perf-town.md and the world-engine reports are finder 1's area, so I did not check them.
@@ -83,6 +83,25 @@ perf-town.md and the world-engine reports are finder 1's area, so I did not chec
 - **Risk: low to medium.** The two share the "already played" record for sounds, so check that every sound still plays once, and that turning a tablet mid-battle brings the other figure in.
 - **What a player notices:** nothing.
 
+### 4. A speech bubble looks for its place again 10 times a second (small; a tip from the Storm Wizard's helper)
+
+- **Where:** `packages/app/src/speech.tsx:467`, the 100 ms check, and `speech-place.ts` behind it. It runs for the boss's lines on a computer and the God King's on both. The phone's boss bar bubble has no
+  `speaker`, so it never runs there. Each check reads the figure's pixels back (`drawnHead`) and measures everything the bubble must not cover.
+- **Now, at normal speed** (24 s of real turns with a line always up, more talk than a real battle has; the first search for each line included):
+
+| | Time | Longest single run | Checks that changed the bubble |
+| --- | --- | --- | --- |
+| Laptop, boss, gingerbread (two runs) | 13 ms a second | 10.6, 11.6 ms | 5 of 274 |
+| Laptop, boss, the Storm Wizard (two runs) | 13, 15 ms a second | 8.0, 10.9 ms | 40 of 296 |
+| Phone, the God King | 5.5, 6.5 ms a second | 3.2, 4.5 ms | 8 of 306 |
+
+  At rest a check takes 0.4 ms. The longest runs still fit in one 16.7 ms frame. The laptop runs went two at a time, so alone they would be a little shorter.
+- **After:** at most about 1% of the main thread back on a laptop while a line is up. This is an estimate, since I built no trial.
+- **Working it out once per line is not safe.** The figure moves while he talks: 40 of the Storm Wizard's checks moved the bubble. A safer fix keeps the 10 checks a second and makes each cheaper, by
+  remembering the head's place for each picture instead of reading the pixels again.
+- **Slowed 4x** it took 27 ms a second on the phone and 33 on the laptop, with a longest run of 31 ms. I did not reproduce the tip's 73 to 138 ms in one 450 ms move.
+- **Risk: medium for the gain.** The bubble must never cover the board or his head. **What a player notices:** nothing.
+
 ## Measured, cause still open
 
 **A. Taps in the Hidden Boss's phase 2 take 64 ms, and none of the trials helps.** Main gave 64 ms, findings 1 and 3 together gave 64 ms, and those plus finding 2 plus drawing `SimulScreen` 10 times a
@@ -132,6 +151,8 @@ Arrows, the replay of a finished game, the Classic boards' strip, a real phone, 
 | The heart | `node heart.cjs` |
 | Taps in phase 2 | `node latsim.cjs` |
 | Ten minutes | `node ten2.cjs 10` |
+| The bubble at rest | `node bubble.cjs boss` |
+| The bubble through real turns | `node bubble2.cjs boss gingerbread`, `node bubble2.cjs boss stranger` (laptop), `node bubble2.cjs king gingerbread` (phone); `RATE=4` slows it |
 
 `PURE=1` matters at rest: the probe's own frame counter otherwise adds about 60 style passes a second.
 
@@ -373,6 +394,47 @@ const { open, boss, phase, move, URL0 } = require("./lib.cjs");
   while (Date.now() - t0 <= M * 60000) { if (Date.now() - t0 >= next * 60000) { await c.send("HeapProfiler.collectGarbage"); const m = Object.fromEntries((await c.send("Performance.getMetrics")).metrics.map((x) => [x.name, x.value])); console.log(`min ${next}: heap ${(m.JSHeapUsedSize / 1048576).toFixed(1)} MB, nodes ${m.Nodes}, listeners ${m.JSEventListeners}, battles ${battles}, same page ${await page.evaluate(() => !!window.__same)}, moves ${moves}, http ${http}, socket ${ws}`); next++; }
     const k = await phase(page); if (k === "results") { await page.waitForTimeout(3000); await page.getByRole("button", { name: "Play again" }).click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(1500); const st = page.getByRole("main").getByRole("button", { name: "START" }); if (await st.isVisible().catch(() => false)) await st.click().catch(() => {}); if ((await phase(page)) !== "results") battles++; continue; } if (k === "play") { const f = await page.evaluate(() => window.match.phase.board?.fen); if (f && f !== last) { last = f; await page.waitForTimeout(300); try { const m = await move(page); await page.evaluate((x) => window.match.submit(x), m.lan); moves++; } catch {} } } await page.waitForTimeout(300); }
   console.log("requests by path:", [...urls].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${v} ${k}`).join(", ")); await b.close(); })().catch((e) => { console.error(String(e).slice(0, 400)); process.exit(1); });
+```
+
+</details>
+
+<details><summary>bubble.cjs</summary>
+
+```js
+// The speech bubble's search for its place (speech.tsx's 100 ms check): how often it runs while a line is up, its time, the layouts and style passes
+// inside it, and whether the bubble ended up anywhere else. Then the same length of time with no line. node bubble.cjs boss|king [boss id]
+const { open, boss, until, VIEW, URL0, RATE } = require("./lib.cjs");
+(async () => { const who = process.argv[2] || "boss", id = process.argv[3] || "gingerbread"; const { b, page } = await open(); const sel = who === "boss" ? ".boss-side .bc-bubble" : ".gk-bubble";
+  await page.addInitScript((sel) => { const si = window.setInterval.bind(window); window.__r = []; window.setInterval = (f, ms, ...a) => si(ms === 100 && /speech-wait|fit1/.test(String(f)) ? () => { const e = document.querySelector(sel); const at = () => { const q = document.querySelector(sel); if (!q) return ""; const s = q.style; return [s.left, s.top, s.width, q.className, q.dataset.tail].join(","); }; if (!window.__on2) return f(); const was = at(), n = window.__r.length; performance.mark("bub" + n); const t = performance.now(); f(); const d = performance.now() - t; performance.measure("bubble-check", "bub" + n); window.__r.push({ t, d, changed: at() !== was, place: at(), up: !!e }); } : f, ms, ...a); }, sel);
+  await boss(page, { id, q: "&clock=600" }); await page.waitForTimeout(7000); const c = await page.context().newCDPSession(page); if (RATE > 1) await c.send("Emulation.setCPUThrottlingRate", { rate: RATE }); await c.send("Performance.enable");
+  const met = async () => Object.fromEntries((await c.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
+  const win = async (label, line) => { await page.evaluate(() => { window.__r = []; }); await b.startTracing(page, { categories: ["devtools.timeline", "blink.user_timing"] }); if (line) await page.evaluate(([w, l]) => { window.__on2 = true; window[w === "boss" ? "sayBoss" : "sayKing"](l); }, [who, line]); await page.waitForTimeout(line ? 500 : 0); const a = await met(); const t0 = Date.now(); await page.waitForTimeout(2500); const z = await met(), s = (Date.now() - t0) / 1000; const up = await page.evaluate((q) => { const e = document.querySelector(q); return !!e?.getClientRects().length; }, sel); const tr = JSON.parse((await b.stopTracing()).toString()).traceEvents; const r = await page.evaluate(() => { window.__on2 = false; return window.__r; });
+    const ms = tr.filter((e) => e.name === "bubble-check"); const spans = []; const o = new Map(); for (const e of ms) { const k = e.id2?.local ?? e.id; if (e.ph === "b") o.set(k, e.ts); else if (e.ph === "e" && o.has(k)) spans.push([o.get(k), e.ts]); } const within = (n) => tr.filter((e) => e.name === n && spans.some(([x, y]) => e.ts >= x && e.ts <= y)); const L = within("Layout"), U = within("UpdateLayoutTree"); const d = r.map((x) => x.d).sort((x, y) => x - y); const q = (l, p) => l.length ? l[Math.min(l.length - 1, Math.floor(l.length * p))].toFixed(2) : "-"; const dur = (l) => l.reduce((x, e) => x + (e.dur ?? 0), 0) / 1000;
+    console.log(`${label.padEnd(8)} ${who} ${VIEW} x${RATE}: bubble shown ${up}; busy ${(((z.TaskDuration - a.TaskDuration) / s) * 100).toFixed(1)}%, script ${(((z.ScriptDuration - a.ScriptDuration) * 1000) / s).toFixed(1)} ms/s, layouts ${((z.LayoutCount - a.LayoutCount) / s).toFixed(1)}/s, styles ${((z.RecalcStyleCount - a.RecalcStyleCount) / s).toFixed(1)}/s | checks ${r.length} in ${s.toFixed(1)}+0.5 s, each median ${q(d, 0.5)} ms, p95 ${q(d, 0.95)}, max ${q(d, 1)}, in all ${d.reduce((x, y) => x + y, 0).toFixed(1)} ms; inside them ${L.length} layouts (${dur(L).toFixed(1)} ms), ${U.length} style passes (${dur(U).toFixed(1)} ms) over ${spans.length} spans; runs that changed anything ${r.filter((x) => x.changed).length}; places ${new Set(r.map((x) => x.place)).size}`); };
+  await win("no line", ""); await win("line", "You will never beat me, little pawn. My gumdrops are all in a row."); await page.waitForTimeout(6000); await win("line", "Is that all?"); await b.close(); })().catch((e) => { console.error(String(e).slice(0, 400)); process.exit(1); });
+```
+
+</details>
+
+<details><summary>bubble2.cjs</summary>
+
+```js
+// The bubble's whole placement (the first search as a line or a screen appears, and every check after it) through real turns, from the CPU profile: moves of
+// yours and the boss's replies for 24 s, with a line always up (LINE=0: none said by the probe). node bubble2.cjs boss|king [boss id] [extra query]
+const { open, boss, phase, move, VIEW, RATE } = require("./lib.cjs");
+(async () => { const who = process.argv[2] || "boss", id = process.argv[3] || "gingerbread"; const { b, page } = await open(); const sel = who === "boss" ? ".boss-side .bc-bubble" : ".gk-bubble";
+  // (Each 100 ms check: did the bubble's place, width, tail or class differ after it?)
+  await page.addInitScript((sel) => { const si = window.setInterval.bind(window); window.__n = [0, 0]; window.setInterval = (f, ms, ...a) => si(ms === 100 && /speech-wait|fit1/.test(String(f)) ? () => { const at = () => { const q = document.querySelector(sel); return q ? [q.style.left, q.style.top, q.style.width, q.className, q.dataset.tail].join() : ""; }; const was = at(); f(); window.__n[0]++; if (at() !== was) window.__n[1]++; } : f, ms, ...a); }, sel);
+  await boss(page, { id, q: "&clock=600" + (process.argv[4] || "") }); await page.waitForTimeout(6000);
+  const c = await page.context().newCDPSession(page); if (RATE > 1) await c.send("Emulation.setCPUThrottlingRate", { rate: RATE }); await c.send("Debugger.enable"); const src = new Map(); await c.send("Profiler.enable"); await c.send("Profiler.setSamplingInterval", { interval: 200 }); await c.send("Profiler.start");
+  await page.evaluate(() => { window.__n = [0, 0]; }); const t0 = Date.now(); let last = "", moves = 0, said = 0, i = 0; while (Date.now() - t0 < 24000) { if (process.env.LINE !== "0" && Date.now() - said > 2500) { said = Date.now(); await page.evaluate(([w, l]) => window[w === "boss" ? "sayBoss" : "sayKing"]?.(l), [who, ["You will never beat me, little pawn.", "Is that all?", "My gumdrops are all in a row, and yours are not."][i++ % 3]]); }
+    if (await phase(page) === "play") { const f = await page.evaluate(() => window.match.phase.board?.fen); if (f && f !== last) { last = f; await page.waitForTimeout(500); try { const m = await move(page); await page.evaluate((x) => window.match.submit(x), m.lan); moves++; } catch {} } } await page.waitForTimeout(100); }
+  const { profile: p } = await c.send("Profiler.stop"); const S = (p.endTime - p.startTime) / 1e6; const by = new Map(p.nodes.map((n) => [n.id, n])); for (const n of p.nodes) for (const k of n.children ?? []) by.get(k).parent = n;
+  const text = async (f) => { if (!f.url.startsWith("http")) return ""; if (!src.has(f.scriptId)) src.set(f.scriptId, (await c.send("Debugger.getScriptSource", { scriptId: f.scriptId }).catch(() => ({ scriptSource: "" }))).scriptSource.split("\n")); return (src.get(f.scriptId)[f.lineNumber] ?? "").slice(f.columnNumber, f.columnNumber + 420); };
+  const kind = new Map(); for (const n of p.nodes) { const s = await text(n.callFrame); kind.set(n.id, /getClientRects\(\)\.length\)return;let|getClientRects\(\)\.length\)return;const/.test(s.slice(0, 160)) && s.includes("fit1") ? "place" : null); }
+  const inside = new Map(); const isIn = (n) => { if (!n) return false; if (inside.has(n.id)) return inside.get(n.id); const r = kind.get(n.id) === "place" || isIn(n.parent); inside.set(n.id, r); return r; };
+  let t = 0, tot = 0; const bursts = []; let cur = null; const self = new Map(); p.samples.forEach((s, k) => { const d = p.timeDeltas[k + 1] ?? 0; t += p.timeDeltas[k]; const n = by.get(s); if (isIn(n)) { tot += d; const nm = n.callFrame.functionName || "(anon)"; self.set(nm, (self.get(nm) ?? 0) + d); if (cur && t - cur.end < 1500) { cur.ms += d / 1000; cur.end = t + d; } else bursts.push((cur = { at: t, end: t + d, ms: d / 1000 })); } }); bursts.sort((x, y) => y.ms - x.ms);
+  console.log(`${who} ${id} ${VIEW} x${RATE}: ${S.toFixed(0)} s, ${moves} moves; the placement's functions found ${[...kind.values()].filter(Boolean).length}; ${(tot / 1000).toFixed(0)} ms in all, ${(tot / 1000 / S).toFixed(1)} ms/s; ${bursts.length} runs seen, longest ${bursts.slice(0, 6).map((x) => x.ms.toFixed(1)).join(", ")} ms; runs over 8 ms ${bursts.filter((x) => x.ms > 8).length}; inside: ${[...self].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, v]) => `${k} ${(v / 1000).toFixed(0)}`).join(", ")}`); const n = await page.evaluate(() => window.__n); console.log(`  checks ${n[0]}, of them ${n[1]} changed anything`); await b.close(); })().catch((e) => { console.error(String(e).slice(0, 400)); process.exit(1); });
 ```
 
 </details>
