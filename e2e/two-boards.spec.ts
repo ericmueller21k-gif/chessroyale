@@ -330,8 +330,8 @@ test.describe("the two-board match", () => {
 });
 
 /** The maze with a run stopped by `minion`, whose fight then starts (the pair's: Cocoa). */
-async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
-  await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
+async function mazeFight(page: Page, minion: "cocoa" | "tinsel", more = "") {
+  await page.goto(`/dungeon-tokens?debug&brain=stockfish&nolanding${more}`);
   const beaten = minion === "cocoa" ? ["jingle", "tinsel", "sprout"] : ["jingle", "sprout"];
   await keepMazeRun(page, { id: 7, at: { c: 15, r: 21 }, beaten, tokens: { pawn: null, knight: null, bishop: null, rook: null, queen: null }, lives: 1, fight: { minion, from: { c: 15, r: 21 }, at: { c: 17, r: 21 }, piece: "rook" }, opened: [], golden: false, seen: "1".repeat(21 * 48), done: false });
   await page.reload();
@@ -490,6 +490,57 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     await page.getByRole("button", { name: "Back to the dungeon" }).click();
     await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
     await expect.poll(() => page.evaluate(() => (window as any).__dungeonTokens?.()), { timeout: 20_000 }).toMatchObject({ fight: null, lives: 1, beaten: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg"] });
+  });
+
+  test("the match pays what one normal minion's fight pays, once: a reload mid-match, then its result sent again", async ({ browser }) => {
+    test.setTimeout(4 * 60_000);
+    // (Eric, Dec 22: "same xp". A new account each, their fights counted as 12 minutes (?xpgame), won by the trophy.)
+    const fight = async (minion: "cocoa" | "tinsel") => {
+      const page = await (await browser.newContext()).newPage();
+      const sent: { body: any; xp: any }[] = [];
+      const starts: string[] = [];
+      page.on("request", (r) => void (r.url().endsWith("/api/xp/solo/start") && starts.push(r.url())));
+      page.on("response", async (r) => {
+        if (!r.url().endsWith("/api/results")) return;
+        sent.push({ body: r.request().postDataJSON(), xp: (await r.json().catch(() => null))?.xp });
+      });
+      await asAdmin(page);
+      await mazeFight(page, minion, "&xpgame=12");
+      if (minion === "cocoa") {
+        const t = await turnOn(page, 0);
+        await page.evaluate((m) => (window as any).twoBoards.boards[0].view.submit(m), pickMove(t.fen, { allowed: t.allowed }));
+        await bothYourMove(page);
+        await page.goto("/dungeon-tokens?debug&brain=stockfish&nolanding");
+        await bothYourMove(page);
+      }
+      const begun = starts.length;
+      await page.evaluate(() => {
+        const w = window as any;
+        w.twoBoards ? w.twoBoards.winAll() : w.match.winForm();
+      });
+      const t = await page.evaluate(() => {
+        const g = (window as any).twoBoards?.boards[1].view ?? (window as any).match;
+        return { fen: g.phase.board.fen as string, allowed: (g.runner.crowdAllowed() ?? null) as string[] | null };
+      });
+      await page.evaluate((m) => ((window as any).twoBoards?.boards[1].view ?? (window as any).match).submit(m), pickMove(t.fen, { allowed: t.allowed }));
+      await expect(page.locator(".es-screen")).toContainText("Victory!", { timeout: 60_000 });
+      await expect(page.getByTestId("es-coin-strip")).toHaveAttribute("data-cs", "done", { timeout: 30_000 });
+      const shown = [await page.getByTestId("es-coin-strip").innerText(), await page.getByTestId("es-track-xp").innerText()];
+      expect(sent).toHaveLength(1);
+      // (The same result sent again, as from a second tab: nothing more.)
+      const again = await page.evaluate(async (b) => (await (await fetch("/api/results", { method: "POST", body: JSON.stringify(b) })).json()).xp, sent[0]!.body);
+      expect(again).toBeNull();
+      const me = await page.evaluate(async () => (await fetch("/api/me")).json());
+      await page.context().close();
+      return { shown, grant: sent[0]!.xp, coins: me.shop?.coins, stats: me.stats, begun };
+    };
+    const [one, pair] = [await fight("tinsel"), await fight("cocoa")];
+    expect(one.grant.gained).toBeGreaterThan(0);
+    expect(pair.grant).toEqual(one.grant);
+    expect(pair.shown).toEqual(one.shown);
+    expect(pair.coins).toBe(one.coins);
+    expect(pair.stats).toEqual(one.stats);
+    expect(pair.begun, "one start on the server, the reload's none").toBe(1);
   });
 
   for (const mobile of [true, false])

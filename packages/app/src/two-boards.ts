@@ -1,9 +1,10 @@
 import { TWO_BOARDS, matchChallengeList, type ChallengeId, type ChallengeResult, type MatchChallengesOption } from "@chessroyale/core";
 import type { GameView, Phase } from "./game.ts";
 import type { ChallengeTracker } from "./match-challenges.ts";
-import type { SoloMatch } from "./solo.ts";
+import type { Results, SoloMatch } from "./solo.ts";
 import type { KeptGame } from "./tower.ts";
-import { loadKeptPair, saveKeptPair, type KeptBoard } from "./two-boards-kept.ts";
+import type { KeptFight } from "./solo-kept.ts";
+import { loadKeptPair, saveKeptPair, type KeptBoard, type PairServer } from "./two-boards-kept.ts";
 
 /**
  * The two-board match (Eric, Dec 17; docs/areas/two-boards.md): you play several opponents at once, each on its own board (two for now).
@@ -82,6 +83,8 @@ export interface TwoBoardOptions {
    * picks it up where it stood (two-boards-kept.ts). Unset: a reload starts it again.
    */
   keep?: string;
+  /** The dungeon minion's fight this is (its game on the server is kept as that fight's: a Forfeit costs its life). */
+  fight?: KeptFight;
 }
 
 /** What the app gives the match for its challenges: their tracker (with the game's code, so not loaded with the page) and their sound. */
@@ -176,6 +179,12 @@ export class TwoBoardMatch {
   /** The page is hidden: your clock stands still, as in a fight of one board (solo.ts goneAway). */
   private away = false;
   private unwatch: (() => void) | null = null;
+  /** This round's one game on the server, as xp.ts knows it (a boss battle's, one for both boards: two-boards-xp.ts). */
+  soloGame: object = {};
+  /** Told as each round begins, with the server's game it goes on with (null: a new one). The app sets it (two-boards-xp.ts notePair). */
+  onRound: ((kept: PairServer | null) => void) | null = null;
+  /** The round's game on the server once it's known, kept with the match (keepServer). */
+  private server: (() => PairServer) | null = null;
 
   constructor(
     readonly options: TwoBoardOptions,
@@ -214,6 +223,9 @@ export class TwoBoardMatch {
     this.turns = this.boards.map((_, i) => from?.turns[i] ?? null);
     this.unsubs = this.boards.map((b) => b.subscribe(() => this.update()));
     this.charges = from?.charges ?? null;
+    this.server = null;
+    this.soloGame = { settings: { raid: true } };
+    this.onRound?.(from?.server ?? null);
     const round = this.round;
     this.boards.forEach((b, i) => {
       if (!from || !b.resume) return b.start();
@@ -231,8 +243,18 @@ export class TwoBoardMatch {
   private keep(i: number, g: KeptBoard): void {
     if (this.result) return;
     this.kept[i] = g;
+    this.save();
+  }
+
+  /** The round's game on the server is known: kept with the match from now. */
+  keepServer(server: () => PairServer): void {
+    this.server = server;
+    if (!this.result) this.save();
+  }
+
+  private save(): void {
     const boards = this.kept;
-    if (boards.every((b): b is KeptBoard => !!b)) saveKeptPair({ v: 1, key: this.options.keep!, bank: this.bankLeft(), charges: this.charges, outcomes: this.outcomes, turns: this.turns, boards });
+    if (this.options.keep && boards.length && boards.every((b): b is KeptBoard => !!b)) saveKeptPair({ v: 1, key: this.options.keep, bank: this.bankLeft(), charges: this.charges, outcomes: this.outcomes, turns: this.turns, boards, ...(this.server ? { server: this.server() } : {}) });
   }
 
   /** While the page is hidden your clock stands still. */
@@ -265,8 +287,12 @@ export class TwoBoardMatch {
     this.finish({ won: false, end: "left", board: null, boards: [...this.outcomes] });
   }
 
-  /** Done with it (the screen closed): every board stopped, no result sent. */
+  /** Done with it (the screen closed): every board stopped, no result sent. (Left during its last moment: over now, so its result goes.) */
   dispose(): void {
+    if (this.result && !this.over) {
+      this.over = true;
+      this.emit();
+    }
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.stopBoards();
@@ -534,6 +560,11 @@ export function soloBoard(m: SoloMatch): BoardGame {
     keepTo: (fn) => void (m.kept = { keep: (game) => fn({ settings: m.settings, game }), end: () => {} }),
     resume: (g) => m.resume(g),
   };
+}
+
+/** The match's result as a boss battle's result phase: won, lost, drawn, on time or resigned, whichever board or clock ended it. */
+export function pairPhase(r: TwoBoardResult): Results {
+  return { kind: "results", placement: 1, winner: "", youWon: r.won, bossResult: r.won ? "crowd" : r.end === "draw" ? "draw" : "boss", ...(r.end === "left" ? { left: { how: "resigned" } } : {}), ...(r.end === "time" ? { timeout: true } : {}) } as Results;
 }
 
 /** Whether a match is a two-board match (App.tsx tells them apart without loading this module's users). */

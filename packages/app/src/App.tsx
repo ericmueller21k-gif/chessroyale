@@ -43,6 +43,8 @@ import { COMPUTER as TOWN_FRAMED, TownPage, WorldFrame, type BotGameAsk, type St
 import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting } from "./town/LeaveTown.tsx";
 import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
+import { loadKeptPair, keptPairGame } from "./two-boards-kept.ts";
+import { notePair } from "./two-boards-xp.ts";
 import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry } from "./tower.ts";
@@ -2152,9 +2154,13 @@ export function App() {
    * caller that names its fight (`keep`: two-boards-kept.ts). `onLeave` (or home) when its result is left.
    */
   const startTwoBoards = async (o: TwoBoardOptions) => {
+    // (It's one solo game on the server (two-boards-xp.ts), so a kept game asks first, as before a boss battle; not this very match, kept.)
+    const kept = o.keep && loadKeptPair(o.keep) ? keptPairGame() : null;
+    if (!kept && !(await askForfeitFirst(account().profile?.user.id))) return;
     unlockAudio();
     setLoading(true);
-    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null)) ?? [];
+    // (Kept, and its game ended on the server meanwhile (another device's start): dropped there, and the match starts again.)
+    const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload(), kept && keptSoloOpen(kept)]).catch(() => null)) ?? [];
     setLoading(false);
     if (!soloCode || !engines) return setError("Couldn't load the game. Check your connection and try again.");
     const maia = soloCode.sharedMaia();
@@ -2188,6 +2194,7 @@ export function App() {
       // (Match challenges, Dec 18: one tracker for the match, counted over both boards; docs/areas/match-challenges.md.)
       { tracker: (ids) => new soloCode.ChallengeTracker(ids), questDone: () => play("questDone") },
     );
+    notePair(tb, { test: soloTestGame(practiceOn()), result: soloResult, facts: (m) => soloWatch(m).facts() });
     if (debugSwitch()) (window as unknown as { twoBoards: TwoBoardMatch }).twoBoards = tb;
     setTwoBoards((was) => (was?.dispose(), tb));
     tb.start();
@@ -2207,6 +2214,8 @@ export function App() {
     const asked = challengesSwitch();
     startTwoBoardMatch({ opponents: testOpponents(q), ...(bank > 0 ? { clock: { bankSeconds: bank, incrementSeconds: inc } } : {}), ...(asked ? { matchChallenges: asked } : {}) });
   }, [config]);
+  /** A maze pair's match as it's kept on this device: the account's, for this run and minion. */
+  const pairKey = (ask: FightAsk) => `${account().profile?.user.id ?? ""}:${ask.run.id}:${ask.minion.id}`;
   /**
    * Leaving a two-board match's result: its caller's way out (onLeave), else home. `page`: a computer's side menu took you to a page of
    * your own (twoBoardsNav), which takes the place of the caller's way out (its onResult was called as the match ended).
@@ -3124,13 +3133,14 @@ export function App() {
       beforeFight={async (ask) => {
         // (A solo battle kept on this device answers first (Dec 22), over the maze, never under the wipe. This very fight: its card,
         // Resume or Forfeit, and the fight waits for it (`hold`). Another game: "Forfeit your game in progress?". Santa's and the
-        // Snowman's matches are the server's, and a pair's is its own: they leave a kept game alone.)
+        // Snowman's matches are the server's: they leave a kept game alone. A pair's own match, kept, goes on at once.)
         const user = account().profile?.user.id;
         if (keptSoloFor(user)?.dungeon?.minion === ask.minion.id) {
           reofferKeptSolo();
           if (account().soloKept) return "card";
         }
-        if (ask.pair || ask.bossId === SANTA_MATCH.boss || ask.bossId === SNOWMAN_MATCH.boss || isPaused("solo")) return "go";
+        if (ask.bossId === SANTA_MATCH.boss || ask.bossId === SNOWMAN_MATCH.boss || isPaused("solo")) return "go";
+        if (ask.pair && loadKeptPair(pairKey(ask))) return "go";
         return (await askForfeitFirst(user)) ? "go" : "cancel";
       }}
       result={dungeonResult}
@@ -3180,7 +3190,8 @@ export function App() {
             backText: "Back to the dungeon",
             // (Kept as it's played, and on the maze's address: a reload or a deploy comes back through the maze into the same match, where
             // it stood, or with its result once it has one.)
-            keep: `${profile?.user.id ?? ""}:${ask.run.id}:${ask.minion.id}`,
+            keep: pairKey(ask),
+            fight: { minion: ask.minion.id, theme: ask.theme },
             onResult: (r) => {
               end.won = r.won;
               keepFightResult({ result: { won: r.won, n: dungeonN.current + 1, minion: ask.minion.id }, fought: santaFought.current });
