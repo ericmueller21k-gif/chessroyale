@@ -40,7 +40,7 @@ import { mooIconSprite, type MooIconId } from "./characters/moo-icons.ts";
 import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
-import { awayFigure, coversMore, drawnHead, placeBubble, stillFits, type Box, type Place } from "./speech-place.ts";
+import { awayFigure, coversMore, drawnHead, overHard, placeBubble, stillFits, type Box, type Place } from "./speech-place.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;
@@ -406,6 +406,20 @@ function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box 
   return box;
 }
 
+/** The size of `line` in a box `e` that keeps one place: a copy of it, laid out unseen, in the smaller font where its own would lie over a board. */
+function sizeOfLine(e: HTMLElement, line: string): { w: number; h: number } {
+  const c = e.cloneNode(false) as HTMLElement;
+  c.classList.remove("fit1");
+  c.removeAttribute("role");
+  c.style.cssText = "visibility:hidden;animation:none";
+  c.textContent = line;
+  e.after(c);
+  if (overHard(c)) c.classList.add("fit1");
+  const size = { w: c.offsetWidth, h: c.offsetHeight };
+  c.remove();
+  return size;
+}
+
 /** A line's place by its speaker (SpeechBox): where, its own size then (`w`, `h`) and its box as placed (`bw`, `bh`). */
 interface Placing {
   place: Place | null;
@@ -554,6 +568,20 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       removeEventListener("resize", run);
     };
   }, [text, speaker, tight]);
+  // (A box that keeps one place, a two-board match's: its noise and words no bigger than his longest line there, or smaller a step.)
+  useLayoutEffect(() => {
+    const e = el.current;
+    if (speaker || !sub || !longest || !e?.getClientRects().length) return;
+    const m = sizeOfLine(e, longest);
+    const spills = [...e.querySelectorAll(".speech-clip, .speech-sub")].some((s) => s.scrollWidth > s.clientWidth);
+    const over = spills || e.offsetWidth > m.w || e.offsetHeight > m.h;
+    e.style.visibility = over ? "hidden" : "";
+    if (!over) return;
+    const next = tight === 1 && (!short || short === said) ? 3 : tight + 1;
+    if (lineKey) tightness.set(lineKey, next);
+    setTight(next);
+    setFit({ step: 0, dx: 0, dy: 0 });
+  }, [text, speaker, tight]);
   // (Drawn as the words alone: shown.)
   useLayoutEffect(() => {
     if (plain && el.current) el.current.style.visibility = "";
@@ -609,7 +637,8 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
     const clip = e.closest(".screen")?.getBoundingClientRect();
     const maxX = clip && clip.width > 0 ? Math.min(innerWidth, Math.floor(clip.right)) : innerWidth;
     const out = r.top < 0 || r.left < minX || r.right > maxX;
-    if (!out) return;
+    // (A box that keeps one place, over a board there: the smaller font.)
+    if (!out && !(!speaker && longest && !sub && fit.step < fits && overHard(e))) return;
     if (fit.step < fits) setFit({ step: fit.step + 1, dx: 0, dy: 0 });
     else setFit({ step: fit.step, dx: r.left < minX ? minX - r.left : r.right > maxX ? maxX - r.right : 0, dy: r.top < 0 ? -r.top : 0 });
   }, [fit, placed]);

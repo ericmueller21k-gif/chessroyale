@@ -346,6 +346,13 @@
     bottom: calc(8px + 30px * var(--king-k, 1) - 14px);
     gap: calc(18px * var(--king-k, 1));
   }
+  /* (The board's line and its arrows in front of his raised sword, and his menu in front of them.) */
+  .tb-one > .boss-dock {
+    z-index: 2;
+  }
+  .tb-screen > .boss-dock > .gk-unit:has(> .gk-command) {
+    z-index: 3;
+  }
   /* (Your pawn a step in front of him, his feet level with the crowns: a tall hat stays under the board's row.) */
   .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > .you-pawn {
     bottom: calc(-26px * var(--king-k, 1));
@@ -359,6 +366,10 @@
   bottom: 0;
   left: auto;
   max-width: var(--tb-say);
+}
+/* (His longest tips, where they'd reach a board: SpeechBox.) */
+.screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble.fit1 {
+  font-size: 7px;
 }
 .screen.game.tb-screen > .boss-dock.dk-pawn:not(.dk-party) > .gk-unit > .gk-bubble::after {
   top: 10px;

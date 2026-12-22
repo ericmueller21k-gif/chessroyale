@@ -8,6 +8,7 @@ import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json"
 import { LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES } from "../packages/app/src/dungeon/holiday/lines.ts";
 import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.ts";
 import { KING_LINES } from "../packages/app/src/godKing.ts";
+import { LONGEST_LINE } from "../packages/app/src/power-tips.ts";
 import { plainLine } from "../packages/app/src/speech-icons.ts";
 import { TWO_BOARD_LINES as L } from "../packages/app/src/two-boards-lines.ts";
 
@@ -234,8 +235,8 @@ async function mazeFight(page: Page, minion: "cocoa" | "tinsel") {
 }
 const longest = (lines: object) => (Object.values(lines) as string[][]).flat().reduce((a, b) => (b.length > a.length ? b : a));
 const LONGEST = [longest(LITTLE_SNOWMAN_LINES), longest(LITTLE_REINDEER_LINES)];
-/** The God King's longest line, and each champion's with lines of his own. */
-const KING_LONGEST = [KING_LINES, ...Object.values(CHAMPION_VOICES).flatMap((v) => (v.lines ? [v.lines] : []))].map(longest);
+/** The God King's longest tip and longest line, and each champion's with lines of his own. */
+const KING_LONGEST = [LONGEST_LINE, ...[KING_LINES, ...Object.values(CHAMPION_VOICES).flatMap((v) => (v.lines ? [v.lines] : []))].map(longest)];
 /** On the page: what the God King's bubble covers or passes: a button, a word, a board, your pawn, a move list, the window. */
 const kingBubbleOver = () => {
   const r = document.querySelector(".gk-bubble")!.getBoundingClientRect();
@@ -363,6 +364,23 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
             await expect(page.locator(".gk-bubble")).toHaveAttribute("aria-label", plainLine(line));
             expect(await page.evaluate(kingBubbleOver), `${s.name}: under "${line}"`).toEqual([]);
           }
+          // (On a computer his raised sword passes behind the board's line and its arrows.)
+          if (minion === "cocoa" && !mobile)
+            expect(
+              await page.evaluate(() => {
+                const cv = document.querySelector<HTMLElement>(".gk-canvas")!;
+                cv.style.pointerEvents = "auto";
+                const k = cv.getBoundingClientRect();
+                const covered = [...document.querySelectorAll(".boss-dock-status, .nav-btn")].filter((e) => {
+                  const r = e.getBoundingClientRect();
+                  const [l, t, right, b] = [Math.max(k.left, r.left), Math.max(k.top, r.top), Math.min(k.right, r.right), Math.min(k.bottom, r.bottom)];
+                  return l < right && t < b && document.elementFromPoint((l + right) / 2, (t + b) / 2) === cv;
+                });
+                cv.style.pointerEvents = "";
+                return covered.map((e) => e.className);
+              }),
+              `${s.name}: the board's line under the God King`,
+            ).toEqual([]);
           // (As drawn on the glass: a tablet across is laid out as a laptop and shown smaller.)
           out[s.name] = await page.evaluate(() => [".gk-canvas", ".you-pawn-bob", ".fd-side"].map((q) => (document.querySelector(q)?.getBoundingClientRect().width ?? 0) * (visualViewport?.scale ?? 1)));
         }
