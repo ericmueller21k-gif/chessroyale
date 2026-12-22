@@ -1876,6 +1876,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 
 
+## 04:14Z Dec 22 (real clock: 01:06Z)
+- **Hunt, 1 of 5 in: anticheat** (notes/hunt/anticheat.md, ten findings). One more came by message only and stays out of public files: it's the last message of session_01JuCWRvk7MwpKCPL1FdZSKw
+  to me (I read it against main: it holds). The checker gets it by message too; its fix is full lane. Don't archive that session until the checker is done.
+
 ## 04:10Z Dec 22 (real clock: 01:00Z)
 - **#1605 shop:** review items A, B, C and the locker names done, LOCAL ONLY in its session (24c814b3c, unpushed as asked); D comes with the buy button, being built on local copies of
   champion-tab and champion-reveal. One push after #1606, #1615 (and #1617: conflicts in 3 files). "Get champions" to stay on one row.
