@@ -1,4 +1,4 @@
-# The God Queen: the third champion
+# The God Queen, a champion
 
 Eric, Dec 21: "Let's add one more, which is the female version of the God King [...] it gives us 2 female characters as well."
 
