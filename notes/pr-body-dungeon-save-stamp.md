@@ -16,8 +16,9 @@ another device's copy, and the next visit took the older run. Now your play is k
 - Can a broken wall be lost or gained: no. The account's ledger is the wall, the run follows it where it's loaded, breaking it again spends
   nothing ("had"), and the Snowman's match checks the ledger. If the ledger's word can't be read on another device, an older copy can show
   the wall standing there until it can.
-- Does anything else change a run under its stamp: not today (about 89,000 randomly played runs loaded, joined and taken, fights waiting
-  among them). With counted tokens (commented out in settings.ts) a load can roll a stuck run again under its stamp. That's on the area page.
+- Does anything else change a run under its stamp: not in today's app (about 89,000 randomly played runs loaded, joined and taken,
+  fights waiting among them). An app update that adds a field's default or moves a present can, and so can counted tokens (commented out in
+  settings.ts): a second send is then refused and that visit's play is lost. The area page says so, with the rule: stamp the changed run anew.
 - A tie between two devices' stamps still reads as another device's copy, unless the two runs are the same but for the wall.
 
 **Tests.** The brief's direct test and one on the server (both orders, the field missing, any other difference refused, `santa_lives` kept).
@@ -31,7 +32,8 @@ Four files, 174 tests, and the typecheck pass. Random orders 20000 to 39999, all
 
 No e2e was run locally.
 
-**Changed checks:** none changed or removed; two added. **Lane:** full (`full-e2e`), stored data, with a fresh reviewer.
+**Changed checks:** two added, none removed, one changed. The random orders' fight: started from (17,7) wherever the run stood → starts
+where the run stands (order 51873 failed with no fault in the game, and passes now; main's six still fail on main with it). **Lane:** full (`full-e2e`), stored data, with a fresh reviewer.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
