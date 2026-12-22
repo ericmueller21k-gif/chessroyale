@@ -5994,3 +5994,5 @@ BLOCKED on Eric: the settings redesign (he said he'd send the UI first), the cla
 - **#1638** covered rooms: one unit test pinned the source text (dungeon-santa-arrival.test.ts); helper fixes, merges main, pushes once; run canceled.
 - **#1636** now be8e863ff040eeff96bcf78fc8e53d99782f596b (main 066e1f1a in, same work); merge on green, 0 flaky; archive its helper after.
 - **Shop #1605**: sheets at stills/champion-shop af6feaf0 (buy, opening, locker, preview) looked at: good; two sent to Eric. Its helper waits for the Goose's sha.
+- **Boss sprite sleep** claude/boss-sprite-sleep c97c923e3cf0f84237353ead33b3859f735ccf48 (session_01JuCWRrkwqutCcmQau7G712): read: good; PR opened 04:22Z; merge on green, 0 flaky; archive after.
+  Left: @perf Sawyer and Chandy's beam fail on main too, locally (queue with the @perf flakes). After its deploy ask Eric to feel the tap on his phone.
