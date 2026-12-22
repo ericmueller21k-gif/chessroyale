@@ -360,6 +360,8 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // been searched again.
   { table: "fairplay_matches", column: "deep_queued", type: "INTEGER" },
   { table: "fairplay_matches", column: "deep_done", type: "INTEGER" },
+  // How many times in a row its next position got no answer while others did (Dec 22; FAIRPLAY.deep.failTries): NULL or 0, none.
+  { table: "fairplay_matches", column: "deep_fails", type: "INTEGER" },
   // Crates earned (Squads' placement rewards, Oct 10, 2026), counted for when crates stop being free. Since Nov 9 (XP phase 2) crates
   // are held by series (ledger.ts, series_crates): a count here is turned into crates of the newest series as the locker is read
   // (rewards.ts, seriesFromWallet), and nothing adds to it any more (a guest's merge did until Dec 14, when it was deleted).

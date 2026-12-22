@@ -7443,6 +7443,13 @@ export const FAIRPLAY = {
     /** Searches a day, and per scheduled run. */
     dailySearches: 500,
     perRun: 40,
+    /**
+     * The share of the day's searches kept for the crowd's one look while one waits (`release.lookAt`; Dec 22): its matches go first in the
+     * off-peak hours until it's spent, and reviews and the closer watch keep the rest. What it hasn't used when those hours end goes back to them.
+     */
+    lookShare: 1 / 3,
+    /** A match whose position got no answer this many times, while the engine server answered others, waits behind every other match (never counted as checked). */
+    failTries: 3,
     /** Off-peak hours (UTC, from-to): watch cases are checked only then; reviews any time. */
     offPeakUtc: [3, 10] as readonly [number, number],
     /** The judges' best moves kept with each pick as evidence (FairMove.top): this many. (The re-check searches every legal move.) */

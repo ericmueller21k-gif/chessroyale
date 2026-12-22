@@ -197,7 +197,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   fairplay_duel_trail: "user_id trail",
   fairplay_identities: "kind hash user_id at",
   fairplay_log: "id user_id at action by reason",
-  fairplay_matches: "id user_id lobby mode played_at counted perf score level summary moves keep_until deep_queued deep_done would",
+  fairplay_matches: "id user_id lobby mode played_at counted perf score level summary moves keep_until deep_queued deep_done deep_fails would",
   friend_limits: "user_id kind window_start n",
   friend_requests: "from_id to_id at",
   forges: "id user_id tier source got_at used_at item_id etching_id",
