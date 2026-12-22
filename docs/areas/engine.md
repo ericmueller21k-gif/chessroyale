@@ -169,8 +169,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   class `EngineServer`, binding `ENGINE`, instance `standard-2`) at 2M nodes (`SERVER_RECHECK_NODES`). In solo, a device whose
   re-check the server refuses or doesn't answer re-checks it itself. In a lobby the host is told to leave re-checks to the server
   (`serverRecheck`, net.ts `hostScore`). **When the server can't** (Dec 21, [decision](../decisions/2026-12-21-host-recheck.md)), two of the
-  lobby's devices do (`lobby.ts` `deviceCheck`): only numbers two give alike count, two that differ end it, and a third is asked only for one late or gone. Over budget:
-  at once, for the day (`rechecksSpent`). Silent: after 5.5 s, and its answer wins. **Nobody re-checks a move he has a stake in**
+  lobby's devices do (`lobby.ts` `deviceCheck`): only numbers both give alike count, and one that differs, is late (3.5 s, `deepWaitMs`) or leaves ends it. Over budget:
+  at once, for the day (`rechecksSpent`). Silent: 10.5 s after it's asked (sooner if the round's 15 s would run out), and its answer wins. **Nobody re-checks a move he has a stake in**
   (`drawCheckers`, which lets no claimed speed or class raise the odds); every one used is replayed after (`replayCheck`), and only that replay strikes. The quick numbers stand with fewer than two
   such devices, no time left in the round's 15 s, one judge's answer alone, or no replay queue (friends' lobbies). A fast host scoring alone
   (unvouched) re-checks its own from the next round (`hostUnchecked`). Server searches are capped per day by

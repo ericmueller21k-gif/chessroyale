@@ -95,25 +95,19 @@ export interface JudgeTask {
 
 /**
  * A job's close calls re-checked by players' devices, as the engine server can't (lobby.ts deviceCheck): two devices search the same moves
- * at the same nodes, and only numbers two of them give alike are used. One more is asked, once, when one of the two drops out or is
- * late; two that differ end it.
+ * at the same nodes, and only numbers both give alike are used. One that differs, is late, leaves or answers junk ends it.
  */
 export interface DeviceCheck {
   /** What each device is sent: the job with `again`, its anchor first. */
   job: JudgeJob;
-  /** Everyone asked, and those still to answer. */
-  asked: string[];
+  /** The devices still to answer. */
   waiting: string[];
   /** The answers that hold together and score every move asked, by device. */
   answers: Record<string, MoveScore[]>;
-  /** With no two alike by then, one more device is asked; `third`: it has been (or there was none). */
-  thirdAt: number;
-  third?: true;
   /** When it ends whatever has come: never past the round's own 15 s. */
   until: number;
-  /** Over: the numbers used (null: none, the quick numbers stand), and the two devices that gave them alike. */
+  /** Over: the numbers both gave (null: none, the quick numbers stand). */
   found?: MoveScore[] | null;
-  by?: string[];
 }
 
 /** The end of a device check's id: the job's, then this. */

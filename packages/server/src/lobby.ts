@@ -5381,42 +5381,42 @@ export class LobbyCore {
   /**
    * The close calls' re-check on players' devices, when the engine server can't make it (the day's searches spent, resting, or silent on
    * this one: judgeTick): before, they stood on the quick numbers, and a player really in the top quarter was cut about 2.7 times as often
-   * as with the server (docs/decisions/2026-12-21-host-recheck.md). Two devices (drawCheckers), and only numbers two give alike are used
+   * as with the server (docs/decisions/2026-12-21-host-recheck.md). Two devices (drawCheckers), and only numbers they give alike are used
    * (weighCheck). Five rules, each closing a way to cheat (the reviews of #1612):
    * - Nobody re-checks a move he has a stake in: never a device whose own pick is among them.
    * - Every re-check used is replayed after (replayCheck), so only in a public match with a replay queue, by devices with an account.
    * - A re-check strikes nobody by itself: only its replay does.
-   * - Two that differ end it: a third is asked only for one that's late or gone, so one liar can't call in a friend.
+   * - Two devices, never a third: one that differs, is late, leaves or answers junk ends it, so one liar can't call in a friend.
    * - No round waits for one past SCORE_TIMEOUT_MS from its start, nor is one judge's answer alone re-checked: it had that whole time.
    * Where one can't be made, the quick numbers stand.
    */
   private deviceCheck(t: JudgeTask) {
     if (t.check || !t.done) return;
     const now = this.io.now();
-    const { deepWaitMs, refereeWaitMs } = this.jcfg;
     const again = this.closeCalls(t, t.done.board);
-    const until = Math.min(t.sentAt + SCORE_TIMEOUT_MS, now + deepWaitMs + refereeWaitMs);
-    const check: DeviceCheck = (t.check = { job: { ...t.job, id: `${t.job.id}${CHECK_ID}`, again }, asked: [], waiting: [], answers: {}, thirdAt: now + deepWaitMs, until });
-    const pair = again.length && check.thirdAt <= until && t.done.how !== "single" && this.auditsDue && this.io.replay ? this.drawCheckers(t, check, 2) : [];
+    const until = now + this.jcfg.deepWaitMs;
+    const check: DeviceCheck = (t.check = { job: { ...t.job, id: `${t.job.id}${CHECK_ID}`, again }, waiting: [], answers: {}, until });
+    const pair = again.length && until <= t.sentAt + SCORE_TIMEOUT_MS && t.done.how !== "single" && this.auditsDue && this.io.replay ? this.drawCheckers(t, again) : [];
     if (pair.length < 2) return void (check.found = null);
     const { recheckLoss, recheckMax, recheckCutLoss, recheckCutMax } = this.settings;
     check.job.recheck = { recheckLoss, recheckMax, recheckCutLoss, recheckCutMax, recheckNodes: this.checkNodes(pair) };
     this.jr.stats.deepJobs++;
-    this.sendCheck(check, pair);
+    check.waiting = pair;
+    for (const id of pair) this.io.send(id, { t: "judge", key: this.r.round?.key ?? "", jobs: [check.job] });
   }
 
   /**
-   * Devices for a re-check, drawn as judges are (drawJudges: never two of one account, not this round's pair while others can), but no
+   * The two devices for a re-check of these moves (fewer: too few can), drawn as judges are (drawJudges: never two of one account, not this round's pair while others can), but no
    * speed counts over the median's and no class goes first: a claimed one, or answers that come at once, buys no better chance of being
-   * drawn (the second review of #1612). Never one whose own pick is re-checked, one with no account to strike, one asked already,
-   * or one that had the job and hasn't answered it (it would hold this up too).
+   * drawn (the second review of #1612). Never one whose own pick is re-checked, one with no account to strike, or
+   * one that had the job and hasn't answered it (it would hold this up too).
    */
-  private drawCheckers(t: JudgeTask, c: DeviceCheck, count: number): string[] {
+  private drawCheckers(t: JudgeTask, moves: readonly string[]): string[] {
     const load = new Map<string, number>();
     for (const x of Object.values(this.r.judges?.tasks ?? {})) for (const j of x.check?.waiting ?? []) load.set(j, (load.get(j) ?? 0) + 1);
     const picks = this.r.scoreRequest?.jobs.find((j) => j.boardId === t.boardId)?.humanPicks ?? {};
-    const free = (id: string) => !!this.r.accounts?.[id] && !c.job.again!.includes(picks[id] ?? "") && !c.asked.includes(id) && (!t.tried.includes(id) || id in t.reports);
-    return drawJudges(() => this.jrng(), this.judgeDevices().filter((d) => free(d.id)), count, { ...this.jcfg, medianCap: 1 }, load, new Set(), undefined, this.apart);
+    const free = (id: string) => !!this.r.accounts?.[id] && !moves.includes(picks[id] ?? "") && (!t.tried.includes(id) || id in t.reports);
+    return drawJudges(() => this.jrng(), this.judgeDevices().filter((d) => free(d.id)), 2, { ...this.jcfg, medianCap: 1 }, load, new Set(), undefined, this.apart);
   }
 
   /**
@@ -5428,7 +5428,7 @@ export class LobbyCore {
     const best = c.found!.reduce((a, b) => (b.expected > a.expected ? b : a));
     const moves = c.found!.map((m) => m.move);
     const board: JudgedBoard = { bestMove: best.move, bestExpected: best.expected, expectedAfter: Object.fromEntries(c.found!.map((m) => [m.move, m.expected])), botPicks: [], botPowerUps: [], replies: {}, mates: {}, rechecked: moves };
-    this.verifyAfter("recheck", c.job, c.by!, board, moves);
+    this.verifyAfter("recheck", c.job, Object.keys(c.answers), board, moves);
   }
 
   /**
@@ -5440,14 +5440,6 @@ export class LobbyCore {
     const computers = pair.every((id) => this.human(id)?.device === "computer");
     const boards = Object.keys(this.r.judges?.tasks ?? {}).length || 1;
     return Math.max(cfg.deepFloorNodes, Math.floor(Math.min((computers ? cfg.deepNodes : this.settings.recheckNodes) / boards, this.deepFit(pair)) / 100_000) * 100_000);
-  }
-
-  private sendCheck(check: DeviceCheck, to: readonly string[]) {
-    for (const id of to) {
-      check.asked.push(id);
-      check.waiting.push(id);
-      this.io.send(id, { t: "judge", key: this.r.round?.key ?? "", jobs: [check.job] });
-    }
   }
 
   /** A device's answer to a re-check (deviceCheck). */
@@ -5462,33 +5454,16 @@ export class LobbyCore {
     this.afterJudging();
   }
 
-  /**
-   * A device check so far: two answers alike settle it, and two that differ end it (the quick numbers stand: honest devices never differ). One out,
-   * or `thirdAt` past: one more device, once. None to ask, or nobody left who could make two alike: the quick numbers stand.
-   */
+  /** A device check so far: over once both have answered, or one can't any more. Alike, their numbers are used; else the quick ones stand. */
   private weighCheck(t: JudgeTask) {
     const c = t.check;
     if (!c || c.found !== undefined) return;
-    const ids = Object.keys(c.answers);
-    const alike = (a: string, b: string) => c.answers[a]!.every((m, i) => Math.abs(m.expected - c.answers[b]![i]!.expected) <= this.jcfg.tolerance);
-    const pair = ids.flatMap((a, i) => ids.slice(i + 1).filter((b) => alike(a, b)).map((b) => [a, b]))[0];
-    if (pair?.length) {
-      c.found = c.answers[pair[0]!]!;
-      c.by = pair;
-      this.jr.stats.deepAgreed++;
-      return;
-    }
-    if (ids.length < 2 && !c.third && (ids.length + c.waiting.length < 2 || this.io.now() >= c.thirdAt)) {
-      c.third = true;
-      const next = this.drawCheckers(t, c, 1);
-      if (!next.length && c.waiting.length) this.jr.stats.deepLate++;
-      if (!next.length) c.waiting = [];
-      this.sendCheck(c, next);
-    }
-    if (ids.length < 2 && c.waiting.length && ids.length + c.waiting.length >= 2) return;
-    c.found = null;
-    if (ids.length >= 2) this.jr.stats.deepDisagreed++;
-    console.log(`judges: no two devices' re-checks of ${t.job.id} in ${this.r.code} alike (${ids.length} of ${c.asked.length} answered): the quick numbers stand`);
+    const [a, b] = Object.values(c.answers);
+    if (!b && c.waiting.length + (a ? 1 : 0) === 2) return;
+    c.found = a && b && a.every((m, i) => Math.abs(m.expected - b[i]!.expected) <= this.jcfg.tolerance) ? a : null;
+    if (c.found) this.jr.stats.deepAgreed++;
+    else if (b) this.jr.stats.deepDisagreed++;
+    if (!c.found) console.log(`judges: two devices' re-checks of ${t.job.id} in ${this.r.code} ${b ? "differ" : "can't both come"}: the quick numbers stand`);
   }
 
   /** A device check that's over goes into the job's board, unless the engine server may still answer (its numbers come first). */
@@ -5894,7 +5869,7 @@ export class LobbyCore {
         this.jr.stats.deepLate++;
         check.found = null;
         console.log(`judges: re-checks of ${t.job.id} in ${this.r.code} late (${check.waiting.join(", ")}): the quick numbers stand`);
-      } else if (check && !check.third && now >= check.thirdAt) this.weighCheck(t);
+      }
       if (t.server && now >= t.server.at + waitFor(t.server.kind, this.jcfg.refereeWaitMs)) {
         if (t.server.kind === "referee") this.fallback(t, "no second opinion in time");
         else this.serverScored(t.server.id, null);
@@ -5919,10 +5894,10 @@ export class LobbyCore {
     this.afterJudging();
   }
 
-  /** When devices re-check a job's close calls beside a silent engine server: as late as leaves them their time before its own is over. Never: Infinity. */
+  /** When devices re-check a job's close calls beside a silent engine server: as late as leaves them their time before its own, or the round's 15 s, is over. Never: Infinity. */
   private besideAt(t: JudgeTask): number {
     if (t.server?.kind !== "recheck" && t.server?.kind !== "audit") return Infinity;
-    return t.server.at + Math.max(0, SERVER_WAIT_MS - this.jcfg.deepWaitMs - this.jcfg.refereeWaitMs);
+    return Math.min(t.server.at + SERVER_WAIT_MS, t.sentAt + SCORE_TIMEOUT_MS) - this.jcfg.deepWaitMs;
   }
 
   /** The next judges' deadline, as the lobby's timer. Every open job has one, so the lobby's timer is never gone while a job is open. */
@@ -5932,7 +5907,7 @@ export class LobbyCore {
     for (const t of Object.values(this.r.judges?.tasks ?? {})) {
       if (t.server) times.push(t.server.at + waitFor(t.server.kind, this.jcfg.refereeWaitMs));
       if (t.awaitDeep) times.push(t.awaitDeep.until);
-      if (t.check && t.check.found === undefined) times.push(t.check.third ? t.check.until : Math.min(t.check.thirdAt, t.check.until));
+      if (t.check && t.check.found === undefined) times.push(t.check.until);
       if (!t.check && this.besideAt(t) < Infinity) times.push(this.besideAt(t));
       if (t.done || t.server) continue;
       const before = times.length;
