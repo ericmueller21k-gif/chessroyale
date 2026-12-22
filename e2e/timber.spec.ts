@@ -233,4 +233,40 @@ test.describe("Timber", () => {
       expect(geo.anims, "his Gnaw's cast where he stands").toContain("gnaw");
     }
   });
+
+  test("a small window's bar (Dec 22): Timber's workshop and Dash's Tick inside it, clear of his bars, the move and the status", async ({ page }) => {
+    test.setTimeout(180_000);
+    test.skip(test.info().project.name !== "desktop", "a computer's bar");
+    await asAdmin(page);
+    for (const [boss, power, sel] of [["timber", "scraps", ".ws-strip"], ["dash", "clockslap", ".tk-tally"]] as const) {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto(`/?debug&clock=60&laststand=0&brain=stockfish&boss=${boss}&power=${power}`);
+      await bossAloneFromHome(page);
+      await yourMove(page);
+      for (const [width, height] of [[900, 600], [1024, 700], [1100, 800], [1207, 800], [1366, 768]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        const got = await page.evaluate((s) => {
+          const bar = document.querySelector<HTMLElement>(".boss-bar")!;
+          const box = (e: Element, words: boolean) => {
+            const g = document.createRange();
+            g.selectNodeContents(e);
+            const r = (words ? g : e).getBoundingClientRect();
+            const k = words ? 2 : 0;
+            return { l: r.left, t: r.top + k, r: r.right, b: r.bottom - k };
+          };
+          const own = box(bar.querySelector(s)!, false);
+          const b = box(bar, false);
+          const over = [".boss-name strong", ".lv-text", ".boss-move", ".boss-next", ".rage-meter"].filter((q) =>
+            [...bar.querySelectorAll(q)].some((e) => {
+              const o = box(e, q !== ".rage-meter");
+              return own.l < o.r - 0.5 && own.r > o.l + 0.5 && own.t < o.b - 0.5 && own.b > o.t + 0.5;
+            }),
+          );
+          return { over, inside: own.l >= b.l && own.t >= b.t && own.r <= b.r && own.b <= b.b };
+        }, sel);
+        expect(got, `${boss}, ${width} x ${height}`).toEqual({ over: [], inside: true });
+      }
+    }
+  });
 });

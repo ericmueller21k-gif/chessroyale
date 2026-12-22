@@ -19137,9 +19137,9 @@ img.qicon {
 /* A computer's bar is one short row: the row takes the free room's left part, centered on the bar's height, between his bars
    and "Move N" (as Timber's workshop and Tick's tally). */
 @media (min-width: 900px) and (min-height: 600px) {
-  .boss-bar .boss-prop:has(> .pw-pips) {
-    grid-column: 2;
+  .boss-bar .boss-prop:is(:has(> .pw-pips), :has(> .ws-strip), :has(> .tk-tally)) {
     grid-row: 1 / 3;
+    container-type: inline-size;
   }
   .boss-bar .pw-pips {
     top: 50%;
@@ -29591,10 +29591,6 @@ body.mo-on .mm-scrim {
 /* A computer's boss bar is one short row (his figure stands by the board): the strip takes the free room's left part, one row of
    six squares centered on the bar's height, between his bars and "Move 2". */
 @media (min-width: 900px) and (min-height: 600px) {
-  .boss-bar .boss-prop:has(> .ws-strip) {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
   .boss-bar .ws-strip {
     --ws: 42px;
     grid-template-columns: repeat(6, var(--ws));
@@ -29841,15 +29837,42 @@ body.mo-on .mm-scrim {
   color: #ff9b5c;
 }
 @media (min-width: 900px) and (min-height: 600px) {
-  .boss-bar .boss-prop:has(> .tk-tally) {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
   .boss-bar .tk-tally {
     top: 50%;
     right: auto;
     left: 4px;
     transform: translateY(-50%);
+  }
+  /* (Dec 22: on a bar under 600 px (a raid's small boards, a small window) that row ran under "Move N" and the status, or had no room of
+     its own. There Grex's shots, Timber's workshop and Dash's Tick stand at the bar's foot, under both.) */
+  @container (max-width: 420px) {
+    .boss-bar .pw-pips {
+      top: auto;
+      bottom: 0;
+      width: min(100% - 4px, 176px);
+      transform: none;
+    }
+    .boss-bar .tk-tally {
+      top: auto;
+      bottom: 0;
+      transform: none;
+    }
+    .boss-bar .ws-strip {
+      --ws: 28px;
+      gap: 1px;
+      top: auto;
+      bottom: -1px;
+      transform: none;
+    }
+  }
+  /* (The two narrowest bars, 320 to 356 px: his squares smaller, and a count without its cost ("6", for "6/12"), so the pieces show.) */
+  @container (max-width: 184px) {
+    .boss-bar .ws-strip {
+      --ws: 23px;
+    }
+    .boss-bar .ws-cost {
+      display: none;
+    }
   }
 }
 /* At a slap Tick bobs awake (once); through a scramble he rattles (a step animation: a few positions, no smooth tween). */

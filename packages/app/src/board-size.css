@@ -267,8 +267,8 @@
     font-size: 11px;
     line-height: 12px;
   }
-  /* (Chub & Chirp's count and powers go under the move: his bar as tall as Puddles' and Hollow's, who have a row of their own too.) */
-  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.hp-turfbar) {
+  /* (Chub & Chirp's count and powers go under the move, and so do Timber's pieces: their bars as tall as Puddles' and Hollow's, who have a row of their own too.) */
+  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:is(:has(.hp-turfbar), :has(.ws-strip)) {
     min-height: 61px;
   }
 }
@@ -293,7 +293,7 @@
     font-size: 11px;
     line-height: 12px;
   }
-  .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar:has(.hp-turfbar) {
+  .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar:is(:has(.hp-turfbar), :has(.ws-strip)) {
     min-height: 61px;
   }
 }

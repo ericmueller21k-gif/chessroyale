@@ -281,6 +281,73 @@ test("the God King's words stay where they are as his Last Stand's screen comes,
   expect([...new Set(at.reveal)], JSON.stringify([...new Set(at.play)])).toEqual([at.play[at.play.length - 1]]);
 });
 
+test("a champion's words stay where they are while he raises his sword, off the moves list (Dec 22)", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  const desktop = test.info().project.name === "desktop";
+  await page.setViewportSize(desktop ? { width: 1366, height: 768 } : { width: 390, height: 844 });
+  await page.goto("/?debug&nolanding&laststand=0&pace=quick&boss=1600&clock=1500");
+  await bossAloneFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  await page.waitForTimeout(1500);
+  // Said just before he acts: his box's place in every frame of the raise, and how far it lies over a computer's list (px).
+  const got = await page.evaluate(
+    () =>
+      new Promise<{ at: string[]; list: number; frames: number }>((done) => {
+        const w = window as any;
+        const at = new Set<string>();
+        let list = 0;
+        let frames = 0;
+        w.sayKing("Good luck, little pawns. I like you.");
+        setTimeout(() => w.match.callKing(false), 400);
+        const t0 = performance.now();
+        const look = () => {
+          const e = document.querySelector<HTMLElement>(".boss-dock .gk-unit.acting .gk-bubble");
+          if (e?.offsetWidth) {
+            frames++;
+            const r = e.getBoundingClientRect();
+            at.add(`${e.offsetLeft},${e.offsetTop}`);
+            const bp = document.querySelector(".bp")?.getBoundingClientRect();
+            if (bp) list = Math.max(list, Math.min(r.right, bp.right) > Math.max(r.left, bp.left) ? Math.min(r.bottom, bp.bottom) - Math.max(r.top, bp.top) : 0);
+          }
+          if (performance.now() - t0 < 2400) requestAnimationFrame(look);
+          else done({ at: [...at], list, frames });
+        };
+        look();
+      }),
+  );
+  expect(got.frames, "his words are up as he raises it").toBeGreaterThan(20);
+  expect(got.at, "one place").toHaveLength(1);
+  if (desktop) expect(got.list, "over the list").toBeLessThanOrEqual(0);
+});
+
+test("a fallen champion's last words cover neither his power-ups' badge nor your pawn (Dec 22)", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  const sizes = test.info().project.name === "desktop" ? [[1366, 768], [900, 700]] : [[360, 640], [390, 844]];
+  await page.setViewportSize({ width: sizes[0]![0]!, height: sizes[0]![1]! });
+  await page.goto("/?nolanding&debug&pace=quick&clock=60&bossMoves=3&boss=1600&laststand=1");
+  await bossAloneFromHome(page);
+  await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+  const { fen, top } = await engineTop(page);
+  await submitMove(page, top[0]!.move, fen);
+  await expect(page.locator(".gk-unit.fallen .gk-power-pill")).toBeVisible({ timeout: 60_000 });
+  for (const [width, height] of sizes as [number, number][]) {
+    await page.setViewportSize({ width, height });
+    for (const line of ["Finish\u2026 it\u2026 for me.", "Please tell them I was brave."]) {
+      await page.evaluate((l) => (window as any).sayKing(l), line);
+      await page.waitForTimeout(500);
+      const over = await page.evaluate(() => {
+        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        const b = box(".boss-dock .gk-unit.fallen .gk-bubble");
+        return [".gk-power-pill", ".you-pawn"].filter((s) => {
+          const o = box(`.boss-dock ${s}`);
+          return b.left < o.right - 0.5 && b.right > o.left + 0.5 && b.top < o.bottom - 0.5 && b.bottom > o.top + 0.5;
+        });
+      });
+      expect(over, `${width} x ${height}: ${line}`).toEqual([]);
+    }
+  }
+});
+
 test("Eric's rule (Nov 15): a boss's words beside the board keep their size and place for the line's whole life, on screen, right of the menu", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "the boss stands beside the board on a computer only");
   test.setTimeout(180_000);

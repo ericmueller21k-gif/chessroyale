@@ -198,7 +198,8 @@ export function WorkshopStrip({ boss }: { boss: BossView }) {
                 <i style={{ width: `${Math.round((100 * n) / cost)}%` }} />
               </span>
               <b class="ws-count">
-                {n}/{cost}
+                {n}
+                <span class="ws-cost">/{cost}</span>
               </b>
             </span>
           </span>
