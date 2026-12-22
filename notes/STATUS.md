@@ -1905,7 +1905,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   session_01JuCWRvg9jUmddJhdj12fwv. Merge on its MERGE + green, then archive helper and reviewer.
 - **#1626 small-window CLEARED** by the layout watch at 9b3333b3 (merge on green). Timber, Grex and Dash bars in small raid windows: layout-battle.
 - layout-battle also got (Bunny's sheets): last words over the pawn at 360 and tablet upright; words over the Moves list while an egg is raised.
-- #1630: 1d191b40's run canceled, one more push coming (5 small points). Then merge its sha into crowd-one-copy.
+- #1630: at c2a64e4a (test fixed; run canceled), one more push coming on the same branch (4 small points; no second branch). Then merge its sha into crowd-one-copy.
 - layout-battle also got: a fallen champion's last words cover the charge badge on computers and the tablet across.
 
 ## 02:55Z Dec 22
