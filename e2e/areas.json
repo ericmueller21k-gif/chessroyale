@@ -419,7 +419,7 @@
       ]
     },
     "Opening a champion (Dec 21; docs/areas/god-king.md)": {
-      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts"],
+      "paths": ["packages/app/src/champion-open/**", "packages/app/src/characters/champion*.ts", "packages/app/src/characters/ninja*.ts", "packages/app/src/characters/storm-wizard.ts", "packages/app/src/characters/reina.ts", "packages/app/src/characters/goose.ts", "packages/app/src/characters/bunny.ts", "packages/app/src/characters/baboon.ts"],
       "specs": ["e2e/champion-open.spec.ts"]
     },
     "Power tips (docs/decisions/2026-11-24-power-tips.md: a tip replaces its boss's line for that moment, so every tipped boss's spec)": {
