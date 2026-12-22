@@ -6091,6 +6091,7 @@ button.history-label {
 .dk-text.fit-lead:not(:has(> .dk-crowd)) > .dock-line ~ .dock-line:not(:has(button)) {
   display: none;
 }
+.dk-text.fit-tight > .dk-extra + .dock-line::before,
 .dk-text.fit-lead > .dk-crowd + .dock-line::before {
   content: none;
 }

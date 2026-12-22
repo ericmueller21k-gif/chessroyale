@@ -554,7 +554,7 @@ test("the dock's line under the reveal: the verdict first and whole at 320, 360 
   const long = (x: string) => `<span class="dk-long">${x}</span>`;
   const short = (x: string) => `<span class="dk-short" data-s="${x}"></span>`;
   const lines = [
-    [`<strong>He takes ${long("the blow")}${short("it")}!</strong>`, `a3 ${long("is taken back")}${short("undone")}`],
+    [`<strong>He takes ${long("the blow")}${short("it")}!</strong>`, `a3 ${long("is ")}taken back`],
     [`<strong>${long("The Storm Wizard")}${short("He")} has fallen</strong>`, `${long("The crowd picks")}${short("Pick")} again`],
     [`${long("3.8 not counted · opening")}${short("3.8 not counted")}`, `<strong>Crowd${long(" plays")}${short(":")} Nf3</strong>${long(" · 34/50")}`],
     [`<strong>${long("Storm Wizard")}${short("He")} plays Nbxd7+</strong>`, `${long("35 of 50 called him · ")}no score`],

@@ -8,7 +8,7 @@ import { championWords } from "../champion-on.ts";
  *
  * A line marks its own words:
  * - `Long`: left out first, or replaced by the `Short` beside it;
- * - `Extra`: left out when the short words don't fit either;
+ * - `Extra` (or a whole `.dock-line.dk-extra`): left out when the short words don't fit either;
  * - `.dk-crowd`: the crowd's move beside a line about you: left out before any of yours is (you see it played on the board);
  * - a second `.dock-line`: left out last of all, unless it holds a button.
  */

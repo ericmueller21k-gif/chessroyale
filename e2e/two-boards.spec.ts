@@ -3,6 +3,7 @@
 // the admins' end hook), one lost (Play again restarting both boards), its match challenges (`&challenges=`), the clock running out, and
 // nothing scrolling. And in the token maze (Dec 22): the pair's match beside a normal minion's fight, and kept through a reload and a hidden tab.
 import { expect, type Page } from "@playwright/test";
+import { Chess } from "chess.js";
 import { asAdmin, keepMazeRun, pickMove, test } from "./helpers.ts";
 import sizes from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { LITTLE_REINDEER_LINES, LITTLE_SNOWMAN_LINES } from "../packages/app/src/dungeon/holiday/lines.ts";
@@ -257,6 +258,71 @@ test.describe("the two-board match", () => {
     expect((await seen).sort()).toEqual(["his line clear", "visible | hidden"]);
   });
 
+  test("a phone: the minion's line as it attacks the God King on the fifth rank covers neither of them", async ({ page }) => {
+    test.skip(test.info().project.name !== "phone", "a phone's place for his line");
+    test.setTimeout(3 * 60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${TB}&tb1=little-snowman&tb2=little-reindeer`);
+    // (A pawn two squares up, then the Last Stand called on its next step, at the board's left, where the line stands.)
+    await bothYourMove(page);
+    let to = "";
+    for (const step of [2, 1]) {
+      await expect.poll(() => waiting(page, 1), { timeout: 60_000 }).toBe(true);
+      const t = await turnOn(page, 1);
+      const [from, on] = t.side === "w" ? (step === 2 ? [2, 4] : [4, 5]) : step === 2 ? [7, 5] : [5, 4];
+      const files = t.side === "w" ? ["a", "b", "c"] : ["h", "g", "f"];
+      const move = new Chess(t.fen).moves({ verbose: true }).filter((m) => m.piece === "p" && files.some((f) => m.from === `${f}${from}` && m.to === `${f}${on}`))[0]!;
+      to = move.to;
+      if (step === 1) await page.evaluate(() => ((window as any).twoBoards.boards[1].view.runner.forceLastStand = true));
+      await page.evaluate((m) => (window as any).twoBoards.boards[1].view.submit(m), `${move.from}${move.to}`);
+      if (step === 2) await expect.poll(() => waiting(page, 1), { timeout: 30_000 }).toBe(false);
+    }
+    // (Every frame of the attack: the drawn pixels of the two of them under his line, as a share of each figure's box.)
+    const covered = await page.evaluate(
+      () =>
+        new Promise<{ frames: number; most: number; places: number[] }>((done) => {
+          const pane = document.querySelector(".tb-pane:last-child")!;
+          const places = new Set<number>();
+          let frames = 0;
+          let most = 0;
+          let was = false;
+          const look = () => {
+            const on = !!pane.querySelector(".king-attack.on");
+            if (was && !on) return done({ frames, most, places: [...places] });
+            was = on;
+            const words = on && [...pane.querySelectorAll<HTMLElement>(".bc-bubble")].find((e) => e.getClientRects().length);
+            if (words) {
+              const w = words.getBoundingClientRect();
+              frames++;
+              places.add(words.offsetTop);
+              for (const cv of pane.querySelectorAll<HTMLCanvasElement>(".ka-boss canvas, .ls-god canvas")) {
+                const r = cv.getBoundingClientRect();
+                const d = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height).data;
+                const flip = !!cv.closest(".flip");
+                let all = 0;
+                let under = 0;
+                for (let y = 0; y < cv.height; y++)
+                  for (let x = 0; x < cv.width; x++) {
+                    if (d[(y * cv.width + x) * 4 + 3]! < 40) continue;
+                    all++;
+                    const px = r.left + (((flip ? cv.width - 1 - x : x) + 0.5) * r.width) / cv.width;
+                    const py = r.top + ((y + 0.5) * r.height) / cv.height;
+                    if (px > w.left && px < w.right && py > w.top && py < w.bottom) under++;
+                  }
+                if (all) most = Math.max(most, under / all);
+              }
+            }
+            requestAnimationFrame(look);
+          };
+          look();
+        }),
+    );
+    console.log(`fifth rank, ${to}: ${JSON.stringify(covered)}`);
+    expect(covered.frames, "his line showed").toBeGreaterThan(5);
+    expect(covered.most, "the share of a figure under his line").toBe(0);
+    expect(covered.places, "his line keeps one place").toHaveLength(1);
+  });
+
   test("the clock running out loses the match", async ({ page }) => {
     test.setTimeout(2 * 60_000);
     await page.goto(`${TB}&tbclock=3&tbinc=0`);
@@ -300,8 +366,8 @@ const bubbleOver = (lines: string[]) =>
     return [...over.map((e) => `${i}: ${e.className}`), ...(cut ? [`${i}: cut`] : [])];
   });
 /** On the page: the Last Stand's longest lines, in the dock's own marks (DockWords.tsx), that a board's status box (or a normal fight's) cuts,
- * leaves a part of out, or draws under 11 px. The box is narrowed for a moment, so it fits them as it does any line, and gets its own back. */
-const blunderCut = async () => {
+ * leaves a part of out (but "She takes the blow!" beside the move taken back), or draws under 11 px. The box is narrowed for a moment, so it fits them as it does any line, and gets its own back. */
+const standLinesCut = async () => {
   const t = document.querySelector<HTMLElement>(".boss-dock-status .dk-text")!;
   const own = [...t.childNodes];
   const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -317,25 +383,25 @@ const blunderCut = async () => {
   const extra = (x: string) => `<span class="dk-extra">${x}</span>`;
   const crown = extra(`<span class="glyph glyph-crown"><svg viewBox="0 0 24 24"></svg></span> `);
   const blunder = (move: string) => `${extra("?? ")}${long("Blunder: ")}${move}`;
-  const chances = (x: string) => `${long("Your chances ")}${extra(short("Chances "))}${x}`;
+  const chances = (from: number, to: number) => `${long(`Your chances ${from}% → ${to}%`)}${extra(short("Chances "))}${short(`${from}→${to}%`)}`;
   const lines = [
-    [blunder("Nbxd7+"), chances("53% → 50%")],
-    [blunder("Nbxd7+"), chances("100% → 44%")],
-    [blunder("a3"), chances("100% → 44%")],
+    [blunder("Nbxd7+"), chances(53, 50)],
+    [blunder("Nbxd7+"), chances(100, 44)],
+    [blunder("a3"), chances(100, 44)],
     [blunder("Nbxd7+"), `${long("Throws the game away")}${short("Loses the game")}`],
     [blunder("Nbxd7+"), "Loses your knight"],
-    [`${crown}He takes ${long("the blow")}${short("it")}!`, `Nbxd7+ ${long("is taken back")}${short("undone")}`],
+    [`${long(crown)}She takes ${long("the blow")}${short("it")}!`, `Nbxd7+ ${long("is ")}taken back`],
     [`${crown}${long("The Storm Wizard")}${short("He")} has fallen`, `${long("The crowd picks")}${short("Pick")} again`],
     [`${crown}${long("The God Queen")}${short("She")} has fallen`, `${long("She leaves you ")}<span class="glyph glyph-bolt"><svg viewBox="0 0 24 24"></svg></span>×3${extra(short(" for you"))}`],
     [`${long("Tap the board she plays on.")}${short("Tap a board.")}`, ""],
   ] as const;
   for (const [a, b] of lines) {
     const d = document.createElement("div");
-    d.innerHTML = `<span class="dock-line"><strong class="bad blunder-mark">${a}</strong></span>${b && `<span class="dock-line stand-line ${a.includes("Blunder") ? "blunder-words" : "muted"}">${b}</span>`}`;
+    d.innerHTML = `<span class="dock-line${a.includes("takes") ? " dk-extra" : ""}"><strong class="bad blunder-mark">${a}</strong></span>${b && `<span class="dock-line stand-line ${a.includes("Blunder") ? "blunder-words" : "muted"}">${b}</span>`}`;
     t.replaceChildren(...d.childNodes);
     await refit();
     const parts = [...t.children] as HTMLElement[];
-    const cut = t.scrollWidth > t.clientWidth || t.offsetHeight > t.parentElement!.clientHeight || parts.some((e) => !e.offsetWidth || e.scrollWidth > e.clientWidth);
+    const cut = t.scrollWidth > t.clientWidth || t.offsetHeight > t.parentElement!.clientHeight || parts.some((e) => (!e.offsetWidth && !e.classList.contains("dk-extra")) || e.scrollWidth > e.clientWidth);
     const small = parts.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11);
     if (cut || small) bad.push(`${t.textContent} in ${t.clientWidth} px, ${t.className}${cut ? ", cut" : ""}${small ? ", too small" : ""}`);
   }
@@ -457,7 +523,7 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
             expect(font.px, `${s.name}: ${font.pixel ? "pixel" : "plain"} font, "${line}"`).toBeGreaterThanOrEqual(font.pixel ? 8 : 10.99);
           }
           // (The Last Stand's line whole, its move and its numbers in it, in a normal fight too.)
-          expect.soft(await page.evaluate(blunderCut), `${s.name}, ${minion}`).toEqual([]);
+          expect(await page.evaluate(standLinesCut), `${s.name}, ${minion}`).toEqual([]);
           // (His menu opens whole inside the window, a normal fight's size.)
           let menuWidth = 0;
           {

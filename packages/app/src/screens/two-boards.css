@@ -286,7 +286,7 @@
     z-index: 6;
     pointer-events: none;
   }
-  /* (His line as he attacks the king on the board's lower half: at its top, clear of the two of them.) */
+  /* (His line as he attacks the king below the board's top three rows: at its top, clear of the two of them.) */
   .tb-one > .boss-bar .bc-bubble.bc-bar-bubble.attack-low {
     top: 6px;
     bottom: auto;
