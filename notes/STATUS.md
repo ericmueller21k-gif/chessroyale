@@ -103,7 +103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 07:22Z
+  (Entries with '## 2026-12-22 07:25Z
+- **#1635 (champions together) now 2ea126c7**, clean with main c7dec93d, opening sheet looked at (good), full run queued. Merge on green, then: tell Eric (Settings, Testing), archive its six helpers, send main's sha to the Baboon, #1605 and layout-battle.
+- Follow-up for "champion words and preview": in the opening at 390 and 430 wide a weapon's tip leaves the screen by up to 4 px for one 40-50 ms frame (every champion but the Goose); the God King's longest line covers about 12 px of a teammate's Kick button in the Hidden Boss's room at 1366 x 768.
+
+## 2026-12-22 07:22Z
 - **#1648 (50 v 50 one copy) merged c7dec93d = main** (1,605/0/0). Its helper archived. Main 76fafa34's full run: 1,604/0/0, green. Hunt item 1's Squads half (`socketsOf`) still to do.
 - Two boards' helper has now read the six points and is on the trophy.
 
