@@ -1902,6 +1902,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Bunny** 2f850f985bff8547ad58f8f4590c71c3a8ffca1c, stills 9ff9c4ea, sheets and lines looked at: good. No PR yet: opens together with the
   Baboon's (one full run, on his), who has the sha. Color sheets' printed odds are old (Inferno 1%, Stained Glass 0.5% in the code).
 - **#1618 (boss banter) MERGED** as f3673ee69b32948da8964476bb218a6806f829fc (599 passed, 0 flaky); its helper archived. Main's run on it covers 0452a8db and 11d7faba too.
+- **#1619 (base + odds)**: tests green but for dungeon-save:238 (fixed on main). It never had the odds' independent review: reviewer
+  session_01JuCWRuGPDWHMYATW3gJkDu (briefs/review-champions-base.md). On MERGE: merge #1619; its findings also hold #1631 and #1635.
 - **#1636 chub-bar CLEARED** by the layout watch at 83e251e9 (merge on green, after #1626). Later, small: six boss names cut at 320 px in a raid
   with "Strikes after this move" (Wrangler, Chandy, Don Dough, Smudgy, Moo & Moon, Boingo): smaller text there.
 - **Hunt done**: notes/hunt/RESULT.md, 19 fixes. Its six chats archived. Plan: items 2+7 = boss-sprite-sleep (working); 4+5 = claude/covered-rooms
