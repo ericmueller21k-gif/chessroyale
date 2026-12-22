@@ -12,7 +12,7 @@ import { watchMeasure } from "./watch-measure.ts";
 const OUT = process.env.STILLS_OUT!;
 mkdirSync(OUT, { recursive: true });
 const ONLY = process.env.STILLS_SIZES?.split(",");
-const PAGES: Record<string, string> = { home: "/?nolanding", shop: "/shop", locker: "/shop", boss: "/boss", profile: "/profile", friends: "/friends", settings: "/settings", town: "/town", tower: "/tower", "queue-fifty": "50 v 50", "queue-duel": "1 v 1", "queue-squads": "Squads" };
+const PAGES: Record<string, string> = { home: "/?nolanding", shop: "/shop", locker: "/shop", boss: "/boss", profile: "/profile", friends: "/friends", settings: "/settings", ladder: "/ladder", town: "/town", tower: "/tower", "queue-fifty": "50 v 50", "queue-duel": "1 v 1", "queue-squads": "Squads" };
 const FROM = process.env.WATCH_FROM?.split("x").map(Number);
 const WANT = (process.env.WATCH_PAGES ?? Object.keys(PAGES).join(",")).split(",");
 test.describe.configure({ mode: "parallel" });

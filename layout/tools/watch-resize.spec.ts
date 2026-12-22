@@ -5,7 +5,7 @@ import { THEME, viewportContext } from "./nine.ts";
 import { watchMeasure } from "./watch-measure.ts";
 /**
  * A scene (packages/app/src/scenes.ts) left open while the window changes, against the same scene opened fresh at that size: resize, look, reload,
- * look, and on to the next size. WATCH_PAGES=boss-win,raid. Each test's "resize--<scene>-<device>.json" lists what sits somewhere else (over
+ * look, and on to the next size. WATCH_PAGES=boss-win,raid,/ladder (a scene's id or an address). Each test's "resize--<scene>-<device>.json" lists what sits somewhere else (over
  * WATCH_PX, 4). Pictures "<scene>--<size>-{resized,fresh}.png" only where something differs.
  */
 const OUT = process.env.STILLS_OUT!;
@@ -36,10 +36,10 @@ for (const id of (process.env.WATCH_PAGES ?? "boss-win").split(","))
       const wh = (s: string) => { const [width, height] = s.split("x").map(Number) as [number, number]; return { width, height }; };
       const page = await (await viewportContext(browser, { id, label: id, ...wh(d.steps[0]!), scale: d.scale, phone: d.phone })).newPage();
       await named(page, "Playthrough");
-      const open = async () => { await page.goto(`/?scene=${id}&theme=${THEME}`); await page.waitForTimeout(3000); };
+      const open = async () => { await page.goto(id.startsWith("/") ? `${id}?theme=${THEME}` : `/?scene=${id}&theme=${THEME}`); await page.waitForTimeout(3000); };
       await open();
       const out = [];
-      for (const s of d.steps.slice(1)) { await page.setViewportSize(wh(s)); out.push(await compare(page, `${id}-${device}`, s, open, 1500)); }
-      writeFileSync(`${OUT}/resize--${id}-${device}.json`, JSON.stringify(out, null, 1));
+      for (const s of d.steps.slice(1)) { await page.setViewportSize(wh(s)); out.push(await compare(page, `${id.replace(/\W+/g, "")}-${device}`, s, open, 1500)); }
+      writeFileSync(`${OUT}/resize--${id.replace(/\W+/g, "")}-${device}.json`, JSON.stringify(out, null, 1));
       await page.context().close();
     });
