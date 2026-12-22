@@ -103,7 +103,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   PGN route reviewed). NEXT when the crowns helper is done: duel-start (briefs/duel-start.md, Opus xhigh, ALONE). Eric cleared: his
   ranked_conduct marks deleted (his ask). For Eric's morning: other end pages keep the white XP box (change too?); sideways-tablet home
   scrolls a little in its frame; 768x1024 1 v 1 end page scrolls a little to chat; 50 v 50 cut screen 822 tall at 900x700 (next list).
-  (Entries with '## 2026-12-22 07:10Z
+  (Entries with '## 2026-12-22 07:25Z
+- **#1643 (scheduled run) merged 76eb82f4 = main.** #1644 is LIVE, Eric told.
+- Mine: claude/small-dark-fixes (audit 49 + 50: "Turn on chat", the outlined black pawn in the 1 v 1). PR opened now.
+- Dungeon's back gesture + the maze's Back button asks: its own branch claude/dungeon-back-gesture, PR after #1649 is on main.
+- Shop: the watch says MERGE at 50f36ef2; next push also lowers the preview's leap (Reina's scepter cut) and shows its two new messages to the watch.
+
+## 2026-12-22 07:10Z
 - **#1644 (no marker under him when alone) merged 532b3398 = main.** Tell Eric when it's live. Main's next full run is on 532b3398 (it covers 35afa888 and 8cad1d35 too).
 
 - #1605 shop: all five findings fixed, pushed at a3cf41a18 (reviewer has 50f36ef2..a3cf41a18; I canceled its full e2e, `check` runs). Waits for main's sha with #1635: merge, retest, push, full run.
