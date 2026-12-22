@@ -20,8 +20,7 @@ the board's edge when the king was on the back rank.
 and dark at 1536 × 730; all twelve chromas; the shop's tab and her preview; her lines beside the God King's; the sounds.
 
 **What a player sees change:** the shop's Champions tab shows her beside the others, with a preview, and she's in its odds. Only a tester can play
-with her on.
-**For Eric to judge:** the sounds, which were measured but not listened to.
+with her on. **For Eric to judge:** the sounds, which were measured but not listened to.
 
 **Changed checks (old → new):** `boss-dock.spec.ts`, the champion test: Storm Wizard and Ninja → and Reina. `champion-tab.spec.ts`: new, the button
 says "Preview Reina", without "the". **Check added** to `champions.test.ts`, for every champion: beside the board, no frame is wider than 101
