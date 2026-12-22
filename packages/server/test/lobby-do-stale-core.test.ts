@@ -119,11 +119,28 @@ async function playing() {
     gate = null;
     release();
   };
-  return { lobby, ann, socket, send, rec, plies, playAMove, hold, letGo, heldReads: () => held, stale: () => opsStats().calls["lobby.staleCore"] ?? 0, sql, sockets };
+  return { lobby, ann, socket, send, rec, plies, playAMove, hold, letGo, heldReads: () => held, store, restarted: async () => {
+      const l = new Lobby(ctx as unknown as DurableObjectState, { DB: slow } as never);
+      await loading;
+      return l;
+    }, stale: () => opsStats().calls["lobby.staleCore"] ?? 0, sql, sockets };
 }
 
 describe("a lobby's core is never held across a wait that isn't storage (the outside review of Dec 3, issue 1)", () => {
   afterEach(() => vi.useRealTimers());
+
+  it("everyone's own judged moves are stored under their own key, and a restarted lobby sends them back to their player (Dec 21)", async () => {
+    const t = await playing();
+    while (!(t.store.get("moves") as LobbyRecord["moves"])?.by.p1) await t.playAMove();
+    expect(t.rec().moves).toBeUndefined();
+    const token = (t.ann.sent.find((m) => m.t === "welcome") as unknown as { token: string }).token;
+    const lobby = await t.restarted();
+    t.ann.sent.length = 0;
+    await lobby.webSocketMessage(t.ann as unknown as WebSocket, JSON.stringify({ t: "hello", name: "Ann", device: "computer", token }));
+    const mine = t.ann.sent.find((m) => m.t === "myMoves") as unknown as { moves: { move: string | null }[] };
+    expect(mine.moves).toHaveLength((t.store.get("moves") as NonNullable<LobbyRecord["moves"]>).by.p1!.length);
+    expect(mine.moves[0]!.move).toBeTruthy();
+  });
 
   const cases: { path: string; msg: (t: Awaited<ReturnType<typeof playing>>) => Promise<{ ws: FakeSocket; msg: object }> }[] = [
     // (The app sends this on every connect and reconnect while typed chat is on: chat.ts.)

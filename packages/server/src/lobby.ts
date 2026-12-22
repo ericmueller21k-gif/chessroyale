@@ -10,7 +10,7 @@ import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld,
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   BOT_NAMES,
@@ -39,12 +39,17 @@ import {
   lastStandMs,
   queenSlain,
   legalMoves,
+  matingMoves,
   START_FEN,
   baseAt,
   netBoard,
   boardSlots,
   maskedFen,
   toSan,
+  loggedMoves,
+  noteMoves,
+  type MovesLog,
+  type RoundBack,
   type BoardRound,
   type DueStep,
   type NetBossStep,
@@ -732,6 +737,12 @@ export interface LobbyRecord {
    */
   etch?: Record<string, GameStats>;
   etchV?: number;
+  /**
+   * Everyone's own judged moves (chess my-moves.ts), sent to each as they come back (`myMoves`: their own alone), and the last judged
+   * round's key. `movesV` goes up with each round that adds to it: the Durable Object stores `moves` apart, under its own key, as `etch`.
+   */
+  moves?: MovesLog & { upTo: string };
+  movesV?: number;
   /**
    * In a public match, the judges whose job the engine server couldn't check, each with the first reason (player id → why): the pair of
    * an audit it couldn't make (failing or resting after a failure), and the devices of a job settled on one answer it couldn't check
@@ -1598,8 +1609,7 @@ export class LobbyCore {
       }
       this.send(existing.id, { t: "welcome", playerId: existing.id, token: existing.token, code: this.r.code }, false);
       this.broadcast(this.lobbyMessage(existing.id), false);
-      const last = this.r.last[existing.id];
-      if (last) this.send(existing.id, last, false);
+      this.resendPhase(existing.id);
       this.resendExtraTime(existing.id);
       this.resendHostWork();
       this.resendJudgeWork(existing.id);
@@ -1668,14 +1678,34 @@ export class LobbyCore {
     return { ok: true as const, playerId: id };
   }
 
-  /** Sends a (re)connected player everything they need: welcome, lobby, the current phase, any host work. */
+  /**
+   * The current phase again to someone back. A round still on says what they missed (`back`: their own pick and who has moved), then that
+   * it's locked if it is, and the picks they may see (Dec 21: a reload forgot your pick, and the board took taps that did nothing).
+   */
+  private resendPhase(id: string) {
+    const last = this.r.last[id];
+    if (!last) return;
+    const round = this.r.round;
+    if (last.t !== "round" || !round || round.key !== last.key || (this.r.phase !== "play" && this.r.phase !== "scoring")) return this.send(id, last, false);
+    const back: RoundBack = {
+      moved: this.r.humans.filter((h) => this.doneThisRound(h.id)).map((h) => h.id),
+      ...(this.doneThisRound(id) ? { pick: round.picks[id]?.move ?? null } : {}),
+      ...(this.called(id) ? { king: true as const } : {}),
+    };
+    this.send(id, { ...last, back }, false);
+    if (this.r.phase === "scoring") this.send(id, { t: "locked", key: round.key }, false);
+    this.sendTally(id);
+  }
+
+  /** Sends a (re)connected player everything they need: welcome, lobby, their moves so far, the current phase, any host work. */
   resendTo(playerId: string) {
     const h = this.human(playerId);
     if (!h) return;
     this.io.send(playerId, { t: "welcome", playerId, token: h.token, code: this.r.code });
     this.io.send(playerId, this.lobbyMessage("all"));
-    const last = this.r.last[playerId];
-    if (last) this.io.send(playerId, last);
+    const mine = loggedMoves(this.r.moves, playerId);
+    if (mine.length) this.send(playerId, { t: "myMoves", moves: mine, upTo: this.r.moves!.upTo }, false);
+    this.resendPhase(playerId);
     this.resendExtraTime(playerId);
     if (playerId === this.r.hostId) this.resendHostWork();
     // (The Hidden Boss's phase 2: a host back from a reload is asked again what it was asked: bosses/recluse.ts resend.)
@@ -2101,6 +2131,7 @@ export class LobbyCore {
   private nobodyToWaitFor() {
     if (this.r.phase === "play" && this.r.round && this.roundDone()) return this.lock();
     if (this.r.phase === "boss" && this.r.lights) hollowLobby.lightsStep(this.bossLobby);
+    this.midVoteDone();
     // (Boingo's tower: the one who left was the last it waited for.)
     if (this.r.phase === "boss" && this.r.stack) boingoLobby.stackStep(this.bossLobby, true);
   }
@@ -2638,6 +2669,18 @@ export class LobbyCore {
     for (const h of this.r.humans) this.send(h.id, { t: "voteCast", key, playerId, option, at: now, side }, false);
     // Re-sent on reconnect with everyone's votes so far.
     for (const h of this.r.humans) this.r.last[h.id] = this.voteMessage();
+    this.midVoteDone();
+  }
+
+  /** A vote during a 50 v 50 closes once everyone who can vote has: the people still in (Dec 21), nobody waiting out its time. */
+  private midVoteDone() {
+    const v = this.r.vote;
+    if (this.r.phase !== "vote" || !v?.mid || v.result !== null || this.settings.voteChangeAllowed) return;
+    // (Someone whose connection dropped is waited for too: a second's drop never costs a vote. Leaving takes you out of `humans`.)
+    const voters = this.r.humans.filter((h) => this.runner!.player(h.id)?.alive);
+    if (!voters.length || !voters.every((h) => v.votes[h.id])) return;
+    v.until = Math.min(v.until, this.io.now());
+    this.endMidVote(v);
   }
 
   private endVote() {
@@ -3335,15 +3378,26 @@ export class LobbyCore {
   // kept in the boss's state, so a restored lobby carries it on). The server's clock decides: each turn the bank is set to what it has
   // left (syncMatchClock), so your turn's deadline is the clock's end and a turn run out is lost on time by the bank's own rules (lock,
   // finishRound). The King's strike stops nothing (struckNow). Run out while it isn't a turn of yours (his move, his powers' moments, a
-  // move's reveal), the lobby wakes at the clock's end and ends the battle then (matchClockEnd). A move of yours already in by then (its
-  // scores still coming) is played first: the next round, with nothing left on the clock, ends it, unless that move won.
+  // move's reveal), the lobby wakes at the clock's end and ends the battle then (matchClockEnd). Run out on a turn of yours with no move
+  // in, it ends as the turn locks: there is nothing to score, so nothing is waited for (Eric, Dec 22: 0:00, then 20 seconds of nothing. The
+  // lock asked for the scores of a move nobody made, and a lost answer is asked for again only after SERVER_LOST_MS). A move of yours in
+  // by then, its scores still coming, is played first if they come within SNOWMAN_MATCH.lateScoreMs: the next round, with nothing left on
+  // the clock, ends it. Only a move that may be mate is waited for longer: it wins.
 
   /** When the lobby must wake for the battle's one clock: its end, while the battle runs (null: no clock, or nothing to wake for). */
   private matchClockAlarm(): number | null {
     const end = this.runner?.matchClockEndsAt() ?? null;
     if (end === null || this.r.phase === "results" || this.runner?.boss?.result) return null;
+    const at = this.r.phase === "scoring" ? end + SNOWMAN_MATCH.lateScoreMs : end;
     // (Past its end on a turn of yours: the turn's own timer ends it, at its deadline (the clock's end) or as its scores come.)
-    return end > this.io.now() || this.matchClockOut() ? end : null;
+    return at > this.io.now() || this.matchClockOut() ? at : null;
+  }
+
+  /** The turn being scored may win at once: a move in that mates, or the God King called with a mate there. */
+  private mayMate(): boolean {
+    const job = this.r.scoreRequest?.jobs[0];
+    const mates = job ? matingMoves(job.fen) : [];
+    return mates.length > 0 && this.r.humans.some((h) => this.called(h.id) || mates.includes(this.r.round?.picks[h.id]?.move ?? ""));
   }
 
   /**
@@ -3356,10 +3410,15 @@ export class LobbyCore {
     return !!this.settings.bossMatchClockSeconds && this.settings.lobbySize === 1;
   }
 
-  /** The battle's one clock has run out while it isn't a turn of yours (his turn, a moment, a reveal): the battle ends now. */
+  /**
+   * The battle's one clock has run out and nothing can change the result: it isn't a turn of yours (his turn, a moment, a reveal), or your
+   * move's scores are later than SNOWMAN_MATCH.lateScoreMs and it can't be mate. The battle ends now.
+   */
   private matchClockOut(): boolean {
     const end = this.runner?.matchClockEndsAt() ?? null;
-    return end !== null && this.io.now() >= end && !this.runner!.boss?.result && (this.r.phase === "boss" || this.r.phase === "reveal");
+    if (end === null || this.io.now() < end || this.runner!.boss?.result) return false;
+    if (this.r.phase === "scoring") return this.io.now() >= end + SNOWMAN_MATCH.lateScoreMs && !this.mayMate();
+    return this.r.phase === "boss" || this.r.phase === "reveal";
   }
 
   /**
@@ -3375,6 +3434,8 @@ export class LobbyCore {
     this.r.bossPendingExtras = undefined;
     this.r.bossMinAt = undefined;
     this.r.step = undefined;
+    this.r.scoreRequest = null;
+    this.r.refScore = undefined;
     this.r.timer = null;
     // (The bank emptied: nextRound finds the battle over on time and finishes it, his scene first if he has one.)
     runner.syncMatchClock(this.io.now());
@@ -3790,7 +3851,9 @@ export class LobbyCore {
     const deadlines: Record<string, number> = {};
     const playing = this.roundHumans();
     for (const h of playing) deadlines[h.id] = now + runner.allowedMsFor(h.id);
-    const deadline = Math.max(now, ...Object.values(deadlines));
+    // (Only bots this turn in a 50 v 50: they show their picks coming in for a few seconds, so its time is theirs: Dec 21, it said "0 s".)
+    const botsOnly = !playing.length && !final && this.settings.mode === "crowd";
+    const deadline = botsOnly ? now + Math.min(runner.moveClock() * 1000, 5000) : Math.max(now, ...Object.values(deadlines));
     const premoved = this.takePremoves(playing.map((h) => h.id));
     // (From here this round's position is out, and the watching team sees its picks live: a seal.)
     this.sealPremoves();
@@ -3863,7 +3926,7 @@ export class LobbyCore {
     if (!playing.length) {
       // Only bots this round: in the final a bot "thinks" for its recorded time first; in Crowd the watching team sees
       // the vote come in for a few seconds.
-      if (crowd && !final) return this.setTimer("lock", now + Math.min(runner.moveClock() * 1000, 5000));
+      if (botsOnly) return this.setTimer("lock", deadline);
       if (!final) return this.lock();
       const mover = [...runner.groups.values()][0]![0]!;
       return this.setTimer("lock", this.io.now() + Math.min(6000, Math.max(1500, runner.botThinkTimes()[mover] ?? 2500)));
@@ -4174,7 +4237,8 @@ export class LobbyCore {
     return { picks: Object.fromEntries(clean), powerUps: [...new Set(used)] };
   }
 
-  private sendTally() {
+  /** The picks so far this round, to everyone who may see them (`only`: to them alone, if they may). */
+  private sendTally(only?: string) {
     const round = this.r.round;
     const runner = this.runner;
     if (!round || !runner || this.settings.mode !== "crowd" || runner.final) return;
@@ -4184,6 +4248,7 @@ export class LobbyCore {
     ];
     const playing = new Set(this.roundHumans().map((h) => h.id));
     for (const h of this.r.humans) {
+      if (only && h.id !== only) continue;
       const alive = runner.player(h.id)?.alive;
       // (A party sees its teammates' picks as they happen, before picking too: Eric, Oct 30.)
       if ((!alive && !this.spectatorsWatch()) || (playing.has(h.id) && !this.doneThisRound(h.id) && !this.r.party)) continue;
@@ -4263,6 +4328,9 @@ export class LobbyCore {
     if (fake && this.io.now() < fake.until) return this.setTimer("lock", fake.until);
     // (Extra time: someone here who hasn't picked goes on with their next extra 30 s; the board waits for them alone.)
     if (!this.roundDone() && this.extendForExtraTime()) return;
+    // (The battle's one clock out and no move in: lost on time now, with nothing to score.)
+    const clockEnd = this.runner.matchClockEndsAt();
+    if (clockEnd !== null && this.io.now() >= clockEnd && !this.r.humans.some((h) => this.doneThisRound(h.id))) return this.matchClockEnd();
     if (this.r.round.extra) this.runner.spendExtraTimes(this.r.round.extra);
     this.r.phase = "scoring";
     // (Each person's own moves (XP's minimum and the daily reward's, boss tokens, the Welcome Crate): every turn they took, a pick
@@ -4457,6 +4525,12 @@ export class LobbyCore {
     const report = runner.finishRound(results, think, new Set(Object.keys(round.powerUps ?? {})), this.r.party ? (round.teamMs ?? 0) : undefined);
     this.noteFeats(report);
     this.noteFair(report, lastMoves, alone);
+    // Everyone's own judged moves, for when they come back (resendTo).
+    const moves = (this.r.moves ??= { boards: [], by: {}, upTo: round.key });
+    if (noteMoves(moves, runner.state.stage, runner.state.round - 1, report.boards, (id) => !!this.human(id) && !this.human(id)!.resident)) {
+      moves.upTo = round.key;
+      this.r.movesV = (this.r.movesV ?? 0) + 1;
+    }
     // Scoresheets (Dec 17): each person whose pick the crowd played has it counted, in a lobby whose games may count.
     if (etchLobby(this.r) && noteCrowdRound((this.r.etch ??= {}), report.boards, (id) => !!this.human(id))) this.r.etchV = (this.r.etchV ?? 0) + 1;
     this.r.scoreRequest = null;

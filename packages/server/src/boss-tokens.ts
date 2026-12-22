@@ -368,13 +368,13 @@ const grantCount = (n: unknown, max: number = BOSS_TOKENS.grantMax) => (typeof n
 /**
  * An admin's test grant (the Crates tab's admin box; the API checks it's an admin): crate keys (up to BOSS_TOKENS.keysGrantMax, 100,
  * at once: Eric, Nov 9), any boss's tokens, and crates (Nov 25: up to BOSS_TOKENS.cratesGrantMax of one crate, a series crate from
- * `CRATES` or a boss crate from `BOSS_CRATES`), to their own account. Never a drop: the window doesn't count it. Keyed by the app's
+ * `CRATES` or a boss crate from `BOSS_CRATES`), and coins (Dec 22: up to BOSS_TOKENS.coinsGrantMax), to their own account. Never a drop: the window doesn't count it. Keyed by the app's
  * request id (`grant:<ledger id>:<request>`): a retry gives nothing more. (An older app's, with none: a fresh key.)
  */
 export async function grantTestItems(
   sql: Sql,
   userId: string,
-  body: { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; request?: unknown },
+  body: { keys?: unknown; boss?: unknown; tokens?: unknown; crate?: unknown; crates?: unknown; boost?: unknown; crateBonus?: unknown; coins?: unknown; request?: unknown },
   now = Date.now(),
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const keys = grantCount(body.keys, BOSS_TOKENS.keysGrantMax);
@@ -385,7 +385,8 @@ export async function grantTestItems(
   const series = typeof body.crate === "string" ? crateDef(body.crate) : undefined;
   const boss = typeof body.crate === "string" ? bossCrateDef(body.crate) : undefined;
   const crates = series || boss ? grantCount(body.crates, BOSS_TOKENS.cratesGrantMax) : 0;
-  if (!keys && !tokens && !crates && !boost && !crateBonus) return { ok: false, message: "Nothing to give." };
+  const coins = grantCount(body.coins, BOSS_TOKENS.coinsGrantMax);
+  if (!keys && !tokens && !crates && !boost && !crateBonus && !coins) return { ok: false, message: "Nothing to give." };
   const me = await ledgerAccount(sql, userId);
   if (!me) return { ok: false, message: "Nothing to give." };
   const request = requestId(body.request);
@@ -402,6 +403,7 @@ export async function grantTestItems(
       ...(boss && crates ? Array.from({ length: crates }, () => leg.bossCrateIn(userId, randomHex(9), boss.id, now)) : []),
       ...(boost ? [leg.boostCrates(userId, boost, id)] : []),
       ...(crateBonus ? [leg.crateBonus(userId, crateBonus, id)] : []),
+      ...(coins ? [leg.coins(userId, coins)] : []),
     ],
   });
   return { ok: true };

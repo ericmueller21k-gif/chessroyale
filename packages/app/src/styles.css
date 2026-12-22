@@ -2178,6 +2178,18 @@ p {
   font-size: 14px;
   line-height: 1.25;
 }
+/* (Your own turn in a 50 v 50, Dec 21: "Your move.", and red once the next miss removes you.) */
+.waiting-banner.slot-idle.slot-yours {
+  color: var(--text);
+}
+/* (The connection dropped, any match: "Reconnecting…" in a line that's already there, in the 1 v 1's red.) */
+.waiting-banner.slot-idle.slot-yours.last,
+.link-down,
+.opening-name.link-down,
+.result-text.link-down,
+.fd-queue-line.link-down {
+  color: var(--bad);
+}
 .waiting-banner.slot-idle > i {
   flex: none;
   width: 22px;

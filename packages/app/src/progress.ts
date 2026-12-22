@@ -12,11 +12,16 @@ export class RoundProgress {
 
   constructor(private readonly onChange: () => void) {}
 
-  /** A new round: bots finish `botsDoneIn[id]` ms after the clock starts, `startsInMs` from now. */
+  /** A new round: bots finish `botsDoneIn[id]` ms after the clock starts, `startsInMs` from now (negative: the round began before you came
+   * back to it, Dec 22). A bot already past its time is done from the first draw, so the count never starts over. */
   start(botsDoneIn: Readonly<Record<string, number>>, startsInMs = 0) {
     this.reset();
     const now = Date.now();
-    for (const [id, ms] of Object.entries(botsDoneIn)) this.due.set(id, now + Math.max(0, startsInMs) + ms);
+    for (const [id, ms] of Object.entries(botsDoneIn)) {
+      const at = now + startsInMs + ms;
+      this.due.set(id, at);
+      if (at < now) this.done.add(id);
+    }
     this.schedule();
   }
 

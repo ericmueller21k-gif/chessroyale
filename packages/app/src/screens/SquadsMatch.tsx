@@ -8,6 +8,7 @@ import { TimerBar, useFrameNow } from "../components/Countdown.tsx";
 import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
 import { COMPUTER_LAYOUT, CROWD_FRAME, MatchMenu, SwitchRow, type MatchExit } from "../components/MatchMenu.tsx";
 import { SlotIdle } from "../components/SlotIdle.tsx";
+import { RECONNECTING } from "../game.ts";
 import { useMedia } from "../components/QuickChat.tsx";
 import { ShadeMoves, type ShadeMove } from "../components/ShadeMoves.tsx";
 import { ClockText, Member, SquadTag, SquadsBoards, StandingsStrip, Watchers, shownTurn, useNow } from "../components/SquadsParts.tsx";
@@ -702,9 +703,11 @@ function MatchView({
               {boardId + 1}
             </span>
           )}
-          <div class="opening-name sq-status" aria-live="polite">
+          <div class={`opening-name sq-status${client.reconnecting ? " link-down" : ""}`} aria-live="polite">
             {/* (A block placed or lifted: said here for a few seconds, both squads; the reveal's words come first.) */}
-            {banner && !revealing ? (
+            {client.reconnecting ? (
+              RECONNECTING
+            ) : banner && !revealing ? (
               <span class={`sq-status-block${banner.kind ? ` mc-${banner.kind}` : ""}`} key={banner.at}>
                 {banner.kind === "shield" ? <ItemIcon item="shield" size={13} /> : banner.kind === "brilliant" ? <span class="mc-bang" aria-hidden="true">!!</span> : <LockIcon size={13} />}
                 {banner.text}

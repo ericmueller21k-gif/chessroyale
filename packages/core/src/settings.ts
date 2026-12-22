@@ -1559,9 +1559,10 @@ export function santaMatchSettings(): Partial<Settings> {
  * his turns and yours and never stops; when it runs out, wherever, you lose (his blizzard freezes and shatters your pieces). The device's
  * fight against him keeps the same clock. `testClockMin`: the shortest clock a test switch may ask for (`?snowclock=`, seconds).
  * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
- * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you.
+ * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you. `lateScoreMs`: how long after 0:00 the
+ * end may still wait for the scores of a move that went in before it (Eric, Dec 22: "a second or two later it should fire off, but not 20").
  */
-export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
 /**
  * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of
@@ -4872,14 +4873,18 @@ export const SEARCH_PUZZLES = {
 /**
  * A 1 v 1 game's link to its server (the Dec 17 playtest's F04; docs/decisions/2026-12-17-duel-reconnect.md). Your move waiting on the
  * server's answer this long is shown as waiting (its squares in the premove color, "Sending your move…"); at once while the socket is being
- * reconnected ("Reconnecting…"). Each try to connect again waits twice the last, from 0.5 s, at most `reconnectMaxMs` (other modes wait up
- * to 8 s: here your clock runs meanwhile).
+ * reconnected ("Reconnecting…"). Each try to connect again waits twice the last, from 0.5 s, at most `reconnectMaxMs` (your clock runs
+ * meanwhile), less up to half at random, so a restarted server doesn't hear from everyone at once.
  * The heartbeat (Dec 18, docs/decisions/2026-12-18-duel-heartbeat.md): a socket can stay open with nothing getting through (a phone
  * changing networks, a router dropping it), and the browser can take minutes to notice. While the game is linked and on screen, the app
  * pings every `pingEveryMs`; a ping with nothing at all heard back for `deadAfterMs` drops the socket and reconnects, so a silent link shows
  * "Reconnecting…" within `pingEveryMs + deadAfterMs` at most. Coming back to the page sends a ping at once.
+ * The 50 v 50 and Squads reconnect by the same rules (Dec 21, the app's link.ts), with MATCH_LINK's longer waits once a server stays down;
+ * a 1 v 1's come after `quickTries` (about 30 s), your clock running (Dec 22: a server refusing everyone was asked 185 times in 5 minutes).
  */
-export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, pingEveryMs: 5_000, deadAfterMs: 10_000 };
+export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries: 20, pingEveryMs: 5_000, deadAfterMs: 10_000 };
+/** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart. */
+export const MATCH_LINK = { quickTries: 8, slowMs: 8_000 };
 
 export const RANKED_1V1 = {
   /**
@@ -6821,7 +6826,7 @@ export const BOSS_CRATE_PRICE = {
  * `grantMax`: the most an admin's test grant gives at once of one boss's tokens; `keysGrantMax` of crate keys (Eric, Nov 9: an admin
  * grants themselves up to 100 keys at once, now that crates take one: docs/decisions/2026-11-09-xp-phase2-keys.md); `cratesGrantMax` of one
  * crate, a series crate or a boss crate (Eric, Nov 25: "how do I get more crates? ... I'm literally out of crates and I don't see a way to
- * generate more").
+ * generate more"); `coinsGrantMax` of coins (Eric, Dec 21: "I just need to refill my ... coins. ... put 100,000 coins in my account").
  */
 export const BOSS_TOKENS = {
   moves: 10,
@@ -6833,6 +6838,7 @@ export const BOSS_TOKENS = {
   grantMax: 10,
   keysGrantMax: 100,
   cratesGrantMax: 10,
+  coinsGrantMax: 100_000,
 } as const;
 
 /**
