@@ -482,6 +482,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Squads tutorial's helper has ebec03917; finishing its picture and videos.
 - New layout finding: the admins' "Next round (test)" button over the board number in Squads on a computer: with layout fixes 10's helper for the next batch.
 
+## 2026-12-23 04:23 (by the clock): Auto chess start screen in review; #1689 needs one more push
+
+- **Auto chess start screen + online game:** claude/autochess-pvp-screen c3bb05f07 (stacked on #1692; body pr-body-autochess-screen.md, 35 lines, title inside; stills/autochess-start bcce69cee). Looked at: good. Reviewer session_01JuCWRtXmtQ2jN3c4461gxJ (brief review-autochess-screen.md). Then one push (fixes + own long name on one row at 360x640), layout watch, PR with full-e2e after #1692 merges. Video sent to Eric.
+- **#1689** failed: crowd.spec:188 (the check's box moves a name 1 px) and hollow.spec:194 on the phone (his words clipped). Its helper (session_01JuCWRsUcrfs5jhoZMGuP83) fixes both in one push.
+- 1 v 1 tutorial now at 3a6af3983 (room round the rank row); waits for the kit's final sha. The kit's checklist is up at 10d890cc9, not final.
+- Safety net now trig_01PBjdTvyAmXmVhTiy8Vc2RW (05:11Z).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
