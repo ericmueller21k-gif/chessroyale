@@ -5,7 +5,7 @@ import { SIX, THEME } from "./nine.ts";
 import { account } from "./watch-account.ts";
 import { OUT, shooter } from "./shots.ts";
 /**
- * A tutorial played from its opening to its end card, at each of the nine sizes, by tapping only what glows. TUT_PART=crowd (or duel, boss, squads, tower, chest, sample), TUT_SLOW=1 without `&quick`, TUT_SIZES=phone-390x844,...
+ * A tutorial played from its opening to its end card, at each of the nine sizes, by tapping only what glows. TUT_PART=crowd (or duel, boss, squads, tower, chest, sample), TUT_SLOW=1 without `&quick`, TUT_LINES=2 stops after two lines (with TUT_AT), TUT_SIZES=phone-390x844,...
  * At each line, once it's typed: a picture (tut-<part>-<n>-<step>--<size>.png) and, in tut-<part>--<size>--<theme>.json: his box, the lights and the glow; words cut in the box; what the box covers (lit, board, buttons, words); lights past the window;
  * words a light's edge runs through; words cut on the screen behind; the skip over something; and which parts of the screen moved since the line before. STILLS_THEME.
  */
@@ -44,7 +44,7 @@ for (const v of SIX.filter((s) => !SIZES || SIZES.includes(s.id)))
     let last = "", asked = false, n = 0, was: Record<string, string> = {};
     const end = page.getByTestId("tut-end"), glow = page.getByTestId("tut-glow");
     await expect(page.locator(".tut-root")).toBeVisible({ timeout: 40_000 });
-    for (const t0 = Date.now(); Date.now() - t0 < 10 * 60_000; await page.waitForTimeout(60)) {
+    const lines = Number(process.env.TUT_LINES ?? 1e9); for (const t0 = Date.now(); n < lines && Date.now() - t0 < 10 * 60_000; await page.waitForTimeout(60)) {
       if ((await end.count()) && (await end.isVisible())) break; if (!(await page.locator(".tut-root").count())) break;
       const now = await page.evaluate(() => { const r = document.querySelector<HTMLElement>(".tut-root"); return r?.dataset.state === "line" ? `${r.dataset.step}|${document.querySelector(".tut-words")?.textContent}|${!!document.querySelector(".tut-glow")}` : null; }).catch(() => null);
       if (!now) continue;
@@ -60,5 +60,5 @@ for (const v of SIX.filter((s) => !SIZES || SIZES.includes(s.id)))
     }
     await page.waitForTimeout(900); await shot("99-end");
     const ended = await page.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-testid="tut-end"]'); if (!e) return null; const b = e.getBoundingClientRect(); return { text: e.innerText.replace(/\s+/g, " "), box: [b.left, b.top, b.right, b.bottom].map(Math.round), cut: [...e.querySelectorAll<HTMLElement>("*")].filter((q) => q.scrollWidth > q.clientWidth + 1 && q.clientWidth > 0).map((q) => q.innerText.slice(0, 40)) }; });
-    writeFileSync(`${OUT}/tut-${PART}--${v.id}--${THEME}.json`, JSON.stringify({ rows, ended, errors }, null, 1)); expect(ended ?? (await page.locator(".tut-root").count()) === 0, "it reached its end").toBeTruthy(); await page.context().close();
+    writeFileSync(`${OUT}/tut-${PART}--${v.id}--${THEME}.json`, JSON.stringify({ rows, ended, errors }, null, 1)); expect(ended || n >= lines || (await page.locator(".tut-root").count()) === 0, "it reached its end").toBeTruthy(); await page.context().close();
   });

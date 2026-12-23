@@ -114,7 +114,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Battle Tower with one to three items held; a touch computer's pages | `watch-toweritem` (`TI_N=0,1,2,3`, `TI_FLOOR`, `TI_TOUCH=1`) |
 | A boss's words while he leaps onto the board, frame by frame | `watch-leapwords` (`LW=boss:power,...`) |
 | Auto Chess against a person: the start page's states and a whole two-player game | `watch-acstart` |
-| The tutorials: a part from its first step to its last card; the list and its links; home's link beside wide rides | `watch-tutorial` (`TUT_PART=crowd`, `TUT_SIZES`, `TUT_AT`, `TUT_SLOW=1` for real speed), `watch-tutlist`, `watch-tuthome` |
+| The tutorials: a part from its first step to its last card; the list and its links; home's link beside wide rides | `watch-tutorial` (`TUT_PART=crowd`, `TUT_SIZES`, `TUT_AT`, `TUT_SLOW=1` for real speed, `TUT_LINES=2` to stop after two lines), `watch-tutlist`, `watch-tuthome` |
 | What a boss's words cover in his own bar | `watch-sayover` (`SO_BOSSES="gardener,hollow"`) |
 | Hollow's line beside "Your move." after a wrong move into the dark | `watch-darknote` (`DN_PARTS=solo,raid`; `WATCH_BANNER=1` for the maintenance banner) |
 | A boss's one-row words and their tail in a bar with a count; the 50 v 50 list's points | `watch-tail` (`TL_PARTS=bar,list`, `TL_BOSSES`); in the tower's shared bar, `WATCH_TAIL=1` on `watch-tower.spec` |
@@ -122,6 +122,11 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The names on Squads' reveal, every frame; the 50 v 50's names with several moves to one square | `watch-revealtags` (`RT_PARTS=reveal,ghosts`) |
 | A won tower floor's result page, with the tickets' wider box and without | `watch-towerwon` |
 | A boss battle's end, every frame from the winning move to the result page | `watch-bossend` (`BE_BOSSES=hollow,gardener`) |
+| The Welcome Chest: its page, the opening and the locker's filter; its walk with an outfit on | `watch-chest` (`CH_PARTS=page,open,locker`), `watch-chestfit` |
+| The names on the board's top row in the 50 v 50 and in raids, every frame | `watch-toprow` (`TR_PARTS=fifty,raid`, `TR_WINDOW=1023x790`), with `--repeat-each 2` |
+| Babur's bar in a raid with people or with bots, window by window | `watch-baburbar` (`BB_MODE=bots`, `BB_BOSS`, `BB_SIZES`) |
+| Squads' three first-time tips as the big board jumps | `watch-tips` |
+| Which words Hollow's asking box covers in Lights Out, and the meter's gap at 100% | `watch-askline`, with `--repeat-each 3` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
