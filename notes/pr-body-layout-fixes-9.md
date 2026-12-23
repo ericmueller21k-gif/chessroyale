@@ -6,7 +6,7 @@ Six findings of the layout audit (73 to 78).
 - **1 v 1 on a phone (74):** a long name is whole beside a rank and a flag. The rank gives up its points first, then the name shrinks, to 11 px at the least. If that isn't enough, only the rank's emblem stays, and a tap on it still opens Ranks. At 360 px that happens beside a long rank. The strip's height and the clock are the same.
 - **A boss's words on a phone (75):** they no longer cover the count or the meter in his bar (Puddles, Hollow, Chub & Chirp, Don Dough), with one, two or three bosses. The box is a few px shorter. In a split bar, Puddles' seed bar is now beside "Seeds 5" instead of under it.
 - **Babur in a tower party, windows under 1100 px (73):** his board is every other boss's size. At 1098 x 800 it goes from 536 to 496 px, and the list under it from 1 of 4 players to all 4, with the chat whole.
-- **The players' list (76, 77):** the check's room is always kept, so nothing moves when someone picks. A long name is smaller from the start, 11 px at the least. The columns' gaps are a few px tighter, most of all beside the champion on a phone.
+- **The players' list (76, 77):** the check's room is always kept, so nothing moves when someone picks. A long name is smaller from the start, 11 px at the least. The columns' gaps are a few px tighter, most of all beside the champion on a phone. The 50 v 50's points column is one width at any score, so names no longer change size as scores change.
 - **50 v 50, after you're out (78):** "Everyone at the cut line was tied, and ties go through." is centered.
 
 No new text.
