@@ -17,6 +17,7 @@
   "tutorial.kit.keepGoing": "Keep going",
   "tutorial.kit.skipIt": "Skip",
   "tutorial.kit.next": "Next: {part}",
+  "tutorial.kit.count": "Tutorial: {n} of {all}",
   "tutorial.kit.finishLater": "Finish later",
   "tutorial.kit.openChest": "Open your Welcome Chest",
   "tutorial.kit.loading": "Loading…",
