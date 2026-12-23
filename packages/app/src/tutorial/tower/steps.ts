@@ -105,11 +105,11 @@ const LIST: readonly TowerStep[] = [
   { id: "froze", say: k("froze"), light: `square:${HELD.queen}`, end: floor(2) },
   { id: "powers", say: k("powers"), light: "floor-bosses", end: floor(2) },
   { id: "item", say: k("item"), light: "floor-item", end: floor(2) },
-  { id: "king", say: k("king"), vars: () => ({ champion: TheChampion() }), only: "champion", after: (d) => d.floor.openMenu(), end: floor(2, { menu: true }) },
+  { id: "king", say: k("king"), vars: () => ({ champion: TheChampion() }), only: "champion-whole", after: (d) => d.floor.openMenu(), end: floor(2, { menu: true }) },
   { id: "roll", say: k("roll"), only: "cmd-dice", after: (d) => d.floor.roll(), end: ROLLED },
   { id: "rolled", say: k("rolled"), vars: (d) => ({ move: d.floor.rolled }), light: `square:${HELD.his}`, end: ROLLED },
   { id: "extra", say: k("extra"), light: "floor-item", end: ROLLED },
-  { id: "save", say: k("save"), light: "champion", end: ROLLED },
+  { id: "save", say: k("save"), light: "champion-whole", end: ROLLED },
   ...move("knight", YOURS.knight, ROLLED, ROLLED),
 
   ...move("mate", YOURS.mate, floor(MATE_PLY), result, { skipAhead: true, before: (d) => (show(d, "floor"), d.floor.toMate()) }, (d) => d.floor.win()),
