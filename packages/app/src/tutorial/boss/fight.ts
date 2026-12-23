@@ -1,5 +1,6 @@
 import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/core";
 import { lightsBeat } from "../../components/LightsOut.tsx";
+import { seenKey } from "../../hooks.ts";
 import type { SoloMatch } from "../../solo.ts";
 import type { DemoNext, SoloDemo } from "../../solo-demo.ts";
 import type { TutorialContext } from "../types.ts";
@@ -55,8 +56,12 @@ export class HollowFight {
   }
 
   private gate(m: SoloMatch, next: DemoNext): Promise<void> | void {
-    // (The battle ends on the board, not on the result screen.)
-    if (next === "end") return new Promise(() => undefined);
+    // (The battle ends on the board, his bar saying so, not on the result screen.)
+    if (next === "end") {
+      m.runner.finishBossBattle();
+      this.ctx.redraw();
+      return new Promise(() => undefined);
+    }
     if (next !== "lightsout" || !this.slow || m.runner.begunStep()) return;
     m.runner.startStep();
     for (const r of m.runner.state.boss!.powers!.lightsOut!.rounds) r.ms = 86_400_000;
@@ -101,6 +106,9 @@ export class HollowFight {
     this.match = m;
     this.black = false;
     await m.skipTo(ply);
+    // (The board opens as it stands, with no replay of the moves you didn't see.)
+    const board = m.runner.boardOf("you")!;
+    m.seen.set(seenKey(board), board.history.length);
     m.start();
     this.ctx.redraw();
     await this.yourTurn(ply);
@@ -141,9 +149,7 @@ export class HollowFight {
   /** "Play move" chosen: the winning move, and he's beaten. */
   async playMove(): Promise<void> {
     document.querySelector<HTMLElement>('.tut-stage [data-tut~="cmd-move"]')?.click();
-    await this.until(() => this.match.phase.kind === "reveal");
-    const p = this.match.phase;
-    if (p.kind === "reveal") await this.ctx.wait(p.until - Date.now());
+    await this.until(() => !!this.match.boss?.result);
   }
 
   /** The battle as a step leaves it, for a start later on. */
