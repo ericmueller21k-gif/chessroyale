@@ -2,7 +2,7 @@
  * The narrator's mumble (Eric, Dec 23: "just mumbling style text on the screen", in the spirit of small creatures that babble): short made-up
  * syllables, our own, made here in code, while his words type out. Pure: `syllables` makes a small bank once, `mumbleLine` says when each is
  * heard for a line, always the same for the same words; mumble-sound.ts plays them. Eric picked this one of three on Dec 23, its mouth half closed,
- * and then asked for it "way higher pitched", with the first version's time between sounds.
+ * and then, of four more, the one "a little lower" than way higher, with the first version's time between sounds.
  */
 
 /** A vowel's two resonances (Hz) and how open it is. */
@@ -11,21 +11,21 @@ type Vowel = keyof typeof VOWELS;
 
 const v = {
   /** The pitch it sits at (Hz), and how far a syllable moves from it (semitones). */
-  hz: 528,
+  hz: 440,
   spread: 3,
   /** A syllable's length (s) and its glide over that length (semitones). */
   len: 0.15,
   glide: [1.5, -2, 2.5, -1],
   /** Vowels it moves between, and how high its resonances sit (a smaller head: higher). */
   vowels: [["m", "o"], ["m", "a"], ["o", "u"], ["u", "e"], ["m", "u"], ["a", "o"]] as [Vowel, Vowel][],
-  head: 1.75,
+  head: 1.6,
   harmonics: 16,
   /** A flutter (Hz, depth in semitones) and a soft knock at the start (0 to 1). */
   flutter: [6, 0.15],
   knock: 0.05,
   /** A syllable about every this many letters. */
   every: 3.4,
-  level: 0.29,
+  level: 0.31,
 } as const;
 
 /** One syllable: a voiced tone whose harmonics are weighed by a mouth moving from one vowel to another. */
