@@ -104,10 +104,8 @@ export function duelVars(): Record<string, string | number> {
     line: chatSay(YOUR_LINE)?.text ?? "",
     first: RANKED_1V1.firstMoveSeconds,
     low: RANKED_1V1.tiers[0]!.name,
-    last: RANKED_1V1.tiers.at(-1)!.name,
     high: [...RANKED_1V1.topTiers].sort((a, b) => a.top - b.top)[0]!.name,
     divisions: RANKED_1V1.divisions,
-    rp: RANKED_1V1.pointsPerDivision,
     games: RANKED_1V1.placements.games,
   };
 }
