@@ -68,6 +68,24 @@ describe("a finished tutorial", () => {
     expect(kept.size).toBe(0);
   });
 
+  it("two accounts on one device each keep their own", async () => {
+    answer = offline;
+    tutorialFinished("boss");
+    await settle();
+    profile = { user: { id: "bo", signedIn: true }, tutorials: [] };
+    tutorialFinished("duel");
+    await settle();
+    expect(finishedTutorials()).toEqual(["duel"]);
+    answer = () => ({ finished: ["duel"] });
+    await sendFinished();
+    profile = { user: { id: "ann", signedIn: true }, tutorials: [] };
+    expect(finishedTutorials()).toEqual(["boss"]);
+    answer = () => ({ finished: ["boss"] });
+    await sendFinished();
+    expect(calls).toEqual(["finish boss", "finish duel", "finish duel", "finish boss"]);
+    expect(kept.size).toBe(0);
+  });
+
   it("sooner than the server allows, it's sent again after the wait the server gave", async () => {
     const wait = answer;
     answer = () => ({ finished: [], waitMs: 5000 });
