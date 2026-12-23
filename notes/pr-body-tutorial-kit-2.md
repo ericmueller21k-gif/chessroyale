@@ -4,7 +4,7 @@ What was left on the kit before the tutorials can go live. `TUTORIAL.live` is st
 
 **What changes for admins and test servers**
 - **A new account is taken in once.** 50 v 50 opens as home's walkthrough closes, and the tower's tutorial opens on the first walk into the tower. `TUTORIAL.newFrom` (off for now) says which accounts count as new.
-- **It waits while you're busy:** a match, a search or lobby, a party or its sheet, an invite. Nothing is marked taken, home's pop-ups don't wait for it, and it opens as that ends.
+- **It waits while you're busy:** a match, a search or lobby, a party or its sheet, an invite or joining one, or a card or pop-up of home's or the tower clerk's. Nothing is marked taken, home's pop-ups don't wait for it, and it opens as that ends.
 - **The music plays at half its level** under a tutorial, so the narrator is heard over it.
 - **The light and the glow stay on the screen.** When a phone is turned, what a part scrolled to comes back.
 - **A tutorial that can't open says why:** the list stays, and the row reads "Finish your match first."
@@ -18,10 +18,11 @@ What was left on the kit before the tutorials can go live. `TUTORIAL.live` is st
 
 **Changed checks.** None removed, and no guard of `docs/rules/eric.md` touched.
 - `tutorial-box.ts`: fails when the narrator covers what's lit → also when a lit thing or the glow's line is off the screen.
+- `music-dip.test.ts`: a second dip, "one undip brings it back" → it comes back as the last of the two ends (Gravity Well's in a tutorial).
 - `golden/me-answers.txt`: four answers gain `tutorialsWaiting: [crowd, tower]`.
 - e2e browsers start with the tutorials already taken, so other specs aren't interrupted; a spec can opt out (`tutorialsTaken`).
 
-Added: the room attribute, a match's history step, a new account from home and in the tower, and one that's in a search, at a party's link, at a lobby's invite or in a friend's tower party (`tutorial-kit.spec.ts`; those four fail with the wait taken out); unit tests for who is new, what's waiting, the music, and `/api/me` calling nobody new off the test servers (`arrival.test.ts`).
+Added: the room attribute, a match's history step, a new account from home and in the tower, and one that's in a search, at a party's link, at a lobby's link, or joining a friend's tower party or lobby with the server slow to answer (`tutorial-kit.spec.ts`; each fails with its wait taken out); an invite that runs out unseen goes by itself (`friends.test.ts`); unit tests for who is new, what's waiting, the music, and `/api/me` calling nobody new off the test servers (`arrival.test.ts`).
 
 **Checked at 780ec067c:** app suite with the two server files and the e2e unit tests, 4,640 passed, 4 skipped. The whole server suite passed before the last changes and wasn't rerun. e2e: the kit, front-door, battle-tower and tower-party specs passed (some of tower-party on phones only). The box rule passes on all five real parts merged in a scratch copy with #1693. Looked at every key size and 1536 x 730, in dark with reduced motion.
 
