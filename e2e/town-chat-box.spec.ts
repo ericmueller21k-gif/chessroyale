@@ -35,8 +35,6 @@ import { asServerAdmin, asSignedIn, chatOnFor, test, enterTown, expectSameBoxes,
  */
 test.use({ actionTimeout: 15_000 });
 
-/** This run's mark in the messages it sends (players in other tests share the room). */
-const run = Date.now().toString(36).slice(-5);
 /**
  * Each test's own town and chat (`?townroom=`, the test switch: the server keeps its chat room apart from the others', and no other
  * test's players or lines reach it). Set before every test; a worker runs one test at a time, so this one is the running test's.
