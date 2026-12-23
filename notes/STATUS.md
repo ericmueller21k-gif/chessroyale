@@ -720,6 +720,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1704** ad66afdfc: main in, the narrator's box keeps off Hollow's words at `two` (a step's `clear` names, in the kit). One more small push coming: his bar shows Very easy's level, as a new player meets him. Then its sha goes to the layout watch, and I patch the PR's text from notes/pr-body-tutorial-boss.md.
 - Machines: #1701 and #1703 running, then #1702, #1705, #1700, main bb0f65277, #1699, #1706, #1704, #1707 in line.
 
+## 2026-12-23 08:38 (by the clock): the layout watch's shift 7 has started
+
+- **Layout watch, shift 7**: session_01JuCWRv2quVUjqHF2hHqWDj, brief notes/briefs/layout-watch-shift-7.md, the chest first. Shift 6 (session_01JuCWRtE52Vnnk3ytdMbDvY) finishes Boss Battle at real speed and #1700's last dark sizes, then archive it.
+- **#1700** e3e091855: layout watch MERGE → merge on green (watcher b6v2bx6hb). Finding 95's fix follows on claude/crowd-top-names.
+- **Tower tutorial**: passed but for "Moo & Moon" cut on the small phone (#1693 on main fixes it): its helper merges main and claude/tutorial-boss, checks, holds the push until #1704 is in main.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
