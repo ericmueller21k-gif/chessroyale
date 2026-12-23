@@ -737,6 +737,12 @@
   padding-top: 2px;
   padding-bottom: 1px;
 }
+.tw-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble::after {
+  left: -8px;
+  top: calc(50% - 4.5px);
+  width: 6px;
+  height: 6px;
+}
 .tw-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble.wide3 {
   padding-top: 1px;
   padding-bottom: 1px;

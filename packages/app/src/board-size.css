@@ -502,13 +502,13 @@
     padding-bottom: 0;
   }
   /* (Its type a phone's 12 px and its number columns as narrow as their widest numbers, so the names get the room: Dec 17, the playtest
-     found them cut to about seven letters at every width, "Blunder…". The table's width is the frame's. The points take only their own
-     width, so the longest bot name fits beside them: Dec 22.) */
+     found them cut to about seven letters at every width, "Blunder…". The table's width is the frame's. The points have their
+     widest number's room, always: as wide as the number in it, the column resized the name beside it as the score changed. Dec 23.) */
   .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side .tower {
     font-size: 12px;
   }
   .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side :is(.tower-head, .tower-row) {
-    grid-template-columns: 28px minmax(0, 1fr) auto 38px 38px 34px 14px;
+    grid-template-columns: 28px minmax(0, 1fr) 42px 36px 34px 34px 14px;
     column-gap: 3px;
     padding-right: 4px;
   }

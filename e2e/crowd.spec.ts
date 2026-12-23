@@ -223,6 +223,19 @@ test("the players' list keeps the ✓'s room: as you pick, your 16-letter name s
     expect(new Set(rows.map(({ picked: _, ...r }) => JSON.stringify(r))).size, `the same before and after your pick: ${at}`).toBe(1);
     expect(rows[0].over, `whole: ${at}`).toBe(0);
     expect(rows[0].px, `its size: ${at}`).toBeGreaterThanOrEqual(11);
+    // Nor as your score changes, up to the widest there is.
+    const sizesByScore = await page.evaluate(() => {
+      const row = [...document.querySelectorAll<HTMLElement>(".tower-rows .tower-row.you")].find((e) => e.getClientRects().length)!;
+      const pts = row.querySelector<HTMLElement>(".t-pts")!;
+      const was = pts.innerHTML;
+      const out = ["+0.00", "−88.88"].map((n) => {
+        pts.textContent = n;
+        return `${row.querySelector(".t-name")!.getBoundingClientRect().width.toFixed(1)} px, spills ${pts.scrollWidth - pts.clientWidth}`;
+      });
+      pts.innerHTML = was;
+      return out;
+    });
+    expect(sizesByScore[1], `the name's room at any score, ${width} x ${height}`).toBe(sizesByScore[0]);
   }
 });
 
