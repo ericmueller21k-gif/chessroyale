@@ -26,6 +26,7 @@ import {
 import { account, playerName } from "./account.ts";
 import { MatchLink } from "./link.ts";
 import { crumb } from "./problems.ts";
+import { t, type Key } from "./i18n/index.ts";
 import { enginePool, engineSpeed } from "./engine.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
 import { play } from "./sound.ts";
@@ -99,7 +100,7 @@ export async function squadsQueue(onBusy: (waitSeconds: number) => void, cancell
   for (;;) {
     const res = await fetch(`/api/squads/play${q.size ? `?${q}` : ""}`, { method: "POST" }).catch(() => null);
     if (cancelled()) return null;
-    if (!res) return { error: "You're offline." };
+    if (!res) return { error: t("common.offline") };
     const body = (await res.json().catch(() => ({}))) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean };
     if (body.banned) return { banned: true };
     if (body.code) return { code: body.code };
@@ -110,7 +111,7 @@ export async function squadsQueue(onBusy: (waitSeconds: number) => void, cancell
       if (cancelled()) return null;
       continue;
     }
-    return { error: body.message ?? "Couldn't find a match." };
+    return { error: body.message ?? t("notices.noMatch") };
   }
 }
 
@@ -133,7 +134,7 @@ export async function squadsTestLobby(start: "votes" | "relay" | "pairs" | "fina
     if (body.code) return { code: body.code };
     return { error: res.status === 404 ? "Test lobbies are for admins." : (body.message ?? "Couldn't make a test lobby.") };
   } catch {
-    return { error: "You're offline." };
+    return { error: t("common.offline") };
   }
 }
 
@@ -142,7 +143,8 @@ export async function squadsTestLobby(start: "votes" | "relay" | "pairs" | "fina
  * news (a block placed or lifted, a token refunded: "news").
  */
 export interface SquadsNote {
-  text: string;
+  /** (Read as it's drawn: a message can come before the match's words are here.) */
+  text: () => string;
   at: number;
   kind?: "no" | "news";
 }
@@ -151,64 +153,64 @@ export interface SquadsNote {
 export interface SquadsBanner {
   key: string;
   board: number;
-  text: string;
+  text: () => string;
   at: number;
   kind?: "brilliant" | "shield";
 }
 
 const bannerKey = (key: string, board: number) => `${key}:${board}`;
 
-const REFUSED: Record<string, string> = {
-  no_tokens: "No same-move tokens left: pick a different move.",
-  blocked: "That move is blocked this turn.",
-  illegal: "That move isn't legal here.",
-  late: "Too late: your time was up.",
-  no_duty: "It's not your turn to choose.",
-  already_moved: "You've already moved.",
-  match_over: "The match is over.",
-  stale: "That half is over.",
+const REFUSED: Record<string, Key> = {
+  no_tokens: "squads.noNoTokens",
+  blocked: "squads.noBlocked",
+  illegal: "squads.noIllegal",
+  late: "squads.noLate",
+  no_duty: "squads.noNoDuty",
+  already_moved: "squads.noAlreadyMoved",
+  match_over: "squads.noMatchOver",
+  stale: "squads.noStale",
 };
 
-const ASSIST_REFUSED: Record<AssistError | "late" | "stale", string> = {
-  no_tokens: "Your squad has no Stockfish tokens left.",
-  shown: "Your Stockfish lines are already on screen.",
-  locked: "You've locked in already.",
-  already_moved: "You've already moved.",
-  no_duty: "It's not your turn to choose.",
-  match_over: "The match is over.",
-  late: "Too late: your time was up.",
-  stale: "That half is over.",
+const ASSIST_REFUSED: Record<AssistError | "late" | "stale", Key> = {
+  no_tokens: "squads.assistNoNoTokens",
+  shown: "squads.assistNoShown",
+  locked: "squads.assistNoLocked",
+  already_moved: "squads.noAlreadyMoved",
+  no_duty: "squads.noNoDuty",
+  match_over: "squads.noMatchOver",
+  late: "squads.noLate",
+  stale: "squads.noStale",
 };
 
-const CHIP_REFUSED: Record<ChipError, string> = {
-  no_chips: "Your squad has no Time chips left.",
-  done: "Your move is already made.",
-  late: "Too late: your time was up.",
-  no_duty: "It's not your move.",
-  match_over: "The match is over.",
-  stale: "A teammate's chip went on first.",
+const CHIP_REFUSED: Record<ChipError, Key> = {
+  no_chips: "squads.chipNoNoChips",
+  done: "squads.chipNoDone",
+  late: "squads.noLate",
+  no_duty: "squads.chipNoNoDuty",
+  match_over: "squads.noMatchOver",
+  stale: "squads.chipNoStale",
 };
 
-const SHOP_REFUSED: Record<ShopError, string> = {
-  closed: "The shop is closed: your next match has started.",
-  cap: "That's as many as one round allows.",
-  coins: "Not enough coins.",
-  none: "None of those to put back.",
-  unknown_item: "That item isn't in the shop.",
+const SHOP_REFUSED: Record<ShopError, Key> = {
+  closed: "squads.shopNoClosed",
+  cap: "squads.shopNoCap",
+  coins: "squads.shopNoCoins",
+  none: "squads.shopNoNone",
+  unknown_item: "squads.shopNoUnknownItem",
 };
 
-const BLOCK_REFUSED: Record<BlockError | "late" | "stale", string> = {
-  block_taken: "That move is already blocked.",
-  bank: "Not enough block points left.",
-  king: "The king's moves can't be blocked (castling can).",
-  not_a_move: "That piece can't move there.",
-  no_piece: "Tap one of their pieces.",
-  locked: "Your squad's move is locked in.",
-  already_moved: "You've already moved.",
-  no_duty: "You can block only on your own board, on your turn.",
-  late: "Too late: your time was up.",
-  stale: "That half is over.",
-  match_over: "The match is over.",
+const BLOCK_REFUSED: Record<BlockError | "late" | "stale", Key> = {
+  block_taken: "squads.blockNoBlockTaken",
+  bank: "squads.blockNoBank",
+  king: "squads.blockNoKing",
+  not_a_move: "squads.blockNoNotAMove",
+  no_piece: "squads.blockNoNoPiece",
+  locked: "squads.blockNoLocked",
+  already_moved: "squads.noAlreadyMoved",
+  no_duty: "squads.blockNoNoDuty",
+  late: "squads.noLate",
+  stale: "squads.noStale",
+  match_over: "squads.noMatchOver",
 };
 
 /**
@@ -290,7 +292,7 @@ export class SquadsClient {
     refused: async () => {
       const s = await squadsStatus(this.code);
       if (!s || s.open || this.closed) return false;
-      this.goneNow("That match has ended.");
+      this.goneNow(t("notices.matchEnded"));
       return true;
     },
     changed: () => this.emit(),
@@ -695,10 +697,11 @@ export class SquadsClient {
         const m: LocalMatch = { ...had, placed: [...had.placed, msg.block], blockAt: { ...had.blockAt, [blockKey(msg.block)]: Date.now() } };
         this.matches.set(m.key, m);
         // Both squads hear of it: a short banner.
-        const by = msg.block.by === this.myId ? "You" : this.nameOf(msg.block.by);
-        const squad = squadName(m.sides[msg.block.side].squadId);
+        const you = msg.block.by === this.myId;
+        const by = this.nameOf(msg.block.by);
+        const squad = m.sides[msg.block.side].squadId;
         const mine = sideIn(m, this.myId) === msg.block.side;
-        this.setBanner({ key: m.key, board: msg.block.board, at: Date.now(), text: mine ? `${by} blocked ${blockName(msg.block)} (−${msg.block.cost})` : `${squad} blocked your ${blockName(msg.block)}` });
+        this.setBanner({ key: m.key, board: msg.block.board, at: Date.now(), text: () => (mine ? t(you ? "squads.youBlocked" : "squads.nameBlocked", { name: by, move: blockName(msg.block), cost: msg.block.cost }) : t("squads.blockedYour", { squad: squadName(squad), move: blockName(msg.block) })) });
         break;
       }
       case "assist": {
@@ -707,11 +710,11 @@ export class SquadsClient {
         // (Who used one is public: everyone's count goes down. The lines show only on `shownTo`'s screens.)
         const m: LocalMatch = { ...had, assisting: [...had.assisting.filter((a) => !(a.board === msg.use.board && a.by === msg.use.by)), msg.use] };
         this.matches.set(m.key, m);
-        if (this.myId && msg.use.shownTo.includes(this.myId) && msg.use.by !== this.myId) this.note = { text: `${this.nameOf(msg.use.by)} used a Stockfish token: your squad's top moves are on the board`, at: Date.now(), kind: "news" };
+        if (this.myId && msg.use.shownTo.includes(this.myId) && msg.use.by !== this.myId) this.say("news", () => t("squads.usedStockfish", { name: this.nameOf(msg.use.by) }));
         break;
       }
       case "assistNo":
-        if (msg.reason !== "stale") this.note = { text: ASSIST_REFUSED[msg.reason] ?? "That token wasn't used.", at: Date.now(), kind: "no" };
+        if (msg.reason !== "stale") this.say("no", () => t(ASSIST_REFUSED[msg.reason] ?? "squads.assistNo"));
         break;
       case "chip": {
         const had = this.matches.get(msg.key);
@@ -723,13 +726,13 @@ export class SquadsClient {
         this.matches.set(had.key, { ...had, current });
         this.chipFlash = { key: had.key, board: chip.board, side: msg.chip.side, by: chip.by, at: Date.now() };
         if (this.myId && chip.by !== this.myId && current.duties.some((d) => d.board === chip.board && d.players.includes(this.myId!))) {
-          this.note = { text: `${this.nameOf(chip.by)} tapped a Time chip: +${SQUADS.mercenary.chipSeconds} s on your move`, at: Date.now(), kind: "news" };
+          this.say("news", () => t("squads.tappedChip", { name: this.nameOf(chip.by), n: SQUADS.mercenary.chipSeconds }));
         }
         play("select");
         break;
       }
       case "chipNo":
-        this.note = { text: CHIP_REFUSED[msg.reason] ?? "That chip wasn't tapped.", at: Date.now(), kind: "no" };
+        this.say("no", () => t(CHIP_REFUSED[msg.reason] ?? "squads.chipNo"));
         break;
       case "wallets":
         this.wallets = this.localWallets(msg.wallets);
@@ -738,22 +741,28 @@ export class SquadsClient {
         this.shopLog = [...this.shopLog.slice(-11), { by: msg.by, item: msg.item, price: msg.price, undo: msg.undo, at: Date.now() }];
         break;
       case "shopNo":
-        this.note = { text: SHOP_REFUSED[msg.reason] ?? "That wasn't bought.", at: Date.now(), kind: "no" };
+        this.say("no", () => t(SHOP_REFUSED[msg.reason] ?? "squads.shopNo"));
         break;
       case "coins": {
         if (msg.why === "catch_up" && msg.squadId === this.mySquad?.id) this.catchUp = { coins: msg.coins, against: msg.against ?? -1, at: Date.now() };
         if (msg.why === "brilliant" && msg.key && msg.board !== undefined) {
           const m = this.matches.get(msg.key);
-          const who = (msg.by ?? []).map((id) => (id === this.myId ? "you" : this.nameOf(id))).join(" and ");
+          const by = msg.by ?? [];
+          const names = by.map((id) => (id === this.myId ? null : this.nameOf(id)));
           const san = m && msg.move ? sanBefore(m, msg.board, msg.move) : (msg.move ?? "");
           // (Past the squad's cap for the match: still a brilliant move, but no coins.)
-          const pay = msg.capped ? `no coins (cap of ${SQUADS.mercenary.brilliant.capPerMatch} a match reached)` : `+${coinText(msg.coins)} coins for ${squadName(msg.squadId)}`;
-          this.setBanner({ key: msg.key, board: msg.board, at: Date.now(), kind: "brilliant", text: `Brilliant! ${san}${who ? ` by ${who}` : ""}: ${pay}` });
+          const text = () => {
+            const pay = msg.capped ? t("squads.brilliantCapped", { n: SQUADS.mercenary.brilliant.capPerMatch }) : t("squads.brilliantPays", { n: coinText(msg.coins), squad: squadName(msg.squadId) });
+            const who = names.map((n) => n ?? t("squads.youInLine"));
+            const both = who.length > 1 ? t("squads.and", { a: who[0]!, b: who.slice(1).join(", ") }) : who[0];
+            return both ? t("squads.brilliantBy", { move: san, who: both, pay }) : t("squads.brilliant", { move: san, pay });
+          };
+          this.setBanner({ key: msg.key, board: msg.board, at: Date.now(), kind: "brilliant", text });
         }
         break;
       }
       case "blockNo": {
-        if (msg.reason !== "stale") this.note = { text: BLOCK_REFUSED[msg.reason] ?? "That block was refused.", at: Date.now(), kind: "no" };
+        if (msg.reason !== "stale") this.say("no", () => t(BLOCK_REFUSED[msg.reason] ?? "squads.blockNo"));
         break;
       }
       case "token": {
@@ -763,7 +772,7 @@ export class SquadsClient {
         if (msg.index >= tokenLog.length) tokenLog[msg.index] = msg.use;
         this.matches.set(msg.key, { ...had, tokenLog, tokens: msg.tokens });
         // The squad that used it hears of a refund (a small note); everyone sees its tokens back.
-        if (msg.use.verdict?.refunded && sideIn(had, this.myId) === msg.use.side) this.note = { text: "Token refunded: only move", at: Date.now(), kind: "news" };
+        if (msg.use.verdict?.refunded && sideIn(had, this.myId) === msg.use.side) this.say("news", () => t("squads.tokenRefunded"));
         break;
       }
       case "turn": {
@@ -800,7 +809,7 @@ export class SquadsClient {
             this.matches.set(m.key, m);
           }
         }
-        if (msg.reason !== "stale") this.note = { text: REFUSED[msg.reason] ?? "That choice was refused.", at: Date.now(), kind: "no" };
+        if (msg.reason !== "stale") this.say("no", () => t(REFUSED[msg.reason] ?? "squads.no"));
         break;
       }
       case "placed":
@@ -835,7 +844,7 @@ export class SquadsClient {
         if (msg.banned) {
           showBanNotice();
           this.goneNow("Banned");
-        } else if (msg.left) this.goneNow(msg.left.how === "resigned" ? "You resigned that match." : "You left that match.");
+        } else if (msg.left) this.goneNow(t(msg.left.how === "resigned" ? "notices.leftResigned" : "common.leftMatch"));
         else if (msg.ended) this.goneNow(msg.message);
         else if (!this.myId) {
           // Can't join (full, already started, an old app): no more reconnecting.
@@ -848,10 +857,14 @@ export class SquadsClient {
         }
         break;
       case "closed":
-        this.goneNow(msg.reason === "idle" ? "That lobby has closed." : "That match has ended.");
+        this.goneNow(t(msg.reason === "idle" ? "notices.lobbyClosed" : "notices.matchEnded"));
         break;
     }
     this.emit();
+  }
+
+  private say(kind: "no" | "news", text: () => string) {
+    this.note = { text, at: Date.now(), kind };
   }
 
   /** The banner over a board now, if any (the screen shows it for BANNER_MS from its `at`). */
@@ -897,18 +910,21 @@ export class SquadsClient {
       const lifted = here.find((e) => e.outcome !== "on" && e.outcome !== "shielded" && me !== null && (e.outcome !== "impossible" || e.side === me));
       if (shielded) {
         const ours = me === shielded.side;
-        const text = ours
-          ? `${possessive(squadName(m.sides[shielded.side === 0 ? 1 : 0].squadId))} shield canceled your block on ${blockName(shielded)} (−${shielded.cost})`
-          : me !== null
-            ? `Your shield canceled ${possessive(squadName(m.sides[shielded.side].squadId))} block on your ${blockName(shielded)}`
-            : `A shield canceled ${possessive(squadName(m.sides[shielded.side].squadId))} block on ${blockName(shielded)}`;
+        // (Every squad's name is a plural: "Rooks' shield".)
+        const text = () => {
+          const v = { squad: squadName(m.sides[ours ? (shielded.side === 0 ? 1 : 0) : shielded.side].squadId), move: blockName(shielded), cost: shielded.cost };
+          return t(ours ? "squads.shieldTheirs" : me !== null ? "squads.shieldYours" : "squads.shieldWatching", v);
+        };
         this.setBanner({ key: m.key, board, at: Date.now(), kind: "shield", text });
         // (The line above the board is that board's; the squads in the match hear of it wherever they're looking.)
         if (me !== null && !told) {
-          this.note = { text, at: Date.now(), kind: "news" };
+          this.say("news", text);
           told = true;
         }
-      } else if (lifted && lifted.outcome !== "on" && lifted.outcome !== "shielded") this.setBanner({ key: m.key, board, at: Date.now(), text: `Block lifted: ${LIFTED[lifted.outcome]} (refunded)` });
+      } else if (lifted && lifted.outcome !== "on" && lifted.outcome !== "shielded") {
+        const outcome = lifted.outcome;
+        this.setBanner({ key: m.key, board, at: Date.now(), text: () => t(LIFTED[outcome]) });
+      }
     }
     if (off) this.sync();
     // Decided (a winner): over once its last half has been shown (the server says so only in the lobby's bracket). A
@@ -1032,7 +1048,7 @@ export class SquadsClient {
 export const blockKey = (b: Pick<SquadsBlock, "board" | "move">) => `${b.board}/${b.move}`;
 
 /** Why a block was lifted, in words. */
-const LIFTED: Record<BlockLift, string> = { impossible: "that move isn't possible now", check: "they're in check", no_move: "it would have left no move", mate: "it would have left only moves that allow mate" };
+const LIFTED: Record<BlockLift, Key> = { impossible: "squads.liftedImpossible", check: "squads.liftedCheck", no_move: "squads.liftedNoMove", mate: "squads.liftedMate" };
 
 // ---------------- Parties ----------------
 
@@ -1111,9 +1127,9 @@ export async function createParty(kind: PartyKind = "squads"): Promise<{ code: s
     const res = await fetch(`/api/${kind}/party${query ? `?${query}` : ""}`, { method: "POST" });
     const body = (await res.json().catch(() => ({}))) as { code?: string; message?: string; banned?: boolean };
     if (body.banned) return { banned: true };
-    return body.code ? { code: body.code } : { error: body.message ?? "Couldn't make a party." };
+    return body.code ? { code: body.code } : { error: body.message ?? t("common.partyFailed") };
   } catch {
-    return { error: "You're offline." };
+    return { error: t("common.offline") };
   }
 }
 
@@ -1185,7 +1201,7 @@ export class PartyClient {
       if (opened) return again();
       void partyStatus(this.code, this.kind).then((open) => {
         if (open === false) {
-          this.error = "That party has closed.";
+          this.error = t("notices.partyClosed");
           this.forget();
           this.close();
           this.emit();
@@ -1235,7 +1251,7 @@ export class PartyClient {
         if (msg.ended || (this.kind === "crowd" && !this.memberId)) this.forget();
         break;
       case "closed":
-        this.error = "That party has closed.";
+        this.error = t("notices.partyClosed");
         this.forget();
         this.close();
         break;
@@ -1298,9 +1314,6 @@ export class PartyClient {
     }
   }
 }
-
-/** "Knights'" (every squad's name is a plural), "Pam's". */
-export const possessive = (name: string) => (name.endsWith("s") ? `${name}'` : `${name}'s`);
 
 /** A move in a board's position before it (the brilliant move just played): SAN if it reads, else as sent. */
 function sanBefore(m: LocalMatch, board: number, move: string): string {

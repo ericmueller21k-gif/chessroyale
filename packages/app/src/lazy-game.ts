@@ -1,4 +1,8 @@
+import type { Area } from "./i18n/index.ts";
 import { lazyGroup } from "./lazy.tsx";
+
+/** The areas a match's screens' texts are in (i18n/). Anything else that draws those screens (a tutorial) loads the same. */
+export const GAME_WORDS: readonly Area[] = ["match", "crowd", "squads", "duel", "vote", "results"];
 
 /**
  * A match's screens (screens/game-screens.ts): their own chunk, off the first load (Nov 10, phone load: home starts fast), loaded when
@@ -9,12 +13,14 @@ import { lazyGroup } from "./lazy.tsx";
  * the e2e helpers wait for it where a player would have it, before the tap into a match
  * (docs/decisions/2026-11-17-match-chunk-on-intent.md).
  */
-export const game = lazyGroup(() =>
-  import("./match-load.ts")
-    .then((load) => load?.loadGame())
-    .then((m) => {
-      // (Only once it's in: a load that failed (stale.ts: Vite's import then gives nothing) is tried again, and no test waits past it.)
-      if (m && typeof document !== "undefined") document.documentElement.dataset.matchChunk = "";
-      return m;
-    }),
+export const game = lazyGroup(
+  () =>
+    import("./match-load.ts")
+      .then((load) => load?.loadGame())
+      .then((m) => {
+        // (Only once it's in: a load that failed (stale.ts: Vite's import then gives nothing) is tried again, and no test waits past it.)
+        if (m && typeof document !== "undefined") document.documentElement.dataset.matchChunk = "";
+        return m;
+      }),
+  GAME_WORDS,
 );

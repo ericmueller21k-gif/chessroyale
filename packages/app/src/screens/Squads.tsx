@@ -9,8 +9,10 @@ import { Bracket, Member, SquadTag, StandingsPanel, StandingsStrip, useNow } fro
 import { account } from "../account.ts";
 import { pawnLook } from "../looks.ts";
 import type { SquadsClient } from "../squads.ts";
-import { ROUND_NAME, placementText, squadColour, squadName, standingsOrder } from "../squads-view.ts";
-import { RECONNECTING, type VoteView } from "../game.ts";
+import { t, told, type Key } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
+import { placementText, roundName, squadColour, squadName, standingsOrder } from "../squads-view.ts";
+import { reconnecting, type VoteView } from "../game.ts";
 import { VoteScreen, type VoteHost, type VotePlayer } from "./Vote.tsx";
 import { useQueueExit } from "./Queue.tsx";
 import { SquadsMatchScreen } from "./SquadsMatch.tsx";
@@ -45,14 +47,14 @@ function SquadsResigned({ client, actions }: { client: SquadsClient; actions: Sq
   const r = client.resigned;
   const sq = client.mySquad;
   const test = !!client.lobby?.test;
-  const bot = sq ? ` A bot plays your seat for the ${squadName(sq.id)}.` : "";
+  const bot = sq ? ` ${t("squads.botSeat", { squad: squadName(sq.id) })}` : "";
   // (Nothing moves when the server's answer comes, about a second in (the playtest's item 15, Dec 17: the buttons moved 13 to 16 px): the
   // record's line holds its room from the first frame, the longest it can be, under "Leaving the lobby…", and "It counts as a loss." is
   // there hidden until it applies.)
-  const record = (x: { placement: SquadsPlacement; players: number }) => (test ? "Test lobby: nothing goes on your record." : `On your record: ${placementText(x.placement)} of ${x.players} squads.`);
+  const record = (x: { placement: SquadsPlacement; players: number }) => (test ? "Test lobby: nothing goes on your record." : t("squads.onRecord", { place: placementText(x.placement), n: x.players }));
   return (
     <div class="screen results sq-results sq-resigned es-screen">
-      <EndHeadline title="You resigned" line="" tone="loss" />
+      <EndHeadline title={t("squads.youResigned")} line="" tone="loss" />
       <p class="muted left-line sq-resigned-line">
         <span class={r ? undefined : "sq-hold"}>
           {record(r ?? { placement: 5, players: SQUADS.squadCount })}
@@ -60,21 +62,22 @@ function SquadsResigned({ client, actions }: { client: SquadsClient; actions: Sq
         </span>
         {!r && (
           <span>
-            Leaving the lobby…{bot}
+            {t("squads.leavingLobby")}
+            {bot}
           </span>
         )}
       </p>
       <div class="trophy resigned" aria-hidden="true">
         <FlagIcon size={56} />
       </div>
-      {!test && <p class={`team-result bad${r ? "" : " sq-hold"}`}>It counts as a loss.</p>}
+      {!test && <p class={`team-result bad${r ? "" : " sq-hold"}`}>{t("squads.countsLoss")}</p>}
       {/* (Stacked, Play again's place on top: `.es-screen .actions` lays them out bottom-up.) */}
       <div class="actions">
         <button type="button" class="btn btn-secondary" onClick={actions.onHome}>
-          Home
+          {t("squads.home")}
         </button>
         <button type="button" class="btn btn-primary" onClick={actions.onAgain}>
-          {actions.party ? "Back to your party" : "Queue again"}
+          {t(actions.party ? "squads.backToParty" : "squads.queueAgain")}
         </button>
       </div>
     </div>
@@ -95,10 +98,10 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
   const me = client.myId;
   const myParty = client.me?.partyId ?? null;
   const line = filled
-    ? "Squads formed · the votes are next"
+    ? t("squads.formed")
     : test
-      ? `Test lobby · starts at ${ROUND_NAME[test.start]} · bots fill in ${left ?? "…"} s`
-      : `Finding players · ${left ?? "…"} s, then bots fill the rest`;
+      ? `Test lobby · starts at ${roundName(test.start)} · bots fill in ${left ?? "…"} s`
+      : t("squads.findingPlayers", { s: left ?? "…" });
   const myLook = account().profile?.locker?.look;
   // (Exit with "Keep me in the queue": Queue.tsx's, the same as 50 v 50's.)
   const exit = useQueueExit(onCancel, onAway, filled);
@@ -110,7 +113,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
     const you = id === me;
     const dress = you ? { look: myLook } : pawnLook({ id, name: p.name, isYou: false, isBot: p.isBot, look: client.looks.get(id) });
     return (
-      <span key={id} class={`fd-seat pop${you ? " you" : ""}${p.isBot ? " bot" : ""}${!p.isBot && p.partyId === myParty && !you && myParty ? " friend" : ""}`} data-tut={you && squads ? "sq-seat" : undefined} title={you ? "You" : p.name}>
+      <span key={id} class={`fd-seat pop${you ? " you" : ""}${p.isBot ? " bot" : ""}${!p.isBot && p.partyId === myParty && !you && myParty ? " friend" : ""}`} data-tut={you && squads ? "sq-seat" : undefined} title={you ? t("squads.you") : p.name}>
         <DressedPawn size="seat" look={dress.look} />
       </span>
     );
@@ -119,7 +122,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
     <div class="fd-page fd-queue sq-queue">
       <header class="fd-page-head">
         <BackButton onClick={exit.go} label={exit.label} />
-        <h1 class="fd-queue-mode">Squads · 8 squads of 4</h1>
+        <h1 class="fd-queue-mode">{t("squads.queueTitle")}</h1>
         <span class="fd-queue-mute">
           <MuteButton />
         </span>
@@ -132,8 +135,8 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
           </span>{" "}
           <span class="fd-count-of">/ {size}</span>
         </div>
-        <div class={`fd-queue-line${client.reconnecting ? " link-down" : ""}`}>{client.reconnecting ? RECONNECTING : line}</div>
-        {(lobby?.players.filter((p) => !p.isBot && p.partyId === myParty).length ?? 0) > 1 && <div class="fd-queue-rank">Your party sits together in one squad</div>}
+        <div class={`fd-queue-line${client.reconnecting ? " link-down" : ""}`}>{client.reconnecting ? reconnecting() : line}</div>
+        {(lobby?.players.filter((p) => !p.isBot && p.partyId === myParty).length ?? 0) > 1 && <div class="fd-queue-rank">{t("squads.partyTogether")}</div>}
       </div>
       <div class="fd-bar" aria-hidden="true">
         <i style={{ width: `${(100 * (filled ? size : people.length)) / size}%` }} />
@@ -150,7 +153,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
               </div>
             ))}
           </div>
-          <div class="fd-seats sq-seats" role="img" aria-hidden={squads ? "true" : undefined} aria-label={`${people.length} of ${size} seats filled`}>
+          <div class="fd-seats sq-seats" role="img" aria-hidden={squads ? "true" : undefined} aria-label={t("squads.seatsFilled", { n: people.length, of: size })}>
             {Array.from({ length: size }, (_, i) => {
               const ordered = [...people.filter((p) => p.id === me), ...people.filter((p) => p.id !== me)];
               const p = squads ? undefined : ordered[i];
@@ -161,14 +164,14 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
         <div class="fd-queue-you">
           <DressedPawn size="card" look={myLook} own />
           <div>
-            <div class="fd-you-title">You're in{squads ? ` · ${squadName(client.mySquad?.id)}` : ""}</div>
-            <div class="fd-you-sub">Squads of 4 play a bracket: Relay, Pairs, then the final</div>
+            <div class="fd-you-title">{squads ? t("squads.youreInSquad", { squad: squadName(client.mySquad?.id) }) : t("squads.youreIn")}</div>
+            <div class="fd-you-sub">{t("squads.bracketAbout")}</div>
           </div>
         </div>
       </div>
       {exit.row ?? (
         <button type="button" class="fd-btn fd-cancel" onClick={onCancel}>
-          Cancel
+          {t("squads.cancel")}
         </button>
       )}
     </div>
@@ -177,7 +180,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
 
 /** The pre-game votes on Crowd's vote board: everyone's pawn on your side of an empty board, three zones, three cards. */
 /** What comes after the last vote. */
-const AFTER_VOTES = "The bracket is drawn";
+const AFTER_VOTES: Key = "squads.bracketDrawn";
 
 function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vote: NonNullable<SquadsClient["vote"]>; onLeave: () => void; exit: MatchExit | null }) {
   const lobby = client.lobby!;
@@ -208,7 +211,7 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
       def={def}
       evalBar={false}
       chime={false}
-      next={(i) => (i < defs.length ? defs[i]!.title : AFTER_VOTES)}
+      next={(i) => (i < defs.length ? defs[i]!.title : t(AFTER_VOTES))}
       extra={
         client.test ? (
           // (An icon, as the match's Next round (Dec 17): its words wrapped onto two lines and touched the replay button on a phone.)
@@ -223,7 +226,7 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
       below={
         <>
           <StandingsStrip client={client} onLeave={onLeave} exit={exit} />
-          {framed && <VoteSteps titles={defs.map((d) => d.title)} at={vote.index} end={AFTER_VOTES} />}
+          {framed && <VoteSteps titles={defs.map((d) => told("squads", d.title))} at={vote.index} end={t(AFTER_VOTES)} />}
         </>
       }
       menu={
@@ -243,12 +246,12 @@ function SquadsVote({ client, vote, onLeave, exit }: { client: SquadsClient; vot
  */
 function VoteSteps({ titles, at, end }: { titles: string[]; at: number; end: string }) {
   return (
-    <section class="sq-votes" aria-label="The votes">
+    <section class="sq-votes" aria-label={t("squads.theVotes")}>
       <ol class="sq-votes-list">
-        {titles.map((t, i) => (
-          <li key={t} class={i < at ? "done" : i === at ? "on" : ""}>
+        {titles.map((title, i) => (
+          <li key={title} class={i < at ? "done" : i === at ? "on" : ""}>
             <i aria-hidden="true">{i < at ? "✓" : i + 1}</i>
-            {t}
+            {title}
           </li>
         ))}
         <li class="end">
@@ -261,9 +264,8 @@ function VoteSteps({ titles, at, end }: { titles: string[]; at: number; end: str
 }
 
 /** Why a placement that pays crates had none (the outside review of Nov 10): the day's paying lobbies used (SQUADS_LOBBY.rewardsPerDay). */
-export const NO_REWARD: Record<"daily", string> = {
-  daily: `No crates: today's ${SQUADS_LOBBY.rewardsPerDay} paying lobbies are used. More tomorrow.`,
-};
+const NO_REWARD: Record<"daily", Key> = { daily: "squads.noCratesToday" };
+export const noReward = (why: "daily"): string => t(NO_REWARD[why], { n: SQUADS_LOBBY.rewardsPerDay });
 
 /**
  * Your placement's reward words: its crates, or why there were none. Its coins are the coin strip's, under the XP box (Nov 25: coins
@@ -271,7 +273,7 @@ export const NO_REWARD: Record<"daily", string> = {
  */
 export function squadsRewardLine(p: { crates: number; why?: "daily" }, test: boolean): string {
   if (test) return "Test lobby: no rewards.";
-  return p.why ? NO_REWARD[p.why] : p.crates ? `You got ${p.crates} ${p.crates === 1 ? "crate" : "crates"}.` : "";
+  return p.why ? noReward(p.why) : p.crates ? t("squads.gotCrates", { n: p.crates }) : "";
 }
 
 /**
@@ -282,18 +284,18 @@ function OutCard({ client, actions, onSpectate }: { client: SquadsClient; action
   const reward = squadsRewardLine(p, !!client.lobby?.test);
   return (
     <div class="fd-sheet-scrim sq-out-scrim">
-    <div class="fd-sheet sq-out" role="dialog" aria-modal="true" aria-label="Knocked out">
-      <div class="sq-card-title">Knocked out · <span class="fd-nowrap">{placementText(p.placement)}</span></div>
+    <div class="fd-sheet sq-out" role="dialog" aria-modal="true" aria-label={t("squads.knockedOut")}>
+      <div class="sq-card-title">{t("squads.knockedOut")} · <span class="fd-nowrap">{placementText(p.placement)}</span></div>
       {/* (Your place is the title's, said once. Known from the first frame, so nothing under it moves.) */}
       {reward && <p class="muted small">{reward}</p>}
       <SquadsRank client={client} />
       <SquadsXp client={client} />
       <div class="sq-card-actions">
         <button type="button" class="fd-btn" onClick={onSpectate}>
-          Watch the bracket
+          {t("squads.watchBracket")}
         </button>
         <button type="button" class="fd-btn primary" onClick={actions.onAgain}>
-          {actions.party ? "Back to your party" : "Queue again"}
+          {t(actions.party ? "squads.backToParty" : "squads.queueAgain")}
         </button>
       </div>
     </div>
@@ -364,21 +366,21 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
     <>
       {placed && spectating && (
         <div class="sq-card sq-after">
-          <div class="sq-card-title">Spectating · {squadName(placed.squadId)} placed <span class="fd-nowrap">{placementText(placed.placement)}</span></div>
+          <div class="sq-card-title">{rich("squads.spectatingPlaced", { place: <span class="fd-nowrap">{placementText(placed.placement)}</span> }, { squad: squadName(placed.squadId) })}</div>
           <div class="sq-card-actions">
             <button type="button" class="fd-btn primary" onClick={actions.onAgain}>
-              {actions.party ? "Back to your party" : "Queue again"}
+              {t(actions.party ? "squads.backToParty" : "squads.queueAgain")}
             </button>
             <button type="button" class="fd-btn" onClick={actions.onHome}>
-              Home
+              {t("squads.home")}
             </button>
           </div>
         </div>
       )}
       {through && (
         <div class="sq-card sq-after">
-          <div class="sq-card-title">Through! {squadName(mine!.id)} won its match</div>
-          <p class="muted small">Your next match starts once the other one ends. Tap any tiny board to watch it.</p>
+          <div class="sq-card-title">{t("squads.throughMatch", { squad: squadName(mine!.id) })}</div>
+          <p class="muted small">{t("squads.nextStarts")}</p>
         </div>
       )}
       {(between || placed) && <MyTokens client={client} />}
@@ -416,14 +418,14 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
       )}
       {/* (The end screen's headline, Nov 20: "Victory!" for the champions; your squad's place otherwise.) */}
       <EndHeadline
-        title={placed ? (won ? "Victory!" : `${placementText(placed.placement)} of 8`) : "Decided"}
-        line={placed ? (won ? "Champions!" : squadName(placed.squadId)) : "The bracket is decided"}
+        title={placed ? (won ? t("squads.victory") : t("squads.placeOf", { place: placementText(placed.placement), of: 8 })) : t("squads.decided")}
+        line={placed ? (won ? t("squads.championsWon") : squadName(placed.squadId)) : t("squads.bracketDecided")}
         tone={won ? "win" : placed ? "loss" : "draw"}
       />
       {/* (Your place is the headline's, said once: Dec 21.) */}
       {placed && (won || reward) && (
         <p class="muted">
-          {won ? `${squadName(placed.squadId)} won the Squads final. ` : ""}
+          {won ? `${t("squads.wonFinal", { squad: squadName(placed.squadId) })} ` : ""}
           {reward}
         </p>
       )}
@@ -448,10 +450,10 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
           the screen), as the 50 v 50's Play again sits above its table of everyone.) */}
       <div class="actions">
         <button type="button" class="btn btn-secondary" onClick={actions.onHome}>
-          Home
+          {t("squads.home")}
         </button>
         <button type="button" class="btn btn-primary" onClick={actions.onAgain}>
-          {actions.party ? "Back to your party" : "Play again"}
+          {t(actions.party ? "squads.backToParty" : "squads.playAgain")}
         </button>
       </div>
       <ol class="sq-places">
@@ -501,7 +503,7 @@ export function SquadsScreen({ client, actions }: { client: SquadsClient; action
       <SquadsBracketPhase client={client} actions={actions} />
     ) : (
       <div class="screen center">
-        <p class="muted">The squads are formed: the votes are next…</p>
+        <p class="muted">{t("squads.formedWait")}</p>
       </div>
     );
   return (

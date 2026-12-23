@@ -6,7 +6,9 @@ import { elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type Gam
 import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
-import { ordinal } from "./StageBreak.tsx";
+import { nth } from "./StageBreak.tsx";
+import { t, type Key } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 import { LastStandCard } from "../components/LastStand.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { ChatSection, chatOf, useMedia } from "../components/QuickChat.tsx";
@@ -28,18 +30,18 @@ import { TowerResult, TowerTickets, useTowerEnd } from "./TowerResult.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 
 /** An online match where one device's word stood alone (LobbyRecord.unvouched: nobody could check a host's scores or the boss's move). */
-export const UNVOUCHED_LINE = "Only one device checked this match: it pays as a solo game.";
+const UNVOUCHED_LINE: Key = "results.unvouched";
 /** An online match where no device could score a round or a job (LobbyRecord.unvouched by nobody scoring: every pick the same). */
-export const UNSCORED_LINE = "Some moves in this match couldn't be checked, so it pays as a solo game.";
+const UNSCORED_LINE: Key = "results.unscored";
 /**
  * A public match where a job this player's device judged went unchecked by our engine server (LobbyRecord.unaudited: its day's checks
  * spent, or it was down): theirs alone pays as a solo game.
  */
-export const UNAUDITED_LINE = "Our server couldn't check your part of this match, so it pays you as a solo game.";
+const UNAUDITED_LINE: Key = "results.unaudited";
 /** A 50 v 50 you played in a party of friends (CROWD_PARTY.ranked off): why yours didn't count, in place of the unranked line. */
-export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't change.";
+const PARTIED_LINE: Key = "results.partied";
 
-export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home", pair, practice = false }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string; /** A two-board match: its own line in place of the boss's, and both bosses (TwoBoards.tsx). */ pair?: { line: string; names: readonly string[] }; /** The tutorial's made-up match (sceneGame): its whole page for a guest too, its rank's row whatever your account has. */ practice?: boolean }) {
+export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeTo, homeText = t(homeTo === "dungeon" ? "results.backToDungeon" : homeTo === "town" ? "results.backToTown" : "results.home"), pair, practice = false }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Where its leaving button goes, if not home: "Back to town" after a boss challenged in the town. */ homeTo?: "dungeon" | "town"; /** That button's words, a screen's own. */ homeText?: string; /** A two-board match: its own line in place of the boss's, and both bosses (TwoBoards.tsx). */ pair?: { line: string; names: readonly string[] }; /** The tutorial's made-up match (sceneGame): its whole page for a guest too, its rank's row whatever your account has. */ practice?: boolean }) {
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
   // XP (Nov 9): an online game's by its lobby code, as its room writes it; a solo game's with its result (App.tsx).
@@ -123,14 +125,14 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const title = tower?.title
     ? tower.title
     : outAt !== null
-    ? `Out at move ${outAt}`
+    ? t("results.outAtMove", { n: outAt })
     : afk
-    ? "Removed for being away"
+    ? t("results.removedAway")
     : resigned && !tower
-      ? "You resigned"
+      ? t("results.youResigned")
       : bossResult || team
-        ? tone === "win" ? "Victory!" : tone === "loss" ? "Defeat" : "A draw"
-        : `${placement}${ordinal(placement)} of ${match.totalPlayers}`;
+        ? t(tone === "win" ? "results.victory" : tone === "loss" ? "results.defeat" : "results.draw")
+        : t("results.placeOf", { place: nth(placement), of: match.totalPlayers });
   const name = boss ? bossInText(boss.name, true) : "";
   const headLine = tower
     ? tower.line
@@ -138,41 +140,41 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
     ? pair.line
     : boss
       ? noResult
-        ? "No result"
+        ? t("results.noResult")
         : simul
-          ? `${simul.won} of ${simul.of} boards won`
+          ? t("results.boardsWon", { n: simul.won, of: simul.of })
           : bossResult === "crowd"
-            ? `${name} defeated!`
+            ? t("results.bossDefeated", { boss: name })
             : bossResult === "boss"
-              ? `${name} wins`
-              : `A draw with ${bossInText(boss.name)}`
+              ? t("results.bossWins", { boss: name })
+              : t("results.bossDraw", { boss: bossInText(boss.name) })
       : bossResult
         ? ""
         : left
         ? ""
         : team
-          ? `${placement}${ordinal(placement)} of ${match.totalPlayers}`
+          ? t("results.placeOf", { place: nth(placement), of: match.totalPlayers })
           : placement === 1
-            ? "You won the match!"
+            ? t("results.youWon")
             : "";
   // (A boss battle's line under the bosses: only what the headline doesn't say (Eric, Nov 20: no "You beat X"): a crowd's result, his
   // win's way (on time, the carrots, the bulbs), the Hidden Boss's boards, no result.)
   const bossWords = !boss || pair
     ? null
     : noResult
-      ? `${NO_RESULT_LINE} ${noResult === "board" ? "Nothing counts for or against you." : "Your place stands."}`
+      ? `${NO_RESULT_LINE} ${t(noResult === "board" ? "results.nothingCounts" : "results.placeStands")}`
       : simul
         ? simul.won === simul.of
-          ? `You beat ${bossInText(boss.name)} on all ${simul.of} boards!`
-          : `${bossInText(boss.name, true)} won. You won ${simul.won} of ${simul.of} boards: all ${simul.of} must be won.`
+          ? t("results.beatOnAll", { boss: bossInText(boss.name), of: simul.of })
+          : t("results.wonSome", { boss: bossInText(boss.name, true), n: simul.won, of: simul.of })
         : bossResult === "boss" && (onTime || byCarrots || byBlackout)
-          ? `${bossInText(boss.name, true)} won${onTime ? " on time" : byCarrots ? " with their fifth carrot" : ": the last of your ten bulbs went out"}.`
+          ? t(onTime ? "results.bossWonTime" : byCarrots ? "results.bossWonCarrots" : "results.bossWonBulbs", { boss: bossInText(boss.name, true) })
           : !alone
             ? bossResult === "crowd"
-              ? `The crowd beat ${bossInText(boss.name)}!`
+              ? t("results.crowdBeat", { boss: bossInText(boss.name) })
               : bossResult === "boss"
-                ? `${bossInText(boss.name, true)} won.`
-                : `A draw with ${bossInText(boss.name)}.`
+                ? t("results.bossWon", { boss: bossInText(boss.name, true) })
+                : t("results.bossDrawLine", { boss: bossInText(boss.name) })
             : null;
   // (The middle of the rewards: a tower floor's bosses 1-2-1 and your pawn; another boss battle's boss and your pawn (ResultDuo); the
   // 50 v 50's podium; Classic's trophy.)
@@ -221,7 +223,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
                     goSignUp(true);
                   }}
                 >
-                  Sign up
+                  {t("results.signUp")}
                 </FdButton>
                 <FdButton
                   onClick={() => {
@@ -229,7 +231,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
                     goSignUp(false);
                   }}
                 >
-                  Sign in
+                  {t("results.signIn")}
                 </FdButton>
               </>
             )}
@@ -240,7 +242,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             </button>
             {onAgain && (
               <button type="button" class="btn btn-primary" style={{ whiteSpace: "nowrap" }} onClick={onAgain}>
-                Play again
+                {t("results.playAgain")}
               </button>
             )}
           </div>
@@ -257,7 +259,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
       {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
       {!podium && onAgain && (
         <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} onClick={onAgain}>
-          Play again
+          {t("results.playAgain")}
         </button>
       )}
     </div>
@@ -278,10 +280,14 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           !alone && (
             <p class="muted left-line">
               {resigned
-                ? `${afk ? `You missed ${left.misses ?? 0} moves. ` : ""}Out in ${placement}${ordinal(placement)} place of ${match.totalPlayers}.${
-                    !match.serverPaced ? "" : left.bot ? " A bot plays your seat." : " The match goes on without you."
-                  }`
-                : "You left before the end. Your place stands."}
+                ? [
+                    afk && t("results.missedMoves", { n: left.misses ?? 0 }),
+                    t("results.outInPlace", { place: nth(placement), of: match.totalPlayers }),
+                    match.serverPaced && t(left.bot ? "results.botPlays" : "results.goesOn"),
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                : t("results.leftEarly")}
             </p>
           )
         ) : (
@@ -290,17 +296,14 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             <p class="muted es-sub">
               {p2Head || bossResult ? (
                 placement === 1 ? (
-                  `You were the best in the crowd: 1st of ${match.totalPlayers}.`
+                  t("results.bestInCrowd", { of: match.totalPlayers })
                 ) : (
-                  <>
-                    {placement}
-                    {ordinal(placement)} of {match.totalPlayers} in the crowd. {topName} was the best.
-                  </>
+                  <>{rich("results.placeInCrowd", { name: topName }, { place: nth(placement), of: match.totalPlayers })}</>
                 )
               ) : placement === 1 ? (
-                "You won the match!"
+                t("results.youWon")
               ) : (
-                <>{topName} won the match.</>
+                <>{rich("results.nameWon", { name: topName })}</>
               )}
             </p>
           )
@@ -316,27 +319,27 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {/* (Match challenges, Dec 18: each one done or not, and the pieces they earned.) */}
         {bossResult && match.challenges?.result && <ChallengeResultCard list={match.challenges.list} result={match.challenges.result} />}
         {/* You resigned: a loss on your record (a boss battle says nothing of the record: its counts just move, Eric, Nov 7). */}
-        {resigned && !bossResult && <p class="team-result bad">It counts as a loss.</p>}
+        {resigned && !bossResult && <p class="team-result bad">{t("results.countsLoss")}</p>}
         {team && !bossResult && !left && !practice && (
           <p class={`team-result ${gameWinner === team ? "good" : gameWinner ? "bad" : ""}`}>
             {gameWinner === team
-              ? `Your team (${team === "w" ? "White" : "Black"}) won the game: a win on your record.`
+              ? t(team === "w" ? "results.whiteWonGame" : "results.blackWonGame")
               : gameWinner
-                ? `Your team (${team === "w" ? "White" : "Black"}) lost the game.`
-                : "The game was a draw."}
+                ? t(team === "w" ? "results.whiteLostGame" : "results.blackLostGame")
+                : t("results.gameDrawn")}
           </p>
         )}
         {/* Whether it counted for your ranking, in words (the rule: RANKING in settings.ts). */}
         {/* (A boss battle's solo note: it says nothing of ranking, Eric, Nov 8; a lobby's line stays, but for a lobby of one seat, Santa's.) */}
         {/* (One device's word stood alone somewhere in it: why it pays as a solo game, in place of the unranked line.) */}
-        {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{match.unvouched ? (match.unscored ? UNSCORED_LINE : UNVOUCHED_LINE) : UNAUDITED_LINE}</p>}
+        {(match.unvouched || match.unaudited) && noResult !== "board" && <p class="results-unranked">{t(match.unvouched ? (match.unscored ? UNSCORED_LINE : UNVOUCHED_LINE) : UNAUDITED_LINE)}</p>}
         {match.ranked === false && !match.unvouched && !match.unaudited && noResult !== "board" && (match.serverPaced || !bossResult) && !oneSeat(match) && (
           <p class="results-unranked">
             {match.partied
-              ? PARTIED_LINE
+              ? t(PARTIED_LINE)
               : match.serverPaced
-                ? `Unranked: fewer than ${rankedMinHumans(match.settings.lobbySize)} real players, so your ranking didn't change.`
-                : "Unranked: solo games don't count for ranking."}
+                ? t("results.unrankedFew", { n: rankedMinHumans(match.settings.lobbySize) })
+                : t("results.unrankedSolo")}
           </p>
         )}
         {/* (An online raid's buttons, above its chat: under it they were past a computer window's bottom, Dec 22.) */}
@@ -346,7 +349,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {/* (Boss alone: you'd be the whole list.) */}
         {scariest.length > 0 && !alone && (
           <div class="scariest">
-            <h2 class="small muted">Most dangerous players this match</h2>
+            <h2 class="small muted">{t("results.dangerous")}</h2>
             <ol>
               {scariest.map((s) => (
                 <li key={s.id} class={s.isYou ? "you" : ""}>
@@ -365,29 +368,29 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
                 <table class="stage-table">
                   <thead>
                     <tr>
-                      <th>Stage</th>
-                      <th>Average loss per move</th>
+                      <th>{t("results.stage")}</th>
+                      <th>{t("results.averageLoss")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((r) => (
                       <tr key={r.label}>
                         <td>{r.label}</td>
-                        <td>{r.avg.toFixed(1)} pts</td>
+                        <td>{t("results.pts", { n: r.avg.toFixed(1) })}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <p class="muted small">Lower is better: 0 means you matched the engine's best move.</p>
+                <p class="muted small">{t("results.lowerBetter")}</p>
               </>
             ) : (
-              <p class="muted small" data-testid="no-judged">No moves judged this game.</p>
+              <p class="muted small" data-testid="no-judged">{t("results.noJudged")}</p>
             )}
             {/* (Only with a move to show: an empty box still took a gap, Nov 25, round 2c.) */}
             {judged && best && <div class="best-worst">
               {best && (
                 <div>
-                  <h2>Best move</h2>
+                  <h2>{t("results.bestMove")}</h2>
                   <MiniBoard fen={applyMove(best.fen, best.move!)} lastMove={best.move} orientation={best.fen.split(" ")[1] === "w" ? "white" : "black"} />
                   <p>
                     {best.san}: {best.roundScore >= 0 ? "+" : ""}
@@ -397,7 +400,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
               )}
               {worst && worst !== best && (
                 <div>
-                  <h2>Worst move</h2>
+                  <h2>{t("results.worstMove")}</h2>
                   <MiniBoard fen={applyMove(worst.fen, worst.move!)} lastMove={worst.move} orientation={worst.fen.split(" ")[1] === "w" ? "white" : "black"} />
                   <p>
                     {worst.san}: {worst.roundScore.toFixed(1)}
@@ -407,7 +410,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             </div>}
             {judged && played.some((m) => m.bestMove) && (
               <button type="button" class="btn btn-secondary btn-wide" onClick={() => setReview(true)}>
-                {elim ? "Why you went out" : "Your game, move by move"}
+                {t(elim ? "results.whyOut" : "results.moveByMove")}
               </button>
             )}
             {review && <Breakdown moves={match.moves} you={elim?.you} line={elim?.line} placement={elim ? placement : null} lastCut={elim?.lastCut} onClose={() => setReview(false)} dp={scoreDp(match.settings)} />}

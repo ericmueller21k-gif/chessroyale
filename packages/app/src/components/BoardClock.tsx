@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { GameView, Standing } from "../game.ts";
 import { clockShown } from "../clock-text.ts";
+import { t } from "../i18n/index.ts";
 
 /** Seconds left on your move at which the small clock turns red. */
 export const URGENT_SECONDS = 5;
@@ -58,9 +59,9 @@ export function BoardClock({ match, you, turn, extra }: { match: GameView; you: 
   const low = bank !== null && bank < LOW_BANK_MS;
   if (secs === null && bank === null) return null;
   const label = [
-    secs !== null ? (onExtra ? `${secs} s of extra time left` : `${secs} s left on this move`) : null,
-    bank !== null ? `${clockShown(bank)} left in your bank` : null,
-    extra ? `${extra.left} extra 30 s left` : null,
+    secs !== null ? t(onExtra ? "match.clockExtra" : "match.clockMove", { n: secs }) : null,
+    bank !== null ? t("match.clockBank", { time: clockShown(bank) }) : null,
+    extra ? t("match.clockExtras", { n: extra.left }) : null,
   ]
     .filter(Boolean)
     .join(", ");

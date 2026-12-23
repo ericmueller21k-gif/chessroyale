@@ -4,6 +4,7 @@ import { type BoardRound, type Base, type BoardSlot, type Capture, type LivePick
 import { timeoutRandom, type MaterialSlip } from "@chessroyale/core";
 import { roundsInStage, type Augment, type Settings } from "@chessroyale/core";
 import type { MatchChat } from "./chat.ts";
+import { t } from "./i18n/index.ts";
 
 // (Your own judged moves: the match room builds the same ones, so they live in the chess package.)
 export { moveRecordFrom, type MoveRecord } from "@chessroyale/chess";
@@ -57,8 +58,8 @@ export interface Hint {
  */
 export function missLine(p: { move: string | null; defaultMove?: string; missNo?: number }, allowed: number | undefined, short = false): string | null {
   if (p.move !== null || !p.defaultMove || !p.missNo || allowed === undefined) return null;
-  const kind = timeoutRandom(p.missNo) ? "random" : "safe";
-  return `Missed: a ${kind} ${short ? "pick" : "move was picked"} (${p.missNo} of ${allowed})`;
+  const random = timeoutRandom(p.missNo);
+  return t(short ? (random ? "match.missRandomShort" : "match.missSafeShort") : random ? "match.missRandom" : "match.missSafe", { n: p.missNo, of: allowed });
 }
 
 /** Your misses in a 50 v 50 so far (each miss's reveal says its number). */
@@ -70,11 +71,13 @@ export const missesSoFar = (moves: readonly Pick<MoveRecord, "missNo">[]): numbe
  */
 export function yourMoveLine(moves: readonly Pick<MoveRecord, "missNo">[], allowed: number | undefined): { text: string; last: boolean } {
   const last = allowed !== undefined && missesSoFar(moves) >= allowed;
-  return { text: last ? "Your move. Miss this one and you're out." : "Your move.", last };
+  return { text: last ? t("match.lastMiss") : t("match.yourMove"), last };
 }
 
 /** What the screens say while the match's connection is being made again (GameView.reconnecting). */
 export const RECONNECTING = "Reconnecting…";
+/** The same in the language shown, for the match's screens. */
+export const reconnecting = () => t("match.reconnecting");
 
 /**
  * The opening allowance on a pick, in a few plain words for the reveal (one line, even at 320 px), one number at most:
@@ -86,17 +89,14 @@ export const RECONNECTING = "Reconnecting…";
  */
 export function allowanceNote(p: { loss: number | null; counted?: number; material?: MaterialSlip; uncapped?: MaterialSlip }, short = false): string | null {
   if (p.loss === null || p.loss < 0.05) return null;
-  if (p.material) return short ? ALLOWANCE_WORDS.full : `${ALLOWANCE_WORDS.full} · ${p.material === "missed" ? "missed a capture" : "gave up material"}`;
+  if (p.material) return t(short ? "match.countedFull" : p.material === "missed" ? "match.fullCapture" : "match.fullMaterial");
   // (Crowd 50 v 50 after the allowance: a piece given up isn't capped. CrowdScoring.)
-  if (p.uncapped) return short ? ALLOWANCE_WORDS.full : `${ALLOWANCE_WORDS.full} · ${p.uncapped === "missed" ? "missed a piece" : "gave up a piece"}`;
+  if (p.uncapped) return t(short ? "match.countedFull" : p.uncapped === "missed" ? "match.fullMissedPiece" : "match.fullPiece");
   if (p.counted === undefined) return null;
   const pts = (x: number) => x.toFixed(1).replace(/\.0$/, "");
-  const forgiven = p.counted < 0.05 ? `${pts(p.loss)} ${ALLOWANCE_WORDS.off}` : `${pts(p.loss - p.counted)} of ${pts(p.loss)} ${ALLOWANCE_WORDS.off}`;
-  return short ? forgiven : `${forgiven} · opening`;
+  if (p.counted < 0.05) return t(short ? "match.notCounted" : "match.notCountedOpening", { n: pts(p.loss) });
+  return t(short ? "match.partCounted" : "match.partCountedOpening", { n: pts(p.loss - p.counted), of: pts(p.loss) });
 }
-
-/** The allowance's words (Dec 3): the points it took off are "not counted"; a pick it didn't cover is "counted in full". */
-export const ALLOWANCE_WORDS = { off: "not counted", full: "counted in full" } as const;
 
 /**
  * The opening allowance in one short phrase, for the reveal's one line (Nov 1, Eric: "too many words"): "8 not counted"
@@ -106,7 +106,7 @@ export function allowanceShort(p: { loss: number | null; counted?: number; mater
   if (p.loss === null || p.loss < 0.05) return null;
   if (p.material || p.uncapped || p.counted === undefined) return allowanceNote(p, true);
   const pts = (x: number) => x.toFixed(1).replace(/\.0$/, "");
-  return `${pts(p.counted < 0.05 ? p.loss : p.loss - p.counted)} ${ALLOWANCE_WORDS.off}`;
+  return t("match.notCounted", { n: pts(p.counted < 0.05 ? p.loss : p.loss - p.counted) });
 }
 
 /**
@@ -578,14 +578,14 @@ export type TeamPick = "w" | "b" | "all";
 export function towerView(m: Pick<GameView, "standings" | "cutoff" | "settings" | "stage" | "totalPlayers"> & { boss?: BossView | null }, pick?: TeamPick): { standings: Standing[]; cutoff: number; teamLabel: string | null; teams?: boolean } {
   const all = m.standings();
   // Boss battle: one crowd, no cut line (the boss strikes instead). Boss alone: just you, your own row.
-  if (m.boss) return { standings: all, cutoff: all.filter((s) => !s.out).length, teamLabel: bossAlone(m) ? "You" : "The crowd" };
+  if (m.boss) return { standings: all, cutoff: all.filter((s) => !s.out).length, teamLabel: bossAlone(m) ? t("match.you") : t("match.theCrowd") };
   const team = all.find((s) => s.isYou)?.team ?? null;
   if (!team) return { standings: all, cutoff: m.cutoff, teamLabel: null };
-  if (pick === "all") return { standings: all, cutoff: all.filter((s) => !s.out).length, teamLabel: "All players", teams: true };
+  if (pick === "all") return { standings: all, cutoff: all.filter((s) => !s.out).length, teamLabel: t("match.allPlayers"), teams: true };
   const side = pick ?? team;
   const mine = all.filter((s) => s.team === side);
   const alive = mine.filter((s) => !s.out);
-  return { standings: mine, cutoff: alive.filter((s) => !s.cut).length, teamLabel: side === "w" ? "White team" : "Black team" };
+  return { standings: mine, cutoff: alive.filter((s) => !s.cut).length, teamLabel: side === "w" ? t("match.whiteTeam") : t("match.blackTeam") };
 }
 
 export const isCrowd = (m: Pick<GameView, "settings">) => m.settings.mode === "crowd";
@@ -599,29 +599,33 @@ export const isCrowdFifty = (m: Pick<GameView, "settings" | "boss">) => isCrowd(
 /** Decimals a score shows to: 2 where the crowd's scoring keeps them (CrowdScoring), else 1. */
 export const scoreDp = (s: Pick<Settings, "crowdScoring">) => (s.crowdScoring ? 2 : 1);
 
-/** What a Crowd match's last cut leads to, by name: the team final, the boss final or the duel. */
-export function finalName(s: Pick<Settings, "finalFormat"> & Partial<Pick<Settings, "crowdCuts">>): string {
+/** What a Crowd match's last cut leads to: the team final, the boss final or the duel. */
+export function finalKind(s: Pick<Settings, "finalFormat"> & Partial<Pick<Settings, "crowdCuts">>): "one" | "boss" | "duel" | "team" {
   // (The 50 v 50 rework has no ending: what follows its last cut is the 1 v 1, the last player of each side.)
-  if (s.crowdCuts?.length) return "1 v 1";
-  return s.finalFormat === "boss" ? "Boss final" : s.finalFormat === "duel" ? "Duel" : "Team final";
+  if (s.crowdCuts?.length) return "one";
+  return s.finalFormat === "boss" ? "boss" : s.finalFormat === "duel" ? "duel" : "team";
 }
+/** Its name, and its cut line's on the scoreboard. */
+const FINAL_NAME = { one: "match.oneVOne", boss: "match.finalBoss", duel: "match.finalDuel", team: "match.finalTeam" } as const;
+const FINAL_LINE = { one: "match.lineOne", boss: "match.lineBoss", duel: "match.lineDuel", team: "match.lineTeam" } as const;
 
 type CutSettings = Pick<Settings, "roundsPerStage" | "firstStageRounds" | "stageRounds"> & Partial<Pick<Settings, "crowdCuts" | "crowdMoveLimit" | "openingMoves" | "crowdStageFrom">>;
 
 /** "4 v 4": a stage's size a side. */
-export const versus = (n: number) => `${n} v ${n}`;
+export const versus = (n: number) => t("match.sides", { a: n, b: n });
 
 /** Who's really left, both sides counted ("21 v 15", White first): ties at the line go through, so a stage can hold more than its plan. */
 export function sidesLeft(left: readonly Pick<Standing, "team">[]): string {
   const black = left.filter((p) => p.team === "b").length;
-  return `${left.length - black} v ${black}`;
+  return t("match.sides", { a: left.length - black, b: black });
 }
 
 /**
  * The 50 v 50 rework's top bar, after "Move 31" (C3; the design's rule 3): "cut in 2" counting down in moves as the board numbers
  * them, "4 v 4 next" on a cut's own move (the size it leaves), "1 v 1 from move 43" through the last stage before it ("1 v 1
  * next" on its cut's move), then "1 v 1". Null: not the rework (the old words, "cut in 2" / "cut now"). Moves are counted from
- * the stage's plies (roundsInStage), so a test's `?rounds=` reads true too.
+ * the stage's plies (roundsInStage), so a test's `?rounds=` reads true too. In English: the screen shows it, and the two below, through
+ * `told("match", …)`.
  */
 export function cutCountdown(s: CutSettings, stage: number, roundsPlayed: number, moveNo: number | null): string | null {
   const cuts = s.crowdCuts;
@@ -629,7 +633,7 @@ export function cutCountdown(s: CutSettings, stage: number, roundsPlayed: number
   if (stage >= cuts.length) return "1 v 1";
   const movesLeft = Math.ceil((roundsInStage(s, stage) - roundsPlayed) / 2);
   const last = stage === cuts.length - 1;
-  if (movesLeft <= 1) return `${last ? "1 v 1" : versus(cuts[stage]!.keep)} next`;
+  if (movesLeft <= 1) return `${last ? 1 : cuts[stage]!.keep} v ${last ? 1 : cuts[stage]!.keep} next`;
   return last && moveNo ? `1 v 1 from move ${moveNo + movesLeft}` : `cut in ${movesLeft}`;
 }
 
@@ -674,11 +678,13 @@ const CROWD_SIDE = 50;
 export function stagesLine(ahead: readonly { size: number; from: number; to: number }[], now?: string): string {
   const [next, ...rest] = ahead;
   if (!next) return "";
-  const span = (a: { from: number; to: number }) => (a.from === a.to ? `move ${a.from}` : `moves ${a.from}-${a.to}`);
-  if (next.size === 1) return `The 1 v 1 plays ${span(next)}.`;
+  const one1 = next.from === next.to;
+  if (next.size === 1) return t(one1 ? "match.oneOnMove" : "match.oneOnMoves", next);
   const one = rest.find((a) => a.size === 1);
   const between = rest.filter((a) => a.size > 1).map((a) => versus(a.size));
-  return `The ${now ?? versus(next.size)} plays ${span(next)}, ${between.length ? `then ${between.join(", ")}, ` : ""}then the 1 v 1${one ? ` from move ${one.from}` : ""}.`;
+  const vars = { sides: now ?? versus(next.size), from: next.from, to: next.to, then: between.join(", "), one: one?.from ?? "" };
+  // (The schedule always ends in the 1 v 1: `one` is there.)
+  return t(between.length ? (one1 ? "match.stageOnMoveThen" : "match.stageOnMovesThen") : one1 ? "match.stageOnMove" : "match.stageOnMoves", vars);
 }
 
 /**
@@ -714,9 +720,9 @@ export function lossRows(match: Pick<GameView, "settings" | "lossesByStage"> & {
     else parts.push({ label, losses: [...l] });
   };
   byStage.forEach((l, i) => {
-    if (s.raid) add("Boss battle", l);
-    else if (i >= stages) add(s.mode === "crowd" ? finalName(s) : "Final", l);
-    else add(s.mode === "crowd" ? "Knockouts" : `Stage ${i + 1}`, l);
+    if (s.raid) add(t("match.bossBattle"), l);
+    else if (i >= stages) add(s.mode === "crowd" ? t(FINAL_NAME[finalKind(s)]) : t("match.partFinal"), l);
+    else add(s.mode === "crowd" ? t("match.knockouts") : t("match.partStage", { n: i + 1 }), l);
   });
   return parts.filter((p) => p.losses.length).map((p) => ({ label: p.label, avg: avg(p.losses) }));
 }
@@ -743,8 +749,8 @@ export const roundLive = (m: Pick<GameView, "phase">) => m.phase.kind === "play"
 export const cutLabel = (m: Pick<GameView, "settings" | "stage">) =>
   m.settings.mode === "crowd"
     ? m.stage === m.settings.knockoutsPerStage.length - 1
-      ? `${finalName(m.settings)} line`
-      : "Cut line"
+      ? t(FINAL_LINE[finalKind(m.settings)])
+      : t("match.cutLine")
     : m.stage === m.settings.knockoutsPerStage.length - 1
-    ? `Final four line · after round ${roundsInStage(m.settings, m.stage)}`
-    : `Cut after round ${roundsInStage(m.settings, m.stage)}`;
+    ? t("match.finalFourLine", { round: roundsInStage(m.settings, m.stage) })
+    : t("match.cutAfterRound", { round: roundsInStage(m.settings, m.stage) });

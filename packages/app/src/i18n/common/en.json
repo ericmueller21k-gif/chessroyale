@@ -68,5 +68,16 @@
   "common.rankTop": "Top {n} · {rp}",
   "common.rankFrom": "{n} RP",
   "common.rankFirstGames": "First {n} games",
-  "common.newRank": "New rank: {rank}"
+  "common.newRank": "New rank: {rank}",
+  "common.unranked": "Unranked",
+  "common.casual": "Casual",
+  "common.dontShowAgain": "Don't show this again",
+  "common.offline": "You're offline.",
+  "common.partyFailed": "Couldn't make a party.",
+  "common.leftMatch": "You left that match.",
+  "common.promoteTo": "Promote to",
+  "common.promoteQueen": "Queen",
+  "common.promoteRook": "Rook",
+  "common.promoteBishop": "Bishop",
+  "common.promoteKnight": "Knight"
 }

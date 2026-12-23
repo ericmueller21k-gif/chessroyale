@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, DUNGEON_TOKENS, SANTA_MATCH, santaMatchSettings } from "@chessroyale/core";
+import { loadAllWords } from "../src/i18n/index.ts";
 import { exitNote } from "../src/match-exit.ts";
 import { NetMatch } from "../src/net.ts";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
@@ -22,6 +23,7 @@ const SANTA = bossIn(WHOLE)!;
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "../src");
 const read = (f: string) => readFileSync(join(SRC, f), "utf8");
 const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+beforeAll(() => loadAllWords());
 afterEach(() => vi.unstubAllGlobals());
 
 /** The maze's run his match is asked for from. */

@@ -69,7 +69,7 @@ import { LobbyChat } from "./components/LobbyChat.tsx";
 import { queuedSquads } from "./move-replay.ts";
 import { PartyClient, SquadsClient, createParty, crowdPartyScreen, crowdPassFor, currentParty, currentSquads, forgetParty, forgetSquads, markCrowdPartyScreen, partyStatus, rememberCrowdPass, squadsQueue, squadsSeat, squadsStatus, squadsTestLobby } from "./squads.ts";
 import { squadsExit, squadsWaiting } from "./screens/squads-exit.ts";
-import { lazyGroup } from "./lazy.tsx";
+import { lazyGroup, worded } from "./lazy.tsx";
 import { dropShell, markHome } from "./shell.ts";
 import { PartySheet } from "./screens/SquadsParty.tsx";
 import { CrowdPartyScreen } from "./screens/CrowdParty.tsx";
@@ -124,6 +124,30 @@ const SquadsScreen = game.screen("SquadsScreen");
 const DashTap = game.screen("DashTap", null);
 const DuelFront = game.screen("DuelFront");
 const DuelWatch = game.screen("DuelWatch");
+/** A computer's scoreboard beside the match (here, not with the match's screens: it waits for its words, i18n/). */
+const SideTower = worded(({ match }: { match: GameView }) => {
+  const v = towerView(match);
+  return (
+    <>
+      {v.teamLabel && <div class="tower-team">{v.teamLabel}</div>}
+      <RaceTower standings={v.standings} cutoff={v.cutoff} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={match.chat?.floats()} bank={!match.simul} avg={!match.settings.raid || !!match.hiddenRoom} marks dp={scoreDp(match.settings)} pin={isCrowdFifty(match)} room={!!match.hiddenRoom} />
+    </>
+  );
+}, ["match"], null);
+
+/** You're out, and the rest is played without a screen. `exit`: your place stands, so you can see it now rather than wait for the rest. */
+const PlayingOut = worded(({ stage, round, exit }: { stage: number; round: number; exit: boolean }) => (
+  <div class="screen center">
+    <h1>{t("match.playingOut")}</h1>
+    <p class="muted">{t("match.stageRound", { n: stage + 1, round: round + 1 })}</p>
+    {exit && (
+      <button type="button" class="btn btn-secondary leave-match" onClick={exitMatch}>
+        {t("match.skipToResult")}
+      </button>
+    )}
+  </div>
+), ["match"]);
+
 /**
  * The 1 v 1 search starts once its stage can be drawn (Dec 21, docs/decisions/2026-12-21-duel-search-after-stage.md): the stage is in the
  * match's chunk, and a search sent before it loaded could meet a waiting opponent at once, so the versus moment (2.5 s, the server's
@@ -143,7 +167,7 @@ const pageLoading = (
   </div>
 );
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx"), ["handbook"]).screen("HandbookScreen", pageLoading);
-const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).screen("AutoChessScreen", pageLoading);
+const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["autochess", "duel", "match"]).screen("AutoChessScreen", pageLoading);
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
 /** Every line the maze's end card can say of the Claus Crate: the card keeps room for the longest from its first frame. */
@@ -2905,7 +2929,7 @@ export function App() {
     if (!twoBoards || twoBoards.result) return null;
     if (twoBoards.begun) return { kind: "resign", note: TWO_BOARD_LINES.resignNote, go: twoBoardsLeave };
     const names = twoBoards.options.opponents.map((_, i) => twoBoards.nameOf(i)).join(" and ");
-    return { kind: "leave", note: twoBoards.options.fight ? leftMazeFight(`${names} win`) : exitNote(twoBoards.boards[0]!.view!, "leave"), go: twoBoardsLeave };
+    return { kind: "leave", note: twoBoards.options.fight ? leftMazeFight(names, true) : exitNote(twoBoards.boards[0]!.view!, "leave"), go: twoBoardsLeave };
   };
   const twoBoardsNav = sideNav(
     "twoBoards",
@@ -3870,7 +3894,7 @@ export function App() {
     // (A random boss fight while the search goes on: another, if it's still going.)
     // (A dungeon fight has no "again" (Eric, Dec 19): its one way out is "Back to the dungeon", where the next fight is.)
     again: dungeonReturn.current ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : fiftyAgain()),
-    homeText: dungeonReturn.current ? "Back to the dungeon" : townReturn.current ? "Back to town" : undefined,
+    homeTo: dungeonReturn.current ? "dungeon" : townReturn.current ? "town" : undefined,
   });
   // Computers get the leaderboard as a permanent sidebar during the knockout stages (and the pre-game votes, so the
   // board is in the same place when the game begins).
@@ -3898,15 +3922,7 @@ export function App() {
             <div class="tower-space" aria-hidden="true" />
           ) : (
           <aside class="tower-side">
-            {(() => {
-              const v = towerView(match);
-              return (
-                <>
-                  {v.teamLabel && <div class="tower-team">{v.teamLabel}</div>}
-                  <RaceTower standings={v.standings} cutoff={v.cutoff} done={roundLive(match) ? match.done : undefined} cutLabel={cutLabel(match)} floats={match.chat?.floats()} bank={!(match as GameView).simul} avg={!match.settings.raid || !!(match as GameView).hiddenRoom} marks dp={scoreDp(match.settings)} pin={isCrowdFifty(match)} room={!!(match as GameView).hiddenRoom} />
-                </>
-              );
-            })()}
+            <SideTower match={match} />
           </aside>
           )}
           {screen}
@@ -3938,7 +3954,7 @@ export function App() {
     return match instanceof NetMatch && match.auto && (k === "loading" || k === "lobby");
   }
 
-  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; homeText?: string }) {
+  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; homeTo?: "dungeon" | "town" }) {
     const p = match.phase;
     if (resumingSplash(match))
       return (
@@ -3957,7 +3973,7 @@ export function App() {
     case "lobby":
       return match instanceof NetMatch ? <LobbyScreen match={match} onLeave={actions.leave} /> : null;
     case "opening":
-      return <OpeningGrid boards={p.boards} title="Today's openings" menu={<MatchMenu exit={exitFor(match)} crowd={isCrowd(match)} />} />;
+      return <OpeningGrid boards={p.boards} menu={<MatchMenu exit={exitFor(match)} crowd={isCrowd(match)} />} />;
     case "spectating":
       return (
         <SpectateScreen
@@ -3980,20 +3996,7 @@ export function App() {
       if (isCrowd(match)) return <CrowdCut key={p.stage} match={match} {...p} />;
       return <StageBreakScreen match={match} {...p} />;
     case "simulating":
-      return (
-        <div class="screen center">
-          <h1>Playing out the match…</h1>
-          <p class="muted">
-            Stage {p.stage + 1}, round {p.round + 1}
-          </p>
-          {/* You're out: your place stands. See it now rather than wait for the rest. */}
-          {match.exit && (
-            <button type="button" class="btn btn-secondary leave-match" onClick={exitMatch}>
-              Skip to your result
-            </button>
-          )}
-        </div>
-      );
+      return <PlayingOut stage={p.stage} round={p.round} exit={!!match.exit} />;
     case "final":
       return <FinalScreen match={match} final={p.final} />;
     case "vote":
@@ -4020,7 +4023,7 @@ export function App() {
           onAgain={actions.again}
           onHome={actions.leave}
           // (A boss's battle from the town's challenge: its leaving goes back to the town, where you stood.)
-          homeText={actions.homeText}
+          homeTo={actions.homeTo}
         />
       );
   }

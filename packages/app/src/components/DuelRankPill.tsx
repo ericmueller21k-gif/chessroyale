@@ -13,9 +13,12 @@ import { Sheet } from "./Sheet.tsx";
  * a narrow strip can drop them and give the name the room (Dec 17, styles.css `.dv-rank-pts`), and so is the word "Placement" (Dec 22); the text is the same everywhere.
  */
 export function DuelRankPill({ rank, class: cls = "" }: { rank: RankView; class?: string }) {
+  const none = noRankShown(rank);
   return (
     <span class={`dv-rank ${cls}`} style={{ "--rank": rank.color }}>
-      {noRankShown(rank) ?? (rank.placement ? (
+      {none !== null ? (
+        none
+      ) : rank.placement ? (
         <>
           <span class="dv-rank-word">{divisionShown(rank)} </span>
           {rankTail(rank).trim()}
@@ -25,7 +28,7 @@ export function DuelRankPill({ rank, class: cls = "" }: { rank: RankView; class?
           {divisionShown(rank)}
           <span class="dv-rank-pts">{rankTail(rank)}</span>
         </>
-      ))}
+      )}
     </span>
   );
 }

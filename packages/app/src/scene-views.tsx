@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
+import { t } from "./i18n/index.ts";
 import { SearchPuzzle } from "./components/SearchPuzzle.tsx";
 import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { autoMove, puzzleStars, startPuzzle, tryMove, type Puzzle } from "./search-puzzles.ts";
@@ -423,7 +424,7 @@ function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /**
     sceneGame(m, sampleXp(won));
     return m;
   });
-  return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={dungeon ? undefined : noop} onHome={noop} homeText={dungeon ? "Back to the dungeon" : undefined} />;
+  return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={dungeon ? undefined : noop} onHome={noop} homeTo={dungeon ? "dungeon" : undefined} />;
 }
 
 /** A Battle Tower floor won (or lost: `won`), against `ids` (the first in front): the floor's play as the tower keeps it, its result the
@@ -549,8 +550,8 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
   autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,
   autochessSearch: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000 }} />,
-  autochessWaiting: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000, with: { words: "Waiting for", name: "QueensideCastler" } }} />,
-  autochessDeclined: () => <AutoChessStartScene step={{ kind: "choose", note: "QueensideCastler didn't answer." }} />,
+  autochessWaiting: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000, with: { words: t("autochess.waitingFor"), name: "QueensideCastler" } }} />,
+  autochessDeclined: () => <AutoChessStartScene step={{ kind: "choose", note: t("autochess.unanswered", { name: "QueensideCastler" }) }} />,
   autochessFound: () => <AutoChessStartScene step={{ kind: "found" }} />,
   autochessRefused: () => <AutoChessStartScene step={{ kind: "choose", note: pausedLine("autochess") }} />,
   duelVote: () => <DuelScene step="vote" />,

@@ -3,6 +3,8 @@ import { QUICK_CHAT } from "@chessroyale/core";
 import type { MatchChat } from "../chat.ts";
 import type { QueueView } from "../screens/Queue.tsx";
 import { ChatPanel, type ChatPeople } from "./QuickChat.tsx";
+import { worded } from "../lazy.tsx";
+import { t } from "../i18n/index.ts";
 
 /**
  * Quick chat in the lobby, while the match fills (the queue, a private lobby, Solo's queue with its bots): one
@@ -13,7 +15,7 @@ import { ChatPanel, type ChatPeople } from "./QuickChat.tsx";
  * it's given, and shows at least QUICK_CHAT.lobbyFeedLines lines), with no fixed positioning. Nothing shows where the
  * match has no chat (Classic).
  */
-export function LobbyChat({ match }: { match: QueueView & { readonly chat?: MatchChat } }) {
+function Chat({ match }: { match: QueueView & { readonly chat?: MatchChat } }) {
   const chat = match.chat;
   // Everyone seen in the lobby, kept after they leave, so a line they said keeps its name.
   const names = useRef(new Map<string, string>());
@@ -21,7 +23,7 @@ export function LobbyChat({ match }: { match: QueueView & { readonly chat?: Matc
   // (Shown as soon as the queue is, before the server has opened chat: its buttons wait, so nothing jumps.)
   if (!chat || (!chat.enabled && match.settings.mode !== "crowd")) return null;
   const people: ChatPeople = {
-    nameOf: (id) => names.current.get(id) ?? "Someone",
+    nameOf: (id) => names.current.get(id) ?? t("match.someone"),
     isYou: (id) => id === match.myId,
     who: (id) => {
       const p = match.players.find((x) => x.id === id);
@@ -34,3 +36,6 @@ export function LobbyChat({ match }: { match: QueueView & { readonly chat?: Matc
     </div>
   );
 }
+
+/** (With its words: the queue is on the first load, a match's words aren't.) */
+export const LobbyChat = worded(Chat, ["match"], null);

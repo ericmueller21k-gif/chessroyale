@@ -13,9 +13,12 @@ export const divisionShown = (v: Pick<RankView, "tier" | "division">): string =>
 /** What follows it: " – 45", or " 2/5" in placements. */
 export const rankTail = (v: RankView): string => (v.placement ? ` ${v.placement.played}/${v.placement.of}` : ` – ${v.points}`);
 
-/** A bot game's or a town game's side has no rank (duel.ts gives it the tier "Bot" or "Casual"): its label is the word to show, or the bot's rating. Null: a real rank. */
-export const noRankShown = (v: RankView): string | null =>
-  v.tier !== "Bot" && v.tier !== "Casual" ? null : v.label === "Unranked" ? t("common.unranked") : v.label === "Casual" ? t("common.casual") : v.label;
+/**
+ * A bot's side, or one in a town game, has no rank: its label is all there is to show, "Unranked", "Casual" or the bot's rating (duel.ts).
+ * Null for a real rank.
+ */
+const NO_RANK: Record<string, Key> = { Unranked: "common.unranked", Casual: "common.casual" };
+export const noRankShown = (v: RankView): string | null => (v.tier !== "Bot" && v.tier !== "Casual" ? null : NO_RANK[v.label] ? t(NO_RANK[v.label]!) : v.label);
 
 /** The whole rank: "Gold II – 45", "Transcendent – 120", "Placement 2/5". */
 export const rankShown = (v: RankView): string => noRankShown(v) ?? divisionShown(v) + rankTail(v);

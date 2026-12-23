@@ -12,6 +12,8 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **Code:** `t(key, vars?)` from `packages/app/src/i18n/index.ts`; a wrong key fails the typecheck (`areas.ts` lists the folders, for
   the types only: a new area is its folder with an `en.json` and a line there). Never call `t()` at a module's top level (it runs before
   the words load): call it while rendering, or keep a list of keys (`THEMES` in Settings).
+- **Texts from outside the app's words** (core's and chess's: a vote's options, an XP line, a refused tap): `told("vote", text)` finds
+  the translation by its English; `test/i18n-told.test.ts` checks each has its key.
 - **Counts:** `{n} {n|player|players}`: after the count's name, its forms as the language counts, one and other (Russian: one, few, many).
 - **Numbers and dates:** the browser's own formatting in the language shown: `num(1234)`, or `locale()` for a date's
   `toLocaleDateString`. A count that needs both: `t("x.players", { n, shown: num(n) })` with `"{shown} {n|player|players}"`.
@@ -31,8 +33,9 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **Which language:** Settings → Language (stored on the device, `brc.lang`; a pick reloads the page), else the browser's language when
   it's one of ours, else English. `?lang=<code>` shows one for that page only, not remembered.
 - **Moved to `t()` so far:** the front door (home, the side menu, the queue, parties, sign-in, friends, profiles, the ladder, the notices,
-  `App.tsx`'s home notes), Settings, the Handbook's frame, the tutorials' list. Each screen moved joins the guard's `SCREENS` list. What the
-  server sends shows in English. A text core keeps too (the server or a test reads it) says the same in both (`i18n.test.ts`).
+  `App.tsx`'s home notes), Settings, the Handbook's frame, the tutorials' list, the match's screens (Dec 23: 50 v 50, Squads, 1 v 1, Auto
+  Chess, the votes, the end pages; not a boss's own). Each screen moved joins the guard: its `SCREENS` list, or its own list with a test
+  each (`e2e/languages-match.ts`). What the server sends shows in English. A text core keeps too (the server or a test reads it) says the same in both (`i18n.test.ts`).
 - **A text with an element in it:** `rich("x.sentCode", { code: <b>…</b> })` (`i18n/rich.ts`) puts it where the translation has `{code}`.
 - **Ranks:** `rankShown(rank)` ("Gold II – 45") and its parts, in `rank-words.ts`, never core's `rank.label`.
 

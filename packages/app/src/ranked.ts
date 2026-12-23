@@ -117,23 +117,23 @@ export function leavesNote(l: RankedLeaves | null): string | null {
 /** What a dodge now costs, in words for the Abort confirm ("5 RP and a 5-minute wait before your next 1 v 1"; empty: nothing). */
 function dodgeCostWords(l: RankedLeaves): string {
   const { rp, lockoutMin } = l.nextDodge;
-  const wait = lockoutMin ? `a ${lockoutMin >= 60 ? `${lockoutMin / 60}-hour` : `${lockoutMin}-minute`} wait before your next 1 v 1` : "";
-  if (rp && wait) return `${rp} RP and ${wait}`;
-  if (rp) return `${rp} RP`;
+  const wait = !lockoutMin ? "" : lockoutMin >= 60 ? t("results.waitHours", { n: lockoutMin / 60 }) : t("results.waitMinutes", { n: lockoutMin });
+  if (rp && wait) return t("results.rpAndWait", { n: rp, wait });
+  if (rp) return t("results.rp", { n: rp });
   return wait;
 }
 
 /** The match menu's Abort confirm in a ranked 1 v 1 (before both first moves): what leaving now costs. */
 export function abortNote(l: RankedLeaves | null): string {
-  if (!l) return "The game is called off: no result, and no rank change.";
+  if (!l) return t("results.abortFree");
   const cost = dodgeCostWords(l);
-  return cost ? `The game is called off. Leaving before it starts costs ${cost}.` : "The game is called off. Leaving before it starts goes on your record.";
+  return cost ? t("results.abortCosts", { cost }) : t("results.abortRecord");
 }
 
 /** The match menu's Resign confirm in a ranked 1 v 1: resigning before your 3rd move is a leave (the loss and LEAVES.leaveRp more). */
 export function resignNote(l: RankedLeaves | null, movesMade: number, placed: boolean): string {
-  if (!l || movesMade >= LEAVES.quickResignMoves) return "It counts as a loss.";
-  return placed ? `It counts as a loss, and resigning this early costs ${LEAVES.leaveRp} RP more.` : "It counts as a loss, and resigning this early goes on your record.";
+  if (!l || movesMade >= LEAVES.quickResignMoves) return t("results.countsLoss");
+  return placed ? t("results.resignCosts", { n: LEAVES.leaveRp }) : t("results.resignRecord");
 }
 
 /**
@@ -146,9 +146,10 @@ export function duelExit(session: Pick<DuelSession, "snapshot" | "resign">): Mat
   if (snap.phase === "over" || snap.gone) return null;
   const leaves = !snap.town && !snap.bot ? yourLeaves() : null;
   const go = () => session.resign();
-  if (snap.moves.length < 2 && !snap.event) return { kind: "leave", note: abortNote(leaves), go };
+  // (The notes are read as the menu draws them, once the game's words are here: the app asks for this exit before then.)
+  if (snap.moves.length < 2 && !snap.event) return { kind: "leave", get note() { return abortNote(leaves); }, go };
   const mine = snap.you === "w" ? Math.ceil(snap.moves.length / 2) : Math.floor(snap.moves.length / 2);
-  return { kind: "resign", note: resignNote(leaves, mine, (account().profile?.ranked1v1?.rank.ladder ?? null) !== null), go };
+  return { kind: "resign", get note() { return resignNote(leaves, mine, (account().profile?.ranked1v1?.rank.ladder ?? null) !== null); }, go };
 }
 
 // ---------------- 50 v 50's and Squads' ranks (R2, Dec 5; docs/ideas/mode-ranks.md section 4) ----------------
@@ -198,15 +199,15 @@ export function squadsOthersReal(
  * your profile".
  */
 export function modeRankLine(r: ShownModeRank | null | undefined, othersReal: boolean): string {
-  if (r === undefined) return "Updating your rank…";
-  if (r === null) return "Unranked match";
-  if (r.late) return "Your rank will show on your profile";
-  if (r.waiting) return "Rank updates when every squad is placed";
+  if (r === undefined) return t("results.updatingRank");
+  if (r === null) return t("results.unrankedMatch");
+  if (r.late) return t("results.rankLate");
+  if (r.waiting) return t("results.rankWaiting");
   // (The rank where a reason went read as the reason: "Gold II – 45 (no change)", in the counted line's "(+18)" form. #1258's M5.)
-  if (!r.counted) return othersReal ? `${r.rank.label} (no change)` : `No rank change: ${r.mode === "squads" ? "only bot squads" : "no other players"}`;
-  if (r.rank.placement) return r.rank.label;
-  if (r.rp === null) return `Placed: ${r.rank.label}`;
-  return `${r.rank.label} (${r.rp >= 0 ? "+" : "−"}${Math.abs(r.rp)})`;
+  if (!r.counted) return othersReal ? t("results.rankSame", { rank: rankShown(r.rank) }) : t(r.mode === "squads" ? "results.noChangeSquads" : "results.noChangePlayers");
+  if (r.rank.placement) return rankShown(r.rank);
+  if (r.rp === null) return t("results.placedAt", { rank: rankShown(r.rank) });
+  return `${rankShown(r.rank)} (${r.rp >= 0 ? "+" : "−"}${Math.abs(r.rp)})`;
 }
 
 /**
@@ -259,8 +260,8 @@ export function modeLeavesLine(mode: RankMode, l: RankedLeaves | null, now: numb
  */
 export function modeLeaveCost(mode: RankMode, l: RankedLeaves | null, placed: boolean): string | null {
   if (!l) return null;
-  const where = mode === "squads" ? "Leaving counts as the lowest place your squad could still finish" : "Leaving puts you in the lowest place still open";
-  return placed ? `${where} and costs ${LEAVES.leaveRp} RP more.` : `${where} and goes on your record.`;
+  if (mode === "squads") return placed ? t("results.squadLeaveCosts", { n: LEAVES.leaveRp }) : t("results.squadLeaveRecord");
+  return placed ? t("results.crowdLeaveCosts", { n: LEAVES.leaveRp }) : t("results.crowdLeaveRecord");
 }
 
 /** The same for you now, from your profile (/api/me): `modeLeaveCost` with your leaves and placements in that mode. */

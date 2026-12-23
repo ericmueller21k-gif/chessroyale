@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BoardSlot } from "@chessroyale/chess";
 import { play } from "../sound.ts";
+import { t } from "../i18n/index.ts";
 
 const SIZE: Record<string, number> = { p: 0.42, n: 0.62, b: 0.62, r: 0.62, q: 0.72, k: 0.8 };
 
@@ -72,14 +73,14 @@ export function BoardsStrip({ slots, current, frozen = false }: { slots: BoardSl
   // One board (Crowd): nothing to show beside the big board.
   if (list.length <= 1) return null;
   return (
-    <div class="boards-strip" role="list" aria-label="All boards">
+    <div class="boards-strip" role="list" aria-label={t("match.allBoards")}>
       {list.map((s, i) => (
         <div
           key={`${s.id}:${wave}`}
           role="listitem"
           class={`strip-slot${s.id === current ? " current" : ""}${s.live ? "" : " closed"}${wave ? " wave" : ""}`}
           style={wave ? { animationDelay: `${i * 45}ms` } : undefined}
-          aria-label={`Board ${s.id + 1}${s.id === current ? ", yours" : ""}${s.live ? "" : ", closed"}`}
+          aria-label={[t("match.boardN", { n: s.id + 1 }), s.id === current && t("match.boardYours"), !s.live && t("match.boardClosed")].filter(Boolean).join(", ")}
           aria-current={s.id === current ? "true" : undefined}
         >
           <TinyBoard fen={s.fen} lastMove={s.lastMove} />
