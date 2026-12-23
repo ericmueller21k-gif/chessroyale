@@ -685,7 +685,10 @@
   }
   /* (A name still cut at 11 px, Boingo's on a small phone: "60 moves" over "left".) */
   .tw-bcard.boss-bar.has-char .boss-main.name-long {
-    grid-template-columns: fit-content(130px) minmax(0, 1fr) fit-content(51px);
+    grid-template-columns: fit-content(130px) minmax(0, 1fr) fit-content(52px);
+  }
+  .tw-bcard.boss-bar.has-char .name-long .boss-next {
+    letter-spacing: -0.6px;
   }
   .tw-bcard .boss-prop:not(:has(> .dd-timers)) {
     transform: scale(0.82);

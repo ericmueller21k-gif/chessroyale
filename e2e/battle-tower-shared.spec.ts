@@ -125,15 +125,19 @@ async function namesWhole(page: Page) {
       for (const n of names) {
         text.data = n;
         // (The name is fitted again as its row or the status changes size: a new name in the same row is told by the status.)
-        words.data = "1 move left";
+        words.data = "Defeated!";
         await drawn();
         words.data = "60 moves left";
         await drawn();
         const px = parseFloat(getComputedStyle(name).fontSize);
-        const cut = name.scrollWidth - name.clientWidth;
+        // (In fractions: a name 0.2 px too wide already ends in "…", and scrollWidth rounds that away.)
+        const whole = document.createRange();
+        whole.selectNodeContents(name);
+        const cut = whole.getBoundingClientRect().width - name.getBoundingClientRect().width;
+        const rows = Math.round(status.getBoundingClientRect().height / parseFloat(getComputedStyle(status).lineHeight));
         const gap = status.getBoundingClientRect().left - name.getBoundingClientRect().right;
         const moved = level.getBoundingClientRect().top - top;
-        if (cut > 0 || px < 11 || gap < 2.5 || Math.abs(moved) > 0.5) out.push(`${n}: ${px} px, cut by ${cut}, ${gap} px from the status, his level moved ${moved}`);
+        if (cut > 0.05 || px < 11 || gap < 2.5 || rows > 2 || Math.abs(moved) > 0.5) out.push(`${n}: ${px} px, cut by ${cut}, ${gap} px from the status (${rows} rows), his level moved ${moved}`);
       }
       text.data = was;
       words.data = said;

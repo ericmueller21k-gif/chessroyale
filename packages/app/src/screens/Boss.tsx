@@ -167,7 +167,10 @@ export function BarName({ name }: { name: string }) {
     const el = ref.current;
     if (!el || typeof window === "undefined") return;
     const row = el.closest(".boss-main") ?? el.parentElement!;
-    const cut = () => el.scrollWidth > el.clientWidth;
+    // (In fractions of a pixel: scrollWidth rounds, and a name 0.2 px too wide already ends in "…".)
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    const cut = () => text.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.05;
     const fit = () => {
       for (const long of [false, true]) {
         row.classList.toggle("name-long", long);
