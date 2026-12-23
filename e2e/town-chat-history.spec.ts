@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { anotherPlayer, asServerAdmin, asSignedIn, chatOnFor, enterTown, test } from "./helpers.ts";
+import { plainTag } from "./plain-tag.ts";
 
 /**
  * The town chat's 5 minutes (Eric, Oct 28: "keep up to 5 minutes of chat actually, or 100 messages whichever it hits first";
@@ -13,7 +14,7 @@ import { anotherPlayer, asServerAdmin, asSignedIn, chatOnFor, enterTown, test } 
 test.use({ actionTimeout: 15_000 });
 test.skip(({ isMobile }) => !isMobile, "the phone project only: the wait is the same on a computer, whose chat town-chat.spec.ts covers");
 
-const run = Date.now().toString(36).slice(-5);
+const run = plainTag(5, { chat: ["Bo said this long ago "] });
 /** This test's own town and chat (`?townroom=`): no other test's lines reach it. Set before every test. */
 let room = "";
 test.beforeEach(() => {
