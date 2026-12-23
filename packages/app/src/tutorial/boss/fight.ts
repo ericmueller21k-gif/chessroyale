@@ -1,4 +1,5 @@
-import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/core";
+import { BOSS_POWERS, DEFAULT_SETTINGS, FIRST_DIFFICULTY, RAID_SETTINGS, type Settings } from "@chessroyale/core";
+import { difficultyElo, difficultyMaia } from "../../boss-difficulty.ts";
 import { lightsBeat } from "../../components/LightsOut.tsx";
 import { seenKey } from "../../hooks.ts";
 import type { SoloMatch } from "../../solo.ts";
@@ -19,7 +20,8 @@ export const SCRIPT: SoloDemo = {
   tries: ["e4e5"],
   tried: { 4: "e4e5" },
 };
-export const SETTINGS = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: "hollow", bossFixedElo: 1600 } as Settings;
+/** (At the difficulty a new player meets first, so his bar shows the level it does in their first real battle.) */
+export const SETTINGS = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: "hollow", bossFixedElo: 1600, bossDifficulty: difficultyElo(FIRST_DIFFICULTY), bossAloneMaia: difficultyMaia(FIRST_DIFFICULTY) } as Settings;
 
 /** Half moves played as each part of the lesson begins. */
 export const PLY = { start: 0, queen: 10, lights: 12, end: 24, mate: 25 } as const;
