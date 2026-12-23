@@ -921,6 +921,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **claude/hollow-short-box** 8c7eebd111dae2286fa6c7d8593a36576264bff6: diff read, sheet looked at, right. It clashes with #1704 in LightsOut.tsx, so its helper merges 8f038f5f8 and fe6dbcffb in, one push, then I open its PR; it merges after #1704 and #1710. The layout watch looks at 8c7eebd11.
 
+## 2026-12-23 11:21 (by the clock): the Welcome Chest is in main
+
+- **#1705 merged: main 2c80d4407fb929a30e2afc051210c4d1774389ab** (985fa6787 at 1,859/0/0 after its one re-run). Behind the tutorials' switch (`TUTORIAL.live`): only admins see it.
+- It clashes with claude/tutorial-tower (b9cfe8b20) and kit-2 (4ebc36fdf): both resolve it in the merges they already have to make. Everything else waiting is clean against it.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
