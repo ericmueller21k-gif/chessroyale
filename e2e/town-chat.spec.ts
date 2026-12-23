@@ -1,5 +1,5 @@
 import { expect, request as apiRequest, type Page, type Request } from "@playwright/test";
-import { CHAT } from "../packages/app/src/town/chat.ts";
+import { CHAT, tooSoonText } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
 import { CHAT_MOD, TOWN_CHAT } from "@chessroyale/core";
 import { asServerAdmin, asSignedIn, chatOnFor, test, anotherPlayer, enterTown, readsProfile, expectSameBoxes } from "./helpers.ts";
@@ -707,7 +707,7 @@ test("the typing line (a signed-in player's): no placeholder, 80 characters, a c
   expect(n2, "11.5 s left, rounded up").toBe(12);
   const sorryText = /^\[(1[0-2]|[1-9]):[0-5]\d\] Sorry, you can't send another message for (1[0-5]|[1-9]) seconds?\.$/;
   await expect(sorry).toHaveText(sorryText);
-  expect((await sorry.textContent())!.replace(/^\[[^\]]*\] /, ""), "the words, with N rounded up").toBe(`Sorry, you can't send another message for ${n2} seconds.`);
+  expect((await sorry.textContent())!.replace(/^\[[^\]]*\] /, ""), "the words, with N rounded up").toBe(tooSoonText(n2 * 1000));
   expect(await colorOf(page, ".tc-line.tc-system"), "gray, by day a darker one").toBe(GRAY.day);
   expect(await sorry.evaluate((el) => getComputedStyle(el).fontStyle)).toBe("italic");
   await expectBare(page, ".tc-line.tc-system");

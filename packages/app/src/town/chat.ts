@@ -19,7 +19,7 @@
  * server's, TOWN_CHAT. docs/decisions/2026-10-28-town-chat-typing.md.
  */
 import { TOWN_CHAT } from "@chessroyale/core";
-import { lang, locale, t, type Key } from "../i18n/index.ts";
+import { lang, locale, told } from "../i18n/index.ts";
 import { skyNow, skyTone, type SkyTone } from "./sky.ts";
 import { HOMES, type HomeId } from "./world.ts";
 
@@ -42,8 +42,8 @@ export const CHAT = {
    * The faint hint on the typing line's strip while the box shows and you aren't typing (Eric, Nov 12: "tap the box to type or
    * something… only a few words"): a phone's, a computer's.
    */
-  hintPhone: "town.typeHintPhone",
-  hintComputer: "town.typeHintComputer",
+  hintPhone: "Tap here to type",
+  hintComputer: "Click here to type",
   /** The computer's frame (styles.css' "computer"); anything else is a phone. (The box's size is in town-chat.css: about 5 lines on a phone; about 8 on a computer in the frame, Eric, Nov 12: "about 1.5 times the current height".) */
   computerQuery: "(min-width: 900px) and (min-height: 600px)",
   /** Scrolled this near the foot (px) still counts as at the foot: new lines keep it there. */
@@ -74,12 +74,12 @@ export const CHAT = {
 export type ChatMode = "always" | "new" | "off";
 export const CHAT_MODES: readonly ChatMode[] = ["always", "new", "off"];
 /** What the header icon is called, by mode (its accessible name). */
-export const CHAT_MODE_LABEL: Readonly<Record<ChatMode, Key>> = { always: "town.chatAlways", new: "town.chatNew", off: "town.chatOff" };
+export const CHAT_MODE_LABEL: Readonly<Record<ChatMode, string>> = { always: "Chat: always on", new: "Chat: new messages only", off: "Chat: off" };
 /** What each choice is called in the town's settings sheet. */
-export const CHAT_MODE_CHOICE: Readonly<Record<ChatMode, Key>> = { always: "town.modeAlways", new: "town.modeNew", off: "town.modeOff" };
+export const CHAT_MODE_CHOICE: Readonly<Record<ChatMode, string>> = { always: "Always on", new: "New messages", off: "Off" };
 /** "Chat background", in Town settings (Eric approved the name, Oct 28), and its line under it. */
-export const CHAT_BACKGROUND_LABEL: Key = "town.chatBackground";
-export const CHAT_BACKGROUND_NOTE: Key = "town.chatBackgroundNote";
+export const CHAT_BACKGROUND_LABEL = "Chat background";
+export const CHAT_BACKGROUND_NOTE = "A soft tint behind the chat, always on while the chat shows.";
 /** The mode a tap on the icon goes to: always on, new messages, off, and round again. */
 export const nextChatMode = (m: ChatMode): ChatMode => CHAT_MODES[(CHAT_MODES.indexOf(m) + 1) % CHAT_MODES.length]!;
 
@@ -113,7 +113,8 @@ export interface ChatLine extends Partial<ChatWho> {
 
 /** The text of the line you get when you try to send before your wait is up: the seconds rounded up, "1 second" singular. */
 export function tooSoonText(waitMs: number): string {
-  return t("town.tooSoon", { n: Math.max(1, Math.ceil(waitMs / 1000)) });
+  const s = Math.max(1, Math.ceil(waitMs / 1000));
+  return told("town", `Sorry, you can't send another message for ${s} ${s === 1 ? "second" : "seconds"}.`);
 }
 
 /**
@@ -203,7 +204,7 @@ export const chatBlurs = (m: ChatMode, shown: boolean, typing: boolean, backgrou
  * while the box shows and you aren't typing, and goes with the box (new messages' fade, off).
  */
 export const chatHint = (m: ChatMode, shown: boolean, typing: boolean, computer: boolean): { text: string; shows: boolean } => ({
-  text: t(computer ? CHAT.hintComputer : CHAT.hintPhone),
+  text: told("town", computer ? CHAT.hintComputer : CHAT.hintPhone),
   shows: chatShows(m, shown) && !typing,
 });
 

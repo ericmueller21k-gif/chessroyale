@@ -513,7 +513,6 @@
   "boss.commands": "{name} commands",
   "boss.items": "Items",
   "boss.vsN": "{count} of you vs the boss.",
-  "boss.plays": "{boss} plays {move}",
   "boss.threat": "{boss}, threat {n} of 5",
   "boss.defeated": "Defeated!",
   "boss.bossWon": "The boss won",

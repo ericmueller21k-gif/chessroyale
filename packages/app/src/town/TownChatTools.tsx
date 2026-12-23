@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { OnTop } from "../back-steps.ts";
 import { GearIcon } from "../components/MatchMenu.tsx";
-import { t } from "../i18n/index.ts";
+import { t, told } from "../i18n/index.ts";
 import { CHAT_BACKGROUND_LABEL, CHAT_BACKGROUND_NOTE, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, chatBackground, chatMode, nextChatMode, onChatBackground, onChatMode, setChatBackground, setChatMode, type ChatMode } from "./chat.ts";
 import { NAMES_CHOICE, NAMES_LABEL, NAMES_MODES, namesMode, namesNote, onNamesMode, setNamesMode, type NamesMode } from "./tags.ts";
 import { mapOn, onMapOn, setMapOn } from "./minimap.ts";
@@ -156,7 +156,7 @@ export function TownChatTools({ map = false, mapDisabled = false, pages }: { map
           <MapIcon on={mapShown} />
         </button>
       )}
-      <button type="button" class={`town-tool tc-mode${pages ? " fd-icon-btn" : ""}`} data-mode={mode} aria-label={t(CHAT_MODE_LABEL[mode])} title={t(CHAT_MODE_LABEL[mode])} onClick={() => setChatMode(nextChatMode(mode))}>
+      <button type="button" class={`town-tool tc-mode${pages ? " fd-icon-btn" : ""}`} data-mode={mode} aria-label={told("town", CHAT_MODE_LABEL[mode])} title={told("town", CHAT_MODE_LABEL[mode])} onClick={() => setChatMode(nextChatMode(mode))}>
         <ChatIcon mode={mode} />
       </button>
       {pages && <PageButtons pages={pages} />}
@@ -196,30 +196,30 @@ function Settings({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
           </p>
           {CHAT_MODES.map((m) => (
             <button key={m} type="button" class="mm-item town-set-row" role="radio" aria-checked={m === mode} onClick={() => setChatMode(m)}>
-              <span class="mm-item-label">{t(CHAT_MODE_CHOICE[m])}</span>
+              <span class="mm-item-label">{told("town", CHAT_MODE_CHOICE[m])}</span>
             </button>
           ))}
         </div>
         {/* The blur's switch (the same On / Off switch as the match options'), and its line, under the chat's modes. */}
         <div class="mm-list">
           <button type="button" class="mm-item" role="switch" aria-checked={background} aria-describedby="town-bg-note" onClick={() => setChatBackground(!background)}>
-            <span class="mm-item-label">{t(CHAT_BACKGROUND_LABEL)}</span>
+            <span class="mm-item-label">{told("town", CHAT_BACKGROUND_LABEL)}</span>
             <span class={`mm-switch${background ? " on" : ""}`} aria-hidden="true">
               {t(background ? "town.on" : "town.modeOff")}
             </span>
           </button>
           <p class="town-set-note" id="town-bg-note">
-            {t(CHAT_BACKGROUND_NOTE)}
+            {told("town", CHAT_BACKGROUND_NOTE)}
           </p>
         </div>
         {/* Names (Oct 28): who shows a name tag, under Chat. */}
-        <div class="mm-list" role="radiogroup" aria-label={t(NAMES_LABEL)} aria-describedby="town-names-note">
+        <div class="mm-list" role="radiogroup" aria-label={told("town", NAMES_LABEL)} aria-describedby="town-names-note">
           <p class="town-set-head" aria-hidden="true">
-            {t(NAMES_LABEL)}
+            {told("town", NAMES_LABEL)}
           </p>
           {NAMES_MODES.map((m) => (
             <button key={m} type="button" class="mm-item town-set-row" role="radio" aria-checked={m === names} onClick={() => setNamesMode(m)}>
-              <span class="mm-item-label">{t(NAMES_CHOICE[m])}</span>
+              <span class="mm-item-label">{told("town", NAMES_CHOICE[m])}</span>
             </button>
           ))}
           <p class="town-set-note" id="town-names-note">

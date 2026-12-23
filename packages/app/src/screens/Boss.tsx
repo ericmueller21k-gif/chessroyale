@@ -94,7 +94,7 @@ function burnStart(key: string): number {
 function PlaysLine({ boss, san }: { boss: BossView; san: string }) {
   return (
     <>
-      {rich("boss.plays", { boss: <BossTag boss={boss} />, move: <strong>{san}</strong> })}
+      <BossTag boss={boss} /> plays <strong>{san}</strong>
     </>
   );
 }

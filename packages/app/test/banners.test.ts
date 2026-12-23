@@ -1,4 +1,3 @@
-import { inEnglish } from "../src/i18n/index.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOSS_BANNER, BOSS_ROSTER, BANNER_PLUS_MS, DEFAULT_SETTINGS, SQUADS, bannerPlusMs, bossBannerMs, setBannerPlusSource, voteResultMs, type PowerEventKind } from "@chessroyale/core";
@@ -393,8 +392,7 @@ describe("Eric, Nov 5: a power's banner shows your pawn, never the God King", ()
   it("no emoji stands in for a boss in the boss screen's lines: the status line says his name with his portrait (BossTag)", () => {
     const boss = readFileSync(new URL("../src/screens/Boss.tsx", import.meta.url), "utf8");
     expect(boss).not.toMatch(/\{boss\.icon\}/);
-    expect(boss).toMatch(/rich\("boss\.plays", \{ boss: <BossTag boss=\{boss\} \/>/);
-    expect(inEnglish("boss.plays")).toBe("{boss} plays {move}");
+    expect(boss).toMatch(/<BossTag boss=\{boss\} \/> plays/);
   });
   it("a boss's name stays on one line and fits the words' share of the strip (fitBanner), and the strip is taller for the stack", () => {
     // (Every boss's name, as the banner shows it, in the pixel face; its shadow is the 0.3 em.)
