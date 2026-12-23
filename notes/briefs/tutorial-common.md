@@ -58,3 +58,5 @@ Marking a real screen for the light means adding `data-tut="…"` to it and noth
 - Then pictures: a phone and 1536 x 730, one per key moment, on `stills/tutorial-<part>`, for Eric.
 - Tests: one spec per part that plays it from start to end on phone and desktop by tapping only what glows, plus one that skips it; one unit test that each step's `data-tut` names and `t()` keys exist. New files get a place in `e2e/areas.json`.
 - Your branch merges on its own behind the switch. Hand back: sha, title, `pr-body-tutorial-<part>.md`, pictures, what's left out. Don't open the PR.
+
+**Eric, Dec 23, later:** the prize is a **Welcome Chest**, not a crate: one random item per slot, never a ride, not tradeable, opened right away and followed by a short walk through the locker. `claude/tutorial-chest` builds it (`eric-dec23-easier.md`, C); the parts only say "Welcome Chest". The champion's save is coming back in the Battle Tower (B).
