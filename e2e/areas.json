@@ -30,6 +30,7 @@
       "packages/app/src/net.ts",
       "packages/app/src/device-class.ts",
       "packages/app/src/solo.ts",
+      "packages/app/src/solo-demo.ts",
       "packages/app/src/boss-side.ts",
       "packages/app/src/main.tsx",
       "packages/app/src/board/OwnBoard.tsx",
@@ -125,6 +126,7 @@
     "packages/app/src/board-view.ts",
     "packages/app/src/game.ts",
     "packages/app/src/solo.ts",
+    "packages/app/src/solo-demo.ts",
     "packages/app/src/boss-side.ts",
     "packages/app/src/components/RaceTower.tsx",
     "packages/app/src/components/LeaderboardSheet.tsx",
@@ -210,6 +212,10 @@
     "e2e/mem-probe.d.ts"
   ],
   "areas": {
+    "The tutorials (Dec 23, admins only until TUTORIAL.live): the kit every part shares, and each part": {
+      "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts", "e2e/tutorial-box.ts"],
+      "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts"]
+    },
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
       "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
       "specs": ["e2e/match-challenges.spec.ts"]
@@ -780,6 +786,7 @@
         "packages/app/src/first-games.ts",
         "packages/app/src/components/BotLevelBox.tsx",
         "packages/app/src/components/Walkthrough.tsx",
+        "packages/app/src/components/SpotLight.tsx",
         "packages/app/src/tutorial.ts",
         "packages/app/src/components/FrontDoor.tsx",
         "packages/app/src/components/FrontMenu.tsx",

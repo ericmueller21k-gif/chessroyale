@@ -264,6 +264,13 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: () => [],
   },
   {
+    // The tutorials (tutorial.ts, Dec 23): each part the player started, when, and when they first played it to its end.
+    name: "tutorials",
+    tables: ["tutorials"],
+    export: async (sql, u) => ({ parts: await all(sql, "SELECT part, started_at, finished_at FROM tutorials WHERE user_id = ? ORDER BY started_at", u.id) }),
+    erase: (u) => [stmt("DELETE FROM tutorials WHERE user_id = ?", u.id)],
+  },
+  {
     // Santa's prize (santa-match.ts, Dec 18): a win against Santa whose Claus Crate waits for a person's look, or waited: the match, when,
     // and how it was decided (not the reason, which is fair play's: as its file, below). The crate itself, once granted, is in their items.
     // And the matches against him they started in the last day (the two limits' rows, santa-schema.ts): when each began.

@@ -40,6 +40,12 @@ export function layerTakesPop(): boolean {
     skip--;
     return true;
   }
+  if (held) {
+    // (The step it took is put back, whichever it was: whatever is open over the tutorial still has its own to close with.)
+    history.pushState({ ...((history.state as object | null) ?? {}), [STEP]: true }, "", location.href);
+    held();
+    return true;
+  }
   if (!active) return false;
   const close = active;
   setActive(null);
@@ -84,6 +90,19 @@ export function useBackStep(onClose: () => void, isInner = false) {
  */
 export function useInnerStep(onClose: () => void) {
   useBackStep(onClose, true);
+}
+
+/** A tutorial's: while one is open every back gesture is its own, whatever is open over it (a pop-up its script opened stays). */
+let held: (() => void) | null = null;
+export function BackHeld({ onBack }: { onBack: () => void }) {
+  const ref = useRef(onBack);
+  ref.current = onBack;
+  useBackStep(() => ref.current());
+  useLayoutEffect(() => {
+    held = () => ref.current();
+    return () => void (held = null);
+  }, []);
+  return null;
 }
 
 /** A pop-up's step for a pop-up that isn't a page layer (home's Quests and Chat): drawn beside it, nothing on screen. */

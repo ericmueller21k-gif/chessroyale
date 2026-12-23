@@ -1,0 +1,6 @@
+{
+  "tutorial.tower.hello": "This part isn't written yet, so here is a chessboard.",
+  "tutorial.tower.board": "One thing is lit at a time, and I say a line or two about it.",
+  "tutorial.tower.move": "When it's your turn to do something, only one thing glows. Tap it.",
+  "tutorial.tower.later": "Two moves later, this line under the board is lit instead."
+}

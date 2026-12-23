@@ -1,3 +1,4 @@
+import { deviceNow } from "./device-time.ts";
 import { LEAVING, SQUADS, type BossDifficultyId, type ItemLook, type MercItem } from "@chessroyale/core";
 import { toSan, type MoveScore } from "@chessroyale/chess";
 import {
@@ -614,6 +615,7 @@ export class SquadsClient {
   }
 
   private onMessage(msg: SquadsServerMessage) {
+    // (The clock on the screen, not `deviceNow`: in the Squads tutorial both ends run on the tutorial's. A real match never runs under one: link.ts.)
     this.offset = msg.now - Date.now();
     switch (msg.t) {
       case "welcome":
@@ -1196,7 +1198,7 @@ export class PartyClient {
   }
 
   private onMessage(msg: PartyServerMessage) {
-    if (typeof msg.now === "number") this.skew = msg.now - Date.now();
+    if (typeof msg.now === "number") this.skew = msg.now - deviceNow();
     switch (msg.t) {
       case "welcome":
         this.memberId = msg.memberId;
