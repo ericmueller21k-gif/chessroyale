@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FRIENDS, TUTORIAL } from "@chessroyale/core";
 import { asSignedIn, localSql, tapInTown, test } from "./helpers.ts";
+import { tapGlow } from "./tutorial-tap.ts";
 
 /**
  * The tutorials' kit (docs/areas/tutorial.md), played on its own sample by tapping only what glows. The admins' switch (`/?tutorial=<part>`) is on
@@ -12,13 +13,11 @@ const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("
 async function playThrough(page: Page): Promise<string[]> {
   const seen: string[] = [];
   const end = page.getByTestId("tut-end");
-  const glow = page.getByTestId("tut-glow");
   await expect(async () => {
     if (await end.isVisible()) return;
     const at = await step(page);
     if (at && at !== seen.at(-1)) seen.push(at);
-    if (await glow.isVisible()) await glow.click({ timeout: 1000 });
-    else if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(12, 300);
+    if (!(await tapGlow(page)) && (await page.locator(".tut-box.on").isVisible())) await page.mouse.click(12, 300);
     expect(await end.isVisible()).toBe(true);
   }).toPass({ intervals: [80], timeout: 60_000 });
   return seen;

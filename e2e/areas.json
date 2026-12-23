@@ -213,11 +213,11 @@
   ],
   "areas": {
     "The tutorials (Dec 23, admins only until TUTORIAL.live): the kit every part shares, and each part": {
-      "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts", "e2e/tutorial-box.ts"],
+      "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts", "e2e/tutorial-box.ts", "e2e/tutorial-tap.ts"],
       "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts"]
     },
     "The Squads tutorial (Dec 23): its stand-in lobby, its steps and its lines, on the real Squads screens": {
-      "paths": ["packages/app/src/tutorial/squads/**"],
+      "paths": ["packages/app/src/tutorial/squads/**", "e2e/tutorial-tap.ts"],
       "specs": ["e2e/tutorial-squads.spec.ts"]
     },
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {

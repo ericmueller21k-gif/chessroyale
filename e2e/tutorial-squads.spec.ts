@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
+import { tapGlow } from "./tutorial-tap.ts";
 
 /** The Squads tutorial (packages/app/src/tutorial/squads), played as a player does: the glow when there's one, else a tap anywhere. */
 const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step");
@@ -11,14 +12,12 @@ test("the Squads tutorial plays from the beam to its end card by tapping only wh
   await page.goto("/?nolanding&tutorial=squads");
   await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 30_000 });
   const end = page.getByTestId("tut-end");
-  const glow = page.getByTestId("tut-glow");
   const seen: string[] = [];
   await expect(async () => {
     if (await end.isVisible()) return;
     const at = await step(page);
     if (at && at !== seen.at(-1)) seen.push(at);
-    if (await glow.isVisible()) await glow.click({ timeout: 1000 });
-    else if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(4, 300);
+    if (!(await tapGlow(page)) && (await page.locator(".tut-box.on").isVisible())) await page.mouse.click(4, 300);
     expect(await end.isVisible()).toBe(true);
   }).toPass({ intervals: [80], timeout: 120_000 });
   // (It went through the votes, the three rounds and the bracket.)
