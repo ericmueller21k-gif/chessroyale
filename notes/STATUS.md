@@ -1237,7 +1237,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **Main 7302226fa1c84cb8f7161091ea51ddaf6618358d**: #1724 (tutorial-kit-3; 1,935/0/0) and #1725 (the box rule's walks; 1,937/0/0). Its own full run is going.
 - **#1723** merged, 97ad1c53b0c74e2ad016e690569814e5933def03 (709/0/0): main's head now. Main's full runs: 51f534569 going, then one that covers the rest. Its helper (session_01JuCWRsBTUxJ7Smdi7VUfAx) has only the three guard-test patches left, for Eric's yes.
-- **#1726** claude/tower-door-order c71bca0d7e185f17e63cc0d1318d78bdd43faa11 (review MERGE; its helper session_01JuCWRtzE7VGMLJiMss3Unh watches it; merges cleanly beside #1723): merge on green, both new checks without a retry.
+- **#1726** merged, 18911aa3a914ecfa443038fb769b32cc2c90a09a: main's head now (424/0/0; joined with #1723 here first, the tower, tutorial-kit and shared-floor specs 68/68). Main 51f534569 was green, 1,935/0/0; 97ad1c53b's run is going, then 18911aa3a's. The tower's helper is kept for translations.
 - **claude/tutorial-box-near**: with the kit's helper (session_01JuCWRsMkcSDU1yceabb2Kz); then the layout watch at every size.
 - Lesson: `fits.sh a b` tests each branch against main alone. Two green PRs that share a file: merge them together in the worktree first.
 
