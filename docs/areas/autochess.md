@@ -161,9 +161,9 @@ Test switches (where they work): `?quick=1` short steps (buy 7 s with the last 2
 
 ## Tests and tools
 
-- Unit: `packages/app/test/autochess-stars.test.ts` (v8: the offer rule: a square's candidates, the redraw, star-ups ignoring the limits, one offer to a square, seeded, the new pieces still at the level's odds; the merge on the board, the bench and a new-piece roll
+- Unit (the rules' in `packages/chess/test/`; `-match`, `-hop`, `-hit`, `-engine`, `-star-look`, `-sounds` and `-words` in `packages/app/test/`): `autochess-stars.test.ts` (v8: the offer rule: a square's candidates, the redraw, star-ups ignoring the limits, one offer to a square, seeded, the new pieces still at the level's odds; the merge on the board, the bench and a new-piece roll
   that matches a held piece; prices, selling and the refund; the stars through the fight's moves; the move step's length and each star's moves, taking back; the bot's buys and its starred pieces' moves),
-  `packages/app/test/autochess-shop.test.ts` (four slots, rolling by level, usable squares, buying and holding from a slot, refills, rerolls and their climbing price, one offer to a square),
+  `autochess-shop.test.ts` (four slots, rolling by level, usable squares, buying and holding from a slot, refills, rerolls and their climbing price, one offer to a square),
   `autochess-odds.test.ts` (the odds table: every level's row, sums, no rook before 5 and no queen before 7; the four slots roll independently, at the level's odds, at levels 4, 7 and 10: chi-square over tens of
   thousands of shops, rerolls, refills, rounds and match seeds; two queens in a level-10 shop is 2.7%),
   `autochess-move.test.ts` (v7's move step, behind `adjustMode: "legal"`: legal moves staying on your half, pins and check, the random seeded pick, no piece able to move, taking back, the bot's pick and move),

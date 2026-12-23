@@ -159,7 +159,8 @@ describe("auto chess stars: the offer rule", () => {
         board[sq] = (["n", "b", "r", "p", "n", "b"] as Kind[])[Math.floor(rng() * 6)]!;
         if (board[sq] !== "p" && rng() < 0.3) stars[sq] = rng() < 0.5 ? 2 : 3;
       }
-      const bench: Held[] = [{ kind: "b", square: free[0]! }, { kind: "n", square: free[1]!, stars: 2 }].slice(0, seed % 3);
+      const held: Held[] = [{ kind: "b", square: free[0]! }, { kind: "n", square: free[1]!, stars: 2 }];
+      const bench = held.slice(0, seed % 3);
       const a: Army = { color, king: kingSq, board, ...(Object.keys(stars).length ? { stars } : {}), bench };
       const shop = newShop(seed, a, AUTOCHESS, 4 + (seed % 7));
       expect(shop.slots.length, `seed ${seed}`).toBeGreaterThan(0);

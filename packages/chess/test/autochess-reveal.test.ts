@@ -11,7 +11,7 @@ import {
   type BoardChange,
   type BotEvent,
   type Kind,
-  type Side,
+  type RevealSide as Side,
 } from "@chessroyale/chess/autochess";
 
 const put = (side: Side, at: number, kind: Kind, square: string): BoardChange => ({ side, at, type: "add", square, kind });
