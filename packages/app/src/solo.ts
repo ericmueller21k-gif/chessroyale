@@ -1,4 +1,4 @@
-import { CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, matchClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings, type ChallengeResult } from "@chessroyale/core";
+import { mulberry32, CRYSTAL_BALL, BIRDIE_ULT, DASH_STALL, stackBeats, stackEndMs, stackRun, stackSliding, stackTapMs, stackTapsFor, RECLUSE_CHILD, RECLUSE_CUTSCENE, RECLUSE_PHASE2, BOSS_ALONE_SCORING, bossClockSettings, matchClockSettings, botSkillForRating, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, MATCHMAKING, tookTurn, type ItemLook, type MatchmakingType, botVotes, steadyVoteOption, castPregameVote, clockAfterVote, closePregameVote, cutSeconds, extraTimeAt, midgameVote, midgameVoteAfter, pregameVotes, voteResultMs, type MidgameVoteId, type Augment, type BossBrain, type PlayerState, type Settings, type ChallengeResult } from "@chessroyale/core";
 import { GUARD_WORDS, MatchRunner, START_FEN, baseAt, ShowdownScout, brainLine as brainWords, boardSlots, type HumanUciEngine, netBoard, type LobbyPlayer, type LivePick, toSan, type BoardSlot, type BoardState, type NetFinal, type Opening, type RoundReport, type SoloLog, type UciEngine } from "@chessroyale/chess";
 import { DICE_STEP, helpedOn, type Phase2Board, bulletClock, crowdRace, phase2Numbers, phase2Standings, phase2ToMove, botRoster, bossIntroTimeline, openingSceneMs, bossThinkMs, fireShows, bossTurnHoldMs, turnHoldKey, birdieTurnMs, birdieTurnBeats, birdieImpactMs, powerWinShowMs, dodgeTimeline, dodgeArena, dodgeEndAt, dodgeLeadMs, dodgeOver, bossTurnShowMs, judgeTaps, bossRules, kingHelpBlocked, kingMoveMs, kingStrikeMs, lightsDeadline, lightsOutTimeline, lightsRoundEnd, lastStandMs, KIT_TURN_STEPS, rushBeats, rushKeep, rushMovesLeft, rushSquares, rushTimeline, stallTimeline, nextBeat, type DueStep, type StallPlan, type TimedStep } from "@chessroyale/chess";
 import type { BossView, BoardView, DarkNote, ExitKind, FinalView, GameView, Hint, LightsView, MoveRecord, RushView, Phase, SimulView, Standing, StackView, VoteView } from "./game.ts";
@@ -24,6 +24,7 @@ import { engineMoveAllowed, isAdmin, maiaAllowed, soloBrain, winFormAllowed } fr
 import { prefetchMaia, startMaia } from "./maia.ts";
 import { MaiaGate, sharedMaia as shareOne, type GateEnd, type MaiaSource } from "./maia-gate.ts";
 import { testParams, timingOnDevice } from "./test-switches.ts";
+import { DEMO_LIBRARY, DEMO_STILL_MS, demoScript, type DemoNext, type SoloDemo } from "./solo-demo.ts";
 import { gardenClock, setGardenSource } from "./garden-clock.ts";
 import { chunk } from "./stale.ts";
 import { type FloorPlay, type KeptGame, floorOutcome, leaveIsFree } from "./tower.ts";
@@ -137,7 +138,7 @@ export class SoloMatch implements GameView {
     if (t !== null && this.stopped) clearTimeout(t);
     else this.stepTimer = t;
   }
-  private rng = Math.random;
+  private rng: () => number = Math.random;
   private playStartedAt = 0;
   /** When your last move went in (alone, the boss's thinking time counts from there). */
   private movedAt = 0;
@@ -147,13 +148,15 @@ export class SoloMatch implements GameView {
   /** Test switch (?laststand=1): the boss battle's first crowd move calls for the God King's Last Stand, whatever it is. */
   forceLastStand = testParams().get("laststand") === "1";
   /** Test switch (?side=b): a boss raid alone, playing Black (to see the God King in black). */
-  private raidSide = testParams().get("side") === "b" ? ("b" as const) : undefined;
+  private raidSide: "w" | "b" | undefined = testParams().get("side") === "b" ? "b" : undefined;
 
   /**
    * This match's engines: a search asked once the match has stopped is never sent, nor answered, so a step that found the stop (a keep:
    * another tab took the game over) goes no further than the update that found it, wherever that is (the delta review of #885, DN2).
    */
   private readonly engines: UciEngine[];
+  /** A demo's scripted moves (solo-demo.ts). */
+  private readonly script: ReturnType<typeof demoScript> | null;
 
   constructor(
     engines: UciEngine[],
@@ -162,12 +165,20 @@ export class SoloMatch implements GameView {
     readonly practice = false,
     /** A boss raid with bots in the crowd (Solo); without, it's you against the boss (Boss alone). Other modes always have bots. */
     private readonly raidBots = false,
+    /** A tutorial's scripted boss battle (solo-demo.ts): its moves are known ahead, and no engine, Maia or server is asked for anything. */
+    private readonly demo: SoloDemo | null = null,
   ) {
     // Boss alone (a raid without bots) keeps the old scoring; a Solo raid scores as every raid (RAID_SCORING). Boss alone
     // plays on Boss Battle's clock, 10 + 10 (BOSS_CLOCK; Eric, Oct 30), with no boss strikes (Eric, Oct 31); a Solo raid
     // keeps the raid's clock and strikes.
     // Against Hollow, Boss alone plays his ten bulbs instead of points (Eric, Nov 5: `hollowBulbs`, solo only).
-    this.engines = engines.map((e) => whileOn(e, () => this.stopped));
+    this.script = demo && demoScript(demo);
+    if (demo) {
+      this.rng = mulberry32(demo.seed);
+      this.raidSide = "w";
+      this.forceLastStand = false;
+    }
+    this.engines = (this.script ? [this.script.engine] : engines).map((e) => whileOn(e, () => this.stopped));
     if (baseSettings.raid && !raidBots) this.baseSettings = { ...baseSettings, ...BOSS_ALONE_SCORING, bossNoStrikes: true, hollowBulbs: true, ...(baseSettings.bossMatchClockSeconds ? matchClockSettings(baseSettings.bossMatchClockSeconds) : baseSettings.bossAloneClock ? bossClockSettings(baseSettings) : {}) };
     // (Match challenges, Dec 18: a boss battle's three, named by its settings so a resumed battle keeps them.)
     if (baseSettings.raid && baseSettings.matchChallenges?.length) {
@@ -769,7 +780,8 @@ export class SoloMatch implements GameView {
 
   /** Starts at once (Boss alone; and tests). */
   start() {
-    this.createRunner();
+    // (A demo skipped ahead has its runner already: skipTo.)
+    if (!this.demo || !this.runner) this.createRunner();
     this.begin();
   }
 
@@ -823,13 +835,13 @@ export class SoloMatch implements GameView {
   }
 
   private createRunner() {
-    warmEngineServer();
+    if (!this.demo) warmEngineServer();
     this.runner = new MatchRunner({
       settings: this.settings,
       rng: this.rng,
       // Re-checks go to the engine server first (see withServerRecheck); none once the match has stopped (whileOn).
-      engines: this.engines.map((e) => whileOn(withServerRecheck(e, () => this.runner?.state.boards.length ?? 1), () => this.stopped)),
-      library: openings(),
+      engines: this.demo ? this.engines : this.engines.map((e) => whileOn(withServerRecheck(e, () => this.runner?.state.boards.length ?? 1), () => this.stopped)),
+      library: this.demo ? DEMO_LIBRARY : openings(),
       raidSide: this.raidSide,
       // (The hippo gardener's seeds: this device's time while the page is in view.)
       clock: gardenClock,
@@ -988,7 +1000,7 @@ export class SoloMatch implements GameView {
    * it is, as before.
    */
   private startBrain(next: (afterLoading?: boolean) => void) {
-    if (!this.runner.state.boss || this.maia) return next();
+    if (!this.runner.state.boss || this.maia || this.demo) return next();
     const { picked, maia } = soloBrain(this.settings.raid && !this.raidBots);
     const plan = this.runner.bossBrainPlan(picked, maia)!;
     this.brainShown = isAdmin();
@@ -1240,7 +1252,7 @@ export class SoloMatch implements GameView {
     this.cancelStall();
     this.progress.postpone(ms);
     if (this.live) for (const [id, t] of Object.entries(this.live.times)) if (this.live.startsAt + t > at) this.live.times[id] = t + ms;
-    const deadline = phase.deadline + ms;
+    const deadline = phase.deadline + (this.demo ? 0 : ms);
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => this.timeUp(), deadline - at + this.settings.lateGraceMs);
     this.set({ ...phase, deadline, strike: { calls, needed, mine: true, at, until: at + ms } });
@@ -1256,6 +1268,7 @@ export class SoloMatch implements GameView {
     if (this.frozen && Date.now() < this.frozen.until) return; // While the King strikes.
     if (this.stallHolding(Date.now())) return; // While Dash's fake move is on the board.
     if (this.darkNote?.forced || this.darkNote?.blackout) return;
+    if (this.offScript(move) && !this.demo?.tries?.includes(move)) return;
     const out = this.runner.darkTry(HUMAN, move);
     if (out.kind === "move") {
       this.darkNote = null;
@@ -1671,7 +1684,7 @@ export class SoloMatch implements GameView {
 
   /** Testing, admins in any boss battle (Boss alone, a Battle Tower floor): the 🏆 shows, "Win this match" ("Win this form" against the Hidden Boss; winFormAllowed). */
   get winFormShown(): boolean {
-    return winFormAllowed(!!this.runner?.boss);
+    return !this.demo && winFormAllowed(!!this.runner?.boss);
   }
   get winFormArmed(): boolean {
     return this.phase.kind === "simul" ? !!this.phase2?.winNext : !!this.runner?.bossForceWin;
@@ -1706,9 +1719,13 @@ export class SoloMatch implements GameView {
     this.emit();
   }
 
+  /** A demo (solo-demo.ts): no testing button shows. */
+  get scripted(): boolean {
+    return !!this.demo;
+  }
   /** Testing, admins in Boss alone: the "Engine move" button shows (see engineMoveAllowed). */
   get engineMoveShown(): boolean {
-    return !!this.runner?.boss && engineMoveAllowed(this.settings.raid && !this.raidBots);
+    return !this.demo && !!this.runner?.boss && engineMoveAllowed(this.settings.raid && !this.raidBots);
   }
   /** The engine's move is being searched (the button waits, so a double tap sends one move). */
   engineThinking = false;
@@ -1756,6 +1773,7 @@ export class SoloMatch implements GameView {
 
   /** Testing (admins): the boss's ultimate as the next crowd turn begins. */
   triggerUltimate() {
+    if (this.demo) return;
     if (!BOSS_POWERS.ultimateTestButton || !account().profile?.admin) return;
     // (The Hidden Boss's phase 2 has no ultimate since Nov 16: the trigger cuts one of your hearts now, the slash on demand.)
     if (this.phase.kind === "simul") return void (this.phase2Playing && this.phase2?.slash());
@@ -1868,6 +1886,7 @@ export class SoloMatch implements GameView {
    * engine of its own) until his turn; else it stops.
    */
   private scoutShowdown() {
+    if (this.demo) return;
     const v = this.runner.bossView();
     const p = v?.powers;
     const soon = !!p && (!!p.scout || !!p.ultNext);
@@ -2136,7 +2155,49 @@ export class SoloMatch implements GameView {
   /** When a power's win at the start of his turn began to show (powerWinShowMs: Birdie's train on your king); null: not yet. */
   private winShownAt: number | null = null;
 
+  /** A demo's scripted move on your turn, the only one it takes (null: not your turn, or no demo). */
+  get scriptedMove(): string | null {
+    return (this.phase.kind === "play" && this.script?.best(this.phase.board.fen)) || null;
+  }
+  private offScript(move: string): boolean {
+    return !!this.demo && move !== this.scriptedMove;
+  }
+
+  /** What the battle does next, for a demo's `wait`. */
+  private demoNext(): DemoNext {
+    if (!this.bossIntroDone) return "intro";
+    if (this.runner.isOver() || this.runner.stageComplete()) return "end";
+    return (this.runner.begunStep() ?? this.runner.nextStep())?.kind ?? (this.runner.bossToMove() ? "his" : "yours");
+  }
+
+  /**
+   * A demo played on to `ply` half moves at once, nothing shown: before `start` (it then begins there, with no intro), or from its `wait`
+   * (the battle goes on from there once it settles). To go back, start a new match at the earlier ply: it's the same battle. Each move of
+   * yours takes the time its increment gives back, so your clock reads what it did.
+   */
+  async skipTo(ply: number): Promise<void> {
+    if (!this.demo) return;
+    if (!this.runner) this.createRunner();
+    const r = this.runner;
+    this.bossIntroDone = true;
+    while (!this.stopped && !r.stageComplete() && r.boards.get(r.state.boards[0]!)!.history.length < ply) {
+      if (r.nextStep()) await r.playStep(this.engines);
+      else if (r.bossToMove()) await r.playBoss(this.engines[0]);
+      else {
+        r.deal();
+        const move = this.script!.best(r.boardOf(HUMAN)!.fen) ?? null;
+        await r.score(new Map([[HUMAN, { move, thinkMs: this.settings.timeIncrementSeconds * 1000, usedPowerUp: false }]]));
+      }
+    }
+  }
+
   private nextRound() {
+    // (A demo's script lets each thing begin when it's ready for it.)
+    const hold = this.demo?.wait && !this.stopped ? this.demo.wait(this.demoNext()) : undefined;
+    if (hold) return void hold.then(() => this.goOn());
+    this.goOn();
+  }
+  private goOn() {
     try {
       this.playRound(this.resumed);
     } finally {
@@ -2265,7 +2326,8 @@ export class SoloMatch implements GameView {
     this.ballHint = false;
     const allowed = this.runner.allowedMsFor(HUMAN);
     const extras = this.settings.crowdExtraTime ? { extras: this.runner.extraTimesLeft(HUMAN) } : {};
-    const play: Phase = { kind: "play", board: boardView(board), startsAt: this.playStartedAt, deadline: this.playStartedAt + allowed, allowedMs: allowed, clock: this.runner.moveClock(), ...extras };
+    const still = this.demo ? { at: this.playStartedAt, until: this.playStartedAt + DEMO_STILL_MS } : null;
+    const play: Phase = { kind: "play", board: boardView(board), startsAt: this.playStartedAt, deadline: (still?.until ?? this.playStartedAt) + allowed, allowedMs: allowed, clock: this.runner.moveClock(), ...extras, ...(still ? { still } : {}) };
     // (Resumed with your move kept as it was accepted (I2): it's this turn's move, scored at once; the turn never shows open for another.)
     if (pending) {
       this.phase = play;
@@ -2275,7 +2337,7 @@ export class SoloMatch implements GameView {
     this.set(play);
     // (Rejoined as a step was to pick your move (BossRules.steps, as the crowd picks: kept as it flashed): it picks it now, as it would have.)
     if (r && this.runner.nextStep("crowdPick")) return void this.pickTurn(true);
-    this.timer = setTimeout(() => this.timeUp(), intro + allowed - used + this.settings.lateGraceMs);
+    if (!still) this.timer = setTimeout(() => this.timeUp(), intro + allowed - used + this.settings.lateGraceMs);
     // (Rejoined on a turn whose power-up was used (D4): spent, as it was, its hints fetched again. A Crystal Ball's, kept only once the
     // server spent it (useCrystalBall), the same.)
     if (spent) this.showHints();
@@ -2284,7 +2346,7 @@ export class SoloMatch implements GameView {
       this.showHints();
     }
     // (Dash's clock tap or stall skit, each once a battle: his beats on this move's clock, if one comes on this move.)
-    const plan = this.runner.stallPlan(HUMAN);
+    const plan = still ? null : this.runner.stallPlan(HUMAN);
     if (plan) {
       this.stall = { plan, timer: null };
       this.armStall();
@@ -2371,6 +2433,7 @@ export class SoloMatch implements GameView {
    * counts it: both may go on one move); without any left, no move in time.
    */
   private timeUp() {
+    if (this.demo) return;
     const until = this.extraUntil(Date.now());
     if (this.phase.kind === "play" && until !== null && until + this.settings.lateGraceMs > Date.now()) {
       this.timer = setTimeout(() => this.timeUp(), until + this.settings.lateGraceMs - Date.now());
@@ -2399,6 +2462,7 @@ export class SoloMatch implements GameView {
     }
     // Boss battle: only a move allowed this turn (a power's limits; the move the God King took back).
     if (move !== null && this.runner.boss && !(this.runner.crowdAllowed() ?? [move]).includes(move)) return;
+    if (move !== null && this.offScript(move)) return;
     const now = Date.now();
     if (move !== null && this.frozen && now < this.frozen.until) return; // While the King strikes.
     if (move !== null && this.stallHolding(now)) return; // While Dash's fake move is on the board.
@@ -2406,7 +2470,7 @@ export class SoloMatch implements GameView {
     if (this.timer) clearTimeout(this.timer);
     const frozen = this.frozenMs(now);
     this.cancelStall();
-    const thinkMs = Math.max(0, Math.min(now - this.playStartedAt - frozen, allowed));
+    const thinkMs = this.demo ? 0 : Math.max(0, Math.min(now - this.playStartedAt - frozen, allowed));
     // (A Crystal Ball's hints are no power-up: none spent, and the runner knows the move was helped.)
     const usedPowerUp = this.hint !== null && !this.ballHint;
     const inFinal = !!this.runner.final;
