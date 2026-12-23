@@ -555,6 +555,17 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1698** gets one more commit (speech boxes stay clear of `--banner-h` too: the maintenance banner, 1 v 1's search bar, the tutorials' skip bar). New sha coming; then the layout watch.
 - **Live bug, 1 v 1:** opponent's name, then Challenge, puts you in a 50 v 50 lobby with no question while the 1 v 1 goes on. session_01JuCWRrnmF6AK6nqM9BoaP7 fixes it first, from main, its own PR (Challenge greyed; Join on an invite asks). Then the Auto chess half (also: Back right after a reload mid-game leaves without asking), then testers let in (claude/autochess-testers, WIP).
 
+## 2026-12-23 06:03 (by the clock): five PRs in GitHub's line; #1699 gets one combined push
+
+- **#1697 (the tutorials' kit)** c032dee4964628240b1d703ad25b7a684bbc94e8: the three red checks fixed (two: Settings' list; one: a race in squads-mercenary:319, on main too). Review MERGE, layout watch MERGE. Green, then merge at once: every part waits for it. Watcher bovpfqdp0.
+- **#1693** a7f657c74a03e48a7e3eb6e98b9ed6589a7d5109: 1,474/0/0 with 12 of 15 shards in; watcher b2unaiqpt; needs the layout watch's short look.
+- **#1694** 414be2d9210560a7d7484fcc2bba1e9adec27ec6: three causes fixed (Sawyer's words hidden while he leaps: live bug; Maia's "#n"; the Ninja test); PR text updated; watcher bn7ealnnl; the layout watch looks at two or three leaps.
+- **#1698** 767a992625109d2668e1ff4e19d3829e16e4f861: main merged, strips across the top counted (`pageEdges`, `--banner-h`); watcher bg6cwx690; needs green + the layout watch.
+- **#1689**: helper testing locally (smaller tail; the 50 v 50 list's PTS column always 42 px: names moved as the score changed, live since Dec 22). One push coming.
+- **#1699** d1e30dbea: 2 failed (home-ranked:304: home's Auto chess now opens the admin's start screen). One combined push: that test, Challenge greyed in 1 v 1 (claude/invite-asks-first), the search bug (cancel then search again within a second: the late cancel ends the new game; check 1 v 1 on main), Back right after a reload, testers let in (claude/autochess-testers). Then a fresh reviewer reads what's new since d1e30dbea.
+- **Chest** c1efc3bf45b9663fa535d0d312562b59be28fd98: ready; merges main once #1697 is in, then its PR. **kit-2** a640cd773, not ready.
+- **Easy stand-in**: 1000 end and Moo measured first, then takeover + slow-line, then online Santa. Floor 1 sweep (Maia, 600 player): Boingo 10, Grex 10, Alfil 9, Hollow 9, Folio 8, Ginger 8, Big Boy 6 of 10, Puddles 4 of 7; aim 8 of 10; the helper tells what beats the player for each under it, tunes nothing before that.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
