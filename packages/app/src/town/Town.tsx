@@ -79,7 +79,7 @@ import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type R
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { tutorialWaits } from "../tutorial/progress.ts";
-import { useTakeIn } from "../tutorial/take-in.ts";
+import { useHoldTutorials, useTakeIn } from "../tutorial/take-in.ts";
 import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
@@ -779,7 +779,9 @@ export function TownScreen({
    * that floor's bosses; null (and a note why) when there's none to play.
    */
   const towerUp = async (from: RoomPart): Promise<FloorScript | null> => {
+    // (Taken whatever comes of it: kept, your own next START went up to the old party's floor. Dec 23.)
     const pf = partyNext.current;
+    partyNext.current = null;
     if (from === "top" && floorS.current?.mode !== "won" && !pf) return null;
     const a = await towerApi.state();
     if (!a.ok) {
@@ -791,7 +793,6 @@ export function TownScreen({
     if (pf) {
       // (Your copy's or your solo climb's floor, or a friend's climb's as the party says: Dec 4.)
       const copy = partyFloorInfo(a.body, pf.lobby);
-      partyNext.current = null;
       if (!copy) {
         setNote(TOWER_WORDS.offline);
         return null;
@@ -1058,6 +1059,8 @@ export function TownScreen({
   // the lobby you're in, null from a START on (its walk to the elevator, then goThrough), so none opens over the way up to a floor.)
   const [lobbyUp, setLobbyUp] = useState<LoadedRoom | null>(null);
   useTakeIn("tower", !!lobbyUp && lobbyUp === inside?.room);
+  // (Nor over a floor's question, back in the lobby: Bosses resting, Floor under way.)
+  useHoldTutorials(!!towerAsk);
   /** The room drew its first frame: the black lifts. */
   const shopReady = () => {
     const at = insideNow.current;
@@ -1075,7 +1078,7 @@ export function TownScreen({
     // (Or, Dec 21, down from a floor with the climb still on, or your first time here: his line for that.)
     if (at?.room.def.home === "tower" && !at.room.def.part) {
       // (A new account's first time in: the tower's tutorial, once ever. His first line is for the next time.)
-      if (!passNext.current && !partyNext.current) setLobbyUp(at.room);
+      if ((passNext.current ?? "front") === "front" && !partyNext.current) setLobbyUp(at.room);
       const first = !tutorialWaits("tower") && clerkFirstVisit();
       const moment = floorEnd.current ?? (first ? "firstVisit" : null);
       floorEnd.current = null;
@@ -1109,6 +1112,7 @@ export function TownScreen({
     }
     outNext.current = false;
     passNext.current = null;
+    partyNext.current = null;
     clearTowerTimers();
     floorS.current = null;
     // (A challenge can be called off, with the back button, until its transition starts: the battle is coming from then on.)

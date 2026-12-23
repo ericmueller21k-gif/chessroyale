@@ -455,27 +455,80 @@ test("the clerk's card: its three ways and the open parties always there; Open y
   await still(ann.page, "friends-popup");
 });
 
+/** An admin on the tower clerk's card, with two bots in their party (`party`). */
+async function atClerk(browser: Browser, name: string, party: boolean) {
+  const ann = await player(browser, name);
+  await admin(ann);
+  await intoTower(ann.page);
+  const clerk = await tapRoom(ann.page, "keeper", "Clerk");
+  if (party)
+    for (const n of [2, 3]) {
+      await clerk.getByRole("button", { name: "Add a bot" }).click();
+      await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(n, { timeout: 20_000 });
+    }
+  const start = async (name: "Start" | "START") => {
+    const b = clerk.getByRole("button", { name, exact: true });
+    await expect(b).toBeEnabled({ timeout: 20_000 });
+    await b.click();
+  };
+  return { page: ann.page, start };
+}
+/** New to the tutorials from here on (the clerk's card, or the party, has held the tower's so far). Answers whether one has opened since. */
+async function newToTutorials(page: Page) {
+  await page.evaluate(() => {
+    localStorage.removeItem("hunchess.tutorials.taken");
+    new MutationObserver(() => document.querySelector(".tut-root") && ((window as any).__tutSeen = true)).observe(document.body, { childList: true, subtree: true });
+  });
+  expect(await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.tutorialsWaiting))).toContain("tower");
+  return () => page.evaluate(() => (window as any).__tutSeen ?? false);
+}
+
 for (const way of ["Start", "START"] as const)
   test(`a new account's tutorial of the tower doesn't open over the walk up to a floor (Dec 23): ${way === "Start" ? "your own climb's Start" : "a party's START"} @phone-only`, async ({ browser }) => {
     test.setTimeout(180_000);
-    const ann = await player(browser, "Ann Walks");
-    await admin(ann);
-    await intoTower(ann.page);
-    const clerk = await tapRoom(ann.page, "keeper", "Clerk");
-    if (way === "START")
-      for (const n of [2, 3]) {
-        await clerk.getByRole("button", { name: "Add a bot" }).click();
-        await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(n, { timeout: 20_000 });
-      }
-    // (New to the tutorials from here on: the card, or the party, has held the tower's so far.)
-    await ann.page.evaluate(() => {
-      localStorage.removeItem("hunchess.tutorials.taken");
-      new MutationObserver(() => document.querySelector(".tut-root") && ((window as any).__tutSeen = true)).observe(document.body, { childList: true, subtree: true });
-    });
-    expect(await ann.page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.tutorialsWaiting))).toContain("tower");
-    const start = clerk.getByRole("button", { name: way, exact: true });
-    await expect(start).toBeEnabled({ timeout: 20_000 });
-    await start.click();
-    await expect.poll(() => phase(ann.page), { timeout: 90_000 }).not.toBeNull();
-    expect(await ann.page.evaluate(() => [(window as any).__tutSeen ?? false, localStorage.getItem("hunchess.tutorials.taken")])).toEqual([false, null]);
+    const { page, start } = await atClerk(browser, "Ann Walks", way === "START");
+    const opened = await newToTutorials(page);
+    await start(way);
+    await expect.poll(() => phase(page), { timeout: 90_000 }).not.toBeNull();
+    expect(await opened()).toBe(false);
+  });
+
+test("a floor that can't start asks in the lobby (Dec 23): the tower's tutorial waits for the answer, then opens @phone-only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { page, start } = await atClerk(browser, "Ann Asked", false);
+  const opened = await newToTutorials(page);
+  await page.route("**/api/tower/floor/start", (r) => r.fulfill({ status: 409, json: { confirm: true } }));
+  await start("Start");
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("can't be played", { timeout: 60_000 });
+  await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+  await page.waitForTimeout(2500);
+  expect(await opened()).toBe(false);
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator('.tut-root[data-tutorial="tower"]')).toBeVisible({ timeout: 15_000 });
+});
+
+for (const lost of ["the server doesn't answer", "you go out during the walk"] as const)
+  test(`a party's floor you never got up to (${lost}): your own Start after it goes up to your own floor (Dec 23) @phone-only`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const { page, start } = await atClerk(browser, "Ann Alone", true);
+    if (lost === "the server doesn't answer") {
+      // (From START on, the tower isn't read until the way up has failed.)
+      await page.route("**/api/tower", (r) => r.abort());
+      await start("START");
+      const note = page.getByRole("alertdialog", { name: /Couldn't reach the tower/ });
+      await expect(note).toBeVisible({ timeout: 30_000 });
+      await page.unroute("**/api/tower");
+      await note.getByRole("button", { name: "OK" }).click();
+    } else {
+      await start("START");
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await expect(room(page)).toHaveCount(0, { timeout: 20_000 });
+      const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
+      await card.getByRole("button", { name: "Go in" }).click();
+      await expect(room(page)).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    }
+    await tapRoom(page, "keeper", "Clerk");
+    await start("Start");
+    await expect.poll(async () => (await floorNow(page))?.mates ?? null, { timeout: 60_000 }).toBe(0);
   });
