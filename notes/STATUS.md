@@ -340,6 +340,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - His words and the four jobs: `notes/briefs/eric-dec23-easier.md` (A bosses-easier, B tower-save, C tutorial-chest, D town-levels: mockup only until his yes).
 - Layout fixes 9 is done: 06f8858c6 on claude/layout-fixes-9, body notes/pr-body-layout-fixes-9.md. Next: my reading, the layout watch, the PR.
 
+## 2026-12-23 02:25Z by the clock (the four new helpers)
+- A bosses-easier session_01JuCWRuHmJdwVRQ2Mk8r19W · B tower-save session_01JuCWRvSHoGo7nhdAWUgQQY · C tutorial-chest session_01JuCWRvLN71FjVz5jdNXUmy · D town-levels session_01JuCWRt9Sj3RTDCumjrxS4o (mockup only).
+- Told Eric: a town boss plays at the last difficulty you picked, Medium (1600) if you never picked. Asked him: per-boss levels in town, 600, +100 a win, -100 a loss?
+- Layout watch checks layout-fixes-9 at 06f8858c6.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
