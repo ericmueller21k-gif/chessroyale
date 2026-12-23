@@ -87,15 +87,16 @@ export function PageLayer({ label, testid, town = false, inColumn = false, see =
   return inColumn ? layer : createPortal(layer, document.body);
 }
 
-/** Your inventory as a layer: the shop screen in the shop page's own frame, over whatever you're on (RewardBox's "Go to inventory"). */
-export function InventoryLayer({ onClose, initial = "crates" }: { onClose: () => void; initial?: "crates" | "locker" }) {
+/** Your inventory as a layer: the shop screen in the shop page's own frame, over whatever you're on (RewardBox's "Go to inventory"; its "Open it now" opens it at
+ *  one crate's page, `crate`, whose Back is the screen under the layer). */
+export function InventoryLayer({ onClose, initial = "crates", crate }: { onClose: () => void; initial?: "crates" | "locker"; crate?: string }) {
   return (
     <PageLayer label="Inventory" testid="inventory-layer" onClose={onClose}>
       {/* (The shop page's own frame (App.tsx's FrontFrame page="shop"), so it looks the same as from the main menu (Eric, Nov 22: "I
           don't want it to look like it's just some pop-up"): its font, colors and column. No side menu: its links would leave.) */}
       <div class="fd-root framed fd-on-shop">
         <main class="fd-center">
-          <ShopScreen initial={initial} onBack={onClose} />
+          <ShopScreen initial={initial} crate={crate} onBack={onClose} />
         </main>
       </div>
     </PageLayer>

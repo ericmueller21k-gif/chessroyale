@@ -758,7 +758,7 @@ export class SoloMatch implements GameView {
       placement,
       winner: "",
       youWon: false,
-      left: { how: alive ? "resigned" : "out" },
+      left: alive ? { how: "resigned" } : { how: "out", outAt: this.runner.cutAt(HUMAN) ?? undefined },
       ...(boss && alive && alone ? { bossResult: "boss" as const } : {}),
     };
     this.emit();

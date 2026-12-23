@@ -2,7 +2,7 @@ import type { FloorPlay, TowerStripInfo } from "./tower.ts";
 import type { ChallengeTracker } from "./match-challenges.ts";
 import { type BoardRound, type Base, type BoardSlot, type Capture, type LivePick, type MoveRecord, type NetBoss, type NetFinal, type NetLightsOut, type NetStanding, type NetVote, type Phase2Seat } from "@chessroyale/chess";
 import { timeoutRandom, type MaterialSlip } from "@chessroyale/core";
-import { roundsInStage, type Augment, type Settings } from "@chessroyale/core";
+import { roundsInStage, sameScore, type Augment, type Settings } from "@chessroyale/core";
 import type { MatchChat } from "./chat.ts";
 
 // (Your own judged moves: the match room builds the same ones, so they live in the chess package.)
@@ -40,7 +40,12 @@ export interface BoardView {
  * One row of the live leaderboard. `board`: the Hidden Boss's phase 2, from his fall until the results, a player on one of his
  * boards: still in, and how their board stands (phase2Standings).
  */
-export type Standing = NetStanding & { isYou: boolean; board?: Phase2Seat };
+export type Standing = NetStanding & {
+  isYou: boolean;
+  board?: Phase2Seat;
+  /** A live 50 v 50 (towerView): the best place shared with everyone on the same points, shown as "T1"; none without a tie. */
+  tie?: number;
+};
 
 /** A power-up's suggestion: one of the engine's top moves and the mover's expected score after it. */
 export interface Hint {
@@ -321,6 +326,8 @@ export interface SimulView {
 export interface LeftResult {
   /** `afk`: Crowd 50 v 50's removal for being away (CrowdMisses: more misses in the game than it allows). */
   how: "resigned" | "out" | "afk";
+  /** `out`: the move whose cut took you, in a 50 v 50 (MatchRunner.cutAt). */
+  outAt?: number;
   /** `afk`: the misses that removed you. */
   misses?: number;
   /** Online: a bot took your seat (else the match went on without it). */
@@ -574,6 +581,7 @@ export type TeamPick = "w" | "b" | "all";
  * (where the cut would fall now: the rows it would take are marked `cut`; ties at the line go through).
  * `pick` (the phone's scoreboard, TeamPick) shows another team instead, or "All": both teams ranked by points, with
  * each row's team marked (`teams`) and no cut line (each team is cut on its own).
+ * A 50 v 50's rows on equal points say the place they share (`tie`); their order, the cut and the final places don't change by it.
  */
 export function towerView(m: Pick<GameView, "standings" | "cutoff" | "settings" | "stage" | "totalPlayers"> & { boss?: BossView | null }, pick?: TeamPick): { standings: Standing[]; cutoff: number; teamLabel: string | null; teams?: boolean } {
   const all = m.standings();
@@ -581,11 +589,22 @@ export function towerView(m: Pick<GameView, "standings" | "cutoff" | "settings" 
   if (m.boss) return { standings: all, cutoff: all.filter((s) => !s.out).length, teamLabel: bossAlone(m) ? "You" : "The crowd" };
   const team = all.find((s) => s.isYou)?.team ?? null;
   if (!team) return { standings: all, cutoff: m.cutoff, teamLabel: null };
-  if (pick === "all") return { standings: all, cutoff: all.filter((s) => !s.out).length, teamLabel: "All players", teams: true };
+  if (pick === "all") return { standings: withTies(all, m), cutoff: all.filter((s) => !s.out).length, teamLabel: "All players", teams: true };
   const side = pick ?? team;
   const mine = all.filter((s) => s.team === side);
   const alive = mine.filter((s) => !s.out);
-  return { standings: mine, cutoff: alive.filter((s) => !s.cut).length, teamLabel: side === "w" ? "White team" : "Black team" };
+  return { standings: withTies(mine, m), cutoff: alive.filter((s) => !s.cut).length, teamLabel: side === "w" ? "White team" : "Black team" };
+}
+
+/** A live 50 v 50's rows, best first, those still in on equal points with the place they share (Standing.tie). */
+function withTies(rows: Standing[], m: Pick<GameView, "settings">): Standing[] {
+  if (!isCrowd(m) || !m.settings.crowdCuts?.length) return rows;
+  const same = (a?: Standing, b?: Standing) => !!a && !!b && !a.out && !b.out && sameScore(a.points, b.points);
+  let place = 1;
+  return rows.map((r, i) => {
+    if (!same(rows[i - 1], r)) place = i + 1;
+    return same(rows[i - 1], r) || same(r, rows[i + 1]) ? { ...r, tie: place } : r;
+  });
 }
 
 export const isCrowd = (m: Pick<GameView, "settings">) => m.settings.mode === "crowd";

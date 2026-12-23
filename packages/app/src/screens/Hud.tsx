@@ -78,6 +78,8 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
     const order = [...f.order].sort((a, b) => avg(a) - avg(b));
     rank = order.findIndex((id) => match.isYou(id)) + 1;
   }
+  // (On equal points with others: the best place, shared, "T1", as the scoreboard says it. The cut goes by `rank`.)
+  const tie = match.final ? undefined : alive[rank - 1]?.tie;
   const boss = match.boss;
   const me = alive[alive.findIndex((x) => x.isYou)];
   const knockouts = cutoff > 0 && cutoff < alive.length;
@@ -128,7 +130,8 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
             {!match.final && <Stat label="Next cut" tut="next-cut">{nextCutValue(countdown, movesLeft)}</Stat>}
             {rank > 0 && !duel && (
               <Stat label="Your place" cls={`hud-rank${inZone ? " danger" : ""}`}>
-                <LiveNumber value={rank} format={(x) => String(Math.round(x))} goodWhenDown />
+                {tie && "T"}
+                <LiveNumber value={tie ?? rank} format={(x) => String(Math.round(x))} goodWhenDown />
                 <span class="muted">/{match.final ? match.final.order.length : alive.length}</span>
               </Stat>
             )}
@@ -202,7 +205,8 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
           {/* (Boss alone: no place to show in a crowd of one.) */}
           {rank > 0 && !bossAlone(match) && !duel && (
             <span class={`hud-rank ${inZone ? "danger" : ""}`}>
-              P<LiveNumber value={rank} format={(x) => String(Math.round(x))} goodWhenDown />
+              {tie ? "T" : "P"}
+              <LiveNumber value={tie ?? rank} format={(x) => String(Math.round(x))} goodWhenDown />
               <span class="muted">/{match.final ? match.final.order.length : alive.length}</span>
             </span>
           )}

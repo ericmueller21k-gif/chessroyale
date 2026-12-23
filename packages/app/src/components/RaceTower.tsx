@@ -150,7 +150,7 @@ export function RaceTower({
   const cells = (r: Standing & { rank: number }) => (
     <>
       <span class={`t-pos${!r.out && r.streak !== undefined ? " streak" : ""}`}>
-        <span class="t-rank">{r.out ? `${r.placement ?? "✕"}` : r.rank}</span>
+        <span class={`t-rank${!r.out && (r.tie ?? 0) > 9 ? " t-tie" : ""}`}>{r.out ? `${r.placement ?? "✕"}` : r.tie ? `T${r.tie}` : r.rank}</span>
         {/* (A streak's fire: a badge on the rank square's corner, so the name keeps its room.) */}
         {!r.out && r.streak !== undefined && <StreakFire count={r.streak} />}
       </span>
@@ -222,7 +222,9 @@ export function RaceTower({
             const i = r.rank - 1;
             const zone = !r.out && knockouts && i >= cutoff;
             const bubble = !r.out && knockouts && i >= cutoff - 2 && i <= cutoff + 1;
-            const podium = !r.out && i < 3 ? ` p${i + 1}` : "";
+            // (Its place's color, a shared place's the same for everyone on it.)
+            const place = r.tie ?? r.rank;
+            const podium = !r.out && place <= 3 ? ` p${place}` : "";
             return (
               <div
                 key={keys.get(r.id)}

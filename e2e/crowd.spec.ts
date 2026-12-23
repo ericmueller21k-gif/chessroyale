@@ -433,6 +433,23 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
   for (const k of ["spectate", "leave", "still"] as const) for (const d of ["x", "y", "w", "h"] as const) expect(Math.abs(later[k][d] - first[k][d]), `${k}.${d}`).toBeLessThanOrEqual(1);
 });
 
+/** Dec 23, the fresh-eyes report: it said "A draw", with no place. */
+test("cut from a bots' 50 v 50, \"Why was I cut?\" closed, then Skip to your result: \"Out at move N\" over your place, never a draw", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  // You never pick (?afk=0: a miss sinks you, and never removes you), so the first cut takes you.
+  await page.goto("/?debug&pace=quick&mode=crowd&rounds=1&clock=3&afk=0&augments=0");
+  await soloFromHome(page);
+  await expect(page.locator(".crowd-cut .co-title")).toHaveText(/^You're out: \d+(st|nd|rd|th) of 100$/, { timeout: 2 * 60_000 });
+  const place = (await page.locator(".crowd-cut .co-title").textContent())!.replace("You're out: ", "");
+  const move = (await page.locator(".crowd-cut .co-sub").textContent())!.match(/^Cut at move (\d+)/)![1];
+  await page.getByRole("button", { name: /Why was I cut\?/ }).click();
+  await page.locator(".breakdown").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Skip to your result" }).click({ timeout: 60_000 });
+  await expect(page.getByTestId("es-title")).toHaveText(`Out at move ${move}`);
+  await expect(page.getByTestId("es-line")).toHaveText(place);
+  await expect(page.locator(".results .left-line")).toHaveText("You left before the end. Your place stands.");
+});
+
 test("50 v 50's AFK rule (Eric, Nov 4): each miss says the move picked for you (a safe one (1 of 3), from the 3rd a random one: the timeout limit, Dec 3), whole on one line at 390 and 320 px, scores your team's lowest and never counts in the vote; the 4th removes you", async ({ page }) => {
   test.setTimeout(5 * 60_000);
   test.skip(test.info().project.name !== "phone", "one run is enough");

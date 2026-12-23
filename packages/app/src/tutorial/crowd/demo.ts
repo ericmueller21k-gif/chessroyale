@@ -1,7 +1,7 @@
 import { CROWD_SETTINGS, DEFAULT_SETTINGS, MODE_API_NAMES, XP, castPregameVote, closePregameVote, modeRankSettings, mulberry32, pregameVotes, rankView, shuffle, xpGrant, type Settings } from "@chessroyale/core";
 import { MatchRunner, boardSlots, botRoster, type BoardRound, type EngineLike, type HumanPick, type LivePick, type MoveScore, type Opening } from "@chessroyale/chess";
 import { SoloLobbyChat } from "../../chat.ts";
-import { moveRecordFrom, type GameView, type Hint, type MoveRecord, type Phase, type Standing, type VoteView } from "../../game.ts";
+import { moveRecordFrom, towerView, type GameView, type Hint, type MoveRecord, type Phase, type Standing, type VoteView } from "../../game.ts";
 import { hintsFrom } from "../../hints.ts";
 import { seenKey } from "../../hooks.ts";
 import { boardView } from "../../solo.ts";
@@ -332,9 +332,11 @@ export class CrowdDemo implements GameView {
     const you = this.moves.at(-1)!;
     return { n: result.players.filter((p) => p.move === result.playedMove).length, of: playerIds.length, san: you.fen === fenBefore ? you.san : "" };
   }
-  /** Your place in your team. */
+  /** Your place in your team, a shared one as the scoreboard beside it says it. */
   get teamPlace(): number {
-    return this.team().findIndex((s) => s.isYou) + 1;
+    const { standings } = towerView(this);
+    const i = standings.findIndex((s) => s.isYou);
+    return standings[i]?.tie ?? i + 1;
   }
   /** The other player in the 1 v 1. */
   get rival(): string {
