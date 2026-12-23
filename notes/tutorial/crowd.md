@@ -10,7 +10,7 @@ a checkmate in the 1 v 1, and the last move is yours. No engine, server, XP, coi
 | # | Step | On screen | Lit | He says | You do |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `shrink` | Your pawn shrinks from the opening onto the vote board; the other 99 fade in around it | nothing | "This is 50 v 50. {100} players play one game of chess, as two teams of {50}." | tap |
-| 2 | `vote-pick` | Vote 1, "How are moves picked?" | the middle square | "I'll get to how it works in a moment. First, put your pawn on the lit square." | **only** the middle square |
+| 2 | `vote-pick` | Vote 1, "How are moves picked?" | the middle square | "I'll get to how it works in a moment. First, put your pawn on the lit spot." | **only** the middle square |
 | 3 | `vote-pick-won` | The others walk to theirs, the middle wins, its banner | the winning card | "Looks like this one will be {Majority}. Your team's top pick usually gets played." / "Both teams vote. If you don't, your pawn goes along with the winner." | tap |
 | 4 | `vote-start` | Vote 2, "How does it start?" | the middle square | "Next is how the game starts. Take the middle again." | **only** the middle square |
 | 5 | `vote-start-won` | The same walk and banner | the winning card | "{Random opening}. The first {4} moves for each side come from a real opening." | tap |
@@ -30,7 +30,8 @@ a checkmate in the 1 v 1, and the last move is yours. No engine, server, XP, coi
 | 19 | `power-pick` | The same | the piece, then its square | "Take the best one." | **only** the piece, then the square; the reveal plays |
 | | `ahead` | The reveal, held | nothing | "Let's skip ahead a little." | tap |
 | 20 | `late` | The kit's transition, then move 14, the scoreboard full of scores | the top line's cut count | "It's move {14}, and the first cut comes right after it." / "The {16} lowest scores on each side are about to be knocked out." | tap |
-| 21 | `line` | The same | the cut line's score and the scoreboard | "Anybody under this score is in trouble. You're safe at number {9}." | tap; the last pick plays by itself |
+| 21 | `line` | The same | the cut line's score | "Anybody under this score is in trouble." | tap; the last pick plays by itself |
+| | `line-safe` | The same screen | the scoreboard | "You're safe at number {9}." | tap |
 | 22 | `cut` | The real cut: the gavel, the names, the slash. No box until it's done | then the count of who's left | "{32} players are out, and you're still in." / "Everybody who's left keeps half of their score, so the ones behind can still catch up." | tap |
 | 23 | `cut-out` | The same | nothing | "If you're ever cut, you can stay and watch or leave. You keep your place either way." | tap |
 | 24 | `cuts` | The same | the stages still to come | "There are {8} cuts in all. They go on until one player is left on each side." / "Along the way, the players still in vote on whether to start over, and later on the time." | tap |

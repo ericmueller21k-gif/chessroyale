@@ -1,5 +1,5 @@
 The 50 v 50 tutorial: play the mode once, with a match that never leaves the device. Admins only (`/?tutorial=crowd`) until `TUTORIAL.live`.
-Includes the tutorials' kit (`claude/tutorial-kit`, merged at 556d7cf).
+Includes the tutorials' kit (`claude/tutorial-kit`, merged at 5035bfa).
 
 **What a player sees**
 - Your pawn shrinks from the beam onto the vote board and the other 99 come in. Three votes, each with only the middle to pick.
@@ -14,8 +14,8 @@ Includes the tutorials' kit (`claude/tutorial-kit`, merged at 556d7cf).
 **Checks**
 - New: `test/tutorial-crowd.test.ts` (5) and `e2e/tutorial-crowd.spec.ts` (2, phone and desktop), all passing. The e2e checks that no match, XP, coin or quest request is sent and that no first-game hint is used up.
 - Changed or removed checks: none. The type check passes.
-- Looked at in all 8 key sizes in light, and at 1536 x 730 in dark, before the kit's second version; phone and 1536 x 730 in light after it.
-- Played through once with reduced motion in dark, phone and computer (a throwaway copy of the spec): passes, and its stills look right.
+- Looked at 13 steps in all 8 key sizes in light and at 1536 x 730 in dark, with the kit's third version; the steps changed since, again.
+- Played through once with reduced motion in dark, phone and computer, on the kit's second version (a throwaway copy of the spec): passes.
 - Not run: the rest of the e2e suite, the `@perf` specs.
 
 **Repeats from `crowd-coach.ts`** (left as it is): how to pick, what the score means, when the first cut comes.
