@@ -22,6 +22,8 @@ import { engineMove, goesOn, phase, play, powers, squareAt, yourMove } from "./b
  * rule out.
  */
 const going = (avoid?: (fen: string, move: string) => boolean) => ({ keep: (mv: string, fen: string) => mv.length === 4 && goesOn(fen, mv) && !avoid?.(fen, mv) });
+/** Every battle here at Medium: its tests were tuned at it, and Very easy (the first since Dec 23) plays loosely on purpose. */
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("brc.bossDifficulty", "normal")));
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 
 /** The pieces drawn on the board now, by color and kind (what the app shows: ghosts and fading pieces aside). */
@@ -280,6 +282,11 @@ test("Alfil's Mammoth Slam right after a queen is taken: QUEEN DOWN! and QUEEN S
     const at = c.findPiece({ type: "q", color: me });
     return at.some((sq) => c.attackers(sq, me === "w" ? "b" : "w").length > 0);
   };
+  /** Plays your move, and counts it when it takes his queen, whichever branch picked it (Dec 23: one played while a Slam was pending wasn't). */
+  const go = async (mv: string) => {
+    if (new Chess((await state()).fen).move({ from: mv.slice(0, 2), to: mv.slice(2, 4), promotion: mv[4] ?? "q" }).captured === "q") slew++;
+    await play(page, mv);
+  };
   // (Until the Slam has landed, however many moves that takes: a time cap, not a move cap, so the test checks the banners
   // and not whether he took your queen soon enough. Nov 5: 14 moves ran out before it on CI.)
   const cap = Date.now() + 7 * 60_000;
@@ -312,8 +319,7 @@ test("Alfil's Mammoth Slam right after a queen is taken: QUEEN DOWN! and QUEEN S
     // (Not while a Slam is warned or under way: his recapture would take your queen then, when the trigger can't take.)
     if (takeQueen && !(await slamPending())) {
       // Your queen takes his: the trade.
-      slew++;
-      await play(page, takeQueen.from + takeQueen.to);
+      await go(takeQueen.from + takeQueen.to);
       continue;
     }
     if (await slamPending()) {
@@ -323,15 +329,15 @@ test("Alfil's Mammoth Slam right after a queen is taken: QUEEN DOWN! and QUEEN S
         if (e instanceof Error && /no move kept/.test(e.message)) return null;
         throw e;
       };
-      await play(page, (await engineMove(page, { ...going(queenAttacked), wait: false }).catch(noneKept)) ?? (await engineMove(page, { ...going(), wait: false })));
+      await go((await engineMove(page, { ...going(queenAttacked), wait: false }).catch(noneKept)) ?? (await engineMove(page, { ...going(), wait: false })));
       continue;
     }
     // (The hang through the shared picker: never one that lets him mate at once, which ends the battle before his take; none safe, the
     // engine's move. docs/decisions/2026-11-30-pickmove-sweep.md)
-    const isHang = (m: (typeof legal)[number]) => m.piece === "q" && !m.captured && hangs(s.fen, m);
+    const isHang = (m: (typeof legal)[number]) => m.piece === "q" && !m.captured && goesOn(s.fen, m.lan) && hangs(s.fen, m);
     const picked = legal.length ? pickMove(s.fen, { allowed: legal.map((m) => m.lan), prefer: isHang }) : null;
     const hang = legal.find((m) => m.lan === picked && isHang(m));
-    await play(page, hang ? hang.from + hang.to : await engineMove(page, going()));
+    await go(hang ? hang.from + hang.to : await engineMove(page, going()));
   }
   const order = await page.evaluate(() => (window as any).__banners as string[]);
   console.log(`alfil slam after queens: his takes of yours ${took}, yours of his ${slew}; banners in order: ${order.join(" | ")}`);
