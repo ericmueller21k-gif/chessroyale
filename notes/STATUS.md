@@ -1089,6 +1089,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Then: the kit helper's last merge** (claude/tutorial-kit-2 8087e2a4f clashes with main as expected).
 - Main bb8cc94ea ended 1,889 passed with only maia:348 (fixed). Main 7b45b36bc running, 446/0/0 so far.
 
+## 2026-12-23 13:51 (by the clock): the crash fix is live; the kit's last merge is on
+
+- **78966f58 is live** (the Storm crash fix). #1714 782837463 GREEN 1,890/0/0.
+- Testing #1716 + #1714 together on the new main (scratchpad/together, tog4-e2e.log: autochess-online, friends, santa, maia on the phone). Clean → merge #1716, then #1714; tell session_01JuCWRrnmF6AK6nqM9BoaP7 and session_01JuCWRuHmJdwVRQ2Mk8r19W.
+- **I gave my word for the kit's last merge** (session_01JuCWRsMkcSDU1yceabb2Kz): main now, origin/main again before the final sha → reviewer session_01JuCWRrtLr9EzWvpeD8e8ui (`783c5f4f9..`), a new layout watch (shift 8), PR, merge, then Eric plays all five.
+- Archived: Hollow's helper (session_01JuCWRtQv9NPfDKFm9A7xMt). The Tower and 1 v 1 helpers are done; kept only for the translations.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
