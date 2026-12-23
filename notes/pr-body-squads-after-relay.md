@@ -1,3 +1,5 @@
+# Squads: the card and the bracket after a round have their own room, never over the board
+
 On phones and upright tablets in Squads, the card and the bracket shown after a round were drawn over the board. "Queue again" and "Home" couldn't be tapped (layout audit, finding 83).
 
 **Cause:** the panel under the board had no height of its own. In Relay the board's area shrank to make room for it. In Pairs and the final it ran off the bottom of a screen that doesn't scroll. In a 900 × 700 window it made the page taller than the window, so your next match in the bracket was cut off.
