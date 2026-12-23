@@ -22,7 +22,7 @@ waits for the next browser engine upgrade, and finding 6 for the next image. The
 | 1 | Without Maia, Easy is about as hard as Hard is with Maia | Run | One number, then a sim |
 | 2 | The hidden eval bar still searches, and most big searches run twice on every device | Run | About 10 lines |
 | 3 | In small matches, about 70% of the server's audits come after every person is out | Run | About 10 lines, full lane |
-| 4 | Solo's re-checks ask the server first, for no measured gain on a computer | Read, with the repo's numbers | About 15 lines |
+| 4 | Solo's re-checks ask the server first, though the repo's cut replays show no gain over a computer | Read, with the repo's numbers | About 15 lines |
 | 5 | The next browser engine upgrade would set honest old tabs against new ones | Part run, part read | About 30 lines, before any upgrade |
 | 6 | The engine image's Stockfish download has no checksum | Read | One line, with the next image |
 
@@ -94,6 +94,9 @@ Eric's order is devices first. The repo's own cut replays put a player really in
 server, 0.63% with a computer's re-check and 0.70% with a phone's in the mix. Each solo game also wakes the server, whose memory is the
 larger part of its bill. A computer could re-check itself and leave the server for matches. Phones could keep asking.
 
+Those replays used Stockfish 19 as the referee. With 17.1 as the referee, the server's re-checks are about a point closer than a computer's
+(4.66 against 5.75, under "Which is fairer"), so replay the cuts with that referee too, and time a re-check on a slow computer, first.
+
 ### 5. Before any browser engine upgrade
 
 Two judges must match exactly. After a deploy with a new browser engine, an old tab and a new tab would differ on honest work. In a run with
@@ -132,13 +135,13 @@ referee might lean its way. It does. The same re-checked picks, against each eng
 
 | Re-check | Mean error, 17.1 as referee | 10+ off | Mean error, 19 as referee | 10+ off |
 | --- | ---: | ---: | ---: | ---: |
-| None (the quick judge) | 6.64 | 42 | 7.76 | 54 |
-| A computer (lite, 2M) | 5.77 | 42 | 5.96 | 35 |
-| Stockfish 19, full network, 2M | 5.49 | 34 | **5.28** | 25 |
-| Stockfish 17.1, 2M (the server) | **5.05** | 25 | 6.50 | 39 |
+| None (the quick judge) | 6.84 | 51 | 7.72 | 61 |
+| A computer (lite, 2M) | 5.75 | 50 | 6.00 | 43 |
+| Stockfish 19, full network, 2M | 5.10 | 37 | **4.75** | 26 |
+| Stockfish 17.1, 2M (the server) | **4.66** | 27 | 6.18 | 44 |
 
-227 picks in the 42 positions that have a re-checked pick. Each engine wins with its own referee: 17.1 by 0.4 points, 19 by 1.2. Averaged
-over the two, 19 is about 0.4 points closer, so it may be slightly better. The cut replays' 0.64% against 0.37% used 19's referee alone, so
+273 picks in the 47 positions that have a re-checked pick. Each engine wins with its own referee: 17.1 by 0.4 points, 19 by 1.4. Averaged
+over the two, 19 is about 0.5 points closer, so it may be slightly better. The cut replays' 0.64% against 0.37% used 19's referee alone, so
 it overstates how much fairer 19 would be. I didn't replay the cuts with 17.1's referee. The two referees also search slightly
 differently: mine limits the search to one move, and the report's searches the position after it.
 
