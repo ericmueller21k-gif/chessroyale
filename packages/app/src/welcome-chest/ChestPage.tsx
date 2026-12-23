@@ -50,7 +50,7 @@ export function ChestPageLayer() {
 export function ChestFrame({ children }: { children: ComponentChildren }) {
   return (
     <div class="fd-root framed fd-on-shop" style={{ "--fd-menu": "0px", "--fd-rail": "0px" }}>
-      <main class="fd-center">
+      <main class="fd-center" style={{ gridColumn: 2 }}>
         <div class="screen shop">{children}</div>
       </main>
     </div>
