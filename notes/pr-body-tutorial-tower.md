@@ -4,21 +4,21 @@
 
 **The real result page changed:** the ticket block on a won floor's result page ("TICKETS EARNED") got a wider box (`tickets.css`), so the tutorial's light fits round it. Nothing in it or around it moved. Please have the layout watch look at that page too.
 
-**Player-visible now:** nothing else. The other real screens gained `data-tut` marks only (the tower's bar, item chip, result, desk and shop, the boss dock's Dice row and moves left), and TowerDesk and TowerShop take optional stand-in props whose defaults are today's behavior.
+**Player-visible now:** nothing else. The other real screens gained `data-tut` marks only (the tower's bar, item chip, result, desk and shop), and TowerDesk and TowerShop take optional stand-in props whose defaults are today's behavior. The bosses' small talk stays off a scripted floor (`tower-banter.ts`): it covered the lit rage meter, and its lines would have counted as heard in the player's real climb. Real floors keep it.
 
-**Merge order:** after the kit (0c334ac42), the boss part (870cde28e) and the champion's save (#1691, 2c2787975), all merged in here. The tutorial's line about the save is true once #1691 is live.
+**Merge order:** after the kit (651b2f590) and the boss part (a85f354b7), both merged in here. The champion's save (#1691) is on main.
 
 **New text:** 40 lines, English only (`tutorial/tower/words/en.json`). Translations wait for the English to be settled.
 
 **Lane:** targeted (screens, and one read of `GET /api/tower` at the tower's door once the switch is on).
 
-**Tests, run locally:** typecheck of app, e2e, core, chess and server: no errors. Unit: tutorial-tower, tutorial-kit and last-stand, 55 pass. e2e: `tutorial-tower.spec.ts` and `tutorial-kit.spec.ts`, 33 pass on phone and desktop, among them this part from start to end by tapping only the glow, and his box never on what's lit at every step and key size. battle-tower's "Win this match", which checks nothing shifts through the tickets, passed on phone after the wider box and before the last merges. CI hasn't run: it starts with this PR.
+**Tests, run locally:** typecheck of app, e2e, core, chess and server: no errors. Unit: the tutorials', champions, solo-demo, last-stand and tower-banter tests pass. e2e: `tutorial-tower.spec.ts` and `tutorial-kit.spec.ts`, 24 pass on phone and desktop, among them this part from start to end by tapping only the glow; the narrator's box rule for this part passes on both. On phone, battle-tower's "Win this match" (nothing shifts through the tickets) passes, and so do 10 of the 11 tests in `battle-tower-shared.spec.ts`. The 11th is `@perf`, which CI leaves out: the bar's slide on a slow phone goes over its limit now and then on this machine, 1 run in 9 with this branch and 3 in 9 with the boss part alone. CI hasn't run: it starts with this PR.
 
-**Looked at:** six moments at all eight key sizes and 1536 x 730, light and dark, eight full-size stills and a phone video: `stills/tutorial-tower`.
+**Looked at:** six moments at all eight key sizes and 1536 x 730, light and dark, nine full-size stills, five champions in the light, and a phone video: `stills/tutorial-tower`.
 
-**Known, fixed elsewhere:** rolling the Dice Block takes the reading time off the tutorial's clock, and the move list prints it (`solo.ts` `dealAgain`, `MovePanel.tsx`). The boss part's helper has both; they come through main. In a 900 px window the tower's item chip covers the floor's number, tutorial or not: on the layout list.
+**Known:** the light round the champion runs a few px off the window at three sizes (3 px at the laptop's foot, 12 px at 1920 x 1080, 2 px at the right of the 900 px window). The figure and crowns are all inside it. In a 900 px window the tower's item chip covers the floor's number, tutorial or not: on the layout list.
 
-**Changed checks (old → new):** none of the existing ones by this part. Added: `packages/app/test/tutorial-tower.test.ts`, `e2e/tutorial-tower.spec.ts` (placed in `e2e/areas.json`). The kit's, the boss part's and #1691's own tests come with their merges.
+**Changed checks (old → new):** none changed or removed by this part. Added: `packages/app/test/tutorial-tower.test.ts`, `e2e/tutorial-tower.spec.ts` (placed in `e2e/areas.json`), and one line in `tower-banter-pace.test.ts` (a tutorial's floor has no small talk). The kit's and the boss part's own tests come with their merges.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
