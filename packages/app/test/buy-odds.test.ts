@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHROMAS, ETCH_TIERS, MYTHIC_CRATE, PAYMENTS, SHOP, TRACKERS, bundleCrates, coinsInCents, crateDef, cratesFor, itemChance, keyOdds, mulberry32, offerOdds, offerPrice, rollBundle, rollCrate, rollShopBoss, shopBossCrates, tierChance, type CrateOffer } from "@chessroyale/core";
+import { CHROMAS, ETCH_TIERS, MYTHIC_CRATE, PAYMENTS, SHOP, TRACKERS, bundleCrates, coinsInCents, crateDef, cratesFor, itemChance, keyOdds, mulberry32, offerOdds, offerPrice, rollBundle, rollCrate, rollShopBoss, shopBossCrates, tierChance, type ChampionCopy, type CrateOffer } from "@chessroyale/core";
 import { chance, championFacts, crateFacts, forgeRows, inDollars } from "../src/components/buy-odds.ts";
 import { handbookSections } from "../src/handbook/content.ts";
 import { COIN_WORDS, cratesLine } from "../src/payments.ts";
@@ -20,6 +20,12 @@ describe("the buy pop-ups' odds", () => {
       for (const g of gems) expect(chance(g.chance), `${offer} ${g.name}`).toBe(book(g.name, column));
       expect(gems.reduce((s, g) => s + g.chance, 0)).toBeCloseTo(1, 9);
     }
+  });
+  it("a champion's colors stay in their places as you collect them, one you have all of at 0%", () => {
+    const names = (owned: ChampionCopy[]) => championFacts(owned, ["ninja"], 500).gems.map((g) => g.name);
+    const owned = [{ champion: "ninja", chroma: CHROMAS[0]!.id }];
+    expect(names(owned)).toEqual(names([]));
+    expect(championFacts(owned, ["ninja"], 500).gems.find((g) => g.name === CHROMAS[0]!.name)!.chance).toBe(0);
   });
   it("a random champion's colors are the Handbook's, and his rarest pair is a champion's share of the rarest color", () => {
     const { gems, rows } = championFacts([], SHOP.champions.roll, SHOP.champions.price);

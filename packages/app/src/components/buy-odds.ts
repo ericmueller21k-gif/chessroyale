@@ -61,12 +61,10 @@ export function championFacts(owned: readonly ChampionCopy[], roll: readonly str
   const total = pool.reduce((s, p) => s + p.weight, 0);
   const each = odds.champions.map((c) => c.chance).filter((c) => c > 0);
   return {
-    gems: odds.chromas
-      .map((c) => {
-        const { hex, hex2 } = CHROMAS.find((x) => x.id === c.id)!;
-        return { name: c.name, color: hex, ...(hex2 ? { color2: hex2 } : {}), chance: c.chance };
-      })
-      .sort((a, b) => b.chance - a.chance),
+    // (Always in this order, most common first: a color you have all of says 0% in its place.)
+    gems: [...CHROMAS]
+      .sort((a, b) => b.weight - a.weight)
+      .map(({ id, name, hex, hex2 }) => ({ name, color: hex, ...(hex2 ? { color2: hex2 } : {}), chance: odds.chromas.find((c) => c.id === id)!.chance })),
     rows: pool.length
       ? [
           { name: "Each champion", value: range(chance(Math.min(...each)), chance(Math.max(...each))) },

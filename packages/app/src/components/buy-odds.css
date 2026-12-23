@@ -46,7 +46,7 @@
   grid-template-columns: repeat(6, auto);
   row-gap: 5px;
 }
-.bo-gems.many li:last-child span {
+.bo-gems.many span {
   width: min-content;
 }
 .bo-rows {
