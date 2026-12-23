@@ -58,13 +58,15 @@ test.describe("never waiting for good (Dec 3, the app audit: review/fable-app's 
 
 test.describe("never waiting for good, no service worker (a first visit, before it keeps the files)", () => {
   test.use({ serviceWorkers: "block" });
-  test("the match's screens that won't load say so, never reloading to home by themselves, and Try again brings them in", { tag: "@phone-only" }, async ({ page }) => {
+  // (Try again fetches the file again in a newer browser; an older one keeps the failure, so the tap loads the page again. The second case
+  // takes that way in every browser: the file fails until the page is asked for again. Dec 23: that landed on home, the battle gone.)
+  for (const again of ["the file fetched again", "the page loaded again"] as const) test(`the match's screens that won't load say so, never reloading to home by themselves, and Try again brings the battle in (${again})`, { tag: "@phone-only" }, async ({ page }) => {
     let failing = true;
     await page.route(/\/assets\/game-screens-.*\.js$/, (r) => (failing ? r.abort("connectionreset") : r.continue()));
     let loads = 0;
     // (Documents only, as problems.spec's town check: since Dec 3 (#1216) the front door writes each page's history step as it draws, in
     // place on the first one, and Playwright's framenavigated fires for a replaceState too. The check is the same: no reload.)
-    page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
+    page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && ++loads > 1 && (failing = false)));
     await page.goto("/");
     await page.locator(".fd-home").waitFor();
     await pickMode(page);
@@ -77,10 +79,13 @@ test.describe("never waiting for good, no service worker (a first visit, before 
     const notice = page.getByRole("alert").filter({ hasText: "This screen didn't load" });
     await expect(notice).toBeVisible({ timeout: 30_000 });
     expect(loads, "no reload").toBe(1);
-    failing = false;
+    if (again === "the file fetched again") failing = false;
     await notice.getByRole("button", { name: "Try again" }).click();
     await expect(notice).toHaveCount(0, { timeout: 30_000 });
-    await expect(page.locator("html[data-match-chunk]")).toBeAttached();
+    // (The battle asked for, on its board.)
+    await expect(page.locator(".board-area .board-wrap").first()).toBeVisible({ timeout: 40_000 });
+    await expect(box, "the Bot level isn't asked for again").toHaveCount(0);
+    if (again === "the page loaded again") expect(loads, "loaded again by the tap, once").toBe(2);
   });
 
   test("a screen whose styles alone won't load (Dec 22) says so as one whose code won't, and Try again opens it with them", { tag: "@phone-only" }, async ({ page }) => {

@@ -95,7 +95,7 @@ import { partyMayMeet } from "./solo-party.ts";
 import { isPaused, pausedBosses } from "./status.ts";
 import { kingSay, type KingCue } from "./godKing.ts";
 import { game } from "./lazy-game.ts";
-import { dropPlace, setPlace, takePlace } from "./stale.ts";
+import { dropPlace, setPlace, setStart, takePlace } from "./stale.ts";
 
 // Off the first load (Nov 10, phone load: home starts fast), each its own chunk: a match's screens (preloaded when play is
 // near), solo play with its runner and the boss rules, the Handbook and Auto chess (loaded on entry).
@@ -148,6 +148,8 @@ const SANTA_JOIN_WAIT_MS = 12_000;
 const PRIZE_LINES: readonly string[] = Object.values(SANTA_PRIZE_LINES);
 /** The token dungeon (Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). */
 const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx")).screen("DungeonTokensScreen", pageLoading);
+/** A solo start as a reload keeps it (startSolo's own words; stale.ts `setStart`). */
+type SoloStart = { mode?: ModeChoiceId; fill?: boolean; botLevel?: number | "random"; party?: readonly SoloBot[]; matchChallenges?: MatchChallengesOption };
 /** A solo match (SoloMatch, solo.ts), told apart without loading its chunk. */
 const isSolo = (m: unknown): m is SoloMatch => !!(m as { isSolo?: boolean } | null)?.isSolo;
 
@@ -2012,6 +2014,7 @@ export function App() {
   );
 
   const use = (m: AnyMatch) => {
+    starting.current = null;
     match?.dispose();
     setEnded(null);
     // (An invite link is used up once you're in: back home, its join form doesn't open again.)
@@ -2023,6 +2026,14 @@ export function App() {
     setMatch(m);
     if (debugSwitch()) (window as unknown as { match: GameView }).match = m;
   };
+
+  // (Kept until the match's screens are in, so a page loaded again on the way, by Try again or for a deploy, starts it again: stale.ts
+  // `setStart`, Dec 23. Not a fight while a search goes on or a dungeon minion's: those belong to the search and the maze.)
+  const starting = useRef<{ start: SoloStart; made: boolean } | null>(null);
+  useEffect(() => {
+    setStart(() => (starting.current && !(starting.current.made && game.loaded()) ? { solo: starting.current.start } : null));
+    return () => setStart(null);
+  }, []);
 
   /**
    * Against bots in your browser, in the mode given or the one picked. Solo (`fill`): the queue screen fills with your
@@ -2039,11 +2050,15 @@ export function App() {
     // (A solo boss battle kept on this device (step 2): "Forfeit your game in progress?" first, never recorded as left unasked. Not for a
     // random boss fight while the 1 v 1 search goes on (`waiting`): it isn't kept or recorded, so the kept one stays.)
     if (!opts.waiting && !(await askForfeitFirst(account().profile?.user.id))) return;
+    const { fill: filled, botLevel, party: team, matchChallenges } = opts;
+    const start: SoloStart | null = opts.waiting || opts.dungeon ? null : { mode, fill: filled, botLevel, party: team, matchChallenges };
+    starting.current = start && { start, made: false };
     setLoading(true);
     // (Solo's code, its opening library and the match's screens, each fetched once: usually here already, play was near. One that won't
     // load says so, never a screen stuck loading: Nov 25.)
     const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null)) ?? [];
     if (!soloCode || !engines) {
+      starting.current = null;
       setLoading(false);
       return setError("Couldn't load the game. Check your connection and try again.");
     }
@@ -2088,9 +2103,20 @@ export function App() {
     // (A boss battle, kept on this device as it's played, so a reload can resume it: step 2. Not a test game: it counts for nothing.)
     if (m.settings.raid && !soloTestGame(practiceOn())) keepSolo(m, bots, lostToTab(m), opts.dungeon && { minion: opts.dungeon.minion.id, theme: opts.dungeon.theme });
     use(m);
+    // (Its screens may not be in: they say so, with Try again.)
+    starting.current = start && { start, made: true };
     if (fill) m.fill();
     else m.start();
   };
+  // (The start the page before this one was on its way into, once the account is known: asked for with a tap, so never asked again.)
+  const [startAgain] = useState(() => takePlace("solo") as SoloStart | null);
+  const startedAgain = useRef(false);
+  useEffect(() => {
+    if (!startAgain || !config || startedAgain.current) return;
+    startedAgain.current = true;
+    const { mode, ...opts } = startAgain;
+    void startSolo(mode, opts);
+  }, [config]);
 
   /**
    * Resume (the card's: components/GameInProgress.tsx): back into the kept boss battle exactly where it was (SoloMatch.resume: its
@@ -2591,6 +2617,7 @@ export function App() {
   );
 
   const leave = () => {
+    starting.current = null;
     // (A random boss fight's end: back to the search's stage, the search going on.)
     bossWaitRef.current = false;
     // On purpose: opening the app again doesn't bring you back to this match.

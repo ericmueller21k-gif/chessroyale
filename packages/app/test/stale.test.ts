@@ -63,6 +63,35 @@ describe("the reload keeps your place (Nov 15: back in the town at its center, t
     expect((await stale()).takePlace("town")).toBeNull();
   });
 
+  it("a solo start on its way in comes back before the screen's place, and is kept only while there is one (Dec 23)", async () => {
+    tab();
+    const solo = { solo: { mode: "crowd", fill: true, botLevel: 1500 } };
+    let start: typeof solo | null = solo;
+    const a = await stale();
+    a.setPlace(() => place);
+    a.setStart(() => start);
+    a.reloadOnTap();
+    const next = await stale();
+    expect(next.takePlace("town")).toBeNull();
+    expect(next.takePlace("solo")).toEqual(solo.solo);
+    // (Its battle on the board: the screen's own place again.)
+    start = null;
+    tab();
+    const b = await stale();
+    b.setPlace(() => place);
+    b.setStart(() => start);
+    b.reloadOnTap();
+    expect((await stale()).takePlace("town")).toEqual(place.town);
+  });
+
+  it("a solo start alone never makes the page load again by itself, however often a file fails", async () => {
+    const reloads = tab();
+    const a = await stale();
+    a.setStart(() => ({ solo: {} }));
+    for (let i = 0; i < 3; i++) expect(await a.chunkFailed(new Error("x"), async () => "same")).toBe(false);
+    expect(reloads.n).toBe(0);
+  });
+
   it("only at the address it was kept at, and nothing when no screen says (setPlace(null)) or the reload doesn't happen", async () => {
     tab();
     const a = await stale();

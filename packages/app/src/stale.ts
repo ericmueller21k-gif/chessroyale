@@ -68,9 +68,20 @@ export function setPlace(get: (() => Place | null) | null): void {
   placeOf = get;
 }
 
+/** A match on its way in (App.tsx: a solo start whose screens aren't here yet), or null. */
+let startOf: (() => Place | null) | null = null;
+
+/**
+ * What a reload starts again, before any screen's place (Dec 23: Try again loaded the page again onto home, the battle asked for gone).
+ * It never makes the page load again by itself, as a screen's place may (`chunkFailed`).
+ */
+export function setStart(get: (() => Place | null) | null): void {
+  startOf = get;
+}
+
 function savePlace(): void {
   try {
-    const place = placeOf?.();
+    const place = startOf?.() ?? placeOf?.();
     if (place) sessionStorage.setItem(PLACE_KEY, JSON.stringify({ path: location.pathname, place }));
   } catch {
     // (No storage, or a place that won't save: the page comes back as a fresh one.)
