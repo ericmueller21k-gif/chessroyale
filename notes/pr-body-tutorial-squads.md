@@ -17,8 +17,11 @@ protocol, so the real screens draw it. No server, engine, XP, coins, rank or his
 
 **Left out:** Mercenary (players see "Coming soon"), sudden death, Armageddon, move replay and the results page.
 
-**Before this merges:** the kit's held clock, values in the beam's line and piece-then-square moves; the "Through!" card fix from
-main; the translations; the final stills.
+**Sizes:** looked at in every key size and 1536 x 730, light and dark. Only `bracket` isn't right yet: the "Through!" card covers the
+clocks on phones and the upright tablet, and at 900 x 700 your next match is cut at the foot of the window.
+
+**Before this merges:** the "Through!" fix from main (`claude/squads-after-relay`), then the `bracket` pictures and the phone video again;
+the kit; the translations.
 
 **Lane:** targeted.
 
