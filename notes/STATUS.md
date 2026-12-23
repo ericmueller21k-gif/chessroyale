@@ -967,6 +967,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **claude/autochess-invite** c733b2fae: MERGE from the reviewer. One last push first (session_01JuCWRrnmF6AK6nqM9BoaP7): the leave question's line goes stale when the game ends under it; a missing test (invitedBy's account check); main 5213ccc5f and fe6dbcffb merged in. Then: PR with `full-e2e`, text notes/tutorial/autochess-invite-pr.md, a short last look by session_01JuCWRvXLQkGDrVdtqaTPqQ.
 - **kit-2** 10b60372e21c8e843061dd209d1022c9d3d2035b (shared walk, e2e/tutorial-walk.ts). Boss Battle tutorial live 11:43Z.
 
+## 2026-12-23 11:47 (by the clock): the Battle Tower tutorial is PR 1713
+
+- **#1713** claude/tutorial-tower 4919c4a7deb6980d46add74c3fd8b3b9e7f9b039 (main 5213ccc5f and #1710's fe6dbcffb merged in). Whole suite running; session_01JuCWRtzE7VGMLJiMss3Unh drives it. The layout watch has a short look to do (Moo & Moon's card, the won floor's result page) before it merges. After #1710.
+- Then only #1702 and the invite stand between here and kit-2's last merge.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
