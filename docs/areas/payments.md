@@ -468,6 +468,7 @@ switch since Dec 3, and the Handbook's line; PR 12 turns it on), `refundDays`, `
 - **Before purchases open (PR 11's list; the decision of Dec 2):** turn on Stripe's email receipts (the provinces' copy of the sale; Eric's
   Stripe setup, PR 8); Cloudflare Access bypasses for /refunds, /prices and /contact (the design's 12.3). No Quebec French and no postal
   address or phone in Contact before launch (Eric, Dec 2: [2026-12-02-canada-later.md](../decisions/2026-12-02-canada-later.md)). PR 12 turns `PAYMENTS.live` on, which opens buying (the server's switch since Dec 3).
+  Also first: the five changes for random items ([2026-12-23-random-items-rules.md](../decisions/2026-12-23-random-items-rules.md)).
   **Done Dec 3:** a deleted account's kept sales records (purchases, refunds, the admins' log rows) are erased `PAYMENTS.salesKeepYears`
   (7) years after each sale by the Worker's schedule (`eraseOldSales`, at most `salesErasePerRun` of each a run); the privacy policy says
   "7 years from each sale".
