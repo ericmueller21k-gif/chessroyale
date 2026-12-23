@@ -276,7 +276,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   shadow and its name, at the device's pixels), made at 12 px by the picture service (Nov 28, phase 2: `tagPic`, `paintTag` in `render.ts`;
   until then one for each of its five sizes, as a 1x screen still has: `feel.ts` `picOneSizeFrom`, 1.5) and stamped each frame, scaled by the GPU to its size, 8 to 12 (`drawTag`; made again when
   its font loads or the pixel ratio changes); a fading tag stamps its shadow, pill and name one over the other, as
-  they were drawn before. The things are sorted far to near in place (`sortFarFirst`, nothing allocated; two at one depth in the order they were made, `seq`).
+  they were drawn before. On a 1x screen a tag is drawn at the whole size its picture was made at, in both renderers (`engine3d.ts` `labels`, Dec 23:
+  at the size between, its words went dim). The things are sorted far to near in place (`sortFarFirst`, nothing allocated; two at one depth in the order they were made, `seq`).
   - **Colors** (`TAG_STYLE`): a pawn's pill white (`rgba(255,255,255,.92)`) with dark ink, yours gold (`rgba(255,215,106,.96)`), **the 14 boss
     sidekicks' blue** (`rgba(29,78,216,.96)`, `#1d4ed8`) **with white text**: 6.7:1 with white, still over 6 over the lightest backdrop (WCAG AA is
     4.5:1), and clear of the day sky, the sand, the grass and the night sky (the measurements: docs/decisions/2026-10-28-name-tags-near-you.md). A sidekick is a bot whose look is a sprite (`isSprite`). White and gold are drawn pixel for pixel as before (#399's check: at most

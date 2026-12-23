@@ -775,3 +775,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   nearest. When a fix keeps coming undone, ask what every version of it kept (here, one small picture). A guard compares the screen with the
   right answer made on its own (the shapes drawn at that size), never with the picture that was drawn. A comparison with `NaN` is always
   false: a check that reads nothing must fail.
+- **What's kept once a game is decided is the decided game** (Dec 23, [story](../docs/history/lessons.md#a-won-board-that-was-scored-again-on-every-reload-dec-23-2026)):
+  never the last step before it, played again on every load. And a board put back on the screen is compared with how it stood, its side at the foot too: the
+  position alone can be right with the board upside down.
+- **A picture made at a whole size is drawn at that size** (Dec 23, [story](../docs/history/lessons.md#name-tags-dimmed-between-two-sizes-dec-23-2026)):
+  small text made at 9 px and drawn at 8.5 goes dim on a 1x screen. Round once, and use the rounded size for both.

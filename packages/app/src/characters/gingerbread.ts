@@ -795,6 +795,7 @@ export const GINGER_LINES: Partial<Record<import("./boss-beats.ts").Beat, readon
   ultimateWarn: ["A storm is brewing…", "Feel that chill?", "Wrap up warm…", "The frost is coming…"],
   ultimate: ["Let it snow!", "Freeze, all of you!", "Snow day! Ha!", "Snow, snow, snow! Brr!"],
   kingAttack: ["Frostbite, your majesty!", "Snap! Snap! Snap!", "Feeling a chill yet?"],
+  championAttack: ["Frosted, head to toe!", "Brain freeze!", "Chill! Here it comes!"],
   ultimateHit: ["Melting? Already?!", "Hmph. Don't get comfy.", "My lovely ice!", "Drip, drip… bah!"],
   // His Super Freeze (Nov 18; placeholders in his voice, for Eric to change).
   superFreeze: ["Huddle up, cookies… SUPER FREEZE!", "All bunched up? Perfect!", "Deep freeze, all of you!", "Stay frosty, the lot of you!"],
