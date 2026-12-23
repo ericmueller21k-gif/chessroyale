@@ -11,10 +11,10 @@ export function SkipAsk({ onKeep, onSkip }: { onKeep: () => void; onSkip: () => 
         <h2 id="tut-ask">{tt("tutorial.kit.skipAsk")}</h2>
         <p id="tut-ask-note">{tt("tutorial.kit.skipNote")}</p>
         <div class="tut-buttons">
-          <button type="button" class="tut-btn main" ref={keep} onClick={onKeep}>
+          <button type="button" class="tut-btn main" ref={keep} onClick={(e) => (e.stopPropagation(), onKeep())}>
             {tt("tutorial.kit.keepGoing")}
           </button>
-          <button type="button" class="tut-btn" onClick={onSkip}>
+          <button type="button" class="tut-btn" onClick={(e) => (e.stopPropagation(), onSkip())}>
             {tt("tutorial.kit.skipIt")}
           </button>
         </div>

@@ -1,4 +1,4 @@
-import type { Step, TutorialPart } from "./types.ts";
+import type { Line, Step, TutorialPart } from "./types.ts";
 
 /**
  * Walks a part's steps (no screen in here: Stage.tsx draws it, the unit tests play it). A step sets its scene (`before`), says its lines
@@ -7,8 +7,11 @@ import type { Step, TutorialPart } from "./types.ts";
 export type RunnerState =
   /** The scene is being set or the tap is being played out: no box, no tap taken. */
   | { kind: "scene"; dark: boolean }
-  /** A line up (`key`), or none (`key` null: the step only asks for its tap). `last`: the step's last box, where its `only` glows. */
-  | { kind: "line"; key: string | null; at: number; whole: boolean; last: boolean }
+  /**
+   * A line up. `said`: the step has none of its own, so his last words stay up, whole (none yet: `line` null). `last`: the step's last box,
+   * where its `only` glows.
+   */
+  | { kind: "line"; line: Line | null; said: boolean; at: number; whole: boolean; last: boolean }
   | { kind: "done" };
 
 export interface RunnerHost {
@@ -16,16 +19,16 @@ export interface RunnerHost {
   changed(): void;
   now(): number;
   /** How long a line takes to type (ms). */
-  typeMs(key: string): number;
+  typeMs(line: Line): number;
   /** The skip-ahead's dark, in and out. */
   dark(on: boolean): Promise<void>;
 }
 
-const list = (v: string | readonly string[] | undefined): readonly string[] => (v === undefined ? [] : typeof v === "string" ? [v] : v);
+const list = <T extends Line>(v: T | readonly T[] | undefined): readonly T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v as T]);
 
 /** What a step lights: its `light`, else its `only`. */
-export const litNames = (s: Step<never>): readonly string[] => list(s.light ?? s.only);
-export const saidKeys = (s: Step<never>): readonly string[] => list(s.say);
+export const litNames = (s: Step<never>): readonly string[] => list<string>(s.light ?? s.only);
+export const linesOf = (s: Step<never>): readonly Line[] => list<Line>(s.say);
 
 export class Runner<D> {
   state: RunnerState = { kind: "scene", dark: false };
@@ -34,6 +37,8 @@ export class Runner<D> {
   fast = false;
   private box = 0;
   private left = false;
+  /** His last words. */
+  private said: Line | null = null;
 
   constructor(
     readonly part: TutorialPart<D>,
@@ -51,7 +56,10 @@ export class Runner<D> {
     if (to > 0) {
       this.fast = true;
       for (const s of this.part.steps.slice(0, to)) {
+        this.index = this.part.steps.indexOf(s);
         await s.before?.(this.demo);
+        const last = linesOf(s as Step<never>).at(-1);
+        if (last) this.say(last);
         await s.after?.(this.demo);
         if (this.left) return;
       }
@@ -65,7 +73,7 @@ export class Runner<D> {
     const s = this.state;
     if (s.kind !== "line") return true;
     // (A tap on the glow while he's still talking is the tap he's asking for: it isn't spent on showing the line.)
-    if (!(onGlow && s.last) && s.key !== null && !this.typed()) {
+    if (!(onGlow && s.last) && !this.typed()) {
       this.set({ ...s, whole: true });
       return true;
     }
@@ -81,7 +89,7 @@ export class Runner<D> {
   /** The line up has typed out. */
   typed(): boolean {
     const s = this.state;
-    return s.kind !== "line" || s.key === null || s.whole || this.host.now() - s.at >= this.host.typeMs(s.key);
+    return s.kind !== "line" || s.line === null || s.whole || this.host.now() - s.at >= this.host.typeMs(s.line);
   }
 
   /** The part is left: nothing it was doing goes on. */
@@ -112,14 +120,22 @@ export class Runner<D> {
     }
     if (this.left) return;
     // (Nothing to say and nothing to tap: a moment of the match that just plays.)
-    if (!saidKeys(s as Step<never>).length && !s.only) return this.finish();
+    if (!linesOf(s as Step<never>).length && !s.only) return this.finish();
     this.line(0);
   }
 
+  /** His words from now on, with the numbers they have as he says them. */
+  private say(l: Line): void {
+    const vars = this.step?.vars?.(this.demo);
+    this.said = typeof l === "string" ? (vars ? { k: l, vars } : l) : { k: l.k, vars: { ...vars, ...l.vars } };
+  }
+
   private line(n: number): void {
-    const keys = saidKeys(this.step as Step<never>);
+    const lines = linesOf(this.step as Step<never>);
     this.box = n;
-    this.set({ kind: "line", key: keys[n] ?? null, at: this.host.now(), whole: false, last: n >= keys.length - 1 });
+    const own = lines[n];
+    if (own) this.say(own);
+    this.set({ kind: "line", line: this.said, said: !own, at: this.host.now(), whole: !own, last: n >= lines.length - 1 });
   }
 
   private async finish(): Promise<void> {

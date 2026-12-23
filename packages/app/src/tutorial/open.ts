@@ -3,22 +3,25 @@ import { useEffect, useState } from "preact/hooks";
 import { account } from "../account.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 
+/** A part, or the kit's own sample (sample/index.tsx: the admins' switch alone opens it). */
+export type TutorialId = TutorialPartId | "sample";
+
 /** Which tutorial is open, if any (light: home, Settings and the tower open one from here; the kit itself loads with the first). */
 export interface Opened {
-  part: TutorialPartId;
+  part: TutorialId;
   /** The step it starts at (`&at=`, a test switch). */
   at: string | null;
 }
 let opened: Opened | null = null;
 const subs = new Set<() => void>();
 
-const isPart = (p: string | null): p is TutorialPartId => (TUTORIAL.parts as readonly (string | null)[]).includes(p);
+const isPart = (p: string | null): p is TutorialId => p === "sample" || (TUTORIAL.parts as readonly (string | null)[]).includes(p);
 
 /** Whether this account has tutorials: everyone signed in once they're live, only admins (and test servers) until then. Guests never. */
 export const hasTutorials = (): boolean => testSwitchesAllowed() || (TUTORIAL.live && !!account().profile?.user.signedIn);
 
 export const tutorialOpen = (): Opened | null => opened;
-export function openTutorial(part: TutorialPartId, at: string | null = null): void {
+export function openTutorial(part: TutorialId, at: string | null = null): void {
   set({ part, at });
 }
 export function closeTutorial(): void {
