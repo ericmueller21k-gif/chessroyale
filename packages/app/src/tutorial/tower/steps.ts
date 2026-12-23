@@ -66,6 +66,16 @@ const move = (id: string, [from, to]: readonly [string, string], before: Scene, 
 const OTHER = floor(0, { other: true });
 const ROLLED = floor(2, { rolled: true });
 
+const buy: Scene = async (d) => {
+  press("shop-buy");
+  await d.ctx.wait(700);
+};
+const BOUGHT: Scene = async (d) => {
+  await lobby(true, "aside")(d);
+  await d.ctx.wait(400);
+  await buy(d);
+};
+
 const LIST: readonly TowerStep[] = [
   {
     id: "arrive",
@@ -109,7 +119,8 @@ const LIST: readonly TowerStep[] = [
   { id: "seal", say: k("seal"), only: "tower-seal", after: (d) => d.lobby.callOn("aside"), end: lobby(true, "aside") },
   { id: "purse", say: k("purse"), vars: () => ({ gift: TOWER_SHOP.startTickets }), light: "shop-purse", end: lobby(true, "aside") },
   { id: "shelf", say: k("shelf"), vars: () => ({ show: TOWER_SHOP.show, carry: TOWER_SHOP.carry }), light: "shop-shelf", end: lobby(true, "aside") },
-  { id: "buy", say: k("buy"), only: "shop-buy", after: async (d) => (press("shop-buy"), await d.ctx.wait(700)), end: lobby(true, "aside") },
+  { id: "buy", say: k("buy"), only: "shop-buy", after: buy, end: BOUGHT },
+  { id: "kept", say: k("kept"), light: "shop-mine", end: BOUGHT },
   { id: "leave", say: k("leave"), only: "shop-back", after: (d) => d.lobby.close(), end: lobby(true) },
   { id: "stop", before: (d) => d.lobby.callOn("talk"), say: k("stop"), light: "tower-go", end: lobby(true, "talk") },
   { id: "lose", say: k("lose"), light: "tower-lives", end: lobby(true, "talk") },

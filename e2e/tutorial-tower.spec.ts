@@ -52,7 +52,8 @@ test("the first walk into the tower starts it once; an account that has climbed 
   });
   const enter = async () => {
     await page.goto("/town?clerkend=3&towerdoor");
-    await expect(page.locator(".town-shop-canvas")).toBeVisible({ timeout: 40_000 });
+    // (The town's lobby; the tutorial, once open, has one of its own over it.)
+    await expect(page.locator(".town-shop-canvas").first()).toBeAttached({ timeout: 40_000 });
   };
   await enter();
   await expect(page.locator('.tut-root[data-tutorial="tower"]')).toBeVisible({ timeout: 20_000 });

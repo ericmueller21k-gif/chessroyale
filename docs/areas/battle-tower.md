@@ -861,6 +861,12 @@ Your pawn and its ride are drawn from their shapes in the tower's rooms, whichev
 "Figures sharp"). Guard: "your pawn and its ride drawn from their shapes…" in `e2e/battle-tower.spec.ts` (phone and a 2000 × 1090
 computer window): the lobby by its door and by a refresh (its view and Close), and floor 1 back from its result.
 
+## Its tutorial (Dec 23)
+
+`packages/app/src/tutorial/tower/` (the kit: tutorial.md): the lobby, floor 6 scripted on the device (`facts.ts`: its seed and moves) and the seal's shop, on the real screens through their
+`data-tut` marks; no run, ticket or result is ever sent. `door.ts` starts it on a never-climbed account's first walk in, once `TUTORIAL.live` is on (`?towerdoor` in tests).
+A change to a mark, the Dice Block, Ginger's freeze or the clerk's card runs `tutorial-tower.test.ts` and `e2e/tutorial-tower.spec.ts`. `docs/decisions/2026-12-23-tutorial-tower.md`.
+
 ## Tests (planned)
 
 `packages/chess/test/board-layer.test.ts` (every mark, overlaps, the lift, castling, promotion, en passant) and each boss's own test; the

@@ -221,7 +221,7 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
       {/* (Your inventory and the two buttons: Eric, Dec 7. Choose an item of yours to sell it back to the seal.) */}
       <div class="tws-inv">
         <h3 class="tws-inv-head">Inventory</h3>
-        <div class="tws-mine" role="group" aria-label="Your items">
+        <div class="tws-mine" data-tut="shop-mine" role="group" aria-label="Your items">
           {mine.map((id, k) => (
             <button
               key={k}
