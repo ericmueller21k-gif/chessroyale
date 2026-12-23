@@ -827,6 +827,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1689** live. **Hollow's short box** (findings 96, 97): session_01JuCWRtQv9NPfDKFm9A7xMt, claude/hollow-short-box.
 - Watchers: #1707 bb1dt7p2s, #1708 b4gqam8r9, #1705 by26vqbzu, main b210i263n. Safety net trig_014x2oDANpYBUPvSVTkdAeB5 at 10:58Z.
 
+## 2026-12-23 10:15 (by the clock): the Auto chess invite is under review
+
+- **claude/autochess-invite** 698f80549d8d14068881a28a22489bad3d0b6c11 (session_01JuCWRrnmF6AK6nqM9BoaP7; PR text notes/tutorial/autochess-invite-pr.md; no PR yet, full lane). Reviewer session_01JuCWRvXLQkGDrVdtqaTPqQ → notes/reviews/autochess-invite.md. The layout watch looks at it too. Sent back: drop the dots after "Waiting for <name>". Fits main and everything in line but kit-2 (App.tsx): the invite goes first, kit-2's helper merges it.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
