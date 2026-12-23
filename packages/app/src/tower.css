@@ -738,8 +738,11 @@
   padding-bottom: 1px;
 }
 .tw-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble.wide3 {
-  padding-top: 0;
-  padding-bottom: 0;
+  padding-top: 1px;
+  padding-bottom: 1px;
+  /* (Three rows and their pixel of room above and below: the box a pixel lower, its shadow a pixel shorter, inside his outline as before.) */
+  margin-bottom: -1px;
+  box-shadow: 4px 1px 0 rgba(26, 20, 6, 0.85);
 }
 .tw-bar .boss-bar.has-char .seed-meter {
   grid-template-areas: "icon label bar";

@@ -490,11 +490,15 @@ test("a shared floor of Puddles and Babur (Eric, Nov 20: one boss adds pieces, t
         await expect(async () => {
           const g = await page.evaluate(() => {
             const box = [...document.querySelectorAll(".tw-bar .bc-bar-bubble")].find((e) => e.getClientRects().length)?.getBoundingClientRect();
-            return box && { over: document.querySelector(".tw-part-open .seed-meter")!.getBoundingClientRect().bottom - box.top, tall: box.height };
+            const [bar, rows] = [document.querySelector(".tw-part-open")!.getBoundingClientRect(), [...document.querySelectorAll(".tw-bar .bc-bar-bubble .speech-clip")].find((e) => e.getClientRects().length)?.getBoundingClientRect()];
+            return box && rows && { over: document.querySelector(".tw-part-open .seed-meter")!.getBoundingClientRect().bottom - box.top, tall: box.height, room: Math.min(rows.top - box.top, box.bottom - rows.bottom) - 3, foot: bar.bottom - 3 - box.bottom };
           });
           expect(g, `${who}'s "${words}" up`).toBeTruthy();
           expect(g!.tall, `${who}'s "${words}": two rows or three`).toBeGreaterThan(28);
           expect(g!.over, `${who}'s "${words}" over the seed meter (px)`).toBeLessThanOrEqual(0);
+          // (Its letters never touch its frame, and it stays inside his outline.)
+          expect(g!.room, `${who}'s "${words}": room above and below its rows (px)`).toBeGreaterThanOrEqual(0.95);
+          expect(g!.foot, `${who}'s "${words}": over his outline's foot (px)`).toBeGreaterThanOrEqual(0.95);
         }).toPass({ timeout: 4_000 });
       }
   }
