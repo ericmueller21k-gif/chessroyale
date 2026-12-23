@@ -648,6 +648,7 @@ door's look; every class is `sq-`.
       goes on; the last has "Don't show these again" (Eric): ticked, never again on this device (`brc.squads.coach`);
       not ticked, again at the next lobby's Relay. They show from the round's intro and never over your turn: while you have a move to
       make they step aside (`paused`), and come back at the same tip once it's made (Dec 17).
+      Drawn beside the match view, never in it: that is made again for each board, and the tips went back to the first (Dec 23).
     - **The tick** (`tickSecond`): only while your squad's real bank is in its last `SQUADS_LOBBY.tickBankSeconds` (5)
       and you still have a move to make, never in the free seconds (Eric: it "makes you panic").
   - **Move replay** (Eric, Nov 5; `move-replay.ts`, `components/MoveReplay.tsx`): back on a board (Relay, Pairs), the

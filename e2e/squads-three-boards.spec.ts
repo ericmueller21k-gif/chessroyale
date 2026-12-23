@@ -319,6 +319,43 @@ test("the coach marks: three, one at a time, a tap goes on; never over your turn
   await expect(marks).toHaveCount(0);
 });
 
+/** Dec 23: the match view is made again for each board, and the tips went back to the first with it. */
+test("the coach marks keep their place as the big board jumps to your next one, just after your move", async ({ page }) => {
+  test.setTimeout(120_000);
+  const marks = page.locator(".cm");
+  const board = () => page.locator(".board-area .sq-board-no").textContent();
+  await relayLobby(page, "&coach");
+  const s = await nextDuty(page);
+  // (The jump's timer is held until the last tip is up and its box ticked, so a slow machine can't change the order.)
+  const from = await board();
+  await page.evaluate(() => {
+    const w = window as any;
+    const later = w.setTimeout.bind(w);
+    w.__held = [];
+    w.setTimeout = (f: () => void, ms?: number, ...rest: unknown[]) => (ms === w.__jumpMs ? (w.__held.push(f), 0) : later(f, ms, ...rest));
+  });
+  await page.evaluate((ms) => ((window as any).__jumpMs = ms), SQUADS_LOBBY.watching.jumpAfterMs);
+  await play(page, quiet(s.fen!));
+  await page.locator(".cm-ok").click();
+  await expect(marks).toHaveAttribute("data-mark", "replay");
+  await page.locator(".cm-ok").click();
+  await expect(marks).toHaveAttribute("data-mark", "boards");
+  await page.getByLabel("Don't show these again").check();
+  expect(await board()).toBe(from);
+  await page.evaluate(() => (window as any).__held.forEach((f: () => void) => f()));
+  await expect.poll(board).not.toBe(from);
+  await expect(marks).toHaveAttribute("data-mark", "boards");
+  await expect(page.getByLabel("Don't show these again")).toBeChecked();
+  // The ring is still round what the tip points at, on the new board's screen.
+  const off = await page.evaluate(() => {
+    const [ring, it] = [".cm-ring", ".sq-match.ours"].map((q) => document.querySelector(q)!.getBoundingClientRect());
+    return Math.max(Math.abs(ring!.x + 4 - it!.x), Math.abs(ring!.y + 4 - it!.y));
+  });
+  expect(off, "the ring round your tiny boards").toBeLessThanOrEqual(3);
+  await page.locator(".cm-ok").click();
+  await expect(marks).toHaveCount(0);
+});
+
 test("nothing below the screen's bottom edge at the phone sizes with their browser bars; the turn order's 8 rows fill the rest and scroll inside their box, never the page", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "a phone's sizes");
   test.setTimeout(240_000);
