@@ -39,7 +39,8 @@ export function gameOf(v: AcView, at: number, frame: FilmFrame | null): Game {
   // (Before the move step only their king, their bench and what has been revealed is known here at all.)
   const army: Army = v.them?.army ?? { ...emptyArmy(theirs, v.them?.king ?? "", v.them?.bench ?? []), board: shownBoard };
   const side = (s: { hp: number; level: number; xp: number } | null) => ({ hp: s?.hp ?? 0, level: s?.level ?? 1, xp: s?.xp ?? 0, refund: { survivors: 0 } });
-  const o = v.end && v.end.why !== "hp" ? null : v.outcome;
+  // (The last round's result shows when it ended the game; one left or abandoned in the middle has none to show.)
+  const o = v.end && v.end.why !== "hp" && v.end.why !== "rounds" ? null : v.outcome;
   return {
     match: {
       seed: 0,

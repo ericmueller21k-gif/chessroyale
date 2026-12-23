@@ -12,9 +12,6 @@ export interface FilmFrame {
   cashIn?: string;
 }
 
-/** A pawn that cashes in stands on the last rank this long, then leaves the board (always before the next move, also a test's quick one). */
-const cashLeaveMs = (cfg: AutoChessSettings) => Math.min(220, 0.7 * cfg.fightFastMoveMs);
-
 /**
  * An online fight as this device shows it: the server's moves, each at the time the bot game would play it, counted from the fight's
  * beginning. A player who comes back in the middle so lands where the other one is, and both see the end as the server's result comes.
@@ -39,7 +36,9 @@ export async function filmOf(fight: { fen: string; stars: Readonly<Record<string
       const frame = { at, fen, last: s.move, plies: s.ply, stars };
       if (!s.cashIn) return void frames.push(frame);
       const square = s.move.slice(2, 4);
-      frames.push({ ...frame, fen: withPiece(s.fen, square, s.cashIn === "w" ? "P" : "p"), cashIn: square }, { ...frame, at: at + cashLeaveMs(cfg) });
+      // (It stands on the last rank for that long, then leaves the board; the next move waits for it, as in the bot game.)
+      at += cfg.cashInMs;
+      frames.push({ ...frame, fen: withPiece(s.fen, square, s.cashIn === "w" ? "P" : "p"), cashIn: square }, { ...frame, at });
     },
   });
   return frames;

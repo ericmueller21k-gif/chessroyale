@@ -41,6 +41,8 @@ test("shelved (Eric, Oct 19; home's card came on Oct 24, home-ranked.spec.ts): n
   const row = page.getByRole("button", { name: "Auto chess (shelved demo) ›" });
   await expect(row).toBeVisible();
   await row.click();
+  // (Games against people are open to an admin: the choice first. AutoChessStart.tsx.)
+  await page.getByRole("button", { name: "Play a bot" }).click();
   await expect(root(page)).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/autochess");
   await expect(page.locator(".ac-title strong")).toHaveText("Auto chess");

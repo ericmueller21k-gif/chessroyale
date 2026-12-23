@@ -2830,7 +2830,9 @@ export function App() {
     twoBoardsExit,
     () => leaveTwoBoards(true),
   );
-  const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
+  // (What leaving would lose is the page's to say: a bot game, a game against a person, or nothing before one: AutoChess.tsx.)
+  const autoExit = useRef<MatchExit | null>(null);
+  const autoNav = sideNav("auto", () => autoExit.current, autoBack);
   // (Once the game is out, the page the side menu asked for: a match gone or at its results, a duel over, a squad out, auto chess left.)
   useEffect(() => {
     const s = sideNext;
@@ -3116,7 +3118,7 @@ export function App() {
       <>
         {/* The front door's frame (Nov 8): the same side menu and right column as home, so neither moves on the way in. */}
         <FrontFrame page="autochess" nav={autoNav}>
-          <AutoChessScreen onBack={autoBack} />
+          <AutoChessScreen onBack={autoBack} exit={autoExit} leavingSearch={leavingSearchFirst} />
         </FrontFrame>
         {sideConfirm}
       </>

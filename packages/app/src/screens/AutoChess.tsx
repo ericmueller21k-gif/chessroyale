@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren } from "preact";
-import { AUTOCHESS, AUTOCHESS_QUICK, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
+import { AUTOCHESS, AUTOCHESS_PVP, AUTOCHESS_QUICK, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { account } from "../account.ts";
 import { useAccount } from "./Profile.tsx";
 import { Board } from "../components/Board.tsx";
@@ -14,6 +14,9 @@ import { useBoardAnimations } from "../hooks.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { AcOnline } from "../autochess/online.ts";
+import { DuelQueue } from "../duel.ts";
+import { searchFoundAlert } from "../search.ts";
+import { AutoChessStart, type AcStartStep } from "./AutoChessStart.tsx";
 import { useFitLines } from "../components/Fit.tsx";
 import { Avatar } from "../components/Items.tsx";
 import { StarArt } from "../components/AcStarArt.tsx";
@@ -21,7 +24,7 @@ import { cellOf, dragStarted, squareAtPoint } from "../board/logic.ts";
 import { play, unlockAudio, warmSounds } from "../sound.ts";
 import { FLOAT_MS, FloatGold, type FloatAt } from "../components/FloatGold.tsx";
 import { AcHits } from "../components/AcHits.tsx";
-import { testParams } from "../test-switches.ts";
+import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import {
   addXp,
   adjustBlock,
@@ -466,52 +469,140 @@ function Bar({ kind, frac, text, label, cls }: { kind: "hp" | "xp"; frac: number
 }
 
 /**
- * The screen waits for the app's answer about test switches (a moment, never an account: a failed one answers too), so
- * `?quick=1` and `?seed=` are read once they are known. An address with nothing after it (every player's) has no switch to read, so
- * it draws at once rather than waiting on that answer (Dec 2: on a slow connection it was a blank screen until it came).
+ * Auto chess's page (/autochess). Where games against people are open to this account (as the server says it: AUTOCHESS_PVP.live, or the
+ * test switches), it opens on the choice, a bot or a player (AutoChessStart.tsx); for everyone else, straight on the bot game, and so
+ * does an address with any of the bot game's test switches. A plain address draws at once with what is known (Dec 2: on a slow connection
+ * it was a blank screen until the account answered); one with anything after it waits for that answer, `?start` too, the choice's own
+ * address, so a reload comes back to it. `exit`: what the app's side menu asks before it leaves (null: nothing to
+ * lose). `leavingSearch`: runs its action once any other queue's search has been given up.
  */
-export function AutoChessScreen({ onBack }: { onBack: () => void }) {
-  const { config } = useAccount();
-  if (!config && location.search)
+export function AutoChessScreen({ onBack, exit, leavingSearch }: { onBack: () => void; exit: AcExit; leavingSearch: (go: () => void) => void }) {
+  const { config, profile, failed } = useAccount();
+  const people = useRef<boolean | null>(null);
+  const code = new URLSearchParams(location.search).get("game")?.toUpperCase();
+  if (location.search && (!config || (config.accounts && !profile && !failed)))
     return (
       <div class="screen">
         <PageLoading />
       </div>
     );
-  const code = new URLSearchParams(location.search).get("game")?.toUpperCase();
-  if (code && /^[A-Z2-9]{5}$/.test(code)) return <AutoChessOnline key={code} code={code} onBack={onBack} />;
-  return <AutoChessGame onBack={onBack} />;
+  // (Settled once: an account that loads again never swaps the game being played for the choice.)
+  if (people.current === null) {
+    const asked = testParams();
+    people.current = !!code || ((AUTOCHESS_PVP.live || testSwitchesAllowed()) && (asked.size === 0 || asked.has("start")));
+  }
+  return people.current ? <AutoChessPeople code={code && /^[A-Z2-9]{5}$/.test(code) ? code : null} onBack={onBack} exit={exit} leavingSearch={leavingSearch} /> : <AutoChessGame onBack={onBack} exit={exit} />;
 }
 
-/** A game against a person, by its code (/autochess?game=CODE, so a reload comes back to it): the screen opens once round 1 is dealt. */
-function AutoChessOnline({ code, onBack }: { code: string; onBack: () => void }) {
-  const [online, setOnline] = useState<AcOnline | null>(null);
-  const [, setSeen] = useState(0);
-  useEffect(() => {
-    const game = new AcOnline(code);
-    const stop = game.subscribe(() => setSeen((n) => n + 1));
-    setOnline(game);
+/** What leaving the page now would lose (null: nothing), for the app's side menu. */
+export type AcExit = { current: MatchExit | null };
+
+/**
+ * The choice, the search and a game against a person, by its code (`/autochess?game=CODE`, so a reload comes back to it). The start's
+ * stage stays up until round 1 is dealt, so nothing flashes between.
+ */
+function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string | null; onBack: () => void; exit: AcExit; leavingSearch: (go: () => void) => void }) {
+  const me = useAccount().profile;
+  const [bot, setBot] = useState(false);
+  const [note, setNote] = useState<string | undefined>();
+  const [, redraw] = useState(0);
+  const queue = useRef<DuelQueue | null>(null);
+  const online = useRef<AcOnline | null>(null);
+  /** The page's address: `?start` (the choice), `?game=CODE`, or neither (the bot game), with whatever else was after it. */
+  const address = (key: "start" | "game" | null, value = "") => {
+    const q = new URLSearchParams(location.search);
+    q.delete("game");
+    q.delete("start");
+    if (key) q.set(key, value);
+    history.replaceState(null, "", `/autochess${q.size ? `?${q}` : ""}`);
+  };
+  const drop = () => {
+    queue.current?.cancel();
+    queue.current = null;
+    online.current?.dispose();
+    online.current = null;
+  };
+  /** Into a game. `searched`: found by this page's search, so an opponent who never comes starts another one. */
+  const join = (code: string, searched: boolean) => {
+    drop();
+    address("game", code);
+    const game = (online.current = new AcOnline(code));
+    game.subscribe(() => {
+      if (online.current !== game) return;
+      const noShow = !!game.view?.end && !game.view.you;
+      if ((game.gone && !game.view?.you) || noShow) {
+        drop();
+        address("start");
+        if (noShow && searched) return find();
+        setNote(game.gone ?? "Your opponent didn't come.");
+      }
+      redraw((n) => n + 1);
+    });
     game.connect();
+    redraw((n) => n + 1);
+  };
+  const find = () => {
+    drop();
+    address("start");
+    setNote(undefined);
+    const q = (queue.current = new DuelQueue(null, false, "autochess"));
+    q.subscribe(() => {
+      if (queue.current !== q) return;
+      const s = q.state;
+      if (s.kind === "found") {
+        searchFoundAlert();
+        return join(s.code, true);
+      }
+      if (s.kind === "refused") {
+        queue.current = null;
+        setNote(s.message);
+      }
+      redraw((n) => n + 1);
+    });
+    void q.start();
+    redraw((n) => n + 1);
+  };
+  useEffect(() => {
+    if (code) join(code, false);
+    else address("start");
+    // (The search's clock. A page that goes takes its search with it, so nobody is paired with someone who has gone.)
+    const tick = setInterval(() => queue.current && redraw((n) => n + 1), 500);
+    const gone = () => {
+      queue.current?.cancel();
+      queue.current = null;
+      redraw((n) => n + 1);
+    };
+    addEventListener("pagehide", gone);
     return () => {
-      stop();
-      game.dispose();
+      clearInterval(tick);
+      removeEventListener("pagehide", gone);
+      drop();
     };
   }, []);
-  if (online?.view?.you) return <AutoChessGame onBack={onBack} online={online} onAgain={onBack} />;
-  const why = online?.gone ?? (online?.view?.end ? "Your opponent didn't come." : null);
-  if (!why)
-    return (
-      <div class="screen">
-        <PageLoading />
-      </div>
-    );
+  const playing = !!online.current?.view?.you;
+  useLayoutEffect(() => {
+    if (!playing && !bot) exit.current = null;
+  }, [playing, bot]);
+  if (bot) return <AutoChessGame onBack={onBack} exit={exit} />;
+  if (playing) return <AutoChessGame key={online.current!.code} onBack={onBack} exit={exit} online={online.current!} onAgain={() => leavingSearch(find)} />;
+  const s = queue.current?.state;
+  const step: AcStartStep = online.current ? { kind: "found" } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since) } : { kind: "choose", note };
   return (
-    <div class="screen">
-      <p>{why}</p>
-      <button type="button" class="btn btn-primary" onClick={onBack}>
-        Home
-      </button>
-    </div>
+    <AutoChessStart
+      step={step}
+      you={{ name: me?.user.name ?? "You", look: me?.locker?.look, rank: null }}
+      onBack={onBack}
+      onBot={() => {
+        drop();
+        address(null);
+        setBot(true);
+      }}
+      onFind={() => leavingSearch(find)}
+      onCancel={() => {
+        drop();
+        redraw((n) => n + 1);
+      }}
+    />
   );
 }
 
@@ -519,7 +610,7 @@ function AutoChessOnline({ code, onBack }: { code: string; onBack: () => void })
  * The game itself. `online`: a game against a person (autochess/online.ts): the state comes from the server, which decides everything;
  * a tap is checked here only to say why it can't go, then sent, and what it did shows with the server's answer. `onAgain`: another search.
  */
-export function AutoChessGame({ onBack, online, onAgain }: { onBack: () => void; online?: AcOnline; onAgain?: () => void }) {
+export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () => void; exit: AcExit; online?: AcOnline; onAgain?: () => void }) {
   // (The test switches are the bot game's.)
   const params = online ? new URLSearchParams() : testParams();
   // (Settings → Board, "Animations": off, the board's pieces jump to their squares instead of gliding; the gear's row too.)
@@ -529,6 +620,7 @@ export function AutoChessGame({ onBack, online, onAgain }: { onBack: () => void;
   const leave: MatchExit = online
     ? { kind: "leave", note: online.view?.end ? "You go home." : "You lose this game and go home. It doesn't change your rank or coins.", go: () => (online.leave(), onBack()), row: "Leave", ask: "Leave this game?" }
     : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
+  exit.current = leave;
   const quick = params.get("quick") === "1";
   const extraGold = Math.max(0, Math.floor(Number(params.get("gold")) || 0));
   const modeParam = params.get("adjustmode");
@@ -990,7 +1082,7 @@ export function AutoChessGame({ onBack, online, onAgain }: { onBack: () => void;
     const block = xpBlock(you, you.gold, cfg);
     if (block) return say(xpWords(block, you.gold, cfg));
     const next = buyXp(you, you.gold, cfg);
-    if (online) online.act({ t: "xp" });
+    if (online) online.act({ t: "xp", level: gref.current.match.you.level, xp: gref.current.match.you.xp });
     else commit({ ...cur, match: { ...cur.match, you: { ...you, level: next.level, xp: next.xp, gold: next.gold } } });
     say(next.level > you.level ? `Level ${next.level}: ${next.level} pieces` : `+${cfg.levels.buyXp} XP`);
     play("acXp");

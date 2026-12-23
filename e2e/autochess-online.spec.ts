@@ -147,3 +147,68 @@ test("the screen: both see the same fight and result, each their own side at the
   await expect(bob.locator(".ac-card")).toContainText("left.");
   await other.close();
 });
+
+const startButton = (p: Page, name: string) => p.locator(".dv-wait-row").getByRole("button", { name });
+/** Where everything on the start's stage is, to compare one step with another. */
+const placesOf = (p: Page) => p.locator(".dv-st-head, .dv-st-spot, .dv-st-id, .dv-pz, .dv-wait-row .btn").evaluateAll((els) => els.map((e) => Object.values(e.getBoundingClientRect().toJSON()).map((n) => Math.round(n as number))));
+
+test("the start: a bot or a player on one stage where nothing moves, a found game opens, and a match found just as you pick a bot never strands the other player @phone-only", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const other = await browser.newContext();
+  const bob = await other.newPage();
+  await comeIn(page, "ann");
+  await comeIn(bob, "bob");
+  const start = `/autochess?start&quick=1&pool=ac-${Date.now().toString(36)}`;
+  await Promise.all([page.goto(start), bob.goto(start)]);
+  await expect(page.locator(".dv-st-them")).toContainText("Opponent");
+  await expect(startButton(page, "Cancel")).toBeDisabled();
+  await expect(page.locator(".dv-pz[data-puzzle]")).toBeVisible();
+  const chosen = await placesOf(page);
+
+  // Searching, then Cancel: the same places, and the buttons that don't apply are greyed.
+  await startButton(page, "Find a player").click();
+  await expect(page.locator(".dv-st-them")).toContainText("Finding opponent…");
+  await expect(startButton(page, "Find a player")).toBeDisabled();
+  await expect(startButton(page, "Play a bot")).toBeEnabled();
+  expect(await placesOf(page)).toEqual(chosen);
+  await startButton(page, "Cancel").click();
+  await expect(startButton(page, "Find a player")).toBeEnabled();
+  expect(await placesOf(page)).toEqual(chosen);
+
+  // Bob is paired with Ann, but his answer is still on its way as he picks a bot: he gets the bot, and Ann goes back to searching.
+  await startButton(page, "Find a player").click();
+  let paired = () => {};
+  const heard = new Promise<void>((r) => (paired = r));
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await bob.route("**/api/autochess/play*", async (route) => {
+    const res = await route.fetch();
+    if ((await res.text()).includes('"code"')) {
+      paired();
+      await held;
+    }
+    await route.fulfill({ response: res }).catch(() => undefined);
+  });
+  await startButton(bob, "Find a player").click();
+  await heard;
+  await expect(page.locator(".dv-st-them")).toContainText("Opponent found…");
+  await startButton(bob, "Play a bot").click();
+  release();
+  await expect(bob.locator(".ac-root")).toBeVisible();
+  await expect(page.locator(".dv-st-them")).toContainText("Finding opponent…", { timeout: 10_000 });
+  expect(new URL(bob.url()).searchParams.get("game")).toBeNull();
+
+  // Bob searches again: both land in the same game. Ann leaves it, and "Play again" is another search.
+  await bob.unroute("**/api/autochess/play*");
+  await bob.goto(start);
+  await startButton(bob, "Find a player").click();
+  await Promise.all([page, bob].map((p) => expect(p.locator(".ac-root")).toHaveAttribute("data-phase", /meet|buy/, { timeout: 20_000 })));
+  expect(new URL(page.url()).searchParams.get("game")).toBe(new URL(bob.url()).searchParams.get("game"));
+  await page.locator(".ac-head button").first().click();
+  await page.getByRole("button", { name: "Leave", exact: true }).first().click();
+  await page.getByRole("button", { name: "Leave", exact: true }).last().click();
+  await expect(bob.locator(".ac-card")).toContainText("You win the match!");
+  await bob.getByRole("button", { name: "Play again" }).click();
+  await expect(bob.locator(".dv-st-them")).toContainText("Finding opponent…");
+  await other.close();
+});
