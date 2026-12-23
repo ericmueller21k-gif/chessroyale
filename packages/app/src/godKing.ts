@@ -460,12 +460,14 @@ const spoken = new Set<string>();
 /** The reactions said this battle: none comes twice. */
 const reacted = new Set<string>();
 
+const unsaid = (all: readonly string[] = []) => all.filter((l) => !reacted.has(l));
+/** His own lines for one power not said yet this battle. */
+const ownLines = (power: PowerEventKind) => unsaid((kingLines() === KING_LINES ? KING_POWER_LINES : championVoice().powers)?.[power]);
+export const ownLineLeft = (power: PowerEventKind): boolean => ownLines(power).length > 0;
 /** What the champion can still say for a reaction this battle: his own line for the `power`, if he has one, else the kind's; none: a gesture. */
 export function reactLines(cue: KingCue, power?: PowerEventKind): string[] {
-  const fresh = (all: readonly string[] = []) => all.filter((l) => !reacted.has(l));
-  const lines = kingLines();
-  const own = power ? fresh((lines === KING_LINES ? KING_POWER_LINES : championVoice().powers)?.[power]) : [];
-  return own.length ? own : fresh(lines[cue]);
+  const own = power ? ownLines(power) : [];
+  return own.length ? own : unsaid(kingLines()[cue]);
 }
 
 /**

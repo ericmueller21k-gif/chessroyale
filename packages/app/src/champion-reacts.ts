@@ -19,7 +19,7 @@ import { inCheck, materialOf, queenInDanger, sideToMove } from "@chessroyale/che
 import { partOf } from "./boss-side.ts";
 import type { BossView, GameView } from "./game.ts";
 import type { Moment } from "./components/PowerParts.tsx";
-import { REACT_CUES, crowdMoveCues, kingBattle, kingFallen, kingHeld, kingMoves, kingSay, kingTurn, kingVoice, mateThreatened, moveNumber, reactLines, type CheerCue, type PowerReact, type ReactCue } from "./godKing.ts";
+import { REACT_CUES, crowdMoveCues, kingBattle, kingFallen, kingHeld, kingMoves, kingSay, kingTurn, kingVoice, mateThreatened, moveNumber, ownLineLeft, reactLines, type CheerCue, type PowerReact, type ReactCue } from "./godKing.ts";
 import { gestureNow, type Gesture } from "./king-gesture.ts";
 import { bossVoice } from "./speech.tsx";
 import { testParams } from "./test-switches.ts";
@@ -65,7 +65,7 @@ export const POWER_REACTS: Readonly<Record<PowerEventKind, Answer | ((m: Facts, 
   boardsaw: "tricked",
   sawSwap: "tricked",
   // Wrangler
-  pull: "tricked",
+  pull: null, // (His opening move: the drag, the turn after, gets the answer.)
   drag: "tricked",
   showdown: "own",
   // The Hidden Boss
@@ -191,9 +191,9 @@ export const reactTo = (m: Facts, boss?: BossView | null): Answer => {
   return typeof a === "function" ? a(m, boss) : (a ?? null);
 };
 
-/** Several powers in one turn: an ultimate, else the first of these, is the one he answers. */
+/** Several powers in one turn: an ultimate, else one not answered yet this battle, else the first of these, is the one he answers. */
 const RANK: readonly PowerReact[] = ["hurt", "tricked", "rushed", "stuck", "closed", "stronger", "aimed", "shrugged"];
-const rankOf = (p: { cue: PowerReact; power: PowerEventKind }) => (ULTIMATES.has(p.power) ? -1 : RANK.indexOf(p.cue));
+const rankOf = (p: { cue: PowerReact; power: PowerEventKind }, answered: ReadonlySet<PowerEventKind>) => (ULTIMATES.has(p.power) ? -1 : RANK.indexOf(p.cue) + (answered.has(p.power) ? RANK.length : 0));
 /** What he does in place of words: his sword raised, his sword pointed at them, or a wince. */
 const GESTURE: Readonly<Record<ReactCue, Gesture>> = {
   tricked: "wince", hurt: "wince", rushed: "wince", stuck: "wince", closed: "wince", aimed: "point", stronger: "point", shrugged: "fist", ahead: "fist", streak: "fist", thin: "fist", nearly: "fist",
@@ -243,16 +243,29 @@ let state: ReturnType<typeof fresh> | null = null;
 const battleNow = () => (state?.battle === kingBattle() ? state : (state = fresh()));
 
 /** The boss's screen: his turn has begun, with the moments it shows now (called again as they change). */
-export function notePowers(match: object, boss: BossView, moments: readonly Moment[], now = Date.now()) {
+export function notePowers(match: object, boss: BossView, moments: readonly (Facts & Pick<Moment, "boss">)[], now = Date.now()) {
   const s = battleNow();
   const turn = boss.crowdMoves;
   if (s.began.match !== match || s.began.turn !== turn) s.began = { match, turn, at: now };
-  for (const m of moments) {
+  // (Babur's balloon goes on his pump with no moment of its own: its event is all there is.)
+  const placed = (boss.powers?.events ?? []).filter((e) => e.kind === "place");
+  for (const m of [...moments, ...placed]) {
     const cue = reactTo(m, partOf(boss, m.boss));
     if (cue === "own") s.owned = `${turn}`;
-    else if (cue && (s.pending?.match !== match || s.pending.turn !== turn || rankOf({ cue, power: m.kind }) < rankOf(s.pending))) s.pending = { match, turn, cue, power: m.kind };
+    if (!cue || cue === "own") continue;
+    const p = { match, turn, cue, power: m.kind };
+    const had = s.pending?.match === match ? s.pending : null;
+    // (One from the turn before still waiting for its first answer: only another first, or an ultimate, takes its place.)
+    const waits = had && had.turn < turn && turn - had.turn <= waitOf(had);
+    const better = !had || (had.turn === turn ? rankOf(p, s.answered) < rankOf(had, s.answered) : !waits || rankOf(p, s.answered) < RANK.length);
+    if (better) s.pending = p;
   }
 }
+/**
+ * How many of your moves a power's answer may wait for: none, but one for its first (another word was in the way: a warning, or his opening
+ * line over Puddles' first seeds), and a few for the clock's, as Time Scramble's own turns have no time for it.
+ */
+const waitOf = (p: Pending) => (p.cue === "rushed" ? KING_SPEECH.react.rushedWaitMoves : battleNow().answered.has(p.power) ? 0 : 1);
 
 /** Your move landed, `loss` points off the best (null: not known): the run of good moves goes on, or starts over (no praise in a game's first moves: `praiseFromMove`). */
 export function noteMove(fen: string, loss: number | null) {
@@ -301,21 +314,23 @@ export function planReact(match: object, turn: number, fen: string, ours: number
   const R = KING_SPEECH.react;
   const cheer = cheerFor(s, match, fen, ours);
   const p = s.pending;
-  // (A power's answer is for the turn after it; the clock's waits a few, as Time Scramble's own turns have no time for one.)
-  const live = p?.match === match && turn - p.turn <= (p.cue === "rushed" ? R.rushedWaitMoves : 0) ? p : null;
+  const live = p?.match === match && turn - p.turn <= waitOf(p) ? p : null;
   const soon = kingMoves() - s.at < R.gapMoves;
   const first = !!live && !s.answered.has(live.power);
   const must = first || (!!live && ULTIMATES.has(live.power));
-  const answer = live && (must || (!soon && rng() < R.repeatChance)) ? live : null;
+  // (His own line for a power is about it landing: a miss gets one of its kind's.)
+  const own = live && !(live.cue === "shrugged" && typeof POWER_REACTS[live.power] === "function") ? live.power : undefined;
+  // (That line still unsaid, a gesture having come first: said the next time he may.)
+  const owed = !!own && ownLineLeft(own);
+  const answer = live && (must || (!soon && (owed || rng() < R.repeatChance))) ? live : null;
   if (live && !answer) s.pending = null;
   const cue = answer?.cue ?? (live || soon ? null : cheer);
   const danger = () => inCheck(fen) || queenInDanger(fen, sideToMove(fen)) || mateThreatened(fen);
   let plan: Plan | null = null;
   if (cue && s.owned !== `${turn}` && !kingFallen() && !danger()) {
     const step = STEPS.indexOf(cue as CheerCue);
-    const fresh = answer ? first : cue === "streak" ? !s.runs : step > s.step;
-    // (His own line for a power is about it landing: a miss gets one of its kind's.)
-    const power = answer && !(cue === "shrugged" && typeof POWER_REACTS[answer.power] === "function") ? answer.power : undefined;
+    const fresh = answer ? first || owed : cue === "streak" ? !s.runs : step > s.step;
+    const power = answer ? own : undefined;
     const words = !soon && reactLines(cue, power).length > 0 && s.lines < R.linesMax && (fresh || rng() < R.repeatWords);
     if (words || must || s.gestures < R.gesturesMax) plan = { cue, words, ...(answer ? { answers: answer.power, power } : {}) };
   }
@@ -361,7 +376,12 @@ const LOOK_MS = 200;
  */
 export function useChampionReacts(match: GameView, s: { fen: string; on: boolean; ours?: number; startsAt: number; deadline: number }): Plan | null {
   const boss = match.boss;
-  const plan = useMemo(() => (boss && s.on && !match.scripted && !tutorialOpen() ? planReact(match, boss.crowdMoves, s.fen, s.ours) : null), [s.fen, s.on]);
+  const plan = useMemo(() => {
+    if (!boss || !s.on || match.scripted || tutorialOpen()) return null;
+    // (What the boss did as the battle began comes with no screen of his: read here.)
+    if (boss.crowdMoves === 0) notePowers(match, boss, boss.powers?.events ?? []);
+    return planReact(match, boss.crowdMoves, s.fen, s.ours);
+  }, [s.fen, s.on]);
   useEffect(() => {
     if (!plan) return;
     const R = KING_SPEECH.react;

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BOSS_ROSTER, KING_SPEECH, type PowerEventKind } from "@chessroyale/core";
 import { setChampion } from "../src/champion-on.ts";
 import { POWER_REACTS, doReact, mayReact, noteMove, notePowers, planReact, reactTo } from "../src/champion-reacts.ts";
-import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId } from "../src/characters/champion-voices.ts";
+import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId, type ChampionVoice } from "../src/characters/champion-voices.ts";
 import { KING_POWER_LINES } from "../src/characters/king-power-lines.ts";
 import { bossMomentKinds } from "../src/components/BossPowers.tsx";
 import type { Moment } from "../src/components/PowerParts.tsx";
@@ -119,13 +119,35 @@ describe("when he answers", () => {
     setKingFallen(true);
     expect(mayReact(over, null)).toBe("no");
   });
-  it("keeps the clock's answer for a turn with the time, and drops any other's after its turn", () => {
+  it("keeps the clock's answer for a turn with the time, a first answer for one turn more, and drops any other's after its turn", () => {
     notePowers(match, boss(1), [moment("scramble")], t);
     expect(planReact(match, 1, board(1), undefined, always)).toMatchObject({ cue: "rushed" });
     expect(planReact(match, 5, board(5), undefined, always)).toMatchObject({ cue: "rushed" });
     resetKingSpeech();
     notePowers(match, boss(1), [moment("freeze")], t);
-    expect(planReact(match, 2, board(2), undefined, always)).toBeNull();
+    expect(planReact(match, 2, board(2), undefined, always)).toMatchObject({ answers: "freeze" });
+    expect(planReact(match, 3, board(3), undefined, always)).toBeNull();
+    resetKingSpeech();
+    expect(turn(1, ["freeze"]).did).toBe("line");
+    notePowers(match, boss(5), [moment("freeze")], t);
+    expect(planReact(match, 6, board(6), undefined, always)).toBeNull();
+  });
+  it("gives a power's first answer before a known one's, and its own line, if a gesture came first, the next time he may", () => {
+    expect(turn(1, ["fireball"]).did).toBe("line");
+    rest(2);
+    expect(turn(6, ["fireball", "fireproof"])).toMatchObject({ plan: { answers: "fireproof" } });
+    // (Right after another: a gesture. Its line then comes with its next use, whatever the dice say.)
+    expect(turn(7, ["drag"], { rng: never }).did).toBe("gesture");
+    rest(8);
+    expect(turn(12, ["drag"], { rng: never }).did).toBe("line");
+    expect(KING_POWER_LINES.drag).toContain(kingLine(t + 5000)!.text);
+  });
+  it("answers what the boss did as the battle began on your second turn, after his own opening line", () => {
+    notePowers(match, boss(0), [moment("plantMany")], t);
+    expect(planReact(match, 0, board(1), undefined, always)).toMatchObject({ answers: "plantMany" });
+    kingSay("intro", "intro", t);
+    expect(mayReact(t + 9000, null)).toBe("no");
+    expect(turn(1, [])).toMatchObject({ plan: { answers: "plantMany", words: true }, did: "line" });
   });
   it("leaves small talk out of a turn he reacts in", () => {
     const cues = (reacts: boolean) => turnCues({ fen: board(30), side: "w", charges: 3, ply: 60, ours: 0.9, reacts }).map((c) => c.cue);
@@ -161,12 +183,22 @@ describe("how much", () => {
     // (Right after another: a gesture. The ultimate again: always, and mostly a gesture.)
     expect(turn(11, ["bounce"], { rng: never }).did).toBe("gesture");
     rest(12);
-    expect(turn(16, ["bounce"], { rng: never }).did).toBe("gesture");
+    expect(turn(16, ["bounce"], { rng: never }).did).toBe("line");
+    rest(17);
+    expect(turn(21, ["bounce"], { rng: never }).did).toBe("gesture");
   });
   it("a champion with no line of his own for it answers with a gesture, never the God King's words", () => {
-    setChampion("ninja");
-    expect(turn(1, ["drag"])).toMatchObject({ plan: { words: false }, did: "gesture" });
-    expect(kingLine(t + 5000)).toBeNull();
+    // (Every champion has lines now: the Ninja with his for this kind taken away.)
+    const ninja = CHAMPION_VOICES.ninja as { lines: ChampionVoice["lines"]; powers?: ChampionVoice["powers"] };
+    const his = { ...ninja };
+    Object.assign(ninja, { lines: { ...his.lines, tricked: undefined }, powers: undefined });
+    try {
+      setChampion("ninja");
+      expect(turn(1, ["drag"])).toMatchObject({ plan: { words: false }, did: "gesture" });
+      expect(kingLine(t + 5000)).toBeNull();
+    } finally {
+      Object.assign(ninja, his);
+    }
   });
 });
 

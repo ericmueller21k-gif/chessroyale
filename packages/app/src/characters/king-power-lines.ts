@@ -27,7 +27,6 @@ export const KING_POWER_LINES: PowerLines = {
   split: ["Who saws a pawn in half?"],
   boardsaw: ["That board was an antique!"],
   // Wrangler
-  pull: ["Three squares? Pawns do not do that."],
   drag: ["Unhand that piece, cowboy!"],
   // Alfil
   tusks: ["Those two pawns are up to something."],
