@@ -739,6 +739,18 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **kit-2** 783c5f4f9: MERGE once green; four small ones go in with the last merge (one is a small live bug: `partyNext`). notes/reviews/tutorial-kit.md.
 - So far: #1701 13 of 15 shards 1,575/0/1 (the known one), #1703 13 of 15 1,609/0/0, #1702 5 of 15 581/0/0, #1700 4 shards 118/0/0. Safety net trig_01MbFQYRM7wYzZTGuSbMqsUa at 09:38Z.
 
+## 2026-12-23 08:55 (by the clock): the Squads tutorial is in main; #1707's unit tests failed
+
+- **Main 6c226ef36** = #1703 (Squads tutorial), 1,830/0/0 on its PR. Main's run on it: watcher bl3rb2d4t; deploy bj96rmege.
+- **#1707 easy stand-in: 9 unit tests failed** (recorded games by seed, or a real reach: its helper says which for each, runs the packages' whole unit suites, pushes once). Its e2e run canceled. Eric knows his tester still waits.
+- **#1701** 1,829/0/1, all 15 shards in, the one flake is kill-switches' port (#1706): when the run is complete, re-run shard 14's job once, then merge. Fits main.
+- **#1702**: clashes in areas.json only; its helper merges main once its old run is done (1,281/0/0 on 10 shards).
+- **#1704**: one more push (areas.json; the 19 px jump at `won`, found by shift 6). Run canceled. Then the layout watch's verdict.
+- **#1705**: layout MERGE at ebffe1cfb; two real test failures (the locker moves: shop.spec:2645, profile.spec:238), plus the cards' "Next" that moves; one push, areas.json with it.
+- **#1689** c9b47a4ba: four fixes, read by me, text updated; watcher b097somgj; the layout watch looks after crowd-top-names.
+- **#1700**: layout MERGE, run in line. Shift 6 archived; shift 7 has everything.
+- A question for later, small: the forklift in Grex's shop stops you mid-walk and no card opens (his Nov 4 design); walking on by yourself would be a game change.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
