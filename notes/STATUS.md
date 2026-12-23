@@ -570,8 +570,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **#1693** a7f657c74: 1,790/0/0, fits main; waits only for the layout watch's short look. **Main 6bdeaf865's full run: 1,782/0/0.**
 - **#1699's run** at d1e30dbea: 1,790 passed, the 2 known home-ranked ones failed.
-- **Floor 1, 600 player (Maia playing him):** Boingo, Grex, Chub & Chirp 10 of 10; Alfil, Hollow, Sawyer 9; Babur 17 of 20; Big Boy 16 of 20; Ginger, Folio, Smudgy, Wrangler 8; Puddles 14 of 20 (never mates; long games and stalemates); Moo 7 before his change, about 75% at 1400, now trying 1200. **17 of the 19 other games not won were the player's own stalemates**: the numbers for Eric's stalemate question.
+- **Floor 1, 600 player (Maia playing him):** Boingo, Grex, Chub & Chirp 10 of 10; Alfil, Hollow, Sawyer 9; Babur 17 of 20; Big Boy 16 of 20; Ginger, Folio, Smudgy, Wrangler 8; Puddles 14 of 20 (never mates; long games and stalemates); Moo 7 before his change, about 75% at 1400, now trying 1200. **16 of the 18 games not won against the other 12 were the player's own stalemates**: the numbers for Eric's stalemate question.
 - Later: the town's bots without Maia still play at Stockfish's 1320 or more (duel.ts).
+
+## 2026-12-23 06:24 (by the clock): #1693 merged
+
+- **#1693 merged** (layout batch 10; 1,790/0/0; layout watch MERGE): main **13aaf403d21f340fc30ded5969bb138e8099ab7a**. Its helper is archived. Main 56920106d's full run: 1,789/0/0.
+- **#1694**: layout watch MERGE on the leaps; merge on green.
+- **#1697**: one flaky so far at c032dee49, ranked-1v1:756 desktop (the leave question from the side menu); its helper finds the cause; the rest of the run goes on.
+- **kit-2** 5a7e2587122c715536f1f64459b9e41ec2561c42 in review (session_01JuCWRrtLr9EzWvpeD8e8ui). Order: #1697, chest, the five parts as they stand, kit-2 last (it settles areas.json and Town.tsx, adds the server's "opened", takes the parts' old workarounds out).
 
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
