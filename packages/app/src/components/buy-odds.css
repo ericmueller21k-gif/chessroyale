@@ -109,6 +109,9 @@
   .locker-dialog.shop-pop-buy {
     padding-inline: 6px;
   }
+  .bo-gems b {
+    font-size: 11px;
+  }
 }
 /* A computer (and a tablet across): the picture and the odds on the left, the buy on the right. */
 @media (min-width: 1024px) {
