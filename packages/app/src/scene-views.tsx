@@ -423,7 +423,7 @@ function BossScene({ end, stand, dungeon }: { end: BossEnd; stand?: boolean; /**
     sceneGame(m, sampleXp(won));
     return m;
   });
-  return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={dungeon ? undefined : noop} onHome={noop} homeText={dungeon ? "Back to the dungeon" : undefined} />;
+  return <ResultsScreen match={match} placement={(match.phase as { placement: number }).placement} winner={(match.phase as { winner: string }).winner} onAgain={dungeon ? undefined : noop} onHome={noop} homeTo={dungeon ? "dungeon" : undefined} />;
 }
 
 /** A Battle Tower floor won (or lost: `won`), against `ids` (the first in front): the floor's play as the tower keeps it, its result the

@@ -9,7 +9,8 @@ import { allowanceNote, bossFramed, type BoardView, type GameView, type GroupRev
 import { seenKey, useStillKey } from "../hooks.ts";
 import { play } from "../sound.ts";
 import { Hud } from "./Hud.tsx";
-import { rich, t } from "../i18n/index.ts";
+import { t } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 
 const fmt = (x: number) => (x >= 0 ? "+" : "") + x.toFixed(1);
 

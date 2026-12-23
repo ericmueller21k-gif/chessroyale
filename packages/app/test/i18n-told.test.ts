@@ -1,6 +1,34 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { bossFinalOption, BOSS_ROSTER, CROWD_SETTINGS, CROWD_VOTES, DEFAULT_SETTINGS, midgameVote, PREGAME_VOTES, type PregameVote, type Settings } from "@chessroyale/core";
+import {
+  BOOST_CRATE_NAME,
+  bossFinalOption,
+  BOSS_ROSTER,
+  COIN_NONE_LINES,
+  CRATE_BONUS_NAME,
+  CROWD_SETTINGS,
+  CROWD_VOTES,
+  coinParts,
+  coinStripView,
+  DEFAULT_SETTINGS,
+  midgameVote,
+  PLAY_COINS,
+  PREGAME_VOTES,
+  questPartLabel,
+  rewardLines,
+  SOLO_COIN_LINES,
+  soloCoinInfo,
+  streakLine,
+  waitLine,
+  XP_DAILY,
+  XP_NONE_LINES,
+  XP_SOLO_LIMIT,
+  type PregameVote,
+  type Settings,
+  type SoloPay,
+  type XpGrant,
+} from "@chessroyale/core";
 import { cutCountdown, nextCutValue, shortCountdown } from "../src/game.ts";
+import { rewardWords, streakWords, waitWords } from "../src/reward-words.ts";
 import { heardAs, loadAllWords, type Area } from "../src/i18n/index.ts";
 
 /**
@@ -25,5 +53,39 @@ describe("texts from outside the app's words", () => {
   it("the 50 v 50's countdown to the next cut, long and short", () => {
     const long = s.crowdCuts!.flatMap((_, stage) => Array.from({ length: 12 }, (_, i) => cutCountdown(s, stage, i, 20)!));
     known(["match"], [...long, ...long.map(shortCountdown), ...long.map((w) => nextCutValue(w, 0)), "1 v 1", "1v1", nextCutValue(null, 4), nextCutValue(null, 1)]);
+  });
+
+  it("the end page's XP and coin lines", () => {
+    known(["results"], [...Object.values(XP_NONE_LINES), ...Object.values(COIN_NONE_LINES), ...Object.values(SOLO_COIN_LINES).flatMap((l) => [l.earn, l.full])]);
+    const kinds = Object.keys(SOLO_COIN_LINES) as SoloPay[];
+    known(["results"], kinds.flatMap((k) => [soloCoinInfo(k), soloCoinInfo(k, { coinsPerDay: 0 })]).flatMap((c) => [c.title, c.body]));
+    const parts = [...([1, 2, 3, 5] as const).map((squads) => ({ squads })), { won: true, crowdTop: true }, { draw: true }].flatMap((r) => coinParts(r as Parameters<typeof coinParts>[0]));
+    known(["results"], [...parts.map((p) => p.label), "Play", "Boost", XP_DAILY, XP_SOLO_LIMIT, questPartLabel(1), questPartLabel(2), "Win", "Win (paid once today)"]);
+    const paid = (play: number, day: number, soloPay?: SoloPay) =>
+      coinStripView({ before: 0, after: 0, levelBefore: 1, levelAfter: 1, parts: [], coins: { play, bonus: 0, parts: [], today: { play: day, bonus: 0, solo: 0 }, ...(soloPay ? { soloPay } : {}) } } as unknown as XpGrant);
+    known(["results"], [paid(5, 5).today, paid(5, PLAY_COINS.perDay).today, paid(0, PLAY_COINS.perDay).why!, paid(0, 5).why!, paid(0, 0, "device").why!, coinStripView(null).why!]);
+  });
+
+  it("the reward card's lines, and the ones it makes itself word for word as core's", () => {
+    const quest = (more: object) => ({ quest: "q", name: "Regular", xp: 300, crates: 0, keys: 0, ...more });
+    const base = { crate: "", daily: 2, crates: 2, keys: 1, bossPicks: 1, levels: [2], dailyKeys: 1 };
+    const quests = [quest({ crates: 1, keys: 1, forges: 1, forgeCrates: 2, boost: 1, crateBonus: 5 })];
+    for (const r of [{ ...base, quests }, { ...base, doubled: 1, bossPicks: 2, keys: 2, quests: [quest({ boost: 2 })] }]) {
+      const l = rewardLines(r, "Winter Crate");
+      known(["results"], [l.daily!, l.level!, ...l.quests.map((q) => q.replace(/ \+[\d,]+\u00a0XP/, ""))].flatMap((x) => x.split(" · ")));
+      known(["results"], [l.pick!, ...l.drops]);
+      expect(rewardWords(l.level!)).toBe(l.level);
+    }
+    known(["results"], [BOOST_CRATE_NAME, CRATE_BONUS_NAME]);
+    for (const crates of [0, 1, 2])
+      for (const keys of [0, 1, 2])
+        for (const bossPicks of [0, 1, 2])
+          for (const n of [undefined, 1, 3]) {
+            const w = { levels: [2], crates, keys, bossPicks, games: n };
+            expect(waitWords(w)).toBe(waitLine(w));
+            for (const days of [[3], [3, 7], [3, 7, 10]]) expect(streakWords({ days, keys, bossPicks, wait: n })).toBe(streakLine({ days, keys, bossPicks, wait: n }));
+          }
+    expect(waitWords(undefined)).toBeNull();
+    expect(streakWords(undefined)).toBeNull();
   });
 });

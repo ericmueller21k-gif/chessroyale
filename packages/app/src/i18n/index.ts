@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import { chunk } from "../stale.ts";
 import type { Area, Key } from "./areas.ts";
 
@@ -182,14 +181,6 @@ export function say(key: string, vars?: Vars): string {
 
 /** The shown language's text for `key`, else the English. */
 export const t: (key: Key, vars?: Vars) => string = say;
-
-/** `t` for a sentence with a drawn part in it (a bold name, an icon): `parts` fill their `{name}`, wherever the language puts it. */
-export function rich(key: Key, parts: Record<string, ComponentChildren>, vars: Vars = {}): ComponentChildren[] {
-  return t(key, vars)
-    .split(/\{(\w+)\}/)
-    .map((s, i) => (i % 2 ? parts[s] : s))
-    .filter((s) => s !== "");
-}
 
 const heard = new Map<string, string | null>();
 /**

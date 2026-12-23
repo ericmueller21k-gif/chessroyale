@@ -8,7 +8,8 @@ import { seenKey } from "../hooks.ts";
 import { Hud } from "./Hud.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { Glyph } from "../components/Glyph.tsx";
-import { rich, t as tx } from "../i18n/index.ts";
+import { t as tx } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 
 /** A finalist's name ("You" for you): a tap opens their profile. */
 function Name({ match, id }: { match: GameView; id: string }) {

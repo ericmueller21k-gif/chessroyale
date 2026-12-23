@@ -6,14 +6,13 @@ import { useAccount } from "../screens/Profile.tsx";
 import { forfeitAsk, keptMoves, keptNote, keptReal, onForfeitAsk, resumeKeptSolo, type KeptSolo } from "../solo-kept.ts";
 import { BossPortrait } from "./BossPortrait.tsx";
 import { Confirm } from "./MatchMenu.tsx";
-import { t } from "../i18n/index.ts";
 
 /** The boss's name as the card says it (the kit's; "the boss" for one this version doesn't know). */
-const bossName = (id: string): string => bossDef(id)?.name ?? t("match.theBoss");
+const bossName = (id: string): string => bossDef(id)?.name ?? "the boss";
 
 /** What a Forfeit does now, by your moves (SOLO_ABANDON.minMoves): a loss past the mark, nothing under it. */
 export const forfeitNote = (k: KeptSolo): string =>
-  keptReal(k) ? t("match.forfeitLoss") : t("match.forfeitFree", { n: SOLO_ABANDON.minMoves });
+  keptReal(k) ? "Forfeiting counts as a loss." : `Under ${SOLO_ABANDON.minMoves} moves, forfeiting doesn't count.`;
 
 /** The kept game whose card shows. */
 const cardFor = ({ soloKept: k, profile }: ReturnType<typeof account>): KeptSolo | null => (k && profile && k.user === profile.user.id ? k : null);
@@ -48,9 +47,9 @@ export function GameInProgress() {
     return (
       <div class="mm-scrim gp-scrim" onClick={() => ask.answer(false)}>
         <Confirm
-          heading={t("match.askForfeit")}
-          note={t("match.forfeitNote", { boss: bossName(k.boss), n: keptMoves(k), note: forfeitNote(k) })}
-          go={t("match.forfeit")}
+          heading="Forfeit your game in progress?"
+          note={`Your game against ${bossName(k.boss)} (move ${keptMoves(k)}) ends. ${forfeitNote(k)}`}
+          go="Forfeit"
           onCancel={() => ask.answer(false)}
           // (Ended meanwhile (its result sent): the start goes on too. A tab still playing it stops at its next keep.)
           onGo={() =>
@@ -78,12 +77,12 @@ function KeptCard({ kept: k }: { kept: KeptSolo }) {
       <OnTop close={() => {}} />
       <div class="mm-confirm gp-card" role="alertdialog" aria-modal="true" aria-labelledby="gp-title" aria-describedby="gp-note" data-testid="game-in-progress">
         <p class="gp-title" id="gp-title">
-          {t("match.inProgress")}
+          You have a game in progress
         </p>
         <div class="gp-boss">
           {def && <BossPortrait boss={{ name: def.name, icon: def.icon }} class="gp-face" label="" />}
           <span class="gp-line">
-            {name} · {t("match.moveN", { n: keptMoves(k) })}
+            {name} · Move {keptMoves(k)}
           </span>
         </div>
         <p class="gp-note" id="gp-note">
@@ -91,10 +90,10 @@ function KeptCard({ kept: k }: { kept: KeptSolo }) {
         </p>
         <div class="mm-confirm-actions">
           <button type="button" class="mm-btn" onClick={() => void forfeitKeptSolo(k).then((why) => why && keptNote(why))}>
-            {t("match.forfeit")}
+            Forfeit
           </button>
           <button type="button" class="mm-btn gp-resume" ref={resume} onClick={() => resumeKeptSolo(k)}>
-            {t("match.resume")}
+            Resume
           </button>
         </div>
       </div>

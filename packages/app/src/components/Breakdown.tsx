@@ -3,7 +3,9 @@ import { START_FEN, applyMove, toSan } from "@chessroyale/chess";
 import { Board } from "./Board.tsx";
 import { Chevrons } from "./HistoryNav.tsx";
 import type { MoveRecord, SimulBoardView } from "../game.ts";
-import { ordinal } from "../screens/StageBreak.tsx";
+import { nth } from "../screens/StageBreak.tsx";
+import { t } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 import { boardSteps } from "../recluse-phase2.ts";
 import { Glyph } from "./Glyph.tsx";
 
@@ -55,65 +57,72 @@ export function Breakdown({
   const short = you !== undefined && line !== undefined ? line - you : null;
   if (inline) return <InlineReview moves={moves} dp={dp} solo={solo} estRating={estRating} />;
   return (
-    <div class="breakdown" role="dialog" aria-label="Your game, move by move">
+    <div class="breakdown" role="dialog" aria-label={t("results.moveByMove")}>
       <div class="breakdown-head">
-        <h2>{short !== null ? "Why you went out" : "Your game, move by move"}</h2>
+        <h2>{t(short !== null ? "results.whyOut" : "results.moveByMove")}</h2>
         <button type="button" class="btn btn-secondary breakdown-close" onClick={onClose}>
-          Close
+          {t("results.close")}
         </button>
       </div>
       {short !== null && (
         <div class="breakdown-line">
           <p>
-            {placement ? `${placement}${ordinal(placement)} place. ` : ""}
+            {placement ? `${t("results.placeLine", { place: nth(placement) })} ` : ""}
             {short >= 0.05 ? (
-              <>
-                You finished <strong>{short.toFixed(dp)} points</strong> below the last player through.
-              </>
+              <>{rich("results.finishedBelow", { points: <strong>{t("results.points", { n: short.toFixed(dp) })}</strong> })}</>
             ) : lastCut ? (
               // (A tie at any other cut goes through: only the last cut before the ending breaks one.)
-              "You finished level with the last player through. At the last cut a tie goes to fewer points given away before the opening allowance, then to less thinking time."
+              t("results.finishedLevel")
             ) : (
-              "You finished less than 0.1 points below the last player through."
+              t("results.finishedJustBelow")
             )}
           </p>
           <div class="line-scores">
-            <span class="line-score you">You {fmt(you!, dp)}</span>
-            <span class="line-score line">Last through {fmt(line!, dp)}</span>
+            <span class="line-score you">{t("results.yourScore", { n: fmt(you!, dp) })}</span>
+            <span class="line-score line">{t("results.lastThrough", { n: fmt(line!, dp) })}</span>
           </div>
         </div>
       )}
       {brilliant.length > 0 && (
         <p class="brilliant-line you">
-          <span class="brilliant-mark" aria-hidden="true">!!</span> {brilliant.length === 1 ? "One brilliant move" : `${brilliant.length} brilliant moves`}:{" "}
+          <span class="brilliant-mark" aria-hidden="true">!!</span> {brilliant.length === 1 ? t("results.oneBrilliant") : t("results.brilliants", { n: brilliant.length })}{" "}
           {brilliant.map((m) => `${moveNo(m.fen)}. ${m.san}`).join(", ")}
         </p>
       )}
-      {costly.length > 0 && <h3>What cost you the most</h3>}
+      {costly.length > 0 && <h3>{t("results.costMost")}</h3>}
       <ol class="breakdown-list">
         {costly.map((m) => (
           <MoveRow key={`c${m.fen}`} m={m} dp={dp} open={open === m} onOpen={() => setOpen(open === m ? null : m)} />
         ))}
       </ol>
       <details class="breakdown-all">
-        <summary>Every move ({played.length})</summary>
+        <summary>{t("results.everyMove", { n: played.length })}</summary>
         <ol class="breakdown-list">
           {played.map((m) => (
             <MoveRow key={`a${m.fen}`} m={m} dp={dp} open={open === m} onOpen={() => setOpen(open === m ? null : m)} />
           ))}
         </ol>
       </details>
-      <p class="muted small">Scores compare your move with everyone who picked that turn. Close calls are re-checked with a deeper search before every cut.</p>
+      <p class="muted small">{t("results.scoresAbout")}</p>
     </div>
   );
 }
 
-/** The opening allowance on a move, after its loss: what counted, or why all of it did. */
-function allowanceWords(m: MoveRecord): string {
-  if (m.material) return m.material === "missed" ? "; it missed a capture, so all of it counted" : "; it gave up material, so all of it counted";
-  if (m.counted === undefined) return "";
-  return m.counted < 0.05 ? "; none of it counted: the opening allowance" : `; ${m.counted.toFixed(1)} counted after the opening allowance`;
+/** What you played and what it lost, with the opening allowance: what counted, or why all of it did. */
+function playedWords(m: MoveRecord): string {
+  if (!m.move) return t("results.noMoveInTime");
+  const san = m.san ?? "";
+  if (m.loss === null) return t("results.youPlayed", { san });
+  const v = { san, loss: m.loss.toFixed(1) };
+  if (m.material) return t(m.material === "missed" ? "results.youPlayedMissed" : "results.youPlayedGave", v);
+  if (m.counted === undefined) return t("results.youPlayedLoss", v);
+  return m.counted < 0.05 ? t("results.youPlayedNone", v) : t("results.youPlayedCounted", { ...v, counted: m.counted.toFixed(1) });
 }
+const bestWords = (same: boolean, best: string) => (same ? t("results.wasBest") : t("results.bestWas", { best }));
+const averageWords = (m: MoveRecord) => {
+  const avg = m.avgLoss?.toFixed(1) ?? "?";
+  return m.avgRaw !== undefined ? t("results.averageAfter", { raw: m.avgRaw.toFixed(1), avg }) : t("results.average", { avg });
+};
 
 function MoveRow({ m, open, onOpen, dp }: { m: MoveRecord; open: boolean; onOpen: () => void; dp: number }) {
   const best = m.bestMove ? toSan(m.fen, m.bestMove) : "?";
@@ -124,13 +133,13 @@ function MoveRow({ m, open, onOpen, dp }: { m: MoveRecord; open: boolean; onOpen
       <button type="button" onClick={onOpen} aria-expanded={open}>
         <span class="bm-no">{moveNo(m.fen)}.</span>
         <span class="bm-you">
-          {m.move ? m.san : "no move"}
+          {m.move ? m.san : t("results.noMove")}
           {m.brilliant ? " !!" : ""}
-          {m.usedPowerUp && <Glyph id="bolt" label="power-up" class="glyph-after" />}
+          {m.usedPowerUp && <Glyph id="bolt" label={t("results.powerUp")} class="glyph-after" />}
         </span>
-        <span class="bm-best">{same ? "best move" : `best ${best}`}</span>
+        <span class="bm-best">{same ? t("results.isBest") : t("results.bestIs", { best })}</span>
         <span class="bm-found">
-          {m.found ?? 0}/{m.pickers ?? 0} found
+          {t("results.found", { n: m.found ?? 0, of: m.pickers ?? 0 })}
         </span>
         <span class={`bm-score ${m.roundScore >= 0 ? "good" : "bad"}`}>{fmt(m.roundScore, dp)}</span>
       </button>
@@ -146,9 +155,7 @@ function MoveRow({ m, open, onOpen, dp }: { m: MoveRecord; open: boolean; onOpen
           />
           </div>
           <p class="small">
-            {m.move ? `You played ${m.san}${m.loss !== null ? ` (${m.loss.toFixed(1)} points from the best${allowanceWords(m)})` : ""}.` : "You didn't move in time."}{" "}
-            {same ? "That was the best move." : `Best was ${best}.`} Everyone's average loss:{" "}
-            {m.avgRaw !== undefined ? `${m.avgRaw.toFixed(1)} (${m.avgLoss?.toFixed(1) ?? "?"} after the opening allowance)` : (m.avgLoss?.toFixed(1) ?? "?")}.
+            {playedWords(m)} {bestWords(same, best)} {averageWords(m)}
           </p>
         </div>
       )}
@@ -175,44 +182,44 @@ function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveReco
   return (
     <div class="breakdown inline">
       <div class="breakdown-head">
-        <h2>Your game, move by move</h2>
+        <h2>{t("results.moveByMove")}</h2>
       </div>
       {brilliant.length > 0 && (
         <p class="brilliant-line you">
-          <span class="brilliant-mark" aria-hidden="true">!!</span> {brilliant.length === 1 ? "One brilliant move" : `${brilliant.length} brilliant moves`}:{" "}
+          <span class="brilliant-mark" aria-hidden="true">!!</span> {brilliant.length === 1 ? t("results.oneBrilliant") : t("results.brilliants", { n: brilliant.length })}{" "}
           {brilliant.map((b) => `${moveNo(b.fen)}. ${b.san}`).join(", ")}
         </p>
       )}
       <div class="history-nav bm-step">
-        <button type="button" class="nav-btn" aria-label="Previous move" disabled={at === 0} onClick={() => step(-1)}>
+        <button type="button" class="nav-btn" aria-label={t("results.previousMove")} disabled={at === 0} onClick={() => step(-1)}>
           <Chevrons back />
         </button>
         <div class="nav-middle bm-step-mid">
           <span class="bm-step-text">
             <span>
-              Move {at + 1} of {played.length} ·
+              {t("results.moveOf", { n: at + 1, of: played.length })} ·
             </span>{" "}
             <span>
-              {m.move ? m.san : "no move"}
+              {m.move ? m.san : t("results.noMove")}
               {m.brilliant ? " !!" : ""}
-              {m.usedPowerUp && <Glyph id="bolt" label="power-up" class="glyph-after" />} ·
+              {m.usedPowerUp && <Glyph id="bolt" label={t("results.powerUp")} class="glyph-after" />} ·
             </span>{" "}
-            <span>{same ? "best move" : `best ${best}`} ·</span>{" "}
+            <span>{same ? t("results.isBest") : t("results.bestIs", { best })} ·</span>{" "}
             {!solo && (
               <>
                 <span>
-                  {m.found ?? 0}/{m.pickers ?? 0} found ·
+                  {t("results.found", { n: m.found ?? 0, of: m.pickers ?? 0 })} ·
                 </span>{" "}
               </>
             )}
             <span class={`bm-score ${m.roundScore >= 0 ? "good" : "bad"}`}>{fmt(m.roundScore, dp)}</span>
           </span>
         </div>
-        <button type="button" class="nav-btn" aria-label="Next move" disabled={at === last} onClick={() => step(1)}>
+        <button type="button" class="nav-btn" aria-label={t("results.nextMove")} disabled={at === last} onClick={() => step(1)}>
           <Chevrons />
         </button>
       </div>
-      {estRating !== undefined && <p class="bm-est">Est. rating {estRating ?? "—"}</p>}
+      {estRating !== undefined && <p class="bm-est">{t("results.estRating", { n: estRating ?? "—" })}</p>}
       <div class="bm-board-wrap">
         <Board
           fen={m.fen}
@@ -223,15 +230,8 @@ function InlineReview({ moves, dp, solo, estRating }: { moves: readonly MoveReco
         />
       </div>
       <p class="small bm-text">
-        {m.move ? `You played ${m.san}${m.loss !== null ? ` (${m.loss.toFixed(1)} points from the best${allowanceWords(m)})` : ""}.` : "You didn't move in time."}{" "}
-        {same ? "That was the best move." : `Best was ${best}.`}
-        {!solo && (
-          <>
-            {" "}
-            Everyone's average loss:{" "}
-            {m.avgRaw !== undefined ? `${m.avgRaw.toFixed(1)} (${m.avgLoss?.toFixed(1) ?? "?"} after the opening allowance)` : (m.avgLoss?.toFixed(1) ?? "?")}.
-          </>
-        )}
+        {playedWords(m)} {bestWords(same, best)}
+        {!solo && ` ${averageWords(m)}`}
       </p>
     </div>
   );
@@ -267,13 +267,13 @@ export function StepNav({ s, class: cls = "" }: { s: ReturnType<typeof useSteps>
   if (s.last < 0) return <span class={`dv-steps ${cls}`} />;
   return (
     <span class={`dv-steps ${cls}`} data-testid="dv-steps">
-      <button type="button" class="nav-btn" aria-label="Previous move" disabled={s.at === 0} onClick={() => s.step(-1)}>
+      <button type="button" class="nav-btn" aria-label={t("results.previousMove")} disabled={s.at === 0} onClick={() => s.step(-1)}>
         <Chevrons back />
       </button>
       <span class="dv-steps-text">
-        Move {s.at + 1} of {s.last + 1} · {s.words}
+        {t("results.moveOf", { n: s.at + 1, of: s.last + 1 })} · {s.words}
       </span>
-      <button type="button" class="nav-btn" aria-label="Next move" disabled={s.at === s.last} onClick={() => s.step(1)}>
+      <button type="button" class="nav-btn" aria-label={t("results.nextMove")} disabled={s.at === s.last} onClick={() => s.step(1)}>
         <Chevrons />
       </button>
     </span>
@@ -295,19 +295,19 @@ export function GameSteps({ moves, orientation }: { moves: readonly string[]; or
   return (
     <div class="breakdown inline" data-testid="game-steps">
       <div class="breakdown-head">
-        <h2>The game, move by move</h2>
+        <h2>{t("results.gameMoveByMove")}</h2>
       </div>
       <div class="history-nav bm-step">
-        <button type="button" class="nav-btn" aria-label="Previous move" disabled={at === 0} onClick={() => step(-1)}>
+        <button type="button" class="nav-btn" aria-label={t("results.previousMove")} disabled={at === 0} onClick={() => step(-1)}>
           <Chevrons back />
         </button>
         <div class="nav-middle bm-step-mid">
           <span class="bm-step-text">
-            Move {at + 1} of {moves.length} · {moveNo(before)}
+            {t("results.moveOf", { n: at + 1, of: moves.length })} · {moveNo(before)}
             {before.split(" ")[1] === "w" ? "." : "…"} {toSan(before, moves[at]!)}
           </span>
         </div>
-        <button type="button" class="nav-btn" aria-label="Next move" disabled={at === last} onClick={() => step(1)}>
+        <button type="button" class="nav-btn" aria-label={t("results.nextMove")} disabled={at === last} onClick={() => step(1)}>
           <Chevrons />
         </button>
       </div>
@@ -321,8 +321,8 @@ export function GameSteps({ moves, orientation }: { moves: readonly string[]; or
 function useStepKeys(last: number, setAt: (f: (p: number) => number) => void) {
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target;
-      if (t instanceof HTMLElement && (t.isContentEditable || t.closest("input, textarea, select"))) return;
+      const on = e.target;
+      if (on instanceof HTMLElement && (on.isContentEditable || on.closest("input, textarea, select"))) return;
       if (e.key === "ArrowLeft") setAt((p) => Math.max(0, p - 1));
       else if (e.key === "ArrowRight") setAt((p) => Math.min(last, p + 1));
       else return;
@@ -336,9 +336,9 @@ function useStepKeys(last: number, setAt: (f: (p: number) => number) => void) {
 /** How your phase 2 board ended, in words (the board's own tag says it the same way: Won, Lost on time, Lost: resigned, Too slow, Draw). */
 export function boardEndWords(r: SimulBoardView["result"]): string {
   if (!r) return "";
-  if (r.winner === "draw") return "Your board is drawn.";
-  if (r.winner === "crowd") return "Your board is won.";
-  return `Your board is lost${r.how === "time" ? " on time" : r.how === "resign" ? ": you resigned" : r.how === "slow" ? ": too slow" : ""}.`;
+  if (r.winner === "draw") return t("results.boardDrawn");
+  if (r.winner === "crowd") return t("results.boardWon");
+  return t(r.how === "time" ? "results.boardLostTime" : r.how === "resign" ? "results.boardLostResigned" : r.how === "slow" ? "results.boardLostSlow" : "results.boardLost");
 }
 
 /**
@@ -354,20 +354,20 @@ export function BoardReview({ board }: { board: Pick<SimulBoardView, "history" |
   const step = (d: number) => setAt((p) => Math.min(last, Math.max(0, p + d)));
   useStepKeys(last, setAt);
   const s = steps[Math.min(at, last)]!;
-  const said = s.ply === 0 ? (last === 0 ? "No moves were played on your board." : "Your board's start: its own Chess960 position.") : `${steps[s.ply - 1]!.fen.split(" ")[1] === "w" ? "You" : "He"} played ${s.san}.`;
+  const said = s.ply === 0 ? t(last === 0 ? "results.boardNoMoves" : "results.boardStart") : t(steps[s.ply - 1]!.fen.split(" ")[1] === "w" ? "results.youPlayed" : "results.hePlayed", { san: s.san ?? "" });
   return (
     <div class="breakdown inline board-review">
       <div class="breakdown-head">
-        <h2>Your board, move by move</h2>
+        <h2>{t("results.boardMoveByMove")}</h2>
       </div>
       <div class="history-nav bm-step">
-        <button type="button" class="nav-btn" aria-label="Previous move" disabled={at === 0} onClick={() => step(-1)}>
+        <button type="button" class="nav-btn" aria-label={t("results.previousMove")} disabled={at === 0} onClick={() => step(-1)}>
           <Chevrons back />
         </button>
         <div class="nav-middle bm-step-mid">
-          <span class="bm-step-text">{s.ply === 0 ? "The start · Chess960" : `Move ${s.ply} of ${last} · ${s.san}`}</span>
+          <span class="bm-step-text">{s.ply === 0 ? t("results.theStart") : `${t("results.moveOf", { n: s.ply, of: last })} · ${s.san}`}</span>
         </div>
-        <button type="button" class="nav-btn" aria-label="Next move" disabled={at === last} onClick={() => step(1)}>
+        <button type="button" class="nav-btn" aria-label={t("results.nextMove")} disabled={at === last} onClick={() => step(1)}>
           <Chevrons />
         </button>
       </div>

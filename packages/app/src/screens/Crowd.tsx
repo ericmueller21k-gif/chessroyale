@@ -33,7 +33,8 @@ import { pawnLook } from "../looks.ts";
 import { Glyph } from "../components/Glyph.tsx";
 // (The status box on your own pick: its own module since Nov 26, Squads' frame shows it too.)
 import { LinkDown } from "../components/SlotIdle.tsx";
-import { rich, t as tx, type Key } from "../i18n/index.ts";
+import { t as tx, type Key } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 export { LinkDown, SlotIdle } from "../components/SlotIdle.tsx";
 import { seenKey, useBoardAnimations, useMotionTrail, useReplay, useStillKey } from "../hooks.ts";
 import { play } from "../sound.ts";

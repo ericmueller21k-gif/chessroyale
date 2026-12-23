@@ -6,6 +6,7 @@ import { maskVars } from "../crate-open/masks.ts";
 import { EMBLEMS, EMBLEM_SHEET, EMBLEM_SIZE } from "../emblems/rank-emblems.ts";
 import sheetUrl from "../emblems/rank-emblems.png?url";
 import { play } from "../sound.ts";
+import { t } from "../i18n/index.ts";
 import { RankEmblem } from "./RankEmblem.tsx";
 import { rankColor } from "./RankBar.tsx";
 
@@ -82,7 +83,7 @@ export function RankUp({ from, to, onClose }: { from: RankView; to: RankView; on
       class="ru-layer"
       role="dialog"
       aria-modal="true"
-      aria-label={`New rank: ${divisionTitle(to)}`}
+      aria-label={t("results.newRank", { rank: divisionTitle(to) })}
       tabIndex={-1}
       data-testid="rank-up"
       data-shown={shown ? "" : undefined}
@@ -99,7 +100,7 @@ export function RankUp({ from, to, onClose }: { from: RankView; to: RankView; on
       }}
     >
       <div class="ff-window ru-window">
-        <h2 class="ff-title ru-title">RANK UP!</h2>
+        <h2 class="ff-title ru-title">{t("results.rankUp")}</h2>
         <div class="ru-stage" aria-hidden="true">
           <div class="ru-light ru-rays">
             {Array.from({ length: RAYS }, (_, i) => (
@@ -128,7 +129,7 @@ export function RankUp({ from, to, onClose }: { from: RankView; to: RankView; on
         </p>
         {/* (Greyed until the new rank is out; a tap on it before then jumps there, as a tap anywhere does.) */}
         <button type="button" ref={done} class="ff-button small ru-done" aria-disabled={shown ? undefined : "true"} data-testid="rank-up-done">
-          ▶ Done
+          ▶ {t("results.done")}
         </button>
       </div>
     </div>,

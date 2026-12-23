@@ -3894,7 +3894,7 @@ export function App() {
     // (A random boss fight while the search goes on: another, if it's still going.)
     // (A dungeon fight has no "again" (Eric, Dec 19): its one way out is "Back to the dungeon", where the next fight is.)
     again: dungeonReturn.current ? undefined : () => (match && waitingBattles.has(match) ? (duelQueue?.state.kind === "searching" ? bossWhileWaiting() : leave()) : isSolo(match) ? void startSolo(match.settings.raid ? "raid" : match.settings.mode, soloAgain(match.settings, match.players.length > 0)) : fiftyAgain()),
-    homeText: dungeonReturn.current ? "Back to the dungeon" : townReturn.current ? "Back to town" : undefined,
+    homeTo: dungeonReturn.current ? "dungeon" : townReturn.current ? "town" : undefined,
   });
   // Computers get the leaderboard as a permanent sidebar during the knockout stages (and the pre-game votes, so the
   // board is in the same place when the game begins).
@@ -3954,7 +3954,7 @@ export function App() {
     return match instanceof NetMatch && match.auto && (k === "loading" || k === "lobby");
   }
 
-  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; homeText?: string }) {
+  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; homeTo?: "dungeon" | "town" }) {
     const p = match.phase;
     if (resumingSplash(match))
       return (
@@ -4023,7 +4023,7 @@ export function App() {
           onAgain={actions.again}
           onHome={actions.leave}
           // (A boss's battle from the town's challenge: its leaving goes back to the town, where you stood.)
-          homeText={actions.homeText}
+          homeTo={actions.homeTo}
         />
       );
   }

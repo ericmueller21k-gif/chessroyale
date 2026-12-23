@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.ts";
 import { RANKED_1V1, XP, divisionTitle, rankView, type RankChange, type RankView } from "@chessroyale/core";
 
 /**
@@ -84,7 +85,7 @@ export function stretchesOf(before: number, after: number, frameAt: (n: number) 
 /** XP's level `i` (0 is Level 1, as levelOf counts): its bar runs over `per` (XP.perLevel). */
 function levelFrame(i: number, per: number): Frame {
   const base = i * per;
-  return { key: `lvl${i}`, order: i, label: `Level ${i + 1}`, emblem: null, tier: null, view: null, at: (n) => ({ now: n - base, share: (n - base) / per, of: per }) };
+  return { key: `lvl${i}`, order: i, label: t("results.level", { n: i + 1 }), emblem: null, tier: null, view: null, at: (n) => ({ now: n - base, share: (n - base) / per, of: per }) };
 }
 
 /** A game's XP, from your total before to after. */
