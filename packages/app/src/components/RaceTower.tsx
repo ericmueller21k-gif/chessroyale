@@ -184,6 +184,7 @@ export function RaceTower({
 
   return (
     <div
+      data-tut="scoreboard"
       class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${avg ? "" : " tower-noavg"}${pin ? " tower-pinned" : ""}${room ? " tower-room" : ""}`}
       style={{ "--row": `${ROW}px` }}
     >
@@ -211,7 +212,7 @@ export function RaceTower({
             </div>
           ))}
           {line !== null && (
-            <div class="tower-cut" style={{ transform: `translateY(${line}px)` }}>
+            <div class="tower-cut" data-tut="cut-line" style={{ transform: `translateY(${line}px)` }}>
               <span>{cutLabel}</span>
             </div>
           )}

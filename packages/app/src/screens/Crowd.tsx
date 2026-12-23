@@ -159,7 +159,7 @@ export function WatchScreen({
         <div class="opening-name">
           <strong>{sideName(side)}{choosing.length === 1 ? "" : " team"}</strong> is choosing<span class="on-team"> · {spectating ? "you're watching" : <>you're on <strong>{sideName(team)}</strong></>}</span>
         </div>
-        <div class="board-row">
+        <div class="board-row" data-tut="board">
           <EvalBar fen={board.fen} orientation={team} evaluate={(f) => match.evaluate(f)} />
           {/* (Cut, watching to the podium (the 50 v 50 rework's Spectate): no premoves, nothing of yours to play.) */}
           <Board fen={shown.fen} orientation={team === "w" ? "white" : "black"} lastMove={shown.lastMove} premove={spectating ? undefined : { key: seatKey(match, board.id, team), side: team }}>
@@ -630,7 +630,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
     const allowance = me ? allowanceShort(me) : null;
     const miss = me ? missLine(me, match.settings.crowdMisses?.allowed) : null;
     return (
-      <div class="poll" role="status" ref={pollBox}>
+      <div class="poll" data-tut="votes" role="status" ref={pollBox}>
         {/* (A phone's 50 v 50: the power-up row stays on top of the box through the reveal, greyed, Nov 25.) */}
         {powerInBox && <LockedPowerRow match={match} />}
         {bars.map((r) => {
@@ -691,7 +691,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           </div>
         )}
         {me && (
-          <div class="poll-result">
+          <div class="poll-result" data-tut="your-score">
             <span class={`round-score ${me.roundScore >= 0 ? "good" : "bad"}`}>{fmt(me.roundScore, dp)}</span>
             <span class={`result-text${match.reconnecting ? " link-down" : ""}`}>
               {match.reconnecting ? RECONNECTING : (<>
@@ -731,7 +731,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           </div>
         )}
         {/* Same row as the play screen (eval bar + board), so the board never moves or resizes between phases. */}
-        <div class="board-row">
+        <div class="board-row" data-tut="board">
         {bossSide}
         <EvalBar
           fen={stand ? fen : fenAfter}
@@ -994,7 +994,7 @@ export function CrowdCut({
       style={`--slash:${tl.slash}ms`}
       onClick={() => !match.serverPaced && !augments && !why && match.continueFromBreak()}
     >
-      <div class="cut-head">
+      <div class="cut-head" data-tut="cut-left">
         <span class="cut-badge">CUT</span>
         <span>
           {/* (Real numbers: ties at the line go through, so a cut can take fewer than usual, or nobody.) */}
@@ -1025,7 +1025,7 @@ export function CrowdCut({
       ) : (
         <>
           {/* (The verdict's line is there from the first frame, empty until the gavel lands: nothing under it moves.) */}
-          <p class={`cut-verdict ${youOut || outBefore ? "out-msg" : "safe-msg"}`} style={slammed ? undefined : "visibility:hidden"}>
+          <p class={`cut-verdict ${youOut || outBefore ? "out-msg" : "safe-msg"}`} data-tut="cut-verdict" style={slammed ? undefined : "visibility:hidden"}>
             {youOut
               ? `You're out, in ${match.placement}${ordinal(match.placement ?? 0)} place.`
               : outBefore

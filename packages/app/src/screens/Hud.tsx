@@ -125,7 +125,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
                 {picks.done}/{picks.of}
               </Stat>
             )}
-            {!match.final && <Stat label="Next cut">{nextCutValue(countdown, movesLeft)}</Stat>}
+            {!match.final && <Stat label="Next cut" tut="next-cut">{nextCutValue(countdown, movesLeft)}</Stat>}
             {rank > 0 && !duel && (
               <Stat label="Your place" cls={`hud-rank${inZone ? " danger" : ""}`}>
                 <LiveNumber value={rank} format={(x) => String(Math.round(x))} goodWhenDown />
@@ -171,7 +171,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
               <>
                 {team && <span class={`team-chip ${team}`} title={view.teamLabel ?? ""} aria-label={view.teamLabel ?? ""} />}
                 {/* (Two short lines on a phone, so the numbers beside it fit.) */}
-                <span class="hud-stage-text">
+                <span class="hud-stage-text" data-tut={countdown ? "next-cut" : undefined}>
                   <span>{moveNo ? `Move ${moveNo}` : "Crowd"}</span>
                   <span class="muted">
                     <span class="hud-dot"> · </span>
@@ -247,9 +247,9 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
 }
 
 /** One number of the 50 v 50's top row on a computer, under its small gray label (Nov 26). */
-function Stat({ label, cls, children }: { label: string; cls?: string; children: ComponentChildren }) {
+function Stat({ label, cls, tut, children }: { label: string; cls?: string; /** Its name for the tutorials' light. */ tut?: string; children: ComponentChildren }) {
   return (
-    <span class="cf-stat">
+    <span class="cf-stat" data-tut={tut}>
       <i>{label}</i>
       <span class={cls ? `cf-val ${cls}` : "cf-val"}>{children}</span>
     </span>

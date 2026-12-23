@@ -104,6 +104,7 @@ export function PlayScreen({
   strike,
   stall,
   extras,
+  coach = true,
 }: {
   match: GameView;
   board: BoardView;
@@ -119,6 +120,8 @@ export function PlayScreen({
   stall?: StallState;
   /** Crowd 50 v 50's Extra time: your extra 30 s left as the move began (CROWD_MIDGAME). */
   extras?: number;
+  /** A first 50 v 50's coaching (crowd-coach.ts): off in the tutorial's match, which must not count as one. */
+  coach?: boolean;
 }) {
   const side = sideToMove(board.fen);
   const waiting = picked !== undefined;
@@ -335,7 +338,7 @@ export function PlayScreen({
           )}
         </div>
         )}
-        <div class="board-row">
+        <div class="board-row" data-tut="board">
           {match.boss && <SideFigures match={match} />}
           <EvalBar fen={history.fen ?? board.fen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} />
           <Board fen={fen} unmasked={drawnTrue} orientation={orientation} turn={view.turn} lastMove={lastMove} interactive={canMove} moves={offeredMoves} stopped={stoppedMove} onMove={(m, how) => match.submit(m, how?.premove)} premove={premove} onRefused={match.boss ? (m) => (setRefused({ line: refusedLine(match.boss!, board.fen, m), fen: board.fen, at: Date.now() }), goldClink(own("zebra"), board.fen, m)) : undefined} arrows={arrows} dark={dark} onDarkTry={(m) => match.darkTry(m)} elephants={history.browsing || !match.boss ? undefined : onSide(match.boss, (b) => b.powers?.elephants)} gold={history.browsing ? undefined : zebraGold(own("zebra"))} decor={history.browsing ? undefined : battleDecor(match.boss, { pending: moved ? { move: moved.lastMove, fen: moved.fen } : null })}>
@@ -531,7 +534,7 @@ export function PlayScreen({
               </div>
             )}
             {/* (A player's first 50 v 50s: a coach's line in its place, crowd-coach.ts, Dec 3.) */}
-            {fifty && !hint && !onExtra && <SlotIdle coach={coachLine(match, board.fen)} yours={yourMoveLine(match.moves, match.settings.crowdMisses?.allowed)} />}
+            {fifty && !hint && !onExtra && <SlotIdle coach={coach ? coachLine(match, board.fen) : null} yours={yourMoveLine(match.moves, match.settings.crowdMisses?.allowed)} />}
           </>
         )}
         </div>
