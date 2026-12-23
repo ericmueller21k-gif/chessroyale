@@ -77,7 +77,7 @@ export function TutorialStage({ part, at }: Opened) {
 
 /** Until the part's code is here: the dark, or that it didn't load. Escape and Back leave it, and so does its own button once it failed. */
 function Loading({ failed }: { failed: ComponentChildren }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), closeTutorial());
     addEventListener("keydown", key, true);
     return () => removeEventListener("keydown", key, true);
