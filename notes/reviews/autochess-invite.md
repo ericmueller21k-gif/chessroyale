@@ -18,7 +18,7 @@ Read: `claude/autochess-invite` at **698f80549**, `git diff origin/main...698f80
 - Fix: when your open invite to that friend belongs to this same search (tab and number), answer its ticket. I tried it for any repeat: the lost answer is cured, but the route test's "just invited" case then fails, so it must be the same search only.
 
 **3. Friendship isn't checked again at Accept.** The area page and the PR say it is.
-- Where: `accept` (`index.ts:997`) checks only that the sender is let in. Removing a friend doesn't delete the invite (a block does). Taking up their open invite with `friend=` (`index.ts:1015`) has the same gap.
+- Where: `accept` (`index.ts:997`) checks only that the sender is let in. Removing a friend doesn't delete the invite (a block does). Taking up their open invite with `friend=` (`index.ts:1016`) has the same gap.
 - Seen on the server with either one removing the other, and in the browser: Ann removes Bob while she waits, Bob accepts, and the game opens.
 - Fix tried, works: `areFriends` before `accept`, answering `ended`. Both places.
 
@@ -32,7 +32,7 @@ Each needs a test.
 
 **6. Paired with a stranger in the moment an invite is being stored** (another device searching): the sender goes to that game, and the friend's box stays for up to 10 minutes with nothing behind it (tested). Fix: when `next` doesn't answer `searching`, end the invite. A thrown error at `index.ts:1022` leaves the same row.
 
-**7. Guards that can break with every unit test passing** (22 broken one at a time in the server, 14 caught):
+**7. Guards that can break with every unit test passing** (23 broken one at a time in the server, 14 caught):
 - The one who accepted keeps waiting after the sender has left (`inviteEnded`, the `accepts` branch). This one matters most: it is "nobody is left waiting for someone gone".
 - The friend is told of the invite; the friend is told it ended.
 - The friends kill switch at the invite.
@@ -42,7 +42,7 @@ Each needs a test.
 
 ## Notes
 
-- **1 v 1's queue changes in one small way** (`queue.ts:241`, `before`): a new ticket now remembers the other tab's search too. With two tabs of one account that both cancel and search again, the second starts the wait afresh, where today it joins the first's. I ran 4,000 random two-player, two-tab histories through main's queue and this one: 120 differed, all of them this, and none in a poll, a cancel or a pairing.
+- **1 v 1's queue changes in one small way** (`queue.ts:239`, `before`): a new ticket now remembers the other tab's search too. With two tabs of one account that both cancel and search again, the second starts the wait afresh, where today it joins the first's. I ran 4,000 random two-player, two-tab histories through main's queue and this one: 120 differed, all of them this, and none in a poll, a cancel or a pairing.
 - **`invitedAt` isn't cleared during a game** (`AutoChess.tsx:600`, `633`): the clearing comes after the early returns, so a canceled invite, then a bot game, redraws the page every half second until the game ends (by reading). Clear it in the timer.
 - An inviter who reloads forgets the 30 s wait, so the friend's Invite looks ready and then says "They can't take this invite right now."
 - With friends paused, an open invite can still be accepted.
