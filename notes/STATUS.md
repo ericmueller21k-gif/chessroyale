@@ -1203,6 +1203,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - #1721's note came up once on GitHub (Boss Battle's walk, 1366 x 1025, no frame for 1.05 s): slow drawing on a machine with no graphics chip is the helper's reading, not traced. If it keeps coming, look into it.
 - Working: claude/tutorial-box-near (kit helper; pictures to Eric first), **#1723** claude/install-try-again 45c7f8b3c (read, right; its helper session_01JuCWRsBTUxJ7Smdi7VUfAx watches it; merge on green), claude/tutorial-kit-3 (after the box).
 
+## 2026-12-23 17:38 (by the clock): main f3fe45352 was RED: the Boss Battle walk's test, slow, not stuck
+
+- **1,923 passed, 1 failed**: "the narrator never covers what's lit … boss until watch", phone. First try: the empty fault ("null"), fixed since by #1721. Retry: 460 s ran out while it was still moving (the trace: 101 window changes, 4.5 s each, the last tap 0.5 s before the end). No bug in the game.
+- **Its fix:** claude/boss-walk-time, session_01JuCWRte6uHxydhAJbtqJa9 (Boss Battle's helper): split the walk or make each look cheaper; no longer limit.
+- **Main 8e2d1a418's full run is going (has #1721 and #1722).** Clean: main is green again and #1723 may merge on its own green. The same walk again: only claude/boss-walk-time merges.
+- The narrator's new voice (#1722) is live; Eric was told.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
