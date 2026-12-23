@@ -254,7 +254,7 @@ describe("several bosses: the Battle Tower's screens (PR 10)", () => {
     expect(runner(["gingerbread"]).bossView()!.powers!.events.every((e) => !("boss" in e))).toBe(true);
   }, 60_000);
 
-  it("no Last Stand on a tower floor, the test switch's included (Eric, Nov 19: \"no save in tower\")", () => {
+  it("the Last Stand comes on a tower floor of several too, the test switch's included (Eric, Dec 23, in place of Nov 19's \"no save in tower\")", () => {
     const stand = (patch: Partial<Settings>) => {
       const r = runner(["gingerbread", "clown"], "", 5, patch);
       r.forceLastStand = true;
@@ -263,7 +263,7 @@ describe("several bosses: the Battle Tower's screens (PR 10)", () => {
       return (r as unknown as { lastStandFor: (...a: unknown[]) => unknown }).lastStandFor(fen, "g2g4", 0.6, scored, { replies: {} });
     };
     expect(stand({})).toBeDefined();
-    expect(stand({ towerFloor: 2 })).toBeUndefined();
+    expect(stand({ towerFloor: 2 })).toBeDefined();
   });
 });
 
