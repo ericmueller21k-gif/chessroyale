@@ -103,3 +103,10 @@ Both of last round's findings are fixed. Two new ones, neither reachable while `
    you're out; `tookIn` then ends at once, the room shows, and you leave as you asked.
 
 Ran: 130 tests in 13 files; two deliberate faults each failed a test. The layout watch's four were read, not rerun.
+
+## claude/tower-door-order, delta (d0b9c7817; Dec 23, 18:54Z): MERGE once green
+
+Both of kit-3's findings are fixed, rerun in Chromium with a mocked API. The ways out while the door's answer is still coming (Back early, during the fade, the browser's Back and Leave, the friends list never answering): nothing opens outside, nothing is
+spent, and the next visit opens it. By reading: up to a floor before the answer; out through the door on foot; neither flag can spoil a later visit. Ran: 98 tests in 10 app files. Check on CI that both new e2e tests passed without a retry.
+
+Small, there before, not acted on: Back tapped while the elevator asks the server for your floor is lost if the server refuses (`throughDoor` doesn't look at `outNext`); you stay in the lobby under the note.
