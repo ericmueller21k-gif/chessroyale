@@ -13,7 +13,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `packages/chess/src/uci.ts` (`UciEngine`) speaks UCI; the same code runs in Node (tests, sims: `src/node.ts`) and in
   the browser (a Web Worker pool, Stockfish 19 lite WASM: `packages/app/src/engine.ts`). The browser engine is
   deterministic (`reports/judge-determinism.md`). Home warms one worker (`warmEngine`); the rest of the pool starts when
-  play is near: a match, the queue, the boss menu, Squads, 1 v 1 (`App.tsx`, `playNear`; Nov 10, phone load).
+  play is near: a match, the queue, the boss menu, Squads, 1 v 1 (`App.tsx`, `playNear`; Nov 10, phone load). A device
+  searches each position's top moves once outside a boss battle: `TopMovesCache` (`runner-tools.ts`) keeps every search it starts until the next round's prefetch leaves the position out (Dec 23).
 - **The best move is the highest-scored pick** (`docs/decisions/2026-10-16-the-best-move-is-the-highest-scored.md`):
   the judge's best (the top-8 search's first line, or what the re-check made best), unless a pick scored above it
   (`bestOf` in `packages/core/src/scoring.ts`; a tie keeps the judge's best). `resolveBoard` names it on every path, so
@@ -62,7 +63,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   noted against the host (`LobbyRecord.hostFaults`); at `JUDGES.hostFaultRounds` (2) another device hosts while one can (`hostOut`, read by
   `hostNow` and `pickHost`), and the notes go on its account's fair-play record with its result, a watch case by "judges" (Dec 17,
   [decision](../decisions/2026-12-17-host-faults.md)). A host that doesn't answer a round's score request in its window (`SCORE_TIMEOUT_MS`,
-  15 s) has it passed to another device (`scoreTimeout`), `JUDGES.hostAsks` (3) times at most, then every pick scores the same and the match is unvouched (below; Dec 18); it's asked
+  15 s) has it passed to another device (`scoreTimeout`), `JUDGES.hostAsks` (3) times at most (a device that takes over the scoring gets its full time, once a round: `scoreAsked`), then every pick scores the same and the match is unvouched (below; Dec 18); it's asked
   to score after the others until it answers one (`LobbyRecord.hostMissed`: never a fair-play note, and the boss's moves are hosted as
   before). Every app is told each change of host (`setHost`: the lobby's message), since it works by its `hostId`. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone, or nobody scored one (or, in a
