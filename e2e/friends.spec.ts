@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { ACTIVITY_LINES, FRIEND_BOTS, type Activity } from "@chessroyale/core";
 import { matchScreens, named, pickMode, test, expectSameBoxes } from "./helpers.ts";
+import { plainTag } from "./plain-tag.ts";
 
 /**
  * Friends and invites (docs/decisions/2026-10-15-friends-and-invites.md; the friends page, docs/decisions/2026-11-11-friends-page.md),
@@ -165,9 +166,10 @@ test("two players: a request accepted, online in each other's list, the invites 
 test("the friends page (Eric, Nov 11): home's Friends opens a page, not a pop-up; a search finds a player by name as you type, nothing moving; their profile's Add Friend; accepted, each sees the other online with what they're doing; Private lobby opens the code sheet", async ({ browser }) => {
   test.setTimeout(3 * 60_000);
   // (Names of this run's own: both projects share the server, and D1 lasts the whole run, so a retry or a rerun makes another "Bo
-  // Findme". The project, the retry and the time: 16 characters at most, a name's limit; digits only, so the name filter never
-  // trips on them.)
-  const tag = `${isComputer() ? "C" : "P"}${test.info().retry}${String(Date.now() % 10_000).padStart(4, "0")}`;
+  // Findme". The project, the retry and the time: 16 characters at most, a name's limit; digits only, and
+  // never ones the name filter refuses, "1488".)
+  const head = `${isComputer() ? "C" : "P"}${test.info().retry}`;
+  const tag = `${head}${plainTag(4, { names: [`Ann Seek ${head}`, `Bo Findme ${head}`] }, "0123456789")}`;
   const ann = await player(browser, `Ann Seek ${tag}`);
   const bo = await player(browser, `Bo Findme ${tag}`);
   const page = ann.page;
@@ -251,7 +253,8 @@ test("the friends page (Eric, Nov 11): home's Friends opens a page, not a pop-up
 
 test("friend bots (Eric, Nov 20): an admin's Add puts bots on their own friends list, each online doing something or last online a while ago, as its schedule says; Remove takes them off", async ({ browser }) => {
   // (The e2e's key with this page's session stands for an admin's: friend-bots.ts.)
-  const me = await player(browser, `Bot Pal ${isComputer() ? "C" : "P"}${String(Date.now() % 10_000).padStart(4, "0")}`);
+  const head = `Bot Pal ${isComputer() ? "C" : "P"}`;
+  const me = await player(browser, `${head}${plainTag(4, { names: [head] }, "0123456789")}`);
   const page = me.page;
   const bots = (url: string, method: string) => page.request.fetch(url, { method, headers: { "x-e2e-sql": process.env.E2E_SQL_KEY ?? "" } });
   const added = (await (await bots("/api/admin/friend-bots", "POST")).json()) as { bots: { name: string; online: boolean; doing?: Activity }[] };

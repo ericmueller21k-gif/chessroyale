@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { TOWN_AFK } from "@chessroyale/core";
 import { anotherPlayer, asSignedIn, chatOnFor, enterTown, giveItems, test, townLetGo, townReady, wearItem } from "./helpers.ts";
+import { plainTag } from "./plain-tag.ts";
 
 /**
  * Away in the town square (Eric, Nov 7: "after a few min put zzz with no text box… then boot after 10 min of not moving or in the
@@ -245,7 +246,7 @@ test("a guest (Eric, on #542): the town's time runs out and \"Make an account to
 test("a guest watches (Eric, on #542): another player in their outfit, no name tag over them, the town chat's lines, a greyed \"Make a free account to chat.\" in place of typing; the server refuses a guest's message; the guest is in nobody's town", async ({ page, browser }, info) => {
   test.setTimeout(120_000);
   const r = room();
-  const run = r.slice(-6);
+  const run = plainTag(6, { chat: ["hello guests ", "sneaky "] });
   // Bo, signed in, in a beanie.
   const bo = await anotherPlayer(browser);
   const boId = await openIn(bo, r, "600,900,900", async () => {
