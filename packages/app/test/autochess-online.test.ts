@@ -36,6 +36,20 @@ describe("a game against a person, on this device", () => {
     expect(sent).toHaveLength(2);
   });
 
+  it("a tap that reaches the server just after the round turned says nothing, and the next tap tells it again; a refused action says so", () => {
+    const { g, sent, inner } = game(view());
+    const told: string[] = [];
+    g.heard = { tell: (t) => void told.push(t), said: () => undefined, cashIn: () => undefined };
+    g.here();
+    inner.onMessage({ t: "state", no: true, game: view({ round: 4 }) });
+    expect(told).toEqual([]);
+    g.here();
+    expect(sent).toEqual([{ t: "here", round: 3 }, { t: "here", round: 4 }]);
+    g.act({ t: "sell", square: "a2", kind: "p" });
+    inner.onMessage({ t: "state", no: true, game: view({ round: 4 }) });
+    expect(told).toEqual(["That didn't go through."]);
+  });
+
   it("a second tap on Buy XP or Reroll waits for the first one's answer", () => {
     const { g, sent, inner } = game(view());
     for (let i = 0; i < 3; i++) g.act({ t: "xp", level: 4, xp: 0 });

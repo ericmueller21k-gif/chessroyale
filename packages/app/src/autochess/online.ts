@@ -111,6 +111,8 @@ export class AcOnline {
   private asked = false;
   /** The last round this device told the server you're there in. */
   private hereIn = 0;
+  /** The last action sent, so a refused one that did nothing you'd see (`here`, just as a round turned) says nothing. */
+  private lastAct: AcAction["t"] | null = null;
   private readonly link: MatchLink;
 
   constructor(readonly code: string) {
@@ -177,6 +179,7 @@ export class AcOnline {
       this.asked = true;
     }
     this.hereIn = this.view.round;
+    this.lastAct = action.t;
     this.send({ ...action, round: this.view.round });
   }
 
@@ -233,7 +236,7 @@ export class AcOnline {
         this.asked = false;
         this.link.welcomed();
         this.show(msg.game);
-        if (msg.no) this.heard?.tell("That didn't go through.");
+        if (msg.no && this.lastAct !== "here") this.heard?.tell("That didn't go through.");
         break;
       case "said":
         if (msg.from === "you" || !(chatOff() || mutes.has(this.them?.uid) || isBlocked(this.them?.uid))) this.heard?.said(msg.from, msg.line);
