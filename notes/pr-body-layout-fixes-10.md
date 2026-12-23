@@ -1,3 +1,5 @@
+# Layout fixes: see-through doors in every house, whole boss names in the Battle Tower, the rank emblem, the scoresheets line and the Lights Out dock
+
 Five layout fixes from the audit (79, 80, 81, 82, 86). Lane: targeted (CI runs every spec: `ShopRoom.tsx` is shared).
 
 **What players see**
