@@ -161,3 +161,14 @@ test("the part is left and the device's own time is back after every way out: sk
   // (The app under it carries on.)
   await expect(page.locator(".crash")).toHaveCount(0);
 });
+
+test("a part that doesn't load says so, and there's a way out: its button, Escape or Back", async ({ page }) => {
+  await page.route(/\/assets\/en-[^/]*\.js$/, (r) => r.abort());
+  for (const leave of [() => page.getByRole("button", { name: "Go back" }).click(), () => page.keyboard.press("Escape"), () => page.goBack()]) {
+    await page.goto("/?nolanding&tutorial=sample");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 30_000 });
+    await leave();
+    await expect(page.locator(".tut-root")).toHaveCount(0);
+    await expect(page.locator(".fd-play")).toBeVisible();
+  }
+});

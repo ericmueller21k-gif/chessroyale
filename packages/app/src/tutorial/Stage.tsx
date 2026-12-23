@@ -1,4 +1,5 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
+import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useErrorBoundary, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import { account } from "../account.ts";
@@ -63,8 +64,33 @@ export function TutorialStage({ part, at }: Opened) {
     };
   }, []);
   if (broken) return null;
-  if (ready) return <Running part={ready} at={at} />;
-  return <div class="tut-root">{failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />}</div>;
+  // (One hold on the back gesture for as long as it's open: until the part runs, Back leaves.)
+  const back = useRef(closeTutorial);
+  return (
+    <>
+      <BackHeld onBack={() => back.current()} />
+      {ready ? <Running part={ready} at={at} back={back} /> : <Loading failed={failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />} />}
+    </>
+  );
+}
+
+/** Until the part's code is here: the dark, or that it didn't load. Escape and Back leave it, and so does its own button once it failed. */
+function Loading({ failed }: { failed: ComponentChildren }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), closeTutorial());
+    addEventListener("keydown", key, true);
+    return () => removeEventListener("keydown", key, true);
+  }, []);
+  return (
+    <div class="tut-root tut-loading">
+      {failed}
+      {failed && (
+        <button type="button" class="tut-btn tut-leave" onClick={closeTutorial}>
+          Go back
+        </button>
+      )}
+    </div>
+  );
 }
 
 /** Something in a part broke: the tutorial closes, and the app under it is as it was. (Still the page's error too, so the tests see it.) */
@@ -84,7 +110,7 @@ const CARD_WAIT_MS = 2500;
 const BEAM = { blackMs: 700, litMs: 1300, upMs: 1200 };
 const SHORT_BEAM = { blackMs: 250, litMs: 750, upMs: 800 };
 
-function Running({ part, at }: { part: AnyPart; at: string | null }) {
+function Running({ part, at, back }: { part: AnyPart; at: string | null; /** What the back gesture does now. */ back: { current: () => void } }) {
   const beam = part.id === TUTORIAL.parts[0] ? BEAM : SHORT_BEAM;
   const [, redraw] = useReducer((n: number, _: void) => n + 1, 0);
   const stage = useRef<HTMLDivElement>(null);
@@ -232,6 +258,12 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     if (state.kind === "line" && !runner.typed()) runner.tap(false);
     setAsking(true);
   };
+  // (The back gesture asks too. On the end card it closes, as "Finish later".)
+  back.current = () => {
+    if (done) closeTutorial();
+    else if (asking) setAsking(false);
+    else ask();
+  };
   const glow = useRef<HTMLButtonElement>(null);
   const tap = (onGlow: boolean) => {
     if (runner.tap(onGlow) || !glow.current || ctx.reduced) return;
@@ -331,8 +363,6 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
           <div ref={darkEl} class="tut-dark" aria-hidden="true" />
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
           {card && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
-          {/* (The back gesture asks too. On the end card it closes, as "Finish later".) */}
-          <BackHeld onBack={() => { if (done) closeTutorial(); else if (asking) setAsking(false); else ask(); }} />
         </div>,
         document.body,
       )}

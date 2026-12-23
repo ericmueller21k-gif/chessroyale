@@ -378,3 +378,14 @@ html.tut-on #app > :not(.tut-root) {
     animation-duration: 300ms;
   }
 }
+/* The part's code didn't load: the way out, under "Try again". */
+.tut-loading .load-failed {
+  padding-bottom: 80px;
+}
+.tut-leave {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  color: var(--fd-text, #20242e);
+}
