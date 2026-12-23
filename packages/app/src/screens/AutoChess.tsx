@@ -9,7 +9,7 @@ import type { PieceDecor } from "../board/types.ts";
 import { createPortal } from "preact/compat";
 import { COUNT_FROM_SECONDS } from "../components/Countdown.tsx";
 import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
-import { MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
+import { ConfirmExit, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { useBoardAnimations } from "../hooks.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
@@ -495,7 +495,7 @@ export function AutoChessScreen({ onBack, exit, leavingSearch }: { onBack: () =>
 }
 
 /** What leaving the page now would lose (null: nothing), for the app's side menu. */
-export type AcExit = { current: MatchExit | null; /** In a game against a person that isn't over: nothing may start another game over it. */ playing?: boolean };
+export type AcExit = { current: MatchExit | null; /** In a game against a person that isn't over, or may be: nothing may start another game over it, and joining one asks first. */ playing?: boolean };
 
 /**
  * The choice, the search and a game against a person, by its code (`/autochess?game=CODE`, so a reload comes back to it). The start's
@@ -509,6 +509,9 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
   const queue = useRef<DuelQueue | null>(null);
   const online = useRef<AcOnline | null>(null);
   const joinedAt = useRef(0);
+  /** The game was under way before this page came to it (a reload, or the queue gave it back). */
+  const begun = useRef(false);
+  const [asking, setAsking] = useState(false);
   /** The page's address: `?start` (the choice), `?game=CODE`, or neither (the bot game), with whatever else was after it. */
   const address = (key: "start" | "game" | null, value = "") => {
     const q = new URLSearchParams(location.search);
@@ -517,17 +520,20 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
     if (key) q.set(key, value);
     history.replaceState(null, "", `/autochess${q.size ? `?${q}` : ""}`);
   };
+  /** Until the server says where that game is, it may be running: leaving it asks first. */
+  const mayBeOn = () => !!online.current && begun.current && !online.current.view;
   const drop = () => {
     queue.current?.cancel();
     queue.current = null;
     // (Left before the game began, by Back or the side menu: the server is told, so the other player searches again at once.)
-    if (!online.current?.view?.you) online.current?.leave();
+    if (!mayBeOn() && !online.current?.view?.you) online.current?.leave();
     online.current?.dispose();
     online.current = null;
   };
-  /** Into a game. `searched`: found by this page's search, so an opponent who never comes starts another one. */
-  const join = (code: string, searched: boolean) => {
+  /** Into a game. `searched`: found by this page's search, so an opponent who never comes starts another one. `made`: by that search, just now. */
+  const join = (code: string, searched: boolean, made = searched) => {
     drop();
+    begun.current = !made;
     address("game", code);
     const game = (online.current = new AcOnline(code));
     joinedAt.current = Date.now();
@@ -556,7 +562,7 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
       const s = q.state;
       if (s.kind === "found") {
         searchFoundAlert();
-        return join(s.code, true);
+        return join(s.code, true, !s.back);
       }
       if (s.kind === "refused") {
         queue.current = null;
@@ -585,19 +591,21 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
     };
   }, []);
   const playing = !!online.current?.view?.you;
+  const unsure = mayBeOn();
+  const leave: MatchExit = { ...LEAVE_ONLINE, go: () => (online.current?.leave(), onBack()) };
   useLayoutEffect(() => {
-    if (!playing) exit.playing = false;
-    if (!playing && !bot) exit.current = null;
-  }, [playing, bot]);
+    if (!playing) exit.playing = unsure;
+    if (!playing && !bot) exit.current = unsure ? leave : null;
+  });
   if (bot) return <AutoChessGame onBack={onBack} exit={exit} />;
   if (playing) return <AutoChessGame key={online.current!.code} onBack={onBack} exit={exit} online={online.current!} onAgain={() => leavingSearch(find)} />;
   const s = queue.current?.state;
   const step: AcStartStep = online.current ? { kind: "found", slow: Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000 } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since) } : { kind: "choose", note };
-  return (
+  const start = (
     <AutoChessStart
       step={step}
       you={{ name: me?.user.name ?? "You", look: me?.locker?.look, rank: null }}
-      onBack={onBack}
+      onBack={() => (mayBeOn() ? setAsking(true) : onBack())}
       onBot={() => {
         drop();
         address(null);
@@ -610,7 +618,20 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
       }}
     />
   );
+  return (
+    <>
+      {start}
+      {asking && unsure && (
+        <div class="mm-scrim" onClick={() => setAsking(false)}>
+          <ConfirmExit exit={leave} onCancel={() => setAsking(false)} />
+        </div>
+      )}
+    </>
+  );
 }
+
+/** Leaving a game against a person, before it's over: it loses at once. */
+const LEAVE_ONLINE = { kind: "leave", note: "You lose this game and go home. It doesn't change your rank or coins.", row: "Leave", ask: "Leave this game?" } as const;
 
 /**
  * The game itself. `online`: a game against a person (autochess/online.ts): the state comes from the server, which decides everything;
@@ -624,7 +645,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   // (The gear's Leave: the back button's action, asked first. Nothing is kept: this game is client-only.)
   // (Against a person, leaving loses the game at once.)
   const leave: MatchExit = online
-    ? { kind: "leave", note: online.view?.end ? "You go home." : "You lose this game and go home. It doesn't change your rank or coins.", go: () => (online.leave(), onBack()), row: "Leave", ask: "Leave this game?" }
+    ? { ...LEAVE_ONLINE, ...(online.view?.end ? { note: "You go home." } : {}), go: () => (online.leave(), onBack()) }
     : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
   exit.current = leave;
   exit.playing = !!online && !online.view?.end;

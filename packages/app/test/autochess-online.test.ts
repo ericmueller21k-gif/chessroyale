@@ -192,4 +192,45 @@ describe("a game against a person, on this device", () => {
     g.dispose();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it("a new connection tells the server again that you're there: the last one may have lost it", () => {
+    const { g, sent, host, inner } = game(view());
+    g.here();
+    inner.onMessage({ t: "state", game: view() });
+    g.here();
+    host.opened();
+    g.here();
+    expect(sent.map((m) => (m as { t: string }).t)).toEqual(["here", "hello", "here"]);
+  });
+
+  it("a muted player's line isn't shown; yours and anyone else's are", async () => {
+    const { mutes } = await import("../src/chat-mod.ts");
+    const { g, inner } = game(view({ players: { them: { uid: "bob" } } }));
+    const said = vi.fn();
+    g.heard = { said, tell: vi.fn(), cashIn: vi.fn() };
+    const has = vi.spyOn(mutes, "has").mockImplementation((uid) => uid === "bob");
+    inner.onMessage({ t: "said", from: "them", line: 1 });
+    inner.onMessage({ t: "said", from: "you", line: 2 });
+    has.mockReturnValue(false);
+    inner.onMessage({ t: "said", from: "them", line: 3 });
+    has.mockRestore();
+    expect(said.mock.calls).toEqual([["you", 2], ["them", 3]]);
+  });
+
+  it("the fight over, its film is at its last frame at once, and nothing is left to play", () => {
+    vi.useFakeTimers();
+    const { inner } = game(view({ phase: "result", fight: { moves: [] } }));
+    inner.film = [{ at: 0 }, { at: 1e9 }, { at: 2e9 }];
+    inner.play();
+    expect((inner as unknown as { frame: number }).frame).toBe(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("the last round's result shows when it ended the game, never one abandoned in its middle", async () => {
+    const { gameOf } = await import("../src/autochess/online.ts");
+    const outcome = { result: { outcome: "you", damage: 1 }, end: null, next: null, winner: "w" };
+    const shown = (end: object | null) => gameOf(view({ color: "w", phase: "over", you: null, them: null, outcome, end }), 0, null).outcome;
+    for (const why of ["left", "gone"]) expect(shown({ winner: "you", why })).toBeNull();
+    for (const end of [null, { winner: "you", why: "hp" }, { winner: "you", why: "rounds" }]) expect(shown(end)).not.toBeNull();
+  });
 });

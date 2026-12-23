@@ -302,6 +302,8 @@ test("the hidden /bosses opens the solo boss picker straight away (a player too)
 });
 
 test("Other modes under Chess Town (no heading since Nov 22): Boss Battle (the rotating boss faces), Auto chess (the army picture) and Events side by side at a third of the width each (Dec 3), the card's look; Auto chess opens /autochess, and its gear's Leave is home (no back button since Nov 8)", async ({ page }) => {
+  // A player's home (this server lets everyone use the test switches, and so play Auto chess against people: hunchess.com's players can't yet).
+  await switchesOff(page);
   await named(page, "Knight");
   await page.goto("/");
   const main = page.getByRole("main");
@@ -334,11 +336,17 @@ test("Other modes under Chess Town (no heading since Nov 22): Boss Battle (the r
   await auto.click();
   await expect(page.locator(".ac-title strong")).toHaveText("Auto chess");
   expect(new URL(page.url()).pathname).toBe("/autochess");
+  await expect(page.getByRole("button", { name: "Find a player" })).toHaveCount(0);
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/");
+  // An admin's opens on the choice of a bot or a player.
+  await page.unroute("**/api/auth/config");
+  await page.reload();
+  await auto.click();
+  await expect(page.getByRole("button", { name: "Find a player" })).toBeEnabled();
 });
 
 test("home keeps still: no click on a mode or an option moves or resizes the board preview, the line above PLAY, PLAY, Chess Town's button, the panel or the cards (phone and computer)", async ({ page }) => {

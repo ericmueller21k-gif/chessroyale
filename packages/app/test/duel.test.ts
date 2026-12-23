@@ -43,6 +43,9 @@ describe("the first-time vote hint (VoteHint)", () => {
   });
 });
 
+/** Each search names itself (this opening of the app, then a count: its cancel is its alone); the opening's random part as "TAB". */
+const plain = (asked: string[]) => asked.map((u) => u.replace(/search=[0-9a-f]{16}-/, "search=TAB-"));
+
 describe("the 1 v 1 queue and game in the app", () => {
   it("a ticket the server no longer knows (expired): dropped, and it asks afresh, still searching", async () => {
     const asked: string[] = [];
@@ -52,10 +55,11 @@ describe("the 1 v 1 queue and game in the app", () => {
       return new Response(JSON.stringify(answers.shift() ?? {}), { status: 200 });
     });
     vi.stubGlobal("location", { search: "" });
+    vi.resetModules();
     const { DuelQueue } = await import("../src/duel.ts");
     const q = new DuelQueue();
     await q.start();
-    expect(asked).toEqual(["/api/1v1/play", "/api/1v1/play?ticket=t-old-ticket", "/api/1v1/play"]);
+    expect(plain(asked)).toEqual(["/api/1v1/play?search=TAB-1", "/api/1v1/play?ticket=t-old-ticket", "/api/1v1/play?search=TAB-1"]);
     expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
   });
 
@@ -105,10 +109,12 @@ describe("the 1 v 1 queue and game in the app", () => {
     const q = new DuelQueue();
     const run = q.start();
     q.cancel();
-    expect(asked).toEqual(["/api/1v1/play"]);
+    expect(plain(asked)).toEqual(["/api/1v1/play?search=TAB-1"]);
+    // (Another search begun meanwhile: the late cancel still names this one.)
+    new DuelQueue();
     answer(new Response(JSON.stringify({ searching: true, ticket: "t-late" }), { status: 200 }));
     await run;
-    expect(asked).toEqual(["/api/1v1/play", "/api/1v1/cancel?ticket=t-late"]);
+    expect(plain(asked)).toEqual(["/api/1v1/play?search=TAB-1", "/api/1v1/cancel?ticket=t-late&search=TAB-1"]);
     expect(q.state).toEqual({ kind: "cancelled" });
   });
 
@@ -128,7 +134,7 @@ describe("the 1 v 1 queue and game in the app", () => {
     // (The server's answer with a game always names its ticket: matchmaker.ts ask.)
     answer(new Response(JSON.stringify({ code: "ABCDE", ticket: "t-paired" }), { status: 200 }));
     await run;
-    expect(asked).toEqual(["/api/1v1/play", "/api/1v1/cancel?ticket=t-paired"]);
+    expect(plain(asked)).toEqual(["/api/1v1/play?search=TAB-1", "/api/1v1/cancel?ticket=t-paired&search=TAB-1"]);
     expect(q.state).toEqual({ kind: "cancelled" });
   });
 
@@ -149,9 +155,9 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(saved).toBeTruthy();
     const q = new DuelQueue(null, false, "autochess");
     void q.start();
-    await vi.waitFor(() => expect(asked).toEqual(["/api/autochess/play", "/api/autochess/play?ticket=t-auto"]));
+    await vi.waitFor(() => expect(plain(asked)).toEqual(["/api/autochess/play?search=TAB-2", "/api/autochess/play?ticket=t-auto"]));
     q.cancel();
-    expect(asked.at(-1)).toBe("/api/autochess/cancel?ticket=t-auto");
+    expect(plain(asked).at(-1)).toBe("/api/autochess/cancel?ticket=t-auto&search=TAB-2");
     expect(savedDuelQueue()).toEqual(saved);
   });
 

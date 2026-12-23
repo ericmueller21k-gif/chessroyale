@@ -26,8 +26,9 @@ async function world() {
   const { sql, d1 } = memoryDb();
   await ensureSchema(sql, d1);
   /** Every search that reached the queue: its ticket, and who. */
-  const asked: { ticket: string | null; info?: { uid: string; blocks: string[] } }[] = [];
-  const queue = { autochessNext: async (ticket: string | null, info?: { uid: string; blocks: string[] }) => (asked.push({ ticket, info }), { searching: true, ticket: "ticket-0001", waitedMs: 0 }) };
+  const asked: { ticket: string | null; info?: { uid: string; blocks: string[]; search?: unknown } }[] = [];
+  const canceled: unknown[][] = [];
+  const queue = { cancel: async (...a: unknown[]) => (canceled.push(a), {}), autochessNext: async (ticket: string | null, info?: { uid: string; blocks: string[] }) => (asked.push({ ticket, info }), { searching: true, ticket: "ticket-0001", waitedMs: 0 }) };
   const games = { idFromName: (n: string) => n, get: () => ({ status: async (uid?: string) => ({ phase: "buy", yours: uid === yours.id }) }) };
   /** Whose game it is, as the object would say. */
   const yours = { id: "" };
@@ -49,7 +50,8 @@ async function world() {
     const get = async (path: string) => (await (await worker.fetch(new Request(`https://hunchess.com${path}`, { headers: token ? { cookie: `hc_session=${token}` } : {} }), env as never, ctx)).json()) as Record<string, unknown>;
     return [(await get("/api/autochess/open")).open, (await get("/api/me")).autochessOpen];
   };
-  return { sql, asked, account, play, yours, status, open };
+  const post = (path: string, token: string) => worker.fetch(new Request(`https://hunchess.com${path}`, { method: "POST", headers: { cookie: `hc_session=${token}` } }), env as never, ctx);
+  return { sql, asked, canceled, post, account, play, yours, status, open };
 }
 
 it("a game's address says it is open to its own players only, so anyone else's app stops trying", async () => {
@@ -95,6 +97,18 @@ describe("who may search", () => {
     expect(await w.open(ann.token)).not.toContain(true);
     expect((await w.play(ann.token)).status).toBe(403);
     expect(w.asked).toHaveLength(1);
+  });
+
+  it("each search names itself, and so does its cancel; an app from before names none", async () => {
+    const w = await world();
+    const { token } = await w.account("boss@example.com");
+    for (const q of ["search=0123456789abcdef-2", "search=nonsense", ""]) {
+      await w.post(`/api/autochess/play?${q}`, token);
+      await w.post(`/api/autochess/cancel?ticket=ticket-0001&${q}`, token);
+    }
+    const second = { tab: "0123456789abcdef", n: 2 };
+    expect(w.asked.map((a) => a.info!.search)).toEqual([second, undefined, undefined]);
+    expect(w.canceled).toEqual([["ticket-0001", second], ["ticket-0001", undefined], ["ticket-0001", undefined]]);
   });
 
   it("not a banned person on another account of theirs, even an admin's", async () => {

@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { pausedLine } from "@chessroyale/core";
-import { asSignedIn, test } from "./helpers.ts";
+import { asSignedIn, test, pageAccountId } from "./helpers.ts";
 
 /**
  * Casual Auto Chess between two people on the real server (docs/areas/autochess.md, "Two players"): two signed-in players find each other,
@@ -286,4 +286,69 @@ test("a found game that doesn't open lets you go back, and the other player sear
   await expect(startButton(cy, "Find a player")).toBeEnabled();
   await cy.context().close();
   await other.close();
+});
+
+test("Cancel, then Find a player again at once: the canceled search's late answer never ends the new game; a reload that hasn't heard from the server asks before it leaves; and so does joining a friend's invite @phone-only", async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  const [bob, cy] = [await (await browser.newContext()).newPage(), await (await browser.newContext()).newPage()];
+  for (const [p, name] of [[page, "ann"], [bob, "bob"], [cy, "cy"]] as const) await comeIn(p, name);
+  const ann = await pageAccountId(page);
+  const start = `/autochess?start&quick=1&pool=ac-${Date.now().toString(36)}`;
+  await Promise.all([page.goto(start), bob.goto(start)]);
+  let late = () => {};
+  const held = new Promise<void>((r) => (late = r));
+  let asks = 0;
+  await page.route("**/api/autochess/play*", async (route) => {
+    const first = asks++ === 0;
+    const res = await route.fetch();
+    if (first) await held;
+    await route.fulfill({ response: res }).catch(() => undefined);
+  });
+  await startButton(page, "Find a player").click();
+  await expect.poll(() => asks).toBe(1);
+  await startButton(page, "Cancel").click();
+  await startButton(page, "Find a player").click();
+  await expect.poll(() => asks).toBeGreaterThan(1);
+  await startButton(bob, "Find a player").click();
+  const inGame = (timeout: number) => Promise.all([page, bob].map((p) => expect(p.locator(".ac-root")).toHaveAttribute("data-phase", /meet|buy/, { timeout })));
+  await inGame(20_000);
+  const canceled = page.waitForResponse("**/api/autochess/cancel*");
+  late();
+  await canceled;
+  // (A game canceled ends at once: a second is plenty for both to hear it.)
+  await page.waitForTimeout(1000);
+  await inGame(1000);
+
+  // A reload whose connection hears nothing: Back asks, and staying keeps the game.
+  let hold = true;
+  await page.routeWebSocket(/\/api\/autochess\/game\//, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      if (!hold) ws.send(m);
+    });
+  });
+  await page.reload();
+  await startButton(page, "Back").click({ timeout: 15_000 });
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Leave this game? You lose this game and go home.");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  hold = false;
+  await page.reload();
+  await expect(page.locator(".ac-root")).toBeVisible({ timeout: 15_000 });
+  await expect(bob.locator(".ac-card")).toHaveCount(0);
+
+  // A friend's invite: Accept asks, Cancel stays, and Leave goes to their lobby.
+  await cy.goto(`/profile/${ann}?nolanding`);
+  await cy.getByRole("button", { name: "Challenge" }).click();
+  const accept = page.locator(".fr-toast").getByRole("button", { name: "Accept" });
+  await accept.click({ timeout: 45_000 });
+  await expect(ask).toContainText("Leave this game?");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".ac-root")).toBeVisible();
+  await accept.click();
+  await ask.getByRole("button", { name: "Leave", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /^Lobby / })).toBeVisible({ timeout: 15_000 });
+  await expect(bob.locator(".ac-card")).toContainText("You win the match!");
+  await Promise.all([bob, cy].map((p) => p.context().close()));
 });

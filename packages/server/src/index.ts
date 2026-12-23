@@ -54,7 +54,7 @@ import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
 import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
 import { readCapped, readJson } from "./body.ts";
-import { REGION_HINT, queueName, regionOf } from "./queue.ts";
+import { REGION_HINT, queueName, regionOf, type SearchId } from "./queue.ts";
 import { TOO_MANY, rateLimited } from "./limits.ts";
 import { chatRoomOf, expireTownCache, signedInReader, townOpenParties } from "./town-chat-api.ts";
 import { handleFriendsApi } from "./friends-api.ts";
@@ -856,7 +856,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // (Fair play's silent pool and residents, from the account: queue.ts poolMayMeet. Never sent to the app.)
       const pool = may.pooled ? { pool: true } : {};
       const resident = (await isResident(sql, me.id)) ? { resident: true } : {};
-      const first = await (await queue(false)).duelNext(null, { uid: me.id, rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
+      const first = await (await queue(false)).duelNext(null, { uid: me.id, search: searchOf(url), rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
       // (One game at a time, Dec 3: the account's last game is still open, from another tab or device.)
       if ("playing" in first) return json({ message: ALREADY_PLAYING }, 409);
       return json({ ...first, botRating: Math.round(rating) });
@@ -907,7 +907,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
     // (Both queues, the usual one and the engine pool's: a ticket made before a Release, or before the pool, is in the other one. The #618
     // review, m3.)
     for (const engine of [false, true]) {
-      const placed: { code?: string } = await (await queue(engine)).cancel(ticket).catch(() => ({}));
+      const placed: { code?: string } = await (await queue(engine)).cancel(ticket, searchOf(url)).catch(() => ({}));
       if (placed.code) {
         const me = await accountOf(request, env, waitUntil).catch(() => null);
         if (me) await env.DUELS.get(env.DUELS.idFromName(placed.code)).abandon(me.id).catch(() => undefined);
@@ -931,6 +931,12 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
   const status = request.method === "GET" ? await stub.status() : null;
   return status ? json({ open: true, phase: status.phase }) : json({ open: false, message: "That game has ended." }, 404);
 }
+
+/** Which of the app's searches this is (`?search=<tab>-<n>`: queue.ts SearchId). */
+const searchOf = (url: URL): SearchId | undefined => {
+  const m = /^(\w{8,32})-(\d{1,6})$/.exec(url.searchParams.get("search") ?? "");
+  return m ? { tab: m[1]!, n: Number(m[2]) } : undefined;
+};
 
 /** Auto Chess against people isn't open to this account (AUTOCHESS_PVP.live). */
 const AUTOCHESS_CLOSED = "Auto chess against people isn't open yet.";
@@ -976,7 +982,7 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
       ]);
       const player: AcPlayer = { uid: me.id, name: seatName(me.name, "Player"), look, ...(flag ? { flag } : {}) };
       const quick = url.searchParams.get("quick") === "1" && (await testSwitches(request, env, waitUntil));
-      const first = await (await queue()).autochessNext(null, { uid: me.id, player, blocks, ...(quick ? { quick } : {}) });
+      const first = await (await queue()).autochessNext(null, { uid: me.id, search: searchOf(url), player, blocks, ...(quick ? { quick } : {}) });
       return json("playing" in first ? { code: first.playing, back: true } : first);
     } catch {
       return json({ message: "Couldn't find a match. Try again." }, 500);
@@ -984,7 +990,7 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
   }
   if (url.pathname === "/api/autochess/cancel" && request.method === "POST") {
     if (!ticket) return json({});
-    const placed: { code?: string } = await (await queue()).cancel(ticket).catch(() => ({}));
+    const placed: { code?: string } = await (await queue()).cancel(ticket, searchOf(url)).catch(() => ({}));
     const me = placed.code ? await accountOf(request, env, waitUntil).catch(() => null) : null;
     if (me) await games.get(games.idFromName(placed.code!)).abandon(me.id).catch(() => undefined);
     return json({});

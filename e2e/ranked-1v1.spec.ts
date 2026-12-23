@@ -808,6 +808,40 @@ test("Challenge on the opponent's profile is greyed while the 1 v 1 is on, and w
   await expect(challenge).toBeEnabled();
 });
 
+test("Cancel, then PLAY again at once (Dec 23): the canceled search's late answer never ends the new one's game", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Again");
+  const b = await player(browser, "Bo Again");
+  const pool = poolName();
+  for (const p of [a, b]) await p.goto(`/?nolanding&debug&pool=${pool}`);
+  // The first search's answer comes only once the second has its game.
+  let late = () => {};
+  const held = new Promise<void>((r) => (late = r));
+  let asks = 0;
+  await a.route("**/api/1v1/play*", async (route) => {
+    const first = asks++ === 0;
+    const res = await route.fetch();
+    if (first) await held;
+    await route.fulfill({ response: res }).catch(() => undefined);
+  });
+  // (PLAY is the picked mode's; the pick stays after Cancel.)
+  for (const p of [a, b]) await p.getByRole("radio", { name: /^1 v 1/ }).click();
+  const play = (p: Page) => p.getByRole("button", { name: "PLAY", exact: true }).click({ timeout: 10_000 });
+  await play(a);
+  await expect.poll(() => asks).toBe(1);
+  await a.getByRole("button", { name: "Cancel" }).click();
+  await play(a);
+  await expect.poll(() => asks).toBeGreaterThan(1);
+  await play(b);
+  await inGame([a, b]);
+  const canceled = a.waitForResponse("**/api/1v1/cancel*");
+  late();
+  await canceled;
+  // (The server ends a game its player canceled at once: a second is plenty for both to hear it.)
+  await a.waitForTimeout(1500);
+  await inGame([a, b], 1000);
+});
+
 /** A move by two taps on the search's puzzle board, from the side the puzzle gives you (a promotion: a queen). */
 async function tapPuzzle(page: Page, uci: string) {
   const box = (await page.locator(`.dv-pz-board ${BOARD_SEL.squares}`).boundingBox())!;

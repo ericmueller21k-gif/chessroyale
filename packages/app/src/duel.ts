@@ -932,7 +932,8 @@ export type DuelQueueState =
   | { kind: "searching"; since: number; delayUntil?: number }
   /** Refused: resting (the kill switch), signing in needed, banned, or an error; `message` says so. */
   | { kind: "refused"; message: string; banned?: boolean; signIn?: boolean }
-  | { kind: "found"; code: string }
+  /** `back`: Auto chess's game you were already in. */
+  | { kind: "found"; code: string; back?: boolean }
   | { kind: "cancelled" };
 
 /** Where a search in progress is kept for this tab (sessionStorage), so a reload carries on with it. */
@@ -975,6 +976,10 @@ function saveQueue(q: SavedQueue | null) {
  * that very moment is called off there). It belongs to the app, not to a screen: it keeps asking while you browse the
  * shop or a profile (docs/areas/ranked.md, "Browsing while queued"), and a reload carries on with it (`savedDuelQueue`).
  */
+/** This opening of the app, and its searches so far: each search's own id, for its cancel (server queue.ts SearchId). */
+const TAB = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+let searches = 0;
+
 export class DuelQueue {
   state: DuelQueueState;
   /** Your hidden rating, rounded (the first answer's): the bot game's strength. */
@@ -984,6 +989,8 @@ export class DuelQueue {
   /** When "Expanding the search" is due (RANKED_1V1.fewPlayersSeconds after the search began; `?fewAfter=`). */
   readonly fewAt: number;
   private ticket: string | null;
+  /** Which search this is: a cancel names it, so a late one never ends the game of a search begun since. */
+  private readonly search = `${TAB}-${++searches}`;
   /** Test switches, read once (the address changes as you browse): a pool of its own, each side's clock. */
   private readonly test: Record<string, string>;
   private stopped = false;
@@ -1035,7 +1042,10 @@ export class DuelQueue {
     const q = new URLSearchParams();
     for (const k of ["pool", "clock", "quick"]) if (this.test[k]) q.set(k, this.test[k]!);
     if (this.ticket) q.set("ticket", this.ticket);
-    else if (this.town) q.set("town", "1");
+    else {
+      q.set("search", this.search);
+      if (this.town) q.set("town", "1");
+    }
     const s = q.toString();
     return s ? `?${s}` : "";
   }
@@ -1067,6 +1077,7 @@ export class DuelQueue {
         banned?: boolean;
         expired?: boolean;
         delayMs?: number;
+        back?: boolean;
       };
       if (this.stopped) {
         // Cancelled while this ask was out, before any ticket was known (the first ask): the server made one, so it's
@@ -1098,7 +1109,7 @@ export class DuelQueue {
       if (!res.ok) return this.set({ kind: "refused", message: body.message ?? "Couldn't find a match. Try again.", ...(body.banned ? { banned: true } : {}), ...(res.status === 401 ? { signIn: true } : {}) });
       if (body.code) {
         this.stopped = true;
-        return this.set({ kind: "found", code: body.code });
+        return this.set({ kind: "found", code: body.code, ...(body.back ? { back: true } : {}) });
       }
     }
   }
@@ -1114,7 +1125,7 @@ export class DuelQueue {
   private tellCancel(ticket: string) {
     // (A test's own pool is a queue of its own: told there.)
     const pool = this.test.pool ? `&pool=${encodeURIComponent(this.test.pool)}` : "";
-    void fetch(`/api/${this.game}/cancel?ticket=${encodeURIComponent(ticket)}${pool}`, { method: "POST", keepalive: true }).catch(() => undefined);
+    void fetch(`/api/${this.game}/cancel?ticket=${encodeURIComponent(ticket)}&search=${this.search}${pool}`, { method: "POST", keepalive: true }).catch(() => undefined);
   }
 }
 

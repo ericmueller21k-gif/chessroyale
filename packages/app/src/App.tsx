@@ -694,10 +694,10 @@ export function App() {
   /** Where the town opens you, back from a boss's challenge (Pokémon-gym style): where you stood as you challenged it. */
   const [townStand, setTownStand] = useState<Stand | null>(null);
   // A computer's side menu on a match's screen (Nov 1): its item asks Resign or Leave first (the gear's own confirm), then
-  // goes there. `sideAsk`: the game the confirm on screen is about, and the item behind it; `sideNext`: the page to go to once the match is
+  // goes there. `sideAsk`: the game the confirm on screen is about, and the item behind it (or an invite's joining, over Auto chess); `sideNext`: the page to go to once the match is
   // out (`maze`: a dungeon's fight, whose result goes back in first; "maze": it's back in, and the page opens once the maze has settled it).
-  const [sideAsk, setSideAsk] = useState<{ from: SideFrom; then: MatchPage } | null>(null);
-  const [sideNext, setSideNext] = useState<{ page: MatchPage; from: SideFrom | "maze"; maze?: boolean } | null>(null);
+  const [sideAsk, setSideAsk] = useState<{ from: SideFrom; then: MatchPage | (() => void) } | null>(null);
+  const [sideNext, setSideNext] = useState<{ page: MatchPage | (() => void); from: SideFrom | "maze"; maze?: boolean } | null>(null);
   // Chess Town's "Leave Chess Town?" (town/LeaveTown.tsx): where you asked to go, and what leaving does. `stay`: put back what
   // the browser's back gesture took (the town's address), for a back gesture only.
   const [townAsk, setTownAsk] = useState<{ dest: string; go: () => void; stay?: () => void } | null>(null);
@@ -2731,7 +2731,7 @@ export function App() {
     signIn: () => chooseGuest(false),
   };
   /** The page the side menu asked for, the game left. `maze`: it was a dungeon's fight, so the page opens as the maze's own menu opens it. */
-  const sideGo = (k: MatchPage, maze?: boolean) => (maze ? setSideNext({ page: k, from: "maze" }) : nav[k]());
+  const sideGo = (k: MatchPage | (() => void), maze?: boolean) => (typeof k === "function" ? k() : maze ? setSideNext({ page: k, from: "maze" }) : nav[k]());
   /**
    * A computer's side menu on a game screen (GameFrame, Nov 1): the page it asks for. Something to leave (`exit`): its
    * confirm first, the same as the gear's (ConfirmExit), then the leaving; the page once that's out (sideNext, below). Nothing
@@ -2925,6 +2925,8 @@ export function App() {
         return void joinTowerFromInvite(code, inTown);
       }
       if (inTown) askLeave("their game", go);
+      // (Auto chess is in the front door's frame, where the toast shows: over a game against a person it asks as the side menu does.)
+      else if (showAutoChess && autoExit.playing) setSideAsk({ from: "auto", then: go });
       else go();
     },
   });
@@ -3318,7 +3320,7 @@ export function App() {
       onSettled={() => {
         if (sideNext?.from !== "maze") return;
         setSideNext(null);
-        townNav[sideNext.page]();
+        if (typeof sideNext.page === "string") townNav[sideNext.page]();
       }}
       onLeave={() => askLeaveMaze(townLive.current.maze!)}
       prize={() => santaPrizeLine(santaFought.current)}

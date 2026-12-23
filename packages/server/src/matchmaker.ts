@@ -5,7 +5,7 @@ import { openLobbyCode } from "./codes.ts";
 import type { Env } from "./index.ts";
 import { countCall } from "./ops.ts";
 import { serverError } from "./problems.ts";
-import { FILL_IN_ORDER, PAIR_BY_RATING, PAIR_OLDEST, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, type MatchRules, type Ticket } from "./queue.ts";
+import { FILL_IN_ORDER, PAIR_BY_RATING, PAIR_OLDEST, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, type MatchRules, type SearchId, type Ticket } from "./queue.ts";
 import type { AcPlayer } from "@chessroyale/chess/autochess";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import type { TableSeat } from "./town-tables.ts";
@@ -150,7 +150,10 @@ export class Matchmaker extends DurableObject<Env> {
     if (ticketId ? !this.q.known(ticketId) : !info || !duelTicketComplete({ id: "", at: 0, seenAt: 0, info })) return { expired: true };
     const uid = ticketId ? null : (info!.uid as string);
     const open = uid && this.q.playingOf(uid) ? await this.openGame(uid, this.env.AUTOCHESS!) : null;
-    if (open) return { playing: open };
+    if (open) {
+      this.q.joinPlaying(uid!, open, info!.search);
+      return { playing: open };
+    }
     return this.ask({}, 0, { autochess: true }, ticketId, ticketId ? undefined : info);
   }
 
@@ -204,10 +207,12 @@ export class Matchmaker extends DurableObject<Env> {
     const t = this.q.enqueue(ticketId, now, opts.since !== undefined ? { ...info, since: opts.since } : info);
     const done = this.q.placedIn(t.id);
     if (done) return { code: await this.told(t.id, done, opts), ticket: t.id };
-    const seated = new Promise<string>((resolve) => this.waiters.set(t.id, resolve));
+    let waiter: (code: string) => void = () => {};
+    const seated = new Promise<string>((resolve) => this.waiters.set(t.id, (waiter = resolve)));
     this.kick();
     const code = await Promise.race([seated, sleep(this.holdMs).then(() => null)]);
-    this.waiters.delete(t.id);
+    // (Its own only: another ask with this ticket, a second device's, may be waiting since.)
+    if (this.waiters.get(t.id) === waiter) this.waiters.delete(t.id);
     if (code) return { code: await this.told(t.id, code, opts), ticket: t.id };
     // Placed just now, after the wait ran out?
     const late = this.q.placedIn(t.id);
@@ -244,11 +249,12 @@ export class Matchmaker extends DurableObject<Env> {
    * answered and the Worker calls it off for them (never connected: excused, nobody's dodge); put back, it leaves the line. Before, it
    * answered nothing, and the held ask was still handed the game: a no-show charged as a dodge for pressing Cancel. It waits for this
    * ticket's seating only, never the whole run (`forming` lasts while batches keep finding pairs: under load the answer came after the
-   * game's join window, and the dodge was back; the re-review's R1), so it looks again every TOWN_TABLES.cancelPollMs.
+   * game's join window, and the dodge was back; the re-review's R1), so it looks again every TOWN_TABLES.cancelPollMs. `search`: the search
+   * canceled (queue.ts SearchId); an app from before Dec 23 names none.
    */
-  async cancel(ticketId: string): Promise<{ code?: string }> {
+  async cancel(ticketId: string, search?: SearchId): Promise<{ code?: string }> {
     while (this.forming && this.q.seatingNow(ticketId)) await Promise.race([this.forming, new Promise((r) => setTimeout(r, TOWN_TABLES.cancelPollMs))]);
-    const code = this.q.cancel(ticketId);
+    const code = this.q.cancel(ticketId, search);
     return code ? { code } : {};
   }
 
