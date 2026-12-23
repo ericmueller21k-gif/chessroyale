@@ -14,17 +14,15 @@ const drawn = (el: Element): boolean => {
 };
 const named = (name: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(`[data-tut~="${CSS.escape(name)}"]`)].filter(drawn);
 
-/** Bare words: no box of their own (no background, border or shadow, in them either), so the light needs a little room round them. */
-const PLAIN = "rgba(0, 0, 0, 0)";
-function bareWords(el: HTMLElement): boolean {
-  if (!el.textContent?.trim()) return false;
-  const inside = el.querySelectorAll("*");
-  if (inside.length > 6) return false;
-  return [el, ...inside].every((e) => {
-    if (!(e instanceof HTMLElement) || e instanceof HTMLImageElement || e instanceof HTMLCanvasElement) return false;
-    const c = getComputedStyle(e);
-    return c.backgroundColor === PLAIN && c.backgroundImage === "none" && c.boxShadow === "none" && !(parseFloat(c.borderTopWidth) || parseFloat(c.borderBottomWidth));
-  });
+/**
+ * The room the light leaves round what it lights (px each side), so it never ends right at a word. None for what has its own edge: a button, a
+ * board and anything on one, a card with padding of its own.
+ */
+function roomOf(el: HTMLElement, css: CSSStyleDeclaration): readonly [number, number] {
+  if (el.matches('button, [role="button"]') || el.closest(".board.hb") || el.querySelector(".board.hb")) return [0, 0];
+  const edged = css.backgroundColor !== "rgba(0, 0, 0, 0)" || css.backgroundImage !== "none" || css.boxShadow !== "none" || parseFloat(css.borderTopWidth) > 0;
+  const padded = Math.min(parseFloat(css.paddingLeft), parseFloat(css.paddingRight)) >= 6;
+  return edged && padded ? [0, 0] : [6, 4];
 }
 
 /**
@@ -34,11 +32,12 @@ function bareWords(el: HTMLElement): boolean {
 function drawnBox(el: HTMLElement, root: HTMLElement): SpotBox {
   const r = el.getBoundingClientRect();
   const o = root.getBoundingClientRect();
-  const corner = getComputedStyle(el).borderTopLeftRadius;
+  const css = getComputedStyle(el);
+  const corner = css.borderTopLeftRadius;
   const least = Math.min(r.width, r.height);
-  const own = corner.endsWith("%") ? (parseFloat(corner) / 100) * least : (parseFloat(corner) || 0) * (el.offsetWidth ? r.width / el.offsetWidth : 1);
-  const [x, y] = bareWords(el) ? [6, 4] : [0, 0];
-  return { top: r.top - o.top - y, left: r.left - o.left - x, width: r.width + 2 * x, height: r.height + 2 * y, radius: x ? 8 : Math.min(own, least / 2), scale: 1 };
+  const own = Math.min(least / 2, corner.endsWith("%") ? (parseFloat(corner) / 100) * least : (parseFloat(corner) || 0) * (el.offsetWidth ? r.width / el.offsetWidth : 1));
+  const [x, y] = roomOf(el, css);
+  return { top: r.top - o.top - y, left: r.left - o.left - x, width: r.width + 2 * x, height: r.height + 2 * y, radius: x ? Math.max(8, own + y) : own, scale: 1 };
 }
 
 /** The boxes of `name`, measured from `root`'s corner and in its px. None: it isn't on the screen. */
@@ -73,9 +72,19 @@ export const covers = (p: Area, lit: readonly SpotBox[]): boolean => covered(p, 
 export const boardsIn = (root: HTMLElement): SpotBox[] =>
   [...document.querySelectorAll<HTMLElement>(".board.hb")].filter(drawn).map((el) => drawnBox(el, root)).filter((b) => b.width >= 200);
 
-/** The board something smaller is lit on (a square, a piece, a vote zone): it stays lighter than the page around it, so it can still be read. */
-export const boardUnder = (boards: readonly SpotBox[], lit: readonly SpotBox[]): SpotBox | null =>
-  boards.find((b) => lit.some((s) => s.width * s.height < 0.6 * b.width * b.height && overlap(areaOf(s), areaOf(b)) > 0.9 * s.width * s.height)) ?? null;
+/**
+ * The boards to dim less while something is lit, so the game can still be read: every big one that no sheet or pop-up covers (one a part
+ * draws, or one on the page's body; the app under the tutorial and the kit's own layer don't count).
+ */
+export function openBoards(boards: readonly SpotBox[], root: HTMLElement): SpotBox[] {
+  if (!boards.length) return [];
+  const o = root.getBoundingClientRect();
+  const over = [...document.querySelectorAll<HTMLElement>('.tut-stage :is([role="dialog"], [role="alertdialog"], [aria-modal="true"]), body > :not(#app, .tut-over)')]
+    .filter(drawn)
+    .map((el) => el.getBoundingClientRect())
+    .map((r) => ({ left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top }));
+  return boards.filter((b) => over.every((p) => overlap(p, areaOf(b)) < 0.05 * b.width * b.height));
+}
 
 /** The skip's strip at the top (tutorial.css). */
 const STRIP_H = 28;

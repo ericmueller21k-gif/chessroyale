@@ -174,7 +174,7 @@ test("a part that doesn't load says so, and there's a way out: its button, Escap
   }
 });
 
-test("the light is as big as what it lights where the page is zoomed, and the board stays lighter round a lit square", async ({ page }) => {
+test("the light is as big as what it lights where the page is zoomed, words get room round them, and the board is dimmed less whatever is lit, unless a sheet covers it", async ({ page }) => {
   await page.goto("/?nolanding&tutorial=sample&at=board");
   await expect.poll(() => page.locator(".tut-dim .wt-hole").count(), { timeout: 30_000 }).toBeGreaterThan(0);
   const off = () =>
@@ -186,9 +186,19 @@ test("the light is as big as what it lights where the page is zoomed, and the bo
   await expect.poll(off).toBeLessThan(1);
   await page.evaluate(() => void document.querySelector<HTMLElement>('.tut-stage [data-tut="board"]')!.style.setProperty("zoom", "0.7"));
   await expect.poll(off).toBeLessThan(1);
-  await expect(page.locator(".tut-dim .wt-half")).toHaveCount(0);
-  await page.goto("/?nolanding&tutorial=sample&at=piece");
-  await expect(page.locator(".tut-dim .wt-half")).toHaveCount(1, { timeout: 30_000 });
+  const half = page.locator(".tut-dim .wt-half");
+  for (const [at, n] of [["clock", 1], ["piece", 1], ["sheet", 0]] as const) {
+    await page.goto(`/?nolanding&tutorial=sample&at=${at}`);
+    await expect.poll(() => page.locator(".tut-dim .wt-hole").count(), { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect(half).toHaveCount(n);
+    if (at !== "clock") continue;
+    const room = await page.evaluate(() => {
+      const r = document.querySelector('[data-tut="sample-words"]')!.getBoundingClientRect();
+      const h = document.querySelector(".tut-dim .wt-hole")!;
+      return [r.left - Number(h.getAttribute("x")), r.top - Number(h.getAttribute("y"))].map(Math.round);
+    });
+    expect(room).toEqual([6, 4]);
+  }
 });
 
 test("the tutorials' list opens from your card on home and from the bottom of Settings: five to play, and the chest greyed until all five are", async ({ page }) => {

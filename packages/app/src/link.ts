@@ -1,5 +1,5 @@
 import { deviceNow } from "./device-time.ts";
-import { closeTutorial, tutorialOpen } from "./tutorial/open.ts";
+import { closeTutorial, realMatches, tutorialOpen } from "./tutorial/open.ts";
 import { DUEL_LINK, MATCH_LINK } from "@chessroyale/core";
 import { DUEL_PING, DUEL_PONG } from "@chessroyale/chess/duel";
 import { crumb } from "./problems.ts";
@@ -56,6 +56,7 @@ export class MatchLink {
   connect() {
     if (this.closed) return;
     // (A real match: a tutorial open over it closes, and with it the clock it wore.)
+    realMatches.add(this);
     if (tutorialOpen()) closeTutorial();
     const ws = new WebSocket(this.host.url());
     this.ws = ws;

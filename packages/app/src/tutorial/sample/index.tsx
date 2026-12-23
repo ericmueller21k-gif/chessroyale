@@ -45,6 +45,7 @@ const first: TutorialPiece<Demo> = {
         d.ctx.clock.hold();
       },
       say: "tutorial.sample.clock",
+      light: "sample-words",
       after: (d) => d.ctx.clock.run(),
     },
     { id: "piece", say: "tutorial.sample.piece", only: "square:e2" },
@@ -68,6 +69,9 @@ const sample = (d: Demo) => (
         {d.zone && <div data-tut="vote-zone-one" style={{ position: "absolute", left: 0, top: "50%", width: "50%", height: "25%" }} />}
       </Board>
     </div>
+    <p class="tut-placeholder-under" data-tut="sample-words">
+      Under the board
+    </p>
     {d.sheet &&
       createPortal(
         <div class="tut-sample-sheet" data-testid="sample-sheet">
