@@ -890,6 +890,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1704** 8f038f5f8904e80d8dc6a76c838964a9bd096a7f (main 237417693 in; the test's tap needed several frames on a machine that draws 2 or 3 a second; the town itself draws 25 to 27; no app change, layout MERGE stands). Running. Watcher in place.
 - #1702: 1,704/0/2 with one shard to go. #1709 green. #1708's and #1705's one re-runs are running. Next safety net trig_014NHUMAmJMEwxwndA6WxqHD at 11:54Z.
 
+## 2026-12-23 11:00 (by the clock): the 1 v 1 tutorial is green but for two known flakes
+
+- **#1702** 3aa13db5b2c64f2bd63e3561e23da7b76071a4bc: 1,862 passed, 0 failed, 2 flaky (alfil :215, stranger :101; neither its own). Both shards get their one re-run, one after the other (a background wait does it). Then it merges in its turn.
+- **claude/hollow-short-box** (0c7ae3c2e, stills/hollow-short-box): the pictures look right to me; its handoff is still to come, then the layout watch, then its PR.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
