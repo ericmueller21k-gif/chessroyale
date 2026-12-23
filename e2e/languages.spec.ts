@@ -46,7 +46,7 @@ const SCREENS: readonly Screen[] = [
   ...MATCH_SCREENS,
   ...SHOP_SCREENS,
   { path: "/town", name: "Chess Town", ready: 'canvas[data-ready="1"]', areas: ["town"] },
-  { path: "/dungeon-tokens", name: "the dungeon's floor", ready: ".dt-title", areas: ["dungeon"] },
+  { path: "/dungeon-tokens", name: "the dungeon's floor", ready: ".dt-view:not(:has(.dt-loading))", areas: ["dungeon"] },
   { path: "/?scene=boss-win-stand", name: "a boss battle won", ready: ".boss-results .results-top", areas: ["boss", "results"] },
   { path: "/?scene=tower-floor", name: "a tower floor won", ready: ".tw-result", areas: ["tower", "results"] },
   { path: "/?scene=tower-climb-over", name: "a climb over", ready: ".tw-result", areas: ["tower", "results"] },
