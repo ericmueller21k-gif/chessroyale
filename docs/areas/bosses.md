@@ -232,8 +232,9 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   step above the people's ratings as the server stores them, never the app's word: [matchmaking.md](matchmaking.md)) or
   solo's difficulty, plus the boss's offset. Stockfish plays it at that UCI_Elo with the blunder guard (see
   [engine.md](engine.md)). **Boss alone** picks the boss's moves at its difficulty's Maia rating, whatever your
-  rating: Very easy 700, Easy 1150, Medium 1600, Hard 2050, Very hard 2500 (even steps up to Maia's ceiling, the same for every boss; the stored ids are very-easy, easy, normal, hard, hardest, so a saved choice still works; `BOSS_DIFFICULTY`'s `maia`, settings.bossAloneMaia,
+  rating: Very easy 600 with a loose draw (`draw`, `difficultyDraw`: Maia's slips likelier, never its queen or rook for nothing; 700 until Dec 23, `was`), Easy 1150, Medium 1600, Hard 2050, Very hard 2500 (even steps up to Maia's ceiling, the same for every boss; the stored ids are very-easy, easy, normal, hard, hardest, so a saved choice still works; `BOSS_DIFFICULTY`'s `maia`, settings.bossAloneMaia,
   `bossBrainFor`'s `alone`; Eric, Oct 18: Hardest was way too easy; docs/decisions/2026-10-18-boss-alone-difficulty.md).
+  Whoever has never picked a difficulty gets Very easy (`FIRST_DIFFICULTY`; Eric, Dec 23), here and in the town's challenges.
   Before a battle a boss has one number on screen: Boss alone's level at your difficulty, in Boss alone's menu (`bossAloneElo` in `boss-difficulty.ts`; the raids show none:
   docs/decisions/2026-10-17-boss-sheet-fit.md). The Boss Battle screen's stage shows only the difficulty's name and five dots. **START there skips the old Boss alone confirm menu** (Oct 29), which showed your rating, the boss's level with "+N vs you", its skulls and its powers line; those are gone from that path (the full `?mode=raid` screen and `/bosses` still open the menu). START fetches Maia's files ahead as that menu did when it opened.
 - **Who plays the boss online** (Nov 10; `BOSS_CHECK`): his own move and the funhouse's are played by the host's device and a
