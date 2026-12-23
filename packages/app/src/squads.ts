@@ -616,6 +616,7 @@ export class SquadsClient {
   }
 
   protected onMessage(msg: SquadsServerMessage) {
+    // (The clock on the screen, not `deviceNow`: in the Squads tutorial both ends run on the tutorial's. A real match never runs under one: link.ts.)
     this.offset = msg.now - Date.now();
     switch (msg.t) {
       case "welcome":
