@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
+import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /** The Boss Battle tutorial (docs/areas/bosses.md): the scripted fight with Hollow, played by tapping only what glows. (The walk to him: tutorial-town.spec.ts.) */
 /** A device with no WebGL, where the part has no town and starts at the fight (so no test waits for the town to load). */
@@ -15,7 +16,7 @@ test.beforeEach(({ page }) =>
 const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step");
 
 test("the fight with Hollow plays from the dark to checkmate by tapping only what glows, and nothing of it is kept", async ({ page }) => {
-  test.setTimeout(5 * 60_000);
+  test.setTimeout(WALK_TEST_MS);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const posts: string[] = [];
@@ -24,18 +25,10 @@ test("the fight with Hollow plays from the dark to checkmate by tapping only wha
   const kept = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /boss|tip|solo|resume|quest/i.test(k) && k !== "hunchess.quests.shown").sort()));
   const before = await kept();
   page.on("request", (r) => r.method() === "POST" && posts.push(new URL(r.url()).pathname));
+  const steps = await noteSteps(page);
   await page.goto("/?nolanding&tutorial=boss");
-  const [end, glow, box] = [page.getByTestId("tut-end"), page.getByTestId("tut-glow"), page.locator(".tut-box.on")];
-  const seen: string[] = [];
-  await expect(async () => {
-    if (!(await end.isVisible())) {
-      const at = await step(page);
-      if (at && at !== seen.at(-1)) seen.push(at);
-      if (await glow.isVisible()) await glow.click({ timeout: 1000 });
-      else if (await box.isVisible()) await page.mouse.click(12, 300);
-    }
-    expect(await end.isVisible()).toBe(true);
-  }).toPass({ intervals: [80], timeout: 4 * 60_000 });
+  await walkTutorial(page);
+  const seen = await steps();
   expect(seen[0]).toMatch(/^(opening|hollow)$/);
   for (const id of ["bulbs", "dark", "careful", "queen", "fast", "king", "held", "play", "won", "others"]) expect(seen).toContain(id);
   await expect(page.locator(".tut-stage .boss-bar")).toContainText("Defeated!");

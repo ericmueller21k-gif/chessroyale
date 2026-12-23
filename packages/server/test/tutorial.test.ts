@@ -90,6 +90,22 @@ describe("all five", () => {
     expect((await profile(sql, b.user)).tutorials).toEqual([]);
   });
 
+  it("a new account waits for the first part and the tower's until each is started; one made before the tutorials, and a guest, never do", async () => {
+    const { sql, a } = await world();
+    const waits = async (newFrom?: number | null) => (await profile(sql, a.user, undefined, { newFrom })).tutorialsWaiting;
+    expect(await waits(a.user.created_at)).toEqual(["crowd", "tower"]);
+    expect(await waits(a.user.created_at + 1)).toBeUndefined();
+    expect(await waits(null)).toBeUndefined();
+    expect(await waits()).toBeUndefined();
+    await startTutorial(sql, a.user.id, "crowd", T0);
+    await startTutorial(sql, a.user.id, "duel", T0);
+    expect(await waits(0)).toEqual(["tower"]);
+    await startTutorial(sql, a.user.id, "tower", T0);
+    expect(await waits(0)).toBeUndefined();
+    const guest = await createGuest(sql, T0, "Guest");
+    expect((await profile(sql, guest.user, undefined, { newFrom: 0 })).tutorialsWaiting).toBeUndefined();
+  });
+
   it("a row for a part that isn't one of the five doesn't count toward them", async () => {
     const { sql, db, a, allDone } = await world();
     for (const part of [...TUTORIAL.parts.slice(1), "old-part"]) db.prepare("INSERT INTO tutorials VALUES (?, ?, 1, 2)").run(a.user.id, part);

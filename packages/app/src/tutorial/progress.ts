@@ -1,6 +1,6 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
-import { account, api, noteTutorials, refreshProfile } from "../account.ts";
-import type { TutorialId } from "./open.ts";
+import { account, api, noteTutorials, noteTutorialTaken, refreshProfile } from "../account.ts";
+import { hasTutorials, openTutorial, tutorialAsked, tutorialOpen, tutorialsChanged, tutorialsHeld, type TutorialId } from "./open.ts";
 
 /**
  * Which tutorials you've finished: the account's, on the server (server tutorial.ts). This tells it when a part starts and when it's been played
@@ -50,10 +50,60 @@ export function finishedTutorials(): TutorialPartId[] {
   return TUTORIAL.parts.filter((p) => done.includes(p));
 }
 
+const TAKEN_KEY = "hunchess.tutorials.taken";
+/** The parts this device has taken an account into (`<account>:<part>`), so a start the server never heard of doesn't open one twice. (`all`: the e2e tests'.) */
+function taken(): string[] {
+  try {
+    return (localStorage.getItem(TAKEN_KEY) ?? "").split(" ").filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+const isTaken = (part: TutorialPartId): boolean => taken().some((t) => t === "all" || t === `${me()}:${part}`);
+/** The account whose first walk into the tower this is, though it isn't a new one (tower/door.ts, `doorSays`). */
+let firstAtDoor: string | null = null;
+/** Whether `part` is still to open by itself for this account: the server's word for a new one, the tower's door for any other. */
+const toCome = (part: TutorialPartId): boolean => !!account().profile?.tutorialsWaiting?.includes(part) || (part === "tower" && firstAtDoor !== null && firstAtDoor === me());
+/** The tower's door: whether it has to ask the server about this account. Every visit asks afresh until it's settled: you may have climbed since. */
+export function doorAsks(): boolean {
+  firstAtDoor = null;
+  return !toCome("tower") && !isTaken("tower") && !finishedTutorials().includes("tower");
+}
+/** Its answer about `user`: never climbed, so its tutorial is still to come; or it has, and it never opens by itself. */
+export function doorSays(user: string, first: boolean): void {
+  if (user !== me()) return;
+  if (!first) return markTaken("tower");
+  firstAtDoor = user;
+  tutorialsChanged();
+}
+/** Whether an account is to be taken into `part` by itself now. Busy (open.ts), or with a tutorial asked for by the address: not now, and nothing is spent. */
+export function tutorialWaits(part: TutorialPartId): boolean {
+  const user = me();
+  if (!user || tutorialsHeld() || tutorialAsked() || !hasTutorials()) return false;
+  return toCome(part) && !isTaken(part);
+}
+/** Takes an account into `part`, once ever: from home, after the walkthrough (the first part), or as it walks into the tower (the tower's). */
+export function takeIn(part: TutorialPartId): void {
+  if (tutorialWaits(part) && !tutorialOpen() && openTutorial(part)) markTaken(part);
+}
+/** Never opened by itself again: taken in, or begun from the list. (One that isn't still to come needs no note; the tower's always may be, at its door.) */
+function markTaken(part: TutorialPartId): void {
+  if ((part !== "tower" && !toCome(part)) || isTaken(part)) return;
+  if (part === "tower") firstAtDoor = null;
+  noteTutorialTaken(part);
+  try {
+    localStorage.setItem(TAKEN_KEY, [...taken(), `${me()}:${part}`].join(" "));
+  } catch {
+    // (No storage: the server's own note of its start has it.)
+  }
+}
+
 /** A part begins, from its opening (a test's jump into its middle isn't one). */
 export function tutorialStarted(part: TutorialId): void {
   const user = me();
-  if (isPart(part) && user) void post("start", part, user).catch(() => undefined);
+  if (!isPart(part) || !user) return;
+  markTaken(part);
+  void post("start", part, user).catch(() => undefined);
 }
 
 /** A part was played to its end. The answer waits only on the last of the five: until the server has it and the account is read again. */

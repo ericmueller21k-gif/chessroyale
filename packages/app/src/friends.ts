@@ -100,8 +100,15 @@ const stillOpen = (n: FriendNotice) =>
       : isFriend(n.friend.id);
 
 export const friendToast = () => toast;
-/** The toast's invite, if it shows one. */
-export const inviteToast = () => (toast?.kind === "invite" ? toast.inv : null);
+/** The toast's invite, if it shows one, or one is waiting for a page that shows it. */
+export const inviteToast = () => (toast?.kind === "invite" && toast.inv.expiresAt > deviceNow() ? toast.inv : null);
+/** An invite that runs out before any page could show it goes then, as a shown one does in its time (else it held the next notice back). */
+let expiry: ReturnType<typeof setTimeout> | null = null;
+listeners.add(() => {
+  if (expiry) clearTimeout(expiry);
+  const n = toast;
+  expiry = n?.kind === "invite" && !toastTimer ? setTimeout(() => toast === n && !toastTimer && hideToast(), Math.max(0, n.inv.expiresAt - deviceNow()) + 50) : null;
+});
 
 /** The toast is on screen showing `n`: it counts as shown (with any older one of its kind), and goes in FRIENDS.toastMs. */
 export function toastOnScreen(n: FriendNotice) {

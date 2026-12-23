@@ -11,6 +11,7 @@ import { TowerHearts } from "../components/TowerHearts.tsx";
 import { addTowerBot, joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
 import { chatTestRoom } from "./chat-net.ts";
 import "../tower.css";
+import { useHoldTutorials } from "../tutorial/take-in.ts";
 
 /** What the tutorial's desk shows in place of the server's answers (TowerDesk `standIn`). */
 export interface DeskStandIn {
@@ -43,6 +44,8 @@ const capitalLine = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * party of yours in it.
  */
 export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => void; onBest: (best: number) => void; standIn?: DeskStandIn }) {
+  // (The tower's tutorial doesn't open over the card.)
+  useHoldTutorials();
   const [st, setSt] = useState<TowerState | null>(null);
   const [busy, setBusy] = useState(true);
   const [note, setNote] = useState<string | null>(null);

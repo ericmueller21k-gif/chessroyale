@@ -12,11 +12,24 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   where it covers nothing lit, and off the board on a computer. A step's `clear` names more for it to keep off, before the board.
 - **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time
   reads `deviceNow()` (`device-time.ts`). The two are equal when no tutorial is open.
-- **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`).
+- **Room round a lit thing** is 6 x 4 px, and none for a button, a board or a card with its own padding. `data-tut-room="4 6"` on the thing says
+  otherwise, in the order of a CSS padding. Nothing lit, nor the glow's line, goes off the screen. What a part scrolled to comes back on the
+  screen when the screen changes size; a thing the game itself draws off the screen fails the box rule instead.
+- **The music** under a tutorial plays on at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it.
+- **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
+- **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
+  waiting, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`). The tower's opens for any other account that has never climbed too,
+  once the tutorials are live: `tower/door.ts` asks the server each visit until it's settled, and the rest here holds for it as well. A part started once, played or skipped, never opens by itself again.
+  It waits while you're busy (`tutorialsHeld`, `open.ts`): a match, a search or lobby (stepped out of too), a party or its sheet, an invite, or
+  joining one. App.tsx says so with `setBusy`. A pop-up or a card that one mustn't cover holds them with `useHoldTutorials` (home's own, the tower's
+  clerk). Nothing is marked taken, home's pop-ups don't wait for it, and it opens as that ends. A new way to search or play goes in `setBusy`.
+  In the tower it opens only in the lobby, never on the walk up to a floor (`lobbyUp`, Town.tsx) or over a floor's question there. A part begun from the list counts as taken.
+  It first hears whether a friend's invite is waiting, for `TUTORIAL.inviteWaitMs` at most.
+  On a test server every account is new; e2e contexts start past it (`tutorialsTaken`).
 - **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none.
 - **Progress** is one row a part in the `tutorials` table (server `tutorial.ts`), by the server's clock, never finished sooner after its start than
   `minPlaySec`. A finish the server hasn't answered for stays on the device, under its account, and is sent again. A skipped part isn't ticked.
-- **All five finished** is one condition (`tutorialsDone`). The Welcome Chest opens on it.
+- **All five finished** is one condition (`tutorialsDone`). The Welcome Chest opens on it, and the server says whether it waits or has been opened (`chestState`).
 - **Renaming a part's id** renames its rows in the same change, or it drops out of everyone's five.
 
 ## Trying one
@@ -26,13 +39,13 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 ## Going live
 
 1. Eric has played all five and the chest.
-2. The lines are in every language, checked at 360 px.
-3. New accounts are taken in by themselves (not built yet).
-4. `TUTORIAL.live` is true, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
+2. The lines are in every language, checked at 360 px. The kit's own are in English, French and Russian: Spanish, German and Brazilian Portuguese
+   still need them, `tutorials.inMatch` ("Finish your match first.") too.
+3. `TUTORIAL.live` is true, `TUTORIAL.newFrom` is that moment, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
+   Until `newFrom` is set, no account counts as new on the live site.
 
 ## Settings and tests
 
 `TUTORIAL` in `packages/core/src/settings.ts`. `packages/app/test/tutorial-kit.test.ts` and `tutorial-progress.test.ts`,
 `packages/server/test/tutorial.test.ts`, `e2e/tutorial-kit.spec.ts`. `e2e/tutorial-box.spec.ts` walks each part at every key size and fails where
-his box covers what it explains; a part in
-`TUTORIAL.parts` is in it by itself.
+his box covers what it explains, or that is off the screen; a part in `TUTORIAL.parts` is in it by itself.

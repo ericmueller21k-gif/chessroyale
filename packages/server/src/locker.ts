@@ -29,7 +29,7 @@ import type { Sql } from "./accounts.ts";
 import { CLAUS_OP, orElse, profileOps, stockRows, wearRows } from "./reads.ts";
 import { bossCrateStock, tokenHoldings } from "./boss-tokens.ts";
 import { welcomeState, type WelcomeState } from "./welcome.ts";
-import { chestReady } from "./welcome-chest.ts";
+import { chestState } from "./welcome-chest.ts";
 import { applyOp, bonusAsset, bonusLegs, cond, deleteItems, firstLeg, keyFor, leg, ledgerAccount, openedBonus, opKeys, type Cond } from "./ledger.ts";
 import { etchingInsert, etchingsOf, forgeCrateOf, forgesOf, trackersOpen, type EtchingView, type ForgeCrateView, type ForgeView } from "./scoresheets-store.ts";
 import { seriesFromWallet, seriesHoldings } from "./rewards.ts";
@@ -102,7 +102,7 @@ export interface LockerState {
   /** The HunChess Welcome Crate (Nov 6): earned or not, opened or not, its one-time notice, the finished games so far (welcome.ts). */
   welcome: WelcomeState;
   /** The Welcome Chest (Dec 23; welcome-chest.ts), only while it's earned and unopened, where the tutorials are open to the account. */
-  chest?: "ready";
+  chest?: "ready" | "opened";
   /**
    * Scoresheets (Dec 17; scoresheets-store.ts), only where they're open to the account (TRACKERS.enabled, or an admin while it's off):
    * the etchings on its copies, by copy (only copies with one), and its unused forges. `blocks` (Dec 17, the Forge's item picker): why
@@ -165,7 +165,7 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     open ? etchingsOf(sql, userId) : null,
     open ? forgesOf(sql, userId) : null,
     open ? forgeCrateOf(sql, userId) : null,
-    TUTORIAL.live || admin ? orElse(chestReady(sql, userId), false) : false,
+    TUTORIAL.live || admin ? orElse(chestState(sql, userId), null) : null,
   ]);
   const crates = Object.values(seriesCrates).reduce((s, n) => s + n, 0);
   const bonusCrates = { ...seriesBonus, ...boss.bonus };
@@ -184,7 +184,7 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     bossCrates: boss.all,
     bonusCrates,
     welcome,
-    ...(chest ? { chest: "ready" as const } : {}),
+    ...(chest ? { chest } : {}),
     ...(etchings && forges ? { scoresheets: { etchings, forges, blocks, ...(forgeCrate ? { crate: forgeCrate } : {}) } } : {}),
   };
 }

@@ -1,6 +1,7 @@
-import { expect, type Page } from "@playwright/test";
-import { TUTORIAL } from "@chessroyale/core";
-import { asSignedIn, test } from "./helpers.ts";
+import { expect, type Browser, type Page } from "@playwright/test";
+import { FRIENDS, TUTORIAL } from "@chessroyale/core";
+import { asSignedIn, localSql, tapInTown, test } from "./helpers.ts";
+import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /**
  * The tutorials' kit (docs/areas/tutorial.md), played on its own sample by tapping only what glows. The admins' switch (`/?tutorial=<part>`) is on
@@ -8,26 +9,13 @@ import { asSignedIn, test } from "./helpers.ts";
  */
 const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step");
 
-/** Taps through to the part's end: the glow when there's one, else anywhere. */
-async function playThrough(page: Page): Promise<string[]> {
-  const seen: string[] = [];
-  const end = page.getByTestId("tut-end");
-  const glow = page.getByTestId("tut-glow");
-  await expect(async () => {
-    if (await end.isVisible()) return;
-    const at = await step(page);
-    if (at && at !== seen.at(-1)) seen.push(at);
-    if (await glow.isVisible()) await glow.click({ timeout: 1000 });
-    else if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(12, 300);
-    expect(await end.isVisible()).toBe(true);
-  }).toPass({ intervals: [80], timeout: 60_000 });
-  return seen;
-}
-
 test("a tutorial opens in the beam of light and plays to its end by tapping only what glows", async ({ page }) => {
+  test.setTimeout(WALK_TEST_MS);
+  const steps = await noteSteps(page);
   await page.goto("/?nolanding&tutorial=sample");
   await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 30_000 });
-  const seen = await playThrough(page);
+  await walkTutorial(page);
+  const seen = await steps();
   // (Every step in order, the second piece's too.)
   expect(seen).toEqual(["opening", "lights", "board", "clock", "piece", "square", "zone", "sheet", "second"]);
   await page.getByRole("button", { name: "Finish later" }).click();
@@ -149,7 +137,7 @@ test("the part is left and the device's own time is back after every way out: sk
   expect(await own()).toBe(true);
 
   await open("second");
-  await playThrough(page);
+  await walkTutorial(page);
   expect(await own()).toBe(true);
 
   await open("clock");
@@ -180,7 +168,8 @@ test("the light is as big as what it lights where the page is zoomed, words get 
   const off = () =>
     page.evaluate(() => {
       const h = document.querySelector(".tut-dim .wt-hole")!;
-      const r = document.querySelector('.tut-stage [data-tut="board"]')!.getBoundingClientRect();
+      // (A board's squares: a hair less than the element they're in.)
+      const r = document.querySelector('.tut-stage [data-tut="board"] .hb-container')!.getBoundingClientRect();
       return Math.max(...([["x", r.left], ["y", r.top], ["width", r.width], ["height", r.height]] as const).map(([k, v]) => Math.abs(Number(h.getAttribute(k)) - v)));
     });
   await expect.poll(off).toBeLessThan(1);
@@ -198,6 +187,15 @@ test("the light is as big as what it lights where the page is zoomed, words get 
       return [r.left - Number(h.getAttribute("x")), r.top - Number(h.getAttribute("y"))].map(Math.round);
     });
     expect(room).toEqual([6, 4]);
+    // (Its own room, said on it: top, right, bottom, left.)
+    await page.locator('.tut-stage [data-tut="sample-words"]').evaluate((e) => e.setAttribute("data-tut-room", "1 -2 5 3"));
+    const sides = () =>
+      page.evaluate(() => {
+        const r = document.querySelector('.tut-stage [data-tut="sample-words"]')!.getBoundingClientRect();
+        const [x, y, w, h] = ["x", "y", "width", "height"].map((k) => Number(document.querySelector(".tut-dim .wt-hole")!.getAttribute(k))) as [number, number, number, number];
+        return [r.top - y, x + w - r.right, y + h - r.bottom, r.left - x].map(Math.round);
+      });
+    await expect.poll(sides).toEqual([1, -2, 5, 3]);
   }
 });
 
@@ -224,7 +222,7 @@ test("the tutorials' list opens from your card on home and from the bottom of Se
 });
 
 test("a part played to its end is ticked by the server and stays so; a skipped one isn't @phone-only", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(WALK_TEST_MS);
   await page.goto("/?nolanding");
   await asSignedIn(page, "tutorials");
   await page.goto("/?nolanding&quick&tutorial=squads");
@@ -232,7 +230,7 @@ test("a part played to its end is ticked by the server and stays so; a skipped o
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 0 of 5");
   await page.goto("/?nolanding&quick&tutorial=duel");
-  await playThrough(page);
+  await walkTutorial(page);
   await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 1 of 5");
   // (The server counts a part TUTORIAL.minPlaySec after it began: the device asks again by itself.)
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { tutorials: string[] }).tutorials, { timeout: 40_000 }).toEqual(["duel"]);
@@ -240,4 +238,222 @@ test("a part played to its end is ticked by the server and stays so; a skipped o
   await page.getByTestId("home-tutorials").click();
   await expect(page.locator("li.done[data-part]")).toHaveCount(1);
   await expect(page.locator('li.done[data-part="duel"]')).toBeVisible();
+});
+
+test("a match that starts closes a tutorial and takes over its step in the history: one Back leaves the match's page @phone-only", async ({ browser }) => {
+  const pool = `t${Math.random().toString(36).slice(2, 9)}`;
+  const [a, b] = await Promise.all([0, 1].map(async () => (await browser.newContext({ ...test.info().project.use })).newPage()));
+  await a!.goto("/handbook?nolanding");
+  await expect(a!.getByRole("heading").first()).toBeVisible({ timeout: 30_000 });
+  await a!.goto(`/1v1?nolanding&debug&pool=${pool}&tutorial=sample`);
+  await expect(a!.locator(".tut-root")).toBeVisible({ timeout: 30_000 });
+  await b!.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(a!.locator(".tut-root")).toHaveCount(0, { timeout: 40_000 });
+  await expect(a!).toHaveURL(/\/1v1\/\w+/);
+  // (The step's move is a moment's work: the address is the match's before and after it.)
+  await a!.waitForTimeout(500);
+  await expect(a!).toHaveURL(/\/1v1\/\w+/);
+  await a!.goBack();
+  await expect(a!).toHaveURL(/\/handbook/);
+});
+
+test.describe("a new account", () => {
+  test.use({ tutorialsTaken: false, tutorialSeen: false });
+  const root = (page: Page) => page.locator(".tut-root");
+  const skipTo = async (page: Page) => {
+    await page.getByTestId("tut-skip").click({ timeout: 30_000 });
+    await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByRole("button", { name: "Finish later" }).click();
+  };
+  const skip = async (page: Page) => {
+    await skipTo(page);
+    await expect(root(page)).toHaveCount(0);
+  };
+
+  test("is taken into the first tutorial as home's walkthrough closes, once ever; a guest isn't", async ({ page }) => {
+    await page.goto("/?nolanding");
+    await page.locator(".wt-skip").click({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await expect(root(page)).toHaveCount(0);
+    await page.evaluate(() => localStorage.removeItem("hunchess.tutorial.dismissed"));
+    await asSignedIn(page, "taken-in");
+    await page.goto("/?nolanding");
+    await expect(page.locator(".wt-skip")).toBeVisible({ timeout: 30_000 });
+    await expect(root(page)).toHaveCount(0);
+    await page.locator(".wt-skip").click();
+    await expect(page.locator('.tut-root[data-tutorial="crowd"]')).toBeVisible({ timeout: 30_000 });
+    await skip(page);
+    // (By the server's word on any device: this one's own note is cleared.)
+    await page.evaluate(() => localStorage.removeItem("hunchess.tutorials.taken"));
+    await page.goto("/?nolanding");
+    await expect(page.getByTestId("home-tutorials")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await expect(root(page)).toHaveCount(0);
+  });
+
+  test("meets the tower's tutorial the first time it walks into the tower @phone-only", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.goto("/?nolanding");
+    await asSignedIn(page, "tower-in");
+    await page.goto("/town?debug&pace=quick&sky=day");
+    await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+    const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
+    await card.getByRole("button", { name: "Go in" }).click();
+    await expect(page.locator('.tut-root[data-tutorial="tower"]')).toBeVisible({ timeout: 30_000 });
+    await skip(page);
+    await expect(page.locator("[data-room='tower']")).toBeVisible({ timeout: 20_000 });
+    await page.evaluate(() => localStorage.removeItem("hunchess.tutorials.taken"));
+    // (The town opens again where you were, in the tower.)
+    await page.goto("/town?debug&pace=quick&sky=day");
+    await expect(page.locator("[data-room='tower']")).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await page.waitForTimeout(1500);
+    await expect(root(page)).toHaveCount(0);
+  });
+
+  /** Nothing has opened by itself, and nothing is spent. */
+  const waits = async (page: Page) => {
+    await page.waitForTimeout(2500);
+    await expect(root(page)).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("hunchess.tutorials.taken"))).toBeNull();
+  };
+  const opens = (page: Page, part: string) => expect(page.locator(`.tut-root[data-tutorial="${part}"]`)).toBeVisible({ timeout: 15_000 });
+  /** Signed in, home's walkthrough behind it. */
+  const signedIn = async (page: Page, name: string) => {
+    await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+    // (On a page that isn't home: its first tutorial would open there and then.)
+    await page.goto("/faq");
+    await asSignedIn(page, name);
+  };
+
+  test("in a 1 v 1 search, and on home with it going on: the first tutorial waits, a moderator's warning doesn't wait for it, and it opens as the search is canceled", async ({ page }) => {
+    await signedIn(page, "searching");
+    const me = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+    await localSql(page, "INSERT INTO chat_mod_log (user_id, at, action, until, by, reason, note, seen) VALUES (?, ?, 'warn', NULL, 'e2e', '', '', 0)", me, Date.now());
+    await page.goto(`/1v1?nolanding&debug&pool=tut-${Date.now().toString(36)}${test.info().project.name}`);
+    await expect(page.locator(".dv-search")).toContainText("Finding opponent…", { timeout: 30_000 });
+    await waits(page);
+    // (Stepped out of it, onto home.)
+    await page.getByRole("button", { name: /Back/ }).first().click();
+    const cancel = page.getByRole("button", { name: /^Cancel/ }).first();
+    await expect(cancel).toBeVisible();
+    await page.getByRole("dialog", { name: "A note about your chat" }).getByRole("button", { name: "Got it" }).click();
+    await waits(page);
+    await cancel.click();
+    await page.getByRole("button", { name: /^Yes/ }).click();
+    await opens(page, "crowd");
+  });
+
+  test("at a party's link: the first tutorial waits, and opens as its sheet is closed", async ({ page }) => {
+    await signedIn(page, "party");
+    await page.goto("/squads/party/ABCDE?nolanding");
+    const sheet = page.getByRole("dialog", { name: "Squads party" });
+    await expect(sheet).toBeVisible({ timeout: 30_000 });
+    await waits(page);
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await opens(page, "crowd");
+  });
+
+  test("at a lobby's invite: the first tutorial waits, and opens as its sheet is closed", async ({ page, browser }) => {
+    await signedIn(page, "lobby");
+    const host = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    await host.goto("/?nolanding");
+    const code = await host.evaluate(() => fetch("/api/lobby", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then((r) => r.json()).then((l) => l.code as string));
+    await page.goto(`/lobby/${code}?nolanding`);
+    const sheet = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Join lobby" }) });
+    await expect(sheet).toBeVisible({ timeout: 30_000 });
+    await waits(page);
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await opens(page, "crowd");
+  });
+
+  /** The tower's clerk tapped, until his card shows. */
+  const clerkCard = async (page: Page) => {
+    const clerk = page.getByRole("dialog", { name: "Clerk", exact: true });
+    await expect(async () => {
+      const at = await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null);
+      const room = (await page.locator("canvas.town-shop-canvas").boundingBox())!;
+      if (!(await clerk.isVisible())) await page.mouse.click(room.x + at.x, room.y + at.y);
+      await expect(clerk).toBeVisible({ timeout: 8000 });
+    }).toPass({ timeout: 40_000 });
+    return clerk;
+  };
+  /** A friend's invite to their Battle Tower party or their lobby, sent while you were away from home; home opened with it waiting. */
+  const invited = async (page: Page, browser: Browser, name: string, kind: "tower" | "crowd") => {
+    await signedIn(page, name);
+    const id = (p: Page) => p.evaluate(() => fetch("/api/me").then((r) => r.json()).then((x) => x.user.id as string));
+    const post = (p: Page, path: string, body: object) =>
+      p.evaluate(([path, body]) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json()), [path, body] as const);
+    const friend = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    await friend.goto("/?nolanding");
+    const [me, them] = [await id(page), await id(friend)];
+    await post(friend, "/api/friends/request", { id: me });
+    await post(page, "/api/friends/answer", { id: them, accept: true });
+    const { code } = (await post(friend, kind === "tower" ? "/api/tower/party" : "/api/lobby", {})) as { code: string };
+    await post(friend, "/api/friends/invite", { id: me, kind, code });
+    await page.goto("/?nolanding&debug");
+    const accept = page.locator(".fr-toast").getByRole("button", { name: "Accept" });
+    await expect(accept).toBeVisible({ timeout: 20_000 });
+    await waits(page);
+    return { accept, asked: `**/api/${kind === "tower" ? "tower/party" : "lobby"}/${code}` };
+  };
+  /** The server's answer to the join, `ms` late. */
+  const late = (page: Page, asked: string, ms: number) =>
+    page.route(asked, async (r) => {
+      await new Promise((ok) => setTimeout(ok, ms));
+      await r.continue();
+    });
+
+  test("a friend's invite into the tower, the server slow to answer: nothing opens on the way in, and the tower's opens once the party's left and the clerk's card closed @phone-only", async ({ page, browser }) => {
+    test.setTimeout(240_000);
+    const { accept, asked } = await invited(page, browser, "invited", "tower");
+    await late(page, asked, 4000);
+    await accept.click();
+    await waits(page);
+    await expect(page.locator("[data-room='tower']")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await waits(page);
+    const clerk = await clerkCard(page);
+    await clerk.getByRole("button", { name: "Leave party" }).click();
+    await waits(page);
+    await page.keyboard.press("Escape");
+    await opens(page, "tower");
+  });
+
+  test("a friend's invite to their lobby, the server slow to answer: nothing opens on the way in or there; and to a party that has closed: it opens @phone-only", async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    const { accept, asked } = await invited(page, browser, "lobby-invited", "crowd");
+    await late(page, asked, 4000);
+    await accept.click();
+    await waits(page);
+    await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind ?? null), { timeout: 20_000 }).toBe("lobby");
+    await waits(page);
+    const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    const closed = await invited(other, browser, "closed-invited", "tower");
+    await other.route(closed.asked, async (r) => {
+      await new Promise((ok) => setTimeout(ok, 4000));
+      await r.fulfill({ status: 404, json: { open: false } });
+    });
+    await closed.accept.click();
+    await waits(other);
+    await opens(other, "crowd");
+  });
+
+  test("the friends list never comes: the first tutorial doesn't wait on it for long @phone-only", async ({ page }) => {
+    await signedIn(page, "no-list");
+    await page.route("**/api/friends", () => undefined);
+    await page.goto("/?nolanding");
+    await opens(page, "crowd");
+  });
+
+  test("another tutorial open as the wait ends: the first one opens once that's over @phone-only", async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    // (An invite's pop-up holds it, and goes by itself after FRIENDS.toastMs, under the tutorial picked from the list.)
+    await invited(page, browser, "from-list", "tower");
+    // (On a phone the pop-up lies over the list's button.)
+    await page.getByTestId("home-tutorials").evaluate((b) => (b as HTMLElement).click());
+    await page.locator('li[data-part="duel"] .tl-play').click();
+    await opens(page, "duel");
+    await page.waitForTimeout(FRIENDS.toastMs + 1000);
+    await skipTo(page);
+    await opens(page, "crowd");
+  });
 });

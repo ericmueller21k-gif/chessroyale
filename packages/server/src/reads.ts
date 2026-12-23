@@ -134,6 +134,8 @@ export interface AccountRow {
   last_at: number | null;
   /** The tutorials finished, joined by commas (tutorial.ts finishedParts). */
   tutorials: string | null;
+  /** Every tutorial started, finished or not, the same way (partsWaiting). */
+  tutorials_started: string | null;
 }
 export const accountRow = async (sql: Sql, userId: string): Promise<AccountRow> =>
   (await sql.first<AccountRow>(
@@ -141,6 +143,7 @@ export const accountRow = async (sql: Sql, userId: string): Promise<AccountRow> 
        w.coins, w.xp, w.crates, w.crate_keys, w.boss_picks, w.boost_crates, w.boost_minutes, w.crate_bonus, c.lines, c.emoji,
        r.games, r.wins, r.losses, r.draws, r.ladder, r.peak, r.streak, r.last_at,
        (SELECT group_concat(t.part) FROM tutorials t WHERE t.user_id = me.id AND t.finished_at IS NOT NULL) AS tutorials,
+       (SELECT group_concat(t.part) FROM tutorials t WHERE t.user_id = me.id) AS tutorials_started,
        EXISTS (SELECT 1 FROM testers t WHERE t.user_id = me.id) AS tester
      FROM (SELECT ? AS id) me LEFT JOIN users u ON u.id = me.id LEFT JOIN wallets w ON w.user_id = me.id LEFT JOIN chat_picks c ON c.user_id = me.id LEFT JOIN ranked_1v1 r ON r.user_id = me.id`,
     userId,

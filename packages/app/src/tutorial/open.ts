@@ -14,6 +14,10 @@ export interface Opened {
 }
 let opened: Opened | null = null;
 const subs = new Set<() => void>();
+export function watchTutorials(f: () => void): () => void {
+  subs.add(f);
+  return () => void subs.delete(f);
+}
 
 const isPart = (p: string | null): p is TutorialId => p === "sample" || p === "chest" || (TUTORIAL.parts as readonly (string | null)[]).includes(p);
 
@@ -23,14 +27,50 @@ export const hasTutorials = (): boolean => testSwitchesAllowed() || (TUTORIAL.li
 export const tutorialOpen = (): Opened | null => opened;
 /** The matches with a socket of their own (link.ts). A tutorial never opens over one: the match goes on, and a tutorial stops the clock on the screen. */
 export const realMatches = new Set<{ closed: boolean }>();
-export function openTutorial(part: TutorialId, at: string | null = null): void {
+function matchOn(): boolean {
   for (const m of realMatches) if (m.closed) realMatches.delete(m);
-  if (realMatches.size) return;
+  return realMatches.size > 0;
+}
+/** False: it didn't open, for a match is on. */
+export function openTutorial(part: TutorialId, at: string | null = null): boolean {
+  if (matchOn()) return false;
   set({ part, at });
+  return true;
 }
 export function closeTutorial(): void {
   set(null);
 }
+
+/**
+ * Whether you're in the middle of something a tutorial must not open over by itself: a match, a search or lobby (stepped out of too), a party or
+ * its sheet, an invite. The app says (App.tsx, `setBusy` as it draws); `busyChanged` tells those waiting for it to end. (One you ask for from
+ * the list is stopped by a match alone.)
+ */
+let busyNow = () => false;
+let wasBusy = false;
+export const setBusy = (f: () => boolean): void => void (busyNow = f);
+let holds = 0;
+export const tutorialsHeld = (): boolean => matchOn() || holds > 0 || busyNow();
+/** Holds them until the answer is called: a join under way, a card or pop-up open (`useHoldTutorials`, take-in.ts). */
+export function holdTutorials(): () => void {
+  let on = true;
+  holds++;
+  busyChanged();
+  return () => {
+    if (!on) return;
+    on = false;
+    holds--;
+    busyChanged();
+  };
+}
+export function busyChanged(): void {
+  if (wasBusy === (wasBusy = tutorialsHeld())) return;
+  for (const f of [...subs]) f();
+}
+
+/** What's still to come has changed by itself (the tower's door has its answer): those waiting look again. */
+export const tutorialsChanged = (): void => [...subs].forEach((f) => f());
+
 function set(o: Opened | null): void {
   opened = o;
   for (const f of [...subs]) f();
