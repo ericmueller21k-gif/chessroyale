@@ -1,0 +1,75 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { CROWD_SETTINGS, DEFAULT_SETTINGS, pregameVotes } from "@chessroyale/core";
+import { beforeAll, describe, expect, it } from "vitest";
+import { TutorialClock } from "../src/tutorial/clock.ts";
+import type { CrowdDemo } from "../src/tutorial/crowd/demo.ts";
+import { part } from "../src/tutorial/crowd/index.tsx";
+import { Runner, linesOf, litNames } from "../src/tutorial/runner.ts";
+import type { Step, TutorialContext } from "../src/tutorial/types.ts";
+
+/** The 50 v 50's tutorial, its whole script played with no screen and no waiting. */
+const WORDS = JSON.parse(readFileSync(new URL("../src/tutorial/crowd/words/en.json", import.meta.url), "utf8")) as Record<string, string>;
+const names = (s: Step<CrowdDemo>) => [...litNames(s as unknown as Step<never>), ...(s.only ? [s.only] : [])];
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+describe("the 50 v 50's tutorial", () => {
+  const said: { step: string; text: string }[] = [];
+  const at: Record<string, { place: number; phase: string; alive: number }> = {};
+  let demo: CrowdDemo;
+
+  beforeAll(async () => {
+    const ctx: TutorialContext = { you: { name: "You" }, reduced: false, clock: new TutorialClock(), pawn: { flyTo: async () => undefined, off: () => undefined }, wait: async () => undefined, redraw: () => undefined, onLeave: () => undefined };
+    // (`bringUp` looks for the end screen, which isn't drawn here.)
+    Object.assign(globalThis, { document: globalThis.document ?? { querySelector: () => null } });
+    demo = part.open(ctx);
+    const run = new Runner(part, demo, { changed: () => undefined, now: () => 0, typeMs: () => 0, dark: async () => undefined });
+    await run.start();
+    for (let i = 0; run.state.kind !== "done" && i < 5000; i++) {
+      const { state, step } = run;
+      if (state.kind === "line") {
+        at[step!.id] ??= { place: demo.teamPlace, phase: demo.phase.kind, alive: demo.runner.alive().length };
+        if (state.line && !state.said) {
+          const [key, vars] = typeof state.line === "string" ? [state.line, {} as Record<string, string | number>] : [state.line.k, state.line.vars];
+          said.push({ step: step!.id, text: (WORDS[key] ?? `NO ${key}`).replace(/\{(\w+)\}/g, (all, k: string) => (vars[k] === undefined ? all : String(vars[k]))) });
+        }
+        run.tap(true);
+      }
+      await settle();
+    }
+    expect(run.state.kind).toBe("done");
+  });
+
+  it("plays White's game to a checkmate you give, finishing 1st", () => {
+    expect(at.board).toMatchObject({ phase: "play", alive: 100 });
+    expect(at.final).toMatchObject({ phase: "play", alive: 2, place: 1 });
+    expect(demo.phase).toMatchObject({ kind: "results", placement: 1, youWon: true, gameWinner: "w" });
+  });
+
+  it("is safe at the first cut, as the lines say, with nobody tied at the line", () => {
+    const { keep } = CROWD_SETTINGS.crowdCuts![0]!;
+    expect(at.line!.place).toBeLessThan(keep / 2);
+    expect(demo.cut).toEqual({ out: 2 * (50 - keep), left: keep });
+  });
+
+  it("the power-up's first move is the one you're told to take", async () => {
+    const step = part.steps.find((s) => s.id === "power-pick-to")!;
+    expect(step.only).toBe("square:c3");
+    expect(said.find((s) => s.step === "power-shown")!.text).toContain("the 3 best moves");
+  });
+
+  it("every line has its words, every number in it is filled, and every word is used", () => {
+    expect(said.filter((s) => /NO |[{}]|undefined|NaN/.test(s.text))).toEqual([]);
+    const used = new Set(part.steps.flatMap((s) => linesOf(s as unknown as Step<never>).map((l) => (typeof l === "string" ? l : l.k))));
+    expect(Object.keys(WORDS).filter((k) => !used.has(k))).toEqual([]);
+  });
+
+  it("every name it lights is on a real screen", () => {
+    const src = new URL("../src/", import.meta.url);
+    const files = ["screens/", "components/"].flatMap((d) => readdirSync(new URL(d, src)).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(new URL(d + f, src), "utf8")));
+    const code = files.join("\n");
+    const middles = new Set(pregameVotes({ ...DEFAULT_SETTINGS, ...CROWD_SETTINGS }).map((v) => v.options[1]!.id));
+    // (Made as they're drawn: a vote's zones and cards by their option, and the two bars by their kind.)
+    const has = (n: string) => new RegExp(`(data-tut|tut)="([^"]* )?${n}[ "]`).test(code) || (/^vote-(zone|card)-/.test(n) && middles.has(n.slice(10)) && (code.includes(`data-tut={\`${n.slice(0, 10)}\${o.id}\`}`))) || (["xp", "rp"].includes(n) && code.includes("data-tut={kind}"));
+    expect([...new Set(part.steps.flatMap(names))].filter((n) => !n.startsWith("square:") && !has(n))).toEqual([]);
+  });
+});

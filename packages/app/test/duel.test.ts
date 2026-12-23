@@ -43,6 +43,9 @@ describe("the first-time vote hint (VoteHint)", () => {
   });
 });
 
+/** Each search names itself (this opening of the app, then a count: its cancel is its alone); the opening's random part as "TAB". */
+const plain = (asked: string[]) => asked.map((u) => u.replace(/search=[0-9a-f]{16}-/, "search=TAB-"));
+
 describe("the 1 v 1 queue and game in the app", () => {
   it("a ticket the server no longer knows (expired): dropped, and it asks afresh, still searching", async () => {
     const asked: string[] = [];
@@ -52,10 +55,11 @@ describe("the 1 v 1 queue and game in the app", () => {
       return new Response(JSON.stringify(answers.shift() ?? {}), { status: 200 });
     });
     vi.stubGlobal("location", { search: "" });
+    vi.resetModules();
     const { DuelQueue } = await import("../src/duel.ts");
     const q = new DuelQueue();
     await q.start();
-    expect(asked).toEqual(["/api/1v1/play", "/api/1v1/play?ticket=t-old-ticket", "/api/1v1/play"]);
+    expect(plain(asked)).toEqual(["/api/1v1/play?search=TAB-1", "/api/1v1/play?ticket=t-old-ticket", "/api/1v1/play?search=TAB-1"]);
     expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
   });
 
@@ -105,10 +109,12 @@ describe("the 1 v 1 queue and game in the app", () => {
     const q = new DuelQueue();
     const run = q.start();
     q.cancel();
-    expect(asked).toEqual(["/api/1v1/play"]);
+    expect(plain(asked)).toEqual(["/api/1v1/play?search=TAB-1"]);
+    // (Another search begun meanwhile: the late cancel still names this one.)
+    new DuelQueue();
     answer(new Response(JSON.stringify({ searching: true, ticket: "t-late" }), { status: 200 }));
     await run;
-    expect(asked).toEqual(["/api/1v1/play", "/api/1v1/cancel?ticket=t-late"]);
+    expect(plain(asked)).toEqual(["/api/1v1/play?search=TAB-1", "/api/1v1/cancel?ticket=t-late&search=TAB-1"]);
     expect(q.state).toEqual({ kind: "cancelled" });
   });
 
@@ -128,8 +134,42 @@ describe("the 1 v 1 queue and game in the app", () => {
     // (The server's answer with a game always names its ticket: matchmaker.ts ask.)
     answer(new Response(JSON.stringify({ code: "ABCDE", ticket: "t-paired" }), { status: 200 }));
     await run;
-    expect(asked).toEqual(["/api/1v1/play", "/api/1v1/cancel?ticket=t-paired"]);
+    expect(plain(asked)).toEqual(["/api/1v1/play?search=TAB-1", "/api/1v1/cancel?ticket=t-paired&search=TAB-1"]);
     expect(q.state).toEqual({ kind: "cancelled" });
+  });
+
+  it("Auto chess's queue is asked at its own address, its Cancel too, and is never the 1 v 1 search a reload carries on with", async () => {
+    vi.stubGlobal("location", { search: "" });
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(url);
+      return asked.length === 1 ? new Response(JSON.stringify({ searching: true, ticket: "t-auto" })) : url.includes("/play") ? new Promise<Response>(() => undefined) : new Response("{}");
+    });
+    vi.resetModules();
+    const { DuelQueue, savedDuelQueue } = await import("../src/duel.ts");
+    const mine = new DuelQueue();
+    void (mine as unknown as { save(): void }).save();
+    const saved = savedDuelQueue();
+    expect(saved).toBeTruthy();
+    const q = new DuelQueue(null, false, "autochess");
+    void q.start();
+    await vi.waitFor(() => expect(plain(asked)).toEqual(["/api/autochess/play?search=TAB-2", "/api/autochess/play?ticket=t-auto"]));
+    q.cancel();
+    expect(plain(asked).at(-1)).toBe("/api/autochess/cancel?ticket=t-auto&search=TAB-2");
+    expect(savedDuelQueue()).toEqual(saved);
+  });
+
+  it("a game you were already in is told from one just found: leaving it asks first (AutoChess.tsx)", async () => {
+    vi.stubGlobal("location", { search: "" });
+    const { DuelQueue } = await import("../src/duel.ts");
+    for (const back of [true, undefined]) {
+      vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ code: "ABCDE", back })));
+      const q = new DuelQueue(null, false, "autochess");
+      await q.start();
+      expect(q.state).toEqual({ kind: "found", code: "ABCDE", ...(back ? { back } : {}) });
+    }
   });
 
   it("the server's clock: the quickest message's sample is kept, not the latest", async () => {

@@ -65,6 +65,20 @@ test("the box never covers what a step lights, and Skip leaves the fight for the
   await expect(page.getByTestId("tut-end")).toBeVisible();
 });
 
+// (Where his bar takes only the room it needs: a tablet across and a laptop.)
+test("the board stays where it is when he's beaten", async ({ page }, info) => {
+  await page.setViewportSize(info.project.name === "phone" ? { width: 1024, height: 768 } : { width: 1366, height: 768 });
+  await page.goto("/?nolanding&quick&tutorial=boss&at=play");
+  const board = page.locator(".tut-stage .board-area");
+  const says = (id: string) => expect(page.locator(`.tut-root[data-step="${id}"][data-state="line"]`)).toBeVisible({ timeout: 30_000 });
+  await says("play");
+  const before = await board.boundingBox();
+  await page.getByTestId("tut-glow").click();
+  await says("won");
+  await expect(page.locator(".tut-stage .boss-bar")).toContainText("Defeated!");
+  expect(await board.boundingBox()).toEqual(before);
+});
+
 // (Where there's least room: the small phone and the small window.)
 test("in Lights Out the narrator's box leaves what Hollow asks for, the prompt and the meter to be read", async ({ page }, info) => {
   await page.setViewportSize(info.project.name === "phone" ? { width: 360, height: 640 } : { width: 900, height: 700 });

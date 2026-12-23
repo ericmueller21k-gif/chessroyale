@@ -15,14 +15,15 @@ test("the shadow walks you to Hollow by tapping only what glows, his challenge p
   await expect(async () => {
     const at = await page.evaluate(() => {
       const r = document.querySelector<HTMLElement>(".tut-root[data-step]");
-      return { step: r?.dataset.step ?? "", state: r?.dataset.state ?? "", phase: document.querySelector<HTMLElement>(".tut-town")?.dataset.phase ?? "" };
+      const g = document.querySelector('[data-testid="tut-glow"]')?.getBoundingClientRect();
+      return { step: r?.dataset.step ?? "", state: r?.dataset.state ?? "", phase: document.querySelector<HTMLElement>(".tut-town")?.dataset.phase ?? "", glow: g?.width ? { x: g.x + g.width / 2, y: g.y + g.height / 2 } : null };
     });
     seen.add(at.step);
     phases.add(at.phase);
     // (Its black, or the battle that opens from it.)
     if (at.phase === "black" || at.step === "hollow") return;
-    const glow = page.getByTestId("tut-glow");
-    if (await glow.isVisible()) await glow.click({ timeout: 1000 });
+    // (Where it is, like a finger: `click` first waits for frames that show it standing still, and a slow machine draws the town at 2 or 3 a second.)
+    if (at.glow) await page.mouse.click(at.glow.x, at.glow.y);
     else if (at.state === "line") await page.mouse.click(12, 300);
     expect(at.phase).toBe("black");
   }).toPass({ intervals: [100], timeout: 130_000 });

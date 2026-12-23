@@ -3,6 +3,7 @@ import type { SoloMatch } from "../../solo.ts";
 import { BattleView, loadBattle } from "../BattleView.tsx";
 import { inARow, type TutorialPiece } from "../in-a-row.tsx";
 import { TOWN_OPENING, town } from "../town/index.ts";
+import "./boss.css";
 import { HollowFight, SETTINGS } from "./fight.ts";
 import { steps } from "./steps.ts";
 

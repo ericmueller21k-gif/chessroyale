@@ -1,5 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FIRST_DIFFICULTY, bossLevelBase } from "@chessroyale/core";
+import { difficultyMaia } from "../src/boss-difficulty.ts";
 import { SoloMatch } from "../src/solo.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { FIND, HollowFight, PLY, SETTINGS } from "../src/tutorial/boss/fight.ts";
@@ -68,6 +70,8 @@ describe("the Boss Battle tutorial", () => {
       run.tap(s.last && !!run.step!.only);
       await vi.advanceTimersByTimeAsync(1);
     }
+    // (His level is the one a new player's first real battle gives him.)
+    expect(fight.match.boss!.level).toBe(bossLevelBase(difficultyMaia(FIRST_DIFFICULTY), fight.match.runner.state.boss!.powers!.seed));
     expect(at["dark"]).toMatchObject({ history: 2, bulbs: 0 });
     expect(at["careful"]).toMatchObject({ history: 4, bulbs: 1 });
     // (Nobody answered the first Lights Out, so he moved twice; all found in the second, once.)

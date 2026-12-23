@@ -37,7 +37,7 @@ export function rankColor(emblem: string | null | undefined): string {
  */
 export function BarRow({ kind, down = false, color, emblem, who, level, share, now, tail, refs, max, value }: { kind: "xp" | "rp"; down?: boolean; color?: string; emblem?: string | null; who: ComponentChildren; level?: string; share: number; now: string; tail: string; refs?: TrackRefs; max: number; value: number }) {
   return (
-    <div class={`es-track es-row es-track-${kind}${down ? " es-down" : ""}`} ref={refs?.box} data-testid={`es-track-${kind}`} style={color ? { "--rank-c": color } : undefined}>
+    <div class={`es-track es-row es-track-${kind}${down ? " es-down" : ""}`} ref={refs?.box} data-testid={`es-track-${kind}`} data-tut={kind} style={color ? { "--rank-c": color } : undefined}>
       {emblem !== undefined && (
         <span ref={refs?.emblem} class="es-emblem-box es-plate-emblem">
           <RankEmblem id={emblem} />
