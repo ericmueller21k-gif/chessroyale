@@ -9,6 +9,14 @@
   width: 100%;
   padding-top: 4px;
 }
+.bo-label {
+  margin-bottom: -3px;
+  color: #c7d2fe;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
 .bo-gems {
   display: flex;
   justify-content: space-between;
@@ -78,11 +86,6 @@
 }
 .buy-odds dd {
   color: #fff;
-}
-.bo-rows small {
-  margin-left: 4px;
-  font-size: inherit;
-  opacity: 0.8;
 }
 .shop-pop-buy .shop-pop-say {
   height: calc(3 * 1.35em);
@@ -154,6 +157,7 @@
     grid-area: 4 / 2 / span 2;
     align-self: end;
   }
+  .shop-pop-buy .bo-label,
   .shop-pop-buy .bo-gems {
     font-size: 12px;
   }

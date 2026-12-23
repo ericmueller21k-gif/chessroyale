@@ -246,10 +246,11 @@ export function crateAndKey(offer?: CrateOffer, priceOf: (o: ShopOffer) => numbe
 /** How many crates a number of coins opens, each bought with its key, at the lowest price on sale (the coin packs say it, Dec 23). */
 export const cratesFor = (coins: number): number => Math.floor(coins / crateAndKey().low);
 
-/** What a price in coins comes to in cents, by the coin packs: at the pack with the most coins per dollar, and at the one with the fewest. */
-export function coinsInCents(coins: number, packs: readonly { coins: number; cents: number }[] = PAYMENTS.packs): { low: number; high: number } {
-  const each = packs.map((p) => (coins * p.cents) / p.coins);
-  return { low: Math.round(Math.min(...each)), high: Math.round(Math.max(...each)) };
+/** What it costs, in cents, to buy at least this many coins: coins come only in packs, so the cheapest pack or packs that cover them. */
+export function centsForCoins(coins: number, packs: readonly { coins: number; cents: number }[] = PAYMENTS.packs): number {
+  const least = [0];
+  for (let n = 1; n <= coins; n++) least[n] = Math.min(...packs.map((p) => p.cents + least[Math.max(0, n - p.coins)]!));
+  return least[Math.max(0, coins)]!;
 }
 
 /** The line when a buy is short of coins: "You need 100 coins. You have 40." */

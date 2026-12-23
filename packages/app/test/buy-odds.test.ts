@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHROMAS, ETCH_TIERS, MYTHIC_CRATE, PAYMENTS, SHOP, TRACKERS, bundleCrates, coinsInCents, crateDef, cratesFor, itemChance, keyOdds, mulberry32, offerOdds, offerPrice, rollBundle, rollCrate, rollShopBoss, shopBossCrates, tierChance, type ChampionCopy, type CrateOffer } from "@chessroyale/core";
+import { CHROMAS, ETCH_TIERS, MYTHIC_CRATE, PAYMENTS, SHOP, TRACKERS, bundleCrates, centsForCoins, championPool, crateDef, cratesFor, itemChance, keyOdds, mulberry32, offerOdds, offerPrice, rollBundle, rollCrate, rollShopBoss, shopBossCrates, tierChance, type ChampionCopy, type CrateOffer } from "@chessroyale/core";
 import { chance, championFacts, crateFacts, forgeRows, inDollars } from "../src/components/buy-odds.ts";
 import { handbookSections } from "../src/handbook/content.ts";
 import { COIN_WORDS, cratesLine } from "../src/payments.ts";
@@ -14,7 +14,7 @@ const row = (rows: readonly { name: string; value: string }[], name: string) => 
 
 describe("the buy pop-ups' odds", () => {
   it("a chance shows one place from 1% up and two under it", () => {
-    expect([0.4, 0.2825, 0.2693, 0.1001, 0.0111, 0.01, 0.0056, 0.00399, 0].map(chance)).toEqual(["40%", "28.3%", "26.9%", "10%", "1.1%", "1%", "0.56%", "0.4%", "0%"]);
+    expect([0.4, 0.2825, 0.2693, 0.1001, 0.0111, 0.01, 0.0056, 0.00399, 0.00005, 0.00004, 1e-9, 0].map(chance)).toEqual(["40%", "28.3%", "26.9%", "10%", "1.1%", "1%", "0.56%", "0.4%", "0.01%", "under 0.01%", "under 0.01%", "0%"]);
   });
   it("a series crate's and the Boss Crate's gems are the Handbook's table", () => {
     for (const [offer, column] of [["gift", crateDef("winter-1")!.name], ["beta", crateDef("beta-001")!.name], ["spring", crateDef("spring-1")!.name], ["boss", "Boss crates"]] as const) {
@@ -38,6 +38,27 @@ describe("the buy pop-ups' odds", () => {
     const n = SHOP.champions.roll.length;
     expect(row(rows, "Each champion")).toBe(chance(1 / n));
     expect(row(rows, "Rarest champion and color")).toBe(chance(gems.at(-1)!.chance / n));
+  });
+  it("the rarest champion and color leaves out the ones you own", () => {
+    const roll = ["ninja", "god-queen"];
+    const least = [...CHROMAS].sort((a, b) => a.weight - b.weight);
+    const rarest = least.filter((c) => c.weight === least[0]!.weight);
+    const owned = rarest.flatMap((c) => roll.map((champion): ChampionCopy => ({ champion, chroma: c.id })));
+    const next = least[rarest.length]!;
+    const total = championPool(owned, roll).reduce((s, p) => s + p.weight, 0);
+    const { rows, gems } = championFacts(owned, roll, 500);
+    expect(row(rows, "Rarest champion and color")).toBe(chance(next.weight / total));
+    expect(chance(next.weight / total)).not.toBe(chance(least[0]!.weight / total));
+    for (const c of rarest) expect(gems.find((g) => g.name === c.name)!.chance).toBe(0);
+  });
+  it("the bundle and the key say whose odds they show, and a Mythic Crate is always Transcendent", () => {
+    expect(crateFacts("bundle", offerPrice).label).toBe("Odds for each crate");
+    const { label, rows } = crateFacts("key", offerPrice);
+    expect(label).toBe("Odds in a Winter, Beta or Spring Crate");
+    expect(bundleCrates()).toHaveLength(3);
+    expect(row(rows, "In a Mythic Crate")).toBe("Always Transcendent");
+    expect(MYTHIC_CRATE.strip.every((x) => x.tier === "fischer")).toBe(true);
+    expect(crateFacts("gift", offerPrice).label).toBeUndefined();
   });
   it("the odds are what the rolls give: the Boss Crate and the bundle, whose crate is random too", () => {
     const rng = mulberry32(7);
@@ -85,19 +106,20 @@ describe("the full cost", () => {
     expect(row(crateFacts("gift", offerPrice, false).rows, "Crate and its key")).toBe(String(both));
     expect(row(crateFacts("gift", (o) => offerPrice(o) + 10, false).rows, "Crate and its key")).toBe(String(both + 20));
     expect(row(crateFacts("key", offerPrice, false).rows, "Crate and its key")).toBe(String(both));
-    for (const o of ["boss", "bundle"] as const) expect(crateFacts(o, offerPrice, true).rows.map((r) => r.name)).toEqual(["Rarest items", "In dollars"]);
+    for (const o of ["boss", "bundle"] as const) expect(crateFacts(o, offerPrice, true).rows.map((r) => r.name)).toEqual(["Rarest items", "To buy these coins"]);
   });
-  it("dollars show only while coins are sold (PAYMENTS.live), from the cheapest and the priciest pack", () => {
+  it("dollars show only while coins are sold (PAYMENTS.live)", () => {
     const rows = (sold?: boolean) => JSON.stringify([crateFacts("gift", offerPrice, sold).rows, crateFacts("boss", offerPrice, sold).rows, championFacts([], SHOP.champions.roll, 500, sold).rows, forgeRows(sold)]);
     expect(rows(false)).not.toContain("$");
-    expect(rows(true).split("$").length - 1).toBe(8);
+    expect(rows(true).split("$").length - 1).toBe(4);
     expect(rows()).toBe(rows(PAYMENTS.live));
-    for (const p of PAYMENTS.packs) {
-      const { low, high } = coinsInCents(p.coins);
-      expect(p.cents).toBeGreaterThanOrEqual(low);
-      expect(p.cents).toBeLessThanOrEqual(high);
-    }
-    expect(inDollars(TRACKERS.forgePrice)).toMatch(/^\$\d+\.\d\d to \$\d+\.\d\d$/);
+  });
+  it("the dollars are what the coins cost to buy: the cheapest pack or packs that cover them", () => {
+    const packs = [{ coins: 200, cents: 199 }, { coins: 520, cents: 499 }];
+    // (Two small packs are cheaper than the bigger one for 400; three aren't for 500, and are again for 521.)
+    expect([0, 1, 175, 200, 201, 400, 401, 500, 520, 521].map((n) => centsForCoins(n, packs))).toEqual([0, 199, 199, 199, 398, 398, 499, 499, 499, 597]);
+    for (const p of PAYMENTS.packs) expect(centsForCoins(p.coins)).toBeLessThanOrEqual(p.cents);
+    expect(inDollars(200)).toBe("$1.99");
   });
   it("each coin pack says how many crates it opens with their keys", () => {
     const both = offerPrice("gift") + offerPrice("key");
