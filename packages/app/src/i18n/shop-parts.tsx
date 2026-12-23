@@ -1,8 +1,6 @@
-import type { ComponentChildren } from "preact";
-import { Fragment } from "preact";
 import { CAPSULE_TEXT, CHAMPION_LINES, CHROMAS, SHOP, bundleCrates, crateName, itemColor, shopBossCrates, type CrateOffer, type ItemSlot, type ItemTier } from "@chessroyale/core";
 import { KEY_LOST_LINE, NEEDS_ACCOUNT_LINE, NO_ANSWER, SIGNED_OUT_LINE } from "../account.ts";
-import { lang, locale, t, type Key, type Vars } from "./index.ts";
+import { lang, locale, t, type Key } from "./index.ts";
 
 /**
  * What the texts of the shop, the locker and the other item screens share (docs/areas/languages.md): numbers, lists, and the names of
@@ -25,17 +23,6 @@ export function percent(x: string | number): string {
 export function listed(items: readonly string[], kind: "and" | "or" = "and"): string {
   if (lang() !== "en") return new Intl.ListFormat(lang(), { type: kind === "and" ? "conjunction" : "disjunction" }).format(items);
   return items.length > 1 ? `${items.slice(0, -1).join(", ")} ${kind} ${items.at(-1)}` : (items[0] ?? "");
-}
-
-/** A text with something drawn in it (an icon, a bold count): each `{name}` that isn't in `vars` is the element given under that name. */
-export function Rich({ k, vars, parts }: { k: Key; vars?: Vars; parts: Record<string, ComponentChildren> }) {
-  return (
-    <>
-      {t(k, vars)
-        .split(/\{(\w+)\}/)
-        .map((s, i) => (i % 2 ? <Fragment key={i}>{parts[s] ?? `{${s}}`}</Fragment> : s))}
-    </>
-  );
 }
 
 /** A rarity's name: "Legendary". */
@@ -68,12 +55,12 @@ const OURS: Readonly<Record<string, Key>> = {
   [CHAMPION_LINES.reload]: "champions.reload",
   [SIGNED_OUT_LINE]: "shop.signedOut",
   [NEEDS_ACCOUNT_LINE]: "shop.needsAccount",
-  [NO_ANSWER]: "shop.noAnswer",
+  [NO_ANSWER]: "notices.noAnswer",
 };
 /** What a failure says: the app's own line in the language shown, a line the server sent as it is, or `otherwise` with none. */
 export function wordsOf(e: unknown, otherwise: Key = "common.wrong"): string {
   if (!(e instanceof Error)) return t(otherwise);
   if (Object.hasOwn(OURS, e.message)) return t(OURS[e.message]!);
   const code = /^Something went wrong \((\d+)\)\.$/.exec(e.message)?.[1];
-  return code ? t("shop.wrongCode", { code }) : e.message;
+  return code ? t("common.failedCode", { code }) : e.message;
 }

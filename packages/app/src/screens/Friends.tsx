@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { AccountTrouble, FRIENDS_TROUBLE } from "../components/AccountTrouble.tsx";
@@ -61,15 +62,15 @@ export function FriendsScreen({
     <div class="fd-page fr-page fp-page">
       <header class="fd-page-head">
         <BackButton onClick={onBack} />
-        <h1>Friends</h1>
+        <h1>{t("friends.friends")}</h1>
         <span class="fd-head-spacer" />
       </header>
       <PlayerSearch on={on} signIn={status === "signIn"} />
       {/* (The private lobby: Play with friends' sheet, signed out too, as the pop-up's was.) */}
-      <button type="button" class="fp-private" aria-label="Private lobby: make one or join with a code" onClick={onPrivateLobby}>
+      <button type="button" class="fp-private" aria-label={t("friends.privateLobbyLabel")} onClick={onPrivateLobby}>
         <span class="fr-row-text">
-          <strong class="fp-name">Private lobby</strong>
-          <span class="fr-status">Make one or join with a code</span>
+          <strong class="fp-name">{t("friends.privateLobby")}</strong>
+          <span class="fr-status">{t("friends.privateLobbyAbout")}</span>
         </span>
         <span class="fp-chev" aria-hidden="true">
           ›
@@ -82,9 +83,9 @@ export function FriendsScreen({
       )}
       {status === "signIn" && (
         <div class="fp-empty">
-          <p class="fd-note">Sign in to add friends, see when they're online and invite them to play.</p>
+          <p class="fd-note">{t("friends.signInAbout")}</p>
           <FdButton primary class="small" onClick={onSignIn}>
-            Sign in
+            {t("common.signIn")}
           </FdButton>
         </div>
       )}
@@ -99,10 +100,10 @@ export function FriendsScreen({
         <>
           <section class="fd-section" aria-labelledby="fp-online">
             <h2 class="fd-label" id="fp-online">
-              ONLINE{on ? ` · ${online.length}` : ""}
+              {t("friends.onlineHead", { n: online.length })}
             </h2>
-            {on && !state.friends.length && <p class="fd-note fp-empty">No friends yet. Search for a player above, or tap a name anywhere, then Add Friend.</p>}
-            {on && !!state.friends.length && !online.length && <p class="fd-note fp-empty">None of your friends are online right now.</p>}
+            {on && !state.friends.length && <p class="fd-note fp-empty">{t("friends.noneYetSearch")}</p>}
+            {on && !!state.friends.length && !online.length && <p class="fd-note fp-empty">{t("friends.noneOfYours")}</p>}
             <div class="fr-list">
               {online.map((f) => (
                 <FriendRow key={f.id} f={f}>
@@ -113,12 +114,12 @@ export function FriendsScreen({
           </section>
           <section class="fd-section" aria-labelledby="fp-offline">
             <h2 class="fd-label" id="fp-offline">
-              OFFLINE{on ? ` · ${offline.length}` : ""}
+              {t("friends.offlineHead", { n: offline.length })}
             </h2>
             <div class="fr-list fp-offline">
               {offline.map((f) => (
                 <FriendRow key={f.id} f={f}>
-                  <InviteButton uid={f.id} onNote={setNote} greyed disabled={!f.hidden} title={mode && !f.hidden ? `${friendStatus(f)}: you can invite them once they're online.` : undefined} />
+                  <InviteButton uid={f.id} onNote={setNote} greyed disabled={!f.hidden} title={mode && !f.hidden ? t("friends.inviteLater", { status: friendStatus(f) }) : undefined} />
                 </FriendRow>
               ))}
             </div>
@@ -129,7 +130,7 @@ export function FriendsScreen({
       {!!invites.length && (
         <section class="fd-section" aria-labelledby="fr-invites">
           <h2 class="fd-label" id="fr-invites">
-            INVITES
+            {t("friends.invitesHead")}
           </h2>
           <div class="fr-list">
             {invites.map((inv) => (
@@ -141,21 +142,21 @@ export function FriendsScreen({
       {on && !!state.requests.length && (
         <section class="fd-section" aria-labelledby="fr-requests">
           <h2 class="fd-label" id="fr-requests">
-            FRIEND REQUESTS
+            {t("friends.requestsHead")}
           </h2>
           <div class="fr-list">
             {state.requests.map((r) => (
               <div key={r.id} class="fr-row">
                 <span class="fr-row-text">
                   <PlayerName name={r.name} uid={r.id} class="fr-name" />
-                  <span class="fr-status">wants to be friends</span>
+                  <span class="fr-status">{t("friends.wantsToBe")}</span>
                 </span>
                 <span class="fr-row-actions">
                   <FdButton primary class="small" onClick={() => run(answerFriend(r.id, true))}>
-                    Accept
+                    {t("common.accept")}
                   </FdButton>
                   <FdButton class="small" onClick={() => run(answerFriend(r.id, false))}>
-                    Decline
+                    {t("common.decline")}
                   </FdButton>
                 </span>
               </div>
@@ -165,10 +166,10 @@ export function FriendsScreen({
       )}
       <div class="fp-foot">
         <button type="button" class="fd-row-link" disabled={!on} onClick={() => setMore(true)}>
-          Requests sent and blocked ›
+          {t("friends.sentAndBlockedLink")}
         </button>
         <button type="button" class="fd-row-link" onClick={onSettings}>
-          Who can invite you, and showing when you're online: Settings ›
+          {t("friends.settingsLink")}
         </button>
       </div>
     </div>
@@ -232,7 +233,7 @@ function PlayerSearch({ on, signIn }: { on: boolean; signIn: boolean }) {
     input.current?.focus();
   };
   const waiting = ready && found?.q !== term;
-  const label = signIn ? "Sign in to find players" : "Search players by name";
+  const label = t(signIn ? "friends.searchSignIn" : "friends.search");
   return (
     <div class="fp-search" ref={box}>
       <label class={`fp-box${on ? "" : " off"}`}>
@@ -245,7 +246,7 @@ function PlayerSearch({ on, signIn }: { on: boolean; signIn: boolean }) {
           type="search"
           class="fp-input"
           placeholder={label}
-          aria-label="Search players by name"
+          aria-label={t("friends.search")}
           autocomplete="off"
           spellcheck={false}
           enterKeyHint="search"
@@ -265,12 +266,12 @@ function PlayerSearch({ on, signIn }: { on: boolean; signIn: boolean }) {
             }
           }}
         />
-        <button type="button" class="fd-icon-btn fp-clear" aria-label="Clear the search" disabled={!q || !on} onClick={clear}>
+        <button type="button" class="fd-icon-btn fp-clear" aria-label={t("friends.clearSearch")} disabled={!q || !on} onClick={clear}>
           ✕
         </button>
       </label>
       {on && open && ready && (
-        <div class="fp-results" role="region" aria-label="Players found" aria-busy={waiting}>
+        <div class="fp-results" role="region" aria-label={t("friends.found")} aria-busy={waiting}>
           {error ? (
             <p class="fd-error fp-results-note">{error}</p>
           ) : !found ? (
@@ -281,7 +282,7 @@ function PlayerSearch({ on, signIn }: { on: boolean; signIn: boolean }) {
               </div>
             ))
           ) : !found.players.length ? (
-            <p class={`fd-note fp-results-note${waiting ? " stale" : ""}`}>No players found with a name starting “{found.q}”.</p>
+            <p class={`fd-note fp-results-note${waiting ? " stale" : ""}`}>{t("friends.noneFound", { q: found.q })}</p>
           ) : (
             found.players.map((p) => <PlayerResult key={p.id} p={p} stale={waiting} />)
           )}
@@ -294,13 +295,13 @@ function PlayerSearch({ on, signIn }: { on: boolean; signIn: boolean }) {
 /** A player found: their icon, name and level; the whole row opens their profile. */
 function PlayerResult({ p, stale }: { p: PlayerSearchEntry; stale: boolean }) {
   return (
-    <button type="button" class={`fp-player${stale ? " stale" : ""}`} aria-label={`${p.name}, Level ${p.level}`} onClick={() => openProfile({ uid: p.id, name: p.name })}>
+    <button type="button" class={`fp-player${stale ? " stale" : ""}`} aria-label={t("friends.resultLabel", { name: p.name, n: p.level })} onClick={() => openProfile({ uid: p.id, name: p.name })}>
       <span class="fp-icon">
         <UserIcon icon={p.icon} />
       </span>
       <span class="fr-row-text">
         <span class="fp-name">{p.name}</span>
-        <span class="fr-status">Level {p.level}</span>
+        <span class="fr-status">{t("common.level", { n: p.level })}</span>
       </span>
       <span class="fp-chev" aria-hidden="true">
         ›
@@ -318,8 +319,8 @@ function SentAndBlocked({ onBack, run, note }: { onBack: () => void; run: (p: Pr
   return (
     <div class="fd-page fr-page fp-page">
       <header class="fd-page-head">
-        <BackButton onClick={onBack} label="Back to friends" />
-        <h1>Requests sent and blocked</h1>
+        <BackButton onClick={onBack} label={t("friends.backToFriends")} />
+        <h1>{t("friends.sentAndBlocked")}</h1>
         <span class="fd-head-spacer" />
       </header>
       {note && (
@@ -329,19 +330,19 @@ function SentAndBlocked({ onBack, run, note }: { onBack: () => void; run: (p: Pr
       )}
       <section class="fd-section" aria-labelledby="fr-sent">
         <h2 class="fd-label" id="fr-sent">
-          SENT · {state.sent.length}
+          {t("friends.sentHead", { n: state.sent.length })}
         </h2>
-        {!state.sent.length && <p class="fd-note fp-empty">No requests waiting for an answer.</p>}
+        {!state.sent.length && <p class="fd-note fp-empty">{t("friends.noSent")}</p>}
         <div class="fr-list">
           {state.sent.map((r) => (
             <div key={r.id} class="fr-row">
               <span class="fr-row-text">
                 <PlayerName name={r.name} uid={r.id} class="fr-name" />
-                <span class="fr-status">waiting for an answer</span>
+                <span class="fr-status">{t("friends.waiting")}</span>
               </span>
               <span class="fr-row-actions">
                 <FdButton class="small" onClick={() => run(cancelFriendRequest(r.id))}>
-                  Cancel
+                  {t("common.cancel")}
                 </FdButton>
               </span>
             </div>
@@ -350,9 +351,9 @@ function SentAndBlocked({ onBack, run, note }: { onBack: () => void; run: (p: Pr
       </section>
       <section class="fd-section" aria-labelledby="fr-blocked">
         <h2 class="fd-label" id="fr-blocked">
-          BLOCKED · {state.blocked.length}
+          {t("friends.blockedHead", { n: state.blocked.length })}
         </h2>
-        {!state.blocked.length && <p class="fd-note fp-empty">You haven't blocked anyone.</p>}
+        {!state.blocked.length && <p class="fd-note fp-empty">{t("friends.noBlocked")}</p>}
         <div class="fr-list">
           {state.blocked.map((b) => (
             <div key={b.id} class="fr-row">
@@ -361,7 +362,7 @@ function SentAndBlocked({ onBack, run, note }: { onBack: () => void; run: (p: Pr
               </span>
               <span class="fr-row-actions">
                 <FdButton class="small" onClick={() => run(unblockPlayer(b.id))}>
-                  Unblock
+                  {t("friends.unblock")}
                 </FdButton>
               </span>
             </div>

@@ -23,17 +23,6 @@ export const isInviteKind = (v: unknown): v is InviteKind => (INVITE_KINDS as re
 /** A lobby or party code (the five characters with no look-alikes). */
 export const isGameCode = (v: unknown): v is string => typeof v === "string" && /^[A-Z2-9]{5}$/.test(v);
 
-/** "invited you to a Crowd lobby". */
-export function inviteWhat(kind: InviteKind): string {
-  if (kind === "squads") return "their Squads party";
-  if (kind === "crowdparty") return "their 50 v 50 party";
-  if (kind === "tower") return "climb the Battle Tower";
-  if (kind === "autochess") return "play Auto chess";
-  if (kind === "raid") return "a Boss Battle";
-  if (kind === "classic") return "a Classic lobby";
-  return "a Crowd lobby";
-}
-
 export interface FriendEntry {
   id: string;
   name: string;

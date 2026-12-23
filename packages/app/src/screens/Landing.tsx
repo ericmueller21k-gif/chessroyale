@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { SignIn } from "../components/SignIn.tsx";
@@ -318,7 +319,7 @@ export function LandingScreen({
           <section class="lp-card signin landing-signin">
             {/* (Sign in first, then Sign up below it (Eric, Nov 12); a device that answered the age question "too young": "Online play needs
                 an account", no sign-in.) */}
-            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? `join lobby ${joinCode}` : undefined} oneWay
+            <SignIn google={google} email={email} next={joinCode ? `/lobby/${joinCode}` : "/"} failed={failed} title={joinCode ? t("signin.toJoinLobby", { code: joinCode }) : undefined} oneWay
               steady
               after={() => (
                 <div class="lp-guest">

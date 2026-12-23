@@ -32,6 +32,7 @@
  * with someone unseen (no table is free for a game: a bot's card greys its Play); `__townTags()` the name tags drawn in the last frame.
  * docs/areas/town-square.md.
  */
+import { t } from "../i18n/index.ts";
 import { roomLoadSlice } from "./shops/load-slice.ts";
 import { F as RF, CardWatch, FPS, FpsCount, FrameRec, NP, P, REC, browserOf, reportMs, setFps, setRec, summarize, timerStep, watchLongFrames, watchPrograms } from "./frame-report.ts";
 import { reportPanel, reportPill, type Device } from "./frame-report-panel.ts";
@@ -919,7 +920,7 @@ export function TownScreen({
     if (a.kind === "entry" && !gone.current) {
       if ((await enterTowerFloor(a.entry)) || gone.current) return;
       // (Its battle wouldn't load (Dec 23: the screen stayed black): down to the lobby, which says so.)
-      a = { kind: "error", message: KEPT_NOT_LOADED };
+      a = { kind: "error", message: t(KEPT_NOT_LOADED) };
     }
     if (cv) cv.style.transition = cv.style.transform = cv.style.transformOrigin = "";
     doorBusy.current = false;

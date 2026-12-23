@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { bossThreat } from "@chessroyale/core";
@@ -7,6 +8,7 @@ import { Board } from "./Board.tsx";
 import { WEEKLY_CUP, type CupFeatured } from "@chessroyale/core";
 import { currentEvent, eventsQuiet, fetchFeatured, scoreText, useEvents } from "../events.ts";
 import { Skulls } from "./Glyph.tsx";
+import { rich } from "../i18n/rich.ts";
 
 /** The Weekly Cup's board 1 while an event runs (asked every WEEKLY_CUP.pollLiveMs; null otherwise). */
 function useCupBoard(): CupFeatured | null {
@@ -70,20 +72,21 @@ export function LiveWindow() {
     return (
       <LiveFrame
         real
-        label="Live match"
+        label={t("home.liveMatch")}
         tag={
           <>
-            <span class="fd-dot" /> Live
+            <span class="fd-dot" /> {t("home.live")}
           </>
         }
-        mode={`${WEEKLY_CUP.name} · ${cup.final ? "Final round" : `Round ${cup.round} of ${cup.rounds}`}`}
-        meta={`Board 1${cup.ply ? ` · Move ${Math.ceil(cup.ply / 2)}` : ""}`}
+        mode={`${WEEKLY_CUP.name} · ${cup.final ? t("home.finalRound") : t("home.roundOf", { n: cup.round, of: cup.rounds })}`}
+        meta={[t("home.board1"), cup.ply ? t("home.move", { n: Math.ceil(cup.ply / 2) }) : null].filter(Boolean).join(" · ")}
         boardKey={cup.code}
         fen={cup.fen}
         lastMove={cup.lastMove}
         line={
           <>
-            {cup.white.name} ({scoreText(cup.white.points)}) v {cup.black.name} ({scoreText(cup.black.points)}){cup.result ? ` · ${cup.result === "1/2-1/2" ? "½-½" : cup.result}` : ""}
+            {t("home.versus", { white: `${cup.white.name} (${scoreText(cup.white.points)})`, black: `${cup.black.name} (${scoreText(cup.black.points)})` })}
+            {cup.result ? ` · ${cup.result === "1/2-1/2" ? "½-½" : cup.result}` : ""}
           </>
         }
       />
@@ -92,22 +95,17 @@ export function LiveWindow() {
   if (!file || !moment) return <section class="fd-livewin empty" aria-hidden="true" />;
   const r = file.replays[moment.replay]!;
   const v = replayView(r, moment.ply);
-  const sideName = v.side === "b" ? "Black" : "White";
-  const meta = v.end ? "Final result" : moment.ply < 0 ? `${r.names.length} bots` : `Move ${Math.ceil(v.ply / 2)} · ${v.alive} left`;
+  const meta = v.end ? t("home.finalResult") : moment.ply < 0 ? t("home.botCount", { n: r.names.length }) : t("home.moveLeft", { n: Math.ceil(v.ply / 2), left: v.alive });
   const line = v.end ? (
-    <>
-      {v.end.winner ? `${v.end.winner === "w" ? "White" : "Black"} wins` : "A draw"} · 1st <strong>{v.end.top[0]}</strong>
-    </>
+    <>{rich("home.winnerFirst", { name: <strong>{v.end.top[0]}</strong> }, { result: t(v.end.winner ? (v.end.winner === "w" ? "home.whiteWins" : "home.blackWins") : "home.aDraw") })}</>
   ) : moment.ply < 0 ? (
-    "A new match is starting"
+    t("home.newMatch")
   ) : v.final ? (
-    <>
-      Final · {v.name} plays <strong>{v.votes[0]?.[0]}</strong>
-    </>
+    <>{rich("home.finalPlays", { move: <strong>{v.votes[0]?.[0]}</strong> }, { name: v.name ?? "" })}</>
   ) : (
-    <Votes who={`${sideName}'s crowd`} votes={v.votes} />
+    <Votes white={v.side !== "b"} votes={v.votes} />
   );
-  return <LiveFrame real={false} label="Bot match, a recording" tag="Bot match" mode="Crowd · 50 v 50" meta={meta} boardKey={r.id} fen={v.fen} lastMove={v.lastMove} line={line} />;
+  return <LiveFrame real={false} label={t("home.botMatchLabel")} tag={t("home.botMatch")} mode={t("home.crowdMatch")} meta={meta} boardKey={r.id} fen={v.fen} lastMove={v.lastMove} line={line} />;
 }
 
 /**
@@ -137,10 +135,10 @@ function LiveFrame({ real, label, tag, mode, meta, boardKey, fen, lastMove, line
 function realFrame(match: NonNullable<LiveCounts["featured"]>): Parameters<typeof LiveFrame>[0] {
   const b = match.board;
   // (The side that just moved: the one not to move now.)
-  const moved = b.fen.split(" ")[1] === "w" ? "Black" : "White";
+  const white = b.fen.split(" ")[1] !== "w";
   const mode = match.mode === "boss" ? (
     <>
-      Boss Battle
+      {t("home.bossBattle")}
       {match.bossElo ? (
         <>
           {" · "}
@@ -149,40 +147,34 @@ function realFrame(match: NonNullable<LiveCounts["featured"]>): Parameters<typeo
       ) : null}
     </>
   ) : (
-    "Crowd · 50 v 50"
+    t("home.crowdMatch")
   );
-  const meta = [b.ply ? `Move ${Math.ceil(b.ply / 2)}` : "Starting", match.alive !== null ? `${match.alive} left` : null].filter(Boolean).join(" · ");
+  const meta = [b.ply ? t("home.move", { n: Math.ceil(b.ply / 2) }) : t("home.starting"), match.alive !== null ? t("home.left", { n: match.alive }) : null].filter(Boolean).join(" · ");
   const line =
     b.votes.length === 1 && b.votes[0]![1] === 1 ? (
-      <>
-        {moved} plays <strong>{b.votes[0]![0]}</strong>
-      </>
+      <>{rich(white ? "home.whitePlays" : "home.blackPlays", { move: <strong>{b.votes[0]![0]}</strong> })}</>
     ) : b.votes.length ? (
-      <Votes who={`${moved}'s crowd`} votes={b.votes} />
+      <Votes white={white} votes={b.votes} />
     ) : b.ply ? (
-      "The match is on"
+      t("home.matchOn")
     ) : (
-      "A match is starting"
+      t("home.matchStarting")
     );
   const tag = (
     <>
-      <span class="fd-dot" /> Live
+      <span class="fd-dot" /> {t("home.live")}
     </>
   );
-  return { real: true, label: "Live match", tag, mode, meta, fen: b.fen, lastMove: b.lastMove, line };
+  return { real: true, label: t("home.liveMatch"), tag, mode, meta, fen: b.fen, lastMove: b.lastMove, line };
 }
 
 /** "White's crowd: Nf3 31 · e4 12 · d4 5", the move played first and bold (in 50 v 50 drawn from the top 3), then the most voted. */
-function Votes({ who, votes }: { who: string; votes: [string, number][] }) {
-  return (
-    <>
-      {who}:{" "}
-      {votes.map(([san, n], i) => (
-        <span key={san} class="fd-livewin-vote">
-          {i > 0 && " · "}
-          {i === 0 ? <strong>{san}</strong> : san} {n}
-        </span>
-      ))}
-    </>
-  );
+function Votes({ white, votes }: { white: boolean; votes: [string, number][] }) {
+  const list = votes.map(([san, n], i) => (
+    <span key={san} class="fd-livewin-vote">
+      {i > 0 && " · "}
+      {i === 0 ? <strong>{san}</strong> : san} {n}
+    </span>
+  ));
+  return <>{rich(white ? "home.whiteCrowd" : "home.blackCrowd", { votes: <>{list}</> })}</>;
 }

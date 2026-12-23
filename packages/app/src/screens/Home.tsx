@@ -42,7 +42,7 @@ import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOve
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
 import { account, limitedGuest, mustSignInToPlayOnline } from "../account.ts";
-import { GUEST_LINES, guestMayMeet } from "@chessroyale/core";
+import { guestMayMeet } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
 
 /** A boss a guest can't play (Dec 2, guest.ts): greyed in the boss menus, START greyed with its line, a tap the sign-up prompt. */
@@ -50,7 +50,7 @@ export const guestBossLocked = (id: string): boolean => !!id && limitedGuest() &
 import { isPaused, useServerStatus } from "../status.ts";
 import { ChatNotice, PointsBackNotice } from "../components/ChatNotice.tsx";
 import { ChargebackNotice } from "./Coins.tsx";
-import { homeModeRankLine, leavesLine, modeLeavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves, yourModeLeaves, yourModeRank, MODE_RANK_NAME } from "../ranked.ts";
+import { homeModeRankLine, leavesLine, modeLeavesLine, ranked1v1Rank, rankedLockedUntil, yourLeaves, yourModeLeaves, yourModeRank, modeRankName } from "../ranked.ts";
 import { RankBarRow } from "../components/RankBar.tsx";
 import { SwordsIcon } from "../town/CardIcons.tsx";
 import { Pic, Scene } from "../home-art/Pic.tsx";
@@ -266,7 +266,7 @@ export function BossMenu({
                 key={b.id}
                 class={`boss-row${value === b.id ? " on" : ""}${shut ? " guest-locked" : ""}`}
                 ref={value === b.id ? picked : undefined}
-                aria-label={`${b.name}, ${elo}, ${vs.text}${shut ? `. ${GUEST_LINES.boss}` : ""}`}
+                aria-label={`${b.name}, ${elo}, ${vs.text}${shut ? `. ${t("signin.guestBoss")}` : ""}`}
                 title={markLabel(b.id)}
                 onClick={() => (shut ? guestTap() : onPick(b.id))}
               >
@@ -894,7 +894,7 @@ export function HomeScreen({
   ) : guestLocked ? (
     // (A guest, Dec 14: the line opens the sign-up prompt, as PLAY does.)
     <button type="button" class="fd-link" onClick={onSignIn}>
-      {GUEST_LINES.mode}
+      {t("signin.guestMode")}
     </button>
   ) : mode === "squads" ? (
     <LeavesLine mode="squads" otherwise={party ? t("home.queueWith", { n: SQUADS.partyMax - 1 }) : t("home.squadsHint", { s: fill })} />
@@ -1018,7 +1018,7 @@ export function HomeScreen({
             <span class="fd-hero-sub">
               {/* (The picked mode's rank, R2, Dec 5: 50 v 50's or Squads' own with its name first; 1 v 1's otherwise, as ever.) */}
               {(mode === "crowd" || mode === "squads") && yourModeRank(mode) && <span class="fd-rank-mode">
-                  {MODE_RANK_NAME[mode]}
+                  {modeRankName(mode)}
                   <span class="fd-rank-sep"> · </span>
                 </span>}
               <RankLine line={homeModeRankLine(mode === "crowd" || mode === "squads" ? mode : null)} />
@@ -1137,7 +1137,7 @@ export function HomeScreen({
     // Solo Boss Mode (Eric, Oct 26) is the same screen without the raid choices: the tiles, the stage, Boss alone. Raids
     // move to Chess Town's Colosseum, so they're left off this form (`full` tells the two apart).
     const raidResting = full ? rest("raid") : null;
-    const online = (sub: string) => (onlineLocked ? GUEST_LINES.mode : sub);
+    const online = (sub: string) => (onlineLocked ? t("signin.guestMode") : sub);
     // (The Hidden Boss picked: every way to play locked.)
     const locked = hiddenPicked || unlockPicked;
     return (
@@ -1183,7 +1183,7 @@ export function HomeScreen({
                 {t("home.start")}
               </button>
               <p class="bs-line" role="status">
-                {unlockPicked ? (guestBossLocked(pick) ? GUEST_LINES.boss : unlockLine(pick)) : partyLine}
+                {unlockPicked ? (guestBossLocked(pick) ? t("signin.guestBoss") : unlockLine(pick)) : partyLine}
               </p>
             </>
           )}
@@ -1294,7 +1294,7 @@ export function HomeScreen({
                 // (A guest's locked option opens the sign-up prompt: greyed, but a tap that does something, so not aria-disabled.)
                 aria-disabled={idle || undefined}
                 class={`${option === type.id && !idle ? "on" : ""}${off ? " off" : ""}`}
-                title={off ? GUEST_LINES.mode : undefined}
+                title={off ? t("signin.guestMode") : undefined}
                 onClick={() => pickType(type.id)}
               >
                 {t(type.label)}
@@ -1337,7 +1337,7 @@ export function HomeScreen({
       class={`fd-town${off}${onlineLocked ? " guest-locked" : ""}`}
       inert={searching}
       data-tour="chess-town"
-      title={onlineLocked ? GUEST_LINES.town : undefined}
+      title={onlineLocked ? t("signin.guestTown") : undefined}
       onClick={onChessTown}
       data-picture={TOWN_PICTURE.id}
       data-sky={TOWN_SKY}
@@ -1431,7 +1431,7 @@ export function HomeScreen({
             class={`fd-icon-btn fd-top-shop${onlineLocked ? " guest-locked" : ""}`}
             data-tour="shop"
             aria-label={t("menu.shop")}
-            title={onlineLocked ? GUEST_LINES.shop : undefined}
+            title={onlineLocked ? t("signin.guestShop") : undefined}
             onClick={() => onShop()}
           >
             <ShopIcon />

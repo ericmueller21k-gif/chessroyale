@@ -1,12 +1,13 @@
-import { t } from "../i18n/index.ts";
+import { t, num } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { LADDER, PLAYER_COUNTS, type LadderAnswer, type LadderMode, type LadderRow, type RankView } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
 import { BackButton, DressedPawn } from "../components/FrontDoor.tsx";
 import { RankEmblem } from "../components/RankEmblem.tsx";
-import { SIGN_IN_LINE, cameBack, firstLadderMode, keptLadder, ladderModeOf, loadLadder, openFromLadder, placeText, placementLine, recordLine, showLadderMode, totalLine, winPct } from "../ladder.ts";
+import { NO_ROWS, cameBack, firstLadderMode, keptLadder, ladderModeOf, loadLadder, openFromLadder, placeText, placementLine, recordLine, showLadderMode, totalLine, winPct } from "../ladder.ts";
 import { MODES, chosenHomeMode } from "./Home.tsx";
+import { worded } from "../lazy.tsx";
 import "../ladder.css";
 
 /**
@@ -22,7 +23,7 @@ import "../ladder.css";
  * list's box (PageLoading), which keeps its size. Classes start with `ld-`.
  */
 
-export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => void }) {
+function LadderPage({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => void }) {
   // (Back from a profile a row opened: how far down the list was, and the answer it showed if that's under a minute old, else asked again.)
   const [back] = useState(cameBack);
   const [mode, setMode] = useState<LadderMode>(() => firstLadderMode(chosenHomeMode(), back !== null));
@@ -42,7 +43,7 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
         if (!live) return;
         setFailed(true);
         // (A mode's ladder while its rank rests answers 404 with its reason.)
-        if (e instanceof Error && e.message && e.message !== "The ladder didn't load.") setNote(e.message);
+        if (e instanceof Error && e.message && e.message !== NO_ROWS) setNote(e.message);
       });
     return () => {
       live = false;
@@ -83,37 +84,37 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
     <div class="fd-page ld">
       <header class="fd-page-head ld-head">
         <BackButton onClick={onBack} />
-        <h1>Ladder</h1>
+        <h1>{t("ladder.title")}</h1>
         <span class="fd-head-spacer" />
       </header>
       <div class="ld-season">
-        <strong>Season {answer?.season ?? LADDER.season}</strong>
+        <strong>{t("common.season", { n: answer?.season ?? LADDER.season })}</strong>
         {/* (How many are ranked: hidden while PLAYER_COUNTS.show is off, Eric, Nov 29; the line is just "SEASON 1".) */}
-        {PLAYER_COUNTS.show && <span class="ld-total">{answer ? totalLine(answer.total) : "Loading…"}</span>}
+        {PLAYER_COUNTS.show && <span class="ld-total">{answer ? totalLine(answer.total) : t("common.loading")}</span>}
       </div>
-      <div class="ld-tabs" role="tablist" aria-label="Ranked mode">
+      <div class="ld-tabs" role="tablist" aria-label={t("ladder.mode")}>
         {MODES.map((m) => {
           const id = ladderModeOf(m.id);
           return (
             <button key={m.id} type="button" role="tab" data-mode={m.id} aria-selected={id === mode} class={id === mode ? "on" : ""} onClick={() => pick(id)}>
               {t(m.label)}
-              <span>Ranked</span>
+              <span>{t("common.ranked")}</span>
             </button>
           );
         })}
       </div>
       <div class="ld-cols" aria-hidden="true">
         <span class="ld-c-place">#</span>
-        <span class="ld-c-player">Player</span>
-        <span class="ld-c-wide">{places ? "Matches" : "Games"}</span>
-        <span class="ld-c-wide">{places ? "1st %" : "Streak"}</span>
-        <span class="ld-c-rec">{places ? "1st" : "W – L"}</span>
+        <span class="ld-c-player">{t("common.player")}</span>
+        <span class="ld-c-wide">{t(places ? "ladder.matches" : "ladder.games")}</span>
+        <span class="ld-c-wide">{t(places ? "ladder.firstShare" : "ladder.streak")}</span>
+        <span class="ld-c-rec">{t(places ? "ladder.firsts" : "ladder.record")}</span>
       </div>
       <div
         ref={list}
         class={`ld-list${rows ? "" : " ld-loading"}`}
         role="list"
-        aria-label={`Season ${answer?.season ?? LADDER.season} ladder, ${modeName}`}
+        aria-label={t("ladder.list", { n: answer?.season ?? LADDER.season, mode: modeName })}
         aria-busy={rows ? undefined : true}
       >
         {rows ? (
@@ -124,31 +125,31 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
               </div>
             ))
           ) : (
-            <p class="ld-empty">Nobody is on the ladder yet. Finish your placement {places ? "matches" : "games"} in {modeName} to be the first.</p>
+            <p class="ld-empty">{t(places ? "ladder.emptyMatches" : "ladder.emptyGames", { mode: modeName })}</p>
           )
         ) : failed ? (
           <div class="ld-empty">
-            <p>The ladder didn't load.</p>
+            <p>{t("ladder.failed")}</p>
             <button type="button" class="fd-btn" onClick={() => setAsks((n) => n + 1)}>
-              Retry
+              {t("common.retry")}
             </button>
           </div>
         ) : (
           <PageLoading />
         )}
       </div>
-      <div class="ld-mine" aria-label="Your place">
+      <div class="ld-mine" aria-label={t("ladder.yourPlace")}>
         {!answer ? (
           <div class="ld-row ld-pin ld-ghost" aria-hidden="true" />
         ) : you === null ? (
           <div class="ld-row ld-pin ld-placing ld-guest">
             <span class="ld-place">–</span>
             <span class="ld-who">
-              <strong class="ld-name">Your place</strong>
-              <span class="ld-sub">{SIGN_IN_LINE}</span>
+              <strong class="ld-name">{t("ladder.yourPlace")}</strong>
+              <span class="ld-sub">{t("ladder.signIn")}</span>
             </span>
             <button type="button" class="fd-btn primary ld-signin" onClick={onSignIn}>
-              Sign in
+              {t("common.signIn")}
             </button>
           </div>
         ) : "placement" in you ? (
@@ -158,7 +159,7 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
             <span class="ld-who">
               <strong class="ld-name">
                 <span class="ld-name-text">{playerName()}</span>
-                <span class="ld-tag">You</span>
+                <span class="ld-tag">{t("common.you")}</span>
               </strong>
               <span class="ld-sub">{placementLine(you.placement, places)}</span>
             </span>
@@ -179,6 +180,8 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
   );
 }
 
+export const LadderScreen = worded(LadderPage, ["ladder"], <PageLoading />);
+
 function Head({ look }: { look?: LadderRow["look"] }) {
   return (
     <span class="ld-face">
@@ -190,11 +193,11 @@ function Head({ look }: { look?: LadderRow["look"] }) {
 function Place({ n }: { n: number }) {
   if (n <= 3)
     return (
-      <span class={`ld-place ld-medal m${n}`} aria-label={`Place ${n}`}>
+      <span class={`ld-place ld-medal m${n}`} aria-label={t("ladder.place", { n })}>
         {n}
       </span>
     );
-  return <span class={`ld-place${n >= 1000 ? " long" : ""}`}>{n.toLocaleString("en-US")}</span>;
+  return <span class={`ld-place${n >= 1000 ? " long" : ""}`}>{num(n)}</span>;
 }
 
 /**
@@ -210,7 +213,7 @@ function Row({ r, you = false, pin = false, places = false, onOpen }: { r: Ladde
       type="button"
       class={`ld-row${r.place <= 3 ? ` top t${r.place}` : ""}${you ? " you" : ""}${pin ? " ld-pin" : ""}`}
       data-uid={r.uid}
-      aria-label={`${placeText(r.place)} ${r.name}${you ? " (You)" : ""}, ${r.rank.label}, ${places ? `${r.wins} 1st places in ${r.games}` : recordLine(r)}`}
+      aria-label={t(you ? "ladder.rowYou" : "ladder.row", { place: placeText(r.place), name: r.name, rank: r.rank.label, record: places ? t("ladder.firstsIn", { wins: r.wins, n: r.games }) : recordLine(r) })}
       onClick={() => onOpen(r)}
     >
       <Place n={r.place} />
@@ -218,16 +221,16 @@ function Row({ r, you = false, pin = false, places = false, onOpen }: { r: Ladde
       <span class="ld-who">
         <strong class="ld-name">
           <span class="ld-name-text">{r.name}</span>
-          {you && <span class="ld-tag">You</span>}
+          {you && <span class="ld-tag">{t("common.you")}</span>}
         </strong>
         <RankWords rank={r.rank} />
       </span>
       <RankEmblem rank={r.rank} class="ld-emblem" />
       <span class="ld-wide">{games}</span>
-      <span class="ld-wide">{places ? share : r.streak > 0 ? `W${r.streak}` : "–"}</span>
+      <span class="ld-wide">{places ? share : r.streak > 0 ? t("ladder.streakOf", { n: r.streak }) : "–"}</span>
       <span class="ld-rec">
         <strong class={record.length > 9 ? "longest" : record.length > 8 ? "long" : undefined}>{record}</strong>
-        <span>{places ? `of ${r.games}` : share}</span>
+        <span>{places ? t("ladder.of", { n: r.games }) : share}</span>
       </span>
     </button>
   );

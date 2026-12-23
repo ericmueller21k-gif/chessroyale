@@ -51,7 +51,5 @@
   "shop.buy": "Buy",
   "shop.lost": "We couldn't reach the server. Tap Buy to try again.",
   "shop.signedOut": "You signed out before this was bought, so no coins were spent.",
-  "shop.needsAccount": "Make a free account to buy.",
-  "shop.noAnswer": "HunChess didn't answer. Check your connection and try again.",
-  "shop.wrongCode": "Something went wrong ({code})."
+  "shop.needsAccount": "Make a free account to buy."
 }

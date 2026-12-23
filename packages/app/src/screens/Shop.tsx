@@ -2,7 +2,8 @@ import type { ComponentChildren, JSX } from "preact";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { lazyGroup, worded } from "../lazy.tsx";
 import { num, t, type Key } from "../i18n/index.ts";
-import { Rich, aCrate, listed, offerWords, percent, wordsOf } from "../i18n/shop-parts.tsx";
+import { rich } from "../i18n/rich.ts";
+import { aCrate, listed, offerWords, percent, wordsOf } from "../i18n/shop-parts.tsx";
 import { Fit } from "../components/Fit.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -306,16 +307,13 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
           <h2>{t("shop.bundle")}</h2>
           <strong>{t("shop.bundleHas")}</strong>
           <em>
-            <Rich
-              k="shop.bundleMythic"
-              parts={{
-                crate: (
-                  <span class="shop-mythic-icon">
-                    <MythicCrateArt />
-                  </span>
-                ),
-              }}
-            />
+            {rich("shop.bundleMythic", {
+              crate: (
+                <span class="shop-mythic-icon">
+                  <MythicCrateArt />
+                </span>
+              ),
+            })}
           </em>
           <Price id="bundle" onTap={tap("bundle")} />
         </div>

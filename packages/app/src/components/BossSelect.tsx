@@ -1,6 +1,7 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { newVisit } from "../characters/said.ts";
-import { BOSS_DIFFICULTY, GUEST_LINES, SOLO_PARTY, botLook, guestMayMeet, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, SOLO_PARTY, botLook, guestMayMeet, hiddenBosses, menuBosses, unlockBosses, type BossDef, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
 import { limitedGuest } from "../account.ts";
 import { isAdmin } from "../boss-brain.ts";
 import { DressedPawn } from "./FrontDoor.tsx";
@@ -263,11 +264,11 @@ export function BossSelect({
   // (A guest where sign-in is set up, Dec 2: the bosses beyond a guest's greyed in place; a tap shows him, START greyed, and the prompt.)
   const guest = limitedGuest();
   const tiles = [
-    ...bosses.map((b) => (guest && !guestMayMeet(b.id) ? tile(b.id, `Locked boss: ${b.name}. ${GUEST_LINES.boss}`, <BossArt boss={b} />, " guest-locked", SELECT_TINT[b.id]) : tile(b.id, b.name, <BossArt boss={b} />, "", SELECT_TINT[b.id]))),
+    ...bosses.map((b) => (guest && !guestMayMeet(b.id) ? tile(b.id, t("home.lockedBossWhy", { name: b.name, why: t("signin.guestBoss") }), <BossArt boss={b} />, " guest-locked", SELECT_TINT[b.id]) : tile(b.id, b.name, <BossArt boss={b} />, "", SELECT_TINT[b.id]))),
     // (Locked until won (Eric, Nov 27: "You can click on him and it'll show him"): a tap shows him on the stage, START greyed, and how.)
-    ...unlock.map((b) => (lockedIds.has(b.id) ? tile(b.id, `Locked boss: ${b.name}. ${unlockLine(b.id)}`, <BossArt boss={b} class="bs-shadow" />, " bs-locked bs-unlock") : tile(b.id, b.name, <BossArt boss={b} />, "", SELECT_TINT[b.id]))),
-    ...hidden.map((b) => tile(b.id, "Locked boss", <BossArt boss={b} class="bs-shadow" />, " bs-locked")),
-    tile(RANDOM, "Random boss", <span class="bs-q" aria-hidden="true">?</span>, " bs-random"),
+    ...unlock.map((b) => (lockedIds.has(b.id) ? tile(b.id, t("home.lockedBossWhy", { name: b.name, why: unlockLine(b.id) }), <BossArt boss={b} class="bs-shadow" />, " bs-locked bs-unlock") : tile(b.id, b.name, <BossArt boss={b} />, "", SELECT_TINT[b.id]))),
+    ...hidden.map((b) => tile(b.id, t("home.lockedBoss"), <BossArt boss={b} class="bs-shadow" />, " bs-locked")),
+    tile(RANDOM, t("home.randomBoss"), <span class="bs-q" aria-hidden="true">?</span>, " bs-random"),
   ];
   // (On a computer's wide middle column the same tiles go in two rows, `--bs-two` to a row, the first the longer: styles.css.)
   const two = Math.ceil(tiles.length / 2);
@@ -275,14 +276,14 @@ export function BossSelect({
   return (
     <div class="bs-select" ref={selRef}>
       {/* (Rows are layout only: the radios stay one group, in order.) */}
-      <div class="bs-tiles" role="radiogroup" aria-label="Bosses" style={{ "--bs-per": TILES_PER_ROW, "--bs-two": two, "--bs-gap": `${TILE_GAP}px`, "--bs-ratio": TILE_RATIO }}>
+      <div class="bs-tiles" role="radiogroup" aria-label={t("home.bosses")} style={{ "--bs-per": TILES_PER_ROW, "--bs-two": two, "--bs-gap": `${TILE_GAP}px`, "--bs-ratio": TILE_RATIO }}>
         {rows.map((row, i) => (
           <div class="bs-row" role="presentation" key={i}>
             {row}
           </div>
         ))}
       </div>
-      <section ref={sayStage} class={`bs-stage${dark ? " bs-dark" : ""}`} aria-label="Your stage" style={{ "--bs-rise-cqi": rise ? STAGE_RISE : 0 }}>
+      <section ref={sayStage} class={`bs-stage${dark ? " bs-dark" : ""}`} aria-label={t("home.yourStage")} style={{ "--bs-rise-cqi": rise ? STAGE_RISE : 0 }}>
         <div class="bs-say">
           <VoiceBubble voice={selectVoice} class="bc-bubble bs-bubble" />
         </div>
@@ -295,11 +296,11 @@ export function BossSelect({
                 return (
                   <span class={`bs-back bs-${k}${bot && menuFor?.seat === i ? " bs-menu-on" : ""}${seatsOff ? " off" : ""}`} key={k} style={{ "--pt-c": PARTY_COLORS[i + 1] }}>
                     {bot ? (
-                      <button type="button" class="bs-mate" aria-label={`${bot}, a bot in your party`} aria-haspopup="menu" aria-expanded={menuFor?.seat === i} disabled={seatsOff} onClick={() => setMenu((x) => (x === i ? null : i))}>
+                      <button type="button" class="bs-mate" aria-label={t("home.botInParty", { name: bot })} aria-haspopup="menu" aria-expanded={menuFor?.seat === i} disabled={seatsOff} onClick={() => setMenu((x) => (x === i ? null : i))}>
                         <DressedPawn look={botLook(bot).look} size="stage" />
                       </button>
                     ) : (
-                      <button type="button" class="bs-inv-btn" aria-label="Add a bot" onClick={() => onSeat?.(i, { bot: "", rating: seats?.[i]?.rating ?? SOLO_PARTY.start })} disabled={!onSeat || seatsOff}>
+                      <button type="button" class="bs-inv-btn" aria-label={t("home.addBot")} onClick={() => onSeat?.(i, { bot: "", rating: seats?.[i]?.rating ?? SOLO_PARTY.start })} disabled={!onSeat || seatsOff}>
                         <BotCircle />
                       </button>
                     )}
@@ -317,7 +318,7 @@ export function BossSelect({
                   <div class={`bs-menu bs-menu-${menuFor.seat === 0 ? "l" : "r"}`} role="menu" aria-label={menuFor.name}>
                     <div class="bs-menu-title">{menuFor.name}</div>
                     <button type="button" role="menuitem" class="bs-danger" onClick={() => (setMenu(null), onSeat?.(menuFor.seat, { bot: null, rating: seats![menuFor.seat]!.rating }))}>
-                      Remove from party
+                      {t("home.removeFromParty")}
                     </button>
                   </div>
                 </>
@@ -327,7 +328,7 @@ export function BossSelect({
             {/* Each bot's skill (Eric, Dec 17: "little sliders for their skill level"): under its side of the stage, in its seat's color,
                 greyed until a bot sits there (nothing hidden); its rating over it. */}
             {seats && (
-              <div class="bs-bots" role="group" aria-label="Your bots' skill">
+              <div class="bs-bots" role="group" aria-label={t("home.botSkills")}>
                 {seats.slice(0, 2).map((seat, i) => (
                   <label class={`bs-bot-skill${seat.bot && !seatsOff ? "" : " off"}`} key={i} style={{ "--pt-c": PARTY_COLORS[i + 1] }}>
                     <span class="bs-bot-rating" aria-hidden="true">
@@ -340,7 +341,7 @@ export function BossSelect({
                       step={SOLO_PARTY.step}
                       value={seat.rating}
                       disabled={!seat.bot || seatsOff}
-                      aria-label={seat.bot ? `${seat.bot}'s skill` : `Seat ${i + 1}'s skill: add a bot first`}
+                      aria-label={seat.bot ? t("home.botSkill", { name: seat.bot }) : t("home.seatSkill", { n: i + 1 })}
                       onInput={(e) => onSeat?.(i, { ...seat, rating: Number((e.currentTarget as HTMLInputElement).value) })}
                     />
                   </label>
@@ -348,8 +349,8 @@ export function BossSelect({
               </div>
             )}
           </div>
-          <span class="bs-vs">VS</span>
-          <div class="bs-side" aria-label="Your boss" role="group">
+          <span class="bs-vs">{t("home.vs")}</span>
+          <div class="bs-side" aria-label={t("home.yourBoss")} role="group">
             <div class="bs-spot">
               <span class="dv-st-plat" aria-hidden="true" />
               {/* (His ribbon once you've beaten him at this difficulty, Dec 4: in the platform's own box, so nothing moves.) */}
@@ -367,17 +368,17 @@ export function BossSelect({
               </span>
             </div>
             <strong class="bs-name" aria-live="polite">
-              {dark ? "???" : (def?.name ?? "Random boss")}
+              {dark ? "???" : (def?.name ?? t("home.randomBoss"))}
             </strong>
             {/* The difficulty: arrows step through the five levels and stop at the ends (greyed there); the dots show where you are. */}
-            <div class="bs-diff" role="group" aria-label="Difficulty">
-              <button type="button" class="bs-arrow" aria-label="Easier" aria-disabled={at === 0 || undefined} onClick={() => step(-1)}>
+            <div class="bs-diff" role="group" aria-label={t("home.difficulty")}>
+              <button type="button" class="bs-arrow" aria-label={t("home.easier")} aria-disabled={at === 0 || undefined} onClick={() => step(-1)}>
                 <Arrow left />
               </button>
               <span class="bs-level" data-level={difficulty} aria-live="polite">
-                {BOSS_DIFFICULTY[at]!.label}
+                {t(`common.difficulty.${BOSS_DIFFICULTY[at]!.id}`)}
               </span>
-              <button type="button" class="bs-arrow" aria-label="Harder" aria-disabled={at === BOSS_DIFFICULTY.length - 1 || undefined} onClick={() => step(1)}>
+              <button type="button" class="bs-arrow" aria-label={t("home.harder")} aria-disabled={at === BOSS_DIFFICULTY.length - 1 || undefined} onClick={() => step(1)}>
                 <Arrow />
               </button>
             </div>
