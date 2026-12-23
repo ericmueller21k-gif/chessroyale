@@ -77,7 +77,7 @@ export function lastStandBoard(t: number): "after" | "pushed" | "back" | "before
  * God King as the piece slides back and lashes him (KingAttack, from LAST_STAND.attackAt), his blows landing on its
  * lashes with "−N" hits in the God King's strike style instead of the red slashes; then he staggers and falls as before.
  */
-export function LastStand({ side, orientation, fen, move, startAt, boss }: { side: "w" | "b"; orientation: "white" | "black"; fen: string; move: string; startAt: number; boss?: BossView | null }) {
+export function LastStand({ side, orientation, fen, move, startAt, boss, quiet }: { side: "w" | "b"; orientation: "white" | "black"; fen: string; move: string; startAt: number; boss?: BossView | null; /** He gets up without a word: his bubble would cover the players' list (a party's floor on a phone). */ quiet?: boolean }) {
   const now = useFrameNow();
   const L = LAST_STAND;
   const t = now - startAt;
@@ -122,7 +122,7 @@ export function LastStand({ side, orientation, fen, move, startAt, boss }: { sid
     ];
     const timers = cues.filter(([, ms]) => ms > Date.now() - 300).map(([name, ms]) => setTimeout(() => play(name), Math.max(0, ms - Date.now())));
     const words = at(L.fadeAt + 150);
-    if (words > Date.now() - 1000) timers.push(setTimeout(() => kingSay(back ? "rise" : "lastWords", `last-words-${seed}`), Math.max(0, words - Date.now())));
+    if (words > Date.now() - 1000 && !(back && quiet)) timers.push(setTimeout(() => kingSay(back ? "rise" : "lastWords", `last-words-${seed}`), Math.max(0, words - Date.now())));
     return () => timers.forEach(clearTimeout);
   }, [startAt]);
   if (t < 0 || t > L.endMs + 300) return null;

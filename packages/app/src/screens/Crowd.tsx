@@ -761,7 +761,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           {boardClock}
           {godKing && t >= godKing.startAt - start && <KingSummon {...godKing} />}
           {command && t >= command.startAt - start && <KingCommand {...command} />}
-          {stand && standMove && played && <LastStand side={sideToMove(fen)} orientation={orientation} fen={fen} move={standMove} startAt={start + playAt} boss={match.boss} />}
+          {stand && standMove && played && <LastStand side={sideToMove(fen)} orientation={orientation} fen={fen} move={standMove} startAt={start + playAt} boss={match.boss} quiet={!!match.party && layout.strip} />}
           {/* (The run's hearts beside the board on a computer stay through the reveal, as on the play and boss screens.) */}
         </Board>
         </div>
