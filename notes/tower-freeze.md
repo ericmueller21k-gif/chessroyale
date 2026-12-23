@@ -33,5 +33,7 @@ which would vary. Both happening on one machine, and none on 20 others, points a
 47 the reader broke down, 55% of the time is `drawImage` and 28% is the browser's own work. The room code is
 `town/shops/ShopRoom.tsx`, so the town's shops share it. CI has no graphics chip, so these times say little about a player's device.
 
-**If it comes back:** with `claude/tower-box-flake` in, a freeze no longer fails the rule, so nobody would see it. One line in
-`lastingFault` could note any hold over 1 s in the run's report without failing it. The director's call.
+**If it comes back** (the director, Dec 23: yes): `claude/tower-box-flake` goes in with a note. A page that draws no frame for over 1 s during
+a tutorial's walk is listed under Annotations on the run's page, with the step, the size and the time since load; the test still passes. Tried with
+a forced 2 s hold: `cards at 1366 x 768: no frame for 2100 ms, 17.3 s after the page loaded`. A clean walk notes nothing.
+`notes/tower-box-flake.patch` is the whole test change on top of `claude/tutorial-kit-2` (1bc0f68d4), ready for when #1720 is in.
