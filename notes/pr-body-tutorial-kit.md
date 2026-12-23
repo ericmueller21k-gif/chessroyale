@@ -14,7 +14,11 @@
 - The walkthrough's light moved to `components/SpotLight.tsx`, shared with the kit.
 - The Privacy page has a sentence on tutorials that shows only once they're live.
 
-**Changed checks: none changed or removed.** No guard of `docs/rules/eric.md` touched. Added to existing files: `account-data.test.ts` covers the new table in the download and the deletion, and `me-answers.txt` has `"tutorials": []` in its four answers. New: `tutorial-kit`, `tutorial-progress` and `solo-demo` (app), `tutorial` (server), `e2e/tutorial-kit`, `tutorial-box`, `tutorial-box-boss`.
+**Changed checks.** None removed, and no guard of `docs/rules/eric.md` touched.
+- `front-door.spec.ts`, an admin's Settings in order: "…HELP, EMAIL, TESTING" → "…HELP, EMAIL, TUTORIALS, TESTING". A player's list is unchanged.
+- `squads-mercenary.spec.ts`, "who each squad plays…": same checks, but the page stops listening to the server once the test has set its scene. A message could put the real clocks back over "SD" (3 of 8 failed under load before, 0 of 8 after). Not this PR's doing, but it failed its CI run.
+
+Added to existing files: `account-data.test.ts` covers the new table in the download and the deletion, and `me-answers.txt` has `"tutorials": []` in its four answers. New: `tutorial-kit`, `tutorial-progress` and `solo-demo` (app), `tutorial` (server), `e2e/tutorial-kit`, `tutorial-box`, `tutorial-box-boss`.
 
 **Tests, with main merged at f1c3ac552**
 - App suite 4,603 passed, 4 skipped, before the last test was added; its file passes. Typecheck clean.
