@@ -880,6 +880,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Cause:** boss tests pick no difficulty, so since #1694 they play Very easy; his loose first moves fill his meter by turn 3 (dangerBosses) and ultQuiet holds the fusion. :32 failed 3 of 20 on main, 0 of 20 at Very hard. In real battles at Very easy: 64 of 80 casts fuse (69 of 75 before), held back in 29 (5 before). My call: no change in the game.
 - **Fix coming (about 11:30Z):** Medium in bossAloneFromHome for tests that pick no level; :215 on top; Wrangler's cause still open (his part follows alone if it's another). session_01JuCWRuHmJdwVRQ2Mk8r19W sends the sha.
 
+## 2026-12-23 10:52 (by the clock): the chest is green but for the known reveal flake
+
+- **#1705** 985fa678722bb80a2f611a8726415f7d17a320df: 1,858 passed, 0 failed, 1 flaky (squads-play :365, #1709's). Shard 8 is having its one re-run. All reviews and the layout watch say MERGE. It merges once the bosses' tests' fix is in main.
+- **#1702** 3aa13db5b: 1,351/0/2 so far: alfil :215 and stranger.spec.ts:101 (getComputedStyle on a missing element; session_01JuCWRsL2gXAHrjzLqpVcvi fixes it on claude/stranger-storm-read).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
