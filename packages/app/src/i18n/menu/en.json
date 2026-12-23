@@ -1,0 +1,15 @@
+{
+  "menu.label": "Menu",
+  "menu.home": "Main menu",
+  "menu.handbook": "Handbook",
+  "menu.chessTown": "Chess Town",
+  "menu.bossBattle": "Boss Battle",
+  "menu.friends": "Play with friends",
+  "menu.ladder": "Ladder",
+  "menu.events": "Events",
+  "menu.quests": "Daily Quests",
+  "menu.questsSignIn": "Sign in for quests",
+  "menu.shop": "Shop & crates",
+  "menu.profile": "Profile",
+  "menu.settings": "Settings"
+}

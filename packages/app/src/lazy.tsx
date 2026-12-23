@@ -1,5 +1,6 @@
 import type { ComponentType } from "preact";
 import { useEffect, useReducer, useRef, useState } from "preact/hooks";
+import { loadWords, wordsHere, type Area } from "./i18n/index.ts";
 import { chunk, reloadOnTap, styled } from "./stale.ts";
 
 /**
@@ -11,14 +12,14 @@ import { chunk, reloadOnTap, styled } from "./stale.ts";
  * While the page loads again for it, `preload()` never settles (stale.ts `chunk`), so nothing goes on as from a failure: a Resume's tap
  * then goes on in the page it loads, not lost to its own "Couldn't load" (Dec 11, xp.spec's Resume: it held only while the match's
  * screens took longer to load than the server took to answer). Its styles count as part of it (Dec 22, stale.ts `styled`): a screen never
- * opens without its look.
+ * opens without its look. `words`: the areas its texts are in (i18n/), part of it too.
  */
-export function lazyGroup<M>(load: () => Promise<M | undefined>) {
+export function lazyGroup<M>(load: () => Promise<M | undefined>, words: readonly Area[] = []) {
   let mod: M | null = null;
   let loading: Promise<M | null> | null = null;
   const preload = (): Promise<M | null> =>
-    (loading ??= chunk(load()).then(styled).then(
-      (m) => (mod = m),
+    (loading ??= Promise.all([chunk(load()).then(styled), loadWords(words)]).then(
+      ([m]) => (mod = m),
       () => ((loading = null), null),
     ));
   /** `fallback`: what shows until the chunk is here (the plain screen background; null for a piece inside a screen, its box kept by its own). */
@@ -44,6 +45,31 @@ export function lazyGroup<M>(load: () => Promise<M | undefined>) {
     return Lazy as M[K];
   };
   return { preload, screen, loaded: () => mod };
+}
+
+/** The areas of the screens below, loaded once home is up (`warmWords`), so opening one draws it at once. */
+const later = new Set<Area>();
+export const warmWords = (): void => void loadWords([...later]).catch(() => undefined);
+
+/**
+ * A screen on the first load whose words aren't (i18n/): drawn at once when they're here, else `fallback` until they are.
+ * `export const LadderScreen = worded(Ladder, ["ladder"], …)`.
+ */
+export function worded<P extends object>(Screen: ComponentType<P>, areas: readonly Area[], fallback: preact.JSX.Element | null = <div class="screen" />) {
+  for (const a of areas) later.add(a);
+  return function Worded(props: P) {
+    const [, look] = useReducer((n: number) => n + 1, 0);
+    const [failed, setFailed] = useState(false);
+    const drawn = wordsHere(areas);
+    useEffect(() => {
+      let live = true;
+      if (!drawn) void loadWords(areas).then(() => live && look(0), () => live && setFailed(true));
+      return () => void (live = false);
+    }, []);
+    if (wordsHere(areas)) return <Screen {...props} />;
+    if (!failed || fallback === null) return fallback;
+    return <LoadFailed load={() => loadWords(areas).then(() => true, () => null)} onLoad={() => look(0)} />;
+  };
 }
 
 /**

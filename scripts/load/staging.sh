@@ -3,12 +3,42 @@
 #
 #   CLOUDFLARE_API_TOKEN=... scripts/load/staging.sh up            # D1 database, deploy, a stats key
 #   scripts/load/staging.sh run 1000 [ramp-s] [session-s] [procs]  # the load test against it
+#   scripts/load/staging.sh check [players] --yes                  # all of it in one go: up, run (1,000), down. Without --yes: what it costs
 #   scripts/load/staging.sh down                                   # delete the Worker (and its Durable Objects) and the database
 #
 # Staging is `env.staging` in wrangler.jsonc: its own Worker (chessroyale-staging on workers.dev), Durable Objects
 # and D1 database "hunchess-staging"; no engine server, no sign-in, the per-address rate limit off (LOAD_TEST).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+
+# The one command for the day Eric says yes (Dec 23). It says what it costs and stops, unless it's given --yes. Staging is deleted however it
+# ends: a failed deploy or run, or Ctrl-C.
+if [ "${1:-}" = check ]; then
+  n=1000
+  yes=""
+  for a in "${@:2}"; do
+    case "$a" in
+      --yes) yes=1 ;;
+      *[!0-9]* | "") echo "check [players] --yes"; exit 1 ;;
+      *) n=$((10#$a)) ;;
+    esac
+  done
+  if [ "$n" -lt 1 ]; then echo "check [players] --yes"; exit 1; fi
+  # (Dec 17's run of 1,000 was about 2 cents, nearly all of it rows written to D1, and it grows with the players: staging-1000-dec.md.)
+  echo "Makes a staging copy of the game on Cloudflare, sends it $n simulated players over 60 s (each stays up to 300 s), then deletes it."
+  echo "Cost: about $(( (n * 2 + 999) / 1000 )) cent(s), or nothing while the month is inside the plan's included usage. The run takes about 6 minutes, plus the deploy. The live game isn't touched."
+  if [ -z "$yes" ]; then echo "Nothing was started. Run it with --yes once Eric has said yes."; exit 0; fi
+  : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN first (DEPLOY.md, Load testing)}"
+  # (Once it's ending, another Ctrl-C can't leave staging up: this script ignores it, and the clean-up runs in a session of its own, which the
+  # terminal's Ctrl-C doesn't reach (ignoring it isn't enough for wrangler: Node listens for it again as it starts). A Mac has no setsid:
+  # there a second Ctrl-C can still cut a delete off. A clean-up that failed runs once more either way.)
+  clean_up() { if command -v setsid >/dev/null; then setsid -w scripts/load/staging.sh down; else scripts/load/staging.sh down; fi; }
+  trap 'trap "" INT TERM HUP; exit 130' INT TERM HUP
+  trap 'code=$?; trap "" INT TERM HUP; trap - EXIT; clean_up || clean_up || code=1; exit $code' EXIT
+  scripts/load/staging.sh up
+  scripts/load/staging.sh run "$n" 60 300
+  exit
+fi
 : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN to a token with Workers Scripts, D1 and Account Analytics edit rights (DEPLOY.md, Load testing)}"
 CFG=wrangler.staging.jsonc
 STATE=.wrangler/staging.env
@@ -109,7 +139,7 @@ case "${1:-}" in
     echo "Staging deleted and checked: the Worker and the database are gone."
     ;;
   *)
-    sed -n '2,9p' "$0"
+    sed -n '2,10p' "$0"
     exit 1
     ;;
 esac

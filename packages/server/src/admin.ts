@@ -10,7 +10,7 @@
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
 import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, isTowerItem, towerItem } from "@chessroyale/core";
-import { atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
+import { atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, playerLevel, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, randomToken, sha256, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
@@ -910,7 +910,8 @@ const adminTabs = (tab: keyof typeof ADMIN_TABS) =>
 
 /**
  * An admin page (fair play's, payments', ops'): server-rendered, light and dark, never framed or indexed. `tab`: the page's tab in the bar
- * on top (fair play's and payments'; the ops page has none). A form with `data-confirm` asks first (the browser's own confirm).
+ * on top (fair play's and payments'; the ops page has none). A button or a form with `data-confirm` asks first (the browser's own confirm):
+ * the pressed button's question, else its form's.
  */
 export const adminPage = (title: string, body: string, tab?: keyof typeof ADMIN_TABS) => {
   // (Its Content-Security-Policy, Dec 3, the accounts audit: only this page's own style and script run (a new nonce each page), nothing
@@ -931,12 +932,20 @@ form.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}input[type=text]
 button{font:inherit;min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}button.ban{border-color:var(--bad);color:var(--bad)}button.clear{border-color:var(--ok);color:var(--ok)}
 nav a{margin-right:12px}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin:6px 0 0}details summary{cursor:pointer}
 nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px}nav.tabs a,nav.tabs b{padding:8px 14px;margin:0;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0}nav.tabs b{border-color:var(--line);background:var(--card)}
-@media (max-width:480px){nav.tabs a,nav.tabs b{padding:8px}}.card>b{overflow-wrap:anywhere}
+@media (max-width:480px){nav.tabs a,nav.tabs b{padding:8px}}.card>b{overflow-wrap:anywhere}.sum{font-size:17px}
 button:disabled{opacity:.45;cursor:default}form.inline{display:inline}form.inline button{min-height:28px;padding:2px 10px}
-</style></head><body><main>${tab ? adminTabs(tab) : ""}${body}</main><script nonce="${nonce}">document.addEventListener("submit",function(e){var m=e.target.getAttribute("data-confirm");if(m&&!confirm(m))e.preventDefault()})</script></body></html>`,
+</style></head><body><main>${tab ? adminTabs(tab) : ""}${body}</main><script nonce="${nonce}">document.addEventListener("submit",function(e){var b=e.submitter,m=b&&b.getAttribute("data-confirm")||e.target.getAttribute("data-confirm");if(m&&!confirm(m))e.preventDefault()})</script></body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": adminCsp(nonce) } },
   );
 };
+/**
+ * First in a form with a field: Enter presses a form's first button, and this one can't be pressed, so Enter does nothing (Dec 23; it
+ * pressed Ban).
+ */
+const NO_ENTER = "<button disabled hidden></button>";
+/** A button that acts on a player's account: it asks `ask` first (adminPage's script). */
+const askButton = (cls: string, value: string, label: string, ask: string, opts: { name?: string; disabled?: boolean } = {}) =>
+  `<button${cls ? ` class="${cls}"` : ""} data-confirm="${esc(ask)}" name="${opts.name ?? "action"}" value="${value}"${opts.disabled ? " disabled" : ""}>${label}</button>`;
 /** The admin pages' Content-Security-Policy, with the page's nonce. */
 export const adminCsp = (nonce: string) =>
   `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
@@ -964,6 +973,8 @@ function pooledBy(p: Pick<PoolRow, "mode" | "locked" | "again" | "poolings" | "l
   return why ? `${who} (${why}: a person releases them)` : `${who} (released on its own)`;
 }
 
+const releaseAsk = (name: string) => `Release ${name} from the engine pool? They're back in the usual queues.`;
+
 function poolSection({ rows: pool, ids, suggest = [] }: { rows: PoolRow[]; ids: string[]; suggest?: string[] }): string {
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "–");
   const row = (p: PoolRow) => {
@@ -973,7 +984,7 @@ function poolSection({ rows: pool, ids, suggest = [] }: { rows: PoolRow[]; ids: 
 <td>${p.rating ?? "–"} · 1 v 1 ${p.rating1v1 ?? "–"}</td><td>${p.games}</td>
 <td>${p.evidence.atBar} of ${p.evidence.matches} at the bar · ${pct(p.evidence.deepMatch, p.evidence.deepChecked)} of ${p.evidence.deepChecked} near the engine's best · best ${p.evidence.bestPerf ?? "–"} · pooled at ${p.evidence.pooledPerf ?? "–"}</td>
 <td class="wrap">${p.locked !== null ? `<b class="banned">Locked ${when(p.locked)}: a person reviews them for a ban</b><br>` : ""}${i.matches} matches, ${i.atBar} at the bar, strength ${i.avgPerf ?? "–"}, ${pct(i.deepMatch, i.deepChecked)} near the engine's best · 1 v 1 ${i.duelWins}-${i.duelLosses}-${i.duelDraws} (${i.vsPool} vs pooled, scoring ${pct(i.vsPoolScore, i.vsPool)}) · crowd and raid ${i.wins} of ${i.games} won${hint ? `<br><b>${esc(hint)}</b>` : ""}${p.release ? `<br><b class="${p.release === "suggest" ? "cleared" : "pool"}">${esc(RELEASE_LINES[p.release])}</b>` : ""}</td>
-<td><form method="post" action="/admin/fairplay/case/${esc(p.userId)}"><button class="clear" name="action" value="release">Release</button></form></td></tr>`;
+<td><form method="post" action="/admin/fairplay/case/${esc(p.userId)}">${askButton("clear", "release", "Release", releaseAsk(p.name))}</form></td></tr>`;
   };
   const size = FAIRPLAY.pool.exportPage;
   const files = ids.length ? Array.from({ length: Math.ceil(ids.length / size) }, (_, f) => `<a href="/admin/fairplay/pool.json${f ? `?after=${encodeURIComponent(ids[f * size - 1]!)}` : ""}">${f * size + 1}–${Math.min(ids.length, (f + 1) * size)}</a>`).join(" · ") : "";
@@ -1001,6 +1012,9 @@ function bossSection(flags: (BossFlag & { name: string | null })[]): string {
 ${flags.length ? flags.map(row).join("") : `<tr><td colspan="6" class="muted">Nobody is flagged.</td></tr>`}</table></div>`;
 }
 
+/** On a player's page, how a check works folds away, so their games come first. */
+const about = (text: string) => `<details class="muted"><summary>How this check works</summary><p>${esc(text)}</p></details>`;
+
 const BOSS_KINDS: Record<string, string> = { alone: "Boss alone", tower: "Tower floor", party: "Tower party floor", raid: "Raid" };
 /** One recorded boss battle's row on a player's page. */
 function bossBattleRow(b: BossBattleRow): string {
@@ -1017,37 +1031,37 @@ function bossBattleRow(b: BossBattleRow): string {
 }
 
 /** A player's boss results on their page: the flag (and its Clear) and their latest battles. */
-function bossCard(id: string, bosses: { flag: BossFlag | null; battles: BossBattleRow[] }): string {
+function bossCard(id: string, name: string, bosses: { flag: BossFlag | null; battles: BossBattleRow[] }): string {
   const f = bosses.flag;
   const state = !f
     ? '<span class="muted">Never flagged.</span>'
     : f.status === "flagged"
       ? `<b class="review">Flagged</b> ${when(f.flagged_at)} (updated ${when(f.updated_at)})<br>${f.reasons.map(esc).join("<br>")}
-<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}"><input type="text" name="boss_reason" placeholder="Reason (for the record; required)" required minlength="5"><button class="clear" name="action" value="boss:clear">Clear the boss flag</button></form>`
+<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}">${NO_ENTER}<input type="text" name="boss_reason" placeholder="Reason (for the record; required)" required minlength="5">${askButton("clear", "boss:clear", "Clear the boss flag", `Clear ${name}'s boss flag? They're back on the tower's leaderboards, and only battles from now on count.`)}</form>`
       : `<span class="cleared">Cleared</span> ${when(f.decided_at)} by ${esc(f.decided_by)}: ${esc(f.decided_why)} <span class="muted">(only battles since count)</span>`;
   const weigh = `<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}"><button name="action" value="boss:weigh">Weigh their boss results now</button></form>`;
-  return `<h2>Boss results</h2><div class="card">${state}</div>${weigh}<p class="muted">${esc(BOSS_ABOUT)} The schedule weighs new battles every 15 minutes; the button does it now.</p>
+  return `<h2>Boss results</h2><div class="card">${state}</div>${weigh}${about(`${BOSS_ABOUT} The schedule weighs new battles every 15 minutes; the button does it now.`)}
 ${bosses.battles.length ? `<div class="card scroll"><table><tr><th>When</th><th>Where</th><th>Boss</th><th>Level</th><th>Floor</th><th>Item</th><th>Result</th><th>Moves</th><th>Time</th><th>Host</th><th>Checked</th><th>Strength then</th></tr>${bosses.battles.map(bossBattleRow).join("")}</table></div>` : '<p class="muted">No boss battles recorded.</p>'}`;
 }
 
 /** Santa's prize on a player's page, when a win of theirs was ever held (santa-match.ts): the hold, and its two decisions while it waits. */
-function clausCard(id: string, hold: ClausHold | null): string {
+function clausCard(id: string, name: string, hold: ClausHold | null): string {
   if (!hold) return "";
   const state =
     hold.status === "held" || hold.status === "waiting"
       ? `<b class="review">${hold.status === "held" ? "Held" : "Waiting for a run"}</b> ${when(hold.held_at)}: ${esc(hold.why)} <span class="muted">(match ${esc(hold.match_id)})</span>
-<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}"><input type="text" name="claus_reason" placeholder="Reason (for the record; required)" required minlength="5"><button class="clear" name="action" value="claus:grant">Grant the Claus Crate</button><button class="ban" name="action" value="claus:void">Close without the crate</button></form>`
+<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}">${NO_ENTER}<input type="text" name="claus_reason" placeholder="Reason (for the record; required)" required minlength="5">${askButton("clear", "claus:grant", "Grant the Claus Crate", `Grant ${name} the Claus Crate? It can't be taken back.`)}${askButton("ban", "claus:void", "Close without the crate", `Close this without giving ${name} the Claus Crate?`)}</form>`
       : `<span class="${hold.status === "granted" ? "cleared" : "muted"}">${hold.status === "granted" ? "Granted" : "Closed without the crate"}</span> ${when(hold.decided_at)} by ${esc(hold.decided_by)} <span class="muted">(held ${when(hold.held_at)}: ${esc(hold.why)})</span>`;
   return `<h2>Santa's prize</h2><div class="card">${state}</div><p class="muted">A win against Santa grants the Claus Crate once per account and unlocks him in Boss Battle. It is held here when the fair-play check of that match found something, the case was open, or the check couldn't run. A clean win waits when no saved run through the maze got to him, and the crate comes by itself once one is saved.</p>`;
 }
 
 /** The Abominable Snowman's golden present on a player's page, when a win of theirs was ever held (snowman-quest.ts), as clausCard. */
-function presentCard(id: string, hold: ClausHold | null): string {
+function presentCard(id: string, name: string, hold: ClausHold | null): string {
   if (!hold) return "";
   const state =
     hold.status === "held"
       ? `<b class="review">Held</b> ${when(hold.held_at)}: ${esc(hold.why)} <span class="muted">(match ${esc(hold.match_id)})</span>
-<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}"><input type="text" name="present_reason" placeholder="Reason (for the record; required)" required minlength="5"><button class="clear" name="action" value="present:grant">Grant the golden present</button><button class="ban" name="action" value="present:void">Close without the present</button></form>`
+<form class="row" method="post" action="/admin/fairplay/case/${esc(id)}">${NO_ENTER}<input type="text" name="present_reason" placeholder="Reason (for the record; required)" required minlength="5">${askButton("clear", "present:grant", "Grant the golden present", `Grant ${name} the golden present? It can't be taken back.`)}${askButton("ban", "present:void", "Close without the present", `Close this without giving ${name} the golden present?`)}</form>`
       : `<span class="${hold.status === "granted" ? "cleared" : "muted"}">${hold.status === "granted" ? "Granted" : "Closed without the present"}</span> ${when(hold.decided_at)} by ${esc(hold.decided_by)} <span class="muted">(held ${when(hold.held_at)}: ${esc(hold.why)})</span>`;
   return `<h2>The Abominable Snowman's prize</h2><div class="card">${state}</div><p class="muted">A win against the Abominable Snowman grants the golden present (a boss crate of every boss) once per account. It is held here when the fair-play check of that match found something, the case was open, or the check couldn't run.</p>`;
 }
@@ -1101,18 +1115,18 @@ const CHAT_ACTIONS: Record<string, string> = {
 const chatState = (b: ChatBlock | null) => (b ? `<b class="banned">chat ban</b> ${b.until ? `until ${when(b.until)}` : "with no end"}` : '<span class="cleared">open</span>');
 
 /** A player's chat (chat moderation, chat-mod.ts): any ban in force, the decisions, and the form to decide. */
-function chatSection(id: string, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }): string {
+function chatSection(id: string, name: string, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }): string {
   const bans = [...CHAT_MOD.banDays.map((n) => [String(n), `Chat ban ${n} ${n === 1 ? "day" : "days"}`]), ["forever", "Chat ban, no end"]]
-    .map(([v, label]) => `<button class="ban" name="action" value="chat:ban:${v}">${label}</button>`)
+    .map(([v, label]) => askButton("ban", `chat:ban:${v}`, label!, `Turn ${name}'s chat off ${v === "forever" ? "with no end" : `for ${v} ${v === "1" ? "day" : "days"}`}? They see your note once, on their home screen.`))
     .join("");
   const decision = (l: ChatLogRow) =>
     `${esc(CHAT_ACTIONS[l.action] ?? l.action)}${l.action === "ban" ? (l.until ? ` until ${when(l.until)}` : " (no end)") : ""}${l.action === "ban" && l.ended_at ? ` <span class="muted">(ended ${when(l.ended_at)})</span>` : ""}`;
   return `<h2>Chat</h2>
 <div class="card">Chat: ${chatState(chat.block)} · Name and icon: ${chat.nameHeld ? `<b class="banned">held</b> since ${when(chat.nameHeld)} (they can't change them)` : '<span class="cleared">theirs to change</span>'} · <a href="/profile/${esc(id)}">Their profile (name and icon)</a></div>
-<form class="row" method="post">
+<form class="row" method="post">${NO_ENTER}
 <input type="text" name="chat_reason" placeholder="Reason (for the log)" maxlength="500">
 <input type="text" name="chat_note" placeholder="Note to the player (optional)" maxlength="500">
-<button name="action" value="chat:warn">Warn</button>${bans}<button name="action" value="chat:lift">Lift the chat ban</button><button name="action" value="chat:reset">Reset name and icon</button><button name="action" value="chat:release"${chat.nameHeld ? "" : " disabled"}>Let them change name and icon</button></form>
+${askButton("", "chat:warn", "Warn", `Warn ${name}? They see your note once, on their home screen.`)}${bans}${askButton("", "chat:lift", "Lift the chat ban", `Let ${name} chat again?`)}${askButton("", "chat:reset", "Reset name and icon", `Reset ${name}'s name and icon? They're called Player, and can't change either until you let them.`)}${askButton("", "chat:release", "Let them change name and icon", `Let ${name} change their name and icon again?`, { disabled: !chat.nameHeld })}</form>
 <p class="muted">Every chat decision needs a reason. A chat ban only stops sending: they still read chat and play. A warning or a chat ban shows the player your note once, on their home screen. A reset holds the name and icon: the player can't change them until you let them.</p>
 <p class="muted">A reset or a chat ban doesn't close the report's watch case: click Clear (under Decide) for that.</p>
 ${chat.log.length ? `<div class="card scroll"><table><tr><th>When</th><th>Decision</th><th>By</th><th>Reason</th><th>Note to the player</th></tr>${chat.log
@@ -1159,12 +1173,19 @@ function duelSection(rows: Awaited<ReturnType<typeof duelFlagList>>): string {
 ${rows.length ? rows.map(row).join("") : `<tr><td colspan="6" class="muted">Nobody is flagged.</td></tr>`}</table></div>`;
 }
 
-/** The case page's 1 v 1 level: where it stands, why, and the press to work it out now. */
-function duelLevelCard(v: DuelVerdict | null): string {
+/**
+ * The case page's 1 v 1 level: where it stands, how far past its bar and how many games were read, with the press to work it out now. Why
+ * and every number fold away, less what the case's own reason (`said`, just above on the page) says already.
+ */
+function duelLevelCard(v: DuelVerdict | null, games: CaseDetail["duels"], said: string): string {
   if (!v) return "";
-  return `<div class="card"><b>1 v 1 level: <span class="${v.level === "none" ? "" : v.level}">${esc(v.level)}</span></b> · evidence ${v.score}${v.reasons.length ? `<br>${v.reasons.map(esc).join("<br>")}` : ""}<br><span class="muted">${duelNumbers(v.signals)}</span>
-<form class="row" method="post"><button name="action" value="duel:weigh">Weigh their 1 v 1 games now</button></form></div>
-<p class="muted">${esc(DUEL_ABOUT)}</p>`;
+  const top = v.signals.strongest;
+  const past = v.level === "none" ? " · nothing past a bar" : top ? ` · ${timesBar(top.evidence, top.bar, v.level)}` : "";
+  const why = v.reasons.filter((r) => !said.includes(r));
+  return `<div class="card"><b>1 v 1 level: <span class="${v.level === "none" ? "" : v.level}">${esc(v.level)}</span></b>${past} · ${games.filter((g) => g.check).length} of ${games.length} games read
+<form class="row" method="post"><button name="action" value="duel:weigh">Weigh their 1 v 1 games now</button></form>
+<details><summary>The full numbers</summary>${why.length ? `${why.map(esc).join("<br>")}<br>` : ""}<span class="muted">${duelNumbers(v.signals)}</span></details></div>
+${about(DUEL_ABOUT)}`;
 }
 
 /** One read of a 1 v 1 game's moves (the devices' or the deep check's): its summary, the human-move check, and every move. */
@@ -1235,17 +1256,82 @@ function pointsBackCard(p: CaseDetail["pointsBack"]): string {
   return `<div class="card" data-points-back="${p.points}">Rank Protection: <b>${p.points} rank points</b> given back to ${p.players} ${p.players === 1 ? "player" : "players"} over ${p.matches} ${p.matches === 1 ? "match" : "matches"}${waiting}</div>`;
 }
 
-function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = "", claus: ClausHold | null = null, present: ClausHold | null = null): string {
+/** A case's reason longer than this folds away under its status: the line above it says the same in plain words, and the log has it. */
+const LONG_REASON = 160;
+/** What each 1 v 1 check saw, in a person's words (caseLine), and the games it read. */
+const DUEL_SEEN: Record<DuelReason, [string, (s: DuelVerdict["signals"]) => number]> = {
+  games: ["moves an engine plays and people rarely do", (s) => s.slow?.games ?? s.runGames],
+  "one game": ["moves an engine plays and people rarely do", () => 1],
+  "two games": ["moves an engine plays and people rarely do", () => 2],
+  "past Maia's range": ["moves an engine plays and even top players rarely do", (s) => s.aboveRun?.games ?? s.above],
+  "2nd/3rd choice": ["moves that are often an engine's second or third choice", (s) => s.games],
+  "hard finds": ["hard moves found that people rarely find", (s) => s.games],
+  timing: ["thinking times that don't fit the moves", (s) => s.games],
+  "devices' numbers": ["numbers from their device that differ from ours", (s) => s.games],
+};
+const timesBar = (evidence: number, bar: number, level: string) => {
+  const x = bar > 0 ? evidence / bar : 0;
+  return x >= 1.05 ? `${x.toFixed(1)} times the ${level} bar of ${bar}` : `${x >= 1 ? "at" : "just under"} the ${level} bar of ${bar}`;
+};
+
+/**
+ * The case page's first line, in plain words: what was seen, how far past its bar and over how many games, from the matches and 1 v 1
+ * games since the case's last decision (as the levels read them: playerLevel, duelLevel); then the boss flag, reports, and what waits.
+ */
+export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, now: number): string {
+  const lv = FAIRPLAY.levels;
+  const since = d.case?.decided_at ?? 0;
+  const said: string[] = [];
+  const s = d.duel?.level !== "none" ? d.duel?.signals : undefined;
+  if (d.duel && s?.strongest) {
+    const [seen, of] = DUEL_SEEN[s.strongest.by];
+    const n = of(s);
+    said.push(`1 v 1: ${seen}, ${n < s.games ? `in ${n === 1 ? "one" : n} of ${s.games} games` : `over ${n} ${n === 1 ? "game" : "games"}`}, ${timesBar(s.strongest.evidence, s.strongest.bar, d.duel.level)}.`);
+  }
+  const recent = d.matches.filter((m) => m.playedAt > Math.max(since, now - lv.windowDays * 86_400_000)).slice(0, lv.windowMatches);
+  const verdict = playerLevel(recent.map((m) => ({ ...m.summary, score: m.score, perf: m.perf, counted: m.counted, at: m.playedAt })), now, lv);
+  if (verdict.level !== "none") {
+    const [one = 0, two = 0] = recent.map((m) => m.score).sort((a, b) => b - a);
+    const which = recent.length === 1 ? "one match" : `the strongest of ${recent.length}`;
+    const line =
+      one >= lv.reviewOne
+        ? `${which} scored ${one}, ${timesBar(one, lv.reviewOne, "review")}`
+        : one + two >= lv.reviewTwo
+          ? `the best two of ${recent.length} scored ${one} and ${two}, ${timesBar(one + two, lv.reviewTwo, "review")}`
+          : one >= lv.watch
+            ? `${which} scored ${one}, ${timesBar(one, lv.watch, "watch")}`
+            : "";
+    said.push(`Matches: ${line}${verdict.level === "ban" ? `${line ? "; " : ""}past the engine pool's bar (${verdict.reasons.join("; ")})` : ""}.`);
+  }
+  if (flag?.status === "flagged") said.push(flag.numbers ? `Boss battles: won ${flag.numbers.wins} of ${flag.numbers.battles}, where an honest player their strength expects about ${flag.numbers.expected}.` : "Boss battles: flagged.");
+  if (!said.length) said.push(since ? `Nothing in their games since the last decision (${when(since)}) is past a bar.` : "Nothing in their games is past a bar.");
+  const reports = d.reports.filter((r) => r.at > since);
+  const cheating = new Set(reports.filter((r) => r.reason === "Cheating" && r.reporter.signedIn && r.at > now - FAIRPLAY.reports.reviewDays * 86_400_000).map((r) => r.reporter.id)).size;
+  const other = reports.filter((r) => r.reason !== "Cheating").length;
+  if (cheating) said.push(`${cheating} signed-in ${cheating === 1 ? "player" : "players"} reported them for cheating in the last ${FAIRPLAY.reports.reviewDays} days.`);
+  if (other) said.push(`${other} ${other === 1 ? "report" : "reports"} of their name, their chat or something else.`);
+  if (d.appeals.some((a) => a.status === "open")) said.push("An appeal waits for your answer.");
+  if (held) said.push("A held prize waits for your decision.");
+  return said.join(" ");
+}
+
+export function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = "", claus: ClausHold | null = null, present: ClausHold | null = null, now = Date.now()): string {
   const c = d.case;
   const openAppeal = d.appeals.find((a) => a.status === "open");
-  const decision = `<form class="row" method="post">
+  // (Each question says what the button does to this player as their case stands.)
+  const name = d.player.name;
+  const emailed = d.player.signedIn ? ", and they're emailed" : "";
+  const leaves = c?.status === "banned" ? " This lifts their ban." : c?.status === "pool" ? " This takes them out of the engine pool." : "";
+  const banAsk = `Ban ${name}? They can't sign in${emailed}. Their opponents get back the rank points they lost to them, for good.${c?.status === "pool" ? leaves : ""}`;
+  const clearAsk = `Clear ${name}?${c?.status === "banned" ? ` This lifts their ban${emailed}.` : c?.status === "review" ? ` This closes the review${emailed}.` : leaves || " This closes their case."}`;
+  const decision = `<form class="row" method="post">${NO_ENTER}
   <input type="text" name="reason" placeholder="Reason (for the log; required)" required minlength="5">
   <input type="text" name="notice" placeholder="Note to the player (optional; in the email)">
-  <button class="ban" name="action" value="ban">Ban (can't sign in)</button><button class="clear" name="action" value="clear">Clear</button>
-  <button name="action" value="watch">Watch</button><button name="action" value="review">Review</button></form>`;
+  ${askButton("ban", "ban", "Ban (can't sign in)", banAsk)}${askButton("clear", "clear", "Clear", clearAsk)}
+  ${askButton("", "watch", "Watch", `Put ${name} on watch?${leaves}`)}${askButton("", "review", "Review", `Put ${name} in review?${leaves} They're off the leaderboards and earn no play coins until you decide.`)}</form>`;
   const appealForm = openAppeal
-    ? `<div class="card"><b>Open appeal</b> (${when(openAppeal.at)})<p>${esc(openAppeal.text)}</p><form class="row" method="post"><input type="hidden" name="action" value="appeal"><input type="hidden" name="appeal" value="${openAppeal.id}">
-  <input type="text" name="reply" placeholder="Reply to the player (required)" required minlength="5"><button class="clear" name="outcome" value="overturned">Overturn (clear)</button><button class="ban" name="outcome" value="upheld">Uphold the ban</button></form></div>`
+    ? `<div class="card"><b>Open appeal</b> (${when(openAppeal.at)})<p>${esc(openAppeal.text)}</p><form class="row" method="post">${NO_ENTER}<input type="hidden" name="action" value="appeal"><input type="hidden" name="appeal" value="${openAppeal.id}">
+  <input type="text" name="reply" placeholder="Reply to the player (required)" required minlength="5">${askButton("clear", "overturned", "Overturn (clear)", `Overturn ${name}'s ban? They can sign in again${emailed} your reply.`, { name: "outcome" })}${askButton("ban", "upheld", "Uphold the ban", `Uphold ${name}'s ban? It stands${emailed} your reply.`, { name: "outcome" })}</form></div>`
     : "";
   const match = (m: CaseDetail["matches"][number]) => {
     const s = m.summary;
@@ -1261,28 +1347,36 @@ function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock |
       : `<p class="muted">Moves deleted (kept ${FAIRPLAY.evidenceDays} days for flagged or reported players).</p>`;
     return `<div class="card">${head}${rows}</div>`;
   };
-  return `<p><a href="/admin/fairplay">← Fair play</a></p><h1>${esc(d.player.name)}</h1>
-${note ? `<div class="card">${esc(note)}</div>` : ""}
-<p class="muted">${esc(d.player.id)} · ${d.player.joinedAt === null ? "the account was deleted; its fair-play file is kept" : `${d.player.signedIn ? esc(d.player.email ?? "signed in (Google)") : "guest"} · joined ${when(d.player.joinedAt)}`} · ${d.player.onlineMatches} online matches</p>
-<div class="card">Status: <b class="${esc(c?.status ?? "")}">${esc(c?.status ?? "no case")}</b> ${c ? `· ${esc(c.reason)} · updated ${when(c.updated_at)}${c.decided_by ? ` · last decided by ${esc(c.decided_by)}` : ""}` : ""}</div>
-${appealForm}
-${pointsBackCard(d.pointsBack)}
-${c?.status === "pool" ? `<div class="card"><b>In the engine pool</b>: they meet only other pooled players or bots, in every queue, and see nothing different. <form class="row" method="post"><input type="text" name="reason" placeholder="Reason (optional)"><button class="clear" name="action" value="release">Release</button></form></div>` : ""}
-<h2>Decide</h2>${decision}
+  const matches = `<h2>Matches (${d.matches.length})</h2>
 <form class="row" method="post"><button name="action" value="deep">Check the counted moves with the engine server now</button></form>
 <p class="muted">The button also sends their 20 newest 1 v 1 games (below) to the deep check on our residents' host, ahead of everything else; each takes a few minutes, and its read shows on the game once it's done.</p>
 <p class="muted">Hard positions (fewer than ${Math.round(FAIRPLAY.signals.hardShare * 100)}% of the crowd found the best move) are in bold; grayed rows don't count (opening, forced, obvious, decided, power-up).</p>
-${data ? `<h2>Account data</h2><div class="card">${data}</div>` : ""}
-${chatSection(d.player.id, chat)}
-${d.sameDevice.length ? `<h2>Same device</h2><p>${d.sameDevice.map((u) => `<a href="/admin/fairplay/case/${esc(u.id)}">${esc(u.name)}</a> (${esc(u.status ?? "no case")})`).join(", ")}</p>` : ""}
+${d.matches.map(match).join("") || '<p class="muted">No online matches recorded.</p>'}
+`;
+  // (The games that were read first, each part newest first.)
+  const duels = `<h2>1 v 1 games (${d.duels.length})</h2>${duelLevelCard(d.duel, d.duels, c?.reason ?? "")}${[...d.duels.filter((g) => g.check), ...d.duels.filter((g) => !g.check)].map(duelCard).join("") || '<p class="muted">None kept.</p>'}
+`;
+  // (The games there are come first.)
+  return `<p><a href="/admin/fairplay">← Fair play</a></p><h1>${esc(d.player.name)}</h1>
+${note ? `<div class="card">${esc(note)}</div>` : ""}
+<p class="muted">${esc(d.player.id)} · ${d.player.joinedAt === null ? "the account was deleted; its fair-play file is kept" : `${d.player.signedIn ? esc(d.player.email ?? "signed in (Google)") : "guest"} · joined ${when(d.player.joinedAt)}`} · ${d.player.onlineMatches} online matches</p>
+<div class="card sum">${esc(caseLine(d, bosses.flag, [claus, present].some((h) => h?.status === "held"), now))} <a href="#decide">Decide</a></div>
+<div class="card">Status: <b class="${esc(c?.status ?? "")}">${esc(c?.status ?? "no case")}</b> ${c ? `· updated ${when(c.updated_at)}${c.decided_by ? ` · last decided by ${esc(c.decided_by)}` : ""}${(c.reason ?? "").length > LONG_REASON ? `<details><summary>The full reason</summary>${esc(c.reason)}</details>` : `<br>${esc(c.reason)}`}` : ""}</div>
+${pointsBackCard(d.pointsBack)}
+${d.matches.length ? matches + duels : duels + matches}
+${bossCard(d.player.id, name, bosses)}
 <h2>Reports (${d.reports.length})</h2>${d.reports.length ? `<div class="card scroll"><table><tr><th>When</th><th>Reason</th><th>Match</th><th>By</th></tr>${d.reports
     .map((r) => `<tr><td>${when(r.at)}</td><td${r.line || r.lines || r.wordsGone ? ' class="wrap"' : ""}>${esc(r.reason)}${r.line ? `<div class="wrap">“${esc(r.line.text)}” <span class="muted">(said ${when(r.line.at)} in the town square)</span></div>` : ""}${heldLinesHtml(r)}</td><td>${esc(r.match ?? (r.line ? "town chat" : "profile"))}</td><td><a href="/admin/fairplay/case/${esc(r.reporter.id)}">${esc(r.reporter.name)}</a>${r.reporter.signedIn ? "" : " (guest)"}</td></tr>`)
     .join("")}</table></div>` : '<p class="muted">None.</p>'}
-<h2>Matches (${d.matches.length})</h2>${d.matches.map(match).join("") || '<p class="muted">No online matches recorded.</p>'}
-<h2>1 v 1 games (${d.duels.length})</h2>${duelLevelCard(d.duel)}${d.duels.map(duelCard).join("") || '<p class="muted">None kept.</p>'}
-${bossCard(d.player.id, bosses)}
-${clausCard(d.player.id, claus)}
-${presentCard(d.player.id, present)}
+${d.sameDevice.length ? `<h2>Same device</h2><p>${d.sameDevice.map((u) => `<a href="/admin/fairplay/case/${esc(u.id)}">${esc(u.name)}</a> (${esc(u.status ?? "no case")})`).join(", ")}</p>` : ""}
+<h2 id="decide">Decide</h2>
+${appealForm}
+${c?.status === "pool" ? `<div class="card"><b>In the engine pool</b>: they meet only other pooled players or bots, in every queue, and see nothing different. <form class="row" method="post">${NO_ENTER}<input type="text" name="reason" placeholder="Reason (optional)">${askButton("clear", "release", "Release", releaseAsk(name))}</form></div>` : ""}
+${decision}
+${clausCard(d.player.id, name, claus)}
+${presentCard(d.player.id, name, present)}
+${data ? `<h2>Account data</h2><div class="card">${data}</div>` : ""}
+${chatSection(d.player.id, name, chat)}
 <h2>Appeals</h2>${d.appeals.map((a) => `<div class="card">${when(a.at)} · <b>${esc(a.status)}</b>${a.decided_by ? ` by ${esc(a.decided_by)}` : ""}<p>${esc(a.text)}</p>${a.reply ? `<p class="muted">Reply: ${esc(a.reply)}</p>` : ""}</div>`).join("") || '<p class="muted">None.</p>'}
 <h2>Log</h2><div class="card scroll"><table><tr><th>When</th><th>Action</th><th>By</th><th>Reason</th></tr>${d.log
     .map((l) => `<tr><td>${when(l.at)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${esc(l.reason)}</td></tr>`)

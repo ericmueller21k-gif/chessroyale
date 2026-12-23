@@ -1,5 +1,5 @@
 import { UciEngine, type EngineLike, type MoveScore, type UciTransport } from "@chessroyale/chess";
-import { DEFAULT_SETTINGS, JUDGES } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, DEVICE_ENGINES, JUDGES } from "@chessroyale/core";
 import { captureWorkerError } from "./problems.ts";
 import { limitedGuest } from "./account.ts";
 
@@ -41,15 +41,25 @@ function workerTransport(): UciTransport {
   };
 }
 
-function makeEngine(): Promise<UciEngine> {
+function makeEngine(late?: (end: () => void) => void): Promise<UciEngine> {
   return (async () => {
     const engine = new UciEngine(workerTransport(), { nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
+    late?.(() => engine.close());
     await engine.init();
     return engine;
   })();
 }
 
+/** `p`'s engine, or null when it hasn't started within DEVICE_ENGINES.startLateMs (a phone short of memory: it may never). */
+function startedSoon(p: Promise<UciEngine>): Promise<UciEngine | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => (timer = setTimeout(() => done(null), DEVICE_ENGINES.startLateMs)));
+  return Promise.race([p.catch(() => null), late]).finally(() => clearTimeout(timer));
+}
+
 let first: Promise<UciEngine> | null = null;
+/** Ends the first engine's worker, started or not. */
+let endFirst = () => {};
 let pool: Promise<UciEngine[]> | null = null;
 
 /**
@@ -57,15 +67,55 @@ let pool: Promise<UciEngine[]> | null = null;
  * three or four, about 56 MB each). The rest start with `enginePool`, when play is near (a match, the queue, the boss menu).
  */
 export function warmEngine(): Promise<UciEngine> {
-  first ??= makeEngine();
+  first ??= makeEngine((end) => (endFirst = end));
   return first;
 }
 
-/** Several engines in separate workers so boards are scored in parallel (the first is `warmEngine`'s). */
+const wait = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
+
+/**
+ * Settles once this device's engine is taken as never starting (`on`: still none): giveUpMs, then its whole file here (each piece of a slow
+ * download is a sign of life; the browser gives the file it has, or is fetching), then startLateMs more (a page asleep wakes with its time up).
+ */
+async function noEngine(on: () => boolean): Promise<void> {
+  const { giveUpMs, startLateMs } = DEVICE_ENGINES;
+  await wait(giveUpMs);
+  if (!on()) return;
+  try {
+    const file = (await Promise.race([fetch(ENGINE_WASM), wait(giveUpMs)]))?.body?.getReader();
+    while (file && on()) {
+      const piece = await Promise.race([file.read(), wait(giveUpMs)]);
+      if (!piece || piece.done) break;
+    }
+  } catch {
+    // (Offline: nothing more is coming.)
+  }
+  await wait(startLateMs);
+}
+
+/**
+ * Several engines in separate workers so boards are scored in parallel (the first is `warmEngine`'s): all of them, or, startLateMs after one
+ * has started, those that have. One that never starts (a phone short of memory) is ended, its memory freed, and no match waits for it.
+ * None at all (noEngine): refused, as every caller expects of a device with no engine (a battle's start says "Couldn't load the game"), and
+ * the next ask starts them afresh.
+ */
 export function enginePool(): Promise<UciEngine[]> {
   pool ??= (async () => {
     const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
-    return Promise.all([warmEngine(), ...Array.from({ length: n - 1 }, makeEngine)]);
+    const ends: (() => void)[] = [];
+    const all = [warmEngine(), ...Array.from({ length: n - 1 }, (_, i) => makeEngine((end) => (ends[i + 1] = end)))];
+    ends[0] = endFirst;
+    let waiting = true;
+    const one = await Promise.race([Promise.any(all).catch(() => null), noEngine(() => waiting)]);
+    waiting = false;
+    if (!one) {
+      for (const end of ends) end();
+      first = pool = speedCheck = null;
+      throw new Error("no engine started");
+    }
+    const got = await Promise.all(all.map(startedSoon));
+    got.forEach((e, i) => e ?? ends[i]!());
+    return got.filter((e): e is UciEngine => !!e);
   })();
   return pool;
 }
@@ -85,10 +135,11 @@ export function ownEngine(): Promise<UciEngine> {
  * This device's Stockfish paused until `until` settles (a solo boss battle's loading step: Maia loads alone, Eric's
  * iPhone, Oct 14): every engine's worker ends once the work already asked for is done, and starts afresh after; work
  * asked for meanwhile waits for it. Resolves once they've all ended. `revive`: called if a fresh engine doesn't answer
- * within `reviveMs` (to free memory for it: Maia closed), before it's started once more.
+ * within `reviveMs` (to free memory for it: Maia closed), before it's started once more. An engine of its own that hasn't started
+ * (Wrangler's scout's) is waited for startLateMs at most.
  */
 export async function pauseEngines(until: Promise<unknown>, revive?: () => void, reviveMs?: number): Promise<void> {
-  const engines = [...(pool ? await pool : first ? [await first] : []), ...(own ? [await own] : [])];
+  const engines = [...(pool ? await pool : first ? [await first] : []), ...(own ? [await startedSoon(own)] : [])].filter((e): e is UciEngine => !!e);
   let revived = false;
   const once = () => {
     if (revived) return;
