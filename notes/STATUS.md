@@ -905,6 +905,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Main 237417693** is at 14 of 15 shards, 1,734/0/0. If it ends clean, main isn't red any more and the green PRs merge without waiting for #1710: #1709, then #1707, #1708, #1705, #1702.
 - **#1707 has a question to answer first:** is Wrangler's lasso rare in real battles with the stand-in in? The same helper measures it. His job's one re-run is on (b0awewzjv).
 
+## 2026-12-23 11:17 (by the clock): main is green again; #1709 is in
+
+- **Main 237417693: 1,860/0/0**, so merges go on. **#1709 merged: main fd53940e9827026c333fbd55f46e635de3e27054** (test only; watcher bndy439h5).
+- **#1708**'s one re-run failed on alfil :32 (both tries). Its helper merges main and #1710's fe6dbcffb in, pushes once and sends the sha; after #1710.
+- **#1702 waits for an answer:** stranger.spec.ts:101 wasn't a test flake. The match screen crashed ("Something went wrong. Reload to carry on.") during the Storm of Two Worlds' opening. session_01JuCWRsL2gXAHrjzLqpVcvi looks for the cause; first: could it be #1702's own code?
+- Re-runs still going: #1705 shard 8 (bysm06xnd), #1707 shard 10 (b0awewzjv; and Wrangler's lasso question), #1702 (bm5ywjk0z).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
