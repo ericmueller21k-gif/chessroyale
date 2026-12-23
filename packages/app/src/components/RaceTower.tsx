@@ -1,6 +1,6 @@
 import { useRef } from "preact/hooks";
 import { ChatText } from "../chat-emoji.tsx";
-import type { Standing } from "../game.ts";
+import { medalOf, type Standing } from "../game.ts";
 import type { ChatFloat } from "../chat.ts";
 import { PlayerName } from "./PlayerName.tsx";
 import { LiveNumber } from "./LiveNumber.tsx";
@@ -225,9 +225,8 @@ export function RaceTower({
             const i = r.rank - 1;
             const zone = !r.out && knockouts && i >= cutoff;
             const bubble = !r.out && knockouts && i >= cutoff - 2 && i <= cutoff + 1;
-            // (Its place's color, a shared place's the same for everyone on it.)
-            const place = r.tie ?? r.rank;
-            const podium = !r.out && place <= 3 ? ` p${place}` : "";
+            const medal = medalOf(r, standings);
+            const podium = medal ? ` p${medal}` : "";
             return (
               <div
                 key={keys.get(r.id)}

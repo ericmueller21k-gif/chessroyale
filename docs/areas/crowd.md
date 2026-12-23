@@ -379,7 +379,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   else one of the top 3 by their picks; `majorityOf`, Eric's rule "a big majority always wins"), **Chaos** (`crowdPickOdds`). Cuts by the game's move number (`CROWD_CUTS`: after 14,
   18, 22, 26, 30, 33, 39, 42, leaving 34, 23, 15, 10, 6, 4, 2, 1 a side; `crowdStageRounds`), counted from each cut's keep with
   today's tie rules; then the 1 v 1, an ordinary stage. While it's played, equal points show the best place they share, "T3" (Dec 23:
-  `Standing.tie`, `withTies` in the app's game.ts; two digits beside a streak's fire show "34"): the order, cuts and final places don't change. Survivors keep 50% at each cut (`crowdCarry`, 2 decimals). The end's places
+  `Standing.tie`, `withTies` in the app's game.ts; gold, silver or bronze only while 3 or fewer share it, `medalOf`; two digits beside a streak's fire show "34"): the order, cuts and final places don't change. Survivors keep 50% at each cut (`crowdCarry`, 2 decimals). The end's places
   (`finishGame`): those still in first, the winning side's then the losing side's (a draw: together), by score; each cut's below.
   `crowdPodium`: the winner (1st of a won game) and `bestPlayer` (fewest counted points a move among those who survived half the cuts
   made, never one who left: `PlayerState.leftAt`, set by `retire` and by `handOver` once a move is played). Online the results carry

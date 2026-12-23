@@ -596,6 +596,13 @@ export function towerView(m: Pick<GameView, "standings" | "cutoff" | "settings" 
   return { standings: withTies(mine, m), cutoff: alive.filter((s) => !s.cut).length, teamLabel: side === "w" ? "White team" : "Black team" };
 }
 
+/** Gold, silver or bronze (1 to 3) for a row still in: its place's, a shared place's only while 3 players or fewer share it; null: plain. */
+export function medalOf(r: Standing & { rank: number }, standings: readonly Standing[]): number | null {
+  const place = r.tie ?? r.rank;
+  if (r.out || place > 3) return null;
+  return r.tie && standings.filter((s) => !s.out && s.tie === r.tie).length > 3 ? null : place;
+}
+
 /** A live 50 v 50's rows, best first, those still in on equal points with the place they share (Standing.tie). */
 function withTies(rows: Standing[], m: Pick<GameView, "settings">): Standing[] {
   if (!isCrowd(m) || !m.settings.crowdCuts?.length) return rows;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CROWD_CUTS, CROWD_SETTINGS, DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/core";
-import { cutCountdown, lossRows, nextCutValue, shortCountdown, stagesAhead, sidesLeft, stagesLine, towerView, yourMoveLine, type Standing } from "../src/game.ts";
+import { cutCountdown, lossRows, medalOf, nextCutValue, shortCountdown, stagesAhead, sidesLeft, stagesLine, towerView, yourMoveLine, type Standing } from "../src/game.ts";
 import { endWords } from "../src/components/Podium.tsx";
 
 /** The results table names what was played (the audit, Oct 15: a boss battle's row read "Duel"). */
@@ -79,6 +79,19 @@ describe("the 50 v 50 rework's words", () => {
     expect(towerView(m).cutoff).toBe(4);
     // A boss battle's and Classic's places stay as they were.
     expect(ties(towerView({ ...m, settings: { ...DEFAULT_SETTINGS, ...RAID_SETTINGS } }, "all")).every(([, t]) => t === undefined)).toBe(true);
+  });
+  it("a shared place is gold, silver or bronze only while 3 players or fewer share it, everyone on it the same (Dec 23)", () => {
+    const medals = (points: number[], out = 0) => {
+      const rows = points.map((p, i) => ({ id: `p${i}`, team: "w", points: p, out: i >= points.length - out, isYou: i === 0 })) as unknown as Standing[];
+      const { standings } = towerView({ settings: s, stage: 0, totalPlayers: rows.length, cutoff: rows.length, standings: () => rows }, "all");
+      return standings.map((r, i) => medalOf({ ...r, rank: i + 1 }, standings));
+    };
+    expect(medals([4, 3, 2, 1])).toEqual([1, 2, 3, null]);
+    expect(medals([4, 4, 4, 1])).toEqual([1, 1, 1, null]);
+    expect(medals([4, 4, 4, 4, 1])).toEqual([null, null, null, null, null]);
+    expect(medals([4, 3, 3, 3, 1])).toEqual([1, 2, 2, 2, null]);
+    expect(medals([4, 3, 2, 2, 2, 2])).toEqual([1, 2, null, null, null, null]);
+    expect(medals([4, 4, 1, 4], 1)).toEqual([1, 1, 3, null]);
   });
   it("your own turn's line: \"Your move.\", and after the third miss that the next one removes you (Dec 21)", () => {
     const allowed = s.crowdMisses!.allowed;

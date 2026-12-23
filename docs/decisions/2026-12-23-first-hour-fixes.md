@@ -7,5 +7,6 @@ From the fresh-eyes report; the director's brief.
 - **The reward card's button** is "Open it now" when you hold a key for its crate, and goes to that crate. The Crates tab lists what you can open first.
 - **Ties show as ties** while a 50 v 50 is played: "T1" for everyone on the best score. The order, cuts, final places and pay don't change.
 
-Calls: a shared place takes its place's color, so everyone on T1 is gold. No column got wider: a two-digit place beside a streak's fire
+Calls: a shared place is gold, silver or bronze only while 3 players or fewer share it (the director: early on, a nearly all-gold column
+says nothing). No column got wider: a two-digit place beside a streak's fire
 has no room for the T and shows "34". The tutorial's scoreboard shows ties too, and the narrator says that number.
