@@ -151,6 +151,16 @@ const HEADERS_FILE = "_headers";
 /** Pictures: not precached, kept by the service worker when first shown (its LAZY, the same test). */
 const LAZY_FILES = /\.(png|jpe?g|webp|gif|avif)$/;
 
+/**
+ * A translation's file (src/i18n/<area>/<code>.json), named by its language so the precache can leave it out: a phone reads one language of
+ * six, and the worker keeps a file it's asked for (hashed, under /assets/). English is precached as everything is.
+ */
+const WORDS = /\/i18n\/(\w+)\/([\w-]+)\.json$/;
+const chunkName = ({ facadeModuleId }: { facadeModuleId: string | null }) => {
+  const [, area, code] = WORDS.exec(facadeModuleId ?? "") ?? [];
+  return !code ? "assets/[name]-[hash].js" : code === "en" ? `assets/english-${area}-[hash].js` : `assets/words-${code}-${area}-[hash].js`;
+};
+
 /** Writes dist/sw.js with every built file (engine included) precached but pictures, versioned by their contents. */
 function serviceWorker(): Plugin {
   let outDir = "dist";
@@ -172,6 +182,8 @@ function serviceWorker(): Plugin {
         // Nor pictures and video (Nov 10, phone load): the service worker keeps a picture the first time it's shown (LAZY in
         // sw-template.js), and the landing page's demo video (one format, MP4) streams.
         .filter((f) => !LAZY_FILES.test(f) && !f.startsWith("/media/"))
+        // Nor the translations (chunkName above).
+        .filter((f) => !f.startsWith("/assets/words-"))
         // Nor the bosses' music (Nov 11, 1 to 2 MB a piece): fetched after the town's first frame or when its battle needs it
         // (music.ts), then kept in a cache of its own, piece by piece (MUSIC_HASHES below, MUSIC in sw-template.js).
         .filter((f) => !f.startsWith("/music/"))
@@ -297,7 +309,7 @@ export default defineConfig(async ({ command }) => {
     plugins: [stockfish(), maiaBox(), townPictures(), preact(), securityHeaders(), serviceWorker(), versionFile()],
     css: { postcss: { plugins: [uprightTablet] } },
     server: { host: true },
-    build: { target: "es2020", chunkSizeWarningLimit: 1000 },
+    build: { target: "es2020", chunkSizeWarningLimit: 1000, rollupOptions: { output: { chunkFileNames: chunkName } } },
     // Public class fields stay as written (every browser since Safari 14 and Chrome 72 has them; Dec 6, the town's stutter). Lowered for
     // es2020 they were `__publicField(this, "x", v)`, a keyed store each: V8 gives a class's objects room for the `this.x = …` it sees in
     // the constructor (none then), and past about 12 properties added that way it turns the object into a slow dictionary. The town's
