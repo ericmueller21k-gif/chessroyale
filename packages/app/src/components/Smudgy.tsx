@@ -1,3 +1,6 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { ultimate } from "../boss-words.ts";
 import { POWER_FX, SMUDGY_BEATS, pieceAt, withPiece } from "@chessroyale/chess";
 import { BOSS_KITS, bossKit } from "../characters/kits.ts";
 import { EFFECTS, type SquareItem } from "../characters/power-art.ts";
@@ -39,10 +42,10 @@ const centreOf = (square: string, o: Orientation): Pt => {
 };
 
 /** The dock's line on the turn he spent repainting (his whole turn: no move to show). */
-export const REPAINT_LINE = "Smudgy spent his turn repainting.";
+export const repaintLine = (): string => dockSay("boss.repaintSpent");
 /** The dock's lines for the reveal and for the rook taken. */
-export const UNMASK_LINE = "His pawn was a rook!";
-export const TAKEN_LINE = "That was his rook!";
+export const unmaskLine = (): string => dockSay("boss.unmasked");
+export const takenLine = (): string => dockSay("boss.rookTaken");
 
 /**
  * Where his casting figure stands (the board's top-left corner, in % of the board: CSS .pm-by-smudgy) and where the blob
@@ -191,7 +194,7 @@ function camouflageMoment({ boss, moment, now, t, orientation, banner, cast }: M
   const at = { x: BRUSH.x + (to.x - BRUSH.x) * k, y: BRUSH.y + (to.y - BRUSH.y) * k - 12 * Math.sin(Math.PI * Math.max(0, Math.min(1, u))) };
   return (
     <div class="power-moment pm-camo">
-      {banner("CAMOUFLAGE!", "A rook hides among his pawns", "paint", c.splashAt)}
+      {banner(say("boss.camouflage"), say("boss.rookHides"), "paint", c.splashAt)}
       {cast("splash", c.splashAt)}
       <div class="sm-layer" aria-hidden="true" data-camo={t < c.splashAt ? "banner" : t < c.splashAt + c.flyMs ? "fly" : t < c.swapAt ? "cover" : t < c.swapAt + c.holdMs ? "hold" : "fade"} data-covered={items.length}>
         {flying && (
@@ -249,7 +252,7 @@ function repaintMoment({ boss, moment, now, t, orientation, banner, cast }: Mome
   if (rp && now >= moment.at + c.stroke2At) items.push({ square: rp.piece, name: "brushStroke", anim: "strokeN", since: moment.at + c.stroke2At, quiet: true });
   return (
     <div class="power-moment pm-repaint">
-      {banner("REPAINT!", rp ? `${rp.pawn} and ${rp.piece} change sides` : undefined, "paint", c.stroke1At)}
+      {banner(say("boss.repaint"), rp ? say("boss.changeSides", { a: rp.pawn, b: rp.piece }) : undefined, "paint", c.stroke1At)}
       {cast("stroke1", c.stroke1At)}
       <div class="sm-layer" aria-hidden="true" data-repaint={t < c.stroke1At ? "banner" : t < c.stroke2At ? "first" : "second"}>
         <BoardEffects items={items} orientation={orientation} class="sm-paint" />
@@ -272,8 +275,8 @@ const MOMENTS: Record<"camouflage" | "unmask" | "rookTaken" | "repaint", MomentU
   // (His line as the paint leaves his brush.)
   camouflage: { order: 0, kit: "power", lineAt: B.camouflage.splashAt, view: camouflageMoment },
   // (His line as the paint drips: `camoStrike`'s, the rules' reveal, not his strike on a piece.)
-  unmask: { order: 0, kit: "powerHit", dock: () => UNMASK_LINE, line: (kit, m) => ownLine("camoStrike", kit, m.key), lineAt: B.unmask.dripAt, view: unmaskMoment },
-  rookTaken: { order: 0, kit: "ultimateHit", dock: () => TAKEN_LINE, line: (kit, m) => ownLine("rookTaken", kit, m.key), view: rookTakenView },
+  unmask: { order: 0, kit: "powerHit", dock: unmaskLine, line: (kit, m) => ownLine("camoStrike", kit, m.key), lineAt: B.unmask.dripAt, view: unmaskMoment },
+  rookTaken: { order: 0, kit: "ultimateHit", dock: takenLine, line: (kit, m) => ownLine("rookTaken", kit, m.key), view: rookTakenView },
   repaint: { order: 2, kit: "ultimate", lineAt: B.repaint.stroke1At, view: repaintMoment },
 };
 
@@ -291,10 +294,10 @@ export function prewarmSmudgy(name: string): void {
 export const SMUDGY_UI = {
   id: "smudgy",
   // (His Repaint comes at the start of his turn, after your move, as Alfil's Slam.)
-  ultimate: { name: "Repaint", when: "After your move" },
+  ultimate: ultimate("boss.ultRepaint", "boss.afterYourMove"),
   moments: MOMENTS,
   // His Repaint was his whole turn: no move to show.
-  noMove: (boss) => (boss.powers?.repaint && boss.powers.repaint.at === boss.crowdMoves && !boss.lastMove ? REPAINT_LINE : null),
+  noMove: (boss) => (boss.powers?.repaint && boss.powers.repaint.at === boss.crowdMoves && !boss.lastMove ? repaintLine() : null),
   turnMoments: (b) => rookTakenMoment(b),
   // (The rook where he lifted it until the paint covers his pawns, a revealed rook still a pawn until the paint drips off it (its move
   // not named yet: `hush`), a Repaint's pieces in their old colors until each stroke.)

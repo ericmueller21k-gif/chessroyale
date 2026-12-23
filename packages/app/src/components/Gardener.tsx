@@ -1,3 +1,6 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { ultimate } from "../boss-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { GARDEN_ART, WATER_BEATS, growthArt, growthAt, withPiece, withoutPiece, type GardenView } from "@chessroyale/chess";
 import { BOSS_POWERS, type WaterGrowth } from "@chessroyale/core";
@@ -360,7 +363,7 @@ const SEED_COLORS: Record<string, string> = { k: "#3a2412", t: "#efc875", m: "#c
  * seed is on its way (the screens around it draw only now and then).
  */
 /** His seed meter's words when his Watering grows no pieces this battle (a tower floor of several whose primary is another boss). */
-export const SEEDS_NO_PIECES = "no pieces grow on this floor, only plants";
+const seedsNoPieces = (): string => say("boss.seedsNone");
 
 export function SeedMeter({ boss }: { boss: BossView }) {
   const g = boss.powers?.garden ?? null;
@@ -384,11 +387,11 @@ export function SeedMeter({ boss }: { boss: BossView }) {
   // Watering go on, plants only: the meter says so.)
   const noPieces = !!boss.powers?.noAdd;
   return (
-    <span class={`seed-meter${r.held ? " held" : ""}${r.count >= max ? " full" : ""}`} role="meter" aria-label={`Seeds ${r.count} of ${max}${noPieces ? `: ${SEEDS_NO_PIECES}` : ""}`} title={noPieces ? `Seeds: ${SEEDS_NO_PIECES}` : undefined} data-no-pieces={noPieces ? "" : undefined} aria-valuenow={r.count} aria-valuemin={0} aria-valuemax={max} data-seeds={r.count} data-fill={pct} data-held={r.held ? "1" : "0"}>
+    <span class={`seed-meter${r.held ? " held" : ""}${r.count >= max ? " full" : ""}`} role="meter" aria-label={say(noPieces ? "boss.seedsOfNone" : "boss.seedsOf", { n: r.count, max, note: seedsNoPieces() })} title={noPieces ? say("boss.seedsNote", { note: seedsNoPieces() }) : undefined} data-no-pieces={noPieces ? "" : undefined} aria-valuenow={r.count} aria-valuemin={0} aria-valuemax={max} data-seeds={r.count} data-fill={pct} data-held={r.held ? "1" : "0"}>
       <svg class="seed-icon" viewBox="0 0 9 9" width="9" height="9" shape-rendering="crispEdges" aria-hidden="true">
         {SEED_ICON.flatMap((row, y) => [...row].map((c, x) => (c === "." ? null : <rect key={`${x},${y}`} x={x} y={y} width="1" height="1" fill={SEED_COLORS[c]} />)))}
       </svg>
-      <b class="seed-label">Seeds {r.count}</b>
+      <b class="seed-label">{say("boss.seeds", { n: r.count })}</b>
       <span class="seed-bar" aria-hidden="true">
         <i style={{ width: `${pct}%` }} />
       </span>
@@ -434,7 +437,7 @@ const MOMENTS: Record<"plantMany" | "plant" | "water" | "cheer" | "bigCheer" | "
 };
 
 /** The dock's line on the turn he spent watering (his whole turn: no move to show). */
-export const waterLine = (boss: Pick<BossView, "name">): string => `${boss.name} spent his turn watering.`;
+export const waterLine = (boss: Pick<BossView, "name">): string => dockSay("boss.watered", { boss: boss.name });
 
 let warmed = false;
 /** His tosses, watering and reactions drawn ahead as his battle starts, and the board's sprites. */
@@ -450,7 +453,7 @@ export function prewarmGardener(name: string): void {
 export const GARDENER_UI = {
   id: "gardener",
   // (His watering comes at the start of his turn, after your move, as Alfil's Slam.)
-  ultimate: { name: "Watering", when: "After your move" },
+  ultimate: ultimate("boss.ultWater", "boss.afterYourMove"),
   moments: MOMENTS,
   // His meter, beside the rage meter in the boss bar.
   bar: ({ boss }) => <SeedMeter boss={boss} />,

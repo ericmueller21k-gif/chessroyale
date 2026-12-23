@@ -1,3 +1,5 @@
+import { t as say } from "../i18n/index.ts";
+import { capital, countWord, pieceWord, ultimate } from "../boss-words.ts";
 import { DRAG, PULL, SHOWDOWN, pieceAt, withPiece, withoutPiece } from "@chessroyale/chess";
 import type { LassoDrag, LongPull, ShowdownResult } from "@chessroyale/core";
 import { CATCH_AT, HAUL_FISTS, PIG, PIG_LEAP } from "../characters/pig.ts";
@@ -163,8 +165,8 @@ export function lassoStand(from: Pt, to: Pt): { feet: Pt; flip: boolean; faces: 
 function lassoMoment({ boss, moment, now, t, orientation, banner }: MomentProps) {
   const l = lassoOf(boss, moment);
   const pull = moment.kind === "pull";
-  const title = pull ? "LONG PULL!" : "LASSO!";
-  const sub = pull ? "Three squares in one move" : moment.ult ? "No showdown this time: a tug instead" : l ? `Your ${PIECE_WORD[l.type] ?? "piece"}, dragged a square` : undefined;
+  const title = say(pull ? "boss.longPull" : "boss.lasso");
+  const sub = pull ? say("boss.threeSquares") : moment.ult ? say("boss.tugInstead") : l ? say("boss.dragged", { piece: pieceWord(l.type) }) : undefined;
   if (!l) return <div class={`power-moment pm-${moment.kind}`}>{banner(title, sub, "western", PULL.bannerMs)}</div>;
   const from = centreOf(l.from, orientation);
   const to = centreOf(l.to, orientation);
@@ -275,9 +277,9 @@ function showdownMoment({ boss, moment, now, t, orientation, banner }: MomentPro
   });
   return (
     <div class="power-moment pm-showdown">
-      {banner("SHOWDOWN!", `${pairs.length === 2 ? "Two" : "Three"} duels: you must take one`, "western", SHOWDOWN.bannerMs)}
+      {banner(say("boss.showdown"), say("boss.duels", { count: capital(countWord(pairs.length === 2 ? 2 : 3)) }), "western", SHOWDOWN.bannerMs)}
       {/* (Its name alone: what to do is the dock's on your move, and the God King says it his way as it comes.) */}
-      {banner("DRAW!", undefined, "western draw", SHOWDOWN.total, SHOWDOWN.drawAt)}
+      {banner(say("boss.draw"), undefined, "western draw", SHOWDOWN.total, SHOWDOWN.drawAt)}
       <SoundAt id={`${moment.key}:draw`} at={moment.at + SHOWDOWN.drawAt} now={now} sound="pigDraw" />
       {pairs.map((_, k) => (
         <SoundAt key={k} id={`${moment.key}:yank${k}`} at={moment.at + yankOf(k).t0} now={now} sound="pigYank" />
@@ -414,7 +416,7 @@ const lineOf = (beat: "pull" | "tug" | "power") => (kit: ReturnType<typeof bossK
 /** Wrangler's powers on screen. His rules: packages/chess/src/bosses/pig.ts. */
 export const PIG_UI = {
   id: "pig",
-  ultimate: { name: "SHOWDOWN!" },
+  ultimate: ultimate("boss.showdown"),
   moments: {
     pull: { order: 0, kit: "power" as KitMoment, line: lineOf("pull"), view: lassoMoment },
     drag: { order: 0, kit: "power" as KitMoment, line: (kit, m) => (m.ult ? lineOf("tug") : lineOf("power"))(kit, m), view: lassoMoment },

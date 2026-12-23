@@ -1,3 +1,5 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { boardPieces, rushFen, rushJudge, rushMovesLeft, rushRuns, rushSquares, rushTimeline, withPieces, type DashView, type RushRun } from "@chessroyale/chess";
 import { BOSS_POWERS } from "@chessroyale/core";
@@ -66,18 +68,18 @@ export function rushDock(boss: BossView, view: RushView, now: number): { line: s
   const n = rush.moves.length;
   const need = Math.min(S.needCorrect, n);
   const stage = rushStage(rush, view, now);
-  if (stage === "sweep") return { line: "Scramble Rush!", sub: `Watch his pieces: ${need} of ${n} back, or he moves twice.` };
+  if (stage === "sweep") return { line: say("boss.rush"), sub: dockSay("boss.rushWatch", { need, n }) };
   const right = rushJudge(boss.board.fen, rush, view.places).correct;
-  if (stage === "place") return { line: `${right} of ${n} back`, sub: `${need} needed. Drag or tap them home.` };
-  if (rush.correct === undefined) return { line: `Time's up: ${right} of ${n}`, sub: "The board as it was." };
+  if (stage === "place") return { line: say("boss.rushBack", { n: right, of: n }), sub: dockSay("boss.rushNeeded", { n: need }) };
+  if (rush.correct === undefined) return { line: say("boss.rushTimeUp", { n: right, of: n }), sub: say("boss.boardAsWas") };
   // (The verdict's own count: yours alone solo; online, the crowd's mean, with yours beside it when it differs. Its word follows
   // `extra`, the same field his extra move goes by, so the line and the move never disagree; Nov 8.)
   const crowd = rush.correct !== right;
-  const count = crowd ? `Crowd: ${rush.correct} of ${n}` : `${right} of ${n}`;
+  const count = crowd ? say("boss.rushCrowd", { n: rush.correct, of: n }) : say("boss.rushYours", { n: right, of: n });
   // "you" only for a viewer who put pieces back (not a spectator, nor one who was out; review of #561).
-  const yours = crowd && Object.keys(view.places).length ? ` (On average; you: ${right}.)` : "";
-  if (rush.extra === "skipped") return { line: `${count}: too few`, sub: `No quiet move for him: your move.${yours}` };
-  return rush.extra ? { line: `${count}: too few`, sub: `He moves again.${yours}` } : { line: `${count}: well done!`, sub: `The board as it was. Your move.${yours}` };
+  const yours = crowd && Object.keys(view.places).length ? ` ${say("boss.onAverage", { n: right })}` : "";
+  if (rush.extra === "skipped") return { line: say("boss.tooFew", { count }), sub: `${dockSay("boss.noQuiet")}${yours}` };
+  return rush.extra ? { line: say("boss.tooFew", { count }), sub: `${say("boss.movesOnceMore")}${yours}` } : { line: say("boss.wellDone", { count }), sub: `${say("boss.asWasYourMove")}${yours}` };
 }
 
 // ---------------- His running copy ----------------
@@ -255,7 +257,7 @@ export function RushLayer({ boss, view, now, orientation, onPlace }: { boss: Bos
         ))}
       {showCount !== null && (
         <div class={`rush-banner${stage === "sweep" ? " big" : ""}`} aria-hidden="true">
-          <span class="rb-title">{stage === "sweep" ? "SCRAMBLE RUSH" : stage === "place" ? "PUT THEM BACK" : "TIME'S UP"}</span>
+          <span class="rb-title">{say(stage === "sweep" ? "boss.rushTitle" : stage === "place" ? "boss.putBack" : "boss.timesUpCaps")}</span>
           <b class="rb-count" data-count={showCount}>
             {showCount}
           </b>
@@ -268,7 +270,7 @@ export function RushLayer({ boss, view, now, orientation, onPlace }: { boss: Bos
         <div
           class="rush-taps"
           role="grid"
-          aria-label="Put the swept pieces back: drag or tap a piece, then its square"
+          aria-label={say("boss.putBackSaid")}
           onPointerDown={(e) => {
             const s = squareAtPoint(e.currentTarget as HTMLElement, e.clientX, e.clientY, orientation);
             if (!s) return;
@@ -309,7 +311,7 @@ export function RushLayer({ boss, view, now, orientation, onPlace }: { boss: Bos
       )}
       {stage === "place" && nope && (
         <span key={nope.n} class={`rush-nope${nopeEdge(nope.square, orientation)}`} data-square={nope.square} style={cell(nope.square, orientation)} onAnimationEnd={() => setNope(null)}>
-          No more tries
+          {say("boss.noTries")}
         </span>
       )}
       {drag?.moved && layer.current && (

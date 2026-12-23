@@ -1,3 +1,4 @@
+import { t as say } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { RESULT_TALK } from "@chessroyale/core";
@@ -150,9 +151,9 @@ export function LastStand({ side, orientation, fen, move, startAt, boss, quiet }
   const warnFade = t > L.crashAt ? clamp01(1 - (t - L.crashAt) / 160) : 1;
   const badge = { x: Math.min(782, to.x + 34), y: Math.max(18, to.y - 34) };
   return (
-    <div class="last-stand" role="alert" aria-label={`${TheChampion()}'s Last Stand: ${line}`} data-start={startAt}>
+    <div class="last-stand" role="alert" aria-label={say("boss.standSaid", { name: TheChampion(), line })} data-start={startAt}>
       {t >= L.badgeAt && t < L.crashAt + 160 && (
-        <span class="ls-badge" role="img" aria-label="Blunder" style={{ left: pct(badge.x), top: pct(badge.y), opacity: warnFade }}>
+        <span class="ls-badge" role="img" aria-label={say("boss.blunder")} style={{ left: pct(badge.x), top: pct(badge.y), opacity: warnFade }}>
           ??
         </span>
       )}
@@ -236,7 +237,7 @@ export function LastStand({ side, orientation, fen, move, startAt, boss, quiet }
  */
 export function LastStandCutIn({ side, line, ms }: { side: "w" | "b"; line: string; /** Its length (LAST_STAND.bannerMs); none, the stylesheet's 3.1 s. */ ms?: number }) {
   return (
-    <div class="fight-banner king-cut last-stand-cut" style={bannerLength(ms)} role="alert" aria-label={`Last stand: ${line}`}>
+    <div class="fight-banner king-cut last-stand-cut" style={bannerLength(ms)} role="alert" aria-label={say("boss.lastStandSaid", { line })}>
       <div class="fb-flash" />
       <div class="fb-band">
         <div class="fb-lines" />
@@ -244,7 +245,7 @@ export function LastStandCutIn({ side, line, ms }: { side: "w" | "b"; line: stri
           <GodKingPortrait side={side} hurt />
         </span>
         <span class="fb-words kc-words">
-          <span class="fb-text kc-text">LAST STAND</span>
+          <span class="fb-text kc-text">{say("boss.lastStand")}</span>
           <span class="ls-line">{line}</span>
         </span>
       </div>
@@ -274,7 +275,7 @@ export function GodKingEpilogue({ side, rises, children }: { side: "w" | "b"; ri
   // On a crowd win he stands from the first frame (the rise is already done: `since` long past), so the boss's line is never over
   // a half-risen figure. His rise's motion (`rising`) plays only as he starts to speak, after the boss's line is gone.
   return (
-    <div class={`gk-epilogue${rises ? " rises up" : " down"}${rises && talk.at !== null ? " rising" : ""}`} aria-label={rises ? `${TheChampion()} rises: ${words}` : `${TheChampion()} stays down`}>
+    <div class={`gk-epilogue${rises ? " rises up" : " down"}${rises && talk.at !== null ? " rising" : ""}`} aria-label={rises ? say("boss.kingRises", { name: TheChampion(), line: words }) : say("boss.kingDown", { name: TheChampion() })}>
       {rises && t >= 600 && <span class="gk-epilogue-beam" aria-hidden="true" />}
       {rises ? <GodKingSprite side={side} anim="rise" since={start - 2000} then="raised" /> : <GodKingFallen side={side} />}
       {children}
@@ -307,10 +308,10 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
   // (Over 35 characters the two don't fit on the card's one row: a row each, never broken inside "62% → 20%". Dec 22.)
   const twoRows = move.length + cost.length + 3 > 35;
   return (
-    <section class={`ls-card${open ? " open" : ""}`} aria-label={`${TheChampion()}'s Last Stand`}>
+    <section class={`ls-card${open ? " open" : ""}`} aria-label={say("boss.hisStand", { name: TheChampion() })}>
       <button type="button" class="ls-card-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span class="ls-card-title">
-          <Glyph id="crown" /> {`${TheChampion()}'s Last Stand`}
+          <Glyph id="crown" /> {say("boss.hisStand", { name: TheChampion() })}
         </span>
         <span class={`ls-card-line${twoRows ? " two" : ""}`}>
           <span class="ls-card-move">{move}</span>
@@ -323,7 +324,7 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
         <div class="ls-card-body">
           <dl class="ls-card-facts">
             <div>
-              <dt>Your move</dt>
+              <dt>{say("boss.cardMove")}</dt>
               <dd>
                 <strong>{toSan(fen, stand.move)}</strong>
                 <span class="ls-qq">??</span>
@@ -331,7 +332,7 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
             </div>
             {reply && (
               <div>
-                <dt>The boss's reply</dt>
+                <dt>{say("boss.cardReply")}</dt>
                 <dd>
                   <strong>{reply.san}</strong>
                   {reply.note && <> · {reply.note}</>}
@@ -340,7 +341,7 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
             )}
             {best && (
               <div>
-                <dt>Best instead</dt>
+                <dt>{say("boss.cardBest")}</dt>
                 <dd>
                   <strong class="ls-best">{toSan(fen, best)}</strong>
                 </dd>
@@ -348,7 +349,7 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
             )}
             {chances && (
               <div>
-                <dt>Your chances</dt>
+                <dt>{say("boss.cardChances")}</dt>
                 <dd>
                   <strong>{chances}</strong>
                 </dd>

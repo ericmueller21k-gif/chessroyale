@@ -1,3 +1,6 @@
+import { rich, t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { bossIn, capital, countWord, placeWord } from "../boss-words.ts";
 import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { hapticOnce } from "../haptics.ts";
@@ -38,15 +41,14 @@ import { WipPreview, wipPower } from "../components/WipPreview.tsx";
 import { ordinal } from "./StageBreak.tsx";
 import { CRITICAL, VoiceBubble, bossVoice } from "../speech.tsx";
 import { BrainLoading } from "../components/BrainLoading.tsx";
-import { bossBannerMs, bossInText, crowdFinalists } from "@chessroyale/core";
+import { bossBannerMs, crowdFinalists } from "@chessroyale/core";
 import { testParams } from "../test-switches.ts";
 import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { Timed } from "../components/Timed.tsx";
 
 /** The Crowd's boss final as it starts: how many face the boss (crowdFinalists: the top 4), as a word. */
-const NUMBER_WORDS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
-export const finalistsLine = (n = crowdFinalists("boss")) => `${NUMBER_WORDS[n] ?? n} of you vs the boss.`;
+export const finalistsLine = (n = crowdFinalists("boss")) => say("boss.vsN", { count: capital(countWord(n)), n });
 
 /** For the raid's opening roulette: famous lines flicking past before the real one lands. */
 const ROULETTE = [
@@ -92,7 +94,7 @@ function burnStart(key: string): number {
 function PlaysLine({ boss, san }: { boss: BossView; san: string }) {
   return (
     <>
-      <BossTag boss={boss} /> plays <strong>{san}</strong>
+      {rich("boss.plays", { boss: <BossTag boss={boss} />, move: <strong>{san}</strong> })}
     </>
   );
 }
@@ -121,7 +123,7 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
     // (A phone's name column starts this far right of its usual place, for a figure that reaches past it: kits.ts barName.)
     // (`mc-room`: a battle with match challenges keeps their tab's room at the bar's bottom right, so his prop sits left of it.)
     // (A long name's column may be wider on a phone, where the bar has room: kits.ts barNameRoom.)
-    <div data-tut="boss-bar" class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px`, ...(bossKit(boss.name)?.barNameRoom ? { "--bc-name-room": `${bossKit(boss.name)!.barNameRoom}px` } : {}) }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
+    <div data-tut="boss-bar" class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px`, ...(bossKit(boss.name)?.barNameRoom ? { "--bc-name-room": `${bossKit(boss.name)!.barNameRoom}px` } : {}) }} role="status" aria-label={say("boss.threat", { boss: boss.name, n: boss.threat })}>
       {char && !computer && <BossCharacter match={match!} place="bar" />}
       <span class={`boss-icon${char ? " boss-icon-face" : ""}`} aria-hidden="true">
         <BossFace boss={boss} live />
@@ -200,14 +202,14 @@ export function BossNext({ boss, match }: { boss: BossView; match?: GameView }) 
         ? match.bossNote
         : boss.result
         ? boss.result === "crowd"
-          ? "Defeated!"
+          ? say("boss.defeated")
           : boss.result === "boss"
-            ? "The boss won"
-            : "A draw"
+            ? say("boss.bossWon")
+            : say("boss.aDraw")
         : boss.strikeIn !== null
           ? boss.strikeIn <= 1
-            ? "Strikes after this move"
-            : `Strikes in ${boss.strikeIn} moves`
+            ? say("boss.strikesNow")
+            : say("boss.strikesIn", { n: boss.strikeIn })
           : // (A boss that never strikes, the Hidden Boss: the moves left, since the title says which move it is.)
             movesLeft(boss)}
     </span>
@@ -235,10 +237,10 @@ export function BossLevel({ boss }: { boss: BossView }) {
     // (Its own element for each direction, and each new level up: a lift or a slash plays as it begins, then stays as a color.)
     <Timed key={mark} class={`boss-level${dir ? ` lv-${dir}` : ""}${dir === "up" && boss.powers?.fullMoon ? " lv-aura" : ""}`} data-level={lv === null ? "unknown" : String(lv)} at={dir ? since : null}>
       <span class="lv-text" aria-hidden="true">
-        LVL {lv ?? "???"}
+        {say("boss.lvl", { n: lv ?? "???" })}
       </span>
       {dir && <i class="lv-mark" aria-hidden="true" />}
-      <span class="lv-sr">{lv === null ? "Level unknown" : `Level ${lv}`}</span>
+      <span class="lv-sr">{lv === null ? say("boss.levelUnknown") : say("boss.levelN", { n: lv })}</span>
     </Timed>
   );
 }
@@ -258,7 +260,7 @@ function levelSince(battle: string, dir: string): number {
 /** The crowd's moves left before the battle is judged, this one included: "12 moves left". */
 const movesLeft = (boss: BossView) => {
   const n = Math.max(0, boss.maxMoves - boss.crowdMoves);
-  return `${n} ${n === 1 ? "move" : "moves"} left`;
+  return say("boss.movesLeft", { n });
 };
 
 /** Hollow's line as he claims the dark side (the same for everyone). */
@@ -428,7 +430,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   useEffect(() => {
     match.seen.set(seenKey(boss.board), boss.board.ply);
   }, [boss.board.ply]);
-  const name = (id: string) => (match.isYou(id) ? "You" : match.nameOf(id));
+  const name = (id: string) => (match.isYou(id) ? say("boss.you") : match.nameOf(id));
   // The God King's word after the blizzard (one piece free: the queen, the king, or another), as it thaws (more of
   // ours free; then the ice gone), and after the funhouse.
   const blizzard = moments.find((m) => m.kind === "blizzard");
@@ -569,26 +571,29 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                   </>
                 )
               ) : lightsStart ? (
-                <strong><Say>Remember where his pieces are.</Say></strong>
+                <strong><Say>{dockSay("boss.lightsStart")}</Say></strong>
               ) : snacking ? (
                 <>
-                  <BossTag boss={boss} /><Long>:</Long> <strong>You start a pawn down.</strong>
+                  <BossTag boss={boss} /><Long>:</Long> <strong>{say("boss.pawnDown")}</strong>
                 </>
               ) : intro ? (
-                <strong>{boss.raid ? (alone ? "You vs the boss." : "All of you vs the boss.") : finalistsLine()}</strong>
+                <strong>{boss.raid ? say(alone ? "boss.youVs" : "boss.allVs") : finalistsLine()}</strong>
               ) : timeUp ? (
                 // (Lost on time: his blizzard freezes and shatters your pieces before the result.)
-                <strong>Time's up!</strong>
+                <strong>{say("boss.timesUp")}</strong>
               ) : fall ? (
                 // (Beaten, the Hidden Boss collapses and mumbles before the result.)
                 <>
-                  <Glyph id="trophy" /> <strong>You beat him!</strong>
+                  <Glyph id="trophy" /> <strong>{say("boss.youBeatHim")}</strong>
                 </>
               ) : funMove?.move ? (
                 // (Short enough for a phone's dock with the move in it: his icon says who.)
                 <>
                   {/* (Only his picture here, as the line always had: the name would push "Not scored." out of a phone's dock.) */}
-                  <BossFace boss={own("clown")} class="boss-tag-face" label={own("clown").name} live /> Plays <strong>your</strong>{funPlayed ? <><Long> move:</Long> <strong>{funMove.san}</strong></> : " move…"}
+                  <BossFace boss={own("clown")} class="boss-tag-face" label={own("clown").name} live />{" "}
+                  {funPlayed
+                    ? rich("boss.playsYourMove", { your: <strong>{say("boss.yourWord")}</strong>, word: <Long>{say("boss.moveWord")}</Long>, move: <strong>{funMove.san}</strong> })
+                    : rich("boss.playsYour", { your: <strong>{say("boss.yourWord")}</strong> })}
                 </>
               ) : diceLine ? (
                 <>
@@ -601,7 +606,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 </>
               ) : victim ? (
                 <strong class="bad">
-                  <Glyph id="skull" /> Struck down: {name(victim)}
+                  <Glyph id="skull" /> {say("boss.struckDown", { name: name(victim) })}
                 </strong>
               ) : burnLine ? (
                 <>
@@ -610,7 +615,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
               ) : thinking ? (
                 <>
                   {/* (A floor of several: the boss to move, by name.) */}
-                  <Dots /> <strong>{sideOf(boss) ? boss.name : "The boss"}</strong><Extra> is thinking</Extra>…
+                  <Dots /> <strong>{sideOf(boss) ? boss.name : say("boss.theBoss")}</strong><Extra> {say("boss.isThinking")}</Extra>…
                 </>
               ) : boss.lastMove ? (
                 <>
@@ -627,24 +632,24 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
               {rushLines
                 ? <Say>{rushLines.sub}</Say>
                 : lightsStart
-                ? "Clocks stopped."
+                ? say("boss.clocksStopped")
                 : intro
                 ? // (A boss that never strikes, the Hidden Boss, and Boss Battle alone or in a party: nothing about strikes.)
                   bossRules(boss)?.noStrikes || match.settings.bossNoStrikes
                   ? ""
-                  : `Worst mover struck every ${match.settings.bossKillEvery} moves.`
+                  : say("boss.struckEvery", { n: match.settings.bossKillEvery })
                 : funMove?.move
-                  ? "Not scored."
+                  ? say("boss.notScored")
                   : victim
                   ? youStruck
-                    ? <><Long>You played worst. </Long>You finish {match.placement}{ordinal(match.placement ?? 0)}.</>
-                    : "Worst moves since its last strike."
+                    ? <><Long>{say("boss.youPlayedWorst")} </Long>{say("boss.youFinish", { place: placeWord(match.placement, ordinal(match.placement ?? 0)!) })}</>
+                    : say("boss.worstMoves")
                   : boss.lastMove?.staggered && !thinking
-                    ? <>Staggered<Long>: a weaker move</Long>.</>
+                    ? rich("boss.staggered", { more: <Long>{say("boss.weakerMove")}</Long> })
                     : left !== null && left > 0 && !alone
-                      ? `Your move in ${left}`
+                      ? say("boss.yourMoveIn", { n: left })
                       : boss.kills.length
-                        ? <><Long>Struck down: {boss.kills.map((k) => name(k.id)).join(", ")}</Long><Short>{`${boss.kills.length} struck down`}</Short></>
+                        ? <><Long>{say("boss.struckDown", { name: boss.kills.map((k) => name(k.id)).join(", ") })}</Long><Short>{say("boss.nStruck", { n: boss.kills.length })}</Short></>
                         : ""}
             </span>
           </>
@@ -681,10 +686,10 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
             {claimed && t >= tl.claimAt && t < tl.bannerAt && <ClaimDark boss={claimer} since={mountedAt + tl.claimAt} now={now} />}
             {snack && t >= tl.claimAt && t < tl.bannerAt && <SnackTime boss={snacker} since={snackAt} now={now} orientation={orientation} />}
             {missing && t >= tl.claimAt && t < tl.bannerAt && <SantaMissing boss={boss} since={mountedAt + tl.claimAt} now={now} orientation={orientation} />}
-            {intro && t >= tl.bannerAt && <FightBanner text="START!" sound="bannerStart" ms={tl.total - tl.bannerAt} />}
+            {intro && t >= tl.bannerAt && <FightBanner text={say("boss.start")} sound="bannerStart" ms={tl.total - tl.bannerAt} />}
             {/* (The queen banners are silent: Eric, Oct 11, the gasp sounded wrong; it was deleted on Dec 3.) */}
-            {queenBanner?.kind === "slain" && <FightBanner key={queenBanner.key} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text="QUEEN SLAIN!" sub={`You take ${bossInText(boss.name)}'s queen`} ms={bossBannerMs()} />}
-            {queenBanner?.kind === "down" && <FightBanner key={queenBanner.key} tone="boss" face={<BossFace boss={mover} />} text="QUEEN DOWN!" sub={`${bossInText(mover.name, true)} takes your queen`} ms={bossBannerMs()} />}
+            {queenBanner?.kind === "slain" && <FightBanner key={queenBanner.key} tone="hero" face={<GodKingPortrait side={boss.crowdSide} />} text={say("boss.queenSlain")} sub={say("boss.youTakeQueen", { boss: bossIn(boss.name) })} ms={bossBannerMs()} />}
+            {queenBanner?.kind === "down" && <FightBanner key={queenBanner.key} tone="boss" face={<BossFace boss={mover} />} text={say("boss.queenDown")} sub={say("boss.takesYourQueen", { boss: bossIn(mover.name, true) })} ms={bossBannerMs()} />}
             {/* (Match challenges, Dec 18: the intro over the board once the battle can be played, then the tab above its corner.) */}
             {match.challenges && !pane && <MatchChallenges tracker={match.challenges} ready={!intro && !loading} />}
             {loading && <BrainLoading match={match} boss={boss} />}
@@ -694,7 +699,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                 <span class="boss-intro-icon" aria-hidden="true">
                   <BossFace boss={boss} />
                 </span>
-                <span class="boss-strike-text">A boss appears</span>
+                <span class="boss-strike-text">{say("boss.bossAppears")}</span>
                 <strong class="boss-intro-name">{boss.name}</strong>
                 {boss.raid && boss.openingName && <OpeningRoulette name={boss.openingName} />}
               </div>
@@ -705,7 +710,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
                   <Glyph id="skull" />
                 </span>
                 <span class="boss-strike-text">
-                  <BossTag boss={boss} /> struck down
+                  {rich("boss.bossStruck", { boss: <BossTag boss={boss} /> })}
                 </span>
                 <strong class="boss-strike-name">{name(victim)}</strong>
               </div>

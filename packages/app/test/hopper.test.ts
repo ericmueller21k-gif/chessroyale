@@ -3,7 +3,7 @@ import { BOSS_POWERS, BOSS_ROSTER, HOPPER_NAME, SPEECH, isPlayable, playableBoss
 import { HOPPER_BEATS, HOPPER_FX, KING_ATTACK, bannerLeadMs, KING_ATTACKERS, POWER_FX, START_FEN, bossShowMs, bossTurnShowMs, mateAttackDue, pieceAt, withPiece } from "@chessroyale/chess";
 import { mateMomentsOf, momentsOf, noMoveLine, powerLine, momentLineAt, momentPriority } from "../src/components/BossPowers.tsx";
 import { Voice, holdMs, typeMs } from "../src/speech.tsx";
-import { CAST_LINE, HOPPER_UI, PRIZE_DROP, carrotItems, hopperFen, raceWon, yourPulls } from "../src/components/Hopper.tsx";
+import { HOPPER_UI, PRIZE_DROP, carrotItems, castLine, hopperFen, raceWon, yourPulls } from "../src/components/Hopper.tsx";
 import { HOPPER, HOPPER_LINES } from "../src/characters/hopper.ts";
 import { HOPPER_SOUNDS, hopperSound } from "../src/characters/hopper-sounds.ts";
 import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
@@ -269,8 +269,8 @@ describe("their moments on screen", () => {
 
   it("the dock's line for the cast (his whole turn: no move to show), only on that turn; the warning says when it comes", () => {
     const c = carrots();
-    expect(noMoveLine({ ...view([], { carrots: c }, 4), lastMove: null } as BossView)).toBe(CAST_LINE);
-    expect(CAST_LINE).toBe("Chub & Chirp spent their turn planting carrots.");
+    expect(noMoveLine({ ...view([], { carrots: c }, 4), lastMove: null } as BossView)).toBe(castLine());
+    expect(castLine()).toBe("Chub & Chirp spent their turn planting carrots.");
     expect(noMoveLine({ ...view([], { carrots: c }, 5), lastMove: null } as BossView)).toBeNull();
     expect(HOPPER_UI.ultimate).toEqual({ name: "Carrot Patch", when: "After your move" });
   });

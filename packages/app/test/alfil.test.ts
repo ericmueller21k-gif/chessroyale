@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BOSS_POWERS, BOSS_ROSTER, isPlayable, playableBosses, type PowerEvent } from "@chessroyale/core";
 import { ALFIL_BEATS, ALFIL_FX, POWER_FX, START_FEN, pieceAt } from "@chessroyale/chess";
 import { momentsOf, noMoveLine, dockLine } from "../src/components/BossPowers.tsx";
-import { ALFIL_UI, FUSION_LINE, alfilFen, alfilJolt, earlyLanding, landingBeats } from "../src/components/Alfil.tsx";
+import { ALFIL_UI, alfilFen, alfilJolt, earlyLanding, fusionLine, landingBeats } from "../src/components/Alfil.tsx";
 import { ALFIL, ALFIL_LINES } from "../src/characters/alfil.ts";
 import { ALFIL_SOUNDS, alfilSound } from "../src/characters/alfil-sounds.ts";
 import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
@@ -160,9 +160,9 @@ describe("his moments, timed by his animations' cues", () => {
   });
 
   it("the dock: the fusion was his move (Eric's line, through his whole turn); the pieces back", () => {
-    expect(FUSION_LINE).toBe("Alfil spent his move on the fusion.");
-    expect(dockLine({ kind: "fuse" })).toBe(FUSION_LINE);
-    expect(noMoveLine(view([], { fusion: { at: 4, from: ["a7", "b7"], to: "b7" } }))).toBe(FUSION_LINE);
+    expect(fusionLine()).toBe("Alfil spent his move on the fusion.");
+    expect(dockLine({ kind: "fuse" })).toBe(fusionLine());
+    expect(noMoveLine(view([], { fusion: { at: 4, from: ["a7", "b7"], to: "b7" } }))).toBe(fusionLine());
     // (Not once he has moved, nor for a fusion that failed, nor an old one.)
     expect(noMoveLine(view([], { fusion: { at: 4, from: ["a7", "b7"], to: "b7" } }, 4, START_FEN, { lastMove: { san: "e5" } }))).toBeNull();
     expect(noMoveLine(view([], { fusion: { at: 4, from: ["a7", "b7"], to: null, why: "taken" } }))).toBeNull();

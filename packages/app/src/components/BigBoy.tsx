@@ -1,3 +1,6 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { ultimate } from "../boss-words.ts";
 import { useLayoutEffect } from "preact/hooks";
 import { BLOCK, BOUNCE, POWER_FX, SNACK, STACK, TOPPLE, pieceAt, withPiece, withoutPiece } from "@chessroyale/chess";
 import type { BounceResult } from "@chessroyale/core";
@@ -467,7 +470,7 @@ function blockMoment({ moment, t, orientation, banner, cast }: MomentProps) {
   const home = t >= tossDone(BLOCK.flyAt);
   return (
     <div class={`power-moment pm-block${home ? " pm-stay" : ""}`}>
-      {banner("TOY BLOCK!", moment.square ? `Blocked: ${moment.square}` : undefined, "toy", BLOCK.flyAt)}
+      {banner(say("boss.toyBlock"), moment.square ? say("boss.blocked", { square: moment.square }) : undefined, "toy", BLOCK.flyAt)}
       {!home && cast("toss", BLOCK.flyAt)}
       {/* (The toss carries it to its square; as the tower's add1 starts its drop from above, ADD_FALL before it lands, the flight
           ends: never both at once.) */}
@@ -497,7 +500,7 @@ function bounceMoment({ boss, moment, now, t, orientation, banner }: MomentProps
   // (Back in his spot from BOUNCE.homeAt: his line there, BOUNCE's last beat.)
   return (
     <div class={`power-moment pm-bounce${t >= BOUNCE.homeAt ? " pm-stay" : ""}`}>
-      {banner("BIG BOUNCE!", undefined, "toy", BOUNCE.leapAt)}
+      {banner(say("boss.bigBounce"), undefined, "toy", BOUNCE.leapAt)}
       <BigBounce boss={boss} moment={moment} now={now} orientation={orientation} />
     </div>
   );
@@ -517,7 +520,7 @@ const bounceOf = (moments: readonly Moment[]) => moments.find((m) => m.kind === 
 export const BIGBOY_UI = {
   id: "bigboy",
   // (His Big Bounce comes at the start of his turn, after your move.)
-  ultimate: { name: "the Big Bounce", when: "After your move" },
+  ultimate: ultimate("boss.ultBounce", "boss.afterYourMove"),
   moments: {
     // (Each line once he's back in his spot: after his toss (tossDone), after his Big Bounce (BOUNCE.homeAt). Eric, Nov 27.)
     block: { order: 0, kit: "power", lineAt: tossDone(BLOCK.flyAt), appearAt: (m, square) => (m.square === square ? m.at + BLOCK.landAt : undefined), view: blockMoment },
@@ -525,7 +528,7 @@ export const BIGBOY_UI = {
     topple: {
       order: 0,
       line: (kit, m) => (kit ? pickLine(kit, m.by === "crowd" ? "toppleYours" : "toppleHis", m.key) : null),
-      dock: (m) => (m.squares?.length ? "His blocks: nothing moves onto them or past them this turn." : null),
+      dock: (m) => (m.squares?.length ? dockSay("boss.blocksDock") : null),
       appearAt: (m, square) => {
         const i = m.squares?.indexOf(square) ?? -1;
         return i >= 0 ? m.at + flightOf(i).land : undefined;
@@ -534,7 +537,7 @@ export const BIGBOY_UI = {
     },
     // The Big Bounce, at the start of his turn before his move: its own screen.
     // (Its banner is its name alone: what it does to you, in the dock.)
-    bounce: { order: 3, kit: "ultimate", lineAt: BOUNCE.homeAt, dock: () => "Your pieces land on new squares.", own: (boss) => !!boss.powers?.bounce && boss.powers.bounce.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "bounce"), view: bounceMoment },
+    bounce: { order: 3, kit: "ultimate", lineAt: BOUNCE.homeAt, dock: () => dockSay("boss.bounceDock"), own: (boss) => !!boss.powers?.bounce && boss.powers.bounce.at === boss.crowdMoves && boss.powers.events.some((e) => e.kind === "bounce"), view: bounceMoment },
   },
   // His tower under the pieces (it rises over the squares behind it; the pieces stay in view), his scattered blocks over the board
   // (on empty squares), landing as their flights land, puffing away as they go.

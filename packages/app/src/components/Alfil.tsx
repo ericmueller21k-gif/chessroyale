@@ -1,3 +1,6 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { ultimate } from "../boss-words.ts";
 import { ALFIL_BEATS, POWER_FX, landedEarlyMs, withPiece, withoutPiece } from "@chessroyale/chess";
 import { bossKit } from "../characters/kits.ts";
 import { EFFECTS } from "../characters/power-art.ts";
@@ -44,7 +47,7 @@ const other = (side: "w" | "b") => (side === "w" ? "b" : "w");
 const find = (moments: readonly Moment[], kind: Moment["kind"]) => moments.find((m) => m.kind === kind) ?? null;
 
 /** The dock's line on the fusion's turn (Eric, Oct 17): it was his move. */
-export const FUSION_LINE = "Alfil spent his move on the fusion.";
+export const fusionLine = (): string => dockSay("boss.alfilFused");
 
 // ---------------- The landing ----------------
 
@@ -134,7 +137,7 @@ function tusksMoment({ moment, banner, cast }: MomentProps) {
   const [a, b] = moment.squares ?? [];
   return (
     <div class="power-moment pm-tusks">
-      {banner("TUSKS!", a && b ? `${a} and ${b} fuse next turn` : undefined, "tusks", B.tusks.castAt)}
+      {banner(say("boss.tusks"), a && b ? say("boss.fuseNext", { a, b }) : undefined, "tusks", B.tusks.castAt)}
       {cast("cast", B.tusks.castAt)}
     </div>
   );
@@ -178,10 +181,10 @@ function slamMoment({ boss, t, orientation, banner, cast }: MomentProps) {
   const s = boss.powers?.slam;
   const n = s?.pieces.length ?? 0;
   const turns = Math.max(1, (s?.lands ?? 0) - (s?.at ?? 0) - 1);
-  const sub = n ? `${n === 1 ? "One of your pieces flies" : `${n} of your pieces fly`} up for ${turns} ${turns === 1 ? "turn" : "turns"}` : undefined;
+  const sub = n ? say(n === 1 ? "boss.oneFlies" : "boss.someFly", { pieces: n, n: turns }) : undefined;
   return (
     <div class="power-moment pm-slam">
-      {banner("MAMMOTH SLAM!", sub, "tusks", B.slam.leapAt)}
+      {banner(say("boss.slam"), sub, "tusks", B.slam.leapAt)}
       {cast("slam", B.slam.slamAt)}
       <div class="hb-pieces al-layer" aria-hidden="true" data-slam={t < B.slam.flyAt ? "slam" : t < B.slam.goneAt ? "fly" : "gone"}>
         {s?.pieces.map((x, i) => {
@@ -247,7 +250,7 @@ const MOMENTS: Record<"tusks" | "fuse" | "slam" | "land", MomentUi> = {
   },
   // His fusion is his move, not a step: it plays first among the moments of the crowd's turn it begins (one that fails
   // has no moment). No banner: what it means for you, in the dock.
-  fuse: { order: 0, kit: "powerHit", dock: () => FUSION_LINE, view: fuseMoment },
+  fuse: { order: 0, kit: "powerHit", dock: fusionLine, view: fuseMoment },
   slam: {
     order: 3,
     kit: "ultimate",
@@ -256,7 +259,7 @@ const MOMENTS: Record<"tusks" | "fuse" | "slam" | "land", MomentUi> = {
     view: slamMoment,
   },
   // (No banner: that they're back, in the dock.)
-  land: { order: 2, kit: "ultimateHit", dock: (m) => ((m.squares?.length ?? 0) === 1 ? "Your piece is back." : "Your pieces are back."), view: landMoment },
+  land: { order: 2, kit: "ultimateHit", dock: (m) => dockSay("boss.pieceBack", { n: m.squares?.length ?? 0 }), view: landMoment },
 };
 
 /** The glow under his marked pawns: the cast's (from its `cast` beat), and the fusion's until they lift. */
@@ -298,10 +301,10 @@ export function prewarmAlfil(name: string): void {
 export const ALFIL_UI = {
   id: "alfil",
   // (His Slam comes at the start of his turn, after your move, as Big Boy's bounce.)
-  ultimate: { name: "the Mammoth Slam", when: "After your move" },
+  ultimate: ultimate("boss.ultSlam", "boss.afterYourMove"),
   moments: MOMENTS,
   // His fusion was his move: no move to show.
-  noMove: (boss) => (boss.powers?.fusion?.to && boss.powers.fusion.at === boss.crowdMoves && !boss.lastMove ? FUSION_LINE : null),
+  noMove: (boss) => (boss.powers?.fusion?.to && boss.powers.fusion.at === boss.crowdMoves && !boss.lastMove ? fusionLine() : null),
   // His marked pawns' glow and the Slam's shadows, under the pieces (a piece stands on its glow, or its shadow).
   board: ({ boss, orientation, moments, now, appearAt }) => {
     const glows = glowSquares(boss, moments, now, appearAt);

@@ -1,3 +1,4 @@
+import { t as say } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bossInText } from "@chessroyale/core";
@@ -145,7 +146,7 @@ function BoardPane({ tb, i, game, size, asks, redraw, draw }: { tb: TwoBoardMatc
         <button
           type="button"
           class="tb-pick"
-          aria-label={`Play ${theChampion()}'s ${pick!.strike ? "strike" : "move"} on board ${i + 1}`}
+          aria-label={say(pick!.strike ? "boss.kingStrikeOn" : "boss.kingMoveOn", { name: theChampion(), n: i + 1 })}
           onClick={() => {
             play("menuSelect");
             tb.pickBoard(i);

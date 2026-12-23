@@ -1,3 +1,5 @@
+import { t as say } from "../i18n/index.ts";
+import { pieceWord, ultimate } from "../boss-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { TIMBER_ANIM, costOf, withPiece, withoutPiece, workshopAt, workshopClosed, type WorkshopView } from "@chessroyale/chess";
 import { WORKSHOP_PIECES, type WorkshopPiece } from "@chessroyale/core";
@@ -42,11 +44,6 @@ export const TIMBER_BEATS = {
 const B = TIMBER_BEATS;
 
 const PIECE_NAME: Record<WorkshopPiece, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" };
-/** The words under his banner and in the dock: what each means for you. */
-export const TIMBER_WORDS = {
-  gnaw: `He ate a pawn: scraps for his workshop`,
-  gnawNone: "None of your pawns left to gnaw",
-} as const;
 
 // ---------------- The board under his moments ----------------
 
@@ -182,14 +179,14 @@ export function WorkshopStrip({ boss }: { boss: BossView }) {
   const his = boss.crowdSide === "w" ? "black" : "white";
   const s = bumped.get(key)!;
   return (
-    <span class={`ws-strip${r.closed ? " closed" : ""}`} role="group" aria-label={r.closed ? "Timber's workshop, closed" : "Timber's workshop"} data-prog={r.prog.join(",")} data-drops={w.drops} data-closed={r.closed ? "1" : "0"}>
+    <span class={`ws-strip${r.closed ? " closed" : ""}`} role="group" aria-label={say(r.closed ? "boss.workshopClosed" : "boss.workshop")} data-prog={r.prog.join(",")} data-drops={w.drops} data-closed={r.closed ? "1" : "0"}>
       {WORKSHOP_PIECES.map((piece, k) => {
         const cost = costOf(piece);
         const n = Math.min(cost, r.prog[k]!);
         const done = n >= cost;
         const fresh = nowWall - (s.at[k] ?? 0) < 700;
         return (
-          <span key={piece} class={`ws-slot${done ? " done" : ""}`} data-piece={piece} aria-label={`${PIECE_NAME[piece]} ${n} of ${cost}`}>
+          <span key={piece} class={`ws-slot${done ? " done" : ""}`} data-piece={piece} aria-label={say("boss.workshopPiece", { piece: pieceWord(piece), n, cost })}>
             <span key={fresh ? `b${s.at[k]}` : "rest"} class={`ws-piece hb-pieces${fresh ? " ws-bump" : ""}`} aria-hidden="true">
               <piece class={`${his} ${PIECE_NAME[piece]}`} />
             </span>
@@ -206,7 +203,7 @@ export function WorkshopStrip({ boss }: { boss: BossView }) {
         );
       })}
       <Foreman peck={s.pecks} />
-      {r.closed && <span class="ws-closed">Closed</span>}
+      {r.closed && <span class="ws-closed">{say("boss.closed")}</span>}
     </span>
   );
 }
@@ -216,7 +213,7 @@ export function WorkshopStrip({ boss }: { boss: BossView }) {
 function gnawMoment({ moment, banner, cast }: MomentProps) {
   return (
     <div class="power-moment pm-gnaw" data-square={moment.square ?? ""}>
-      {banner("GNAW!", moment.square ? TIMBER_WORDS.gnaw : TIMBER_WORDS.gnawNone, "timber")}
+      {banner(say("boss.gnaw"), say(moment.square ? "boss.gnawAte" : "boss.gnawNone"), "timber")}
       {cast("chomp", B.gnaw.castAt + 240)}
     </div>
   );
@@ -235,7 +232,7 @@ const MOMENTS: Record<"build" | "gnaw", MomentUi> = {
 export const TIMBER_UI = {
   id: "timber",
   // (His Gnaw comes after his move on his turn after the warning, as Babur's hoops.)
-  ultimate: { name: "Gnaw", when: "After his next move" },
+  ultimate: ultimate("boss.ultGnaw", "boss.afterHisNext"),
   moments: MOMENTS,
   // His workshop, in the boss bar's free room right of his bars.
   barProp: ({ boss }) => <WorkshopStrip boss={boss} />,
