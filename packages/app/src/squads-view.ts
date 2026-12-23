@@ -662,3 +662,34 @@ export function canUseStockfish(m: Pick<LocalMatch, "mode" | "stockfish" | "assi
 
 /** The coin count in words for the screen: "1,240". */
 export const coinText = (n: number): string => Math.max(0, Math.round(n)).toLocaleString("en");
+
+/** A pick tag's landing square (column and row as drawn, from the top left) and its size in px. */
+export interface PickTagBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Where the final's name tags go on a board `board` px wide (Dec 23): each centered over its square's top edge, held inside the board, and
+ * moved up or down to the nearest free place when a tag before it is there. Up is preferred, as down covers the square itself. A tag's
+ * place depends only on those before it, so a new one never moves them.
+ */
+export function placePickTags(tags: readonly PickTagBox[], board: number): { left: number; top: number }[] {
+  const GAP = 1;
+  /** How far a tag reaches into its square. */
+  const OVER = 7;
+  const sq = board / 8;
+  const placed: { left: number; top: number; w: number; h: number }[] = [];
+  for (const t of tags) {
+    const left = Math.max(0, Math.min(board - t.w, (t.x + 0.5) * sq - t.w / 2));
+    const want = Math.max(0, Math.min(board - t.h, t.y * sq + OVER - t.h));
+    const near = placed.filter((p) => left < p.left + p.w + GAP && p.left < left + t.w + GAP);
+    const free = (top: number) => top >= 0 && top + t.h <= board && near.every((p) => top + t.h + GAP <= p.top || top >= p.top + p.h + GAP);
+    const cost = (top: number) => (top < want ? want - top : 2 * (top - want));
+    const tops = [want, ...near.flatMap((p) => [p.top - GAP - t.h, p.top + p.h + GAP])].filter(free).sort((a, b) => cost(a) - cost(b));
+    placed.push({ left, top: tops[0] ?? want, w: t.w, h: t.h });
+  }
+  return placed.map(({ left, top }) => ({ left, top }));
+}

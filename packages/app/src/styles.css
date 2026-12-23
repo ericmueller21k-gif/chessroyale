@@ -22887,26 +22887,32 @@ button.sq-tiny {
   z-index: 5;
   pointer-events: none;
 }
+/* (One a square, a pill a name, side by side while they fit two fifths of the board, else one under another. Its place: `placePickTags`.) */
 .sq-pick-tag {
   position: absolute;
-  /* (`--sq-ax`: 0.5 centered over its square; on the two files by each edge, its left end on the square's left side (0) or its right end
-     on the square's right side (1), so it stays on the board.) */
-  left: calc(var(--board-size, 100%) * (var(--sq-x, 0) + var(--sq-ax, 0.5)) / 8);
-  top: calc(var(--board-size, 100%) * var(--sq-y, 0) / 8);
-  transform: translate(calc(-100% * var(--sq-ax, 0.5)), -55%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px;
+  width: max-content;
+  min-width: min-content;
   max-width: calc(var(--board-size, 320px) * 0.4);
-  padding: 1px 6px;
+}
+.sq-pick-tag span {
+  max-width: var(--board-size, 320px);
+  box-sizing: border-box;
+  padding: 0 5px;
   border-radius: 999px;
   background: #003088;
   color: #fff;
   font-size: 11px;
   font-weight: 800;
-  line-height: 1.3;
+  line-height: 14px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sq-pick-tag.you {
+.sq-pick-tag .you {
   background: #15781b;
 }
 /* A block placed or lifted: said in the line above the board for a few seconds, both squads. */

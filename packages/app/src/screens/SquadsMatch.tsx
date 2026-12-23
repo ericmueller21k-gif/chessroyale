@@ -194,11 +194,14 @@ export function revealCaption(client: SquadsClient, e: RevealEvent, fen: string,
   return `${san(e.move)} plays · ${most} of ${counted} ${counted === 1 ? "vote" : "votes"}`;
 }
 
-/** A name short enough for a tag on the board: a bot's last word ("Gambit Gwen" → "Gwen"), a person's first 10 letters. */
-export function short(name: string): string {
+/** The longest name an account can have (server accounts.ts, `cut16`): the final's name tags show it whole. */
+const NAME_LETTERS = 16;
+
+/** A name short enough for a tag on the board: its last word ("Gambit Gwen" → "Gwen"), cut past `most` letters. */
+export function short(name: string, most = 10): string {
   const words = name.trim().split(/\s+/);
   const last = words.length > 1 ? words[words.length - 1]! : name;
-  return last.length > 10 ? `${last.slice(0, 9)}…` : last;
+  return last.length > most ? `${last.slice(0, most - 1)}…` : last;
 }
 
 const ARROW_COLOUR: Record<Arrow["brush"], string> = {
@@ -593,7 +596,7 @@ function MatchView({
   }, [canBlock, m.current?.seq]);
   // Live arrows: your pick (green), your partner's or teammates' (blue); the final's carry their pickers' names.
   const arrows: Arrow[] = [];
-  const tags: { move: string; names: string[]; you: boolean }[] = [];
+  const tags: { square: string; names: { name: string; you: boolean }[] }[] = [];
   if (m.state === "half" && m.current && !history.browsing) {
     for (const duty of m.current.duties) {
       if (duty.board !== boardId || duty.role === "move") continue;
@@ -603,9 +606,9 @@ function MatchView({
         if (!arrows.some((a) => a.move === mv)) arrows.push({ move: mv, brush: p === me ? "green" : "blue" });
         else if (p === me) arrows.splice(arrows.findIndex((a) => a.move === mv), 1, { move: mv, brush: "green" });
         if (m.format !== "final") continue;
-        const tag = tags.find((x) => x.move === mv) ?? (tags.push({ move: mv, names: [], you: false }), tags[tags.length - 1]!);
-        tag.names.push(p === me ? "You" : short(client.nameOf(p)));
-        tag.you ||= p === me;
+        const square = mv.slice(2, 4);
+        const tag = tags.find((x) => x.square === square) ?? (tags.push({ square, names: [] }), tags[tags.length - 1]!);
+        tag.names.push(p === me ? { name: "You", you: true } : { name: short(client.nameOf(p), NAME_LETTERS), you: false });
       }
     }
   }

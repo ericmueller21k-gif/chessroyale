@@ -42,6 +42,8 @@ import {
   studyBoard,
   notWatchers,
   myRelayMoves,
+  placePickTags,
+  type PickTagBox,
   type LocalMatch,
 } from "../src/squads-view.ts";
 import { SQUADS } from "@chessroyale/core";
@@ -612,5 +614,50 @@ describe("The turn order under the board (Relay on 3 boards; Eric, Nov 5: one qu
     expect(last.get("a0")).toEqual({ board: 2, ply: 0 });
     expect(last.get("b2")).toEqual({ board: 0, ply: 1 });
     expect(last.get("a3")).toBeUndefined();
+  });
+});
+
+describe("the final's name tags (Dec 23)", () => {
+  /** The smallest board (a 320 x 568 phone's), a small phone's, and a computer's. */
+  const BOARDS = [180, 244, 640];
+  const ROW = 14;
+  const name = (x: number, y: number, w = 118, rows = 1): PickTagBox => ({ x, y, w, h: rows * ROW + rows - 1 });
+  const apart = (tags: PickTagBox[], board: number) => {
+    const at = placePickTags(tags, board);
+    at.forEach((a, i) => {
+      const t = tags[i]!;
+      expect(a.left >= 0 && a.left + t.w <= board && a.top >= 0 && a.top + t.h <= board, `tag ${i} on a ${board} px board`).toBe(true);
+      at.slice(0, i).forEach((b, j) => {
+        const o = tags[j]!;
+        expect(a.left < b.left + o.w && b.left < a.left + t.w && a.top < b.top + o.h && b.top < a.top + t.h, `tags ${j} and ${i} on a ${board} px board`).toBe(false);
+      });
+    });
+    return at;
+  };
+
+  it("alone, a tag is centered over its square's top edge, 7 px into it, and held inside the board at its edges", () => {
+    expect(placePickTags([name(3, 4, 40)], 240)).toEqual([{ left: 85, top: 113 }]);
+    expect(placePickTags([name(0, 0)], 240)).toEqual([{ left: 0, top: 0 }]);
+    expect(placePickTags([name(7, 7)], 240)).toEqual([{ left: 122, top: 203 }]);
+  });
+
+  it("no two overlap and all are on the board, for up to five 16-letter names wherever they land", () => {
+    const groups = [[1, 1, 1, 1, 1], [2, 1, 1, 1], [2, 2, 1], [3, 2], [3, 1, 1], [4, 1], [5]];
+    let seed = 7;
+    const pick = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    for (const board of BOARDS)
+      for (const rows of groups)
+        for (let x = 0; x < 8; x++)
+          for (let y = 0; y < 8; y++) {
+            apart(rows.map((r, i) => name(Math.min(7, x + (i % 3)), Math.min(7, y + (i >> 1)), 118, r)), board);
+            apart(rows.map((r) => name(pick(8), pick(8), 118, r)), board);
+          }
+  });
+
+  it("a tag in the way sends the next one up, not down over its square, and a new pick never moves those before it", () => {
+    const [first, second] = [name(3, 4), name(4, 4)];
+    const at = placePickTags([first, second], 244);
+    expect(at[1]!.top).toBe(at[0]!.top - ROW - 1);
+    expect(placePickTags([first, second, name(3, 3), name(4, 4, 60, 2)], 244).slice(0, 2)).toEqual(at);
   });
 });
