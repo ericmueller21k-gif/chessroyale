@@ -2190,6 +2190,8 @@ export class SoloMatch implements GameView {
       else if (r.bossToMove()) await r.playBoss(this.engines[0]);
       else {
         r.deal();
+        const tried = this.demo.tried?.[r.boardOf(HUMAN)!.history.length];
+        if (tried) r.darkTry(HUMAN, tried);
         const move = this.script!.best(r.boardOf(HUMAN)!.fen) ?? null;
         await r.score(new Map([[HUMAN, { move, thinkMs: this.settings.timeIncrementSeconds * 1000, usedPowerUp: false }]]));
       }

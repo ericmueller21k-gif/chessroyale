@@ -1,0 +1,108 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SoloMatch } from "../src/solo.ts";
+import { TutorialClock } from "../src/tutorial/clock.ts";
+import { FIND, HollowFight, PLY, SETTINGS } from "../src/tutorial/boss/fight.ts";
+import { steps } from "../src/tutorial/boss/steps.ts";
+import { Runner, linesOf, litNames } from "../src/tutorial/runner.ts";
+import type { Step, TutorialContext } from "../src/tutorial/types.ts";
+
+/** The Boss Battle tutorial's script (packages/app/src/tutorial/boss), played without a screen: his real rules on the battle's own seed. */
+const asked: string[] = [];
+let fight: HollowFight;
+beforeEach(() => {
+  asked.length = 0;
+  vi.useFakeTimers();
+  vi.stubGlobal("location", { search: "" });
+  vi.stubGlobal("fetch", (url: unknown) => (asked.push(`fetch ${String(url)}`), Promise.reject(new Error("offline"))));
+  vi.stubGlobal("Worker", class { constructor(url: unknown) { asked.push(`worker ${String(url)}`); } postMessage() {} terminate() {} });
+  // (The champion's menu: its "Play move" is all a script without a screen needs of it.)
+  vi.stubGlobal("document", { querySelector: (q: string) => ({ click: () => void (q.includes("cmd-move") && fight.match.callKing(false)) }) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function open() {
+  const leaving: (() => void)[] = [];
+  let run: Runner<HollowFight> | null = null;
+  const ctx = {
+    you: { name: "Ann" },
+    reduced: false,
+    clock: new TutorialClock(),
+    redraw: () => undefined,
+    wait: (ms: number) => (run?.fast ? Promise.resolve() : new Promise<void>((r) => setTimeout(r, ms))),
+    onLeave: (f: () => void) => leaving.push(f),
+  } as unknown as TutorialContext;
+  fight = new HollowFight(ctx, (demo) => new SoloMatch([], "Ann", SETTINGS, false, false, demo));
+  const part = { id: "boss" as const, steps, open: () => fight, View: () => null as never };
+  run = new Runner(part, fight, { changed: () => undefined, now: Date.now, typeMs: () => 0, dark: async () => undefined });
+  return { run, leave: () => (run!.leave(), leaving.forEach((f) => f())) };
+}
+const upTo = async (so: () => boolean) => {
+  for (let i = 0; i < 1200 && !so(); i++) await vi.advanceTimersByTimeAsync(50);
+  expect(so(), `step ${fight && String(fight.match.phase.kind)}`).toBe(true);
+};
+const stands = () => {
+  const p = fight.match.phase;
+  const b = fight.match.boss;
+  return { history: b?.board.history.length, found: p.kind === "boss" && p.lights ? p.lights.mine.flatMap((r) => r.found).length : 0, bulbs: b?.powers?.strand?.out, over: !!b?.result };
+};
+
+describe("the Boss Battle tutorial", () => {
+  it("plays from black to the mate by its own taps, asks nothing of the server or an engine, and `&at=` any step finds the battle as played", async () => {
+    const { run, leave } = open();
+    void run.start();
+    const at: Record<string, ReturnType<typeof stands>> = {};
+    while (run.state.kind !== "done") {
+      await upTo(() => run.state.kind !== "scene");
+      const s = run.state;
+      if (s.kind !== "line") break;
+      at[run.step!.id] ??= stands();
+      run.tap(s.last && !!run.step!.only);
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(at["dark"]).toMatchObject({ history: 2, bulbs: 0 });
+    expect(at["careful"]).toMatchObject({ history: 4, bulbs: 1 });
+    // (Nobody answered the first Lights Out, so he moved twice; all found in the second, once.)
+    expect(at["fast"]!.history).toBe(PLY.lights + 3);
+    expect(at["held"]).toMatchObject({ history: PLY.lights + 2, bulbs: 1 });
+    expect(at["won"]).toMatchObject({ history: PLY.mate, over: true });
+    expect(fight.match.boss!.result).toBe("crowd");
+    expect(fight.match.kept).toBeNull();
+    leave();
+    for (const id of Object.keys(at)) {
+      const one = open();
+      void one.run.start(id);
+      await upTo(() => one.run.state.kind === "line");
+      expect(one.run.step!.id).toBe(id);
+      expect({ id, ...stands() }).toEqual({ id, ...at[id] });
+      one.leave();
+    }
+    expect(asked).toEqual([]);
+  }, 60_000);
+
+  it("in the slow Lights Out, each square to tap holds the piece he asks for", async () => {
+    const { run, leave } = open();
+    void run.start("king");
+    await upTo(() => run.state.kind === "line");
+    const rounds = fight.match.runner.state.boss!.powers!.lightsOut!.rounds;
+    expect(rounds.map((r) => r.pieces.length)).toEqual(FIND.map((f) => f.length));
+    FIND.forEach((squares, i) => expect(rounds[i]!.answers).toEqual(expect.arrayContaining([...squares])));
+    leave();
+  });
+
+  it("each name a step lights is on a real screen, and each line has its words, all of them used", () => {
+    const src = new URL("../src/", import.meta.url).pathname;
+    const code = ["components", "screens", "board"].flatMap((d) => readdirSync(src + d).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(`${src}${d}/${f}`, "utf8"))).join("\n");
+    const all = steps as readonly Step<never>[];
+    for (const name of new Set(all.flatMap((s) => [...litNames(s), ...(s.only ? [s.only] : [])]))) {
+      if (name.startsWith("square:")) expect(name).toMatch(/^square:[a-h][1-8]$/);
+      else expect(code.includes(`data-tut="${name}"`) || (name.startsWith("cmd-") && code.includes(`"${name}"`)), name).toBe(true);
+    }
+    const words = JSON.parse(readFileSync(`${src}tutorial/boss/words/en.json`, "utf8")) as Record<string, string>;
+    expect(all.flatMap((s) => linesOf(s)).sort()).toEqual(Object.keys(words).sort());
+    expect(new Set(all.map((s) => s.id)).size).toBe(all.length);
+  });
+});

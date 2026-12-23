@@ -17,6 +17,7 @@ export const SCRIPT: SoloDemo = {
   // (His extra move, after the first Lights Out, which nobody answers: a quiet one.)
   also: { "rnbkr3/ppppbppp/5n2/8/3P4/8/PPP1QPPP/RNB1KB1R b": "a7a6" },
   tries: ["e4e5"],
+  tried: { 4: "e4e5" },
 };
 export const SETTINGS = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: "hollow", bossFixedElo: 1600 } as Settings;
 
@@ -31,6 +32,10 @@ export interface Scene {
   found?: number;
   /** Your champion's menu is open. */
   menu?: boolean;
+  /** This turn's try into the dark is made. */
+  tried?: boolean;
+  /** Then your move, and his first Lights Out with nobody answering it. */
+  missed?: boolean;
 }
 
 type Make = (demo: SoloDemo) => SoloMatch;
@@ -39,6 +44,8 @@ export class HollowFight {
   match: SoloMatch;
   /** The dark this begins from, as the town's part left it. */
   black = true;
+  /** Going ahead to `&at=`: where the steps gone past leave the battle (steps.ts). */
+  ahead: Scene | null = null;
   /** Lights Out waits for you: each round stays open until its pieces are found. */
   private slow = false;
 
@@ -124,7 +131,7 @@ export class HollowFight {
     return this.until(() => {
       const p = this.match.phase;
       if (p.kind !== "boss" || !p.lights) return false;
-      const b = lightsBeat(p.lights, this.match.settings.lateGraceMs, Date.now());
+      const b = lightsBeat(p.lights, this.match.settings.lateGraceMs, this.ctx.clock.now());
       return b.round === round && b.open;
     });
   }
@@ -163,6 +170,8 @@ export class HollowFight {
     }
     await this.jump(s.ply);
     if (s.menu) this.openMenu();
+    if (s.tried) await this.tryDark();
+    if (s.missed) await this.move();
     if (s.found === undefined) return;
     await this.slowLights();
     for (const sq of FIND.flat().slice(0, s.found)) await this.find(sq);

@@ -1,14 +1,14 @@
 import type { SoloMatch } from "../../solo.ts";
 import { BattleView, loadBattle } from "../BattleView.tsx";
-import type { TutorialPart } from "../types.ts";
+import { inARow, type TutorialPiece } from "../in-a-row.tsx";
 import { HollowFight, SETTINGS } from "./fight.ts";
 import { steps } from "./steps.ts";
 
 let Solo: typeof SoloMatch;
 
-/** The Boss Battle tutorial: a scripted fight with Hollow on the game's own screens (fight.ts), a step at a time (steps.ts). */
-export const part: TutorialPart<HollowFight> = {
-  id: "boss",
+/** The scripted fight with Hollow on the game's own screens (fight.ts), a step at a time (steps.ts). It begins from black. */
+const fight: TutorialPiece<HollowFight> = {
+  words: "boss",
   load: async () => {
     const [screens, { loadSolo }] = await Promise.all([loadBattle(), import("../../match-load.ts")]);
     const solo = await loadSolo();
@@ -20,3 +20,6 @@ export const part: TutorialPart<HollowFight> = {
   steps,
   View: ({ demo }) => (demo.black ? <div style={{ height: "100%", background: "#000" }} /> : <BattleView match={demo.match} />),
 };
+
+/** The Boss Battle tutorial. (The walk through the town that leads to him goes first here.) */
+export const part = inARow("boss", [fight]);
