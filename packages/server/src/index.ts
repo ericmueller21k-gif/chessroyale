@@ -928,7 +928,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
 }
 
 /** Auto Chess against people isn't open to this account (AUTOCHESS_PVP.live). */
-const AUTOCHESS_CLOSED = "Auto Chess against people isn't open yet.";
+const AUTOCHESS_CLOSED = "Auto chess against people isn't open yet.";
 
 /**
  * Casual Auto Chess between two people (autochess-room.ts, autochess-do.ts):
@@ -944,7 +944,7 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
   const mayOpen = async () => AUTOCHESS_PVP.live || (await testSwitches(request, env, waitUntil));
   if (url.pathname === "/api/autochess/open" && request.method === "GET") return json({ open: !!env.AUTOCHESS && !!env.DB && (await mayOpen()) });
   const games = env.AUTOCHESS;
-  if (!games || !env.DB) return json({ message: "Auto Chess against people isn't available here." }, 503);
+  if (!games || !env.DB) return json({ message: "Auto chess against people isn't available here." }, 503);
   const ticket = ((t) => (t && /^[\w-]{8,64}$/.test(t) ? t : null))(url.searchParams.get("ticket"));
   const region = regionOf(request.cf as { continent?: unknown } | undefined);
   const queue = async () => env.MATCHMAKER.get(env.MATCHMAKER.idFromName(queueName("autochess", "default", await testPool(request, env, url, waitUntil), region)), region ? { locationHint: REGION_HINT[region] } : undefined);

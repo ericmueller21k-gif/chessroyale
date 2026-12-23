@@ -27009,6 +27009,10 @@ button.sq-tiny {
   cursor: pointer;
   box-shadow: 0 3px 0 var(--ac-lip);
 }
+.ac-chat.off,
+.ac-go.off {
+  opacity: 0.5;
+}
 .ac-go-2 {
   background: var(--fd-panel-2);
   color: var(--fd-text);

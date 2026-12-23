@@ -104,3 +104,46 @@ test("a game's socket is only for its two players @phone-only", async ({ page, b
   expect(closed).toBe("refused");
   await Promise.all([two.close(), three.close()]);
 });
+
+test("the screen: both see the same fight and result, each their own side at the bottom, a reload comes back, and leaving asks first @phone-only", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const other = await browser.newContext({ viewport: { width: 1536, height: 730 } });
+  const bob = await other.newPage();
+  await comeIn(page, "ann");
+  await comeIn(bob, "bob");
+  const pool = `ac-${Date.now().toString(36)}`;
+  const [code] = await Promise.all([search(page, pool), search(bob, pool)]);
+  await Promise.all([page.goto(`/autochess?game=${code}`), bob.goto(`/autochess?game=${code}`)]);
+  const roots = [page.locator(".ac-root"), bob.locator(".ac-root")] as const;
+  await Promise.all(roots.map((r) => expect(r).toHaveAttribute("data-phase", "buy", { timeout: 25_000 })));
+  expect((await Promise.all(roots.map((r) => r.getAttribute("data-you")))).sort()).toEqual(["b", "w"]);
+
+  // Ann buys a piece: it is hers from the server's answer, and Bob sees a circle there, or the piece once it is revealed.
+  const card = page.locator(".ac-buy:not(.off)").first();
+  const square = (await card.getAttribute("data-square"))!;
+  await card.click();
+  await expect(page.locator(".ac-me .ac-count")).toHaveAttribute("aria-label", "Your 1 of 4 pieces on the board");
+  await expect(bob.locator(`.ac-circle[data-square="${square}"], .ac-ping[data-square="${square}"]`)).toHaveCount(1);
+
+  // Bob reloads in the middle of the round, and is back in it.
+  await bob.reload();
+  await expect(roots[1]).toHaveAttribute("data-round", "1", { timeout: 15_000 });
+
+  await Promise.all(roots.map((r) => expect(r).toHaveAttribute("data-phase", "result", { timeout: 40_000 })));
+  const heads = await Promise.all([page, bob].map((p) => p.locator(".ac-card-head").innerText()));
+  expect([["You win the round.", "You lose the round."], ["You lose the round.", "You win the round."], ["The round is a draw.", "The round is a draw."]]).toContainEqual(heads);
+  await page.getByRole("button", { name: "Next round" }).click();
+  await expect(page.getByRole("button", { name: "Waiting…" })).toBeDisabled();
+  await bob.getByRole("button", { name: "Next round" }).click();
+  await Promise.all(roots.map((r) => expect(r).toHaveAttribute("data-round", "2")));
+
+  // Leaving asks first, then loses the game.
+  await page.locator(".ac-head button").first().click();
+  await page.getByRole("button", { name: "Leave", exact: true }).first().click();
+  await expect(page.getByText("Leave this game?")).toBeVisible();
+  await expect(roots[1]).toHaveAttribute("data-phase", /buy|adjust|fight/);
+  await page.getByRole("button", { name: "Leave", exact: true }).last().click();
+  await expect(bob.locator(".ac-card")).toContainText("You win the match!");
+  await expect(bob.locator(".ac-card")).toContainText("left.");
+  await other.close();
+});

@@ -582,7 +582,7 @@ const seatOf = (p: DuelSide): DuelSide => (p.uid === TEST_LADDER.botId ? { ...p,
 const OFFSET_KEEP_MS = 5 * 60_000;
 
 /** Reloads the page for a new app, unless it did so in the last minute (then false: a loop helps nobody). */
-function reloadOnce(): boolean {
+export function reloadOnce(): boolean {
   const key = "brc.duelReloadAt";
   try {
     const at = Number(sessionStorage.getItem(key));

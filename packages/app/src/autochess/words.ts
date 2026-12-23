@@ -1,5 +1,5 @@
 import { AUTOCHESS, type AutoChessSettings } from "@chessroyale/core";
-import type { Color, FightEnd, GoldBreakdown, RoundResult } from "@chessroyale/chess/autochess";
+import type { AcEnd, Color, FightEnd, GoldBreakdown, RoundResult } from "@chessroyale/chess/autochess";
 
 /** What the result of a round says, in the words players read. */
 
@@ -124,6 +124,14 @@ export function incomeLines(g: GoldBreakdown, wins: number, losses: number, cfg:
 }
 
 export const matchWords = (won: boolean) => (won ? { head: "You win the match!", sub: "Your opponent is out of HP." } : { head: "You lose the match.", sub: "You are out of HP." });
+
+/** An online game that ended without a side running out of HP: someone left or stayed away. `name`: the other player's. */
+export function endedWords(end: AcEnd, name: string): { head: string; sub: string } {
+  const head = end.winner === null ? "Nobody wins this match." : matchWords(end.winner === "you").head;
+  if (end.why === "both_gone") return { head, sub: "You were both away too long." };
+  if (end.why === "left") return { head, sub: end.winner === "you" ? `${name} left.` : "You left." };
+  return { head, sub: end.winner === "you" ? `${name} was away too long.` : "You were away too long." };
+}
 
 /** A clock: minutes and seconds, rounded up (a countdown never shows 0:00 before it ends). */
 export function clockWords(ms: number): string {

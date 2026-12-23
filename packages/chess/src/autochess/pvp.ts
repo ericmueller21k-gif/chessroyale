@@ -50,10 +50,13 @@ export interface AcSideView {
 /** Your own side. */
 export interface AcYouView extends AcSideView {
   gold: number;
+  /** Your streaks as the round began (the income's lines name them). */
+  wins: number;
+  losses: number;
   /** Your army; in the move step as your moves have left it. */
   army: Army;
-  /** The shop's offers, and how many rerolls this round (the next one's price). Missing outside the buy step. */
-  shop?: { slots: Offer[]; rerolls: number };
+  /** The shop's offers, and how many rerolls this round (the next one's price); shut outside the buy step. */
+  shop: { slots: Offer[]; rerolls: number };
   /** This round's income, line by line. */
   income: GoldBreakdown;
   /** While buying: your pieces they haven't seen yet, and the next of them to be revealed. */

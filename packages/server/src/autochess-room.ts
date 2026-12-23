@@ -189,7 +189,7 @@ export class AcRoom {
       else if (r.phase !== "waiting") r.goneAt[s] ??= now;
     }
     if (r.phase === "waiting") {
-      if (SEATS.every((s) => this.io.connected(s))) this.step("meet", this.cfg.introSeconds * 1000);
+      if (SEATS.every((s) => this.io.connected(s))) this.startRound("meet");
       else if (now >= r.endsAt!) return this.finish(null, "noshow");
     }
     for (const s of SEATS) {
@@ -200,7 +200,8 @@ export class AcRoom {
     if (r.phase === "result" && r.ready.a && r.ready.b) return this.startRound();
     const due = this.stepDue();
     if (due === null || now < due) return;
-    if (r.phase === "meet" || r.phase === "result") this.startRound();
+    if (r.phase === "meet") this.startBuying();
+    else if (r.phase === "result") this.startRound();
     else if (r.phase === "buy") this.startMoves();
     else if (r.phase === "move") this.startFight();
     else if (r.phase === "fight") this.settle();
@@ -253,7 +254,8 @@ export class AcRoom {
     return s === "a" ? a : other(a);
   }
 
-  private startRound() {
+  /** Deals a round. The first is dealt as the meeting begins, so it shows behind it as the bot game's does; its buying waits for the meeting's end. */
+  private startRound(phase: "meet" | "buy" = "buy") {
     const { r, cfg } = this;
     const { match, gold } = beginRound(r.match, cfg);
     r.match = match;
@@ -267,7 +269,13 @@ export class AcRoom {
     r.fight = null;
     r.outcome = null;
     r.ready = {};
-    this.step("buy", cfg.buySeconds * 1000);
+    if (phase === "meet") this.step("meet", cfg.introSeconds * 1000);
+    else this.startBuying();
+  }
+
+  private startBuying() {
+    this.r.round!.at = this.io.now();
+    this.step("buy", this.cfg.buySeconds * 1000);
   }
 
   private startMoves() {
@@ -483,7 +491,7 @@ export class AcRoom {
     const [mine, theirs] = [round[s], round[t]];
     const stats = ({ hp, level, xp }: MatchState["you"]) => ({ hp: Math.max(0, hp), level, xp });
     const purse = r.match[KEY[s]];
-    const you: AcYouView = { ...stats(purse), gold: purse.gold, army: mine.adj?.army ?? mine.army, income: mine.income };
+    const you: AcYouView = { ...stats(purse), gold: purse.gold, wins: purse.wins, losses: purse.losses, army: mine.adj?.army ?? mine.army, shop: { slots: mine.shop.slots, rerolls: mine.shop.rerolls }, income: mine.income };
     const them: AcThemView = { ...stats(r.match[KEY[t]]), king: theirs.army.king, bench: theirs.army.bench };
     // (A game that ended in the middle of a step shows no more of the other side than the step did.)
     if (!mine.adj) {
@@ -493,7 +501,7 @@ export class AcRoom {
       const stars = theirs.army.stars ?? {};
       them.circles = hidden(they);
       them.revealed = seen.pieces.filter((p) => p.side === they && p.shown !== null).sort((x, y) => x.shown! - y.shown!).map((p) => ({ square: p.square, kind: p.kind, at: p.shown!, ...(stars[p.square] ? { stars: stars[p.square]! } : {}) }));
-      return { you: { ...you, shop: { slots: mine.shop.slots, rerolls: mine.shop.rerolls }, unseen: hidden(me), next: seen.next[me] }, them };
+      return { you: { ...you, unseen: hidden(me), next: seen.next[me] }, them };
     }
     // (The other's moves in the move step stay theirs until the fight begins.)
     them.army = r.fight ? theirs.army : theirs.adj!.start;
