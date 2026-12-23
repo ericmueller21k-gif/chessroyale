@@ -950,11 +950,14 @@ test("Moo & Moon's Full Moon on a shared floor (Eric, Nov 22: \"the cow didn't g
 test.describe(() => {
   // (No service worker: it answers the game's files from its copy, so a failed load can't be staged through it.)
   test.use({ serviceWorkers: "block" });
-  test("a floor whose battle won't load (Dec 23: the screen stayed black): back down in the lobby, which says so, and Start plays the same floor", { tag: "@phone-only" }, async ({ page }) => {
+  test("a floor whose battle won't load (Dec 23: the screen stayed black): back down in the lobby, which says so, and Start plays the same floor, the page loaded again on the way", { tag: "@phone-only" }, async ({ page }) => {
     test.setTimeout(4 * 60_000);
     const solo = /\/assets\/solo-[^/]*\.js$/;
     const runs = () => localSql<{ id: string; floor: number; status: string; fight: string | null; last: string | null }>(page, "SELECT id, floor, status, fight, last FROM tower_runs WHERE user_id = ?", user);
-    await page.route(solo, (r) => r.abort("connectionreset"));
+    // (Refused until the page loads again, whatever the browser: an older one, CI's and Safari, keeps the failed file until then.)
+    let loads = 0;
+    page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
+    await page.route(solo, (r) => (loads <= 1 ? r.abort("connectionreset") : r.continue()));
     await intoTower(page);
     const user = await pageAccountId(page);
     await (await tapRoom(page, "keeper", "Clerk")).getByRole("button", { name: "Start", exact: true }).click();
@@ -966,11 +969,11 @@ test.describe(() => {
     expect(before).toMatchObject([{ floor: 1, status: "open", last: null }]);
     expect(before[0]!.fight).toBeTruthy();
     await note.getByRole("button", { name: "OK" }).click();
-    // The code can be had again: the same floor, the same fight, no life spent.
-    await page.unroute(solo);
+    // Start again: the page loads again by itself and goes into the same floor, the same fight, with no other tap and no life spent.
     const clerk = await tapRoom(page, "keeper", "Clerk");
     await clerk.getByRole("button", { name: /^(Start|Continue: floor 1)$/ }).click();
     await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
+    expect(loads).toBe(2);
     await expect(page.locator(".tw-match-lives").first()).toHaveAttribute("data-lives", "2");
     expect(await runs()).toEqual(before);
   });

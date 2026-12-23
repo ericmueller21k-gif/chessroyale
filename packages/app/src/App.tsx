@@ -51,7 +51,7 @@ import { loadKeptPair, keptPairGame } from "./two-boards-kept.ts";
 import { notePair } from "./two-boards-xp.ts";
 import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
-import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry } from "./tower.ts";
+import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry, type RunKind } from "./tower.ts";
 import { joinTowerParty, onEnterPartyFloor, onTowerParty, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
@@ -2039,6 +2039,8 @@ export function App() {
   // (Kept until the match's screens are in, so a page loaded again on the way, by Try again or for a deploy, starts it again: stale.ts
   // `setStart`, Dec 23. Not a fight while a search goes on or a dungeon minion's: those belong to the search and the maze.)
   const starting = useRef<{ start: SoloStart; made: boolean } | null>(null);
+  // (The same for a Battle Tower floor whose code is loading: its run's kind.)
+  const floorStarting = useRef<RunKind | null>(null);
   /**
    * The game's code didn't load (Dec 23). The first time, false: its screen says so. After that the player's tap loads the page again, as
    * Try again does (an older browser keeps a failed file until it does): true. Not offline, when the page stays and says so again.
@@ -2050,7 +2052,7 @@ export function App() {
     return false;
   };
   useEffect(() => {
-    setStart(() => (starting.current && !(starting.current.made && game.loaded()) ? { solo: starting.current.start } : null));
+    setStart(() => (floorStarting.current ? { floor: floorStarting.current } : starting.current && !(starting.current.made && game.loaded()) ? { solo: starting.current.start } : null));
     return () => setStart(null);
   }, []);
 
@@ -2239,7 +2241,9 @@ export function App() {
   const startTowerFloor = async (e: FloorEntry): Promise<boolean> => {
     unlockAudio();
     setLoading(true);
+    floorStarting.current = e.kept.kind ?? "solo";
     const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null)) ?? [];
+    floorStarting.current = null;
     setLoading(false);
     // (The tower says so, down in its lobby: Town.tsx `floorGo`.)
     if (!soloCode || !engines) return false;
@@ -2376,6 +2380,12 @@ export function App() {
     const kept = loadKept();
     if (!kept || kept.done || !kept.game) return;
     void askFloor(0, kept.kind ?? "solo").then((a) => a.kind === "entry" && a.entry.game && void startTowerFloor(a.entry));
+  }, []);
+  // (A floor the page before this one was on its way into, Dec 23: an older browser's second Start loads the page again. The same floor, no
+  // second tap; not in after all, the town, whose tower's clerk has it.)
+  useEffect(() => {
+    const kind = takePlace("floor") as RunKind | null;
+    if (kind) joining(askFloor(0, kind).then((a) => a.kind === "entry" && startTowerFloor(a.entry)));
   }, []);
 
   /**

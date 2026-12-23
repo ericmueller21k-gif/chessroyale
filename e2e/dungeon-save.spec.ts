@@ -649,6 +649,8 @@ test.describe("a minion's fight whose code won't load (Dec 23)", () => {
       await page.goto("/?debug");
       await keepMazeRun(page, BY_JINGLE, { onServer: true });
       await page.route(solo, (r) => r.abort("connectionreset"));
+      // (An older browser, CI's and Safari, keeps the failed file: Boss Battle loads the page again as it opens. The tests' hooks stay on.)
+      await page.addInitScript(() => void (/[?&]debug/.test(location.search) || history.replaceState(history.state, "", `${location.pathname}?debug`)));
       await page.goto("/dungeon-tokens?debug");
       await mazeShown(page);
       await tapTile(page, "queen", 17, 9);
