@@ -68,3 +68,14 @@ Read as 8b5717566..5ad55e822. **MERGE AFTER fixes 1 and 2.** Last round's two ho
 **Right:** every hold ends (joins give up after 5 s, letting go twice counts once), the 3 s wait for the friends list, the music's count.
 **Changed check:** music-dip.test.ts, "one undip brings it back" → "it comes back as the last of them ends".
 **Run:** 68 tests in 5 files, app typecheck; four breaks on purpose each caught; no Playwright specs. Next: one last delta with Auto Chess's search and the last merge.
+
+# kit-2, the third fixes (Dec 23), filed by the director from the reviewer's message
+
+Read as 1fe7d17e2..783c5f4f9. **MERGE once its PR run is green.** Last round's three hold (rerun in Chromium). Two small new ones, for the last merge:
+1. `lobbyUp` too soon: a floor whose start answers with a question ("Bosses resting", …) shows the lobby, and the tutorial opens over the question. Fix: `useHoldTutorials(!!towerAsk)` in Town.tsx.
+2. `lobbyUp` stays cleared: Back tapped twice in the floor room leaves passNext = "front". Fix: in shopReady, skip only when passNext is another room than this one.
+**On main already (by reading):** `partyNext` is cleared only when towerUp gets an answer; with the server unreachable at a party's START, or Go out during that walk, your own Start goes to the old party's floor.
+Fix: clear it in towerUp's failed answer and in goOut. (The director: goes in with kit-2.)
+**Right:** a list start marked taken, "no tutorial open" in `go`, the open list's hold, Auto Chess's whole screen as busy (its search lives there).
+**For the last merge with #1699:** App.tsx, the invite host's `join`: every join needs joining(...) before taken(); reads.ts: keep both columns.
+**Run:** 69 tests in 5 files, app typecheck; no Playwright specs.

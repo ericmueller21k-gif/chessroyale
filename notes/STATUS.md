@@ -733,6 +733,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **kit-2** 783c5f4f9 (three fixes, main bb0f65277 in): its reviewer reads `git diff 1fe7d17e2 783c5f4f9`.
 - Main's run on d9ba24f23 was replaced by bb0f65277's (normal).
 
+## 2026-12-23 08:44 (by the clock): the chest's run has a real failure
+
+- **#1705** ebffe1cfb: shop.spec.ts:2645 phone failed twice (a box in the locker moves 16 px up while a pick saves). Its helper finds what gives way, waits for the rest of the run, pushes once. The layout watch is told by the helper.
+- **kit-2** 783c5f4f9: MERGE once green; four small ones go in with the last merge (one is a small live bug: `partyNext`). notes/reviews/tutorial-kit.md.
+- So far: #1701 13 of 15 shards 1,575/0/1 (the known one), #1703 13 of 15 1,609/0/0, #1702 5 of 15 581/0/0, #1700 4 shards 118/0/0. Safety net trig_01MbFQYRM7wYzZTGuSbMqsUa at 09:38Z.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
