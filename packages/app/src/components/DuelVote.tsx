@@ -210,7 +210,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
             return (
               <div
                 key={z}
-                data-tut={`duel-zone-${z}`}
+                data-tut={`vote-zone-${z}`}
                 class={`vote-zone${flash}${mine === z && !won ? " mine" : ""}${over === zoneOf(i) ? " over" : ""}`}
                 style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%`, ...(won === z ? { animationDelay: winDelay } : {}) }}
               />
@@ -223,7 +223,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
             // (The zone that won says the control the vote gave: Bullet's says "Bullet 2+1" when Bullet and Blitz met.)
             const label = won === z && control ? controlLabel(control) : controlLabel(zoneControl(z));
             return (
-              <div key={z} data-tut={`duel-zone-${z}`} class={`dv-label${won === z ? " win" : won ? " lose" : mine === z ? " mine" : ""}`} style={{ left: `${box.left + box.width / 2}%`, top: `${box.top}%` }}>
+              <div key={z} data-tut={`vote-zone-${z}`} class={`dv-label${won === z ? " win" : won ? " lose" : mine === z ? " mine" : ""}`} style={{ left: `${box.left + box.width / 2}%`, top: `${box.top}%` }}>
                 {label}
               </div>
             );

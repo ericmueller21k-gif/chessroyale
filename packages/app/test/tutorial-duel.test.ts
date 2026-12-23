@@ -72,7 +72,7 @@ describe("the 1 v 1 tutorial's steps", () => {
     const src = ["screens/Duel.tsx", "components/DuelStage.tsx", "components/DuelVote.tsx", "components/DuelRankPill.tsx", "components/MatchMenu.tsx", "components/ProfileParts.tsx", "components/EndScreen.tsx", "tutorial/duel/View.tsx"].map(read).join("\n");
     const names = DUEL_STEPS.flatMap((s) => [...(s.light ? [s.light].flat() : []), ...(s.only ? [s.only] : [])]);
     for (const name of new Set(names.filter((n) => !/^square:[a-h][1-8]$/.test(n)))) {
-      const made = name.replace(/^duel-zone-.*/, "duel-zone-${z}").replace(/^duel-line-.*/, "duel-line-${l.id}");
+      const made = name.replace(/^vote-zone-.*/, "vote-zone-${z}").replace(/^duel-line-.*/, "duel-line-${l.id}");
       expect(src.includes(`"${made}"`) || src.includes(`\`${made}\``), name).toBe(true);
     }
   });

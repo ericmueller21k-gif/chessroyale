@@ -22,9 +22,9 @@ export const DUEL_OPENING = say("intro");
 
 const STEPS: readonly DuelStep[] = [
   { id: "versus", say: say("versus", "match"), light: "duel-pair", before: at("versus") },
-  { id: "vote", say: say("vote"), only: "duel-zone-blitz", before: at("vote"), after: (d) => d.exchange("mine", "both") },
-  { id: "meet", say: say("meet"), light: ["duel-zone-blitz", "duel-zone-rapid"], before: at("both") },
-  { id: "control", say: say("control"), light: "duel-zone-blitz", before: at("result") },
+  { id: "vote", say: say("vote"), only: "vote-zone-blitz", before: at("vote"), after: (d) => d.exchange("mine", "both") },
+  { id: "meet", say: say("meet"), light: ["vote-zone-blitz", "vote-zone-rapid"], before: at("both") },
+  { id: "control", say: say("control"), light: "vote-zone-blitz", before: at("result") },
   { id: "line", say: say("line"), only: "duel-line-good-luck", before: at("count"), after: (d) => d.countdown() },
   { id: "you", say: say("you"), light: ["duel-you", "duel-them"], before: at("play") },
   { id: "first", say: say("first"), light: "duel-status", before: at("play") },
