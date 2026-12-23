@@ -26,7 +26,7 @@ after home has loaded; the frame rate on a real phone is not measured.
 **Changed checks (old → new):** `e2e/tutorial-town.spec.ts` (new on its own branch): the walk ends on black → on black or on the fight's
 first step, as the fight now follows. No check on `main` is changed or removed.
 **New checks:** `tutorial-boss.test.ts` (the whole script without a screen, and from every step; the names it lights and its lines exist;
-left part way, nothing goes on; `&at=` a late step plays none before it on a busy device, which fails without its fix), `e2e/tutorial-boss.spec.ts` (phone and computer: start to end by the glow, nothing kept; the box covers
+left part way, nothing goes on; his level is a new player's first battle's, Very easy; `&at=` a late step plays none before it on a busy device, which fails without its fix), `e2e/tutorial-boss.spec.ts` (phone and computer: start to end by the glow, nothing kept; the box covers
 nothing lit, nor Hollow's box, prompt and meter; a skip in his power and in a move), two more in
 `solo-demo.test.ts` (the skip past Lights Out; the Dice Block's roll, which fails without the fix).
 
