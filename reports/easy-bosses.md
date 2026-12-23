@@ -17,7 +17,7 @@ A battle counts as won only when the player wins it: a draw, or 60 of the player
 | Very easy, Ginger | 6/20 | 16/20 | 15/20 | 20/20 |
 
 - **Clear gains:** Very easy (all three bosses together: 600 from 21/60 to 47/60, 800 from 42/60 to 59/60) and floor 5.
-- **Within chance:** floors 1 to 4. Floor 1 sits on the aim (85% and 95%) without showing that it got easier, and floor 2's drop at 600 is
+- **Within chance:** floors 1 to 4. (Floors 2 to 4 have two or three bosses, already at Maia's lowest, 600; only their draw is looser.) Floor 1 sits on the aim (85% and 95%) without showing that it got easier, and floor 2's drop at 600 is
   the size luck gives in 20 games.
 - **What's left on floor 1:** of the 600 player's 9 misses, 7 are stalemates; of the 800 player's 3, 2 are.
 
