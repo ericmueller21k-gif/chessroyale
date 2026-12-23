@@ -469,3 +469,16 @@ test("the shop over the town (Dec 13): the side menu and the chat keep their col
   });
   expect(edges, "the Shop's background runs from the side menu to the right column at 1920").toEqual(sides);
 });
+
+test("every name tag is drawn at a whole size, the one its picture is made at, so its words stay sharp (Dec 23)", async ({ page }) => {
+  onlyComputer();
+  await page.addInitScript(() => localStorage.setItem("brc.townNames", "everyone"));
+  await page.goto("/town?sky=day&crowd=50");
+  await ready(page);
+  type Tag = { text: string; h: number };
+  const read = () => page.evaluate(() => (window as unknown as { __townTags?: () => Tag[] | null }).__townTags?.() ?? []);
+  await expect.poll(async () => (await read()).length, { timeout: 15_000 }).toBeGreaterThan(10);
+  // (A tag is 19 px tall at 11 px. One was made at 9 px and drawn at 8.5: the shrinking dimmed its words, main's flaky run 51205239600.)
+  const off = (await read()).map((t) => ({ name: t.text, size: (t.h * 11) / 19 })).filter((t) => Math.abs(t.size - Math.round(t.size)) > 0.001);
+  expect(off, "tags drawn between two sizes").toEqual([]);
+});

@@ -463,11 +463,16 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     await expect.poll(() => waiting(page, 1), { timeout: 60_000 }).toBe(true);
     const movesOnWon = () => page.evaluate(() => (window as any).twoBoards.boards[0].view.moves.length as number);
     const moved = await movesOnWon();
+    // (Drawn the same too: your side at its foot, every piece in its place.)
+    const wonBoard = () =>
+      page.locator(".tb-pane .board").first().evaluate((b) => [b.className.match(/orientation-\w+/)![0], ...[...b.querySelectorAll<HTMLElement>("piece[data-square]")].map((e) => `${e.dataset.square} ${e.className.replace(" anim", "")}`).sort()]);
+    const stood = await wonBoard();
     for (let i = 0; i < 2; i++) {
       await again();
       await expect.poll(() => waiting(page, 1), { timeout: 90_000 }).toBe(true);
       expect(await page.evaluate(() => (window as any).twoBoards.outcomes)).toEqual(["won", null]);
       await expect.poll(movesOnWon, { message: "the won board's moves, none played twice" }).toBe(moved);
+      await expect.poll(wonBoard, { message: "the won board as it stood" }).toEqual(stood);
     }
     await endBoard(page, 1, "crowd");
     await expect(page.locator(".es-screen")).toContainText(L.resultWon, { timeout: 60_000 });
