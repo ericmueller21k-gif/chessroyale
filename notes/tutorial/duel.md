@@ -13,7 +13,7 @@ The game is real chess but for one move: 1. e4 e5 2. Bc4 Nc6 3. Qf3 **Ra8xf3 (im
 | 5 `control` | The vote's result | the winning zone's label | So this is Blitz 5+3. You each get 5 minutes, plus 3 seconds for every move you make. | tap |
 | 6 `line` | The countdown, held at 5, your quick lines along your third rank | "Good luck!" | While it counts down, your pawn can say something. Tap "Good luck!" | **taps it**; both pawns speak, then 3, 2, 1 runs |
 | 7 `you` | The game, before move 1 | both strips | You're at the bottom and Knightowl is at the top. We've lent you a Gold rank for now. | tap |
-| 8 `first` | Same | the status line ("Your first move: 20 s") | Make your first move within 20 seconds, or the game is off and it can cost you points. | tap |
+| 8 `first` | Same | the status line ("Your first move: 20 s") | Make your first move within 20 seconds, or the game is off and it can cost you rank points. | tap |
 | 9 `e4` | Same | the e2 pawn, then e4 | You have White, so you go first. Tap the lit pawn, then the lit square. | **taps e2, then e4**; they answer e5 |
 | 10 `clock` | 1. e4 e5 | your clock | This is your clock. It only runs on your turn, and if it runs out you almost always lose. | tap |
 | 11 `bc4` | Same | the f1 bishop, then c4 | Now bring your bishop out, and watch your clock. | **taps f1, then c4**; they answer Nc6 |
