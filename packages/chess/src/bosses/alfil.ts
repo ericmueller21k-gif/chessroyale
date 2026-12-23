@@ -570,6 +570,7 @@ export const ALFIL: BossRules = {
         return (kind === "fuse" ? passAnswer(pick) : pick?.fen) ?? "";
       },
       play: (b, engines) => alfilBattle.play(b, engines),
+      edits: true,
       apply: (b, answer, kind) => alfilBattle.apply(b, pickOf(answer), null, kind as AlfilStep),
       // (The fusion alone is his whole turn and waits under the pass guard; the Slam and the cast are followed by his move.)
       wholeTurn: ["fuse"],

@@ -210,7 +210,7 @@ import {
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
 import { dropItems, itemStep, itemsOf, type ItemEnv } from "./tower-items.ts";
-import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, itemsAlter, rollDice, type DiceRefusal } from "./tower-dice.ts";
+import { diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, itemsAlter, rollDice, type DiceRefusal } from "./tower-dice.ts";
 import { carries, helpedTurn, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
 import { bestMoveFound } from "./tower-best.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
@@ -2359,9 +2359,9 @@ export class MatchRunner {
     const boss = this.asBoss(due.owner, () => this.state.boss?.id ?? "");
     const moved = due.step.moved?.(result);
     if (moved) this.followOthers(moved, fen);
-    // (A Dice Block's roll changed the board outside a move: on a floor of several, every boss lets go of a tracked piece no longer there.
-    // Its candidates leave every tracked piece be (ItemMarks.hidden), so this only keeps the rule where every change passes.)
-    if (due.step.kind === DICE_STEP || due.step.edits) this.followBoard();
+    // (It can change the board outside a move: on a floor of several, every boss lets go of a tracked piece no longer there. The kit fails a
+    // step that does and doesn't say so: its invariant 11.)
+    if (due.step.edits) this.followBoard();
     if (due.step.extraMove) this.extraMoveOver(typeof result === "string" ? result : null);
     // (A step that held the focus is over (Dash's Rush, held: no extra move): the focus goes back where the order has it.)
     else if (due.step.holdsFocus) this.refocus();

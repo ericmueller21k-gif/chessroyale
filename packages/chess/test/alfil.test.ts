@@ -640,6 +640,11 @@ describe("the Mammoth Slam: what flies", () => {
     }
   });
 
+  it("none when every lift would hand him one: your only pawn's check holds his back (the Slam then waits for his next turn, slamWait)", () => {
+    const fen = "8/8/2k5/3P4/8/8/3p1K2/R7 b - - 0 40";
+    expect(slamCandidates(fen, "w", 3, 9)).toEqual([]);
+  });
+
   it("a check on his king (your last move gave it) doesn't stop the Slam; a lift never adds a check on him", () => {
     // Your queen on e2 checks his king on e8 (the review's position): lifts are weighed as ever.
     const checked = "rnb1kbnr/pppp1ppp/8/8/8/2N2N2/PPPPQPPP/R1B1KB1R b KQkq - 0 5";

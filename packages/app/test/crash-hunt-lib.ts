@@ -6,7 +6,7 @@
  * person leaving, wrong, junk and missing answers to every step, and the match rebuilt from its snapshot (a reload, the lobby's every
  * event) between any two steps.
  */
-import { gameEnd, MatchRunner, KIT_TURN_STEPS, applyMove, inCheck, legalMoves, pieceAt, stepIs, type DueStep, type EngineLike } from "@chessroyale/chess";
+import { gameEnd, MatchRunner, KIT_TURN_STEPS, applyMove, inCheck, legalMoves, pieceAt, stepIs, type DueStep, type StepDone, type EngineLike } from "@chessroyale/chess";
 import { BATTLE_TOWER, BOSS_DIFFICULTY, BOSS_ALONE_SCORING, DEFAULT_SETTINGS, KING_ITEMS, PIECE_ITEMS, RAID_SETTINGS, START_ITEMS, minions, mulberry32, towerPartySettings, type Settings } from "@chessroyale/core";
 import { Checker, KIT_EXTRA_TESTS, KIT_OPENING, KIT_STRESS, fakeScore, hash, kitBosses, kitKept, towerBosses, type StockfishMoves } from "../../chess/test/boss-kit-lib.ts";
 import { bossUi, evalFenOf, joltOf, mateMomentsOf, momentsOf, shownBoardOf, turnMomentsOf, crowdView } from "../src/components/BossPowers.tsx";
@@ -170,9 +170,13 @@ export async function hunt(n: number, sf: StockfishMoves | null, log = !!process
     };
     /** Plays a step due now: as the kit does, or with no engine, junk, or people's own inputs. */
     const play = async (due: DueStep, when: "hisTurn" | "crowdTurn") => {
+      const before = c.board(r!);
+      c.marked(r!, before, await playIt(due, when), `the ${due.kind} step`);
+    };
+    const playIt = async (due: DueStep, when: "hisTurn" | "crowdTurn"): Promise<StepDone | null> => {
       const x = g();
       if (due.step.timed) {
-        if (x < 0.4) return void (await r!.playStep(engines, when));
+        if (x < 0.4) return r!.playStep(engines, when);
         r!.startStep();
         again();
         const here = r!.alive().filter((p) => !p.isBot).map((p) => p.id);
@@ -197,25 +201,23 @@ export async function hunt(n: number, sf: StockfishMoves | null, log = !!process
         const done = r!.applyStep(chance(0.1) ? null : (people as never), due.kind, undefined, here.length === 1 && chance(0.5) ? here[0] : undefined);
         did(`timed ${due.kind}`);
         if (!done) fail(`after ${step}: the ${due.kind} step begun, its verdict isn't taken`);
-        return;
+        return done;
       }
       if (x < junk) {
         did("junk answer");
         // (As the lobby lands a host's answer: no engine, an old tab's, a wrong one.)
         r!.stepAsk(when);
         again();
-        r!.applyStep(of([null, "", "junk", "e2e4", "pass", fenOf(), "a1a1", "0000"]), due.kind, when);
-        return;
+        return r!.applyStep(of([null, "", "junk", "e2e4", "pass", fenOf(), "a1a1", "0000"]), due.kind, when);
       }
       if (x < junk + 0.25 && due.step.answer) {
         did("host's answer");
         const ask = r!.stepAsk(when);
         const answer = ask === null || ask === undefined ? null : await due.step.answer(engines, fenOf(), ask, due.kind);
         again();
-        r!.applyStep(answer, due.kind, when);
-        return;
+        return r!.applyStep(answer, due.kind, when);
       }
-      await r!.playStep(engines, when);
+      return r!.playStep(engines, when);
     };
     await look();
     let kept: { at: number; squares: string[] } | null = null;
