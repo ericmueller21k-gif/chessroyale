@@ -1205,7 +1205,7 @@ export const HOLLOW_CAST_FROM: Pt = build(CAST_P).heart;
  * His lines: quiet, cold, a little cruel; about memory and the dark; never instructions. Everyone sees the same ones
  * (picked by the moment's key). `power` is a later cover of the dark (taunts, now and then), `darkFirst` the first one,
  * `claim` the intro when he takes the dark side, `ultimate` Lights out, `found` / `missed` a piece found or missed in the
- * test, `lightsBack` the lights coming back. The test's prompt names the pieces: findLine().
+ * test, `lightsBack` the lights coming back, `lightsFind` each round of the test (its pieces are named in the dock: findLine()).
  */
 export const HOLLOW_LINES: Partial<Record<Beat, readonly string[]>> = {
   entrance: ["Hollow is here.", "Did you leave a light on?", "I was always here.", "Hush now."],
@@ -1226,6 +1226,8 @@ export const HOLLOW_LINES: Partial<Record<Beat, readonly string[]>> = {
   ultimate: ["It's time.", "Now it's dark.", "Close your eyes.", "Darkness, come to me."],
   found: ["Hmph. You remembered.", "Lucky.", "Not bad… for now."],
   missed: ["Forgotten already?", "Forgetting costs.", "Wrong. So wrong."],
+  // As each round opens: a taunt as short as this each time (the dock names the pieces).
+  lightsFind: ["Do you remember?", "What did you see?", "Now show me where."],
   lightsBack: ["Remember that.", "Lights on. For now.", "Keep your eyes open."],
   // Lights out's verdict (Eric, Oct 10), as the lights come back: the crowd held the light, or he moves twice.
   lightsHeld: ["The light holds. For now.", "You remembered. This time.", "Hmph. The light holds."],
@@ -1265,6 +1267,7 @@ export const HOLLOW_CHANCE: Partial<Record<Beat, number>> = {
   ultimate: 1,
   found: 0.6,
   missed: 0.6,
+  lightsFind: 1,
   lightsBack: 1,
   lightsHeld: 1,
   lightsFailed: 1,

@@ -10,7 +10,7 @@ import { BoardEffects, BossMoment, prewarm } from "./BossEffect.tsx";
 import { PowerBanner, onComputer } from "./PowerParts.tsx";
 import { playInPlace, stopInPlace } from "./BossCharacter.tsx";
 import { TimerBar } from "./Countdown.tsx";
-import { CRITICAL, NORMAL, Say, SpeechBox, bossVoice } from "../speech.tsx";
+import { CRITICAL, NORMAL, Say, bossVoice } from "../speech.tsx";
 import { boardSquares } from "../board/dom.ts";
 
 /**
@@ -113,14 +113,14 @@ export function lightsStatus(lights: LightsView, graceMs: number, now: number): 
 }
 
 /**
- * The dock through Lights out: the round's prompt, whole (his sentence; the compact list if that would take more than
- * the dock's two lines, measured in its own font and box), your count or the round's result, and the crowd's meter: its
+ * The dock through Lights out: the round's prompt, whole (his sentence, in smaller letters if it would take more
+ * than the dock's two lines, measured in its own font and box; past that the compact list), your count or the round's result, and the crowd's meter: its
  * find rate so far against lightsOutHold (the line), from the server's count, moving as anyone taps.
  */
 export function LightsDock({ lights, graceMs, now }: { lights: LightsView; graceMs: number; now: number }) {
   const st = lightsStatus(lights, graceMs, now);
   const box = useRef<HTMLSpanElement>(null);
-  // 0: his sentence; 1: the compact list (it didn't fit); 2: the compact list, smaller, and "waiting" alone for the wait.
+  // 0: his sentence; 1: his sentence, smaller, and "waiting" alone for the wait; 2: the compact list, as small (many pawns on a small screen).
   const [fit, setFit] = useState({ key: "", level: 0 });
   const level = fit.key === st.key + st.prompt ? fit.level : 0;
   useLayoutEffect(() => {
@@ -134,9 +134,9 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
   const pct = rate === null ? null : Math.round(rate * 100);
   return (
     <div class="lo-dock" data-step={st.key}>
-      <span ref={box} class={`lo-prompt${level === 2 ? " small" : ""}`} data-fit={level}>
+      <span ref={box} class={`lo-prompt${level ? " small" : ""}`} data-fit={level}>
         {/* (A hyphenated word, "c-pawn" or "c-file", never splits over two rows.) */}
-        <strong>{(level ? st.short : st.prompt).split(/(\S+-\S+)/).map((w, i) => (i % 2 ? <span class="lo-word">{w}</span> : w))}</strong> <span class="muted">{level === 2 ? st.note.replace(" for the others", "") : st.note}</span>
+        <strong>{(level === 2 ? st.short : st.prompt).split(/(\S+-\S+)/).map((w, i) => (i % 2 ? <span class="lo-word">{w}</span> : w))}</strong> <span class="muted">{level ? st.note.replace(" for the others", "") : st.note}</span>
       </span>
       {st.meter && c ? (
         <span
@@ -155,7 +155,7 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
             <b style={{ left: `${hold * 100}%` }} />
           </span>
           <span class="lo-meter-pct">{pct === null ? "—" : `${pct}%`}</span>
-          <span class="lo-meter-of muted">needs {Math.round(hold * 100)}%</span>
+          <span class="lo-meter-of muted"><span class="lo-meter-needs">needs </span>{Math.round(hold * 100)}%</span>
         </span>
       ) : (
         <span class="lo-meter" aria-hidden="true" />
@@ -166,9 +166,6 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
 
 /** How many times his dark stance (a second long) plays where he stands before the next thing he does: longer than any wait for it. */
 const HELD = 30;
-
-/** The prompt box's sizes, each a step smaller (`.lo-line.fit1`…), the last two wider; past them, it's moved back into view (SpeechBox). */
-const LINE_FITS = 5;
 
 /** One of his animations where he stands beside a computer's board, then `then` until the next one or the lights are back. */
 function WhereHeStands({ run, name, since, then, boss }: { run: string; name: string; since: number; then?: string; boss: string }) {
@@ -245,13 +242,14 @@ export function LightsOutLayer({ boss, lights, now, orientation, graceMs, onTap 
   // (Where he stands he doesn't drop in or leap off: from his landing, to his crouch before the leap.)
   const landed = !home || t >= LIGHTS_OUT.dropAt + (cueAt(out, "land") ?? 0);
   const gone = t >= tl.backAt + ((home && cueAt(backAnim, "hum")) || animLength(backAnim));
-  // Each round's prompt in its box above the board's top-left, typed, for the whole round, through its answers, until
-  // the next round's replaces it (Eric, Oct 10). His other words ("It's time.", and as the lights come back the
-  // verdict: the crowd held the light or he moves twice; without a count, his usual line) go into his voice: his text
-  // box keeps each up for its time (speech.tsx), after this screen has gone.
+  // His words ("It's time.", a short taunt as each round opens, and as the lights come back the verdict: the crowd held the light or he
+  // moves twice; without a count, his usual line) go into his voice: his text box keeps each up for its time (speech.tsx), after this
+  // screen has gone. What to find stands in the dock, whole, for the whole round (LightsDock; Eric, Oct 10): his own box with the list
+  // covered his name, his level and the page's top line (Dec 23).
   const verdict = lightsVerdict(lights);
   const verdictBeat = verdict === "held" ? "lightsHeld" : verdict === "failed" ? "lightsFailed" : "lightsBack";
-  const prompt = round >= 0 ? { text: findLine(lights.rounds[round]!.targets ?? lights.rounds[round]!.pieces), at: at + tl.rounds[round]!.at } : null;
+  // (Each round another of his taunts, from one the test's key picks: none twice in a test of three rounds.)
+  const taunts = kit.lines.lightsFind ?? [];
   const said = `${boss.id}:${boss.startMove}:${lights.key}`;
   const timeAt = at + LIGHTS_OUT.dropAt + 200;
   const backAt = at + tl.backAt + 300;
@@ -291,7 +289,7 @@ export function LightsOutLayer({ boss, lights, now, orientation, graceMs, onTap 
       {back && now >= backAt && (
         <Say voice={bossVoice} text={(pickLine(kit, verdictBeat, `${lights.key}:back`) ?? kit.lines[verdictBeat]?.[0] ?? kit.lines.lightsBack?.[0]) || "Remember that."} sayKey={`${said}:back`} priority={NORMAL} />
       )}
-      {prompt && now >= prompt.at && <SpeechBox key={prompt.text} class="pm-line lo-line" text={prompt.text} at={prompt.at} until={Infinity} now={now} fits={LINE_FITS} />}
+      {round >= 0 && <Say voice={bossVoice} text={taunts[(taunts.indexOf(pickLine(kit, "lightsFind", lights.key) ?? "") + round) % taunts.length]} sayKey={`${said}:round${round}`} priority={NORMAL} />}
       {tr && open && <TimerBar startsAt={at + tr.at} deadline={at + deadline} total={tr.until - tr.at} />}
       {bumpAt > 0 && now < bumpAt + 800 && (
         <span key={`bump-${round}-${used}`} class="lo-plus" aria-hidden="true">

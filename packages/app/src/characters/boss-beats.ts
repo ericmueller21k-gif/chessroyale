@@ -41,6 +41,7 @@ export type Beat =
   | "missed"
   | "lightsBack"
   // Lights out's verdict as the lights come back (Eric, Oct 10): the crowd held the light, or he moves twice.
+  | "lightsFind"
   | "lightsHeld"
   | "lightsFailed"
   // Hollow's taunt on a misplay (a wrong move into the dark, alone or in a crowd; Nov 5), at random, never the same twice running.
