@@ -1,3 +1,4 @@
+import { TUTORIAL } from "@chessroyale/core";
 import { account } from "../account.ts";
 
 /**
@@ -15,7 +16,7 @@ export function setChestUnseen(on: boolean): void {
   }
 }
 
-/** Whether your chest waits: the server's word, or its cards never shown. */
+/** Whether your chest waits: the server's word, or its cards never shown. Every screen that offers the chest asks this. */
 export function chestWaits(): boolean {
   if (account().profile?.locker?.chest === "ready") return true;
   try {
@@ -24,3 +25,9 @@ export function chestWaits(): boolean {
     return false;
   }
 }
+
+/** Whether you've opened it. (By the server's word: five parts kept on this device with no connection aren't a chest yet.) */
+export const chestOpened = (): boolean => !chestWaits() && TUTORIAL.parts.every((p) => account().profile?.tutorials?.includes(p));
+
+/** The server's word that you have no chest to open, so none was opened on the way: not a lost answer, a busy server or a limit. */
+export const chestRefused = (e: unknown): boolean => [400, 404].includes((e as { status?: number } | null)?.status ?? 0);

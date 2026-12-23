@@ -129,6 +129,23 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
     await page.getByRole("tab", { name: "Crates", exact: true }).click();
     await expect(page.getByRole("region", { name: "Ready to open" })).toBeVisible();
   };
+  const open = async () => {
+    await row.click();
+    await page.getByTestId("chest-page").getByRole("button", { name: "▶ Open" }).click();
+  };
+  const listed = page.locator(".tl-chest");
+  const list = async () => {
+    await page.goto("/settings");
+    await page.getByTestId("settings-tutorials").click();
+  };
+  await crates();
+  await expect(row).toHaveCount(0);
+  // (A mark left with no chest to open: the server refuses, and the mark is gone.)
+  const mark = () => page.evaluate((k) => localStorage.setItem(k, "1"), `hunchess-chest-unseen.${id}`);
+  await mark();
+  await crates();
+  await open();
+  await expect(page.locator(".cox-status.error")).toHaveText("Finish all five tutorials to open your Welcome Chest.");
   await crates();
   await expect(row).toHaveCount(0);
   await finish(TUTORIAL.parts[0]!);
@@ -139,12 +156,15 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
     lost.push(...((await (await route.fetch()).json()) as { items: unknown[] }).items);
     await route.abort();
   }, { times: 1 });
-  const open = async () => {
-    await row.click();
-    await page.getByTestId("chest-page").getByRole("button", { name: "▶ Open" }).click();
-  };
   await open();
   await expect(page.locator(".cox-status.error")).toBeVisible();
+  // (The tutorials' list says the same as the Crates tab.)
+  await list();
+  await expect(listed).toHaveClass(/(^| )ready( |$)/);
+  await expect(listed).toContainText("Yours to open.");
+  await expect(listed.getByRole("button", { name: "Open", exact: true })).toBeEnabled();
+  await page.goto("/?nolanding");
+  await expect(page.getByTestId("home-tutorials")).toHaveText("Tutorial 5/5", { timeout: 30_000 });
   await crates();
   await expect(row).toBeVisible();
   const again = page.waitForResponse("**/api/locker/open");
@@ -153,9 +173,19 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   expect(((await (await again).json()) as { items: unknown[] }).items).toEqual(lost);
   await crates();
   await expect(row).toHaveCount(0);
+  // (Its page left open with nothing more to show says it's opened, never to finish the five.)
+  await mark();
+  await crates();
+  await page.route("**/api/locker/open", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), items: [] } });
+  }, { times: 1 });
+  await open();
+  await expect(page.locator(".crate-open-btn")).toHaveText(/You've opened it\.$/);
+  await expect(page.locator(".crate-open-btn")).toBeDisabled();
   // (Opened, the tutorials' list plays its walk again.)
-  await page.goto("/settings");
-  await page.getByTestId("settings-tutorials").click();
+  await list();
+  await expect(listed).toContainText("You've opened it.");
   await page.getByTestId("tutorials-chest").click();
   await expect(page.locator('.tut-root[data-tutorial="chest"]')).toHaveCount(1, { timeout: 15_000 });
   await expect(page.getByText("Let me show you around your locker.").first()).toBeVisible({ timeout: 15_000 });

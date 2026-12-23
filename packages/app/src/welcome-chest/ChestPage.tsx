@@ -6,6 +6,7 @@ import { ItemArt } from "../components/Items.tsx";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
 import { ColorsAndPurity, NotTradeable, ROOM_TINT, Reveal, RoomStage, byTierThenName, openTap, pct, usePeek, type PeekItem } from "../screens/Crates.tsx";
+import { t } from "../i18n/index.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { warmCrateSounds } from "../sound.ts";
 import { testParams } from "../test-switches.ts";
@@ -13,7 +14,7 @@ import { showChest } from "../tutorial/ChestButton.tsx";
 import { openTutorial } from "../tutorial/open.ts";
 import { WelcomeChestArt } from "./ChestArt.tsx";
 import { keepGot } from "./got.ts";
-import { chestWaits, setChestUnseen } from "./unseen.ts";
+import { chestOpened, chestRefused, chestWaits, setChestUnseen } from "./unseen.ts";
 
 /**
  * The Welcome Chest's page and opening (Eric, Dec 23; docs/decisions/2026-12-23-welcome-chest.md), built of the crates' own parts: the crate
@@ -76,7 +77,7 @@ export function ChestPage({ onBack, onOpen, scene = false }: { onBack: () => voi
       </div>
       <button type="button" class="ff-button crate-open-btn" disabled={!ready} onClick={onOpen}>
         ▶ Open
-        {!ready && <span class="crate-open-why">{CHEST_TEXT.locked}</span>}
+        {!ready && <span class="crate-open-why">{chestOpened() ? t("tutorials.chestOpened") : CHEST_TEXT.locked}</span>}
       </button>
       <section class="crate-inside" aria-label="What's inside">
         <h3 class="crate-inside-head">
@@ -146,7 +147,10 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
         onGot?.(got);
         setItems(got);
       })
-      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : "Couldn't open it."));
+      .catch((e: unknown) => {
+        if (chestRefused(e)) setChestUnseen(false);
+        if (live) setError(e instanceof Error ? e.message : "Couldn't open it.");
+      });
     return () => void (live = false);
   }, []);
   const it = items?.[at];
