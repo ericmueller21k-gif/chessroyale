@@ -8,9 +8,9 @@ import { Avatar } from "../components/Items.tsx";
  */
 export type OpeningLook = "dark" | "beam" | "up" | "gone";
 
-export function Opening({ look, name, pawn, pawnRef }: { look: OpeningLook; name: string; pawn: boolean; pawnRef: { current: HTMLDivElement | null } }) {
+export function Opening({ look, upMs, name, pawn, pawnRef }: { look: OpeningLook; /** How long the dark takes to open. */ upMs: number; name: string; pawn: boolean; pawnRef: { current: HTMLDivElement | null } }) {
   return (
-    <div class={`tut-opening ${look}`} aria-hidden="true">
+    <div class={`tut-opening ${look}`} style={{ "--tut-up": `${upMs}ms` }} aria-hidden="true">
       {look !== "gone" && (
         <>
           <div class="tut-black" />

@@ -27,6 +27,7 @@ import { busyAnswer, orElse, overloaded } from "./reads.ts";
 import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
+import { finishTutorial, isTutorialPart, startTutorial } from "./tutorial.ts";
 import { towerResponse, type LobbyGone } from "./tower.ts";
 import { dungeonResponse } from "./dungeon.ts";
 import { grantWaiting } from "./santa-match.ts";
@@ -41,7 +42,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { CHAMPION_LINES, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { CHAMPION_LINES, TUTORIAL, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -380,6 +381,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     path !== "/api/boss/token" &&
     !path.startsWith("/api/xp") &&
     path !== "/api/quests" &&
+    path !== "/api/tutorial/start" &&
+    path !== "/api/tutorial/finish" &&
     !path.startsWith("/api/quests/") &&
     path !== "/api/dungeon/run" &&
     path !== "/api/tower" &&
@@ -1375,6 +1378,20 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const b = (await jsonBody(request)) as { xp?: unknown } | null;
     const xp = await setTestXp(sql, current.id, b?.xp, now);
     return xp === null ? json({ message: "Bad XP" }, 400) : json({ xp });
+  }
+
+  // The tutorials (Dec 23; tutorial.ts). POST /api/tutorial/start {part, user}: a part starts, by the server's clock. POST /api/tutorial/finish {part, user}: it
+  // was played to its end ({finished, waitMs?}). Admins and test servers only until TUTORIAL.live; a guest has none.
+  if ((path === "/api/tutorial/start" || path === "/api/tutorial/finish") && request.method === "POST") {
+    if (!isSignedIn(current)) return json({ message: "Sign in for tutorials." }, 403);
+    if (!TUTORIAL.live && !admin && (env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not found" }, 404);
+    const { part, user } = ((await jsonBody(request)) ?? {}) as { part?: unknown; user?: unknown };
+    // (Said for another account, signed in on this device as the part was played: never counted for this one.)
+    if (user !== current.id) return json({ message: "Another account is signed in." }, 409);
+    if (!isTutorialPart(part)) return json({ message: "Bad part" }, 400);
+    if (path === "/api/tutorial/finish") return json(await finishTutorial(sql, current.id, part, now));
+    await startTutorial(sql, current.id, part, now);
+    return json({ ok: true });
   }
 
   // Quests (Nov 9, phase 3; quests.ts). GET /api/quests: your quests (the day's dealt first, on the day's first read), the resets and

@@ -1,12 +1,13 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { TUTORIAL } from "@chessroyale/core";
-import { describe, expect, it } from "vitest";
-import { readsGameClock, withGameClock } from "../game-clock.ts";
-import { gameNow, setGameNow } from "../src/game-now.ts";
+import { describe, expect, it, vi } from "vitest";
+import { MatchLink } from "../src/link.ts";
+import { openTutorial, tutorialOpen } from "../src/tutorial/open.ts";
+import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
-import { placeFor } from "../src/tutorial/light.ts";
-import { MUMBLES, mumbleLine, renderMumble } from "../src/tutorial/mumble.ts";
+import { boardUnder, covers, placeFor, placesFor } from "../src/tutorial/light.ts";
+import { mumbleLine, syllables } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
 
@@ -15,7 +16,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 function play(steps: Step<string[]>[]) {
   let now = 0;
   const log: string[] = [];
-  const host: RunnerHost = { changed: () => undefined, now: () => now, typeMs: () => 100, dark: async (on) => void log.push(on ? "dark" : "light") };
+  const host: RunnerHost = { changed: () => undefined, now: () => now, failed: (e) => void log.push(`failed: ${e}`), typeMs: () => 100, dark: async (on) => void log.push(on ? "dark" : "light") };
   const part = { id: "crowd", steps, open: () => log, View: () => null } as unknown as TutorialPart<string[]>;
   return { run: new Runner(part, log, host), log, later: (ms: number) => void (now += ms) };
 }
@@ -79,6 +80,19 @@ describe("the tutorial's runner", () => {
     expect(run.tap(true)).toBe(true);
   });
 
+  it("a step that throws says so, whether it's the first or one a tap plays", async () => {
+    const boom = () => {
+      throw "boom";
+    };
+    const one = play([{ id: "a", before: boom, say: "x" }]);
+    await one.run.start();
+    const two = play([{ id: "a", only: "x", after: boom }]);
+    await two.run.start();
+    two.run.tap(true);
+    await settle();
+    expect([one.log, two.log]).toEqual([["failed: boom"], ["failed: boom"]]);
+  });
+
   it("left in the middle of a scene, nothing it was doing goes on", async () => {
     let free = () => undefined as void;
     const { run, log } = play([{ id: "a", before: () => new Promise<void>((r) => (free = r)), say: "x" }, { id: "b", before: (l) => void l.push("b") }]);
@@ -112,18 +126,20 @@ describe("the tutorial's clock", () => {
     expect(drawn).toBe(3);
   });
 
-  it("what draws a match reads it; what talks to the server never does", () => {
-    const at = (f: string) => readsGameClock(`/x/packages/app/src/${f}`);
-    for (const f of ["components/Countdown.tsx", "screens/Vote.tsx", "screens/Duel.tsx", "screens/SquadsMatch.tsx", "board/OwnBoard.tsx", "solo.ts", "speech.tsx"]) expect(at(f), f).toBe(true);
-    for (const f of ["account.ts", "friends.ts", "net.ts", "duel.ts", "squads.ts", "global-chat.ts", "events.ts", "components/SignIn.tsx", "screens/Queue.tsx", "tutorial/runner.ts"]) expect(at(f), f).toBe(false);
-    expect(withGameClock("const [now] = useState(Date.now);\nf(Date.now() + 1);", "/g.ts")).toBe('const [now] = useState(gameNow);\nf(gameNow() + 1);\nimport { gameNow } from "/g.ts";\n');
-  });
-
-  it("with no tutorial open, the time the screens read is the device's", () => {
-    setGameNow(() => 5);
-    expect(gameNow()).toBe(5);
-    setGameNow(null);
-    expect(Math.abs(gameNow() - Date.now())).toBeLessThan(50);
+  it("is Date.now only until its way back is called; the device's own time is kept", () => {
+    const real = Date.now;
+    const back = wearClock(() => 5);
+    expect(Date.now()).toBe(5);
+    expect(Math.abs(deviceNow() - real())).toBeLessThan(50);
+    // (The next part's clock is on before the last one's way back is called: that one changes nothing.)
+    const backToo = wearClock(() => 7);
+    back();
+    expect(Date.now()).toBe(7);
+    backToo();
+    expect(Date.now).toBe(real);
+    backToo();
+    back();
+    expect(Date.now).toBe(real);
   });
 });
 
@@ -143,7 +159,7 @@ describe("a part made of two pieces", () => {
     const part = inARow("sample", [piece("one"), piece("two")]);
     const leaving: (() => void)[] = [];
     const ctx = { clock: new TutorialClock(), redraw: () => undefined, wait: async () => undefined, onLeave: (f: () => void) => leaving.push(f) } as unknown as TutorialContext;
-    const run = new Runner(part, part.open(ctx), { changed: () => undefined, now: () => 0, typeMs: () => 0, dark: async (on) => void log.push(on ? "dark" : "light") });
+    const run = new Runner(part, part.open(ctx), { changed: () => undefined, now: () => 0, failed: () => undefined, typeMs: () => 0, dark: async (on) => void log.push(on ? "dark" : "light") });
     await run.start();
     await settle();
     expect(run.state.kind).toBe("done");
@@ -158,23 +174,53 @@ describe("the narrator", () => {
     const foot = { left: 0, top: 700, right: 390, bottom: 822 };
     const top = { left: 0, top: 52, right: 390, bottom: 174 };
     const spot = (y: number) => [{ left: 20, top: y, width: 100, height: 40, radius: 0, scale: 1 }];
-    expect(placeFor([foot, top], [])).toBe(0);
-    expect(placeFor([foot, top], spot(300))).toBe(0);
-    expect(placeFor([foot, top], spot(680))).toBe(1);
+    expect(placeFor([foot, top], [])).toBe(foot);
+    expect(placeFor([foot, top], spot(300))).toBe(foot);
+    expect(placeFor([foot, top], spot(680))).toBe(top);
   });
 
-  it("each mumble is the same for the same words, a few syllables a word, and never clips", () => {
+  it("on a computer the box stands off what's lit and, where there's room, off the board", () => {
+    const at = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, radius: 0, scale: 1 });
+    // (A board that leaves 290 px at its right: the narrowest shape fits there.)
+    const board = at(300, 60, 660, 660);
+    const own = placeFor(placesFor(1250, 760, []), [], [board]);
+    expect(own).toMatchObject({ right: 1234, bottom: 744 });
+    expect(own.right - own.left).toBe(260);
+    // (Both sides lit: over the board, never over the light.)
+    const lit = [at(0, 30, 290, 730), at(970, 30, 280, 730)];
+    expect(covers(placeFor(placesFor(1250, 760, lit), lit, [board]), lit)).toBe(false);
+    expect(boardUnder([board], [at(382, 142, 82, 82)])).toBe(board);
+    expect(boardUnder([board], [board])).toBeNull();
+    expect(boardUnder([board], [at(0, 0, 200, 60)])).toBeNull();
+  });
+
+  it("the mumble is the same for the same words, a few syllables a word, and never clips", () => {
     const text = "This mode is 50 v 50. Shall we have a look?";
-    for (const id of MUMBLES) {
-      const notes = mumbleLine(id, text, TUTORIAL.typeMs);
-      expect(notes).toEqual(mumbleLine(id, text, TUTORIAL.typeMs));
-      expect(notes.length).toBeGreaterThanOrEqual(11);
-      expect(notes.at(-1)!.at).toBeLessThan(text.length * TUTORIAL.typeMs);
-      const sound = renderMumble(id, text, TUTORIAL.typeMs, 22_050);
-      const peak = sound.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
-      expect(peak).toBeGreaterThan(0.1);
+    const notes = mumbleLine(text, TUTORIAL.typeMs);
+    expect(notes).toEqual(mumbleLine(text, TUTORIAL.typeMs));
+    expect(notes.length).toBeGreaterThanOrEqual(11);
+    expect(notes.at(-1)!.at).toBeLessThan(text.length * TUTORIAL.typeMs);
+    const loud = Math.max(...notes.map((n) => n.level));
+    for (const sound of syllables(22_050)) {
+      const peak = loud * sound.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+      expect(peak).toBeGreaterThan(0.05);
       expect(peak).toBeLessThan(0.95);
     }
+  });
+});
+
+describe("a real match", () => {
+  it("closes a tutorial open over it as its socket is made", () => {
+    vi.stubGlobal("WebSocket", class {});
+    vi.stubGlobal("document", { visibilityState: "visible", addEventListener: () => undefined, removeEventListener: () => undefined });
+    vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined });
+    openTutorial("duel");
+    expect(tutorialOpen()).toEqual({ part: "duel", at: null });
+    const link = new MatchLink({ url: () => "ws://test", opened: () => undefined, message: () => undefined } as never);
+    link.connect();
+    expect(tutorialOpen()).toBeNull();
+    link.closed = true;
+    vi.unstubAllGlobals();
   });
 });
 
@@ -182,7 +228,7 @@ describe("the tutorials' words", () => {
   const root = new URL("../src/tutorial/", import.meta.url).pathname;
   const read = (f: string) => JSON.parse(readFileSync(root + f, "utf8")) as Record<string, string>;
   const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-  for (const folder of ["", "sample/", ...TUTORIAL.parts.map((p) => `${p}/`)]) {
+  for (const folder of ["", "sample/", "chest/", ...TUTORIAL.parts.map((p) => `${p}/`)]) {
     it(`${folder || "the kit's "}words: keyed by the part, and each language has only English's keys with the same placeholders`, () => {
       const en = read(`${folder}words/en.json`);
       const prefix = `tutorial.${folder ? folder.slice(0, -1) : "kit"}.`;

@@ -3985,10 +3985,10 @@ export const TUTORIAL = {
   live: false,
   /** The parts in their order: 1 to 4 follow on from each other, the last starts the first time an account walks into the Battle Tower. */
   parts: ["crowd", "duel", "boss", "squads", "tower"],
+  /** The least time a part takes to play (s): the server never counts one as finished sooner after its start (server tutorial.ts). */
+  minPlaySec: 20,
   /** The narrator's one type speed (ms a letter). */
   typeMs: 26,
-  /** His mumble (tutorial/mumble.ts): Eric picks one of the three. */
-  mumble: "hum",
   /** The skip-ahead transition: the dark comes in, holds while the scene is set, and goes (ms each way). */
   skipAheadMs: 420,
   /** The light's glide from one thing to the next (ms). */

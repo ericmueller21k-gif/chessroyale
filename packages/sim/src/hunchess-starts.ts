@@ -6,11 +6,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { AUTOCHESS, mulberry32, shuffle, type Rng } from "@chessroyale/core";
 import { fenAfter, type Opening } from "@chessroyale/chess";
-import { botBuys } from "../../app/src/autochess/bot.ts";
-import { emptyArmy, kingSquares } from "../../app/src/autochess/army.ts";
-import { incomeFor } from "../../app/src/autochess/economy.ts";
-import { fightStart } from "../../app/src/autochess/position.ts";
-import type { Army } from "../../app/src/autochess/types.ts";
+import { botBuys, emptyArmy, fightStart, incomeFor, kingSquares, type Army } from "@chessroyale/chess/autochess";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

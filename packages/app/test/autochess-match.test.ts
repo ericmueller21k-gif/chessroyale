@@ -2,29 +2,54 @@ import { describe, expect, it } from "vitest";
 import { AUTOCHESS, mulberry32 } from "@chessroyale/core";
 import { stockfishRefuses, legalMoves, applyMove } from "@chessroyale/chess";
 import {
+  addXp,
+  armiesFen,
   beginRound,
+  botAdjust,
+  botAt,
+  botBank,
+  botBenchAt,
+  botBuys,
+  botPlan,
+  buyBlock,
+  carryBench,
   damageFor,
+  emptyArmy,
+  extras,
+  fightMoves,
+  fightStart,
   goldBreakdown,
+  halfSquares,
   incomeFor,
   interestFor,
+  kingSquares,
+  legalCounts,
   matchWinner,
+  material,
+  moveMs,
   newMatch,
+  newShop,
+  owned,
+  placeBlock,
+  playFight,
   refundFor,
+  rerollPrice,
   roundSeed,
+  rulesFor,
   settleRound,
+  standInMove,
   streakGold,
+  thinFight,
+  withPiece,
   youColor,
+  type Army,
+  type BotRead,
+  type FightSoFar,
+  type Kind,
   type MatchState,
-} from "../src/autochess/economy.ts";
-import { botAdjust, botAt, botBank, botBenchAt, botBuys, botPlan, type BotRead } from "../src/autochess/bot.ts";
-import { addXp } from "../src/autochess/level.ts";
-import { newShop, rerollPrice } from "../src/autochess/shop.ts";
-import { buyBlock, carryBench, emptyArmy, extras, halfSquares, kingSquares, legalCounts, owned, placeBlock } from "../src/autochess/army.ts";
-import { fightStart, armiesFen, material } from "../src/autochess/position.ts";
-import { fightMoves, moveMs, playFight, rulesFor, standInMove, thinFight, withPiece, type FightSoFar } from "../src/autochess/fight.ts";
+} from "@chessroyale/chess/autochess";
 import { HunchessEngine, replay, WIN } from "@chessroyale/chess/hunchess";
 import { endWords, moveWords } from "../src/autochess/words.ts";
-import type { Army, Kind } from "../src/autochess/types.ts";
 
 describe("auto chess: the economy", () => {
   it("income is 10 in round 1, 2 more each round, up to 20", () => {

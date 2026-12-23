@@ -20,6 +20,8 @@ export interface RunnerHost {
   now(): number;
   /** How long a line takes to type (ms). */
   typeMs(line: Line): number;
+  /** A step of the part threw: the tutorial can't go on. */
+  failed(error: unknown): void;
   /** The skip-ahead's dark, in and out. */
   dark(on: boolean): Promise<void>;
 }
@@ -51,7 +53,11 @@ export class Runner<D> {
   }
 
   /** From the first step, or from `at`: the steps before it are played through at once, so the scene is as they leave it. */
-  async start(at?: string | null): Promise<void> {
+  start(at?: string | null): Promise<void> {
+    return this.from(at).catch((e) => this.host.failed(e));
+  }
+
+  private async from(at?: string | null): Promise<void> {
     const to = at ? this.part.steps.findIndex((s) => s.id === at) : 0;
     if (to > 0) {
       this.fast = true;
@@ -82,7 +88,7 @@ export class Runner<D> {
       return true;
     }
     if (this.step?.only && !onGlow) return false;
-    void this.finish();
+    this.finish().catch((e) => this.host.failed(e));
     return true;
   }
 

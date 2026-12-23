@@ -230,10 +230,10 @@ export type Phase =
   | { kind: "opening"; boards: BoardView[] }
   /**
    * `startsAt`: when the move clock starts (after the new board's settling-in countdown). `clock`: this move's clock
-   * in seconds, the time control's cap (`allowedMs` is less when a time bank runs low).
+   * in seconds, the time control's cap (`allowedMs` is less when a time bank runs low). `extras`: Crowd 50 v 50's Extra time, your extra 30 s
+   * left as the move began (they start by themselves past `deadline`: extraTimeAt). `still`: your clock stands still, a scripted battle's
+   * (solo-demo.ts).
    */
-  /** `still`: your clock stands still, a scripted battle's (solo-demo.ts). */
-  /** `extras`: Crowd 50 v 50's Extra time, your extra 30 s left as the move began (they start by themselves past `deadline`: extraTimeAt). */
   | { kind: "play"; board: BoardView; startsAt: number; deadline: number; allowedMs: number; clock?: number; strike?: StrikeState; stall?: StallState; extras?: number; still?: { at: number; until: number } }
   /** `watched`: Crowd 50 v 50, the other team's vote is being counted. `movedAt`: when your move went in (local time). */
   | { kind: "scoring"; board: BoardView; move: string | null; watched?: boolean; strike?: StrikeState; stall?: StallState; movedAt?: number }

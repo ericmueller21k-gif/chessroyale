@@ -51,8 +51,6 @@
     "hubsAbout": "A traced change that reaches a hub runs everything: App.tsx makes the matches and the account and hands them to every screen, so what it imports reaches every area, not only home's (a change to App.tsx's own code still runs home's specs, as before)."
   },
   "full": [
-    "packages/app/game-clock.ts",
-    "packages/app/src/game-now.ts",
     "package.json",
     "package-lock.json",
     "packages/server/src/e2e-sql.ts", "packages/server/src/security-headers.ts", "packages/server/src/purchases.ts", "packages/server/src/identity.ts",
@@ -214,7 +212,7 @@
   ],
   "areas": {
     "The tutorials (Dec 23, admins only until TUTORIAL.live): the kit every part shares, and each part": {
-      "paths": ["packages/app/src/tutorial/**"],
+      "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts"],
       "specs": ["e2e/tutorial-kit.spec.ts"]
     },
     "The 1 v 1 tutorial (Dec 23)": {
@@ -351,6 +349,7 @@
         "e2e/boss-select.spec.ts",
         "e2e/boss-side.spec.ts",
         "e2e/side-same-size.spec.ts",
+        "e2e/speech-steady.spec.ts",
         "e2e/boss-speech.spec.ts",
         "e2e/king-attack.spec.ts",
         "e2e/silly-fit.spec.ts",
@@ -935,6 +934,7 @@
     "Auto chess, the demo": {
       "paths": [
         "packages/app/src/autochess/**",
+        "packages/chess/src/autochess/**",
         "e2e/autochess-helpers.ts",
         "packages/app/src/screens/AutoChess.tsx",
         "packages/app/src/components/AcStarArt.tsx",

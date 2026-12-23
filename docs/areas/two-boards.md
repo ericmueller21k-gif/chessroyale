@@ -33,7 +33,8 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
     other. Resigning is the gear's Resign with its confirm (or a computer's side menu with the same confirm): a loss, `end: "left"`. With
     `again: false` the page has no Play again, and its button is worded by `backText`. A board has no way out of its own (its `exit` is null).
   - **Kept on the device** (`keep`, a name for the fight; `two-boards-kept.ts`): each board's game, your clock, the charges and the won
-    boards, written before each update shows, as a boss battle's (`solo-kept.ts`). The same fight started again goes on from there. The
+    boards, written before each update shows, as a boss battle's (`solo-kept.ts`). A won board is kept as it ended (`soloBoard`, Dec 23), so a
+    reload shows it at once and never scores its last move again. The same fight started again goes on from there. The
     maze passes its account, run and minion, and the match runs at the maze's address, so a reload or a deploy comes back through the maze
     into the same match. Its result is kept for the maze from the moment it ends. While the page is hidden your clock stands still.
   - **Match challenges** (as `startSolo`'s; `match-challenges.md`): one tracker a round (`challenges`), counted over both boards, ended by

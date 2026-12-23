@@ -1,22 +1,27 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
+import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
+import { useEffect, useErrorBoundary, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import { account } from "../account.ts";
 import { BackHeld } from "../back-steps.ts";
 import { Dim, holeOf, type SpotBox } from "../components/SpotLight.tsx";
 import { holdOpening } from "../crate-open/cover.ts";
-import { setGameNow } from "../game-now.ts";
+import { deviceNow, wearClock } from "../device-time.ts";
 import { LoadFailed } from "../lazy.tsx";
+import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
-import { boxesOf, placeFor, sameBoxes, type Area } from "./light.ts";
+import { boardUnder, boardsIn, boxesOf, covers, placeFor, placesFor, sameBoxes, type Area } from "./light.ts";
+import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
 import { closeTutorial, openTutorial, type Opened } from "./open.ts";
 import { Opening, type OpeningLook } from "./Opening.tsx";
 import { PARTS } from "./parts.ts";
+import { tutorialFinished, tutorialStarted } from "./progress.ts";
 import { Runner, litNames } from "./runner.ts";
 import { SkipAsk } from "./SkipAsk.tsx";
+import { testParams } from "../test-switches.ts";
 import type { Step, TutorialContext, TutorialPart } from "./types.ts";
 import { lineText, loadWords, tt } from "./words.ts";
 import "./tutorial.css";
@@ -32,6 +37,10 @@ type AnyPart = TutorialPart<unknown>;
 export function TutorialStage({ part, at }: Opened) {
   const [ready, setReady] = useState<AnyPart | null>(null);
   const [failed, setFailed] = useState(false);
+  const [broken] = useErrorBoundary((e) => {
+    captureError("render", e);
+    closeOn(e);
+  });
   const load = async () => {
     try {
       const [p] = await Promise.all([PARTS[part](), document.fonts?.ready]);
@@ -55,17 +64,55 @@ export function TutorialStage({ part, at }: Opened) {
       release();
     };
   }, []);
-  if (ready) return <Running part={ready} at={at} />;
-  return <div class="tut-root">{failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />}</div>;
+  // (One hold on the back gesture for as long as it's open: until the part runs, Back leaves.)
+  const back = useRef(closeTutorial);
+  if (broken) return null;
+  return (
+    <>
+      <BackHeld onBack={() => back.current()} />
+      {ready ? <Running part={ready} at={at} back={back} /> : <Loading failed={failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />} />}
+    </>
+  );
+}
+
+/** Until the part's code is here: the dark, or that it didn't load. Escape and Back leave it, and so does its own button once it failed. */
+function Loading({ failed }: { failed: ComponentChildren }) {
+  useLayoutEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), closeTutorial());
+    addEventListener("keydown", key, true);
+    return () => removeEventListener("keydown", key, true);
+  }, []);
+  return (
+    <div class="tut-root tut-loading">
+      {failed}
+      {failed && (
+        <button type="button" class="tut-btn tut-leave" onClick={closeTutorial}>
+          Go back
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Something in a part broke: the tutorial closes, and the app under it is as it was. (Still the page's error too, so the tests see it.) */
+function closeOn(error: unknown): void {
+  closeTutorial();
+  queueMicrotask(() => {
+    throw error;
+  });
 }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The scene's box and light wait this long before they go, so a step that says its next line at once keeps them on the screen. */
 const LINGER_MS = 90;
-/** The beam: a moment of black, the light, then a breath before he speaks (ms); and the dark opening from your pawn. */
+/** The longest the fifth part's end card waits for the server to say the Welcome Chest is there (ms). */
+const CARD_WAIT_MS = 2500;
+/** The beam: a moment of black, the light, then a breath before he speaks (ms); and the dark opening from your pawn. The first part's, and the others' shorter one. */
 const BEAM = { blackMs: 700, litMs: 1300, upMs: 1200 };
+const SHORT_BEAM = { blackMs: 250, litMs: 750, upMs: 800 };
 
-function Running({ part, at }: { part: AnyPart; at: string | null }) {
+function Running({ part, at, back }: { part: AnyPart; at: string | null; /** What the back gesture does now. */ back: { current: () => void } }) {
+  const beam = part.id === TUTORIAL.parts[0] ? BEAM : SHORT_BEAM;
   const [, redraw] = useReducer((n: number, _: void) => n + 1, 0);
   const stage = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
@@ -81,15 +128,17 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     let gone = false;
     const leaving: (() => void)[] = [];
     const clock = new TutorialClock(() => gone || redraw());
-    setGameNow(() => clock.screen());
-    const wait = (ms: number) => (runner.fast ? Promise.resolve() : new Promise<void>((r) => setTimeout(() => gone || r(), ms)));
+    // (`&quick`, a test switch: the scenes' waits are short, every line and light is as ever.)
+    const most = testParams().has("quick") ? 40 : Infinity;
+    // (Skipping ahead it's no time at all, but the page still gets its turn: a part may wait in a loop for its match to come round.)
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(() => gone || r(), runner.fast ? 0 : Math.min(ms, most)));
     const ctx: TutorialContext = {
       you: { name: account().profile?.user.name ?? tt("tutorial.kit.you") },
       reduced,
       clock,
       wait,
       redraw: () => gone || redraw(),
-      onLeave: (fn) => void leaving.push(fn),
+      onLeave: (fn) => void (gone ? fn() : leaving.push(fn)),
       pawn: {
         off() {
           pawnUp.current = false;
@@ -118,17 +167,18 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
       {
         id: "opening",
         before: async () => {
-          await wait(BEAM.blackMs);
+          await wait(beam.blackMs);
           show("beam");
-          await wait(BEAM.litMs);
+          await wait(beam.litMs);
         },
         say: part.opening,
+        vars: () => ({ name: ctx.you.name }),
       },
       {
         id: "lights",
         before: async () => {
           show("up");
-          await wait(reduced ? 300 : BEAM.upMs);
+          await wait(reduced ? 300 : beam.upMs);
           if (!part.keepPawn) pawnUp.current = false;
           show("gone");
         },
@@ -136,7 +186,8 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     ];
     const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...opening, ...part.steps] }, part.open(ctx), {
       changed: () => redraw(),
-      now: Date.now,
+      now: deviceNow,
+      failed: closeOn,
       typeMs: lineMs,
       dark: async (on) => {
         darkEl.current?.classList.toggle("on", on);
@@ -146,8 +197,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     const leave = () => {
       gone = true;
       runner.leave();
-      for (const f of leaving) f();
-      setGameNow(null);
+      leaveAll(leaving);
     };
     return { ctx, runner, leave, bars: new BarsOnClock(clock) };
   }, []);
@@ -155,6 +205,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
 
   useEffect(() => {
     warmMumble();
+    if (!at) tutorialStarted(part.id);
     void runner.start(at);
     return run.leave;
   }, []);
@@ -175,6 +226,22 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
   const state = runner.state;
   const done = state.kind === "done" || skipped;
   const step = runner.step;
+  // Until the end card (or any other way out: this effect's own end) the time on every screen is the match's. As the card comes, played or
+  // skipped, the part is left: its scenes, sounds and match stop under it.
+  useLayoutEffect(() => {
+    if (!done) return wearClock(() => ctx.clock.screen());
+    run.leave();
+  }, [done]);
+  // (Played to its last step from its first: neither a skip nor a test's jump into the middle counts. The card waits a moment for the fifth's
+  // answer, so the Welcome Chest's button is on it from the start or not at all.)
+  const [card, setCard] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    if (part.plainEnd) return closeTutorial();
+    let live = true;
+    void (skipped || at ? Promise.resolve() : Promise.race([tutorialFinished(part.id), new Promise((r) => setTimeout(r, CARD_WAIT_MS))])).then(() => live && setCard(true));
+    return () => void (live = false);
+  }, [done]);
   // What's on the layer: the line up, or the last one for a moment after it (LINGER_MS).
   const shown = useRef<{ step: Step<unknown>; line: Extract<typeof state, { kind: "line" }> } | null>(null);
   if (state.kind === "line" && step) shown.current = { step, line: state };
@@ -187,13 +254,19 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
   const cur = scene && state.kind !== "line" ? null : shown.current;
   const glows = !done && state.kind === "line" && state.last && !!step?.only;
 
-  const { lit, target, place, gliding, of } = useLight(over, cur?.step ?? null, done, () => stage.current && run.bars.sync(stage.current));
+  const { lit, target, place, gliding, of, board } = useLight(over, cur?.step ?? null, done, () => stage.current && run.bars.sync(stage.current));
 
   const ask = () => {
     if (done) return;
     // (The line he was on is shown whole: he doesn't talk on behind the question.)
     if (state.kind === "line" && !runner.typed()) runner.tap(false);
     setAsking(true);
+  };
+  // (The back gesture asks too. On the end card it closes, as "Finish later".)
+  back.current = () => {
+    if (done) closeTutorial();
+    else if (asking) setAsking(false);
+    else ask();
   };
   const glow = useRef<HTMLButtonElement>(null);
   const tap = (onGlow: boolean) => {
@@ -270,8 +343,14 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
             if (!asking && !done) tap(inGlow(e));
           }}
         >
-          <Opening look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
-          {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} glide={gliding} />}
+          <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
+          {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={board} glide={gliding} />}
+          {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}
+          {!done && (
+            <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>
+              <span>{tt("tutorial.kit.skip")}</span>
+            </button>
+          )}
           {glows && target && (
             <button
               ref={glow}
@@ -286,15 +365,8 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
             <Narrator text={text} at={line?.at ?? 0} whole={!!line?.whole} hint={tt(line?.last && cur?.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
           </div>
           <div ref={darkEl} class="tut-dark" aria-hidden="true" />
-          {!done && (
-            <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>
-              <span>{tt("tutorial.kit.skip")}</span>
-            </button>
-          )}
-          {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { runner.leave(); setAsking(false); setSkipped(true); }} />}
-          {done && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
-          {/* (The back gesture asks too. On the end card it closes, as "Finish later".) */}
-          <BackHeld onBack={() => { if (done) closeTutorial(); else if (asking) setAsking(false); else ask(); }} />
+          {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
+          {card && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
         </div>,
         document.body,
       )}
@@ -303,15 +375,15 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
 }
 
 /**
- * What a step lights, followed on every frame it's up (a pawn walks, a board resizes), the glow's box, and where the narrator's box
- * stands: its one place for this screen's size, or its other one while the first would cover what's lit.
+ * What a step lights, followed on every frame it's up (a pawn walks, a board resizes), the glow's box, the board it's on, and where the
+ * narrator's box stands (light.ts): one place for the whole step, unless what's lit comes under it or the screen changes size.
  */
 function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> | null, done: boolean, onFrame: () => void) {
-  const [s, set] = useState<{ lit: SpotBox[]; target: SpotBox | null; place: Area | null; gliding: boolean; /** The step they're for. */ of: Step<unknown> | null }>({ lit: [], target: null, place: null, gliding: false, of: null });
+  const [s, set] = useState<{ lit: SpotBox[]; target: SpotBox | null; place: Area | null; gliding: boolean; board: SpotBox | null; /** The step they're for. */ of: Step<unknown> | null }>({ lit: [], target: null, place: null, gliding: false, board: null, of: null });
   const last = useRef(s);
   const lastStep = useRef<Step<unknown> | null>(null);
   const glideUntil = useRef(0);
-  const at = useRef(0);
+  const screen = useRef("");
   const frame = useRef(onFrame);
   frame.current = onFrame;
   const measure = () => {
@@ -320,22 +392,26 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const fresh = step !== lastStep.current;
     lastStep.current = step;
     if (fresh) {
-      at.current = 0;
       glideUntil.current = last.current.lit.length && !reducedMotion() ? performance.now() + TUTORIAL.glideMs + 50 : 0;
     }
     const lit = step ? litNames(step as Step<never>).flatMap((n) => boxesOf(n, root)) : [];
     const target = step?.only ? (boxesOf(step.only, root)[0] ?? null) : null;
-    const places = placesIn(root);
     const all = target ? [...lit, target] : lit;
-    const free = [places[at.current]!, ...places];
-    const pick = placeFor(free, all);
-    if (pick > 0) at.current = pick - 1;
-    const place = places[at.current]!;
+    const boards = boardsIn(root);
+    const board = boardUnder(boards, all);
+    const [W, H] = [root.clientWidth, root.clientHeight];
+    const moved = screen.current !== (screen.current = `${W} ${H}`);
+    let place = last.current.place;
+    if (!place || fresh || moved || covers(place, all)) {
+      const css = getComputedStyle(root);
+      const safe = { top: parseFloat(css.paddingTop) || 0, bottom: parseFloat(css.paddingBottom) || 0 };
+      place = placeFor(placesFor(W, H, all, safe), all, W >= 900 ? boards : []);
+    }
     const gliding = performance.now() < glideUntil.current;
     const was = last.current;
-    const samePlace = was.place && (["left", "top", "right", "bottom"] as const).every((k) => was.place![k] === place[k]);
-    if (samePlace && step === was.of && gliding === was.gliding && sameBoxes(lit, was.lit) && sameBoxes(target ? [target] : [], was.target ? [was.target] : [])) return;
-    last.current = { lit, target, place, gliding, of: step };
+    const samePlace = was.place && (["left", "top", "right", "bottom"] as const).every((k) => was.place![k] === place![k]);
+    if (samePlace && step === was.of && gliding === was.gliding && sameBoxes(lit, was.lit) && sameBoxes(target ? [target] : [], was.target ? [was.target] : []) && sameBoxes(board ? [board] : [], was.board ? [was.board] : [])) return;
+    last.current = { lit, target, place, gliding, board, of: step };
     set(last.current);
   };
   useLayoutEffect(measure);
@@ -349,20 +425,4 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     return () => cancelAnimationFrame(raf);
   }, [step, done]);
   return s;
-}
-
-/** The narrator's places, his own first: on a phone the foot of the screen, else its top; on a computer the lower right corner, else the lower left. */
-function placesIn(root: HTMLElement): Area[] {
-  const css = getComputedStyle(root);
-  const [W, H] = [root.clientWidth, root.clientHeight];
-  const safe = { top: parseFloat(css.paddingTop) || 0, bottom: parseFloat(css.paddingBottom) || 0 };
-  const box = (left: number, top: number, w: number, h: number): Area => ({ left, top, right: left + w, bottom: top + h });
-  if (W >= 900) {
-    const [w, h] = [340, 168];
-    return [box(W - w - 16, H - h - 16, w, h), box(16, H - h - 16, w, h)];
-  }
-  const w = Math.min(520, W - 24);
-  const h = 122;
-  const left = Math.round((W - w) / 2);
-  return [box(left, H - h - 12 - safe.bottom, w, h), box(left, 52 + safe.top, w, h)];
 }

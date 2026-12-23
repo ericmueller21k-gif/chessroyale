@@ -1,7 +1,9 @@
+import { deviceNow } from "../device-time.ts";
+
 /**
- * The match's clock while a tutorial is open: the game's screens read it in place of `Date.now()` (game-now.ts). It keeps the device's
- * time until the part holds it.
- * How a part uses it: 1. every time the demo gives a screen comes from `ctx.clock.now()`, never `Date.now()`.
+ * The match's clock while a tutorial is open: `Date.now()` is it (device-time.ts), so the game's screens follow it. It keeps the device's time
+ * until the part holds it.
+ * How a part uses it: 1. every time the demo gives a screen comes from `ctx.clock.now()`.
  * 2. `ctx.clock.hold()` stops every countdown, bar and banner on the screen, `run()` lets them go on, `skip(ms)` jumps ahead.
  */
 export class TutorialClock {
@@ -13,7 +15,7 @@ export class TutorialClock {
   constructor(
     /** It was held, run or moved on: the screens are drawn again. */
     private readonly changed: () => void = () => undefined,
-    private readonly device: () => number = Date.now,
+    private readonly device: () => number = deviceNow,
   ) {
     this.base = this.since = device();
   }
