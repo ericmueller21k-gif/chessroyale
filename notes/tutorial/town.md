@@ -16,7 +16,7 @@ pawn walks over. Two taps in all. That's how walking works in the real town, so 
 | `town-moo` | Both of you outside Moo and Moon's home | their home | "Moo and Moon live here. Every boss has a home of their own in town." | taps to continue |
 | `town-walk-2` | He walks on to the end of the street and waits | the square beside him | "He's off again. Stay with him." | taps the square; your pawn walks to it |
 | `town-hollow` | Hollow stands outside Hollow Peak, his bulbs lit | Hollow | "That's Hollow. He likes the dark." / "In town, you challenge a boss by walking up to him." | taps to continue |
-| `town-talk` | The figure steps up to Hollow. A bubble over him shows only moving dots. Hollow answers in his own bubble and voice: "You brought someone." then "Come in. Mind the dark." | both of them | nothing until they finish, then: "I didn't catch any of that, but I think Hollow said yes." | taps to continue |
+| `town-talk` | The figure steps up to Hollow. A bubble over him shows only moving dots. Hollow answers in his own bubble and voice: "You brought someone." then "Come in. It gets dark fast." | both of them | nothing until they finish, then: "I didn't catch any of that, but I think Hollow said yes." | taps to continue |
 | `town-goodbye` | The figure fades away where he stands | nothing | "And now he's gone. How strange." / "You can come back any time. Chess Town is on the main menu." | taps to continue |
 | `town-in` | The door: the view goes into the cave, then Hollow's own challenge plays as it does in the real town, down to his blackout | nothing | nothing | watches (about 15 s, the real one's length) |
 

@@ -37,7 +37,7 @@ are played out from the first move and end in a real checkmate. You're seat 1 of
 | `final` *(skip ahead)* | "SQUAD FINAL" card, both squads | the card | "Let's skip ahead again to the final. It's one board, and your whole squad votes on every move." | tap |
 | `final-vote` | your teammates' picks on the board with their names | Qxh7 mate, then Lock in | "Your teammates have picked. Choose the lit move with them, then lock it in." | play Qxh7#, tap Lock in |
 | `final-won` | "Qxh7# plays · 3 of 4 votes", then the bracket with the Rooks as champions | the board, then the bracket | "The most-picked move is played, and a coin settles a tie. Checkmate, your squad won the whole thing!" | tap |
-| `rank` | same | your squad in the standings | "Squads has its own rank, and your squad's place is what moves it. You also get XP and coins, win or lose." | tap |
+| `rank` | same | your squad in the standings | "Squads has its own rank, and your squad's place is what moves it. You also get XP and coins." | tap |
 | `autochess` | same, nothing lit | none | "You may have seen Auto chess on the home screen. It's an experiment and isn't fully built yet." | tap |
 | the kit's end card | | | | Next or Finish later |
 
