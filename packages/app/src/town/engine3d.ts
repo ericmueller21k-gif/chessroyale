@@ -1252,7 +1252,8 @@ export class Town3D {
       if (tk?.name !== p.name || tk.kind !== kind || tk.one !== one) this.tagKeys.set(p, (tk = { name: p.name, kind, one, key: `tag|${kind}|${p.name}${one ? `|${one}` : ""}`, last: tk?.name === p.name && tk.kind === kind ? tk.last : null }));
       const name = p.name;
       const art = this.art(tk.key, (dpr) => paintTag(name, kind, one ? (dpr * one) / TAG_PX : dpr), tk.last);
-      if (art) this.put(name, kind, art, d.wx, d.wy, d.hz, size / TAG_PX, 0, -2, a, i);
+      // (Drawn at the size it was made at there, pixel for pixel. Until Dec 23 at `size` itself: made at 9 and shrunk to 8.5, its text went dim.)
+      if (art) this.put(name, kind, art, d.wx, d.wy, d.hz, (one || size) / TAG_PX, 0, -2, a, i);
       tk.last = art ?? tk.last;
     }
     // The homes' names: as you come within a few squares of a home's ground, over its roof.

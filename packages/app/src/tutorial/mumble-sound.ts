@@ -1,22 +1,17 @@
 import { TUTORIAL } from "@chessroyale/core";
 import { gameBus, isMuted } from "../sound.ts";
-import { MUMBLES, mumbleLine, syllables, type MumbleId } from "./mumble.ts";
-import { testParams } from "../test-switches.ts";
+import { mumbleLine, syllables } from "./mumble.ts";
 
-/** The mumble played through the game's own sound (its level, its mute). `?mumble=hum|pip|burr`, a test switch, plays another of the three. */
-const asked = () => testParams().get("mumble") as MumbleId | null;
-const voice = (): MumbleId => (MUMBLES.includes(asked()!) ? asked()! : TUTORIAL.mumble);
-
-let bank: { ctx: AudioContext; id: MumbleId; sounds: AudioBuffer[] } | null = null;
+/** The mumble played through the game's own sound (its level, its mute). */
+let bank: { ctx: AudioContext; sounds: AudioBuffer[] } | null = null;
 function bankFor(ctx: AudioContext): AudioBuffer[] {
-  const id = voice();
-  if (bank?.ctx === ctx && bank.id === id) return bank.sounds;
-  const sounds = syllables(id, ctx.sampleRate).map((data) => {
+  if (bank?.ctx === ctx) return bank.sounds;
+  const sounds = syllables(ctx.sampleRate).map((data) => {
     const b = ctx.createBuffer(1, data.length, ctx.sampleRate);
     b.getChannelData(0).set(data);
     return b;
   });
-  bank = { ctx, id, sounds };
+  bank = { ctx, sounds };
   return sounds;
 }
 
@@ -35,7 +30,7 @@ export function mumble(text: string): () => void {
   const all = ctx.createGain();
   all.connect(out);
   const t0 = ctx.currentTime + 0.02;
-  const playing = mumbleLine(voice(), text, TUTORIAL.typeMs).map((m) => {
+  const playing = mumbleLine(text, TUTORIAL.typeMs).map((m) => {
     const src = ctx.createBufferSource();
     src.buffer = sounds[m.n]!;
     src.playbackRate.value = m.rate;

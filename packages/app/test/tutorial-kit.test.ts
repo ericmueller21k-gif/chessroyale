@@ -1,11 +1,13 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { TUTORIAL } from "@chessroyale/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { MatchLink } from "../src/link.ts";
+import { openTutorial, tutorialOpen } from "../src/tutorial/open.ts";
 import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
-import { placeFor } from "../src/tutorial/light.ts";
-import { MUMBLES, mumbleLine, renderMumble } from "../src/tutorial/mumble.ts";
+import { boardUnder, covers, placeFor, placesFor } from "../src/tutorial/light.ts";
+import { mumbleLine, syllables } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
 
@@ -172,23 +174,53 @@ describe("the narrator", () => {
     const foot = { left: 0, top: 700, right: 390, bottom: 822 };
     const top = { left: 0, top: 52, right: 390, bottom: 174 };
     const spot = (y: number) => [{ left: 20, top: y, width: 100, height: 40, radius: 0, scale: 1 }];
-    expect(placeFor([foot, top], [])).toBe(0);
-    expect(placeFor([foot, top], spot(300))).toBe(0);
-    expect(placeFor([foot, top], spot(680))).toBe(1);
+    expect(placeFor([foot, top], [])).toBe(foot);
+    expect(placeFor([foot, top], spot(300))).toBe(foot);
+    expect(placeFor([foot, top], spot(680))).toBe(top);
   });
 
-  it("each mumble is the same for the same words, a few syllables a word, and never clips", () => {
+  it("on a computer the box stands off what's lit and, where there's room, off the board", () => {
+    const at = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, radius: 0, scale: 1 });
+    // (A board that leaves 290 px at its right: the narrowest shape fits there.)
+    const board = at(300, 60, 660, 660);
+    const own = placeFor(placesFor(1250, 760, []), [], [board]);
+    expect(own).toMatchObject({ right: 1234, bottom: 744 });
+    expect(own.right - own.left).toBe(260);
+    // (Both sides lit: over the board, never over the light.)
+    const lit = [at(0, 30, 290, 730), at(970, 30, 280, 730)];
+    expect(covers(placeFor(placesFor(1250, 760, lit), lit, [board]), lit)).toBe(false);
+    expect(boardUnder([board], [at(382, 142, 82, 82)])).toBe(board);
+    expect(boardUnder([board], [board])).toBeNull();
+    expect(boardUnder([board], [at(0, 0, 200, 60)])).toBeNull();
+  });
+
+  it("the mumble is the same for the same words, a few syllables a word, and never clips", () => {
     const text = "This mode is 50 v 50. Shall we have a look?";
-    for (const id of MUMBLES) {
-      const notes = mumbleLine(id, text, TUTORIAL.typeMs);
-      expect(notes).toEqual(mumbleLine(id, text, TUTORIAL.typeMs));
-      expect(notes.length).toBeGreaterThanOrEqual(11);
-      expect(notes.at(-1)!.at).toBeLessThan(text.length * TUTORIAL.typeMs);
-      const sound = renderMumble(id, text, TUTORIAL.typeMs, 22_050);
-      const peak = sound.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
-      expect(peak).toBeGreaterThan(0.1);
+    const notes = mumbleLine(text, TUTORIAL.typeMs);
+    expect(notes).toEqual(mumbleLine(text, TUTORIAL.typeMs));
+    expect(notes.length).toBeGreaterThanOrEqual(11);
+    expect(notes.at(-1)!.at).toBeLessThan(text.length * TUTORIAL.typeMs);
+    const loud = Math.max(...notes.map((n) => n.level));
+    for (const sound of syllables(22_050)) {
+      const peak = loud * sound.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+      expect(peak).toBeGreaterThan(0.05);
       expect(peak).toBeLessThan(0.95);
     }
+  });
+});
+
+describe("a real match", () => {
+  it("closes a tutorial open over it as its socket is made", () => {
+    vi.stubGlobal("WebSocket", class {});
+    vi.stubGlobal("document", { visibilityState: "visible", addEventListener: () => undefined, removeEventListener: () => undefined });
+    vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined });
+    openTutorial("duel");
+    expect(tutorialOpen()).toEqual({ part: "duel", at: null });
+    const link = new MatchLink({ url: () => "ws://test", opened: () => undefined, message: () => undefined } as never);
+    link.connect();
+    expect(tutorialOpen()).toBeNull();
+    link.closed = true;
+    vi.unstubAllGlobals();
   });
 });
 

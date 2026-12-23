@@ -1,7 +1,5 @@
 import { AUTOCHESS, type AutoChessSettings } from "@chessroyale/core";
-import type { GoldBreakdown, RoundResult } from "./economy.ts";
-import type { FightEnd } from "./fight.ts";
-import type { Color } from "./types.ts";
+import type { Color, FightEnd, GoldBreakdown, RoundResult } from "@chessroyale/chess/autochess";
 
 /** What the result of a round says, in the words players read. */
 

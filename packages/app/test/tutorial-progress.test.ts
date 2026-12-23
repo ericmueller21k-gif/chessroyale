@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /** What the app tells the server of the tutorials (tutorial/progress.ts): a start, a finish, and a finish kept until it's taken. */
 
 const kept = new Map<string, string>();
-vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+vi.stubGlobal("localStorage", storage);
 
 let profile: { user: { id: string; signedIn: boolean }; tutorials?: string[] } | null;
 let calls: string[];
@@ -14,19 +15,23 @@ vi.mock("../src/account.ts", () => ({
   account: () => ({ profile }),
   api: async (path: string, init: { body: string }) => {
     const what = path.split("/").pop()!;
-    const { part } = JSON.parse(init.body) as { part: string };
+    const { part, user } = JSON.parse(init.body) as { part: string; user: string };
+    expect(user).toBe(profile!.user.id);
     calls.push(`${what} ${part}`);
     return answer(what, part);
   },
   noteTutorials: (t: string[]) => void (profile = { ...profile!, tutorials: t }),
   refreshProfile: () => refreshed(),
 }));
-const { finishedTutorials, sendFinished, tutorialFinished, tutorialStarted } = await import("../src/tutorial/progress.ts");
+let { finishedTutorials, sendFinished, tutorialFinished, tutorialStarted } = await import("../src/tutorial/progress.ts");
 
 const offline = () => {
   throw new Error("offline");
 };
-beforeEach(() => {
+beforeEach(async () => {
+  // (A page of its own each time: what it keeps in memory is new.)
+  vi.resetModules();
+  ({ finishedTutorials, sendFinished, tutorialFinished, tutorialStarted } = await import("../src/tutorial/progress.ts"));
   vi.useFakeTimers();
   kept.clear();
   calls = [];
@@ -84,6 +89,43 @@ describe("a finished tutorial", () => {
     await sendFinished();
     expect(calls).toEqual(["finish boss", "finish duel", "finish duel", "finish boss"]);
     expect(kept.size).toBe(0);
+  });
+
+  it("an answer that comes after another account signed in changes nothing of theirs", async () => {
+    let arrive = (_: unknown) => undefined as void;
+    answer = () => new Promise((r) => (arrive = r));
+    tutorialFinished("boss");
+    await settle();
+    profile = { user: { id: "bo", signedIn: true }, tutorials: [] };
+    arrive({ finished: ["boss"] });
+    await settle();
+    expect(profile.tutorials).toEqual([]);
+  });
+
+  it("the fifth finished with no connection: played again once it's back, it's sent and its card waits for the chest", async () => {
+    profile!.tutorials = TUTORIAL.parts.slice(0, 4);
+    const online = answer;
+    answer = offline;
+    await tutorialFinished("tower");
+    expect(finishedTutorials()).toHaveLength(5);
+    expect(refreshed).not.toHaveBeenCalled();
+    answer = online;
+    await tutorialFinished("tower");
+    expect(calls).toEqual(["finish tower", "finish tower"]);
+    expect(refreshed).toHaveBeenCalledTimes(1);
+  });
+
+  it("on a device that keeps nothing (storage full or off) it's still sent, and sent once", async () => {
+    const full = () => {
+      throw new Error("full");
+    };
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: full, removeItem: full });
+    tutorialFinished("duel");
+    await settle();
+    await sendFinished();
+    vi.stubGlobal("localStorage", storage);
+    expect(calls).toEqual(["finish duel"]);
+    expect(profile!.tutorials).toEqual(["duel"]);
   });
 
   it("sooner than the server allows, it's sent again after the wait the server gave", async () => {
