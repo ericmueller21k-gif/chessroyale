@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RANKED_1V1, TOWN_TABLES, WATCH_GUEST } from "@chessroyale/core";
 import { DUEL_PING, DUEL_PONG, DUEL_PROTOCOL, DUEL_UPDATE, type DuelServerMessage } from "@chessroyale/chess/duel";
 import { createGuest, createSession, d1Sql, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
-import { duelEntrant, duelGamesOf, rankedRecordOf } from "../src/ranked.ts";
-import { DuelGame } from "../src/duel-do.ts";
+import { duelEntrant, duelGamesOf, rankedRecordOf, recordDuel, type FinishedDuel } from "../src/ranked.ts";
+import { DuelGame, withXp } from "../src/duel-do.ts";
 import { xpOf } from "../src/xp.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -745,5 +745,57 @@ describe("a game found from a town's table (#1027's review: S1, S3, S5, S6, S7)"
     const plain = await worker.fetch(new Request("https://hunchess.test/api/1v1/game/ABCDE/ws?watch=1", { headers: { cookie: `hc_session=${guest.token}`, "cf-connecting-ip": "10.3.1.1" } }), { DB: d1, DUELS } as never, ctx);
     expect(plain.status).toBe(426);
     expect(asked).toEqual(["exists", "fetch"]);
+  });
+});
+
+describe("the same two players' win bonus (Dec 23): from their 4th game in 24 hours it grows with the game's length, full at 3 minutes", () => {
+  const MIN = 60_000;
+  const PAIR = RANKED_1V1.pair;
+  async function rig() {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const signed = async (name: string) => signInWithIdentity(sql, (await createGuest(sql, T0, name)).user, "email", `${name.toLowerCase()}@example.com`, {}, T0);
+    const [ann, bo, cy] = [await signed("Ann"), await signed("Bo"), await signed("Cy")];
+    let n = 0;
+    /** One game of `ms`, recorded and paid as the game's room does it (duel-do.ts), twice, as a retry would: White's and Black's answers. */
+    const play = async (w: string, b: string, ms: number, endedAt: number, over: Partial<FinishedDuel> = {}) => {
+      const f: FinishedDuel = { id: `g${++n}`, players: { w, b }, control: "blitz", result: "1-0", reason: "resign", moves: Array.from({ length: 24 }, () => "e2e4"), times: Array.from({ length: 24 }, () => 1000), startedAt: endedAt - ms, endedAt, ...over };
+      vi.setSystemTime(endedAt);
+      const ranks = (await recordDuel(sql, f, endedAt))!;
+      const paid = await withXp(sql, f, ranks, true);
+      const again = await withXp(sql, f, (await recordDuel(sql, f, endedAt))!, true);
+      expect([again.w.xp?.parts, again.b.xp?.parts]).toEqual([paid.w.xp?.parts, paid.b.xp?.parts]);
+      return paid;
+    };
+    const win = (o: Awaited<ReturnType<typeof play>>) => [o.w.xp!.parts.find((p) => p.label === "Win")?.xp ?? 0, o.w.xp!.coins!.parts.find((p) => p.label === "Win")?.coins ?? 0];
+    return { ann, bo, cy, play, win };
+  }
+  beforeEach(() => void vi.useFakeTimers({ now: T0, toFake: ["Date"] }));
+  afterEach(() => void vi.useRealTimers());
+
+  it("the first 3 pay in full at any length; the 4th by its length; full from 3 minutes; someone else, or the next day, in full again", async () => {
+    expect(PAIR).toMatchObject({ gamesPerDay: 3, fullWinMinutes: 3 });
+    const { ann, bo, cy, play, win } = await rig();
+    for (let i = 1; i <= PAIR.gamesPerDay; i++) expect(win(await play(ann.id, bo.id, 2 * MIN, T0 + i * 5 * MIN)), `game ${i}`).toEqual([50, 15]);
+    const fourth = await play(ann.id, bo.id, 2 * MIN, T0 + 20 * MIN);
+    expect(fourth.w.unranked).toBe(true);
+    expect(win(fourth)).toEqual([33, 10]);
+    // (Its time, and the loser's, as ever.)
+    expect(fourth.w.xp!.parts[0]).toEqual({ label: "2 min", xp: 20 });
+    expect(fourth.b.xp!.parts).toEqual([{ label: "2 min", xp: 20 }]);
+    expect(win(await play(ann.id, bo.id, 6_000, T0 + 25 * MIN))[0]).toBe(2);
+    expect(win(await play(ann.id, bo.id, 3 * MIN, T0 + 30 * MIN))[0]).toBe(50);
+    expect(win(await play(ann.id, bo.id, 9 * MIN, T0 + 45 * MIN))[0]).toBe(50);
+    expect(win(await play(ann.id, cy.id, 2 * MIN, T0 + 50 * MIN))[0]).toBe(50);
+    expect(win(await play(ann.id, bo.id, 2 * MIN, T0 + 26 * 60 * MIN))).toEqual([50, 15]);
+  });
+
+  it("a draw's coins follow the same rule", async () => {
+    const { ann, bo, play } = await rig();
+    const draw = { result: "1/2-1/2", reason: "agreement" } as Partial<FinishedDuel>;
+    const coins = async (ms: number, at: number) => (await play(ann.id, bo.id, ms, T0 + at * MIN, draw)).b.xp!.coins!.parts.find((p) => p.label === "Draw")?.coins ?? 0;
+    for (let i = 1; i <= PAIR.gamesPerDay; i++) expect(await coins(1 * MIN, i * 5)).toBe(5);
+    expect(await coins(1 * MIN, 20)).toBe(2);
+    expect(await coins(3 * MIN, 30)).toBe(5);
   });
 });
