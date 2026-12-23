@@ -56,6 +56,22 @@ async function shopAt(p: Page, kind: "keeper" | "door" | "square", sq?: readonly
   const cv = (await room(p).boundingBox())!;
   return { x: cv.x + xy.x, y: cv.y + xy.y };
 }
+/** Records, every frame a room is drawn, whether its door is see-through over you (`__shopStill().ghosts`); `doorSeen`: each change of it. */
+const recordDoor = (p: Page) =>
+  p.addInitScript(() => {
+    const w = window as unknown as { __doorSeen: boolean[]; __shopStill?: () => { ups: number; ghosts: string[] } | null };
+    w.__doorSeen = [];
+    const look = () => {
+      const s = w.__shopStill?.();
+      if (s && s.ups > 0) {
+        const on = s.ghosts.includes("entrance");
+        if (w.__doorSeen.at(-1) !== on) w.__doorSeen.push(on);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+const doorSeen = (p: Page) => p.evaluate(() => (window as unknown as { __doorSeen: boolean[] }).__doorSeen);
 const shopCam = (p: Page) => p.evaluate(() => (window as unknown as Hooks).__shopCam?.() ?? null);
 /**
  * Waits until you've stopped and the room's camera rests on your square. The camera trails your walk by about a square and a half
@@ -137,6 +153,7 @@ test("Babur's tent: Go in, start zoomed out, talk to the Shopkeeper, the crate's
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await recordDoor(page);
   await page.goto("/town?sky=day");
   await townReady(page);
   await goIn(page, "tiger", "Babur's Circus");
@@ -151,6 +168,8 @@ test("Babur's tent: Go in, start zoomed out, talk to the Shopkeeper, the crate's
   // The chat log over the dark tent: white words (Eric, Nov 2), by day outside too (?sky=day).
   await expect(page.locator(".town-chat")).toHaveAttribute("data-tone", "night");
   await expect(room(page)).toHaveAttribute("data-you", "10,17");
+  // (You stand just inside the door, nearer the camera than you: see-through over you from the room's first frame, Dec 23.)
+  expect(await doorSeen(page), "the door over you as you come in").toEqual([true]);
   expect((await shopCam(page))!.zoom).toBe(1);
   // (Dec 4: a room has two steps, so one of the pair is always greyed: − at the further one, + at Close.)
   await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
@@ -167,8 +186,11 @@ test("Babur's tent: Go in, start zoomed out, talk to the Shopkeeper, the crate's
   await expect.poll(async () => (await shopCam(page))!.zoom).toBe(1);
 
   // The Shopkeeper (Stripes, beside the counter): a tap walks you right in front of him (12, 3); its card; Talk opens the crate's.
+  await page.evaluate(() => ((window as unknown as { __doorSeen: boolean[] }).__doorSeen = []));
   await talk(page);
   await expect(room(page)).toHaveAttribute("data-you", "12,3");
+  // (Solid again once you're clear of it, the once: no flicker.)
+  expect(await doorSeen(page), "the door as you walk away").toEqual([true, false]);
   const crate = page.getByRole("dialog", { name: "Babur's Boss Crate", exact: true });
   await expect(crate).toBeVisible();
   await expect(crate.getByRole("heading", { name: "Babur's Boss Crate" })).toBeVisible();

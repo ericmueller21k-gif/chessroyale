@@ -249,4 +249,20 @@ test("a 1 v 1 (part 3, Dec 17): a capture pops by the player's clock for both pl
   expect(await bo.evaluate(() => (window as unknown as { duel?: { snapshot(): { fen: string } } }).duel?.snapshot().fen)).toBe(fen);
   // (Bo wears none: his pawn is a picture, as before.)
   await expect(bo.locator(".dv-strip.dv-you").getByTestId("etch-pawn")).toHaveCount(0);
+
+  // The end page's "Item scoresheets ›" (Dec 23): readable on the quest box's cream, in light and in dark (almost white on it before).
+  for (const theme of ["light", "dark"]) {
+    await bo.goto(`/?scene=scoresheet-end&theme=${theme}`);
+    const line = bo.getByTestId("scoresheets-line");
+    await expect(line).toBeVisible({ timeout: 20_000 });
+    const contrast = await line.evaluate((e) => {
+      const lum = (c: string) => {
+        const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map((v) => (Number(v) / 255 <= 0.03928 ? Number(v) / 255 / 12.92 : ((Number(v) / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const [a, b] = [lum(getComputedStyle(e).color), lum(getComputedStyle(e.closest(".es-quests")!, "::before").backgroundColor)];
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    expect(contrast, `its contrast in ${theme}`).toBeGreaterThan(4.5);
+  }
 });

@@ -1,8 +1,8 @@
-# The token maze's balance (Dec 21, two extra lives and four presents moved)
+# The token maze's balance (Dec 23, easier minions)
 
 `npm run sim:dungeon` (packages/sim/scripts/dungeon-balance.ts; the sim in packages/sim/src/dungeon/), 1000 runs per bot and rating. Briefs:
-director-notes `notes/briefs/maze-balance.md` (Dec 19), `dungeon-balance-rerun.md` and `dungeon-easier.md` (Dec 21). Decisions:
-docs/decisions/2026-12-19-maze-balance.md, 2026-12-21-maze-balance-rerun.md and 2026-12-21-dungeon-easier.md.
+director-notes `notes/briefs/maze-balance.md` (Dec 19), `dungeon-balance-rerun.md` and `dungeon-easier.md` (Dec 21), `eric-dec23-easier.md`. Decisions:
+docs/decisions/2026-12-19-maze-balance.md, 2026-12-21-maze-balance-rerun.md, 2026-12-21-dungeon-easier.md and 2026-12-23-easier-bosses.md.
 
 Every move, roll, present, pickup, fight's result, stuck roll and gift goes through the game's own code (state.ts `startMove`, `endWalk`,
 `land`, `settle`, `rollAfter`, `openPresent`, `grab`, `wallAs`; rules.ts `reachable`, `stopOf`, `sightOf`, `wallOn`); each run's settings are put on
@@ -11,31 +11,31 @@ run whose walk Santa's sight stops, so his arrival plays and his fight starts; w
 
 **The settings.** Main has unlimited tokens with `stuck: "any"` and `outOfTokens: "play"`, so today tokens can't decide a run. The
 headline runs use the switch-on settings instead: the commented start line beside `DUNGEON_TOKENS.start` (22/6/6/7/3: pawn, knight, bishop,
-rook, queen), with `stuck: "held"` and `outOfTokens: "over"`, which go on together. The maze is main's: Jingle 600, Tinsel 700, Sprout 900, the
-pair Cocoa and Nutmeg at 900 each (Eric, Dec 20), Holly 1200 with her gift of 25 pawns, Santa 1800, and the Snowman's wall of ice standing.
+rook, queen), with `stuck: "held"` and `outOfTokens: "over"`, which go on together. The maze is main's: the minions'
+Maia ratings are Jingle 600, Tinsel 600, Sprout 750, the pair Cocoa 750 and Nutmeg 750, Holly 1000 (with her gift of 25 pawns) and Santa 1600, and the Snowman's wall of ice stands.
 Match rewards are paid as the challenges' table says, though the maze doesn't pay them yet (`TokenMaze`'s `matchChallenges` is waiting).
 
 ## What it found
 
-**What changed since the last run** (Eric, Dec 21): two extra lives, where there was one, and the four presents at the ends of long pockets
-moved to the pockets' mouths: (13, 29) to (16, 27), (3, 10) to (9, 7), (1, 8) to (1, 13), (5, 1) to (8, 7). Holly stays at 1200 (Eric: "I would not").
+**What changed since the last run** (Eric, Dec 23: "nerf the dungeon a little bit too. Just dial the numbers down"): Tinsel 700 to 600, Sprout,
+Cocoa and Nutmeg 900 to 750, Holly 1200 to 1000, Santa 1800 to 1600. Before it the fights capped an 800 player at 1%, a 1200 player at 70%.
 
 **The numbers** (a 1200 player, the switch-on settings):
 
-- Careful reaches Santa 70% (67%-73%), typical 65% (62%-68%), careless 3% (2%-4%). Targets: 85 to 90%, 60 to 70%, 30 to 40%.
-- **The fights cap it at 70%** (50% with one extra life). No token setting can take a 1200 player past that. The careful bot
-  meets Santa with 37.7 tokens in hand, 25 of them Holly's gift, having spent 37.5 before her against a start of 44.
-- **The pair, measured:** taking it out would raise the 1200 player's cap from 70% to 80% (careful bot 79%). With Holly at 900 it would
-  be 89% with the pair and 97% without it (careful bot 91% and 98%).
+- Careful reaches Santa 94% (92%-95%), typical 87% (84%-89%), careless 5% (4%-7%). Targets: 85 to 90%, 60 to 70%, 30 to 40%.
+- **The fights cap it at 93%** (80% with one extra life). No token setting can take a 1200 player past that. The careful bot
+  meets Santa with 38.5 tokens in hand, 25 of them Holly's gift, having spent 37.4 before her against a start of 44.
+- **The pair, measured:** taking it out would raise the 1200 player's cap from 93% to 96% (careful bot 97%). With Holly at 900 it would
+  be 96% with the pair and 98% without it (careful bot 96% and 99%).
 - **The moved presents** now cost 1.7 to 3.3 tokens each to visit from the best line (5 to 8 before), and give 0.6 on average.
-- **Tokens and the careless player.** The typical bot ran out in 7% of its runs; the careless one in 95%. The careless bot opens every
+- **Tokens and the careless player.** The typical bot ran out in 7% of its runs; the careless one in 94%. The careless bot opens every
   present it sees, and picks at random among the moves that gain ground, one or two tiles a move. With tokens unlimited it needs about
-  135 moves to reach Santa, about 122 tokens against the start's 44; at twice the start (x2) it reaches him 11% of the time.
+  134 moves to reach Santa, about 122 tokens against the start's 44; at twice the start (x2) it reaches him 16% of the time.
 - **The best line costs 20.7 tokens** on average (17 to 25 over the rolls), 18.8 of them before Holly. Holly's 25 pawns are far more than the last
   stretch needs (2.0 on the best line).
-- **The gap between the careful and typical players.** At the switch-on start it's 70% against 65%. In the sweep, x0.9 (20/5/5/6/3) comes
-  nearest the targets' ratio: 69% against 51%.
-- **Santa himself** (Maia 1800) is almost never beaten by a 1200 player (1% a fight); a 1600 player who reaches him beats him in 48% of
+- **The gap between the careful and typical players.** At the switch-on start it's 94% against 87%. In the sweep, x0.9 (20/5/5/6/3) comes
+  nearest the targets' ratio: 93% against 72%.
+- **Santa himself** (Maia 1600) is beaten by a 1200 player in 7% of fights; a 1600 player who reaches him beats him in 85% of
   runs, the extra lives included. Reaching him is what the targets count, so this is only a note.
 
 Tokens stay unlimited on main, so today only the fights decide a run ("Today's live settings" below). A unit test walks every bot and the
@@ -48,23 +48,23 @@ extra life ends the run (two extra lives). The pair is one fight that needs both
 
 | Maze | 800: reaches Santa / beats him | 1200: reaches Santa / beats him | 1600: reaches Santa / beats him |
 |---|---|---|---|
-| Today's maze | 1% / 0% | 70% / 1% | 100% / 48% |
-| The pair taken out | 7% / 0% | 80% / 1% | 100% / 49% |
-| Holly at 900 | 5% / 0% | 89% / 1% | 100% / 49% |
-| Holly at 900, the pair taken out | 28% / 0% | 97% / 1% | 100% / 50% |
-| Today's maze, one extra life (before Dec 21) | 0% / 0% | 50% / 0% | 97% / 34% |
-| Holly at 900, one extra life | 2% / 0% | 73% / 1% | 99% / 36% |
+| Today's maze | 14% / 0% | 93% / 14% | 100% / 84% |
+| The pair taken out | 31% / 0% | 96% / 15% | 100% / 84% |
+| Holly at 900 | 20% / 0% | 96% / 15% | 100% / 84% |
+| Holly at 900, the pair taken out | 44% / 0% | 98% / 16% | 100% / 85% |
+| Today's maze, one extra life (before Dec 21) | 7% / 0% | 80% / 8% | 99% / 69% |
+| Holly at 900, one extra life | 10% / 0% | 85% / 9% | 99% / 70% |
 
 Each fight's win chance and a won match's expected reward tokens:
 
 | Fight (Maia) | 800: win / tokens | 1200: win / tokens | 1600: win / tokens |
 |---|---|---|---|
 | Jingle (600) | 73% / 1.89 | 94% / 2.26 | 99% / 2.56 |
-| Tinsel (700) | 62% / 1.79 | 92% / 2.17 | 99% / 2.50 |
-| Sprout (900) | 33% / 1.60 | 82% / 1.98 | 97% / 2.35 |
-| Cocoa (900) and Nutmeg (900) | 11% / 1.60 | 68% / 1.98 | 93% / 2.35 |
-| Holly (1200) | 7% / 1.36 | 48% / 1.69 | 88% / 2.08 |
-| Santa Claus (1800) | 0% / ends the run | 1% / ends the run | 22% / ends the run |
+| Tinsel (600) | 73% / 1.89 | 94% / 2.26 | 99% / 2.56 |
+| Sprout (750) | 55% / 1.74 | 91% / 2.12 | 99% / 2.46 |
+| Cocoa (750) and Nutmeg (750) | 30% / 1.74 | 82% / 2.12 | 97% / 2.46 |
+| Holly (1000) | 22% / 1.52 | 73% / 1.89 | 94% / 2.26 |
+| Santa Claus (1600) | 0% / ends the run | 7% / ends the run | 48% / ends the run |
 
 ## The best line
 
@@ -161,15 +161,15 @@ The switch-on settings: start 22/6/6/7/3, `stuck: "held"`, `outOfTokens: "over"`
 
 | Bot | Rating | Reaches Santa (95% CI) | Beats him | Fights / tokens ended it | Tokens left at Santa (≤3 left) | Moves to Santa | Fights lost a run: Jingle / Tinsel / Sprout / the pair / Holly / Santa | Dead ends | Stuck rolls a run (runs with one) |
 |---|---|---|---|---|---|---|---|---|---|
-| careful | 800 | 1% (1%-2%) | 0% (0%-0%) | 100% / 0% | 37.3 ± 2.8 (0%) | 61.6 | 0.36 / 0.53 / 1.06 / 0.85 / 0.18 / 0.02 | 2.3 | 0.14 (7%) |
-| careful | 1200 | 70% (67%-73%) | 1% (0%-2%) | 99% / 0% | 37.7 ± 0.4 (0%) | 60.3 | 0.07 / 0.08 / 0.21 / 0.44 / 0.82 / 1.37 | 2.8 | 0.14 (8%) |
-| careful | 1600 | 99% (99%-100%) | 48% (45%-51%) | 52% / 0% | 39.7 ± 0.4 (0%) | 59.1 | 0.00 / 0.01 / 0.05 / 0.08 / 0.15 / 1.72 | 2.8 | 0.12 (7%) |
-| typical | 800 | 1% (1%-2%) | 0% (0%-0%) | 92% / 8% | 19.2 ± 5.1 (7%) | 77.1 | 0.37 / 0.48 / 1.02 / 0.78 / 0.13 / 0.02 | 2.5 | 1.73 (45%) |
-| typical | 1200 | 65% (62%-68%) | 0% (0%-1%) | 93% / 7% | 23.4 ± 0.7 (2%) | 74.5 | 0.05 / 0.08 / 0.21 / 0.38 / 0.73 / 1.35 | 3.0 | 2.05 (55%) |
-| typical | 1600 | 93% (92%-95%) | 45% (42%-48%) | 48% / 6% | 25.8 ± 0.5 (1%) | 72.7 | 0.01 / 0.01 / 0.04 / 0.05 / 0.13 / 1.67 | 3.0 | 1.87 (52%) |
-| careless | 800 | 0% (0%-1%) | 0% (0%-0%) | 9% / 91% | 1.0 ± 0.0 (100%) | 102.0 | 0.36 / 0.07 / 0.09 / 0.03 / 0.01 / 0.00 | 2.3 | 6.44 (97%) |
-| careless | 1200 | 3% (2%-4%) | 0% (0%-0%) | 5% / 95% | 6.6 ± 2.0 (31%) | 99.4 | 0.06 / 0.01 / 0.02 / 0.03 / 0.05 / 0.06 | 2.4 | 6.80 (100%) |
-| careless | 1600 | 7% (5%-9%) | 3% (2%-4%) | 4% / 93% | 8.2 ± 1.5 (30%) | 95.9 | 0.01 / 0.00 / 0.00 / 0.01 / 0.01 / 0.13 | 2.5 | 6.98 (100%) |
+| careful | 800 | 14% (12%-16%) | 0% (0%-0%) | 100% / 0% | 35.9 ± 1.1 (0%) | 61.5 | 0.36 / 0.34 / 0.66 / 0.94 / 0.49 / 0.22 | 2.6 | 0.14 (8%) |
+| careful | 1200 | 94% (92%-95%) | 11% (9%-13%) | 89% / 0% | 38.5 ± 0.4 (0%) | 59.7 | 0.07 / 0.05 / 0.10 / 0.23 / 0.34 / 1.99 | 2.8 | 0.13 (7%) |
+| careful | 1600 | 100% (100%-100%) | 85% (83%-87%) | 15% / 0% | 40.3 ± 0.4 (0%) | 58.9 | 0.00 / 0.00 / 0.02 / 0.04 / 0.06 / 0.91 | 2.8 | 0.12 (7%) |
+| typical | 800 | 12% (10%-14%) | 0% (0%-0%) | 91% / 9% | 20.6 ± 1.7 (2%) | 76.6 | 0.37 / 0.30 / 0.61 / 0.84 / 0.48 / 0.19 | 2.8 | 2.03 (51%) |
+| typical | 1200 | 87% (84%-89%) | 14% (12%-16%) | 79% / 7% | 24.1 ± 0.6 (1%) | 73.8 | 0.05 / 0.06 / 0.09 / 0.20 / 0.32 / 1.83 | 3.0 | 1.99 (54%) |
+| typical | 1600 | 94% (92%-95%) | 81% (78%-83%) | 13% / 6% | 26.4 ± 0.5 (0%) | 72.7 | 0.01 / 0.01 / 0.02 / 0.02 / 0.06 / 0.84 | 3.0 | 1.84 (51%) |
+| careless | 800 | 0% (0%-1%) | 0% (0%-0%) | 8% / 92% | 12.3 ± 10.5 (33%) | 89.7 | 0.36 / 0.04 / 0.06 / 0.05 / 0.03 / 0.00 | 2.3 | 6.50 (97%) |
+| careless | 1200 | 5% (4%-7%) | 1% (0%-1%) | 5% / 94% | 7.0 ± 1.4 (33%) | 98.2 | 0.06 / 0.00 / 0.01 / 0.02 / 0.02 / 0.11 | 2.4 | 6.87 (100%) |
+| careless | 1600 | 7% (6%-9%) | 6% (5%-8%) | 1% / 93% | 8.8 ± 1.6 (32%) | 95.2 | 0.01 / 0.00 / 0.00 / 0.00 / 0.00 / 0.08 | 2.5 | 6.96 (100%) |
 
 "Ended by fights" counts a run's last lost fight, the one with no extra life left, Santa's included ("Beats him" is the rest of the runs that reach him). "Stuck rolls":
 moves after which neither the pawn nor the lit piece could be used, so a piece you hold a token for was lit for free (`stuck: "held"`). No
@@ -179,15 +179,15 @@ run was ever left with no move; a run with no tokens left starts over (`outOfTok
 
 | Bot | Rating | Start | Presents | Lost to presents | Pieces picked up | Matches | Holly's gift | Spent before Holly | Spent: pawn / knight / bishop / rook / queen | King moves (free) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| careful | 800 | 44 | +2.8 | -0.6 | +3.3 | +4.5 | +0.3 | 37.9 | 21.1 / 3.1 / 2.6 / 4.2 / 2.6 | 7.7 |
-| careful | 1200 | 44 | +3.3 | -0.7 | +3.8 | +9.6 | +17.6 | 37.5 | 27.8 / 3.6 / 3.5 / 5.7 / 3.4 | 10.2 |
-| careful | 1600 | 44 | +3.6 | -0.7 | +3.8 | +12.6 | +24.9 | 37.4 | 29.9 / 3.7 / 3.6 / 6.3 / 3.8 | 10.9 |
-| typical | 800 | 44 | +3.0 | -0.6 | +3.5 | +4.4 | +0.3 | 47.8 | 24.1 / 4.6 / 3.7 / 5.5 / 3.8 | 6.8 |
-| typical | 1200 | 44 | +3.6 | -0.7 | +3.9 | +9.0 | +16.2 | 45.9 | 35.3 / 5.4 / 4.6 / 7.2 / 4.3 | 9.5 |
-| typical | 1600 | 44 | +3.8 | -0.7 | +3.9 | +12.0 | +23.5 | 45.9 | 39.1 / 5.5 / 4.7 / 7.8 / 4.6 | 10.3 |
-| careless | 800 | 44 | +2.9 | -0.5 | +3.0 | +2.1 | +0.0 | 50.0 | 24.1 / 8.2 / 6.5 / 7.5 / 4.0 | 7.5 |
-| careless | 1200 | 44 | +3.0 | -0.5 | +3.1 | +2.9 | +1.1 | 52.3 | 25.8 / 8.7 / 6.9 / 7.8 / 4.2 | 8.1 |
-| careless | 1600 | 44 | +3.0 | -0.5 | +3.2 | +3.5 | +2.1 | 53.8 | 26.8 / 8.7 / 7.0 / 7.9 / 4.2 | 8.3 |
+| careful | 800 | 44 | +2.9 | -0.6 | +3.6 | +5.9 | +3.5 | 38.0 | 22.7 / 3.2 / 3.0 / 4.6 / 2.8 | 8.3 |
+| careful | 1200 | 44 | +3.5 | -0.7 | +3.8 | +10.8 | +23.4 | 37.4 | 29.6 / 3.7 / 3.5 / 6.1 / 3.6 | 10.8 |
+| careful | 1600 | 44 | +3.6 | -0.7 | +3.8 | +13.8 | +25.0 | 37.4 | 30.1 / 3.7 / 3.5 / 6.5 / 3.8 | 11.0 |
+| typical | 800 | 44 | +3.1 | -0.6 | +3.7 | +5.7 | +2.9 | 46.4 | 26.5 / 4.9 / 4.1 / 6.0 / 3.9 | 7.4 |
+| typical | 1200 | 44 | +3.7 | -0.7 | +3.9 | +10.2 | +21.7 | 45.9 | 38.3 / 5.5 / 4.7 / 7.6 / 4.4 | 10.1 |
+| typical | 1600 | 44 | +3.9 | -0.7 | +3.9 | +13.2 | +23.6 | 46.0 | 39.2 / 5.5 / 4.7 / 7.9 / 4.6 | 10.4 |
+| careless | 800 | 44 | +2.9 | -0.5 | +3.0 | +2.2 | +0.1 | 50.0 | 24.3 / 8.3 / 6.6 / 7.5 / 4.0 | 7.5 |
+| careless | 1200 | 44 | +3.0 | -0.5 | +3.1 | +3.0 | +1.5 | 53.8 | 26.2 / 8.7 / 6.9 / 7.8 / 4.2 | 8.2 |
+| careless | 1600 | 44 | +3.0 | -0.5 | +3.2 | +3.6 | +2.2 | 53.7 | 26.9 / 8.7 / 7.0 / 7.9 / 4.2 | 8.3 |
 
 ## Today's live settings
 
@@ -195,22 +195,22 @@ Today exactly: unlimited tokens, `stuck: "any"`, `outOfTokens: "play"`: tokens n
 
 | Bot | 800: reaches Santa / beats him / moves to Santa | 1200: reaches Santa / beats him / moves to Santa | 1600: reaches Santa / beats him / moves to Santa |
 |---|---|---|---|
-| careful | 1% (0%-2%) / 0% / 58.9 | 71% (68%-73%) / 1% / 57.4 | 100% (99%-100%) / 49% / 56.7 |
-| typical | 1% (1%-2%) / 0% / 64.8 | 70% (67%-73%) / 1% / 63.8 | 99% (98%-99%) / 47% / 63.1 |
-| careless | 1% (0%-1%) / 0% / 141.0 | 69% (66%-72%) / 0% / 134.7 | 100% (99%-100%) / 47% / 133.8 |
-| the fights alone | 1% / 0% / - | 70% / 1% / - | 100% / 48% / - |
+| careful | 12% (10%-15%) / 0% / 58.2 | 94% (92%-95%) / 15% / 57.0 | 100% (100%-100%) / 82% / 56.5 |
+| typical | 14% (12%-16%) / 0% / 64.4 | 93% (91%-94%) / 13% / 63.4 | 100% (99%-100%) / 84% / 62.9 |
+| careless | 11% (9%-13%) / 0% / 135.4 | 93% (91%-94%) / 15% / 134.3 | 100% (99%-100%) / 83% / 133.6 |
+| the fights alone | 14% / 0% / - | 93% / 14% / - | 100% / 84% / - |
 
 ## The pair, measured (a 1200 player)
 
-Cocoa and Nutmeg at 900 each (Eric, Dec 20: "900 is good"), against the same maze without them, at the switch-on settings; and the same with
-Holly at 900, the maze the director's estimate (87% down to about 72%) was made on.
+Cocoa and Nutmeg at 750 each, against the same maze without them, at the switch-on settings; and the same with
+Holly at 900.
 
 | Maze | The fights alone | Careful | Typical | Careless |
 |---|---|---|---|---|
-| Today's maze (Holly 1200) | 70% | 70% (67%-73%) | 65% (62%-68%) | 3% (2%-4%) |
-| Today's, the pair taken out | 80% | 79% (76%-81%) | 74% (71%-76%) | 4% (3%-5%) |
-| Holly at 900 | 89% | 91% (89%-93%) | 83% (81%-85%) | 4% (3%-6%) |
-| Holly at 900, the pair taken out | 97% | 98% (97%-98%) | 88% (86%-90%) | 5% (4%-6%) |
+| Today's maze (Holly 1000) | 93% | 94% (92%-95%) | 87% (84%-89%) | 5% (4%-7%) |
+| Today's, the pair taken out | 96% | 97% (96%-98%) | 89% (87%-91%) | 5% (4%-6%) |
+| Holly at 900 | 96% | 96% (95%-97%) | 90% (87%-91%) | 5% (4%-7%) |
+| Holly at 900, the pair taken out | 98% | 99% (98%-99%) | 90% (88%-92%) | 5% (4%-7%) |
 
 ## The start, swept (a 1200 player)
 
@@ -219,12 +219,12 @@ and the share of runs that ran out of tokens.
 
 | Start | Careful | Typical | Careless | Careful's tokens left at Santa |
 |---|---|---|---|---|
-| x0.5 (11/3/3/4/2) | 31% (28%-34%), out 58% | 2% (1%-3%), out 97% | 0% (0%-0%), out 100% | 18.0 |
-| x0.75 (17/5/5/5/2) | 69% (66%-71%), out 5% | 30% (27%-33%), out 56% | 0% (0%-1%), out 99% | 25.6 |
-| x0.9 (20/5/5/6/3) | 69% (66%-72%), out 1% | 51% (48%-54%), out 23% | 3% (2%-4%), out 95% | 32.1 |
-| x1 (22/6/6/7/3) | 70% (67%-73%), out 0% | 65% (62%-68%), out 7% | 3% (2%-4%), out 95% | 37.7 |
-| x1.5 (33/9/9/11/5) | 71% (68%-73%), out 0% | 69% (66%-72%), out 0% | 1% (0%-2%), out 98% | 62.3 |
-| x2 (44/12/12/14/6) | 71% (68%-74%), out 0% | 69% (66%-71%), out 0% | 11% (9%-13%), out 82% | 83.6 |
+| x0.5 (11/3/3/4/2) | 42% (39%-45%), out 56% | 3% (2%-4%), out 97% | 0% (0%-1%), out 100% | 18.7 |
+| x0.75 (17/5/5/5/2) | 90% (88%-91%), out 4% | 43% (40%-46%), out 55% | 1% (0%-2%), out 99% | 26.2 |
+| x0.9 (20/5/5/6/3) | 93% (92%-95%), out 0% | 72% (69%-75%), out 22% | 5% (3%-6%), out 95% | 32.8 |
+| x1 (22/6/6/7/3) | 94% (92%-95%), out 0% | 87% (84%-89%), out 7% | 5% (4%-7%), out 94% | 38.5 |
+| x1.5 (33/9/9/11/5) | 94% (93%-96%), out 0% | 93% (91%-94%), out 0% | 2% (1%-3%), out 98% | 63.0 |
+| x2 (44/12/12/14/6) | 94% (93%-95%), out 0% | 93% (91%-94%), out 0% | 16% (13%-18%), out 83% | 84.2 |
 
 ## How it's modeled
 
@@ -245,4 +245,4 @@ and the share of runs that ran out of tokens.
   among moves that gain ground and opens every present it sees. None breaks the Snowman's wall (boss tokens; see the detours).
 - **Dead ends:** the side corridors left when every path tile with one way out is taken away again and again (8 pockets you can walk into).
 
-Run time: 121 s.
+Run time: 225 s.

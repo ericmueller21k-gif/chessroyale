@@ -37,6 +37,24 @@ const empties = (fen: string, squares: string[]) => squares.filter((s) => !new C
 /** The sounds played since the log was started (sound.ts logs every play()), by name. */
 const soundsHeard = (p: Page) => p.evaluate(() => ((window as any).__soundLog ?? []).map((s: string) => s.split(":")[0]) as string[]);
 
+/**
+ * Where the battle's parts are (Dec 23): Lights out's dock keeps a turn's height, so nothing moves as it starts (it was 62 px for 34: the
+ * meter ran out of a computer's window, and on a phone your pawn, Hollow and the panel went down 28 px).
+ */
+const places = (page: Page) =>
+  page.evaluate(() =>
+    [".board-wrap", ".boss-dock-main", ".gk-unit", ".you-pawn", ".dk-panel"].map((sel) => {
+      const r = document.querySelector(sel)?.getBoundingClientRect();
+      return `${sel} ${r ? [r.top, r.bottom].map(Math.round) : "none"}`;
+    }),
+  );
+/** Lights out's round is on: every part where it was, the crowd's meter whole in the window. */
+async function nothingMoved(page: Page, before: string[]) {
+  await expect.poll(() => places(page), { message: "Lights out moves nothing" }).toEqual(before);
+  const under = await page.locator(".lo-meter[role=meter]").evaluate((e) => Math.round(e.getBoundingClientRect().bottom - innerHeight));
+  expect(under, "the crowd's meter in the window").toBeLessThanOrEqual(0);
+}
+
 /** His line in his speech bubble now (its whole text), or null. */
 const bubbleLine = (p: Page) => p.evaluate(() => document.querySelector(".bc-bubble")?.getAttribute("aria-label") ?? null).catch(() => null);
 /**
@@ -372,6 +390,7 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   await page.goto("/?debug&clock=60&boss=hollow&laststand=0");
   await bossAloneFromHome(page);
   await yourMove(page, { timeout: 60_000 });
+  const atRest = await places(page);
   // Pressed during your turn: it comes at the start of his turn, after your move.
   const btn = page.locator(".ult-test");
   await expect(btn).toHaveAccessibleName("Trigger ultimate (testing)");
@@ -398,7 +417,15 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   // (70%) it must hold, nothing settled yet.
   await expect(page.locator(".lo-dock .lo-prompt")).toContainText(/Find/);
   expect(await onScreen(page, ".lo-dock .lo-prompt")).toBe(true);
+  // (The panel's words start under the admins' testing buttons, Dec 23.)
+  const [words, tools] = await page.evaluate(() => {
+    const r = document.createRange();
+    r.selectNodeContents(document.querySelector(".bp .mv-empty")!);
+    return [r.getBoundingClientRect().top, Math.max(...[...document.querySelectorAll(".boss-dock > .gk-tool")].map((e) => e.getBoundingClientRect().bottom))];
+  });
+  expect(words, "the panel's words are under the testing buttons").toBeGreaterThanOrEqual(tools!);
   const meter = page.locator(".lo-meter[role=meter]");
+  await nothingMoved(page, atRest);
   await expect(meter).toBeVisible();
   await expect(meter).toHaveAttribute("data-settled", "0");
   const target = his(lights.rounds[0].targets[0])[0]!;
@@ -458,6 +485,60 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   expect(errors).toEqual([]);
 });
 
+test("Lights out: Hollow whole on the screen and his words inside the page, on both tablets and Eric's laptop (Dec 23: his head was past the window's top, his words under a sideways tablet's black bar)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own screens");
+  test.setTimeout(6 * 60_000);
+  // (`strip`: a bar across the page's top (`--banner-h`: the maintenance banner's, a tutorial's Skip bar), watched to the last round's longer line.)
+  for (const [width, height, touch, strip] of [[768, 1024, true, 0], [1024, 768, true, 0], [1536, 730, false, 0], [1920, 1080, false, 28]] as const) {
+    const at = `${width} x ${height}${strip ? `, ${strip} px strip` : ""}`;
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
+    const page = await context.newPage();
+    await page.goto("/?debug&clock=60&boss=hollow&laststand=0&power=lightsout");
+    if (strip) await page.addStyleTag({ content: `html { --maint-h: ${strip}px !important; }` });
+    await bossAloneFromHome(page);
+    // (Lights out comes on turn 2.)
+    await playQuiet(page, { timeout: 60_000 });
+    await playQuiet(page, { timeout: 60_000 });
+    await expect(page.locator('.lo-marks[data-round="0"][data-open="1"]')).toHaveCount(1, { timeout: 30_000 });
+    // Every frame of the first round (or of all three): how far his drawing and his box are inside the page (a sideways tablet's lies between its black bars).
+    const seen = await page.evaluate(
+      (strip) =>
+        new Promise<{ frames: number; figure: number; words: number; anims: string[] }>((done) => {
+          const out = { frames: 0, figure: Infinity, words: Infinity, anims: [] as string[] };
+          const inside = (top: number, bottom: number) => {
+            const page = document.querySelector("html.tablet-across")?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
+            return Math.min(top - page.top - strip, page.bottom - bottom);
+          };
+          const look = () => {
+            const round = document.querySelector<HTMLElement>(".lo-marks")?.dataset.round;
+            if (!round || (round !== "0" && !strip)) return done(out);
+            const cv = [...document.querySelectorAll<HTMLCanvasElement>("canvas.boss-moment, .boss-char-sprite")].find((c) => c.getClientRects().length && getComputedStyle(c).visibility !== "hidden");
+            const box = document.querySelector(".lo-line")?.getBoundingClientRect();
+            if (cv && box) {
+              const r = cv.getBoundingClientRect();
+              const { data, width: w, height: h } = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height);
+              const rows = Array.from({ length: h }, (_, y) => y).filter((y) => data.subarray(y * w * 4, (y + 1) * w * 4).some((v, i) => i % 4 === 3 && v > 40));
+              out.frames++;
+              out.figure = Math.min(out.figure, inside(r.top + (rows[0]! * r.height) / h, r.top + ((rows.at(-1)! + 1) * r.height) / h));
+              out.words = Math.min(out.words, inside(box.top, box.bottom));
+              const anim = cv.closest<HTMLElement>("[data-anim]")?.dataset.anim;
+              if (anim && !out.anims.includes(anim)) out.anims.push(anim);
+            }
+            requestAnimationFrame(look);
+          };
+          look();
+        }),
+      strip,
+    );
+    expect(seen.frames, `${at}: frames watched`).toBeGreaterThan(20);
+    expect.soft(seen.figure, `${at}: his drawing inside the page (px)`).toBeGreaterThanOrEqual(0);
+    expect.soft(seen.words, `${at}: his words inside the page (px)`).toBeGreaterThanOrEqual(0);
+    // (Beside a computer's board he plays the test's own countdown where he stands.)
+    if (width > 768) expect(seen.anims.some((a) => /^test\d$/.test(a)), `${at}: his countdown, ${seen.anims}`).toBe(true);
+    await context.close();
+  }
+});
+
 test("Hollow online: the server judges an attempt into the dark (-5, only for you) and runs Lights out", async ({ page }) => {
   test.setTimeout(6 * 60_000);
   test.skip(test.info().project.name !== "desktop", "one run is enough");
@@ -485,6 +566,7 @@ test("Hollow online: the server judges an attempt into the dark (-5, only for yo
   // turn after). His first cover comes after the quiet, on turn 5.
   await yourMove(page, { timeout: 60_000 });
   expect((await powers(page)).dark ?? []).toEqual([]);
+  const atRest = await places(page);
   await play(page, "d2d4", { timeout: 60_000 });
   // Lights out at the start of his turn (the meter full as this turn began): the server's rounds.
   await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.lights), { timeout: 60_000 }).toBe(true);
@@ -496,6 +578,7 @@ test("Hollow online: the server judges an attempt into the dark (-5, only for yo
   // The crowd's count comes from the server: the meter shows it, against the line.
   expect(lights.crowd).toMatchObject({ found: 0, settled: 0 });
   await expect(page.locator(".lo-meter[role=meter]")).toBeVisible();
+  await nothingMoved(page, atRest);
   await tap(page, target);
   await expect(page.locator(`.lo-found[data-square="${target}"][data-round="0"]`)).toHaveCount(1);
   await expect(page.locator(".lo-meter[role=meter]")).toHaveAttribute("data-found", "1");

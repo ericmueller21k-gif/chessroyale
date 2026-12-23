@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_BRAIN, BOSS_POWERS, floorDraw, hiddenBosses, mulberry32, newRun, startFloor, towerPool } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, floorDraw, hiddenBosses, lastStandDue, mulberry32, newRun, startFloor, towerPool } from "@chessroyale/core";
 import type { BossState, Settings } from "@chessroyale/core";
-import { MatchRunner, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
+import { MatchRunner, boardAltered, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, withUltQuiet, type KitBattle } from "./boss-kit-lib.ts";
 import { grows } from "../src/bosses/gardener.ts";
 import { dueKind, landDue, playDue } from "./steps-lib.ts";
@@ -161,21 +161,21 @@ describe("several bosses: the deal", () => {
   });
 
   it("a tower floor (core startFloor; audit 1, finding 7): its bosses from the run's deal, every one at the floor's strength with no roster offset, a party's too; Stockfish from floor 51, its best on 99", () => {
-    // (Floor 1 from a run's deal: one boss, through the one-boss start, at 600 + 100.)
+    // (Floor 1 from a run's deal: one boss, through the one-boss start, at 600: no lone boss's bonus before floor 11, Dec 23.)
     const pool = towerPool();
     const first = startFloor(newRun(42, pool), pool)!;
     const lone = runner(first.settings.bossIds!, "", 5, first.settings);
     expect(lone.sideBosses().map((b) => b.id)).toEqual(first.run.floors[0]);
-    expect(lone.boss!.elo).toBe(700);
+    expect(lone.boss!.elo).toBe(600);
     // (Floor 1's draw looser than BOSS_BRAIN's, floor 10's its own, never a gift on either: core floorDraw, carried with the plan.)
-    expect(lone.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 700, stockfishShare: 0, draw: floorDraw(1) });
-    // (Folio +150 and Ginger -100 on the roster: off the tower, two strengths; on floor 10, both the floor's 730 for two bosses (Dec 10: 830 less 100), alone or a party.)
+    expect(lone.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 600, stockfishShare: 0, draw: floorDraw(1) });
+    // (Folio +150 and Ginger -100 on the roster: off the tower, two strengths; on floor 10, both the floor's 630 for two bosses (Dec 23: 730 less 100), alone or a party.)
     expect(runner(["folio", "gingerbread"]).state.bosses!.map((o) => o.elo)).toEqual([2150, 1900]);
     for (const people of [1, 2]) {
       const entrants = Array.from({ length: people }, (_, i) => ({ id: `h${i}`, name: `H${i}`, isBot: false }));
       const r = new MatchRunner({ settings: kitSettings({ boss: "folio", bosses: ["folio", "gingerbread"], test: "", maxMoves: 30 }, { towerFloor: 10 }), rng: mulberry32(5), engines: [fakeEngine()], library: [KIT_OPENING], entrants, raidSide: "w" });
-      expect(r.state.bosses!.map((o) => o.elo)).toEqual([730, 730]);
-      expect(r.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 730, stockfishShare: 0, draw: { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, noGift: true } });
+      expect(r.state.bosses!.map((o) => o.elo)).toEqual([630, 630]);
+      expect(r.bossBrainPlan("", true)).toEqual({ brain: BOSS_BRAIN.brain, rating: 630, stockfishShare: 0, draw: { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, noGift: true } });
     }
     // (Floor 60's three: Stockfish at 1829 (2029 less 200 since Dec 10), each; floor 99: its best every move.)
     const sf = runner(["gingerbread", "clown", "moo"], "", 5, { towerFloor: 60 });
@@ -265,6 +265,29 @@ describe("several bosses: the Battle Tower's screens (PR 10)", () => {
     expect(stand({})).toBeDefined();
     expect(stand({ towerFloor: 2 })).toBeDefined();
   });
+
+  it.each([[["gingerbread", "hollow"]], [["gingerbread", "clown"]], [["moo", "sawyer"]]])("the Last Stand sits out on a tower floor while any boss of the side has changed the board, not only the next to move (Eric, Oct 24): %j", async (ids) => {
+    const seen = { waiting: 0, sitsOut: 0 };
+    // (The kit's battles have the save off: lastStandFrom.)
+    await runBattle({ ...battle(ids), patch: { towerFloor: 4, lastStandFromMove: 0, lastStandFrom: DEFAULT_SETTINGS.lastStandFrom } }, null, (r, fen, who) => {
+      if (who !== "crowd") return;
+      const next = r.boss!;
+      if (boardAltered(next, fen) || !r.sideBosses().some((b) => b.id !== next.id && boardAltered(b, fen))) return;
+      const open = r.crowdAllowed() ?? legalMoves(fen);
+      if (open.length < 2 || next.lastStand || next.barred) return;
+      // (A blunder far past the bar: only the board the waiting boss changed can keep him out, as the forced save shows.)
+      const [best, played] = [open[0]!, open.at(-1)!];
+      const stand = () => (r as unknown as { lastStandFor: (...a: unknown[]) => unknown }).lastStandFor(fen, played, 0.55, [{ move: best, expected: 0.55, loss: 0 }, { move: played, expected: 0.05, loss: 50 }], { replies: {} });
+      expect(lastStandDue(50, 0.55, next.crowdMoves, next.kingCharges ?? 0, r.settings)).toBe(true);
+      seen.waiting++;
+      if (stand() === undefined) seen.sitsOut++;
+      r.forceLastStand = true;
+      expect(stand()).toBeDefined();
+      r.forceLastStand = false;
+    });
+    expect(seen.waiting).toBeGreaterThan(0);
+    expect(seen.sitsOut).toBe(seen.waiting);
+  }, 60_000);
 });
 
 describe("several bosses: the turn order and the merged layer", () => {

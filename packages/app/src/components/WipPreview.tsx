@@ -187,7 +187,7 @@ export function WipPreview({ fen, orientation, crowd }: { fen: string; orientati
     const [knight] = squaresOf(fen, him, "n");
     const wrong = emptySquares(fen)[20] ?? "e4";
     // His new spot: centered above the board, his feet on its top edge.
-    const spot = lightsOutSpot(kit.ch, 36);
+    const spot = lightsOutSpot(kit.ch, kit.barScale);
     const spotSquare = orientation === "white" ? "d8" : "e1";
     let anim: { name: string; since: number; then?: string } | null = null;
     let step: NightState["step"] | null = null;
@@ -236,7 +236,7 @@ export function WipPreview({ fen, orientation, crowd }: { fen: string; orientati
     if (anim && !done)
       parts.push(
         <div class="power-moment" key="lo">
-          <span style={{ position: "absolute", zIndex: 8, pointerEvents: "none", left: `${spot.left}%`, top: `${spot.top}%`, width: `${spot.width}%`, aspectRatio: `${kit.ch.w} / ${kit.ch.h}` }}>
+          <span style={{ position: "absolute", zIndex: 8, pointerEvents: "none", ...spot }}>
             <BossMoment boss={BOSS} anim={anim.name} since={anim.since} then={anim.then} />
           </span>
         </div>,

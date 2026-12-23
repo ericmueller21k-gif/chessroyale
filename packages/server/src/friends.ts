@@ -88,6 +88,10 @@ export const FRIEND_TEXT = {
 export type Done = { ok: true; notify?: string[] } | { ok: false; message: string; status: number };
 const fail = (message: string, status = 400): Done => ({ ok: false, message, status });
 
+/** Every account on either side of a block with this one: Auto Chess's queue never pairs them (queue.ts PAIR_OLDEST). */
+export const blocksOf = async (sql: Sql, who: string): Promise<string[]> =>
+  (await sql.all<{ id: string }>("SELECT blocked_id AS id FROM blocks WHERE user_id = ?1 UNION SELECT user_id FROM blocks WHERE blocked_id = ?1", who)).map((r) => r.id);
+
 const isBlocking = async (sql: Sql, who: string, whom: string) => !!(await sql.first("SELECT 1 AS x FROM blocks WHERE user_id = ? AND blocked_id = ?", who, whom));
 export const areFriends = async (sql: Sql, a: string, b: string) => !!(await sql.first("SELECT 1 AS x FROM friends WHERE user_id = ? AND friend_id = ?", a, b));
 const countOf = async (sql: Sql, q: string, ...p: unknown[]) => (await sql.first<{ n: number }>(q, ...p))?.n ?? 0;

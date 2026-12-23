@@ -108,7 +108,7 @@ setoption name MultiPV value K        → candidates listed per go (default 5)
 setoption name Seed value S           → a fixed seed for the draws (0 = random)
 position startpos|fen <fen> [moves …]
 go [searchmoves m1 m2 …]              → info depth 1 multipv k time <ms> p <probability> pv <move>   (top K)
-                                        bestmove <move>   (or bestmove (none): no legal move)
+                                        bestmove <move>   ("rank n" after it when it's past the K listed; bestmove (none): no legal move)
 quit                                  → frees the model and ends the worker
 ```
 

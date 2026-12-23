@@ -828,12 +828,13 @@ export function lightsOutSmashes(a: Anim): number[] {
 }
 
 /**
- * Where he goes for Lights out (his new spot), as a box on the board in % of its size: centered above it, his feet on
- * its top edge, so he never covers a square during the test. The box keeps his frame's shape (`width` wide).
+ * Where he goes for Lights out on a phone or an upright tablet (a computer's plays it where he stands: LightsOut.tsx), as his box's
+ * styles: centered above the board, his feet on its top edge, so he never covers a square during the test. 36% of the board wide, and
+ * never bigger than in his bar (`barScale` px a frame pixel), which is as tall as he is: sized by a tablet's board alone he was twice
+ * his size, his head off the window (Dec 23).
  */
-export function lightsOutSpot(ch: Character, width = 30): { left: number; top: number; width: number; height: number } {
-  const height = (width * ch.h) / ch.w;
-  return { left: 50 - (width * ch.foot[0]) / ch.w, top: -(height * ch.foot[1]) / ch.h, width, height };
+export function lightsOutSpot(ch: Character, barScale = 1): Record<"left" | "top" | "width" | "aspectRatio" | "translate", string> {
+  return { left: "50%", top: "0", width: `min(36%, ${ch.w * barScale}px)`, aspectRatio: `${ch.w} / ${ch.h}`, translate: `${(-100 * ch.foot[0]) / ch.w}% ${(-100 * ch.foot[1]) / ch.h}%` };
 }
 
 // ---------------- A boss's attack on a king, for the board ----------------

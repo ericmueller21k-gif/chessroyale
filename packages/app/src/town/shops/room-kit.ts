@@ -32,6 +32,8 @@ export interface Up {
   cut: number;
   /** How far into its loop it stands (ms; ShopPlace `t0`). */
   t0?: number;
+  /** A door (the way out, or to another room): it goes see-through over you in every room (room.ts `goesThru`). */
+  door?: boolean;
   /** A counter's squares deep (RoomArt `counters`): drawn in slices along its depth. */
   deep?: number;
 }

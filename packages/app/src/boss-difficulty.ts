@@ -1,4 +1,4 @@
-import { BOSS_BRAIN, BOSS_DIFFICULTY, bossStrength, raidBossElo, type BossDef, type BossDifficultyId } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_DIFFICULTY, FIRST_DIFFICULTY, bossStrength, raidBossElo, type BossDef, type BossDifficultyId } from "@chessroyale/core";
 
 /**
  * Solo's difficulty against a boss (next to the boss picker): Very easy, Easy, Medium, Hard or Very hard (the ids stay very-easy, easy, normal, hard, hardest). In Boss alone it sets the
@@ -10,7 +10,7 @@ let picked: BossDifficultyId | null = null;
 
 const known = (v: unknown): v is BossDifficultyId => BOSS_DIFFICULTY.some((d) => d.id === v);
 
-/** The difficulty last chosen on this device (Medium, id `normal`, at first). */
+/** The difficulty last chosen on this device (Very easy, FIRST_DIFFICULTY, at first). */
 export function chosenDifficulty(): BossDifficultyId {
   if (picked) return picked;
   try {
@@ -19,7 +19,7 @@ export function chosenDifficulty(): BossDifficultyId {
   } catch {
     // No storage.
   }
-  return "normal";
+  return FIRST_DIFFICULTY;
 }
 
 export function rememberDifficulty(id: BossDifficultyId) {
@@ -32,12 +32,12 @@ export function rememberDifficulty(id: BossDifficultyId) {
   }
 }
 
-/** Its Elo on top of the boss's strength (Very easy −500 … Very hard +500). */
+/** Its Elo on top of the boss's strength (Very easy −800 … Very hard +500). */
 export function difficultyElo(id: BossDifficultyId = chosenDifficulty()): number {
   return BOSS_DIFFICULTY.find((d) => d.id === id)?.elo ?? 0;
 }
 
-/** Boss alone's Maia rating for a difficulty (Very easy 700 … Very hard 2500): the boss picks its moves at it. */
+/** Boss alone's Maia rating for a difficulty (Very easy 600 … Very hard 2500): the boss picks its moves at it. */
 export function difficultyMaia(id: BossDifficultyId = chosenDifficulty()): number {
   return BOSS_DIFFICULTY.find((d) => d.id === id)?.maia ?? 1400;
 }
