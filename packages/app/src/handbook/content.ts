@@ -121,7 +121,7 @@ export interface HandbookSources {
   bossCrate: CrateDef;
   bossRideColors: readonly string[];
   mythicCrate: CrateDef;
-  /** An opening's chance of a bonus crate (CRATE_BONUS). */
+  /** An opening's chance of a bonus item (CRATE_BONUS). */
   crateBonus: number;
   colors: readonly { name: string; weight: number }[];
   purity: readonly { low: number; high: number; weight: number }[];
@@ -534,7 +534,7 @@ ${stripRows}
 
 **The Mythic Crate** is all Transcendent spins: ${mythic}.
 ${only.map((line) => `\n${line}\n`).join("")}
-**Bonus crates:** ${bonusOddsLine(src.crateBonus)}
+**Bonus items:** ${bonusOddsLine(src.crateBonus)}
 
 | Color | Chance |
 |---|---|

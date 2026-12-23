@@ -55,14 +55,13 @@ describe("the bonus crate's card", () => {
 
 describe("the bonus crate's odds line", () => {
   it("each crate's odds panel and the FAQ say it in one plain line, from CRATE_BONUS", () => {
-    expect(bonusOddsLine()).toMatch(/^Opening a series or boss crate: 25% chance of a bonus crate, one of \d+ crates chosen evenly /);
+    expect(bonusOddsLine()).toMatch(/^Opening a series or boss crate also gives a bonus item 25% of the time\. It comes from one of \d+ crates, each as likely, /);
     expect(CRATE_BONUS.chance).toBe(0.25);
-    expect(bonusOddsLine(0.3)).toContain("Opening a series or boss crate: 30% chance");
+    expect(bonusOddsLine(0.3)).toContain("a bonus item 30% of the time");
     const faq = (src = FAQ_DEFAULTS) => faqPage(src).sections.find((s) => s.id === "crates")!.body;
-    expect(faq()).toContain(`**Bonus crates.** ${bonusOddsLine()}`);
-    expect(faq({ ...FAQ_DEFAULTS, crateBonus: { chance: 0.1 } })).toContain("10% chance of a bonus crate");
-    expect(faq()).toContain("The Welcome Crate and crates of bosses not yet released aren't in it.");
+    expect(faq()).toContain(`**Bonus items.** ${bonusOddsLine()}`);
+    expect(faq({ ...FAQ_DEFAULTS, crateBonus: { chance: 0.1 } })).toContain("a bonus item 10% of the time");
     // (The players' Handbook too, Dec 1.)
-    expect(handbookPage().sections.find((x) => x.id === "crates")!.body).toContain(bonusOddsLine());
+    expect(handbookPage().sections.find((x) => x.id === "crates")!.body).toContain(`**Bonus items:** ${bonusOddsLine()}`);
   });
 });

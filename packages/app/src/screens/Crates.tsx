@@ -1438,6 +1438,8 @@ export function CrateOpening({
   const [stripUp, setStripUp] = useState(false);
   const [round, setRound] = useState(0);
   const still = round === 0 && !!resume;
+  // (A made-up roll, the preview page's or a scene's, never touches the crate you have waiting.)
+  const kept = opener === openCrate;
   // The bonus crate (Nov 24; it opens itself since Dec 23): a beat after the item's card has formed, "BONUS!" comes up over it
   // (`bonusUp`), then this same opening runs once more for that crate (`second`: it and its item, rolled and yours with the first).
   // (A crate this app doesn't know, a newer server's: not shown; its item is in the locker.)
@@ -1474,7 +1476,8 @@ export function CrateOpening({
     const t = setTimeout(showBonus, BONUS.afterCardMs);
     return () => clearTimeout(t);
   }, [shown, result, bonusUp]);
-  // A bonus not opened yet comes first (the review, Nov 25): Done or Open another tapped before its card is up shows it at once.
+  // While the first item's card has its moment, every button works (Dec 23): Wear wears it, and Done and Open another bring the bonus at
+  // once (it comes first: the review, Nov 25), never closing; the end card has them again.
   const bonusFirst = (): boolean => {
     if (!bonus || still) return false;
     if (!bonusUp) showBonus();
@@ -1484,7 +1487,7 @@ export function CrateOpening({
   // Wear or Open another is tapped (Nov 25): they can be tapped while the card is still forming, before its timer (`shown`) fires, and the
   // next visit to the crates then resumed this reveal over the list.
   const seen = () => {
-    if (result && (!bonus || still)) setUnseen(null);
+    if (kept && result && (!bonus || still)) setUnseen(null);
   };
   useEffect(() => {
     if (shown) seen();
@@ -1515,7 +1518,7 @@ export function CrateOpening({
     (second ? Promise.resolve<Opened>(second.got) : opener(base.id, force))
       .then(async (r) => {
         // It's yours now: if you leave before the reveal, it waits for you (the reveal clears it). (The bonus crate's is in the first's.)
-        if (!second) setUnseen({ crate: base.id, ...r });
+        if (!second && kept) setUnseen({ crate: base.id, ...r });
         warmCrateSounds(itemDef(r.item.def)!.tier);
         await ready;
         if (here) setResult(r);
@@ -1611,7 +1614,8 @@ export function CrateOpening({
     <OpenLayer label={crate.name}>
       <div class="cox-head">
         <h2 class="ff-title">
-          <CrateName name={crate.name} />
+          {/* (At the end, the crate of the item shown.) */}
+          <CrateName name={(both ? both[on]!.crate : crate).name} />
         </h2>
         <p class={`cox-status${error ? " error" : ""}`} aria-live="polite">
           {/* (And while the second strip waits for its drawings after its banner, Dec 6.) */}
@@ -1619,7 +1623,8 @@ export function CrateOpening({
         </p>
       </div>
       <div class="cox-room">
-        <div class="cox-stages">
+        {/* (Paired from the bonus's strip on: its item's path up to the card is measured as the strip is set up.) */}
+        <div class={`cox-stages${pair ? " paired" : ""}`}>
           {(still || at !== null) && props && <Reveal key={`r${on}`} {...props} />}
           {!still && at === null && (stage !== "spin2" || !twoUp) && (
             <CrateStage
@@ -1766,7 +1771,10 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
-  const [worn, setWorn] = useState(false);
+  // (Worn now, by your locker: the first item worn before its bonus came is still "Wearing it" on the end card, Dec 23.)
+  const wearing = useAccount().profile?.locker?.equipped[d.slot as WornSlot] === item.id;
+  const [put, setPut] = useState(false);
+  const worn = put || wearing;
   // (Quiet: no tap or key does anything, also where `inert` isn't known (Safari before 15.5): the class takes no tap, and each button's
   // own check. #923's re-review, Nov 25.)
   const unlessQuiet = (f: () => void) => () => void (quiet || f());
@@ -1813,7 +1821,7 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
               onClick={unlessQuiet(() => {
                 onWear?.();
                 const slot = d.slot;
-                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setWorn(true));
+                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setPut(true));
                 play("menuSelect");
               })}
             >

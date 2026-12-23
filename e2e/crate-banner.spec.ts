@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { CRATE_OPEN, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
 import { expectOpeningStart, giveCrates, named, test, watchOpening, expectSameBoxes } from "./helpers.ts";
 
@@ -354,151 +354,218 @@ test("crates: the opening covers the whole phone screen or the computer's middle
 });
 
 /**
- * The bonus crate (Eric, Nov 24; docs/decisions/2026-11-24-bonus-crate.md): forced here with the test switch ?bonus=winter-1 (the server
- * honors it only where TEST_SWITCHES is on; elsewhere its own 25% roll decides, and here none comes unless asked). After the item's card,
- * a beat, the BONUS! card over it (the item's card under it takes no tap) with the Winter Crate and "+1 crate key"; its OK goes back to
- * the item's card. The inventory has the crate, a bonus one, and its key at once; that crate's own opening gives no bonus, even asked.
- * CRATE_SHOTS=<dir> saves its still.
+ * The bonus crate opens itself (Eric, Dec 23: "it automatically opens it right there"; docs/decisions/2026-12-23-bonus-crate-opens.md),
+ * forced here with the test switch ?bonus=winter-1 (the server honors it only where TEST_SWITCHES is on; elsewhere its own 25% roll
+ * decides). After the item's card, "BONUS!" with the Winter Crate and no button, then that crate's own opening with no tap, the stage in its
+ * place all along, and at the end both items on the card, a tap away from each other. Both are in the locker from the start, and no crate or
+ * key ever is. CRATE_SHOTS=<dir> saves its stills.
  */
-test("crates: a bonus crate's card after the item's, the crate and its key in the inventory at once, and its own opening gives none", async ({ page }) => {
+type LockerNow = { items: { id: string; def: string }[]; equipped: Record<string, string>; seriesCrates: Record<string, number>; bossCrates: Record<string, number>; bonusCrates: Record<string, number>; keys: number };
+const lockerOf = (page: Page) => page.evaluate(async () => (await (await fetch("/api/locker")).json()) as LockerNow);
+const UNSEEN = "hunchess-crate-unseen";
+/** The bonus's parts in the opening: the first card (or the end's), "BONUS!" and the two items' tiles. */
+const bonusParts = (page: Page) => {
+  const layer = page.getByTestId("crate-opening");
+  return { layer, card: layer.locator(".reveal-card:not(.cox-bonus-card)"), bonus: page.getByTestId("crate-bonus"), pair: layer.getByTestId("reveal-pair") };
+};
+/** Opens the Beta Crate's page (`n` held, a key each) with `?bonus=<crate>`, and its Open tapped. */
+async function openWithBonus(page: Page, who: string, n: number, bonus: string) {
+  await named(page, who);
+  await giveCrates(page, "beta-001", n, n);
+  await page.goto(`/shop?crates&bonus=${bonus}`);
+  await page.locator('.crate-row[data-crate="beta-001"]').click();
+  await expect(page.getByLabel("Bonus crate")).toBeChecked();
+}
+
+test("crates: a bonus crate opens itself after the item's card, and both items are on the card at the end", async ({ page }) => {
   test.setTimeout(2 * 60_000);
   const shots = process.env.CRATE_SHOTS;
   const name = test.info().project.name;
-  await named(page, "Bonus Opener");
-  await giveCrates(page, "beta-001", 1, 1);
-  await page.goto("/shop?crates&bonus=winter-1");
-  await page.locator('.crate-row[data-crate="beta-001"]').click();
+  const { layer, card, bonus, pair } = bonusParts(page);
+  await openWithBonus(page, "Bonus Opener", 1, "winter-1");
   // Every crate's odds panel says it in one plain line.
   await expect(page.locator(".crate-bonus-odds")).toHaveText(bonusOddsLine());
-  await expect(page.getByLabel("Bonus crate")).toBeChecked();
   await page.getByRole("button", { name: /Open · 1 key/ }).click();
-  const layer = page.getByTestId("crate-opening");
-  const item = layer.locator(".reveal-card:not(.cox-bonus-card)");
-  await expect(item).toBeVisible({ timeout: 30_000 });
-  const bonus = page.getByTestId("crate-bonus");
-  await expect(bonus.getByRole("dialog", { name: "Bonus crate" })).toBeVisible({ timeout: 10_000 });
-  await expect(bonus).toContainText("BONUS!");
-  await expect(bonus.locator(".reveal-name")).toHaveText(crateDef("winter-1")!.name.replace(" · ", " ")); // (the series on its own line)
-  await expect(bonus.locator(".cox-bonus-key")).toHaveText("+1 crate key");
-  // Already in the inventory: the locker the opening answered (the Beta Crate and its key spent, the Winter Crate and its key in).
-  type LockerNow = { seriesCrates: Record<string, number>; bonusCrates: Record<string, number>; keys: number };
-  const locker = () => page.evaluate(async () => (await (await fetch("/api/locker")).json()) as LockerNow);
-  expect(await locker()).toMatchObject({ seriesCrates: { "winter-1": 1 }, bonusCrates: { "winter-1": 1 }, keys: 1 });
-  // While it's up, the item's card under it takes no tap.
-  const covered = await page.evaluate(() => {
-    const b = document.querySelector(".reveal-card:not(.cox-bonus-card) .reveal-actions button")!.getBoundingClientRect();
-    return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('[data-testid="crate-bonus"]');
-  });
-  expect(covered, "the item's buttons under the bonus").toBe(true);
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  const first = (await card.locator(".reveal-name").textContent())!;
+  const place = () => layer.locator(".cox-stages").evaluate((el) => (({ x, y, width, height }) => [x, y, width, height].map(Math.round))(el.getBoundingClientRect()));
+  const before = await place();
+  // "BONUS!": the crate, no button, and no word of a crate or key to keep.
+  await expect(bonus).toBeVisible({ timeout: 10_000 });
+  await expect(bonus.locator(".cox-bonus-card")).toHaveText(`BONUS!${crateDef("winter-1")!.name.replace(" · ", " ")}`);
+  await expect(bonus.getByRole("button")).toHaveCount(0);
   if (shots) {
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(700);
     await page.screenshot({ path: `${shots}/${name}-5-bonus.png` });
   }
-  // A reload before its OK: the crate's reveal comes back (unseen), and the bonus card after it, the same crate (#923's re-review).
-  await page.reload();
-  await expect(item).toBeVisible({ timeout: 15_000 });
-  await expect(bonus.getByRole("dialog", { name: "Bonus crate" })).toBeVisible({ timeout: 10_000 });
-  await expect(bonus.locator(".reveal-name")).toHaveText(crateDef("winter-1")!.name.replace(" · ", " "));
-  expect(await locker()).toMatchObject({ seriesCrates: { "winter-1": 1 }, bonusCrates: { "winter-1": 1 }, keys: 1 });
-  await bonus.getByRole("button", { name: "▶ OK" }).click();
+  // Both items are in the locker already, and nothing else.
+  const locker = await lockerOf(page);
+  expect(locker.items).toHaveLength(2);
+  expect(locker).toMatchObject({ seriesCrates: {}, bossCrates: {}, bonusCrates: {}, keys: 0 });
+  // With no tap, the Winter Crate's own opening: its name, its presents on the strip, the stage where it was.
+  await expect(layer.locator(".cox-stage:not(.cox-wait) .present-art").first()).toBeVisible({ timeout: 15_000 });
   await expect(bonus).toHaveCount(0);
-  // Back to the item's card: no Beta Crate left (the bonus is a Winter Crate), so "Open another" is greyed.
-  await expect(item.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
-  await item.getByRole("button", { name: "▶ Done" }).click();
+  await expect(layer.locator(".cox-head .ff-title")).toHaveText(crateDef("winter-1")!.name.replace(" · ", " "));
+  expect(await place(), "the stage stays put").toEqual(before);
+  // The end: the bonus's item on the card, and both on their tiles with their names; a tap changes which one is big.
+  await expect(pair).toBeVisible({ timeout: 45_000 });
+  await expect(pair.getByRole("button")).toHaveCount(2);
+  await expect(pair.getByRole("button").first()).toHaveText(first);
+  await expect(card.locator(".reveal-name")).toHaveText((await pair.getByRole("button").last().textContent())!);
+  await pair.getByRole("button").first().click();
+  await expect(card.locator(".reveal-name")).toHaveText(first);
+  await expect(pair.getByRole("button").first()).toHaveAttribute("aria-pressed", "true");
+  await expect(layer.locator(".cox-head .ff-title")).toHaveText(crateDef("beta-001")!.name.replace(" · ", " "));
+  expect(await place()).toEqual(before);
+  if (shots) await page.screenshot({ path: `${shots}/${name}-6-both.png` });
+  expect(await page.evaluate((k) => localStorage.getItem(k), UNSEEN), "seen").toBeNull();
+  // No Beta Crate left, so "Open another" is greyed; no Winter Crate came.
+  await expect(card.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
+  await card.getByRole("button", { name: "▶ Done" }).click();
   await expect(layer).toHaveCount(0);
   await page.getByRole("button", { name: "‹ Crates" }).click();
-  await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have 1");
-  await expect(page.getByTestId("keys-stat").locator("b")).toHaveText("1");
-  // The bonus Winter Crate: "1 bonus"; its own opening gives none, even with the switch on.
-  await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have 1 (1 bonus)");
-  await page.locator('.crate-row[data-crate="winter-1"]').click();
-  if (shots) await page.screenshot({ path: `${shots}/${name}-6-bonus-page.png`, fullPage: true });
-  await page.getByRole("button", { name: /Open · 1 key/ }).click();
-  await expect(layer.locator(".reveal-card")).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(1500);
-  await expect(bonus).toHaveCount(0);
-  await layer.getByRole("button", { name: "▶ Done" }).click();
-  expect(await locker()).toMatchObject({ seriesCrates: {}, bonusCrates: {}, keys: 0 });
+  await expect(page.locator('.crate-row[data-crate="winter-1"]')).toContainText("You have none");
+  await expect(page.getByTestId("keys-stat").locator("b")).toHaveText("0");
 });
 
-/**
- * The bonus card can't be skipped or tapped through (the review, Nov 25). M2: "Done" tapped as the item's card forms (before the bonus
- * card's beat) shows the bonus card instead of closing, and the crate stays unseen until its OK. M1: a double tap on OK (it sits over
- * "Open another") closes the bonus card and opens nothing: the item's buttons stay inert a beat; then the focus is back on them.
- */
-test("crates: the bonus card can't be skipped by a fast Done, and a double tap on its OK opens no other crate", async ({ page }) => {
-  test.setTimeout(2 * 60_000);
-  await named(page, "Fast Opener");
-  await giveCrates(page, "beta-001", 2, 2);
-  await page.goto("/shop?crates&bonus=winter-1");
-  await page.locator('.crate-row[data-crate="beta-001"]').click();
-  await page.getByRole("button", { name: /Open · 1 key/ }).click();
-  const layer = page.getByTestId("crate-opening");
-  const item = layer.locator(".reveal-card:not(.cox-bonus-card)");
-  const bonus = page.getByTestId("crate-bonus");
-  // M2: Done the moment the item's card has formed (in the page, on the frame it does: well inside the bonus card's 700 ms beat).
-  await page.evaluate(
-    () =>
+/** Taps the first card's `button` on the frame the card has formed: well inside its moment before the bonus. */
+const tapFirstCard = (page: Page, button: string) =>
+  page.evaluate(
+    (label) =>
       new Promise<void>((done) => {
         const tick = () => {
           const card = document.querySelector<HTMLElement>(".crate-opening .reveal-card:not(.cox-bonus-card)");
-          const button = [...(card?.querySelectorAll<HTMLButtonElement>(".reveal-actions button") ?? [])].find((b) => b.textContent?.includes("Done"));
-          if (card && button && getComputedStyle(card).visibility === "visible" && getComputedStyle(card).opacity === "1" && !document.querySelector('[data-testid="crate-bonus"]')) {
-            button.click();
+          const b = [...(card?.querySelectorAll<HTMLButtonElement>(".reveal-actions button") ?? [])].find((x) => x.textContent?.includes(label));
+          if (card && b && getComputedStyle(card).visibility === "visible" && getComputedStyle(card).opacity === "1" && !document.querySelector('[data-testid="crate-bonus"]')) {
+            b.click();
             done();
           } else requestAnimationFrame(tick);
         };
         tick();
       }),
+    button,
   );
-  // Its OK takes no tap until the card has faded in (#923's re-review, Nov 25: a double tap on Done landed on it while see-through): every
-  // frame from the card's first to its data-ready, what's under the OK's middle is never the OK.
-  const frames = await page.evaluate(
-    () =>
-      new Promise<{ opacity: number; hit: boolean }[]>((done) => {
-        const out: { opacity: number; hit: boolean }[] = [];
-        const tick = () => {
-          const card = document.querySelector<HTMLElement>(".cox-bonus-card");
-          const ok = card?.querySelector("button");
-          if (card && ok && getComputedStyle(card).visibility === "visible") {
-            if (card.dataset.ready !== undefined) return done(out);
-            const r = ok.getBoundingClientRect();
-            out.push({ opacity: Number(getComputedStyle(card).opacity), hit: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("button") === ok });
-          }
-          requestAnimationFrame(tick);
-        };
-        tick();
-      }),
-  );
-  expect(frames.length, "frames of its fade-in seen").toBeGreaterThan(3);
-  expect(frames.filter((f) => f.hit), "the OK took no tap while fading in").toEqual([]);
-  await expect(bonus.getByRole("dialog", { name: "Bonus crate" })).toBeVisible();
-  await expect(layer, "Done showed the bonus first, not closing").toBeVisible();
-  // (Unseen until its OK: leave now and both wait for you.)
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hunchess-crate-unseen") ?? "null")?.bonus)).toEqual({ crate: "winter-1", key: true });
-  const ok = bonus.getByRole("button", { name: "▶ OK" });
-  await expect(ok, "the dialog takes the focus").toBeFocused();
-  // M1: OK, then at once a second tap on "Open another" (a Beta Crate and a key are left, so it's live). OK sits over it or over Done
-  // (as the item's words wrap them), so a double tap on OK lands there.
-  await bonus.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((x) => x.finished)));
-  const [o, a] = [(await ok.boundingBox())!, (await item.getByRole("button", { name: "▶ Open another" }).boundingBox())!];
-  const name = await item.locator(".reveal-name").textContent();
-  await page.mouse.click(o.x + o.width / 2, o.y + o.height / 2);
-  await page.mouse.click(a.x + a.width / 2, a.y + a.height / 2);
-  await expect(bonus).toHaveCount(0);
-  await page.waitForTimeout(1000);
-  await expect(item.locator(".reveal-name"), "the same item's card, no new opening").toHaveText(name!);
-  await expect(layer.locator(".cox-status")).toHaveText("");
-  type LockerNow = { seriesCrates: Record<string, number>; bonusCrates: Record<string, number>; keys: number };
-  expect(await page.evaluate(async () => (await (await fetch("/api/locker")).json()) as LockerNow)).toMatchObject({
-    seriesCrates: { "beta-001": 1, "winter-1": 1 },
-    bonusCrates: { "winter-1": 1 },
-    keys: 2,
+
+/**
+ * A tap on the first card before "BONUS!" is never lost (the director, Dec 23): Done and Open another bring the bonus at once (neither
+ * closes nor opens a crate), Wear wears the item and the bonus comes on its own. Leaving part way (a reload) comes back to both items.
+ */
+test("crates: Done on the first card goes to the bonus, and leaving during its opening comes back to both items", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  const { layer, card, bonus, pair } = bonusParts(page);
+  await openWithBonus(page, "Fast Opener", 1, "winter-1");
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
+  await tapFirstCard(page, "Done");
+  await expect(bonus, "Done brought the bonus at once").toBeVisible({ timeout: 500 });
+  await expect(layer).toBeVisible();
+  // While it's up, the first card under it takes no tap or key.
+  await expect(card.locator(".reveal-actions")).toHaveJSProperty("inert", true);
+  await expect(layer.locator(".cox-stage:not(.cox-wait) .present-art").first()).toBeVisible({ timeout: 15_000 });
+  const locker = await lockerOf(page);
+  expect(locker.items).toHaveLength(2);
+  // Left during the bonus's strip: both wait, and are on the card at once.
+  await page.reload();
+  await expect(pair).toBeVisible({ timeout: 15_000 });
+  expect((await pair.getByRole("button").allTextContents()).sort()).toEqual(locker.items.map((i) => itemDef(i.def)!.name).sort());
+  expect(await page.evaluate((k) => localStorage.getItem(k), UNSEEN), "seen now").toBeNull();
+  await page.waitForTimeout(1800);
+  await expect(bonus, "it isn't opened again").toHaveCount(0);
+  await card.getByRole("button", { name: "▶ Done" }).click();
+  await expect(layer).toHaveCount(0);
+  expect((await lockerOf(page)).items, "the same two items").toHaveLength(2);
+});
+
+test("crates: Wear on the first card wears it and the bonus still comes; Open another waits for the bonus, then opens another", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const { layer, card, bonus, pair } = bonusParts(page);
+  await openWithBonus(page, "Wear Opener", 2, "winter-1");
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
+  await tapFirstCard(page, "Wear");
+  await expect(bonus).toBeVisible({ timeout: 10_000 });
+  await expect(pair).toBeVisible({ timeout: 60_000 });
+  await pair.getByRole("button").first().click();
+  await expect(card.getByRole("button", { name: "Wearing it" })).toBeDisabled();
+  const one = await lockerOf(page);
+  expect(Object.values(one.equipped)).toHaveLength(1);
+  // Open another, from the end card: the second Beta Crate, from its start.
+  await card.getByRole("button", { name: "▶ Open another" }).click();
+  await expect(pair).toHaveCount(0);
+  await expect.poll(async () => (await lockerOf(page)).seriesCrates["beta-001"] ?? 0).toBe(0);
+  await tapFirstCard(page, "Open another").catch(() => undefined);
+  await expect(bonus).toBeVisible({ timeout: 40_000 });
+  await expect(pair).toBeVisible({ timeout: 60_000 });
+  expect((await lockerOf(page)).items).toHaveLength(4);
+  await expect(card.getByRole("button", { name: "▶ Open another" })).toBeDisabled();
+  await card.getByRole("button", { name: "▶ Done" }).click();
+  await expect(layer).toHaveCount(0);
+});
+
+/**
+ * A Transcendent ride as the bonus whose drawing never downloads (Dec 23): its strip waits a while and no more, then opens to the end card.
+ * With reduced motion too, on the smallest phone. The server's answer is changed on its way here (its roll is its own); the item's picture is just missing.
+ */
+for (const motion of ["no-preference", "reduce"] as const)
+  test(`crates: a Transcendent ride as the bonus, its drawing never downloading, still ends on both items (motion: ${motion})`, { tag: "@phone-only" }, async ({ page }) => {
+    test.setTimeout(3 * 60_000);
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.setViewportSize({ width: 360, height: 640 });
+    const { layer, card, bonus, pair } = bonusParts(page);
+    await page.route("**/assets/balloon-pup*.js", () => undefined);
+    await page.route("**/api/locker/open", async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as { opened: { item: { def: string }; roll: { def: string; fischer: boolean } } };
+      body.opened.item.def = body.opened.roll.def = "balloon-pup";
+      body.opened.roll.fischer = true;
+      await route.fulfill({ response: res, json: body });
+    });
+    await openWithBonus(page, "Ride Opener", 1, "boss-tiger");
+    await page.getByRole("button", { name: /Open · 1 key/ }).click();
+    await expect(bonus).toBeVisible({ timeout: 40_000 });
+    await expect(layer.locator(".fischer-stage")).toBeVisible({ timeout: 30_000 });
+    await expect(pair).toBeVisible({ timeout: 45_000 });
+    await expect(card.locator(".reveal-name")).toHaveText(itemDef("balloon-pup")!.name);
+    // The smallest key size: the whole card on the screen, and the risen item on its picture.
+    const at = await layer.evaluate((l) => {
+      const box = (q: string) => l.querySelector(q)!.getBoundingClientRect();
+      const mid = (r: DOMRect) => [r.x + r.width / 2, r.y + r.height / 2, r.width];
+      const [item, art] = [mid(box(".cox-item")), mid(box(".cox-card-art"))];
+      return { spare: l.getBoundingClientRect().bottom - box(".reveal-actions button:last-child").bottom, off: Math.max(...item.map((v, i) => Math.abs(v - art[i]!))) };
+    });
+    expect(at.spare).toBeGreaterThan(0);
+    expect(at.off).toBeLessThan(2);
+    await card.getByRole("button", { name: "▶ Done" }).click();
+    await expect(layer).toHaveCount(0);
   });
-  expect(await page.evaluate(() => localStorage.getItem("hunchess-crate-unseen")), "seen once its OK is tapped").toBeNull();
-  // The focus back on the item's card (its first button), which works again.
-  await expect(item.getByRole("button", { name: "▶ Wear" })).toBeFocused();
-  await item.getByRole("button", { name: "▶ Done" }).click();
+
+/**
+ * Bonus crates held from before Dec 23 stay yours: the row counts them, they open with their key as any crate, and give no bonus, even
+ * asked. And an opening left unseen by the older app, its bonus a crate you were given, comes back to its item's card alone.
+ */
+test("crates: a bonus crate held from before opens as ever and gives none; an older app's unseen opening comes back to its item", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  const { layer, card, bonus, pair } = bonusParts(page);
+  await named(page, "Bonus Holder");
+  await giveCrates(page, "bonus:winter-1", 1, 1);
+  await page.goto("/shop?crates&bonus=beta-001");
+  const row = page.locator('.crate-row[data-crate="winter-1"]');
+  await expect(row).toContainText("You have 1 (1 bonus)");
+  await row.click();
+  const answer = page.waitForResponse((r) => r.url().endsWith("/api/locker/open"));
+  await page.getByRole("button", { name: /Open · 1 key/ }).click();
+  const { roll, item } = (await (await answer).json()) as { roll: object; item: { def: string } };
+  await expect(card).toBeVisible({ timeout: 45_000 });
+  await page.waitForTimeout(2000);
+  await expect(bonus).toHaveCount(0);
+  await expect(pair).toHaveCount(0);
+  await card.getByRole("button", { name: "▶ Done" }).click();
+  await expect(layer).toHaveCount(0);
+  expect(await lockerOf(page)).toMatchObject({ seriesCrates: {}, bonusCrates: {}, keys: 0 });
+  await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [UNSEEN, JSON.stringify({ crate: "winter-1", roll, item, bonus: { crate: "beta-001", key: true } })]);
+  await page.goto("/shop?crates");
+  await expect(card.locator(".reveal-name")).toContainText(itemDef(item.def)!.name, { timeout: 15_000 });
+  await page.waitForTimeout(2000);
+  await expect(bonus).toHaveCount(0);
+  await card.getByRole("button", { name: "▶ Done" }).click();
   await expect(layer).toHaveCount(0);
 });
 

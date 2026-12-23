@@ -245,26 +245,19 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   Crate as the locker was read. A new account's first daily crate comes with a key (Dec 3, `XP.firstDailyKeys`, op `dailykey:<ledger id>`). The Crates tab shows each series crate's count and a padlock while it can't open; its Open is greyed
   without both. `?fischer=1` / `?shiny=1` only where `TEST_SWITCHES` is "1". Every 20th level's boss crate (every 10th until Nov 20) is picked in the Crates tab's
   "Boss crate choice" (`POST /api/locker/pick`; [2026-11-09-xp-phase2-boss-pick.md](../decisions/2026-11-09-xp-phase2-boss-pick.md)).
-- **The bonus crate** (Eric, Nov 24: "like League of Legends does this ... 25% of the time ... every crate possible that exists, even ones
-  that have been retired, just evenly spread"; [2026-11-24-bonus-crate.md](../decisions/2026-11-24-bonus-crate.md); `CRATE_BONUS` in
-  settings, core's `bonus-crate.ts`): every crate opening (a series crate's; a boss crate's, bought, picked or won) has
-  `CRATE_BONUS.chance` (25%) of a bonus crate, any crate in `CRATES` or `BOSS_CRATES`, each as likely (`bonusPool`: not the Welcome
-  Crate, whose own opening rolls none either; not an admins-first boss's crate, except for admins), into the inventory unopened, with a
-  crate key when it opens with one (`opensWithKey`: series crates). Rolled by the server with the item's own roll, in the open's one
-  ledger op (`bonusLegs`; a retry answers the stored item and bonus, `openedBonus`). **A bonus crate never rolls a bonus** (Eric: "you
-  can't just keep crating into other crates"): it's held under its crate's id with a `bonus:` prefix (`series_crates` "bonus:winter-1",
-  a `boss_crates` row "bonus:boss-tiger"; no migration: the ledger, erasing and the download carry it as any crate);
-  holding both kinds, the ordinary ones open first. The locker counts it with its crate's and lists `bonusCrates`; the crate's row
-  in the Crates tab: "You have 2 (1 bonus)" (on the crate's page until Dec 2). **Shown:** a beat after the item's card, a second card over it on a short gold beam (`BonusStage` in
-  `crate-open/`, `BonusCard` in Crates.tsx; its beats `BONUS` in `timeline.ts`): "BONUS!", the crate (a boss crate's with its token),
-  its name, "+1 crate key", OK (back to the item's card; the item's stage dims and its buttons are inert meanwhile and `BONUS.calmMs`,
-  300 ms, after OK, so a double tap on OK, which sits over "Open another", opens nothing; the dialog takes the focus and gives it back to
-  the item's first button). It can't be skipped: Done or Open another before its beat shows it first, and the crate stays unseen (comes
-  back on return) until its OK (the review, Nov 25). Each crate's odds panel and the FAQ (`bonusOddsLine`, N and each share from
-  `bonusPool()`): "Opening a series or boss crate: 25% chance of a bonus crate, one of N crates chosen evenly (about X% each, so about Y%
-  of openings for each), with its key if it needs one. The Welcome Crate and crates of bosses not yet released aren't in it. Opening a
-  bonus crate never gives another." An empty pool gives none. Where `TEST_SWITCHES` is on, only when asked (`?bonus=1`,
-  `?bonus=<crate>`, the "Bonus crate" box; `?bonus=0` or empty: none).
+- **The bonus crate opens itself** (Eric, Dec 23: "it automatically opens it right there. So there's never an opportunity for you to actually
+  sell it"; [2026-12-23-bonus-crate-opens.md](../decisions/2026-12-23-bonus-crate-opens.md), over
+  [2026-11-24-bonus-crate.md](../decisions/2026-11-24-bonus-crate.md); `CRATE_BONUS`, core's `bonus-crate.ts`): every series or boss crate
+  opened has `CRATE_BONUS.chance` (25%) of a bonus item from any crate in `CRATES` or `BOSS_CRATES`, each as likely (`bonusPool`: not the
+  Welcome Crate or the champion capsule, which roll none either; not an admins-first boss's crate, except for admins). The server rolls the
+  crate, its item and that item's etching in the open's one ledger op (`bonusOpening`: two item legs), so both items are in the locker at once, a retry answers the same
+  two (`openedItem`), and no crate or key is ever held. A bonus never rolls another. **Shown:** `BONUS.afterCardMs` after the first item's
+  card, "BONUS!" with the crate over it (`BonusStage`, no button), then `CrateOpening` plays again with that crate; the end card has a tile
+  for each item. Before "BONUS!", Wear wears the item, and Done and Open another bring the bonus at once. An opening left part way
+  comes back to the end card with both.
+  The words are `bonusOddsLine()`'s, its numbers from `bonusPool()`. Where `TEST_SWITCHES` is on, only when asked (`?bonus=1`, `?bonus=<crate>`, the
+  "Bonus crate" box; `?bonus=0` or empty: none). **Bonus crates held from before Dec 23** stay: under their crate's id with a `bonus:` prefix, listed in
+  `bonusCrates`, "You have 2 (1 bonus)", opened after the ordinary ones, and rolling no bonus.
 - **Items** have a slot (head, face, skin, weapon, ride, outfit: `ITEM_SLOTS`, the server's check too), are drawn on the pawn's 100 × 100 square, and fit by anchors
   (head, face, eyes, neck, mouth: each piece's own lines; a mustache sits at the mouth, under a snowman's carrot).
   Every face item is tagged above or below a hat (`faceLayer` in crates.ts; Eric, Oct 30): goggles and shades are drawn
@@ -472,7 +465,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   name; a gold "▶ Open · 1 key" ("▶ Open" for a boss crate), greyed with its reason under the label when it can't open (no "You have N":
   the Crates tab's rows say it); **What's inside** (`CrateInside`): a row per tier (its boxes, then the Transcendent spin), each with its
   gem, chance and item count, a tap opening its items beneath as tiles by tier then name (a spin's tiles each say their chance, as they
-  aren't even), a tile's tap the preview; then two closed rows, "Bonus crates · 25%" (opening to the bonus odds line, the
+  aren't even), a tile's tap the preview; then two closed rows, "Bonus item · 25%" (opening to the bonus odds line, the
   Handbook's words) and "Colors and purity". Every section starts closed and nothing is
   stored, so leaving the page closes them all. A tap on an openable crate's art still asks "Open this crate?" first, in the room's own
   look since Dec 6 (MatchMenu's `Confirm`, restyled under `.crate-confirm-overlay` only: the card's size and place, a dark glow in the
@@ -589,7 +582,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   light masks are made in the app's first idle moment (Dec 2, [2026-12-02-crate-open-start.md](../decisions/2026-12-02-crate-open-start.md)). On a computer the stage (its phone layout, 430 × 540) is scaled up whole to the
   column's width and height, at most 1.5× (Nov 25, Eric: "on the desktop, the present is too small"); the phone's is as it was (scaled
   down only on a short window). The stage's middle line (the strip's, `STAGE_FOCUS`) stands on the layer's middle, its top under the title and the box's foot
-  inside the layer; on a computer the strip's window spans the column, up to 7 tiles (`--cox-reel-w`, set once before the strip is built). Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md). The bonus card's OK takes a tap only once it has faded in (`data-ready`). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds and the fonts, then shows and
+  inside the layer; on a computer the strip's window spans the column, up to 7 tiles (`--cox-reel-w`, set once before the strip is built). Dec 2, [2026-12-02-layout-fixes.md](../decisions/2026-12-02-layout-fixes.md). The strip (46 tiles, landing on the 39th) waits unseen under "Opening…" for the answer, its sounds and the fonts, then shows and
   holds still `CRATE_OPEN.stillMs` (400 ms, the same every opening: Dec 2, Eric's "consistent feel"), then pulls back
   `CRATE_OPEN.pullPx` (16 px) over `pullMs` (280 ms; Nov 27, a rubber band; silent), then spins `CRATE_OPEN.spinMs` (4 s) with a
   cubic slowdown, a blurred copy fading as it slows, and stops just past the winning tile's near edge, runs a few pixels over and settles.
@@ -622,7 +615,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 | What | Where |
 | --- | --- |
 | Item list, tiers, colors, crate odds, rolls | `packages/core/src/crates.ts` |
-| The bonus crate: its pool, roll and odds line; its legs, storage and stored answer; its card | `packages/core/src/bonus-crate.ts`; `server/src/ledger.ts` (`bonusLegs`, `openedBonus`, `foldBonus`), `locker.ts` (`openCrate`, `BonusMode`), `boss-tokens.ts` (`openBossCrate`); `crate-open/CrateOpenStage.tsx` (`BonusStage`), `screens/Crates.tsx` (`BonusCard`) |
+| The bonus crate: its pool, roll and odds line; its opening and stored answer; the ones held from before; its banner, second opening and end card | `packages/core/src/bonus-crate.ts`; `server/src/locker.ts` (`openCrate`, `bonusOpening`, `openedItem`, `BonusMode`), `boss-tokens.ts` (`openBossCrate`); `ledger.ts` (`foldBonus`); `crate-open/CrateOpenStage.tsx` (`BonusStage`), `screens/Crates.tsx` (`CrateOpening`, `BonusCard`) |
 | The Welcome Crate: the crate, its roll, `tradeable`, its text; the grant, opening and notice | `packages/core/src/welcome.ts`; `packages/server/src/welcome.ts`; `components/WelcomeNotice.tsx`; the colorway `components/rides/hunchess.tsx` |
 | The Welcome Chest: its slots, roll and odds; the grant and opening; its page, cards and art; the locker walk | `packages/core/src/welcome-chest.ts`; `packages/server/src/welcome-chest.ts`; `packages/app/src/welcome-chest/`; `tutorial/chest/` |
 | Shop cosmetics | `packages/core/src/shop.ts`; drawn by `packages/app/src/components/Cosmetics.tsx` |
@@ -673,14 +666,11 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
   `no-store`, Reverse from the page once, greyed after, the account pages with why, no download with it, "reversed" past the Log's 200
   rows, the one-sided warning on the page and in the confirm); e2e `trades.spec.ts`'s first test ends with an admin reversing the trade
   from the Payments tab.
-- The bonus crate (Nov 24): unit `packages/core/test/bonus-crate.test.ts` (the pool, built from the lists, its exclusions; 25% and
-  evenness over seeded rolls; the key; the switch), `packages/server/test/bonus-crate.test.ts` (one op's legs; series and boss crates;
-  2,000 seeded openings at about 25%; crypto's own; a bonus crate never rolls and opens last; retries and opens at once; a guest's
-  sign-in, the download, erasing; the API: production rolls, `TEST_SWITCHES` only when asked, the kill switch),
-  `packages/app/test/bonus-crate.test.ts` (the card's words, key and token; its OK; the odds line and the FAQ's from the setting); e2e
-  `e2e/crate-banner.spec.ts`, "crates: a bonus crate's card after the item's…" (`?bonus=winter-1`: the card over the item's, the locker
-  at once, OK, "You have 1 (1 bonus)", its own opening gives none) and "crates: the bonus card can't be skipped by a fast Done, and a
-  double tap on its OK opens no other crate" (the review's M1 and M2, the focus).
+- The bonus crate (Nov 24, Dec 23): unit core, server and app `bonus-crate.test.ts` (the pool; one op's two items, for series and boss crates;
+  2,000 seeded openings at about 25% and even; retries and opens at once; the ones held from before; the API's switches; the words); e2e
+  `crate-banner.spec.ts`, "crates: a bonus crate opens itself…", "Done on the first card goes to the bonus…", "Wear on the first card…",
+  "a Transcendent ride as the bonus…" (its drawing never downloading, reduced motion, 360 x 640) and "a bonus crate held from before…".
+  Scene `bonus-opening`: the whole opening with the longest words.
 - The crate opening (Nov 24): unit `packages/app/test/crate-open.test.ts` (the clicks' times, the cues, every sound piece made and
   level, every ending's loudness K-weighted under the ticks', the stings climbing); e2e `e2e/crate-banner.spec.ts`, "the opening covers the whole phone screen or the computer's middle column…" (the layer's box,
   phone and computer, on top at its corners, the side columns uncovered; Done leaves the page under it where it was; `CRATE_SHOTS=<dir>`

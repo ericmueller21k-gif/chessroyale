@@ -2799,11 +2799,11 @@ test("a crate page (Dec 2): closed on arrival and fits a 390 × 844 phone; a tie
     await page.locator('.tier-row[data-tier="fischer"]').click();
     await colors.locator("summary").click();
     await expect(colors).toHaveJSProperty("open", true);
-    // (The bonus crate's odds in their own row, Dec 2: "Bonus crates · 25%", opening to the same words as the Handbook's.)
-    await expect(bonus.locator("summary")).toHaveText(`Bonus crates · ${Math.round(CRATE_BONUS.chance * 100)}%›`);
+    // (The bonus crate's odds in their own row, Dec 2: "Bonus item · 25%", opening to the same words as the Handbook's.)
+    await expect(bonus.locator("summary")).toHaveText(`Bonus item · ${Math.round(CRATE_BONUS.chance * 100)}%›`);
     await bonus.locator("summary").click();
     await expect(bonus.locator(".crate-bonus-odds")).toBeVisible();
-    await expect(bonus.locator(".crate-bonus-odds")).toContainText("chance of a bonus crate");
+    await expect(bonus.locator(".crate-bonus-odds")).toContainText("also gives a bonus item");
     // (Each purity chip's chance exact and short: "1 in N" or a percent to 3 decimals, never a long float; the review of #1007.)
     const chips = await colors.locator(".color-chip").filter({ hasText: "Purity" }).allTextContents();
     expect(chips).toHaveLength(PURITY_BANDS.length);
