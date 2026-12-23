@@ -1,6 +1,6 @@
 import type { ComponentChildren, JSX } from "preact";
 import { PageLoading } from "../components/PageLoading.tsx";
-import { lazyGroup } from "../lazy.tsx";
+import { lazyGroup, worded } from "../lazy.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, SHOP_TAB_COLORS, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
@@ -31,7 +31,7 @@ type Area = (typeof AREAS)[number][0];
  * with your crate items (one place to wear things, Eric, Oct 8, 2026). Chat packs are yours to use once you have
  * them. Your choices are saved to your account.
  */
-export function ShopScreen({ onBack, initial, onHandbook, demo }: { onBack: () => void; initial?: Area | "chat"; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
+function ShopTabs({ onBack, initial, onHandbook, demo }: { onBack: () => void; initial?: Area | "chat"; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
   const { profile, config, failed } = useAccount();
   // (Your account still on its way: the locker opens at once all the same, its free boards ready, LockerPanel `loading`.)
   const loadingAccount = !profile && !failed && (!config || config.accounts);
@@ -558,3 +558,6 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
     </ShopPop>
   );
 }
+
+/** (The settings' words too: the locker's boards are named as Settings names them.) */
+export const ShopScreen = worded(ShopTabs, ["settings"], <div class="screen"><PageLoading /></div>);

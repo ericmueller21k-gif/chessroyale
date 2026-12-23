@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { KEY_SIZES } from "../packages/app/src/sizes/key-sizes.ts";
@@ -18,11 +18,13 @@ import { longerKeys, LONGER_BY } from "../packages/app/src/i18n/longer.ts";
  */
 
 const I18N = fileURLToPath(new URL("../packages/app/src/i18n/", import.meta.url));
-/** The languages with a file (es.json, pt-BR.json, …); English is the measure. */
-const LANGS = readdirSync(I18N)
-  .filter((f) => /^[a-z]{2}(-[A-Z]{2})?\.json$/.test(f) && f !== "en.json")
-  .map((f) => f.replace(/\.json$/, ""));
-const EN = JSON.parse(readFileSync(`${I18N}en.json`, "utf8")) as Record<string, string>;
+/** Every area's folder (i18n/<area>/<code>.json), and the languages with a file in any of them; English is the measure. */
+const AREAS = readdirSync(I18N, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+const LANGS = [...new Set(AREAS.flatMap((a) => readdirSync(I18N + a)))].map((f) => f.replace(/\.json$/, "")).filter((l) => l !== "en").sort();
+/** A language's words, all areas together. */
+const wordsOf = (lang: string): Record<string, string> =>
+  Object.assign({}, ...AREAS.map((a) => `${I18N}${a}/${lang}.json`).filter((f) => existsSync(f)).map((f) => JSON.parse(readFileSync(f, "utf8")) as Record<string, string>));
+const EN = wordsOf("en");
 
 /**
  * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer) and the
@@ -104,6 +106,9 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
   });
   try {
     const page = await ctx.newPage();
+    // (A text drawn before its area's words were loaded shows its key: i18n/index.ts says so.)
+    const wordless: string[] = [];
+    page.on("console", (m) => m.text().startsWith("i18n:") && wordless.push(m.text()));
     await page.goto(`${path}?lang=${lang}`);
     await expect(page.locator(ready)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -130,6 +135,7 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
         { intervals: [300], timeout: 15_000 },
       )
       .toBe(true);
+    expect(wordless, `${lang} ${path}: every text's words are loaded with its screen (lazy.tsx)`).toEqual([]);
     return await measure(page);
   } finally {
     await ctx.close();
@@ -172,11 +178,11 @@ test("a translation may run longer, but no box grows and the words stay inside t
   }
   // (Eric's "extra check": each text well past its English is listed with whether a measured screen showed it. Nothing fails here.)
   for (const lang of LANGS) {
-    const theirs = JSON.parse(readFileSync(`${I18N}${lang}.json`, "utf8")) as Record<string, string>;
+    const theirs = wordsOf(lang);
     const long = longerKeys(EN, theirs);
     if (!long.length) continue;
     const lines = long.map((l) => {
-      const shown = new RegExp(`^${l.theirs.trim().replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\w+\}/g, ".+")}$`);
+      const shown = new RegExp(`^${l.theirs.trim().replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\w+(\\\|[^{}]*)?\}/g, ".+")}$`);
       const on = [...seen.get(lang)!].some((t) => shown.test(t));
       return `  ${l.key}: "${l.theirs}" (English "${l.english}"): ${on ? "measured on screen" : "not on a measured screen yet"}`;
     });
