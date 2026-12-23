@@ -11,7 +11,7 @@ import { LoadFailed } from "../lazy.tsx";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
-import { boxesOf, placeFor, sameBoxes, type Area } from "./light.ts";
+import { boardUnder, boardsIn, boxesOf, covers, placeFor, placesFor, sameBoxes, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
@@ -21,6 +21,7 @@ import { PARTS } from "./parts.ts";
 import { tutorialFinished, tutorialStarted } from "./progress.ts";
 import { Runner, litNames } from "./runner.ts";
 import { SkipAsk } from "./SkipAsk.tsx";
+import { testParams } from "../test-switches.ts";
 import type { Step, TutorialContext, TutorialPart } from "./types.ts";
 import { lineText, loadWords, tt } from "./words.ts";
 import "./tutorial.css";
@@ -63,9 +64,9 @@ export function TutorialStage({ part, at }: Opened) {
       release();
     };
   }, []);
-  if (broken) return null;
   // (One hold on the back gesture for as long as it's open: until the part runs, Back leaves.)
   const back = useRef(closeTutorial);
+  if (broken) return null;
   return (
     <>
       <BackHeld onBack={() => back.current()} />
@@ -76,7 +77,7 @@ export function TutorialStage({ part, at }: Opened) {
 
 /** Until the part's code is here: the dark, or that it didn't load. Escape and Back leave it, and so does its own button once it failed. */
 function Loading({ failed }: { failed: ComponentChildren }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), closeTutorial());
     addEventListener("keydown", key, true);
     return () => removeEventListener("keydown", key, true);
@@ -127,7 +128,10 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
     let gone = false;
     const leaving: (() => void)[] = [];
     const clock = new TutorialClock(() => gone || redraw());
-    const wait = (ms: number) => (runner.fast ? Promise.resolve() : new Promise<void>((r) => setTimeout(() => gone || r(), ms)));
+    // (`&quick`, a test switch: the scenes' waits are short, every line and light is as ever.)
+    const most = testParams().has("quick") ? 40 : Infinity;
+    // (Skipping ahead it's no time at all, but the page still gets its turn: a part may wait in a loop for its match to come round.)
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(() => gone || r(), runner.fast ? 0 : Math.min(ms, most)));
     const ctx: TutorialContext = {
       you: { name: account().profile?.user.name ?? tt("tutorial.kit.you") },
       reduced,
@@ -250,7 +254,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
   const cur = scene && state.kind !== "line" ? null : shown.current;
   const glows = !done && state.kind === "line" && state.last && !!step?.only;
 
-  const { lit, target, place, gliding, of } = useLight(over, cur?.step ?? null, done, () => stage.current && run.bars.sync(stage.current));
+  const { lit, target, place, gliding, of, board } = useLight(over, cur?.step ?? null, done, () => stage.current && run.bars.sync(stage.current));
 
   const ask = () => {
     if (done) return;
@@ -340,7 +344,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
           }}
         >
           <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
-          {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} glide={gliding} />}
+          {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={board} glide={gliding} />}
           {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}
           {!done && (
             <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>
@@ -371,15 +375,15 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
 }
 
 /**
- * What a step lights, followed on every frame it's up (a pawn walks, a board resizes), the glow's box, and where the narrator's box
- * stands: its one place for this screen's size, or its other one while the first would cover what's lit.
+ * What a step lights, followed on every frame it's up (a pawn walks, a board resizes), the glow's box, the board it's on, and where the
+ * narrator's box stands (light.ts): one place for the whole step, unless what's lit comes under it or the screen changes size.
  */
 function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> | null, done: boolean, onFrame: () => void) {
-  const [s, set] = useState<{ lit: SpotBox[]; target: SpotBox | null; place: Area | null; gliding: boolean; /** The step they're for. */ of: Step<unknown> | null }>({ lit: [], target: null, place: null, gliding: false, of: null });
+  const [s, set] = useState<{ lit: SpotBox[]; target: SpotBox | null; place: Area | null; gliding: boolean; board: SpotBox | null; /** The step they're for. */ of: Step<unknown> | null }>({ lit: [], target: null, place: null, gliding: false, board: null, of: null });
   const last = useRef(s);
   const lastStep = useRef<Step<unknown> | null>(null);
   const glideUntil = useRef(0);
-  const at = useRef(0);
+  const screen = useRef("");
   const frame = useRef(onFrame);
   frame.current = onFrame;
   const measure = () => {
@@ -388,22 +392,26 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const fresh = step !== lastStep.current;
     lastStep.current = step;
     if (fresh) {
-      at.current = 0;
       glideUntil.current = last.current.lit.length && !reducedMotion() ? performance.now() + TUTORIAL.glideMs + 50 : 0;
     }
     const lit = step ? litNames(step as Step<never>).flatMap((n) => boxesOf(n, root)) : [];
     const target = step?.only ? (boxesOf(step.only, root)[0] ?? null) : null;
-    const places = placesIn(root);
     const all = target ? [...lit, target] : lit;
-    const free = [places[at.current]!, ...places];
-    const pick = placeFor(free, all);
-    if (pick > 0) at.current = pick - 1;
-    const place = places[at.current]!;
+    const boards = boardsIn(root);
+    const board = boardUnder(boards, all);
+    const [W, H] = [root.clientWidth, root.clientHeight];
+    const moved = screen.current !== (screen.current = `${W} ${H}`);
+    let place = last.current.place;
+    if (!place || fresh || moved || covers(place, all)) {
+      const css = getComputedStyle(root);
+      const safe = { top: parseFloat(css.paddingTop) || 0, bottom: parseFloat(css.paddingBottom) || 0 };
+      place = placeFor(placesFor(W, H, all, safe), all, W >= 900 ? boards : []);
+    }
     const gliding = performance.now() < glideUntil.current;
     const was = last.current;
-    const samePlace = was.place && (["left", "top", "right", "bottom"] as const).every((k) => was.place![k] === place[k]);
-    if (samePlace && step === was.of && gliding === was.gliding && sameBoxes(lit, was.lit) && sameBoxes(target ? [target] : [], was.target ? [was.target] : [])) return;
-    last.current = { lit, target, place, gliding, of: step };
+    const samePlace = was.place && (["left", "top", "right", "bottom"] as const).every((k) => was.place![k] === place![k]);
+    if (samePlace && step === was.of && gliding === was.gliding && sameBoxes(lit, was.lit) && sameBoxes(target ? [target] : [], was.target ? [was.target] : []) && sameBoxes(board ? [board] : [], was.board ? [was.board] : [])) return;
+    last.current = { lit, target, place, gliding, board, of: step };
     set(last.current);
   };
   useLayoutEffect(measure);
@@ -417,23 +425,4 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     return () => cancelAnimationFrame(raf);
   }, [step, done]);
   return s;
-}
-
-/** The skip's strip at the top (tutorial.css). */
-const STRIP_H = 28;
-
-/** The narrator's places, his own first: on a phone the foot of the screen, else its top; on a computer the lower right corner, else the lower left. */
-function placesIn(root: HTMLElement): Area[] {
-  const css = getComputedStyle(root);
-  const [W, H] = [root.clientWidth, root.clientHeight];
-  const safe = { top: parseFloat(css.paddingTop) || 0, bottom: parseFloat(css.paddingBottom) || 0 };
-  const box = (left: number, top: number, w: number, h: number): Area => ({ left, top, right: left + w, bottom: top + h });
-  if (W >= 900) {
-    const [w, h] = [340, 168];
-    return [box(W - w - 16, H - h - 16, w, h), box(16, H - h - 16, w, h)];
-  }
-  const w = Math.min(520, W - 24);
-  const h = 122;
-  const left = Math.round((W - w) / 2);
-  return [box(left, H - h - 12 - safe.bottom, w, h), box(left, STRIP_H + 8 + safe.top, w, h)];
 }

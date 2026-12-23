@@ -1,4 +1,4 @@
-import { kingAttacked } from "@chessroyale/chess";
+import { kingAttacked } from "../rules.ts";
 import type { Army, Color, Kind, StarCount } from "./types.ts";
 
 /** The armies as a chess position, who moves first, and what is left standing. */

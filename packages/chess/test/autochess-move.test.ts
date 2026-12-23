@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { AUTOCHESS, mulberry32, type AutoChessSettings } from "@chessroyale/core";
-import { buyOffer, emptyArmy, inHalf, kingSquares, usableSquares } from "../src/autochess/army.ts";
 import {
   adjustBlock as adjustBlockIn,
   adjustMarks,
   adjustMove,
   adjustWords,
+  botMove as botMoveIn,
   botMoveSeed,
+  buyOffer,
+  emptyArmy,
+  fightStart,
+  inHalf,
+  kingSquares,
   legalTargets,
   movablePieces,
   movePick,
@@ -16,12 +21,12 @@ import {
   startMove,
   undoAction as undoActionIn,
   undoBlock as undoBlockIn,
+  usableSquares,
   youMoveSeed,
   type Adjusted,
-} from "../src/autochess/adjust.ts";
-import { botMove as botMoveIn } from "../src/autochess/bot.ts";
-import { fightStart } from "../src/autochess/position.ts";
-import type { Army, Kind } from "../src/autochess/types.ts";
+  type Army,
+  type Kind,
+} from "@chessroyale/chess/autochess";
 
 /**
  * The move step of v7 (Eric Oct 21: "it highlights one piece at random of yours and you get 7 seconds to do a LEGAL move on your half

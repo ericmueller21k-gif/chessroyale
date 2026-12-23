@@ -1,5 +1,5 @@
 import { useMemo } from "preact/hooks";
-import type { Color, Kind } from "../autochess/types.ts";
+import type { Color, Kind } from "@chessroyale/chess/autochess";
 import { PIECE_SHAPES, type PieceShape } from "../autochess/pieceShapes.ts";
 
 /**
