@@ -804,6 +804,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 5. **#1704** e3fcf5903: after the layout watch's look at `won`; then the Battle Tower part.
 6. **#1705**: new sha coming with main in (server api.ts).
 
+## 2026-12-23 09:48 (by the clock): final shas in line
+
+- **#1702** b78ed9eb0f3053d4088f57db53867de0cf0b8fd8 (main 8621ef2bc and #1689 in; layout MERGE stands, pictures the same): after #1689, on green.
+- **#1704** e3fcf5903 and **#1708** 6eaf89fe5: layout MERGE for both: on green (#1708 after #1689).
+- **#1705**: the layout watch is looking at 34a0a9eba; the new sha (main in) is still to come.
+- **kit-2** 02bcc81591a4246a3dc6b49c2920a9ad8a625c58: #1699 merged in by hand in two spots; the last merge waits for the chest and the four parts.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
