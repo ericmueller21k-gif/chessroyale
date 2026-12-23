@@ -224,10 +224,13 @@ describe("/admin/testers", () => {
     expect(list).toContain(TIA);
     expect(list).toContain("Waiting");
     expect(list).toContain("&lt;b&gt;club&lt;/b&gt;");
-    expect(list).toContain("data-confirm");
+    expect(list).toContain("from the testers? They won't get the coins.");
     await w.byEmail();
     list = (await page(w)).text;
     expect(list).toContain("Joined");
     expect(list).toContain("50,000 coins given");
+    expect(list).toContain("from the testers? They keep their coins.");
+    await page(w, "/add", { email: TIA, coins: "1", note: "x".repeat(TESTERS.noteMax + 1) });
+    expect((await row(w.sql))!.note).toBe("x".repeat(TESTERS.noteMax));
   });
 });

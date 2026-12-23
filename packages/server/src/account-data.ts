@@ -19,6 +19,7 @@
  *     ledger with every balance), without a refund's comment;
  *   - a closed account's hashed email and Google id (closed_identities, Dec 2; written at its closing), with no account, so a new account made with either
  *     can't buy again: PAYMENTS.closed.barYears years;
+ *   - a paid beta tester's hashed email (testers, Dec 23), with no account, so its starting coins are given once ever;
  *   - fair play's file on an account that's banned, in review or in the engine pool: the case, its log, the hashed email and Google
  *     id (fairplay_identities) and the device markers, under the deleted account's random id, so deleting never gets
  *     around fair play (a new account with the same identity is banned again, or goes back to review or the pool). In review or

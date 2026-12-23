@@ -52,6 +52,6 @@ test("an admin adds an email, that person signs up and has the coins, and their 
   // Remove asks first.
   page.once("dialog", (d) => void d.accept());
   await card.getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByText("Removed. They keep their coins.")).toBeVisible();
+  await expect(page.getByText("Removed.")).toBeVisible();
   await expect(card).toHaveCount(0);
 });
