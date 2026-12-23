@@ -1,11 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
-import { CAPACITY, CROWD_PARTY_MAX, DEFAULT_SETTINGS, MATCHMAKING, TOWN_TABLES, firstGetsWhite, pawnColorOf, type SeatColor } from "@chessroyale/core";
+import { CAPACITY, CROWD_PARTY_MAX, FRIENDS, DEFAULT_SETTINGS, MATCHMAKING, TOWN_TABLES, firstGetsWhite, pawnColorOf, type InviteEnd, type SeatColor } from "@chessroyale/core";
 import type { LobbyRecord } from "./lobby.ts";
 import { openLobbyCode } from "./codes.ts";
 import type { Env } from "./index.ts";
 import { countCall } from "./ops.ts";
 import { serverError } from "./problems.ts";
-import { FILL_IN_ORDER, PAIR_BY_RATING, PAIR_OLDEST, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, type MatchRules, type SearchId, type Ticket } from "./queue.ts";
+import { d1Sql } from "./accounts.ts";
+import { acInviteBetween, endAcInvite, takeAcInvite } from "./friends.ts";
+import { FILL_IN_ORDER, PAIR_BY_RATING, PAIR_OLDEST, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, inviteOf, type AcInvite, type MatchRules, type SearchId, type Ticket } from "./queue.ts";
 import type { AcPlayer } from "@chessroyale/chess/autochess";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import type { TableSeat } from "./town-tables.ts";
@@ -21,10 +23,10 @@ export type PlayAnswer =
 /**
  * Ranked 1 v 1's answer: a game, busy, or still looking for an opponent (ask again with the ticket at once: each ask
  * waits up to holdMs); or `expired`: the queue doesn't know that ticket (it went while the app was asleep, or it never
- * was one): ask again without it.
+ * was one): ask again without it. `ended`: a friend's invite to Auto chess came to nothing.
  */
 /** `delayMs`: ranked's delayed queue (L1): how long until this ticket can be paired (missing: it can be now). */
-export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true } | { playing: string };
+export type DuelPlayAnswer = PlayAnswer | { searching: true; ticket: string; waitedMs: number; delayMs?: number } | { expired: true } | { playing: string } | { ended: InviteEnd };
 
 /** The Worker's answer to a search while the account's last ranked game is still open (Dec 3, the ranked audit's issue 4). */
 export const ALREADY_PLAYING = "You're already in a 1 v 1 game. Finish it before you start another one.";
@@ -144,7 +146,9 @@ export class Matchmaker extends DurableObject<Env> {
 
   /**
    * Casual Auto Chess's search (or a player still looking asking again with their ticket), answered as 1 v 1's: `expired` for a ticket
-   * this queue doesn't know, and `playing` (its code) for an account whose last game is still open, so the app goes back to it.
+   * this queue doesn't know, and `playing` (its code) for an account whose last game is still open, so the app goes back to it. With
+   * `info.invite` (queue.ts AcInvite) it's a friend's invite, and `ended` when that came to nothing. The one who invites is answered at
+   * once the first time, so their app can cancel from the start.
    */
   async autochessNext(ticketId: string | null, info?: Record<string, unknown>): Promise<DuelPlayAnswer> {
     if (ticketId ? !this.q.known(ticketId) : !info || !duelTicketComplete({ id: "", at: 0, seenAt: 0, info })) return { expired: true };
@@ -154,7 +158,58 @@ export class Matchmaker extends DurableObject<Env> {
       this.q.joinPlaying(uid!, open, info!.search as SearchId | undefined);
       return { playing: open };
     }
-    return this.ask({}, 0, { autochess: true }, ticketId, ticketId ? undefined : info);
+    const invite = info?.invite as AcInvite | undefined;
+    try {
+      const ended = invite?.accepts ? (this.q.inviterWaits(invite, uid!, Date.now()) ? null : "ended") : ticketId ? await this.inviteEnded(ticketId) : null;
+      if (ended) return { ended };
+      if (invite && !invite.accepts) return { searching: true, ticket: this.q.enqueue(null, Date.now(), info).id, waitedMs: 0 };
+      return await this.ask({}, 0, { autochess: true }, ticketId, ticketId ? undefined : info);
+    } finally {
+      this.endInvites();
+    }
+  }
+
+  /** The account's open game of Auto chess (its code; that search's now), or null: asked before a friend is invited. One found this moment counts. */
+  async autochessOpen(uid: string, search?: SearchId): Promise<string | null> {
+    while (this.forming && this.q.accountSeating(uid)) await Promise.race([this.forming, new Promise((r) => setTimeout(r, TOWN_TABLES.cancelPollMs))]);
+    const open = this.q.playingOf(uid) ? await this.openGame(uid, this.env.AUTOCHESS!) : null;
+    if (open) this.q.joinPlaying(uid, open, search);
+    return open;
+  }
+
+  /**
+   * Why a ticket in line for a friend's invite is over (it then leaves the line), or null. The stored invite is what says so for the one
+   * who sent it: declining it, or a block either way, deletes it. The one who accepted waits only for as long as the other does.
+   */
+  private async inviteEnded(ticketId: string): Promise<InviteEnd | null> {
+    const t = this.q.inLine(ticketId);
+    const invite = inviteOf(t);
+    if (!t || !invite) return null;
+    const uid = t.info!.uid as string;
+    let why: InviteEnd | null = null;
+    if (invite.accepts) why = this.q.inviterWaits(invite, uid, Date.now()) ? null : "ended";
+    else {
+      // (A read that fails ends nothing: the next ask looks again.)
+      const row = await acInviteBetween(d1Sql(this.env.DB!), uid, invite.friend).catch(() => undefined);
+      const now = Date.now();
+      if (row === undefined || (row?.code === invite.code && row.expires_at > now)) return null;
+      why = row && row.code !== invite.code ? "ended" : row || now - t.at >= FRIENDS.inviteMinutes * 60_000 ? "unanswered" : "declined";
+      // (Paired while it was read.)
+      if (!this.q.inLine(ticketId)) return null;
+    }
+    if (why) this.q.cancel(ticketId);
+    return why;
+  }
+
+  /** Invites whose sender stopped waiting: closed in the friends' lists, and those friends' apps told, so the box goes. */
+  private endInvites(): void {
+    const now = Date.now();
+    for (const i of this.q.takeEndedInvites())
+      this.ctx.waitUntil(
+        endAcInvite(d1Sql(this.env.DB!), i.from, i.to, i.code, now)
+          .then(() => (this.env.LIVE ? liveHub(this.env).notify([i.to], now) : undefined))
+          .catch(() => undefined),
+      );
   }
 
   /**
@@ -255,6 +310,7 @@ export class Matchmaker extends DurableObject<Env> {
   async cancel(ticketId: string, search?: SearchId): Promise<{ code?: string }> {
     while (this.forming && this.q.seatingNow(ticketId)) await Promise.race([this.forming, new Promise((r) => setTimeout(r, TOWN_TABLES.cancelPollMs))]);
     const code = this.q.cancel(ticketId, search);
+    this.endInvites();
     return code ? { code } : {};
   }
 
@@ -551,12 +607,16 @@ export class Matchmaker extends DurableObject<Env> {
     const player = (t: Ticket) => t.info!.player as AcPlayer;
     const games = this.env.AUTOCHESS!;
     countCall("mm.autochess");
-    const code = await openLobbyCode(async (c) => games.get(games.idFromName(c)).create(c, { a: player(a), b: player(b) }, tickets.some((t) => t.info?.quick === true)));
+    const code = await openLobbyCode(async (c) => games.get(games.idFromName(c)).create(c, { a: player(a), b: player(b) }, tickets.some((t) => t.info?.quick === true), !!inviteOf(a)));
     if (!code) {
       countCall("mm.createFailed");
       return false;
     }
     await this.placePair(tickets, code);
+    for (const t of tickets) {
+      const i = inviteOf(t);
+      if (i && !i.accepts) this.ctx.waitUntil(takeAcInvite(d1Sql(this.env.DB!), t.info!.uid as string, i.friend, i.code).then(() => undefined, () => undefined));
+    }
     return true;
   }
 

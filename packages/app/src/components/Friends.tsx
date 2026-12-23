@@ -284,9 +284,10 @@ export function InviteFriends() {
 /**
  * The friends sheet (online first), each with Invite. A 50 v 50 party's (a "+" tapped, Nov 16) or a Battle Tower party's (the clerk's
  * Invite friends, Nov 20: its own `line`) says so, and shows a friend already in the party or invited greyed with what they are,
- * Invite greyed for everyone once the party has no room (never hidden).
+ * Invite greyed for everyone once the party has no room (never hidden). Auto chess's (Dec 23) picks one friend to play (`pick`); one who
+ * is offline is greyed, as on the friends page.
  */
-export function InviteSheet({ onClose, party }: { onClose: () => void; party?: { inParty: ReadonlySet<string>; invited: ReadonlySet<string>; full: boolean; line?: string } }) {
+export function InviteSheet({ onClose, party }: { onClose: () => void; party?: { inParty: ReadonlySet<string>; invited: ReadonlySet<string>; full: boolean; line?: string; pick?: (f: FriendEntry) => void } }) {
   const { state } = useFriends(true);
   const [note, setNote] = useState<string | null>(null);
   // (A layout effect, as every pop-up's: an effect waits for a paint, and an Escape pressed as it opened was lost. LESSONS.md, Nov 11.)
@@ -316,6 +317,10 @@ export function InviteSheet({ onClose, party }: { onClose: () => void; party?: {
               ) : party?.invited.has(f.id) ? (
                 <FdButton class="small" disabled>
                   Invited
+                </FdButton>
+              ) : party?.pick ? (
+                <FdButton class="small fr-invite" disabled={!f.online && !f.hidden} onClick={() => party.pick!(f)}>
+                  Invite
                 </FdButton>
               ) : (
                 <InviteButton uid={f.id} onNote={setNote} {...(party?.full ? { disabled: true, title: "Your party is full" } : {})} />

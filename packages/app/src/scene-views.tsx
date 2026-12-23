@@ -263,7 +263,7 @@ function AutoChessStartScene({ step }: { step: AcStartStep }) {
   const [puzzle] = useState(() => autoMove(startPuzzle(PUZZLES.find((x) => puzzleStars(x.rating) === 2)!)));
   return (
     <FrontFrame page="autochess" nav={computer ? NO_NAV : undefined}>
-      <AutoChessStart step={step} you={{ name: youName(), look: ETCH_LOOK.w, rank: null }} puzzle={<SearchPuzzle initial={puzzle} />} onBack={noop} onBot={noop} onFind={noop} onCancel={noop} />
+      <AutoChessStart step={step} you={{ name: youName(), look: ETCH_LOOK.w, rank: null }} puzzle={<SearchPuzzle initial={puzzle} />} onBack={noop} onBot={noop} onFind={noop} onCancel={noop} onInvite={noop} />
     </FrontFrame>
   );
 }
@@ -547,6 +547,8 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
   autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,
   autochessSearch: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000 }} />,
+  autochessWaiting: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000, with: { words: "Waiting for", name: "QueensideCastler" } }} />,
+  autochessDeclined: () => <AutoChessStartScene step={{ kind: "choose", note: "QueensideCastler didn't answer." }} />,
   autochessFound: () => <AutoChessStartScene step={{ kind: "found" }} />,
   autochessRefused: () => <AutoChessStartScene step={{ kind: "choose", note: pausedLine("autochess") }} />,
   duelVote: () => <DuelScene step="vote" />,

@@ -1,12 +1,12 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
+import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, isGameCode, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
 import { ALREADY_PLAYING, Matchmaker } from "./matchmaker.ts";
 import type { AcPlayer } from "@chessroyale/chess/autochess";
 import { AutoChessGame } from "./autochess-do.ts";
-import { blocksOf } from "./friends.ts";
+import { acInviteBetween, acInviteFrom, areFriends, blocksOf, mayInvite, sendInvite } from "./friends.ts";
 import { lockerState } from "./locker.ts";
 import { seatName } from "./text-filter.ts";
 import { DuelGame, refusedSocket } from "./duel-do.ts";
@@ -18,13 +18,13 @@ import { LiveHub, liveHub } from "./live-hub.ts";
 import { appFile, secured } from "./security-headers.ts";
 import { cachedUserId } from "./presence.ts";
 import { TOWER_PARTY_LINES } from "./squads-party.ts";
-import { openLobbyCode } from "./codes.ts";
+import { openLobbyCode, randomCode } from "./codes.ts";
 import { pruneMatches, pruneSantaMatches, santaPrizeResponse, startSantaMatch } from "./santa-match.ts";
 import { askedRun } from "./santa-run.ts";
 import { SNOWMAN, breakWallResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
-import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf } from "./accounts.ts";
+import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf, getUser } from "./accounts.ts";
 import { guestGate } from "./guest-gate.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
@@ -54,10 +54,10 @@ import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
 import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
 import { readCapped, readJson } from "./body.ts";
-import { REGION_HINT, queueName, regionOf, type SearchId } from "./queue.ts";
+import { REGION_HINT, queueName, regionOf, type AcInvite, type SearchId } from "./queue.ts";
 import { TOO_MANY, rateLimited } from "./limits.ts";
 import { chatRoomOf, expireTownCache, signedInReader, townOpenParties } from "./town-chat-api.ts";
-import { handleFriendsApi } from "./friends-api.ts";
+import { friendsOn, handleFriendsApi } from "./friends-api.ts";
 import { handleTradesApi } from "./trades-api.ts";
 import { pruneTrades } from "./trades.ts";
 import { foldEtchings } from "./scoresheets-store.ts";
@@ -940,11 +940,15 @@ const searchOf = (url: URL): SearchId | undefined => {
 
 /** Auto Chess against people isn't open to this account (AUTOCHESS_PVP.live). */
 const AUTOCHESS_CLOSED = "Auto chess against people isn't open yet.";
+/** Every refusal of a friend's invite to it, in the same words: which one it was would say who is a beta tester, or who has blocked you. */
+const AUTOCHESS_NO_INVITE = "They can't take this invite right now.";
 
 /**
  * Casual Auto Chess between two people (autochess-room.ts, autochess-do.ts):
  *   POST /api/autochess/play[?ticket=&pool=&quick=1] → { code } | { searching, ticket, waitedMs } | { expired } | busy, as 1 v 1's: the
  *     two who have waited longest play each other. An account whose last game is still open gets that game's code (`back`).
+ *     &friend=ID: invites that friend instead of searching (or takes up their open invite to you); &invite=CODE: accepts an invite. Both
+ *     are a search only the two of them can enter, answered { ended } (core's InviteEnd) when the invite comes to nothing.
  *   POST /api/autochess/cancel?ticket= → {}: Cancel (a game made for that ticket already ends for its player as if they left).
  *   GET /api/autochess/open → { open }: whether this account may play it now.
  *   GET /api/autochess/game/CODE → { open, phase } | 403 (not one of its two players) | 404; /api/autochess/game/CODE/ws: its WebSocket, for them.
@@ -961,8 +965,8 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
   const games = env.AUTOCHESS;
   if (!games || !env.DB) return json({ message: "Auto chess against people isn't available here." }, 503);
   const ticket = ((t) => (t && /^[\w-]{8,64}$/.test(t) ? t : null))(url.searchParams.get("ticket"));
-  const region = regionOf(request.cf as { continent?: unknown } | undefined);
-  const queue = async () => env.MATCHMAKER.get(env.MATCHMAKER.idFromName(queueName("autochess", "default", await testPool(request, env, url, waitUntil), region)), region ? { locationHint: REGION_HINT[region] } : undefined);
+  // (One queue for the whole world, never one a region: friends may be anywhere, and it's what keeps an account to one game.)
+  const queue = async () => env.MATCHMAKER.get(env.MATCHMAKER.idFromName(queueName("autochess", "default", await testPool(request, env, url, waitUntil))));
   if (url.pathname === "/api/autochess/play" && request.method === "POST") {
     if (isPaused(env, "autochess")) return pausedResponse("autochess");
     const may = await mayPlay(request, env, waitUntil);
@@ -982,8 +986,42 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
       ]);
       const player: AcPlayer = { uid: me.id, name: seatName(me.name, "Player"), look, ...(flag ? { flag } : {}) };
       const quick = url.searchParams.get("quick") === "1" && (await testSwitches(request, env, waitUntil));
-      const first = await (await queue()).autochessNext(null, { uid: me.id, search: searchOf(url), player, blocks, ...(quick ? { quick } : {}) });
-      return json("playing" in first ? { code: first.playing, back: true } : first);
+      const search = searchOf(url);
+      const q = await queue();
+      const next = async (invite?: AcInvite) => {
+        const first = await q.autochessNext(null, { uid: me.id, search, player, blocks, ...(quick ? { quick } : {}), ...(invite ? { invite } : {}) });
+        return "playing" in first ? { code: first.playing, back: true } : first;
+      };
+      /** Whether Auto chess against people is open to this account too. */
+      const open = async (uid: string) => AUTOCHESS_PVP.live || env.TEST_SWITCHES === "1" || (await Promise.all([isTester(sql, uid), getUser(sql, uid).then((u) => isAdmin(env, u))])).includes(true);
+      const accept = async (code: string, from: string) => ((await open(from)) ? next({ code, friend: from, accepts: true }) : { ended: "ended" as const });
+      const now = Date.now();
+      const code = url.searchParams.get("invite");
+      if (code !== null) {
+        const from = isGameCode(code) ? await acInviteFrom(sql, me.id, code, now) : null;
+        return json(from ? await accept(code, from) : { ended: "ended" });
+      }
+      const friend = url.searchParams.get("friend");
+      if (friend === null) return json(await next());
+      // (Asked first: it's about your own game, so it says nothing about them.)
+      const playing = await q.autochessOpen(me.id, search);
+      if (playing) return json({ code: playing, back: true });
+      // Everything about them is read whatever each says, and a refusal waits, so neither its words nor its speed say why.
+      const [theirs, taking, friends, theyMay] = await Promise.all([acInviteBetween(sql, friend, me.id), mayInvite(sql, me.id, friend, signInRequired(env), now), areFriends(sql, me.id, friend), open(friend)]);
+      const refused = async () => {
+        await new Promise((r) => setTimeout(r, Math.max(0, now + AUTOCHESS_PVP.inviteRefuseMs - Date.now())));
+        return json({ message: AUTOCHESS_NO_INVITE }, 409);
+      };
+      if (theirs && theirs.expires_at > now && theyMay) {
+        const first = await accept(theirs.code, friend);
+        if (!("ended" in first)) return json(first);
+      }
+      if (!taking.ok || !friends || !theyMay || !friendsOn(env)) return refused();
+      const invite = randomCode();
+      if (!(await sendInvite(sql, me.id, friend, "autochess", invite, signInRequired(env), now)).ok) return refused();
+      const first = await next({ code: invite, friend });
+      if (env.LIVE) waitUntil(liveHub(env).notify([friend], now).catch(() => undefined));
+      return json(first);
     } catch {
       return json({ message: "Couldn't find a match. Try again." }, 500);
     }

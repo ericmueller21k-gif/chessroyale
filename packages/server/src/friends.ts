@@ -277,6 +277,22 @@ export async function sendInvite(sql: Sql, meId: string, toId: string, kind: Inv
   return { ok: true, notify: [toId] };
 }
 
+/** The open invite to a game of Auto chess from `fromId` to `toId` (queue.ts AcInvite). */
+export const acInviteBetween = (sql: Sql, fromId: string, toId: string) =>
+  sql.first<{ code: string; expires_at: number }>("SELECT code, expires_at FROM invites WHERE from_id = ? AND to_id = ? AND kind = 'autochess'", fromId, toId);
+
+/** Who invited `toId` to a game of Auto chess by this code, while the invite is open. */
+export const acInviteFrom = async (sql: Sql, toId: string, code: string, now: number): Promise<string | null> =>
+  (await sql.first<{ from_id: string }>("SELECT from_id FROM invites WHERE to_id = ? AND kind = 'autochess' AND code = ? AND expires_at > ? LIMIT 1", toId, code, now))?.from_id ?? null;
+
+/** That invite was accepted. */
+export const takeAcInvite = (sql: Sql, fromId: string, toId: string, code: string) =>
+  sql.run("DELETE FROM invites WHERE from_id = ? AND to_id = ? AND kind = 'autochess' AND code = ?", fromId, toId, code);
+
+/** That invite's sender stopped waiting. It's kept, expired, until it's cleaned up, so the same player isn't invited again within reinviteMs. */
+export const endAcInvite = (sql: Sql, fromId: string, toId: string, code: string, now: number) =>
+  sql.run("UPDATE invites SET expires_at = ? WHERE from_id = ? AND to_id = ? AND kind = 'autochess' AND code = ? AND expires_at > ?", now, fromId, toId, code, now);
+
 /**
  * Whether `meId` may invite `toId` now (everything but the hourly cap): asked first when inviting means making a lobby
  * or party, so a refusal doesn't leave you in an empty one.

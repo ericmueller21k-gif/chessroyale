@@ -192,6 +192,8 @@ export async function handleFriendsApi(request: Request, env: FriendsEnv, waitUn
  * (not PLAY's queue) still waiting for players. Null: not open to an invite. (Without the bindings, unit tests: as asked.)
  */
 async function inviteTarget(env: FriendsEnv, asked: InviteKind, code: string): Promise<InviteKind | null> {
+  // (A game of Auto chess is invited to by its own queue alone, which checks both players: index.ts autochessRoute.)
+  if (asked === "autochess") return null;
   if (asked === "squads") return !env.PARTIES || (await env.PARTIES.get(env.PARTIES.idFromName(code)).status().catch(() => null)) ? "squads" : null;
   // (A Battle Tower party with a free seat: Nov 20. Its code is its way in, as a Boss Battle party's link.)
   if (asked === "tower") {

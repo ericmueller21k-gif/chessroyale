@@ -38,6 +38,8 @@ export const SCENES: readonly Scene[] = [
   { id: "duel-search-hidden", name: "1 v 1: searching, Hide puzzles checked", view: "duelSearchHidden" },
   { id: "autochess-start", name: "Auto chess: a bot or a player", view: "autochessStart" },
   { id: "autochess-search", name: "Auto chess: searching", view: "autochessSearch" },
+  { id: "autochess-waiting", name: "Auto chess: waiting for a friend (the longest name)", view: "autochessWaiting" },
+  { id: "autochess-declined", name: "Auto chess: a friend's invite came to nothing", view: "autochessDeclined" },
   { id: "autochess-found", name: "Auto chess: opponent found", view: "autochessFound" },
   { id: "autochess-refused", name: "Auto chess: people resting (its longest line)", view: "autochessRefused" },
   { id: "duel-vote", name: "1 v 1: the vote's result", view: "duelVote" },

@@ -372,8 +372,8 @@ export interface InviteHost {
   /** Makes one in the home screen's mode (a private lobby, or with Squads picked a party) and goes there. "stayed": you were in
    * Chess Town and chose Stay at "Leave Chess Town?", so nothing is made. */
   create(): Promise<InviteTarget | null | "stayed">;
-  /** Joins an invite's lobby or party; `taken` once it goes (in Chess Town only after "Leave": Stay keeps the invite). */
-  join(kind: InviteKind, code: string, taken: () => void): void;
+  /** Joins an invite's lobby, party or game (`from`: who sent it); `taken` once it goes (in Chess Town only after "Leave": Stay keeps the invite). */
+  join(kind: InviteKind, code: string, taken: () => void, from: string): void;
 }
 let host: InviteHost | null = null;
 export function setInviteHost(h: InviteHost | null) {
@@ -405,10 +405,18 @@ export async function invitePlayer(uid: string): Promise<InviteTarget | null> {
 
 /** Joins an invite (its lobby or party), and takes it off your list. */
 export function joinInvite(inv: InviteEntry) {
-  host?.join(inv.kind, inv.code, () => {
-    hideToast();
-    void dismissInvite(inv).catch(() => undefined);
-  });
+  host?.join(
+    inv.kind,
+    inv.code,
+    () => {
+      hideToast();
+      // (An Auto chess game's queue takes the invite itself, once the two are in: dismissing it here would decline it.)
+      if (inv.kind !== "autochess") return void dismissInvite(inv).catch(() => undefined);
+      if (state) state = { ...state, invites: state.invites.filter((i) => i !== inv) };
+      emit();
+    },
+    inv.name,
+  );
 }
 
 // ---------------- For screens ----------------
