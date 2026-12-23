@@ -19,6 +19,8 @@ export interface TutorialPart<D> {
    * or takes it off (`ctx.pawn.off`). Without this it fades as the lights come up.
    */
   keepPawn?: boolean;
+  /** Played or skipped, the part just closes, with no end card (the locker walk: nothing comes after it). */
+  plainEnd?: boolean;
   /** The scripted match behind the part. */
   open(ctx: TutorialContext): D;
   steps: readonly Step<D>[];
@@ -69,6 +71,9 @@ export interface TutorialContext {
   wait(ms: number): Promise<void>;
   /** Draws the part's View again: call it after changing the demo. */
   redraw(): void;
-  /** Called once as the part is left, from any step (timers, listeners). */
+  /**
+   * Called once as the part is left, from any step: skipped, broken, or played to its end, as the end card comes up over it. Stop everything that
+   * runs or sounds (a scene, a match, timers, listeners); the View stays drawn under the card, so leave what it draws from.
+   */
   onLeave(fn: () => void): void;
 }

@@ -196,7 +196,7 @@ describe("the tutorials' words", () => {
   const root = new URL("../src/tutorial/", import.meta.url).pathname;
   const read = (f: string) => JSON.parse(readFileSync(root + f, "utf8")) as Record<string, string>;
   const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-  for (const folder of ["", "sample/", ...TUTORIAL.parts.map((p) => `${p}/`)]) {
+  for (const folder of ["", "sample/", "chest/", ...TUTORIAL.parts.map((p) => `${p}/`)]) {
     it(`${folder || "the kit's "}words: keyed by the part, and each language has only English's keys with the same placeholders`, () => {
       const en = read(`${folder}words/en.json`);
       const prefix = `tutorial.${folder ? folder.slice(0, -1) : "kit"}.`;

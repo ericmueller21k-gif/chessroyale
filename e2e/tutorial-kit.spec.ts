@@ -118,7 +118,7 @@ test("a pop-up over the page stays through Back and Escape, and its button glows
   await expect.poll(() => step(page)).toBe("second");
 });
 
-test("the device's own time is back after every way out: skipped, played to the end, and broken", async ({ page }) => {
+test("the part is left and the device's own time is back after every way out: skipped, played to the end, and broken", async ({ page }) => {
   const own = () => page.evaluate(() => /native code/.test(Function.prototype.toString.call(Date.now)));
   const open = async (at: string) => {
     await page.goto(`/?nolanding&tutorial=sample&at=${at}`);
@@ -130,9 +130,13 @@ test("the device's own time is back after every way out: skipped, played to the 
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.getByTestId("tut-end")).toBeVisible();
   expect(await own()).toBe(true);
+  // (And the part was left as its card came up: nothing it was playing goes on under it. Once: closing the card leaves nothing again.)
+  const left = () => page.evaluate(() => (globalThis as { tutorialLeft?: number }).tutorialLeft);
+  expect(await left()).toBe(1);
   await page.goBack();
   await expect(page.locator(".tut-root")).toHaveCount(0);
   expect(await own()).toBe(true);
+  expect(await left()).toBe(1);
 
   await open("second");
   await playThrough(page);
