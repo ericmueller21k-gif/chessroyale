@@ -528,6 +528,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A layer that woke by a clock that had stopped** (Dec 22, [story](../docs/history/lessons.md#a-layer-that-woke-by-a-clock-that-had-stopped-dec-22-2026)):
   - A part that redraws itself at its own times (`useWake`) reads `Date.now()` as it draws. A `now` from its props is when its parent last
     drew, so by it the beat it woke for hasn't come. A unit test draws it once and never draws its parent again.
+- **A new default that moved nearly every boss spec** (Dec 23, [story](../docs/history/lessons.md#a-new-default-that-moved-nearly-every-boss-spec-dec-23-2026)):
+  a change to a default moves every test that never set it. Set the tests' own value in `e2e/helpers.ts` in the same PR, and keep one test of the new default.
 
 ## Eric's rules hold
 
