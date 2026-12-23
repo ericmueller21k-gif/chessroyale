@@ -3,7 +3,8 @@
  * battle spot, the light by the time of day, the wading), the frog's shop, and the challenge's rise as data: the post first, the platform
  * under you both, the crates, his entrance, his rising wipe. Pure: the art, the room (room.ts), the timeline (timeline.ts).
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { isFloor, makeRoom, walkable } from "../src/town/shops/room.ts";
 import { SHOPS, canChallengeInside, roomDef } from "../src/town/shops/shops.ts";
 import { SHOP_CHANDY_LAYOUT, SHOP_CHANDY_MARKS, SHOP_CHANDY_N, SHOP_CHANDY_WADE, chandyLit } from "../src/town/shops/chandy-art.ts";
@@ -17,6 +18,8 @@ import { areaBannerOf } from "../src/town/AreaBanner.tsx";
 import { HOUSE_CHANDY, HOUSE_CHANDY_DOOR, HOUSE_CHANDY_LIGHTS } from "../src/town/houses/chandy.ts";
 import { HOME_SPECS, homeBox } from "../src/town/home-boxes.ts";
 import { frameKeys } from "../src/characters/sprite.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 const S = CHALLENGE_FEEL.swamp;
 const tl = CHANDY_INTRO.timeline;

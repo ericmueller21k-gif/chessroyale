@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
+import { loadWords, t } from "../src/i18n/index.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
 import { NAMES_CHOICE, NAMES_KEY, NAMES_LABEL, NAMES_MODES, TAG_STYLE, easeTag, loadNamesMode, nameAlpha, namesMode, namesNote, onNamesMode, saveNamesMode, setNamesMode, nearestMade, tagAlpha, tagKey, type TagKind } from "../src/town/tags.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /**
  * The people's name tags (Eric, Oct 28, after trying 50 bots; docs/areas/town-square.md, "Name tags"): tags show only near you by default
@@ -103,8 +106,8 @@ describe("the Names setting (Town settings, under Chat): Near you (the default) 
 
   it("is named in Eric's words, in this order, with the line under it", () => {
     expect(NAMES_MODES).toEqual(["near", "everyone"]);
-    expect(NAMES_LABEL).toBe("Names");
-    expect(NAMES_CHOICE).toEqual({ near: "Near you", everyone: "Everyone" });
+    expect(t(NAMES_LABEL)).toBe("Names");
+    expect(NAMES_MODES.map((m) => t(NAMES_CHOICE[m]))).toEqual(["Near you", "Everyone"]);
     expect(namesNote()).toBe("Near you: names show within 5 squares of you.");
     expect(namesNote(7)).toBe("Near you: names show within 7 squares of you.");
   });

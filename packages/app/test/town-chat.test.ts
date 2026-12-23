@@ -1,9 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadWords, t } from "../src/i18n/index.ts";
 import { TOWN_CHAT } from "@chessroyale/core";
 import { CHAT, CHATTER, CHAT_BACKGROUND_LABEL, CHAT_BACKGROUND_NOTE, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, ChatLog, Stick, chatBackground, chatBlurs, chatHint, chatMode, chatShows, clampBox, chatterDelay, clockText, loadChatBackground, loadChatMode, loadChatPos, nextChatMode, onChatBackground, onChatMode, onTownChatLineTap, pickChatter, saveChatBackground, saveChatMode, saveChatPos, say, setChatBackground, setChatMode, setTownChatLineTap, startChatter, tooSoonText, townTone, unsay, type ChatKind } from "../src/town/chat.ts";
 import { NAME_COLORS, NAME_COLOR_LIMIT, nameColorIndex, pickNameColor } from "../src/town/names.ts";
 import { skyTone, skyWeights } from "../src/town/sky.ts";
 import { ALL_HOMES, HOMES, hasTownBoss } from "../src/town/world.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /** The town square's chat log (Eric, Oct 28): the time's format, the three modes (their cycle, what each shows, remembered on
  * this device), the fade and the way back, the tap that brings the faded lines back, the stream pinned to its foot unless scrolled
@@ -33,8 +36,8 @@ describe("the chat's three modes (Eric, Oct 28: the header icon goes from one to
   });
 
   it("are named for the icon and for the settings sheet, in the words Eric's brief gives", () => {
-    expect(CHAT_MODE_LABEL).toEqual({ always: "Chat: always on", new: "Chat: new messages only", off: "Chat: off" });
-    expect(CHAT_MODE_CHOICE).toEqual({ always: "Always on", new: "New messages", off: "Off" });
+    expect(CHAT_MODES.map((m) => t(CHAT_MODE_LABEL[m]))).toEqual(["Chat: always on", "Chat: new messages only", "Chat: off"]);
+    expect(CHAT_MODES.map((m) => t(CHAT_MODE_CHOICE[m]))).toEqual(["Always on", "New messages", "Off"]);
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -103,8 +106,8 @@ describe("\"Chat background\" (Eric, Oct 28: a switch in Town settings for the b
   const stub = (store: Map<string, string>) => vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
 
   it("is named and explained in Eric's words", () => {
-    expect(CHAT_BACKGROUND_LABEL).toBe("Chat background");
-    expect(CHAT_BACKGROUND_NOTE).toBe("A soft tint behind the chat, always on while the chat shows.");
+    expect(t(CHAT_BACKGROUND_LABEL)).toBe("Chat background");
+    expect(t(CHAT_BACKGROUND_NOTE)).toBe("A soft tint behind the chat, always on while the chat shows.");
   });
 
   it("is off to begin with, and remembered on this device once set: a reload asks again and gets the one stored; a stranger or a storage that won't answer is off", async () => {
@@ -172,8 +175,8 @@ describe("\"Chat background\" (Eric, Oct 28: a switch in Town settings for the b
 
 describe("the hint on the typing line's strip (Eric, Nov 12: \"in very faint, like gray… tap the box to type… it will disappear when the text box disappears as well\")", () => {
   it("a few words, a phone's and a computer's; shown while the box shows and you aren't typing; gone while you type, faded or off", () => {
-    expect(CHAT.hintPhone).toBe("Tap here to type");
-    expect(CHAT.hintComputer).toBe("Click here to type");
+    expect(t(CHAT.hintPhone)).toBe("Tap here to type");
+    expect(t(CHAT.hintComputer)).toBe("Click here to type");
     expect(chatHint("always", false, false, false)).toEqual({ text: "Tap here to type", shows: true });
     expect(chatHint("always", false, false, true)).toEqual({ text: "Click here to type", shows: true });
     expect(chatHint("always", true, true, false).shows, "typing: the field takes its place").toBe(false);

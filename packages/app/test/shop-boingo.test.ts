@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { BOSS_CRATES, BOSS_CRATE_PRICE, bossCrateOf, itemDef } from "@chessroyale/core";
 import { RACE, SHOP_BOINGO_CLAW_AT, SHOP_BOINGO_CLAW_SPOT, SHOP_BOINGO_LAYOUT, SHOP_BOINGO_LIGHTS, SHOP_BOINGO_MARKS, SHOP_BOINGO_N, SHOP_BOINGO_PIECES, SHOP_BOINGO_POOLS, SIGN_LINES, POGO_SIGN, pogoSign, raceAt, MAT } from "../src/town/shops/boingo-art.ts";
 import { findPath, lightsAt, makeRoom, walkable } from "../src/town/shops/room.ts";
@@ -7,6 +8,8 @@ import { prizeRows, shopOf } from "../src/town/shops/shops.ts";
 import { CHALLENGE_FEEL, introOf } from "../src/town/shops/challenge.ts";
 import { CLOWN_INTRO } from "../src/town/shops/intros/clown.ts";
 import { timelineAt, timelineBeats, timelineCues } from "../src/town/shops/timeline.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /** Boingo's Funhouse (Nov 6): docs/decisions/2026-11-06-boingo-home.md. */
 const def = shopOf("clown")!;

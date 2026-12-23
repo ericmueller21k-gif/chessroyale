@@ -6,6 +6,7 @@ import { chatBlockNow, chatBlockText, mutes, setChatBlock } from "../chat-mod.ts
 import { isBlocked, onFriendsChange } from "../friends.ts";
 import { rideLive, watchLive } from "../live.ts";
 import { TYPE_LOCK_TEXT, chatOn } from "../chat-on.ts";
+import { t } from "../i18n/index.ts";
 import { isPaused } from "../status.ts";
 import { pickNameColor } from "./names.ts";
 
@@ -89,7 +90,7 @@ export const mayWatchTown = () => !!account().profile && !tooYoung();
  */
 export const mayHearTown = () => !!account().profile;
 /** A guest's typing line (greyed; a tap on it is the app's sign-in). */
-export const GUEST_CHAT = "Make a free account to chat.";
+export const guestChat = (): string => t("town.guestChat");
 
 const isLine = (l: unknown): l is TownLine => {
   const x = l as TownLine;
@@ -196,12 +197,12 @@ export const takeTownSlice = (slice: unknown) => feed.take(slice);
  */
 export function townChatOff(now = Date.now()): string | null {
   // (A guest: the way to an account first. Guests reach the town only where signing in isn't set up, Dec 2.)
-  if (!account().profile?.user.signedIn && !tooYoung()) return GUEST_CHAT;
+  if (!account().profile?.user.signedIn && !tooYoung()) return guestChat();
   // (Chat's opt-in off, Dec 3: the same words as every chat's, and a tap on the field turns it on: TownChat.tsx.)
   if (!chatOn()) return tooYoung() ? TYPE_LOCK_TEXT.guestOff : TYPE_LOCK_TEXT.off;
   // (A device answered too young reads, as everywhere since Dec 3: words that never ask a child to sign in or change their age.)
   if (tooYoung()) return TYPE_LOCK_TEXT.young;
-  if (feed.pausedSaid || isPaused("town-chat")) return "Chat is paused.";
+  if (feed.pausedSaid || isPaused("town-chat")) return t("town.chatPaused");
   const block = chatBlockNow(now);
   return block ? chatBlockText(block) : null;
 }
@@ -253,7 +254,7 @@ export async function sendTownChat(raw: string, fetcher: typeof fetch = fetch): 
   if (!text) return { ok: false, reason: "empty", waitMs: 0 };
   const off = townChatOff();
   if (off) return { ok: false, reason: "refused", waitMs: 0, message: off };
-  if (townChars(text) > TOWN_CHAT.maxChars || [...text].length > TOWN_MAX_PARTS) return { ok: false, reason: "refused", waitMs: 0, message: `Messages are at most ${TOWN_CHAT.maxChars} characters.` };
+  if (townChars(text) > TOWN_CHAT.maxChars || [...text].length > TOWN_MAX_PARTS) return { ok: false, reason: "refused", waitMs: 0, message: t("town.maxChars", { n: TOWN_CHAT.maxChars }) };
   const waitMs = townSendWaitMs();
   if (waitMs > 0) return { ok: false, reason: "wait", waitMs };
   const testRoom = chatTestRoom();
@@ -280,9 +281,9 @@ export async function sendTownChat(raw: string, fetcher: typeof fetch = fetch): 
       feed.waitUntil = Date.now() + body.retryMs;
       return { ok: false, reason: "wait", waitMs: body.retryMs };
     }
-    return { ok: false, reason: "refused", waitMs: 0, message: body.block ? chatBlockText(body.block) : (body.message ?? `That didn't go (${res.status}).`) };
+    return { ok: false, reason: "refused", waitMs: 0, message: body.block ? chatBlockText(body.block) : (body.message ?? t("town.didntSend", { status: res.status })) };
   } catch {
-    return { ok: false, reason: "refused", waitMs: 0, message: "Couldn't reach the server. Try again in a moment." };
+    return { ok: false, reason: "refused", waitMs: 0, message: t("town.noServer") };
   }
 }
 
@@ -292,7 +293,7 @@ export const REPORT_CHAT_YOUNG = "You can't report chat on this device.";
  * Why this device can't report what a player said in chat (null: it can), shown under the greyed Report (the review of #1228, S3): a
  * guest's or a too-young device reads chat and reports none of it, as it sends none. The server refuses it the same (api.ts).
  */
-export const chatReportOff = (): string | null => (mayTownChat() ? null : tooYoung() ? REPORT_CHAT_YOUNG : "Sign in to report chat.");
+export const chatReportOff = (): string | null => (mayTownChat() ? null : tooYoung() ? REPORT_CHAT_YOUNG : t("town.signInReport"));
 
 /**
  * Report on a player's line: fair play's report, reason "Offensive chat", with the line (the server reads its words). Never sent from a
@@ -310,10 +311,10 @@ export async function removeTownLine(n: number, fetcher: typeof fetch = fetch): 
     const res = await fetcher("/api/town/chat/remove", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ n, ...(testRoom ? { townroom: testRoom } : {}) }) });
     if (res.ok) {
       feed.take({ n: feed.last, lines: [], gone: [n] });
-      return "Removed for everyone.";
+      return t("town.removed");
     }
-    return ((await res.json().catch(() => ({}))) as { message?: string }).message ?? `That didn't go (${res.status}).`;
+    return ((await res.json().catch(() => ({}))) as { message?: string }).message ?? t("town.didntSend", { status: res.status });
   } catch {
-    return "Couldn't reach the server. Try again in a moment.";
+    return t("town.noServer");
   }
 }

@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { BOARD_SKINS, SHOP, boardFrame, boardItemId, boardVars } from "@chessroyale/core";
 import { SHOP_PAWNSHOP_LAYOUT, SHOP_PAWNSHOP_N, SHOP_PAWNSHOP_SHOPPERS } from "../src/town/shops/pawnshop-art.ts";
 import { findPath, inAsideRange, inTalkRange, makeRoom, stepsFrom, tapTarget, walkable } from "../src/town/shops/room.ts";
-import { TOWN_SHOP, roomDef } from "../src/town/shops/shops.ts";
+import { TOWN_SHOP, keeperName, roomDef } from "../src/town/shops/shops.ts";
 import { boardRows } from "../src/town/BoardKeeper.tsx";
+
+beforeAll(() => loadWords(["town"]));
 
 /**
  * The town shop (Dec 12; docs/decisions/2026-12-12-town-shop-boards.md): the board keeper's room behind the shop's door (its squares as
@@ -17,7 +20,7 @@ describe("the town shop's room", () => {
   it("is the shop's door's room: the board keeper (the polar bear), his card \"Boards\", no crate, no boss to fight", () => {
     expect(roomDef("shop")).toBe(TOWN_SHOP);
     expect(roomDef("shop", "back")).toBeNull();
-    expect([TOWN_SHOP.kid, TOWN_SHOP.name, TOWN_SHOP.crate, TOWN_SHOP.title]).toEqual(["pawnkeeper", "Boards", null, "Shop"]);
+    expect([TOWN_SHOP.kid, keeperName(TOWN_SHOP), TOWN_SHOP.crate, TOWN_SHOP.title]).toEqual(["pawnkeeper", "Boards", null, "Shop"]);
   });
 
   it("every square you can stand on is reachable from the door, round the shoppers; the counter, the stalls, the tables and the plinths are solid", () => {

@@ -6,6 +6,7 @@
  * square-to-square walk, the same hobble, the same pauses. Every number that shapes the feel is in feel.ts.
  */
 import { BOSS_ROSTER, adminFirst, type ItemLook } from "@chessroyale/core";
+import { t } from "../i18n/index.ts";
 import { GOODBYE_LINES, SELECT_LINES, goodbyeLine } from "../characters/boss-select.ts";
 import { newVisit, noteSaid, unsaid } from "../characters/said.ts";
 import { takeGoodbyeFrom } from "./goodbye.ts";
@@ -508,15 +509,13 @@ export const TOWN_BOTS: readonly TownBot[] = [...BOTS, ...ADMIN_BOTS.filter((b) 
 /** A bot's name as the town and the game show it: "Pin Pete (bot)" (Eric: "in parentheses like bot after their name"). */
 export const botLabel = (b: TownBot): string => `${b.name} (bot)`;
 /** A rating as a card's line says it ("Rating 2200"). */
-export const ratingLine = (rating: number): string => `Rating ${rating}`;
+export const ratingLine = (rating: number): string => t("town.rating", { rating });
 /** A bot's rating as its card says it. */
 export const ratingText = (b: TownBot): string => ratingLine(b.rating);
-/** The first button of a table's card where a bot waits: "Play Tempo Tess (bot) · 1500". */
-export const playAtTableText = (b: TownBot): string => `Play ${botLabel(b)} · ${b.rating}`;
 /** A sidekick's line on its card, under its name: "Hollow's sidekick" ("Puddles' sidekick", as his home's sign has it); null for a pawn. */
 export const sidekickText = (b: TownBot): string | null => {
   const boss = b.boss && HOMES.find((h) => h.id === b.boss)?.boss;
-  return boss ? `${boss}${boss.endsWith("s") ? "'" : "'s"} sidekick` : null;
+  return boss ? t(boss.endsWith("s") ? "town.sidekickS" : "town.sidekick", { boss }) : null;
 };
 
 /** What a sidekick shows now: sitting at a table, its wave (once, from a tap), walking, or standing. */
@@ -1837,16 +1836,16 @@ export function meetSeat(t: Town): Seat | null {
  * The ranked game at a table now (Nov 27: its two players seated there, here-net.ts `applyTables`): its code and who's playing ("Ann vs
  * Bo", west stool first; a guest, told no names: "A ranked game"). Null: none.
  */
-export function matchAt(t: Town, table: Table): { code: string; vs: string } | null {
+export function matchAt(town: Town, table: Table): { code: string; vs: string } | null {
   let code: string | null = null;
   const names = ["", ""];
-  for (const p of t.people) {
+  for (const p of town.people) {
     if (!p.match || p.home || stoolAt(p.walker.c, p.walker.r) !== table) continue;
     code = p.match;
     const k = table.stools.findIndex((s) => s.c === wrapI(p.walker.c) && s.r === wrapI(p.walker.r));
     if (k >= 0) names[k] = p.name;
   }
-  return code ? { code, vs: names[0] && names[1] ? `${names[0]} vs ${names[1]}` : "A ranked game" } : null;
+  return code ? { code, vs: names[0] && names[1] ? t("town.versus", { a: names[0], b: names[1] }) : t("town.aRankedGame") } : null;
 }
 
 /** The bot sitting at a table with nobody else there (but you, across from it), or null. */

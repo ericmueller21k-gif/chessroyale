@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords, t } from "../src/i18n/index.ts";
 import { LOAD_3D, LOAD_LINES, LOAD_OLD, LoadBar, fileLine } from "../src/town/load-steps.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 describe("the town's loading card (Eric, Dec 8: \"make it a smoother load bar and add more lines of what's actually being loaded\")", () => {
   it("moves each piece through its weight, never back, full only when the town is drawn; each line said once", () => {
@@ -14,7 +17,7 @@ describe("the town's loading card (Eric, Dec 8: \"make it a smoother load bar an
     bar.part("shaders", 0.5, "Compiling the sky…");
     bar.done();
     expect(got).toEqual([
-      [0, LOAD_LINES.files],
+      [0, t(LOAD_LINES.files)],
       [0.25, "Loading the Park…"],
       [0.5, null],
       [0.5, null],

@@ -12,16 +12,17 @@
  * loads). The server checks everything again: its price, the rank, the win against Santa, the coins (accounts.ts buyItem).
  */
 import { useEffect, useState } from "preact/hooks";
-import { BOARD_SKINS, boardFrame, boardItemId, boardPrice, canBuyBoard, reachLine, type BoardSkin } from "@chessroyale/core";
+import { BOARD_SKINS, boardFrame, boardItemId, boardPrice, canBuyBoard, type BoardSkin } from "@chessroyale/core";
 import { account, beatSantaOf, boardOn, buyBoard, limitedGuest, onAccountChange, peakTierOf, putOnBoard } from "../account.ts";
 import { OnTop } from "../back-steps.ts";
 import { Coin } from "../components/Coin.tsx";
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
 import { chunk } from "../stale.ts";
 import "./board-keeper.css";
 
-/** "the Walnut board", "the Gold Board". */
-const theBoard = (b: BoardSkin) => `the ${b.rank ? b.name : `${b.name} board`}`;
-const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+/** Why a board isn't for sale to you yet (the server's own refusal is core's `reachLine`). */
+const reach = (b: BoardSkin) => (b.unlock === "santa" ? t("town.unlockDungeon") : t("town.reachRank", { rank: b.rank! }));
 
 /** What a board's row says and offers now. */
 export interface BoardRow {
@@ -41,13 +42,13 @@ export function boardRows(a: { coins: number; owned: readonly string[]; worn: st
     const item = boardItemId(board.id);
     const price = boardPrice(board);
     const base = { board, item, price };
-    if (a.owned.includes(item)) return a.worn === item ? { ...base, state: "worn", line: "On your board" } : { ...base, state: "on", line: "Yours" };
+    if (a.owned.includes(item)) return a.worn === item ? { ...base, state: "worn", line: t("town.onYourBoard") } : { ...base, state: "on", line: t("town.yours") };
     // (A winter board says how to unlock it to a guest too: the dungeon comes before the account's buy.)
-    if (board.unlock === "santa" && !a.santa) return { ...base, state: "dungeon", line: reachLine(board) };
-    if (a.guest) return { ...base, state: "guest", line: "Make a free account to buy" };
-    if (!canBuyBoard(board, a)) return { ...base, state: "rank", line: reachLine(board) };
-    if (a.coins < price) return { ...base, state: "short", line: `You need ${price - a.coins} more coins` };
-    return { ...base, state: "buy", line: board.rank ? `${board.rank}'s colors` : board.unlock ? "A winter board" : "A basic board" };
+    if (board.unlock === "santa" && !a.santa) return { ...base, state: "dungeon", line: reach(board) };
+    if (a.guest) return { ...base, state: "guest", line: t("town.guestBuy") };
+    if (!canBuyBoard(board, a)) return { ...base, state: "rank", line: reach(board) };
+    if (a.coins < price) return { ...base, state: "short", line: t("town.needCoins", { n: price - a.coins }) };
+    return { ...base, state: "buy", line: board.rank ? t("town.rankColors", { rank: board.rank }) : board.unlock ? t("town.winterBoard") : t("town.basicBoard") };
   });
 }
 
@@ -73,7 +74,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
   // (The preview's chunk, loaded the first time one opens.)
   const [P, setP] = useState<Preview | null>(null);
   useEffect(() => {
-    if (view && !P) void chunk(import("./BoardPreview.tsx")).then(setP, () => setMsg("The preview didn't load. Try again."));
+    if (view && !P) void chunk(import("./BoardPreview.tsx")).then(setP, () => setMsg(t("town.previewFailed")));
   }, [view, P]);
   const rowOf = (id: string | null) => rows.find((r) => r.board.id === id) ?? null;
   const asked = rowOf(ask);
@@ -89,7 +90,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
       setAsk(null);
       setGot(r.board.id);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "That didn't go through. Try again.");
+      setMsg(e instanceof Error ? e.message : t("town.didntGo"));
     } finally {
       setBusy(false);
     }
@@ -102,7 +103,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
       await putOnBoard(r.item);
       setGot(null);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "That didn't go through. Try again.");
+      setMsg(e instanceof Error ? e.message : t("town.didntGo"));
     } finally {
       setBusy(false);
     }
@@ -111,15 +112,15 @@ export function BoardKeeper({ close }: { close: () => void }) {
   const act = (r: BoardRow, wide = false) =>
     r.state === "on" ? (
       <button type="button" class="bk-act bk-put" disabled={busy} onClick={() => void putOn(r)}>
-        Put on
+        <Fit k="town.putOn" />
       </button>
     ) : r.state === "worn" ? (
       <button type="button" class="bk-act bk-worn" disabled>
-        ✓ On
+        ✓ <Fit k="town.on" />
       </button>
     ) : (
-      <button type="button" class="bk-act bk-price" disabled={busy || r.state !== "buy"} aria-label={`Buy for ${r.price} coins`} onClick={() => (setMsg(""), setAsk(r.board.id))}>
-        {wide && "Buy · "}
+      <button type="button" class="bk-act bk-price" disabled={busy || r.state !== "buy"} aria-label={t("town.buyFor", { n: r.price })} onClick={() => (setMsg(""), setAsk(r.board.id))}>
+        {wide && `${t("town.buy")} · `}
         <Coin size={16} />
         {r.price}
       </button>
@@ -127,15 +128,15 @@ export function BoardKeeper({ close }: { close: () => void }) {
 
   return (
     <div class="bk">
-      <p class="bk-coins" aria-label={`${coins} coins`}>
+      <p class="bk-coins" aria-label={t("town.coins", { n: coins })}>
         <Coin size={18} />
         {coins}
       </p>
       <div class="bk-body">
-        <ul class="bk-list" aria-label="Boards">
+        <ul class="bk-list" aria-label={t("town.boards")}>
           {rows.map((r) => (
             <li key={r.board.id} class={`bk-row bk-${r.state}`} data-board={r.board.id} data-state={r.state}>
-              <button type="button" class="bk-look" aria-label={`Preview ${r.board.name}`} onClick={() => (setMsg(""), setView(r.board.id))}>
+              <button type="button" class="bk-look" aria-label={t("town.previewOf", { board: r.board.name })} onClick={() => (setMsg(""), setView(r.board.id))}>
                 <Swatch board={r.board} />
                 <span class="bk-text">
                   <strong>{r.board.name}</strong>
@@ -150,7 +151,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
         {shown && (
           <div class="bk-over bk-preview" data-preview={shown.board.id}>
             <OnTop close={() => setView(null)} />
-            {P ? <P.BoardPreview board={shown.board} /> : <div class="bk-loading">Loading preview…</div>}
+            {P ? <P.BoardPreview board={shown.board} /> : <div class="bk-loading">{t("town.loadingPreview")}</div>}
             <p class="bk-name">
               <strong>{shown.board.name}</strong>
               <span class={`bk-line bk-${shown.state}`}>{shown.line}</span>
@@ -158,44 +159,44 @@ export function BoardKeeper({ close }: { close: () => void }) {
             <div class="bk-buttons">
               {act(shown, true)}
               <button type="button" class="bk-act" onClick={() => setView(null)}>
-                Back
+                <Fit k="town.back" />
               </button>
             </div>
           </div>
         )}
         {/* Buying: the question first. */}
         {asked && (
-          <div class="bk-over bk-pop" role="alertdialog" aria-label="Buy">
+          <div class="bk-over bk-pop" role="alertdialog" aria-label={t("town.buy")}>
             <OnTop close={() => !busy && setAsk(null)} />
             <Swatch board={asked.board} />
             <p class="bk-pop-text">
-              Buy {theBoard(asked.board)} for {asked.price} coins?
+              {t(asked.board.rank ? "town.buyAskRank" : "town.buyAsk", { board: asked.board.name, n: asked.price })}
             </p>
             {msg && <p class="bk-msg">{msg}</p>}
             <div class="bk-buttons">
               <button type="button" class="bk-act bk-yes" disabled={busy || asked.state !== "buy"} onClick={() => void buy(asked)}>
-                Buy
+                <Fit k="town.buy" />
               </button>
               <button type="button" class="bk-act" disabled={busy} onClick={() => setAsk(null)}>
-                Cancel
+                <Fit k="town.cancel" />
               </button>
             </div>
           </div>
         )}
         {/* Bought: it's yours, the coins it took gone from the count, and Put on. */}
         {bought && (
-          <div class="bk-over bk-pop" role="alertdialog" aria-label="Bought">
+          <div class="bk-over bk-pop" role="alertdialog" aria-label={t("town.bought")}>
             <OnTop close={() => !busy && setGot(null)} />
             <Swatch board={bought.board} />
-            <p class="bk-pop-text">{cap(theBoard(bought.board))} is yours.</p>
-            <p class="bk-pop-sub">You have {coins} coins left.</p>
+            <p class="bk-pop-text">{t(bought.board.rank ? "town.isYoursRank" : "town.isYours", { board: bought.board.name })}</p>
+            <p class="bk-pop-sub">{t("town.coinsLeft", { n: coins })}</p>
             {msg && <p class="bk-msg">{msg}</p>}
             <div class="bk-buttons">
               <button type="button" class="bk-act bk-yes" disabled={busy || bought.state !== "on"} onClick={() => void putOn(bought)}>
-                Put on
+                <Fit k="town.putOn" />
               </button>
               <button type="button" class="bk-act" disabled={busy} onClick={() => setGot(null)}>
-                Done
+                <Fit k="town.done" />
               </button>
             </div>
           </div>
@@ -203,7 +204,7 @@ export function BoardKeeper({ close }: { close: () => void }) {
         {msg && !asked && !bought && <p class="bk-msg bk-msg-low">{msg}</p>}
       </div>
       <button type="button" class="town-btn" onClick={close}>
-        Close
+        <Fit k="town.close" />
       </button>
     </div>
   );

@@ -3,7 +3,8 @@
  * room's pieces (and drawn back as the art drew it), the bartender's pour and dip, the challenge spot at the middle table, his intro as
  * data, and the split-flap board's words and flips. Pure: the art, the room (room.ts), the timeline, the board's text (flap-board.ts).
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { BOSS_CRATES, BOSS_ROSTER, adminFirst, bossCrateOf, itemDef } from "@chessroyale/core";
 import { renderFrame, type Character } from "../src/characters/sprite.ts";
 import { SIDEKICK_BIRDIE_BARTENDER } from "../src/characters/sidekicks/birdiebartender.ts";
@@ -22,6 +23,8 @@ import { BOARD_NAMES, FLAP_COLS, boardStops, flapSteps, newBoard, pageEntries, p
 import { SHOP_FEEL } from "../src/town/feel.ts";
 import { ALL_HOMES } from "../src/town/world.ts";
 import { BIRD_HOMES, Flock, PILES, POUR_AT, POUR_LOOP, makeFlock, newPose, pileSize, poseAt } from "../src/town/shops/birdie-birds.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 const T = 37;
 const Y0 = 83;
