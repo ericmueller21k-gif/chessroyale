@@ -531,6 +531,8 @@ export interface ShopCtl {
   walkTo?: (sq: Sq, off?: { c: number; r: number }, stepMs?: number) => number;
   /** Walks you into talking range of the Shopkeeper, as a tap on it (its card opens as you stop); there already, its card opens again. */
   toKeeper?: () => void;
+  /** Walks you to where you talk to `who` and opens his card as you stop, as a tap on him (the tutorial's lit clerk and seal). False: no way. */
+  callOn?: (who: "talk" | "aside") => boolean;
   /**
    * A door card's button (Nov 20): `act` now at the door, or, its card opened from the door's picture across the room, a run to the door
    * first (the card closes), then `act` there. The Battle Tower's own door buttons (Town.tsx towerPass) go through it too.
@@ -3019,6 +3021,7 @@ function startRoom(
     figsFull: () => crewN >= CREW_MAX,
     figsDrawn: () => crewFigs.slice(0, crewN),
     kidBox,
+    asideBox,
     arrive,
     walkedOut: onWalkedOut,
     touch: (img) => pen?.touch(img),
@@ -3896,6 +3899,16 @@ function startRoom(
         you.go(path);
         run();
       }
+    },
+    callOn: (who: "talk" | "aside"): boolean => {
+      const h = you.here();
+      const k = (who === "talk" ? def.keeper : def.aside?.keeper)?.[0];
+      const to = k ? tapTarget(room, h, k.c, k.r).dest : null;
+      if (!to) return false;
+      going = null;
+      close();
+      asked = who;
+      return setOff(to);
     },
     busy: () => !!roomFx?.busy?.(),
     stop: () => {

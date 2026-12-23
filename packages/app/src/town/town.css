@@ -1243,3 +1243,17 @@ button.town-pic.player {
   font-size: 17px;
   margin: 6px 0 14px;
 }
+/* The tower's tutorial: a clear button over the clerk and the seal as they're drawn (tutorial/tower/Lobby.tsx). */
+.tut-keepers {
+  position: relative;
+  z-index: 7;
+}
+.tut-keeper {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
