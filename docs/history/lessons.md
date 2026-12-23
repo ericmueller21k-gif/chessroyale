@@ -1844,3 +1844,11 @@ town's canvas element (the first `<App />` in ErrorBoundary's children; behind i
 put on for the tests' pixel reads, whose closure held the whole town. Fixing the first vnode changed nothing, as the second still held
 the canvas. Taking the function off as the town closes cut every path at once. The test measures memory, not frame
 rate, so it runs in CI now. docs/decisions/2026-12-22-battle-memory.md.
+
+## A won board that was scored again on every reload (Dec 23, 2026)
+
+`e2e/two-boards.spec.ts:431` failed on both tries on a slow runner (run 51205239600): after one board was won and the page loaded again, that
+board had one move where it had two. A battle stops being kept once it has a result, so what stayed kept for the won board was your winning
+move still waiting for its score. Every reload loaded the boss again and scored that move again. The test allowed 5 seconds for it, and with
+four browsers at once it failed 6 times in 8. Now the board is kept as it ended. The first version of the fix passed 28 repeats with the
+won board upside down, since that screen turns the board to whoever is to move; only the stills showed it. The test now compares the board too.
