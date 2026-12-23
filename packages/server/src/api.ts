@@ -24,7 +24,7 @@ import { joinTester } from "./testers.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
 import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
-import { busyAnswer, orElse, overloaded } from "./reads.ts";
+import { accountRow, busyAnswer, orElse, overloaded } from "./reads.ts";
 import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
@@ -43,7 +43,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { CHAMPION_LINES, TUTORIAL, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -613,7 +613,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const settle = request.method === "POST" && url.searchParams.get("settle") === "1";
       const which = { ...(settle ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
       let open: Promise<boolean> | null = null;
+      // (Auto chess against people, while it's open to some only: a beta tester's app is told it may show it, by the row profile() reads anyway. The server decides again: index.ts.)
+      let autochess: Promise<boolean> | null = null;
       const after = (reads: Sql) => {
+        if (!AUTOCHESS_PVP.live) (autochess = accountRow(reads, current.id).then((a) => !!a.tester)).catch(() => undefined);
         const settled = orElse(abandonSoloGame(reads, current.id, which), false, "solo game left");
         if (resume) (open = settled.then(() => soloGameOpen(reads, current.id, resume))).catch(() => undefined);
         return settled;
@@ -621,7 +624,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
       // (`country`: the request's, Cloudflare's, saved as the 1 v 1 flag's country the first time an account is seen: accounts.ts profile.)
       const me = await profile(sql, current, admins, { ...leaves, after, country: countryOf(request) });
-      return new Response(JSON.stringify({ ...me, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}) }), { headers });
+      return new Response(JSON.stringify({ ...me, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}), ...((await autochess) ? { autochessOpen: true } : {}) }), { headers });
     }
     // (A device that answered "too young" plays under the default name.)
     const g = await createGuest(sql, now, ageAnswer(request) === "under" ? "Player" : (url.searchParams.get("name") ?? "Player"));

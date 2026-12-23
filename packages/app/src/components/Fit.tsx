@@ -38,7 +38,8 @@ export function Fit({ k, vars }: { k: Key; vars?: Record<string, string | number
 /**
  * One-line texts with a player's or a bot's name in them (each marked `data-fit` inside `root`): one too long for its box gets a smaller
  * font until it's whole, down to `min` px, and its box keeps its size (Eric: a smaller text before a bigger box). `data-fit="two"`: a name
- * still too long at `min` px takes two rows (class `fit-two`, whose styles the screen gives it). Measured before the first paint, all of
+ * still too long at `min` px takes two rows (class `fit-two`, whose styles the screen gives it; `--two`, for a name of one word: a width
+ * that breaks it near its middle, never one letter alone). Measured before the first paint, all of
  * them in one layout a round (a list can hold 100), and again when the fonts are in and after a resize. `words`: what they say, so a
  * change measures them again.
  */
@@ -76,6 +77,7 @@ function fitLines(els: readonly HTMLElement[], min: number): void {
       if (t.px <= min) {
         if (t.el.dataset.fit !== "two") continue;
         t.el.classList.add("fit-two");
+        t.el.style.setProperty("--two", /\s/.test(t.el.textContent!.trim()) ? "" : `${Math.ceil(t.width / 2 + min)}px`);
         t.el.style.lineHeight = "";
         continue;
       }

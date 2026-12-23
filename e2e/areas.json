@@ -216,6 +216,10 @@
       "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts", "e2e/tutorial-box.ts"],
       "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts"]
     },
+    "The Squads tutorial (Dec 23): its stand-in lobby, its steps and its lines, on the real Squads screens": {
+      "paths": ["packages/app/src/tutorial/squads/**"],
+      "specs": ["e2e/tutorial-squads.spec.ts"]
+    },
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
       "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
       "specs": ["e2e/match-challenges.spec.ts"]
@@ -729,6 +733,7 @@
         "packages/app/src/components/CrowdGhosts.tsx",
         "packages/app/src/components/Gavel.tsx",
         "packages/app/src/components/ShadeMoves.tsx",
+        "packages/app/src/components/NameTags.tsx",
         "packages/app/src/components/Breakdown.tsx",
         "packages/app/src/components/VoteHint.tsx",
         "packages/app/src/components/VoteZoneTags.tsx",
@@ -934,6 +939,7 @@
         "packages/chess/src/autochess/**",
         "e2e/autochess-helpers.ts",
         "packages/app/src/screens/AutoChess.tsx",
+        "packages/app/src/screens/AutoChessStart.tsx",
         "packages/app/src/components/AcStarArt.tsx",
         "packages/app/src/components/FloatGold.tsx",
         "packages/app/src/components/AcHits.tsx",
@@ -1119,6 +1125,7 @@
         "packages/app/src/screens/SquadsMatch.tsx",
         "packages/app/src/screens/SquadsParty.tsx",
         "packages/app/src/components/SquadsBlocks.tsx",
+        "packages/app/src/components/NameTags.tsx",
         "packages/app/src/components/SquadsParts.tsx",
         "packages/app/src/components/MercenaryShop.tsx",
         "packages/app/src/components/MoveReplay.tsx",

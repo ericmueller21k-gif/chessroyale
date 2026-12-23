@@ -51,6 +51,8 @@ export interface Profile {
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** An admin (ADMIN_EMAILS, as for the fair-play review): sees the boss battle's test trigger, may use the test switches. */
   admin?: boolean;
+  /** Auto chess against people is open to this account before it is to everyone (the server decides, and again at each search). */
+  autochessOpen?: boolean;
   /** Your chat ban in force, and a moderator's warning or chat ban you haven't seen yet (chat-mod.ts). */
   chatMod?: { block?: ChatBlock; notice?: ChatNotice };
   /** Rank Protection (the server's rank-protection.ts): rank points given back since you last looked, by mode; shown once (PointsBackNotice). */

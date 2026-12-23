@@ -2291,11 +2291,57 @@ p {
   color: #fff;
   white-space: nowrap;
 }
-.shade-tag.you span:first-child {
+/* Names over the squares their moves land on (NameTags.tsx: the Squads final's picks, the reveal's ghosts): a pill a name, side by side
+   while they fit two fifths of the board, else one under another. Each tag's place: `placeNameTags`. */
+.name-tags {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  z-index: 5;
+  pointer-events: none;
+}
+.name-tag {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px;
+  width: max-content;
+  min-width: min-content;
+  max-width: calc(var(--board-size, 320px) * 0.4);
+}
+.name-tag span {
+  max-width: var(--board-size, 320px);
+  box-sizing: border-box;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sq-pick-tag span {
+  background: #003088;
+}
+.sq-pick-tag .you {
+  background: #15781b;
+}
+.reveal-tag {
+  animation: fade 300ms ease-out;
+}
+.reveal-tag span {
+  background: rgba(16, 18, 22, 0.85);
+}
+.reveal-tag .you {
   background: #2f6fe4;
 }
 /* Animations off (Settings → Board): no see-through pieces, so the names carry the reel. */
-.shade-tag.reel-on span {
+.reveal-tag.reel-on span {
   background: #1f9d5c;
 }
 .round-over {
@@ -2856,7 +2902,7 @@ button.history-label {
   }
 }
 .shade-layer piece.not-chosen,
-.shade-tag.not-chosen {
+.reveal-tag.not-chosen {
   opacity: 0.12;
   transition: opacity 0.4s;
 }
@@ -22882,38 +22928,6 @@ button.sq-tiny {
   border-radius: 50%;
   background: rgba(192, 38, 45, 0.75);
 }
-/* The final: teammates' picks named where they land. */
-.sq-pick-tags {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--board-size, 100%);
-  height: var(--board-size, 100%);
-  z-index: 5;
-  pointer-events: none;
-}
-.sq-pick-tag {
-  position: absolute;
-  /* (`--sq-ax`: 0.5 centered over its square; on the two files by each edge, its left end on the square's left side (0) or its right end
-     on the square's right side (1), so it stays on the board.) */
-  left: calc(var(--board-size, 100%) * (var(--sq-x, 0) + var(--sq-ax, 0.5)) / 8);
-  top: calc(var(--board-size, 100%) * var(--sq-y, 0) / 8);
-  transform: translate(calc(-100% * var(--sq-ax, 0.5)), -55%);
-  max-width: calc(var(--board-size, 320px) * 0.4);
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: #003088;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sq-pick-tag.you {
-  background: #15781b;
-}
 /* A block placed or lifted: said in the line above the board for a few seconds, both squads. */
 .sq-status-block {
   display: inline-flex;
@@ -25029,6 +25043,12 @@ button.sq-tiny {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+/* Auto chess's start: why a search or a game ended, up to three lines on a phone. It takes no room, so the puzzle under it never moves. */
+.ac-start-note {
+  height: 0;
+  font-size: 13px;
+  line-height: 1.2;
+}
 /* "Expanding the search": one line and two buttons side by side, as tall at 320 px as on a computer. */
 .dv-few {
   display: flex;
@@ -27048,6 +27068,10 @@ button.sq-tiny {
   cursor: pointer;
   box-shadow: 0 3px 0 var(--ac-lip);
 }
+.ac-chat.off,
+.ac-go.off {
+  opacity: 0.5;
+}
 .ac-go-2 {
   background: var(--fd-panel-2);
   color: var(--fd-text);
@@ -27697,6 +27721,7 @@ button.sq-tiny {
   bottom: 10px;
   z-index: 7;
   transform: translateX(-50%);
+  width: max-content;
   max-width: 88%;
   padding: 5px 10px;
   border-radius: 999px;
@@ -27707,6 +27732,10 @@ button.sq-tiny {
   line-height: 1.2;
   text-align: center;
   pointer-events: none;
+}
+/* (One that lasts, against a person: half on the frame, so your back rank shows.) */
+.ac-msg.stays {
+  bottom: -8px;
 }
 /* ---- The action box: as wide as the board, the same border, a little under it. The band: gold, Income, the hexagon timer, the odds. ---- */
 .ac-dock {
@@ -28160,23 +28189,29 @@ button.sq-tiny {
   justify-self: center;
   margin-top: var(--rgap);
 }
-/* (Your name has the room up to your bench, past its bars (96 px), the block staying where it is: half of what's left of the half column
-   beside the block (its pawn, 6 px and the bars), less 4 px. A name too long for that at 11 px takes two rows, the block's words 8 px
+/* (Both names. Yours has the room up to your bench, past its bars (96 px), the block staying where it is: half of what's left of the half column
+   beside the block (its pawn, 6 px and the bars), less 2 px. A name too long for that at 11 px takes two rows, the block's words 8 px
    lower, over the free gap under them: AutoChess.tsx, useFitLines. Dec 22.) */
-.ac-me .ac-info {
+.ac-side .ac-info {
   width: 96px;
 }
-.ac-me .ac-name {
-  width: calc(96px + (min(var(--colw), var(--fw) + 48px) / 2 - var(--pawn-c) * 1.107 - 102px) / 2 - 4px);
+.ac-side .ac-name {
+  --name-w: calc(96px + (min(var(--colw), var(--fw) + 48px) / 2 - var(--pawn-c) * 1.107 - 102px) / 2 - 2px);
+  width: var(--name-w);
   max-width: none;
 }
-.ac-me .ac-name.fit-two {
+.ac-side .ac-name.fit-two {
+  width: min(var(--name-w), var(--two, 999px));
   line-height: 11.5px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .ac-me .ac-info:has(> .fit-two) {
   margin-bottom: -8px;
+}
+/* (Theirs stands on the board, so its second row goes up over the free gap above.) */
+.ac-opp .ac-info:has(> .fit-two) {
+  margin-top: -8px;
 }
 .ac-bench {
   flex-direction: row;

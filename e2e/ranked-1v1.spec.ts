@@ -784,6 +784,64 @@ test("the question to leave a 1 v 1 follows the game (Dec 22): opened in the vot
   }
 });
 
+test("Challenge on the opponent's profile is greyed while the 1 v 1 is on, and works once it's over (Dec 23: it put you in a new lobby, your clock running)", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Busy");
+  const b = await player(browser, "Bo Busy");
+  await meet(a, b, poolName());
+  const code = new URL(a.url()).pathname;
+  const profile = a.locator(".fd-overlay");
+  const challenge = profile.getByRole("button", { name: "Challenge" });
+  const open = async () => {
+    await a.locator(".dv-name.player-name", { hasText: "Bo Busy" }).first().click();
+    await expect(profile.getByRole("button", { name: "Add Friend" })).toBeEnabled();
+  };
+  await open();
+  await expect(challenge).toBeDisabled();
+  await profile.getByRole("button", { name: "Back" }).first().click();
+  await expect(profile).toHaveCount(0);
+  await inGame([a, b]);
+  expect(new URL(a.url()).pathname).toBe(code);
+  await b.evaluate(() => (window as any).duel.resign());
+  await expect(a.locator(".dv-result")).toBeVisible({ timeout: 15_000 });
+  await open();
+  await expect(challenge).toBeEnabled();
+});
+
+test("Cancel, then PLAY again at once (Dec 23): the canceled search's late answer never ends the new one's game", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Again");
+  const b = await player(browser, "Bo Again");
+  const pool = poolName();
+  for (const p of [a, b]) await p.goto(`/?nolanding&debug&pool=${pool}`);
+  // The first search's answer comes only once the second has its game.
+  let late = () => {};
+  const held = new Promise<void>((r) => (late = r));
+  let asks = 0;
+  await a.route("**/api/1v1/play*", async (route) => {
+    const first = asks++ === 0;
+    const res = await route.fetch();
+    if (first) await held;
+    await route.fulfill({ response: res }).catch(() => undefined);
+  });
+  // (PLAY is the picked mode's; the pick stays after Cancel.)
+  for (const p of [a, b]) await p.getByRole("radio", { name: /^1 v 1/ }).click();
+  const play = (p: Page) => p.getByRole("button", { name: "PLAY", exact: true }).click({ timeout: 10_000 });
+  await play(a);
+  await expect.poll(() => asks).toBe(1);
+  await a.getByRole("button", { name: "Cancel" }).click();
+  await play(a);
+  await expect.poll(() => asks).toBeGreaterThan(1);
+  await play(b);
+  await inGame([a, b]);
+  const canceled = a.waitForResponse("**/api/1v1/cancel*");
+  late();
+  await canceled;
+  // (The server ends a game its player canceled at once: a second is plenty for both to hear it.)
+  await a.waitForTimeout(1500);
+  await inGame([a, b], 1000);
+});
+
 test("a computer's side menu on the versus screen asks first, as on the board (Dec 23)", async ({ browser }) => {
   test.skip(!isComputer(), "a computer's side menu");
   const a = await player(browser, "Ann versus");
