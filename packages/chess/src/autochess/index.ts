@@ -15,3 +15,4 @@ export * from "./chat.ts";
 // (Both of these name their two sides `Side`: a lock's is "you" or "bot", a reveal's "you" or "them".)
 export * from "./lockin.ts";
 export { boardChanges, botChanges, botSeen, revealGroup, revealsAt, revealTimes, type BoardChange, type Revealed, type RevealPiece, type Side as RevealSide } from "./reveal.ts";
+export * from "./pvp.ts";
