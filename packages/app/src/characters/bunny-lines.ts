@@ -81,7 +81,151 @@ export const BUNNY_LINES: ChampionLines = {
   rushAsk: ["Please put the pieces back where they were. Hurry!", "Every piece to its own square. Quick, quick!", "You saw the board. Put it back, fast!"],
   rushWell: ["What a good memory!", "Every piece is home. Great job!", "Sharp eyes! The board looks neat again."],
   ballNo: ["The Crystal Ball can't be used now.", "The Crystal Ball is napping now.", "No ball now. Let's use our eyes."],
+  // Answers to a boss's powers (champion-reacts.ts), each true of every power of its kind.
+  tricked: [
+    "Excuse me! That's cheating!",
+    "That was sneaky, and I had just tidied up.",
+    "I'm telling on you!",
+    "My ears went flat. That's not nice.",
+    "You didn't even say please!",
+    "I'm trying really hard to be nice.",
+  ],
+  hurt: [
+    "We were friends!",
+    "I had an egg painted for them.",
+    "That one always shared snacks.",
+    "Oh, that's mean.",
+    "There's a carrot waiting for them back home.",
+    "You made a bunny mad.",
+  ],
+  rushed: [
+    "I'm a bunny. We're good at fast.",
+    "I'm not late, I'm not late. Are we late?",
+    "My nose can't keep up!",
+    "Little hops. One move at a time.",
+    "My heart beats this fast all day. Easy.",
+    "Quick paws! You can do it.",
+  ],
+  stuck: [
+    "Don't worry, we'll wait for you!",
+    "Wiggle! It always works for me.",
+    "Who can still hop? Paws up, please.",
+    "I'd bring them a snack if I could reach.",
+    "Let them go, or no eggs for you!",
+    "Nobody said we were playing freeze tag.",
+  ],
+  closed: [
+    "Never mind. I'm good at digging.",
+    "That's not where fences go!",
+    "I'll hop the long way. I like a walk.",
+    "Who left that mess on our board?",
+    "There's plenty of room left.",
+    "That's why my burrow has six doors.",
+  ],
+  aimed: [
+    "I heard a rustle. I don't like it.",
+    "My tail is puffed up. That's never good.",
+    "I'd hide under the porch, but you need me.",
+    "I'm not scared. I'm just hugging this egg.",
+    "What is that one up to?",
+    "Let's be a few hops ahead of it.",
+  ],
+  stronger: [
+    "Somebody ate their vegetables today.",
+    "Could we have some of that too, please?",
+    "I was hoping they'd just get sleepy.",
+    "That's okay. I'm small and I'm fine.",
+    "I need a bigger basket. Give me a moment.",
+    "We have you, though.",
+  ],
+  shrugged: [
+    "Oh! We're fine.",
+    "I had my eyes shut. Is it over?",
+    "You can try again after a nap.",
+    "I've had scarier things in my salad.",
+    "Better luck next time!",
+    "Phew! Where were we?",
+  ],
+  // Cheering you on, a step at a time.
+  ahead: [
+    "We're winning! Can you tell?",
+    "That was so good I dropped an egg.",
+    "You're very good at this, you know.",
+    "I'm doing a little dance!",
+    "More of that, please, and thank you!",
+    "I knew I picked the right friend.",
+  ],
+  streak: [
+    "That's a lot of good hops in a row!",
+    "I'm clapping. It's quiet, with paws.",
+    "How are you doing that? Do more!",
+    "You're rolling like an egg downhill!",
+    "I'd share my last carrot with you.",
+  ],
+  thin: [
+    "It's getting very roomy over there.",
+    "They could all fit in my basket now.",
+    "The boss looks a bit lonely. Don't stop now.",
+    "Hop, hop, hop. They're running out!",
+    "That side used to be so noisy. Listen.",
+  ],
+  nearly: [
+    "Almost home! I can smell the garden.",
+    "Don't look at me. Look at the board!",
+    "Just a few more hops. Easy.",
+    "I'm too excited to hold this egg still.",
+    "I'll start the cake. You finish the boss.",
+    "You did the hard part. Careful hops now.",
+  ],
 };
 
 /** For one power of one boss, by its moment (king-power-lines.ts has the God King's): at least one for every boss once there are any. */
-export const BUNNY_POWER_LINES: PowerLines = {};
+export const BUNNY_POWER_LINES: PowerLines = {
+  // Ginger
+  freeze: ["That's the wrong kind of icing, sir!"],
+  // Boingo
+  pie: ["I love pie. Please don't throw it."],
+  // Grex
+  spark: ["Please don't start fires near my fur!"],
+  // Hollow
+  dark: ["It's dark. Can someone hold my paw?"],
+  // Big Boy
+  block: ["Can I play with that after we win?"],
+  // Sawyer
+  split: ["That pawn is two pawns. I counted twice."],
+  // Wrangler
+  drag: ["No pulling! Our friend was comfy there."],
+  // Alfil
+  fuse: ["Two pawns hugged and became an elephant!"],
+  // Chub & Chirp
+  hop: ["That rabbit is good. I'm a little jealous."],
+  // Smudgy
+  camouflage: ["One of those pawns smells like paint."],
+  // Moo & Moon
+  moonbeam: ["Could the moon pick on someone else?"],
+  // Puddles
+  plantMany: ["Please tell me those are carrot seeds."],
+  cheer: ["He grew a soldier! I only grow radishes."],
+  // Babur
+  place: ["I love balloons, but not that one."],
+  // Folio
+  fold: ["Paper cuts are the worst. Hold on, friend!"],
+  // Timber
+  build: ["My burrow has twigs too. They don't fight."],
+  // Dash
+  slap: ["No slapping! Use your words, kitty."],
+  // Don Dough
+  doughRise: ["It smells wonderful, and it's an enemy."],
+  // Chandy
+  lockOn: ["Please point that somewhere else, sir."],
+  // Birdie
+  trainSignal: ["I don't have a ticket for that train!"],
+  // The Stranger
+  frostfire: ["Brr! Please hop away as soon as you thaw."],
+  // The Abominable Snowman
+  snowball: ["Snowball fights are fun when I'm throwing."],
+  // Santa
+  sleigh: ["He brought presents, and they all bite."],
+  // The Hidden Boss
+  bullet: ["Everyone, hop faster! He shrank the clock."],
+};
