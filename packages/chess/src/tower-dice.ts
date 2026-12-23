@@ -699,6 +699,7 @@ export function diceStep(env: DiceEnv): BossStep {
       return ask ? land(b, ask, pickOf(answer) || null) : null;
     },
     moment: (r) => ((r as DiceLanded | null)?.roll ? ((r as DiceLanded).roll.move ? "diceCast" : "dice") : null),
+    edits: true,
   };
 }
 
