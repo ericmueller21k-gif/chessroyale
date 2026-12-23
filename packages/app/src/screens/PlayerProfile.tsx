@@ -488,4 +488,4 @@ function OwnProfileScreen({
   );
 }
 
-export const PlayerProfileScreen = worded(PlayerProfilePage, ["profile"], <PageLoading />);
+export const PlayerProfileScreen = worded(PlayerProfilePage, ["profile", "locker", "scoresheets"], <PageLoading />);

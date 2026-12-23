@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { welcomeResumeRow, welcomeRows, welcomeRowsShown, type WelcomeRide } from "../src/welcome-rows.ts";
 
 /**
@@ -8,6 +9,8 @@ import { welcomeResumeRow, welcomeRows, welcomeRowsShown, type WelcomeRide } fro
 
 const R1: WelcomeRide = { id: "item-1", def: "balloon-pup-hunchess" };
 const R2: WelcomeRide = { id: "item-2", def: "flame-hunchess" };
+
+beforeAll(() => loadWords(["crates"]));
 
 describe("the Welcome Crate rows (Nov 6; the first given on the first visit and opening at level 5 since Nov 27)", () => {
   it("before the first visit's grant: crate 1's meter is your level ('Level 1/5', 'Given on your first visit'), crate 2's your games", () => {
