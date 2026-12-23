@@ -498,6 +498,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **50 v 50 tutorial:** cut screen fixed, pushed; waits for the kit. The kit's helper was running its whole test set at 04:26Z.
 - **Auto chess start screen** now at 56267a897 (own name on one row); reviewer reads c3bb05f07, then this difference.
 
+## 2026-12-23 04:36 (by the clock): Squads tutorial and Welcome Chest handed in; #1694 has a flake to explain
+
+- **Tutorial Squads:** claude/tutorial-squads 812d56b1ee23bca8cecf9ca3fae8ff4608b746b5, looked at and good, phone video sent to Eric. Only the kit's next sha, tests and one new sheet left.
+- **Welcome Chest:** claude/tutorial-chest 5ef330b9ed6318398bf77095e1b159d56e138328 (five review points, Tee left out), looked at and good; its reviewer reads the delta (61cee2d0a..5ef330b9e + 6051fb4ba). Merges the kit's next sha after, with four conflict files.
+- **#1694 HOLD:** boss-speech.spec.ts:114 desktop flaky (Sawyer's line up 1.0 s of 4.2). Its helper looks for the cause; don't merge on that run.
+- Videos Eric still waits for: the Boss Battle tutorial.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
