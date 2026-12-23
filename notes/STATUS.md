@@ -489,6 +489,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - 1 v 1 tutorial now at 3a6af3983 (room round the rank row); waits for the kit's final sha. The kit's checklist is up at 10d890cc9, not final.
 - Safety net now trig_01PBjdTvyAmXmVhTiy8Vc2RW (05:11Z).
 
+## 2026-12-23 04:32 (by the clock): #1695 merged, #1693 has the layout watch's MERGE
+
+- **#1695** (save's guard tests) merged as 6f0e9ee65 (main now; full run watcher burx70r9g). da34de13f's run: 1,396 passed, 0 failed at 12 of 15 shards.
+- **#1693**: layout watch MERGE at ee6c231ed: merge on green, then tell session_01JuCWRunc8yiSLMGxykXzSo. Its next batch (84, 85, 89, 91, plus Home on touch laptops) is looked at and good (stills/layout-fixes-10, next/); it goes on after #1693 and #1696.
+- **New job:** session_01JuCWRu48GAH4eKCGWHwUvr, claude/hollow-lights-out, findings 90 and 92 (his head past the window's top in Lights Out; bubbles under the sideways tablet's bar). Brief hollow-lights-out-place.md.
+- **Champion's light in the tutorials:** patch notes/tutorial/champion-light.patch goes in by the boss part's helper; the tower part takes it from their final sha.
+- **50 v 50 tutorial:** cut screen fixed, pushed; waits for the kit. The kit's helper was running its whole test set at 04:26Z.
+- **Auto chess start screen** now at 56267a897 (own name on one row); reviewer reads c3bb05f07, then this difference.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
