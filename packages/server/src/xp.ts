@@ -373,7 +373,7 @@ async function ledgerIds(sql: Sql, userIds: readonly string[]): Promise<string[]
 /** The win op's cap: its leg's source and its guard (the day's count, in the same statement as the leg goes in). */
 async function winCap(sql: Sql, account: string, game: XpGame, day: number): Promise<{ source: string; when?: Cond }> {
   // (The day's own wins: one written late, after the day turned, isn't held to the next day's.)
-  const end = day + 86_400_000;
+  const end = day + DAY_MS;
   if (game.cap === "solo") {
     return {
       source: SOLO,
