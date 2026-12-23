@@ -1,5 +1,6 @@
 import { useMemo, useState } from "preact/hooks";
 import { blockCost, blockTargets, piecesOf, type BlockPiece, type Colour, type SquadsBlock, type TokenUse } from "@chessroyale/chess/squads";
+import { NameTags, type NameTag } from "./NameTags.tsx";
 import { blockName, coinText, tokenWords, squadName } from "../squads-view.ts";
 
 /**
@@ -155,24 +156,9 @@ export function BlockPicker({ fen, them, bank, taken, orientation, onBlock }: { 
   );
 }
 
-/** The final: teammates' picks named where they land (their arrows are the board's), stacked when several agree. */
-export function PickTags({ picks, orientation }: { picks: readonly { move: string; names: string[]; you: boolean }[]; orientation: "white" | "black" }) {
-  if (!picks.length) return null;
-  return (
-    <div class="sq-pick-tags" aria-hidden="true">
-      {picks.map((p) => {
-        const sq = squareAt(p.move.slice(2, 4), orientation);
-        // (Its anchor (Dec 17): centered over its square, or on an edge file held to the board's edge, so a long tag never runs off a
-        // phone's edge-to-edge board.)
-        const ax = sq.x <= 1 ? 0 : sq.x >= 6 ? 1 : 0.5;
-        return (
-          <span key={p.move} class={`sq-pick-tag${p.you ? " you" : ""}`} style={{ "--sq-x": String(sq.x), "--sq-y": String(sq.y), "--sq-ax": String(ax) }}>
-            {p.names.join(" · ")}
-          </span>
-        );
-      })}
-    </div>
-  );
+/** The final: teammates' picks named where they land (their arrows are the board's), one tag a square with every name on it, yours green. */
+export function PickTags({ picks, orientation }: { picks: readonly { square: string; names: NameTag["names"] }[]; orientation: "white" | "black" }) {
+  return <NameTags tags={picks.map((p) => ({ ...p, id: p.square, class: "sq-pick-tag" }))} orientation={orientation} />;
 }
 
 /** A coin (Mercenary), for prices and wallets. */
@@ -222,7 +208,7 @@ export function SquadResources({ bank, tokens, chips = null, you }: { bank: numb
         </span>
       )}
       {tokens !== null && (
-        <span class={`sq-res-tokens${tokens ? "" : " none"}`} title={`Same-move tokens left: ${tokens}`} aria-label={`${tokens} same-move tokens`}>
+        <span class={`sq-res-tokens${tokens ? "" : " none"}`} data-tut={you ? "sq-tokens" : undefined} title={`Same-move tokens left: ${tokens}`} aria-label={`${tokens} same-move tokens`}>
           <TokenIcon />×{tokens}
         </span>
       )}

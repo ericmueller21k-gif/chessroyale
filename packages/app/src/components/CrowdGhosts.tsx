@@ -96,7 +96,7 @@ function StillGhost({ fen, move, orientation, chosenCls }: { fen: string; move: 
 }
 
 /**
- * Crowd picks on the board. Every move picked gets a tag over its square: one
+ * Crowd picks on the board. Every square picked gets a tag over it: one
  * name ("You" if you picked it, else the best-placed) and "+N" for the rest, and one ghost piece
  * on the square it moves to (one spot per square, however many picked it).
  * With animations on, each new pick pops that ghost (20 knight picks are 20
@@ -159,6 +159,8 @@ export function CrowdGhosts({
   const landing = new Set(flying.filter((f) => now - f.at < FLY_MS).map((f) => f.move));
   const byMove = new Map<string, GhostPick[]>();
   for (const p of picks) byMove.set(p.move, [...(byMove.get(p.move) ?? []), p]);
+  const bySquare = new Map<string, GhostPick[]>();
+  for (const p of picks) bySquare.set(p.move.slice(2, 4), [...(bySquare.get(p.move.slice(2, 4)) ?? []), p]);
   const cls = (move: string) => (chosen ? (move === chosen ? " chosen" : " not-chosen") : "");
   return (
     <div class={`hb-pieces shade-layer crowd-layer${faint ? " faint" : ""}`} aria-hidden="true">
@@ -180,15 +182,18 @@ export function CrowdGhosts({
         ),
       )}
       {animate && trail && !chosen && flying.map((f) => <Flyer key={f.key} move={f.move} orientation={orientation} cls={f.cls} you={f.you} />)}
-      {tags && [...byMove].map(([move, ps]) => {
-        const to = at(move.slice(2, 4), orientation, turn);
+      {tags && [...bySquare].map(([square, all]) => {
+        const to = at(square, orientation, turn);
         // One name (yours if you picked it, else the best-placed) over the square, and "+N" for everyone else on the
-        // piece's corner: both inside the square, so neighboring squares never overlap.
+        // piece's corner: both inside the square, so neighboring squares never overlap. Different moves to one square share them (Dec 23:
+        // their names and "+N"s lay on each other); once the winner lands there, they're its own.
+        const wins = chosen !== null && chosen.slice(2, 4) === square;
+        const ps = wins ? all.filter((p) => p.move === chosen) : all;
         const top = [...ps].sort((a, b) => Number(b.you) - Number(a.you) || a.rank - b.rank)[0]!;
         const more = ps.length - 1;
         const you = ps.some((p) => p.you);
         return (
-          <div key={`tag${move}`} class={`crowd-mark${you ? " you" : ""}${cls(move)}`}>
+          <div key={`tag${square}`} class={`crowd-mark${you ? " you" : ""}${chosen ? (wins ? " chosen" : " not-chosen") : ""}`}>
             <div class="shade-tag crowd-tag" style={{ left: `${to.left + 6.25}%`, top: `${to.top}%` }}>
               <span>{top.you ? "You" : top.name}</span>
             </div>

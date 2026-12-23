@@ -672,7 +672,8 @@ door's look; every class is `sq-`.
     between them and lands on the coin's, then the move plays; the same move: one ghost with both names, no coin
     ("Same move: Qxd4 plays · a token used"). A refund a few seconds later: "Token refunded: only move".
   - **The final:** "Vote with your squad"; teammates' picks live as blue arrows with their names where they land
-    (`PickTags`; on the two files by each edge a tag is held to the board's edge), each with Copy in the panel; lock in.
+    (`PickTags`: one tag a square with a pill a name, whole up to 16 letters, yours green; `components/NameTags.tsx` keeps them on the
+    board and apart, and a new pick never moves those already up; the reveals' names too, a tag a move. Dec 23), each with Copy in the panel; lock in.
     The pick list, then Lock in under it, in Pairs too (beside it only where the panel is 480 px or wider, a tablet upright: a
     container query); a phone's duty card is the panel's first. The final's card holds its height: each teammate's row is a Copy's height
     before their pick, so Lock in never moves (Dec 18). The final's board on a phone or tablet is `--app-h` − 372 px, − 396 with a one-column
@@ -767,6 +768,7 @@ door's look; every class is `sq-`.
 | Blocked moves' arrows, the block picker, pick tags, block points and tokens, the token breakdown | `packages/app/src/components/SquadsBlocks.tsx` |
 | The party sheet | `packages/app/src/screens/SquadsParty.tsx` |
 | Standings, clocks, tiny boards, the bracket, who's watching (the eye and pawns) | `packages/app/src/components/SquadsParts.tsx` |
+| The Squads tutorial (Dec 23, admins only until `TUTORIAL.live`): a stand-in lobby on the device that runs the real rules with scripted picks and answers the app's own client in the real protocol, so the real screens draw it. A change to the rules, the protocol or these screens' `data-tut` marks reaches it. Tests: `tutorial-squads.test.ts`, `e2e/tutorial-squads.spec.ts` | `packages/app/src/tutorial/squads/` (`server.ts`, `games.ts`, `steps.ts`, `words/`) |
 | The menu slot | `packages/app/src/screens/Home.tsx` (`MODES`, `chosenHomeMode`); routes in `App.tsx` |
 
 Tests: `packages/app/test/squads-view.test.ts` (with the board to jump to, finished boards included, who's watching,

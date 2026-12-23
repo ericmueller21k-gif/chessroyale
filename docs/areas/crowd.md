@@ -416,7 +416,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
 | The lobby protocol | `packages/chess/src/protocol.ts` |
 | Solo (in the browser) / online | `packages/app/src/solo.ts` / `packages/app/src/net.ts`; screens see both through `game.ts` |
 | Screens | `packages/app/src/screens/` (`Play`, `Crowd`, `Reveal`, `StageBreak`, `Final`, `Results`, `Hud`, `Spectate`) |
-| The board and its overlays | `components/Board.tsx` (the board itself: [board.md](board.md)), `CrowdGhosts.tsx`, `EvalBar.tsx`, `Breakdown.tsx`, `Gavel.tsx`, `ShadeMoves.tsx` |
+| The board and its overlays | `components/Board.tsx` (the board itself: [board.md](board.md)), `CrowdGhosts.tsx`, `EvalBar.tsx`, `Breakdown.tsx`, `Gavel.tsx`, `ShadeMoves.tsx`, `NameTags.tsx` (the reveal's names, apart and on the board) |
 | Online lobby flow | `packages/server/src/lobby.ts` (pure), `lobby-do.ts` (the Durable Object) |
 | The players' list | `components/RaceTower.tsx`, `MiniTower.tsx`. Dark in both themes, except the small list by the board (`.mini-tower`), white in the light one: a color for a name there needs its light twin (styles.css; `e2e/panel.spec.ts`, 4.5 to 1). The ✓ keeps its room, picked or not, and a long name is drawn smaller to fit the rest, in CSS from its width in ems (`nameEms`; no row is measured; Dec 23) |
 | Resigning and leaving | `components/MatchMenu.tsx` (the gear and its list, the confirms), `match-exit.ts` (what it offers, its words), `SoloMatch.resign`, `NetMatch.resign`, `LobbyCore.resign` (`lobby.ts`), `runner.handOver` / `retire` / `withdraw` |
