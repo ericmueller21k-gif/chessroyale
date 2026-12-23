@@ -4,13 +4,13 @@
 
 **Merge order:** after the kit (`claude/tutorial-kit`, 5035bfacf) and the boss part's 870cde28e, both merged in here. The line about the champion's save goes live after `claude/tower-save`.
 
-**Player-visible now:** nothing. The real screens gained `data-tut` marks only (the tower's bar, item chip, result, tickets, desk and shop, the boss dock's Dice row and moves left), and optional stand-in props on TowerDesk and TowerShop whose defaults are today's behavior.
+**Player-visible now:** nothing. The ticket block on a floor's result has a wider box of its own (for the light; nothing in it moves). The other real screens gained `data-tut` marks only (the tower's bar, item chip, result, tickets, desk and shop, the boss dock's Dice row and moves left), and optional stand-in props on TowerDesk and TowerShop whose defaults are today's behavior.
 
 **New text:** 40 lines, English only (`tutorial/tower/words/en.json`). Translations wait for the English to be settled.
 
 **Lane:** targeted (screens, and one read of `GET /api/tower` at the tower's door once the switch is on).
 
-**Tests:** typecheck of the app and e2e: no errors. Unit: tutorial-tower and tutorial-kit, 22 pass. e2e `tutorial-tower.spec.ts`: 5 pass locally on d12f66444 (start to end by tapping only the glow on phone and desktop, skipped on both, the door). CI hasn't run: it starts with this PR.
+**Tests:** typecheck of the app and e2e: no errors. Unit: tutorial-tower (4) and tutorial-kit pass. e2e `tutorial-tower.spec.ts`: 5 pass locally (start to end by tapping only the glow on phone and desktop, skipped on both, the door), and battle-tower's "Win this match", which checks nothing shifts through the tickets. CI hasn't run: it starts with this PR.
 
 **Looked at:** four busy moments at all eight key sizes, and ten stills, on `stills/tutorial-tower`.
 
