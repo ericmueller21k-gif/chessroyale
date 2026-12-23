@@ -1,3 +1,4 @@
+import { Fit } from "./Fit.tsx";
 import { t as say } from "../i18n/index.ts";
 import { pieceWord, ultimate } from "../boss-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -203,7 +204,7 @@ export function WorkshopStrip({ boss }: { boss: BossView }) {
         );
       })}
       <Foreman peck={s.pecks} />
-      {r.closed && <span class="ws-closed">{say("boss.closed")}</span>}
+      {r.closed && <span class="ws-closed"><Fit k="boss.closed" /></span>}
     </span>
   );
 }

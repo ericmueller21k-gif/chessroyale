@@ -1,3 +1,4 @@
+import { Fit } from "./Fit.tsx";
 import { t as say } from "../i18n/index.ts";
 import { dockSay } from "../dock-lines.ts";
 import { ultimate } from "../boss-words.ts";
@@ -391,7 +392,7 @@ export function SeedMeter({ boss }: { boss: BossView }) {
       <svg class="seed-icon" viewBox="0 0 9 9" width="9" height="9" shape-rendering="crispEdges" aria-hidden="true">
         {SEED_ICON.flatMap((row, y) => [...row].map((c, x) => (c === "." ? null : <rect key={`${x},${y}`} x={x} y={y} width="1" height="1" fill={SEED_COLORS[c]} />)))}
       </svg>
-      <b class="seed-label">{say("boss.seeds", { n: r.count })}</b>
+      <b class="seed-label"><Fit k="boss.seeds" vars={{ n: r.count }} /></b>
       <span class="seed-bar" aria-hidden="true">
         <i style={{ width: `${pct}%` }} />
       </span>

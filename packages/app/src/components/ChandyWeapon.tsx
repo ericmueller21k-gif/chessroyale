@@ -11,6 +11,7 @@
  * tap during his turn does nothing. One state for the whole app (`opened`), so a screen drawn again keeps it, and only the placement on
  * screen (the phone's bar, the computer's side) draws it.
  */
+import { Fit } from "./Fit.tsx";
 import { t as say } from "../i18n/index.ts";
 import { told } from "../i18n/index.ts";
 import { createPortal } from "preact/compat";
@@ -133,7 +134,7 @@ export function ChandyWeapon({ view, onClose }: { view: WeaponView; onClose: () 
           </svg>
         </button>
         <div class="ch-up-title" id="ch-weapon-title">
-          {say("boss.rifleCaps")}
+          <Fit k="boss.rifleCaps" />
         </div>
         <div class="ch-up-art">
           <canvas ref={art} aria-hidden="true" />

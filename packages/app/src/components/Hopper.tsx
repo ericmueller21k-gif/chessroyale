@@ -1,3 +1,4 @@
+import { Fit } from "./Fit.tsx";
 import { t as say } from "../i18n/index.ts";
 import { told, type Key } from "../i18n/index.ts";
 import { dockSay } from "../dock-lines.ts";
@@ -733,7 +734,7 @@ export function RaceBadge({ boss, below = false }: { boss: BossView | null | und
         <b class={`dk-race-n ${boss.crowdSide}`}>{c.crowd}</b>
       </span>
       <span class="dk-race-left" aria-hidden="true">
-        {c.over ? say("boss.over") : say("boss.nLeft", { n: c.crowdLeft })}
+        <Fit k={c.over ? "boss.over" : "boss.nLeft"} vars={{ n: c.crowdLeft }} />
       </span>
     </span>
   );

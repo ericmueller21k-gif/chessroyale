@@ -1,3 +1,4 @@
+import { Fit } from "./Fit.tsx";
 import { t as say } from "../i18n/index.ts";
 import { ultimate } from "../boss-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -402,7 +403,7 @@ export function TigerPump({ boss, moments }: { boss: BossView; moments: () => Mo
       {place.at !== "side" && sprite}
       {off && (
         <span class="tg-off-tag" aria-hidden="true">
-          {say("boss.off")}
+          <Fit k="boss.off" />
         </span>
       )}
       {side &&

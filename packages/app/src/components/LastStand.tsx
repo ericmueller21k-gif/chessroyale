@@ -1,3 +1,4 @@
+import { Fit } from "./Fit.tsx";
 import { t as say } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -324,7 +325,7 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
         <div class="ls-card-body">
           <dl class="ls-card-facts">
             <div>
-              <dt>{say("boss.cardMove")}</dt>
+              <dt><Fit k="boss.cardMove" /></dt>
               <dd>
                 <strong>{toSan(fen, stand.move)}</strong>
                 <span class="ls-qq">??</span>
@@ -332,7 +333,7 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
             </div>
             {reply && (
               <div>
-                <dt>{say("boss.cardReply")}</dt>
+                <dt><Fit k="boss.cardReply" /></dt>
                 <dd>
                   <strong>{reply.san}</strong>
                   {reply.note && <> · {reply.note}</>}
@@ -341,7 +342,7 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
             )}
             {best && (
               <div>
-                <dt>{say("boss.cardBest")}</dt>
+                <dt><Fit k="boss.cardBest" /></dt>
                 <dd>
                   <strong class="ls-best">{toSan(fen, best)}</strong>
                 </dd>
@@ -349,7 +350,7 @@ export function LastStandCard({ stand, side }: { stand: NonNullable<NetBoss["las
             )}
             {chances && (
               <div>
-                <dt>{say("boss.cardChances")}</dt>
+                <dt><Fit k="boss.cardChances" /></dt>
                 <dd>
                   <strong>{chances}</strong>
                 </dd>

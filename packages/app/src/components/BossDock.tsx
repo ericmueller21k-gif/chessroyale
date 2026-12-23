@@ -1,3 +1,4 @@
+import { Fit } from "./Fit.tsx";
 import { t as say } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -446,7 +447,7 @@ function PartyMates({ match, side }: { match: GameView; side: "w" | "b" }) {
                   match.partyKick?.(id);
                 }}
               >
-                {say(asking === id ? "boss.kickAsk" : "boss.kick")}
+                <Fit k={asking === id ? "boss.kickAsk" : "boss.kick"} />
               </button>
             )}
           </div>

@@ -9,6 +9,7 @@
  * Its animations run from `since` (a negative delay), so a redrawn copy shows the same moment, never the start again (.claude/LESSONS.md:
  * "A level that popped twice a move").
  */
+import { Fit } from "./Fit.tsx";
 import { t as say } from "../i18n/index.ts";
 import { told } from "../i18n/index.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -56,7 +57,7 @@ export function ChandyUpgrade({ stage, move, since, class: cls = "" }: { stage: 
   const name = partName.toUpperCase();
   return (
     <div class={`ch-upgrade ${cls}`} role="status" aria-label={say("boss.upgradeSaid", { part: partName, n: stage })} style={{ "--ch-ago": `-${ago}ms` }}>
-      <div class="ch-up-title">{say("boss.upgradeCaps")}</div>
+      <div class="ch-up-title"><Fit k="boss.upgradeCaps" /></div>
       <div class="ch-up-art">
         <canvas ref={base} class="ch-up-base" aria-hidden="true" />
         <canvas ref={part} class="ch-up-part" aria-hidden="true" />

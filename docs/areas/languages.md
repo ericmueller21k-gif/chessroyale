@@ -30,8 +30,11 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   worker keeps a translation once it's used; it precaches English only.
 - **Which language:** Settings → Language (stored on the device, `brc.lang`; a pick reloads the page), else the browser's language when
   it's one of ours, else English. `?lang=<code>` shows one for that page only, not remembered.
-- **Moved to `t()` so far:** Settings, the side menu (`FrontMenu.tsx`), the queue, the Handbook's frame, the tutorials' list. Each screen
-  moved joins the guard's `SCREENS` list.
+- **Moved to `t()` so far:** Settings, the side menu (`FrontMenu.tsx`), the queue, the Handbook's frame, the tutorials' list, the boss
+  battles, the Battle Tower, Chess Town, the dungeon, the Colosseum and the claw machine. Each screen moved joins the guard's `SCREENS` list.
+- **A text kept in English in the code** (`told("boss", text)`) is shown by the key whose English it is; a test holds the two together
+  (`boss-told.test.ts`, `town-told.test.ts`). A line of the boss dock's goes through `dockSay` or `dockTold` (`dock-lines.ts`), which keep
+  its short form with it. Tests read the boss battles' words without loading them (`packages/app/test/words.setup.ts`).
 
 ## Eric's rule: a translation may run longer, but never grows a box (Dec 18)
 
