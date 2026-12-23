@@ -1,18 +1,13 @@
 import { CHEST_TEXT, WELCOME_CHEST_ID, mulberry32, rollChest, type ItemInstance, type Rng } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { applyOp, cond, keyFor, leg, ledgerAccount, opKeys, type Cond } from "./ledger.ts";
+import { tutorialsDone } from "./tutorial.ts";
 
 /**
  * The Welcome Chest on the server (Dec 23; core welcome-chest.ts says what it is). There is no table: it waits for an account that has
  * finished every tutorial part and has no `welcome-chest:<ledger id>` op, and opening it is that one op, its items the op's legs. The
  * ledger's own key lets the op in once, whatever retries, tabs or races come after.
  */
-
-/**
- * Whether the account has finished all five parts, as a condition for the op.
- * (Nobody has, until the progress table comes with the tutorials' kit: its own condition goes here.)
- */
-export const tutorialsDone = (_userId: string): Cond => cond("0");
 
 /** A signed-in account (an email or a Google account): a guest has no tutorials. */
 const earnedBy = (userId: string): Cond => {

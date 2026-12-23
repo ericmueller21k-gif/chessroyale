@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { account, onAccountChange } from "../account.ts";
+import { account } from "../account.ts";
 import { closeTutorial } from "./open.ts";
 import { tt } from "./words.ts";
 
@@ -20,11 +20,10 @@ export function useChestShown(): boolean {
   return seen;
 }
 
-/** "Open your Welcome Chest", on the last end card and the checklist: there only while the server says your chest waits. */
+/** "Open your Welcome Chest", on the last end card: there only if the server said your chest waits as the card came up, so the card never grows. */
 export function WelcomeChestButton() {
-  const [, draw] = useState(account());
-  useEffect(() => onAccountChange(() => draw(account())), []);
-  if (account().profile?.locker?.chest !== "ready") return null;
+  const [ready] = useState(() => account().profile?.locker?.chest === "ready");
+  if (!ready) return null;
   return (
     <button
       type="button"

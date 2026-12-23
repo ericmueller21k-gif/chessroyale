@@ -12,7 +12,7 @@ export interface TutorialPart<D> {
   words?: readonly string[];
   /** Loads what the part draws at its start (a lazy screen's chunk, pictures), under the dark: nothing shows until it's done. */
   load?: () => Promise<unknown>;
-  /** The lines he says in the beam of light, before the lights come up (one box each; values as in `say`). */
+  /** The lines he says in the beam of light, before the lights come up (one box each; values as in `say`, and `{name}` is yours). */
   opening?: readonly Line[];
   /**
    * Your pawn from the beam stays on the screen as the lights come up, in the middle, until the part sends it somewhere (`ctx.pawn.flyTo`)
@@ -36,7 +36,7 @@ export interface Step<D> {
   say?: Line | readonly Line[];
   /** The numbers in all this step's lines (`{name}`), from the settings, never typed in. */
   vars?: (demo: D) => Record<string, string | number>;
-  /** What's lit (see `light.ts`: a `data-tut` name, `square:e4`, or a vote zone's `zone-<key>`). Nothing: `only`'s, or no dimming. */
+  /** What's lit (see `light.ts`: a `data-tut` name, `square:e4`, or a vote zone's `vote-zone-<option>`). Nothing: `only`'s, or no dimming. */
   light?: string | readonly string[];
   /** The one thing that answers a tap (the same names, in a pop-up too): it glows, and the step ends on it.
    * A move on the board is two steps, its piece then its square: tapped one after the other, or dragged from one to the other. */
@@ -61,13 +61,19 @@ export interface TutorialContext {
   you: { name: string };
   /** The device asks for less motion: a part's own movement is kept short. */
   reduced: boolean;
-  /** The match's time, which the game's screens read too: `hold()`, `run()`, `skip(ms)` (clock.ts). */
+  /**
+   * The match's time, which every screen reads as `Date.now()` until the end card: `hold()`, `run()`, `skip(ms)` (clock.ts). In a battle played by
+   * `SoloMatch`'s `demo` (solo-demo.ts) your move's clock stands still by itself: there, leave this one running and never hold it on your turn.
+   */
   clock: TutorialClock;
   pawn: StagePawn;
   /** Time in a `before` or an `after`. Over at once when the runner is going ahead to `&at=<step>`; never over once the part is left. */
   wait(ms: number): Promise<void>;
   /** Draws the part's View again: call it after changing the demo. */
   redraw(): void;
-  /** Called once as the part is left, from any step (timers, listeners). */
+  /**
+   * Called once as the part is left, from any step: skipped, broken, or played to its end, as the end card comes up over it. Stop everything that
+   * runs or sounds (a scene, a match, timers, listeners); the View stays drawn under the card, so leave what it draws from.
+   */
   onLeave(fn: () => void): void;
 }

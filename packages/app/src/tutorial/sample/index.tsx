@@ -3,7 +3,6 @@ import { createPortal } from "preact/compat";
 import { BackStep } from "../../back-steps.ts";
 import { Board } from "../../components/Board.tsx";
 import { TimerBar } from "../../components/Countdown.tsx";
-import { VoteZoneHits } from "../../components/VoteZoneHits.tsx";
 import { inARow, type TutorialPiece } from "../in-a-row.tsx";
 import type { TutorialContext } from "../types.ts";
 
@@ -28,7 +27,12 @@ const CLOCK_MS = 20_000;
 
 const first: TutorialPiece<Demo> = {
   words: "sample",
-  open: (ctx) => ({ ctx, fen: START_FEN, last: null, clock: null, zone: false, sheet: false }),
+  open: (ctx) => {
+    // (Counted for the test: a part is left once, as its end card comes up.)
+    const seen = globalThis as { tutorialLeft?: number };
+    ctx.onLeave(() => (seen.tutorialLeft = (seen.tutorialLeft ?? 0) + 1));
+    return { ctx, fen: START_FEN, last: null, clock: null, zone: false, sheet: false };
+  },
   steps: [
     { id: "board", say: { k: "tutorial.sample.board", vars: { squares: 64 } }, light: "board" },
     {
@@ -42,30 +46,37 @@ const first: TutorialPiece<Demo> = {
     },
     { id: "piece", say: "tutorial.sample.piece", only: "square:e2" },
     { id: "square", only: "square:e4", after: (d) => show(d, { fen: applyMove(d.fen, "e2e4"), last: "e2e4" }) },
-    { id: "zone", before: (d) => show(d, { zone: true }), say: "tutorial.sample.zone", only: "zone-one", after: (d) => show(d, { zone: false }) },
+    { id: "zone", before: (d) => show(d, { zone: true }), say: "tutorial.sample.zone", only: "vote-zone-one", after: (d) => show(d, { zone: false }) },
     { id: "sheet", before: (d) => show(d, { sheet: true }), say: "tutorial.sample.sheet", only: "sample-button", after: (d) => show(d, { sheet: false }) },
   ],
-  View: ({ demo: d }) => (
-    <div class="screen tut-placeholder">
-      <div class="tut-placeholder-board" data-tut="board">
-        <Board fen={d.fen} orientation="white" lastMove={d.last} interactive={false}>
-          {d.clock && <TimerBar startsAt={d.clock.startsAt} deadline={d.clock.deadline} total={CLOCK_MS} quiet />}
-          {d.zone && <VoteZoneHits zones={[{ key: "one", label: "One", box: { left: 0, top: 50, width: 50, height: 25 } }]} onTap={() => undefined} />}
-        </Board>
-      </div>
-      {d.sheet &&
-        createPortal(
-          <div class="tut-sample-sheet" data-testid="sample-sheet">
-            <BackStep onClose={() => show(d, { sheet: false })} />
-            <button type="button" data-tut="sample-button" onClick={() => show(d, { sheet: false })}>
-              Button
-            </button>
-          </div>,
-          document.body,
-        )}
-    </div>
-  ),
+  // (`tutorialBreaks`, set by the test: a screen that throws.)
+  View: ({ demo: d }) => ("tutorialBreaks" in globalThis ? broken() : sample(d)),
 };
+
+const broken = (): never => {
+  throw new Error("The tutorial sample breaks, as asked");
+};
+
+const sample = (d: Demo) => (
+  <div class="screen tut-placeholder">
+    <div class="tut-placeholder-board" data-tut="board">
+      <Board fen={d.fen} orientation="white" lastMove={d.last} interactive={false}>
+        {d.clock && <TimerBar startsAt={d.clock.startsAt} deadline={d.clock.deadline} total={CLOCK_MS} quiet />}
+        {d.zone && <div data-tut="vote-zone-one" style={{ position: "absolute", left: 0, top: "50%", width: "50%", height: "25%" }} />}
+      </Board>
+    </div>
+    {d.sheet &&
+      createPortal(
+        <div class="tut-sample-sheet" data-testid="sample-sheet">
+          <BackStep onClose={() => show(d, { sheet: false })} />
+          <button type="button" data-tut="sample-button" onClick={() => show(d, { sheet: false })}>
+            Button
+          </button>
+        </div>,
+        document.body,
+      )}
+  </div>
+);
 
 const second: TutorialPiece<TutorialContext> = {
   words: "sample",

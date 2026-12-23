@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CHEST_SLOTS, CHEST_TEXT, WELCOME_CHEST_ID, itemDef, mulberry32 } from "@chessroyale/core";
+import { CHEST_SLOTS, CHEST_TEXT, TUTORIAL, WELCOME_CHEST_ID, itemDef, mulberry32 } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { cond, ledgerMismatches } from "../src/ledger.ts";
 import { deleteLockerItems, lockerState } from "../src/locker.ts";
 import { chestReady, openWelcomeChest } from "../src/welcome-chest.ts";
+import { finishTutorial, startTutorial } from "../src/tutorial.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /** The Welcome Chest (Eric, Dec 23; welcome-chest.ts): once per account ever, on the server's word, a random item a slot, never tradeable. */
@@ -27,6 +28,25 @@ describe("opening it", () => {
     expect(await chestReady(sql, id)).toBe(false);
     expect(await openWelcomeChest(sql, id, T0)).toEqual({ ok: false, message: CHEST_TEXT.locked });
     expect((await lockerState(sql, id)).items).toEqual([]);
+  });
+
+  it("waits once the fifth part is finished, not the fourth; the walk asking for its items never opens it", async () => {
+    const { sql, id } = await account();
+    const end = T0 + TUTORIAL.minPlaySec * 1000;
+    for (const [n, part] of TUTORIAL.parts.entries()) {
+      expect(await chestReady(sql, id)).toBe(false);
+      expect((await openWelcomeChest(sql, id, end)).ok, `after ${n} parts`).toBe(false);
+      await startTutorial(sql, id, part, T0);
+      await finishTutorial(sql, id, part, end);
+    }
+    expect(await chestReady(sql, id)).toBe(true);
+    expect((await lockerState(sql, id, true)).chest).toBe("ready");
+    expect(await openWelcomeChest(sql, id, end, { seen: true })).toEqual({ ok: false, message: CHEST_TEXT.locked });
+    expect(await chestReady(sql, id)).toBe(true);
+    const r = await openWelcomeChest(sql, id, end);
+    expect(r).toMatchObject({ ok: true, again: false });
+    expect(await openWelcomeChest(sql, id, end, { seen: true })).toEqual({ ...r, again: true });
+    expect((await lockerState(sql, id, true)).chest).toBeUndefined();
   });
 
   it("gives an item a slot, none of them tradeable, and the ledger agrees", async () => {

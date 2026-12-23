@@ -204,6 +204,7 @@
   }
  },
  "beatSanta": false,
+ "tutorials": [],
  "recent": [],
  "streak": {
   "days": 0,
@@ -431,6 +432,7 @@
   }
  },
  "beatSanta": false,
+ "tutorials": [],
  "recent": [],
  "streak": {
   "days": 0,
@@ -797,6 +799,7 @@
   }
  },
  "beatSanta": true,
+ "tutorials": [],
  "recent": [
   {
    "mode": "squads",
@@ -1270,6 +1273,7 @@
   }
  },
  "beatSanta": true,
+ "tutorials": [],
  "recent": [
   {
    "mode": "squads",

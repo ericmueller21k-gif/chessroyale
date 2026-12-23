@@ -1,8 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { TUTORIAL } from "@chessroyale/core";
 import { describe, expect, it } from "vitest";
-import { readsGameClock, withGameClock } from "../game-clock.ts";
-import { gameNow, setGameNow } from "../src/game-now.ts";
+import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
 import { placeFor } from "../src/tutorial/light.ts";
@@ -15,7 +14,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 function play(steps: Step<string[]>[]) {
   let now = 0;
   const log: string[] = [];
-  const host: RunnerHost = { changed: () => undefined, now: () => now, typeMs: () => 100, dark: async (on) => void log.push(on ? "dark" : "light") };
+  const host: RunnerHost = { changed: () => undefined, now: () => now, failed: (e) => void log.push(`failed: ${e}`), typeMs: () => 100, dark: async (on) => void log.push(on ? "dark" : "light") };
   const part = { id: "crowd", steps, open: () => log, View: () => null } as unknown as TutorialPart<string[]>;
   return { run: new Runner(part, log, host), log, later: (ms: number) => void (now += ms) };
 }
@@ -79,6 +78,19 @@ describe("the tutorial's runner", () => {
     expect(run.tap(true)).toBe(true);
   });
 
+  it("a step that throws says so, whether it's the first or one a tap plays", async () => {
+    const boom = () => {
+      throw "boom";
+    };
+    const one = play([{ id: "a", before: boom, say: "x" }]);
+    await one.run.start();
+    const two = play([{ id: "a", only: "x", after: boom }]);
+    await two.run.start();
+    two.run.tap(true);
+    await settle();
+    expect([one.log, two.log]).toEqual([["failed: boom"], ["failed: boom"]]);
+  });
+
   it("left in the middle of a scene, nothing it was doing goes on", async () => {
     let free = () => undefined as void;
     const { run, log } = play([{ id: "a", before: () => new Promise<void>((r) => (free = r)), say: "x" }, { id: "b", before: (l) => void l.push("b") }]);
@@ -112,18 +124,20 @@ describe("the tutorial's clock", () => {
     expect(drawn).toBe(3);
   });
 
-  it("what draws a match reads it; what talks to the server never does", () => {
-    const at = (f: string) => readsGameClock(`/x/packages/app/src/${f}`);
-    for (const f of ["components/Countdown.tsx", "screens/Vote.tsx", "screens/Duel.tsx", "screens/SquadsMatch.tsx", "board/OwnBoard.tsx", "solo.ts", "speech.tsx"]) expect(at(f), f).toBe(true);
-    for (const f of ["account.ts", "friends.ts", "net.ts", "duel.ts", "squads.ts", "global-chat.ts", "events.ts", "components/SignIn.tsx", "screens/Queue.tsx", "tutorial/runner.ts"]) expect(at(f), f).toBe(false);
-    expect(withGameClock("const [now] = useState(Date.now);\nf(Date.now() + 1);", "/g.ts")).toBe('const [now] = useState(gameNow);\nf(gameNow() + 1);\nimport { gameNow } from "/g.ts";\n');
-  });
-
-  it("with no tutorial open, the time the screens read is the device's", () => {
-    setGameNow(() => 5);
-    expect(gameNow()).toBe(5);
-    setGameNow(null);
-    expect(Math.abs(gameNow() - Date.now())).toBeLessThan(50);
+  it("is Date.now only until its way back is called; the device's own time is kept", () => {
+    const real = Date.now;
+    const back = wearClock(() => 5);
+    expect(Date.now()).toBe(5);
+    expect(Math.abs(deviceNow() - real())).toBeLessThan(50);
+    // (The next part's clock is on before the last one's way back is called: that one changes nothing.)
+    const backToo = wearClock(() => 7);
+    back();
+    expect(Date.now()).toBe(7);
+    backToo();
+    expect(Date.now).toBe(real);
+    backToo();
+    back();
+    expect(Date.now).toBe(real);
   });
 });
 
@@ -143,7 +157,7 @@ describe("a part made of two pieces", () => {
     const part = inARow("sample", [piece("one"), piece("two")]);
     const leaving: (() => void)[] = [];
     const ctx = { clock: new TutorialClock(), redraw: () => undefined, wait: async () => undefined, onLeave: (f: () => void) => leaving.push(f) } as unknown as TutorialContext;
-    const run = new Runner(part, part.open(ctx), { changed: () => undefined, now: () => 0, typeMs: () => 0, dark: async (on) => void log.push(on ? "dark" : "light") });
+    const run = new Runner(part, part.open(ctx), { changed: () => undefined, now: () => 0, failed: () => undefined, typeMs: () => 0, dark: async (on) => void log.push(on ? "dark" : "light") });
     await run.start();
     await settle();
     expect(run.state.kind).toBe("done");

@@ -1,12 +1,13 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
+import { useEffect, useErrorBoundary, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import { account } from "../account.ts";
 import { BackHeld } from "../back-steps.ts";
 import { Dim, holeOf, type SpotBox } from "../components/SpotLight.tsx";
 import { holdOpening } from "../crate-open/cover.ts";
-import { setGameNow } from "../game-now.ts";
+import { deviceNow, wearClock } from "../device-time.ts";
 import { LoadFailed } from "../lazy.tsx";
+import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
 import { boxesOf, placeFor, sameBoxes, type Area } from "./light.ts";
@@ -15,6 +16,7 @@ import { Narrator, lineMs } from "./Narrator.tsx";
 import { closeTutorial, openTutorial, type Opened } from "./open.ts";
 import { Opening, type OpeningLook } from "./Opening.tsx";
 import { PARTS } from "./parts.ts";
+import { tutorialFinished, tutorialStarted } from "./progress.ts";
 import { Runner, litNames } from "./runner.ts";
 import { SkipAsk } from "./SkipAsk.tsx";
 import type { Step, TutorialContext, TutorialPart } from "./types.ts";
@@ -32,6 +34,10 @@ type AnyPart = TutorialPart<unknown>;
 export function TutorialStage({ part, at }: Opened) {
   const [ready, setReady] = useState<AnyPart | null>(null);
   const [failed, setFailed] = useState(false);
+  const [broken] = useErrorBoundary((e) => {
+    captureError("render", e);
+    closeOn(e);
+  });
   const load = async () => {
     try {
       const [p] = await Promise.all([PARTS[part](), document.fonts?.ready]);
@@ -55,17 +61,30 @@ export function TutorialStage({ part, at }: Opened) {
       release();
     };
   }, []);
+  if (broken) return null;
   if (ready) return <Running part={ready} at={at} />;
   return <div class="tut-root">{failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />}</div>;
+}
+
+/** Something in a part broke: the tutorial closes, and the app under it is as it was. (Still the page's error too, so the tests see it.) */
+function closeOn(error: unknown): void {
+  closeTutorial();
+  queueMicrotask(() => {
+    throw error;
+  });
 }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The scene's box and light wait this long before they go, so a step that says its next line at once keeps them on the screen. */
 const LINGER_MS = 90;
-/** The beam: a moment of black, the light, then a breath before he speaks (ms); and the dark opening from your pawn. */
+/** The longest the fifth part's end card waits for the server to say the Welcome Chest is there (ms). */
+const CARD_WAIT_MS = 2500;
+/** The beam: a moment of black, the light, then a breath before he speaks (ms); and the dark opening from your pawn. The first part's, and the others' shorter one. */
 const BEAM = { blackMs: 700, litMs: 1300, upMs: 1200 };
+const SHORT_BEAM = { blackMs: 250, litMs: 750, upMs: 800 };
 
 function Running({ part, at }: { part: AnyPart; at: string | null }) {
+  const beam = part.id === TUTORIAL.parts[0] ? BEAM : SHORT_BEAM;
   const [, redraw] = useReducer((n: number, _: void) => n + 1, 0);
   const stage = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
@@ -81,7 +100,6 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     let gone = false;
     const leaving: (() => void)[] = [];
     const clock = new TutorialClock(() => gone || redraw());
-    setGameNow(() => clock.screen());
     const wait = (ms: number) => (runner.fast ? Promise.resolve() : new Promise<void>((r) => setTimeout(() => gone || r(), ms)));
     const ctx: TutorialContext = {
       you: { name: account().profile?.user.name ?? tt("tutorial.kit.you") },
@@ -89,7 +107,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
       clock,
       wait,
       redraw: () => gone || redraw(),
-      onLeave: (fn) => void leaving.push(fn),
+      onLeave: (fn) => void (gone ? fn() : leaving.push(fn)),
       pawn: {
         off() {
           pawnUp.current = false;
@@ -118,17 +136,18 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
       {
         id: "opening",
         before: async () => {
-          await wait(BEAM.blackMs);
+          await wait(beam.blackMs);
           show("beam");
-          await wait(BEAM.litMs);
+          await wait(beam.litMs);
         },
         say: part.opening,
+        vars: () => ({ name: ctx.you.name }),
       },
       {
         id: "lights",
         before: async () => {
           show("up");
-          await wait(reduced ? 300 : BEAM.upMs);
+          await wait(reduced ? 300 : beam.upMs);
           if (!part.keepPawn) pawnUp.current = false;
           show("gone");
         },
@@ -136,7 +155,8 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     ];
     const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...opening, ...part.steps] }, part.open(ctx), {
       changed: () => redraw(),
-      now: Date.now,
+      now: deviceNow,
+      failed: closeOn,
       typeMs: lineMs,
       dark: async (on) => {
         darkEl.current?.classList.toggle("on", on);
@@ -146,8 +166,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     const leave = () => {
       gone = true;
       runner.leave();
-      for (const f of leaving) f();
-      setGameNow(null);
+      for (const f of leaving.splice(0)) f();
     };
     return { ctx, runner, leave, bars: new BarsOnClock(clock) };
   }, []);
@@ -155,6 +174,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
 
   useEffect(() => {
     warmMumble();
+    if (!at) tutorialStarted(part.id);
     void runner.start(at);
     return run.leave;
   }, []);
@@ -175,7 +195,22 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
   const state = runner.state;
   const done = state.kind === "done" || skipped;
   const step = runner.step;
-  useEffect(() => void (done && part.plainEnd && closeTutorial()), [done]);
+  // Until the end card (or any other way out: this effect's own end) the time on every screen is the match's. As the card comes, played or
+  // skipped, the part is left: its scenes, sounds and match stop under it.
+  useLayoutEffect(() => {
+    if (!done) return wearClock(() => ctx.clock.screen());
+    run.leave();
+  }, [done]);
+  // (Played to its last step from its first: neither a skip nor a test's jump into the middle counts. The card waits a moment for the fifth's
+  // answer, so the Welcome Chest's button is on it from the start or not at all.)
+  const [card, setCard] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    if (part.plainEnd) return closeTutorial();
+    let live = true;
+    void (skipped || at ? Promise.resolve() : Promise.race([tutorialFinished(part.id), new Promise((r) => setTimeout(r, CARD_WAIT_MS))])).then(() => live && setCard(true));
+    return () => void (live = false);
+  }, [done]);
   // What's on the layer: the line up, or the last one for a moment after it (LINGER_MS).
   const shown = useRef<{ step: Step<unknown>; line: Extract<typeof state, { kind: "line" }> } | null>(null);
   if (state.kind === "line" && step) shown.current = { step, line: state };
@@ -271,8 +306,14 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
             if (!asking && !done) tap(inGlow(e));
           }}
         >
-          <Opening look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
+          <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
           {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} glide={gliding} />}
+          {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}
+          {!done && (
+            <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>
+              <span>{tt("tutorial.kit.skip")}</span>
+            </button>
+          )}
           {glows && target && (
             <button
               ref={glow}
@@ -287,13 +328,8 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
             <Narrator text={text} at={line?.at ?? 0} whole={!!line?.whole} hint={tt(line?.last && cur?.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
           </div>
           <div ref={darkEl} class="tut-dark" aria-hidden="true" />
-          {!done && (
-            <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>
-              <span>{tt("tutorial.kit.skip")}</span>
-            </button>
-          )}
-          {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { runner.leave(); setAsking(false); setSkipped(true); }} />}
-          {done && !part.plainEnd && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
+          {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
+          {card && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
           {/* (The back gesture asks too. On the end card it closes, as "Finish later".) */}
           <BackHeld onBack={() => { if (done) closeTutorial(); else if (asking) setAsking(false); else ask(); }} />
         </div>,
@@ -352,6 +388,9 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
   return s;
 }
 
+/** The skip's strip at the top (tutorial.css). */
+const STRIP_H = 28;
+
 /** The narrator's places, his own first: on a phone the foot of the screen, else its top; on a computer the lower right corner, else the lower left. */
 function placesIn(root: HTMLElement): Area[] {
   const css = getComputedStyle(root);
@@ -365,5 +404,5 @@ function placesIn(root: HTMLElement): Area[] {
   const w = Math.min(520, W - 24);
   const h = 122;
   const left = Math.round((W - w) / 2);
-  return [box(left, H - h - 12 - safe.bottom, w, h), box(left, 52 + safe.top, w, h)];
+  return [box(left, H - h - 12 - safe.bottom, w, h), box(left, STRIP_H + 8 + safe.top, w, h)];
 }
