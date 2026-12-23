@@ -1,4 +1,4 @@
-import { CROWD_SETTINGS, DEFAULT_SETTINGS, MODE_API_NAMES, XP, castPregameVote, closePregameVote, modeRankSettings, mulberry32, pregameVotes, rankView, xpGrant, type Settings } from "@chessroyale/core";
+import { CROWD_SETTINGS, DEFAULT_SETTINGS, MODE_API_NAMES, XP, castPregameVote, closePregameVote, modeRankSettings, mulberry32, pregameVotes, rankView, shuffle, xpGrant, type Settings } from "@chessroyale/core";
 import { MatchRunner, boardSlots, botRoster, type BoardRound, type EngineLike, type HumanPick, type LivePick, type MoveScore, type Opening } from "@chessroyale/chess";
 import { SoloLobbyChat } from "../../chat.ts";
 import { moveRecordFrom, type GameView, type Hint, type MoveRecord, type Phase, type Standing, type VoteView } from "../../game.ts";
@@ -16,7 +16,7 @@ import GAME from "./game.json" with { type: "json" };
  */
 const YOU = "you";
 /** The seed: you on White, in both cuts' safe half, and in the 1 v 1 at the end (test/tutorial-crowd.test.ts). */
-const SEED = 58;
+const SEED = 621;
 const OPENING_MOVES = GAME.opening.split(" ");
 const PLAYED = GAME.played.split(" ");
 const FIRST_MOVE = OPENING_MOVES.length / 2 + 1;
@@ -36,7 +36,7 @@ const VOTES: readonly (readonly [number, number, number])[] = [
 /** The share of the team whose pick is the game's move in a round on screen: over the Majority vote's 70%, so it's always played. */
 const SHARE = 0.74;
 /** How long you've thought on a move as its clock stands, and how long each of your moves took (ms). */
-const THOUGHT_MS = 2_000;
+const THOUGHT_MS = 1_500;
 const THINK_MS = 6_000;
 /** The bots' picks come in over this long once you've picked, or while you watch (ms). */
 const PICKS_MS = 2_200;
@@ -108,7 +108,8 @@ export class CrowdDemo implements GameView {
   private vote: VoteView | null = null;
   private picks: LivePick[] = [];
   private rows: Record<string, { outAtMove: number | null; perMove: number | null }> | null = null;
-  private readonly rng: () => number;
+  /** What only shows: whose pawn walks where and when a pick comes in. Never the match's own dice, so the match is the same in every browser. */
+  private readonly look: () => number;
   private readonly lobbyChat: SoloLobbyChat;
   /** The round on the screen's board, as its reveal showed it. */
   private round: BoardRound | null = null;
@@ -118,14 +119,15 @@ export class CrowdDemo implements GameView {
   cut = { out: 0, left: 0 };
 
   constructor(private readonly ctx: TutorialContext, seed = SEED) {
-    this.rng = mulberry32(seed);
+    const rng = mulberry32(seed);
+    this.look = mulberry32(seed + 1);
     const settings: Settings = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS };
     this.runner = new MatchRunner({
       settings,
-      rng: this.rng,
+      rng,
       engines: [bakedEngine(() => this.ply)],
       library: LIBRARY,
-      entrants: [{ id: YOU, name: ctx.you.name, isBot: false }, ...botRoster(this.rng, settings.lobbySize - 1, settings)],
+      entrants: [{ id: YOU, name: ctx.you.name, isBot: false }, ...botRoster(rng, settings.lobbySize - 1, settings)],
     });
     this.lobbyChat = new SoloLobbyChat(YOU, () => ctx.redraw(), () => undefined, () => null);
     this.lobbyChat.open();
@@ -161,9 +163,9 @@ export class CrowdDemo implements GameView {
   othersVote(): void {
     const { index } = this.vote!;
     const now = Date.now();
-    const bots = this.bots().sort(() => this.rng() - 0.5);
+    const bots = shuffle(this.look, this.bots());
     const options = VOTES[index]!.flatMap((n, option) => Array.from({ length: n }, () => option));
-    const votes = options.map((option, i) => ({ playerId: bots[i]!, option, at: now + 700 + this.rng() * 4_000, side: this.sideOf(bots[i]!) }));
+    const votes = options.map((option, i) => ({ playerId: bots[i]!, option, at: now + 700 + this.look() * 4_000, side: this.sideOf(bots[i]!) }));
     this.vote = { ...this.vote!, votes };
     this.ctx.redraw();
   }
@@ -181,7 +183,7 @@ export class CrowdDemo implements GameView {
     await this.ctx.wait(25 * late + WALK_MS + 300);
     const def = pregameVotes(this.settings)[v.index]!;
     const at = Date.now();
-    const closed = closePregameVote(votes, this.runner.state.players.map((p) => p.id), def, this.rng, (playerId, o) => ({ playerId, option: o, at, side: this.sideOf(playerId), joined: true as const }));
+    const closed = closePregameVote(votes, this.runner.state.players.map((p) => p.id), def, this.look, (playerId, o) => ({ playerId, option: o, at, side: this.sideOf(playerId), joined: true as const }));
     this.runner.patchSettings(def.options[closed.result]!.patch);
     this.vote = { ...v, votes: closed.votes, result: closed.result, until: at };
     this.ctx.redraw();
@@ -359,7 +361,7 @@ export class CrowdDemo implements GameView {
   }
 
   private picksFrom(at: number): void {
-    this.picks = this.runner.plannedPicks().picks.map(([playerId, move]) => ({ playerId, move, at: at + this.rng() * PICKS_MS }));
+    this.picks = this.runner.plannedPicks().picks.map(([playerId, move]) => ({ playerId, move, at: at + this.look() * PICKS_MS }));
   }
 
   /** Scores the round dealt, the game's move played whatever the picks. */

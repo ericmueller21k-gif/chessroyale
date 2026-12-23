@@ -27,7 +27,7 @@
   "tutorial.crowd.ahead": "Let's skip ahead a little.",
   "tutorial.crowd.late": "It's move {move}, and the first cut comes right after it.",
   "tutorial.crowd.lateOut": "The {out} lowest scores on each side are about to be knocked out.",
-  "tutorial.crowd.line": "Everybody under this line is in trouble. You're safe up here at number {place}.",
+  "tutorial.crowd.line": "Anybody under this score is in trouble. You're safe at number {place}.",
   "tutorial.crowd.cut": "{out} players are out, and you're still in.",
   "tutorial.crowd.cutCarry": "Everybody who's left keeps half of their score, so the ones behind can still catch up.",
   "tutorial.crowd.cutOut": "If you're ever cut, you can stay and watch or leave. You keep your place either way.",

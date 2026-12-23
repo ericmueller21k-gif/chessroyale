@@ -1025,7 +1025,7 @@ export function CrowdCut({
       ) : (
         <>
           {/* (The verdict's line is there from the first frame, empty until the gavel lands: nothing under it moves.) */}
-          <p class={`cut-verdict ${youOut || outBefore ? "out-msg" : "safe-msg"}`} data-tut="cut-verdict" style={slammed ? undefined : "visibility:hidden"}>
+          <p class={`cut-verdict ${youOut || outBefore ? "out-msg" : "safe-msg"}`} style={slammed ? undefined : "visibility:hidden"}>
             {youOut
               ? `You're out, in ${match.placement}${ordinal(match.placement ?? 0)} place.`
               : outBefore

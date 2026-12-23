@@ -138,7 +138,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
               </Stat>
             )}
             {cutScore !== null && me && !match.final && (
-              <Stat label="Cut line" cls="hud-cut">
+              <Stat label="Cut line" cls="hud-cut" tut="cut-score">
                 <LiveNumber value={cutScore} format={pts} />
               </Stat>
             )}
@@ -171,7 +171,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
               <>
                 {team && <span class={`team-chip ${team}`} title={view.teamLabel ?? ""} aria-label={view.teamLabel ?? ""} />}
                 {/* (Two short lines on a phone, so the numbers beside it fit.) */}
-                <span class="hud-stage-text" data-tut={countdown ? "next-cut" : undefined}>
+                <span class="hud-stage-text">
                   <span>{moveNo ? `Move ${moveNo}` : "Crowd"}</span>
                   <span class="muted">
                     <span class="hud-dot"> · </span>
@@ -212,7 +212,7 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
             </span>
           )}
           {cutScore !== null && me && !match.final && !boss && (
-            <span class="hud-cut" title="Points on the cut line (the last place that goes through)">
+            <span class="hud-cut" data-tut="next-cut cut-score" title="Points on the cut line (the last place that goes through)">
               <small>cut</small>
               <LiveNumber value={cutScore} format={pts} />
             </span>

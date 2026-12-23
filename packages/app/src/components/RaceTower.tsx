@@ -212,7 +212,7 @@ export function RaceTower({
             </div>
           ))}
           {line !== null && (
-            <div class="tower-cut" data-tut="cut-line" style={{ transform: `translateY(${line}px)` }}>
+            <div class="tower-cut" style={{ transform: `translateY(${line}px)` }}>
               <span>{cutLabel}</span>
             </div>
           )}

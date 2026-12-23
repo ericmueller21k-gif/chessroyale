@@ -317,7 +317,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {bossResult && match.challenges?.result && <ChallengeResultCard list={match.challenges.list} result={match.challenges.result} />}
         {/* You resigned: a loss on your record (a boss battle says nothing of the record: its counts just move, Eric, Nov 7). */}
         {resigned && !bossResult && <p class="team-result bad">It counts as a loss.</p>}
-        {team && !bossResult && !left && (
+        {team && !bossResult && !left && !practice && (
           <p class={`team-result ${gameWinner === team ? "good" : gameWinner ? "bad" : ""}`}>
             {gameWinner === team
               ? `Your team (${team === "w" ? "White" : "Black"}) won the game: a win on your record.`

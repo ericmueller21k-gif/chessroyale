@@ -68,7 +68,7 @@ describe("the 50 v 50's tutorial", () => {
     const files = ["screens/", "components/"].flatMap((d) => readdirSync(new URL(d, src)).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(new URL(d + f, src), "utf8")));
     const code = files.join("\n");
     // (Three are made as they're drawn: a vote's zones and cards by their number, and the two bars by their kind.)
-    const has = (n: string) => code.includes(`"${n}"`) || (/^vote-(zone|card)-\d$/.test(n) && code.includes(`data-tut={\`${n.slice(0, -1)}\${i}\`}`)) || (["xp", "rp"].includes(n) && code.includes("data-tut={kind}"));
+    const has = (n: string) => new RegExp(`(data-tut|tut)="([^"]* )?${n}[ "]`).test(code) || (/^vote-(zone|card)-\d$/.test(n) && code.includes(`data-tut={\`${n.slice(0, -1)}\${i}\`}`)) || (["xp", "rp"].includes(n) && code.includes("data-tut={kind}"));
     expect([...new Set(part.steps.flatMap(names))].filter((n) => !n.startsWith("square:") && !has(n))).toEqual([]);
   });
 });

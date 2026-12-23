@@ -68,7 +68,7 @@ const steps: Step<CrowdDemo>[] = [
   {
     id: "line",
     say: say("line"),
-    light: "scoreboard",
+    light: ["cut-score", "scoreboard"],
     vars: (d) => ({ place: d.teamPlace }),
     after: async (d) => {
       await d.pick();
@@ -110,7 +110,7 @@ function Screen({ demo }: { demo: CrowdDemo }) {
     case "reveal":
       return <CrowdReveal key={p.board.ply} match={demo} mine={p.mine} board={p.board} until={p.until} />;
     case "stageBreak":
-      return <CrowdCut key={p.stage} match={demo} {...p} />;
+      return <CrowdCut key={p.stage} match={demo} {...p} until={undefined} />;
     case "results":
       return <ResultsScreen match={demo} placement={p.placement} winner={p.winner} onHome={noop} practice />;
     default:
