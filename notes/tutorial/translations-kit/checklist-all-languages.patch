@@ -1,0 +1,266 @@
+diff --git a/packages/app/src/i18n/de.json b/packages/app/src/i18n/de.json
+index 026d22a89..6e5a162b0 100644
+--- a/packages/app/src/i18n/de.json
++++ b/packages/app/src/i18n/de.json
+@@ -151,5 +151,26 @@
+   "handbook.toContents": "↑ Inhalt",
+   "handbook.privacy": "Datenschutz",
+   "handbook.terms": "AGB",
+-  "handbook.contact": "Kontakt"
++  "handbook.contact": "Kontakt",
++
++  "tutorials.title": "Tutorials",
++  "tutorials.count": "{n} von {all} gespielt",
++  "tutorials.home": "Tutorial {n}/{all}",
++  "tutorials.play": "Spielen",
++  "tutorials.again": "Nochmal",
++  "tutorials.open": "Öffnen",
++  "tutorials.close": "Schließen",
++  "tutorials.crowd": "50 v 50",
++  "tutorials.crowdAbout": "Dein Team stimmt über jeden Zug ab.",
++  "tutorials.duel": "1 v 1",
++  "tutorials.duelAbout": "Klassisches Schach um Rangpunkte.",
++  "tutorials.boss": "Bosskampf",
++  "tutorials.bossAbout": "Kämpfe gegen einen Boss mit Spezialkräften.",
++  "tutorials.squads": "Trupps",
++  "tutorials.squadsAbout": "Dein Vierertrupp zieht abwechselnd.",
++  "tutorials.tower": "Kampfturm",
++  "tutorials.towerAbout": "Stockwerk für Stockwerk nach oben.",
++  "tutorials.chest": "Willkommenstruhe",
++  "tutorials.chestAbout": "Deine, wenn alle fünf gespielt sind.",
++  "tutorials.chestOpened": "Du hast sie geöffnet."
+ }
+diff --git a/packages/app/src/i18n/de.notes.md b/packages/app/src/i18n/de.notes.md
+index 0ea458464..52908b812 100644
+--- a/packages/app/src/i18n/de.notes.md
++++ b/packages/app/src/i18n/de.notes.md
+@@ -8,6 +8,8 @@ We say "du" to the player, as German games do. Chess words are the ones German c
+ | --- | --- | --- |
+ | HunChess, Classic Gold, the God King, boss names | unchanged | Names stay in English (README). |
+ | Boss Battle | Bosskampf | |
++| Battle Tower | Kampfturm | |
++| Welcome Chest | Willkommenstruhe | |
+ | Chess Town | Schachdorf | "Schachstadt" is one letter longer than the English. |
+ | Ladder | Ränge | "Rangliste" is too long. |
+ | Squads | Trupps | Mode name; the heading is TRUPPS. |
+diff --git a/packages/app/src/i18n/en.json b/packages/app/src/i18n/en.json
+index 7db213bd4..511d94f3d 100644
+--- a/packages/app/src/i18n/en.json
++++ b/packages/app/src/i18n/en.json
+@@ -146,5 +146,25 @@
+   "handbook.toContents": "↑ Contents",
+   "handbook.privacy": "Privacy policy",
+   "handbook.terms": "Terms of service",
+-  "handbook.contact": "Contact"
++  "handbook.contact": "Contact",
++  "tutorials.title": "Tutorials",
++  "tutorials.count": "{n} of {all} played",
++  "tutorials.home": "Tutorial {n}/{all}",
++  "tutorials.play": "Play",
++  "tutorials.again": "Play again",
++  "tutorials.open": "Open",
++  "tutorials.close": "Close",
++  "tutorials.crowd": "50 v 50",
++  "tutorials.crowdAbout": "Your team votes on every move.",
++  "tutorials.duel": "1 v 1",
++  "tutorials.duelAbout": "Classic chess for rank points.",
++  "tutorials.boss": "Boss Battle",
++  "tutorials.bossAbout": "Fight a boss with special powers.",
++  "tutorials.squads": "Squads",
++  "tutorials.squadsAbout": "Your squad of four takes turns.",
++  "tutorials.tower": "Battle Tower",
++  "tutorials.towerAbout": "Climb it floor by floor.",
++  "tutorials.chest": "Welcome Chest",
++  "tutorials.chestAbout": "Yours when all five are played.",
++  "tutorials.chestOpened": "You've opened it."
+ }
+diff --git a/packages/app/src/i18n/es.json b/packages/app/src/i18n/es.json
+index fb9ab6c5a..623e18b53 100644
+--- a/packages/app/src/i18n/es.json
++++ b/packages/app/src/i18n/es.json
+@@ -151,5 +151,26 @@
+   "handbook.toContents": "↑ Índice",
+   "handbook.privacy": "Privacidad",
+   "handbook.terms": "Términos de uso",
+-  "handbook.contact": "Soporte"
++  "handbook.contact": "Soporte",
++
++  "tutorials.title": "Tutoriales",
++  "tutorials.count": "{n} de {all} jugados",
++  "tutorials.home": "Tutorial {n}/{all}",
++  "tutorials.play": "Jugar",
++  "tutorials.again": "Repetir",
++  "tutorials.open": "Abrir",
++  "tutorials.close": "Cerrar",
++  "tutorials.crowd": "50 v 50",
++  "tutorials.crowdAbout": "Tu equipo vota cada jugada.",
++  "tutorials.duel": "1 v 1",
++  "tutorials.duelAbout": "Ajedrez clásico por puntos de rango.",
++  "tutorials.boss": "Contra jefe",
++  "tutorials.bossAbout": "Lucha contra un jefe con poderes especiales.",
++  "tutorials.squads": "Squads",
++  "tutorials.squadsAbout": "Tu squad de cuatro juega por turnos.",
++  "tutorials.tower": "Torre de batalla",
++  "tutorials.towerAbout": "Súbela piso a piso.",
++  "tutorials.chest": "Cofre de bienvenida",
++  "tutorials.chestAbout": "Tuyo al jugar los cinco.",
++  "tutorials.chestOpened": "Ya lo has abierto."
+ }
+diff --git a/packages/app/src/i18n/es.notes.md b/packages/app/src/i18n/es.notes.md
+index 2c7da0352..864ba0e94 100644
+--- a/packages/app/src/i18n/es.notes.md
++++ b/packages/app/src/i18n/es.notes.md
+@@ -14,6 +14,7 @@ Use these words everywhere, so the same thing always has the same name.
+ | boss | jefe |
+ | Boss Battle | Contra jefe |
+ | Battle Tower | Torre de batalla |
++| Welcome Chest | Cofre de bienvenida |
+ | Chess Town | Villa Peón |
+ | Squads | Squads (Spanish-speaking players use the English word for this mode) |
+ | Relay | Relevos |
+diff --git a/packages/app/src/i18n/fr.json b/packages/app/src/i18n/fr.json
+index 8fc2f1657..5cbc7a487 100644
+--- a/packages/app/src/i18n/fr.json
++++ b/packages/app/src/i18n/fr.json
+@@ -151,5 +151,26 @@
+   "handbook.toContents": "↑ En haut",
+   "handbook.privacy": "Vie privée",
+   "handbook.terms": "Conditions",
+-  "handbook.contact": "Contact"
++  "handbook.contact": "Contact",
++
++  "tutorials.title": "Tutoriels",
++  "tutorials.count": "{n} sur {all} joués",
++  "tutorials.home": "Tutoriel {n}/{all}",
++  "tutorials.play": "Jouer",
++  "tutorials.again": "Rejouer",
++  "tutorials.open": "Ouvrir",
++  "tutorials.close": "Fermer",
++  "tutorials.crowd": "50 v 50",
++  "tutorials.crowdAbout": "Votre équipe vote chaque coup.",
++  "tutorials.duel": "1 v 1",
++  "tutorials.duelAbout": "Des échecs classiques pour des points de rang.",
++  "tutorials.boss": "Défi boss",
++  "tutorials.bossAbout": "Affrontez un boss aux pouvoirs spéciaux.",
++  "tutorials.squads": "Escouades",
++  "tutorials.squadsAbout": "Votre escouade de quatre joue à tour de rôle.",
++  "tutorials.tower": "Tour de combat",
++  "tutorials.towerAbout": "Montez étage par étage.",
++  "tutorials.chest": "Coffre de bienvenue",
++  "tutorials.chestAbout": "À vous une fois les cinq joués.",
++  "tutorials.chestOpened": "Vous l'avez ouvert."
+ }
+diff --git a/packages/app/src/i18n/fr.notes.md b/packages/app/src/i18n/fr.notes.md
+index 63e78c696..41bf86ee8 100644
+--- a/packages/app/src/i18n/fr.notes.md
++++ b/packages/app/src/i18n/fr.notes.md
+@@ -10,6 +10,8 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
+ | HunChess, Classic Gold, the God King, boss names | unchanged | names stay in English (README) |
+ | Chess Town | Échecville | a place name |
+ | Boss Battle | Défi boss | the mode; "Combat boss" ran wider than "Boss Battle" |
++| Battle Tower | Tour de combat | |
++| Welcome Chest | Coffre de bienvenue | |
+ | boss | boss | French gamers use "boss" |
+ | Squads | Escouades | the mode; its Settings heading is ESCOUADES |
+ | Relay | Relais | Squads' part |
+diff --git a/packages/app/src/i18n/pt-BR.json b/packages/app/src/i18n/pt-BR.json
+index 6afeed7d1..47973d068 100644
+--- a/packages/app/src/i18n/pt-BR.json
++++ b/packages/app/src/i18n/pt-BR.json
+@@ -151,5 +151,26 @@
+   "handbook.toContents": "↑ Índice",
+   "handbook.privacy": "Privacidade",
+   "handbook.terms": "Termos de uso",
+-  "handbook.contact": "Contato"
++  "handbook.contact": "Contato",
++
++  "tutorials.title": "Tutoriais",
++  "tutorials.count": "{n} de {all} jogados",
++  "tutorials.home": "Tutorial {n}/{all}",
++  "tutorials.play": "Jogar",
++  "tutorials.again": "Rejogar",
++  "tutorials.open": "Abrir",
++  "tutorials.close": "Fechar",
++  "tutorials.crowd": "50 v 50",
++  "tutorials.crowdAbout": "Sua equipe vota em cada lance.",
++  "tutorials.duel": "1 v 1",
++  "tutorials.duelAbout": "Xadrez clássico valendo pontos de rank.",
++  "tutorials.boss": "Chefões",
++  "tutorials.bossAbout": "Enfrente um chefão com poderes especiais.",
++  "tutorials.squads": "Times",
++  "tutorials.squadsAbout": "Seu time de quatro joga em turnos.",
++  "tutorials.tower": "Torre de Batalha",
++  "tutorials.towerAbout": "Suba andar por andar.",
++  "tutorials.chest": "Baú de boas-vindas",
++  "tutorials.chestAbout": "É seu ao jogar os cinco.",
++  "tutorials.chestOpened": "Você já abriu."
+ }
+diff --git a/packages/app/src/i18n/pt-BR.notes.md b/packages/app/src/i18n/pt-BR.notes.md
+index 163a62a9a..9282fede6 100644
+--- a/packages/app/src/i18n/pt-BR.notes.md
++++ b/packages/app/src/i18n/pt-BR.notes.md
+@@ -9,6 +9,8 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
+ | HunChess, God King, boss and character names, Classic Gold | (unchanged) | README: never translated |
+ | Chess Town | Vila Peão | "Cidade do Xadrez" can't fit 10 characters; players walk around town as pawns |
+ | Boss Battle (the mode) | Chefões | |
++| Battle Tower | Torre de Batalha | |
++| Welcome Chest | Baú de boas-vindas | |
+ | boss | chefe | "chefão" for emphasis only |
+ | Random boss | Surpresa | |
+ | Ladder | Tabela | what Brazilians call standings |
+diff --git a/packages/app/src/i18n/ru.json b/packages/app/src/i18n/ru.json
+index 9fdcbf90c..7477eb7c4 100644
+--- a/packages/app/src/i18n/ru.json
++++ b/packages/app/src/i18n/ru.json
+@@ -146,5 +146,25 @@
+   "handbook.toContents": "↑ Разделы",
+   "handbook.privacy": "Приватность",
+   "handbook.terms": "Условия",
+-  "handbook.contact": "Связь"
++  "handbook.contact": "Связь",
++  "tutorials.title": "Обучение",
++  "tutorials.count": "Пройдено {n} из {all}",
++  "tutorials.home": "Обучение {n}/{all}",
++  "tutorials.play": "Играть",
++  "tutorials.again": "Ещё раз",
++  "tutorials.open": "Открыть",
++  "tutorials.close": "Закрыть",
++  "tutorials.crowd": "50 v 50",
++  "tutorials.crowdAbout": "Команда голосует за каждый ход.",
++  "tutorials.duel": "1 v 1",
++  "tutorials.duelAbout": "Обычные шахматы на очки ранга.",
++  "tutorials.boss": "Босс-битва",
++  "tutorials.bossAbout": "Сразись с боссом с особыми силами.",
++  "tutorials.squads": "Отряды",
++  "tutorials.squadsAbout": "Четверо в отряде ходят по очереди.",
++  "tutorials.tower": "Башня битв",
++  "tutorials.towerAbout": "Поднимайся этаж за этажом.",
++  "tutorials.chest": "Сундук новичка",
++  "tutorials.chestAbout": "Твой, когда пройдёшь все пять.",
++  "tutorials.chestOpened": "Сундук уже открыт."
+ }
+diff --git a/packages/app/src/i18n/ru.notes.md b/packages/app/src/i18n/ru.notes.md
+index 8ff0ece4c..b1a79d792 100644
+--- a/packages/app/src/i18n/ru.notes.md
++++ b/packages/app/src/i18n/ru.notes.md
+@@ -10,6 +10,8 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
+ | HunChess, Classic Gold, boss and character names, the God King | unchanged | the README's rule |
+ | Chess Town | Шахград | a short, city-like name; "Шахматный город" is too long |
+ | Boss Battle | Босс-битва | "Битва с боссом" is too long; in a sentence "бой с боссом" is fine; the side menu says "Боссы" to fit |
++| Battle Tower | Башня битв | |
++| Welcome Chest | Сундук новичка | |
+ | boss | босс | |
+ | Ladder | Лига | "Ладдер" is wider than "Ladder" in pixels and "Лестница" reads as stairs; the game has no leagues, so the word is free |
+ | Squads | Отряды | |
+diff --git a/packages/app/src/tutorial/words/en.json b/packages/app/src/tutorial/words/en.json
+index 1679c2a7b..c257d3713 100644
+--- a/packages/app/src/tutorial/words/en.json
++++ b/packages/app/src/tutorial/words/en.json
+@@ -17,6 +17,7 @@
+   "tutorial.kit.keepGoing": "Keep going",
+   "tutorial.kit.skipIt": "Skip",
+   "tutorial.kit.next": "Next: {part}",
++  "tutorial.kit.count": "Tutorial: {n} of {all}",
+   "tutorial.kit.finishLater": "Finish later",
+   "tutorial.kit.openChest": "Open your Welcome Chest",
+   "tutorial.kit.loading": "Loading…",
