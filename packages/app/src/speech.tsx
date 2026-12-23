@@ -419,14 +419,23 @@ export function Say({ voice, text, sayKey, priority = NORMAL, paced }: { voice: 
   return null;
 }
 
-/** Where `line` stands in the box `e` by a speaker whose head is `head` (`placed`: by his head): a copy of it, laid out unseen, then taken out. */
-function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box & { placed: boolean } {
+/** The box `e` with `line` in it, unseen, laid out as a line is drawn: in its `.speech-clip`, whose half pixel of room can save a row. */
+function copyOf(e: HTMLElement, line: string): HTMLElement {
   const c = e.cloneNode(false) as HTMLElement;
   c.classList.remove("fit1");
   c.removeAttribute("role");
   c.style.cssText = "visibility:hidden;animation:none";
-  c.textContent = line;
+  const clip = document.createElement("span");
+  clip.className = "speech-clip";
+  clip.textContent = line;
+  c.append(clip);
   e.after(c);
+  return c;
+}
+
+/** Where `line` stands in the box `e` by a speaker whose head is `head` (`placed`: by his head): a copy of it, laid out unseen, then taken out. */
+function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box & { placed: boolean } {
+  const c = copyOf(e, line);
   const p = placeBubble(c, head, false, away)?.place;
   if (p?.width) c.style.width = `${p.width}px`;
   if (p?.small) c.classList.add("fit1");
@@ -440,12 +449,7 @@ function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box 
 
 /** The size of `line` in a box `e` that keeps one place: a copy of it, laid out unseen, in the plain font where the pixel one would lie over a board. */
 function sizeOfLine(e: HTMLElement, line: string): { w: number; h: number } {
-  const c = e.cloneNode(false) as HTMLElement;
-  c.classList.remove("fit1");
-  c.removeAttribute("role");
-  c.style.cssText = "visibility:hidden;animation:none";
-  c.textContent = line;
-  e.after(c);
+  const c = copyOf(e, line);
   if (overHard(c)) c.classList.add("fit1");
   const size = { w: c.offsetWidth, h: c.offsetHeight };
   c.remove();
