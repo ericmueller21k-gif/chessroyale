@@ -270,7 +270,7 @@ describe("who may buy: the month, the lines, the rule", () => {
     expect(buyAnswer({ ...adult, coins: -1, country: "FR" }, now).line).toBe(BUY_LINES.country);
     expect(buyAnswer({ ...adult, coins: -1, holdUntil: now + DAY }, now).line).toBe(BUY_LINES.held);
     expect(buyAnswer({ ...adult, coins: 0 }, now).line).toBeNull();
-    expect(BUY_LINES.belowZero).toBe("Your balance is below zero because you spent coins from a purchase that was refunded or charged back. Coins you earn pay it back, and then you can buy again.");
+    expect(BUY_LINES.belowZero).toBe("You spent coins that were refunded or charged back, so your balance is below zero. Earn it back to buy again.");
   });
 
   it("refuses in order: a guest, paused, closed, held, the country, then under 16; the band is asked only when nothing before refuses", () => {

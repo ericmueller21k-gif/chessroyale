@@ -35020,6 +35020,7 @@ html:has(.coins-scrim) {
 .coins-lead {
   display: grid;
   place-items: center;
+  flex: none;
   min-height: 34px;
   margin: 0;
   padding: 0 8px;
@@ -35028,6 +35029,12 @@ html:has(.coins-scrim) {
   font-weight: 700;
   text-align: center;
   line-height: 1.3;
+}
+/* (A phone: three lines, the longest it says, so the packs under it never move as it changes. Dec 23.) */
+@media (max-width: 480px) {
+  .coins-lead {
+    min-height: 51px;
+  }
 }
 .coins-packs {
   display: grid;
@@ -35537,6 +35544,11 @@ html:has(.coins-scrim) {
   text-align: center;
   font-size: 13px;
   line-height: 1.45;
+}
+@media (max-width: 480px) {
+  .purchases-returns-line {
+    min-height: 4.35em;
+  }
 }
 .return-row {
   display: grid;
