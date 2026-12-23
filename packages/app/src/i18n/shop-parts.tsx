@@ -8,9 +8,12 @@ import { lang, locale, num, t, type Key } from "./index.ts";
  * items, crates, boards, champions and bosses stay core's, in English.
  */
 
-/** A US dollar price, always with cents: "$1.99" in English, else as the language shown writes it. */
-export const usd = (cents: number): string =>
-  lang() === "en" ? `$${(cents / 100).toFixed(2)}` : (cents / 100).toLocaleString(locale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" });
+/** A US dollar price: "$1.99", "$5.00" in English, else as the language shown writes it. `bare`: whole dollars without cents ("$25"). */
+export function usd(cents: number, bare = false): string {
+  const digits = bare && cents % 100 === 0 ? 0 : 2;
+  if (lang() === "en") return `$${(cents / 100).toFixed(digits)}`;
+  return (cents / 100).toLocaleString(locale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
 
 /** A percentage from its number as English shows it ("47.5", 5), with as many decimals in the language shown: "47.5%", "47,5 %". */
 export function percent(x: string | number): string {
