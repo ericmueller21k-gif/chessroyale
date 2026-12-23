@@ -21,6 +21,7 @@ and `docs/history/`.
 | The town square (/town, Chess Town's button on home): the world where players walk and meet the bosses at their homes (slice 1: the world, five homes, bots) | [town-square.md](town-square.md) | the director |
 | The Holiday Dungeon's gate in Chess Town: the west gate dressed while the dungeon is open, its card (the name, days left, Enter) and the map's mark | [dungeon-gate.md](dungeon-gate.md) | the director |
 | The world engine: how the town and its rooms are drawn (Three.js, the lens, the lightmap, the pen; the old renderer behind `?engine=old`; the frame report, the load and the bake) | [world-engine.md](world-engine.md) | the director |
+| The tutorial's small town: part 3's first piece, the walk to Hollow | [tutorial-town.md](tutorial-town.md) | the director |
 | The token maze, the dungeon's movement (/dungeon-tokens, admins only for now): spend piece tokens to move through a maze; a minion's sight line stops you for a fight; its API for the dungeon's screen | [dungeon-tokens.md](dungeon-tokens.md) | the director |
 | Inside the Colosseum (/colosseum, the town card's "Look inside (preview)"): the arena in WebGL 2, its views, bots playing on its floor | [colosseum.md](colosseum.md) | the director |
 | Events: the Weekly Cup (a free Saturday Swiss tournament, coin prizes, the secret chest; home's Events card and its pop-up) | [events.md](events.md) | the director, `hub` (card, pop-up), `fairplay` (prize hold) |

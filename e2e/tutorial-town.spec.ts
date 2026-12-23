@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 
-/** Part 3's way in (docs/areas/tutorial.md): the small empty town, from the beam of light to the black after Hollow's challenge. */
+/** Part 3's way in (docs/areas/tutorial-town.md): the small empty town, from the beam of light to the black after Hollow's challenge. */
 const root = (page: Page) => page.locator(".tut-root[data-step]");
 
 test("the shadow walks you to Hollow by tapping only what glows, his challenge plays, and it ends on black; the live town's server is never asked", async ({ page }) => {
@@ -45,4 +45,22 @@ test("the box never covers Hollow or his bubble, both whole on the screen; skipp
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.getByTestId("tut-end")).toBeVisible();
   await expect(root(page)).toHaveAttribute("data-step", "town-talk");
+});
+
+test("skipped in the middle of Hollow's challenge, the challenge stops at once and stays stopped", async ({ page }) => {
+  await page.goto("/?nolanding&tutorial=boss&at=town-goodbye");
+  const room = page.locator(".tut-town .town-shop-canvas");
+  await expect(async () => {
+    if ((await root(page).getAttribute("data-state")) === "line") await page.mouse.click(12, 300);
+    await expect(room).toHaveAttribute("data-intro", "table", { timeout: 200 });
+  }).toPass({ intervals: [50], timeout: 90_000 });
+  await page.getByTestId("tut-skip").click();
+  await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("tut-end")).toBeVisible();
+  // (His room is what plays the challenge and its sounds: gone, it can't go on, and nothing brings it back.)
+  await expect(room).toHaveCount(0);
+  await page.waitForTimeout(5000);
+  await expect(room).toHaveCount(0);
+  await expect(page.locator(".tut-town")).toHaveAttribute("data-phase", "black");
+  await expect(page.getByTestId("tut-end")).toBeVisible();
 });
