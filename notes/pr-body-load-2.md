@@ -23,6 +23,7 @@
 **Checks changed**
 - `arrival.test.ts`: at most → exactly each number. friends 7 → 4, live 2 → 1; added: the tower, a lobby looked at, the dungeon's door, 50 v 50, Squads, 1 v 1 and Auto chess PLAY, work done after the answer, friends and tower in 2 trips, "busy" for 1 v 1 and Auto chess.
 - `looks-from-locker.test.ts`: added, a lobby's hello in one trip of 4. `duel.test.ts` (app): added, a search goes on through "busy".
+- Added after the review: signed out is refused at once, also while the sign-out is still being saved (five places); a refused 1 v 1 ask leaves the test ladder's switch and rank alone.
 - No check removed; no guard test of Eric's rules edited.
 
 **Results:** typecheck passes; the 19 test files `impact.mjs` names pass (412 tests). Seven seeded accounts got the same answers from main and this branch on home, the shop and every PLAY. 100 simulated players all reached a lobby on a local server. Not measured: how many arrivals staging takes now.
