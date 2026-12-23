@@ -186,7 +186,10 @@ describe("cheering you on", () => {
     expect(turn(5, [], { fen: board(5, "rnb"), ours: 0.3 }).plan).toBeNull();
   });
   it("cheers a run of good moves, and a poor one breaks it", () => {
-    const play = (losses: number[]) => losses.forEach((l, i) => noteMove(`${kingMoves()}-${i}`, l));
+    let n = KING_SPEECH.praiseFromMove;
+    const play = (losses: number[]) => losses.forEach((l) => noteMove(board(n++), l));
+    // (None of a game's first ten count: Eric, Nov 2.)
+    Array.from({ length: 10 }, (_, i) => noteMove(board(i + 1), 0));
     play([0, 1, 9, 0, 0]);
     expect(turn(1, []).plan).toBeNull();
     play(Array(R.streak).fill(0));

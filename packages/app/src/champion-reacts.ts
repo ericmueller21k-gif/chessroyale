@@ -19,9 +19,10 @@ import { inCheck, materialOf, queenInDanger, sideToMove } from "@chessroyale/che
 import { partOf } from "./boss-side.ts";
 import type { BossView, GameView } from "./game.ts";
 import type { Moment } from "./components/PowerParts.tsx";
-import { crowdMoveCues, kingBattle, kingFallen, kingHeld, kingMoves, kingSay, kingTurn, kingVoice, mateThreatened, reactLines, type CheerCue, type PowerReact, type ReactCue } from "./godKing.ts";
+import { REACT_CUES, crowdMoveCues, kingBattle, kingFallen, kingHeld, kingMoves, kingSay, kingTurn, kingVoice, mateThreatened, moveNumber, reactLines, type CheerCue, type PowerReact, type ReactCue } from "./godKing.ts";
 import { gestureNow, type Gesture } from "./king-gesture.ts";
 import { bossVoice } from "./speech.tsx";
+import { testParams } from "./test-switches.ts";
 import { tutorialOpen } from "./tutorial/open.ts";
 
 /** What tells a moment that landed from one that did little. */
@@ -253,12 +254,12 @@ export function notePowers(match: object, boss: BossView, moments: readonly Mome
   }
 }
 
-/** Your move landed, `loss` points off the best (null: not known): the run of good moves goes on, or starts over. */
+/** Your move landed, `loss` points off the best (null: not known): the run of good moves goes on, or starts over (no praise in a game's first moves: `praiseFromMove`). */
 export function noteMove(fen: string, loss: number | null) {
   const s = battleNow();
   if (s.counted === fen) return;
   s.counted = fen;
-  s.run = loss !== null && loss <= KING_SPEECH.react.goodLoss ? s.run + 1 : 0;
+  s.run = loss !== null && loss <= KING_SPEECH.react.goodLoss && moveNumber(fen) >= KING_SPEECH.praiseFromMove ? s.run + 1 : 0;
 }
 
 /** Alone, with no reveal: his word on your move as it lands. */
@@ -270,6 +271,9 @@ export function sayMove(fen: string, played: string, loss: number | null) {
 /** How close you are to winning, as your turn begins (`ours`: your chances, if known). */
 function cheerFor(s: ReturnType<typeof fresh>, match: object, fen: string, ours: number | undefined): CheerCue | null {
   const R = KING_SPEECH.react;
+  // (`?cheer=thin`, a test switch: that cheer from your second move, whatever the board says.)
+  const asked = testParams().get("cheer") as CheerCue | null;
+  if (asked && REACT_CUES.includes(asked)) return kingMoves() > 1 ? asked : null;
   const side = sideToMove(fen);
   const his = materialOf(fen, side === "w" ? "b" : "w");
   const lead = materialOf(fen, side) - his;

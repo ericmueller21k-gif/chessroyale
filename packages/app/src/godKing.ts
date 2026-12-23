@@ -550,7 +550,7 @@ export function crowdMoveCues(fen: string, played: string, loss: number | null):
 }
 
 /** The number of the move about to be played in `fen` (its full-move field: 1 for either side's first move). */
-const moveNumber = (fen: string): number => Number(fen.split(" ")[5]) || 1;
+export const moveNumber = (fen: string): number => Number(fen.split(" ")[5]) || 1;
 
 /** The side to move in `fen` (the crowd, as its move begins) is threatened with mate in one: if it passed, the other side could mate. */
 export function mateThreatened(fen: string): boolean {

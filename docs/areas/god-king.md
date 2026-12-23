@@ -152,6 +152,11 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   anymore"; docs/decisions/2026-11-14-recluse-transformation.md): no absorption since Nov 14 (it was Oct 14's, in
   docs/history). From the phase change on he stays in his place in the dock, greyed and never to be called
   (BossDock's `king="benched"`: a disabled button, his bubble hidden), and says nothing (his phase 2 lines are gone).
+- **He reacts on your turn** (every champion; Eric, Dec 23; [2026-12-23-champions-react.md](../decisions/2026-12-23-champions-react.md)):
+  `champion-reacts.ts`. `POWER_REACTS` says what each power moment is to him (a new power without an entry doesn't compile), and he cheers
+  as you get closer to a win. A power's first use and every ultimate are always answered, in words or with a wince, a point or his sword
+  raised; never over a warning, a tip or a low clock. Pace: `KING_SPEECH.react`. Lines: `KING_LINES`, `king-power-lines.ts`, `<id>-lines.ts`.
+  See it: `?power=<kind>` for a power, `?cheer=thin` for a cheer. Tests: `packages/app/test/champion-reacts.test.ts`, `e2e/boss-speech.spec.ts`.
 - **His lines** come from cues (a new danger to your queen or king, a mate threat, a queen taken, his own acts, a boss
   power…). Critical cues always speak; everything else is paced by `KING_SPEECH` (about 5 to 10 lines a game). His praise of
   a move ("Masterful! Even I'd play that.", `greatMove`; "A fine move.", `goodMove`) never comes in a game's first 10 moves
