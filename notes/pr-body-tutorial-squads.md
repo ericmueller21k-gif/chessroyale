@@ -13,15 +13,16 @@ protocol, so the real screens draw it. No server, engine, XP, coins, rank or his
 - `Board` takes an optional `tut` name for its own box.
 - `SquadsClient`'s `send` and `onMessage` are `protected`, were `private`.
 
-**Changed checks:** none. New: `tutorial-squads.test.ts` (9), `e2e/tutorial-squads.spec.ts` (the whole part, and skipping it).
+**Changed checks:** none. New: `tutorial-squads.test.ts` (9), `e2e/tutorial-squads.spec.ts` (the whole part; the match standing still while he talks, and skipping it).
 
 **Left out:** Mercenary (players see "Coming soon"), sudden death, Armageddon, move replay and the results page.
 
-**Sizes:** looked at in every key size and 1536 x 730, light and dark. Only `bracket` isn't right yet: the "Through!" card covers the
-clocks on phones and the upright tablet, and at 900 x 700 your next match is cut at the foot of the window.
+**Sizes:** looked at in every key size and 1536 x 730, each in light or dark, and played through with reduced motion. Every lit box has
+room round its words (`tutorial/squads/squads.css`; nothing on the screen moves), and on a low computer window the squad list scrolls so
+all eight squads show whole.
 
-**Before this merges:** the "Through!" fix from main (`claude/squads-after-relay`), then the `bracket` pictures and the phone video again;
-the kit; the translations.
+**Before this merges:** `claude/squads-after-relay` (#1696) and the kit, both merged in here, go to main first. The other five languages
+come once the English is settled.
 
 **Lane:** targeted.
 
