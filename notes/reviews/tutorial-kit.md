@@ -91,3 +91,15 @@ Tried and held: an Auto Chess invite accepted at home; a door with no answer; a 
 Not testable here: Chrome's own Back button may skip a step added at load before any tap: one try on a real Android phone before going live.
 Still due before live: es, de and pt-BR have none of the 22 `tutorials.*` lines.
 Ran: 142 tests in 15 files, typechecks, the app's build; five deliberate changes each failed a test. No Playwright specs, no layout.
+
+## claude/tutorial-kit-3, delta (334c73df1, #1724; Dec 23, 17:59Z): MERGE once green
+
+Both of last round's findings are fixed. Two new ones, neither reachable while `TUTORIAL.live` is false:
+
+1. **Before it goes live: the tower's tutorial opens for an older account that has already started climbing.** `shopReady` asks `tutorialWaits("tower")` before `towerDoor()` has run, and `towerDoor()` is what clears the door's last answer (`firstAtDoor`). Shown in
+   Chromium with ?towerdoor: the clerk's card is open as the door answers "never climbed", so it's held; Start, up to floor 1, Back to the lobby, and it opened with a run under way. Fix: in `shopReady`'s lobby branch call `towerDoor()` first, keep its answer,
+   and have `roomShown` use it instead of calling again (tried in the reviewer's copy: 6 lines added, 4 removed).
+2. **Smaller: Back tapped while the lobby is still black** (up to 3 s if the friends list doesn't answer). The tap is kept (`outNext`), the tutorial opens anyway, and as it ends you're walked out. Fix: hold the tutorials from the moment `outNext` is set until
+   you're out; `tookIn` then ends at once, the room shows, and you leave as you asked.
+
+Ran: 130 tests in 13 files; two deliberate faults each failed a test. The layout watch's four were read, not rerun.
