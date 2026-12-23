@@ -1,0 +1,526 @@
+diff --git a/packages/app/src/i18n/en.json b/packages/app/src/i18n/en.json
+index 7db213bd4..0bb2ba90b 100644
+--- a/packages/app/src/i18n/en.json
++++ b/packages/app/src/i18n/en.json
+@@ -146,5 +146,25 @@
+   "handbook.toContents": "↑ Contents",
+   "handbook.privacy": "Privacy policy",
+   "handbook.terms": "Terms of service",
+-  "handbook.contact": "Contact"
++  "handbook.contact": "Contact",
++  "tutorials.title": "Tutorials",
++  "tutorials.count": "{n} of {all} played",
++  "tutorials.home": "Tutorial {n}/{all}",
++  "tutorials.play": "Play",
++  "tutorials.again": "Play again",
++  "tutorials.open": "Open",
++  "tutorials.close": "Close",
++  "tutorials.crowd": "50 v 50",
++  "tutorials.crowdAbout": "Your team votes on every move.",
++  "tutorials.duel": "1 v 1",
++  "tutorials.duelAbout": "Classic chess for rank points.",
++  "tutorials.boss": "Boss Battle",
++  "tutorials.bossAbout": "Everyone against one boss.",
++  "tutorials.squads": "Squads",
++  "tutorials.squadsAbout": "Your squad of four takes turns.",
++  "tutorials.tower": "Battle Tower",
++  "tutorials.towerAbout": "Climb it floor by floor.",
++  "tutorials.chest": "Welcome Chest",
++  "tutorials.chestAbout": "Yours when all five are played.",
++  "tutorials.chestOpened": "You've opened it."
+ }
+diff --git a/packages/app/src/screens/Home.tsx b/packages/app/src/screens/Home.tsx
+index e7563cd8d..64d87fc88 100644
+--- a/packages/app/src/screens/Home.tsx
++++ b/packages/app/src/screens/Home.tsx
+@@ -34,6 +34,7 @@ import { friendsBadge, useFriends } from "../friends.ts";
+ import { FriendsBadge } from "../components/Friends.tsx";
+ import { noteLinkCopied } from "./Lobby.tsx";
+ import { testParams, testSwitchesAllowed } from "../test-switches.ts";
++import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
+ import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
+ import { BotLevelBox } from "../components/BotLevelBox.tsx";
+ import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
+@@ -1025,6 +1026,7 @@ export function HomeScreen({
+           <path d="M9 6l6 6-6 6" />
+         </svg>
+       </button>
++      <TutorialsLink />
+     </section>
+   );
+   // The sheets and menus either view can open (and chat moderation's notice).
+diff --git a/packages/app/src/screens/Settings.tsx b/packages/app/src/screens/Settings.tsx
+index 1f5e43301..548b742f8 100644
+--- a/packages/app/src/screens/Settings.tsx
++++ b/packages/app/src/screens/Settings.tsx
+@@ -18,6 +18,7 @@ import { useTurnChatOn } from "../components/ChatOptIn.tsx";
+ import { championChroma, championColors, championId, setChampion, setChampionChroma, setChampionColors } from "../champion-on.ts";
+ import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId } from "../characters/champion-voices.ts";
+ import { boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn } from "../prefs.ts";
++import { TutorialsSection } from "../tutorial/TutorialsLink.tsx";
+ import { LANGUAGES, lang, pickLang, t, type Key, type Lang } from "../i18n/index.ts";
+ import { Fit } from "../components/Fit.tsx";
+ import { clearAllPremoves } from "../board/yours.ts";
+@@ -742,6 +743,9 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
+         </section>
+       )}
+ 
++      {/* (The tutorials, at the bottom for good: Eric, Dec 23. Only an admin's testing comes after.) */}
++      <TutorialsSection />
++
+       {profile?.admin && (
+         <section class="fd-section">
+           <h2 class="fd-label">TESTING</h2>
+diff --git a/packages/app/src/tutorial/Checklist.tsx b/packages/app/src/tutorial/Checklist.tsx
+new file mode 100644
+index 000000000..51735f7ea
+--- /dev/null
++++ b/packages/app/src/tutorial/Checklist.tsx
+@@ -0,0 +1,112 @@
++import { TUTORIAL, bossDef, type TutorialPartId } from "@chessroyale/core";
++import { useLayoutEffect, useRef } from "preact/hooks";
++import { useAccount } from "../screens/Profile.tsx";
++import { BackStep } from "../back-steps.ts";
++import { BossPortrait } from "../components/BossPortrait.tsx";
++import { SecretChest } from "../events/EventsUI.tsx";
++import { t } from "../i18n/index.ts";
++import { showChest } from "./ChestButton.tsx";
++import { openTutorial, showTutorials } from "./open.ts";
++import { finishedTutorials } from "./progress.ts";
++
++const Check = () => (
++  <span class="qo-check" aria-hidden="true">
++    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
++      <path d="M5 12.5l4.5 4.5L19 7.5" />
++    </svg>
++  </span>
++);
++
++/** Each part's picture, in the quests' dark tile. */
++function Picture({ part }: { part: TutorialPartId }) {
++  if (part === "boss") return <BossPortrait boss={{ name: bossDef("gingerbread")!.name, icon: "" }} class="qo-boss" label="" />;
++  const pawns = part === "squads" ? 3 : 1;
++  const piece = { crowd: "pawn", duel: "knight", squads: "pawn", tower: "rook" }[part];
++  return (
++    <span class={`hb-pieces qo-pieces ${pawns > 1 ? "qo-squad" : "qo-board"}`} aria-hidden="true">
++      {Array.from({ length: pawns }, (_, i) => (
++        <piece key={i} class={`white ${piece}`} />
++      ))}
++    </span>
++  );
++}
++
++/**
++ * The tutorials' list, opened from your card on home and from the bottom of Settings: the five parts, each played or not and there to play (again),
++ * how many are done, and the Welcome Chest, greyed until all five are. It wears the Daily Quests pop-up's look (`qo-`, styles.css).
++ */
++export function Checklist() {
++  const { profile } = useAccount();
++  const first = useRef<HTMLButtonElement>(null);
++  const close = () => showTutorials(false);
++  useLayoutEffect(() => {
++    first.current?.focus({ preventScroll: true });
++    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopImmediatePropagation(), close());
++    addEventListener("keydown", key, true);
++    return () => removeEventListener("keydown", key, true);
++  }, []);
++  const done = finishedTutorials();
++  const all = TUTORIAL.parts.length;
++  const next = TUTORIAL.parts.find((p) => !done.includes(p));
++  const ready = profile?.locker?.chest === "ready";
++  const play = (part: TutorialPartId) => {
++    close();
++    openTutorial(part);
++  };
++  return (
++    <div class="qo-back tl-back" onClick={(e) => e.target === e.currentTarget && close()}>
++      <BackStep onClose={close} />
++      <div class="qo-card tl-card" role="dialog" aria-modal="true" aria-labelledby="tl-title" data-testid="tutorials">
++        <button type="button" class="qo-x" aria-label={t("tutorials.close")} onClick={close}>
++          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
++            <path d="M6 6l12 12M18 6L6 18" />
++          </svg>
++        </button>
++        <header class="qo-head">
++          <h2 id="tl-title" class="qo-title">
++            {t("tutorials.title")}
++          </h2>
++          <span class="qo-when">{t("tutorials.count", { n: done.length, all })}</span>
++        </header>
++        <ol class="qo-rows">
++          {TUTORIAL.parts.map((part) => {
++            const played = done.includes(part);
++            return (
++              <li key={part} class={`tl-row${played ? " done" : ""}`} data-part={part}>
++                <span class="qo-pic">
++                  <Picture part={part} />
++                  {played && <Check />}
++                </span>
++                <span class="tl-text">
++                  <strong class="tl-name">{t(`tutorials.${part}`)}</strong>
++                  <span class="tl-about">{t(`tutorials.${part}About`)}</span>
++                </span>
++                <button type="button" ref={part === (next ?? TUTORIAL.parts[0]) ? first : undefined} class={`tl-play${part === next ? " next" : ""}`} aria-label={`${t(played ? "tutorials.again" : "tutorials.play")}: ${t(`tutorials.${part}`)}`} onClick={() => play(part)}>
++                  {t(played ? "tutorials.again" : "tutorials.play")}
++                </button>
++              </li>
++            );
++          })}
++        </ol>
++        <div class={`tl-chest${ready ? " ready" : ""}`}>
++          <SecretChest size={52} />
++          <span class="tl-text">
++            <strong class="tl-name">{t("tutorials.chest")}</strong>
++            <span class="tl-about">{t(ready || next ? "tutorials.chestAbout" : "tutorials.chestOpened")}</span>
++          </span>
++          <button
++            type="button"
++            class={`tl-play${ready ? " next" : ""}`}
++            disabled={!ready}
++            onClick={() => {
++              close();
++              showChest(true);
++            }}
++          >
++            {t("tutorials.open")}
++          </button>
++        </div>
++      </div>
++    </div>
++  );
++}
+diff --git a/packages/app/src/tutorial/EndCard.tsx b/packages/app/src/tutorial/EndCard.tsx
+index 2ba4aee80..261d81de5 100644
+--- a/packages/app/src/tutorial/EndCard.tsx
++++ b/packages/app/src/tutorial/EndCard.tsx
+@@ -1,6 +1,7 @@
+ import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
+ import { WelcomeChestButton } from "./ChestButton.tsx";
+ import type { TutorialId } from "./open.ts";
++import { finishedTutorials } from "./progress.ts";
+ import { tt } from "./words.ts";
+ 
+ /** The part after this one: 1 to 4 follow on from each other. The Battle Tower's is started by its own door. */
+@@ -14,10 +15,21 @@ export function nextPart(part: TutorialId): TutorialPartId | null {
+ export function EndCard({ part, skipped, onNext, onClose }: { part: TutorialId; skipped: boolean; onNext: (p: TutorialPartId) => void; onClose: () => void }) {
+   const next = nextPart(part);
+   const name = tt(`tutorial.kit.${part}`);
++  const done = finishedTutorials();
+   return (
+     <div class="tut-scrim">
+       <div class="tut-card" role="dialog" aria-modal="true" aria-labelledby="tut-end" data-testid="tut-end">
+         <h2 id="tut-end">{tt(skipped ? "tutorial.kit.skippedTitle" : "tutorial.kit.ended", { part: name })}</h2>
++        {part !== "sample" && (
++          <p class="tut-of">
++            <span class="tut-pips" aria-hidden="true">
++              {TUTORIAL.parts.map((p) => (
++                <i key={p} class={done.includes(p) ? "on" : ""} />
++              ))}
++            </span>
++            {tt("tutorial.kit.count", { n: done.length, all: TUTORIAL.parts.length })}
++          </p>
++        )}
+         <p>{tt("tutorial.kit.again")}</p>
+         <div class="tut-buttons">
+           <WelcomeChestButton />
+diff --git a/packages/app/src/tutorial/Layer.tsx b/packages/app/src/tutorial/Layer.tsx
+index 60bf96ea9..38de31cc4 100644
+--- a/packages/app/src/tutorial/Layer.tsx
++++ b/packages/app/src/tutorial/Layer.tsx
+@@ -2,14 +2,18 @@ import { useEffect } from "preact/hooks";
+ import { onAccountChange } from "../account.ts";
+ import { lazyGroup } from "../lazy.tsx";
+ import { sendFinished } from "./progress.ts";
+-import { hasTutorials, openTutorial, tutorialAsked, useTutorialOpen } from "./open.ts";
++import { hasTutorials, openTutorial, tutorialAsked, useTutorialOpen, useTutorialsListed } from "./open.ts";
+ 
+ const kit = lazyGroup(() => import("./Stage.tsx"));
+ const Stage = kit.screen("TutorialStage", <div style={{ position: "fixed", inset: 0, zIndex: 2147482000, background: "#000" }} />);
+ 
++const list = lazyGroup(() => import("./Checklist.tsx"));
++const Checklist = list.screen("Checklist", null);
++
+ /** The tutorial open over the app, if one is (main.tsx). `/?tutorial=<part>&at=<step>` opens one as the page loads, where it may. */
+ export function TutorialLayer() {
+   const open = useTutorialOpen();
++  const listed = useTutorialsListed();
+   useEffect(() => {
+     let used = false;
+     const look = () => {
+@@ -29,5 +33,6 @@ export function TutorialLayer() {
+       offSend();
+     };
+   }, []);
+-  return open && <Stage key={`${open.part}:${open.at}`} {...open} />;
++  if (open) return <Stage key={`${open.part}:${open.at}`} {...open} />;
++  return listed ? <Checklist /> : null;
+ }
+diff --git a/packages/app/src/tutorial/TutorialsLink.tsx b/packages/app/src/tutorial/TutorialsLink.tsx
+new file mode 100644
+index 000000000..2a48d8a6a
+--- /dev/null
++++ b/packages/app/src/tutorial/TutorialsLink.tsx
+@@ -0,0 +1,38 @@
++import { TUTORIAL } from "@chessroyale/core";
++import { useAccount } from "../screens/Profile.tsx";
++import { Glyph } from "../components/Glyph.tsx";
++import { t } from "../i18n/index.ts";
++import { hasTutorials, showTutorials } from "./open.ts";
++import { finishedTutorials } from "./progress.ts";
++import "./list.css";
++
++/** "Tutorial 2/5" in your card's lower left corner on home, across from "View profile", until all five are played and the Welcome Chest is opened. Out of the flow: nothing moves when it goes. */
++export function TutorialsLink() {
++  const { profile } = useAccount();
++  const n = finishedTutorials().length;
++  const all = TUTORIAL.parts.length;
++  if (!hasTutorials() || (n >= all && profile?.locker?.chest !== "ready")) return null;
++  return (
++    <button type="button" class="fd-hero-profile tl-home" data-testid="home-tutorials" onClick={() => showTutorials(true)}>
++      {t("tutorials.home", { n, all })}
++      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
++        <path d="M9 6l6 6-6 6" />
++      </svg>
++    </button>
++  );
++}
++
++/** "Tutorials" at the bottom of Settings, always there, finished or not. */
++export function TutorialsSection() {
++  useAccount();
++  if (!hasTutorials()) return null;
++  return (
++    <section class="fd-section">
++      <h2 class="fd-label">{t("tutorials.title").toUpperCase()}</h2>
++      <button type="button" class="fd-row-link tl-settings" data-testid="settings-tutorials" onClick={() => showTutorials(true)}>
++        <Glyph id="book" /> {t("tutorials.title")}
++        <span class="tl-count">{t("tutorials.count", { n: finishedTutorials().length, all: TUTORIAL.parts.length })}</span>
++      </button>
++    </section>
++  );
++}
+diff --git a/packages/app/src/tutorial/list.css b/packages/app/src/tutorial/list.css
+new file mode 100644
+index 000000000..2e258b6bd
+--- /dev/null
++++ b/packages/app/src/tutorial/list.css
+@@ -0,0 +1,133 @@
++/* The tutorials' list, its link on home and its row in Settings (Checklist.tsx, TutorialsLink.tsx). The pop-up's frame is Daily Quests' (`qo-`). */
++.fd-hero-profile.tl-home {
++  right: auto;
++  left: 12px;
++}
++/* (A very short card, a 360 x 640 phone: your pawn stands in that corner, so the link is on the line over the card, at its right.) */
++@container fd-hero (max-height: 110px) {
++  .fd-hero-profile.tl-home {
++    left: auto;
++    right: 0;
++    top: -38px;
++    bottom: auto;
++    font-size: 13px;
++  }
++}
++.fd-row-link.tl-settings {
++  display: flex;
++  align-items: center;
++  gap: 6px;
++}
++.tl-count {
++  margin-left: auto;
++  color: var(--fd-sub);
++  font-weight: 600;
++  font-variant-numeric: tabular-nums;
++}
++.qo-back.tl-back {
++  z-index: 90;
++  padding-top: 30px;
++}
++.tl-card {
++  padding-top: 18px;
++}
++.tl-card .qo-rows {
++  gap: 7px;
++}
++.tl-row,
++.tl-chest {
++  display: grid;
++  grid-template-columns: 52px minmax(0, 1fr) 104px;
++  align-items: center;
++  gap: 10px;
++  padding: 7px 10px;
++  background: var(--qo-row);
++  border: 1.5px solid var(--fd-line);
++  border-radius: 16px;
++}
++.tl-row.done {
++  border-color: var(--fd-green);
++}
++.tl-chest {
++  background: var(--fd-gold-soft);
++  border-color: var(--fd-gold);
++}
++.tl-chest > svg,
++.tl-chest > :first-child {
++  justify-self: center;
++}
++.tl-text {
++  display: flex;
++  flex-direction: column;
++  gap: 1px;
++  min-width: 0;
++}
++.tl-name {
++  font: 800 16px/1.25 Archivo, system-ui, sans-serif;
++}
++.tl-about {
++  color: var(--fd-sub);
++  font-size: 13px;
++  line-height: 1.25;
++}
++.tl-play {
++  min-height: 44px;
++  padding: 0 8px;
++  border: 1.5px solid var(--fd-line);
++  border-radius: 12px;
++  background: transparent;
++  color: var(--fd-text);
++  font: 700 14px/1.1 Archivo, system-ui, sans-serif;
++  cursor: pointer;
++}
++.tl-play.next {
++  border-color: var(--fd-gold);
++  background: var(--fd-gold);
++  color: var(--fd-gold-ink);
++}
++.tl-play:disabled {
++  opacity: 0.45;
++  cursor: default;
++}
++.tl-play:focus-visible {
++  outline: 2px solid var(--fd-gold);
++  outline-offset: 2px;
++}
++@container qo-card (max-width: 345px) {
++  .tl-row,
++  .tl-chest {
++    grid-template-columns: 44px minmax(0, 1fr) 84px;
++    gap: 8px;
++    padding-inline: 7px;
++  }
++  .tl-row .qo-pic {
++    width: 44px;
++    height: 44px;
++  }
++  .tl-row .hb-pieces.qo-board {
++    width: 36px;
++    height: 36px;
++  }
++  .tl-row .hb-pieces.qo-squad {
++    width: 40px;
++    height: 35px;
++  }
++  .tl-row .qo-pic .qo-boss {
++    width: 40px;
++    height: 38px;
++  }
++}
++@container qo-back (max-height: 640px) {
++  .tl-card {
++    gap: 7px;
++    padding-top: 14px;
++    padding-bottom: 10px;
++  }
++  .tl-card .qo-rows {
++    gap: 5px;
++  }
++  .tl-card .tl-row,
++  .tl-card .tl-chest {
++    padding-block: 4px;
++  }
++}
+diff --git a/packages/app/src/tutorial/open.ts b/packages/app/src/tutorial/open.ts
+index 7b40371fd..71d388ce8 100644
+--- a/packages/app/src/tutorial/open.ts
++++ b/packages/app/src/tutorial/open.ts
+@@ -32,6 +32,14 @@ function set(o: Opened | null): void {
+   for (const f of [...subs]) f();
+ }
+ 
++/** The tutorials' list (Checklist.tsx), over whatever you're on. */
++let listed = false;
++export function showTutorials(on: boolean): void {
++  listed = on;
++  for (const f of [...subs]) f();
++}
++export const useTutorialsListed = (): boolean => useStore(() => listed);
++
+ /** The address's `?tutorial=<part>&at=<step>`, once the account says it may. */
+ export function tutorialAsked(): Opened | null {
+   const q = testParams();
+@@ -39,13 +47,15 @@ export function tutorialAsked(): Opened | null {
+   return isPart(part) ? { part, at: q.get("at") } : null;
+ }
+ 
+-export function useTutorialOpen(): Opened | null {
+-  const [seen, draw] = useState(opened);
++export const useTutorialOpen = (): Opened | null => useStore(() => opened);
++
++function useStore<T>(read: () => T): T {
++  const [seen, draw] = useState(read);
+   useEffect(() => {
+-    const f = () => draw(opened);
++    const f = () => draw(read);
+     subs.add(f);
+-    // (Opened between this drawing and its effect.)
+-    if (opened !== seen) f();
++    // (Changed between this drawing and its effect.)
++    f();
+     return () => void subs.delete(f);
+   }, []);
+   return seen;
+diff --git a/packages/app/src/tutorial/tutorial.css b/packages/app/src/tutorial/tutorial.css
+index 12ba73a71..3300ab153 100644
+--- a/packages/app/src/tutorial/tutorial.css
++++ b/packages/app/src/tutorial/tutorial.css
+@@ -193,6 +193,29 @@ html.tut-on #app > :not(.tut-root) {
+   font-size: 15px;
+   line-height: 1.4;
+ }
++.tut-card .tut-of {
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  gap: 10px;
++  margin-bottom: 8px;
++  font-weight: 700;
++  font-variant-numeric: tabular-nums;
++}
++.tut-pips {
++  display: flex;
++  gap: 5px;
++}
++.tut-pips i {
++  width: 11px;
++  height: 11px;
++  border-radius: 50%;
++  box-shadow: inset 0 0 0 2px #b9b09a;
++}
++.tut-pips i.on {
++  background: #2e9e5b;
++  box-shadow: none;
++}
+ .tut-buttons {
+   display: grid;
+   gap: 10px;
+diff --git a/packages/app/src/tutorial/words/en.json b/packages/app/src/tutorial/words/en.json
+index 1679c2a7b..c257d3713 100644
+--- a/packages/app/src/tutorial/words/en.json
++++ b/packages/app/src/tutorial/words/en.json
+@@ -17,6 +17,7 @@
+   "tutorial.kit.keepGoing": "Keep going",
+   "tutorial.kit.skipIt": "Skip",
+   "tutorial.kit.next": "Next: {part}",
++  "tutorial.kit.count": "Tutorial: {n} of {all}",
+   "tutorial.kit.finishLater": "Finish later",
+   "tutorial.kit.openChest": "Open your Welcome Chest",
+   "tutorial.kit.loading": "Loading…",
