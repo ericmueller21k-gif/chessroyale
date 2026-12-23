@@ -2,6 +2,16 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 
 /** The Boss Battle tutorial (docs/areas/bosses.md): the scripted fight with Hollow, played by tapping only what glows. (The walk to him: tutorial-town.spec.ts.) */
+/** A device with no WebGL, where the part has no town and starts at the fight (so no test waits for the town to load). */
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...more: unknown[]) {
+      return /webgl/.test(kind) ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...more);
+    } as typeof get;
+  }),
+);
+
 const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step");
 
 test("the fight with Hollow plays from the dark to checkmate by tapping only what glows, and nothing of it is kept", async ({ page }) => {
@@ -14,7 +24,7 @@ test("the fight with Hollow plays from the dark to checkmate by tapping only wha
   const kept = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /boss|tip|solo|resume|quest/i.test(k) && k !== "hunchess.quests.shown").sort()));
   const before = await kept();
   page.on("request", (r) => r.method() === "POST" && posts.push(new URL(r.url()).pathname));
-  await page.goto("/?nolanding&tutorial=boss&at=hollow");
+  await page.goto("/?nolanding&tutorial=boss");
   const [end, glow, box] = [page.getByTestId("tut-end"), page.getByTestId("tut-glow"), page.locator(".tut-box.on")];
   const seen: string[] = [];
   await expect(async () => {
@@ -26,6 +36,7 @@ test("the fight with Hollow plays from the dark to checkmate by tapping only wha
     }
     expect(await end.isVisible()).toBe(true);
   }).toPass({ intervals: [80], timeout: 4 * 60_000 });
+  expect(seen[0]).toMatch(/^(opening|hollow)$/);
   for (const id of ["bulbs", "dark", "careful", "queen", "fast", "king", "held", "play", "won", "others"]) expect(seen).toContain(id);
   await expect(page.locator(".tut-stage .boss-bar")).toContainText("Defeated!");
   expect(posts.filter((p) => /solo|match|battle|challenge/.test(p))).toEqual([]);
@@ -41,6 +52,8 @@ test("the box never covers what a step lights, and Skip leaves the fight for the
     const box = page.locator(".tut-box.on");
     await expect(box).toBeVisible({ timeout: 30_000 });
     expect(await step(page)).toBe(at);
+    // (The opening's own pawn, which the town would have taken, is off the board.)
+    await expect(page.locator(".tut-you")).toBeHidden();
     const b = (await box.boundingBox())!;
     for (const lit of at === "yours" ? ["you-pawn", "champion"] : [at]) {
       const g = (await page.locator(`.tut-stage [data-tut="${lit}"]`).boundingBox())!;

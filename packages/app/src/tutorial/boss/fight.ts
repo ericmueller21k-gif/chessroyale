@@ -55,6 +55,8 @@ export class HollowFight {
     private readonly make: Make,
   ) {
     this.match = this.fresh();
+    // (With no town before it, the opening's pawn is still up.)
+    ctx.pawn.off();
     ctx.onLeave(() => {
       this.left = true;
       this.match.dispose();

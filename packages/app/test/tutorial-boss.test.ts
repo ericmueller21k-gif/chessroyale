@@ -31,6 +31,7 @@ function open() {
     you: { name: "Ann" },
     reduced: false,
     clock: new TutorialClock(),
+    pawn: { flyTo: async () => undefined, off: () => undefined },
     redraw: () => undefined,
     wait: (ms: number) => (run?.fast ? Promise.resolve() : new Promise<void>((r) => setTimeout(r, ms))),
     onLeave: (f: () => void) => leaving.push(f),
