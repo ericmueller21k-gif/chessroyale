@@ -20,10 +20,11 @@
 
 **Lane:** targeted. `net.ts` changes, so the PR runs every e2e spec.
 
-**Tests:** all eight typechecks; the 69 app unit test files that touch this (1,362 tests); `e2e/boss-speech.spec.ts` on phone and computer (21 passed, 3 skipped).
+**Tests:** all eight typechecks; with main merged in, 71 app unit test files that touch this (1,419 tests); `e2e/boss-speech.spec.ts` on phone and computer (21 passed, 3 skipped).
 
 **Changed checks (old → new):**
 - `champions.test.ts`, "says the God King's cues, as many lines each": every cue → every cue but the reactions, whose own rules are in `champion-reacts.test.ts` (5 or more lines a kind, 44 characters at most, none twice, a line for every boss).
+- `boss-clock.test.ts`, "a real battle (no test switch, Boss alone's bank)": random dice → fixed ones, so every run plays the same battle. About 1 random battle in 560 ended before his second short moment (7 of 3,943 tried). Its expectations are unchanged.
 - Added: `champion-reacts.test.ts` (40), two checks in `e2e/boss-speech.spec.ts`. No guard test edited.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
