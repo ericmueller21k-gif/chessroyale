@@ -1,7 +1,8 @@
 import { TUTORIAL } from "@chessroyale/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { mumble } from "./mumble-sound.ts";
-import { tt } from "./words.ts";
+import type { Line } from "./types.ts";
+import { lineText } from "./words.ts";
 
 /**
  * The narrator's box: one box, one type speed. Its size is the same for every line (a long translation's letters get smaller, never the
@@ -60,4 +61,4 @@ export function Narrator({ text, at, whole, hint, hidden }: { text: string; at: 
 }
 
 /** How long a line takes to type (ms). */
-export const lineMs = (key: string, vars?: Record<string, string | number>) => tt(key, vars).length * TUTORIAL.typeMs;
+export const lineMs = (line: Line) => lineText(line).length * TUTORIAL.typeMs;

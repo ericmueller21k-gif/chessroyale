@@ -1,14 +1,16 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
+import type { TutorialId } from "./open.ts";
 import { tt } from "./words.ts";
 
 /** The part after this one: 1 to 4 follow on from each other. The Battle Tower's is started by its own door. */
-export function nextPart(part: TutorialPartId): TutorialPartId | null {
+export function nextPart(part: TutorialId): TutorialPartId | null {
+  if (part === "sample") return null;
   const next = TUTORIAL.parts[TUTORIAL.parts.indexOf(part) + 1];
   return next && next !== "tower" ? next : null;
 }
 
 /** Each part's end, played or skipped: "Next: 1 v 1" or "Finish later". */
-export function EndCard({ part, skipped, onNext, onClose }: { part: TutorialPartId; skipped: boolean; onNext: (p: TutorialPartId) => void; onClose: () => void }) {
+export function EndCard({ part, skipped, onNext, onClose }: { part: TutorialId; skipped: boolean; onNext: (p: TutorialPartId) => void; onClose: () => void }) {
   const next = nextPart(part);
   const name = tt(`tutorial.kit.${part}`);
   return (

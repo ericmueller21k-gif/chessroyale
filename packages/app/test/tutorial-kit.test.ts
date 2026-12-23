@@ -1,11 +1,14 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { TUTORIAL } from "@chessroyale/core";
 import { describe, expect, it } from "vitest";
+import { readsGameClock, withGameClock } from "../game-clock.ts";
+import { gameNow, setGameNow } from "../src/game-now.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
+import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
 import { placeFor } from "../src/tutorial/light.ts";
 import { MUMBLES, mumbleLine, renderMumble } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
-import type { Step, TutorialPart } from "../src/tutorial/types.ts";
+import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
@@ -27,14 +30,14 @@ describe("the tutorial's runner", () => {
   it("a tap while a line types shows it whole; the next goes on; nothing goes on by itself", async () => {
     const { run, later } = play(steps);
     await run.start();
-    expect(run.state).toMatchObject({ kind: "line", key: "one", whole: false, last: false });
+    expect(run.state).toMatchObject({ kind: "line", line: "one", whole: false, last: false });
     run.tap(false);
-    expect(run.state).toMatchObject({ key: "one", whole: true });
+    expect(run.state).toMatchObject({ line: "one", whole: true });
     later(60_000);
     await settle();
-    expect(run.state).toMatchObject({ key: "one" });
+    expect(run.state).toMatchObject({ line: "one" });
     run.tap(false);
-    expect(run.state).toMatchObject({ key: "two", last: true });
+    expect(run.state).toMatchObject({ line: "two", last: true });
   });
 
   it("only the glow ends a step that has one: a tap elsewhere answers false and changes nothing", async () => {
@@ -62,6 +65,20 @@ describe("the tutorial's runner", () => {
     expect(run.step?.id).toBe("c");
   });
 
+  it("a step with nothing to say keeps his last words up, with their numbers, and asks for its own tap", async () => {
+    const { run } = play([
+      { id: "piece", say: { k: "move", vars: { n: 2 } }, vars: () => ({ n: 1, m: 3 }), only: "square:e2" },
+      { id: "square", only: "square:e4" },
+    ]);
+    await run.start();
+    run.tap(true);
+    await settle();
+    expect(run.step?.id).toBe("square");
+    expect(run.state).toMatchObject({ kind: "line", said: true, whole: true, last: true, line: { k: "move", vars: { n: 2, m: 3 } } });
+    expect(run.tap(false)).toBe(false);
+    expect(run.tap(true)).toBe(true);
+  });
+
   it("left in the middle of a scene, nothing it was doing goes on", async () => {
     let free = () => undefined as void;
     const { run, log } = play([{ id: "a", before: () => new Promise<void>((r) => (free = r)), say: "x" }, { id: "b", before: (l) => void l.push("b") }]);
@@ -74,21 +91,65 @@ describe("the tutorial's runner", () => {
   });
 });
 
-describe("the tutorial's stand-in clock", () => {
-  it("stands still until it's run, and gives a screen the device's time for a moment of its own", () => {
+describe("the tutorial's clock", () => {
+  it("is the device's until it's held; held, it stands, and the screens' time only creeps", () => {
     let device = 1000;
-    const c = new TutorialClock(() => device);
-    const deadline = c.now() + 20_000;
+    let drawn = 0;
+    const c = new TutorialClock(() => drawn++, () => device);
     device += 5000;
-    expect(c.real(deadline) - device).toBe(20_000);
-    c.run();
-    device += 3000;
-    expect(c.real(deadline) - device).toBe(17_000);
+    expect(c.now()).toBe(device);
+    const deadline = c.now() + 20_000;
     c.hold();
     device += 9000;
-    expect(c.real(deadline) - device).toBe(17_000);
+    expect(deadline - c.now()).toBe(20_000);
+    expect(c.screen() - c.now()).toBe(9);
     c.skip(16_000);
-    expect(c.real(deadline) - device).toBe(1000);
+    expect(deadline - c.now()).toBe(4000);
+    c.run();
+    device += 3000;
+    expect(deadline - c.now()).toBe(1000);
+    expect(c.screen()).toBe(c.now());
+    expect(drawn).toBe(3);
+  });
+
+  it("what draws a match reads it; what talks to the server never does", () => {
+    const at = (f: string) => readsGameClock(`/x/packages/app/src/${f}`);
+    for (const f of ["components/Countdown.tsx", "screens/Vote.tsx", "screens/Duel.tsx", "screens/SquadsMatch.tsx", "board/OwnBoard.tsx", "solo.ts", "speech.tsx"]) expect(at(f), f).toBe(true);
+    for (const f of ["account.ts", "friends.ts", "net.ts", "duel.ts", "squads.ts", "global-chat.ts", "events.ts", "components/SignIn.tsx", "screens/Queue.tsx", "tutorial/runner.ts"]) expect(at(f), f).toBe(false);
+    expect(withGameClock("const [now] = useState(Date.now);\nf(Date.now() + 1);", "/g.ts")).toBe('const [now] = useState(gameNow);\nf(gameNow() + 1);\nimport { gameNow } from "/g.ts";\n');
+  });
+
+  it("with no tutorial open, the time the screens read is the device's", () => {
+    setGameNow(() => 5);
+    expect(gameNow()).toBe(5);
+    setGameNow(null);
+    expect(Math.abs(gameNow() - Date.now())).toBeLessThan(50);
+  });
+});
+
+describe("a part made of two pieces", () => {
+  it("plays them in a row: the second opens in the dark, once the first is closed", async () => {
+    const log: string[] = [];
+    const piece = (name: string): TutorialPiece<string> => ({
+      words: name,
+      open: (ctx) => {
+        log.push(`${name} opens`);
+        ctx.onLeave(() => log.push(`${name} closes`));
+        return name;
+      },
+      steps: [{ id: `${name}-1`, before: (d) => void log.push(`${d} plays`) }],
+      View: () => null as never,
+    });
+    const part = inARow("sample", [piece("one"), piece("two")]);
+    const leaving: (() => void)[] = [];
+    const ctx = { clock: new TutorialClock(), redraw: () => undefined, wait: async () => undefined, onLeave: (f: () => void) => leaving.push(f) } as unknown as TutorialContext;
+    const run = new Runner(part, part.open(ctx), { changed: () => undefined, now: () => 0, typeMs: () => 0, dark: async (on) => void log.push(on ? "dark" : "light") });
+    await run.start();
+    await settle();
+    expect(run.state.kind).toBe("done");
+    for (const f of leaving) f();
+    expect(log).toEqual(["one opens", "one plays", "dark", "one closes", "two opens", "two plays", "light", "two closes"]);
+    expect(part.words).toEqual(["one", "two"]);
   });
 });
 
@@ -121,7 +182,7 @@ describe("the tutorials' words", () => {
   const root = new URL("../src/tutorial/", import.meta.url).pathname;
   const read = (f: string) => JSON.parse(readFileSync(root + f, "utf8")) as Record<string, string>;
   const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-  for (const folder of ["", ...TUTORIAL.parts.map((p) => `${p}/`)]) {
+  for (const folder of ["", "sample/", ...TUTORIAL.parts.map((p) => `${p}/`)]) {
     it(`${folder || "the kit's "}words: keyed by the part, and each language has only English's keys with the same placeholders`, () => {
       const en = read(`${folder}words/en.json`);
       const prefix = `tutorial.${folder ? folder.slice(0, -1) : "kit"}.`;
