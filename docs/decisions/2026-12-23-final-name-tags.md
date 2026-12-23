@@ -8,4 +8,3 @@ neighbors.
   covers the square. Tags keep the order they came up in, so a new pick doesn't move the others.
 - Names are whole up to 16 letters (they were cut at 10), still 11 px. Rows are 14 px tall (16 before).
 - Tags stay inside the board. On the top rank they hung about 8 px over its edge.
-- They're measured only when a pick or the board's size changes.
