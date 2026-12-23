@@ -25,6 +25,7 @@ const finds = (round: number, id: string, say: string[], more: Partial<FightStep
     id: i ? `${id}-${i + 1}` : id,
     ...(i ? {} : { say: k(...say), vars: () => ({ ...ROUNDS[round]!, more: BOSS_POWERS.lightsOutTapMs / 1000 }), ...more }),
     only: `square:${sq}`,
+    clear: ["lights-line", "lights-prompt", "lights-meter"],
     after: (f) => f.find(sq),
     end: before + i + 1 === FIND.flat().length ? { ply: PLY.lights + 2 } : { ply: PLY.lights, found: before + i + 1 },
   }));

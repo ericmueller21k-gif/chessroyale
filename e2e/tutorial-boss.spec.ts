@@ -65,6 +65,21 @@ test("the box never covers what a step lights, and Skip leaves the fight for the
   await expect(page.getByTestId("tut-end")).toBeVisible();
 });
 
+// (Where there's least room: the small phone and the small window.)
+test("in Lights Out the narrator's box leaves what Hollow asks for, the prompt and the meter to be read", async ({ page }, info) => {
+  await page.setViewportSize(info.project.name === "phone" ? { width: 360, height: 640 } : { width: 900, height: 700 });
+  await page.goto("/?nolanding&quick&tutorial=boss&at=two");
+  const box = page.locator(".tut-box.on");
+  await expect(box).toBeVisible({ timeout: 30_000 });
+  for (const name of ["lights-line", "lights-prompt", "lights-meter"]) {
+    const over = async () => {
+      const [b, g] = [(await box.boundingBox())!, (await page.locator(`.tut-stage [data-tut="${name}"]`).boundingBox())!];
+      return Math.min(b.x + b.width, g.x + g.width) > Math.max(b.x, g.x) && Math.min(b.y + b.height, g.y + g.height) > Math.max(b.y, g.y);
+    };
+    await expect.poll(over, { message: name }).toBe(false);
+  }
+});
+
 test("skipped in the middle of Hollow's power or of a move, the battle stops: 5 s later nothing has moved or sounded", async ({ page }) => {
   await page.addInitScript(() => void ((window as any).__soundLog = []));
   const sounds = () => page.evaluate(() => ((window as any).__soundLog as string[]).length);
