@@ -1,5 +1,6 @@
 import { FRIENDS, FRONT_DOOR, CAPACITY, isInviteSetting, levelOf, type FriendsState, type InviteKind, type InviteSetting, type PlayerSearchEntry } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
+import { readTogether } from "./reads.ts";
 import { cancelPairStatement } from "./trades.ts";
 import type { Presence } from "./live.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
@@ -347,20 +348,17 @@ export type PresenceOf = (ids: string[]) => Promise<Record<string, Presence> | n
  */
 export async function friendsState(sql: Sql, meId: string, now: number, presenceOf?: PresenceOf): Promise<FriendsState> {
   // (Its reads at once, Nov 10: each D1 read is a round trip; then who's online among the friends.)
-  const [me, rows, requests, sent, invites, blocked] = await Promise.all([
+  // (One trip, and the people of the four lists in one read, Dec 23: home asks for this on every load. Each list newest first.)
+  sql = readTogether(sql);
+  const [me, people, invites] = await Promise.all([
     sql.first<{ allow_invites: string | null; hide_online: number | null; dnd: number | null }>("SELECT allow_invites, hide_online, dnd FROM users WHERE id = ?", meId),
-    sql.all<FriendRow & { name: string; since: number }>(
-      `SELECT u.id, u.name, f.since, u.last_seen, u.hide_online FROM friends f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ? AND u.${OPEN}`,
-      meId,
-    ),
-    sql.all<{ id: string; name: string; at: number }>(
-      `SELECT u.id, u.name, r.at FROM friend_requests r JOIN users u ON u.id = r.from_id
-       WHERE r.to_id = ? AND u.${OPEN} AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id = r.to_id AND b.blocked_id = r.from_id)
-       ORDER BY r.at DESC LIMIT 100`,
-      meId,
-    ),
-    sql.all<{ id: string; name: string; at: number }>(
-      `SELECT u.id, u.name, r.at FROM friend_requests r JOIN users u ON u.id = r.to_id WHERE r.from_id = ? AND u.${OPEN} ORDER BY r.at DESC`,
+    sql.all<FriendRow & { list: "friend" | "request" | "sent" | "blocked"; name: string; at: number }>(
+      `SELECT 'friend' AS list, u.id, u.name, f.since AS at, u.last_seen, u.hide_online FROM friends f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ?1 AND u.${OPEN}
+       UNION ALL SELECT * FROM (SELECT 'request', u.id, u.name, r.at, NULL, NULL FROM friend_requests r JOIN users u ON u.id = r.from_id
+         WHERE r.to_id = ?1 AND u.${OPEN} AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id = r.to_id AND b.blocked_id = r.from_id)
+         ORDER BY r.at DESC LIMIT 100)
+       UNION ALL SELECT 'sent', u.id, u.name, r.at, NULL, NULL FROM friend_requests r JOIN users u ON u.id = r.to_id WHERE r.from_id = ?1 AND u.${OPEN}
+       UNION ALL SELECT 'blocked', u.id, u.name, b.at, NULL, NULL FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ?1 AND u.${OPEN}`,
       meId,
     ),
     sql.all<{ from_id: string; name: string; kind: InviteKind; code: string; at: number; expires_at: number }>(
@@ -370,20 +368,22 @@ export async function friendsState(sql: Sql, meId: string, now: number, presence
       meId,
       now,
     ),
-    sql.all<{ id: string; name: string }>(`SELECT u.id, u.name FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ? AND u.${OPEN} ORDER BY b.at DESC`, meId),
   ]);
+  const listed = (list: string) => people.filter((p) => p.list === list).sort((a, b) => b.at - a.at);
+  const asked = (list: string) => listed(list).map(({ id, name, at }) => ({ id, name, at }));
+  const rows = listed("friend");
   const live = await presenceRows(rows, now, presenceOf);
   const friends = rows
-    .map((r) => ({ id: r.id, name: r.name, since: r.since, ...live[r.id]!, hidden: !!r.hide_online, lastSeen: r.hide_online ? null : isFriendBot(r.id) ? botPresence(r.id, now).lastSeen : r.last_seen }))
+    .map((r) => ({ id: r.id, name: r.name, since: r.at, ...live[r.id]!, hidden: !!r.hide_online, lastSeen: r.hide_online ? null : isFriendBot(r.id) ? botPresence(r.id, now).lastSeen : r.last_seen }))
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
   return {
     friends,
     // (Do Not Disturb: no friend request reaches you either, even those sent before; they wait, as requests do, for it to end.)
-    requests: me?.dnd ? [] : requests,
-    sent,
+    requests: me?.dnd ? [] : asked("request"),
+    sent: asked("sent"),
     // (Do Not Disturb: none reach you, even those sent before you turned it on; they lapse as usual.)
     invites: me?.dnd ? [] : invites.map((i) => ({ from: i.from_id, name: i.name, kind: i.kind, code: i.code, at: i.at, expiresAt: i.expires_at })),
-    blocked,
+    blocked: listed("blocked").map(({ id, name }) => ({ id, name })),
     settings: { invites: isInviteSetting(me?.allow_invites) ? me.allow_invites : "everyone", showOnline: !me?.hide_online, dnd: !!me?.dnd },
   };
 }

@@ -82,9 +82,14 @@ export async function cachedUserId(sql: Sql, token: string | null | undefined, n
     tokens.delete(token);
     return null;
   }
-  if (tokens.size >= TOKEN_CACHE_MAX) tokens.delete(tokens.keys().next().value!);
-  tokens.set(token, { userId: s.user_id, until: Math.min(s.expires_at, now + TOKEN_CACHE_MS) });
+  keepToken(token, s.user_id, s.expires_at, now);
   return s.user_id;
+}
+
+/** An open account's live session, just read: kept as cachedUserId keeps its own read, so it needn't make one (the ban gate's: Dec 23). */
+export function keepToken(token: string, userId: string, expiresAt: number, now: number) {
+  if (tokens.size >= TOKEN_CACHE_MAX) tokens.delete(tokens.keys().next().value!);
+  tokens.set(token, { userId, until: Math.min(expiresAt, now + TOKEN_CACHE_MS) });
 }
 
 const fresh = new Map<string, number>();
