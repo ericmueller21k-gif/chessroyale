@@ -1261,6 +1261,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   - Load 2: session_01JuCWRuix7qdEpYKVnDp31v, claude/load-2 (local only; full lane).
   - Crash hunt: session_01JuCWRvBADPK2PcQoFAQEn9, claude/crash-hunt.
   - Fresh eyes: session_01JuCWRvJr4ocugi4hsYpr5q, review/fresh-eyes.
+- Champions react: the table came 20:38Z and is approved (seven kinds; the first use of a power is always answered, later about half, more without words); next from it: the God King's lines.
+- The anti-cheat audit has a first real finding (by message only, in its session and mine): never write it here. Its fixes: one job after the ranked list, full lane.
+- Engine audit: compares 17.1 with 19 from npm's builds only (no other GitHub repository attached).
 - Waiting on Eric: the staging load test and the restore drill (about 12 cents).
 
 ## 2026-12-22 20:45Z by the clock (wide columns)
