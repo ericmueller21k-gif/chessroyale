@@ -28,6 +28,7 @@ export async function workOutFight(
     wait: async (t) => void (ms += t),
     onStep: async (step) => {
       moves.push(step.move);
+      if (step.cashIn) ms += cfg.cashInMs;
       if (moves.length % MOVES_AT_ONCE) return;
       opts.onMoves?.(moves);
       await opts.pause?.();

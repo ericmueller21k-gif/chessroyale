@@ -47,7 +47,7 @@ const NAMES: Record<(typeof PAUSABLE)[number], string> = {
   raid: "Online Boss Battles are",
   squads: "Squads is",
   ranked1v1: "1 v 1 is",
-  autochess: "Auto Chess against people is",
+  autochess: "Auto chess against people is",
   solo: "Solo and Boss alone are",
   shop: "The shop is",
   friends: "Friends are",

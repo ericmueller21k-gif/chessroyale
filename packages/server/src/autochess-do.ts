@@ -32,6 +32,11 @@ export class AutoChessGame extends DurableObject<Env> {
   /** A fight is being worked out (in memory only: a wake after an eviction or a deploy starts it again, and it comes out the same). */
   private fighting = false;
 
+  /** What an error in here is logged with (problems.ts guardEntries: the game's code). */
+  get record(): AcRecord | null {
+    return this.room?.r ?? null;
+  }
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     void ctx.blockConcurrencyWhile(async () => {

@@ -106,6 +106,9 @@ export interface AcRecord {
   fight: RoomFight | null;
   outcome: { result: RoundResult; end: AcOutcomeView["end"]; winner: Color | null; gain?: number; next: Record<Seat, GoldBreakdown> | null } | null;
   ready: Partial<Record<Seat, true>>;
+  /** Who has done something this round, and for how many rounds in a row before it each did nothing at all (idleRounds). */
+  acted: Partial<Record<Seat, true>>;
+  idle: Record<Seat, number>;
   /** When a player's connection went (missing: they're here, or haven't come yet). */
   goneAt: Partial<Record<Seat, number>>;
   sent: Partial<Record<Seat, ChatSent>>;
@@ -126,6 +129,8 @@ export function newAcRecord(code: string, now: number, players: Record<Seat, AcP
     fight: null,
     outcome: null,
     ready: {},
+    acted: {},
+    idle: { a: 0, b: 0 },
     goneAt: {},
     sent: {},
     end: null,
@@ -255,6 +260,12 @@ export class AcRoom {
 
   private startRound() {
     const { r, cfg } = this;
+    if (r.match.round > 0) {
+      for (const s of SEATS) r.idle[s] = r.acted[s] ? 0 : r.idle[s] + 1;
+      r.acted = {};
+      const [idle, too] = SEATS.filter((s) => r.idle[s] >= AUTOCHESS_PVP.idleRounds);
+      if (idle) return too ? this.finish(null, "both_gone") : this.finish(foe(idle), "gone");
+    }
     const { match, gold } = beginRound(r.match, cfg);
     r.match = match;
     const kings = kingSquares(this.io.random(), cfg);
@@ -328,9 +339,11 @@ export class AcRoom {
     const { match, result } = settleRound(r.match, who, { you: on[a], bot: on[b] }, cfg, { you: res.cashIns[a], bot: res.cashIns[b] }, { you: ups[a], bot: ups[b] });
     r.match = match;
     const won = matchWinner(match);
-    const next = won ? null : { a: goldBreakdown(match.round + 1, match.you, cfg), b: goldBreakdown(match.round + 1, match.bot, cfg) };
+    const last = !won && match.round >= AUTOCHESS_PVP.maxRounds;
+    const next = won || last ? null : { a: goldBreakdown(match.round + 1, match.you, cfg), b: goldBreakdown(match.round + 1, match.bot, cfg) };
     r.outcome = { result, end: res.end, winner: res.winner, ...(res.gain !== undefined ? { gain: res.gain } : {}), next };
     if (won) this.finish(won === "you" ? "a" : "b", "hp");
+    else if (last) this.finish(match.you.hp === match.bot.hp ? null : match.you.hp > match.bot.hp ? "a" : "b", "rounds");
     else this.step("result", AUTOCHESS_PVP.resultSeconds * 1000);
   }
 
@@ -341,10 +354,13 @@ export class AcRoom {
     if (msg.t === "say") this.say(s, msg.line);
     else if (msg.t === "leave") {
       if (!this.r.end) this.finish(this.r.phase === "waiting" ? null : foe(s), this.r.phase === "waiting" ? "noshow" : "left");
-    } else if (msg.t !== "hello" && !this.act(s, msg)) {
-      // (Not taken: the game as it is, to that player, so their app never waits on it.)
-      this.show();
-      return this.io.send(s, { t: "state", game: this.view(s), no: true });
+    } else if (msg.t !== "hello") {
+      if (!this.act(s, msg)) {
+        // (Not taken: the game as it is, to that player, so their app never waits on it.)
+        this.show();
+        return this.io.send(s, { t: "state", game: this.view(s), no: true });
+      }
+      this.r.acted[s] = true;
     }
     // (Both pressed Next round.)
     this.advance();
@@ -417,7 +433,7 @@ export class AcRoom {
         return "block" in got ? false : set(got);
       }
       case "xp":
-        if (xpBlock(purse, purse.gold, cfg)) return false;
+        if (msg.level !== purse.level || msg.xp !== purse.xp || xpBlock(purse, purse.gold, cfg)) return false;
         Object.assign(purse, buyXp(purse, purse.gold, cfg));
         return true;
       default:

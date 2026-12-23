@@ -8676,6 +8676,8 @@ export interface AutoChessSettings {
    * `cashInValue` centipawns (a small nudge for the gold), so it cashes in when the pawn is lost anyway, not as a goal.
    */
   readonly cashInGold: number;
+  /** How long (ms) a pawn that cashes in stands on the last rank before it leaves the board. */
+  readonly cashInMs: number;
   readonly cashInValue: number;
   /**
    * Moves play at `fightFastMoveMs` (twice as fast) after this many moves a side (v5, Eric Oct 20), and also once either side is
@@ -8875,6 +8877,7 @@ export const AUTOCHESS: AutoChessSettings = {
   fightMoveMs: 600,
   fightNodes: 30000,
   cashInGold: 2,
+  cashInMs: 220,
   cashInValue: 20,
   fightFastAfter: 30,
   fightFastMoveMs: 300,
@@ -8934,12 +8937,15 @@ export const AUTOCHESS: AutoChessSettings = {
  * Casual Auto Chess between two people online (Dec 23; docs/areas/autochess.md, "Two players"). The rules are AUTOCHESS's; these are the
  * online game's own numbers. No rank, coins, XP or crates.
  *
- * - `live`: open to everyone. While it's false only admins and beta testers can search (and a server with test switches on).
+ * - `live`: open to everyone. While it's false only admins can search (and a server with test switches on).
  * - `joinSeconds`: once paired, both must open the game within this, or it is called off.
  * - `goneSeconds`: a player whose connection drops can come back for this long, while the game goes on; after it they lose.
  * - `resultSeconds`: how long a round's result shows before the next round starts (sooner when both press Next round).
  * - `graceMs`: a tap made in a step's last moment still counts if it reaches the server this late.
  * - `keepMinutes`: a finished game stays open this long, so a reload still shows how it ended.
+ * - `maxRounds`: the last round. After it the side with more HP wins, and the same HP is a tie, so every game ends (within an hour). 137 whole
+ *   games between bots took 6 to 11 rounds (Dec 23), so a real game never gets here.
+ * - `idleRounds`: a player who does nothing at all for this many rounds in a row counts as gone, and loses.
  * - `fightRetrySeconds`: a fight the server was stopped in the middle of working out (a deploy) starts again after this.
  */
 export const AUTOCHESS_PVP = {
@@ -8949,6 +8955,8 @@ export const AUTOCHESS_PVP = {
   resultSeconds: 12,
   graceMs: 400,
   keepMinutes: 5,
+  maxRounds: 25,
+  idleRounds: 3,
   fightRetrySeconds: 15,
 } as const;
 

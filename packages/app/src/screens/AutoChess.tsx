@@ -162,7 +162,7 @@ const SAY_MS = 4200;
 /** At the end of the adjust step the fight waits at most this long for the bot's last look. */
 const BOT_WAIT_MS = 2500;
 /** A pawn that cashes in stands on the last rank this long from the first frame that draws it there (its move's slide), then leaves the board. */
-const CASH_LEAVE_MS = 220;
+const CASH_LEAVE_MS = AUTOCHESS.cashInMs;
 /** The fight waits at most this long for a frame that draws a cashing-in pawn on its square (a hidden tab draws none). */
 const CASH_FRAME_WAIT_MS = 1500;
 /** A press on a silhouette on the board is a tap while the pointer stays this close to where it went down (a finger always wobbles); farther, it is neither a tap nor a drag, and does nothing. */

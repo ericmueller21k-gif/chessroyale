@@ -108,6 +108,7 @@ describe("the steps", () => {
   it("goes on until a side has no HP left, then keeps the result and closes keepMinutes later", () => {
     const t = buying(4);
     for (let round = 1; !t.room.r.end; round++) {
+      for (const s of ["a", "b"] as const) t.send(s, { t: "reroll", round, done: 0 });
       toFight(t);
       fightOver(t, t.view("a").color);
       if (!t.room.r.end) t.pass(AUTOCHESS_PVP.resultSeconds * 1000);
@@ -153,11 +154,11 @@ describe("buying", () => {
     const gold = t.view("a").you!.gold;
     t.pass(1);
     buyOne(t, "a");
-    t.send("a", { t: "xp", round: 1 });
+    t.send("a", { t: "xp", round: 1, level: 4, xp: t.view("a").you!.xp });
     t.send("a", { t: "reroll", round: 1, done: 0 });
     expect(t.view("a").you).toMatchObject({ gold, shop: { rerolls: 0 } });
     const u = buying();
-    u.send("a", { t: "xp", round: 2 });
+    u.send("a", { t: "xp", round: 2, level: 4, xp: u.view("a").you!.xp });
     u.send("a", { t: "next", round: 1 });
     expect(u.view("a")).toMatchObject({ you: { gold: AUTOCHESS.income.first }, ready: { you: false } });
   });
@@ -182,7 +183,9 @@ describe("buying", () => {
     expect(at().shop!.rerolls).toBe(1);
     t.send("a", { t: "reroll", round: 1, done: 1 });
     expect(at().gold).toBe(sold - 1);
-    t.send("a", { t: "xp", round: 1 });
+    // (Buy XP sent twice buys once.)
+    const { level, xp } = at();
+    for (let i = 0; i < 2; i++) t.send("a", { t: "xp", round: 1, level, xp });
     expect(at()).toMatchObject({ gold: sold - 1 - AUTOCHESS.levels.buyXpCost, level: 5 });
     const next = at().shop!.slots[1]!;
     t.send("a", { t: "hold", round: 1, slot: 1, ...next });
@@ -258,6 +261,27 @@ describe("what the other side sees", () => {
     expect(t.inbox.b.length).toBe(n);
   });
 
+  it("a finished game shows no more of the other side than it had: not later reveals, nor their moves of the move step", () => {
+    const t = buying(3);
+    for (const s of ["a", "b"] as const) while (buyOne(t, s));
+    t.pass(1000);
+    t.send("b", { t: "leave" });
+    const hidden = t.last("a").them!.circles!;
+    expect(hidden.length).toBeGreaterThan(1);
+    t.pass(BUY);
+    expect(t.view("a").them).toMatchObject({ circles: hidden, revealed: [] });
+
+    const u = buying();
+    const round = u.room.r.round!;
+    round.b.army = { ...round.b.army, king: "h8", board: { b8: "n" }, stars: { b8: 2 } };
+    round.a.army = { ...round.a.army, king: "h1" };
+    u.pass(BUY);
+    u.send("b", { t: "move", round: 1, from: "b8", to: starTargets(round.b.adj!, "b8")[0]! });
+    expect(u.view("b").you!.moves).toHaveLength(1);
+    u.send("b", { t: "leave" });
+    expect(u.last("a").them!.army!.board).toEqual({ b8: "n" });
+  });
+
   it("the armies open in the move step, but a move made in it stays hidden until the fight", () => {
     const t = buying();
     const round = t.room.r.round!;
@@ -278,6 +302,44 @@ describe("what the other side sees", () => {
     t.pass(t.view("a").endsAt! - t.now() + AUTOCHESS_PVP.graceMs);
     expect(t.last("b")).toMatchObject({ phase: "fight", them: { army: { board: { [to!]: "n" }, stars: { [to!]: 2 } } } });
     expect(t.last("a").fight).toEqual(t.last("b").fight);
+  });
+});
+
+describe("every game ends", () => {
+  /** Plays the round out, a draw unless `winner`, and on to the next. */
+  const round = (t: ReturnType<typeof table>, winner: "w" | "b" | null = null) => {
+    toFight(t);
+    fightOver(t, winner);
+    if (!t.room.r.end) t.pass(AUTOCHESS_PVP.resultSeconds * 1000);
+  };
+
+  it("someone who does nothing for idleRounds rounds in a row counts as gone; doing one thing starts the count again", () => {
+    const t = buying();
+    for (let n = 1; n <= AUTOCHESS_PVP.idleRounds + 2; n++) {
+      expect(t.room.r.end).toBeNull();
+      t.send("a", { t: "reroll", round: n, done: 0 });
+      if (n === 2) t.send("b", { t: "reroll", round: n, done: 0 });
+      round(t);
+    }
+    expect(t.last("a").end).toEqual({ winner: "you", why: "gone" });
+  });
+
+  it("two people who do nothing: nobody wins", () => {
+    const t = buying();
+    for (let n = 1; n <= AUTOCHESS_PVP.idleRounds; n++) round(t);
+    expect(t.last("a")).toMatchObject({ phase: "over", round: AUTOCHESS_PVP.idleRounds, end: { winner: null, why: "both_gone" } });
+  });
+
+  it("the last round: more HP wins, the same HP is a tie, and the round's result still shows", () => {
+    for (const lead of [false, true]) {
+      const t = buying();
+      for (let n = 1; !t.room.r.end; n++) {
+        for (const s of ["a", "b"] as const) t.send(s, { t: "reroll", round: n, done: 0 });
+        round(t, lead && n === 2 ? t.view("b").color : null);
+        expect(n).toBeLessThanOrEqual(AUTOCHESS_PVP.maxRounds);
+      }
+      expect(t.last("a")).toMatchObject({ phase: "over", round: AUTOCHESS_PVP.maxRounds, end: { winner: lead ? "them" : null, why: "rounds" }, outcome: { next: null } });
+    }
   });
 });
 
@@ -338,6 +400,15 @@ describe("the meeting's chat", () => {
     expect(t.inbox.a.filter((m) => m.t === "said")).toHaveLength(1);
   });
 });
+
+it("a fight's watching time counts the pause for each pawn that cashes in", async () => {
+  const { workOutFight } = await import("../src/autochess-fight.ts");
+  // (White's one legal move is the pawn's last.)
+  const fen = "8/P7/8/8/8/6k1/7p/7K w - - 0 1";
+  const [plain, slow] = [(await workOutFight(fen, AUTOCHESS))!, (await workOutFight(fen, { ...AUTOCHESS, cashInMs: AUTOCHESS.cashInMs + 1000 }))!];
+  expect(plain.result.cashIns.w).toBe(1);
+  expect(slow.ms - plain.ms).toBe(1000);
+}, 30_000);
 
 it("a player's app replaying the moves by the shared fight ends where the server's did", async () => {
   const { workOutFight } = await import("../src/autochess-fight.ts");
