@@ -23,8 +23,9 @@ server sends, the walrus's speech, art lettering, admin tools, and shop parts th
   address that already has a `?`.
 
 **Lane:** the impact map says full (`account.ts` and `payments.ts` changed, words only). The director decides.
-**Conflicts to expect:** `claw/index.ts` and `TownPage.tsx` with `claude/languages-2-places` (keep the longer word lists), and
-`EndScoresheets.tsx` with `claude/languages-2-matches`.
+**Conflicts to expect:** `languages-2-places` (`claw/index.ts`, `TownPage.tsx`: keep the longer word lists; the area page; the guard spec),
+`languages-2-matches` (`areas.json`, the guard spec), `shop-odds` (Shop, ChampionBuy, Coins, Forge, `payments.ts`) and
+`bonus-crate-opens` (Crates, CrateOpenStage, its test). New lines those two add need keys in `i18n/`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
