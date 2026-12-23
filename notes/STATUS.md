@@ -957,6 +957,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **claude/autochess-invite** c733b2fae: the review's fixes; with the reviewer (session_01JuCWRvXLQkGDrVdtqaTPqQ) for the delta from 7fd09b865. Its author adds one picture to stills/autochess-invite.
 - **#1702**: alfil's shard is clean now (1,863/0/1); the Stranger's shard runs its one re-run (the crash is main's, not its own).
 
+## 2026-12-23 11:42 (by the clock): #1707 is free: right behind #1710
+
+- **Wrangler answered:** lasso with the stand-in in 34 of 35 and 35 of 40 real Very easy battles (Maia on main 37 of 40, 33 of 38). The smoke test only moves its knights, so at Very easy there's often no fair drag in its 70 s; 0 of 20 failed at Medium on #1707's code. So #1710 cures the cause. **Order: #1710, #1707 (→ tell Eric his tester can play), open claude/santa-server-draw's PR.**
+- The other bosses' passives, stand-in against Maia at Very easy: sims running (about 12:20Z); a clearly rarer one becomes a small follow-up.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
