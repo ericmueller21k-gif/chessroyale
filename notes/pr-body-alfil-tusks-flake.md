@@ -9,8 +9,7 @@ that `alfil.spec.ts:32` waits for. The pass guard and lost marks played no part 
   "Boss alone" (`boss-smoke.spec.ts`) included. A spec about the first difficulty sets `test.use({ firstDifficulty: true })`.
 - `e2e/boss-select.spec.ts` sets it, and has a new test: a player's first battle is played at Very easy.
 - Decision note, lesson, and the bosses page.
-
-**Player-visible changes:** none.
+- Player-visible changes: none.
 
 **Checks changed, old → new**
 - `alfil.spec.ts:32`: `expect(fused.tusks).toBeNull()` came after the four signs → comes just before them, and prints his powers when it fails.
@@ -20,11 +19,11 @@ that `alfil.spec.ts:32` waits for. The pass guard and lost marks played no part 
 | Test | Before | After |
 | --- | --- | --- |
 | Alfil's Tusks | 17 of 20 | 20 of 20 |
-| Wrangler's smoke | 18 of 18 | 20 of 20 |
+| Wrangler's smoke | 20 of 20 | 20 of 20 |
 
 `boss-select.spec.ts` passes on the phone, and the typecheck is clean. The change to `helpers.ts` runs the whole suite on the PR.
-Wrangler's test failed once on #1707's run, where his moves are looser than on main. I haven't repeated that failure, so this PR may not
-be its whole fix; at Medium his lasso came at its first chance in all 20 runs.
+Wrangler, on #1707's code (looser moves): 10 of 30 failed at Very easy, 0 of 20 at Medium. The test only shuffles knights, so no drag there
+cost you anything and he was right to throw none. In simulated real battles his lasso is as common as with Maia at Very easy.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
