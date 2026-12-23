@@ -899,6 +899,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **kit-2** is at 4ebc36fdfead2a648e122e4a6bd010e8c3437e5d (e2e/tutorial-tap.ts, `tapGlow`; used by kit and squads; the other parts switch in the last merge). The Tower's helper puts the same tap in its own spec with its push after #1704.
 
+## 2026-12-23 11:14 (by the clock): the boss tests' fix is PR 1710
+
+- **#1710** fe6dbcffbc4b81a85ad690a464258f4a04924413 (claude/alfil-tusks-flake; tests and docs only; every e2e context starts at Medium, boss-select keeps the players' first difficulty with a new check): read by me, right; whole suite running; session_01JuCWRuHmJdwVRQ2Mk8r19W drives it. :215's own small PR follows on top (session_01JuCWRsBTUxJ7Smdi7VUfAx, claude/alfil-slam-queens).
+- **Main 237417693** is at 14 of 15 shards, 1,734/0/0. If it ends clean, main isn't red any more and the green PRs merge without waiting for #1710: #1709, then #1707, #1708, #1705, #1702.
+- **#1707 has a question to answer first:** is Wrangler's lasso rare in real battles with the stand-in in? The same helper measures it. His job's one re-run is on (b0awewzjv).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
