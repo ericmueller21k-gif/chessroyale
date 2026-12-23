@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 23, 2026 (02:49 UTC), sixth shift. 70, 71 and 72 seen fixed on main. Eight new findings (76 to 83). Nothing is waiting for a second look. Newest main checked: `6b1dd7c0`.
+**Last update:** December 23, 2026 (03:27 UTC), sixth shift. 70, 71 and 72 seen fixed on main. Eight new findings (76 to 83). Nothing is waiting for a second look. Newest main checked: `6b1dd7c0`.
 
 ## 1. The sizes
 
@@ -162,7 +162,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 ## 4. What's next
 
 1. Every new thing before it goes live. Waiting now, in this order:
-   - Nothing is waiting. Next are `claude/layout-fixes-9` (73 to 76), `claude/layout-fixes-10` (79 and 80) and the six tutorials (`claude/tutorial-*`). Once #1679 is on main, look at finding 24 there (`watch-columns`).
+   - `claude/layout-fixes-9` (73 to 78) waits for one small fix, then a last look at the tower's shared bar on phones. Next are `claude/squads-after-relay` (83), `claude/layout-fixes-10` (79 to 82) and the six tutorials (`claude/tutorial-*`). Once #1679 is on main, look at finding 24 there (`watch-columns`).
 2. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
 3. Five random spots, different ones than last time (section 3 lists the fifteen already seen).
 
@@ -170,6 +170,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
+| Findings 73 to 78: Babur's floor, names in the 1 v 1 and in the players' lists, a boss's words beside a count, the ties line | `claude/layout-fixes-9` at `06f8858c`. Every match screen, all nine sizes, light and dark, beside main in dark. The 1 v 1 with and without ranks and points, nine sizes, light and dark. Names before and after a pick, nine sizes, light and dark. Five bosses' words at five sizes, two tower floors with several bosses at all nine and the cut in a 50 v 50 at all nine, in light. Babur's floor at nine windows beside another boss's | Dec 23 | Not yet, for one small thing. In the Battle Tower's shared bar on phones, when a boss has a count or a meter, a long line has no room above its words: the tops of the letters run into the black frame. Its helper has it, and that bar gets a second look on the three phones. The rest is fine: all six findings are fixed. Only names of about 13 letters or more are still cut on the small phone, much less than today. Not seen: the resign question on the big phone in dark (the match was over first, twice), and the ties line at three sizes where nobody tied. |
 | The 1 v 1's line, names in Auto Chess, and a light edge on black pawns in dark (findings 70 to 72) | PR #1685 (`claude/layout-fixes-8`). At `1293955d`: the line from the vote to the third move, players with and without ranks and points: nine sizes, light and dark, and three more windows; six names in Auto Chess, nine sizes, light and dark; a black pawn on home, the side menu, Boss Battle, profiles, Auto Chess, the Moves list, the 50 v 50's cut and a ride, nine sizes in dark, three in light. At `985391b0`: the pawns again, nine sizes in dark; long names beside top ranks, six windows in light, three in dark; the podium with a short and two long names, six sizes in light, beside main | Dec 22 | Fine to go live. 70, 71 and 72 are fixed, and on computers a 16-letter name is whole beside a top rank with points. The version before it wasn't: in the 50 v 50's cut in dark the edge covered pawns 12 or 13 px wide, so the black team looked cream. Phones still cut a long name (74). |
 | "The price is 800 coins now. You weren't charged." | PR #1684 (`claude/champion-price-shown`) at `6f9b261a`. The buy windows of the champion, the key, the bundle and the Boss, Winter, Beta and Spring Crates, the price up, down and five digits long, with coins enough and short: all nine sizes, light and dark | Dec 22 | Fine to go live. The window keeps its size and place, and the line is two whole rows. The HunChess Crate isn't sold yet, so it has no buy window. |
 | The review's line, a held item's card in a trade, and the question to leave a 1 v 1 | PR #1682 (`claude/leave-questions-2`) at `5f13c203`. The line with six real texts and the card with all 90 names, two colors and each reason: all nine sizes, light and dark. The trade page: nine sizes in light, three in dark. A ranked 1 v 1 between two signed-in players, the question left open from the vote to the 24th move: the gear at all nine sizes and three in dark, the side menu at the four that have one and two in dark | Dec 22 | Fine to go live. Findings 68 and 69 are fixed. On a phone, the longest names leave little or none of the picture showing. Not tried: the side menu's question in Squads, the Weekly Cup and a maze fight. |

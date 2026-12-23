@@ -9,6 +9,7 @@ import { SIX, THEME, viewportContext } from "./nine.ts";
  * Battle Tower floors of two and three at every size: where each figure's drawing stands against the board, the side menu and the window,
  * with each boss in front in turn; and, where the bosses talk to each other (PR #1618), their longest lines, whole in their bubbles.
  * STILLS_OUT, STILLS_SIZES, STILLS_THEME; WATCH_FLOORS="clown+tiger,alfil+hopper+pig" picks the floors.
+ * WATCH_SHARP=1 keeps the phone's own sharpness, to see whether a letter's edge is cut.
  * WATCH_NAMES="Boingo the Clown|Puddles" measures those names in the bar instead.
  */
 const OUT = process.env.STILLS_OUT!;
@@ -179,7 +180,7 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
       const shrink = () => page.setViewportSize({ width: v.width, height: v.height });
       if (process.env.WATCH_SHRINK) {
         await shrink();
-        for (const t of [2, 12, 30]) await page.waitForTimeout(t * 1000), await page.screenshot({ path: `${OUT}/${name}-shrunk${t}--${v.id}.png`, scale: "css" }), console.log("shrunk", t, await page.evaluate(() => [(window as any).match?.phase?.kind ?? null, document.querySelector("canvas.town-shop-canvas")?.getAttribute("data-part") ?? null, document.querySelector("canvas.town-shop-canvas")?.getAttribute("data-you") ?? null]));
+        for (const t of [2, 12, 30]) await page.waitForTimeout(t * 1000), await page.screenshot({ path: `${OUT}/${name}-shrunk${t}--${v.id}.png`, scale: process.env.WATCH_SHARP ? "device" : "css" }), console.log("shrunk", t, await page.evaluate(() => [(window as any).match?.phase?.kind ?? null, document.querySelector("canvas.town-shop-canvas")?.getAttribute("data-part") ?? null, document.querySelector("canvas.town-shop-canvas")?.getAttribute("data-you") ?? null]));
         return;
       }
       const inPlay = (count = 0) => expect.poll(() => page.evaluate((k) => { const m = (window as any).match; return m?.phase?.kind === "play" && (m.boss?.side?.bosses?.length ?? 0) === k[0] && m.boss.crowdMoves >= k[1]!; }, [bosses.length, count]), { timeout: 60_000 }).toBe(true);
@@ -204,7 +205,7 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
           at = Date.now();
           await page.waitForTimeout(500);
           const up = await bubble(page);
-          await page.screenshot({ path: `${OUT}/${name}-${tag}${++got}--${v.id}.png`, scale: "css" });
+          await page.screenshot({ path: `${OUT}/${name}-${tag}${++got}--${v.id}.png`, scale: process.env.WATCH_SHARP ? "device" : "css" });
           said.push({ ...up, ...(await still(page)) });
         }
       };
@@ -226,7 +227,7 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
         const f = await figures(page);
         const front = await page.evaluate(() => { const s = (window as any).match.boss.side; return s.bosses[s.toMove].id as string; });
         at[front] = f;
-        await page.screenshot({ path: `${OUT}/${name}-front${i + 1}--${v.id}.png`, scale: "css" });
+        await page.screenshot({ path: `${OUT}/${name}-front${i + 1}--${v.id}.png`, scale: process.env.WATCH_SHARP ? "device" : "css" });
         if (i === bosses.length - 1) break;
         await playQuiet(page, A_MOVE);
         await inPlay(i + 1);

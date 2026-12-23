@@ -46,7 +46,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Tablet across: board squares, the town and the dungeon tapped; pages scrolled | `watch-taps` (`WATCH_CASES=board,town,dungeon,scroll`) |
 | The shop's cards at any window width; home's Chess Town button with both pictures; the town when the window changes | `watch-shopcards`, `watch-banner`, `watch-turn` |
 | A raid's boss bar | `watch-bar` |
-| Battle Tower floors and the bosses' talk | `watch-tower`, `watch-lines`, `watch-clerk` |
+| Battle Tower floors and the bosses' talk (`WATCH_SHARP=1` keeps the phone's own sharpness, to see a letter's edge) | `watch-tower`, `watch-lines`, `watch-clerk` |
 | The queue pages; the 50 v 50 from start to end | `watch-queue`, `watch-play` |
 | Whether a change moved the board: run on main and on the branch, then compare the `gaps-*.json` files | `watch-gaps` |
 | "Reconnecting…" | `watch-link` |
