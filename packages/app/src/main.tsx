@@ -11,6 +11,7 @@ import { loadStep } from "./loadbar.ts";
 import { BanScreen, useBanned } from "./components/FairPlay.tsx";
 import { ErrorBoundary, ReportSheet } from "./components/Problems.tsx";
 import { MaintenanceBanner } from "./components/MaintenanceBanner.tsx";
+import { TutorialLayer } from "./tutorial/Layer.tsx";
 import { SignUpPrompt } from "./components/SignUpPrompt.tsx";
 import { SiteGateNotice } from "./components/SiteGateNotice.tsx";
 import { SearchBar } from "./components/SearchBar.tsx";
@@ -127,6 +128,8 @@ function Root() {
       <GameInProgress />
       {/* (A guest's sign-up prompt, over any screen: Dec 2, signup-prompt.ts.) */}
       <SignUpPrompt />
+      {/* (A tutorial, over any screen: tutorial/, Dec 23.) */}
+      <TutorialLayer />
     </ErrorBoundary>
   );
 }
