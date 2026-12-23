@@ -702,6 +702,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1699** 57a2cdabe: reviewer MERGE once green (session archived); layout watch MERGE already. **Merge on green at once** (watcher bmlqirmt8).
 - **claude/easy-stand-in** is at 680ac1d14 (report and note written); hand-in to come.
 
+## 2026-12-23 08:24 (by the clock): the layout watch changes shifts; finding 95
+
+- **#1700** e3e091855: good at seven of nine sizes in light; the last two and dark are running.
+- **Finding 95** (live): in 50 v 50 a name on the board's top row stands above the board, over the CUT LINE number, the clock or "Black". To #1700's helper: claude/crowd-top-names, from claude/layout-fixes-11.
+- **Battle Tower tutorial** 307b5913a: good at nine sizes in light; one cut name ("Moo & …", #1689 fixes it); the real result page's box is right. Dark and real speed are running.
+- **Shift 7** of the watch: brief notes/briefs/layout-watch-shift-7.md; it starts once shift 6 has pushed AUDIT.md.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
