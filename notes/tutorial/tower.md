@@ -53,7 +53,7 @@ unlocks once you've won floor 5), then the same floor's last move, its result, t
 | `shelf` | His shop | the shelf | "He has {show} items out at a time, and you can carry {carry}. New ones come in after every floor." (3, 3) | |
 | `buy` | His shop, an Extra Pawn chosen | Buy | "An Extra Pawn sounds good. Buy that one." | Buy: it goes into your inventory |
 | `leave` | His shop | Back | "It comes up to the next floor with you. Let's go back to the lobby." | Back |
-| `stop` | The clerk's card again | "Continue: floor 7" | "You can stop between floors whenever you like. Your climb is saved, and the clerk picks it up from the same floor." | |
+| `stop` | The clerk's card again | "Continue: floor 7" | "You can stop between floors. Your climb is saved, and the clerk picks it up from the same floor." | |
 | `lose` | The clerk's card | the hearts | "Losing a floor costs you a life, and you still go on to the next one. The {last} loss ends your climb." (third) | |
 | `over` | The clerk's card | nothing | "When a climb ends, your tickets and items go with it, and the next one starts from floor 1." | |
 | `tenth` | The lobby, the card closed | nothing | "Every tenth floor, one boss is waiting for you alone. I won't tell you who." | |

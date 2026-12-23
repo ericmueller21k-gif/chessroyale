@@ -301,6 +301,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Auto Chess for two:** plan approved (notes/tutorial/autochess-pvp-plan.md) with one change: the server always runs the fight. While off: admins and beta testers. Four PRs; PR 2 adds a Durable Object class (v9), full lane.
 - Town ends on black at Hollow's blackout; the boss part starts from black.
 
+## 2026-12-23 02:00Z by the clock (five scripts with Eric)
+- Sent to Eric: crowd, squads, town, duel, tower. Missing: the boss fight's. The parts' needs from the kit are with its helper.
+- **SoloMatch's `demo` option:** the boss helper writes it as its first commit; the kit merges that sha in; the tower gets it from the kit.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.

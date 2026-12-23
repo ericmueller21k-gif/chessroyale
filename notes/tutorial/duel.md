@@ -30,7 +30,7 @@ The game is real chess but for one move: 1. e4 e5 2. Bc4 Nc6 3. Qf3 **Ra8xf3 (im
 | 22 `sheet` | The report sheet (its buttons send nothing here) | the sheet | Report is behind the three dots on their profile, and this is what it opens.<br>A person reads every report. A report alone never bans anyone. | tap; it closes |
 | 23 `protect` | The game | your rank | There's also Rank Protection. Tap your rank to see it. | **taps their rank**; the real Ranks pop-up opens |
 | 24 `back` | The Ranks pop-up | its Rank Protection lines | If you lose points to someone who's later banned for cheating, you get every point back. | tap |
-| 25 `ranks` | Same | the list of ranks | These are the ranks, from Wood up to Transcendent.<br>Wood to Radiant have 5 divisions each, and 80 RP moves you up a division. | tap; it closes |
+| 25 `ranks` | Same | the list of ranks | These are the ranks, from Wood up to Transcendent.<br>Most ranks have 5 divisions, and earning points moves you up through them. | tap; it closes |
 | 26 `decline` | 3... Bc5, a real move this time, with a draw offer | Decline | Knightowl made a real move this time, and is offering you a draw.<br>You're about to win, so tap Decline. | **taps Decline** |
 | 27 `mate` | Same | the queen, then f7 | Take the pawn next to their king with your queen. | **taps f3, then f7**: checkmate |
 | 28 `won` | The real end page, a win, its points counting up | the headline | Checkmate! You won. | tap |
