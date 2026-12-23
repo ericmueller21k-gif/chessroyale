@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { BOSS_INTROS, CHALLENGE_FEEL, introOf } from "../packages/app/src/town/shops/challenge.ts";
 import { GOODBYE_LINES } from "../packages/app/src/characters/boss-select.ts";
 import { BOARD_SEL, anyOf, asAdmin, asSignedIn, backdateSoloBattle, named, tapInTown, test } from "./helpers.ts";
+import { plainTag } from "./plain-tag.ts";
 
 /**
  * A boss challenged from the town, Pokémon-gym style (Eric, Nov 2; docs/areas/town-square.md, "Challenging a boss"), Alfil first, on a
@@ -118,7 +119,7 @@ test("challenging Alfil in the town: in with him to his marks, his line, the pyr
   const shot = async (name: string) => SHOTS && (await page.screenshot({ path: `${SHOTS}/${name}-${project}.png` }));
   // Signed in (the town's chat is for signed-in players: the server's lines too).
   // (A name of its own: the town's chat is shared with the other project's run.)
-  const me = `Ch${project[0]}${Math.random().toString(36).slice(2, 6)}`;
+  const me = `Ch${project[0]}${plainTag(4, { names: [`Ch${project[0]}`] })}`;
   // (What the town's chat asked the server and heard, each /api/live: printed if the server's lines don't show. On CI the log once
   // stayed empty for 15 s after Back to town while the server held both lines, and two batches couldn't reproduce it locally:
   // docs/decisions/2026-11-11-flaky-batch.md. A request with no answer shows as "asked" alone.)
