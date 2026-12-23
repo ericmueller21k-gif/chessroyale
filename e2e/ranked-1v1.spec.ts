@@ -632,6 +632,71 @@ test("the line beside your clock is whole in every computer window, from the vot
   await Promise.all([whole(/^Your move$/, white), whole(/^Their move$/, black)]);
 });
 
+/** A phone's strips (Dec 23, the layout audit's 74): once ranks and points showed, a 16-letter name was cut ("Maximi…" at 390 px). */
+test("on a phone a 16-letter name beside a rank and a flag is whole in both strips, for both players, before the game and in it: the rank gives up its room first, then the name gets smaller words", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Maximilian Wolfe");
+  const b = await player(browser, "Bartholomew Fox1");
+  await meet(a, b, poolName());
+  // Every strip's rank drawn as a given one, a flag after each name (new players are in their placements, and a test has no country).
+  const ranked = (p: Page, tier: string) =>
+    p.evaluate((tier) => {
+      for (const strip of document.querySelectorAll(".dv-strip")) {
+        const pill = strip.querySelector(".dv-rank")!;
+        if (!pill.querySelector(".dv-rank-pts")) {
+          pill.querySelector(".dv-rank-word")!.textContent = "";
+          pill.insertAdjacentHTML("beforeend", '<span class="dv-rank-pts"> – 2200</span>');
+        }
+        pill.querySelector(".dv-rank-pts")!.previousSibling!.textContent = tier;
+        if (!strip.querySelector(".dv-flag")) strip.querySelector(".dv-name")!.insertAdjacentHTML("afterend", '<span class="cf-flag dv-flag">🇺🇸</span>');
+      }
+    }, tier);
+  // (The longest rank. A 360 px strip has 62 px for a name beside it, too few at 11 px: there its emblem stands alone.)
+  const sizes = [[430, 932], [390, 844], [360, 640]] as const;
+  const whole = async (when: string) => {
+    for (const [width, height] of sizes)
+      await Promise.all(
+        [a, b].map(async (p) => {
+          await ranked(p, "Transcendent");
+          await p.setViewportSize({ width, height });
+          await expect(async () => {
+            const strips = await p.evaluate(() =>
+              [...document.querySelectorAll<HTMLElement>(".dv-strip")].map((strip) => {
+                const name = strip.querySelector<HTMLElement>(".dv-name")!;
+                const clock = strip.querySelector<HTMLElement>(".dv-clock")!;
+                const words = document.createRange();
+                words.selectNodeContents(name);
+                const end = strip.getBoundingClientRect().right;
+                return {
+                  name: name.textContent,
+                  over: words.getBoundingClientRect().width - name.getBoundingClientRect().width,
+                  px: parseFloat(getComputedStyle(name).fontSize),
+                  tall: strip.getBoundingClientRect().height,
+                  clock: Math.max(clock.scrollWidth - clock.clientWidth, clock.getBoundingClientRect().right - end),
+                  rank: getComputedStyle(strip.querySelector(".dv-rank")!).display === "none" ? "" : strip.querySelector<HTMLElement>(".dv-rank")!.innerText.trim(),
+                };
+              }),
+            );
+            expect(strips.length, `${width} px, ${when}: both strips`).toBe(2);
+            for (const s of strips) {
+              const at = `${width} px, ${when}, "${s.name}" beside "${s.rank}"`;
+              expect(s.over, `${at}: cut`).toBeLessThan(0.02);
+              expect(s.px, `${at}: its size`).toBeGreaterThanOrEqual(11);
+              expect(s.rank, `${at}: the rank's words`).toBe(width < 390 ? "" : "Transcendent");
+              expect(s.tall, `${at}: the strip's height`).toBe(34);
+              expect(s.clock, `${at}: the clock cut`).toBeLessThanOrEqual(0.5);
+            }
+          }).toPass({ timeout: 3_000 });
+        }),
+      );
+  };
+  await expect(a.locator(".dv-you .dv-rank")).toBeVisible();
+  await expect(b.locator(".dv-you .dv-rank")).toBeVisible();
+  await whole("the vote");
+  await waitForPlay(a, b);
+  await whole("the game");
+});
+
 /**
  * A dropped game socket (the Dec 17 playtest's F04: nothing said so, and a move made meanwhile looked played, its clock stopped and "… is
  * thinking", while the server still had that player to move, their clock running). Cut, the status line says "Reconnecting…" in its own

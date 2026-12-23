@@ -209,6 +209,29 @@ test("Hollow's dark, Boss alone: his first cover, a dark square selected, his te
 
 const FORCED_RE = /^(The dark moves for you\.|You have no choice\. Go on\.|Nothing for you here\. Move on\.)$/;
 
+test("a small phone with a bar across the page's top: \"Bulb out · 9 left\" whole, 11 px or more (Dec 23: \"Bulb o…\")", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/?debug&clock=60&boss=hollow&laststand=0");
+  // (`--maint-h`: the maintenance banner's height.)
+  await page.addStyleTag({ content: "html { --maint-h: 48px !important; }" });
+  await bossAloneFromHome(page);
+  await play(page, "e2e4", { timeout: 60_000 });
+  await yourMove(page, { timeout: 60_000 });
+  await tap(page, (await powers(page)).dark[0].square);
+  await tap(page, empties(await fenNow(page), ["a3", "h3", "a4", "h4"])[0]!);
+  const note = page.locator(".dark-note");
+  await expect(note).toHaveText("Bulb out · 9 left");
+  const seen = await note.evaluate((el) => {
+    const [words, box] = [document.createRange(), el.closest(".dk-text")!.getBoundingClientRect()];
+    words.selectNodeContents(el);
+    const r = words.getBoundingClientRect();
+    return { past: Math.max(box.left - r.left, r.right - box.right), px: parseFloat(getComputedStyle(el).fontSize) };
+  });
+  expect(seen.past, JSON.stringify(seen)).toBeLessThanOrEqual(0.5);
+  expect(seen.px).toBeGreaterThanOrEqual(11);
+});
+
 test("Hollow's taunts and \"The dark moves for you.\" show whole in his bubble, typed out: nothing clipped (a phone 390 wide, a computer 1440)", async ({ page }) => {
   test.setTimeout(3 * 60_000);
   await page.setViewportSize(test.info().project.name === "phone" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
