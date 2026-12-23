@@ -149,7 +149,7 @@ export class CrowdDemo implements GameView {
   /** Vote `index` opens, everybody on their own side. */
   openVote(index: number): void {
     const def = pregameVotes(this.settings)[index]!;
-    const now = Date.now();
+    const now = this.ctx.clock.now();
     this.vote = { key: `vote-${index}`, index, id: def.id, count: pregameVotes(this.settings).length, startsAt: now, until: now + FAR, votes: [], result: null };
     this.show({ kind: "vote" });
   }
@@ -162,7 +162,7 @@ export class CrowdDemo implements GameView {
   /** The others' pawns walk to their zones while the vote waits for yours. */
   othersVote(): void {
     const { index } = this.vote!;
-    const now = Date.now();
+    const now = this.ctx.clock.now();
     const bots = shuffle(this.look, this.bots());
     const options = VOTES[index]!.flatMap((n, option) => Array.from({ length: n }, () => option));
     const votes = options.map((option, i) => ({ playerId: bots[i]!, option, at: now + 700 + this.look() * 4_000, side: this.sideOf(bots[i]!) }));
@@ -173,7 +173,7 @@ export class CrowdDemo implements GameView {
   /** Your vote, then the rest of theirs, the count, and those who didn't vote joining the winner. */
   async castAndCount(option: number): Promise<void> {
     const v = this.vote!;
-    const now = Date.now();
+    const now = this.ctx.clock.now();
     const cast = castPregameVote(v.votes, { playerId: YOU, option, at: now, side: "w" }, false)!;
     // (Nobody waits for the last of them: what's left comes in quickly.)
     let late = 0;
@@ -182,7 +182,7 @@ export class CrowdDemo implements GameView {
     this.ctx.redraw();
     await this.ctx.wait(25 * late + WALK_MS + 300);
     const def = pregameVotes(this.settings)[v.index]!;
-    const at = Date.now();
+    const at = this.ctx.clock.now();
     const closed = closePregameVote(votes, this.runner.state.players.map((p) => p.id), def, this.look, (playerId, o) => ({ playerId, option: o, at, side: this.sideOf(playerId), joined: true as const }));
     this.runner.patchSettings(def.options[closed.result]!.patch);
     this.vote = { ...v, votes: closed.votes, result: closed.result, until: at };
@@ -192,7 +192,7 @@ export class CrowdDemo implements GameView {
 
   /** The last vote's board clears and the pieces drop in, as before every game. */
   async voteOver(): Promise<void> {
-    this.vote = { ...this.vote!, nextAt: Date.now() + DROP_MS };
+    this.vote = { ...this.vote!, nextAt: this.ctx.clock.now() + DROP_MS };
     this.ctx.redraw();
     await this.ctx.wait(DROP_MS);
     this.lobbyChat.startMatch((id) => this.sideOf(id), []);
@@ -207,17 +207,18 @@ export class CrowdDemo implements GameView {
 
   /** The first move's turn, once the opening has played out on the board. */
   async firstTurn(): Promise<void> {
-    await this.yourTurn(this.firstMove);
-    await this.ctx.wait(OPENING_MS);
+    await this.yourTurn(this.firstMove, OPENING_MS);
   }
   /** The last move's: a 1 v 1, its banner first. */
   async lastTurn(): Promise<void> {
-    await this.yourTurn(LAST_MOVE);
-    await this.ctx.wait(BANNER_MS);
+    await this.yourTurn(LAST_MOVE, BANNER_MS);
   }
 
-  /** Your turn on move `move`: everything before it is played at once if it hasn't been. The clock stands. */
-  async yourTurn(move: number): Promise<void> {
+  /**
+   * Your turn on move `move`: everything before it is played at once if it hasn't been. What plays as it opens has `ms`, then the clock
+   * stands until you pick.
+   */
+  async yourTurn(move: number, ms = 0): Promise<void> {
     const skipped = (move - this.firstMove) * 2 > this.ply;
     await this.playTo((move - this.firstMove) * 2);
     this.runner.deal();
@@ -225,8 +226,13 @@ export class CrowdDemo implements GameView {
     // (After a skip ahead the board is simply there: the moves skipped aren't played over.)
     const at = boardView(this.runner.boards.get(this.runner.state.boards[0]!)!);
     if (skipped) this.seen.set(seenKey(at), at.ply);
-    const from = this.ctx.clock.now() - THOUGHT_MS;
-    this.show({ kind: "play", from, until: from + this.runner.allowedMsFor(YOU) });
+    const open = (from: number) => this.show({ kind: "play", from, until: from + this.runner.allowedMsFor(YOU) });
+    if (ms) {
+      open(this.ctx.clock.now());
+      await this.ctx.wait(ms);
+    }
+    open(this.ctx.clock.now() - THOUGHT_MS);
+    this.ctx.clock.hold();
   }
 
   async usePower(): Promise<void> {
@@ -236,8 +242,8 @@ export class CrowdDemo implements GameView {
 
   /** You play the game's move; your team's picks come in over the board. */
   async pick(): Promise<void> {
-    this.picksFrom(Date.now() + 200);
-    this.picks.push({ playerId: YOU, move: this.next, at: Date.now() });
+    this.picksFrom(this.ctx.clock.now() + 200);
+    this.picks.push({ playerId: YOU, move: this.next, at: this.ctx.clock.now() });
     this.show({ kind: "picks", move: this.next });
     await this.ctx.wait(this.picks.length > 1 ? PICKS_MS + 400 : 500);
   }
@@ -246,7 +252,7 @@ export class CrowdDemo implements GameView {
   async blackPicks(): Promise<void> {
     this.runner.deal();
     await this.planPicks();
-    this.picksFrom(Date.now() + 500);
+    this.picksFrom(this.ctx.clock.now() + 500);
     const from = this.ctx.clock.now();
     this.show({ kind: "watching", from, until: from + 5_000 });
     await this.ctx.wait(900);
@@ -257,7 +263,7 @@ export class CrowdDemo implements GameView {
     const mine = await this.score(this.hint !== null);
     this.hint = null;
     this.round = mine;
-    this.show({ kind: "reveal", mine, until: Date.now() + REVEAL_MS });
+    this.show({ kind: "reveal", mine, until: this.ctx.clock.now() + REVEAL_MS });
     await this.ctx.wait(REVEAL_MS);
   }
 
@@ -284,7 +290,7 @@ export class CrowdDemo implements GameView {
         cutoff,
         youOut: out.has(YOU),
         nextBoards: this.runner.state.boards.map((id) => boardView(this.runner.boards.get(id)!)),
-        until: Date.now() + FAR,
+        until: this.ctx.clock.now() + FAR,
         moveClock: this.runner.moveClock(),
       },
     });
@@ -314,7 +320,7 @@ export class CrowdDemo implements GameView {
   /** A line in the chat, from a teammate. */
   say(line: string): void {
     const from = this.runner.alive().find((p) => p.isBot && p.colour === "w")!;
-    this.lobbyChat.chat.onLine({ n: 1, from: from.id, say: line, to: "team", team: "w", at: Date.now() });
+    this.lobbyChat.chat.onLine({ n: 1, from: from.id, say: line, to: "team", team: "w", at: this.ctx.clock.now() });
   }
 
   // ---------------- What the lines say ----------------
@@ -394,7 +400,9 @@ export class CrowdDemo implements GameView {
     if (this.ply && this.runner.stageComplete()) this.runner.endStage();
   }
 
+  /** The screen goes on: the match's time runs again (only your own turn holds it, yourTurn). */
   private show(s: Shown): void {
+    this.ctx.clock.run();
     this.shown = s;
     this.ctx.redraw();
   }
@@ -404,18 +412,17 @@ export class CrowdDemo implements GameView {
   get phase(): Phase {
     const s = this.shown;
     const board = () => boardView(this.runner.boards.get(this.runner.state.boards[0]!)!);
-    const { clock } = this.ctx;
     switch (s.kind) {
       case "loading":
         return s;
       case "vote":
         return { kind: "vote", vote: this.vote! };
       case "play":
-        return { kind: "play", board: board(), startsAt: clock.real(s.from), deadline: clock.real(s.until), allowedMs: s.until - s.from, clock: this.runner.moveClock() };
+        return { kind: "play", board: board(), startsAt: s.from, deadline: s.until, allowedMs: s.until - s.from, clock: this.runner.moveClock() };
       case "picks":
         return { kind: "scoring", board: board(), move: s.move };
       case "watching":
-        return { kind: "watching", board: board(), startsAt: clock.real(s.from), deadline: clock.real(s.until) };
+        return { kind: "watching", board: board(), startsAt: s.from, deadline: s.until };
       case "reveal":
         return { kind: "reveal", mine: s.mine, board: this.before(s.mine), until: s.until };
       case "over":
@@ -458,7 +465,7 @@ export class CrowdDemo implements GameView {
     return this.runner.leaderboard().map((s) => ({ ...s, ...(this.rows?.[s.id] ?? {}), isYou: s.id === YOU }));
   }
   get done(): ReadonlySet<string> {
-    const now = Date.now();
+    const now = this.ctx.clock.now();
     return new Set(this.picks.filter((p) => p.at <= now).map((p) => p.playerId));
   }
   livePicks(): LivePick[] | null {

@@ -105,6 +105,7 @@ export function PlayScreen({
   stall,
   extras,
   coach = true,
+  still,
 }: {
   match: GameView;
   board: BoardView;
@@ -122,6 +123,8 @@ export function PlayScreen({
   extras?: number;
   /** A first 50 v 50's coaching (crowd-coach.ts): off in the tutorial's match, which must not count as one. */
   coach?: boolean;
+  /** Your clock stands still (a scripted battle, solo-demo.ts). */
+  still?: { at: number; until: number };
 }) {
   const side = sideToMove(board.fen);
   const waiting = picked !== undefined;
@@ -223,7 +226,7 @@ export function PlayScreen({
   const fen = history.fen ?? faked?.fen ?? moved?.fen ?? shown.fen;
   const lastMove = history.browsing ? history.lastMove : (faked?.lastMove ?? moved?.lastMove ?? shown.lastMove);
   // (The move's clock stands still through the King's strike and Dash's stall beats: the window it's in, or was last.)
-  const frozen = frozenWindow(strike, stall);
+  const frozen = still ?? frozenWindow(strike, stall);
   const stalling = stallOn(stall, now);
   // Boss battle: the God King striking the boss. The clock stands still and nobody moves until he's gone.
   const striking = !!strike?.at && now < strike.until!;

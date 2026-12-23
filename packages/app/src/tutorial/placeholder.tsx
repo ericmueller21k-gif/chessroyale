@@ -4,7 +4,7 @@ import { Board } from "../components/Board.tsx";
 import type { TutorialContext, TutorialPart } from "./types.ts";
 
 /**
- * A part until its own is written, and the shape to copy: a board, a lit square to tap, a move, a skip ahead. Each folder's `index.tsx`
+ * A part until its own is written, (sample/index.tsx is the shape to copy): a board, a lit square to tap, a move, a skip ahead. Each folder's `index.tsx`
  * exports one; the part's helper replaces it there.
  */
 export interface PlaceholderDemo {

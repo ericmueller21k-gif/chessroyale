@@ -25,8 +25,8 @@ const yourMove = (id: string, line: string, { from, to }: { from: string; to: st
 ];
 
 /** A vote: the middle is the only one you can pick, and the middle wins. */
-const vote = (id: string, index: number, before: (d: CrowdDemo) => void | Promise<void>, asks: string, won: string[], vars: (d: CrowdDemo) => Record<string, string | number>, after?: (d: CrowdDemo) => Promise<void>): Step<CrowdDemo>[] => [
-  { id, before, say: say(asks), only: "vote-zone-1", after: (d) => d.castAndCount(1) },
+const vote = (id: string, index: number, middle: string, before: (d: CrowdDemo) => void | Promise<void>, asks: string, won: string[], vars: (d: CrowdDemo) => Record<string, string | number>, after?: (d: CrowdDemo) => Promise<void>): Step<CrowdDemo>[] => [
+  { id, before, say: say(asks), only: `zone-${middle}`, after: (d) => d.castAndCount(1) },
   { id: `${id}-won`, say: say(...won), light: "vote-card-1", vars: (d) => ({ option: d.wonLabel(index), ...vars(d) }), after },
 ];
 const nextVote = (index: number) => async (d: CrowdDemo) => {
@@ -43,9 +43,9 @@ const bringUp = (name: string) => document.querySelector(`.tut-stage [data-tut~=
 
 const steps: Step<CrowdDemo>[] = [
   { id: "shrink", before: (d) => d.arrive(), say: say("shrink"), vars: (d) => ({ players: d.totalPlayers, side: side(d) }) },
-  ...vote("vote-pick", 0, (d) => d.othersVote(), "votePick", ["votePickWon", "voteNone"], () => ({})),
-  ...vote("vote-start", 1, nextVote(1), "voteStart", ["voteStartWon"], (d) => ({ moves: d.settings.openingMoves })),
-  ...vote("vote-speed", 2, nextVote(2), "voteSpeed", ["voteSpeedWon"], (d) => ({ minutes: d.settings.timeBankSeconds / 60, seconds: d.settings.timeIncrementSeconds }), (d) => d.voteOver()),
+  ...vote("vote-pick", 0, "majority", (d) => d.othersVote(), "votePick", ["votePickWon", "voteNone"], () => ({})),
+  ...vote("vote-start", 1, "random", nextVote(1), "voteStart", ["voteStartWon"], (d) => ({ moves: d.settings.openingMoves })),
+  ...vote("vote-speed", 2, "blitz", nextVote(2), "voteSpeed", ["voteSpeedWon"], (d) => ({ minutes: d.settings.timeBankSeconds / 60, seconds: d.settings.timeIncrementSeconds }), (d) => d.voteOver()),
 
   { id: "board", before: (d) => d.firstTurn(), say: say("board", "boardTurn"), light: "board", vars: (d) => ({ mates: side(d) - 1 }) },
   ...yourMove("pick", "pick", whiteMove(5), (d) => d.pick()),

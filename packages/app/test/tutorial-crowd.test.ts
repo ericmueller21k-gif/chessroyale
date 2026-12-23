@@ -1,10 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { CROWD_SETTINGS } from "@chessroyale/core";
+import { CROWD_SETTINGS, DEFAULT_SETTINGS, pregameVotes } from "@chessroyale/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import type { CrowdDemo } from "../src/tutorial/crowd/demo.ts";
 import { part } from "../src/tutorial/crowd/index.tsx";
-import { Runner, litNames, saidKeys } from "../src/tutorial/runner.ts";
+import { Runner, linesOf, litNames } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext } from "../src/tutorial/types.ts";
 
 /** The 50 v 50's tutorial, its whole script played with no screen and no waiting. */
@@ -28,9 +28,9 @@ describe("the 50 v 50's tutorial", () => {
       const { state, step } = run;
       if (state.kind === "line") {
         at[step!.id] ??= { place: demo.teamPlace, phase: demo.phase.kind, alive: demo.runner.alive().length };
-        if (state.key) {
-          const vars = step!.vars?.(demo) ?? {};
-          said.push({ step: step!.id, text: (WORDS[state.key] ?? `NO ${state.key}`).replace(/\{(\w+)\}/g, (all, k: string) => (vars[k] === undefined ? all : String(vars[k]))) });
+        if (state.line && !state.said) {
+          const [key, vars] = typeof state.line === "string" ? [state.line, {} as Record<string, string | number>] : [state.line.k, state.line.vars];
+          said.push({ step: step!.id, text: (WORDS[key] ?? `NO ${key}`).replace(/\{(\w+)\}/g, (all, k: string) => (vars[k] === undefined ? all : String(vars[k]))) });
         }
         run.tap(true);
       }
@@ -59,7 +59,7 @@ describe("the 50 v 50's tutorial", () => {
 
   it("every line has its words, every number in it is filled, and every word is used", () => {
     expect(said.filter((s) => /NO |[{}]|undefined|NaN/.test(s.text))).toEqual([]);
-    const used = new Set(part.steps.flatMap((s) => saidKeys(s as unknown as Step<never>)));
+    const used = new Set(part.steps.flatMap((s) => linesOf(s as unknown as Step<never>).map((l) => (typeof l === "string" ? l : l.k))));
     expect(Object.keys(WORDS).filter((k) => !used.has(k))).toEqual([]);
   });
 
@@ -67,8 +67,9 @@ describe("the 50 v 50's tutorial", () => {
     const src = new URL("../src/", import.meta.url);
     const files = ["screens/", "components/"].flatMap((d) => readdirSync(new URL(d, src)).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(new URL(d + f, src), "utf8")));
     const code = files.join("\n");
-    // (Three are made as they're drawn: a vote's zones and cards by their number, and the two bars by their kind.)
-    const has = (n: string) => new RegExp(`(data-tut|tut)="([^"]* )?${n}[ "]`).test(code) || (/^vote-(zone|card)-\d$/.test(n) && code.includes(`data-tut={\`${n.slice(0, -1)}\${i}\`}`)) || (["xp", "rp"].includes(n) && code.includes("data-tut={kind}"));
+    const zones = new Set(pregameVotes({ ...DEFAULT_SETTINGS, ...CROWD_SETTINGS }).map((v) => v.options[1]!.id));
+    // (Three are made as they're drawn: a vote's zones by their option, its cards by their number, and the two bars by their kind.)
+    const has = (n: string) => new RegExp(`(data-tut|tut)="([^"]* )?${n}[ "]`).test(code) || (/^vote-card-\d$/.test(n) && code.includes("data-tut={`vote-card-${i}`}")) || (/^zone-/.test(n) && zones.has(n.slice(5)) && code.includes("data-tut={`zone-${z.key}`}")) || (["xp", "rp"].includes(n) && code.includes("data-tut={kind}"));
     expect([...new Set(part.steps.flatMap(names))].filter((n) => !n.startsWith("square:") && !has(n))).toEqual([]);
   });
 });

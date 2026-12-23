@@ -448,7 +448,6 @@ export function VoteScreen({
                   return (
                     <div
                       key={o.id}
-                      data-tut={`vote-zone-${i}`}
                       class={`vote-zone${state}${mine?.option === i ? " mine" : ""}${overOption === i && !o.disabled ? " over" : ""}${o.disabled ? " disabled" : ""}`}
                       style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` }}
                     />
