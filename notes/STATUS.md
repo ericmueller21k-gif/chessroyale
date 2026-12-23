@@ -313,6 +313,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - claude/tutorial-kit works end to end, rough; all six parts told to merge it in. Still to come in it: values per line, a move as piece + square, the held clock, pop-ups, a part made of two (town + boss), then the mumbles, the opening's video and the checklist mockup for Eric.
 - Layout fixes 10: session_01JuCWRunc8yiSLMGxykXzSo.
 
+## 2026-12-23 02:09Z by the clock (#1687)
+- **#1687** Auto Chess's shared rules, a pure move, 6d50ecc18, from MY branch claude/gallant-hamilton-laoi45 (I own its CI). Merges after main's fix. PR 2 goes on on claude/autochess-pvp.
+- dungeon-save:510 fixed at b7fc4c2c on claude/two-tests-dec23 (a race in the test, proven); the other two come on top, one PR for all three, merged first.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
