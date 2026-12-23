@@ -355,17 +355,24 @@ test("a champion newer than the open page: the window says to reload, and no tap
 test("a price that changed while the page was open (Dec 22): nothing is charged, the window says so and shows the price now, as does the button behind it, and Buy buys at that one; a Crate Key too", async ({ page }) => {
   test.setTimeout(2 * 60_000);
   await asSignedIn(page, "champprice");
-  /** Answers the next buy as a server whose price is `now`; the ones after go to the real one, which has its own. */
+  /**
+   * Answers the next buy as a server whose price is `now`; the ones after go to the real one, which has its own. One route for each path,
+   * kept to the test's end: taking the only one off and on again switches the browser's request holding, and done right after a tab's tap
+   * it's the likely reason the tab's code never came once on CI (Dec 22: "Loading champions" for 15 s; not reproduced elsewhere).
+   */
+  const answers = new Map<string, { now: number | null; sent: number[] }>();
   const changed = async (path: string, now: number) => {
+    const routed = answers.has(path);
     const sent: number[] = [];
-    let first = true;
-    await page.unroute(path);
-    await page.route(path, async (r) => {
-      sent.push((r.request().postDataJSON() as { price: number }).price);
-      if (!first) return r.continue();
-      first = false;
-      return r.fulfill({ status: 409, json: { message: priceMoved(now), price: now } });
-    });
+    answers.set(path, { now, sent });
+    if (!routed)
+      await page.route(path, async (r) => {
+        const a = answers.get(path)!;
+        a.sent.push((r.request().postDataJSON() as { price: number }).price);
+        const other = a.now;
+        a.now = null;
+        return other === null ? r.continue() : r.fulfill({ status: 409, json: { message: priceMoved(other), price: other } });
+      });
     return sent;
   };
   const price = championPrice();
