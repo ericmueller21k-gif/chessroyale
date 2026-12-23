@@ -11,10 +11,13 @@ export const isInviteSetting = (v: unknown): v is InviteSetting => (INVITE_SETTI
 /**
  * What an invite is for: a private lobby in one of the modes (its link is /lobby/CODE), a Squads party
  * (/squads/party/CODE), a 50 v 50 party ("crowdparty", Nov 16: no link, its invite is the only way in), or a Battle Tower party
- * ("tower", Nov 20: its way in is the town's tower, the clerk's card). Joining is joining the lobby or the party.
+ * ("tower", Nov 20: its way in is the town's tower, the clerk's card). Joining is joining the lobby or the party. Or a game of Auto chess
+ * between the two of them ("autochess", Dec 23): only its queue makes one (server matchmaker.ts), and it's open while its sender waits.
  */
-export const INVITE_KINDS = ["crowd", "raid", "classic", "squads", "crowdparty", "tower"] as const;
+export const INVITE_KINDS = ["crowd", "raid", "classic", "squads", "crowdparty", "tower", "autochess"] as const;
 export type InviteKind = (typeof INVITE_KINDS)[number];
+/** Why a friend's invite to Auto chess came to nothing: they declined it, never answered, or its sender is no longer waiting. */
+export type InviteEnd = "declined" | "unanswered" | "ended";
 export const isInviteKind = (v: unknown): v is InviteKind => (INVITE_KINDS as readonly unknown[]).includes(v);
 
 /** A lobby or party code (the five characters with no look-alikes). */
@@ -25,6 +28,7 @@ export function inviteWhat(kind: InviteKind): string {
   if (kind === "squads") return "their Squads party";
   if (kind === "crowdparty") return "their 50 v 50 party";
   if (kind === "tower") return "climb the Battle Tower";
+  if (kind === "autochess") return "play Auto chess";
   if (kind === "raid") return "a Boss Battle";
   if (kind === "classic") return "a Classic lobby";
   return "a Crowd lobby";

@@ -135,6 +135,11 @@ export function useFitWords(ref: MutableRef<HTMLDivElement | null>, on: boolean)
   });
   useLayoutEffect(() => {
     const el = ref.current;
+    if (el && !on) {
+      // (Words that fit themselves, Lights out's rounds: not in the size the line before them took.)
+      el.className = "dk-text";
+      fitted.delete(el);
+    }
     if (!el || !on) return;
     let was = el.clientWidth;
     const ro = new ResizeObserver(() => {

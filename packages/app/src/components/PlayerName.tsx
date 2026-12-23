@@ -13,6 +13,7 @@ export function PlayerName({
   children,
   class: cls,
   fit,
+  tut,
 }: {
   name: string;
   uid?: string;
@@ -22,12 +23,15 @@ export function PlayerName({
   class?: string;
   /** A name too long for its box gets smaller words, then two rows with "two" (the screen's `useFitLines`). */
   fit?: boolean | "two";
+  /** Its `data-tut` name (the tutorial's light). */
+  tut?: string;
 }) {
   return (
     <button
       type="button"
       class={`player-name${cls ? ` ${cls}` : ""}`}
       data-fit={fit === "two" ? "two" : fit ? "" : undefined}
+      data-tut={tut}
       aria-label={`${you ? "Your" : `${name}'s`} profile`}
       onClick={(e) => {
         // (Names sit in rows and sheets that react to taps of their own.)

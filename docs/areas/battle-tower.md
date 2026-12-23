@@ -735,7 +735,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
 
 - **The bosses' banter (Dec 21, [2026-12-21-boss-banter.md](../decisions/2026-12-21-boss-banter.md)):** on a floor of several one boss says a line to another, who answers
   (`characters/tower-banter.ts`; when and which: app `tower-banter.ts`, run by TowerBar; pace: core `TOWER_BANTER_PACE`). Only on your turn, nobody talking, clock to
-  spare; a power beginning takes it off (`castOn`). Beside the board words are over every figure (`.tw-side-fig` is never a layer of its own) and lifted clear of the other bosses' heads (`liftOver`, speech-place.ts). The clerk's lines
+  spare; a power beginning takes it off (`castOn`); none on the tutorial's scripted floor. Beside the board words are over every figure (`.tw-side-fig` is never a layer of its own) and lifted clear of the other bosses' heads (`liftOver`, speech-place.ts). The clerk's lines
   (`CLERK_LINES`) are Town.tsx's: Start, down from a floor, your first visit. Checks: `tower-banter-pace.test.ts`, `e2e/battle-tower-shared.spec.ts`.
 
 ### For PR 10 (the app)
@@ -865,6 +865,12 @@ take from `startSide`) fixed in PR 8 (above).
 Your pawn and its ride are drawn from their shapes in the tower's rooms, whichever way you come in (Eric's rule: docs/rules/eric.md; town-square.md,
 "Figures sharp"). Guard: "your pawn and its ride drawn from their shapes…" in `e2e/battle-tower.spec.ts` (phone and a 2000 × 1090
 computer window): the lobby by its door and by a refresh (its view and Close), and floor 1 back from its result.
+
+## Its tutorial (Dec 23)
+
+`packages/app/src/tutorial/tower/` (the kit: tutorial.md): the lobby, floor 6 scripted on the device (`facts.ts`: its seed and moves) and the seal's shop, on the real screens through their
+`data-tut` marks; no run, ticket or result is ever sent. `door.ts` starts it on a never-climbed account's first walk in, once `TUTORIAL.live` is on (`?towerdoor` in tests).
+A change to a mark, the Dice Block, Ginger's freeze or the clerk's card runs `tutorial-tower.test.ts` and `e2e/tutorial-tower.spec.ts`. `docs/decisions/2026-12-23-tutorial-tower.md`.
 
 ## Tests (planned)
 

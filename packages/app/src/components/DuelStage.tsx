@@ -24,8 +24,14 @@ export interface StageSide {
   rank: RankView | null;
 }
 
+/** The empty side as a button (Auto chess: invite a friend), with a "+" on its platform. */
+export interface StageTap {
+  label: string;
+  go: () => void;
+}
+
 /** One side: the pawn standing on its platform, and under it the name and rank (or what the empty side says). */
-function Spot({ who, side, waiting, big }: { who: StageSide | null; side: "you" | "them"; waiting?: ComponentChildren; big: boolean }) {
+function Spot({ who, side, waiting, big, tap }: { who: StageSide | null; side: "you" | "them"; waiting?: ComponentChildren; big: boolean; tap?: StageTap }) {
   return (
     <div class={`dv-st-side dv-st-${side}${who ? " on" : ""}`}>
       <div class="dv-st-spot">
@@ -48,6 +54,11 @@ function Spot({ who, side, waiting, big }: { who: StageSide | null; side: "you" 
             </span>
           </span>
         )}
+        {tap && (
+          <span class="dv-st-plus" aria-hidden="true">
+            +
+          </span>
+        )}
       </div>
       <div class="dv-st-id" aria-live={side === "them" ? "polite" : undefined}>
         {who ? (
@@ -59,6 +70,8 @@ function Spot({ who, side, waiting, big }: { who: StageSide | null; side: "you" 
           waiting
         )}
       </div>
+      {/* (Over the whole side, platform and words, taking no room.) */}
+      {tap && <button type="button" class="dv-st-tap" aria-label={tap.label} onClick={tap.go} />}
     </div>
   );
 }
@@ -66,16 +79,16 @@ function Spot({ who, side, waiting, big }: { who: StageSide | null; side: "you" 
 /**
  * The stage: `you` on the left, `them` (null while searching) on the right, "VS" between once they're there.
  * `waiting`: what the empty side says. `head` above, `children` under it (the line, the choices, Cancel; on PLAY's search the puzzle and
- * the row of buttons).
+ * the row of buttons). `tap`: the empty side is a button.
  */
-export function DuelStage({ you, them, waiting, head, children, label, puzzle = false }: { you: StageSide; them: StageSide | null; waiting: ComponentChildren; head?: ComponentChildren; children?: ComponentChildren; label: string; puzzle?: boolean }) {
+export function DuelStage({ you, them, waiting, head, children, label, puzzle = false, tap }: { you: StageSide; them: StageSide | null; waiting: ComponentChildren; tap?: StageTap; head?: ComponentChildren; children?: ComponentChildren; label: string; puzzle?: boolean }) {
   const big = useMedia(BIG_STAGE);
   return (
     // (`puzzle`: PLAY's search, its puzzle board and row of buttons under the pawns, and its versus moment in the same frame: dv-puzzling.)
     <section class={`dv-stage${them ? " dv-versus" : " dv-search"}${puzzle ? " dv-puzzling" : ""}`} aria-label={label}>
       {head && <header class="dv-st-head">{head}</header>}
       <div class="dv-st-row">
-        <div class="dv-st-pair">
+        <div class="dv-st-pair" data-tut="duel-pair">
           {/* (PLAY's search: the pawns are smaller there, so their emblems are 1× on a computer too.) */}
           <Spot who={you} side="you" big={big && !puzzle} />
           {them && (
@@ -83,7 +96,7 @@ export function DuelStage({ you, them, waiting, head, children, label, puzzle = 
               VS
             </span>
           )}
-          <Spot who={them} side="them" waiting={waiting} big={big && !puzzle} />
+          <Spot who={them} side="them" waiting={waiting} big={big && !puzzle} tap={them ? undefined : tap} />
         </div>
       </div>
       <div class="dv-st-foot">{children}</div>

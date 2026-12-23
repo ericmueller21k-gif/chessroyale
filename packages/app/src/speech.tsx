@@ -320,7 +320,8 @@ export function VoiceBubble({
   // (`mine`: of several speakers sharing the voice, only the lines this box's speaker says: a Battle Tower floor's bosses, TowerBar.)
   if (!line || hidden || (mine && !mine(line.key))) return null;
   // (His line as he attacks the king below the board's top three rows: a box over the board stands at its top for it, two-boards.css.)
-  const box = line.key.includes(":kingAttack:low:") ? `${cls} attack-low` : cls;
+  // (Hollow's taunt in a round of Lights out: in the corner he left, on a phone, not over him: styles.css `.lights-find`.)
+  const box = line.key.includes(":kingAttack:low:") ? `${cls} attack-low` : line.key.includes(":lightsFind:") ? `${cls} lights-find` : cls;
   // (A paced line in a boss bar (`balanced`: two rows, too few for a whole line of two sentences): a sentence at a time, each its
   // own page, typed in turn (pacedPage). Elsewhere the whole line, its sentences typed in turn.)
   const page = line.paced && balanced ? pacedPage(line.paced, now - line.at) : null;

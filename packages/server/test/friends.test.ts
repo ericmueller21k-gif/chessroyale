@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPACITY, FRIENDS } from "@chessroyale/core";
+import { CAPACITY, FRIENDS, INVITE_KINDS } from "@chessroyale/core";
 import { createGuest, d1Sql, ensureSchema, publicProfile, recordResult, type Sql } from "../src/accounts.ts";
 import { dayOf, handleAccountApi } from "../src/api.ts";
 import {
@@ -9,6 +9,7 @@ import {
   cancelRequest,
   deleteSocial,
   dismissInvite,
+  dropPartyInvites,
   friendsState,
   pruneFriends,
   recentNews,
@@ -187,7 +188,7 @@ describe("invites", () => {
     expect(await rows(sql, "invites")).toBe(0);
     // Dismissed.
     await sendInvite(sql, c, b, "crowd", "LOBBY", false, T0);
-    await dismissInvite(sql, b, c);
+    await dismissInvite(sql, b, c, T0);
     expect((await state(sql, b)).invites).toEqual([]);
     // Friends only: Cy (not a friend) is refused, Ann (a friend) isn't. No one: nobody.
     await setFriendSettings(sql, b, { invites: "friends" });
@@ -204,6 +205,36 @@ describe("invites", () => {
     expect((await state(sql, b)).settings.invites).toBe("everyone");
     // A guest can't be invited where signing in is set up.
     expect(await sendInvite(sql, a, c, "crowd", "LOBBY", true, T0)).toMatchObject({ ok: false, message: FRIEND_TEXT.guestInvite });
+  });
+
+  it("a declined invite counts for the 30-second wait, whatever it was to, and a cleanup meanwhile doesn't end it; one used by joining doesn't count", async () => {
+    for (const kind of INVITE_KINDS) {
+      const { sql, ids } = await world();
+      const [a, b] = ids as [string, string];
+      const again = (at: number) => sendInvite(sql, a, b, kind, "LOBBY", false, at);
+      expect((await again(T0)).ok).toBe(true);
+      expect(await dismissInvite(sql, b, a, T0 + 1000)).toEqual({ ok: true, was: { kind, code: "LOBBY" } });
+      expect((await state(sql, b, T0 + 1000)).invites, kind).toEqual([]);
+      await pruneFriends(sql, T0 + 2000);
+      expect(await again(T0 + FRIENDS.reinviteMs - 1), kind).toMatchObject({ ok: false, message: FRIEND_TEXT.reinvite, status: 429 });
+      expect((await again(T0 + FRIENDS.reinviteMs)).ok, kind).toBe(true);
+      await dismissInvite(sql, b, a, T0 + FRIENDS.reinviteMs + 1, true);
+      expect((await again(T0 + FRIENDS.reinviteMs + 2)).ok, kind).toBe(true);
+      await dismissInvite(sql, b, a, T0 + FRIENDS.reinviteMs + 3);
+      await pruneFriends(sql, T0 + 2 * FRIENDS.reinviteMs + 2);
+      expect(await rows(sql, "invites"), kind).toBe(0);
+    }
+  });
+
+  it("a 50 v 50 party that starts to search drops its open invites; one declined still counts for the wait", async () => {
+    const { sql, ids } = await world();
+    const [a, b, c] = ids as [string, string, string];
+    for (const to of [b, c]) await sendInvite(sql, a, to, "crowdparty", "PARTY", false, T0);
+    await dismissInvite(sql, b, a, T0 + 1000);
+    await dropPartyInvites(sql, "PARTY", T0 + 2000);
+    expect((await state(sql, c, T0 + 2000)).invites).toEqual([]);
+    expect((await sendInvite(sql, a, c, "crowdparty", "OTHER", false, T0 + 3000)).ok).toBe(true);
+    expect((await sendInvite(sql, a, b, "crowdparty", "OTHER", false, T0 + 3000)).ok).toBe(false);
   });
 
   it("an hour's cap", async () => {

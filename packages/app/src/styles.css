@@ -4406,6 +4406,35 @@ button.history-label {
   box-shadow: 0 0 0 1px rgba(16, 18, 22, 0.6);
   animation: ghost-pop 200ms ease-out;
 }
+/* On the board's top row: the name at the top of its own square, "+N" under it at the right. */
+.crowd-mark.top {
+  position: absolute;
+  top: 0;
+  width: 12.5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.crowd-mark.top > * {
+  position: static;
+  transform: none;
+}
+.crowd-mark.top > .crowd-tag {
+  max-width: calc(100% - 2px);
+}
+.crowd-mark.top > .crowd-count {
+  align-self: flex-end;
+}
+/* A square under about 58 px (a phone's board, a raid's in a small window) has no room for two names of two lines and a "+N": there,
+   one line each. By the board's own size, which the layer has. */
+.crowd-layer {
+  container: crowd-layer / inline-size;
+}
+@container crowd-layer (max-width: 479px) {
+  .crowd-mark.tight .crowd-tag span {
+    -webkit-line-clamp: 1;
+  }
+}
 .crowd-mark.not-chosen .crowd-tag,
 .crowd-mark.not-chosen .crowd-count {
   opacity: 0.08;
@@ -18742,6 +18771,22 @@ img.qicon {
   width: 8px;
   height: 8px;
 }
+/* (Hollow's taunts in Lights out: he stands in front of the bar's middle then, so his words are in the corner he left, one box for every
+   taunt (two rows, whatever width the line asks for), its tail on the right, toward him. Dec 23.) */
+.boss-bar .bc-bar-bubble.lights-find {
+  left: -92px;
+  width: 108px !important;
+}
+/* (A floor of several bosses: his part's card starts nearer his name.) */
+.tw-bcard .bc-bar-bubble.lights-find {
+  left: -71px;
+}
+.boss-bar .bc-bar-bubble.lights-find::after {
+  left: auto;
+  right: -9px;
+  border: 3px solid #1a1406;
+  border-width: 3px 3px 0 0;
+}
 /* Two rows at most (a line too long for them is shortened, never clamped in the game's own lines): an ellipsis is only a last-resort net. */
 .bc-bar-bubble .speech-clip {
   display: -webkit-box;
@@ -20371,8 +20416,7 @@ img.qicon {
 .fight-banner.power-cut.dark .kc-text {
   filter: drop-shadow(5px 5px 0 #0b0b1a) drop-shadow(0 0 calc(var(--fb-glow, 24px) / 2) rgba(167, 139, 250, 0.95));
 }
-/* Lights out: the night on one canvas over everything on the board; his spot above the board's top edge; his words
-   above the board's top-left; every square takes a tap while a round is open. */
+/* Lights out: the night on one canvas over everything on the board; his spot above the board's top edge; every square takes a tap while a round is open. */
 .lo-board {
   z-index: 5;
 }
@@ -20386,35 +20430,6 @@ img.qicon {
   position: absolute;
   z-index: 8;
   pointer-events: none;
-}
-.pm-line.lo-line {
-  top: auto;
-  bottom: 101%;
-  left: 2%;
-  translate: 0 0;
-  max-width: 34%;
-  z-index: 11;
-}
-/* The round's prompt box at its full size from its first frame (SpeechBox). A box that would run off the screen takes
-   a smaller size, a step at a time, down to 8 px, then moves back into view: on a computer the room above the board
-   stays about 140 px while the board, and the box with it, grows. */
-.pm-line.lo-line.fit1 {
-  font-size: min(3cqw, max(2.4cqw, 8px));
-}
-.pm-line.lo-line.fit2 {
-  font-size: min(3cqw, max(1.9cqw, 8px));
-}
-.pm-line.lo-line.fit3,
-.pm-line.lo-line.fit4 {
-  font-size: min(3cqw, max(1.6cqw, 8px));
-}
-/* (Then wider, in fewer rows, before it would come down over the squares to tap.) */
-.pm-line.lo-line.fit4,
-.pm-line.lo-line.fit5 {
-  max-width: 50%;
-}
-.pm-line.lo-line.fit5 {
-  font-size: min(3cqw, max(1.2cqw, 8px));
 }
 /* Lights out: each tap gives you a second more; "+1s" pops up by the bar as it bumps back up. */
 .lo-plus {
@@ -20453,8 +20468,8 @@ img.qicon {
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
-/* Lights out in the dock (Eric, Oct 10): the round's prompt, whole, for the whole round (his sentence, or the compact list when that
-   would take more than two lines here), your count, and the crowd's meter against the line it must hold, at the box's right. The dock
+/* Lights out in the dock (Eric, Oct 10): the round's prompt, whole, for the whole round (his sentence, smaller when it
+   would take more than two lines here, or the compact list when even that doesn't fit), your count, and the crowd's meter against the line it must hold, at the box's right. The dock
    keeps a turn's 34 px (Dec 23: 62 px ran out of a computer's window and moved your pawn and the boss down on a phone), so nothing on
    the screen moves as it starts or ends; the « » give their room to it meanwhile. */
 .boss-dock-main.wide {
@@ -20497,7 +20512,8 @@ img.qicon {
   align-items: center;
   row-gap: 3px;
   width: 98px;
-  font-size: 12px;
+  /* (11 px, so "100%" and "needs 70%" stand apart.) */
+  font-size: 11px;
   line-height: 14px;
   white-space: nowrap;
 }
@@ -20531,10 +20547,27 @@ img.qicon {
 .lo-meter-pct {
   font-weight: 700;
 }
-/* Computers: the dock is wider, so its meter is too. */
-@media (min-width: 900px) and (min-height: 600px) {
+/* (A narrow row, on a small phone or a short one, whose board is smaller: his sentence needs the room, so the meter is as
+   narrow as its two numbers.) */
+.boss-dock-main.wide .dk-text {
+  container-type: inline-size;
+}
+@container (max-width: 330px) {
+  .lo-dock {
+    column-gap: 6px;
+  }
+  .lo-meter {
+    width: 61px;
+  }
+  .lo-meter-needs {
+    display: none;
+  }
+}
+/* Computers: the dock is wider, so its meter is too (a small window's isn't: his sentence needs the room). */
+@media (min-width: 1024px) and (min-height: 600px) {
   .lo-meter {
     width: 150px;
+    font-size: 12px;
   }
 }
 
@@ -24781,6 +24814,7 @@ button.sq-tiny {
   gap: 12px;
 }
 .dv-st-side {
+  position: relative;
   width: var(--dv-pw);
   min-width: 0;
   display: flex;
@@ -25108,6 +25142,42 @@ button.sq-tiny {
 .dv-wait {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
+}
+/* Auto chess's start: the empty platform invites a friend. The button lies over the whole side and the "+" on the empty pawn: neither takes room. */
+.dv-st-tap {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  cursor: pointer;
+}
+.dv-st-plus {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--fd-gold-text);
+  color: var(--fd-bg);
+  font: 700 26px/32px "Archivo", sans-serif;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+/* A friend's invite: the words, then their name on a line of its own. */
+.dv-stage .ac-start-with {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  width: 100%;
+  text-align: center;
+}
+.ac-start-with [data-fit] {
+  white-space: nowrap;
 }
 /* Auto chess's start: why a search or a game ended, up to three lines on a phone. It takes no room, so the puzzle under it never moves. */
 .ac-start-note {
