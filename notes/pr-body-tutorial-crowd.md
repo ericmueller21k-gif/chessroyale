@@ -1,5 +1,5 @@
 The 50 v 50 tutorial: play the mode once, with a match that never leaves the device. Admins only (`/?tutorial=crowd`) until `TUTORIAL.live`.
-Built on the tutorials' kit (`claude/tutorial-kit` at 0c334ac), whose PR goes first.
+Built on the tutorials' kit (`claude/tutorial-kit` at 651b2f590), whose PR goes first.
 
 **What a player sees**
 - Your pawn shrinks from the beam onto the vote board and the other 99 come in. Three votes, each with only the middle to pick.
@@ -13,11 +13,11 @@ Built on the tutorials' kit (`claude/tutorial-kit` at 0c334ac), whose PR goes fi
 
 **Checks**
 - New: `test/tutorial-crowd.test.ts` (5) and `e2e/tutorial-crowd.spec.ts` (2, phone and desktop), all passing. The e2e checks that no match, XP, coin or quest request is sent and that no first-game hint is used up.
-- The kit's own specs pass with this part in them, his box against what's lit on every step at every key size included.
+- `e2e/tutorial-kit.spec.ts` and `e2e/tutorial-box.spec.ts` pass with this part in them: his box never covers what's lit, on any step at any key size.
 - Changed or removed checks: none. The type check passes.
-- Looked at 18 steps in all 8 key sizes and at 1536 x 730, light and dark. The podium was then moved clear of his box in a small window, and looked at again at every size in light.
-- Played through with reduced motion in dark, phone and computer (a throwaway copy of the spec): passes.
-- Not run: the rest of the e2e suite, the `@perf` specs.
+- Looked at 8 steps in all 8 key sizes in light, and 18 steps at 900 x 700 in light and dark, on this version. All 18 steps at every size, light and dark, on the kit's version before it.
+- Played through with reduced motion in dark, phone and computer, on the kit's version before this one (a throwaway copy of the spec): passes.
+- Not run: `e2e/tutorial-box-boss.spec.ts` (the Boss Battle's), the rest of the e2e suite, the `@perf` specs.
 
 **Repeats from `crowd-coach.ts`** (left as it is): how to pick, what the score means, when the first cut comes.
 
