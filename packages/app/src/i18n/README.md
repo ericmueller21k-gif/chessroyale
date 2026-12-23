@@ -1,19 +1,30 @@
 # Languages
 
-American English is the source. `en.json` holds every player-visible string we've moved over so far, keyed by a stable id.
-Each other language is `<code>.json` beside it, with **the same keys**: `es.json` (Spanish), `pt-BR.json` (Brazilian Portuguese),
+American English is the source. Each area of the game has a folder (`home/`, `settings/`, `shop/`, …), and its `en.json` holds the area's
+player-visible strings, keyed by a stable id. Each other language is `<code>.json` beside it, with **the same keys**: `es.json` (Spanish), `pt-BR.json` (Brazilian Portuguese),
 `fr.json` (French), `de.json` (German), `ru.json` (Russian).
 
 ## Keys
 
-`<area>.<name>`, in camelCase: `menu.settings`, `settings.premovesInfo`, `home.randomBoss`. The area is the screen or part of the
-game (`common`, `menu`, `home`, `queue`, `settings`, `results`, `handbook`). A key never changes meaning: when the English changes
+`<area>.<name>`, in camelCase: `menu.settings`, `settings.premovesInfo`, `home.randomBoss`. The area is the folder's
+name; `common` is for words several areas share (Back, Try again). A key never changes meaning: when the English changes
 its meaning, it gets a new key. A key missing from a language shows the English.
 
 ## Placeholders
 
 `{name}` in braces: `"Play {name}"`, `"{n} players online"`. Keep every placeholder exactly as it is (same name, same braces), and
 move it wherever the sentence needs it. Never translate what's inside the braces.
+
+## Counts
+
+`"{n} {n|player|players}"`: the braces with bars pick the word for the number `n`. Keep the name before the first bar and write your
+language's own forms after it, always all of them, in this order:
+
+- Spanish, Portuguese, French, German: two, one and other: `{n|jugador|jugadores}`.
+- Russian: three, one, few and many: `{n|игрок|игрока|игроков}` (1 игрок, 2 игрока, 5 игроков).
+
+You may put more of the sentence inside when the rest changes with the number too: `{n|juega un amigo|juegan {n} amigos}` doesn't work
+(no braces inside braces), so repeat the bars instead: `{n|juega|juegan} {n} {n|amigo|amigos}`.
 
 ## Rules for translators
 
@@ -43,6 +54,4 @@ headings are translated.
 
 ## In code
 
-`t("settings.title")`, `t("settings.playSound", { name })` from `./i18n` (falls back to English). Each language loads on its own,
-only when picked. A short label that may run long in another language: `<Fit k="queue.cancel" />` (`components/Fit.tsx`), which
-shows `t(k)` and fits it to its box.
+`docs/areas/languages.md`: `t("settings.title")`, `t("settings.playSound", { name })`, and which words load with which screen.
