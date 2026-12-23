@@ -17,8 +17,7 @@ function SideFrame() {
       frame = requestAnimationFrame(place);
       const f = el.current!;
       const stage = f.parentElement!;
-      // (His crowns hang under his box, and his cape sticks out of it a little.)
-      const boxes = [...stage.querySelectorAll('[data-tut="you-pawn"], [data-tut="champion"], .gk-unit-charges')].map((e) => e.getBoundingClientRect());
+      const boxes = [...stage.querySelectorAll('[data-tut="you-pawn"], [data-tut="champion-whole"]')].map((e) => e.getBoundingClientRect());
       const o = stage.getBoundingClientRect();
       const left = Math.max(o.left, Math.min(...boxes.map((r) => r.left)) - 8);
       const top = Math.min(...boxes.map((r) => r.top)) - 8;

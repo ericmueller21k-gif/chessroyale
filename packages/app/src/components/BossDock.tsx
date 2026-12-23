@@ -9,7 +9,7 @@ import { aloneFrame, bossAlone, bossTeam, RECONNECTING, type GameView, type Stri
 import { pawnLook } from "../looks.ts";
 import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
 import { championName, championWords, TheChampion } from "../champion-on.ts";
-import { championCant } from "../characters/champions.ts";
+import { championCant, litBox } from "../characters/champions.ts";
 import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
 import { bigScale, stackScale } from "../characters/side-size.ts";
@@ -891,6 +891,7 @@ const GodKingUnit = memo(function GodKingUnit({
           then={leaping ? undefined : (act?.then ?? (cant ? "idle" : undefined))}
           class={leaping ? "leap" : act ? "act" : "idle"}
         />
+        <span class="gk-whole" data-tut="champion-whole" aria-hidden="true" style={litBox()} />
       </button>
       <span class="gk-unit-charges" aria-label={`${charges} charges left`}>
         <Crowns n={charges} />
