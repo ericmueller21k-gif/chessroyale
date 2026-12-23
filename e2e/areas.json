@@ -125,7 +125,7 @@
     "packages/app/src/components/Board.tsx",
     "packages/app/src/board-view.ts",
     "packages/app/src/game.ts",
-    "packages/app/src/solo.ts",
+    "packages/app/src/solo.ts", "packages/app/src/solo-demo.ts",
     "packages/app/src/boss-side.ts",
     "packages/app/src/components/RaceTower.tsx",
     "packages/app/src/components/LeaderboardSheet.tsx",
