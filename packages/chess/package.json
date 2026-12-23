@@ -10,6 +10,7 @@
     "./squads": "./src/squads/index.ts",
     "./duel": "./src/duel/index.ts",
     "./hunchess": "./src/hunchess/index.ts",
+    "./autochess": "./src/autochess/index.ts",
     "./data/*": "./data/*"
   },
   "dependencies": {

@@ -1844,3 +1844,27 @@ town's canvas element (the first `<App />` in ErrorBoundary's children; behind i
 put on for the tests' pixel reads, whose closure held the whole town. Fixing the first vnode changed nothing, as the second still held
 the canvas. Taking the function off as the town closes cut every path at once. The test measures memory, not frame
 rate, so it runs in CI now. docs/decisions/2026-12-22-battle-memory.md.
+
+## The friends list that came while nobody was listening (Dec 23, 2026)
+
+`e2e/friends.spec.ts`'s friend bots test failed on #1687's run (desktop) with "Loading…" up for 5 s, and passed on its retry. The runner was
+not slow: the whole failed try took 6.0 s, so everything before the wait took about a second, and on the retry `/api/friends` answered in
+22 ms. `useFriends` began listening in a `useEffect`, which runs after the paint. A list that came between the page's draw and that
+effect was in the app and never drawn, until the next refresh a minute later (with no friends, not even then). The failed try kept no
+record of its requests, so this is the cause that fits, not one seen in that run. The Dec 21 failure had the same picture and may have been
+this too. Nov 14 had fixed the same gap in `useServerStatus` and `useAccount` and left the other hooks. The new test gives the answer in that gap
+every time and fails on the old build on both projects (`docs/decisions/2026-12-23-friends-list-heard-at-once.md`).
+
+## A won board that was scored again on every reload (Dec 23, 2026)
+
+`e2e/two-boards.spec.ts:431` failed on both tries on a slow runner (run 51205239600): after one board was won and the page loaded again, that
+board had one move where it had two. A battle stops being kept once it has a result, so what stayed kept for the won board was your winning
+move still waiting for its score. Every reload loaded the boss again and scored that move again. The test allowed 5 seconds for it, and with
+four browsers at once it failed 6 times in 8. Now the board is kept as it ended. The first version of the fix passed 28 repeats with the
+won board upside down, since that screen turns the board to whoever is to move; only the stills showed it. The test now compares the board too.
+
+## Name tags dimmed between two sizes (Dec 23, 2026)
+
+`e2e/town-tags.spec.ts:86` found almost no white in a sidekick's blue tag (0.5% where it wants 3%). On a 1x screen the tag's picture was made at
+a whole size but drawn at the exact one, so a tag of 8.5 px was a 9 px picture shrunk, and its thin letters blurred into the blue. The
+sidekick usually stops right beside you, at 11 px, where the two agree. Drawn at the size it was made at, the same tag has 3.8%.
