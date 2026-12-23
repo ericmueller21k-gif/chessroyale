@@ -6,7 +6,7 @@ import type { Env } from "./index.ts";
 import { countCall } from "./ops.ts";
 import { serverError } from "./problems.ts";
 import { d1Sql } from "./accounts.ts";
-import { acInviteBetween, endAcInvite, takeAcInvite } from "./friends.ts";
+import { acInviteBetween, closedEarly, endAcInvite, takeAcInvite } from "./friends.ts";
 import { FILL_IN_ORDER, PAIR_BY_RATING, PAIR_OLDEST, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, inviteOf, type AcInvite, type MatchRules, type SearchId, type Ticket } from "./queue.ts";
 import type { AcPlayer } from "@chessroyale/chess/autochess";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
@@ -162,24 +162,37 @@ export class Matchmaker extends DurableObject<Env> {
     try {
       const ended = invite?.accepts ? (this.q.inviterWaits(invite, uid!, Date.now()) ? null : "ended") : ticketId ? await this.inviteEnded(ticketId) : null;
       if (ended) return { ended };
-      if (invite && !invite.accepts) return { searching: true, ticket: this.q.enqueue(null, Date.now(), info).id, waitedMs: 0 };
+      if (invite && !invite.accepts) {
+        const t = this.q.enqueue(null, Date.now(), info);
+        // (The line runs from now, so an app that never asks again is noticed.)
+        this.lobbyOptions = { ...this.lobbyOptions, autochess: true };
+        this.kick();
+        return { searching: true, ticket: t.id, waitedMs: 0 };
+      }
       return await this.ask({}, 0, { autochess: true }, ticketId, ticketId ? undefined : info);
     } finally {
       this.endInvites();
     }
   }
 
-  /** The account's open game of Auto chess (its code; that search's now), or null: asked before a friend is invited. One found this moment counts. */
-  async autochessOpen(uid: string, search?: SearchId): Promise<string | null> {
+  /**
+   * What the account already has, asked before a friend is invited or an invite accepted: its open game (that search's now; one found this
+   * moment counts), or the ticket of this same search's invite to `friend`. So a search whose answer was lost gets it again. Null: neither.
+   */
+  async autochessOpen(uid: string, search?: SearchId, friend?: string | null): Promise<DuelPlayAnswer | null> {
     while (this.forming && this.q.accountSeating(uid)) await Promise.race([this.forming, new Promise((r) => setTimeout(r, TOWN_TABLES.cancelPollMs))]);
     const open = this.q.playingOf(uid) ? await this.openGame(uid, this.env.AUTOCHESS!) : null;
-    if (open) this.q.joinPlaying(uid, open, search);
-    return open;
+    if (open) {
+      this.q.joinPlaying(uid, open, search);
+      return { playing: open };
+    }
+    const t = friend && search ? this.q.invitedBy(uid, friend, search) : undefined;
+    return t ? { searching: true, ticket: this.q.enqueue(t.id, Date.now()).id, waitedMs: Math.max(0, Date.now() - t.at) } : null;
   }
 
   /**
    * Why a ticket in line for a friend's invite is over (it then leaves the line), or null. The stored invite is what says so for the one
-   * who sent it: declining it, or a block either way, deletes it. The one who accepted waits only for as long as the other does.
+   * who sent it: declining it closes it early, and a block either way deletes it. The one who accepted waits only for as long as the other does.
    */
   private async inviteEnded(ticketId: string): Promise<InviteEnd | null> {
     const t = this.q.inLine(ticketId);
@@ -193,7 +206,7 @@ export class Matchmaker extends DurableObject<Env> {
       const row = await acInviteBetween(d1Sql(this.env.DB!), uid, invite.friend).catch(() => undefined);
       const now = Date.now();
       if (row === undefined || (row?.code === invite.code && row.expires_at > now)) return null;
-      why = row && row.code !== invite.code ? "ended" : row || now - t.at >= FRIENDS.inviteMinutes * 60_000 ? "unanswered" : "declined";
+      why = row && row.code !== invite.code ? "ended" : (row ? closedEarly(row) : now - t.at < FRIENDS.inviteMinutes * 60_000) ? "declined" : "unanswered";
       // (Paired while it was read.)
       if (!this.q.inLine(ticketId)) return null;
     }
@@ -357,6 +370,7 @@ export class Matchmaker extends DurableObject<Env> {
     for (;;) {
       const now = Date.now();
       const groups = this.q.admit(now, await this.playersNow(now), this.lobbyOptions.duel ? PAIR_BY_RATING : this.lobbyOptions.autochess ? PAIR_OLDEST : this.rules);
+      this.endInvites();
       if (!groups.length) return this.q.waiting > 0;
       countCall("mm.batch");
       // (One deadline for the whole batch's town seating (#1027's review, S2): a slow hub holds it up at most seatWaitMs, never that for
@@ -615,7 +629,12 @@ export class Matchmaker extends DurableObject<Env> {
     await this.placePair(tickets, code);
     for (const t of tickets) {
       const i = inviteOf(t);
-      if (i && !i.accepts) this.ctx.waitUntil(takeAcInvite(d1Sql(this.env.DB!), t.info!.uid as string, i.friend, i.code).then(() => undefined, () => undefined));
+      if (i && !i.accepts)
+        this.ctx.waitUntil(
+          takeAcInvite(d1Sql(this.env.DB!), t.info!.uid as string, i.friend, i.code)
+            .then(() => (this.env.LIVE ? liveHub(this.env).notify([i.friend], Date.now()) : undefined))
+            .catch(() => undefined),
+        );
     }
     return true;
   }

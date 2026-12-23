@@ -104,12 +104,13 @@ export interface AcInvite {
   friend: string;
   accepts?: true;
 }
+/** A ticket's invite, if its search is for one. */
 export const inviteOf = (t: Ticket | undefined): AcInvite | undefined => t?.info?.invite as AcInvite | undefined;
 
 /**
  * Casual Auto Chess (docs/areas/autochess.md, "Two players"): the two who have waited longest play each other, whatever their skill. Never
  * one account against itself, nor two where one has blocked the other (`info.blocks`: the accounts on either side of a block with this one).
- * A friend's invite is for those two alone.
+ * A friend's invite is for those two alone: the one who sent it and the one who accepted it, or two who have invited each other.
  */
 export const PAIR_OLDEST: MatchRules = {
   group(tickets) {
@@ -118,7 +119,8 @@ export const PAIR_OLDEST: MatchRules = {
     const blocks = (t: Ticket) => (Array.isArray(t.info!.blocks) ? (t.info!.blocks as unknown[]) : []);
     const invited = (a: Ticket, b: Ticket) => {
       const [x, y] = [inviteOf(a), inviteOf(b)];
-      return x || y ? x?.code === y?.code && x?.friend === uid(b) && y?.friend === uid(a) : true;
+      if (!x && !y) return true;
+      return x?.friend === uid(b) && y?.friend === uid(a) && (x.code === y.code || (!x.accepts && !y.accepts));
     };
     const pairs: TicketGroup[] = [];
     while (left.length > 1) {
@@ -257,6 +259,11 @@ export class QueueCore {
   inviterWaits(invite: AcInvite, uid: string, now: number): boolean {
     this.expire(now);
     return this.line.some((t) => t.info?.uid === invite.friend && inviteOf(t)?.code === invite.code && inviteOf(t)?.friend === uid);
+  }
+
+  /** The ticket this very search already has for its invite to `friend` (its answer was lost, so it asks again). */
+  invitedBy(uid: string, friend: string, search: SearchId): Ticket | undefined {
+    return this.line.find((t) => t.info?.uid === uid && inviteOf(t)?.friend === friend && !inviteOf(t)!.accepts && t.searches?.get(search.tab) === search.n);
   }
 
   /** The invites whose sender stopped waiting since the last call: canceled, gone quiet, or searching for something else. */

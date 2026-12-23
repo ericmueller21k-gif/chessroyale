@@ -61,7 +61,7 @@ const isId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_
  *     seat), still open, or your 50 v 50 party
  *     ("crowdparty": a member only, while it has room and isn't searching; its seat shows "…" until they answer);
  *     invite {id, check: true}: only whether they'd take one (asked before making a lobby or party for it)
- *   dismiss {id}: an invite to you (by who sent it; a 50 v 50 party's seat shows "+" again) · settings {invites?, showOnline?, dnd?}
+ *   dismiss {id, joined?}: an invite to you, declined or (joined) used (by who sent it; a 50 v 50 party's seat shows "+" again) · settings {invites?, showOnline?, dnd?}
  * Signed-in accounts only where signing in is set up; requests and invites not while banned. Rate limits: a burst
  * limit per account (limits.ts, CAPACITY.rateLimits.friends) and the daily and hourly caps (friends.ts, FRIENDS).
  */
@@ -138,7 +138,7 @@ export async function handleFriendsApi(request: Request, env: FriendsEnv, waitUn
       done = await unblock(sql, me.id, id);
       break;
     case "dismiss": {
-      const out = await dismissInvite(sql, me.id, id);
+      const out = await dismissInvite(sql, me.id, id, now, body.joined === true);
       // (A 50 v 50 party's: its seat is a "+" again, unless another member's invite into it still waits. A member already: nothing.)
       if (out.was?.kind === "crowdparty") seatsBack([{ to: me.id, code: out.was.code }]);
       done = out;
@@ -154,7 +154,7 @@ export async function handleFriendsApi(request: Request, env: FriendsEnv, waitUn
       }
       if (!isInviteKind(kind) || !isGameCode(code)) return json({ message: "Bad request" }, 400);
       // (One invite from you to them at a time: one into another 50 v 50 party that this replaces goes, and so may its seat for them.)
-      const was = await sql.first<{ code: string }>("SELECT code FROM invites WHERE from_id = ? AND to_id = ? AND kind = 'crowdparty' AND code <> ?", me.id, id, code);
+      const was = await sql.first<{ code: string }>("SELECT code FROM invites WHERE from_id = ? AND to_id = ? AND kind = 'crowdparty' AND code <> ? AND expires_at > ?", me.id, id, code, now);
       // A 50 v 50 party (Nov 16): friends only, by a member, while it has a seat for them; their seat shows "…" once it's sent.
       if (kind === "crowdparty") {
         // (Friends only, whatever the app offers: never a stranger by account through the API. The fix round of #747, M1.)

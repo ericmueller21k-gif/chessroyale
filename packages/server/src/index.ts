@@ -3,10 +3,10 @@ import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
-import { ALREADY_PLAYING, Matchmaker } from "./matchmaker.ts";
+import { ALREADY_PLAYING, Matchmaker, type DuelPlayAnswer } from "./matchmaker.ts";
 import type { AcPlayer } from "@chessroyale/chess/autochess";
 import { AutoChessGame } from "./autochess-do.ts";
-import { acInviteBetween, acInviteFrom, areFriends, blocksOf, mayInvite, sendInvite } from "./friends.ts";
+import { acInviteBetween, acInviteFrom, areFriends, blocksOf, endAcInvite, mayInvite, sendInvite } from "./friends.ts";
 import { lockerState } from "./locker.ts";
 import { seatName } from "./text-filter.ts";
 import { DuelGame, refusedSocket } from "./duel-do.ts";
@@ -988,31 +988,29 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
       const quick = url.searchParams.get("quick") === "1" && (await testSwitches(request, env, waitUntil));
       const search = searchOf(url);
       const q = await queue();
-      const next = async (invite?: AcInvite) => {
-        const first = await q.autochessNext(null, { uid: me.id, search, player, blocks, ...(quick ? { quick } : {}), ...(invite ? { invite } : {}) });
-        return "playing" in first ? { code: first.playing, back: true } : first;
-      };
+      const answer = (a: DuelPlayAnswer) => ("playing" in a ? { code: a.playing, back: true } : a);
+      const next = async (invite?: AcInvite) => answer(await q.autochessNext(null, { uid: me.id, search, player, blocks, ...(quick ? { quick } : {}), ...(invite ? { invite } : {}) }));
       /** Whether Auto chess against people is open to this account too. */
       const open = async (uid: string) => AUTOCHESS_PVP.live || env.TEST_SWITCHES === "1" || (await Promise.all([isTester(sql, uid), getUser(sql, uid).then((u) => isAdmin(env, u))])).includes(true);
-      const accept = async (code: string, from: string) => ((await open(from)) ? next({ code, friend: from, accepts: true }) : { ended: "ended" as const });
+      const accept = async (code: string, from: string) =>
+        (await Promise.all([open(from), areFriends(sql, me.id, from)])).includes(false) ? { ended: "ended" as const } : next({ code, friend: from, accepts: true });
       const now = Date.now();
-      const code = url.searchParams.get("invite");
-      if (code !== null) {
-        const from = isGameCode(code) ? await acInviteFrom(sql, me.id, code, now) : null;
-        return json(from ? await accept(code, from) : { ended: "ended" });
+      const [code, friend] = [url.searchParams.get("invite"), url.searchParams.get("friend")];
+      if (code === null && friend === null) return json(await next());
+      // (Asked first: it's about your own game and search, so it says nothing about them, and a lost answer is given again.)
+      const had = await q.autochessOpen(me.id, search, code === null ? friend : null);
+      if (had) return json(answer(had));
+      if (code !== null || friend === null) {
+        const from = code !== null && isGameCode(code) ? await acInviteFrom(sql, me.id, code, now) : null;
+        return json(from ? await accept(code!, from) : { ended: "ended" });
       }
-      const friend = url.searchParams.get("friend");
-      if (friend === null) return json(await next());
-      // (Asked first: it's about your own game, so it says nothing about them.)
-      const playing = await q.autochessOpen(me.id, search);
-      if (playing) return json({ code: playing, back: true });
       // Everything about them is read whatever each says, and a refusal waits, so neither its words nor its speed say why.
       const [theirs, taking, friends, theyMay] = await Promise.all([acInviteBetween(sql, friend, me.id), mayInvite(sql, me.id, friend, signInRequired(env), now), areFriends(sql, me.id, friend), open(friend)]);
       const refused = async () => {
         await new Promise((r) => setTimeout(r, Math.max(0, now + AUTOCHESS_PVP.inviteRefuseMs - Date.now())));
         return json({ message: AUTOCHESS_NO_INVITE }, 409);
       };
-      if (theirs && theirs.expires_at > now && theyMay) {
+      if (theirs && theirs.expires_at > now) {
         const first = await accept(theirs.code, friend);
         if (!("ended" in first)) return json(first);
       }
@@ -1020,6 +1018,8 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
       const invite = randomCode();
       if (!(await sendInvite(sql, me.id, friend, "autochess", invite, signInRequired(env), now)).ok) return refused();
       const first = await next({ code: invite, friend });
+      // (In a game with someone else already, by another device's search: nobody waits for them.)
+      if (!("searching" in first)) await endAcInvite(sql, me.id, friend, invite, Date.now());
       if (env.LIVE) waitUntil(liveHub(env).notify([friend], now).catch(() => undefined));
       return json(first);
     } catch {

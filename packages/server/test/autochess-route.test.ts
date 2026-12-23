@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AUTOCHESS_PVP, FRIENDS, pausedLine } from "@chessroyale/core";
 import { createSession, ensureSchema, markAgeOk, signInWithIdentity } from "../src/accounts.ts";
 import { forgetSecrets } from "../src/api.ts";
+import { dismissInvite, removeFriend } from "../src/friends.ts";
 import { setCase } from "../src/fairplay.ts";
 import { cond } from "../src/ledger.ts";
 import { addTester, forgetTester } from "../src/testers.ts";
@@ -28,9 +29,11 @@ async function world() {
   /** Every search that reached the queue: its ticket, and who. */
   const asked: { ticket: string | null; info?: { uid: string; blocks: string[]; search?: unknown } }[] = [];
   const canceled: unknown[][] = [];
-  /** The open game the asker is in, as the queue would say. */
-  const playing: { code: string | null } = { code: null };
-  const queue = { autochessOpen: async () => playing.code, cancel: async (...a: unknown[]) => (canceled.push(a), {}), autochessNext: async (ticket: string | null, info?: { uid: string; blocks: string[] }) => (asked.push({ ticket, info }), { searching: true, ticket: "ticket-0001", waitedMs: 0 }) };
+  /** What the asker already has, as the queue would say: an open game, or this very search's ticket; and what it was asked. */
+  const playing: { has: object | null; asked: unknown[][] } = { has: null, asked: [] };
+  /** The queue's answer to a new search, when it isn't to wait. */
+  const found: { answer: object | null } = { answer: null };
+  const queue = { autochessOpen: async (...a: unknown[]) => (playing.asked.push(a), playing.has), cancel: async (...a: unknown[]) => (canceled.push(a), {}), autochessNext: async (ticket: string | null, info?: { uid: string; blocks: string[] }) => (asked.push({ ticket, info }), found.answer ?? { searching: true, ticket: "ticket-0001", waitedMs: 0 }) };
   const games = { idFromName: (n: string) => n, get: () => ({ status: async (uid?: string) => ({ phase: "buy", yours: uid === yours.id }) }) };
   /** Whose game it is, as the object would say. */
   const yours = { id: "" };
@@ -53,7 +56,7 @@ async function world() {
     return [(await get("/api/autochess/open")).open, (await get("/api/me")).autochessOpen];
   };
   const post = (path: string, token: string) => worker.fetch(new Request(`https://hunchess.com${path}`, { method: "POST", headers: { cookie: `hc_session=${token}` } }), env as never, ctx);
-  return { sql, env, asked, playing, canceled, post, account, play, yours, status, open };
+  return { sql, env, asked, playing, found, canceled, post, account, play, yours, status, open };
 }
 
 it("a game's address says it is open to its own players only, so anyone else's app stops trying", async () => {
@@ -201,10 +204,43 @@ describe("inviting a friend", () => {
     expect(await w.rows()).toEqual([]);
   });
 
-  it("your open game comes back before anyone is invited", async () => {
+  it("asked again after a lost answer: an Accept is given its game, though the invite is used up; an invite is given its own ticket; nobody is invited twice", async () => {
     const w = await friends();
-    w.playing.code = "ABCDE";
-    expect((await w.ask(w.ann, `friend=${w.bob.id}`)).body).toEqual({ code: "ABCDE", back: true });
+    w.playing.has = { playing: "ABCDE" };
+    for (const q of [`friend=${w.bob.id}`, "invite=AAAAA"]) expect((await w.ask(w.ann, `${q}&search=0123456789abcdef-2`)).body).toEqual({ code: "ABCDE", back: true });
+    w.playing.has = { searching: true, ticket: "ticket-0002", waitedMs: 5 };
+    expect((await w.ask(w.ann, `friend=${w.bob.id}&search=0123456789abcdef-2`)).body).toEqual(w.playing.has);
+    const search = { tab: "0123456789abcdef", n: 2 };
+    expect(w.playing.asked).toEqual([[w.ann.id, search, w.bob.id], [w.ann.id, search, null], [w.ann.id, search, w.bob.id]]);
     expect([w.asked, await w.rows()]).toEqual([[], []]);
+  });
+
+  it("no longer friends: neither an Accept nor inviting them back opens anything", async () => {
+    for (const by of ["ann", "bob"] as const) {
+      const w = await friends();
+      await w.ask(w.ann, `friend=${w.bob.id}`);
+      const [row] = await w.rows();
+      w.asked.splice(0);
+      await removeFriend(w.sql, w[by].id, w[by === "ann" ? "bob" : "ann"].id);
+      expect((await w.ask(w.bob, `invite=${row!.code}`)).body).toEqual({ ended: "ended" });
+      expect((await w.ask(w.bob, `friend=${w.ann.id}`)).status).toBe(409);
+      expect(w.asked).toEqual([]);
+    }
+  });
+
+  it("found a game with someone else as the invite went out: the invite closes", async () => {
+    const w = await friends();
+    w.found.answer = { playing: "ABCDE" };
+    expect((await w.ask(w.ann, `friend=${w.bob.id}`)).body).toEqual({ code: "ABCDE", back: true });
+    expect(await w.sql.all("SELECT 1 FROM invites WHERE expires_at > ?", Date.now())).toEqual([]);
+  });
+
+  it("a declined invite counts for the 30-second wait", async () => {
+    const w = await friends();
+    await w.ask(w.ann, `friend=${w.bob.id}`);
+    await dismissInvite(w.sql, w.bob.id, w.ann.id, Date.now());
+    expect((await w.ask(w.ann, `friend=${w.bob.id}`)).status).toBe(409);
+    await w.sql.run("UPDATE invites SET at = at - ?", FRIENDS.reinviteMs);
+    expect((await w.ask(w.ann, `friend=${w.bob.id}`)).status).toBe(200);
   });
 });

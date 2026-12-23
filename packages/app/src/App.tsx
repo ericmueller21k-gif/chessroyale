@@ -2871,7 +2871,7 @@ export function App() {
   });
   const sideConfirm = sideAsk && sideExit && (
     <div class="mm-scrim" onClick={() => setSideAsk(null)}>
-      <ConfirmExit exit={{ ...sideExit, go: () => { setSideNext({ page: sideAsk.then, from: sideAsk.from, maze: dungeonReturn.current }); sideExit.go(); } }} onCancel={() => setSideAsk(null)} />
+      <ConfirmExit exit={{ ...sideExit, note: (typeof sideAsk.then === "function" && sideExit.joinNote) || sideExit.note, go: () => { setSideNext({ page: sideAsk.then, from: sideAsk.from, maze: dungeonReturn.current }); sideExit.go(); } }} onCancel={() => setSideAsk(null)} />
     </div>
   );
   // Friends (friends.ts): what an invite can point at (a private lobby still waiting, your party), making one at the

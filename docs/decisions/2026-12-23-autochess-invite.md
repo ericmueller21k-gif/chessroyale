@@ -6,7 +6,7 @@ Eric's order: after the start screen, let a player invite a friend. Same audienc
 - **An invite is a search for two.** The queue's rules for cancel, a late answer, a reload and two tabs hold without a second copy of them.
 - **One refusal, in the same words and no faster, for every reason.** Saying which would tell who is a beta tester, or who has blocked you.
 - **Ten minutes, as every invite,** but only while the sender's app is asking. A phone that sleeps for 15 seconds (`ticketTtlMs`) ends it: a game never opens for someone who has left.
-- **Taken back, then sent again within 30 seconds** (`reinviteMs`): the friend shows "Invited", greyed, so canceling isn't a way to send box after box.
+- **Taken back, then sent again within 30 seconds** (`reinviteMs`): the friend shows "Invited", greyed, so canceling isn't a way to send box after box. A declined invite counts for the 30-second wait, for every kind of friend invite.
 - **Play again after a friend's game invites that friend.** The game keeps one optional mark for it (`invited`).
 - **Accept in a bot game asks first**, for every kind of invite. It didn't before.
 - **Auto chess has one queue for the world,** even if `CAPACITY.queue.byRegion` is turned on: friends may be anywhere.

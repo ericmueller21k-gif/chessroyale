@@ -338,9 +338,9 @@ test("Cancel, then Find a player again at once: the canceled search's late answe
   await expect(page.locator(".ac-root")).toBeVisible({ timeout: 15_000 });
   await expect(bob.locator(".ac-card")).toHaveCount(0);
 
-  // A friend's invite to their Battle Tower party: Accept asks, and Cancel stays with the invite still there.
+  // An invite to a Battle Tower party: Accept asks, and Cancel stays with the invite still there. (Bob's: Cy's next one, below, would wait 30 s after a decline.)
   const accept = page.locator(".fr-toast").getByRole("button", { name: "Accept" });
-  const sent = await cy.evaluate(async (id) => {
+  const sent = await bob.evaluate(async (id) => {
     const post = (path: string, body: object) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const { code } = await (await post("/api/tower/party", {})).json();
     return (await post("/api/friends/invite", { id, kind: "tower", code })).status;
@@ -350,7 +350,7 @@ test("Cancel, then Find a player again at once: the canceled search's late answe
   await page.reload();
   await expect(page.locator(".fr-toast")).toContainText("Battle Tower", { timeout: 15_000 });
   await accept.click();
-  await expect(ask).toContainText("Leave this game?");
+  await expect(ask).toContainText("Leave this game? You lose this game. It doesn't change your rank or coins.");
   await ask.getByRole("button", { name: "Cancel" }).click();
   expect(new URL(page.url()).pathname).toBe("/autochess");
   await expect(page.locator(".ac-root")).toBeVisible();
@@ -363,7 +363,7 @@ test("Cancel, then Find a player again at once: the canceled search's late answe
   await expect(cy.getByRole("heading", { name: /^Lobby / })).toBeVisible({ timeout: 15_000 });
   await page.reload();
   await accept.click({ timeout: 15_000 });
-  await expect(ask).toContainText("Leave this game?");
+  await expect(ask).toContainText("Leave this game? You lose this game. It doesn't change your rank or coins.");
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".ac-root")).toBeVisible();
   await accept.click();
@@ -424,19 +424,15 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
   expect(await them(page).locator("[data-fit]").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(box(bob)).toContainText("KingsideCastler1 invited you to play Auto chess", { timeout: 15_000 });
-  await answer(bob, "Decline");
-  await expect(them(page)).toContainText("QueensideCastler declined.", { timeout: 15_000 });
 
   // Accept, from a bot game that isn't over: it asks first, and Cancel keeps the invite. Then both are in the same game.
   await bob.goto(`/autochess?start&${q}`);
   await startButton(bob, "Play a bot").click();
   await expect(bob.locator(".ac-root")).toBeVisible();
-  await invite(page);
-  await expect(them(page)).toContainText("Waiting for");
-  await expect.poll(async () => (await (await bob.request.get("/api/friends")).json()).state.invites.length).toBe(1);
   await expect(box(bob)).toContainText("play Auto chess", { timeout: 70_000 });
   const ask = bob.getByRole("alertdialog");
   await answer(bob, "Accept");
+  await expect(ask).toContainText("Leave this game? This game ends, and nothing from it is recorded.");
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(bob.locator(".ac-root")).toBeVisible();
   await answer(bob, "Accept");
@@ -471,6 +467,17 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
   await bob.getByRole("button", { name: "Invite a friend" }).click();
   await expect(bob.locator(".fd-sheet").getByRole("button", { name: "Invited" })).toBeDisabled();
 
+  // Declined: Ann reads so, nothing has moved, and he's greyed as well. (She's at the start since she left the game.)
+  await page.goto(`/autochess?start&${q}`);
+  await bob.goto(`/?nolanding&${q}`);
+  await invite(page);
+  await expect(box(bob)).toBeVisible({ timeout: 15_000 });
+  await answer(bob, "Decline");
+  await expect(them(page)).toContainText("QueensideCastler declined.", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Invite a friend" }).click();
+  await expect(page.locator(".fd-sheet").getByRole("button", { name: "Invited" })).toBeDisabled();
+  await bob.goto(`/autochess?start&${q}`);
+
   // A page that goes takes its invite with it: Cy's, once Bob reloads.
   const cy = await (await browser.newContext()).newPage();
   await comeIn(cy, "cy");
@@ -486,4 +493,32 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
   await bob.reload();
   await expect.poll(open).toBe(0);
   await Promise.all([bob, cy].map((p) => p.context().close()));
+});
+
+test("inviting a friend with both first answers lost on the way: each app asks again, and the two are in the same game @phone-only", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const bob = await (await browser.newContext()).newPage();
+  await comeIn(page, "ann");
+  await comeIn(bob, "bob");
+  const [ann, his] = [await pageAccountId(page), await pageAccountId(bob)];
+  expect((await page.request.post("/api/friends/request", { data: { id: his } })).status()).toBe(200);
+  expect((await bob.request.post("/api/friends/answer", { data: { id: ann, accept: true } })).status()).toBe(200);
+  // (The server hears the first ask and answers; the app never gets it.)
+  const lost: string[] = [];
+  for (const [p, key] of [[page, "friend="], [bob, "invite="]] as const)
+    await p.route((u) => u.pathname === "/api/autochess/play" && u.search.includes(key), async (r) => {
+      if (lost.includes(key)) return r.continue();
+      lost.push(key);
+      await r.fetch();
+      await r.abort();
+    });
+  const q = `quick=1&pool=ac-${Date.now().toString(36)}`;
+  await Promise.all([page.goto(`/autochess?start&${q}`), bob.goto(`/?nolanding&${q}`)]);
+  await page.getByRole("button", { name: "Invite a friend" }).click();
+  await page.locator(".fd-sheet").getByRole("button", { name: "Invite", exact: true }).click({ timeout: 15_000 });
+  await bob.locator(".fr-toast").getByRole("button", { name: "Accept" }).click({ timeout: 15_000 });
+  await Promise.all([page, bob].map((p) => expect(p.locator(".ac-root")).toHaveAttribute("data-phase", /meet|buy/, { timeout: 25_000 })));
+  expect(lost).toEqual(["friend=", "invite="]);
+  expect(new URL(bob.url()).searchParams.get("game")).toBe(new URL(page.url()).searchParams.get("game"));
+  await bob.context().close();
 });

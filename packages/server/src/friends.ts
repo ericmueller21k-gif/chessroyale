@@ -279,7 +279,10 @@ export async function sendInvite(sql: Sql, meId: string, toId: string, kind: Inv
 
 /** The open invite to a game of Auto chess from `fromId` to `toId` (queue.ts AcInvite). */
 export const acInviteBetween = (sql: Sql, fromId: string, toId: string) =>
-  sql.first<{ code: string; expires_at: number }>("SELECT code, expires_at FROM invites WHERE from_id = ? AND to_id = ? AND kind = 'autochess'", fromId, toId);
+  sql.first<{ code: string; at: number; expires_at: number }>("SELECT code, at, expires_at FROM invites WHERE from_id = ? AND to_id = ? AND kind = 'autochess'", fromId, toId);
+
+/** Whether an invite that's no longer open was closed before its time: declined, as its waiting sender reads it. */
+export const closedEarly = (i: { at: number; expires_at: number }) => i.expires_at < i.at + FRIENDS.inviteMinutes * 60_000;
 
 /** Who invited `toId` to a game of Auto chess by this code, while the invite is open. */
 export const acInviteFrom = async (sql: Sql, toId: string, code: string, now: number): Promise<string | null> =>
@@ -312,13 +315,20 @@ export async function mayInvite(sql: Sql, meId: string, toId: string, needSignIn
 }
 
 /**
- * An invite to you, dismissed (or used: joining takes it off your list). What it was for comes back (a 50 v 50 party's seat then
+ * An invite to you, declined, or used (`joined`: joining takes it off your list). A declined invite counts for the wait before its sender
+ * may invite you again (reinviteMs), so it's kept, expired, until it's pruned. What it was for comes back (a 50 v 50 party's seat then
  * shows "+" again: friends-api.ts).
  */
-export async function dismissInvite(sql: Sql, meId: string, fromId: string): Promise<Done & { was?: { kind: InviteKind; code: string } }> {
-  const was = await sql.first<{ kind: InviteKind; code: string }>("DELETE FROM invites WHERE from_id = ? AND to_id = ? RETURNING kind, code", fromId, meId);
+export async function dismissInvite(sql: Sql, meId: string, fromId: string, now: number, joined = false): Promise<Done & { was?: { kind: InviteKind; code: string } }> {
+  const was = joined
+    ? await sql.first<{ kind: InviteKind; code: string }>("DELETE FROM invites WHERE from_id = ? AND to_id = ? RETURNING kind, code", fromId, meId)
+    : await sql.first<{ kind: InviteKind; code: string }>("UPDATE invites SET expires_at = ? WHERE from_id = ? AND to_id = ? AND expires_at > ? RETURNING kind, code", now, fromId, meId, now);
   return { ok: true, ...(was ? { was: { kind: was.kind, code: was.code } } : {}) };
 }
+
+/** A 50 v 50 party's open invites, gone (it searches without them). One declined stays, for the wait before the next (reinviteMs). */
+export const dropPartyInvites = (sql: Sql, code: string, now: number) =>
+  sql.run("DELETE FROM invites WHERE kind = 'crowdparty' AND code = ? AND expires_at > ?", code, now);
 
 /** Your settings: who may invite you, whether others see when you're online, and Do Not Disturb. Unknown values are ignored. */
 export async function setFriendSettings(sql: Sql, meId: string, patch: { invites?: unknown; showOnline?: unknown; dnd?: unknown }): Promise<Done> {
@@ -455,9 +465,9 @@ export async function recentNews(sql: Sql, now: number): Promise<{ id: string; a
   );
 }
 
-/** Expired invites, requests nobody answered in FRIENDS.requestDays, and spent caps (the live hub, every 10 minutes). */
+/** Expired invites (each kept for reinviteMs from when it was sent), requests nobody answered in FRIENDS.requestDays, and spent caps (the live hub, every 10 minutes). */
 export async function pruneFriends(sql: Sql, now: number): Promise<void> {
-  await sql.run("DELETE FROM invites WHERE expires_at < ?", now);
+  await sql.run("DELETE FROM invites WHERE expires_at < ? AND at <= ?", now, now - FRIENDS.reinviteMs);
   await sql.run("DELETE FROM friend_requests WHERE at < ?", now - FRIENDS.requestDays * 86_400_000);
   await sql.run("DELETE FROM friend_limits WHERE window_start < ?", now - 86_400_000);
 }

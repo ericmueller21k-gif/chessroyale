@@ -7,7 +7,7 @@ import type { PartyClientMessage, PlayerBadge, SquadsClientMessage } from "@ches
 import openings from "@chessroyale/chess/data/openings.json";
 import { SQUADS_STARTED, SquadsCore, newSquadsRecord, squadsEntrantsOf, squadsRankedLobby, squadsClosing, squadsLiveKey, squadsLiveSummary, type LiveMatch, type SquadsRecord, type SquadsReward, type SquadsServerRequest } from "./squads-lobby.ts";
 import { CROWD_PARTY_LINES, PartyCore, TOWER_PARTY_LINES, needsCrowdInvite, newPartyRecord, partyClosing, towerPlanKey, type BossStart, type PartyRecord, type TowerPartyPlan } from "./squads-party.ts";
-import { crowdInviteOpen } from "./friends.ts";
+import { crowdInviteOpen, dropPartyInvites } from "./friends.ts";
 import { bossPartyOverrides, partyLobby } from "./boss-party.ts";
 import { openLobbyCode } from "./codes.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
@@ -1091,12 +1091,10 @@ export class SquadsParty extends DurableObject<Env> {
     for (const t of tickets) for (const q of queues) await this.env.MATCHMAKER.get(this.env.MATCHMAKER.idFromName(q)).cancel(t).catch(() => undefined);
   }
 
-  /** A 50 v 50 party's invites in the database (its Find match dropped them). Best effort: they lapse anyway. */
+  /** A 50 v 50 party's open invites in the database (its Find match dropped them). Best effort: they lapse anyway. */
   private async dropInvites() {
     if (!this.env.DB || !this.record) return;
-    await d1Sql(this.env.DB)
-      .run("DELETE FROM invites WHERE kind = 'crowdparty' AND code = ?", this.record.code)
-      .catch(() => undefined);
+    await dropPartyInvites(d1Sql(this.env.DB), this.record.code, Date.now()).catch(() => undefined);
   }
 
   /** In line: ask the Squads matchmaker for seats for the party (its answer: a lobby, or busy and when to ask again). */

@@ -332,10 +332,10 @@ export const removeFriend = (id: string) => act("remove", { id });
 export const blockPlayer = (id: string) => act("block", { id });
 export const unblockPlayer = (id: string) => act("unblock", { id });
 export const saveFriendSettings = (patch: { invites?: FriendsState["settings"]["invites"]; showOnline?: boolean; dnd?: boolean }) => act("settings", patch);
-/** Declines an invite to you: off your list (and the toast). */
-export function dismissInvite(inv: InviteEntry) {
+/** Declines an invite to you, or takes one you `joined` off your list (and the toast). */
+export function dismissInvite(inv: InviteEntry, joined = false) {
   if (toast?.kind === "invite" && inviteKey(toast.inv) === inviteKey(inv)) hideToast();
-  return act("dismiss", { id: inv.from });
+  return act("dismiss", { id: inv.from, ...(joined ? { joined } : {}) });
 }
 
 // ---------------- Finding players by name ----------------
@@ -411,7 +411,7 @@ export function joinInvite(inv: InviteEntry) {
     () => {
       hideToast();
       // (An Auto chess game's queue takes the invite itself, once the two are in: dismissing it here would decline it.)
-      if (inv.kind !== "autochess") return void dismissInvite(inv).catch(() => undefined);
+      if (inv.kind !== "autochess") return void dismissInvite(inv, true).catch(() => undefined);
       if (state) state = { ...state, invites: state.invites.filter((i) => i !== inv) };
       emit();
     },

@@ -501,7 +501,7 @@ export function AutoChessScreen({ onBack, exit, leavingSearch, accept }: { onBac
 export type AcAccept = { invite: string; name: string };
 /** Who a search is for: a friend invited, or the invite accepted (none: anyone). */
 type AcWith = { friend: string; name: string } | AcAccept;
-/** When you last invited each friend, for an invite you took back: the server takes no other to them within FRIENDS.reinviteMs. */
+/** When you last invited each friend, for an invite you took back or they declined: the server takes no other to them within FRIENDS.reinviteMs. */
 const invitedAt = new Map<string, number>();
 
 /** What leaving the page now would lose (null: nothing), for the app's side menu. */
@@ -575,6 +575,7 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
     setNote(undefined);
     setSheet(false);
     withWhom.current = w;
+    const at = Date.now();
     const q = (queue.current = new DuelQueue(null, false, "autochess", w && ("friend" in w ? { friend: w.friend } : { invite: w.invite })));
     q.subscribe(() => {
       if (queue.current !== q) return;
@@ -585,6 +586,7 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
       }
       if (s.kind === "refused") {
         queue.current = null;
+        if (w && "friend" in w && s.ended === "declined") invitedAt.set(w.friend, at);
         setNote(w && s.ended === "declined" ? `${w.name} declined.` : w && s.ended === "unanswered" ? `${w.name} didn't answer.` : s.message);
       }
       redraw((n) => n + 1);
@@ -597,7 +599,11 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
     else if (code) join(code, false);
     else address("start");
     // (The search's clock. A page that goes takes its search with it, so nobody is paired with someone who has gone.)
-    const tick = setInterval(() => (queue.current || invitedAt.size > 0 || (online.current && !online.current.view?.you)) && redraw((n) => n + 1), 500);
+    const tick = setInterval(() => {
+      const greyed = invitedAt.size > 0;
+      for (const [id, at] of invitedAt) if (Date.now() - at >= FRIENDS.reinviteMs) invitedAt.delete(id);
+      if (queue.current || greyed || (online.current && !online.current.view?.you)) redraw((n) => n + 1);
+    }, 500);
     const gone = () => {
       queue.current?.cancel();
       queue.current = null;
@@ -630,7 +636,6 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
   if (playing) return <AutoChessGame key={online.current!.code} onBack={onBack} exit={exit} online={online.current!} onAgain={again} />;
   const s = queue.current?.state;
   const w = withWhom.current;
-  for (const [id, at] of invitedAt) if (Date.now() - at >= FRIENDS.reinviteMs) invitedAt.delete(id);
   const step: AcStartStep = online.current ? { kind: "found", slow: Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000 } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since), ...(w ? { with: { words: "friend" in w ? "Waiting for" : "Joining", name: w.name } } : {}) } : { kind: "choose", note };
   const start = (
     <AutoChessStart
@@ -669,7 +674,7 @@ function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: 
 }
 
 /** Leaving a game against a person, before it's over: it loses at once. */
-const LEAVE_ONLINE = { kind: "leave", note: "You lose this game and go home. It doesn't change your rank or coins.", row: "Leave", ask: "Leave this game?" } as const;
+const LEAVE_ONLINE = { kind: "leave", note: "You lose this game and go home. It doesn't change your rank or coins.", joinNote: "You lose this game. It doesn't change your rank or coins.", row: "Leave", ask: "Leave this game?" } as const;
 
 /**
  * The game itself. `online`: a game against a person (autochess/online.ts): the state comes from the server, which decides everything;
@@ -684,7 +689,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   // (Against a person, leaving loses the game at once.)
   const leave: MatchExit = online
     ? { ...LEAVE_ONLINE, ...(online.view?.end ? { note: "You go home." } : {}), go: () => (online.leave(), onBack()) }
-    : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
+    : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", joinNote: "This game ends, and nothing from it is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
   exit.current = leave;
   exit.playing = !!online && !online.view?.end;
   // (Against a person: any tap or key says you're there: AcOnline.here.)
