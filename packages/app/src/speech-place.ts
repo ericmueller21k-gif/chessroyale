@@ -67,7 +67,7 @@ const hardSel = (away: boolean) => (away ? HARD_AWAY_SEL : HARD_SEL);
  * empty place: "it ... needs to follow him"): his figure at home hidden (a computer's `.boss-char-sprite` while `.boss-moment` draws him
  * elsewhere, styles.css) and his drawing shown by a moment (`.boss-moment`, BossEffect.tsx `BossMoment`: any boss's, any move onto the
  * board), by his drawing's id (`data-fx`, his box's `data-ch`). Null at home. One rule for every boss: his words are placed by this
- * figure's head as by his own (placeBubble), and where that can't be done they wait, hidden, until he's back (SpeechBox).
+ * figure's head as by his own (placeBubble), and where that can't be done they're at his own spot (SpeechBox; hidden until Dec 23).
  */
 export function awayFigure(home: HTMLCanvasElement): HTMLCanvasElement | null {
   if (getComputedStyle(home).visibility !== "hidden") return null;

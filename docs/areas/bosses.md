@@ -201,8 +201,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
     the START form only) instead of `100dvh - 547px` / `625px`; where that leaves a platform under `STAGE_MIN_SW` (110) and the tiles are
     bigger than a phone's (`STAGE_TILE_MIN`, 60), the tiles give up just that height (`--bs-cap`). START can't sit over the stage.
   - *His words follow him:* while a moment draws a boss on the board (`.boss-moment`, his spot's figure hidden), his bubble is placed by
-    that figure's head (speech-place.ts `awayFigure`, over the squares allowed then); with no room by him it waits hidden. A phone's bar keeps
-    his words.
+    that figure's head (speech-place.ts `awayFigure`, over the squares allowed then); with no room by him (a leap past the screen's top) it's at
+    his own spot, never hidden while its time runs (Dec 23). A phone's bar keeps his words.
   - Guards: `e2e/boss-select.spec.ts` ("every boss stands on his platform's middle by his body…": every tile at 360x640, 390x844, 428x746,
     1024x768, 1280x800, 1366x768, 1536x864, 1920x1080, 1100x720 and 900x700); `packages/app/test/stand-on-page.test.ts`.
 - **The roster is a template** (`BOSS_ROSTER` in `packages/core/src/boss.ts`): each boss has an id, a name, an icon,
