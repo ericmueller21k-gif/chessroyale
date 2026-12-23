@@ -23,6 +23,7 @@
   "tutorial.tower.roll": "Rolling it doesn't use up your move.",
   "tutorial.tower.rolled": "You rolled {move}, one of the bosses' own powers, and now it's on your side.",
   "tutorial.tower.extra": "A Dice Block can also give you an extra piece.",
+  "tutorial.tower.save": "Once a floor, your champion can also step in by itself and take back a terrible move.",
   "tutorial.tower.knight": "Now make your move.",
   "tutorial.tower.mate": "A few moves later, you have a checkmate here. Go ahead and play it.",
   "tutorial.tower.won": "Every floor you win pays {tickets} tickets, and each great move you find can add one more.",

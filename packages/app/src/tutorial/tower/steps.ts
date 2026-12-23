@@ -33,28 +33,37 @@ const lobby =
     await d.lobby.ready();
     if (card) await d.lobby.callOn(card);
   };
-/** The floor on your turn. */
+/** A real button of the screen pressed (the kit takes your own tap, on its glow). */
+const press = (name: string) => document.querySelector<HTMLElement>(`.tut-stage [data-tut~="${name}"]`)?.click();
+
+/** The folded card opened. */
+const openOther: Scene = async (d) => {
+  press("floor-boss-moo");
+  await d.ctx.wait(400);
+};
+/** The floor on your turn, with the second boss's card open, the dice rolled or your champion's menu up. */
 const floor =
-  (ply: number, rolled = false, menu = false): Scene =>
+  (ply: number, more: { other?: boolean; rolled?: boolean; menu?: boolean } = {}): Scene =>
   async (d) => {
     d.ctx.pawn.off();
     show(d, "floor");
-    await d.floor.show(ply, rolled);
-    if (menu) await d.floor.openMenu();
+    await d.floor.show(ply, more.rolled);
+    if (more.other) await openOther(d);
+    if (more.menu) await d.floor.openMenu();
   };
 const result: Scene = async (d) => {
   await floor(MATE_PLY)(d);
   await d.floor.win();
 };
 
-/** A real button of the screen pressed (the kit takes your own tap, on its glow). */
-const press = (name: string) => document.querySelector<HTMLElement>(`.tut-stage [data-tut~="${name}"]`)?.click();
-
 /** A move: the piece glows with the line, then its square, and `after` once it's played. */
 const move = (id: string, [from, to]: readonly [string, string], before: Scene, end: Scene, more: Partial<TowerStep> = {}, after: Scene = (d) => d.floor.move()): TowerStep[] => [
   { id, say: k(id), only: `square:${from}`, end: before, ...more },
   { id: `${id}-to`, only: `square:${to}`, light: [`square:${from}`, `square:${to}`], after, end },
 ];
+
+const OTHER = floor(0, { other: true });
+const ROLLED = floor(2, { rolled: true });
 
 const LIST: readonly TowerStep[] = [
   {
@@ -76,23 +85,24 @@ const LIST: readonly TowerStep[] = [
   { id: "floor", skipAhead: true, before: (d) => (d.floor.begin(), show(d, "floor")), end: floor(0) },
   { id: "two", before: (d) => d.floor.ready(), say: k("two"), light: "floor-bosses", end: floor(0) },
   { id: "cards", say: k("cards"), light: "floor-bosses", end: floor(0) },
-  { id: "other", say: k("other"), only: "floor-boss-moo", after: async (d) => (press("floor-boss-moo"), await d.ctx.wait(400)), end: floor(0) },
-  { id: "meter", say: k("meter"), light: "floor-rage-moo", end: floor(0) },
-  { id: "moves", say: k("moves"), vars: () => ({ moves: SETTINGS.bossMaxMoves }), light: "moves-left-moo", end: floor(0) },
-  { id: "clock", say: k("clock"), vars: () => ({ minutes: BOSS_CLOCK.bankSeconds / 60, seconds: BOSS_CLOCK.incrementSeconds }), light: "clock", end: floor(0) },
-  ...move("pawn", YOURS.pawn, floor(0), floor(2)),
+  { id: "other", say: k("other"), only: "floor-boss-moo", after: openOther, end: OTHER },
+  { id: "meter", say: k("meter"), light: "floor-rage-moo", end: OTHER },
+  { id: "moves", say: k("moves"), vars: () => ({ moves: SETTINGS.bossMaxMoves }), light: "moves-left-moo", end: OTHER },
+  { id: "clock", say: k("clock"), vars: () => ({ minutes: BOSS_CLOCK.bankSeconds / 60, seconds: BOSS_CLOCK.incrementSeconds }), light: "clock", end: OTHER },
+  ...move("pawn", YOURS.pawn, OTHER, floor(2)),
   { id: "turns", say: k("turns"), light: "floor-bosses", end: floor(2) },
   { id: "froze", say: k("froze"), light: `square:${HELD.queen}`, end: floor(2) },
   { id: "powers", say: k("powers"), light: "floor-bosses", end: floor(2) },
   { id: "item", say: k("item"), light: "floor-item", end: floor(2) },
-  { id: "king", say: k("king"), vars: () => ({ champion: TheChampion() }), only: "champion", after: (d) => d.floor.openMenu(), end: floor(2, false, true) },
-  { id: "roll", say: k("roll"), only: "cmd-dice", after: (d) => d.floor.roll(), end: floor(2, true) },
-  { id: "rolled", say: k("rolled"), vars: (d) => ({ move: d.floor.rolled }), light: `square:${HELD.his}`, end: floor(2, true) },
-  { id: "extra", say: k("extra"), light: "floor-item", end: floor(2, true) },
-  ...move("knight", YOURS.knight, floor(2, true), floor(2, true)),
+  { id: "king", say: k("king"), vars: () => ({ champion: TheChampion() }), only: "champion", after: (d) => d.floor.openMenu(), end: floor(2, { menu: true }) },
+  { id: "roll", say: k("roll"), only: "cmd-dice", after: (d) => d.floor.roll(), end: ROLLED },
+  { id: "rolled", say: k("rolled"), vars: (d) => ({ move: d.floor.rolled }), light: `square:${HELD.his}`, end: ROLLED },
+  { id: "extra", say: k("extra"), light: "floor-item", end: ROLLED },
+  { id: "save", say: k("save"), light: "champion", end: ROLLED },
+  ...move("knight", YOURS.knight, ROLLED, ROLLED),
 
-  ...move("mate", YOURS.mate, floor(MATE_PLY), result, { skipAhead: true, before: (d) => d.floor.toMate() }, (d) => d.floor.win()),
-  { id: "won", say: k("won"), vars: () => ({ tickets: PAID.earned }), light: "tickets", end: result },
+  ...move("mate", YOURS.mate, floor(MATE_PLY), result, { skipAhead: true, before: (d) => (show(d, "floor"), d.floor.toMate()) }, (d) => d.floor.win()),
+  { id: "won", say: k("won"), vars: () => ({ tickets: PAID.earned }), light: ["tickets", "tickets-name"], end: result },
   { id: "back", say: k("back"), only: "tower-back", after: lobby(true), end: lobby(true) },
 
   { id: "seal", say: k("seal"), only: "tower-seal", after: (d) => d.lobby.callOn("aside"), end: lobby(true, "aside") },

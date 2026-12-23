@@ -125,10 +125,10 @@ export class FloorDemo {
     else return this.show(MATE_PLY);
     await this.yourTurn(MATE_PLY);
   }
-  /** The checkmate, their fall and the floor's result, its tickets in. */
+  /** The checkmate, their fall and the floor's result, as its tickets come. */
   async win(): Promise<void> {
     this.match!.submit(this.match!.scriptedMove);
-    await this.until(() => !!document.querySelector('.tut-stage [data-tut~="tickets"][data-tix="done"]'));
+    await this.until(() => !!document.querySelector('.tut-stage [data-tut~="tickets"]'));
   }
   /** The floor as it stands on your turn `ply` half moves in, with the dice rolled or not, for a start later on. */
   async show(ply: number, rolled = false): Promise<void> {
@@ -138,6 +138,8 @@ export class FloorDemo {
     m.start();
     this.ctx.redraw();
     await this.yourTurn(ply);
+    // (Its screen drawn, for whatever is pressed on it next.)
+    await this.ctx.wait(150);
     if (!rolled) return;
     m.rollDice();
     await this.until(() => m.phase.kind !== "play");

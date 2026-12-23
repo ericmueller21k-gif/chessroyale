@@ -136,7 +136,7 @@ export function TicketsEarned({ earned, total, note }: { earned: number; total: 
     );
   return (
     <div class="tk-over" data-tut="tickets" data-testid="ticket-stack" data-tix={phase} data-earned={earned} data-piles={piles} data-total={to} aria-label={`${earned} ${earned === 1 ? "ticket" : "tickets"} earned`}>
-      <span class="es-earned-label tk-label" style={pixelCentered("TICKETS EARNED", 1)}>
+      <span class="es-earned-label tk-label" data-tut="tickets-name" style={pixelCentered("TICKETS EARNED", 1)}>
         TICKETS EARNED
       </span>
       <div class="tk-row" aria-hidden="true">
