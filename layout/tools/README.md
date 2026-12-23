@@ -108,6 +108,13 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The "SQUAD FINAL" card's names, real ones and long ones | `watch-sqfinal` |
 | Squads once your squad is through or out, while others still play | `watch-sqthrough` (`TH_START=relay,pairs`) with `--repeat-each 6`; `TH_ONLY=small-phone-360x640` opens it at that size, `TH_FINAL=1` goes on to the final |
 | "Pick with …" above the Squads board, short and long names | `watch-sqpick` |
+| Squads' admins' "Next round (test)" button against the board's number and the column | `watch-sqnext` (`SN_START=relay,pairs`) |
+| Squads' final: the teammates' name tags on each other | `watch-sqtags` (`ST_SECONDS=100`) |
+| Your rank's badge against the pawn's crown in the 1 v 1's search | `watch-badge` (`STILLS_SHORT=1` for the two shorter phones) |
+| Battle Tower with one to three items held; a touch computer's pages | `watch-toweritem` (`TI_N=0,1,2,3`, `TI_FLOOR`, `TI_TOUCH=1`) |
+| A boss's words while he leaps onto the board, frame by frame | `watch-leapwords` (`LW=boss:power,...`) |
+| Auto Chess against a person: the start page's states and a whole two-player game | `watch-acstart` |
+| The tutorials: a part from its first step to its last card; the list and its links; home's link beside wide rides | `watch-tutorial` (`TUT_PART=crowd`, `TUT_SIZES`, `TUT_AT`, `TUT_SLOW=1` for real speed), `watch-tutlist`, `watch-tuthome` |
 | What a boss's words cover in his own bar | `watch-sayover` (`SO_BOSSES="gardener,hollow"`) |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 

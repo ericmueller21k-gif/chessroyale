@@ -21,11 +21,33 @@ const record = (p: Page) => p.evaluate((parts) => {
     if (pr) { const g = document.createRange(); g.selectNodeContents(pr); const a = g.getBoundingClientRect(), b = pr.getBoundingClientRect(); prompt = `${pr.innerText} | ${getComputedStyle(pr).fontSize} | past its box ${Math.max(0, Math.round(a.right - b.right), Math.round(a.bottom - b.bottom))}`; }
     const meter = m ? `${m.innerText.replace(/\s+/g, " ")} | under the window ${Math.round(m.getBoundingClientRect().bottom - innerHeight)}` : "";
     const phase = w.match?.phase, scroll = [Math.round(scrollY), document.documentElement.scrollHeight - innerHeight];
-    const now = JSON.stringify({ at, prompt, meter, lights: !!phase?.lights, scroll }); if (now !== last) { last = now; rows.push({ t: Math.round(performance.now() - t0), ...JSON.parse(now) }); }
+    // (Him and his words: every drawing of the boss's and his box against the page, a sideways tablet's black bars off it.)
+    const pg = document.documentElement.classList.contains("tablet-across") ? document.documentElement.getBoundingClientRect() : { top: 0, bottom: innerHeight }, off = (b: DOMRect) => Math.max(0, Math.round(pg.top - b.top), Math.round(b.bottom - pg.bottom), Math.round(-b.left), Math.round(b.right - innerWidth));
+    const him = [...document.querySelectorAll<HTMLElement>("canvas.boss-moment, .boss-char-sprite")].filter((c) => c.getClientRects().length && getComputedStyle(c).visibility !== "hidden").map((c) => { const b = c.getBoundingClientRect(); return `${c.className.split(" ")[0]} ${[b.left, b.top, b.right, b.bottom].map(Math.round)} off ${off(b)}`; });
+    const say = [...document.querySelectorAll<HTMLElement>(".bc-bubble")].filter((c) => c.getClientRects().length && Number(getComputedStyle(c).opacity) > 0.05 && getComputedStyle(c).visibility !== "hidden").map((c) => { const b = c.getBoundingClientRect(), g = document.querySelector(".board-wrap")!.getBoundingClientRect(); return `${c.getAttribute("aria-label")} | ${[b.left, b.top, b.right, b.bottom].map(Math.round)} off ${off(b)} board ${Math.max(0, Math.round(Math.min(b.bottom, g.bottom) - Math.max(b.top, g.top))) * (Math.min(b.right, g.right) > Math.max(b.left, g.left) ? 1 : 0)}`; });
+    const now = JSON.stringify({ at, prompt, meter, him, say, lights: !!phase?.lights, scroll }); if (now !== last) { last = now; rows.push({ t: Math.round(performance.now() - t0), ...JSON.parse(now) }); }
     requestAnimationFrame(look);
   };
   look();
 }, PARTS);
+/** Everything on the page, ten times a second: each bit of text, button, picture and panel followed by itself, and where it went when it moved 2 px or more (`moved`). */
+const follow = (p: Page) => p.evaluate(() => {
+  const w = window as any, t0 = performance.now(), seen = new Map<Element, { name: string; at: [number, string][] }>(); w.__moved = () => [...seen.values()].filter((s) => s.at.length > 1).map((s) => `${s.name}: ${s.at.slice(0, 8).map(([t, b]) => `${t} ${b}`).join(" > ")}`);
+  const own = (e: Element) => [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent?.trim());
+  const look = () => {
+    const t = Math.round(performance.now() - t0), lit = !!w.match?.phase?.lights;
+    for (const e of document.body.querySelectorAll("*")) {
+      if (e.closest('[class*="lo-"], [class*="pm-"], .bc-bubble, .boss-char, canvas.boss-moment, .ult-test, .chat-lines, svg')) continue;
+      if (!own(e) && !e.matches("button, img, canvas, .board-wrap, .dk-panel, .boss-dock-main, .chat, .under-board, .tower")) continue;
+      const b = e.getBoundingClientRect(); if (!b.width || !b.height) continue;
+      const box = [b.left, b.top, b.right, b.bottom].map(Math.round), s = seen.get(e);
+      if (!s) { seen.set(e, { name: `${e.tagName}.${String((e as HTMLElement).className).split(" ").slice(0, 2).join(".")} "${(own(e) ? e.textContent ?? "" : "").trim().slice(0, 24)}"`, at: [[t, `${box}${lit ? " lights" : ""}`]] }); continue; }
+      const last = s.at.at(-1)![1].split(" ")[0]!.split(",").map(Number); if (box.some((n, i) => Math.abs(n - last[i]!) >= 2)) s.at.push([t, `${box}${lit ? " lights" : ""}`]);
+    }
+    setTimeout(look, 100);
+  };
+  look();
+});
 /** The Battle Tower's floor 1 (Hollow) or 2 (Hollow and Babur), from the town to the first turn. */
 async function floor(page: Page, v: { id: string; width: number; height: number }, bosses: string[]) {
   const n = bosses.length, small = v.id.startsWith("small-window"); if (small) await page.setViewportSize({ width: 1366, height: 768 });
@@ -48,14 +70,14 @@ for (const where of (process.env.LO_WHERE ?? "solo,raid").split(","))
           await asAdmin(page);
           if (where === "solo") { await page.goto("/?debug&clock=60&boss=hollow&laststand=0"); await bossAloneFromHome(page); await yourMove(page, { timeout: 90_000 }); }
           else await floor(page, v, where === "tower" ? ["hollow"] : ["hollow", "tiger"]);
-          await page.locator(".ult-test").click(); await page.waitForTimeout(500); await record(page); await shot("before"); await play(page, "e2e4", { timeout: 60_000 });
+          await page.locator(".ult-test").click(); await page.waitForTimeout(500); await record(page); await follow(page); await shot("before"); await play(page, "e2e4", { timeout: 60_000 });
         } else {
           await page.goto("/?debug&pace=quick&mode=raid&boss=hollow&power=lightsout&bossMoves=6&clock=40"); await createLobbyFromHome(page); await page.getByRole("button", { name: /^Start with 1 player$/ }).click();
-          await yourMove(page, { timeout: 90_000 }); await play(page, "e2e4", { timeout: 60_000 }); await yourMove(page, { timeout: 60_000 }); await page.waitForTimeout(500); await record(page); await shot("before"); await play(page, "d2d4", { timeout: 60_000 });
+          await yourMove(page, { timeout: 90_000 }); await play(page, "e2e4", { timeout: 60_000 }); await yourMove(page, { timeout: 60_000 }); await page.waitForTimeout(500); await record(page); await follow(page); await shot("before"); await play(page, "d2d4", { timeout: 60_000 });
         }
         await expect.poll(async () => !!(await lights()), { timeout: 60_000 }).toBe(true);
         for (const r of [0, 1, 2]) { await expect(page.locator(`.lo-marks[data-round="${r}"][data-open="1"]`)).toHaveCount(1, { timeout: 40_000 }); await page.waitForTimeout(700); await shot(`round${r + 1}`); }
         await expect.poll(async () => !!(await lights()), { timeout: 60_000 }).toBe(false); await page.waitForTimeout(150); await shot("ends"); await page.waitForTimeout(4000); await shot("after");
       });
-      writeFileSync(`${OUT}/lightsout-${where}--${v.id}.json`, JSON.stringify({ got, errors, rows: await page.evaluate(() => (window as any).__lo ?? []) }, null, 1)); await page.context().close();
+      writeFileSync(`${OUT}/lightsout-${where}--${v.id}.json`, JSON.stringify({ got, errors, moved: await page.evaluate(() => (window as any).__moved?.() ?? []), rows: await page.evaluate(() => (window as any).__lo ?? []) }, null, 1)); await page.context().close();
     });
