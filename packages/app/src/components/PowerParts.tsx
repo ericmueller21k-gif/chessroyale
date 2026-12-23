@@ -19,6 +19,7 @@ import { play, type SoundName } from "../sound.ts";
 import { media } from "../media";
 import { notTwice } from "../characters/said.ts";
 import { useStartDelay } from "./Timed.tsx";
+import { ems } from "./Fit.tsx";
 
 /**
  * The pieces every boss's powers on screen are built from, and the shape each boss's screen file fills in (BossUi):
@@ -483,21 +484,14 @@ const ROOM = 42;
 const TITLE_MAX = 8;
 const NAME_MAX = 2.6;
 
-let measurer: CanvasRenderingContext2D | null | undefined;
-/** A text's width in ems, in `face` (a canvas: no layout); a rough width where there's no canvas (unit tests). */
-const ems = (text: string, weight: string, spacing: number, face: string = BANNER_FONT): number => {
-  measurer ??= typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
-  if (!measurer) return text.length * (0.72 + spacing);
-  measurer.font = `${weight} 100px ${face}`;
-  return measurer.measureText(text).width / 100 + text.length * spacing;
-};
+const bannerEms = (text: string, weight: string, spacing: number, face: string = BANNER_FONT) => ems(text, weight, spacing, face);
 
 /**
  * The banner's fit: the title on one line or two (split at the space that makes its longer line shortest), every line one size,
  * the size that fits its longest line in the words' share (never above TITLE_MAX); the name on one line, smaller only if it must.
  * (Before: each word wrapped on its own and the longest one sized the title, so "STORM OF TWO WORLDS!" took three ragged lines.)
  */
-export function fitBanner(text: string, name: string, measure: (text: string, weight: string, spacing: number, face?: string) => number = ems): { lines: string[]; size: number; nameSize: number } {
+export function fitBanner(text: string, name: string, measure: (text: string, weight: string, spacing: number, face?: string) => number = bannerEms): { lines: string[]; size: number; nameSize: number } {
   // (Margin: the letters' stroke and shadow.)
   const wide = (line: string) => measure(line, "italic 900", 0.02) + 0.15;
   const words = text.split(" ");
