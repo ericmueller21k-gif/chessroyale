@@ -1306,6 +1306,7 @@ export const SMUDGY_LINES: Partial<Record<import("./boss-beats.ts").Beat, readon
   ultimateWarn: ["My brush is getting itchy…", "Time for a new color scheme.", "Time to switch the palette."],
   ultimate: ["Repaint! Who can tell which side?", "A little white, a little black…", "Let's switch things up.", "Now you see it. Now you don't!"],
   kingAttack: ["Hold still. A quick touch-up.", "Yellow's your color, King!", "Splat! Splat! Splat!"],
+  championAttack: ["You could use more yellow!", "Don't move. The paint's wet!", "One more splash of blue!"],
 };
 /** How often each moment speaks (Chub & Chirp's, plus every one of his powers' moments always: a power's line is always said). */
 export const SMUDGY_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {
