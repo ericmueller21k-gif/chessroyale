@@ -61,7 +61,7 @@
   "dungeon.moveBack": "You get your move back.",
   "dungeon.linePawn": "Your pawn can move two tiles in a line, but only one the way you last moved.",
   "dungeon.linePicked": "Tap a glowing tile to move there, or tap the token again to put it back.",
-  "dungeon.ready": "{name} {foes|is|are} ready for you.",
+  "dungeon.ready": "{name} {foes|is|is} ready for you.",
   "dungeon.spotted": "{name} {foes|spotted|spotted} you!",
   "dungeon.lineDone": "You made it through the dungeon!",
   "dungeon.lineTap": "Tap a token to see where that piece can go.",

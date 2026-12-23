@@ -38,7 +38,7 @@ const SCREENS: { path: string; ready: string; settled?: string }[] = [
   { path: "/friends", ready: "#fp-offline" },
   { path: "/profile", ready: ".fd-page .fd-seen" },
   { path: "/town", ready: 'canvas[data-ready="1"]' },
-  { path: "/dungeon-tokens", ready: ".dt-title" },
+  { path: "/dungeon-tokens", ready: ".dt-view:not(:has(.dt-loading))" },
   { path: "/?scene=boss-win-stand", ready: ".boss-results .results-top" },
   { path: "/?scene=tower-floor", ready: ".tw-result" },
   { path: "/?scene=tower-climb-over", ready: ".tw-result" },

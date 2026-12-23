@@ -282,7 +282,7 @@ export function holdText(hold: TurfHold, on: boolean, his: number): string {
   const i = TURF_HOLDS.indexOf(hold);
   const w = TURF_HOLD_WORDS[hold];
   const at = BOSS_POWERS.turfHolds[i]!;
-  return say(on ? "boss.holdOn" : "boss.holdOff", { name: say(w.name), at, does: say(w.does), his: TURF_HIS, n: his });
+  return say(on ? "boss.holdIsOn" : "boss.holdOff", { name: say(w.name), at, does: say(w.does), his: TURF_HIS, n: his });
 }
 
 const HOLD_ICON: Record<TurfHold, preact.JSX.Element> = {
