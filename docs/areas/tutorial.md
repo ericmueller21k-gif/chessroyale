@@ -15,6 +15,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **Room round a lit thing** is 6 x 4 px, and none for a button, a board or a card with its own padding. `data-tut-room="4 6"` on the thing says
   otherwise, in the order of a CSS padding. Nothing lit, nor the glow's line, goes off the screen. What a part scrolled to comes back on the
   screen when the screen changes size; a thing the game itself draws off the screen fails the box rule instead.
+- **The music** under a tutorial plays on at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
 - **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
   waiting, and into the tower's as they first walk in (`takeIn`, `progress.ts`). A part started once, played or skipped, never opens by itself again.

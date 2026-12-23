@@ -8,6 +8,7 @@ import { Dim, holeOf, type SpotBox } from "../components/SpotLight.tsx";
 import { holdOpening } from "../crate-open/cover.ts";
 import { deviceNow, wearClock } from "../device-time.ts";
 import { LoadFailed } from "../lazy.tsx";
+import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
@@ -209,7 +210,11 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
     warmMumble();
     if (!at) tutorialStarted(part.id);
     void runner.start(at);
-    return run.leave;
+    dipMusic(TUTORIAL.musicDip);
+    return () => {
+      run.leave();
+      undipMusic();
+    };
   }, []);
   // (A pop-up the script opens is drawn on the page's body, outside the inert stage: it's made inert too, so nothing in it takes the focus.)
   useLayoutEffect(() => {

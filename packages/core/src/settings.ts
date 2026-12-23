@@ -3994,6 +3994,8 @@ export const TUTORIAL = {
   minPlaySec: 20,
   /** The narrator's one type speed (ms a letter). */
   typeMs: 26,
+  /** The music under a tutorial, as a share of its normal level, so the narrator is clearly heard over it (about 8 dB over the tower's theme). */
+  musicDip: 0.5,
   /** The skip-ahead transition: the dark comes in, holds while the scene is set, and goes (ms each way). */
   skipAheadMs: 420,
   /** The light's glide from one thing to the next (ms). */

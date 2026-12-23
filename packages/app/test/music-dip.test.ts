@@ -56,6 +56,16 @@ describe("the music dip for Gravity Well (Eric, Dec 13)", () => {
     expect(gain.value).toBeCloseTo(0.4);
   });
 
+  it("dipped again while it's still coming back (one tutorial to the next), it ends at its normal level, not a low one", () => {
+    dipMusic(0.5);
+    undipMusic(600);
+    gain.value = 0.25; // (Partway back.)
+    dipMusic(0.5);
+    expect(gain.value).toBeCloseTo(0.2);
+    undipMusic();
+    expect(gain.value).toBeCloseTo(0.4);
+  });
+
   it("an undip without a dip does nothing", () => {
     undipMusic();
     expect(gain.calls).toEqual([]);
