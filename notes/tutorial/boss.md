@@ -12,7 +12,6 @@ first move, his meter goes from about a third to full as you take his queen, and
 | 1 | His entrance at full speed, then the board | nothing | "Here he is. This is Hollow, and he loves the dark." | Tap |
 | 2 | Before move 1 | His bar | "This is his bar, with his name, his level and how many moves are left." | Tap |
 | 3 | | Rage meter | "This meter is his rage. When it's full he uses his ultimate, his biggest power." | Tap |
-| 4 | | The small bulbs under it | "These little bulbs count down to the next time he covers a square in the dark." | Tap |
 | 5 | | Your ten bulbs | "These {10} bulbs are yours. If they all go out, he wins." | Tap |
 | 6 | | Your pawn and your champion | "Here's your side: your pawn, and next to it your champion." / "Your champion can step in {3} times. The crowns show how many are left." | Tap, tap |
 | 7 | | Your clock | "You get {10} minutes, plus {10} seconds for every move. I've stopped the clock for now." | Tap |
