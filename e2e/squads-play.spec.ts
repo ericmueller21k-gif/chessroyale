@@ -1,5 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { BOARD_SEL, expectCoordsInSquares, named, soundOff, test, watchFor } from "./helpers.ts";
 
 /**
@@ -263,6 +264,8 @@ test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the 
       .toEqual({ lockIn: true, kit: mode === "mercenary" ? true : null, namesCut: [], pillOneLine: true, copies: true, cutRows: [], tagsOff: 0 });
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  // (The sideways tablet's 1366 px page is the phone's again first, tablet-across.ts: read before that, Lock in was at 1745. Dec 23.)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(390);
   expect(await lockTop()).toBe(lockAtOpen);
   await copy.click();
   await expect.poll(async () => (await seen(page)).mine).not.toBeNull();
@@ -287,6 +290,155 @@ test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the 
   const rank = page.getByTestId("sq-rank");
   await expect(rank).toHaveText("Unranked match");
   expect((await rank.boundingBox())!.height).toBeLessThan(26);
+});
+
+/** The final's name tags at every key size, Eric's laptop and a 320 px phone (Dec 23, finding 93). */
+const TAG_SIZES: [number, number][] = [[320, 568], [1536, 730], ...KEY_SIZES.map((s): [number, number] => [s.width, s.height])];
+const TAG_NAMES = ["Coffeehousechamp", "Pawnstarsunrises", "Longcastlewizard", "Queensidecapture"];
+/** You first, then four teammates: where each one's pick lands. */
+const TAG_PICKS: Record<string, string[]> = {
+  "two moves to one square, two next to it": ["g1f3", "e2f3", "g2f3", "d2e3", "f2g3"],
+  "all five on one square": ["g1f3", "g1f3", "g1f3", "g1f3", "g1f3"],
+  "neighboring squares": ["e2e4", "d2d4", "c2c4", "f2f4", "e4e5"],
+  "one edge file and corner": ["a7a8", "a7b8", "a2a1", "a7a8", "b2b1"],
+  "the other edge file and corner": ["h7h8", "g7h8", "h2h1", "g7g8", "h2h1"],
+};
+
+test("the final's name tags (Dec 23): every teammate's name whole, none over another and all on the board, for picks on one square, side by side and at the edges, from both sides, at every key size and 320 x 568", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })).newPage();
+  await testLobby(page, "final");
+  await nextDuty(page, null, 120_000);
+  // The half held as it is (no more news from the server), with a fifth teammate, and long names.
+  await page.evaluate((names) => {
+    const s = (window as any).squads;
+    s.onMessage = () => {};
+    const m = [...s.matches.values()].find((x: any) => x.state === "half" && x.sides.some((sd: any) => sd.seats.includes(s.myId)));
+    const duty = m.current.duties.find((x: any) => x.players.includes(s.myId));
+    const team = duty.players.filter((p: string) => p !== s.myId);
+    s.lobby.players.push({ ...s.lobby.players.find((p: any) => p.id === team[0]), id: "fifth" });
+    duty.players = [s.myId, ...team, "fifth"];
+    duty.players.slice(1).forEach((id: string, i: number) => (s.lobby.players.find((p: any) => p.id === id).name = names[i]));
+    (window as any).__tags = { m, players: duty.players };
+  }, TAG_NAMES);
+  const bad: string[] = [];
+  for (const [width, height] of TAG_SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const side of ["white", "black"]) {
+      for (const [what, picks] of Object.entries(TAG_PICKS)) {
+        const wrong = await page.evaluate(
+          async ({ side, picks, names }) => {
+            const s = (window as any).squads;
+            const { m, players } = (window as any).__tags;
+            const frame = () => new Promise(requestAnimationFrame);
+            // (The other side of the board: the two squads' seats swapped.)
+            if (!document.querySelector(`.board-area .orientation-${side}`)) m.sides.reverse();
+            m.visible = Object.fromEntries(players.map((p: string, i: number) => [p, picks[i]]));
+            s.emit();
+            for (let i = 0; i < 3; i++) await frame();
+            const board = document.querySelector(".name-tags")!.getBoundingClientRect();
+            const tags = [...document.querySelectorAll<HTMLElement>(".sq-pick-tag")];
+            const boxes = tags.map((e) => ({ text: e.textContent!, r: e.getBoundingClientRect() }));
+            const out: string[] = [];
+            if (!document.querySelector(`.board-area .orientation-${side}`)) out.push(`not seen from ${side}`);
+            for (const n of ["You", ...names]) if (!boxes.some((b) => b.text.includes(n))) out.push(`${n} not named`);
+            for (const e of tags.flatMap((t) => [t, ...t.querySelectorAll<HTMLElement>("*")])) {
+              if (e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${e.textContent}`);
+              if (parseFloat(getComputedStyle(e).fontSize) < 11) out.push(`small text: ${e.textContent}`);
+            }
+            if (!document.querySelector(".sq-pick-tag.you, .sq-pick-tag .you")?.textContent?.includes("You")) out.push("yours not marked");
+            boxes.forEach(({ text, r }, i) => {
+              if (r.left < board.left - 0.5 || r.right > board.right + 0.5 || r.top < board.top - 0.5 || r.bottom > board.bottom + 0.5) out.push(`off the board: ${text}`);
+              for (const o of boxes.slice(i + 1)) if (Math.min(r.right, o.r.right) - Math.max(r.left, o.r.left) > 0.5 && Math.min(r.bottom, o.r.bottom) - Math.max(r.top, o.r.top) > 0.5) out.push(`${text} over ${o.text}`);
+            });
+            return out;
+          },
+          { side, picks, names: TAG_NAMES },
+        );
+        if (wrong.length) bad.push(`${width} x ${height}, ${side}, ${what}: ${wrong.join("; ")}`);
+      }
+    }
+  }
+  expect(bad).toEqual([]);
+});
+
+test("the reveal's names (Dec 23): two moves to one square, long names side by side and a pair's one move, all whole and apart at every key size and 320 x 568; none moves as the reel steps and lands", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const page = await (await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })).newPage();
+  await testLobby(page, "final");
+  await nextDuty(page, null, 120_000);
+  // The reveal of `picks` (you first), or of a pair's, held on this page in a position they're all legal in: no more news from the server.
+  await page.evaluate(({ names, fen }) => {
+    const s = (window as any).squads;
+    s.onMessage = () => {};
+    const m = [...s.matches.values()].find((x: any) => x.state === "half" && x.sides.some((sd: any) => sd.seats.includes(s.myId)));
+    const duty = m.current.duties.find((x: any) => x.players.includes(s.myId));
+    const players = [s.myId, ...duty.players.filter((p: string) => p !== s.myId)];
+    players.slice(1).forEach((id, i) => (s.lobby.players.find((p: any) => p.id === id).name = names[i]));
+    (window as any).__reveal = (picks: string[]) => {
+      const tally = [...new Set(picks)].map((move) => ({ move, votes: picks.filter((p) => p === move).length })).sort((a, b) => b.votes - a.votes);
+      const tied = tally.filter((t) => t.votes === tally[0]!.votes).map((t) => t.move);
+      const base = { turn: m.turn, half: "w", board: duty.board, side: duty.side, players: players.slice(0, picks.length), move: tied.at(-1) };
+      const event = picks.length === 2 ? { kind: "pair", ...base, picks, missed: [false, false], same: picks[0] === picks[1], token: null, coin: picks[0] === picks[1] ? null : 1 } : { kind: "vote", ...base, picks, tally, tied, coin: tied.length > 1 ? tied.length - 1 : null };
+      m.state = "show";
+      m.last = { seq: 1, events: [event], before: m.boards.map(() => fen), at: Date.now(), until: Date.now() + 60_000, missed: [] };
+      s.emit();
+    };
+    /** What's wrong with the names as drawn, and where each tag is. */
+    (window as any).__names = (who: string[]) => {
+      const board = document.querySelector(".board-area .shade-layer")!.getBoundingClientRect();
+      const tags = [...document.querySelectorAll<HTMLElement>(".reveal-tag")].map((e) => ({ e, text: e.textContent!, r: e.getBoundingClientRect() }));
+      const wrong: string[] = who.filter((n) => !tags.some((t) => t.text.includes(n))).map((n) => `${n} not named`);
+      if ([...document.querySelectorAll(".reveal-tag .you")].map((e) => e.textContent).join() !== "You") wrong.push("yours not marked");
+      tags.forEach(({ e, text, r }, i) => {
+        for (const x of e.querySelectorAll<HTMLElement>("span")) if (x.scrollWidth > x.clientWidth + 1 || parseFloat(getComputedStyle(x).fontSize) < 11) wrong.push(`cut or small: ${x.textContent}`);
+        if (r.left < board.left - 0.5 || r.right > board.right + 0.5 || r.top < board.top - 0.5 || r.bottom > board.bottom + 0.5) wrong.push(`off the board: ${text}`);
+        for (const o of tags.slice(i + 1)) if (Math.min(r.right, o.r.right) - Math.max(r.left, o.r.left) > 0.5 && Math.min(r.bottom, o.r.bottom) - Math.max(r.top, o.r.top) > 0.5) wrong.push(`${text} over ${o.text}`);
+      });
+      return { wrong, at: tags.map((t) => `${t.text} ${Math.round(t.r.left)},${Math.round(t.r.top)}`).join(" | ") };
+    };
+  }, { names: TAG_NAMES, fen: "8/6QR/2k5/8/8/4pp2/R1PPPPP1/1R1K2N1 w - - 0 1" });
+  const show = (picks: string[]) =>
+    page.evaluate(
+      async ({ picks, names }) => {
+        const w = window as any;
+        const frame = () => new Promise(requestAnimationFrame);
+        w.__reveal(picks);
+        // (The last reveal's names are off the page first.)
+        for (let i = 0; i < 3; i++) await frame();
+        const until = performance.now() + 1500;
+        do await frame();
+        while (performance.now() < until && (!document.querySelector(".reveal-tag") || w.__names(["You", ...names.slice(0, picks.length - 1)]).wrong.length));
+        return document.querySelector(".reveal-tag") ? w.__names(["You", ...names.slice(0, picks.length - 1)]).wrong : ["no names"];
+      },
+      { picks, names: TAG_NAMES },
+    );
+  const bad: string[] = [];
+  for (const [width, height] of TAG_SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const picks of [["g1f3", "e2f3", "g2f3", "d2e3"], ["d2d4", "c2c4", "b1b4", "a2a4"], ["g7g8", "g7h8", "h7h8", "h7h8"], ["a2a1", "b1a1"], ["g1f3", "g1f3"]]) {
+      const wrong = await show(picks);
+      if (wrong.length) bad.push(`${width} x ${height}, ${picks.join(" ")}: ${wrong.join("; ")}`);
+    }
+  }
+  expect(bad).toEqual([]);
+  // A tie: from the names' first frame to the last one before the move plays, each stays where it is while the reel steps and lands.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const places = await page.evaluate(async () => {
+    const w = window as any;
+    w.__reveal(["g1f3", "e2f3", "d2e3", "f2e3"]);
+    const seen = new Set<string>();
+    const until = performance.now() + 2200;
+    let lit = false;
+    while (performance.now() < until) {
+      await new Promise(requestAnimationFrame);
+      if (document.querySelector(".reveal-tag")) seen.add(w.__names([]).at);
+      lit ||= !!document.querySelector(".reveal-tag.not-chosen");
+    }
+    return { seen: [...seen], lit };
+  });
+  expect(places.lit).toBe(true);
+  expect(places.seen).toHaveLength(1);
 });
 
 test("Relay (a test lobby): your move on your board shows at once, then the tiny boards open; watch one, a tap on yours brings you back", { tag: "@phone-only" }, async ({ page }) => {

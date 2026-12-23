@@ -10,6 +10,7 @@ import { COMPUTER_LAYOUT, CROWD_FRAME, MatchMenu, SwitchRow, type MatchExit } fr
 import { SlotIdle } from "../components/SlotIdle.tsx";
 import { RECONNECTING } from "../game.ts";
 import { useMedia } from "../components/QuickChat.tsx";
+import { NAME_LETTERS } from "../components/NameTags.tsx";
 import { ShadeMoves, type ShadeMove } from "../components/ShadeMoves.tsx";
 import { ClockText, Member, SquadTag, SquadsBoards, StandingsStrip, Watchers, shownTurn, useNow } from "../components/SquadsParts.tsx";
 import { testParams } from "../test-switches.ts";
@@ -137,12 +138,15 @@ function Reveal({ client, e, fen, orientation, at, until }: { client: SquadsClie
   const t = now - at;
   const total = Math.max(1500, until - at);
   const times = revealTimes(e, total);
-  const name = (id: string | undefined) => (!id ? "?" : id === client.myId ? "You" : short(client.nameOf(id)));
+  const name = (id: string | undefined, missed = false) => {
+    const n = !id ? "?" : id === client.myId ? "You" : short(client.nameOf(id), NAME_LETTERS);
+    return { name: missed ? `${n} (missed)` : n, you: !!id && id === client.myId };
+  };
   const shades: ShadeMove[] =
     e.kind === "pair"
       ? e.same
         ? [{ move: e.move, names: e.players.map((p) => name(p)), you: e.players.includes(client.myId ?? "") }]
-        : e.picks.map((mv, i) => ({ move: mv, names: [e.missed[i] ? `${name(e.players[i])} (missed)` : name(e.players[i])], you: e.players[i] === client.myId }))
+        : e.picks.map((mv, i) => ({ move: mv, names: [name(e.players[i], !!e.missed[i])], you: e.players[i] === client.myId }))
       : e.tally.map((x) => {
           const who = e.players.filter((_, i) => e.picks[i] === x.move);
           return { move: x.move, names: who.map((p) => name(p)), you: who.includes(client.myId ?? "") };
@@ -194,11 +198,11 @@ export function revealCaption(client: SquadsClient, e: RevealEvent, fen: string,
   return `${san(e.move)} plays · ${most} of ${counted} ${counted === 1 ? "vote" : "votes"}`;
 }
 
-/** A name short enough for a tag on the board: a bot's last word ("Gambit Gwen" → "Gwen"), a person's first 10 letters. */
-export function short(name: string): string {
+/** A name short enough for a tag on the board: its last word ("Gambit Gwen" → "Gwen"), cut past `most` letters. */
+export function short(name: string, most = 10): string {
   const words = name.trim().split(/\s+/);
   const last = words.length > 1 ? words[words.length - 1]! : name;
-  return last.length > 10 ? `${last.slice(0, 9)}…` : last;
+  return last.length > most ? `${last.slice(0, most - 1)}…` : last;
 }
 
 const ARROW_COLOUR: Record<Arrow["brush"], string> = {
@@ -593,7 +597,7 @@ function MatchView({
   }, [canBlock, m.current?.seq]);
   // Live arrows: your pick (green), your partner's or teammates' (blue); the final's carry their pickers' names.
   const arrows: Arrow[] = [];
-  const tags: { move: string; names: string[]; you: boolean }[] = [];
+  const tags: { square: string; names: { name: string; you: boolean }[] }[] = [];
   if (m.state === "half" && m.current && !history.browsing) {
     for (const duty of m.current.duties) {
       if (duty.board !== boardId || duty.role === "move") continue;
@@ -603,9 +607,9 @@ function MatchView({
         if (!arrows.some((a) => a.move === mv)) arrows.push({ move: mv, brush: p === me ? "green" : "blue" });
         else if (p === me) arrows.splice(arrows.findIndex((a) => a.move === mv), 1, { move: mv, brush: "green" });
         if (m.format !== "final") continue;
-        const tag = tags.find((x) => x.move === mv) ?? (tags.push({ move: mv, names: [], you: false }), tags[tags.length - 1]!);
-        tag.names.push(p === me ? "You" : short(client.nameOf(p)));
-        tag.you ||= p === me;
+        const square = mv.slice(2, 4);
+        const tag = tags.find((x) => x.square === square) ?? (tags.push({ square, names: [] }), tags[tags.length - 1]!);
+        tag.names.push(p === me ? { name: "You", you: true } : { name: short(client.nameOf(p), NAME_LETTERS), you: false });
       }
     }
   }
