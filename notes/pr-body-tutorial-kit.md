@@ -14,9 +14,9 @@
 - The walkthrough's light moved to `components/SpotLight.tsx`, shared with the kit.
 - The Privacy page has a sentence on tutorials that shows only once they're live.
 
-**Also changes 1 v 1, for players on a computer (`docs/decisions/2026-12-23-versus-menu-asks.md`, revising a choice of Oct 16):** the side menu on the versus screen left the game with no question, and the opponent played on alone. It now asks "Leave the match?", as on the board. It made `ranked-1v1.spec.ts` flaky in this PR's run; the new test fails without the fix.
+**Also changes 1 v 1, for players on a computer (`docs/decisions/2026-12-23-versus-menu-asks.md`, revising a choice of Oct 16):** the side menu on the versus screen left the game with no question, and the opponent played on alone. It now asks "Leave the match?", as on the board. It made `ranked-1v1.spec.ts` flaky in this PR's run; the first new test fails without the fix. The second goes through every entry of the menu, the browser's Back, and the question left open into the vote and play.
 
-**Changed checks.** None removed, and no guard of `docs/rules/eric.md` touched.
+**Changed checks.** None removed. `ranked-1v1.spec.ts` guards rules in `docs/rules/eric.md`: two tests are added to it, and no check in it is changed.
 - `front-door.spec.ts`, an admin's Settings in order: "…HELP, EMAIL, TESTING" → "…HELP, EMAIL, TUTORIALS, TESTING". A player's list is unchanged.
 - `squads-mercenary.spec.ts`, "who each squad plays…": same checks, but the page stops listening to the server once the test has set its scene. A message could put the real clocks back over "SD" (3 of 8 failed under load before, 0 of 8 after). Not this PR's doing, but it failed its CI run.
 
@@ -30,7 +30,7 @@ Added to existing files: `account-data.test.ts` covers the new table in the down
 - The box rule also passed on the five real parts merged together in scratch (14).
 - Not run here: the whole e2e suite, and the `@perf` specs.
 
-**Every key size:** `stills/tutorial-kit`, `checklist-sizes-light.png` and `checklist-sizes-dark.png`: home's card, Settings' bottom and the list, plus 1536 x 730. The account in them is made up.
+**Every key size:** `stills/tutorial-kit`, `checklist-sizes-light.png` and `checklist-sizes-dark.png`: home's card, Settings' bottom and the list, plus 1536 x 730. The account in them is made up. The question over the versus screen: `versus-ask-900x700.png` and `versus-ask-1536x730.png`.
 
 **Left for `claude/tutorial-kit-2`:** lit boxes kept inside the screen, then new accounts taken in by themselves. The checklist's lines are in English, French and Russian only (those two languages' tests need every key, and nobody has checked my translations); the rest wait for Eric's read of the English.
 
