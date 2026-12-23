@@ -1218,7 +1218,7 @@ function statusLine(
   scout: ReturnType<typeof scouting>,
   revealing: boolean,
   blocking: boolean,
-): string {
+): ComponentChildren {
   const b = m.boards[boardId]!;
   const where = m.boards.length > 1 ? `Board ${boardId + 1}` : "The board";
   if (b.result) return `${where} is over: ${b.result.winner === null ? "a draw" : `${sideWord(b.result.winner)} won`}`;
@@ -1232,10 +1232,18 @@ function statusLine(
   const side = sideIn(m, client.myId);
   if (d) {
     const colour = sideWord(colourOf(b, d.duty.side));
-    const partner = d.partner ? (client.isBot(d.partner) ? `${client.nameOf(d.partner)} (bot)` : client.nameOf(d.partner)) : "";
     if (d.duty.role === "move") return m.visible[client.myId!] ? `Moved · ${where} · waiting for the half to end` : `Your move · ${where} · you're ${colour}`;
     if (m.format === "final") return `Vote with your squad · you're ${colour}`;
-    return `Pick with ${partner} · you're ${colour}`;
+    // (One line: a long name gives way, so the board never moves.)
+    return (
+      <span class="sq-status-pick">
+        <span>Pick with </span>
+        <span class="sq-status-name">{client.nameOf(d.partner!)}</span>
+        <span>
+          {client.isBot(d.partner!) ? " (bot)" : ""} · you're {colour}
+        </span>
+      </span>
+    );
   }
   if (scout) return `${where} has finished · you're scouting this turn`;
   if (onMine && side !== null) {

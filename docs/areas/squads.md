@@ -705,7 +705,8 @@ door's look; every class is `sq-`.
   turn order. On a phone or an upright tablet that card (`.sq-after`, 50 px) stays at the panel's top and the bracket scrolls under it: the panel
   scrolls just enough to show your squad's newest box whole, once each time the card or that box changes (`Bracket`'s `follow`). Anything else
   that scrolls to a box stops below the card by the box's `scroll-margin-top` (54 px). Both are whole at every key size.
-  Its check: `e2e/squads-three-boards.spec.ts`, "after a round…". **Results:** every
+  Its check: `e2e/squads-three-boards.spec.ts`, "after a round…". "Pick with …" over the board is one line, a long name giving way, and the
+  final's card shows a name of 16 ordinary letters whole on a small phone too (11 px there): "long names…" in that spec. **Results:** every
   squad's placement and members, yours ringed, your reward, then Play again or Home (above the table since Dec 17, in reach without
   scrolling), the table, the tokens and the bracket.
 - **Test controls on screen** (only when the server's `welcome` says `test`): "Next round" beside the title in a

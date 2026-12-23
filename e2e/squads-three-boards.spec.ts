@@ -590,3 +590,57 @@ test("a computer window from 1099 to 1452 px (Dec 17, Dec 18): the board never s
     last = { h, board: at.board };
   }
 });
+
+test("long names (Dec 23, the layout audit's 87 and 88): \"Pick with …\" stays on one line, so the board keeps its place, and the final's card shows a name of 16 letters whole", { tag: "@phone-only" }, async ({ browser }) => {
+  const sizes: [number, number][] = [[320, 568], ...KEY_SIZES.map((s): [number, number] => [s.width, s.height])];
+  const open = async (format: string) => {
+    const page = await (await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })).newPage();
+    await relayLobby(page, "", format);
+    await expect(page.locator(".sq-status")).toContainText(/^(Pick with|Vote with)/, { timeout: 40_000 });
+    await page.evaluate(() => (window as any).squads.link.dispose());
+    return page;
+  };
+  /** Everyone else gets this name; the final goes back to its opening card. */
+  const names = (page: Page, name: string, card: boolean) =>
+    page.evaluate(([name, card]) => {
+      const s = (window as any).squads;
+      for (const p of s.lobby.players) if (p.id !== s.myId) p.name = name;
+      if (card) for (const m of s.matches.values()) Object.assign(m, { state: "break", startsAt: Date.now() + 600_000 });
+      s.emit();
+    }, [name, card] as const);
+  await Promise.all([
+    (async () => {
+      const page = await open("pairs");
+      for (const [width, height] of sizes.slice(0, 4)) {
+        await page.setViewportSize({ width, height });
+        await names(page, "Ann", false);
+        const board = () => settled(page, () => page.evaluate(() => { const { x, y, width, height } = document.querySelector(".board-area .board-wrap")!.getBoundingClientRect(); return { board: { x, y, width, height } }; }), 150);
+        const was = await board();
+        await names(page, "Commander Wombat", false);
+        expectSameBoxes(await board(), was, `${width} × ${height}`);
+        // (The name gives way, never the words after it.)
+        await expect(page.locator(".sq-status")).toHaveText(/^Pick with Commander Wombat (\(bot\) )?· you're (White|Black)$/);
+        const cut = await page.locator(".sq-status").evaluate((el) => [el, ...el.querySelectorAll("*:not(.sq-status-name)")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").length);
+        expect.soft(cut, `the words, ${width} × ${height}`).toBe(0);
+      }
+      await page.context().close();
+    })(),
+    (async () => {
+      const page = await open("final");
+      for (const name of ["Greek Gift Greta", "Halloween Holly"]) {
+        await names(page, name, true);
+        await expect(page.locator(".sq-banner-teams .player-name").first()).toBeVisible();
+        for (const [width, height] of sizes.slice(1)) {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(150);
+          const seen = await page.evaluate(() => {
+            const all = [...document.querySelectorAll<HTMLElement>(".sq-banner-teams .player-name")];
+            return { cut: all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => `${e.textContent}: ${e.clientWidth} of ${e.scrollWidth} px`), small: all.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11), n: all.length };
+          });
+          expect.soft(seen, `${name}, ${width} × ${height}`).toEqual({ cut: [], small: false, n: 8 });
+        }
+      }
+      await page.context().close();
+    })(),
+  ]);
+});

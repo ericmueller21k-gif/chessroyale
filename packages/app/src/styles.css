@@ -21996,6 +21996,16 @@ button.sq-tiny {
 .sq-status {
   line-height: 1.2;
 }
+.sq-status-pick {
+  display: flex;
+  justify-content: center;
+  white-space: pre;
+}
+.sq-status-pick > .sq-status-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* The line above the board: what's happening and, right after it, who else is watching this board (an eye and their
    pawns; Oct 14). The pawns stand a little taller than the line and spill into the gaps around it, so the line keeps
    its height and the board never moves as people come and go. */
@@ -22626,6 +22636,7 @@ button.sq-tiny {
   top: 50%;
   z-index: 7;
   width: min(92%, 380px);
+  container-type: inline-size;
   transform: translate(-50%, -50%);
   display: grid;
   justify-items: center;
@@ -22672,6 +22683,14 @@ button.sq-tiny {
 .sq-banner-team {
   display: grid;
   gap: 2px;
+}
+/* (The small phone's board leaves the card 196 px for both squads: smaller names and thinner sides, so 16 letters are whole.) */
+@container (max-width: 240px) {
+  .sq-banner-teams {
+    gap: 6px;
+    width: calc(100% + 16px);
+    font-size: 11px;
+  }
 }
 .sq-banner-rules {
   font-size: 12px;
