@@ -64,6 +64,11 @@ describe("i18n", () => {
     expect(views.length).toBe(RANKED_1V1.tiers.length * RANKED_1V1.divisions + RANKED_1V1.topTiers.length + 2);
   });
 
+  it("a bot game's or a town game's side shows its own word, never a rank", () => {
+    const side = (tier: string, label: string) => rankShown({ ...rankView(null), placement: null, tier, label });
+    expect([side("Bot", "Unranked"), side("Bot", "1200"), side("Casual", "Casual")]).toEqual(["Unranked", "1200", "Casual"]);
+  });
+
   it("a text core keeps too (for the server, or a test) says the same here", () => {
     expect([t("signin.ageStep"), t("signin.tooYoung", { age: AGE_GATE.minAge }), t("signin.promptTitle"), t("signin.promptBody")]).toEqual([AGE_STEP_LINE, TOO_YOUNG_LINE, SIGN_UP_PROMPT.title, SIGN_UP_PROMPT.body]);
     expect([t("signin.trialTitle"), t("signin.trialBody1"), t("signin.trialBody2"), t("signin.trialYoung")]).toEqual([TRIAL_ENDED.title, ...TRIAL_ENDED.body, TRIAL_ENDED.young]);
