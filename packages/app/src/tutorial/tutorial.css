@@ -213,6 +213,9 @@ html.tut-on clipPath * {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.tut-card .tut-prize {
+  margin-bottom: 8px;
+}
 .tut-pips {
   display: flex;
   gap: 5px;

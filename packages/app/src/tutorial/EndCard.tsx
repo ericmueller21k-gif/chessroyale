@@ -4,11 +4,10 @@ import type { TutorialId } from "./open.ts";
 import { finishedTutorials } from "./progress.ts";
 import { tt } from "./words.ts";
 
-/** The part after this one: 1 to 4 follow on from each other. The Battle Tower's is started by its own door. */
+/** The part after this one. */
 export function nextPart(part: TutorialId): TutorialPartId | null {
   if (part === "sample" || part === "chest") return null;
-  const next = TUTORIAL.parts[TUTORIAL.parts.indexOf(part) + 1];
-  return next && next !== "tower" ? next : null;
+  return TUTORIAL.parts[TUTORIAL.parts.indexOf(part) + 1] ?? null;
 }
 
 /** Each part's end, played or skipped: "Next: 1 v 1" or "Finish later". */
@@ -30,6 +29,7 @@ export function EndCard({ part, skipped, onNext, onClose }: { part: TutorialId; 
             {tt("tutorial.kit.count", { n: done.length, all: TUTORIAL.parts.length })}
           </p>
         )}
+        {part !== "sample" && done.length < TUTORIAL.parts.length && <p class="tut-prize">{tt("tutorial.kit.prize")}</p>}
         <p>{tt("tutorial.kit.again")}</p>
         <div class="tut-buttons">
           <WelcomeChestButton />

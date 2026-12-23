@@ -543,11 +543,17 @@ test("the question to skip, and the card after it, are on top of the opening's p
   }
 });
 
-test("the Welcome Crate's notice waits for the end of a part: never over its Victory screen, then on home", async ({ page }) => {
+test("the Welcome Crate's notice is home's alone: never over a Victory screen, a part's or a real one, then on home as a part ends", async ({ page }) => {
   await named(page, "Tess");
   await page.goto("/");
   await asSignedIn(page, "welcome", { welcomeNotice: true });
   const notice = page.locator(".welcome-notice");
+  for (const scene of ["boss-win", "tower-floor"]) {
+    await page.goto(`/?scene=${scene}`);
+    await expect(page.locator(".results").first()).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(1000);
+    await expect(notice, scene).toHaveCount(0);
+  }
   for (const [part, at] of [["tower", "won"], ["crowd", "podium"]] as const) {
     await page.goto(`/?nolanding&quick&tutorial=${part}&at=${at}`);
     await expect(page.locator(`.tut-root[data-step="${at}"][data-state="line"]`)).toBeVisible({ timeout: 60_000 });
@@ -560,4 +566,23 @@ test("the Welcome Crate's notice waits for the end of a part: never over its Vic
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
   await page.getByTestId("tut-end").getByRole("button", { name: "Finish later" }).click();
   await expect(notice).toBeVisible();
+});
+
+test("each part's end card names the Welcome Chest and leads to the next part, Squads' to the Battle Tower, whole on the smallest phone", async ({ page }) => {
+  if (test.info().project.name === "phone") await page.setViewportSize({ width: 360, height: 640 });
+  const end = page.getByTestId("tut-end");
+  for (const [i, part] of TUTORIAL.parts.entries()) {
+    await page.goto(`/?nolanding&tutorial=${part}`);
+    await page.getByTestId("tut-skip").click({ timeout: 60_000 });
+    await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(end).toContainText("Finish all five to open a Welcome Chest.");
+    const b = (await end.boundingBox())!;
+    const v = page.viewportSize()!;
+    expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width && b.y + b.height <= v.height, `${part}: ${JSON.stringify(b)}`).toBe(true);
+    await expect(end.getByRole("button", { name: /^Next: / })).toHaveCount(i < TUTORIAL.parts.length - 1 ? 1 : 0);
+    if (part !== "squads") continue;
+    await end.getByRole("button", { name: "Next: Battle Tower" }).click();
+    await expect(end).toHaveCount(0);
+    await expect(page.locator('.tut-over[aria-label="Battle Tower"]')).toBeVisible({ timeout: 60_000 });
+  }
 });

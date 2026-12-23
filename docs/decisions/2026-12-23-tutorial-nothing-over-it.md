@@ -1,8 +1,12 @@
-# Nothing covers a tutorial's Victory screen or its question (Dec 23)
+# Nothing covers a Victory screen or a tutorial's question (Dec 23)
 
-Two bugs found by playing the tutorials with fresh eyes.
+Found by playing the tutorials and a first hour with fresh eyes.
 
-- The Welcome Crate's notice opened over the Victory screen at the end of 50 v 50 and the Battle Tower, so the narrator explained a page nobody
-  could see. The result screen no longer shows your account's own boxes (the crate's, a boss token's) in a tutorial. Home shows the crate's notice
-  by its usual rule: after a first real game. A real first Victory shows it as before.
-- The pawn in the beam of light was drawn over "Skip this tutorial?" and the card after it. The opening now keeps its layers to itself.
+- **The Welcome Crate's notice opens on home alone.** It covered the Victory screen the narrator was explaining in 50 v 50 and the Battle Tower,
+  and a real first Victory. Home's pop-ups already take turns, after a first finished game. (The result screen was a helper's choice, Nov 6. The
+  reward card stays over the end screen, as Eric asked on Nov 22.) A boss token's box stays out of a tutorial.
+- **The pawn in the beam of light was drawn over "Skip this tutorial?"** and the card after it. The opening now keeps its layers to itself.
+- **50 v 50 ends on a position with one mate, Qxg8#.** It had three: two were refused, and the review called another one best. The last two
+  moves before it are changed, so no other move has to be accepted, and the review agrees.
+- **An end card says "Finish all five to open a Welcome Chest."** until all five are done, and Squads' leads on to the Battle Tower. The button
+  starts that part at once, as the tutorials' list does.
