@@ -242,6 +242,18 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
     expect(L.core.record.unvouched).toBeUndefined();
   });
 
+  it("a weak boss's move is asked with the easy stand-in's rating, the same to the host and the checker; a strong one's isn't (Dec 23)", () => {
+    const asked = (settings: Partial<Settings>) => {
+      const L = raid({ server: true, settings });
+      twoPeople(L);
+      untilBoss(L);
+      return ["p1", "p2"].map((id) => L.last(id, "bossRequest")!.easy);
+    };
+    // (Two people pick, so his rating comes from his strength, not `bossAloneMaia`: BOSS_BRAIN.maiaRating.)
+    expect(asked({ bossFixedElo: 1700 })).toEqual([600, 600]);
+    expect(asked({ bossFixedElo: 2400 })).toEqual([undefined, undefined]);
+  });
+
   it("two different moves and no engine server: the host's plays, and the match is unvouched (it pays as a solo game)", () => {
     const L = raid();
     twoPeople(L);

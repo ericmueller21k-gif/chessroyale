@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_BRAIN, BOSS_POWERS, floorDraw, hiddenBosses, mulberry32, newRun, startFloor, towerPool } from "@chessroyale/core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { BATTLE_TOWER, BOSS_BRAIN, BOSS_POWERS, BOSS_STAND_IN, floorDraw, hiddenBosses, mulberry32, newRun, startFloor, towerPool } from "@chessroyale/core";
 import type { BossState, Settings } from "@chessroyale/core";
 import { MatchRunner, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, withUltQuiet, type KitBattle } from "./boss-kit-lib.ts";
@@ -11,6 +11,17 @@ import { dueKind, landDue, playDue } from "./steps-lib.ts";
  * merged layer, one ultimate a turn change, the meters at BATTLE_TOWER.rageScale, and the design's out-of-turn rules. The boss
  * kit over every pair and a sample of threes is boss-kit-side.test.ts.
  */
+
+/**
+ * The easy stand-in off for a describe whose battles are recorded games, by seed (repros of old bugs): its looser draw plays other games
+ * (Dec 23). Its own tests: easy-stand-in.test.ts.
+ */
+const recordedGames = () => {
+  const s = BOSS_STAND_IN as { upTo: number };
+  const upTo = s.upTo;
+  beforeAll(() => void (s.upTo = 0));
+  afterAll(() => void (s.upTo = upTo));
+};
 
 const runner = (bosses: readonly string[], test = "", seed = 5, patch: Partial<Settings> = {}) =>
   new MatchRunner({ settings: kitSettings({ boss: bosses[0]!, bosses, test, maxMoves: 30 }, patch), rng: mulberry32(seed), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
@@ -397,6 +408,7 @@ describe("several bosses: Folio's Crease line asked at the floor's rates (audit 
 });
 
 describe("several bosses: each boss's own turn, and every move reaching every boss (the review of PR #808)", () => {
+  recordedGames();
   it("Smudgy's forced moves are his own: the boss to move before him is never held to one, and his Camouflage isn't worn down by the others' turns", async () => {
     const held: string[] = [];
     let smudgy: BossState | null = null;
@@ -575,6 +587,7 @@ describe("several bosses: an ultimate that can't wait (BossRules.ultimateNow; Ch
 });
 
 describe("several bosses: the design's out-of-turn rules", () => {
+  recordedGames();
   it("Hollow's second move (Lights out failed): his turn again before the next boss's, then the order goes on", async () => {
     const movers: string[] = [];
     const run = await runBattle(battle(["hollow", "gingerbread"], "lightsout", 2, 24), null, (r, _fen, who) => {
