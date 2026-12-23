@@ -1121,6 +1121,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1719** bbf67b6b5: 1,904/0/1, flaky `install.spec.ts:61` phone (not its own). session_01JuCWRsBTUxJ7Smdi7VUfAx → **claude/install-try-again** (does the battle still start after Try again?). Its one re-run (shard 6) started now.
 - Checked: "Tutorial 0/5" on home in tests comes from the test switches; players don't see it (hasTutorials).
 
+## 2026-12-23 15:10 (by the clock): main 5899b3458 is clean
+
+- **Main 5899b3458: 1,905/0/0**, green: merging is open again. **#1719** merges once its one re-run (shard 6) ends clean (its flake is traced: install.spec, not its own).
+- Tower box rule (claude/tower-box-flake): the box was never wrong; the page froze ~2 s about 63 s after the test began, in both tries. The helper profiles what runs then (a real hitch for players if it's the game).
+- install.spec:61 (claude/install-try-again): Try again reloads the page on browsers that keep a failed import, so the player lands on home; the helper checks whether the battle survives.
+- Still to come: claude/tutorial-kit-2's final sha.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
