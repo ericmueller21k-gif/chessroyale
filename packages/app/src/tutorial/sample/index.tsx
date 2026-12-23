@@ -30,6 +30,9 @@ const first: TutorialPiece<Demo> = {
   open: (ctx) => {
     // (Counted for the test: a part is left once, as its end card comes up.)
     const seen = globalThis as { tutorialLeft?: number };
+    ctx.onLeave(() => {
+      if ("tutorialLeaveBreaks" in globalThis) throw new Error("The tutorial sample's cleanup breaks, as asked");
+    });
     ctx.onLeave(() => (seen.tutorialLeft = (seen.tutorialLeft ?? 0) + 1));
     return { ctx, fen: START_FEN, last: null, clock: null, zone: false, sheet: false };
   },

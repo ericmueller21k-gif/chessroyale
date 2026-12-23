@@ -11,6 +11,7 @@ import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
 import { boxesOf, placeFor, sameBoxes, type Area } from "./light.ts";
+import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
 import { closeTutorial, openTutorial, type Opened } from "./open.ts";
@@ -166,7 +167,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     const leave = () => {
       gone = true;
       runner.leave();
-      for (const f of leaving.splice(0)) f();
+      leaveAll(leaving);
     };
     return { ctx, runner, leave, bars: new BarsOnClock(clock) };
   }, []);

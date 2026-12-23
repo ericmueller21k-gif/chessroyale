@@ -138,6 +138,15 @@ test("the part is left and the device's own time is back after every way out: sk
   expect(await own()).toBe(true);
   expect(await left()).toBe(1);
 
+  // (A cleanup of the part's that throws: the next one still runs, and the end card comes up.)
+  await open("board");
+  await page.evaluate(() => void ((globalThis as Record<string, unknown>).tutorialLeaveBreaks = true));
+  await page.getByTestId("tut-skip").click();
+  await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("tut-end")).toBeVisible();
+  expect(await left()).toBe(1);
+  expect(await own()).toBe(true);
+
   await open("second");
   await playThrough(page);
   expect(await own()).toBe(true);
