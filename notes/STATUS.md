@@ -593,6 +593,16 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1697** c032dee49: 851/0/1 with 7 shards in: ranked-1v1.spec.ts:756 desktop; its helper is on the cause, one push once the run is in.
 - **#1698** now beae133f38e8958a80ddc94405b7f7393c64c907 (main with #1693 in): fits main, watcher bcfjehzyq; the layout watch has the sha and also checks that nothing moves as Lights Out starts on both tablets and at 1536 x 730.
 
+## 2026-12-23 06:38 (by the clock): a 1 v 1 menu bug, name tags, #1679's new sha
+
+- **Live bug, fixed in #1697's next push:** on a computer, the side menu on the 1 v 1's versus screen leaves the game without asking and the other player isn't told. It now asks "Leave the match?" (note 2026-12-23-versus-menu-asks.md; the Oct 16 line was the builder's call, not Eric's). Eric told. Pushed once the run at c032dee49 is in, with main 13aaf403d.
+- **Finding 93 (live):** teammates' name tags cover each other in the Squads final. Helper: layout fixes 11, session_01JuCWRsBTUxJ7Smdi7VUfAx, claude/layout-fixes-11, brief notes/briefs/layout-fixes-11.md.
+- **Squads tutorial** 60f1dcadf: layout watch MERGE at nine sizes; its real-speed look ("nothing jumps between steps") still to come.
+- **#1698** beae133f3: Lights Out's start moves nothing on both tablets and at 1536 x 730; verdict after its light and dark run.
+- **#1679** now 9e7e727d0465220b71cc911ef3930fc8fff6d8f6 (main 13aaf403d merged; its helper session_01JuCWRu1mP4hBkRDvWzp3w6 follows CI). **Never merge without Eric's yes** (asked again 06:37Z); after a yes, a short layout-watch look at the new sha.
+- **#1694's run at 414be2d92 finished:** 1,790/0/1 (tiger:529), its helper on it.
+- kit-2: music at half its level while a tutorial is open (`TUTORIAL.musicDip`), so the hum is about 8 dB over it.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
