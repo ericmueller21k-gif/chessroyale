@@ -19,11 +19,8 @@ function SideFrame() {
       const stage = f.parentElement!;
       const boxes = [...stage.querySelectorAll('[data-tut="you-pawn"], [data-tut="champion-whole"]')].map((e) => e.getBoundingClientRect());
       const o = stage.getBoundingClientRect();
-      const left = Math.max(o.left, Math.min(...boxes.map((r) => r.left)) - 8);
-      const top = Math.min(...boxes.map((r) => r.top)) - 8;
-      const right = Math.min(o.right, Math.max(...boxes.map((r) => r.right)) + 8);
-      const bottom = Math.min(o.bottom, Math.max(...boxes.map((r) => r.bottom)) + 8);
-      const at = { left: left - o.left, top: top - o.top, width: right - left, height: bottom - top };
+      const [left, top] = [Math.min(...boxes.map((r) => r.left)), Math.min(...boxes.map((r) => r.top))];
+      const at = { left: left - o.left, top: top - o.top, width: Math.max(...boxes.map((r) => r.right)) - left, height: Math.max(...boxes.map((r) => r.bottom)) - top };
       for (const [k, v] of Object.entries(at)) f.style.setProperty(k, `${v}px`);
     };
     place();

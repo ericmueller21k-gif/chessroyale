@@ -24,7 +24,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open() {
+/** `busy`: a device so slow that even a wait of no time takes 60 ms. */
+function open(busy = false) {
   const leaving: (() => void)[] = [];
   let run: Runner<HollowFight> | null = null;
   const ctx = {
@@ -33,7 +34,10 @@ function open() {
     clock: new TutorialClock(),
     pawn: { flyTo: async () => undefined, off: () => undefined },
     redraw: () => undefined,
-    wait: (ms: number) => (run?.fast ? Promise.resolve() : new Promise<void>((r) => setTimeout(r, ms))),
+    wait: (ms: number) => {
+      if (run?.fast && !busy) return Promise.resolve();
+      return new Promise<void>((r) => setTimeout(() => r(run?.fast ? void vi.setSystemTime(Date.now() + 60) : undefined), run?.fast ? 1 : ms));
+    },
     onLeave: (f: () => void) => leaving.push(f),
   } as unknown as TutorialContext;
   fight = new HollowFight(ctx, (demo) => new SoloMatch([], "Ann", SETTINGS, false, false, demo));
@@ -83,6 +87,14 @@ describe("the Boss Battle tutorial", () => {
     }
     expect(asked).toEqual([]);
   }, 60_000);
+
+  it("`&at=` a late step plays none of the steps before it, however busy the device", async () => {
+    const { run, leave } = open(true);
+    void run.start("late");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect([run.step!.id, run.state.kind, stands().history]).toEqual(["late", "line", PLY.end]);
+    leave();
+  });
 
   it("left in the middle of a skip or of his move, nothing of the battle goes on", async () => {
     for (const id of ["late", "e4-to"]) {

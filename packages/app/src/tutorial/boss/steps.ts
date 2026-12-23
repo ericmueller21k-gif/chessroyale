@@ -74,11 +74,15 @@ const LIST: readonly FightStep[] = [
   { id: "others", say: k("others", "earn", "friends"), vars: () => ({ coins: SOLO_PAY.coinsPerDay, bots: SOLO_PARTY.bots }), end: { ply: PLY.mate } },
 ];
 
-/** `ctx.wait` is over at once while the runner goes ahead to `&at=`, and only then. */
+/**
+ * `ctx.wait` is over at once while the runner goes ahead to `&at=`, and only then: it's told by which of two timers ends first, which a busy
+ * device can't change (how long one took, it can).
+ */
 async function goingAhead(f: HollowFight): Promise<boolean> {
-  const t = Date.now();
-  await f.ctx.wait(40);
-  return Date.now() - t < 20;
+  const ahead = await Promise.race([f.ctx.wait(40).then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 20))]);
+  // (Left meanwhile: this never ends, so the step never begins.)
+  if (!ahead) await f.ctx.wait(0);
+  return ahead;
 }
 
 /** Going ahead to `&at=` plays nothing: the battle is set up once, as the step before the one asked for leaves it (`f.ahead`). */
