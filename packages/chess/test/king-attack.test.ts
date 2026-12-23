@@ -23,6 +23,7 @@ import {
   type EngineLike,
   type Opening,
 } from "../src/index.ts";
+import { recordedGame } from "./boss-kit-lib.ts";
 
 // A boss's attack on a king (Hollow's first; Eric, Oct 10): its beats, where it fits in the God King's Last Stand, how
 // long a mate holds the screen for it (solo and the server agree through bossTurnShowMs), and the mate test switch.
@@ -197,9 +198,9 @@ describe("the spare test switch (settings.bossSpareTest: e2e's solo battles, whe
     expect(r.stageComplete() || r.isOver()).toBe(false);
   });
 
-  it("off: the same position, he mates", async () => {
+  it("off: the same position, he mates", recordedGame(async () => {
     const r = mateOnBoard(false);
     expect(await r.playBoss()).toBe(MATE);
     expect(crowdMated(r.bossView()!.board.fen, "w")).toBe(true);
-  });
+  }));
 });
