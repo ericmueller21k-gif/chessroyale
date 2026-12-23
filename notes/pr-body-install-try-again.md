@@ -16,6 +16,7 @@
 **Changed checks (old → new)**
 - `e2e/install.spec.ts`, "the match's screens that won't load say so…": the match's code is in, within the default wait → the battle's board shows, within 40 s, and the Bot level box isn't open. It ran once → it runs twice, with the file fetched again and with the page loaded again.
 - New: `install.spec.ts`, solo's code won't load. `dungeon-save.spec.ts`, a maze fight that won't load (a win and a loss after it, and the pair's fight failing twice). `battle-tower-shared.spec.ts`, a floor that won't load. `tutorial-kit.spec.ts`, a battle that comes back for a new account. `stale.test.ts`, 2 checks.
+- `packages/app/test/dungeon-santa-fight.test.ts`, the fallback to a fight on the device: the line reads `} else await startSolo(…)` → `} else got = await startSolo(…)`, and any answer but "on" goes back to the maze with nothing lost.
 - None of these files is named in `docs/rules/eric.md`.
 
 **Proof** (phone, the file refused)
