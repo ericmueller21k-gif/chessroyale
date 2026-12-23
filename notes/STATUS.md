@@ -1262,6 +1262,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   - Crash hunt: session_01JuCWRvBADPK2PcQoFAQEn9, claude/crash-hunt.
   - Fresh eyes: session_01JuCWRvJr4ocugi4hsYpr5q, review/fresh-eyes.
 - Languages: the base is c3b82961bbe23df238253ef5d15923e539f85661 (its own PR comes first; it changes how the guard `e2e/languages.spec.ts` finds its files, nothing it measures: **ask Eric before that merges**). Then its helper does the front door on claude/languages-2-front. Started 20:52Z from the base: matches session_01JuCWRtnSh2nyokLDxzDYnU (claude/languages-2-matches), shop session_01JuCWRrLBaXVJDSke5xh2sQ (claude/languages-2-shop), boss battles and places session_01JuCWRsinQPy7scH6FhYwix (claude/languages-2-places). Translators after, one a language.
+- **#1730** the narrator's box by the action, 3396a41d94150751841d30424209d33b22a99273: read, sheets looked at. Merge needs green AND the layout watch's answer (session_01JuCWRszukpZCQ21wSimrp4, asked 21:04Z). Then tell Eric to reload.
 - **#1729** the case page, 4f4aefa2c611ec0c607109eee879007986d183e5: read, its stills looked at; merge on green and tell Eric that Enter is safe again. A small follow-up after it (fold the numbers). claude/pvp-pay is being built.
 - Champion words 2 approved too (three lines changed), being pushed.
 - Payments audit done: **#1728** (a report only, 1b2dec298). A fresh helper builds the fixes: session_01JuCWRvLfTQNGrNzD9inqFk, claude/money-fixes (full lane, needs a reviewer). The audit's helper stays open for its questions.
