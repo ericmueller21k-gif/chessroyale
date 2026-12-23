@@ -1,3 +1,4 @@
+import { rankShown } from "./rank-words.ts";
 import { t } from "./i18n/index.ts";
 import { LEAVES, RANKED_1V1, rankView, type ModeRankResult, type ModeSummary, type RankChange, type RankMode, type RankView, type RankedLeaves } from "@chessroyale/core";
 import { account } from "./account.ts";
@@ -52,7 +53,8 @@ export function yourRankShown(real: RankView | null): RankView | null {
 
 /** Your rank as it shows: "Gold II – 45", "Transcendent – 120", "Placement 2/5" (null: no account loaded yet). */
 export function ranked1v1Label(): string | null {
-  return ranked1v1Rank()?.label ?? null;
+  const rank = ranked1v1Rank();
+  return rank && rankShown(rank);
 }
 
 /** Your rank in full (tier, division, rank points, its color and emblem; placements), or null with no account loaded. */

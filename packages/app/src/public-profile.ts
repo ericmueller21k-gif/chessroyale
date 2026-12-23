@@ -1,6 +1,7 @@
+import { divisionShown, rankShown } from "./rank-words.ts";
 import { t, lang, locale } from "./i18n/index.ts";
 import { DEFAULT_ICON } from "./glyph-art.ts";
-import { HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, divisionTitle, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type WornSlot, type ModeSummary, type RankedRecentGame, type RankView } from "@chessroyale/core";
+import { HIDDEN_ROOM, RECLUSE_FORMS, SLOT_NAMES, recluseFormsAt, bossDef, bossInfo, itemColor, itemDef, itemName, secondColor, shownLook, tierInfo, type ItemLook, type WornSlot, type ModeSummary, type RankedRecentGame, type RankView } from "@chessroyale/core";
 import type { PublicProfile } from "./account.ts";
 
 /**
@@ -84,8 +85,7 @@ export type RankedModeId = (typeof RANKED_MODES)[number]["id"];
 
 /** The tier as the card names it: "Gold III" (the division in Roman numerals, as the pill, Nov 25), "Pearlescent" (no division up there), "Placement 2/5". */
 export function tierTitle(rank: RankView): string {
-  if (rank.placement) return t("profile.placement", { n: rank.placement.played, of: rank.placement.of });
-  return divisionTitle(rank);
+  return rank.placement ? rankShown(rank) : divisionShown(rank);
 }
 
 /** A worn item's tile's share of the row: the mockup's tiles are 115 : 110 : 121 across, not equal, the longer color line with more room ("Weapon · Cobalt & Sage" fits whole). */

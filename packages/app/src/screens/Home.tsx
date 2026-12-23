@@ -1,3 +1,4 @@
+import { Fit } from "../components/Fit.tsx";
 import { t, type Key } from "../i18n/index.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
@@ -1030,7 +1031,7 @@ export function HomeScreen({
       {/* (Eric, Nov 11: "View profile" in the card's top right, a normal blue, a chevron and a light sweep; the same screen the pawn opened.
           Out of the flow (styles.css, `.fd-hero-profile`): nothing else on the card moves.) */}
       <button type="button" class="fd-hero-profile" data-tour="profile" onClick={onProfile}>
-        <span class="fd-hero-profile-text">{t("home.viewProfile")}</span>
+        <span class="fd-hero-profile-text"><Fit k="home.viewProfile" /></span>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 6l6 6-6 6" />
         </svg>
@@ -1356,7 +1357,7 @@ export function HomeScreen({
         <BossCardFace everyMs={cardEveryMs()} fadeMs={FRONT_DOOR.bossCardFadeMs} />
       </span>
       <span class="rd-card-text">
-        <strong>{t("home.bossBattle")}</strong>
+        <strong><Fit k="home.bossBattle" /></strong>
       </span>
     </button>
   );
@@ -1368,7 +1369,7 @@ export function HomeScreen({
         <Pic ch={ARENA_AUTO_CARD} scale={1} />
       </span>
       <span class="rd-card-text">
-        <strong>{t("home.autoChess")}</strong>
+        <strong><Fit k="home.autoChess" /></strong>
       </span>
     </button>
   );
@@ -1383,7 +1384,7 @@ export function HomeScreen({
     <button type="button" class={`rd-card rd-half fd-events-card${onlineLocked ? " guest-locked" : ""}`} data-tour="events" aria-label={chipLabel(events)} onClick={() => (onlineLocked ? onSignIn() : setEventsOpen(true))}>
       <EventsChip list={events} />
       <span class="rd-card-text">
-        <strong>{t("home.events")}</strong>
+        <strong><Fit k="home.events" /></strong>
       </span>
       {/* (A green dot on the card's corner while this week's event is new to you (Dec 17, as the Quests button's), over it: nothing moves.) */}
       {unseen && !eventsOpen && !onlineLocked && <span class="fd-dot ev-new-dot" data-testid="events-dot" aria-hidden="true" />}
