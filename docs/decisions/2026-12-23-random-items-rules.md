@@ -1,4 +1,4 @@
-# Random items for bought coins: allowed, after five changes (Dec 23, 2026)
+# Random items for bought coins: allowed, after four changes (Dec 23, 2026)
 
 Sources, dates and every gap: [the report](../../reports/random-items-rules.md).
 
@@ -9,14 +9,15 @@ California federal court found such items weren't gambling prizes (*Coffee v. Go
 company; we copy its clear odds.
 
 **Before `PAYMENTS.live`:**
-1. The bonus crate is off, or gives an item. A free extra opening is close to Washington's and New York's gambling wording. (Eric's call.)
+1. A bonus crate opens itself and gives an item, with no crate or key to keep (Eric, Dec 23). A free extra opening was close to Washington's and
+   New York's gambling wording.
 2. Each buy pop-up shows the odds, the full cost with the key, and dollars.
-3. Openings show no extra near misses. (Eric's call.)
-4. Each coin pack says how many crates it opens.
-5. The Handbook says crates can't be returned.
+3. Each coin pack says how many crates it opens.
+4. The Handbook says crates can't be returned.
 
-**Before trades open:** the terms keep the ban on selling items for money. The version written for trades drops it, and outside sales are the
-center of New York's open case against Valve.
+The opening strip stays as Eric designed it (Dec 5 and Dec 23).
 
-**How sure:** high on odds, medium on gambling law, low on Quebec (its codes were blocked). **Worth a lawyer:** only whether a paid crate
-that can give a free crate and key is gambling in Washington. Turning the bonus off removes the question.
+**Before trades open, Eric's open decision:** whether the terms ban selling items for money. On Dec 14 he asked that players be able to, with us not
+involved. Outside sales are the center of New York's open case against Valve. The report sets the choices and their risks side by side.
+
+**How sure:** high on odds, medium on gambling law, low on Quebec (its codes were blocked).

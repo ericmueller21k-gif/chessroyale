@@ -7,9 +7,8 @@ by a helper, not a lawyer, from the texts linked below. "Read" means the text it
 
 - **Selling random cosmetic items for coins to people 16 and older in the US and Canada looks allowed.** We found no US state or Canadian law
   made for loot boxes. The general laws on gambling, honest selling and minors still apply.
-- **Five things should change before payments open** (gaps 1 to 5 below). Two of them, the bonus crate and the near misses, are features Eric
-  asked for, so they need his answer.
-- **Opening trades changes the picture.** The terms must keep the ban on selling items for money when trades open.
+- **Four things should change before payments open** (gaps 1 to 4 below). Eric has answered the first, the bonus crate, with a design of his own.
+- **Opening trades changes the picture.** What the terms then say about selling items for money is Eric's open decision (the trades section below).
 - Two open court cases, New York's against Valve and British Columbia's against Electronic Arts, could change this answer.
 
 ## What the game does today
@@ -42,7 +41,7 @@ It did not roll a boss crate's own contents, the Mythic Crate or the claw machin
 | [*Coffee v. Google*](https://www.govinfo.gov/content/pkg/USCOURTS-cand-5_20-cv-03901/pdf/USCOURTS-cand-5_20-cv-03901-1.pdf), N.D. Cal., January 10, 2022. Read in part | Loot box items weren't things of value under California's slot machine laws. The court relied on terms that banned selling them, and cited other courts that agreed | The strongest support for our call. It is one trial court on California law |
 | [*Mai v. Supercell*](https://cdn.ca9.uscourts.gov/datastore/memoranda/2024/05/09/23-15144.pdf), Ninth Circuit, May 9, 2024, unpublished. Read | Dismissed because the players had no injury that let them sue. The court did not decide whether loot boxes are gambling | Little help either way |
 | California Family Code 6710, quoted in [*J.R. v. Electronic Arts*](https://courts.ca.gov/opinions/archive/E080414.PDF), 2024. Read in part | A minor can undo a contract before turning 18 or within a reasonable time after | A 16-year-old's purchase can be undone. Our refund by email covers it |
-| California [AB 2426](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202320240AB2426), in effect January 1, 2025 by law firms' summaries. The final text was blocked; a [June 2024 committee analysis](https://sjud.senate.ca.gov/system/files/2024-06/ab-2426-irwin-sjud-analysis.pdf) was read | "Buy" on a digital good needs a clear statement beside it that it's a license. Game add-ons are included | Our terms say it, but the pay screen doesn't (gap 6). Whether coins count is unconfirmed |
+| California [AB 2426](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202320240AB2426), in effect January 1, 2025 by law firms' summaries. The final text was blocked; a [June 2024 committee analysis](https://sjud.senate.ca.gov/system/files/2024-06/ab-2426-irwin-sjud-analysis.pdf) was read | "Buy" on a digital good needs a clear statement beside it that it's a license. Game add-ons are included | Our terms say it, but the pay screen doesn't (gap 5). Whether coins count is unconfirmed |
 
 ### Settlement that binds one company
 
@@ -118,14 +117,17 @@ Stripe's [restricted businesses list](https://stripe.com/legal/restricted-busine
 
 | # | Gap | Smallest fix | When |
 |---|---|---|---|
-| 1 | **The bonus crate.** A paid opening has a 25% chance of a free crate and key, which is close to "playing without charge" in Washington and New York law | Set `CRATE_BONUS.chance` to 0, or make the bonus an item in place of another opening | Before payments. Eric's feature, so his call |
+| 1 | **The bonus crate.** A paid opening has a 25% chance of a free crate and key, which is close to "playing without charge" in Washington and New York law | Eric's answer (December 23): the bonus opens itself on the spot and gives an item, with no crate or key to keep. That closes this gap (medium-high) | Before payments. Being built |
 | 2 | **Odds and full cost at the sale.** The Winter, Beta and Spring pop-ups say only "It opens with a crate key." None gives item odds, the 175-coin total or a dollar figure. The Boss Crate and bundle pop-ups say which crate you may get, and the champion pop-up shows no odds. Full odds are a tab away | Add the tier odds, the rarest item's chance and "175 coins with its key, about $1.34 to $1.74" to each pop-up | Before payments |
-| 3 | **Near misses.** The opening strip shows Transcendent and Rider tiles at three times their weight: 5.8% of passing tiles for a 2% chance. A boss crate stops beside a Rider on purpose 10% of the time | Remove the `* 3` in `presentTile` (`Crates.tsx`) and set `BOSS_CRATE_RIDERS.tease` to 0 | Before payments. Eric asked for these on December 5, so his call |
-| 4 | **Coin packs don't say what they open** | One line a pack, at 175 coins an opening: 1, 2, 6, 13 and 37 | Before payments |
-| 5 | **The Handbook doesn't say crates can't be returned** (also in PR #1728) | Add crates to its list | Before payments |
-| 6 | **"Buy" without the word license** on the pay screen (California) | "You get a license to use these in the game," with a link to the terms, beside Pay | Before payments if easy |
-| 7 | **"SPECIAL OFFER" never ends** on the bundle. The FTC's [former price guide](https://www.law.cornell.edu/cfr/text/16/233.1) is about struck prices, which we don't have, so this is a small one | Say "BUNDLE" | Any time |
-| 8 | **Terms for trades** drop the ban on selling items for money | Keep the ban in both versions, and in the Handbook's Trades | Before trades |
+| 3 | **Coin packs don't say what they open** | One line a pack, at 175 coins an opening: 1, 2, 6, 13 and 37 | Before payments |
+| 4 | **The Handbook doesn't say crates can't be returned** (also in PR #1728) | Add crates to its list | Before payments |
+| 5 | **"Buy" without the word license** on the pay screen (California) | "You get a license to use these in the game," with a link to the terms, beside Pay | Before payments if easy |
+| 6 | **"SPECIAL OFFER" never ends** on the bundle. The FTC's [former price guide](https://www.law.cornell.edu/cfr/text/16/233.1) is about struck prices, which we don't have, so this is a small one | Say "BUNDLE" | Any time |
+| 7 | **Terms for trades** drop the ban on selling items for money, as Eric asked on December 14 | His open decision: the choices are in the next section | Before trades |
+
+**The opening strip, decided:** it shows Transcendent and Rider tiles at three times their weight, and 10% of boss crate openings tease a Rider. This
+is Eric's own design ([December 5](../docs/decisions/2026-12-05-boss-crate-riders.md)), and he decided on December 23 to keep it. The real odds are
+shown on the crate's page.
 
 **Already right:** published odds, a purchase age of 16, the $50 monthly cap, no timers, no limited items, no struck prices, the gambling
 warning on the crate pages, full refunds by email for a child's purchase, no cash value and no buying back.
@@ -137,14 +139,22 @@ the order we read is about spending real money.
 
 Yes. An item that players can move is an item they can sell outside the game, and that is the center of New York's case. *Kater* and *Coffee*
 both leaned on terms that ban selling. Today's terms have that ban. The version written for trades replaces it with "Anything you agree to
-outside HunChess for a trade, such as money, is between you and the other player," which gives up that support.
+outside HunChess for a trade, such as money, is between you and the other player."
 
-Friends only, no coins in trades, and the 30-day and 7-day holds all help and should stay. A ban in the terms isn't a complete answer, since
-New York is suing Valve although Valve's terms ban outside sales. So before trades open:
+That wording follows what Eric asked for on December 14: a way for players to trade for money off our site, with us not involved or profiting. **It is
+his call, and it isn't settled.** Trades are off, so nothing has to be decided now.
 
-1. Restore the ban on selling items for money, in the terms and the Handbook, and act on reports of it.
-2. Never add a market, a price or a way to turn items into coins.
-3. Check for a ruling in New York v. Valve.
+| Choice | What it gives | Risk |
+|---|---|---|
+| **Keep the ban** on selling for money | The support that *Kater* and *Coffee* relied on | Lowest of the first three. It goes against what Eric asked for, it needs acting on, and it isn't a full answer: New York is suing Valve although Valve's terms ban outside sales |
+| **Stay silent** | No promise either way | Higher. We lose the ban's support, and players aren't told that we can't help with an outside deal |
+| **"Between you and the other player"** (written now) | What Eric asked for, and it is honest with players | Highest. Our own terms would say that items can be sold for money, which is the fact New York builds on |
+| **Trade only items from earned crates**, with any wording above | Nothing from a paid opening can be resold | Lower than the same wording without it. It needs new code, because an opening doesn't record whether its crate or key was bought |
+
+This ranking is our judgment. No court we read has ruled on terms that allow outside sales.
+
+Friends only, no coins in trades, and the 30-day and 7-day holds all help with any choice. A market, a price or a way to turn items into coins would
+raise the risk with every one of them. Check for a ruling in New York v. Valve before trades open.
 
 ## How sure we are
 
@@ -154,13 +164,17 @@ New York is suing Valve although Valve's terms ban outside sales. So before trad
 | No US state law made for loot boxes exists today | Medium. Official pages for the bills we found, and only secondary sources for "none" |
 | Cosmetic items that can't be sold aren't gambling prizes: California | Medium to high |
 | The same: Washington and New York, once the bonus crate is changed | Medium |
-| The bonus crate is a real risk in Washington | Medium. We found no case about a free loot box |
+| Today's bonus crate is a real risk in Washington | Medium. We found no case about a free loot box |
+| A bonus that opens itself closes that gap | Medium-high. We found no case about one |
 | Canada outside Quebec | Medium |
 | Quebec | Low |
-| Opening trades with today's wording raises the risk | High |
+| Opening trades with the wording written for them raises the risk | High |
 
-**The one question worth paying a lawyer for:** "Under Washington law, is a paid random crate gambling if it can award another crate and key at no
-charge?" If the bonus crate is turned off, nobody needs to ask it.
+**A question for a lawyer:** none now. The one we had was whether a paid crate that can award another crate and key is gambling in Washington. The
+bonus that opens itself removes it.
+
+**Check again right before `PAYMENTS.live`:** bonus crates that players already hold stay with them. No coin has ever been sold, so all of them were
+earned by playing. That is true only until the first sale, so the old kind of bonus must have stopped by then.
 
 ## What we couldn't read
 
