@@ -19,7 +19,7 @@ Part 2 of the tutorials, behind the admins' switch (`TUTORIAL.live` is false): `
 
 **Checks:** all added, none changed or removed. `packages/app/test/tutorial-duel.test.ts` (6): the match by the rules, the impossible move refused by them, every line and every lit name exists. `e2e/tutorial-duel.spec.ts` (2, phone and desktop): played start to end, and skipped from inside a pop-up. No check that guards a rule in `docs/rules/eric.md` is touched.
 
-**Tested here:** typecheck, all of the app's unit tests (4,738), the new spec on phone and desktop. Played through at all eight key sizes and 1536 x 730, light or dark, and once with reduced motion. After the kit's second version: two phones, 900 x 700 and 1536 x 730 again. CI runs once the PR is open. Targeted lane.
+**Tested here:** typecheck, all of the app's unit tests (4,738), the new spec on phone and desktop. Played through on the kit's second version at all eight key sizes and 1536 x 730, each in light or dark, and once with reduced motion. CI runs once the PR is open. Targeted lane.
 
 **Stills:** `stills/tutorial-duel`, nine moments, phone and 1536 x 730.
 
