@@ -82,6 +82,8 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   // A chat ban for a day, with a note.
   const mod = await (await browser.newContext({ ...opts })).newPage();
   await asServerAdmin(mod, "chat");
+  // (Each decision asks first, Dec 23.)
+  mod.on("dialog", (d) => void d.accept());
   await mod.goto("/admin/fairplay");
   await mod.getByRole("link", { name: boName, exact: true }).click();
   await expect(mod.getByRole("heading", { name: boName, exact: true })).toBeVisible();
