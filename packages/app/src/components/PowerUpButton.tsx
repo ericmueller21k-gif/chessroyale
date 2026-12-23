@@ -49,7 +49,7 @@ export function PowerUps({
   // The one in use this move is the last lit slot, shown as an outlined ring.
   const lit = used ? shown + 1 : shown;
   return (
-    <div class="pu-row" role="group" aria-label={`Power-ups: ${unlimited ? "unlimited" : shown} of ${max}`}>
+    <div class="pu-row" data-tut="power" role="group" aria-label={`Power-ups: ${unlimited ? "unlimited" : shown} of ${max}`}>
       {Array.from({ length: slots }, (_, i) => {
         const on = i < lit;
         const active = used && i === lit - 1;

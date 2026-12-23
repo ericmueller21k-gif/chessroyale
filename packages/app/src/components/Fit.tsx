@@ -41,20 +41,39 @@ export function Fit({ k, vars }: { k: Key; vars?: Record<string, string | number
  * still too long at `min` px takes two rows (class `fit-two`, whose styles the screen gives it; `--two`, for a name of one word: a width
  * that breaks it near its middle, never one letter alone). Measured before the first paint, all of
  * them in one layout a round (a list can hold 100), and again when the fonts are in and after a resize. `words`: what they say, so a
- * change measures them again.
+ * change measures them again. `gives`: what else sits in the row gives up room, only while a text is too long (`data-tight` on `root`;
+ * the screen's styles say what goes): "1" before any text gets smaller, "2" when one is still cut at `min` px.
  */
-export function useFitLines(root: RefObject<HTMLElement>, words: string, min = 11) {
+export function useFitLines(root: RefObject<HTMLElement>, words: string, min = 11, gives = false) {
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    const go = () => fitLines([...el.querySelectorAll<HTMLElement>("[data-fit]")], min);
+    const go = () => {
+      const lines = [...el.querySelectorAll<HTMLElement>("[data-fit]")];
+      delete el.dataset.tight;
+      for (const line of lines) line.style.fontSize = "";
+      if (gives && tooLong(lines)) el.dataset.tight = "1";
+      fitLines(lines, min);
+      if (!gives || !tooLong(lines)) return;
+      el.dataset.tight = "2";
+      fitLines(lines, min);
+    };
     go();
     fitting.set(el, go);
     void document.fonts?.ready.then(() => fitting.has(el) && go());
     return () => {
       fitting.delete(el);
     };
-  }, [words, min]);
+  }, [words, min, gives]);
+}
+
+/** Whether one of them is cut as it stands. */
+function tooLong(els: readonly HTMLElement[]): boolean {
+  return els.some((el) => {
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    return words.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.02;
+  });
 }
 
 function fitLines(els: readonly HTMLElement[], min: number): void {
@@ -88,6 +107,27 @@ function fitLines(els: readonly HTMLElement[], min: number): void {
     }
     left = left.filter((t) => !t.el.classList.contains("fit-two"));
   }
+}
+
+let measurer: CanvasRenderingContext2D | null | undefined;
+/** A text's width in ems, in `face` (a canvas: no layout); a rough width where there's no canvas (unit tests). */
+export function ems(text: string, weight: string, spacing: number, face: string): number {
+  measurer ??= typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  if (!measurer) return text.length * (0.72 + spacing);
+  measurer.font = `${weight} 100px ${face}`;
+  return measurer.measureText(text).width / 100 + text.length * spacing;
+}
+
+const names = new Map<string, number>();
+let pageFace = "";
+/** A bold name's width in ems, in the page's font, measured once a name: a list of 100 sizes its names in CSS from it (RaceTower). */
+export function nameEms(name: string): number {
+  let w = names.get(name);
+  if (w === undefined) {
+    if (typeof document !== "undefined") pageFace ||= getComputedStyle(document.body).fontFamily;
+    names.set(name, (w = ems(name, "700", 0, pageFace)));
+  }
+  return w;
 }
 
 /** The labels being fitted, each with its fit: all fitted again once a resize settles (a phone turned, a window dragged). */
