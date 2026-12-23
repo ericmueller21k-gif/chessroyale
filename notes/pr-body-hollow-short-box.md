@@ -1,6 +1,6 @@
 # Hollow's box in Lights out covers nothing
 
-Lane: targeted. Layout findings 96 and 97. Decision: `docs/decisions/2026-12-23-hollow-short-box.md`.
+Lane: targeted. Layout findings 96 and 97. Decision: `docs/decisions/2026-12-23-hollow-short-box.md`. Holds #1704 and #1710 merged in; they land first.
 
 **What players see**
 - Hollow's box over the board repeated the whole list and covered his name, his level and "BOSS · move 2". That box is gone.
@@ -10,12 +10,13 @@ Lane: targeted. Layout findings 96 and 97. Decision: `docs/decisions/2026-12-23-
 
 **How:** the taunts go through his own voice (`lightsFind`). The fit steps `fit1` to `fit5` and every `.lo-line` rule are gone; `.pm-line` stays for WipPreview.
 
-**Checks changed (`e2e/hollow.spec.ts`; none guards a rule in `eric.md`)**
+**Checks changed (none guards a rule in `eric.md`)**, in `e2e/hollow.spec.ts` but the last
 - "The admins' trigger": his box on screen every frame of each round with that round's line → the row's list whole, uncut and on screen every frame of each round, and all three taunts said.
 - "Hollow whole on the screen": measures `.lo-line` → measures his speech box.
 - New: his words cover no word and no square in any round, his longest lists fit the row's two lines, and the meter's gap, at every key size and on a short phone. On main it fails at every phone and tablet size (not run there on computers).
+- `e2e/tutorial-boss.spec.ts`, "in Lights Out the narrator's box…": leaves Hollow's box, the prompt and the meter to be read → leaves the prompt and the meter to be read (his box is gone).
 
-**Tests:** typecheck, the Hollow and speech unit tests, and the Lights out tests of `hollow.spec.ts`, online included, pass.
+**Tests:** typecheck, the Hollow and speech unit tests, and the Lights out tests of `hollow.spec.ts` and all of `tutorial-boss.spec.ts` pass on the merged code.
 
 **Sheet:** branch `stills/hollow-short-box`, `stills/before-after.png`.
 
