@@ -672,6 +672,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1705** ebffe1cfb: reviewer MERGE once green (notes/reviews/tutorial-chest.md); its session is archived. Left before merging: GitHub's full run (bl2ysekx8) and the layout watch's look.
 - Asked Eric (07:52Z): may the Squads replay test (a guard) always start from the same position?
 
+## 2026-12-23 08:02 (by the clock): the layout watch on Boss Battle
+
+- **#1704**: light is good at nine sizes but for the Lights Out steps, which need main (#1698, #1693); its helper merges main, moves the narrator's box at `two`, pushes once, sends the sha; the watch looks at `smashed` to `three` again. Dark is running.
+- **Finding 94** (live, small): on a 360 x 640 phone with a bar at the top, Hollow's "Bulb out · 9 left" is cut beside "Your move.": to #1689's helper with the boss bar's name/move overlap.
+- The watch's order: tower 307b5913a (five of nine in light), claude/reveal-name-tags, the chest ebffe1cfb.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
