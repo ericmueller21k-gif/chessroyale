@@ -1,7 +1,7 @@
-Title: Auto chess between two people: the server's half
+# Auto chess between two people: the server's half
 
 The server's part of casual Auto chess between two people: the queue, the game and its fights. No screen uses it yet (the next PR), so players see no change.
-It builds on the shared-rules PR, which merges first.
+It builds on #1687, which is merged.
 
 **What it adds**
 - A queue that pairs the two who waited longest, never two with a block between them. One open game per account.
@@ -16,7 +16,7 @@ It builds on the shared-rules PR, which merges first.
 
 **Not in it:** the screens, inviting a friend, and the beta testers' check (their table comes with #1686).
 
-**Lane:** full. Please add `full-e2e`, and have it reviewed before it merges.
+**Lane:** full: `full-e2e`, and three independent reads (`notes/reviews/autochess-server.md` on claude/director-notes; the last one: merge, nothing to fix).
 Good places to look: `AcRoom.view` (what each player is sent), `AcRoom.act` (made-up messages), `AcRoom.advance` (drops and restarts), and the matchmaker's shared `openGame` and `placePair`, which ranked 1 v 1 now uses too.
 
 **Tested:** typecheck of every package; every unit test of server, core, anticheat and the app, plus the Auto chess rules' own; each new guard was removed once to see its test fail; on the real local server, two signed-in players through two whole rounds with a drop, a return and a leave. Whole games to 0 HP were played on the screens' branch, which holds this code. The other browser specs weren't run here.
