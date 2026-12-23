@@ -25,7 +25,27 @@ A battle counts as won only when the player wins it: a draw, or 60 of the player
 
 A device where Maia fails, or isn't loaded within 20 seconds, gets Stockfish instead. The same floor 1 at the new numbers: the 600 player won
 **0 of 20** and the 800 player **0 of 20**. Stockfish's limited strength stops at 1320, the guard takes out its blunders, and at most one move in
-four is a small slip, so the floor's 600 never reaches it. Very easy uses the same stand-in; it wasn't simulated.
+four is a small slip, so the floor's 600 never reaches it. Fixed the same day: [easy-stand-in.md](easy-stand-in.md).
+
+## Every boss alone on floor 1
+
+The 600 player, Maia playing the boss, the numbers of Dec 23: 10 games each, 20 for a boss under 8. Moo with his Full Moon still at the
+engine's best (since changed: [easy-stand-in.md](easy-stand-in.md)).
+
+| Boss | Won | The player mated | Stalemate | Reached 60 moves |
+|---|---|---|---|---|
+| Boingo | 10/10 | 0 | 0 | 1 (counted as a win) |
+| Grex, Chub & Chirp | 10/10 each | 0 | 0 | 0 |
+| Alfil, Hollow, Sawyer | 9/10 each | 0 | 1 each | 0 |
+| Babur | 17/20 | 0 | 3 | 0 |
+| Big Boy | 16/20 | 1 | 3 | 0 |
+| Ginger, Folio, Smudgy | 8/10 each | 0 | 2 each | 0 |
+| Wrangler | 8/10 | 1 | 1 | 0 |
+| Puddles | 14/20 | 0 | 3 | 5 (2 counted as wins) |
+| Moo & Moon | 7/10 | 3 | 0 | 2 (counted as wins) |
+
+Outside Puddles and Moo, 16 of the 18 games not won were stalemates. Puddles never mated the player: his games run long (35 moves a win,
+where most bosses' take 17 to 25).
 
 ## Big Boy
 

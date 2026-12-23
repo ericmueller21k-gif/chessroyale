@@ -1048,7 +1048,7 @@ export class NetMatch implements GameView {
         // (A step of his battle that isn't his move: his sheet's own answer, whichever step it is.)
         const step = m.step;
         if (step) return void this.hostPick(m.key, (engines) => answerStep(step, engines, m.fen));
-        return void this.hostBoss(m.key, m.fen, m.elo, m.nodes, m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo", m.allowed ?? null, m.brain, m.seed !== undefined ? { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.legs ? { legs: m.legs } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) } : null, m.land ?? null, m.race ?? null, m.beam ?? null, m.balloon ?? null, m.hoops ?? null, m.crease ?? null, typeof m.draw === "number" ? m.draw : null, !!m.check, !!m.share, m.lock ?? null, m.storm ?? null, m.held ?? null, m.hats ?? null);
+        return void this.hostBoss(m.key, m.fen, m.elo, m.nodes, m.best ? "best" : m.stumble ? "stumble" : m.stagger ? "stagger" : "elo", m.allowed ?? null, m.brain, m.seed !== undefined ? { seed: m.seed, ...(m.pull ? { pull: m.pull } : {}), ...(m.legs ? { legs: m.legs } : {}), ...(m.drag ? { drag: true as const } : {}), ...(m.showdown ? { showdown: m.showdown } : {}) } : null, m.land ?? null, m.race ?? null, m.beam ?? null, m.balloon ?? null, m.hoops ?? null, m.crease ?? null, typeof m.draw === "number" ? m.draw : null, !!m.check, !!m.share, m.lock ?? null, m.storm ?? null, m.held ?? null, m.hats ?? null, m.easy ?? null);
       }
       case "recluseCutscene":
         return this.phase2.onCutscene(m.at, m.until);
@@ -1191,9 +1191,10 @@ export class NetMatch implements GameView {
    * the hoops), the same whether it will pop or not. `crease` (Folio's Crease is wanted with this move): its line on the
    * position after the move goes with it (creaseAnswer). `storm` (a turn of the Stranger's storm comes after this move): its pick on the
    * position after the move goes with it (stormAnswer). `check` (BOSS_CHECK): this device checks the host's move, so a phone
-   * doesn't download Maia for it. `share`: the bridge band's share, drawn by the lobby (Stockfish's move, no brain).
+   * doesn't download Maia for it. `share`: the bridge band's share, drawn by the lobby (Stockfish's move, no brain). `easy`: the easy
+   * stand-in's rating, if Maia doesn't play it (BOSS_STAND_IN).
    */
-  private async hostBoss(key: string, fen: string, elo: number, nodes: number, kind: BossMoveKind, allowed: string[] | null = null, brain?: NetBossBrain, asks: BossAsks | null = null, land: SlamPiece[] | null = null, race: CarrotRace | null = null, beam: number | null = null, balloon: BalloonAsk | null = null, hoops: HoopsAsk | null = null, crease: CreaseAsk | null = null, draw: number | null = null, check = false, share = false, lock: string[] | null = null, storm: StormAsk | null = null, held: string[] | null = null, hats: SantaHats | null = null) {
+  private async hostBoss(key: string, fen: string, elo: number, nodes: number, kind: BossMoveKind, allowed: string[] | null = null, brain?: NetBossBrain, asks: BossAsks | null = null, land: SlamPiece[] | null = null, race: CarrotRace | null = null, beam: number | null = null, balloon: BalloonAsk | null = null, hoops: HoopsAsk | null = null, crease: CreaseAsk | null = null, draw: number | null = null, check = false, share = false, lock: string[] | null = null, storm: StormAsk | null = null, held: string[] | null = null, hats: SantaHats | null = null, easy: number | null = null) {
     try {
       const engines = await this.engines();
       const [engine] = engines;
@@ -1212,7 +1213,7 @@ export class NetMatch implements GameView {
       // (Chandy's locks: his ordinary move steered toward them, as the server asked.)
       // (The held pieces' rule: his move's swing check on the held pawns he may take, as the server asked.)
       // (Santa's hats: his ordinary move steered by his two pawns, as the server asked.)
-      const ordinary = () => bossMoveFrom(engine!, fen, elo, nodes, kind, rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, maia, ahead, look, !!draw, lock, held, hats);
+      const ordinary = () => bossMoveFrom(engine!, fen, elo, nodes, kind, rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings, easy), allowed, maia, ahead, look, !!draw, lock, held, hats);
       if (asks) {
         // Wrangler's turn: his long pull (his first move) or his move, then his drag or his showdown's line-up after it,
         // on this device's engines (the scout's line-ups first). The server checks them against his rules.

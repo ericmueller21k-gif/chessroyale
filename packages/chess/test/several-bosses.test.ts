@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BATTLE_TOWER, BOSS_BRAIN, BOSS_POWERS, DEFAULT_SETTINGS, floorDraw, hiddenBosses, lastStandDue, mulberry32, newRun, startFloor, towerPool } from "@chessroyale/core";
 import type { BossState, Settings } from "@chessroyale/core";
 import { MatchRunner, boardAltered, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
-import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, withUltQuiet, type KitBattle } from "./boss-kit-lib.ts";
+import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, withUltQuiet, type KitBattle, recordedGames } from "./boss-kit-lib.ts";
+
 import { grows } from "../src/bosses/gardener.ts";
 import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
@@ -420,6 +421,7 @@ describe("several bosses: Folio's Crease line asked at the floor's rates (audit 
 });
 
 describe("several bosses: each boss's own turn, and every move reaching every boss (the review of PR #808)", () => {
+  recordedGames();
   it("Smudgy's forced moves are his own: the boss to move before him is never held to one, and his Camouflage isn't worn down by the others' turns", async () => {
     const held: string[] = [];
     let smudgy: BossState | null = null;
@@ -598,6 +600,7 @@ describe("several bosses: an ultimate that can't wait (BossRules.ultimateNow; Ch
 });
 
 describe("several bosses: the design's out-of-turn rules", () => {
+  recordedGames();
   it("Hollow's second move (Lights out failed): his turn again before the next boss's, then the order goes on", async () => {
     const movers: string[] = [];
     const run = await runBattle(battle(["hollow", "gingerbread"], "lightsout", 2, 24), null, (r, _fen, who) => {

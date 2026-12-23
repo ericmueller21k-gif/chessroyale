@@ -35,7 +35,7 @@ import { noteGameFinished } from "./first-games.ts";
 import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
-import { isAdmin } from "./boss-brain.ts";
+import { isAdmin, maiaEarly } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
 import { setInviteHost } from "./friends.ts";
@@ -654,6 +654,8 @@ export function App() {
    */
   const [snowQuest, setSnowQuest] = useState<SnowmanQuest | null>(null);
   const showingMaze = dungeonTokens && !match;
+  const signedIn = !!account().profile?.user.signedIn;
+  useEffect(() => void (showingMaze && maiaEarly()), [showingMaze, signedIn]);
   const askSnowQuest = () => void snowmanQuestNow().then((q) => q && setSnowQuest(q));
   useEffect(() => {
     if (!showingMaze) return;

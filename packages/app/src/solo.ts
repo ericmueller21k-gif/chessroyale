@@ -850,6 +850,7 @@ export class SoloMatch implements GameView {
       // Re-checks go to the engine server first (see withServerRecheck); none once the match has stopped (whileOn).
       engines: this.demo ? this.engines : this.engines.map((e) => whileOn(withServerRecheck(e, () => this.runner?.state.boards.length ?? 1), () => this.stopped)),
       library: this.demo ? DEMO_LIBRARY : openings(),
+      scripted: !!this.demo,
       raidSide: this.raidSide,
       // (The hippo gardener's seeds: this device's time while the page is in view.)
       clock: gardenClock,
