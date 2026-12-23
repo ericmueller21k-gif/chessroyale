@@ -178,7 +178,8 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
   const rowBox = async () => (await page.locator(".boss-dock .mv-row").last().boundingBox())!;
   let litBefore = 0;
   let shaded = false;
-  for (let i = 0; i < 8 && kinds.size < 2; i++) {
+  // (Until both kinds came and a marked piece burnt: a storm that begins with fire has a second fire turn.)
+  for (let i = 0; i < 8 && (kinds.size < 2 || !burnt); i++) {
     const t = await turnIn(page, 90_000);
     // (An error on the page takes the match's screen with it: said here, not as whatever is missing next.)
     expect(errors).toEqual([]);
@@ -213,7 +214,10 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
       expect(pick.squares.length).toBeGreaterThan(0);
       expect((t.allowed ?? []).every((m) => pick.free!.includes(m.slice(0, 2)) || new Chess(t.fen).get(m.slice(0, 2) as any)?.type === "k")).toBe(true);
       for (const sq of pick.squares) await expect(page.locator(`.pw-ice[data-square="${sq}"]`)).toHaveCount(1);
-      await submitMove(page, moveBut(t, null), t.fen);
+      // (Your king home from e2 when he can: checked out there on the storm's one fire turn, only he could move, and no marked piece of
+      // yours was left to burn. Main's run 51434283415.)
+      const home = (t.allowed ?? new Chess(t.fen).moves({ verbose: true }).map((m) => m.lan)).includes("e2e1") ? "e2e1" : null;
+      await submitMove(page, home ?? moveBut(t, null), t.fen);
     } else if (pick?.kind === "fire") {
       kinds.add("fire");
       for (const sq of pick.squares) await expect(page.locator(`.pw-storm-fire[data-square="${sq}"]`)).toHaveCount(1);

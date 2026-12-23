@@ -457,6 +457,69 @@ describe("the review page and the reviewer's API", () => {
   });
 });
 
+describe("the case page asks before it acts, and reads top to bottom (Dec 23)", () => {
+  const T = Date.now();
+  async function open(setup: (w: { sql: Sql; p: User; admin: User }) => Promise<void>) {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const admin = await player(sql, "Moderator", "mod@example.com");
+    const p = await player(sql, "Pat O'Neil");
+    await setup({ sql, p, admin });
+    const cookie = `hc_session=${await createSession(sql, admin.id, T)}`;
+    const res = await handleAdmin(new Request(`https://hunchess.test/admin/fairplay/case/${p.id}`, { headers: { cookie } }), { DB: d1, ADMIN_EMAILS: "mod@example.com" });
+    return (await res!.text()).replace(/<style[\s\S]*?<\/style>/, "");
+  }
+  const posts = (page: string) => page.match(/<form[^>]*method="post"[\s\S]*?<\/form>/g) ?? [];
+  /** Everything a person can decide at once: pooled, a boss flag, both prizes held, an open appeal. */
+  const everything = async ({ sql, p }: { sql: Sql; p: User }) => {
+    await recordFairPlay(sql, p.id, { lobby: "AAAAA", mode: "crowd", moves: picks(20) }, T - 1000);
+    await setCase(sql, p.id, "pool", "detection", "level ban: one match", T - 500, null, "crowd");
+    await sql.run("INSERT INTO fairplay_appeals (user_id, at, text, status) VALUES (?, ?, 'it was me', 'open')", p.id, T);
+    await sql.run("INSERT INTO fairplay_boss_flags (user_id, status, reasons, numbers, flagged_at, updated_at) VALUES (?, 'flagged', ?, ?, ?, ?)", p.id, JSON.stringify(["won 12 of 12"]), JSON.stringify({ strength: 1200, unknown: false, thin: false, battles: 12, wins: 12, expected: 2.1 }), T, T);
+    for (const t of ["claus_crate_holds", "snowman_prize_holds"]) await sql.run(`INSERT INTO ${t} (user_id, match_id, held_at, why, status) VALUES (?, 'lobby:X:1', ?, 'a look', 'held')`, p.id, T);
+  };
+
+  it("Enter in any field presses no button: each form with a field starts with one that can't be pressed", async () => {
+    const forms = posts(await open(everything)).filter((f) => f.includes('type="text"'));
+    expect(forms).toHaveLength(7); // Release, the appeal, the decision, the boss flag, two prizes, the chat.
+    for (const f of forms) expect(f.match(/<button[^>]*>/)![0]).toBe("<button disabled hidden>");
+  });
+
+  it("every button that acts on the account asks first, saying what it does to them", async () => {
+    const page = await open(everything);
+    const acting = ["ban", "clear", "watch", "review", "release", "boss:clear", "claus:grant", "claus:void", "present:grant", "present:void", "chat:warn", "chat:ban:1", "chat:ban:forever", "chat:lift", "chat:reset", "chat:release", "overturned", "upheld"];
+    for (const value of acting) expect(page.match(new RegExp(`<button[^>]*value="${value}"[^>]*>`))?.[0], value).toMatch(/ data-confirm="[^"]+\?/);
+    expect(page).toContain('data-confirm="Ban Pat O&#39;Neil? They can&#39;t sign in, and they&#39;re emailed. Their opponents get back the rank points they lost to them, for good. This takes them out of the engine pool."');
+    // The pressed button's own question is the one asked.
+    expect(page).toContain("e.submitter");
+    const banned = await open(async ({ sql, p }) => void (await decide(sql, p.id, "ban", "admin:x", "engine moves", T)));
+    expect(banned).toContain("Clear Pat O&#39;Neil? This lifts their ban, and they&#39;re emailed.");
+  });
+
+  it("one plain line, the games, the buttons, then account data and chat", async () => {
+    const page = await open(everything);
+    const at = (s: string) => {
+      const i = page.indexOf(s);
+      expect(i, s).toBeGreaterThan(-1);
+      return i;
+    };
+    const order = ['class="card sum"', "Status: ", "<h2>Matches (1)</h2>", "<h2>1 v 1 games (0)</h2>", "<h2>Boss results</h2>", '<h2 id="decide">Decide</h2>', 'value="ban"', "<h2>Santa's prize</h2>", "<h2>Chat</h2>", "<h2>Log</h2>"].map(at);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    const banned = await open(async ({ sql, p }) => void (await decide(sql, p.id, "ban", "admin:x", "engine moves", T)));
+    expect(banned.indexOf('value="ban"')).toBeLessThan(banned.indexOf("<h2>Account data</h2>"));
+    expect(banned.indexOf("<h2>Account data</h2>")).toBeLessThan(banned.indexOf("<h2>Chat</h2>"));
+  });
+
+  it("the line says what was seen, how far past the bar and over how many games", async () => {
+    const line = (page: string) => page.match(/<div class="card sum">([\s\S]*?) <a href="#decide">/)![1]!;
+    const crowd = line(await open(everything));
+    expect(crowd).toMatch(new RegExp(String.raw`^Matches: one match scored [\d.]+, [\d.]+ times the review bar of ${FAIRPLAY.levels.reviewOne}\. Boss battles: won 12 of 12, where an honest player their strength expects about 2\.1\. An appeal waits for your answer\. A held prize waits for your decision\.$`));
+    expect(line(await open(async () => undefined))).toBe("Nothing in their games is past a bar.");
+    const reported = await open(async ({ sql, p, admin }) => void (await sql.run("INSERT INTO reports (reporter, target, at, reason, match) VALUES (?, ?, ?, 'Cheating', NULL)", admin.id, p.id, T)));
+    expect(line(reported)).toBe("Nothing in their games is past a bar. 1 signed-in player reported them for cheating in the last 7 days.");
+  });
+});
+
 describe("the review page's deep re-check button", () => {
   it("runs the deep re-check on that player's matches now, whatever the hour; the page says how many picks were near the engine's best (Nov 11)", async () => {
     const { sql, d1 } = memoryDb();

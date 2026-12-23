@@ -4,6 +4,8 @@ import { createGuest, ensureSchema, profile, publicProfile, recordResult, signIn
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
 import { endSoloGame, gameXpOf, grantXp, setTestXp, startSoloGame, xpOf, type XpGame } from "../src/xp.ts";
+import { writeResult, type SaveContext } from "../src/lobby-do.ts";
+import { newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: the match rooms import it.)
@@ -175,6 +177,93 @@ describe("the solo time cap (review M2): XP.soloMinutesPerDay minutes an XP day"
     const all = await Promise.all(Array.from({ length: 8 }, (_, i) => grantXp(sql, ann.id, game(`solo:${i}`, { cap: "solo" }, { ms: 30 * MIN }))));
     expect(await xpOf(sql, ann.id)).toBeLessThanOrEqual(XP.soloMinutesPerDay * XP.perMinute);
     expect(all.reduce((n, g) => n + (g?.after ?? 0) - (g?.before ?? 0), 0)).toBe(await xpOf(sql, ann.id));
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+});
+
+describe("a private room's daily minutes (Dec 23): XP.roomMinutesPerDay an XP day", () => {
+  const limit = XP.roomMinutesPerDay * XP.perMinute;
+  const room = (sql: Sql, id: string, key: string, minutes: number, over: Partial<XpGame> = {}, won = false) => grantXp(sql, id, game(key, { cap: { vs: [] }, ...over }, { ms: minutes * MIN, won }));
+
+  it("full games until the limit, then what's left, then none; a win still pays; other games and the next day aren't touched", async () => {
+    expect(XP.roomMinutesPerDay).toBe(240);
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    for (let i = 0; i < XP.roomMinutesPerDay / XP.maxMinutes - 1; i++) expect((await room(sql, ann.id, `lobby:A${i}:1`, 30))?.parts).toEqual([{ label: "30 min", xp: 300 }]);
+    expect((await room(sql, ann.id, "lobby:B:1", 20))?.parts).toEqual([{ label: "20 min", xp: 200 }]);
+    expect((await room(sql, ann.id, "lobby:C:1", 25))?.parts).toEqual([{ label: "Daily limit", xp: 100 }]);
+    expect(await xpOf(sql, ann.id)).toBe(limit);
+    expect(await room(sql, ann.id, "lobby:D:1", 25)).toMatchObject({ before: limit, after: limit, parts: [{ label: "Daily limit", xp: 0 }] });
+    expect((await room(sql, ann.id, "lobby:E:1", 12, {}, true))?.parts).toEqual([
+      { label: "Daily limit", xp: 0 },
+      { label: "Win", xp: XP.win },
+    ]);
+    // (A matchmade game, a solo one, and a room on the next XP day.)
+    expect((await room(sql, ann.id, "lobby:F:1", 12, { cap: null }))?.parts).toEqual([{ label: "12 min", xp: 120 }]);
+    expect((await room(sql, ann.id, "solo:a", 12, { cap: "solo" }))?.parts).toEqual([{ label: "12 min", xp: 120 }]);
+    expect((await room(sql, ann.id, "lobby:G:1", 12, { now: xpDayStart(T0) + 86_400_000 }))?.parts).toEqual([{ label: "12 min", xp: 120 }]);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("at once: rooms ending together never pass it, and a replay answers the same parts", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await Promise.all(Array.from({ length: 12 }, (_, i) => room(sql, ann.id, `lobby:A${i}:1`, 30)));
+    expect(await xpOf(sql, ann.id)).toBeLessThanOrEqual(limit);
+    const first = await room(sql, ann.id, "lobby:Z:1", 30, { now: T0 + 86_400_000 });
+    expect((await room(sql, ann.id, "lobby:Z:1", 30, { now: T0 + 86_400_000 }))?.parts).toEqual(first?.parts);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+});
+
+describe("a capped game written again, or written late (the review of #1734)", () => {
+  const DAY = 86_400_000;
+
+  it("a private room whose result row failed once, at the limit: the second try saves the XP the first one paid", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    let fails = 0;
+    const flaky: Sql = {
+      ...sql,
+      run: (q, ...a) => (fails > 0 && /INTO results\b/.test(q) ? (fails--, Promise.reject(new Error("boom"))) : sql.run(q, ...a)),
+      batch: (st) => (fails > 0 && st.some((x) => /INTO results\b/.test(x.sql)) ? (fails--, Promise.reject(new Error("boom"))) : sql.batch(st)),
+    };
+    const c = { sql: flaky, mode: "crowd", mail: null, signedInOnly: true, paused: false, off: [], modeRanks: false, penalties: true } as unknown as SaveContext;
+    const save = (i: number) => {
+      const rec: LobbyRecord = { ...newLobbyRecord(`ROOM${i}`, T0 + i, { mode: "crowd" } as LobbyRecord["overrides"]), accounts: { p1: ann.id } };
+      const result = { playerId: "p1", placement: 2, players: 100, team: "w", teamWon: false, avgScore: null, rating: null, brilliant: 0, bestMove: null, ranked: false, evalBar: null } as never;
+      return writeResult(c, rec, { playerId: "p1", userId: ann.id, result, at: T0 + i, span: { moves: 12, ms: 30 * MIN }, opponents: [], battle: null } as PendingResult);
+    };
+    // (Time XP alone: the day's quests are dealt by account, and a room's game may finish one.)
+    const timeXp = async () => (await sql.first<{ n: number }>("SELECT SUM(delta) AS n FROM ledger WHERE asset_kind = 'xp' AND reason = 'xp'"))!.n;
+    for (let i = 1; i <= 7; i++) await save(i);
+    expect(await timeXp()).toBe(2_100);
+    fails = 1;
+    await expect(save(8)).rejects.toThrow("boom");
+    expect(await timeXp()).toBe(2_400);
+    await save(8);
+    const saved = (await gameXpOf(sql, ann.id, "ROOM8", T0))!;
+    expect(saved.parts[0]).toEqual({ label: "30 min", xp: 300 });
+    expect(saved.after - saved.before).toBe(saved.parts.reduce((n, p) => n + p.xp, 0));
+    expect(await timeXp()).toBe(2_400);
+  });
+
+  it("a solo game granted again at its limit answers the same XP and coins", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const solo = (i: number) => grantXp(sql, ann.id, game(`solo:${i}`, { cap: "solo" }, { ms: 30 * MIN }));
+    for (let i = 1; i <= 3; i++) await solo(i);
+    const first = await solo(4);
+    expect(first).toMatchObject({ before: 900, after: 1_200, parts: [{ label: "30 min", xp: 300 }], coins: { play: 54 } });
+    expect(await solo(4)).toEqual(first);
+  });
+
+  it("yesterday's game written after the day turned counts yesterday's minutes only", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    const room = (key: string, now: number) => grantXp(sql, ann.id, game(key, { cap: { vs: [] }, now }, { ms: 30 * MIN }));
+    for (let i = 1; i <= XP.roomMinutesPerDay / 30; i++) await room(`lobby:NEW${i}:1`, T0 + DAY);
+    expect((await room("lobby:LATE:1", T0))?.parts).toEqual([{ label: "30 min", xp: 300 }]);
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
   });
 });

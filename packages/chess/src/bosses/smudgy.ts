@@ -526,6 +526,7 @@ export const SMUDGY: BossRules = {
       play: (b, engines) => smudgyBattle.play(b, engines),
       apply: (b, answer) => smudgyBattle.apply(b, pickOf(answer)),
       wholeTurn: true,
+      edits: true,
     },
   ],
   // Repaint: the meter full as a turn begins, its warning that turn; at the start of his turn, after the crowd's move

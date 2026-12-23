@@ -382,6 +382,7 @@ export function itemStep(env: ItemEnv): BossStep {
       return ask ? land(b, ask, pickOf(answer) || null) : null;
     },
     moment: (r) => (r ? "item" : null),
+    edits: true,
   };
 }
 
