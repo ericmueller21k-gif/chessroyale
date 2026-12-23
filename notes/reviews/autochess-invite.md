@@ -58,3 +58,35 @@ Each needs a test.
 - **One queue for the world:** the queue's name is the same as today's (`byRegion` is off), so no open game is forgotten at the deploy.
 
 **Run:** 250 unit tests in 12 files (friends, the queues, the matchmaker, Auto chess, server and app) and `tsc` for both, clean. `e2e/autochess-online.spec.ts` on the phone project: 7 of 7, one run, with this machine's own Chromium, not the project's pinned one. The browser findings used a throwaway spec. Not run: the friends, home and 1 v 1 browser specs, and the desktop project.
+
+# Second read: the fixes (Dec 23)
+
+Read: `git diff 7fd09b865 c733b2fae` without what is already on main, so 542eef17 and the merge of main (2c80d440).
+
+**Verdict: MERGE c733b2fae, once CI is green.** GitHub showed no check runs for that commit when I looked. Must-fixes 1 to 3 and follow-ups 4 to 6 are fixed. One small wrong line (A) can go in this push or the next.
+
+## Follow-up
+
+**A. "You lose this game." stays up after you've won.** Accept a friend's invite during a game against a person, leave the question open, and the other player leaves.
+- Seen in the browser: the card said "You win the match!" and the question over it still said "You lose this game. It doesn't change your rank or coins." 25 s later.
+- Leave then loses nothing, so only the words are wrong. The side menu's question can go stale the same way (by reading).
+- Two causes: the app isn't drawn again when the game ends, and `AutoChess.tsx:691` replaces `note` at the end but keeps `joinNote`.
+- Fix: replace `joinNote` there too, and draw the question again, or close it, when the game ends.
+
+**B. One missing test:** `invitedBy` (`queue.ts:265`) without its account check passes every unit test. The code is right. Add "another account, the same friend, tab and number: null" to the replay test.
+
+## What I looked hard at
+
+- **The lost-answer replay.** It needs the signed-in account, the same friend, the same tab and exactly the same number. On the real route and queue: an older number, a newer one, another tab and no number all got the refusal. Another account with the same friend, tab and number got a ticket of its own. A repeated Accept gets its game while it's open and "ended" once it's over; a third friend with that code gets "ended". A replayed ticket cancels as any other, and the invite closes. If the friend declined in between, the replay gives the ticket and the next ask says "declined".
+- **Declined invites kept until the wait is over.**
+  - They don't show: every read that lists, counts or accepts an invite checks that it's open. Only the 30 s wait and your own data export read closed ones.
+  - They don't block a friend: the wait is one sender to one player, from when the invite was sent. After a decline, the other way round and another friend's invite both went through.
+  - They don't pile up: one row a pair, replaced by the next invite, and gone at the first 10-minute cleanup after the 30 s.
+- **Old apps.** Joining a lobby or party from an app not yet reloaded closes the invite as a decline. The one effect is that its sender may be told "You just invited them. Give them a moment." until 30 s after sending it. The join itself and a 50 v 50 party's seat are unaffected (by reading).
+- **The two new lines.** "This game ends, and nothing from it is recorded." is true: the bot game sends and stores nothing. "You lose this game. It doesn't change your rank or coins." is true while the game is on; see A.
+- **Both inviting each other:** one game, both apps get its code, and neither invite is left. An invite and an Accept with different codes still never pair.
+- **Gone without a word:** the invite closed by itself with nobody asking the queue. 1 v 1's queue runs the same new line and finds nothing to do.
+
+**Guards:** I broke 19, one at a time; the unit tests caught 18. The other is B.
+
+**Run:** 293 unit tests in 13 files and `tsc` for app and server, clean. Phone project, one run, this machine's own Chromium: `autochess-online.spec.ts` and `friends.spec.ts`, 18 passed and 1 skipped. Not run: the desktop project, and the 1 v 1, Squads, boss party and Battle Tower browser specs.
