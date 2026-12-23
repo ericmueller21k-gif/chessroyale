@@ -36,12 +36,12 @@ test("skipped in the middle of the floor, it goes to its end and closes", async 
 test.describe("at the tower's door", () => {
   test.use({ tutorialsTaken: false });
 
-  /** An account from before the tutorials, never climbed: on a test server every account is a new one. */
-  const older = (page: Page) =>
+  /** An account from before the tutorials: on a test server every account is a new one. (`never`: nor has it ever started the tower's.) */
+  const older = (page: Page, never = () => false) =>
     page.route(/\/api\/me(\?|$)/, async (route) => {
       const r = await route.fetch();
-      const { tutorialsWaiting: _new, ...me } = await r.json();
-      await route.fulfill({ response: r, json: me });
+      const { tutorialsWaiting: _new, towerTutorialBegun: begun, ...me } = await r.json();
+      await route.fulfill({ response: r, json: { ...me, ...(begun && !never() ? { towerTutorialBegun: true } : {}) } });
     });
   const tower = (page: Page) => page.locator('.tut-root[data-tutorial="tower"]');
 
@@ -55,7 +55,7 @@ test.describe("at the tower's door", () => {
       const body = await r.json();
       await route.fulfill({ response: r, json: { ...body, runs: { solo: null, party: null }, best: { solo: climbed.on ? 3 : 0, party: 0 } } });
     });
-    await older(page);
+    await older(page, () => climbed.on);
     const enter = async () => {
       await page.goto("/town?clerkend=3&towerdoor");
       // (The town's lobby; the tutorial, once open, has one of its own over it.)
