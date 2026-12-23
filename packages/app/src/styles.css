@@ -28897,6 +28897,11 @@ body.mo-on .mm-scrim {
   color: #8a93a3;
   font-size: 12px;
 }
+/* (An admin's phone: the testing buttons lie over the panel's top 32 px (.gk-tool), so with no tabs above them the words start under
+   the buttons, Dec 23.) */
+.boss-dock:has(> .gk-tool):not(.dk-beside) .bp:not(:has(> .bp-tabs)) .mv-empty {
+  padding-top: 34px;
+}
 
 /* The panel (a phone, left of the God King): a small switch on top when there are players to show, then the scoreboard or
    the moves in the same box. */

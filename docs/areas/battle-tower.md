@@ -169,7 +169,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   about one figure wide at every window, so he shows above the front one's shoulder); two fixed places for the floor. A turn trades
   them in 0.6 s, the one going back bowing left and the one coming forward right (`ttPairPlace`), and the next trades them back.
   Checks: `e2e/battle-tower-shared.spec.ts` ("the split bar as an accordion": the title's rows and hearts; "a floor of Alfil and Big Boy": the
-  two places), `test/tower-side.test.ts` (the turntable, the pair's places).
+  two places), `test/tower-side.test.ts` (the turntable, the pair's places). From 900 to 1099 px, with an
+  item, the hearts sit beside "Floor N" and the item has the third row (Dec 23).
 - **The strip** (Nov 20, Eric: "it should just say Battle Tower floor 1, … right in the center"; `screens/TowerBar.tsx` `TowerStrip`): one
   centered line, "Battle Tower · Floor N", nothing else (Nov 21: the hearts left it). No floor total (nobody is to know how many floors there are),
   no next floor and no moves left (the boss card says those). On a computer it's the top of the column right of the board (Nov 21, Eric:

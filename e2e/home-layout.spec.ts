@@ -743,6 +743,18 @@ test("a tablet held sideways (Dec 8, Eric: \"reuse the same dimensions that we d
   await ctx.close();
 });
 
+test("a touch laptop's small window (Dec 23): its browser ignores the tablet's viewport, so the page keeps the window's own height, nothing cut off", async ({ browser }) => {
+  test.skip(!desktop(), "opens its own touch window");
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 700 }, hasTouch: true, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => matchMedia("(pointer: coarse) and (hover: none)").matches), "a touch screen").toBe(true);
+  await expect(page.locator("html")).not.toHaveClass(/tablet-across/);
+  expect(await page.evaluate(() => [document.body.getBoundingClientRect().top, document.body.getBoundingClientRect().bottom, innerHeight])).toEqual([0, 700, 700]);
+  await ctx.close();
+});
+
 test("the lobby on a tablet held sideways (Dec 22): 50 v 50's chat is whole beside the seats; Squads', with no chat, has the whole width (it was squeezed into the chat's column)", async ({ browser }) => {
   test.skip(!desktop(), "opens its own tablet window");
   for (const mode of ["50 v 50", "Squads"] as const) {

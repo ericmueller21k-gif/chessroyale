@@ -28,6 +28,8 @@ export function acrossWidth(d: { touchNoHover: boolean; landscape: boolean; scre
 
 const TOUCH = "(pointer: coarse) and (hover: none)";
 const LANDSCAPE = "(orientation: landscape)";
+/** The page really is laid out that wide: a computer's browser (a touch laptop's) ignores the viewport tag, and keeps its window's own. */
+const LAID_OUT = `(min-width: ${TABLET_ACROSS.width}px)`;
 
 /** This window's viewport, now (the meta tag's content). */
 export function viewportNow(): string {
@@ -47,7 +49,8 @@ export const ACROSS_CLASS = "tablet-across";
  * Sets the viewport now and whenever the tablet turns, its pointer changes (a keyboard with a trackpad) or its screen changes size without
  * turning (a foldable opened; a test's window made another device's): the class goes with the viewport, so a window that stops being a
  * sideways tablet never keeps the laptop's frame (Dec 13: a 2000 px window kept it, and its full-window panels were held to the frame).
- * Changing the viewport fires a resize too, which finds the same viewport: nothing loops.
+ * Changing the viewport fires a resize too, which finds the same viewport: nothing loops. The class waits for the page to be that wide
+ * (LAID_OUT, asked again as it changes): a touch laptop's window keeps its own width, so the 768 px frame cut its page (Dec 23).
  */
 export function watchTabletAcross(): void {
   const meta = document.querySelector('meta[name="viewport"]');
@@ -55,13 +58,14 @@ export function watchTabletAcross(): void {
   const apply = () => {
     const v = viewportNow();
     if (meta.getAttribute("content") !== v) meta.setAttribute("content", v);
-    document.documentElement.classList.toggle(ACROSS_CLASS, v !== DEVICE_VIEWPORT);
+    const across = v !== DEVICE_VIEWPORT && matchMedia(LAID_OUT).matches;
+    document.documentElement.classList.toggle(ACROSS_CLASS, across);
     // (How much bigger a size has to be here to be drawn as asked: a silly champion's subtitle.)
-    if (v === DEVICE_VIEWPORT) document.documentElement.style.removeProperty("--across");
+    if (!across) document.documentElement.style.removeProperty("--across");
     else document.documentElement.style.setProperty("--across", String(TABLET_ACROSS.width / Math.max(screen.width, screen.height)));
   };
   apply();
-  for (const q of [TOUCH, LANDSCAPE]) matchMedia(q).addEventListener("change", apply);
+  for (const q of [TOUCH, LANDSCAPE, LAID_OUT]) matchMedia(q).addEventListener("change", apply);
   addEventListener("resize", apply);
 }
 
