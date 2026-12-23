@@ -6,6 +6,7 @@ import { InviteSheet } from "../components/Friends.tsx";
 import { PARTY_COLORS } from "../board/logic.ts";
 import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, squadHeadsUp, towerApi, type RunKind, type TowerState } from "../tower.ts";
 import { account } from "../account.ts";
+import { maiaEarly } from "../boss-brain.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
 import { addTowerBot, joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
 import { chatTestRoom } from "./chat-net.ts";
@@ -48,6 +49,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
    * why you can't join one (a guest where signing in is set up), shown in the list's box, and then it isn't read again while the card shows.
    */
   const [opens, setOpens] = useState<{ parties: OpenParty[]; message: string | null } | null>(null);
+  useEffect(maiaEarly, []);
   useEffect(() => {
     let live = true;
     const read = () =>

@@ -8,7 +8,7 @@ import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-diff
 import { championText } from "../champion-on.ts";
 import { powersLine } from "../power-words.ts";
 import { BossDifficulty } from "../components/BossDifficulty.tsx";
-import { isAdmin, maiaAllowed, maiaLikely } from "../boss-brain.ts";
+import { isAdmin, maiaAllowed, maiaLikely, maiaEarly } from "../boss-brain.ts";
 import { prefetchMaia } from "../maia.ts";
 import type { ComponentChildren } from "preact";
 import { StreakBadge, yourStreak } from "../components/StreakTrack.tsx";
@@ -812,6 +812,8 @@ export function HomeScreen({
     const t = setTimeout(() => void game.preload(), playNext ? 0 : 1500);
     return () => clearTimeout(t);
   }, [playNext]);
+  const signedIn = !!profile?.user.signedIn;
+  useEffect(() => void (raid && maiaEarly()), [raid, signedIn]);
   useEffect(() => {
     if (!raid) return;
     let stop = () => {};
