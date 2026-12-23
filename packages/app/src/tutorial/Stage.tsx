@@ -272,6 +272,12 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
         >
           <Opening look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
           {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} glide={gliding} />}
+          {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}
+          {!done && (
+            <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>
+              <span>{tt("tutorial.kit.skip")}</span>
+            </button>
+          )}
           {glows && target && (
             <button
               ref={glow}
@@ -286,11 +292,6 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
             <Narrator text={text} at={line?.at ?? 0} whole={!!line?.whole} hint={tt(line?.last && cur?.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
           </div>
           <div ref={darkEl} class="tut-dark" aria-hidden="true" />
-          {!done && (
-            <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>
-              <span>{tt("tutorial.kit.skip")}</span>
-            </button>
-          )}
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { runner.leave(); setAsking(false); setSkipped(true); }} />}
           {done && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
           {/* (The back gesture asks too. On the end card it closes, as "Finish later".) */}
@@ -351,6 +352,9 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
   return s;
 }
 
+/** The skip's strip at the top (tutorial.css). */
+const STRIP_H = 28;
+
 /** The narrator's places, his own first: on a phone the foot of the screen, else its top; on a computer the lower right corner, else the lower left. */
 function placesIn(root: HTMLElement): Area[] {
   const css = getComputedStyle(root);
@@ -364,5 +368,5 @@ function placesIn(root: HTMLElement): Area[] {
   const w = Math.min(520, W - 24);
   const h = 122;
   const left = Math.round((W - w) / 2);
-  return [box(left, H - h - 12 - safe.bottom, w, h), box(left, 52 + safe.top, w, h)];
+  return [box(left, H - h - 12 - safe.bottom, w, h), box(left, STRIP_H + 8 + safe.top, w, h)];
 }

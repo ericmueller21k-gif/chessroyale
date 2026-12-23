@@ -1,4 +1,10 @@
 /* The tutorials' kit (docs/areas/tutorial.md). The part's screen is under one layer that takes every tap. */
+/* "Skip tutorial" has a strip of its own at the top, the same in every part: the real screen starts under it, by the same measure as under
+   the maintenance banner (styles.css, --banner-h), so it never covers a button or a word. */
+html.tut-on {
+  --maint-h: 28px !important;
+  --qbar-h: 0px !important;
+}
 html.tut-on #app > :not(.tut-root) {
   visibility: hidden !important;
 }
@@ -9,7 +15,7 @@ html.tut-on #app > :not(.tut-root) {
 }
 .tut-stage {
   position: absolute;
-  inset: 0;
+  inset: var(--banner-h) 0 0;
   overflow: hidden;
   background: var(--bg, #0e1116);
   color: var(--text);
@@ -116,22 +122,23 @@ html.tut-on #app > :not(.tut-root) {
   opacity: 1;
 }
 
-/* The skip: one corner, the same over every part. A finger's size, a small word in it. */
+/* The skip: one corner of its strip, the same over every part. */
 .tut-skip {
   position: absolute;
   top: env(safe-area-inset-top);
-  left: 0;
-  padding: 8px 10px;
+  left: env(safe-area-inset-left);
+  /* (A finger's height; only the strip shows it.) */
+  height: 44px;
+  padding: 0 14px;
   border: 0;
   background: none;
   font: inherit;
   cursor: pointer;
+  display: flex;
+  align-items: flex-start;
 }
 .tut-skip span {
-  display: block;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: rgba(12, 14, 20, 0.82);
+  padding: 5px 0;
   color: #fff;
   font-size: 13px;
   line-height: 18px;
