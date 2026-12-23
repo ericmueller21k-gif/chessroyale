@@ -759,6 +759,7 @@ door's look; every class is `sq-`.
 | Blocked moves' arrows, the block picker, pick tags, block points and tokens, the token breakdown | `packages/app/src/components/SquadsBlocks.tsx` |
 | The party sheet | `packages/app/src/screens/SquadsParty.tsx` |
 | Standings, clocks, tiny boards, the bracket, who's watching (the eye and pawns) | `packages/app/src/components/SquadsParts.tsx` |
+| The Squads tutorial (Dec 23, admins only until `TUTORIAL.live`): a stand-in lobby on the device that runs the real rules with scripted picks and answers the app's own client in the real protocol, so the real screens draw it. A change to the rules, the protocol or these screens' `data-tut` marks reaches it. Tests: `tutorial-squads.test.ts`, `e2e/tutorial-squads.spec.ts` | `packages/app/src/tutorial/squads/` (`server.ts`, `games.ts`, `steps.ts`, `words/`) |
 | The menu slot | `packages/app/src/screens/Home.tsx` (`MODES`, `chosenHomeMode`); routes in `App.tsx` |
 
 Tests: `packages/app/test/squads-view.test.ts` (with the board to jump to, finished boards included, who's watching,

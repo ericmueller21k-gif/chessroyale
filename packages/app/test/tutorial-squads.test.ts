@@ -149,7 +149,7 @@ describe("the Squads tutorial's steps", () => {
     // (A mark with a value in it, `vote-zone-${…}`, is found by its start.)
     for (const n of new Set(names)) {
       const stem = /^(vote-zone-|vote-card-|sq-bracket-)/.exec(n)?.[0];
-      expect(screens.includes(stem ? `data-tut={\`${stem}` : `data-tut="${n}"`) || new RegExp(`data-tut=\\{[^}]*"${n}"`).test(screens) || screens.includes(`row(mine, "${n}")`), n).toBe(true);
+      expect(screens.includes(stem ? `data-tut={\`${stem}` : `data-tut="${n}"`) || new RegExp(`data-tut=\\{[^}]*"${n}"`).test(screens) || screens.includes(`row(mine, "${n}")`) || screens.includes(`<Board tut="${n}"`), n).toBe(true);
     }
   });
 
