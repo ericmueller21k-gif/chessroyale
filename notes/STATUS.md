@@ -788,6 +788,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Auto Chess invites**: session_01JuCWRrnmF6AK6nqM9BoaP7 on claude/autochess-invite: a plan and mockup to me first, then full lane.
 - Archived: the 50 v 50 tutorial's helper.
 
+## 2026-12-23 09:34 (by the clock): the easy stand-in is back in testing
+
+- **#1707** 7dad640f981da215b845dd79c2a5a601e1d63b42: every unit suite clean here (11,115/0), read by me, text on GitHub updated, watcher bb1dt7p2s → merge on green, then tell Eric his tester can play.
+- 8621ef2bc is live (09:33Z): Eric told he can try Auto Chess with a tester, and the 50 v 50 and Squads parts.
+- **Auto Chess invites**: plan (notes/tutorial/autochess-invite-plan.md) and mockup OK'd by me, mockup sent to Eric; being built on claude/autochess-invite. Then an independent review, a layout look, its PR.
+- I canceled the runs of #1702 (b581e80c2) and #1705 (34a0a9eba): both get a new push with main in, which frees machines for #1707.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
