@@ -10,19 +10,21 @@ Branch `claude/shop-odds`. Gaps 2, 4 and 6 of the shop brief, in the layout the 
     "Rarest champion and color".
   - "Crate and its key 175" on the series crates and the key.
   - "In dollars $1.53 to $1.99", shown only while coins are sold (`PAYMENTS.live`, off today).
+- Chances here show one place from 1% up and two under it (26.9%, 0.56%). The Handbook keeps its exact numbers.
 - On a computer the window has two columns. On short phones its picture is smaller, so the window fits without scrolling.
 - The series crates' line "It opens with a crate key." is gone, as the "Crate and its key" row says it.
 - The Forge window gets "Rarest etchings 0.5% each" and the dollars row under its list of tiers.
-- Each coin pack says "opens 1 crate with its key" up to "opens 37 crates with keys".
+- Each coin pack says "opens 1 crate with its key" up to "opens 37 crates with keys" (in a wide, short window, on one
+  line with "or about N games of play").
 - Above Pay: "You get a license to use what you buy in the game." with a Terms link.
 
 **How.** Every number comes from core (`offerOdds`, `keyOdds`, `crateAndKey`, `cratesFor`, `coinsInCents`). No price or roll changes.
 
 **Changed checks (old → new)**
 - `e2e/shop.spec.ts` "crates and the bundle for coins": the Winter Crate window's note is `offerLine("gift")` → its gem count, "Crate and
-  its key 175" and no "$". No standing rule's guard is changed (those are "Show unowned" and "the Claus Crate" in the same file).
+  its key 175" and no "$". No standing rule's guard is changed.
 - Added there: the crate, Boss, bundle and key windows fit inside 360 × 640 with the dollars shown (`?coinsales`, test servers only).
-- New `packages/app/test/buy-odds.test.ts` (10 tests): against the Handbook's table, the real rolls, the settings and the packs.
+- New `packages/app/test/buy-odds.test.ts` (11 tests): against the Handbook's table, the real rolls, the settings and the packs.
 
 **Local:** typecheck clean; unit tests of the touched files pass; the changed windows' e2e (shop, champion-shop, coins on phone and computer,
 the Forge on phone) pass. Pictures at every key size, light and dark: branch `stills/shop-odds`, `stills/final/`.
