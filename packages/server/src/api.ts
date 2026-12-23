@@ -20,11 +20,11 @@ import { playClaw } from "./claw.ts";
 import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcome.ts";
 import { requestId } from "./ledger.ts";
 import { THROWAWAY_LINE, newThrowaway } from "./throwaway-emails.ts";
-import { isTester, joinTester } from "./testers.ts";
+import { joinTester } from "./testers.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
 import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
-import { busyAnswer, orElse, overloaded } from "./reads.ts";
+import { accountRow, busyAnswer, orElse, overloaded } from "./reads.ts";
 import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
@@ -610,10 +610,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const settle = request.method === "POST" && url.searchParams.get("settle") === "1";
       const which = { ...(settle ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
       let open: Promise<boolean> | null = null;
-      // (Auto chess against people, while it's open to some only: a beta tester's app is told it may show it. The server decides again: index.ts.)
+      // (Auto chess against people, while it's open to some only: a beta tester's app is told it may show it, by the row profile() reads anyway. The server decides again: index.ts.)
       let autochess: Promise<boolean> | null = null;
       const after = (reads: Sql) => {
-        if (!AUTOCHESS_PVP.live) (autochess = orElse(isTester(reads, current.id), false, "beta tester")).catch(() => undefined);
+        if (!AUTOCHESS_PVP.live) (autochess = accountRow(reads, current.id).then((a) => !!a.tester)).catch(() => undefined);
         const settled = orElse(abandonSoloGame(reads, current.id, which), false, "solo game left");
         if (resume) (open = settled.then(() => soloGameOpen(reads, current.id, resume))).catch(() => undefined);
         return settled;
