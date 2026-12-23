@@ -1096,6 +1096,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **I gave my word for the kit's last merge** (session_01JuCWRsMkcSDU1yceabb2Kz): main now, origin/main again before the final sha → reviewer session_01JuCWRrtLr9EzWvpeD8e8ui (`783c5f4f9..`), a new layout watch (shift 8), PR, merge, then Eric plays all five.
 - Archived: Hollow's helper (session_01JuCWRtQv9NPfDKFm9A7xMt). The Tower and 1 v 1 helpers are done; kept only for the translations.
 
+## 2026-12-23 13:57 (by the clock): MAIN IS GREEN; the stand-in captures like Maia
+
+- **Main 7b45b36bc: 1,890/0/0, clean.** 78966f586's run is next (watcher bxjyq00rr).
+- **claude/stand-in-captures** accepted, not pushed yet: a capture weighs twice, the draw at 600 looser (60 → 120). 40 battles each: Clock Slap 19/40 vs an 800 player (9 before, Maia 21/36); the 800 player wins 78/80 (80 before, Maia's 68/72), the 600 player 75/80 (74). Chandy's lock-on 22/40 (21 before, Maia 27/36): left as it is. Open: a Frostfire unit test replays a game that now differs. Merges after #1714.
+- #1716 + #1714 on the new main: tests running again (tog5-e2e.log); the first tries never started (my own leftover server held port 8788; stopped).
+- Archived: the Welcome Chest's helper.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
