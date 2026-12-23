@@ -2156,7 +2156,7 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   };
   await setCoins(page, total);
   await page.reload();
-  await expect(coins).toHaveAttribute("aria-label", `${total} coins. Get coins`);
+  await expect(coins).toHaveAttribute("aria-label", `${total.toLocaleString("en-US")} coins. Get coins`);
   // The Winter Crate: asked, bought, the coins down by its price; its row in Crates says you have one, and nothing was opened.
   await page.locator('.shop-card[data-offer="gift"] .shop-price').click();
   await expect(pop).toContainText(`Buy a Winter Crate for ${offerPrice("gift")} coins?`);
@@ -2169,7 +2169,7 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   await expect(pop.locator(".shop-pop-say")).toHaveText("Added to your crates.You bought a Winter Crate.");
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
   expectSameBoxes(await pop.boundingBox(), asked, "the pop-up keeps its size");
-  await expect(coins).toHaveAttribute("aria-label", `${total - offerPrice("gift")} coins. Get coins`);
+  await expect(coins).toHaveAttribute("aria-label", `${(total - offerPrice("gift")).toLocaleString("en-US")} coins. Get coins`);
   await pop.getByRole("button", { name: "Go to Crates" }).click();
   await expect(pop).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Ready to open" }).locator('.series-crate-row[data-crate="winter-1"]')).toContainText("You have 1");

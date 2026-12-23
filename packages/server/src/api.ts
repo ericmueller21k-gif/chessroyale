@@ -1156,10 +1156,11 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if ((path === "/api/buy/refund" || path === "/api/buy/refund/comment" || path === "/api/buy/return" || path === "/api/buy/notice") && request.method === "POST") {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     if (!isSignedIn(current)) return json({ message: REFUND_LINES.guest }, 403);
-    const b = (await jsonBody(request)) as { order?: unknown; comment?: unknown; item?: unknown };
-    // POST /api/buy/refund {order}: a purchase's unspent coins refunded (coins first, money second). Answers {coins, cents}; refused, 409.
+    const b = (await jsonBody(request)) as { order?: unknown; again?: unknown; comment?: unknown; item?: unknown };
+    // POST /api/buy/refund {order, again?}: a purchase's unspent coins refunded (coins first, money second). Answers {coins, cents}; refused,
+    // 409. `again`: pressed again after no answer, so one already made is answered as it was.
     if (path === "/api/buy/refund") {
-      const r = await refundCoins(sql, current.id, b?.order, now, refundSender(env, fetcher));
+      const r = await refundCoins(sql, current.id, b?.order, now, refundSender(env, fetcher), b?.again === true);
       return r.ok ? json({ coins: r.coins, cents: r.cents }) : json({ message: r.message }, 409);
     }
     // POST /api/buy/refund/comment {order, comment}: the refund message's optional comment, kept with that refund.

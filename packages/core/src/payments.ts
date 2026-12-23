@@ -357,11 +357,11 @@ export const REFUND_LINES = {
   retry: "That didn't go through. Try again.",
 } as const;
 
-/** How many item returns are left, as the Purchases page says it; and, once champions are on sale, that they aren't among them. */
+/** How many item returns are left, as the Purchases page says it, and what can't be returned (random champions once they're on sale). */
 export const returnsLeftLine = (left: number, champions: boolean = SHOP.champions.roll.length > 0): string =>
   left <= 0
     ? REFUND_LINES.returnsUsed
-    : `You can return ${left} more ${left === 1 ? "item" : "items"} that you bought with coins, and get those coins back.${champions ? " Random champions can't be returned." : ""}`;
+    : `You can return ${left} more ${left === 1 ? "item" : "items"} that you bought with coins, and get those coins back. ${champions ? "Crates, crate keys and random champions" : "Crates and crate keys"} can't be returned.`;
 
 /**
  * A refund of this purchase now, with `coins` in the wallet: its unspent coins (never more than the wallet holds: after a chargeback

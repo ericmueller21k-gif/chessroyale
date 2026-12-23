@@ -140,6 +140,8 @@ describe("a refund: unspent bought coins, within 14 days, no questions asked", (
     expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
     // A second refund of it is refused, and changes nothing (nor sends money again).
     expect(await refundCoins(sql, ann.id, order, T0 + DAY, m.send)).toEqual({ ok: false, message: REFUND_LINES.refunded });
+    // Pressed again after an answer that never came (Dec 23): the refund made is answered, and no more money or coins move.
+    expect(await refundCoins(sql, ann.id, order, T0 + DAY + 1, m.send, true)).toEqual({ ok: true, coins: 200, cents: 199, sent: true });
     expect(m.calls).toHaveLength(1);
     expect(await coinsOf(sql, ann.id)).toBe(50);
     expect((await countsOf(sql, ann.id))?.refund_count).toBe(1);

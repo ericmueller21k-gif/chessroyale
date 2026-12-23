@@ -1368,7 +1368,8 @@ export async function dashboardRefund(
  * (takeBackLegs), the purchase marked refunded (in full when its whole pack goes back, else part_refunded) with `refunded_cents` (before
  * tax), the refunds row (kind `coins`, pending) and the quiet flag's count (holdCount), all in one batch, guarded on what was read; then
  * the money (`send`: Stripe from PR 8, the stand-in until then). Opened items stay. A change between the read and the write (coins
- * earned or spent, a give-back) refuses it; it's read and tried again once. A second refund of it is refused with its line.
+ * earned or spent, a give-back) refuses it; it's read and tried again once. A second refund of it is refused with its line. `again`: the
+ * app's press after an answer that never came (Dec 23): the refund already made is answered as stored, and no money is sent here.
  */
 export async function refundCoins(
   sql: Sql,
@@ -1376,11 +1377,14 @@ export async function refundCoins(
   order: unknown,
   now: number,
   send: SendRefund = standInRefund,
+  again = false,
 ): Promise<{ ok: true; coins: number; cents: number; sent: boolean } | { ok: false; message: string }> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const p = await ownPurchase(sql, userId, order);
     const me = p?.ref ? await ledgerAccount(sql, userId) : null;
     if (!p?.ref || !me) return { ok: false, message: REFUND_LINES.notFound };
+    const made = again ? await sql.first<{ coins: number; cents: number; status: string }>("SELECT coins, cents, status FROM refunds WHERE op_id = ? AND user_id = ? AND status IN ('pending', 'sent')", refundOpId(p.ref), userId) : null;
+    if (made) return { ok: true, coins: made.coins, cents: made.cents, sent: made.status === "sent" };
     const coins = p.wallet;
     const offer = refundOffer(factsOfOwn(p), coins, now);
     if (offer.line !== null) return { ok: false, message: offer.line };

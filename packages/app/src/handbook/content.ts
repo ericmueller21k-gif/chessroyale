@@ -374,7 +374,7 @@ This section is the ${C.name}'s official rules. Along with everything above:
 - **Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results.** The checks take up to ${n(C.holdHours, "hour")}.
 - **A player found cheating is disqualified,** and the places move up. Until the prizes are paid they follow the new places; once paid, they stay as they were paid.
 - **Coins and items have no cash value** and can't be exchanged for money.
-- **We may cancel or move a week's event before it starts,** and we say so on the Events card. If something goes wrong while one runs, we may cancel it, and a cancelled event pays no prizes.
+- **We may cancel or move a week's event before it starts,** and we say so on the Events card. If something goes wrong while one runs, we may cancel it, and a canceled event pays no prizes.
 - **Your name, look and results show publicly** on the event's standings and in Past winners.
 `,
   };
@@ -616,7 +616,7 @@ function refunds(src: HandbookSources): HandbookSection {
 - **You get back the price of the coins you haven't spent, and the tax on it,** the way you paid. Those coins come off your balance. Refunds can take 5 to 10 days to reach your account.
 - **Coins you earn by playing are spent before coins you buy,** so the coins you bought stay refundable for as long as they can.
 - **Anything you've already spent coins on stays yours** as a thanks for trying HunChess, including every crate you've opened.
-- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. ${src.champions.roll.length ? "Crate keys and random champions" : "Crate keys"} can't be returned.
+- **Over the life of your account, you can return up to ${n(P.itemReturns, "item")} you bought with coins in the shop,** and get those coins back. ${src.champions.roll.length ? "Crates, crate keys and random champions" : "Crates and crate keys"} can't be returned.
 - **After a refund, you can tell us what we could do better** in an optional box.
 - **Deleting your account** offers your refundable coins back first.
 - **For anything else, email ${SUPPORT_EMAIL} with your order number,** which is in Purchases. That includes a refund after ${n(P.refundDays, "day")}, and a purchase someone made on your account without your permission, such as your child. We refund that purchase in full and take its coins back, even ones already spent.

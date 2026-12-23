@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BUY_LINES, PAYMENTS, keyPrice, taxBack } from "@chessroyale/core";
+import { BUY_LINES, PAYMENTS, REFUND_LINES, keyPrice, taxBack } from "@chessroyale/core";
 import { buyKey, createGuest, createSession, ensureSchema, sessionsEndedSoFar, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { applySession, handleStripeWebhook, returnCheck, salesFor, startCheckout, sweepCheckouts } from "../src/checkout.ts";
-import { answerBand, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds } from "../src/purchases.ts";
+import { answerBand, claimRefund, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds } from "../src/purchases.ts";
 import { checkoutKey, formBody, forgetTax, isTestKey, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
+import { deleteAccount } from "../src/account-data.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -433,6 +434,38 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     const ref = (await sql.first<{ ref: string }>("SELECT ref FROM purchases"))!.ref;
     expect(JSON.stringify(stripe.seen.map((x) => [x.path, [...x.params], x.key]))).not.toContain(ref);
   });
+
+  for (const gone of [false, true])
+    for (const by of ["the player's Refund", "support's button"] as const)
+      it(`${by}, Stripe's answer lost${gone ? " and the account deleted" : ""}: the retry finds the refund it made and never sends another, support's button too (Dec 23)`, async () => {
+        const { sql } = await world();
+        const stripe = fakeStripe();
+        const s = stripeClient(KEY, stripe.fetcher);
+        const ann = await buyer(sql, "ann@example.com");
+        await startCheckout(sql, s, ann, { pack: "coins-520", cents: 499, request: "req-refund-02" }, ctx());
+        const id = [...stripe.sessions.keys()][0]!;
+        stripe.pay(id, { tax: 40 });
+        await applySession(sql, s, await readSession(s, id), T0 + MIN);
+        const order = await orderNumber(id);
+        // (Stripe makes the refund, and its answer never arrives.)
+        const lost = (async (input: RequestInfo | URL, init?: RequestInit) => {
+          const res = await stripe.fetcher(input, init);
+          if (init?.method === "POST" && String(input).endsWith("/v1/refunds")) throw new TypeError("connection lost");
+          return res;
+        }) as typeof fetch;
+        const send = refundSender(env, lost);
+        const pressed = by === "support's button" ? await claimRefund(sql, order, T0 + 2 * MIN, send) : await refundCoins(sql, ann.id, order, T0 + 2 * MIN, send);
+        expect(pressed).toMatchObject({ ok: true, sent: false });
+        if (gone) await deleteAccount(sql, ann, T0 + 3 * MIN);
+        // Support presses while it's pending: refused, nothing asked of Stripe.
+        const asked = stripe.seen.length;
+        expect(await claimRefund(sql, order, T0 + 4 * MIN, refundSender(env, stripe.fetcher))).toEqual({ ok: false, message: REFUND_LINES.refunded });
+        expect(stripe.seen).toHaveLength(asked);
+        expect([await retryRefunds(sql, T0 + 15 * MIN, refundSender(env, stripe.fetcher)), await retryRefunds(sql, T0 + 30 * MIN, refundSender(env, stripe.fetcher))]).toEqual([1, 0]);
+        expect(stripe.calls("POST", "/v1/refunds")).toHaveLength(1);
+        expect(stripe.refunds).toEqual([expect.objectContaining({ amount: 539 })]);
+        expect(await sql.first("SELECT status, stripe_ref FROM refunds")).toEqual({ status: "sent", stripe_ref: stripe.refunds[0]!.id });
+      });
 
   it("charge.refunded: a refund made in Stripe's Dashboard takes the coins back once and counts; ours (with a key) are a no-op", async () => {
     const { sql } = await world();
