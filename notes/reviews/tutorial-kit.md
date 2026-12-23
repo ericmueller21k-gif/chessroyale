@@ -38,3 +38,20 @@ Right as built: only a new account, never a guest (server, tested); only while l
 built app with test switches off); Back and history (an extra step can remain if a match arrives while the part has its own pop-up open, minor);
 last round's follow-ups 2, 3, 4 and 6. The light, `data-tut-room` and scroll: read, nothing wrong found; not tried on a turned phone.
 Ran: 88 tests in 6 files, app and server typechecks, the build. No Playwright specs run.
+
+# kit-2, the fixes (Dec 23), filed by the director from the reviewer's message
+
+Read at 780ec067c (0e5a9e90, b2fbbba2, 780ec067). **MERGE AFTER fixes 1 and 2.** Neither can reach a player today (`live` false, `newFrom` null).
+
+1. **A busy state that never clears:** an invite that expires before its pop-up could show. `FriendToast` draws nothing for it, so its timer never starts, but `inviteToast()` (friends.ts:104) still returns it.
+   Seen in Chromium: a 1 v 1 search, an invite that expires during it, then Cancel: no tutorial 24 s later. Fix tried: return the invite only while `toast.inv.expiresAt > Date.now()`.
+2. **A busy state that's missed:** from Accept on a friend's invite until the server answers (App.tsx's join calls `taken()` first). Seen with a 2.5 s answer: a tower party's join had 50 v 50's tutorial over
+   the town; a lobby's join opened it and the match closed it, its one automatic start spent. A Squads party is right. Fix: "joining" is busy until the join is done, then `busyChanged()`.
+
+**Smaller:** 3. an invite already waiting as the page loads: the tutorial opened over it (`friendsLoad() === "waiting"` as busy). 4. Home's list of open things leaves out `quests.open` and `eventsOpen`; the tower's
+lobby, the clerk's card. 5. Gravity Well's `undipMusic()` ends a tutorial's dip.
+
+**Right:** 1 v 1's search, party and lobby links (Chromium); 50 v 50 and Squads lines, a raid's lobby, a stepped-out lobby, 50 v 50's party (by reading). A tower party being formed: a short gap, unlikely for a new account.
+The music comes back however a tutorial goes, and the player's own volume isn't touched. Last round's points are closed; es, de and pt-BR still to come before live.
+**Director's addition:** Auto Chess for two (#1699) wasn't in this branch: its search and its running game must count as busy when it lands.
+**Run:** 96 tests in 7 files, app and server typechecks; no Playwright specs.

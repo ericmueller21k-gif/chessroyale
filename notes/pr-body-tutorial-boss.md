@@ -1,4 +1,4 @@
-Title: Boss Battle tutorial: the walk through town to Hollow, then a scripted fight with him
+# Boss Battle tutorial: the walk through town to Hollow, then a scripted fight with him
 
 **What it is.** Part 3 of the tutorials (admins only while `TUTORIAL.live` is false): the small empty town (`claude/tutorial-town`, merged
 in), then a real battle with Hollow. His bar, your bulbs, your champion and the clock; a dark square and a wrong move into it; Lights Out
@@ -31,7 +31,7 @@ nothing lit; a skip in his power and in a move), two more in
 
 **Not in it:** the other languages, held until the English is settled.
 
-**Found on the way, fixed in #1693, not here:** on a computer the Lights Out dock's "needs 70%" meter runs 14 to 20 px below the window.
+**Found on the way, fixed by #1693 (in main):** on a computer the Lights Out dock's "needs 70%" meter runs 14 to 20 px below the window.
 One line points at that meter; its light follows the element, so it moves with #1693.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

@@ -1,6 +1,6 @@
 # The 1 v 1 tutorial: a scripted match, the impossible move and fair play
 
-Part 2 of the tutorials, behind the admins' switch (`TUTORIAL.live` is false): `/?tutorial=duel`, and `&at=<step>` starts at a step. Script: `notes/tutorial/duel.md`. It includes the kit (`claude/tutorial-kit` at 651b2f590), whose PR goes first.
+Part 2 of the tutorials, behind the admins' switch (`TUTORIAL.live` is false): `/?tutorial=duel`, and `&at=<step>` starts at a step. Script: `notes/tutorial/duel.md`. It includes the kit (`claude/tutorial-kit` at 651b2f590), in main since Dec 23.
 
 **What a player sees (admins only for now)**
 - The real 1 v 1 screens over a scripted match: the versus moment, the vote, the countdown, the board, the end page. One thing is lit at a time, and only what glows answers a tap.
