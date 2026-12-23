@@ -110,3 +110,17 @@ ordinary players, no extra read; the merges.
 **Left as is:** PLAY again just after the canceled search was paired: the late cancel ends that game, as live does today. The side menu asks "Leave this game?" of an Auto chess game that's over (there before).
 **Nit:** `duel.ts`, `TAB` and `searches` sit between `DuelQueue`'s comment and its class.
 **Run:** all unit tests of server and app (7,749 passed, 4 skipped), typecheck clean; phone browser: the Auto chess online spec and the two new 1 v 1 specs. Not run: testers, home, friends, desktop.
+
+# Fourth read: the third read's fixes (Dec 23), filed by the director from the reviewer's message
+
+Read: faa3d4eae, 101f18d25 and 61a0f20f8's hand-made conflict fixes, up to 57a2cdabe. **MERGE, once CI is green.** Fixes 1 and 2 and the missing tests are in.
+
+**A ticket remembers each tab's newest search** (better than the one name suggested):
+- Growth: no cap, and none needed. A name goes in only with a first ask (40 a minute a session) and goes with its ticket. 200,000 made-up names on one ticket: about 17 MB, 0.2 s; at 40 a minute, over 80 hours.
+- Two tabs, both canceled and begun again: no late cancel touches the game, in either order. One begun again: the other tab's own Cancel still ends the search or game, as it always did.
+- A deploy: tickets are in memory only; the app asks afresh, and a late cancel can't end an open game (tested on a new instance).
+- A search resumed after a reload, then canceled and begun again at once, keeps its place in line: no one gains by it.
+
+**The Battle Tower invite** asks first, and Cancel keeps the game and the invite. Leave tried in the browser: the player lands in the tower's lobby, the opponent wins at once, the invite is gone.
+**The merges** are right. **Guards:** 11 lines broken one at a time, all caught; the side menu's line too.
+**Run:** typecheck; 164 unit tests in nine files; phone: the Auto chess cancel and invite test, the two new 1 v 1 tests; computer: the side menu test. Not the full unit suite, nor other browser specs.
