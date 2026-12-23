@@ -1816,9 +1816,11 @@ test("your name is whole at every key size (Dec 22): 16 letters, wide ones too, 
         return [b.left, b.top, b.right, b.bottom].map(Math.round) as [number, number, number, number];
       };
       const el = document.querySelector<HTMLElement>(".ac-me .ac-name")!;
-      return { cut: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight, px: parseFloat(getComputedStyle(el).fontSize), name: box(".ac-me .ac-name"), words: box(".ac-me .ac-info"), still: { pawn: box(".ac-me .ac-stage"), bench: box(".ac-bench.you"), dock: box(".ac-dock") } };
+      const letter = document.createRange();
+      const tops = [...el.textContent!].map((_, i) => (letter.setStart(el.firstChild!, i), letter.setEnd(el.firstChild!, i + 1), Math.round(letter.getBoundingClientRect().top)));
+      return { lastRow: tops.filter((t) => t === tops.at(-1)).length, cut: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight, px: parseFloat(getComputedStyle(el).fontSize), name: box(".ac-me .ac-name"), words: box(".ac-me .ac-info"), still: { pawn: box(".ac-me .ac-stage"), bench: box(".ac-bench.you"), dock: box(".ac-dock") } };
     });
-  const pages = { short: await open("Bo"), long: await open("Maximilian Wolfe"), wide: await open("WWWWWWWWWWWWWWWW") };
+  const pages = { short: await open("Bo"), long: await open("Maximilian Wolfe"), word: await open("GrandmasterWolfe"), wide: await open("WWWWWWWWWWWWWWWW") };
   for (const { name: size, width, height } of [...KEY_SIZES, { name: "Eric's laptop", width: 1536, height: 730 }]) {
     await Promise.all(Object.values(pages).map((p) => p.setViewportSize({ width, height })));
     for (const [which, page] of Object.entries(pages))
@@ -1826,6 +1828,7 @@ test("your name is whole at every key size (Dec 22): 16 letters, wide ones too, 
       await expect(async () => {
         const g = await read(page);
         expect(g.cut, `${which}, ${size}: cut`).toBe(false);
+        expect(g.lastRow, `${which}, ${size}: no letter alone on a row`).toBeGreaterThan(1);
         expect(g.px, `${which}, ${size}: its size`).toBeGreaterThanOrEqual(11);
         expect(g.name[2], `${which}, ${size}: clear of the bench`).toBeLessThan(g.still.bench[0]);
         expect(g.words[3], `${which}, ${size}: clear of the action box`).toBeLessThan(g.still.dock[1]);
