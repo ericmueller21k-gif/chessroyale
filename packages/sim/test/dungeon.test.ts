@@ -74,7 +74,7 @@ describe("the sim walks today's real maze", () => {
   });
 
   it("Santa's sight stopping a walk counts as reaching him, whether his fight is won or not", () => {
-    // (A 1200 player almost never beats him at Maia 1800: on Dec 21 the sim counted only a beaten Santa and read 0%.)
+    // (A 1200 player rarely beats him (Maia 1600; 1800 until Dec 23): on Dec 21 the sim counted only a beaten Santa and read 0%.)
     const runs = withKnobs({}, () => Array.from({ length: 60 }, (_, i) => playRun(p, moves, pockets, { bot: "careful", rating: 1200, seed: i + 1 })));
     const met = runs.filter((r) => r.reached);
     expect(met.length).toBeGreaterThan(15);

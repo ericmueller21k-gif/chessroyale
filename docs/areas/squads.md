@@ -575,8 +575,8 @@ door's look; every class is `sq-`.
   `board-size.css`, "Squads' frame"): the 50 v 50's frame, reused. Eric's column rule ([eric.md](../rules/eric.md)): the standings,
   the board and the column beside it start and end on the board's two lines (its squares' top, and their foot with the clock's bar),
   with one 28 px gap either side of the board. No title line: the board line is the top strip, centered on the board. The score and
-  round sit at the column's top, the replay button and the gear at its right end (under 1100 px across the whole top, Dec 22); a test lobby's "Next round" sits at the strip's left
-  end. The column: the tiny boards (two matches a row) on the board's top line, then the panel, a standing box to the board's foot
+  round sit at the column's top, the replay button and the gear at its right end (under 1100 px across the whole top, Dec 22); a test lobby's "Next round" sits in the gap
+  between the board and the column (Dec 23). The column: the tiny boards (two matches a row) on the board's top line, then the panel, a standing box to the board's foot
   (`board-foot.ts`). The panel holds your pick or vote, a gray "Waiting…" (`SlotIdle`) while there's nothing to pick, the rules line,
   and a Relay's turn order (at its top, its own height, so it's one size on every board whatever else the panel shows). The standings: "Squads · team clocks" in the strip, their rows in a box from the
   board's top to its foot (`.sq-standings-rows`, no box elsewhere), scrolling inside it where they're taller (Eric's laptop). The votes
@@ -699,7 +699,14 @@ door's look; every class is `sq-`.
     Armageddon: the choosing squad's people pick White or Black on the card (the times from settings).
   - A bot playing your seat (three misses): "Take my seat back" (`reclaim`).
 - **Knocked out:** a sheet (drawn beside the match view, so it's made once whatever board is behind it: Dec 21) with your placement and reward: "Watch the bracket" or "Queue again" ("Back to your
-  party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **Results:** every
+  party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **The panel's own
+  room** (Dec 23, `2026-12-23-squads-under-the-board.md`): on a phone, an upright tablet or a window 900 to 1099 px wide the panel is the room the
+  board and its clocks leave and scrolls inside itself; the board never gives way. After a round: the card with its buttons, the bracket, then the
+  turn order. On a phone or an upright tablet that card (`.sq-after`, 50 px) stays at the panel's top and the bracket scrolls under it: the panel
+  scrolls just enough to show your squad's newest box whole, once each time the card or that box changes (`Bracket`'s `follow`). Anything else
+  that scrolls to a box stops below the card by the box's `scroll-margin-top` (54 px). Both are whole at every key size.
+  Its check: `e2e/squads-three-boards.spec.ts`, "after a round…". "Pick with …" over the board is one line, a long name giving way, and the
+  final's card shows a name of 16 ordinary letters whole on a small phone too (11 px there): "long names…" in that spec. **Results:** every
   squad's placement and members, yours ringed, your reward, then Play again or Home (above the table since Dec 17, in reach without
   scrolling), the table, the tokens and the bracket.
 - **Test controls on screen** (only when the server's `welcome` says `test`): "Next round" beside the title in a
@@ -759,6 +766,7 @@ door's look; every class is `sq-`.
 | Blocked moves' arrows, the block picker, pick tags, block points and tokens, the token breakdown | `packages/app/src/components/SquadsBlocks.tsx` |
 | The party sheet | `packages/app/src/screens/SquadsParty.tsx` |
 | Standings, clocks, tiny boards, the bracket, who's watching (the eye and pawns) | `packages/app/src/components/SquadsParts.tsx` |
+| The Squads tutorial (Dec 23, admins only until `TUTORIAL.live`): a stand-in lobby on the device that runs the real rules with scripted picks and answers the app's own client in the real protocol, so the real screens draw it. A change to the rules, the protocol or these screens' `data-tut` marks reaches it. Tests: `tutorial-squads.test.ts`, `e2e/tutorial-squads.spec.ts` | `packages/app/src/tutorial/squads/` (`server.ts`, `games.ts`, `steps.ts`, `words/`) |
 | The menu slot | `packages/app/src/screens/Home.tsx` (`MODES`, `chosenHomeMode`); routes in `App.tsx` |
 
 Tests: `packages/app/test/squads-view.test.ts` (with the board to jump to, finished boards included, who's watching,

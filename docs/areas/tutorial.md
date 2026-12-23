@@ -1,0 +1,38 @@
+# The tutorials
+
+Five parts, each a scripted game on the game's own screens, with one narrator (Eric, Dec 23): 50 v 50, 1 v 1, Boss Battle, Squads, Battle Tower.
+While `TUTORIAL.live` is false, only admins and test servers have them.
+
+## How it works
+
+- **A part** is a folder in `packages/app/src/tutorial/`: its `index.tsx` exports `part` (`types.ts` says what a part may set), and its lines are in
+  `words/<language>.json`. The kit has everything else: the box, his mumble, the light, the glow, the skip, the opening beam, the end card.
+- **Steps** run in order (`runner.ts`). A line waits for a tap; a step with `only` waits for that one thing. Nothing times out.
+- **The light** (`light.ts`) reads the thing's box as drawn, so a part names it (`data-tut`, `square:e4`) and never gives a position. His box goes
+  where it covers nothing lit, and off the board on a computer.
+- **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time
+  reads `deviceNow()` (`device-time.ts`). The two are equal when no tutorial is open.
+- **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`).
+- **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none.
+- **Progress** is one row a part in the `tutorials` table (server `tutorial.ts`), by the server's clock, never finished sooner after its start than
+  `minPlaySec`. A finish the server hasn't answered for stays on the device, under its account, and is sent again. A skipped part isn't ticked.
+- **All five finished** is one condition (`tutorialsDone`). The Welcome Chest opens on it.
+- **Renaming a part's id** renames its rows in the same change, or it drops out of everyone's five.
+
+## Trying one
+
+`/?tutorial=<part>&at=<step>` opens a part at a step, and `&quick` shortens the scenes' waits. Admins and test servers only.
+
+## Going live
+
+1. Eric has played all five and the chest.
+2. The lines are in every language, checked at 360 px.
+3. New accounts are taken in by themselves (not built yet).
+4. `TUTORIAL.live` is true, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
+
+## Settings and tests
+
+`TUTORIAL` in `packages/core/src/settings.ts`. `packages/app/test/tutorial-kit.test.ts` and `tutorial-progress.test.ts`,
+`packages/server/test/tutorial.test.ts`, `e2e/tutorial-kit.spec.ts`. `e2e/tutorial-box.spec.ts` walks each part at every key size and fails where
+his box covers what it explains; a part in
+`TUTORIAL.parts` is in it by itself.

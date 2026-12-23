@@ -31,6 +31,8 @@
       { "name": "PARTIES", "class_name": "SquadsParty" },
       // Ranked 1 v 1: one object per game (duel-do.ts).
       { "name": "DUELS", "class_name": "DuelGame" },
+      // Casual Auto Chess between two people: one object per game (autochess-do.ts).
+      { "name": "AUTOCHESS", "class_name": "AutoChessGame" },
       // The Weekly Cup: one object per week's event, its clock (event-do.ts; the event itself is in D1).
       { "name": "EVENTS", "class_name": "EventRoom" },
       // The residents' always-on host (residents-host.ts): one object, the Container running the residents program. Its
@@ -51,7 +53,8 @@
     { "tag": "v5", "new_sqlite_classes": ["SquadsLobby", "SquadsParty"] },
     { "tag": "v6", "new_sqlite_classes": ["DuelGame"] },
     { "tag": "v7", "new_sqlite_classes": ["ResidentsHost"] },
-    { "tag": "v8", "new_sqlite_classes": ["EventRoom"] }
+    { "tag": "v8", "new_sqlite_classes": ["EventRoom"] },
+    { "tag": "v9", "new_sqlite_classes": ["AutoChessGame"] }
   ],
   // Accounts, profiles and match results (tables are created by the Worker on first use: see accounts.ts).
   "d1_databases": [{ "binding": "DB", "database_name": "hunchess", "database_id": "103097fd-f61b-4296-8b89-bd967ac33142" }],
@@ -120,6 +123,7 @@
           { "name": "SQUADS", "class_name": "SquadsLobby" },
           { "name": "PARTIES", "class_name": "SquadsParty" },
           { "name": "DUELS", "class_name": "DuelGame" },
+          { "name": "AUTOCHESS", "class_name": "AutoChessGame" },
           { "name": "EVENTS", "class_name": "EventRoom" }
         ]
       },

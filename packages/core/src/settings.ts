@@ -1540,7 +1540,7 @@ export function hiddenRoomSettings(): Partial<Settings> {
  * `dungeon` and `way`: the maze he waits in (one of DUNGEON_TOKENS.saved) and the minions nobody gets past on the way to him, by id. A saved
  * run has got to him once it has beaten them all (Dec 21; server santa-run.ts); a test holds the list to the app's maze.
  */
-export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20, dungeon: "holiday", way: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"] } as const;
+export const SANTA_MATCH = { boss: "santa", maia: 1600, joinWaitSec: 60, atOnce: 1, perDay: 20, dungeon: "holiday", way: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"] } as const;
 
 /**
  * The settings of Santa's refereed match (SANTA_MATCH): Boss Battle's party battle for one (the team's one clock, the God King's
@@ -1682,14 +1682,16 @@ export const BATTLE_TOWER = {
    * (held at Maia's top, 2500). Eric, Nov 20 (the climb sim: +100 a floor ended every run by floor 8): "for the first 10 levels, it
    * should probably just climb like 20 per ... go up like 20 points for the first 5 levels, and then go up like 30 points, and then like
    * maybe 40 points ... players feel pretty comfortable getting, you know, 10 levels in ... Getting to 20 levels should be doable ...
-   * around the 30 mark ... keep it clamped in like the 15 to 1700 range for a bit." Before bossesBonus: 600, 680 (floor 5), 830 (10),
-   * 1630 (30), 1710 (50); bossesBonus moves it by the floor's boss count. The sims' tries: reports/tower-sim.md.
+   * around the 30 mark ... keep it clamped in like the 15 to 1700 range for a bit." Gentler to floor 10 since Dec 23 (Eric, a new player
+   * lost floor 1: "that's supposed to be like a free as hell match"), then catching up by floor 20. Before bossesBonus: 600, 640 (floor
+   * 5), 730 (10), 1230 (20), 1630 (30), 1710 (50). docs/decisions/2026-12-23-easier-bosses.md, reports/easy-bosses.md.
    */
   maiaStart: 600,
   maiaSteps: [
-    [2, 20],
-    [6, 30],
-    [11, 40],
+    [2, 10],
+    [6, 18],
+    [11, 50],
+    [21, 40],
     [31, 4],
   ] as readonly (readonly [number, number])[],
   /**
@@ -1701,6 +1703,8 @@ export const BATTLE_TOWER = {
    * with three. (Until Dec 10 two and three bosses were both +0.) docs/decisions/2026-12-10-tower-more-bosses-weaker.md.
    */
   bossesBonus: [100, -100, -200] as readonly number[],
+  /** A lone boss has his bonus from this floor on (Dec 23); before it he plays at the floor's own rating. */
+  loneBonusFrom: 11,
   /**
    * The first floors play like bad players (Eric, Nov 26: "everybody should be getting through the first like 6, 7, 8 without like any
    * issue, unless you're like a terrible, terrible chess player ... I want these guys to play like bad players for the first 8 to 10
@@ -1711,7 +1715,7 @@ export const BATTLE_TOWER = {
    * alike: the battle's brain plan carries it (BossBrainPlan.draw, NetBossBrain.draw). The sims' tries: reports/tower-sim.md.
    */
   carelessDraw: [
-    [1, 1.6, 1],
+    [1, 2.5, 1],
     [10, 0.8, 0.9],
   ] as readonly (readonly [number, number, number])[],
   /**
@@ -4082,15 +4086,21 @@ export const KING_SPEECH = {
  *   scale). Eric, Oct 18: Hardest was "way too easy"; the strength's Maia curve, tuned against bots, put every
  *   difficulty at or near Maia's floor (600) for a 1580 player, and it gave up its queen. The harder of two ladders
  *   offered ("better they are a bit harder rn"); a too easy / too hard button on the results screen will tune it.
+ * - `draw`: Very easy draws Maia's moves looser, as the tower's first floor does (BATTLE_TOWER.carelessDraw), and never gives its queen
+ *   or rook for nothing (difficultyDraw). Eric, Dec 23: "it's got to be like stupid easy".
+ * - `was`: the Maia ratings a difficulty had before. A stored win names its difficulty only by that rating (server boss-marks.ts), so a
+ *   rating that changes goes on this list, or the old wins lose their difficulty.
  */
 export const BOSS_DIFFICULTY = [
-  { id: "very-easy", label: "Very easy", elo: -500, maia: 700 },
+  { id: "very-easy", label: "Very easy", elo: -800, maia: 600, was: [700], draw: { temperature: 2.5, topP: 1, noGift: true } },
   { id: "easy", label: "Easy", elo: -300, maia: 1150 },
   { id: "normal", label: "Medium", elo: 0, maia: 1600 },
   { id: "hard", label: "Hard", elo: 250, maia: 2050 },
   { id: "hardest", label: "Very hard", elo: 500, maia: 2500 },
 ] as const;
 export type BossDifficultyId = (typeof BOSS_DIFFICULTY)[number]["id"];
+/** The difficulty of whoever has never picked one (Eric, Dec 23; Medium before). */
+export const FIRST_DIFFICULTY: BossDifficultyId = "very-easy";
 
 /**
  * The level a boss's bar shows, "LVL 50" (Eric, Oct 23: "really just the Maia or Stockfish level converted to a range up to
@@ -8705,6 +8715,8 @@ export interface AutoChessSettings {
    * `cashInValue` centipawns (a small nudge for the gold), so it cashes in when the pawn is lost anyway, not as a goal.
    */
   readonly cashInGold: number;
+  /** How long (ms) a pawn that cashes in stands on the last rank before it leaves the board. */
+  readonly cashInMs: number;
   readonly cashInValue: number;
   /**
    * Moves play at `fightFastMoveMs` (twice as fast) after this many moves a side (v5, Eric Oct 20), and also once either side is
@@ -8904,6 +8916,7 @@ export const AUTOCHESS: AutoChessSettings = {
   fightMoveMs: 600,
   fightNodes: 30000,
   cashInGold: 2,
+  cashInMs: 220,
   cashInValue: 20,
   fightFastAfter: 30,
   fightFastMoveMs: 300,
@@ -8958,6 +8971,37 @@ export const AUTOCHESS: AutoChessSettings = {
   pawnsPerFile: 3,
   bot: { lockFrom: 0.3, lockTo: 0.95, neverLockChance: 0.15, maxRerolls: 3, rerollGold: 7, rerollChance: 0.06, rerollChanceBare: 0.2, maxHolds: 2, holdChance: 0.5, placeBy: 0.7, maxXpBuys: 3, xpGold: 6, xpRichGold: 14, xpChance: 0.3, xpChanceFull: 0.7, saveChance: 0.3, saveKeep: 8, follow: { banked: 10, gold: 30, chance: 0.85, lateRound: 7, lowHp: 8 }, queenChange: 4, starUpChance: 0.95, adjustTries: 16, adjustDestinations: 3, adjustNodes: 8000, adjustMargin: 0.02 },
 };
+
+/**
+ * Casual Auto Chess between two people online (Dec 23; docs/areas/autochess.md, "Two players"). The rules are AUTOCHESS's; these are the
+ * online game's own numbers. No rank, coins, XP or crates.
+ *
+ * - `live`: open to everyone. While it's false only admins can search (and a server with test switches on).
+ * - `joinSeconds`: once paired, both must open the game within this, or it is called off.
+ * - `goneSeconds`: a player whose connection drops can come back for this long, while the game goes on; after it they lose.
+ * - `resultSeconds`: how long a round's result shows before the next round starts (sooner when both press Next round).
+ * - `graceMs`: a tap made in a step's last moment still counts if it reaches the server this late.
+ * - `keepMinutes`: a finished game stays open this long, so a reload still shows how it ended.
+ * - `maxRounds`: the last round. After it the side with more HP wins, and the same HP is a tie, so every game ends (within an hour). 137 whole
+ *   games between bots took 6 to 11 rounds (Dec 23), so a real game never gets here.
+ * - `idleRounds`: a player who does nothing at all for this many rounds in a row counts as gone, and loses. Any tap on the game counts as
+ *   doing something, and the round before it would happen, their screen says so.
+ * - `fightRetrySeconds`: a fight the server was stopped in the middle of working out (a deploy) starts again after this.
+ */
+export const AUTOCHESS_PVP = {
+  live: false,
+  joinSeconds: 20,
+  goneSeconds: 60,
+  resultSeconds: 12,
+  graceMs: 400,
+  keepMinutes: 5,
+  maxRounds: 25,
+  idleRounds: 3,
+  fightRetrySeconds: 15,
+} as const;
+
+/** Auto Chess with short steps, for tests (`?quick=1`, a test switch): the bot game's and the online game's. Two seconds locked, so a test has time to try buying in the lock. */
+export const AUTOCHESS_QUICK: AutoChessSettings = { ...AUTOCHESS, buySeconds: 7, lockSeconds: 2, revealSeconds: 1.5, fightMoveMs: 60, fightFastMoveMs: 30, introSeconds: 2, introReplyMs: [300, 600] };
 
 /**
  * Residents (Eric, Nov 25: "have 200 bots made which just sit on the server and play ranked ... so like any time of day I can login

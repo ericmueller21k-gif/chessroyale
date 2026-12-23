@@ -5,7 +5,7 @@ import { SHOP_ALFIL_LAYOUT } from "../src/town/shops/alfil-art.ts";
 import { SHOP_BIGBOY_LAYOUT } from "../src/town/shops/bigboy-art.ts";
 import { SHOP_TIMBER_LAYOUT, SHOP_TIMBER_MARKS } from "../src/town/shops/timber-art.ts";
 import { SHOP_BLITZ_CRATE_AT, SHOP_BLITZ_LAYOUT, SHOP_BLITZ_MARKS, SHOP_BLITZ_PIECES } from "../src/town/shops/blitz-art.ts";
-import { STORE_PANELS, ceilingPanel, findPath, inTalkRange, makeRoom, onDoor, stepsFrom, tapTarget, walkable, type Room, type Sq } from "../src/town/shops/room.ts";
+import { STORE_PANELS, ceilingPanel, findPath, goesThru, inTalkRange, makeRoom, onDoor, stepsFrom, tapTarget, walkable, type Room, type Sq } from "../src/town/shops/room.ts";
 import { POOL_LINE, buyBossCrate, canAfford, gotLine, inInventoryLine, holdLine, priceLine, prizeRows, shopOf, wayText, SHOPS } from "../src/town/shops/shops.ts";
 import { BOSS_CRATES, bossCrateOf } from "@chessroyale/core";
 import { readFileSync } from "node:fs";
@@ -195,6 +195,15 @@ describe("the rooms' own pieces", () => {
         if (ceilY <= 0) expect(shown).toBe(0);
         if (ceilY >= (142 * W) / 390) expect(shown).toBe(STORE_PANELS.length);
       }
+  });
+
+  it("every room's door goes see-through over you (Dec 23), whatever its shape or list; what else does is as it was", () => {
+    for (const shaped of [false, true]) for (const listed of [undefined, [], ["hem"]]) expect(goesThru("entrance", true, false, shaped, listed)).toBe(true);
+    // (A box room's other pieces never; a cave's all; a shaped room's all, or only those it lists.)
+    expect(goesThru("counter", false, false, false)).toBe(false);
+    expect(goesThru("rock", false, true, true)).toBe(true);
+    expect(goesThru("rack", false, false, true)).toBe(true);
+    expect([goesThru("table", false, false, true, ["hem"]), goesThru("hem", false, false, false, ["hem"])]).toEqual([false, true]);
   });
 
   it("talk squares (Eric, Nov 21: \"you have to actually be near them\"): right in front of the Shopkeeper, under his columns", () => {

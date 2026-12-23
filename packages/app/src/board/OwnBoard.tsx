@@ -161,7 +161,7 @@ export function OwnBoard(props: BoardProps) {
 
   // (The browser's menu never opens over the board, nor over what the screen draws on it: a right-click there is yours.)
   return (
-    <div class={`board-wrap ${small ? "board-small" : ""}`} data-dark-sel={darkSel ?? undefined} data-turn={turn || undefined} onContextMenu={(e) => e.preventDefault()}>
+    <div class={`board-wrap ${small ? "board-small" : ""}`} data-tut={props.tut} data-dark-sel={darkSel ?? undefined} data-turn={turn || undefined} onContextMenu={(e) => e.preventDefault()}>
       {layer}
       <BoardTurn.Provider value={turn}>{children}</BoardTurn.Provider>
       {promotion && (

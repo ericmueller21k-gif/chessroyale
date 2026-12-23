@@ -7,15 +7,16 @@ import { findLine, findShort } from "../characters/hollow.ts";
 import { pickLine } from "../characters/boss-beats.ts";
 import type { BossView, LightsView } from "../game.ts";
 import { BoardEffects, BossMoment, prewarm } from "./BossEffect.tsx";
-import { PowerBanner } from "./PowerParts.tsx";
+import { PowerBanner, onComputer } from "./PowerParts.tsx";
+import { playInPlace, stopInPlace } from "./BossCharacter.tsx";
 import { TimerBar } from "./Countdown.tsx";
 import { CRITICAL, NORMAL, Say, SpeechBox, bossVoice } from "../speech.tsx";
 import { boardSquares } from "../board/dom.ts";
 
 /**
  * Hollow's Lights out on the board, from the shared state (the server's test and timing, solo's alike): the game paused,
- * nobody's clock running. His banner; he leaves his corner for his spot above the board and smashes his strand in three
- * strikes, a section at a time, the board dimming a step at each, night at the last. Then each round: he names his
+ * nobody's clock running. His banner; he leaves his corner for his spot above the board (on a computer he plays it all where he stands,
+ * beside the board, as every boss casts there: PowerParts.tsx Cast; Dec 23) and smashes his strand in three strikes, a section at a time, the board dimming a step at each, night at the last. Then each round: he names his
  * pieces ("Find my queen."), a bar counts your seconds down (each tap, right or wrong, gives you a second more: the bar
  * bumps back up with a "+1s"), and every square takes a tap: a piece found flashes back into view; a wrong square gets
  * his red-violet slash. The round is over once everyone has used their tries or run out of time. At the round's end the answers show (gold), the pieces not found cost lightsOutMiss each, and the
@@ -119,7 +120,7 @@ export function lightsStatus(lights: LightsView, graceMs: number, now: number): 
 export function LightsDock({ lights, graceMs, now }: { lights: LightsView; graceMs: number; now: number }) {
   const st = lightsStatus(lights, graceMs, now);
   const box = useRef<HTMLSpanElement>(null);
-  // 0: his sentence; 1: the compact list (it didn't fit); 2: the compact list, a size smaller.
+  // 0: his sentence; 1: the compact list (it didn't fit); 2: the compact list, smaller, and "waiting" alone for the wait.
   const [fit, setFit] = useState({ key: "", level: 0 });
   const level = fit.key === st.key + st.prompt ? fit.level : 0;
   useLayoutEffect(() => {
@@ -134,7 +135,8 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
   return (
     <div class="lo-dock" data-step={st.key}>
       <span ref={box} class={`lo-prompt${level === 2 ? " small" : ""}`} data-fit={level}>
-        <strong>{level ? st.short : st.prompt}</strong> <span class="muted">{st.note}</span>
+        {/* (A hyphenated word, "c-pawn" or "c-file", never splits over two rows.) */}
+        <strong>{(level ? st.short : st.prompt).split(/(\S+-\S+)/).map((w, i) => (i % 2 ? <span class="lo-word">{w}</span> : w))}</strong> <span class="muted">{level === 2 ? st.note.replace(" for the others", "") : st.note}</span>
       </span>
       {st.meter && c ? (
         <span
@@ -162,8 +164,20 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
   );
 }
 
-/** The prompt box's sizes, each a step smaller (`.lo-line.fit1`…); past the last, it's moved back into view (SpeechBox). */
-const LINE_FITS = 3;
+/** How many times his dark stance (a second long) plays where he stands before the next thing he does: longer than any wait for it. */
+const HELD = 30;
+
+/** The prompt box's sizes, each a step smaller (`.lo-line.fit1`…), the last two wider; past them, it's moved back into view (SpeechBox). */
+const LINE_FITS = 5;
+
+/** One of his animations where he stands beside a computer's board, then `then` until the next one or the lights are back. */
+function WhereHeStands({ run, name, since, then, boss }: { run: string; name: string; since: number; then?: string; boss: string }) {
+  useLayoutEffect(() => {
+    playInPlace(run, [name, ...(then ? Array<string>(HELD).fill(then) : [])], since, undefined, boss);
+    return () => stopInPlace(run);
+  }, [run]);
+  return null;
+}
 
 export function LightsOutLayer({ boss, lights, now, orientation, graceMs, onTap }: { boss: BossView; lights: LightsView; now: number; orientation: "white" | "black"; graceMs: number; onTap: (square: string) => void }) {
   const kit = bossKit(boss.name);
@@ -208,9 +222,10 @@ export function LightsOutLayer({ boss, lights, now, orientation, graceMs, onTap 
     // (The last round's stay until the dawn lifts the night.)
     if (latest < lights.rounds.length - 1) for (const x of shown) closing.push({ square: x.square, at: ends + LIGHTS_OUT.answerMs - CLOSE_MS });
   }
-  // His spot: centered above the board, his feet on its top edge (the dawn spreads out from there).
-  const spot = lightsOutSpot(kit.ch, 36);
-  const spotSquare = orientation === "white" ? "d8" : "e1";
+  // His spot: centered above the board, his feet on its top edge; on a computer, where he stands by its bottom-left corner. (The dawn
+  // spreads out from there.)
+  const home = onComputer();
+  const spotSquare = orientation === "white" ? (home ? "a1" : "d8") : home ? "h8" : "e1";
   const items = step && !(step === "dawn" && now > stepSince + DAWN_MS) ? nightItems({ orientation, step, since: stepSince, now, shown, closing, from: spotSquare }) : [];
   // His animation: the drop and the smashes, the countdown each round, his reaction as a round ends (found them all: he
   // recoils; any missed: he cackles), and the lights back. Then he's back in his corner.
@@ -226,7 +241,10 @@ export function LightsOutLayer({ boss, lights, now, orientation, graceMs, onTap 
     }
   });
   if (back) anim = { name: "lightsBack", since: at + tl.backAt };
-  const gone = t >= tl.backAt + animLength(backAnim);
+  const act = anim as { name: string; since: number; then?: string } | null;
+  // (Where he stands he doesn't drop in or leap off: from his landing, to his crouch before the leap.)
+  const landed = !home || t >= LIGHTS_OUT.dropAt + (cueAt(out, "land") ?? 0);
+  const gone = t >= tl.backAt + ((home && cueAt(backAnim, "hum")) || animLength(backAnim));
   // Each round's prompt in its box above the board's top-left, typed, for the whole round, through its answers, until
   // the next round's replaces it (Eric, Oct 10). His other words ("It's time.", and as the lights come back the
   // verdict: the crowd held the light or he moves twice; without a count, his usual line) go into his voice: his text
@@ -261,9 +279,10 @@ export function LightsOutLayer({ boss, lights, now, orientation, graceMs, onTap 
         <div class="power-moment pm-lights">
           {/* (Its banner off the board as he drops: a boss banner's whole length since Oct 24, and he drops as it goes.) */}
           {t < lightsBannerMs() && <PowerBanner boss={boss} side={boss.crowdSide} text="LIGHTS OUT!" tone="dark" ms={lightsBannerMs()} />}
-          {anim && (
-            <span class="pm-hollow-spot" style={{ left: `${spot.left}%`, top: `${spot.top}%`, width: `${spot.width}%`, aspectRatio: `${kit.ch.w} / ${kit.ch.h}` }}>
-              <BossMoment boss={boss.name} anim={(anim as { name: string }).name} since={(anim as { since: number }).since} then={(anim as { then?: string }).then} />
+          {act && home && landed && <WhereHeStands key={act.since} run={`${lights.key}:lights:${act.since}`} {...act} boss={boss.name} />}
+          {act && !home && (
+            <span class="pm-hollow-spot" style={lightsOutSpot(kit.ch, kit.barScale)}>
+              <BossMoment boss={boss.name} anim={act.name} since={act.since} then={act.then} />
             </span>
           )}
         </div>

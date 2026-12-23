@@ -30,6 +30,24 @@ const state = (p: Page) =>
 
 
 
+/**
+ * Your quiet moves until his ready balloon has landed or popped. It nearly always goes at the end of his first turn; while his move has
+ * you in check no square passes his rules and it waits on the pump for his next turn (chess tiger.ts endOfTurn), and at Very easy, the
+ * default since Dec 23, an early queen check is a move he plays.
+ */
+async function untilBalloonGoes(page: Page) {
+  for (let turn = 1; ; turn++) {
+    const s = await state(page);
+    await submitMove(page, quiet(s.fen, s.allowed), s.fen);
+    await expect.poll(() => phase(page), { timeout: 10_000 }).not.toBe("play");
+    await yourMove(page);
+    const now = await state(page);
+    if (now.boss.powers.balloonLast) return now;
+    expect(new Chess(now.fen).inCheck(), `turn ${turn}: the balloon waits only while you're in check (${now.fen})`).toBe(true);
+    expect(turn, "his checks end").toBeLessThan(5);
+  }
+}
+
 /** Every power event the boss view shows, watched every frame (a moment can come and go between two looks). */
 async function watchKinds(page: Page) {
   await page.evaluate(() => {
@@ -272,9 +290,7 @@ test("Babur: a forced balloon lands at the end of his turn as his pawn: released
   });
   await record(page);
   const frames = await watchFrames(page);
-  await submitMove(page, quiet(first.fen, first.allowed), first.fen);
-  await yourMove(page);
-  const s = await state(page);
+  const s = await untilBalloonGoes(page);
   const last = s.boss.powers.balloonLast;
   expect(last).toMatchObject({ outcome: "land", shape: "p" });
   const his = s.boss.crowdSide === "w" ? "b" : "w";
@@ -326,10 +342,7 @@ test("Babur: a fake queen pops on the pump at the end of his turn, and he winces
   await yourMove(page);
   await record(page);
   const frames = await watchFrames(page);
-  const first = await state(page);
-  await submitMove(page, quiet(first.fen, first.allowed), first.fen);
-  await yourMove(page);
-  const s = await state(page);
+  const s = await untilBalloonGoes(page);
   expect(s.boss.powers.balloonLast).toMatchObject({ outcome: "pop", shape: "q" });
   expect(s.boss.powers.balloons).toMatchObject({ landed: 0, popped: 1 });
   await page.waitForTimeout(1600);
@@ -558,13 +571,20 @@ test("Babur's balloon on the board is as tall as a queen piece on its square: it
     return ((bottom - top + 1) / cv.height) * piece.getBoundingClientRect().height;
   });
   expect(queenH, "a queen piece on the board").toBeGreaterThan(0);
-  const first = await state(page);
-  await submitMove(page, quiet(first.fen, first.allowed), first.fen);
-  // (The flight is about half a second: watched for from the moment it can appear.)
-  await page.waitForFunction(() => !!document.querySelector(".tg-fly canvas"), null, { timeout: 60_000, polling: 10 });
-  const cv = (await page.locator(".tg-fly canvas").first().boundingBox())!;
+  // (The flight is about half a second: its height kept by the page itself, from the first frame it's drawn.)
+  await page.evaluate(() => {
+    const look = () => {
+      const height = document.querySelector(".tg-fly canvas")?.getBoundingClientRect().height;
+      if (height) (window as any).__flyH = height;
+      else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await untilBalloonGoes(page);
+  const flyH = () => page.evaluate(() => ((window as any).__flyH as number | undefined) ?? 0);
+  await expect.poll(flyH, { timeout: 10_000 }).toBeGreaterThan(0);
   // The balloon's art is 20 rows tall (the stage-4 queen, tiger-bar.ts BALLOON_SHAPES) in its 32-row frame, drawn at the frame's scale.
-  const balloonH = (cv.height / 32) * 20;
+  const balloonH = ((await flyH()) / 32) * 20;
   expect(Math.abs(balloonH - queenH) / queenH, `a balloon ${balloonH.toFixed(1)} px, a queen ${queenH.toFixed(1)} px`).toBeLessThan(0.1);
   expect(errors).toEqual([]);
 });

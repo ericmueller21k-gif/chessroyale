@@ -13,9 +13,9 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 
 - A climb of up to 99 floors (a skyscraper), alone or as a party of up to 4, opened from the town's clerk only (Eric, Nov 19: no home card). Each floor is
   one game from the starting position against 1, 2 or 3 bosses at once on one board (the pattern 1, 2, 2, 3 looping), taking turns
-  to move, each with its own powers and meter, stronger every floor: Maia from 600, +20 a floor to floor 5, +30 to 10, +40 to 30,
-  then +4 a floor (held about 1630 to 1710 to floor 50); a lone boss +100, two bosses -100, three -200 (Eric, Dec 10: more bosses
-  play weaker; never under Maia's 600); from floor 51 Stockfish from 1750, +31 a floor, its best
+  to move, each with its own powers and meter, stronger every floor: Maia from 600, +10 a floor to floor 5, +18 to 10 (Eric, Dec 23: gentler), +50 to 20, +40 to 30,
+  then +4 a floor (held about 1630 to 1710 to floor 50); a lone boss +100 from floor 11, two bosses -100, three -200 (Eric, Dec 10: more
+  bosses play weaker; never under Maia's 600); from floor 51 Stockfish from 1750, +31 a floor, its best
   on floor 99 (Eric, Nov 20).
 - **A boss's own floors** (`BATTLE_TOWER.bossFloors`, Nov 27): every tenth floor, 10 to 90, is the Stranger's alone (Eric, Dec 10: "every 10 levels he'll be back"; 10, 30 and 50 until then; a lone boss's strength), never dealt from a deck. His ultimates go by floor (`BATTLE_TOWER.bossFloorUltimates`, core `floorUltimates`: one list per floor of his, the last repeating; the runner hands the floor to his set-up through `settings.towerFloor`, the same solo and online): his storm alone on 10; from 20 two a battle, each once in order (Gravity Well then Soul Blade on 20; Soul Blade then the storm on 30, 50, 70, 90, or then Gravity Well on 40, 60, 80), the list's count his `ultMax` (Dec 14, docs/decisions/2026-12-14-stranger-floor-ults.md; Gravity Well's first floors, Dec 10: docs/decisions/2026-12-10-stranger-gravity-well.md). His passive goes by meeting (`BATTLE_TOWER.bossFloorPowers`, core `floorPower`: his floors take its entries one by one, the last repeating): Frostfire on 10, the Cyclone on 20 to 90 (Dec 13, docs/decisions/2026-12-13-stranger-cyclone.md; a move Eric adds for floor 30 goes in as a third entry); his floors deal as any other while he isn't ready (admins first: any climb but an admin's solo one; a test server's deals him to all) or rests. Beating him on one of them unlocks him in the Boss Battle picker: the win writes `boss_unlocks` (core `floorUnlocks`; a life spent on his floor never does), which `GET /api/tower` (`unlocked`) and the raid's and party's pick checks (`towerUnlocks`) read. Your best floor won also sets which of his ultimates he brings to Boss Battle on your device: one for each floor of his at or under it, 10, 20 and 30, each once a battle (`BATTLE_TOWER.soloUltimates`, core `ultimatesWon`; Dec 17, docs/decisions/2026-12-17-stranger-solo-ults.md; bosses.md).
 - Every boss's moves are in, a few with a one-line rule; Hollow and Smudgy never share a floor, and for now neither do Smudgy + Alfil, Alfil + Grex and Dash + Smudgy (Nov 19); the Hidden Boss isn't in the tower.
@@ -88,7 +88,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 ## The climb (built, PR 8)
 
 - **Core `tower.ts`**, plain data and pure functions for the server to save (PR 9): `floorBossCount` (`BATTLE_TOWER.pattern` looping),
-  `floorStrength(floor, bosses)` (Maia `maiaStart`, then each floor its `maiaSteps` row's step, `maiaFloorRating`, held at Maia's top; `bossesBonus` by its boss count (+100, -100, -200; never under Maia's lowest), within
+  `floorStrength(floor, bosses)` (Maia `maiaStart`, then each floor its `maiaSteps` row's step, `maiaFloorRating`, held at Maia's top; `bossesBonus` by its boss count (+100, -100, -200; never under Maia's lowest; a lone boss's only from `loneBonusFrom`, floor 11), within
   the caps; Stockfish from `stockfishFrom` at `stockfishStart` + `stockfishStep`, held at `ENGINE_MAX_ELO` on floor 98, its best on
   99), `towerPool(off)` (every playable boss: never the hidden one or one in the game for admins first; minus the kill switches).
 - **A run** (`TowerRun`: `seed`, `floors` dealt so far, the last the floor to fight, `deck`, `decks`, `status` open, top or out):
@@ -101,7 +101,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **In the runner** (`settings.towerFloor`, set by `startFloor`): every boss at the floor's strength (`elo` the floor's rating, no
   offset or difficulty; the brain Maia at that rating for one player or a party alike, Stockfish from floor 51; "best" from 80).
   **Bad players first** (Eric, Nov 26; docs/decisions/2026-11-26-tower-easy-floors.md): Maia's draw is the floor's (`floorDraw`,
-  `carelessDraw`: temperature 1.6 and top-p 1 on floor 1, BOSS_BRAIN's 0.8 and 0.9 from floor 10), and on every Maia floor a drawn
+  `carelessDraw`: temperature 2.5 and top-p 1 on floor 1, 1.6 until Dec 23, BOSS_BRAIN's 0.8 and 0.9 from floor 10), and on every Maia floor a drawn
   queen or rook move that's simply lost (`giftPieces`, `giftLoss`: boss-brain.ts `isGift`, a chess.js static exchange) is drawn again
   from Maia's other listed moves; a piece already hanging may stay so. The plan carries it (`BossBrainPlan.draw`, `NetBossBrain.draw`). A side
   core's `sideRefusal` refuses still throws in `startSide` (test switch, tests); a room never gets there (finding 7).
@@ -155,7 +155,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **Beside the board on a computer (from 900 px with a mouse: the boss's column there too, Dec 8) and a tablet held across (Dec 8, Eric's design; [2026-12-08-tower-side-panel.md](../decisions/2026-12-08-tower-side-panel.md)):**
   the column's title is three rows (`TowerColTitle`, `.tw-col-title`): "Battle Tower" (21 px), "Floor N", the hearts; the gear at the top
   right, the admins' test tools beside it, the item you carry under them, all inside the bar's 89 px (900 to 1099 px: the column is 190 px,
-  "Battle Tower" a size down on the first row by itself, the tools and the item on the right of rows 2 and 3; a boss's name a size down). The Moves box is as tall as its room:
+  "Battle Tower" a size down on the first row by itself, the tools on the right of row 3; with an item, Dec 23, "Floor N", the hearts and the tools share row 2 and the item has row 3; a boss's name a size down). The Moves box is as tall as its room:
   from the board's top line down to 12 px over your pawn's box and the God King's head (`--mv-h`, tower.css; in a party the chat keeps 150 px
   over the team, the moves 120 px at least). Your pawn, the God King and a party's teammates draw over it, his raised sword too (Eric, Dec 8:
   "The move list should be behind the pawn and the king"; [2026-12-08-tower-side-r2.md](../decisions/2026-12-08-tower-side-r2.md)). A floor of several stands on **the turntable** (`TowerSide`): an unseen ring as wide as the space left of the board (no disc, no
@@ -722,6 +722,8 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   keep 61 px. Eric's named exception to "nothing shifts": this bar's parts. Checks: `e2e/battle-tower-shared.spec.ts` ("the split
   bar as an accordion", on a computer also the floor's title over the Moves box, nothing between the bar and the board, both bars 89 px and the board in one
   place; "a shared floor's moments": the board main's size and place and no scroll at 1280 × 800, 1366 × 768, 1440 × 900, 1600 × 900, 1880 × 1025; `@perf` "the split bar's slide on a slow phone"). [2026-11-21-tower-accordion-bar.md](../decisions/2026-11-21-tower-accordion-bar.md).
+  On phones every boss's name is whole beside "60 moves left" (Dec 23): `BarName` makes it smaller, down to 11 px, and a name still cut
+  there (Boingo's on a small phone, `name-long`) puts "left" on a second row. Check: `namesWhole` in the same spec.
 - **One primary for the powers that add pieces (Eric, Nov 20: "Only one is active during the battle tower").** `BATTLE_TOWER.addsPieces`:
   Babur's balloons, Puddles' grown pieces, Timber's workshop drops, Don Dough's rising dough, Sawyer's split pawn. On a floor of several,
   only the first of them in turn order keeps it; the runner marks the others' powers `noAdd` as the floor starts (`towerNoAdd`, beside

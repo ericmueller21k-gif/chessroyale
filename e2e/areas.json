@@ -126,6 +126,7 @@
     "packages/app/src/board-view.ts",
     "packages/app/src/game.ts",
     "packages/app/src/solo.ts",
+    "packages/app/src/solo-demo.ts",
     "packages/app/src/boss-side.ts",
     "packages/app/src/components/RaceTower.tsx",
     "packages/app/src/components/LeaderboardSheet.tsx",
@@ -218,6 +219,10 @@
     "The 1 v 1 tutorial (Dec 23)": {
       "paths": ["packages/app/src/tutorial/duel/**"],
       "specs": ["e2e/tutorial-duel.spec.ts"]
+    },
+    "The Squads tutorial (Dec 23): its stand-in lobby, its steps and its lines, on the real Squads screens": {
+      "paths": ["packages/app/src/tutorial/squads/**"],
+      "specs": ["e2e/tutorial-squads.spec.ts"]
     },
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
       "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
@@ -940,9 +945,10 @@
         "packages/app/src/components/AcStarArt.tsx",
         "packages/app/src/components/FloatGold.tsx",
         "packages/app/src/components/AcHits.tsx",
-        "packages/chess/src/hunchess/**"
+        "packages/chess/src/hunchess/**",
+        "packages/server/src/autochess-*.ts"
       ],
-      "specs": ["e2e/autochess.spec.ts", "e2e/autochess-board.spec.ts", "e2e/home-layout.spec.ts"]
+      "specs": ["e2e/autochess.spec.ts", "e2e/autochess-board.spec.ts", "e2e/autochess-online.spec.ts", "e2e/home-layout.spec.ts"]
     },
     "Settings, light and dark, install": {
       "paths": [

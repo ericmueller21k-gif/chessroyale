@@ -18,7 +18,7 @@ import { TokenBreakdown } from "../components/SquadsBlocks.tsx";
 import { MercenaryShop } from "../components/MercenaryShop.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { SQ_SIDE } from "../components/SquadsParts.tsx";
-import { CROWD_FRAME, FlagIcon, GAME_MENU, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
+import { COMPUTER_LAYOUT, CROWD_FRAME, FlagIcon, GAME_MENU, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { BoardFoot } from "../board-foot.ts";
 import { ReplayButton } from "../components/MoveReplay.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
@@ -110,7 +110,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
     const you = id === me;
     const dress = you ? { look: myLook } : pawnLook({ id, name: p.name, isYou: false, isBot: p.isBot, look: client.looks.get(id) });
     return (
-      <span key={id} class={`fd-seat pop${you ? " you" : ""}${p.isBot ? " bot" : ""}${!p.isBot && p.partyId === myParty && !you && myParty ? " friend" : ""}`} title={you ? "You" : p.name}>
+      <span key={id} class={`fd-seat pop${you ? " you" : ""}${p.isBot ? " bot" : ""}${!p.isBot && p.partyId === myParty && !you && myParty ? " friend" : ""}`} data-tut={you && squads ? "sq-seat" : undefined} title={you ? "You" : p.name}>
         <DressedPawn size="seat" look={dress.look} />
       </span>
     );
@@ -142,9 +142,9 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
         {/* (The seats and the squads share one box, each drawn in it all along and the other hidden, so the box is the larger of the two and
             nothing moves when the squads form: Eric's rule, nothing shifts. Before they form, the squads are eight empty ones.) */}
         <div class={`sq-room${squads ? " formed" : ""}`}>
-          <div class="sq-squads-grid" aria-hidden={squads ? undefined : "true"}>
+          <div class="sq-squads-grid" data-tut="sq-squads" aria-hidden={squads ? undefined : "true"}>
             {(squads ?? EMPTY_SQUADS).map((sq) => (
-              <div key={sq.id} class={`sq-squad-box${sq.seats.includes(me ?? "") ? " you" : ""}`} style={{ "--sq": squadColour(sq.id) }}>
+              <div key={sq.id} class={`sq-squad-box${sq.seats.includes(me ?? "") ? " you" : ""}`} data-tut={sq.seats.includes(me ?? "") ? "sq-mine" : undefined} style={{ "--sq": squadColour(sq.id) }}>
                 <SquadTag id={sq.id} you={sq.seats.includes(me ?? "")} />
                 <div class="sq-squad-seats">{sq.seats.map((id, i) => (id ? pawn(id) : <span key={`e${i}`} class="fd-seat empty" />))}</div>
               </div>
@@ -283,7 +283,7 @@ function OutCard({ client, actions, onSpectate }: { client: SquadsClient; action
   return (
     <div class="fd-sheet-scrim sq-out-scrim">
     <div class="fd-sheet sq-out" role="dialog" aria-modal="true" aria-label="Knocked out">
-      <div class="sq-card-title">Knocked out · {placementText(p.placement)}</div>
+      <div class="sq-card-title">Knocked out · <span class="fd-nowrap">{placementText(p.placement)}</span></div>
       {/* (Your place is the title's, said once. Known from the first frame, so nothing under it moves.) */}
       {reward && <p class="muted small">{reward}</p>}
       <SquadsRank client={client} />
@@ -351,6 +351,7 @@ function MyTokens({ client }: { client: SquadsClient }) {
 /** The bracket phase: your match, or watching (with the bracket in the panel). */
 function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
   const [spectating, setSpectating] = useState(false);
+  const computer = useMedia(COMPUTER_LAYOUT);
   const lobby = client.lobby!;
   const mine = client.mySquad;
   const placed = client.placed && client.placed.placement !== 1 ? client.placed : null;
@@ -362,8 +363,8 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
   const panel = (
     <>
       {placed && spectating && (
-        <div class="sq-card">
-          <div class="sq-card-title">Spectating · {squadName(placed.squadId)} placed {placementText(placed.placement)}</div>
+        <div class="sq-card sq-after">
+          <div class="sq-card-title">Spectating · {squadName(placed.squadId)} placed <span class="fd-nowrap">{placementText(placed.placement)}</span></div>
           <div class="sq-card-actions">
             <button type="button" class="fd-btn primary" onClick={actions.onAgain}>
               {actions.party ? "Back to your party" : "Queue again"}
@@ -375,13 +376,13 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
         </div>
       )}
       {through && (
-        <div class="sq-card">
+        <div class="sq-card sq-after">
           <div class="sq-card-title">Through! {squadName(mine!.id)} won its match</div>
           <p class="muted small">Your next match starts once the other one ends. Tap any tiny board to watch it.</p>
         </div>
       )}
       {(between || placed) && <MyTokens client={client} />}
-      {(!live || placed) && <Bracket lobby={lobby} mine={mine?.id ?? null} />}
+      {(!live || placed) && <Bracket lobby={lobby} mine={mine?.id ?? null} follow={computer ? undefined : placed && spectating ? "out" : through ? "through" : "between"} />}
     </>
   );
   return (
