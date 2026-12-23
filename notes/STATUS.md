@@ -1065,6 +1065,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Asks Eric** (guard): may that test wait until everyone has stopped walking before its first reading? 12 lines, no expectation changed; 24/24. Patch text in session_01JuCWRsBTUxJ7Smdi7VUfAx's message of 12:55Z: before `const youTag`, poll `read(page)` until two readings 600 ms apart show the same tags at the same places (30 s at most).
 - **Three guard-test asks now open with Eric, one kind:** squads-replay (same start position), town-chat (random tag), town-tags (wait for the walkers).
 
+## 2026-12-23 12:59 (by the clock): the chat tests' fix is in; the Battle Tower tutorial is green
+
+- **Main is 5ba62c9e5e981e7d934a8427472a64a0faefe2eb** (#1717 merged). **#1718** next: e2e 52/0/0, `check` still running.
+- **#1713** GREEN 1,893/0/0 with the layout MERGE. **#1714** now 782837463c061a92571c209c564c1426725ed7ad (both fixes in).
+- Green but tested before #1707: #1702, #1712, #1708, #1713 (and #1711 once its re-run ends). I'm running their specs with main and #1718 all merged together in scratchpad/together (detached worktree, logs tog-*.log). Clean → merge them one after the other once #1718 is in.
+- **Captures (Dash at Very easy, 800 player):** Maia takes 21% of the captures on offer, the stand-in 11%: that's why his Clock Slap is rarer. The weight on captures goes to about 2; claude/stand-in-captures, on top of #1714.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
