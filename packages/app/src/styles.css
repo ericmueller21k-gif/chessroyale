@@ -18706,6 +18706,22 @@ img.qicon {
   width: 8px;
   height: 8px;
 }
+/* (Hollow's taunts in Lights out: he stands in front of the bar's middle then, so his words are in the corner he left, one box for every
+   taunt (two rows, whatever width the line asks for), its tail on the right, toward him. Dec 23.) */
+.boss-bar .bc-bar-bubble.lights-find {
+  left: -92px;
+  width: 108px !important;
+}
+/* (A floor of several bosses: his part's card starts nearer his name.) */
+.tw-bcard .bc-bar-bubble.lights-find {
+  left: -71px;
+}
+.boss-bar .bc-bar-bubble.lights-find::after {
+  left: auto;
+  right: -9px;
+  border: 3px solid #1a1406;
+  border-width: 3px 3px 0 0;
+}
 /* Two rows at most (a line too long for them is shortened, never clamped in the game's own lines): an ellipsis is only a last-resort net. */
 .bc-bar-bubble .speech-clip {
   display: -webkit-box;
@@ -20431,7 +20447,8 @@ img.qicon {
   align-items: center;
   row-gap: 3px;
   width: 98px;
-  font-size: 12px;
+  /* (11 px, so "100%" and "needs 70%" stand apart.) */
+  font-size: 11px;
   line-height: 14px;
   white-space: nowrap;
 }
@@ -20471,8 +20488,7 @@ img.qicon {
     column-gap: 6px;
   }
   .lo-meter {
-    width: 54px;
-    font-size: 11px;
+    width: 61px;
   }
   .lo-meter-needs {
     display: none;
@@ -20482,6 +20498,7 @@ img.qicon {
 @media (min-width: 1024px) and (min-height: 600px) {
   .lo-meter {
     width: 150px;
+    font-size: 12px;
   }
 }
 

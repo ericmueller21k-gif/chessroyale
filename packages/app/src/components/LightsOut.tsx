@@ -87,17 +87,17 @@ export function lightsVerdict(lights: LightsView): "held" | "failed" | null {
  * place that's always in view): the round's prompt (his words, or the compact list when they don't fit the dock's two
  * lines), your count, then the round's result; the crowd's meter all along; at the end, the verdict.
  */
-export function lightsStatus(lights: LightsView, graceMs: number, now: number): { prompt: string; short: string; note: string; meter: boolean; key: string } {
+export function lightsStatus(lights: LightsView, graceMs: number, now: number): { prompt: string; short: string; note: string; brief: string; meter: boolean; key: string } {
   const b = lightsBeat(lights, graceMs, now);
   const cost = BOSS_POWERS.lightsOutMiss;
   if (b.back) {
     const n = lightsMissed(lights);
     const v = lightsVerdict(lights);
     const text = v === "failed" ? "He moves twice!" : v === "held" ? "The light holds." : "The lights are back.";
-    return { prompt: text, short: text, note: n ? `Missed ${n}: −${n * cost}` : "You found every piece.", meter: true, key: "back" };
+    return { prompt: text, short: text, note: n ? `Missed ${n}: −${n * cost}` : "You found every piece.", brief: n ? `−${n * cost}` : "", meter: true, key: "back" };
   }
   // (Before the first round the boss screen's dock keeps its usual layout and says this itself: Boss.tsx.)
-  if (b.round < 0) return { prompt: "Remember where his pieces are.", short: "Remember his pieces.", note: "Clocks stopped.", meter: false, key: "start" };
+  if (b.round < 0) return { prompt: "Remember where his pieces are.", short: "Remember his pieces.", note: "Clocks stopped.", brief: "", meter: false, key: "start" };
   const r = lights.rounds[b.round]!;
   const mine = lights.mine[b.round] ?? { found: [], wrong: [] };
   const targets = r.targets ?? r.pieces;
@@ -109,7 +109,8 @@ export function lightsStatus(lights: LightsView, graceMs: number, now: number): 
     : b.waiting ? `${mine.found.length}/${r.pieces.length} · waiting for the others`
     : missed ? `Missed ${missed}: −${missed * cost}`
     : r.pieces.length > 1 ? "Found them all!" : "Found it!";
-  return { prompt, short, note, meter: true, key: `round-${b.round}` };
+  const brief = !b.open && !b.waiting && missed ? `−${missed * cost}` : `${mine.found.length}/${r.pieces.length}`;
+  return { prompt, short, note, brief, meter: true, key: `round-${b.round}` };
 }
 
 /**
@@ -120,12 +121,13 @@ export function lightsStatus(lights: LightsView, graceMs: number, now: number): 
 export function LightsDock({ lights, graceMs, now }: { lights: LightsView; graceMs: number; now: number }) {
   const st = lightsStatus(lights, graceMs, now);
   const box = useRef<HTMLSpanElement>(null);
-  // 0: his sentence; 1: his sentence, smaller, and "waiting" alone for the wait; 2: the compact list, as small (many pawns on a small screen).
+  // 0: his sentence; 1: smaller, and "waiting" alone for the wait; 2: as small, and only the count or the points beside it; 3: the compact
+  // list (several pawns to name on a phone).
   const [fit, setFit] = useState({ key: "", level: 0 });
   const level = fit.key === st.key + st.prompt ? fit.level : 0;
   useLayoutEffect(() => {
     const el = box.current;
-    if (!el || level >= 2) return;
+    if (!el || level >= 3) return;
     if (el.scrollHeight > el.clientHeight + 1) setFit({ key: st.key + st.prompt, level: level + 1 });
   });
   const hold = BOSS_POWERS.lightsOutHold;
@@ -136,7 +138,7 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
     <div class="lo-dock" data-step={st.key}>
       <span ref={box} class={`lo-prompt${level ? " small" : ""}`} data-fit={level}>
         {/* (A hyphenated word, "c-pawn" or "c-file", never splits over two rows.) */}
-        <strong>{(level === 2 ? st.short : st.prompt).split(/(\S+-\S+)/).map((w, i) => (i % 2 ? <span class="lo-word">{w}</span> : w))}</strong> <span class="muted">{level ? st.note.replace(" for the others", "") : st.note}</span>
+        <strong>{(level === 3 ? st.short : st.prompt).split(/(\S+-\S+)/).map((w, i) => (i % 2 ? <span class="lo-word">{w}</span> : w))}</strong> <span class="muted">{level > 1 ? st.brief : level ? st.note.replace(" for the others", "") : st.note}</span>
       </span>
       {st.meter && c ? (
         <span
@@ -289,7 +291,7 @@ export function LightsOutLayer({ boss, lights, now, orientation, graceMs, onTap 
       {back && now >= backAt && (
         <Say voice={bossVoice} text={(pickLine(kit, verdictBeat, `${lights.key}:back`) ?? kit.lines[verdictBeat]?.[0] ?? kit.lines.lightsBack?.[0]) || "Remember that."} sayKey={`${said}:back`} priority={NORMAL} />
       )}
-      {round >= 0 && <Say voice={bossVoice} text={taunts[(taunts.indexOf(pickLine(kit, "lightsFind", lights.key) ?? "") + round) % taunts.length]} sayKey={`${said}:round${round}`} priority={NORMAL} />}
+      {round >= 0 && <Say voice={bossVoice} text={taunts[(taunts.indexOf(pickLine(kit, "lightsFind", lights.key) ?? "") + round) % taunts.length]} sayKey={`${said}:lightsFind:${round}`} priority={NORMAL} />}
       {tr && open && <TimerBar startsAt={at + tr.at} deadline={at + deadline} total={tr.until - tr.at} />}
       {bumpAt > 0 && now < bumpAt + 800 && (
         <span key={`bump-${round}-${used}`} class="lo-plus" aria-hidden="true">
