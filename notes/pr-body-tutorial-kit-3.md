@@ -16,6 +16,7 @@ Two findings from the review of #1720 and four from its layout watch. No player 
 
 **Changed checks.** None removed.
 - `tutorial-tower.spec.ts`, "the first walk into the tower starts it once": its climbed account was the one that had already started the tutorial, which the server now remembers → one that never started it. What it checks is the same.
+- `tutorial-town.spec.ts`, "skipped in the middle of Hollow's challenge…": it skipped once it saw the step "table" → once it sees any step from the table to the swell. CI's machine looked about once a second and missed "table", about half a second long, on both tries; its recording shows the challenge playing right through.
 
 Added for the layout watch's four: the lobby is never seen before the tutorial (`tutorial-tower.spec.ts`), the XP row on the screen (`tutorial-crowd.spec.ts`), the box's place (`tutorial-boss.spec.ts`), and nothing in the list moves (`tutorial-kit.spec.ts`). Each fails without its fix; the list's fails on the phone only, where the fault was.
 
