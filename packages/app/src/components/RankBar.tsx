@@ -1,6 +1,7 @@
+import { divisionShown } from "../rank-words.ts";
 import { t, num } from "../i18n/index.ts";
 import type { ComponentChildren, RefObject } from "preact";
-import { RANKED_1V1, divisionTitle, rankView, type RankView } from "@chessroyale/core";
+import { RANKED_1V1, rankView, type RankView } from "@chessroyale/core";
 import { RankEmblem } from "./RankEmblem.tsx";
 
 /**
@@ -77,7 +78,7 @@ export function RankBarRow({ rank }: { rank: RankView | null }) {
   const per = RANKED_1V1.pointsPerDivision;
   const p = rank?.placement ?? null;
   const past = !!rank && !p && (rank.division === null || rank.points >= per);
-  const title = !rank ? t("home.yourRank") : p ? t("home.placement") : divisionTitle(rank);
+  const title = !rank ? t("home.yourRank") : p ? t("home.placement") : divisionShown(rank);
   const value = !rank ? 0 : p ? p.played : Math.min(per, rank.points);
   const max = p ? p.of : per;
   return (

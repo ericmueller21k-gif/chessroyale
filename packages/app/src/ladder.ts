@@ -65,8 +65,6 @@ export const winPct = (r: Pick<LadderRow, "wins" | "losses" | "draws">) => {
   const g = r.wins + r.losses + r.draws;
   return g > 0 ? `${Math.round((100 * r.wins) / g)}%` : "–";
 };
-/** The rank's words, as everywhere ("Gold II – 45", "Transcendent – 214"): core's own label. */
-export const rankLine = (rank: RankView) => rank.label;
 /** "#2,418". */
 export const placeText = (n: number) => `#${num(n)}`;
 /** "12,408 ranked players". */

@@ -1,7 +1,8 @@
+import { divisionShown, rankShown, rankTail } from "../rank-words.ts";
 import { t } from "../i18n/index.ts";
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { FRONT_DOOR, divisionTitle, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot, type WornSlot } from "@chessroyale/core";
+import { FRONT_DOOR, levelOf, levelProgress, sideOfPawn, type ItemLook, type ItemSlot, type WornSlot } from "@chessroyale/core";
 import type { HomeRankLine } from "../ranked.ts";
 import { Avatar } from "./Items.tsx";
 import { account, myPawnColor, onAccountChange } from "../account.ts";
@@ -270,15 +271,13 @@ export function RatingPill({ rating }: { rating: number | null }) {
 export function RankLine({ line }: { line: HomeRankLine }) {
   if (!line) return <>{"\u00a0"}</>;
   if (line === "unranked") return <>{t("home.unranked")}</>;
-  if (line.placement) return <>{line.label}</>;
-  // (The tier and division in its color, then " – 45": the label starts with them, core's divisionTitle.)
-  const title = divisionTitle(line);
+  if (line.placement) return <>{rankShown(line)}</>;
   return (
     <>
       <span class="fd-rank" style={{ "--tier": line.color }}>
-        {title}
+        {divisionShown(line)}
       </span>
-      {line.label.slice(title.length)}
+      {rankTail(line)}
     </>
   );
 }

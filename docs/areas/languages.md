@@ -30,8 +30,11 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   worker keeps a translation once it's used; it precaches English only.
 - **Which language:** Settings → Language (stored on the device, `brc.lang`; a pick reloads the page), else the browser's language when
   it's one of ours, else English. `?lang=<code>` shows one for that page only, not remembered.
-- **Moved to `t()` so far:** Settings, the side menu (`FrontMenu.tsx`), the queue, the Handbook's frame, the tutorials' list. Each screen
-  moved joins the guard's `SCREENS` list.
+- **Moved to `t()` so far:** the front door (home, the side menu, the queue, parties, sign-in, friends, profiles, the ladder, the notices,
+  `App.tsx`'s home notes), Settings, the Handbook's frame, the tutorials' list. Each screen moved joins the guard's `SCREENS` list. What the
+  server sends shows in English. A text core keeps too (the server or a test reads it) says the same in both (`i18n.test.ts`).
+- **A text with an element in it:** `rich("x.sentCode", { code: <b>…</b> })` (`i18n/rich.ts`) puts it where the translation has `{code}`.
+- **Ranks:** `rankShown(rank)` ("Gold II – 45") and its parts, in `rank-words.ts`, never core's `rank.label`.
 - **The shop** (shop, champions, crates, locker, coins, trades, scoresheets) is moved. What its screens share is in `i18n/shop-parts.tsx`:
   `usd`, `percent`, `listed`, the words for rarities, slots and colors. Core keeps its own English for the server and the Handbook, and
   `packages/app/test/shop-words.test.ts` holds the two equal, word for word. Names (items, crates, boards, champions, bosses) stay in
@@ -48,7 +51,9 @@ wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded
   English or hold more than fits in it. Words (inline text, a `Fit` label) may be wider. It also lists the texts that run long (below),
   each with whether a screen it measures showed it.
 - `packages/app/test/i18n.test.ts`: in every folder, each file has English's keys only, the same placeholders and its language's number of
-  counted forms. A key not translated yet is listed, never failed. A text more than `LONGER_BY` (a fifth)
+  counted forms. A key not translated yet is listed, never failed. (At the end of this wave, once the translators are done, "has every key"
+  comes back as a failing check for every language, so a new English text can't go out with a language missing it.) A text more than
+  `LONGER_BY` (a fifth)
   longer than its English in letters is listed for the layout check, never failed (`packages/app/src/i18n/longer.ts`, the one threshold).
 
 ## Cyrillic in the Archivo font (Dec 18)

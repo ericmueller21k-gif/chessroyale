@@ -1,3 +1,4 @@
+import { rankShown } from "../rank-words.ts";
 import { t, num } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
@@ -213,7 +214,7 @@ function Row({ r, you = false, pin = false, places = false, onOpen }: { r: Ladde
       type="button"
       class={`ld-row${r.place <= 3 ? ` top t${r.place}` : ""}${you ? " you" : ""}${pin ? " ld-pin" : ""}`}
       data-uid={r.uid}
-      aria-label={t(you ? "ladder.rowYou" : "ladder.row", { place: placeText(r.place), name: r.name, rank: r.rank.label, record: places ? t("ladder.firstsIn", { wins: r.wins, n: r.games }) : recordLine(r) })}
+      aria-label={t(you ? "ladder.rowYou" : "ladder.row", { place: placeText(r.place), name: r.name, rank: rankShown(r.rank), record: places ? t("ladder.firstsIn", { wins: r.wins, n: r.games }) : recordLine(r) })}
       onClick={() => onOpen(r)}
     >
       <Place n={r.place} />
@@ -239,7 +240,7 @@ function Row({ r, you = false, pin = false, places = false, onOpen }: { r: Ladde
 function RankWords({ rank }: { rank: RankView }) {
   return (
     <span class="ld-rank" style={{ "--tier": rank.color }}>
-      {rank.label}
+      {rankShown(rank)}
     </span>
   );
 }

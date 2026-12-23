@@ -6,7 +6,6 @@
   "profile.streak": "Longest streak: {n} {n|day|days}",
   "profile.bestSolo": "Battle Tower: best solo floor {n}",
   "profile.bestSquad": "best squad floor {n}",
-  "profile.placement": "Placement {n}/{of}",
   "profile.peak": "Peak rank: {rank}",
   "profile.matches": "Matches",
   "profile.firsts": "1st places",
