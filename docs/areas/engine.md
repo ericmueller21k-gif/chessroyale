@@ -168,7 +168,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   app's pattern) isn't compared with the server's for blame; any other omission is. The re-check goes first to the
   **engine server**: native Stockfish 17.1 (full network) in a Cloudflare Container (`engine/Dockerfile`, `engine/server.mjs`,
   class `EngineServer`, binding `ENGINE`, instance `standard-2`) at 2M nodes (`SERVER_RECHECK_NODES`). In solo, a device whose
-  re-check the server refuses or doesn't answer re-checks it itself. In a lobby the host is told to leave re-checks to the server
+  re-check the server refuses or doesn't answer re-checks it itself. (A computer re-checking its own first was measured and dropped, Dec 23: table below.) In a lobby the host is told to leave re-checks to the server
   (`serverRecheck`, net.ts `hostScore`). **When the server can't** (Dec 21, [decision](../decisions/2026-12-21-host-recheck.md)), two of the
   lobby's devices do (`lobby.ts` `deviceCheck`): only numbers both give alike count, and one that differs, is late (3.5 s, `deepWaitMs`) or leaves ends it. Over budget:
   at once, for the day (`rechecksSpent`). Silent: 8.5 s after it's asked (sooner if the round's 15 s would run out), and its answer wins. **Nobody re-checks a move he has a stake in**
@@ -208,6 +208,15 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   container's own 17.1 reads the same re-checks 3.2 points apart on average (`reports/container-accuracy.md`), so
   moving it to Stockfish 19 (built from the browsers' stockfish.js source) is recommended (DECISIONS.md, "The engine
   server's own Stockfish, checked in CI").
+- **Solo's re-checks stay with the server first** (Dec 23). `judge-cuts.ts` replayed with each engine as the referee, 4,000 matches, 60 positions:
+
+  | Who re-checks | Top-quarter players cut (19 / 17.1 as referee) | Its search |
+  | --- | ---: | ---: |
+  | The engine server, 2M nodes | 0.63% / 0.45% | about 3 s |
+  | A computer, 2M nodes | 0.63% / 0.45% | 6.5 s here, 11.7 s at half speed |
+  | A device, 700k nodes | 0.69% / 0.62% | 1.9 s here, 3.9 s at half speed |
+
+  At the depth that's as fair, a computer takes 2 to 4 times as long; at the fast depth it's probably less fair.
 - **Deep checks on players' computers** (`JUDGES.deepOnDevices`) are built and ship **off**: the browsers' lite network
   is less accurate than the server's (`reports/deep-accuracy.md`), and fairness comes first. A device whose re-check
   leaves out only the picks above the first line (an older app's pattern) is never blamed, which a device could copy
