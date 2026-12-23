@@ -9,6 +9,7 @@ It builds on the server's PR, which merges first.
 - The game against a person is the bot game's own screen. Each player is at the bottom of their own board, and both watch the same fight. A reload comes back to the game.
 - Where short messages show: "Reconnecting…", how long the other player has to come back, and "Tap anything to stay in the game." in the last round before doing nothing loses. Any tap or key counts.
 - Leaving asks first. Play again searches again.
+- The opponent's name of up to 16 letters shows whole, as yours already did. Short messages, the bot game's too, use more of the board's width.
 
 **Everyone else** goes straight to the bot game, as before.
 
