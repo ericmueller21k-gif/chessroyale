@@ -68,3 +68,25 @@ Nothing left to fix in the chest's own code. No CI run exists for this branch ye
 
 **Run:** typecheck; the chest's unit tests as written and with six guards broken; 18 files of handbook, key listener, CI map and tutorial tests; `welcome-chest.spec.ts` on phone and
 desktop (9 passed, 1 skipped by design), and on phone with two guards broken; six probes of the mark. Not run: the rest of the e2e, WebKit.
+
+## The kit's merge 4b195042 and the chest's picture a279fc06d (Dec 23): MERGE after one small fix
+
+**The fix: the tutorials' list says the chest is opened while it still waits.** After an answer lost on the way, or leaving during "Opening…", the Crates tab keeps the
+chest (as fixed in the last round), but the list says "You've opened it." and its button plays the walk instead of opening the chest. Seen in Chromium: Crates row 1, the list
+"Play again", the tap gives the walk. Nothing is lost: the cards still show from the Crates tab. Home's tutorials card has the same check, so it goes away too (by reading).
+- Cause: `tutorial/Checklist.tsx:51` and `tutorial/TutorialsLink.tsx:14` read the server's word alone (`profile.locker.chest`), not `chestWaits()` (`welcome-chest/unseen.ts`).
+- Use `chestWaits()` in both. Tried in a scratch copy: the list then says "Open", and the tap gives the chest's page. The app's typecheck and its 50 tutorial tests pass with it.
+- `ChestButton.tsx:25` (the end card) is right as it is: it's read before any opening.
+- For the test: in "waits in the Crates tab until its cards have shown", after the lost answer, check that `.tl-chest` in the list still has the class `ready`.
+
+**The merge's hand-settled files are right.** Each conflict keeps both sides: `account.ts` (one import line), `Crates.tsx` (the chest's imports with main's `priceNow`; `keyPrice`
+gone, as on main), `playwright.config.ts` (the testers' and the chest's admins). The remerge diff shows nothing else changed by hand.
+
+**The picture is right.** The chest's own art in the list, whole and sharp on a phone in light and dark, with the gold edge showing on the dark row. The walk's replay from the list
+is in the spec and passes. The spec no longer deletes the ledger's op before the earned test; that's safe, since each try gets its own new account.
+
+**Before merging:** no PR and no CI run were found for this branch. The kit has two newer commits (11f8b845, 733da75f: a test, docs and `areas.json`), and merging them
+conflicts in `e2e/areas.json`.
+
+**Run at a279fc06d:** typecheck; 31 test files (the chest, tutorials, key listener, handbook, prices, CI map), 585 passed; `welcome-chest.spec.ts` on phone and desktop (9 passed,
+1 skipped by design); one probe of a lost answer, as written and with the fix. Not run: the rest of the e2e, WebKit, the list's picture on tablet and computer.
