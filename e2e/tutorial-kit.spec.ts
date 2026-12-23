@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FRIENDS, TUTORIAL } from "@chessroyale/core";
 import { asSignedIn, localSql, tapInTown, test } from "./helpers.ts";
-import { tapGlow } from "./tutorial-tap.ts";
+import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /**
  * The tutorials' kit (docs/areas/tutorial.md), played on its own sample by tapping only what glows. The admins' switch (`/?tutorial=<part>`) is on
@@ -9,24 +9,13 @@ import { tapGlow } from "./tutorial-tap.ts";
  */
 const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step");
 
-/** Taps through to the part's end: the glow when there's one, else anywhere. */
-async function playThrough(page: Page): Promise<string[]> {
-  const seen: string[] = [];
-  const end = page.getByTestId("tut-end");
-  await expect(async () => {
-    if (await end.isVisible()) return;
-    const at = await step(page);
-    if (at && at !== seen.at(-1)) seen.push(at);
-    if (!(await tapGlow(page)) && (await page.locator(".tut-box.on").isVisible())) await page.mouse.click(12, 300);
-    expect(await end.isVisible()).toBe(true);
-  }).toPass({ intervals: [80], timeout: 60_000 });
-  return seen;
-}
-
 test("a tutorial opens in the beam of light and plays to its end by tapping only what glows", async ({ page }) => {
+  test.setTimeout(WALK_TEST_MS);
+  const steps = await noteSteps(page);
   await page.goto("/?nolanding&tutorial=sample");
   await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 30_000 });
-  const seen = await playThrough(page);
+  await walkTutorial(page);
+  const seen = await steps();
   // (Every step in order, the second piece's too.)
   expect(seen).toEqual(["opening", "lights", "board", "clock", "piece", "square", "zone", "sheet", "second"]);
   await page.getByRole("button", { name: "Finish later" }).click();
@@ -148,7 +137,7 @@ test("the part is left and the device's own time is back after every way out: sk
   expect(await own()).toBe(true);
 
   await open("second");
-  await playThrough(page);
+  await walkTutorial(page);
   expect(await own()).toBe(true);
 
   await open("clock");
@@ -232,7 +221,7 @@ test("the tutorials' list opens from your card on home and from the bottom of Se
 });
 
 test("a part played to its end is ticked by the server and stays so; a skipped one isn't @phone-only", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(WALK_TEST_MS);
   await page.goto("/?nolanding");
   await asSignedIn(page, "tutorials");
   await page.goto("/?nolanding&quick&tutorial=squads");
@@ -240,7 +229,7 @@ test("a part played to its end is ticked by the server and stays so; a skipped o
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 0 of 5");
   await page.goto("/?nolanding&quick&tutorial=duel");
-  await playThrough(page);
+  await walkTutorial(page);
   await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 1 of 5");
   // (The server counts a part TUTORIAL.minPlaySec after it began: the device asks again by itself.)
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { tutorials: string[] }).tutorials, { timeout: 40_000 }).toEqual(["duel"]);

@@ -1,25 +1,19 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
-import { tapGlow } from "./tutorial-tap.ts";
+import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /** The Squads tutorial (packages/app/src/tutorial/squads), played as a player does: the glow when there's one, else a tap anywhere. */
 const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step");
 
 test("the Squads tutorial plays from the beam to its end card by tapping only what glows", async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(WALK_TEST_MS);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  const steps = await noteSteps(page);
   await page.goto("/?nolanding&tutorial=squads");
   await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 30_000 });
-  const end = page.getByTestId("tut-end");
-  const seen: string[] = [];
-  await expect(async () => {
-    if (await end.isVisible()) return;
-    const at = await step(page);
-    if (at && at !== seen.at(-1)) seen.push(at);
-    if (!(await tapGlow(page)) && (await page.locator(".tut-box.on").isVisible())) await page.mouse.click(4, 300);
-    expect(await end.isVisible()).toBe(true);
-  }).toPass({ intervals: [80], timeout: 120_000 });
+  await walkTutorial(page);
+  const seen = await steps();
   // (It went through the votes, the three rounds and the bracket.)
   for (const s of ["squad", "vote-clock", "first-move", "relay-won", "pick-lock", "token", "final-lock", "autochess"]) expect(seen).toContain(s);
   expect(errors).toEqual([]);
