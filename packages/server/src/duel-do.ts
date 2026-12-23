@@ -4,7 +4,8 @@ import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid } from "@chessroyale/co
 import { DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
 import { DuelCore, RECORD_RETRY_MS, newDuelRecord, type DuelRecord } from "./duel-room.ts";
 import { accountOr503, ageAnswer, isSignedIn, signInRequired, withSecrets } from "./api.ts";
-import { d1Sql, ensureSchema, shopState } from "./accounts.ts";
+import { d1Sql, ensureSchema, ownedItems } from "./accounts.ts";
+import { readTogether } from "./reads.ts";
 import { chatBlock } from "./chat-mod.ts";
 import { recordDuel, recordEventGame, type FinishedDuel } from "./ranked.ts";
 import type { GameReport } from "./events.ts";
@@ -496,12 +497,13 @@ export class DuelGame extends DurableObject<Env> {
       } catch {
         // Already gone.
       }
-      // Their chat packs (shop items) and any chat ban, read as they connect: never per move. Each fails on its own.
-      const [owned, block, chatOn] = sql
+      // Their chat packs (shop items) and any chat ban, read as they connect: never per move. In one trip; each fails on its own.
+      const reads = sql && readTogether(sql);
+      const [owned, block, chatOn] = reads
         ? await Promise.all([
-            shopState(sql, attached.uid!).then((s) => s.owned).catch(() => null),
-            chatBlock(sql, attached.uid!, now).catch(() => undefined),
-            attached.typer ? sql.first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", attached.uid!).then((r) => r?.chat_on === 1).catch(() => false) : false,
+            ownedItems(reads, attached.uid!).catch(() => null),
+            chatBlock(reads, attached.uid!, now).catch(() => undefined),
+            attached.typer ? reads.first<{ chat_on: number | null }>("SELECT chat_on FROM users WHERE id = ?", attached.uid!).then((r) => r?.chat_on === 1).catch(() => false) : false,
           ])
         : [null, undefined, false];
       if (!this.record) return;

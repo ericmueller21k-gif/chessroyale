@@ -371,7 +371,7 @@ export async function friendsState(sql: Sql, meId: string, now: number, presence
   ]);
   const listed = (list: string) => people.filter((p) => p.list === list).sort((a, b) => b.at - a.at);
   const asked = (list: string) => listed(list).map(({ id, name, at }) => ({ id, name, at }));
-  const rows = listed("friend");
+  const rows = people.filter((p) => p.list === "friend");
   const live = await presenceRows(rows, now, presenceOf);
   const friends = rows
     .map((r) => ({ id: r.id, name: r.name, since: r.at, ...live[r.id]!, hidden: !!r.hide_online, lastSeen: r.hide_online ? null : isFriendBot(r.id) ? botPresence(r.id, now).lastSeen : r.last_seen }))

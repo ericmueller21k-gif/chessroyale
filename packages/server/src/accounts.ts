@@ -2046,9 +2046,7 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
   // (Three reads at once, two of which /api/me shares with its other parts: reads.ts.)
   const [wear, me, champions] = await Promise.all([wearRows(sql, userId), accountRow(sql, userId), championsOf(sql, userId)]);
   const rows = wear.filter((r) => r.kind === "on");
-  const stored = wear.filter((r) => r.kind === "own").map((r) => r.item_id).filter((id) => shopItem(id));
-  const starters = SHOP_ITEMS.filter((i) => i.starter).map((i) => i.id);
-  const all = [...new Set([...starters, ...stored])];
+  const all = ownedOf(wear);
   const copies = admin ? adminShopCopies(all) : [];
   const owned = [...all, ...copies];
   const equipped = Object.fromEntries(SHOP_CATEGORIES.filter((c) => !c.ownOnly).map((c) => [c.slot, starterItem(c.slot).id])) as Record<EquipSlot, string>;
@@ -2063,6 +2061,14 @@ export async function shopState(sql: Sql, userId: string, admin = false): Promis
   }
   return { coins: me.coins ?? 0, owned, equipped, chat: chatPicks(storedChatPicks(me), all), board, champions, ...(copies.length ? { admin: copies } : {}) };
 }
+
+/** The shop items an account has, from its rows: the starters, then what it got (never an admin's copies). */
+const ownedOf = (wear: Awaited<ReturnType<typeof wearRows>>): string[] => {
+  const stored = wear.filter((r) => r.kind === "own").map((r) => r.item_id).filter((id) => shopItem(id));
+  return [...new Set([...SHOP_ITEMS.filter((i) => i.starter).map((i) => i.id), ...stored])];
+};
+/** `shopState(…).owned` alone, in one read: a player's chat packs as they join a match (Dec 23). */
+export const ownedItems = async (sql: Sql, userId: string): Promise<string[]> => ownedOf(await wearRows(sql, userId));
 
 /** Quick chat picks as stored (each kind a list, or null for the defaults). */
 function storedChatPicks(row: { lines: string | null; emoji: string | null }): StoredChatPicks {

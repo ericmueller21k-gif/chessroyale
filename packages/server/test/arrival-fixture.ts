@@ -70,3 +70,24 @@ export function everything(db: Db, id: string): void {
 
 /** The clock held at NOW (Date only: timers run). */
 export const holdClock = () => vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+
+/** D1 over the test's database, each statement and round trip (a statement alone, or a batch) counted; `fail` may refuse a trip. */
+export function counting(d1: D1Database) {
+  const n = { statements: 0, trips: 0, fail: null as ((trip: number, sqls: string[]) => string | null) | null };
+  type S = { sql: string; bind(...p: unknown[]): S; run(): Promise<unknown>; first(): Promise<unknown>; all(): Promise<unknown> };
+  const ask = (sqls: string[]) => {
+    n.trips++;
+    n.statements += sqls.length;
+    const refused = n.fail?.(n.trips, sqls);
+    if (refused) throw new Error(refused);
+  };
+  const inner = new WeakMap<S, S>();
+  const wrap = (s: S): S => {
+    const out: S = { sql: s.sql, bind: (...p) => wrap(s.bind(...p)), run: async () => (ask([s.sql]), s.run()), first: async () => (ask([s.sql]), s.first()), all: async () => (ask([s.sql]), s.all()) };
+    inner.set(out, s);
+    return out;
+  };
+  const real = d1 as unknown as { prepare(q: string): S; batch(s: unknown[]): Promise<unknown> };
+  const db = { prepare: (q: string) => wrap(real.prepare(q)), batch: async (ss: S[]) => (ask(ss.map((s) => s.sql)), real.batch(ss.map((s) => inner.get(s)!))) } as unknown as D1Database;
+  return { db, n };
+}

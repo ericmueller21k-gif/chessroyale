@@ -22,6 +22,7 @@ import type { ModeSeat } from "./lobby.ts";
 import type { SquadsRecord } from "./squads-lobby.ts";
 import { modeRankOf, modeRecordFromRow, type ModeRow } from "./mode-ranks-schema.ts";
 import { rankedLeaves } from "./ranked-schema.ts";
+import { readTogether } from "./reads.ts";
 
 /**
  * Whether a mode's rank is recorded here now: never while the kill switch PAUSE_MODE_RANKS rests it; else for players while it's on
@@ -40,7 +41,7 @@ export function modeRanksOn(env: object & { TEST_SWITCHES?: string }, mode: Rank
  */
 export async function modeLockOf(env: object & { TEST_SWITCHES?: string }, sql: Sql, userId: string, mode: RankMode, now: number): Promise<RankedLeaves | null> {
   if (!modeRanksOn(env, mode, now) || isPaused(env, "leave-penalties", now)) return null;
-  const leaves = await rankedLeaves(sql, userId, now, mode).catch(() => null);
+  const leaves = await rankedLeaves(readTogether(sql), userId, now, mode).catch(() => null);
   return leaves?.lockedUntil && leaves.lockedUntil > now ? leaves : null;
 }
 
