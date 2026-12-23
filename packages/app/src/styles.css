@@ -20365,6 +20365,9 @@ img.qicon {
   line-height: 16px;
   overflow-wrap: anywhere;
 }
+.lo-word {
+  white-space: nowrap;
+}
 .lo-prompt.small {
   font-size: 11px;
   line-height: 15px;
