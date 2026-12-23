@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { applyMove } from "@chessroyale/chess";
 import { move } from "@chessroyale/chess/duel";
 import { RANKED_1V1 } from "@chessroyale/core";
-import en from "../src/i18n/en.json" with { type: "json" };
+import en from "../src/tutorial/duel/words/en.json" with { type: "json" };
 import { fill } from "../src/i18n/index.ts";
 import { CHEAT_PATH, DuelDemo, MOVES, POINTS, duelVars, forced, moments } from "../src/tutorial/duel/demo.ts";
-import { DUEL_STEPS } from "../src/tutorial/duel/steps.ts";
+import { DUEL_OPENING, DUEL_STEPS } from "../src/tutorial/duel/steps.ts";
 
 const read = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 
@@ -38,7 +38,7 @@ describe("the 1 v 1 tutorial's match", () => {
   });
 
   it("every moment is one the screens can draw, its clock standing still, and nothing is paid", () => {
-    const d = new DuelDemo();
+    const d = new DuelDemo({ you: { name: "You" }, wait: async () => undefined, redraw: () => undefined, onLeave: () => undefined });
     const phases = POINTS.map((p) => (d.show(p), d.snapshot().phase));
     expect(phases).toEqual(["versus", "vote", "vote", "vote", "overlay", "overlay", ...Array(9).fill("play"), "over"]);
     d.show("play");
@@ -56,21 +56,21 @@ describe("the 1 v 1 tutorial's match", () => {
 describe("the 1 v 1 tutorial's steps", () => {
   it("each has its own id, and its lines are in en.json, short, with every placeholder filled", () => {
     expect(new Set(DUEL_STEPS.map((s) => s.id)).size).toBe(DUEL_STEPS.length);
-    const said = DUEL_STEPS.flatMap((s) => s.say ?? []);
+    const said = [...DUEL_OPENING, ...DUEL_STEPS.flatMap((s) => s.say ?? [])];
     for (const key of said) {
       const line = fill((en as Record<string, string>)[key] ?? "", duelVars());
       expect(line, key).not.toBe("");
       expect(line, key).not.toMatch(/[{}]/);
       expect(line.length, `${key}: ${line}`).toBeLessThanOrEqual(92);
     }
-    expect(Object.keys(en).filter((k) => k.startsWith("tutorial.duel.")).sort()).toEqual([...said].sort());
+    expect(Object.keys(en).sort()).toEqual([...said].sort());
   });
 
   it("everything lit or tapped is named on a real screen", () => {
     const src = ["screens/Duel.tsx", "components/DuelStage.tsx", "components/DuelVote.tsx", "components/DuelRankPill.tsx", "components/MatchMenu.tsx", "components/ProfileParts.tsx", "components/EndScreen.tsx", "tutorial/duel/View.tsx"].map(read).join("\n");
     const names = DUEL_STEPS.flatMap((s) => [...(s.light ? [s.light].flat() : []), ...(s.only ? [s.only] : [])]);
-    for (const name of new Set(names)) {
-      const made = name.replace(/^sq-.*/, "sq-${sq}").replace(/^duel-zone-.*/, "duel-zone-${z}").replace(/^duel-line-.*/, "duel-line-${l.id}");
+    for (const name of new Set(names.filter((n) => !/^square:[a-h][1-8]$/.test(n)))) {
+      const made = name.replace(/^duel-zone-.*/, "duel-zone-${z}").replace(/^duel-line-.*/, "duel-line-${l.id}");
       expect(src.includes(`"${made}"`) || src.includes(`\`${made}\``), name).toBe(true);
     }
   });

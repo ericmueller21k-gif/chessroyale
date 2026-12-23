@@ -2,13 +2,14 @@ import { RANKED_1V1, botLook, chatSay, controlLabel, duelControl, ladderRating, 
 import { firstMoveBy, clocksRun, canOfferDraw, declineDraw, gameControl, move, newDuel, offerDraw, pick, tick, type Color, type DuelState } from "@chessroyale/chess/duel";
 import { MatchChat } from "../../chat.ts";
 import { account } from "../../account.ts";
+import type { TutorialContext } from "../types.ts";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk, PawnLine } from "../../duel.ts";
 
 /**
  * The 1 v 1 tutorial's scripted match (docs/areas/ranked.md, "The tutorial's match"): a `DuelSession` like a real game's, so the real
  * screens draw it, on this device alone. Its moments are played ahead by the game's own rules (`@chessroyale/chess/duel`) on a clock of
  * its own, which stands still at each moment, so a slow reader never runs out of time; only the countdown runs. The one thing the
- * rules don't play is the impossible move: they refuse it (duel-tutorial.test.ts), so it's drawn over the position as it stood.
+ * rules don't play is the impossible move: they refuse it (tutorial-duel.test.ts), so it's drawn over the position as it stood.
  */
 
 export const THEM = "Knightowl";
@@ -92,7 +93,7 @@ const borrowed = (points: number): RankedRecord => {
 export const YOU_RANK = borrowed(45);
 export const THEM_RANK = borrowed(52);
 
-/** The numbers and names his lines are filled with (`t`'s placeholders), all from settings. */
+/** The numbers and names his lines are filled with (`{name}` in words/en.json), all from settings. */
 export function duelVars(): Record<string, string | number> {
   const control = duelControl(moments().result.state.control);
   return {
@@ -117,7 +118,7 @@ export class DuelDemo implements DuelSession {
   private runs: number | null = null;
   private readonly listeners = new Set<() => void>();
   private spoken: PawnLine[] = [];
-  private disposed = false;
+  readonly vars = duelVars();
   get moment(): Point {
     return this.point;
   }
@@ -134,15 +135,15 @@ export class DuelDemo implements DuelSession {
     said: (since, now = Date.now()) => this.spoken.filter((l) => l.at >= since && l.at <= now),
   };
 
-  constructor() {
+  constructor(private readonly ctx: Pick<TutorialContext, "you" | "wait" | "redraw" | "onLeave">) {
     this.chat.onLog([], []);
+    ctx.onLeave(() => this.dispose());
   }
 
   // ---------------- What the steps do ----------------
 
   /** Stands the match at a moment (its clock with it), any pop-up closed. */
   show(p: Point) {
-    if (this.disposed) return;
     this.point = p;
     this.runs = null;
     this.sheet = null;
@@ -152,7 +153,6 @@ export class DuelDemo implements DuelSession {
   }
 
   open(sheet: DuelDemo["sheet"]) {
-    if (this.disposed) return;
     this.sheet = sheet;
     this.emit();
   }
@@ -160,9 +160,9 @@ export class DuelDemo implements DuelSession {
   /** Your move (or pick), a moment, then theirs. */
   async exchange(yours: Point, theirs: Point, ms = 1_100) {
     this.show(yours);
-    await this.wait(ms);
+    await this.ctx.wait(ms);
     this.show(theirs);
-    await this.wait(500);
+    await this.ctx.wait(500);
   }
 
   /** You say your line, they answer, and the countdown runs out into the game. */
@@ -172,19 +172,19 @@ export class DuelDemo implements DuelSession {
     this.runs = Date.now();
     this.emit();
     const left = this.at.count.state.startsAt! - this.at.count.now;
-    await this.wait(1_200);
+    await this.ctx.wait(1_200);
     this.speak("b", THEIR_LINE);
-    await this.wait(left - 1_200);
+    await this.ctx.wait(left - 1_200);
     this.show("play");
+  }
+
+  pause(ms: number): Promise<void> {
+    return this.ctx.wait(ms);
   }
 
   private speak(from: Color, id: string) {
     this.spoken = [...this.spoken, { key: `${from}-${id}`, from, text: chatSay(id)?.text ?? "", at: Date.now() }];
     this.emit();
-  }
-
-  wait(ms: number): Promise<void> {
-    return new Promise((r) => setTimeout(r, ms));
   }
 
   // ---------------- What the screens read ----------------
@@ -203,7 +203,7 @@ export class DuelDemo implements DuelSession {
       bot: false,
       you: "w",
       phase: over ? "over" : state.phase === "vote" && now < state.voteAt ? "versus" : state.phase,
-      players: { w: yourSide(), b: { uid: null, name: THEM, look: THEIR_LOOK, rank: rankView(THEM_RANK) } },
+      players: { w: yourSide(this.ctx.you.name), b: { uid: null, name: THEM, look: THEIR_LOOK, rank: rankView(THEM_RANK) } },
       versusAt: local(0),
       voteAt: local(state.voteAt),
       voteEndsAt: local(state.voteEndsAt),
@@ -236,6 +236,7 @@ export class DuelDemo implements DuelSession {
 
   private emit() {
     for (const fn of this.listeners) fn();
+    this.ctx.redraw();
   }
 
   // (The script moves the match on, never the screens' own buttons.)
@@ -246,7 +247,6 @@ export class DuelDemo implements DuelSession {
   drawNo() {}
 
   dispose() {
-    this.disposed = true;
     this.chat.dispose();
     this.listeners.clear();
   }
@@ -260,7 +260,7 @@ const THEIR_LOOK: ItemLook | null = botLook("tutorial-knightowl").look;
 /** A win's change to your borrowed rank, by the ladder's own math. */
 const WON = rankedGame(YOU_RANK, THEM_RANK, 1, 0).change;
 
-function yourSide(): DuelSide {
+function yourSide(name: string): DuelSide {
   const p = account().profile;
-  return { uid: p?.user.id ?? null, name: p?.user.name ?? "You", look: (p?.locker?.look as ItemLook | undefined) ?? null, rank: rankView(YOU_RANK) };
+  return { uid: p?.user.id ?? null, name, look: (p?.locker?.look as ItemLook | undefined) ?? null, rank: rankView(YOU_RANK) };
 }
