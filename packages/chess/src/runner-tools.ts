@@ -710,7 +710,8 @@ export function eloDraw(top: readonly MoveScore[], elo: number, rng: Rng): strin
  * blunders too, but never one past `maxLoss` nor a queen or rook for nothing (isGift). The same seed draws the same move (BOSS_CHECK).
  */
 export function easyDraw(fen: string, top: readonly MoveScore[], rating: number, rng: Rng, s: typeof BOSS_STAND_IN = BOSS_STAND_IN): string {
-  const [[xa, ta], [xb, tb]] = [s.draw[0]!, s.draw[s.draw.length - 1]!];
+  const i1 = Math.max(1, s.draw.findIndex(([x], i) => rating <= x || i === s.draw.length - 1));
+  const [[xa, ta], [xb, tb]] = [s.draw[i1 - 1]!, s.draw[i1]!];
   const t = ta + ((Math.min(xb, Math.max(xa, rating)) - xa) * (tb - ta)) / (xb - xa);
   const best = Math.max(...top.map((m) => m.expected));
   const left = top.map((m) => ({ move: m.move, points: moveLoss(best, m.expected).points })).filter((m) => m.points <= s.maxLoss);

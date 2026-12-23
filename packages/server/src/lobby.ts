@@ -3199,7 +3199,7 @@ export class LobbyCore {
     // for; Armored Birdie's much stronger one, Stockfish at Maia's top.)
     const now = runner.brainNow(this.r.bossBrain?.rating ?? null);
     // (A Battle Tower floor's own draw goes with it (NetBossBrain.draw): the host and the checker draw alike.)
-    const brain = b && now.rating !== null ? { brain: b.brain, rating: now.rating, ...(b.draw ? { draw: b.draw } : {}) } : null;
+    const brain = b && now.rating !== null ? { brain: b.brain, rating: now.rating, ...(b.draw && !now.steady ? { draw: b.draw } : {}) } : null;
     const easy = this.r.bossBrain && !step && (kind === "elo" || kind === "stumble") ? runner.standInRating() : null;
     this.io.send(host, {
       t: "bossRequest",

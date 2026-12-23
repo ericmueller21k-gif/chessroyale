@@ -1935,10 +1935,20 @@ export class MatchRunner {
     return rules?.bestReply && this.bossToMove() && rules.bestReply(b, this.boards.get(this.state.boards[0]!)!) ? "full" : "usual";
   }
 
+  /**
+   * The Maia rating a full-strength stretch (BossRules.fullStretch: Moo's Full Moon) plays at instead of the engine's best, on Very easy
+   * and the tower's first floors (BOSS_POWERS.fullMoonEasy). Null: none on, or the engine's best as ever.
+   */
+  private easyFull(b: BossState): number | null {
+    if (!bossRules(b)?.fullStretch?.(b)) return null;
+    const floor = this.settings.towerFloor;
+    return (floor ? floor <= BOSS_POWERS.fullMoonEasy.floors : difficultyDraw(this.settings)) ? BOSS_POWERS.fullMoonEasy.maia : null;
+  }
+
   /** The boss's move now is a power's follow-up its engine search scored (BossRules.bestReply): the engine's best. */
   bossBestReply(): boolean {
     const b = this.state.boss;
-    if (!b?.powers || !this.bossToMove()) return false;
+    if (!b?.powers || !this.bossToMove() || this.easyFull(b) !== null) return false;
     return bossRules(b)?.bestReply?.(b, this.boards.get(this.state.boards[0]!)!) ?? false;
   }
 
@@ -1958,7 +1968,7 @@ export class MatchRunner {
     const grab = chandyBattle.testMove(this.battle, this.bossAllowed()) ?? strangerBattle.testMove(this.battle, this.bossAllowed()) ?? undefined;
     // (His brain for this move (brainNow): the Hidden Boss's child's rating now, Armored Birdie's stronger one, or Stockfish.)
     const now = this.brainNow(this.humanBrain?.rating ?? null);
-    const brain = this.humanBrain && now.rating !== null ? { ...this.humanBrain, rating: now.rating } : null;
+    const brain = this.humanBrain && now.rating !== null ? { ...this.humanBrain, rating: now.rating, ...(now.steady ? { draw: undefined } : {}) } : null;
     const elo = now.elo;
     // (Alfil's Slam's pieces land as the crowd's turn after this move begins: his move is judged with them down.)
     const look = this.bossAhead();
@@ -2074,7 +2084,7 @@ export class MatchRunner {
    */
   standInRating(): number | null {
     const rating = this.brainNow(this.bossBrainPlan("", true)?.rating ?? null).rating;
-    return rating !== null && rating <= BOSS_STAND_IN.upTo ? rating : null;
+    return rating !== null && (rating <= BOSS_STAND_IN.upTo || this.easyFull(this.state.boss!) !== null) ? rating : null;
   }
 
   /** The moves the boss may play now (a pie stops it too), or null: any legal move. */
@@ -2684,6 +2694,8 @@ export class MatchRunner {
   brainNow(rating: number | null): BrainNow {
     const b = this.state.boss;
     if (!b) return { rating, elo: 0 };
+    const full = this.easyFull(b);
+    if (full !== null) return { rating: rating !== null ? full : null, elo: levelForMaia(full), steady: true };
     const child = this.childRatingNow(b);
     const plan: BrainNow = { rating: rating !== null && child !== null ? child : rating, elo: this.bossEloNow() };
     return bossRules(b)?.brainNow?.(b, plan, BOSS_POWERS) ?? plan;
@@ -2784,7 +2796,7 @@ export class MatchRunner {
     const levelBase = def.levelUnknown && child === null ? null : bossLevelBase(rating, b.powers?.seed ?? 0);
     const strength = this.bossStrengthNow(b);
     const nowRating = child ?? rating;
-    const levelNow = levelBase === null ? null : bossLevelNow(levelBase, rating, strength === "full" ? ENGINE_MAX_ELO : strength === "weak" ? nowRating - BOSS_LEVEL.weakDrop : nowRating);
+    const levelNow = levelBase === null ? null : bossLevelNow(levelBase, rating, strength === "full" ? (this.easyFull(b) ?? ENGINE_MAX_ELO) : strength === "weak" ? nowRating - BOSS_LEVEL.weakDrop : nowRating);
     const fen = this.boards.get(this.state.boards[0]!)!.fen;
     const powers = bossPowers(b);
     const p = b.powers;
