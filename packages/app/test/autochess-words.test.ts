@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AUTOCHESS } from "@chessroyale/core";
 import { beginRound, goldBreakdown, newMatch, piecesOn, refundFor, settleRound } from "@chessroyale/chess/autochess";
-import { clockWords, damageWords, endWords, fightRulesWords, goldWords, incomeLines, headline, matchWords, moveCount, moveWords } from "../src/autochess/words.ts";
+import { clockWords, damageWords, endedWords, endWords, fightRulesWords, goldWords, incomeLines, headline, matchWords, moveCount, moveWords } from "../src/autochess/words.ts";
 
 describe("auto chess: what the result says", () => {
   it("the fight's rules, in the box while it plays, from the settings (short enough for a 320 px phone)", () => {
@@ -11,6 +11,15 @@ describe("auto chess: what the result says", () => {
     );
     expect(fightRulesWords().length).toBeLessThanOrEqual(280);
     expect(fightRulesWords({ ...AUTOCHESS, decisiveMargin: 500, quietCap: 8 })).toContain("5 pawns gained for 6 moves wins, and a stall (repeats, 8 moves each");
+  });
+
+  it("an online game's end that isn't out of HP: the last round, someone leaving, or away", () => {
+    expect(endedWords({ winner: "you", why: "rounds" }, "Bob")).toEqual({ head: "You win the match!", sub: "That was the last round, and you have more HP." });
+    expect(endedWords({ winner: "them", why: "rounds" }, "Bob")).toEqual({ head: "You lose the match.", sub: "That was the last round, and Bob has more HP." });
+    expect(endedWords({ winner: null, why: "rounds" }, "Bob")).toEqual({ head: "The match is a tie.", sub: "That was the last round, and you both have the same HP." });
+    expect(endedWords({ winner: "you", why: "left" }, "Bob").sub).toBe("Bob left.");
+    expect(endedWords({ winner: "them", why: "gone" }, "Bob").sub).toBe("You were away too long.");
+    expect(endedWords({ winner: null, why: "both_gone" }, "Bob")).toEqual({ head: "Nobody wins this match.", sub: "You were both away too long." });
   });
 
   it("names how the fight ended; a stall says why and who gained since the start, in whole pawns", () => {

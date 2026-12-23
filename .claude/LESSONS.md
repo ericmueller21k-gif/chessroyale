@@ -781,3 +781,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   position alone can be right with the board upside down.
 - **A picture made at a whole size is drawn at that size** (Dec 23, [story](../docs/history/lessons.md#name-tags-dimmed-between-two-sizes-dec-23-2026)):
   small text made at 9 px and drawn at 8.5 goes dim on a 1x screen. Round once, and use the rounded size for both.
+- **A late cancel says what it cancels** (Dec 23, [story](../docs/history/lessons.md#a-canceled-search-that-ended-the-next-ones-game-dec-23-2026)):
+  an ask that can be answered after a newer one has begun carries its own id, and so does its cancel. Test the two overlapping. A bug
+  that won't repeat isn't disproved until you've seen the request reach the right place.

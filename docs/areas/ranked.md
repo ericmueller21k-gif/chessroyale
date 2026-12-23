@@ -47,7 +47,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   panel beside it whose top and foot are the board's (to the pixel at 100%, 125%, 150% and 200%: at 125% and 150% the box is rounded to the
   board's step too), the gaps either side of the board equal (Eric's column rule, Nov 25 round 2: the gap to the panel is the screen's left
   padding; 62 px both sides at 1536 × 730, 47 at 1920 × 960 and 1858 × 1040): the chat over one row (Offer a draw | Resign, greyed until they apply; a draw
-  offer's words, Accept and Decline take the row); "Your move" a chip by your clock, never narrower than its longest line and never with their name in it ("Their first move: 28 s", Dec 22); a long name beside a long rank shrinks, to 11 px at the least (`useFitLines`). The end page is the same frame. A phone and a touch
+  offer's words, Accept and Decline take the row); "Your move" a chip by your clock, never narrower than its longest line and never with their name in it ("Their first move: 28 s", Dec 22); a long name beside a long rank shrinks, to 11 px at the least (`useFitLines`). The end page is the same frame. On a phone the
+  rank gives up its points first, then the name shrinks, and only a name still cut at 11 px leaves the rank's emblem alone (`data-tight`, Dec 23). A phone and a touch
   tablet keep their layouts (the title line, the panel under the board). There the panel keeps its room from the vote to the end (Dec 11,
   nothing shifts): the status line (blank under the Timer) and the draw row (Offer a draw greyed until play), so the chat never moves.
 - **The mode** (Eric, Oct 16): "1 v 1 · Classic chess". Normal chess between two signed-in players: checkmate wins, real
@@ -88,7 +89,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   puts the pair back at the front of the line at once, still searching, and the next batch tries again (a second later,
   or at their next ask); one the queue doesn't know (gone while the app slept, or made up) is answered `expired` and the
   app asks afresh. Cancel takes the ticket out (one still on its way back with the first ask is canceled when it
-  comes); a ticket paired already ends that game for its player (`DuelGame.abandon`): called off and nobody's dodge if they
+  comes; each search names itself, `queue.ts` `SearchId`, so that late cancel never ends the game of a search begun since, Dec 23,
+  [decision](../decisions/2026-12-23-late-cancel.md)); a ticket paired already ends that game for its player (`DuelGame.abandon`): called off and nobody's dodge if they
   never connected to it and weren't yet told of it (pressed before the code reached them), else their own Abort or Resign ("Leaving
   early", below). PLAY's search has no box since Dec 17 (Dec 3's "Play a bot while you wait" and Keep waiting went): after
   `fewPlayersSeconds` (45) its line says "Expanding the search…", and its row offers a random boss fight instead (the stage, below). A town

@@ -214,7 +214,7 @@
   "areas": {
     "The tutorials (Dec 23, admins only until TUTORIAL.live): the kit every part shares, and each part": {
       "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts", "e2e/tutorial-box.ts"],
-      "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts"]
+      "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts", "e2e/tutorial-crowd.spec.ts"]
     },
     "The Squads tutorial (Dec 23): its stand-in lobby, its steps and its lines, on the real Squads screens": {
       "paths": ["packages/app/src/tutorial/squads/**"],
@@ -947,6 +947,7 @@
         "packages/chess/src/autochess/**",
         "e2e/autochess-helpers.ts",
         "packages/app/src/screens/AutoChess.tsx",
+        "packages/app/src/screens/AutoChessStart.tsx",
         "packages/app/src/components/AcStarArt.tsx",
         "packages/app/src/components/FloatGold.tsx",
         "packages/app/src/components/AcHits.tsx",

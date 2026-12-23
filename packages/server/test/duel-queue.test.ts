@@ -359,7 +359,131 @@ const ticketOf = (a: DuelPlayAnswer) => ("ticket" in a ? a.ticket! : "");
 /** The constructor's storage read done (a new instance, as after an eviction). */
 const started = () => new Promise((r) => setTimeout(r, 0));
 
+/** An ask of a tab's `n`th search. */
+const nth = (uid: string, n: number, tab = "tab-one") => ({ ...info(uid, 1500), search: { tab, n } });
+
+describe("a search canceled and begun again at once (Dec 23): the late cancel is the old search's alone", () => {
+  it("in line: the new search has its own ticket, last in line, and the old one's cancel does nothing to it, whichever comes first", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    const old = q.enqueue(null, T0, nth("a", 1));
+    q.enqueue(null, T0, info("far", 3000));
+    const again = q.enqueue(null, T0 + 1000, nth("a", 2));
+    expect(again.id).not.toBe(old.id);
+    expect(again.at).toBe(T0 + 1000);
+    expect([q.waiting, q.position(again.id)]).toEqual([2, 2]);
+    expect(q.cancel(old.id, { tab: "tab-one", n: 1 })).toBeUndefined();
+    expect(q.position(again.id)).toBe(2);
+    // The old ask overtaken by the new one: the new search's ticket stays, and stays the new search's.
+    expect(q.enqueue(null, T0 + 1100, nth("a", 1)).id).toBe(again.id);
+    q.cancel(again.id, { tab: "tab-one", n: 1 });
+    expect(q.position(again.id)).toBe(2);
+    q.cancel(again.id, { tab: "tab-one", n: 2 });
+    expect(q.position(again.id)).toBe(0);
+  });
+
+  it("being seated as the new search begins: the pair's game is the new one's, and its own cancel still answers it", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    const a = q.enqueue(null, T0, nth("a", 1));
+    const b = q.enqueue(null, T0, nth("b", 1, "tab-two"));
+    const [group] = q.admit(T0, 0, PAIR_BY_RATING);
+    expect(q.enqueue(null, T0 + 10, nth("a", 2)).id).toBe(a.id);
+    q.place(group!.tickets, "GAMEX", T0 + 20);
+    expect(q.cancel(a.id, { tab: "tab-one", n: 1 })).toBeUndefined();
+    expect(q.cancel(a.id, { tab: "tab-one", n: 2 })).toBe("GAMEX");
+    expect(q.cancel(b.id, { tab: "tab-two", n: 1 })).toBe("GAMEX");
+  });
+
+  it("answered with the account's open game (Auto chess): that game is the new search's", () => {
+    const q = new QueueCore(cfg(), T0, nextId);
+    const a = q.enqueue(null, T0, nth("a", 1));
+    q.place([a], "GAMEX", T0);
+    q.joinPlaying("a", "OTHER", { tab: "tab-one", n: 2 });
+    expect(q.cancel(a.id, { tab: "tab-one", n: 1 })).toBe("GAMEX");
+    q.joinPlaying("a", "GAMEX", { tab: "tab-one", n: 2 });
+    expect(q.cancel(a.id, { tab: "tab-one", n: 1 })).toBeUndefined();
+  });
+
+  it("a cancel that names no search (an app from before), or another tab's or device's, takes the ticket out of line as ever", () => {
+    for (const cancel of [undefined, { tab: "tab-two", n: 1 }]) {
+      const q = new QueueCore(cfg(), T0, nextId);
+      q.cancel(q.enqueue(null, T0, nth("a", 3)).id, cancel);
+      expect(q.waiting).toBe(0);
+    }
+    const q = new QueueCore(cfg(), T0, nextId);
+    const t = q.enqueue(null, T0, info("a", 1500));
+    expect(q.enqueue(null, T0, info("a", 1500)).id).toBe(t.id);
+    q.cancel(t.id);
+    expect(q.waiting).toBe(0);
+  });
+
+  it("after a reload, or with a second tab: that tab's searches too, in line and being seated", () => {
+    const own = (n: number) => ({ tab: "tab-new", n });
+    // In line: the other tab's ticket, joined by this tab's first search, then its second: the first one's late cancel does nothing.
+    const q = new QueueCore(cfg(), T0, nextId);
+    const other = q.enqueue(null, T0, nth("a", 1));
+    expect(q.enqueue(null, T0, nth("a", 1, "tab-new")).id).toBe(other.id);
+    const again = q.enqueue(null, T0, nth("a", 2, "tab-new"));
+    for (const id of [other.id, again.id]) q.cancel(id, own(1));
+    expect([q.waiting, q.position(again.id)]).toEqual([1, 1]);
+    // Being seated: the same.
+    const s = new QueueCore(cfg(), T0, nextId);
+    const t = s.enqueue(null, T0, nth("a", 1));
+    s.enqueue(null, T0, nth("b", 1, "tab-two"));
+    const [group] = s.admit(T0, 0, PAIR_BY_RATING);
+    for (const n of [1, 2]) expect(s.enqueue(null, T0, nth("a", n, "tab-new")).id).toBe(t.id);
+    s.place(group!.tickets, "GAMEX", T0);
+    expect(s.cancel(t.id, own(1))).toBeUndefined();
+    // (The first tab hasn't begun another: its Cancel is its account's, as ever.)
+    expect(s.cancel(t.id, { tab: "tab-one", n: 1 })).toBe("GAMEX");
+  });
+
+  it("a search carried on after a reload (it asks with its ticket, by no name), canceled and begun again: the new one's game stays, in line or being seated", () => {
+    for (const seated of [false, true]) {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const t = q.enqueue(null, T0, nth("a", 1));
+      q.enqueue(null, T0, nth("b", 1, "tab-two"));
+      let [group] = seated ? q.admit(T0, 0, PAIR_BY_RATING) : [];
+      expect(q.enqueue(t.id, T0).id).toBe(t.id);
+      // (The resumed search is the new page's first; its Cancel is still on its way as the second begins.)
+      expect(q.enqueue(null, T0, nth("a", 2, "tab-new")).id).toBe(t.id);
+      group ??= q.admit(T0, 0, PAIR_BY_RATING)[0];
+      q.place(group!.tickets, "GAMEX", T0);
+      expect(q.cancel(t.id, { tab: "tab-new", n: 1 }), seated ? "seated" : "in line").toBeUndefined();
+      expect(q.cancel(t.id, { tab: "tab-new", n: 2 })).toBe("GAMEX");
+    }
+  });
+
+  it("the whole way: both asks out, a pair found, then the old search's cancel: the game isn't touched", async () => {
+    const D = duels();
+    const mm = matchmaker(D.ns);
+    mm.hold(400);
+    const first = mm.duelNext(null, nth("ann", 1));
+    const second = mm.duelNext(null, nth("ann", 2));
+    await started();
+    const bob = await mm.duelNext(null, nth("bob", 1, "tab-two"));
+    const late = await first;
+    expect(await second).toMatchObject({ code: (bob as { code: string }).code });
+    expect("code" in late).toBe(false);
+    // (By its own ticket, or by the new search's, which it is told when they shared one.)
+    for (const t of [late, await second]) expect(await mm.cancel(ticketOf(t), { tab: "tab-one", n: 1 })).toEqual({});
+    expect(D.made.size).toBe(1);
+  });
+});
+
 describe("the Matchmaker's 1 v 1 queue", () => {
+  it("two devices' asks held on one ticket: the later one hears of its game at once, though the earlier one's hold ran out meanwhile", async () => {
+    const mm = matchmaker(duels().ns);
+    const first = mm.duelNext(null, info("ann", 1500));
+    await started();
+    mm.hold(5000);
+    const second = mm.duelNext(null, info("ann", 1500));
+    expect(await first).toMatchObject({ searching: true });
+    const at = Date.now();
+    await mm.duelNext(null, info("bob", 1500));
+    expect(await second).toHaveProperty("code");
+    expect(Date.now() - at).toBeLessThan(2000);
+  });
+
   it("one game at a time (Dec 3, the ranked audit's probe 3): a first ask from an account whose game is still open is answered `playing`, never put in line; once it's over, a search as ever", async () => {
     const D = duels();
     const mm = matchmaker(D.ns);
