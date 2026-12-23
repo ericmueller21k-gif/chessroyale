@@ -44,6 +44,9 @@ export function partsWaiting(madeAt: number, started: string | null | undefined,
   return TAKEN_IN.filter((p) => !begun.includes(p));
 }
 
+/** Whether the tower's was ever started, on any device: its door never opens it again (the app's tutorial/progress.ts `doorAsks`). */
+export const towerBegun = (started: string | null | undefined): boolean => (started ?? "").split(",").includes("tower");
+
 /** A part starts, now by the server's clock: played again before it was ever finished, it starts over; once finished, nothing changes. */
 const startOf = (userId: string, part: TutorialPartId, now: number, onStarted: "again" | "keep"): Stmt => ({
   sql: `INSERT INTO tutorials (user_id, part, started_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL))

@@ -46,32 +46,46 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
       });
     });
     await page.goto(`/?nolanding&quick&tutorial=${part}${from ? `&at=${from}` : ""}`);
-    const root = page.locator(".tut-root[data-step]");
-    const talking = page.locator(".tut-box.on");
-    const glow = page.getByTestId("tut-glow");
+    const smallest = sizes.reduce((a, b) => (b.width * b.height < a.width * a.height ? b : a));
     await expect(async () => {
-      const over = (await page.getByTestId("tut-end").isVisible()) || (!!until && (await root.getAttribute("data-step")) === until);
+      let at = await look(page);
+      const over = at.end || (!!until && at.step === until);
       if (over) return;
-      const at = await root.getAttribute("data-step");
-      if (at && at !== last && (await page.locator('.tut-root[data-state="line"]').count()) && (await talking.isVisible())) {
-        last = at;
+      if (at.step && at.step !== last && at.talking) {
+        last = at.step;
         for (const { width, height } of sizes) {
           await page.setViewportSize({ width, height });
           await settled(page);
           const fault = await lastingFault(page);
-          if (fault) faults.push(`${at} at ${width} x ${height}: ${fault}`);
+          if (fault) faults.push(`${last} at ${width} x ${height}: ${fault}`);
         }
+        // (Played on at the smallest: left at the biggest, a tutorial's town took 2 s for every call on CI. Main, Dec 23.)
+        await page.setViewportSize({ width: smallest.width, height: smallest.height });
+        await settled(page);
+        at = await look(page);
       }
-      const g = (await glow.count()) ? await glow.boundingBox() : null;
-      if (g) await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
-      else if (await talking.isVisible()) await page.mouse.click(12, 300);
+      if (at.tap) await page.mouse.click(at.tap.x, at.tap.y);
       expect(over).toBe(true);
     }).toPass({ intervals: [60], timeout: 460_000 });
-    for (const h of await page.evaluate(() => (window as unknown as { __held: string[] }).__held)) console.log(`::notice title=The page stood still (${part}, ${info.project.name})::${h}`);
+    for (const h of await page.evaluate(() => (window as unknown as { __held: string[] }).__held)) console.log(`::notice title=The page stood still (${part} on the ${info.project.name} project)::${h}`);
     expect(faults).toEqual([]);
     expect(last, "no step was measured").not.toBe("");
   });
 }
+
+/** What the tutorial shows now, in one call: its step, whether he's talking, whether it's at its end card, and where to tap (the glow's middle, else anywhere while his box is up). */
+const look = (page: Page) =>
+  page.evaluate(() => {
+    const seen = (e: Element | null) => !!e?.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0;
+    const [root, box] = [document.querySelector<HTMLElement>(".tut-root[data-step]"), document.querySelector(".tut-box.on")];
+    const g = document.querySelector('[data-testid="tut-glow"]')?.getBoundingClientRect();
+    return {
+      step: root?.dataset.step ?? "",
+      talking: root?.dataset.state === "line" && seen(box),
+      end: seen(document.querySelector('[data-testid="tut-end"]')),
+      tap: g?.width ? { x: g.x + g.width / 2, y: g.y + g.height / 2 } : seen(box) ? { x: 12, y: 300 } : null,
+    };
+  });
 
 /** Waits until the boards, the light and his box have stood still for 100 ms and two frames, 2 s at most: just after a new size the old one's light still shows, and it passed for the new one's. */
 const settled = (page: Page) =>

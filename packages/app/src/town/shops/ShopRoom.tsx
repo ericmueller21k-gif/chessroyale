@@ -77,6 +77,7 @@ import { LOOKS, SKY_STOPS, look, roomLight, skyNow, type RoomLight } from "../sk
 import { rideMoving, rideStep } from "../../ride-sound.ts";
 import { chunk } from "../../stale.ts";
 import { onOpeningUp, openingUp } from "../../crate-open/cover.ts";
+import { useHoldTutorials } from "../../tutorial/take-in.ts";
 import { smoothDown } from "../sharp.ts";
 import { INTRO_HOOK_NONE, type IntroFig, type IntroFx, type RoomKit, type RoomScene, type SheetFig, type Up } from "./room-kit.ts";
 
@@ -656,6 +657,8 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
   const [card, setCard] = useState<ShopCard | null>(null);
   /** The room the open door card leads to (a door to another room's), or null. */
   const [passTo, setPassTo] = useState<RoomPart | null>(null);
+  // (No tutorial opens by itself over a card: the clerk's, the seal's shop, a door's.)
+  useHoldTutorials(card !== null);
   const [msg, setMsg] = useState("");
   const eng = useRef<ReturnType<typeof startRoom> | null>(null);
   const cardWas = useRef<ShopCard | null>(null);

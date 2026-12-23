@@ -6,7 +6,7 @@ import { closeTutorial, openTutorial, tutorialOpen } from "../src/tutorial/open.
 import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
-import { aboutOf, covers, farFrom, inside, placeFor, standBy, type Area } from "../src/tutorial/light.ts";
+import { aboutOf, covers, farFrom, inside, placeFor, standBy, wayOf, type Area } from "../src/tutorial/light.ts";
 import { mumbleLine, syllables } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
@@ -216,6 +216,15 @@ describe("the narrator", () => {
       expect(stand([square(4, 6)], { was })).not.toBe(was);
       expect(farFrom(was, square(0, 0))).toBe(true);
       expect(stand([square(0, 0)], { was })).not.toBe(was);
+    });
+
+    it("the glow never slides under him on its way to the next square", () => {
+      const [from, to] = [square(3, 7), square(5, 5)];
+      const was = stand([from]);
+      const way = wayOf(from, to);
+      expect(way[0]).toMatchObject({ left: from.left, top: from.top });
+      expect(covers(was, way)).toBe(true);
+      expect(covers(stand([to], { was, clear: way }), [...way, to])).toBe(false);
     });
 
     it("he keeps off what a step names and the bubbles, and never covers what's lit even so", () => {

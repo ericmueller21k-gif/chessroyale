@@ -151,6 +151,12 @@ export function aboutOf(W: number, H: number, lit: readonly SpotBox[], glow: Spo
   return s;
 }
 
+/** The way the glow slides from one spot to the next, in 8 boxes: it never passes under his. */
+export function wayOf(from: SpotBox, to: SpotBox): SpotBox[] {
+  const at = (a: number, b: number, k: number) => a + ((b - a) * k) / 8;
+  return Array.from({ length: 8 }, (_, k) => ({ ...to, left: at(from.left, to.left, k), top: at(from.top, to.top, k), width: at(from.width, to.width, k), height: at(from.height, to.height, k) }));
+}
+
 /**
  * Where the narrator's box stands on a computer (Eric, Dec 23): right beside what the step is about, off the board when that's close, else over
  * the dimmed board. About nothing, or all of a board: at the board's top right, else the first corner of the screen that's off the board, the top
