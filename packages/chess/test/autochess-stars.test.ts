@@ -6,40 +6,59 @@ import {
   adjustMove,
   adjustSecondsFor,
   adjustWords,
-  movedSquares,
-  starredToMove,
-  startStars,
-  starTargets,
-  undoAction,
-  undoBlock,
-} from "../src/autochess/adjust.ts";
-import {
+  beginRound,
+  boardChanges,
+  botAt,
+  botBenchAt,
+  botBuys,
+  botPlan,
+  botSeen,
+  botStarMoves,
+  botStarUps,
   buyBlock,
+  buyFromSlot,
   buyWords,
   canStarUp,
   carryBench,
   halfSquares,
   heldBlock,
   holdBlock,
+  holdFromSlot,
+  movedSquares,
+  moveStars,
+  newMatch,
+  newShop,
   offerPrice,
   paidFor,
   placeHeld,
+  refundFor,
+  replaceTaken,
+  rollOffer,
   sellHeld,
   sellPiece,
   sellValue,
-  starUp,
-  starUpTarget,
-  starUpsIn,
-  starredCount,
+  settleRound,
+  shopSeed,
   starrablePieces,
+  starredCount,
+  starredToMove,
+  starsAfter,
+  starTargets,
+  startStars,
+  starUp,
+  starUpsIn,
+  starUpTarget,
+  undoAction,
+  undoBlock,
   usableSquares,
-} from "../src/autochess/army.ts";
-import { botBenchAt, botAt, botBuys, botPlan, botStarMoves, botStarUps } from "../src/autochess/bot.ts";
-import { beginRound, newMatch, refundFor, settleRound, worth } from "../src/autochess/economy.ts";
-import { moveStars, starsAfter } from "../src/autochess/fight.ts";
-import { boardChanges, botSeen } from "../src/autochess/reveal.ts";
-import { buyFromSlot, holdFromSlot, newShop, replaceTaken, rollOffer, shopSeed, type Shop } from "../src/autochess/shop.ts";
-import type { Army, Held, Kind, Offer, StarCount } from "../src/autochess/types.ts";
+  worth,
+  type Army,
+  type Held,
+  type Kind,
+  type Offer,
+  type Shop,
+  type StarCount,
+} from "@chessroyale/chess/autochess";
 
 /**
  * Stars (v8, Eric Oct 22): the offer rule (candidates, the redraw, star-ups ignoring the limits, one offer to a square, seeded), the merge (board, bench, a new-piece roll
@@ -140,7 +159,8 @@ describe("auto chess stars: the offer rule", () => {
         board[sq] = (["n", "b", "r", "p", "n", "b"] as Kind[])[Math.floor(rng() * 6)]!;
         if (board[sq] !== "p" && rng() < 0.3) stars[sq] = rng() < 0.5 ? 2 : 3;
       }
-      const bench: Held[] = [{ kind: "b", square: free[0]! }, { kind: "n", square: free[1]!, stars: 2 }].slice(0, seed % 3);
+      const held: Held[] = [{ kind: "b", square: free[0]! }, { kind: "n", square: free[1]!, stars: 2 }];
+      const bench = held.slice(0, seed % 3);
       const a: Army = { color, king: kingSq, board, ...(Object.keys(stars).length ? { stars } : {}), bench };
       const shop = newShop(seed, a, AUTOCHESS, 4 + (seed % 7));
       expect(shop.slots.length, `seed ${seed}`).toBeGreaterThan(0);

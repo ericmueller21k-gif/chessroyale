@@ -572,7 +572,9 @@ export function soloBoard(m: SoloMatch): BoardGame {
       if (b) m.runner.state = { ...m.runner.state, boss: { ...b, kingCharges: n } };
     },
     shareChallenges: (t, i) => m.shareChallenges(t, i),
-    keepTo: (fn) => void (m.kept = { keep: (game) => fn({ settings: m.settings, game }), end: () => {} }),
+    // (Once it's decided too, as it ended: until Dec 23 a won board stayed kept as your last move still being scored, so every reload scored
+    // that move again, its count and the match's record one move short meanwhile.)
+    keepTo: (fn) => void (m.kept = { keep: (game) => fn({ settings: m.settings, game }), end: () => fn({ settings: m.settings, game: { snapshot: m.runner.snapshot(), moves: m.moves, intro: true } }) }),
     resume: (g) => m.resume(g),
   };
 }
