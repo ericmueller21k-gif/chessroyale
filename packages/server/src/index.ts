@@ -7,7 +7,7 @@ import { ALREADY_PLAYING, Matchmaker, type DuelPlayAnswer } from "./matchmaker.t
 import type { AcPlayer } from "@chessroyale/chess/autochess";
 import { AutoChessGame } from "./autochess-do.ts";
 import { acInviteBetween, acInviteFrom, areFriends, blocksOf, endAcInvite, mayInvite, sendInvite } from "./friends.ts";
-import { lockerState } from "./locker.ts";
+import { wornLook } from "./locker.ts";
 import { seatName } from "./text-filter.ts";
 import { DuelGame, refusedSocket } from "./duel-do.ts";
 import { EventRoom } from "./event-do.ts";
@@ -38,9 +38,9 @@ import { handleTestLadder, seatTestLadder, testLadderCode, testLadderOn, testLad
 import { handleSantaUnlock } from "./santa-unlock.ts";
 import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
-import { orElse, overloadAnswer, overloaded } from "./reads.ts";
+import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
-import { banCheck, isResident } from "./fairplay.ts";
+import { banCheck } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { handleAdmin, isAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
@@ -801,39 +801,41 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       if (ticket) {
         // Ranked's leave rules read again on each ask (L1): a ticket made before a dodge elsewhere (a second tab or device) is
         // taken out of line by a lockout and held by the delayed queue. A read that fails changes nothing.
-        const check = isPaused(env, "leave-penalties") ? null : await leavesRecheck(request, env, waitUntil).catch(() => null);
         // (The Weekly Cup read again too: a search begun before check-in or a round is dropped as a lockout's is, so a ranked game never
         // runs into a Cup round. The review's S2. A read that fails changes nothing.)
-        const uid = check?.uid ?? may.uid;
-        const cup = uid ? await inCupPlay(d1Sql(env.DB), uid, Date.now()).catch(() => false) : false;
+        const [uid, reads] = [may.uid, readTogether(d1Sql(env.DB))];
+        const [leaves, cup] = await Promise.all([
+          uid && !isPaused(env, "leave-penalties") ? rankedLeaves(reads, uid, Date.now()).catch(() => null) : null,
+          uid ? inCupPlay(reads, uid, Date.now()).catch(() => false) : false,
+        ]);
         // (The silent pool read again too: a ticket made before the account was pooled or released is dropped, and the app asks afresh.)
-        const recheck = check
-          ? { uid: check.uid, drop: !!check.leaves.lockedUntil || cup, notBefore: check.leaves.delaySec ? Date.now() + check.leaves.delaySec * 1000 : null, pool: may.pooled }
-          : may.uid
-            ? { uid: may.uid, drop: cup, notBefore: null, pool: may.pooled }
-            : undefined;
+        const recheck = uid ? { uid, drop: !!leaves?.lockedUntil || cup, notBefore: leaves?.delaySec ? Date.now() + leaves.delaySec * 1000 : null, pool: may.pooled } : undefined;
         const answer = await (await queue(false)).duelNext(ticket, undefined, recheck);
-        if (check?.leaves.lockedUntil && !("code" in answer)) return lockedAnswer(check.leaves, "1v1");
+        if (leaves?.lockedUntil && !("code" in answer)) return lockedAnswer(leaves, "1v1");
         if (cup && !("code" in answer)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
         return json(answer);
       }
-      const me = await accountOf(request, env, waitUntil);
+      const me = may.me;
       if (!me) return json({ message: SIGN_IN_TO_PLAY }, 401);
       const sql = d1Sql(env.DB);
-      await ensureSchema(sql, env.DB);
+      // (Two trips to the database: whether they may search, then who they are.)
+      const reads = readTogether(sql);
       const now = Date.now();
       // Ranked's leave rules (L1): a lockout refuses the search (until when, and why); the delayed queue holds the ticket from
       // pairing for its wait. The server's own record, never the app's word; none while PAUSE_LEAVE_PENALTIES is on.
-      const leaves = isPaused(env, "leave-penalties") ? null : await rankedLeaves(sql, me.id, now);
-      if (leaves?.lockedUntil) return lockedAnswer(leaves, "1v1");
       // (A Weekly Cup entrant playing in a running event: no ranked search, so neither game ever ends the other. The audit's issue 2.)
-      if (await inCupPlay(sql, me.id, now).catch(() => false)) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
-      if (leaves?.delaySec) countCall("ranked.delayed");
-      const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
       // (The test ladder, an admin's own switch: the server's bot sits down after a short wait, and the game is a test's. test-ladder.ts.
       // Asked before the entrant is read: a former admin's switch is turned off here, its rank back to the start, before it's read.)
-      const testing = await testLadderOn(sql, env, me);
-      const { player, rating, rd, games, colors } = await duelEntrant(sql, me, now, isAdmin(env, me));
+      const [leaves, cup, testing] = await Promise.all([
+        isPaused(env, "leave-penalties") ? null : rankedLeaves(reads, me.id, now),
+        inCupPlay(reads, me.id, now).catch(() => false),
+        testLadderOn(reads, env, me),
+      ]);
+      if (leaves?.lockedUntil) return lockedAnswer(leaves, "1v1");
+      if (cup) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
+      if (leaves?.delaySec) countCall("ranked.delayed");
+      const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
+      const { player, rating, rd, games, colors } = await duelEntrant(reads, me, now, isAdmin(env, me));
       if (testing) {
         // (One game at a time, as the queue's: the account's open game, a test's or a real one, is in the same queue's memory.)
         const mm = await queue(false);
@@ -855,12 +857,13 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       const town = url.searchParams.get("town") === "1" ? { town: true } : {};
       // (Fair play's silent pool and residents, from the account: queue.ts poolMayMeet. Never sent to the app.)
       const pool = may.pooled ? { pool: true } : {};
-      const resident = (await isResident(sql, me.id)) ? { resident: true } : {};
+      const resident = me.resident === 1 ? { resident: true } : {};
       const first = await (await queue(false)).duelNext(null, { uid: me.id, search: searchOf(url), rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
       // (One game at a time, Dec 3: the account's last game is still open, from another tab or device.)
       if ("playing" in first) return json({ message: ALREADY_PLAYING }, 409);
       return json({ ...first, botRating: Math.round(rating) });
-    } catch {
+    } catch (e) {
+      if (overloaded(e)) throw e; // ("Busy": the search goes on, reads.ts overloadAnswer.)
       return json({ message: "Couldn't find a match. Try again." }, 500);
     }
   }
@@ -956,9 +959,10 @@ const AUTOCHESS_NO_INVITE = "They can't take this invite right now.";
  */
 async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: WaitUntil): Promise<Response | null> {
   if (!url.pathname.startsWith("/api/autochess/")) return null;
-  const mayOpen = async () => {
-    if (AUTOCHESS_PVP.live || (await testSwitches(request, env, waitUntil))) return true;
-    const me = await accountOf(request, env, waitUntil);
+  const mayOpen = async (read?: User | null) => {
+    if (AUTOCHESS_PVP.live || env.TEST_SWITCHES === "1") return true;
+    const me = read === undefined ? await accountOf(request, env, waitUntil) : read;
+    if (testSwitchesOn(env, me)) return true;
     return !!me && isTester(d1Sql(env.DB!), me.id);
   };
   if (url.pathname === "/api/autochess/open" && request.method === "GET") return json({ open: !!env.AUTOCHESS && !!env.DB && (await mayOpen()) });
@@ -971,18 +975,18 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
     if (isPaused(env, "autochess")) return pausedResponse("autochess");
     const may = await mayPlay(request, env, waitUntil);
     if (may instanceof Response) return may;
-    if (!(await mayOpen())) return json({ message: AUTOCHESS_CLOSED }, 403);
+    if (!(await mayOpen(may.me))) return json({ message: AUTOCHESS_CLOSED }, 403);
     try {
       if (ticket) return json(await (await queue()).autochessNext(ticket));
-      const me = await accountOf(request, env, waitUntil);
+      const me = may.me;
       if (!me) return json({ message: SIGN_IN_TO_PLAY }, 401);
       const sql = d1Sql(env.DB);
-      await ensureSchema(sql, env.DB);
+      const reads = readTogether(sql);
       const [look, flag, blocks] = await Promise.all([
-        lockerState(sql, me.id, isAdmin(env, me)).then((l) => l.look).catch(() => null),
-        flagsOf(sql, [me.id]).then((f) => f.get(me.id) ?? null).catch(() => null),
+        wornLook(reads, me.id, isAdmin(env, me)).then((l) => l ?? null),
+        flagsOf(reads, [me.id]).then((f) => f.get(me.id) ?? null).catch(() => null),
         // (Not caught: a search that can't read its blocks isn't made, so nobody meets someone they blocked.)
-        blocksOf(sql, me.id),
+        blocksOf(reads, me.id),
       ]);
       const player: AcPlayer = { uid: me.id, name: seatName(me.name, "Player"), look, ...(flag ? { flag } : {}) };
       const quick = url.searchParams.get("quick") === "1" && (await testSwitches(request, env, waitUntil));
@@ -1022,7 +1026,8 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
       if (!("searching" in first)) await endAcInvite(sql, me.id, friend, invite, Date.now());
       if (env.LIVE) waitUntil(liveHub(env).notify([friend], now).catch(() => undefined));
       return json(first);
-    } catch {
+    } catch (e) {
+      if (overloaded(e)) throw e; // ("Busy": the search goes on, reads.ts overloadAnswer.)
       return json({ message: "Couldn't find a match. Try again." }, 500);
     }
   }
@@ -1046,14 +1051,6 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
 function lockedAnswer(leaves: RankedLeaves, mode: LeaveMode): Response {
   countCall(mode === "1v1" ? "ranked.locked" : `ranked.locked.${mode}`);
   return json({ message: lockedLine(leaves.lock, LEAVES, mode), lockedUntil: leaves.lockedUntil, lock: leaves.lock }, 403);
-}
-
-/** The asking account and its standing with ranked's leave rules (L1), for an ask that carries a ticket; null: no account, or no database. */
-async function leavesRecheck(request: Request, env: Env, waitUntil: WaitUntil): Promise<{ uid: string; leaves: RankedLeaves } | null> {
-  if (!env.DB) return null;
-  const me = await accountOf(request, env, waitUntil);
-  if (!me) return null;
-  return { uid: me.id, leaves: await rankedLeaves(d1Sql(env.DB), me.id, Date.now()) };
 }
 
 /**
@@ -1085,15 +1082,16 @@ async function engineCaller(request: Request, env: Env, waitUntil: WaitUntil): P
 /**
  * Whether this request may start online play (PLAY, a new lobby): signed in where sign-in is set up (401 otherwise),
  * and not banned for fair play (an evasion ban banCheck finds now: the ban answer, ban-gate.ts, as the gate gives a banned session).
- * Else go ahead, with whether the account is in fair play's engine pool (its queues are the pool's own; nothing in the answer says so).
+ * Else go ahead, with the account it read (`me`, so the route needn't read it again) and whether it is in fair play's engine pool (its
+ * queues are the pool's own; nothing in the answer says so).
  * (A guest where sign-in is set up never gets here: the guest gate refuses every play route first, guest-gate.ts. This refusal stays for a
  * session that ended meanwhile.)
  */
-async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil): Promise<Response | { pooled: boolean; uid?: string }> {
-  if (!env.DB) return { pooled: false };
+async function mayPlay(request: Request, env: Env, waitUntil: WaitUntil): Promise<Response | { pooled: boolean; uid?: string; me: User | null }> {
+  if (!env.DB) return { pooled: false, me: null };
   const me: User | null = await accountOf(request, env, waitUntil);
   if (signInRequired(env) && !isSignedIn(me)) return json({ message: SIGN_IN_TO_PLAY }, 401);
   const ban: { banned: boolean; pooled?: boolean } = await orElse(banCheck(d1Sql(env.DB), me, readCookie(request, DEVICE_COOKIE), Date.now()), { banned: false });
   if (ban.banned && me) return banAnswer(d1Sql(env.DB), readCookie(request, SESSION_COOKIE), me.id);
-  return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}) };
+  return { pooled: !!ban.pooled, ...(me ? { uid: me.id } : {}), me };
 }

@@ -1,4 +1,4 @@
-import { TUTORIAL } from "@chessroyale/core";
+import { CAPACITY, TUTORIAL } from "@chessroyale/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccount } from "../src/account-data.ts";
 import { codeHash, createSession, d1Sql, endSession, ensureSchema, getUser, sha256, userOfRequest, type Sql } from "../src/accounts.ts";
@@ -47,6 +47,9 @@ function counting(d1: D1Database) {
 /** The live hub, answering nothing in particular: presence goes to it, never to D1, as on the live site. */
 const LIVE = { idFromName: () => "hub", get: () => new Proxy({}, { get: (_t, k) => (k === "then" ? undefined : async () => ({})) }) };
 
+/** The queues and rooms, answering a code to anything asked: what they do is their own tests'. */
+const QUEUE = { idFromName: () => "queue", get: () => new Proxy({}, { get: (_t, k) => (k === "then" ? undefined : async () => ({ code: "ABCDE" })) }) };
+
 async function world(env: Record<string, unknown> = { RESEND_API_KEY: "k", ADMIN_EMAILS: ADMIN }) {
   const db = memoryDb();
   await ensureSchema(db.sql);
@@ -57,7 +60,7 @@ async function world(env: Record<string, unknown> = { RESEND_API_KEY: "k", ADMIN
     const headers = new Headers({ ...(cookie ? { cookie } : {}), "x-cc": "US", ...(json ? { "content-type": "application/json", origin: "https://hunchess.com" } : {}) });
     const req = new Request(`https://hunchess.com${path}`, { method, headers, ...(json ? { body: JSON.stringify(json) } : {}) });
     Object.assign(n, { statements: 0, trips: 0 });
-    const res = await (worker as unknown as { fetch(r: Request, e: unknown, c: unknown): Promise<Response> }).fetch(req, { DB, LIVE, TEST_SWITCHES: "1", ...env }, { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined) });
+    const res = await (worker as unknown as { fetch(r: Request, e: unknown, c: unknown): Promise<Response> }).fetch(req, { DB, LIVE, MATCHMAKER: QUEUE, LOBBIES: QUEUE, DUELS: QUEUE, SQUADS: QUEUE, PARTIES: QUEUE, AUTOCHESS: QUEUE, TEST_SWITCHES: "1", ...env }, { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined) });
     return { status: res.status, res, body: await res.text() };
   };
   return { db, call, n };
@@ -201,6 +204,15 @@ describe("D1 overloaded", () => {
       expect(a.ticket).toMatch(/^[\w-]{8,64}$/);
       expect(JSON.parse((await call("POST", `${path}?ticket=${a.ticket}`, who)).body)).toMatchObject({ ticket: a.ticket });
     }
+    // (1 v 1 and Auto chess: the search goes on, with no ticket, as their queues know only the ones they made. One already held is asked about
+    // again before its queue would drop it.)
+    for (const path of ["/api/1v1/play", "/api/autochess/play"])
+      for (const [query, most] of [["", CAPACITY.overload.retry.maxMs * 1.5], ["?ticket=abcdefgh-1234", 5000]] as const) {
+        const r = await call("POST", path + query, who);
+        const a = JSON.parse(r.body) as { retryMs: number };
+        expect([path, r.status, a]).toEqual([path, 200, { busy: true, message: expect.any(String), retryMs: expect.any(Number) }]);
+        expect(a.retryMs).toBeLessThanOrEqual(most);
+      }
     // ("Let bots fill": "busy" there means the seat in the queue left was handed back, and here nothing was. The player stays in it.)
     const fill = await call("POST", "/api/play?type=default&from=ABCDE", who, { seat: "s" });
     expect([fill.status, JSON.parse(fill.body)]).toEqual([500, { message: "Servers are busy. Try again in a moment." }]);
