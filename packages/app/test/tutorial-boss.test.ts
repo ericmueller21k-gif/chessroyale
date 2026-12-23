@@ -129,7 +129,7 @@ describe("the Boss Battle tutorial", () => {
     const src = new URL("../src/", import.meta.url).pathname;
     const code = ["components", "screens", "board", "tutorial/boss"].flatMap((d) => readdirSync(src + d).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(`${src}${d}/${f}`, "utf8"))).join("\n");
     const all = steps as readonly Step<never>[];
-    for (const name of new Set(all.flatMap((s) => [...litNames(s), ...(s.only ? [s.only] : [])]))) {
+    for (const name of new Set(all.flatMap((s) => [...litNames(s), ...(s.only ? [s.only] : []), ...(s.clear ?? [])]))) {
       if (name.startsWith("square:")) expect(name).toMatch(/^square:[a-h][1-8]$/);
       else expect(code.includes(`data-tut="${name}"`) || (name.startsWith("cmd-") && code.includes(`"${name}"`)), name).toBe(true);
     }
