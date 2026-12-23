@@ -18,3 +18,13 @@
 11. Doc comments on the wrong thing: account.ts ("Your quests…" above `noteTutorials`), game.ts (`still`).
 
 **Right as written:** the table on an old and a set-back schema, two finishes at once, a replay, guests and deleted accounts, all five as SQL, the gate on the server, download, deletion, the app load's cost, the fifth card's wait, the device's clock back on every way out tried.
+
+## The delta, 5035bfacf..0c334ac42 (Dec 23; written in by the director from the reviewer's message)
+**MERGE for 0c334ac42, once CI is green.** Findings 1 to 8 and 11 fixed in the code; 9 and 10 come with the docs. Before `TUTORIAL.live`:
+- **A.** Finding 2's test doesn't guard it: with the bug put back in progress.ts `keep`, tutorial-progress.test.ts still passes, as the copy in memory
+  (`here`) holds the part. Add a page load (resetModules, a new import) between Bo's finish and Ann's return.
+- **B.** New: two tabs on ONE account can lose a finish (`unsent` prefers `here` over storage, so the next `keep` writes over the other tab's). Use
+  `here` only when a storage write has failed; else read storage. Shown by a failing unit test.
+- **5, left over:** a tutorial opened over a match already connected isn't stopped, and squads.ts:617 still uses `Date.now()`. When Settings and the
+  tower's door get their buttons, refuse to open during a live match, and change that line.
+- light.ts per frame: 0.3 to 0.4 ms. `quick` and `at` can't be used by a player on the live site. The privacy date is set on the day it goes live.
