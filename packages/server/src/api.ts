@@ -6,7 +6,7 @@ import { buyForge, openForgeCrate, seenForgeCrate, useForge } from "./scoresheet
 import { etchingsOf, trackersOpen } from "./scoresheets-store.ts";
 import { liveCounts, pruneLive, type LiveCounts } from "./live.ts";
 import { liveHub, type LiveHub } from "./live-hub.ts";
-import { cachedUserId, firstSighting, forgetToken, forgetUser, inboxOf, markSeen, rememberInbox } from "./presence.ts";
+import { cachedUserId, endForgotten, firstSighting, forgetToken, forgetUser, inboxOf, markSeen, rememberInbox } from "./presence.ts";
 import { REPORT_THANKS, evasionAccount, reportPlayer, signInBan } from "./fairplay.ts";
 import { bossLevelOf, outcomeOf, recordBossBattle } from "./fairplay-bosses.ts";
 import { banAnswer, banRedirect } from "./ban-gate.ts";
@@ -558,8 +558,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // A new session at every sign-in, whatever account it lands on (the Dec 3 audit's issue 1): a guest's token copied off a shared
     // computer before someone signs up there ends here, so it never becomes the account's. docs/decisions/2026-12-03-new-session-at-sign-in.md.
     if (token) {
-      forgetToken(token);
-      await endSession(sql, token);
+      await endForgotten(() => forgetToken(token), () => endSession(sql, token));
     }
     headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
     // (A beta tester's mark and starting coins, before the profile is read: testers.ts. Whatever fails there never stops a sign-in: the
@@ -602,8 +601,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // idle guests' purge (account-data.ts purgeIdleGuests): nothing of it is shown, kept up or carried to an account.
     if (signInRequired(env) && !isSignedIn(current)) {
       if (token) {
-        forgetToken(token);
-        await endSession(sql, token);
+        await endForgotten(() => forgetToken(token), () => endSession(sql, token));
         headers.append("set-cookie", cookie(SESSION_COOKIE, "", 0));
       }
       return new Response(JSON.stringify(await guestProfile()), { headers });
@@ -1578,11 +1576,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const everywhere = path === "/api/auth/logout/everywhere";
   if ((path === "/api/auth/logout" || everywhere) && request.method === "POST") {
     if (everywhere && isSignedIn(current)) {
-      forgetUser(current.id);
-      await endAllSessions(sql, current.id);
+      await endForgotten(() => forgetUser(current.id), () => endAllSessions(sql, current.id));
     } else if (token) {
-      forgetToken(token);
-      await endSession(sql, token);
+      await endForgotten(() => forgetToken(token), () => endSession(sql, token));
     }
     if (signInRequired(env)) return json(await guestProfile(), 200, { "set-cookie": cookie(SESSION_COOKIE, "", 0) });
     const g = await createGuest(sql, now, "Player");

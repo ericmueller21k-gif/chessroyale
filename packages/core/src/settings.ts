@@ -5055,9 +5055,11 @@ export const RANKED_1V1 = {
    * The same two accounts (Dec 3, the ranked audit's issue 3 and the online audit's 6: rank points farmed between friends' accounts;
    * docs/decisions/2026-12-03-ranked-farming.md; server ranked.ts pairToday): within `windowHours`, after `gamesPerDay` rated games
    * between them their next games are unranked (kept for fair play, nothing of either rank moves), and neither gains more than
-   * `pointsPerDay` rank points from the other (the game that would pass it gains up to it).
+   * `pointsPerDay` rank points from the other (the game that would pass it gains up to it). Those unranked games' win bonus (XP.win and
+   * the win's or draw's PLAY_COINS.bonus) grows with the game's length, in full from `fullWinMinutes` (Dec 23; core pairWinShare;
+   * docs/decisions/2026-12-23-pvp-pay.md).
    */
-  pair: { gamesPerDay: 3, pointsPerDay: 40, windowHours: 24 },
+  pair: { gamesPerDay: 3, pointsPerDay: 40, windowHours: 24, fullWinMinutes: 3 },
   /**
    * Colors (Eric, Nov 25: "Color balance seems good"; docs/decisions/2026-11-25-duel-color-balance.md; core's firstGetsWhite): as a
    * pair is seated, nobody gets one color more than `maxInRow` games in a row when the other player can take it instead; then White
@@ -6983,6 +6985,8 @@ export const BOSS_TOKENS = {
  *   - Solo time XP (the device's word for the moves; the server's clock only proves time passed) is capped at `soloMinutesPerDay`
  *     minutes an XP day (1,200 XP): a game past it pays what's left ("Daily solo limit"). The director's call (review M2, Nov 9);
  *     Eric may change the number. A solo result the server never timed earns no XP at all (review M1).
+ *   - A private room's time XP (every room but a matchmade one: a player's own, a party's, one the server opens for one player) is capped at `roomMinutesPerDay` minutes an XP day
+ *     ("Daily limit"; Dec 23, docs/decisions/2026-12-23-pvp-pay.md). Its win keeps the friends' rule above.
  *   - The result screen's XP box: the bar fills from the old XP to the new over `fillMs` (by how much it gains, between the two),
  *     each part appearing in turn; a level-up fills to the end, pops "Level N!" for `levelUpMs`, and carries on from empty. Online,
  *     the screen asks the server for its game's XP at `asksMs` after the results (the room may still be writing them).
@@ -7013,6 +7017,7 @@ export const XP = {
   soloWinsPerDay: 5,
   soloWinMinMinutes: 5,
   soloMinutesPerDay: 120,
+  roomMinutesPerDay: 240,
   dayStartUtcHour: 8,
   fillMs: { min: 1500, max: 2500 },
   levelUpMs: 700,

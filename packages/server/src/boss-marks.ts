@@ -35,14 +35,12 @@ export function bossMarksOf(wins: readonly { boss: string }[], alone: readonly {
   return [...marks].map(([boss, difficulty]) => ({ boss, difficulty })).sort((a, b) => (a.boss < b.boss ? -1 : a.boss > b.boss ? 1 : 0));
 }
 
-/** An account's marks (two reads, each on its table's user index). */
+/** An account's marks (one read, each half on its table's user index). */
 export async function bossMarks(sql: Sql, userId: string): Promise<BossMark[]> {
-  const [wins, alone] = await Promise.all([
-    sql.all<{ boss: string }>("SELECT DISTINCT boss_id AS boss FROM results WHERE user_id = ? AND mode = 'boss' AND team_won = 1 AND boss_id IS NOT NULL", userId),
-    sql.all<{ boss: string; level: number | null }>(
-      "SELECT DISTINCT boss, level FROM fairplay_bosses WHERE user_id = ? AND kind = 'alone' AND outcome = 'won' AND boss IS NOT NULL",
-      userId,
-    ),
-  ]);
-  return bossMarksOf(wins, alone);
+  const won = await sql.all<{ alone: number; boss: string; level: number | null }>(
+    `SELECT DISTINCT 0 AS alone, boss_id AS boss, NULL AS level FROM results WHERE user_id = ?1 AND mode = 'boss' AND team_won = 1 AND boss_id IS NOT NULL
+     UNION ALL SELECT DISTINCT 1, boss, level FROM fairplay_bosses WHERE user_id = ?1 AND kind = 'alone' AND outcome = 'won' AND boss IS NOT NULL`,
+    userId,
+  );
+  return bossMarksOf(won.filter((w) => !w.alone), won.filter((w) => w.alone));
 }

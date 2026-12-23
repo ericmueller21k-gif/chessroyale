@@ -1,4 +1,4 @@
-import { TUTORIAL } from "@chessroyale/core";
+import { CAPACITY, TUTORIAL } from "@chessroyale/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccount } from "../src/account-data.ts";
 import { codeHash, createSession, d1Sql, endSession, ensureSchema, getUser, sha256, userOfRequest, type Sql } from "../src/accounts.ts";
@@ -6,9 +6,9 @@ import { forgetSecrets } from "../src/api.ts";
 import { forgetBanChecks } from "../src/ban-cache.ts";
 import { banAnswer, banGate } from "../src/ban-gate.ts";
 import { setCase } from "../src/fairplay.ts";
-import { forgetToken } from "../src/presence.ts";
+import { cachedUserId, forgetToken } from "../src/presence.ts";
 import { forgetKept } from "../src/events-api.ts";
-import { ADMIN, NOW, everything, holdClock, put, signedIn } from "./arrival-fixture.ts";
+import { ADMIN, NOW, counting, everything, holdClock, put, signedIn } from "./arrival-fixture.ts";
 import { readTogether } from "../src/reads.ts";
 import { residentSession } from "../src/residents.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -23,29 +23,11 @@ const { default: worker } = await import("../src/index.ts");
 beforeEach(() => void holdClock());
 afterEach(() => void vi.useRealTimers());
 
-/** D1 over the test's database, each statement and round trip (a statement alone, or a batch) counted; `fail` may refuse a trip. */
-function counting(d1: D1Database) {
-  const n = { statements: 0, trips: 0, fail: null as ((trip: number, sqls: string[]) => string | null) | null };
-  type S = { sql: string; bind(...p: unknown[]): S; run(): Promise<unknown>; first(): Promise<unknown>; all(): Promise<unknown> };
-  const ask = (sqls: string[]) => {
-    n.trips++;
-    n.statements += sqls.length;
-    const refused = n.fail?.(n.trips, sqls);
-    if (refused) throw new Error(refused);
-  };
-  const inner = new WeakMap<S, S>();
-  const wrap = (s: S): S => {
-    const out: S = { sql: s.sql, bind: (...p) => wrap(s.bind(...p)), run: async () => (ask([s.sql]), s.run()), first: async () => (ask([s.sql]), s.first()), all: async () => (ask([s.sql]), s.all()) };
-    inner.set(out, s);
-    return out;
-  };
-  const real = d1 as unknown as { prepare(q: string): S; batch(s: unknown[]): Promise<unknown> };
-  const db = { prepare: (q: string) => wrap(real.prepare(q)), batch: async (ss: S[]) => (ask(ss.map((s) => s.sql)), real.batch(ss.map((s) => inner.get(s)!))) } as unknown as D1Database;
-  return { db, n };
-}
-
 /** The live hub, answering nothing in particular: presence goes to it, never to D1, as on the live site. */
 const LIVE = { idFromName: () => "hub", get: () => new Proxy({}, { get: (_t, k) => (k === "then" ? undefined : async () => ({})) }) };
+
+/** The queues and rooms, answering a code to anything asked: what they do is their own tests'. */
+const QUEUE = { idFromName: () => "queue", get: () => new Proxy({}, { get: (_t, k) => (k === "then" ? undefined : async () => ({ code: "ABCDE" })) }) };
 
 async function world(env: Record<string, unknown> = { RESEND_API_KEY: "k", ADMIN_EMAILS: ADMIN }) {
   const db = memoryDb();
@@ -57,8 +39,12 @@ async function world(env: Record<string, unknown> = { RESEND_API_KEY: "k", ADMIN
     const headers = new Headers({ ...(cookie ? { cookie } : {}), "x-cc": "US", ...(json ? { "content-type": "application/json", origin: "https://hunchess.com" } : {}) });
     const req = new Request(`https://hunchess.com${path}`, { method, headers, ...(json ? { body: JSON.stringify(json) } : {}) });
     Object.assign(n, { statements: 0, trips: 0 });
-    const res = await (worker as unknown as { fetch(r: Request, e: unknown, c: unknown): Promise<Response> }).fetch(req, { DB, LIVE, TEST_SWITCHES: "1", ...env }, { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined) });
-    return { status: res.status, res, body: await res.text() };
+    const after: Promise<unknown>[] = [];
+    const res = await (worker as unknown as { fetch(r: Request, e: unknown, c: unknown): Promise<Response> }).fetch(req, { DB, LIVE, MATCHMAKER: QUEUE, LOBBIES: QUEUE, DUELS: QUEUE, SQUADS: QUEUE, PARTIES: QUEUE, AUTOCHESS: QUEUE, TEST_SWITCHES: "1", ...env }, { waitUntil: (p: Promise<unknown>) => void after.push(p.catch(() => undefined)) });
+    const body = await res.text();
+    // (What it does once it has answered counts too. Not the presence's own wait, which is its next batch's: presence.ts.)
+    await Promise.race([Promise.all(after), new Promise((done) => setTimeout(done, 20))]);
+    return { status: res.status, res, body };
   };
   return { db, call, n };
 }
@@ -94,30 +80,42 @@ describe("GET /api/me answers what it did before its reads were joined (Dec 21)"
 });
 
 describe("what an arrival asks of D1", () => {
-  // (Statements, at most: a new account's first load, then any later one. Dec 21; before: /api/me 41 and 37, the whole arrival 74 and 62. Dec 22: one
-  // less in each call that reads the account, as the ban gate's read brings it. The Welcome Champion Capsule: one more in /api/me, and five to give it.)
+  // (Statements, exactly: a new account's first ask, then any later one, on an instance that hasn't seen the player. A change that adds one
+  // fails here: join it to a read the call makes already (reads.ts), and where that can't be, raise the number with the reason in the PR. One
+  // that takes some away lowers it, so the next can't put them back unseen. Dec 21; the numbers before and since: reports/load/arrival-2026-12-23.md.)
   const CALLS = [
+    // Home.
     ["GET", "/api/auth/config", 1, 1],
     ["GET", "/api/status", 1, 1],
     ["POST", "/api/me?settle=1", 29, 17],
     ["GET", "/api/events", 3, 3],
     ["GET", "/api/quests", 9, 3],
-    ["GET", "/api/friends", 7, 7],
-    ["GET", "/api/live", 2, 2],
+    ["GET", "/api/friends", 4, 4],
+    ["GET", "/api/tower", 4, 4],
+    ["GET", "/api/live?doing=home", 1, 1],
+    // The trade page and the winter dungeon's door.
     ["GET", "/api/trades", 4, 4],
+    ["GET", "/api/dungeon/run?dungeon=holiday", 2, 2],
+    // PLAY, and a lobby looked at before it's joined (its socket's reads: looks-from-locker.test.ts).
+    ["POST", "/api/play", 6, 6],
+    ["POST", "/api/squads/play", 6, 6],
+    ["POST", "/api/1v1/play", 11, 11],
+    ["POST", "/api/1v1/play?ticket=abcdefgh-1234", 7, 7],
+    ["POST", "/api/autochess/play", 7, 7],
+    ["GET", "/api/lobby/ABCDE", 1, 1],
   ] as const;
-  it("each call's statements stay within their number, on an instance that hasn't seen the player", async () => {
+  it("each call's statements, on an instance that hasn't seen the player", async () => {
     const { db, call, n } = await world();
     const who = await signedIn(db, "fresh", "Ann", "a@example.com");
     for (const again of [0, 1] as const) {
-      const over: string[] = [];
-      for (const [method, path, first, later] of CALLS) {
+      const asked: string[] = [];
+      for (const [method, path] of CALLS) {
         newInstance("fresh", who);
-        const r = await call(method, path, who);
-        expect(r.status, path).toBe(200);
-        if (n.statements > (again ? later : first)) over.push(`${path}: ${n.statements}`);
+        const r = await call(method, path, who, method === "POST" ? {} : undefined);
+        expect(r.status, `${path}: ${r.body}`).toBe(200);
+        asked.push(`${path}: ${n.statements}`);
       }
-      expect(over).toEqual([]);
+      expect(asked).toEqual(CALLS.map(([, path, first, later]) => `${path}: ${again ? later : first}`));
     }
   });
   it("/api/me in 3 trips for an account with a bit of everything (each of its top ranks' places is one more read)", async () => {
@@ -128,6 +126,29 @@ describe("what an arrival asks of D1", () => {
     newInstance("full", who);
     await call("POST", "/api/me?settle=1", who);
     expect([n.statements, n.trips].join("/")).toBe("18/3");
+  });
+  it("the calls home waits on, in trips: the session's read, then one more", async () => {
+    const { db, call, n } = await world();
+    const who = await signedIn(db, "full", "Bo", "b@example.com");
+    everything(db, "full");
+    for (const path of ["/api/friends", "/api/tower"]) {
+      newInstance("full", who);
+      expect((await call("GET", path, who)).status).toBe(200);
+      expect([path, n.trips]).toEqual([path, 2]);
+    }
+  });
+  it("1 v 1 PLAY refused for a lockout leaves a former admin's test ladder and rank as they are; the next search let in puts them back to the start", async () => {
+    const { db, call } = await world();
+    const who = await signedIn(db, "x", "Ann", "x@example.com");
+    db.db.exec("UPDATE users SET test_ladder = 1 WHERE id = 'x'");
+    put(db, "ranked_1v1", { user_id: "x", rating: 2900, rd: 40, games: 40, wins: 40, losses: 0, draws: 0, ladder: 2900, last_at: NOW - 9e6, peak: 2900, streak: 4 });
+    for (let i = 0; i < 12; i++) put(db, "ranked_conduct", { user_id: "x", match_id: `m${i}`, at: NOW - i * 60_000, mode: "1v1", kind: "dodge", games: 5, rp: 0, nonce: "n" });
+    const now = () => [db.db.prepare("SELECT test_ladder FROM users WHERE id = 'x'").get()!.test_ladder, db.db.prepare("SELECT COUNT(*) AS n FROM ranked_1v1 WHERE user_id = 'x'").get()!.n];
+    expect((await call("POST", "/api/1v1/play", who, {})).status).toBe(403);
+    expect(now()).toEqual([1, 1]);
+    db.db.exec("DELETE FROM ranked_conduct WHERE user_id = 'x'");
+    expect((await call("POST", "/api/1v1/play", who, {})).status).toBe(200);
+    expect(now()).toEqual([null, 0]);
   });
   it("a guest where sign-in is set up: none", async () => {
     const { call, n } = await world();
@@ -201,6 +222,15 @@ describe("D1 overloaded", () => {
       expect(a.ticket).toMatch(/^[\w-]{8,64}$/);
       expect(JSON.parse((await call("POST", `${path}?ticket=${a.ticket}`, who)).body)).toMatchObject({ ticket: a.ticket });
     }
+    // (1 v 1 and Auto chess: the search goes on, with no ticket, as their queues know only the ones they made. One already held is asked about
+    // again before its queue would drop it.)
+    for (const path of ["/api/1v1/play", "/api/autochess/play"])
+      for (const [query, most] of [["", CAPACITY.overload.retry.maxMs * 1.5], ["?ticket=abcdefgh-1234", 5000]] as const) {
+        const r = await call("POST", path + query, who);
+        const a = JSON.parse(r.body) as { retryMs: number };
+        expect([path, r.status, a]).toEqual([path, 200, { busy: true, message: expect.any(String), retryMs: expect.any(Number) }]);
+        expect(a.retryMs).toBeLessThanOrEqual(most);
+      }
     // ("Let bots fill": "busy" there means the seat in the queue left was handed back, and here nothing was. The player stays in it.)
     const fill = await call("POST", "/api/play?type=default&from=ABCDE", who, { seat: "s" });
     expect([fill.status, JSON.parse(fill.body)]).toEqual([500, { message: "Servers are busy. Try again in a moment." }]);
@@ -287,6 +317,49 @@ describe("the session read once a request (Dec 22)", () => {
         // (The ban's answer above ended the session too: a guest from here, without the browser's mark, which this test doesn't carry.)
         expect(JSON.parse((await call("GET", "/api/me", who)).body), how).toMatchObject({ user: { id: "guest", signedIn: false } });
       }
+  });
+  it("a call read while its session is ending: once it has ended, the old cookie is refused at once, on a call that keeps the account too", async () => {
+    const ONLINE = "/api/friends/online";
+    const { db, call, n } = await world();
+    await signedIn(db, "barred", "Cy", "c@example.com");
+    await setCase(db.sql, "barred", "banned", "admin", "engine moves", NOW);
+    const ends = {
+      "sign-out": (who: string) => call("POST", "/api/auth/logout", who, {}),
+      "sign out everywhere": (who: string) => call("POST", "/api/auth/logout/everywhere", who, {}),
+      "a new sign-in": (who: string, id: string) => {
+        put(db, "email_codes", { email: `${id}@example.com`, code_hash: "", code_seed: "s", code_long: 0, expires_at: NOW + 600_000, attempts: 0, sent_at: NOW, hour_start: NOW, sends_this_hour: 1 });
+        return codeHash("k", `${id}@example.com`, "123456").then((hash) => {
+          db.db.prepare("UPDATE email_codes SET code_hash = ? WHERE email = ?").run(hash, `${id}@example.com`);
+          return call("POST", "/api/auth/email/verify", who, { email: `${id}@example.com`, code: "123456" });
+        });
+      },
+      "the ban's answer": (who: string) => call("GET", "/api/friends", `${who}; hc_banned=barred`),
+    };
+    const after: string[] = [];
+    for (const [how, end] of Object.entries(ends)) {
+      const id = how.replace(/\W/g, "");
+      const who = await signedIn(db, id, "Ann", `${id}@example.com`);
+      let during = 0;
+      n.hold = (sql) => {
+        if (!/^DELETE FROM sessions/.test(sql) || during) return null;
+        during = 1;
+        newInstance(id, who);
+        return call("GET", ONLINE, who).then((r) => void (during = r.status));
+      };
+      expect((await end(who, id)).status, how).toBe(how === "the ban's answer" ? 403 : 200);
+      n.hold = null;
+      expect([how, during]).toEqual([how, 200]);
+      after.push(`${how}: ${(await call("GET", ONLINE, who)).status}`);
+    }
+    // (403: the guest gate's, as the ban's answer forgets that this session was signed in.)
+    expect(after).toEqual(["sign-out: 401", "sign out everywhere: 401", "a new sign-in: 401", "the ban's answer: 403"]);
+  });
+  it("the live line's own read of a session, back after that session ended: not kept", async () => {
+    const { db } = await world();
+    const token = (await signedIn(db, "a", "Ann", "a@example.com")).split("=")[1]!;
+    const late: Sql = { ...db.sql, first: async (q, ...p) => { const row = await db.sql.first(q, ...p); await endSession(db.sql, token); forgetToken(token); return row as never; } };
+    expect(await cachedUserId(late, token, NOW)).toBe("a");
+    expect(await cachedUserId(db.sql, token, NOW)).toBeNull();
   });
   it("a sign-in in a request that carried another account's session: the new account's answer, the old session ended", async () => {
     const { db, call } = await world();
