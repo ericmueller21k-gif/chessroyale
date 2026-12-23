@@ -75,7 +75,7 @@ export function DuelStage({ you, them, waiting, head, children, label, puzzle = 
     <section class={`dv-stage${them ? " dv-versus" : " dv-search"}${puzzle ? " dv-puzzling" : ""}`} aria-label={label}>
       {head && <header class="dv-st-head">{head}</header>}
       <div class="dv-st-row">
-        <div class="dv-st-pair">
+        <div class="dv-st-pair" data-tut="duel-pair">
           {/* (PLAY's search: the pawns are smaller there, so their emblems are 1× on a computer too.) */}
           <Spot who={you} side="you" big={big && !puzzle} />
           {them && (

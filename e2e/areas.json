@@ -212,6 +212,10 @@
     "e2e/mem-probe.d.ts"
   ],
   "areas": {
+    "The 1 v 1 tutorial (Dec 23)": {
+      "paths": ["packages/app/src/tutorial/duel/**"],
+      "specs": ["e2e/tutorial-duel.spec.ts"]
+    },
     "The tutorials (Dec 23, admins only until TUTORIAL.live): the kit every part shares, and each part": {
       "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts", "e2e/tutorial-box.ts"],
       "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts", "e2e/tutorial-crowd.spec.ts"]
@@ -1188,7 +1192,7 @@
         "packages/server/src/duel-room.ts",
         "packages/server/src/test-ladder.ts"
       ],
-      "specs": ["e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts"]
+      "specs": ["e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts"]
     },
     "errors, reports, kill switches and capacity": {
       "paths": [

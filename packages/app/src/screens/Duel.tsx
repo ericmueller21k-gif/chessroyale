@@ -329,7 +329,7 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
   const wide = useMedia(MOUSE_LAYOUT);
   useFitLines(strip, `${p.name} ${p.rank.label} ${p.flag ?? ""} ${away}`, 11, !wide);
   return (
-    <div ref={strip} class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c}>
+    <div ref={strip} class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c} data-tut={you ? "duel-you" : "duel-them"}>
       {/* (Scoresheets, part 3: a player who wears a crate etching has their pawn as a button, the same figure in the same box, that opens
           their card. Everyone else's pawn is a picture, as before.) */}
       {onPawn ? (
@@ -342,18 +342,18 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
         </span>
       )}
       <span class="dv-strip-who">
-        <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" fit />
+        <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" fit tut={you ? undefined : "duel-their-name"} />
         {/* (Their country's flag, Dec 6: right after the name and always whole; a long name is cut before it.) */}
         {p.flag && <CountryFlag code={p.flag} class="dv-flag" />}
         {/* (A ranked game's rank: the emblem and the Ranks pop-up. A town or bot game has no rank to show or open: its pill alone, as
             before, so the emblem's box never takes a bot's or a casual player's name room; town.spec, a bot's whole name.) */}
-        {ranked ? <DuelRankButton rank={you ? yourRankShown(p.rank) : p.rank} who={you ? "You" : p.name} /> : <DuelRankPill rank={you ? yourRankShown(p.rank) : p.rank} />}
+        {ranked ? <DuelRankButton rank={you ? yourRankShown(p.rank) : p.rank} who={you ? "You" : p.name} tut={you ? "duel-your-rank" : undefined} /> : <DuelRankPill rank={you ? yourRankShown(p.rank) : p.rank} />}
         {away && <span class="dv-away">away</span>}
       </span>
       {lead}
       {etch?.pop}
       {tail ?? (
-        <span class={`dv-clock${running ? " on" : ""}${low ? " low" : ""}`} aria-label={`${you ? "Your" : `${p.name}'s`} clock: ${clockShownNow ? clockShown(ms, { tenths: true }) : "not set"}`}>
+        <span data-tut={you ? "duel-your-clock" : undefined} class={`dv-clock${running ? " on" : ""}${low ? " low" : ""}`} aria-label={`${you ? "Your" : `${p.name}'s`} clock: ${clockShownNow ? clockShown(ms, { tenths: true }) : "not set"}`}>
           {clockShownNow ? clockShown(ms, { tenths: true }) : "–:––"}
         </span>
       )}
@@ -380,6 +380,7 @@ export function DuelFront({
   onHome,
   onAgain,
   town = false,
+  over,
 }: {
   queue: DuelQueue | null;
   session: DuelSession | null;
@@ -400,6 +401,8 @@ export function DuelFront({
    * once played, Home reads "Back to town" (you're back on your stool).
    */
   town?: boolean;
+  /** Drawn over the game's board, in its own layer (the tutorial's lit squares). */
+  over?: ComponentChildren;
 }) {
   const src = (session ?? queue)!;
   const first = session?.snapshot();
@@ -443,7 +446,7 @@ export function DuelFront({
       </div>
     );
   if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current));
-  const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? "Back to town" : "Home"} />;
+  const board = <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? "Back to town" : "Home"} over={over} />;
   return gameFrame ? gameFrame(board) : board;
 }
 
@@ -501,7 +504,7 @@ function useDeclined(offered: boolean, over: boolean, mine: number): boolean {
   return !over && seen.current.mine === mine;
 }
 
-function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: DuelSession; snap: DuelSnapshot; now: number; onHome: () => void; onAgain: () => void; home: string }) {
+function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer }: { session: DuelSession; snap: DuelSnapshot; now: number; onHome: () => void; onAgain: () => void; home: string; over?: ComponentChildren }) {
   const computer = useMedia(COMPUTER_LAYOUT);
   const wide = useMedia(MOUSE_LAYOUT);
   const you = snap.you;
@@ -607,20 +610,21 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
           onPick={(z) => session.pick(z)}
         />
       )}
+      {layer}
     </Board>
   );
   // (A ranked game that was played (not aborted): its own end page, as the boss battles' (Eric, Nov 20), its move-by-move below.)
   if (endPage)
     return <DuelEndPage session={session} snap={snap} people={people} computer={computer} wide={wide} title={clockLine} exit={exit} onHome={onHome} onAgain={onAgain} home={home} />;
   const chat = session.chat && session.chat.enabled && (
-    <div class="lchat dv-chat">
+    <div class="lchat dv-chat" data-tut="duel-chat">
       <ChatPanel people={people} chat={session.chat} variant={computer ? "side" : "full"} />
     </div>
   );
   if (wide) {
     // (The vote's line in your strip is short; the zones on the board say the rest. The control through its result and the countdown.)
     const chip = !over && (
-      <span class={`dv-status dv-chip${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
+      <span data-tut="duel-status" class={`dv-status dv-chip${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
         {snap.phase === "vote" && !link.line ? "Drag your pawn to vote" : (status ?? "")}
       </span>
     );
@@ -632,7 +636,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
         <button type="button" class="btn btn-primary dv-small" onClick={() => session.draw()}>
           Accept
         </button>
-        <button type="button" class="btn btn-secondary dv-small" onClick={() => session.drawNo()}>
+        <button type="button" class="btn btn-secondary dv-small" data-tut="duel-decline" onClick={() => session.drawNo()}>
           Decline
         </button>
       </div>
@@ -641,11 +645,11 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
         {!over && (snap.drawOffer === you || declined) ? (
           <p class="muted dv-draw-sent">{declined ? `${theirName} declined the draw` : "Draw offered"}</p>
         ) : (
-          <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
+          <button type="button" class="btn btn-secondary dv-small dv-offer" data-tut="duel-draw" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
             Offer a draw
           </button>
         )}
-        <button type="button" class="btn btn-secondary dv-small dv-resign" disabled={!exit} onClick={openExitConfirm}>
+        <button type="button" class="btn btn-secondary dv-small dv-resign" data-tut="duel-resign" disabled={!exit} onClick={openExitConfirm}>
           {(exit ? exit.kind === "leave" : snap.moves.length < 2 && !snap.event) ? "Leave" : "Resign"}
         </button>
       </div>
@@ -689,7 +693,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
             computer.) */}
         {/* (Once it's over (an aborted game, a bot's or the town's) both stay, the line empty and Offer a draw greyed: the result is over the
             board, Dec 17.) */}
-        <p class={`dv-status${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
+        <p data-tut="duel-status" class={`dv-status${link.down ? " dv-link" : myTurn ? " mine" : ""}`} role="status">
           {status ?? " "}
         </p>
         <div class="dv-draw-slot">
@@ -699,14 +703,14 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
                 <button type="button" class="btn btn-primary dv-small" onClick={() => session.draw()}>
                   Accept
                 </button>
-                <button type="button" class="btn btn-secondary dv-small" onClick={() => session.drawNo()}>
+                <button type="button" class="btn btn-secondary dv-small" data-tut="duel-decline" onClick={() => session.drawNo()}>
                   Decline
                 </button>
               </div>
             ) : !over && (snap.drawOffer === you || declined) ? (
               <p class="muted dv-draw-sent">{declined ? `${theirName} declined the draw` : "Draw offered"}</p>
             ) : (
-              <button type="button" class="btn btn-secondary dv-small dv-offer" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
+              <button type="button" class="btn btn-secondary dv-small dv-offer" data-tut="duel-draw" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
                 Offer a draw
               </button>
             )}
