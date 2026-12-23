@@ -19,6 +19,8 @@ export interface TutorialPart<D> {
    * or takes it off (`ctx.pawn.off`). Without this it fades as the lights come up.
    */
   keepPawn?: boolean;
+  /** Played or skipped, the part just closes, with no end card (the locker walk: nothing comes after it). */
+  plainEnd?: boolean;
   /** The scripted match behind the part. */
   open(ctx: TutorialContext): D;
   steps: readonly Step<D>[];

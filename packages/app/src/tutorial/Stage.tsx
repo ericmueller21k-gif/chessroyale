@@ -175,6 +175,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
   const state = runner.state;
   const done = state.kind === "done" || skipped;
   const step = runner.step;
+  useEffect(() => void (done && part.plainEnd && closeTutorial()), [done]);
   // What's on the layer: the line up, or the last one for a moment after it (LINGER_MS).
   const shown = useRef<{ step: Step<unknown>; line: Extract<typeof state, { kind: "line" }> } | null>(null);
   if (state.kind === "line" && step) shown.current = { step, line: state };
@@ -292,7 +293,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
             </button>
           )}
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { runner.leave(); setAsking(false); setSkipped(true); }} />}
-          {done && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
+          {done && !part.plainEnd && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
           {/* (The back gesture asks too. On the end card it closes, as "Finish later".) */}
           <BackHeld onBack={() => { if (done) closeTutorial(); else if (asking) setAsking(false); else ask(); }} />
         </div>,
