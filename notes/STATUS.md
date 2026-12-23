@@ -1146,6 +1146,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - session_01JuCWRuHmJdwVRQ2Mk8r19W (easier bosses, stand-in) is done: archive once main's run is clean.
 - #1720 fits it. On: its CI, layout watch shift 8; claude/tower-box-flake; claude/install-try-again.
 
+## 2026-12-23 15:43 (by the clock): the tower's box flake has its fix; the 2-second freeze is still unexplained
+
+- Main 559d36c4a is live (15:29Z); its full run is on. #1720: 1,050/0/0 at 8 shards.
+- **claude/tower-box-flake** c1e3ce57a (only e2e/tutorial-box.ts, read, right; notes/pr-body-tower-box-flake.md): waits for drawn frames. Conflicts with #1720 on two lines, so **after #1720 is in** tell session_01JuCWRtzE7VGMLJiMss3Unh to merge main in, keep both waits, send the sha; then open it.
+- **claude/tower-freeze-probe** (same helper, throwaway, never merged): the tower's walk profiled on GitHub's own machines, two rounds of ten at most, to find what holds the page ~2 s about 62 s after load.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
