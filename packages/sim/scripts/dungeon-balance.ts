@@ -55,6 +55,8 @@ const pairLetters = Object.entries(HOLIDAY_MAZE.minions)
   .map(([k]) => k);
 const noPair = (base: MazeData): MazeData => ({ ...base, rows: base.rows.map((r) => [...r].map((ch) => (pairLetters.includes(ch) ? "." : ch)).join("")) });
 const hollyLetter = Object.entries(HOLIDAY_MAZE.minions).find(([, m]) => m.id === HOLIDAY_MAZE.last?.after)![0];
+/** A minion's Maia rating in today's maze. */
+const maiaIn = (id: string): number => Object.values(HOLIDAY_MAZE.minions).find((m) => m.id === id)!.maia;
 /** The extra lives, in words. */
 const LIVES = ["no", "one", "two", "three"][DUNGEON_TOKENS.lives] ?? String(DUNGEON_TOKENS.lives);
 const HOLLY900 = withMaia(HOLIDAY_MAZE, hollyLetter, 900);
@@ -134,11 +136,11 @@ async function main() {
   const nameOf = (id: string) => groupOf(P, P.minions.find((m) => m.id === id)!).map((m) => m.name).join(" and ");
   const on = (b: BotName, r = 1200) => cell("on", b, r);
 
-  say("# The token maze's balance (Dec 21, two extra lives and four presents moved)");
+  say("# The token maze's balance (Dec 23, easier minions)");
   say();
   say(`\`npm run sim:dungeon\` (packages/sim/scripts/dungeon-balance.ts; the sim in packages/sim/src/dungeon/), ${RUNS} runs per bot and rating. Briefs:`);
-  say("director-notes `notes/briefs/maze-balance.md` (Dec 19), `dungeon-balance-rerun.md` and `dungeon-easier.md` (Dec 21). Decisions:");
-  say("docs/decisions/2026-12-19-maze-balance.md, 2026-12-21-maze-balance-rerun.md and 2026-12-21-dungeon-easier.md.");
+  say("director-notes `notes/briefs/maze-balance.md` (Dec 19), `dungeon-balance-rerun.md` and `dungeon-easier.md` (Dec 21), `eric-dec23-easier.md`. Decisions:");
+  say("docs/decisions/2026-12-19-maze-balance.md, 2026-12-21-maze-balance-rerun.md, 2026-12-21-dungeon-easier.md and 2026-12-23-easier-bosses.md.");
   say();
   say("Every move, roll, present, pickup, fight's result, stuck roll and gift goes through the game's own code (state.ts `startMove`, `endWalk`,");
   say("`land`, `settle`, `rollAfter`, `openPresent`, `grab`, `wallAs`; rules.ts `reachable`, `stopOf`, `sightOf`, `wallOn`); each run's settings are put on");
@@ -147,8 +149,8 @@ async function main() {
   say();
   say(`**The settings.** Main has unlimited tokens with \`stuck: "${DUNGEON_TOKENS.stuck}"\` and \`outOfTokens: "${DUNGEON_TOKENS.outOfTokens}"\`, so today tokens can't decide a run. The`);
   say(`headline runs use the switch-on settings instead: the commented start line beside \`DUNGEON_TOKENS.start\` (${startText(START)}: pawn, knight, bishop,`);
-  say("rook, queen), with `stuck: \"held\"` and `outOfTokens: \"over\"`, which go on together. The maze is main's: Jingle 600, Tinsel 700, Sprout 900, the");
-  say("pair Cocoa and Nutmeg at 900 each (Eric, Dec 20), Holly 1200 with her gift of 25 pawns, Santa 1800, and the Snowman's wall of ice standing.");
+  say("rook, queen), with `stuck: \"held\"` and `outOfTokens: \"over\"`, which go on together. The maze is main's: the minions'");
+  say(`Maia ratings are Jingle ${maiaIn("jingle")}, Tinsel ${maiaIn("tinsel")}, Sprout ${maiaIn("sprout")}, the pair Cocoa ${maiaIn("cocoa")} and Nutmeg ${maiaIn("nutmeg")}, Holly ${maiaIn("holly")} (with her gift of 25 pawns) and Santa ${maiaIn("santa")}, and the Snowman's wall of ice stands.`);
   say("Match rewards are paid as the challenges' table says, though the maze doesn't pay them yet (`TokenMaze`'s `matchChallenges` is waiting).");
   say();
   const findingsAt = lines.length;
@@ -220,7 +222,7 @@ async function main() {
   for (const d of detours) say(`| ${d.what} | ${d.cost.toFixed(2)} | ${d.gain} | ${d.pays(d.cost)} |`);
   say();
   say("The Snowman's side path is a detour the bots skip: breaking his wall spends 5 boss tokens from the account, which a maze run doesn't hold");
-  say("and this sim doesn't model, and his fight is at 1800 (a 1200 player wins it about " + pct(winChance(1200, 1800)) + " of the time).");
+  say(`and this sim doesn't model, and his fight is at 1800 (a 1200 player wins it about ${pct(winChance(1200, 1800))} of the time).`);
   say();
 
   // ---- The switch-on runs ----
@@ -267,12 +269,11 @@ async function main() {
   // ---- The pair ----
   say("## The pair, measured (a 1200 player)");
   say();
-  say("Cocoa and Nutmeg at 900 each (Eric, Dec 20: \"900 is good\"), against the same maze without them, at the switch-on settings; and the same with");
-  say("Holly at 900, the maze the director's estimate (87% down to about 72%) was made on.");
+  say(`Cocoa and Nutmeg at ${maiaIn("cocoa")} each, against the same maze without them, at the switch-on settings; and the same with\nHolly at 900.`);
   say();
   say("| Maze | The fights alone | Careful | Typical | Careless |");
   say("|---|---|---|---|---|");
-  for (const [id, label, maze] of [["on", "Today's maze (Holly 1200)", HOLIDAY_MAZE], ["nopair", "Today's, the pair taken out", noPair(HOLIDAY_MAZE)], ["holly900", "Holly at 900", HOLLY900], ["holly900-nopair", "Holly at 900, the pair taken out", noPair(HOLLY900)]] as const)
+  for (const [id, label, maze] of [["on", `Today's maze (Holly ${maiaIn("holly")})`, HOLIDAY_MAZE], ["nopair", "Today's, the pair taken out", noPair(HOLIDAY_MAZE)], ["holly900", "Holly at 900", HOLLY900], ["holly900-nopair", "Holly at 900, the pair taken out", noPair(HOLLY900)]] as const)
     say(`| ${label} | ${pct(cap(maze, 1200).reach)} | ${BOTS.map((b) => ci(cell(id, b, 1200))).join(" | ")} |`);
   say();
 
@@ -333,8 +334,8 @@ async function main() {
   const findings = [
     "## What it found",
     "",
-    `**What changed since the last run** (Eric, Dec 21): ${LIVES} extra lives, where there was one, and the four presents at the ends of long pockets`,
-    `moved to the pockets' mouths: ${Object.entries(HOLIDAY_MAZE.moved ?? {}).map(([was, now]) => `(${was.replace(",", ", ")}) to (${now.replace(",", ", ")})`).join(", ")}. Holly stays at 1200 (Eric: "I would not").`,
+    "**What changed since the last run** (Eric, Dec 23: \"nerf the dungeon a little bit too. Just dial the numbers down\"): Tinsel 700 to 600, Sprout,",
+    "Cocoa and Nutmeg 900 to 750, Holly 1200 to 1000, Santa 1800 to 1600. Before it the fights capped an 800 player at 1%, a 1200 player at 70%.",
     "",
     "**The numbers** (a 1200 player, the switch-on settings):",
     "",
@@ -351,7 +352,7 @@ async function main() {
     `  stretch needs (${(mean(used) - toLast).toFixed(1)} on the best line).`,
     `- **The gap between the careful and typical players.** At the switch-on start it's ${pct(on("careful").reached)} against ${pct(on("typical").reached)}. In the sweep, x${gapK} (${startText(scaled(gapK))}) comes`,
     `  nearest the targets' ratio: ${pct(sweepCell(gapK, "careful").reached)} against ${pct(sweepCell(gapK, "typical").reached)}.`,
-    `- **Santa himself** (Maia 1800) is almost never beaten by a 1200 player (${pct(winChance(1200, 1800))} a fight); a 1600 player who reaches him beats him in ${pct(on("careful", 1600).beat / on("careful", 1600).reached)} of`,
+    `- **Santa himself** (Maia ${maiaIn("santa")}) is beaten by a 1200 player in ${pct(winChance(1200, maiaIn("santa")))} of fights; a 1600 player who reaches him beats him in ${pct(on("careful", 1600).beat / on("careful", 1600).reached)} of`,
     "  runs, the extra lives included. Reaching him is what the targets count, so this is only a note.",
     "",
     "Tokens stay unlimited on main, so today only the fights decide a run (\"Today's live settings\" below). A unit test walks every bot and the",

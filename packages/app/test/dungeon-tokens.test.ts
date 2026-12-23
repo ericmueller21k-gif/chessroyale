@@ -159,14 +159,14 @@ describe("the Holiday Dungeon's maze", () => {
       else expect(s.has(goal), m.id).toBe(false);
     }
   });
-  it("the pair, Cocoa and Nutmeg, stand side by side between Sprout and Holly at Maia 900, and the way to the goal passes their sight", () => {
+  it("the pair, Cocoa and Nutmeg, stand side by side between Sprout and Holly at Maia 750, and the way to the goal passes their sight", () => {
     const by = (id: string) => H.minions.find((m) => m.id === id)!;
     const [cocoa, nutmeg] = [by("cocoa"), by("nutmeg")];
     expect([cocoa.pair, nutmeg.pair]).toEqual(["nutmeg", "cocoa"]);
     expect(groupOf(H, nutmeg).map((m) => m.id)).toEqual(["cocoa", "nutmeg"]);
     expect(groupName(groupOf(H, cocoa))).toBe("Cocoa and Nutmeg");
     expect(groupOf(H, by("holly")).map((m) => m.id)).toEqual(["holly"]);
-    expect([cocoa.maia, nutmeg.maia, cocoa.side, nutmeg.side]).toEqual([900, 900, undefined, undefined]);
+    expect([cocoa.maia, nutmeg.maia, cocoa.side, nutmeg.side]).toEqual([750, 750, undefined, undefined]);
     // (Side by side, both looking down the corridor, each seeing its own column.)
     expect(nutmeg.r).toBe(cocoa.r);
     expect(Math.abs(nutmeg.c - cocoa.c)).toBe(1);

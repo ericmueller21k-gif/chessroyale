@@ -33,7 +33,7 @@ const BOSSES = [
 ] as const;
 
 type Segment = { text: string; ok: boolean; why: string; from: number; to: number; before: number };
-type Speech = { boss: Segment[]; king: Segment[]; banners: Record<string, number>; gaps: [number, number][] };
+type Speech = { boss: Segment[]; king: Segment[]; banners: Record<string, number>; gaps: [number, number][]; out: [number, number] | null };
 
 /**
  * Watches every frame from the first: each speech box's line (the boss's text box, the God King's bubble) as segments
@@ -42,7 +42,7 @@ type Speech = { boss: Segment[]; king: Segment[]; banners: Record<string, number
  */
 async function watchSpeech(page: Page) {
   await page.addInitScript(() => {
-    const out: Speech = ((window as unknown as { __speech: Speech }).__speech = { boss: [], king: [], banners: {}, gaps: [] });
+    const out: Speech = ((window as unknown as { __speech: Speech }).__speech = { boss: [], king: [], banners: {}, gaps: [], out: null });
     /** The first of `selectors` on screen that the box covers (by more than a pixel each way), if any. */
     const covers = (r: DOMRect, selectors: string[]) =>
       selectors.find((s) =>
@@ -51,12 +51,15 @@ async function watchSpeech(page: Page) {
           return b.width > 0 && Math.min(r.right, b.right) - Math.max(r.left, b.left) > 1 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1;
         }),
       );
+    /** The boss is drawn on the board by a moment now. */
+    const isOut = () => [...document.querySelectorAll<HTMLElement>("canvas.boss-moment")].some((c) => c.getClientRects().length > 0);
     const look = (selector: string, keepOff: string[]): { text: string; ok: boolean; why: string } => {
       for (const el of document.querySelectorAll<HTMLElement>(selector)) {
         const r = el.getBoundingClientRect();
         if (r.width === 0 || r.height === 0) continue;
         const text = el.getAttribute("aria-label") ?? "";
-        const over = covers(r, keepOff);
+        // (Out on the board himself (a leap, a saw cut), his words are by him there, over the squares: Eric, Dec 4, "it needs to follow him".)
+        const over = covers(r, selector === ".bc-bubble" && isOut() ? keepOff.filter((k) => !k.includes(".hb-container")) : keepOff);
         const why =
           getComputedStyle(el).visibility !== "visible" ? "hidden"
           : r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? `off screen ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`
@@ -79,6 +82,8 @@ async function watchSpeech(page: Page) {
       track(out.boss, look(".bc-bubble", [".board-row .hb-container", ".boss-next", ".boss-dock-status"]), now);
       track(out.king, look(".gk-bubble", [".board-row .hb-container", ".boss-dock-status"]), now);
       for (const b of document.querySelectorAll(".fight-banner.power-cut .kc-text")) out.banners[b.textContent ?? ""] ??= now;
+      // (When he was first drawn on the board, and last.)
+      if (isOut()) out.out = [out.out?.[0] ?? now, now];
       prev = now;
       requestAnimationFrame(frame);
     };
@@ -148,6 +153,31 @@ for (const boss of BOSSES) {
     const now = await speech();
     const kingHeld = held(now.king, first!.text)!;
     expect(kingHeld.ms, `"${first!.text}" was up whole and in view for ${kingHeld.ms} ms of ${minOnScreen(first!.text)}, ${kingHeld.next} (unpainted: ${gapsIn(now, kingHeld.from, kingHeld.from + kingHeld.ms + 500)})`).toBeGreaterThanOrEqual(minOnScreen(first!.text) - 120);
+  });
+}
+
+/** Two powers whose boss leaps onto the board and back as his first turn begins (`?power=`): Sawyer with no room by his head on the way, Big Boy with room. */
+const LEAPS = [
+  { id: "sawyer", name: "Sawyer", power: "split" },
+  { id: "bigboy", name: "Big Boy", power: "bounce" },
+] as const;
+for (const boss of LEAPS) {
+  test(`${boss.name}'s line is never hidden while he leaps onto the board and back, and has its full time (Dec 23)`, async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "a phone's bar keeps his words");
+    test.setTimeout(3 * 60_000);
+    const speech = await watchSpeech(page);
+    await page.goto(`/?debug&clock=60&boss=${boss.id}&laststand=0&power=${boss.power}`);
+    await bossAloneFromHome(page);
+    await playBest(page, BEST);
+    // (The line up while he's out on the board: his power's, or its tip's in a first battle.)
+    await expect.poll(async () => { const o = (await speech()).out; return !!o && Date.now() - o[1] > 5000; }, { timeout: 60_000, intervals: [500] }).toBe(true);
+    const seen = await speech();
+    const said = seen.boss.filter((s) => s.text && s.to >= seen.out![0] && s.from <= seen.out![1]);
+    expect(said.length, "his line up while he's out").toBeGreaterThan(0);
+    expect(said.filter((s) => s.why === "hidden"), "his line hidden").toEqual([]);
+    const line = said[0]!.text;
+    const up = held(seen.boss, line)!;
+    expect(up.ms, `"${line}" was up for ${up.ms} ms of ${minOnScreen(line)}, ${up.next}`).toBeGreaterThanOrEqual(minOnScreen(line) - 120);
   });
 }
 

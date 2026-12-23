@@ -21,11 +21,15 @@
  *
  *   CLIMBER=<climber> npx tsx packages/sim/scripts/tower-sim.ts run <rating> <runs> <seed>   appends to reports/tower-sim/<climber>-<rating>.jsonl
  *   (the first run's files, `<rating>.jsonl`, are `maia`)
+ *   npx tsx packages/sim/scripts/tower-sim.ts win <rating> <case> <games> <seed>   one case's win rate (Dec 23, reports/easy-bosses.md):
+ *   a floor ("1"), a floor with a boss ("1:bigboy"), or a boss at a difficulty ("very-easy:clown"); a line a game to stdout.
+ *   `SIM_SET=before`: the numbers of before Dec 23. `SIM_BRAIN=stockfish`: the bosses on the stand-in of a device that can't run Maia.
+ *   `SIM_NODES`: the boss's own search (250,000), which picks no move of a boss on Maia, so a small one is only quicker.
  *   npx tsx packages/sim/scripts/tower-sim.ts summary                        prints the tables for reports/tower-sim.md
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BATTLE_TOWER, BOSS_ALONE_SCORING, BOSS_BRAIN, DEFAULT_SETTINGS, RAID_SETTINGS, finishFloor, floorStrength, mulberry32, newRun, startFloor, towerPool, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ALONE_SCORING, BOSS_BRAIN, BOSS_DIFFICULTY, DEFAULT_SETTINGS, RAID_SETTINGS, finishFloor, floorSettings, floorStrength, mulberry32, newRun, raidBossElo, startFloor, towerPool, type Settings } from "@chessroyale/core";
 import { Chess } from "chess.js";
 import { HumanUciEngine, KIT_TURN_STEPS, MatchRunner, legalMoves, type Opening } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
@@ -113,7 +117,7 @@ async function battle(floorSettings: Partial<Settings>, seed: number, rating: nu
   } as Settings;
   const engines = [engine];
   const r = new MatchRunner({ settings, rng: mulberry32(seed), engines, library, entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
-  const plan = r.bossBrainPlan("", true)!;
+  const plan = r.bossBrainPlan("", process.env.SIM_BRAIN !== "stockfish")!;
   // (The floor's own draw (floorDraw: looser on the first floors, never a gift), unless TOWER_DRAW=off runs the draw before Nov 26.)
   const draw = process.env.TOWER_DRAW === "off" ? {} : plan.draw ? { draw: plan.draw } : {};
   if (plan.brain !== "stockfish" && plan.rating !== null) r.humanBrain = { brain: plan.brain, rating: plan.rating, engine: maia, ...draw };
@@ -213,7 +217,43 @@ function summary() {
   console.log("\nBy boss: floors lost/met: " + [...losses].sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1]).map(([b, [l, n]]) => `${b} ${l}/${n}`).join(", "));
 }
 
+/** The numbers of before Dec 23, put on the settings for this process (SIM_SET=before). */
+function before() {
+  Object.assign(BATTLE_TOWER, { maiaSteps: [[2, 20], [6, 30], [11, 40], [31, 4]], loneBonusFrom: 1, carelessDraw: [[1, 1.6, 1], [10, 0.8, 0.9]] });
+  const very = BOSS_DIFFICULTY[0] as { elo: number; maia: number; draw?: unknown };
+  Object.assign(very, { elo: -500, maia: 700 });
+  delete very.draw;
+}
+
+/** One case's games: each its own deal (a floor) or battle, a line a game. */
+async function win(rating: number, what: string, games: number, seed: number) {
+  if (process.env.SIM_SET === "before") before();
+  const [at, boss] = what.split(":") as [string, string?];
+  const engine = await createNodeEngine({ nodes: Number(process.env.SIM_NODES ?? DEFAULT_SETTINGS.bossNodes), hashMb: 16 });
+  const maia = new HumanUciEngine(maiaProcess());
+  if (!(await maia.init())) throw new Error(`Maia didn't load: ${maia.error}`);
+  const pool = towerPool();
+  const level = BOSS_DIFFICULTY.find((d) => d.id === at);
+  for (let k = 0; k < games; k++) {
+    const s = seed * 1000 + k;
+    let settings: Partial<Settings>;
+    if (level) settings = { bossId: boss!, bossFixedElo: raidBossElo([rating]), bossDifficulty: level.elo, bossAloneMaia: level.maia };
+    else {
+      // (The floor's bosses as a climb deals them: every floor before it won.)
+      let run = startFloor(newRun(s, pool), pool)!.run;
+      while (run.floors.length < Number(at)) run = startFloor(finishFloor(run, "won", pool), pool)!.run;
+      settings = floorSettings(boss ? { floors: [...run.floors.slice(0, -1), boss.split("+")] } : run);
+    }
+    const t0 = Date.now();
+    const row = await battle(settings, s * 100 + 7, rating, engine, maia);
+    console.log(JSON.stringify({ set: process.env.SIM_SET ?? "now", brain: process.env.SIM_BRAIN ?? "maia", rating, what, bosses: settings.bossIds ?? [settings.bossId], result: row.result, how: row.how, moves: row.moves, sec: Math.round((Date.now() - t0) / 1000) }));
+  }
+  engine.close?.();
+  process.exit(0);
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === "run") await climb(Number(args[0]), Number(args[1] ?? 10), Number(args[2] ?? 1));
+else if (cmd === "win") await win(Number(args[0]), args[1]!, Number(args[2] ?? 10), Number(args[3] ?? 1));
 else if (cmd === "summary") summary();
 else console.log("usage: tower-sim.ts run <rating> <runs> <seed> | summary");

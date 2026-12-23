@@ -1,6 +1,6 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
-import { BOSS_BRAIN, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, isPlayable, mulberry32, type Settings } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_DIFFICULTY, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, isPlayable, mulberry32, type Settings } from "@chessroyale/core";
 import { KIT_TURN_STEPS, MatchRunner, legalMoves, pullOptions, sanLineToUci, type BrainNote, type EngineLike, type HumanAnswer, type HumanEngineLike, type Opening } from "../src/index.ts";
 import { withUltQuiet } from "./boss-kit-lib.ts";
 
@@ -216,6 +216,22 @@ describe("the bridge band and the top, in a battle", () => {
     expect(battle(top + 100).bossBrainPlan("", true)).toEqual({ brain: "stockfish", rating: null, stockfishShare: 0 });
     // A player while it's off for them: Stockfish everywhere.
     expect(battle(1600).bossBrainPlan("", false)).toEqual({ brain: "stockfish", rating: null, stockfishShare: 0 });
+  });
+
+  it("Very easy (Eric, Dec 23: \"it's got to be like stupid easy\"): Maia at its lowest with its loose draw, alone or a party; no other difficulty, no dungeon fight at its rating, not without Maia", () => {
+    const at = (bossDifficulty: number, bossAloneMaia: number, crowd = false) => {
+      const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 1600, bossId: "bigboy", bossDifficulty, bossAloneMaia } as Settings;
+      const entrants = [{ id: "h0", name: "H", isBot: false }, ...(crowd ? [{ id: "h1", name: "I", isBot: false }] : [])];
+      return new MatchRunner({ settings, rng: mulberry32(3), engines: [fakeEngine()], library: [opening(RUY)], entrants });
+    };
+    const [very, ...others] = BOSS_DIFFICULTY;
+    const { draw } = very;
+    expect(draw).toMatchObject({ topP: 1, noGift: true });
+    expect(draw.temperature).toBeGreaterThan(1);
+    for (const crowd of [false, true]) expect(at(very.elo, very.maia, crowd).bossBrainPlan("", true)).toMatchObject({ rating: BOSS_BRAIN.maiaRatingMin, draw });
+    for (const d of others) expect(at(d.elo, d.maia).bossBrainPlan("", true)!.draw, d.label).toBeUndefined();
+    expect(at(0, very.maia).bossBrainPlan("", true)).toEqual({ brain: "maia-raw", rating: very.maia, stockfishShare: 0 });
+    expect(at(very.elo, very.maia).bossBrainPlan("", false)!.draw).toBeUndefined();
   });
 
   it("a crowd (more than one picking the moves) meets Maia its margin higher than one player does", () => {

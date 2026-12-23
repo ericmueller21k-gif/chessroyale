@@ -3,9 +3,9 @@ import { BOSS_ROSTER, bossBrainFor } from "@chessroyale/core";
 import { bossAloneElo, chosenDifficulty, difficultyElo, difficultyMaia, rememberDifficulty } from "../src/boss-difficulty.ts";
 
 describe("solo's difficulty against a boss", () => {
-  it("starts at Medium (normal), remembers the last choice, and gives its Elo on top of the boss's strength", () => {
-    expect(chosenDifficulty()).toBe("normal");
-    expect(difficultyElo()).toBe(0);
+  it("starts at Very easy (Eric, Dec 23), remembers the last choice, and gives its Elo on top of the boss's strength", () => {
+    expect(chosenDifficulty()).toBe("very-easy");
+    expect(difficultyElo()).toBe(-800);
     rememberDifficulty("hardest");
     expect(chosenDifficulty()).toBe("hardest");
     expect(difficultyElo()).toBe(500);
@@ -17,7 +17,7 @@ describe("solo's difficulty against a boss", () => {
   });
 
   it("in Boss alone sets the rating the boss picks its moves at, whatever your rating (Eric, Oct 18: Hardest was way too easy)", () => {
-    expect(["very-easy", "easy", "normal", "hard", "hardest"].map((d) => difficultyMaia(d as never))).toEqual([700, 1150, 1600, 2050, 2500]);
+    expect(["very-easy", "easy", "normal", "hard", "hardest"].map((d) => difficultyMaia(d as never))).toEqual([600, 1150, 1600, 2050, 2500]);
     const hopper = BOSS_ROSTER.find((b) => b.id === "hopper")!;
     // (Shown as the boss's level, the same for a 900 and a 2000 player.)
     expect(bossAloneElo(900, hopper, "hardest")).toBe(2500);
