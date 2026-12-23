@@ -1004,6 +1004,34 @@ describe("lobby: Crowd mode", () => {
     const v = L.last("p1", "reveal")!;
     expect(v.picks.every((p) => p.move)).toBe(true);
   });
+  it("the champion's save on a Battle Tower party's floor (Eric, Dec 23): everyone sees it, he gets up again with his charges, and the strike still works", () => {
+    const L = setup({ ...RAID_SETTINGS, lastStandFromMove: 0, towerFloor: 3 });
+    L.core.connect(undefined, "Ann", "computer", false, 1500);
+    L.core.connect(undefined, "Bo", "phone", false, 1500);
+    L.core.message("p1", { t: "start" });
+    L.advance(1000);
+    L.advance(bossIntroTimeline(10).total);
+    const r = L.last("p1", "round")!;
+    const fen = r.board!.fen;
+    const [best, blunder] = legalMoves(fen) as [string, string];
+    for (const id of ["p1", "p2"]) L.core.message(id, { t: "pick", key: r.key, move: blunder });
+    const req = L.last("p1", "scoreRequest")!;
+    const expectedAfter = Object.fromEntries(legalMoves(fen).map((m) => [m, m === best ? 0.55 : m === blunder ? 0.06 : 0.5]));
+    L.core.message("p1", { t: "scores", key: req.key, boards: [{ boardId: req.jobs[0]!.boardId, bestMove: best, bestExpected: 0.55, expectedAfter, botPicks: {}, botThinkMs: {} }] });
+    for (const id of ["p1", "p2"]) {
+      const v = L.last(id, "reveal")!;
+      expect(v.lastStand).toMatchObject({ move: blunder, loss: 49 });
+      expect(v.boss).toMatchObject({ kingCharges: 3, barred: blunder, lastStand: { atMove: 1, move: blunder, back: true } });
+      expect(v.standings.map((s) => s.powerUps)).toEqual([0, 0]);
+    }
+    L.advance(RAID_SETTINGS.revealSeconds! * 1000 + RAID_SETTINGS.drawnMoveSeconds! * 1000 + lastStandMs());
+    const again = L.last("p1", "round")!;
+    expect(again.board!.fen).toBe(fen);
+    expect(again.boss).toMatchObject({ barred: blunder, kingCharges: 3 });
+    for (const id of ["p1", "p2"]) L.core.message(id, { t: "king", key: again.key, strike: true });
+    expect(L.last("p1", "strike")).toBeDefined();
+  });
+
   it("the God King's Last Stand online: everyone sees it, the clock waits for it, then the crowd picks again without the blunder", () => {
     // (On the battle's first move: the first-five-moves rule, lastStandFromMove, off here; it's lastStandDue's, the
     // same runner online and solo: last-stand.test.ts.)

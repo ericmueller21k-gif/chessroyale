@@ -86,6 +86,8 @@ export function LastStand({ side, orientation, fen, move, startAt, boss }: { sid
   // The boss's attack instead of the anonymous blows (its kit has one, in the form he's in: the Hidden Boss's child has none).
   const attack = !!boss && !!bossKitOf(boss)?.kingAttack;
   const line = lastStandLine(seed);
+  // (A Battle Tower floor: he gets up again in the dock, with his word for that instead of his last ones.)
+  const back = !!boss?.lastStand?.back;
   const turn = useContext(BoardTurn);
   const to = squareXY(move.slice(2, 4), orientation, turn);
   const from = squareXY(move.slice(0, 2), orientation, turn);
@@ -116,10 +118,11 @@ export function LastStand({ side, orientation, fen, move, startAt, boss }: { sid
       ["move", at(L.slideAt)],
       ...blows,
       ["gkLastGroan", at(L.collapseAt)],
+      ...(back ? [["gkAppear", at(L.fadeAt)] as [SoundName, number]] : []),
     ];
     const timers = cues.filter(([, ms]) => ms > Date.now() - 300).map(([name, ms]) => setTimeout(() => play(name), Math.max(0, ms - Date.now())));
     const words = at(L.fadeAt + 150);
-    if (words > Date.now() - 1000) timers.push(setTimeout(() => kingSay("lastWords", `last-words-${seed}`), Math.max(0, words - Date.now())));
+    if (words > Date.now() - 1000) timers.push(setTimeout(() => kingSay(back ? "rise" : "lastWords", `last-words-${seed}`), Math.max(0, words - Date.now())));
     return () => timers.forEach(clearTimeout);
   }, [startAt]);
   if (t < 0 || t > L.endMs + 300) return null;
