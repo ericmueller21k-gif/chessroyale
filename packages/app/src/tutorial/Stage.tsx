@@ -11,7 +11,7 @@ import { LoadFailed } from "../lazy.tsx";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
-import { boardsIn, boxesOf, covers, openBoards, placeFor, placesFor, sameBoxes, type Area } from "./light.ts";
+import { boardsIn, boxesOf, covers, inside, openBoards, placeFor, placesFor, sameBoxes, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
@@ -107,6 +107,8 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 const LINGER_MS = 90;
 /** The longest the fifth part's end card waits for the server to say the Welcome Chest is there (ms). */
 const CARD_WAIT_MS = 2500;
+/** The glow's line, drawn outside its box (tutorial.css: 3 px), and a px of dark past it. */
+const GLOW_LINE = 4;
 /** The beam: a moment of black, the light, then a breath before he speaks (ms); and the dark opening from your pawn. The first part's, and the others' shorter one. */
 const BEAM = { blackMs: 700, litMs: 1300, upMs: 1200 };
 const SHORT_BEAM = { blackMs: 250, litMs: 750, upMs: 800 };
@@ -275,7 +277,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
   };
   const inGlow = (e: PointerEvent | MouseEvent) => {
     const r = glows ? glow.current?.getBoundingClientRect() : undefined;
-    return !!r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    return !!r && e.clientX >= r.left - GLOW_LINE && e.clientX <= r.right + GLOW_LINE && e.clientY >= r.top - GLOW_LINE && e.clientY <= r.bottom + GLOW_LINE;
   };
   // A drag that ends on the glow counts as its tap (a finger's drag makes no click).
   const down = useRef<{ x: number; y: number; onGlow: boolean } | null>(null);
@@ -394,12 +396,13 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     if (fresh) {
       glideUntil.current = last.current.lit.length && !reducedMotion() ? performance.now() + TUTORIAL.glideMs + 50 : 0;
     }
-    const lit = step ? litNames(step as Step<never>).flatMap((n) => boxesOf(n, root)) : [];
-    const target = step?.only ? (boxesOf(step.only, root)[0] ?? null) : null;
+    const [W, H] = [root.clientWidth, root.clientHeight];
+    const lit = step ? litNames(step as Step<never>).flatMap((n) => boxesOf(n, root)).map((b) => inside(b, W, H)) : [];
+    const glow = step?.only ? boxesOf(step.only, root)[0] : undefined;
+    const target = glow ? inside(glow, W, H, GLOW_LINE) : null;
     const all = target ? [...lit, target] : lit;
     const boards = boardsIn(root);
     const half = lit.length ? openBoards(boards, root) : [];
-    const [W, H] = [root.clientWidth, root.clientHeight];
     const moved = screen.current !== (screen.current = `${W} ${H}`);
     let place = last.current.place;
     if (!place || fresh || moved || covers(place, all)) {

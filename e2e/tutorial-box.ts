@@ -41,7 +41,7 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
 }
 
 /**
- * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut. The
+ * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut; or a lit thing or the glow's line off the screen. The
  * light's own boxes are read (its holes' places, not where they're gliding from).
  */
 const boxFault = (page: Page) =>
@@ -58,6 +58,12 @@ const boxFault = (page: Page) =>
     const lit = [...document.querySelectorAll(".tut-dim .wt-hole")].map((h) => ({ left: n(h, "x"), top: n(h, "y"), right: n(h, "x") + n(h, "width"), bottom: n(h, "y") + n(h, "height") }));
     const glow = document.querySelector<HTMLElement>(".tut-glow");
     if (glow) lit.push({ left: parseFloat(glow.style.left), top: parseFloat(glow.style.top), right: parseFloat(glow.style.left) + glow.offsetWidth, bottom: parseFloat(glow.style.top) + glow.offsetHeight });
+    const off = lit.find((l) => l.left < -1 || l.top < -1 || l.right > innerWidth + 1 || l.bottom > innerHeight + 1);
+    if (off) return `lit off the screen: ${JSON.stringify(off)}`;
+    if (glow) {
+      const g = lit.at(-1)!;
+      if (g.left < 3 || g.top < 3 || g.right > innerWidth - 3 || g.bottom > innerHeight - 3) return `the glow's line off the screen: ${JSON.stringify(g)}`;
+    }
     const over = lit.find((l) => Math.min(l.right, b.right) - Math.max(l.left, b.left) > 1 && Math.min(l.bottom, b.bottom) - Math.max(l.top, b.top) > 1);
     return over ? `over what's lit: box ${JSON.stringify(b)}, lit ${JSON.stringify(over)}` : null;
   });

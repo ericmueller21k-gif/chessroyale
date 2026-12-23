@@ -6,7 +6,7 @@ import { closeTutorial, openTutorial, tutorialOpen } from "../src/tutorial/open.
 import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
-import { covers, placeFor, placesFor } from "../src/tutorial/light.ts";
+import { covers, inside, placeFor, placesFor } from "../src/tutorial/light.ts";
 import { mumbleLine, syllables } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
@@ -189,6 +189,13 @@ describe("the narrator", () => {
     // (Both sides lit: over the board, never over the light.)
     const lit = [at(0, 30, 290, 730), at(970, 30, 280, 730)];
     expect(covers(placeFor(placesFor(1250, 760, lit), lit, [board]), lit)).toBe(false);
+  });
+
+  it("a lit thing that runs off the screen is lit up to its edge, the glow's line whole", () => {
+    const low = { left: 1500, top: 900, width: 200, height: 188, radius: 8, scale: 1 };
+    expect(inside(low, 1920, 1080)).toMatchObject({ left: 1500, top: 900, width: 200, height: 180 });
+    expect(inside(low, 1920, 1080, 4)).toMatchObject({ height: 176 });
+    expect(inside({ ...low, top: 100 }, 1920, 1080, 4)).toMatchObject({ top: 100, height: 188 });
   });
 
   it("the mumble is the same for the same words, a few syllables a word, and never clips", () => {

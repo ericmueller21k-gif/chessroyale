@@ -16,10 +16,10 @@ const named = (name: string): HTMLElement[] => [...document.querySelectorAll<HTM
 
 /**
  * The room the light leaves round what it lights (px each side), so it never ends right at a word. None for what has its own edge: a button, a
- * board and anything on one, a card with padding of its own.
+ * board and anything on one, a card with padding of its own; nor for a mark that says it's the whole of a thing already (`champion-whole`).
  */
 function roomOf(el: HTMLElement, css: CSSStyleDeclaration): readonly [number, number] {
-  if (el.matches('button, [role="button"]') || el.closest(".board.hb") || el.querySelector(".board.hb")) return [0, 0];
+  if (el.matches('button, [role="button"], [data-tut~="champion-whole"]') || el.closest(".board.hb") || el.querySelector(".board.hb")) return [0, 0];
   const edged = css.backgroundColor !== "rgba(0, 0, 0, 0)" || css.backgroundImage !== "none" || css.boxShadow !== "none" || parseFloat(css.borderTopWidth) > 0;
   const padded = Math.min(parseFloat(css.paddingLeft), parseFloat(css.paddingRight)) >= 6;
   return edged && padded ? [0, 0] : [6, 4];
@@ -51,6 +51,13 @@ export function boxesOf(name: string, root: HTMLElement): SpotBox[] {
   const { col, row } = cellOf(sq[1]!, board.classList.contains("orientation-black") ? "black" : "white");
   const s = b.width / 8;
   return [{ top: b.top + row * s, left: b.left + col * s, width: s, height: s, radius: 0, scale: 1 }];
+}
+
+/** What of a box is on a screen of W x H, `edge` px in from its sides (the glow's line is drawn outside its box, so it needs a little). */
+export function inside(s: SpotBox, W: number, H: number, edge = 0): SpotBox {
+  const [left, top] = [Math.max(edge, s.left), Math.max(edge, s.top)];
+  const [right, bottom] = [Math.min(W - edge, s.left + s.width), Math.min(H - edge, s.top + s.height)];
+  return right <= left || bottom <= top ? s : { ...s, left, top, width: right - left, height: bottom - top };
 }
 
 export const sameBoxes = (a: readonly SpotBox[], b: readonly SpotBox[]): boolean =>
