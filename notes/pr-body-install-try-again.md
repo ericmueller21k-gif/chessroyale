@@ -8,7 +8,7 @@
 
 **Player-visible changes**
 - Try again, or a second PLAY, opens the battle you asked for. The Bot level isn't asked again.
-- A floor that won't load takes you down to the tower's lobby, which says so. The same floor waits, and no life is spent.
+- A floor that won't load takes you down to the tower's lobby, which says so. The same floor waits, and no life is spent. If the next Start has to load the page again (an older browser), the player goes into that floor with no other tap.
 - A maze fight that won't load puts you back in the maze with your move back and nothing lost, and the maze says so. Meeting the minion again loads the page again if the file still fails, and the fight opens.
 - A battle you started from the town starts again too, but leaving it goes home. A fight during a 1 v 1 search isn't kept.
 - A new account's first tutorial never opens over a battle on its way back. It opens once the battle is left. (The loading screen already kept it away; the battle now holds it too.)
@@ -22,6 +22,7 @@
 **Proof** (phone, the file refused)
 - Each new load check fails without its fix and passes with it.
 - The tutorial check passes without the new hold too, because `loading` covers it today. With `loading` taken out it fails 3 of 3 without the hold and passes 3 of 3 with it.
+- CI's first full run found the tower's second Start leaving the player in the lobby on its older browser. Fixed. On that browser (Chromium 141) every new check and the other load checks pass 5 times in a row (65 of 65).
 - The nearby maze, tower, Resume and load tests pass, and so does the typecheck.
 - A party's floor was tried by hand with its files refused: it says so, and Try again goes into the battle.
 - The maze's line keeps its box's size at 360 px and on a computer. Pictures: branch `stills/install-try-again`.
