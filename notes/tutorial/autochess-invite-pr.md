@@ -21,7 +21,7 @@ Eric's order: after the start screen, a player can invite a friend to a game of 
 - Canceled or declined, the same friend can't be invited again for 30 seconds; the sheet shows "Invited", greyed.
 - In a bot game, the friend may see the box up to a minute late.
 
-**Tests:** 8,563 server, app and core unit tests and the friends and Auto chess online browser specs pass on this commit; the home, 1 v 1 and party specs passed on an earlier one. Each of the review's fixes, removed in turn, fails a test. Includes #1710 (boss tests start at Medium).
+**Tests:** the whole browser suite on 0abcd0968 (1,893 passed, 0 failed, 0 flaky) and `check`; 8,563 server, app and core unit tests on 60258db6a, before the last merges. Each of the review's fixes, removed in turn, fails a test. Includes #1710 (boss tests start at Medium).
 **Changed checks** (none removed):
 - `e2e/autochess-online.spec.ts`: the start's empty side "Opponent" → "Invite a friend"; the Battle Tower invite comes from Cy → Bob (Cy's next invite would now wait); joining a friend, "Leave this game?" → the whole question.
 - `packages/app/test/friends.test.ts`: joining tells the server `{ id }` → `{ id, joined: true }`.

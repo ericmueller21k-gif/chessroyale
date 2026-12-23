@@ -1081,6 +1081,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Main is 7b45b36bc1abacbf05625cf8baaf5454c377fc87** (#1717, then #1718): both known causes of red fixed. Its full run is pending behind bb8cc94ea's last shard (1,753 passed, only maia:348).
 - **#1711** re-run clean: 1,890/0/0. So green and waiting: #1702, #1708, #1712, #1713, #1711. They merge one after the other once their specs pass together on my copy (tog-phone.log, tog-desktop.log).
 
+## 2026-12-23 13:50 (by the clock): five live, the crash fix merged, the invites next
+
+- **Live (ab0abd1c):** #1702 1 v 1 tutorial, #1712, #1708 50 v 50 names, #1713 Battle Tower tutorial, #1711 Hollow's box. Before merging I ran their specs all together: 65 phone, 35 computer, none failed.
+- **#1715 the Storm crash fix merged: main 78966f586acbdd59ac9a5715b13544338db06493** (1,890/0/0; on the new main: typecheck, 4,681 app unit tests, 18 Stranger/Hollow/tower tests before my time limit cut the rest).
+- **#1716** 0abcd0968 GREEN 1,893/0/0, both reviews MERGE; typecheck and 3,898 server and core tests on the new main pass; its own browser specs running there; then it merges.
+- **Then: the kit helper's last merge** (claude/tutorial-kit-2 8087e2a4f clashes with main as expected).
+- Main bb8cc94ea ended 1,889 passed with only maia:348 (fixed). Main 7b45b36bc running, 446/0/0 so far.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
