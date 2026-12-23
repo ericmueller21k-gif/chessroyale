@@ -464,6 +464,16 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Kit 0c334ac42** conflicts with main now in account.ts and Legal.tsx: told, main goes in with its checklist push.
 - **Boss tutorial's helper** also fixes the demo clock on a Dice Block roll (solo.ts dealAgain) and the move's time in the list.
 
+## 2026-12-23 04:16 (by the clock): two tutorials' videos sent to Eric, Squads page nearly done
+
+- Eric got the 1 v 1 and the 50 v 50 tutorials' phone videos. Both wait for the kit's next sha (it brings main f1c3ac552), then their last push, the layout watch, the PR.
+  - 1 v 1 (session_01JuCWRsL2gXAHrjzLqpVcvi, 7e724b9de): room round the end page's rank strip.
+  - 50 v 50 (session_01JuCWRw5JWcru8vrB6HVrph, 53ebf45b5): the cut screen lights the pawns too, rerun the kit's box check, retake two old sheets.
+  - Kit asked for: the lighter board dimming whenever a board is on screen with nothing over it, and room round lit boxes without padding.
+- Squads after a round (session_01JuCWRrWqHQHPpgGuc8Qjfq, 09882fecc): sheets good; asked for "5th–8th" on one line, then PR (body needs its "# title" line), layout watch, and the sha to the Squads tutorial helper.
+- #1695 (guard tests) is watched by its own helper; watcher br8awi1ho.
+- Eric told: the champion's save and the price fix are merged; tell him when f1c3ac55 is live.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
