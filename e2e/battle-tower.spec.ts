@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { BATTLE_TOWER, TICKET_STACK, TIER_WORDS, TOWER_SHOP, floorBossCount, floorTickets, pausedLine } from "@chessroyale/core";
-import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, matchScreens } from "./helpers.ts";
+import { test, asAdmin, asServerAdmin, asSignedIn, submitMove, tapInTown, localSql, expectSameBoxes, pageAccountId, matchScreens, boardNeverShrinks } from "./helpers.ts";
 import { expectDrawn } from "./pawn-drawn.ts";
 import { SEAL_BUY, SEAL_BUY_ITEM, SEAL_CLOSED, SEAL_HINT, SEAL_SELL, SEAL_SELL_ITEM, sealStart } from "../packages/app/src/town/seal-lines.ts";
 import { freezeLine } from "../packages/app/src/components/dice-lines.ts";
@@ -474,6 +474,7 @@ test("a small computer window (900 × 700, Dec 22): the town's chat box ends abo
       return { parts: boxes.length, over: boxes.flatMap((x, i) => boxes.slice(i + 1).filter((y) => x.b.left < y.b.right - 1 && x.b.right > y.b.left + 1 && x.b.top < y.b.bottom - 2 && x.b.bottom > y.b.top + 2).map((y) => `${x.s} ${y.s}`)) };
     });
   await expect.poll(title, { timeout: 10_000, message: "the column's title at 900 x 700" }).toEqual({ parts: 5, over: [] });
+  await boardNeverShrinks(page, "a tower floor");
 });
 
 test("your pawn and its ride drawn from their shapes at the size they show in the tower (Eric, Dec 9: \"the pawn should always be sharp\"; Dec 22): in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window); opened straight in, nobody's ride frames made behind the room", async ({ page }, info) => {

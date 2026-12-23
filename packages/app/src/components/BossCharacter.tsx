@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOSS_ROSTER } from "@chessroyale/core";
 import { beatLine, bossBeat, overBeat, type Beat, type BeatResult, type BeatState, type Stage } from "../characters/boss-beats.ts";
 import { BOSS_KITS, artOf, bossKit, bossKitOf, liveKit, placeFacing, type BossKit } from "../characters/kits.ts";
@@ -28,6 +28,7 @@ import { testSwitchesAllowed } from "../test-switches.ts";
 import { media } from "../media";
 import { COMPUTER_LAYOUT } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
+import { Columns, FRAME, useWide } from "../wide-columns.ts";
 import { usePane } from "../pane.ts";
 
 /**
@@ -792,12 +793,13 @@ export function BossSide({ match, children }: { match: GameView; children?: Comp
   const el = useRef<HTMLDivElement>(null);
   const name = match.boss?.name;
   const here = useMedia(COMPUTER_LAYOUT);
+  const wide = useWide();
   // Its size and the God King's by the room beside the board (characters/side-size.ts): measured as it's first drawn and as the window
   // changes, never per frame.
   useLayoutEffect(() => {
     if (!name) return;
     return watchSides(el.current, () => fitSides(el.current, name));
-  }, [name, here]);
+  }, [name, here, wide]);
   if (!hasCharacter(match)) return null;
   return (
     <div ref={el} class="boss-side">
@@ -840,7 +842,7 @@ export function watchSides(el: HTMLElement | null, fit: () => void): () => void 
 }
 
 /**
- * From 900 to 1099 px he stands at 1× and the window keeps room left of the board for a drawing 44 sprite px out from his box's middle
+ * Beside two columns (a raid; wide-columns.ts) he stands at 1× (2× from 1100 px) and the window keeps room left of the board for a drawing 44 sprite px out from his box's middle
  * (Sawyer's; styles.css `--bs-reach`). `--bs-head`: how much further his own drawing reaches out, at rest and where each beat ends
  * (SIDE_REACH, turned as he stands, and moved as his box moves it: Timber's and Folio's `--bc-shift`), so every boss is whole in the
  * window there (Eric, Dec 5: Timber's saw was 9 px past the left edge of a tablet held across; docs/decisions/2026-12-05-boss-room-every-size.md).
@@ -876,13 +878,19 @@ export function clipEdges(el: Element): { left: number; right: number } {
   return out;
 }
 
-/** Where the figures beside the board are sized (styles.css reads `--side-s` and `--king-k` there): from 1100 px wide, and a computer (a mouse) from 900. */
+/** Where the figures beside the board are sized (styles.css reads `--side-s` and `--king-k` there): three columns, or a computer (a mouse) from 900 with the boss's own column. */
 // (A computer window from 900 px too, Dec 8: the director's call on Eric's "what is this device where it would have this scaling?" at
 // 900 × 700: the board gives up width so the boss stands at his real size there, in his own column. docs/decisions/2026-12-08-tower-side-panel.md.)
 export const SIDES = "(min-width: 1100px) and (min-height: 600px), (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine)";
-/** From 1100 px; from 900 px on a computer only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there keeps 1x. */
-export const WIDE_SIDES = "(min-width: 1100px) and (min-height: 600px)";
-export const sidesOn = (wide = matchMedia(media(WIDE_SIDES)).matches, sides = matchMedia(media(SIDES)).matches): boolean => sides && (wide || !!document.querySelector(".arena > .tower-space"));
+/** With three columns (`wide`: wide-columns.ts); with two, only with the boss's column (`.tower-space`: Boss alone, a tower floor). A raid there has no room to grow into: 1x under 1100 px, 2x from there. */
+export const sidesOn = (): boolean => matchMedia(media(SIDES)).matches && !!document.querySelector(".gm-frame[data-wide], .arena > .tower-space");
+/** Whether he stands at his full size, his props at his feet: there, and beside any two columns from 1100 px (a raid's: styles.css `--bs-shift`). */
+export const fullSides = (): boolean => sidesOn() || matchMedia(media(FRAME)).matches;
+/** The same as a screen is drawn, from its frame (the page may not hold it yet). */
+export function useSides(): boolean {
+  const { column } = useContext(Columns);
+  return useMedia(SIDES) && (useMedia(FRAME) || column);
+}
 /** How far a boss's drawing reaches left of, right of and over his feet as he stands beside the board (sprite px at 1×; null: no drawing). */
 export function sideReach(name: string): { left: number; right: number; up: number } | null {
   const kit = bossKit(name);
@@ -895,7 +903,7 @@ export function sideReach(name: string): { left: number; right: number; up: numb
  * The figures' sizes and places on this screen for the room beside its board (sideSizes): `--side-s` (the boss's size), `--side-d` (his
  * box's middle, px left of his anchor), `--side-room` (the room his words open into, from his box's right edge to the side menu's), `--king-k`
  * (the God King's and your pawn's size) and `--first-d` (the middle of the first figure right of the board, px right of the dock's edge).
- * Removed where they don't apply (a phone, 900 to 1099 px).
+ * Removed where they don't apply (a phone, a raid beside two columns).
  * Set on the arena around the screen, which stays as the battle's screens take turns (yours, his), not on the screen: each new screen
  * draws its figures and their words already at their size and place. (Eric, Nov 15: set on each new screen, by its own layout effect,
  * they came after the words' box had fitted itself, at the default size and place; then the figure moved and the box went under the

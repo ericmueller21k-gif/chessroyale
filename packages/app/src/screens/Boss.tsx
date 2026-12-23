@@ -32,7 +32,7 @@ import { SnowmanTimeUp, timeUpFen } from "../dungeon/holiday/SnowmanTimeUp.tsx";
 import { santaIntroDecor } from "../dungeon/holiday/SantaHats.tsx";
 import { SantaMissing, boardBeforeLanding, missingInAir } from "../dungeon/holiday/SantaMissing.tsx";
 import { diceDockLine } from "../components/DiceBlock.tsx";
-import { BossCharacter, BossFace, BossTag, SIDES, hasCharacter, resetBeats } from "../components/BossCharacter.tsx";
+import { BossCharacter, BossFace, BossTag, hasCharacter, resetBeats, useSides } from "../components/BossCharacter.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { WipPreview, wipPower } from "../components/WipPreview.tsx";
 import { ordinal } from "./StageBreak.tsx";
@@ -116,7 +116,7 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
   // (A prop drawn at his feet beside the board on a computer, BossUi.sideProp: the bar's room left empty, keeping its size.)
   const computer = useMedia(COMPUTER_LAYOUT);
   const pane = usePane();
-  const atFeet = useMedia(SIDES) && char && !!bossUi(boss)?.sideProp;
+  const atFeet = useSides() && char && !!bossUi(boss)?.sideProp;
   return (
     // (A phone's name column starts this far right of its usual place, for a figure that reaches past it: kits.ts barName.)
     // (`mc-room`: a battle with match challenges keeps their tab's room at the bar's bottom right, so his prop sits left of it.)

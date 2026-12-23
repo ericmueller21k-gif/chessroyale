@@ -244,7 +244,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   - **On a game's screen** (Nov 1, Eric: "the side menu… on the desktop still"; docs/decisions/2026-11-01-game-screens-computer.md):
     a computer with a mouse has the same side menu beside every game screen from 1024 px, where home's frame starts (`GameFrame`, `GAME_MENU`, `game-frame.css`; 900 to 1023 has none, as home: Dec 17, [decision](../decisions/2026-12-17-crowd-match-layout.md)): 232 px with labels
     wherever the board keeps its size (Eric's order, Nov 25 round 2, [decision](../decisions/2026-11-25-menu-labels-2.md): the board never
-    shrinks for the menu; the labels show; the column beside the board narrows first, to its least, 280 px; icons only where the board would
+    shrinks for the menu; the labels show (a boss battle's only with its three columns, Dec 22: `wide-columns.ts`); the column beside the board narrows first, to its least, 280 px; icons only where the board would
     still shrink). The frame tries them and keeps them where the board is the same size inside its column (`useMenuLabels`), at every width;
     a page without a board, from 1800 px. Eric's laptop, 1536 × 730: labels on every game screen. The chat beside the board keeps its emoji
     in one row at any width (`game-frame.css`), so the narrower column costs it no row. Elsewhere icons only (labels as tooltips). An item leaves the match through the gear's own Resign or Leave confirm,

@@ -7,7 +7,7 @@
  * - The side menu: the front door's (components/FrontMenu.tsx, SideMenu, `game`), on every game screen with a board. 232 px with its
  *   labels (`gm-labels`) wherever the board keeps its size: the column beside the board narrows first, down to its least (280 px), and the
  *   frame keeps the labels where the board is the same size and inside its column (Eric's order, Nov 25: FrontMenu.tsx useMenuLabels).
- *   Elsewhere icons only (80 px), the labels as tooltips and read by screen readers. A page without a board: the labels from 1800 px. The
+ *   Elsewhere, and in a boss battle beside two columns (wide-columns.ts), icons only (80 px), the labels as tooltips and read by screen readers. A page without a board: the labels from 1800 px. The
  *   screens lay out in what's left (`--win-w`, read by board-size.css and styles.css).
  * - The chat beside the board: its emoji in one row whatever the column's width (below), so the column's least keeps every row it has.
  * - A boss battle: no title line. The boss's bar is the top of the screen (its "Move N" left of the status), and the ⚡, the
@@ -155,13 +155,13 @@
     white-space: nowrap;
   }
 }
-/* From 1024 to 1099 px wide (no leaderboard: the column beside the board is already at its least): 60 px, so the board keeps main's
+/* From 1024 px wide with two columns (wide-columns.ts; no leaderboard: the column beside the board is already at its least): 60 px, so the board keeps main's
    size there (round 3: at 1024 × 768 Boss alone's was 440, main's 464; the 20 px are the difference). The icons are the same 34 px. */
-@media (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine) and (max-width: 1099px) {
-  .gm-frame:not(.gm-labels) {
+@media (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .gm-frame:not(.gm-labels, [data-wide]) {
     --gm-menu: 60px;
   }
-  .gm-frame:not(.gm-labels) > .fd-side {
+  .gm-frame:not(.gm-labels, [data-wide]) > .fd-side {
     padding: 24px 6px;
   }
 }

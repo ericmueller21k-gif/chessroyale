@@ -1055,7 +1055,11 @@ below):
   unchanged. The ⚡, 🐟 and carrot count stand just left of the column. Not drawn where the dock has no panel or computer corner: the Hidden Boss's phase change and
   phase 2, a phone on its side, a short window. Tests: `e2e/board-layout.spec.ts`, `e2e/boss-dock.spec.ts`,
   `e2e/hopper.spec.ts`, `e2e/boss-character.spec.ts`.
-- **The shared game frame on a computer (Nov 26; [decision](../decisions/2026-11-26-boss-frame.md)).** From 1100 px wide with a mouse, Boss
+- **Where a boss battle's three columns start (Dec 22; [decision](../decisions/2026-12-22-wide-columns.md)).** `packages/app/src/wide-columns.ts`
+  is the one place that says: as soon as they leave the board as big as two columns do. That is 1312 px wide for a raid, 1276 for Boss alone, and
+  sooner in a short window (with a chat, never beside a board under 402 px: the chat under the moves has two whole lines). The frame carries the answer (`data-wide`), which the stylesheets and `useWide()` read. Until then the two columns
+  keep their 1099 px board (536 px in a raid, 600 alone). Every other game starts its three at 1100 px. Guard: `boardNeverShrinks` (e2e/helpers.ts).
+- **The shared game frame on a computer (Nov 26; [decision](../decisions/2026-11-26-boss-frame.md)).** With three columns and a mouse, Boss
   alone and a raid (solo or online; `bossFramed` in `game.ts` puts `bf-frame` on every screen of the battle: Play, Boss, Reveal, the
   crowd's reveal (`CrowdReveal`, `WatchScreen`: the God King's move and his Last Stand play in it; Dec 2, [decision](../decisions/2026-12-02-gk-banner-no-shift.md)) and the
   Hidden Boss's phase change and phase 2, which keep phase 1's boxes; a Battle Tower floor keeps its own) take the 50 v 50's frame (`board-size.css`: the same `--cf-*`
@@ -1069,7 +1073,7 @@ below):
   board's foot: his tallest pose stays clear of the list, boss-side.spec.ts); an online raid's chat sits under the moves (their half height)
   down to the God King's room (`--gk-zone`), as before. The figures stand on the squares' foot, placed from the board as before. The board is the size
   the bar allows (602 at 1536 × 730, 832 at 1920 × 960: unchanged), its box on the drawing step at 125% and 150% too (the bar and the dock's
-  row are the drawn board's width there now: they were 5.4 px wider at 1536 × 730). Under 1100 px, a phone and a tablet: unchanged. Guard:
+  row are the drawn board's width there now: they were 5.4 px wider at 1536 × 730). Two columns, a phone and a tablet: unchanged. Guard:
   `e2e/desktop-board.spec.ts`, Eric's column rule (both turns); `e2e/board-layout.spec.ts` (the gap, the height, the board's box).
 - **The boss screen on a computer** (Eric, Oct 11): the boss by the board's bottom-left corner, the God King by its
   bottom-right, mirroring him (feet level, as far from the board; in Boss alone, since Oct 28, your pawn stands there and
@@ -1081,8 +1085,9 @@ below):
   left column is 196 px, 240 without the eval bar (Nov 1, round 2: 216 before; room for the boss's text box, up to 220 px, inside the window); Babur's is `clamp(240, 0.35 × the window's height − 40, 340)` px (Nov 1, round 2: 240 at 1280 × 800, 338 at 1920 × 1080, with or without the bar; was `153 + 0.175 × (the window's height − 200)` px with the bar, 170 before), so his pump,
   which grows with the board, keeps its place beside him at every size (`pumpPlace` sizes it for the board this layout
   draws: the board's own element, not the squares' last size, which flipped it between there and the taller bar).
-  From 900 to 1099 px the boss is drawn at 1× by the eval bar, so he's whole in the window; the board makes room only
-  if it must (`--bs-reach`, `--bs-need` in styles.css; Oct 14). From 1100 px he's 2× (2 screen px a sprite px). **Since Dec 8, Boss alone
+  Under 1100 px a raid's boss is drawn at 1× by the eval bar, so he's whole in the window; the board makes room only
+  if it must (`--bs-reach`, `--bs-need` in styles.css; Oct 14). From 1100 px he's 2× (2 screen px a sprite px); beside two columns the whole
+  battle moves right by what his widest frame needs (`--bs-room`, `--bs-shift`; Dec 22), so he never stands over the side menu, and centers in what's left (`--bs-free`). **Since Dec 8, Boss alone
   and a tower floor on a computer (a mouse) from 900 px take the 1100 px layout:** the boss's column (`.tower-space`, 170 px), the boss
   at his real size and your pawn and the God King sized as there (`SIDES`, `sidesOn`; the scoped block at the end of styles.css), the
   column beside the board at its least (190 px) and the board the rest (900 × 700: 336 → 400 px; 1024 × 768: 464 → 528 px). A raid there and a tablet on its side keep the 1× rules below.

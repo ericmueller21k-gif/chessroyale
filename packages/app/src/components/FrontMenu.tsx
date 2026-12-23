@@ -1,7 +1,7 @@
 import { Fragment, type ComponentChildren } from "preact";
 import { t, type Key } from "../i18n/index.ts";
 import { Fit } from "./Fit.tsx";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useMemo, useLayoutEffect, useRef } from "preact/hooks";
 import { account, limitedGuest } from "../account.ts";
 import { GUEST_LINES } from "@chessroyale/core";
 import { friendsBadge, useFriends } from "../friends.ts";
@@ -14,6 +14,7 @@ import { Pic } from "../home-art/Pic.tsx";
 import { ARENA_TOWN_BADGE } from "../home-art/arena-town-badge.ts";
 import { GAME_MENU } from "./MatchMenu.tsx";
 import { useMedia } from "./QuickChat.tsx";
+import { Columns, twoColumnBoard, useWideColumns, type BossColumns } from "../wide-columns.ts";
 import { questsForYou } from "../quests.ts";
 import { StreakBadge, yourStreak } from "./StreakTrack.tsx";
 import { QuestsDot } from "./QuestsOverlay.tsx";
@@ -252,20 +253,26 @@ function RightColumn({ onFriends, onSignIn, slot }: { onFriends: () => void; onS
 
 /**
  * A match's screen on a computer with a mouse (Nov 1; from 1024 px since Dec 17, GAME_MENU): the side menu beside it, the match in the rest (game-frame.css). A
- * phone or a tablet has no frame: the screen is as it was.
+ * phone or a tablet has no frame: the screen is as it was. `boss`: a boss battle's columns, which say where its three start
+ * (`data-wide`: wide-columns.ts).
  */
-export function GameFrame({ children, nav }: { children: ComponentChildren; nav: FrontNav }) {
+export function GameFrame({ children, nav, boss = null }: { children: ComponentChildren; nav: FrontNav; boss?: BossColumns | null }) {
   // (Not on a touch screen: the front door's side menu is shown at 1024 px and wider whatever the pointer, which would move a
   // tablet's screen, so it isn't drawn there. The frame is the same element either way (no box of its own on a phone or a
   // tablet: game-frame.css), so a window that crosses the line keeps its screen mounted.)
   const mouse = useMedia(GAME_MENU);
   const frame = useRef<HTMLDivElement>(null);
-  useMenuLabels(frame, mouse);
+  const wide = useWideColumns(boss);
+  const column = !!boss && !boss.scoreboard;
+  const columns = useMemo(() => ({ wide, column }), [wide, column]);
+  useMenuLabels(frame, mouse, !!boss && !wide);
   return (
-    <div class="gm-frame" ref={frame}>
-      {mouse && <SideMenu nav={nav} game />}
-      <div class="gm-main">{children}</div>
-    </div>
+    <Columns.Provider value={columns}>
+      <div class="gm-frame" data-wide={wide ? "" : undefined} style={boss && !wide ? { "--bd-two": `${twoColumnBoard(boss)}px` } : undefined} ref={frame}>
+        {mouse && <SideMenu nav={nav} game />}
+        <div class="gm-main">{children}</div>
+      </div>
+    </Columns.Provider>
   );
 }
 
@@ -277,13 +284,14 @@ export function GameFrame({ children, nav }: { children: ComponentChildren; nav:
  * (board-size.css `--side-w`: every screen's chat lines, emoji row, panel and status still fit there, game-frame.css); (4) icons only where
  * the board would still shrink or leave its column. So the frame tries the labels (`gm-labels`, game-frame.css: 232 px in place of the 80 px
  * icons) and keeps them where the board is the same size and still inside its own column, at every width. A screen without a board (a
- * result page) has the old rule: the labels from 1800 px. Done before the screen is drawn (a layout effect, a resize, the board resizing or
+ * result page) has the old rule: the labels from 1800 px. `icons`: icons only (a boss battle beside two columns, Dec 22), so the labels come
+ * once as a window widens, with the three columns or after. Done before the screen is drawn (a layout effect, a resize, the board resizing or
  * a new screen), so nothing is seen to move.
  */
-function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
+function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean, icons: boolean) {
   useLayoutEffect(() => {
     const el = frame.current;
-    if (!on || !el) return;
+    if (!on || icons || !el) return;
     let board: Element | null = null;
     const fit = () => {
       // (A two-board match sizes its boards itself, so it says: TwoBoards.tsx useSizes.)
@@ -300,11 +308,11 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
         return { w: b.width, inside: b.left >= a.left - 0.5 && b.right <= a.right + 0.5 };
       };
       el.classList.remove("gm-labels");
-      const icons = read();
+      const plain = read();
       el.classList.add("gm-labels");
       const labels = read();
       // (The column beside the board takes the labels' room first: its width is free down to its least, `--side-w`'s 280 px.)
-      el.classList.toggle("gm-labels", labels.inside && Math.abs(labels.w - icons.w) < 0.5);
+      el.classList.toggle("gm-labels", labels.inside && Math.abs(labels.w - plain.w) < 0.5);
     };
     // (Its board: watched for its size, and found again when the screen changes.)
     const sized = new ResizeObserver(fit);
@@ -327,7 +335,7 @@ function useMenuLabels(frame: { current: HTMLDivElement | null }, on: boolean) {
       removeEventListener("resize", fit);
       el.classList.remove("gm-labels");
     };
-  }, [on]);
+  }, [on, icons]);
 }
 
 /**

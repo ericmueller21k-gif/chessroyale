@@ -1990,76 +1990,76 @@
   }
 }
 
-/* (A computer window from 900 to 1099 px, Dec 8: the column is 190 px. "Battle Tower" has the first row to itself beside the gear; "Floor N"
+/* (A computer window with two columns (wide-columns.ts), Dec 8: the column is 190 px. "Battle Tower" has the first row to itself beside the gear; "Floor N"
    and the hearts under it on the left; the admins' tools on the right of row 3.) */
-@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
-  .screen.game > .gm-tools > .tw-col-title {
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools > .tw-col-title {
     display: contents;
   }
-  .screen.game > .gm-tools > .tw-col-title > .tw-col-name {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools > .tw-col-title > .tw-col-name {
     grid-column: 1 / 3;
     grid-row: 1;
     justify-self: start;
     font-size: 19px;
   }
-  .screen.game > .gm-tools > .tw-col-title > .tw-col-floor {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools > .tw-col-title > .tw-col-floor {
     grid-column: 1;
     grid-row: 2;
     justify-self: start;
   }
-  .screen.game > .gm-tools > .tw-col-title > .tw-col-lives {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools > .tw-col-title > .tw-col-lives {
     grid-column: 1;
     grid-row: 3;
     justify-self: start;
   }
-  .screen.game > .gm-tools:has(> .tw-col-title) > .match-tools {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools:has(> .tw-col-title) > .match-tools {
     grid-column: 2 / -1;
     grid-row: 3;
     justify-self: end;
   }
   /* (With an item, Dec 23: "Floor N" and the hearts share row 2 with the admins' tools, and the item has row 3 to itself. Beside the
      floor it covered its number.) */
-  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) {
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     column-gap: 6px;
   }
-  .screen.game > .gm-tools:has(> .ti-chip) > .tw-col-title > .tw-col-name {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools:has(> .ti-chip) > .tw-col-title > .tw-col-name {
     grid-column: 1 / 4;
   }
-  .screen.game > .gm-tools:has(> .ti-chip) > .tw-col-title > .tw-col-lives {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools:has(> .ti-chip) > .tw-col-title > .tw-col-lives {
     grid-column: 2;
     grid-row: 2;
   }
-  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .match-tools {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .match-tools {
     grid-column: 3 / -1;
     grid-row: 2;
     gap: 0;
   }
   /* (24 px each, so the three clear the second heart.) */
-  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .match-tools > .gk-tool {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .match-tools > .gk-tool {
     width: 24px;
   }
-  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .mm {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .mm {
     grid-column: 4;
   }
-  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip {
     grid-column: 1 / -1;
     grid-row: 3;
     justify-self: start;
     height: 22px;
   }
-  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many {
+  :where(.gm-frame:not([data-wide])) .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many {
     justify-content: flex-start;
   }
   /* (A boss's name one size down in the narrower bar, before it's ever cut short: the director, Dec 8.) */
-  .screen.game:has(> .gm-tools > .tw-col-title) .boss-bar.has-char .boss-name {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .gm-tools > .tw-col-title) .boss-bar.has-char .boss-name {
     zoom: 1;
   }
   /* (Room for the name in the narrower bar: his face's box 66 px wide (fit whole, as at 84), the status a size down.) */
-  .screen.game:has(> .gm-tools > .tw-col-title) .boss-bar.has-char .boss-icon .boss-portrait {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .gm-tools > .tw-col-title) .boss-bar.has-char .boss-icon .boss-portrait {
     width: 66px;
   }
-  .screen.game:has(> .gm-tools > .tw-col-title) .boss-bar.has-char .boss-next {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .gm-tools > .tw-col-title) .boss-bar.has-char .boss-next {
     font-size: 12px;
   }
 }

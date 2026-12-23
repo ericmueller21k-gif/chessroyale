@@ -63,7 +63,7 @@ import { showAwayNote } from "./components/AwayNote.tsx";
 import { useAccount } from "./screens/Profile.tsx";
 import { LandingScreen } from "./screens/Landing.tsx";
 import { handbookPathOf, leaveLink } from "./handbook/route.ts";
-import { useMedia } from "./components/QuickChat.tsx";
+import { chatOf, useMedia } from "./components/QuickChat.tsx";
 import { LobbyChat } from "./components/LobbyChat.tsx";
 import { queuedSquads } from "./move-replay.ts";
 import { PartyClient, SquadsClient, createParty, crowdPartyScreen, crowdPassFor, currentParty, currentSquads, forgetParty, forgetSquads, markCrowdPartyScreen, partyStatus, rememberCrowdPass, squadsQueue, squadsSeat, squadsStatus, squadsTestLobby } from "./squads.ts";
@@ -3878,10 +3878,13 @@ export function App() {
   // column stays, empty, so the board and the boss keep their places, and Babur's pump its room left of him. A Boss Battle
   // party's battle the same (aloneFrame; Eric, Dec 17): the boss is the same size with teammates or without.)
   const noTower = !!match.boss && aloneFrame(match);
+  // (A boss battle's columns, for where its three start: wide-columns.ts. The match says, the same from its start to its results, never
+  // what's on the page: a chat turned off keeps its row's room.)
+  const columns = match.settings.raid ? { scoreboard: !aloneFrame(match), row: !aloneFrame(match) && !!chatOf(match), tower: !!(match as GameView).tower || !!(match as GameView).towerParty } : null;
   if (!tower)
     return (
       <>
-        <GameFrame nav={matchNav}>
+        <GameFrame nav={matchNav} boss={columns}>
           {screen}
           {overlay}
         </GameFrame>
@@ -3890,7 +3893,7 @@ export function App() {
     );
   return (
     <>
-      <GameFrame nav={matchNav}>
+      <GameFrame nav={matchNav} boss={columns}>
         <div class="arena">
           {overlay}
           {noTower ? (

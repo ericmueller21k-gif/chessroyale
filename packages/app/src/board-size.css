@@ -51,7 +51,8 @@
      window's edge (--bs-need) read the screen's new width. */
   .screen.game:has(> .boss-dock) {
     --bd-room: 123px;
-    --bd-h: calc(var(--app-h) - var(--bd-room));
+    /* (`--bd-most`: beside two columns from 1100 px, the board's size at 1099 px (`--bd-two`), kept until the three columns start. wide-columns.ts.) */
+    --bd-h: min(calc(var(--app-h) - var(--bd-room)), var(--bd-most, 100vh));
     --gk-screen: var(--scr);
     --gk-column: calc(var(--gk-screen) - 2 * var(--gutter) - 28px - var(--side-w));
     --bs-need: calc(var(--bs-reach, 0px) - (var(--win-w) - var(--scr)) / 2 - var(--gutter));
@@ -64,7 +65,7 @@
     --bd-room: calc(123px + 28px);
   }
   .screen.game:has(> .boss-dock):has(.tg-pump-slot.tg-tall) {
-    --bd-h: calc((var(--app-h) - var(--bd-room) + 38px) / 1.1876);
+    --bd-h: min(calc((var(--app-h) - var(--bd-room) + 38px) / 1.1876), var(--bd-most, 100vh));
   }
 
   /* Squads' match: the tiny boards over the board (relay's taller), its clocks' line under it. */
@@ -116,68 +117,74 @@
   }
 }
 
-/* Beside a leaderboard (1100 px and up): the screen is the window less the leaderboard's column, as before, up to what its
+@media (min-width: 1100px) {
+  .gm-frame {
+    --bd-most: var(--bd-two);
+  }
+}
+
+/* Beside a leaderboard (three columns, `data-wide`: wide-columns.ts): the screen is the window less the leaderboard's column, as before, up to what its
    board needs. Boss alone's empty column is narrower (the boss and Babur's pump only). */
-@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   /* The leaderboard beside the board: 340 px (was 360; Nov 1, the side menu's width comes from the board). Its 20 px gap. */
-  .tower-side {
+  :where([data-wide]) .tower-side {
     flex: 0 0 340px;
   }
-  .arena .screen.game {
+  :where([data-wide]) .arena .screen.game {
     --scr: min(var(--win-w) - 360px, max(1000px, var(--scr-need)));
   }
-  .tower-space {
+  :where([data-wide]) .tower-space {
     flex-basis: var(--ts-w, 196px);
   }
-  .arena:has(> .tower-space) .screen.game {
+  :where([data-wide]) .arena:has(> .tower-space) .screen.game {
     --scr: min(var(--win-w) - var(--ts-w, 196px) - 20px, max(1000px, var(--scr-need)));
   }
   /* (With no eval bar, every player's board, the board takes the bar's 24 px and the boss stands 24 px further out: his column is
      24 px wider, so his words keep their room. Babur's too since Nov 7: his pump stands in front of him, over his edge, so his column,
      his board and every figure's size are everyone's: characters/side-size.ts, Tiger.tsx `sidePump`.) */
-  .arena:not(:has(.board-row > .eval-bar)) {
+  :where([data-wide]) .arena:not(:has(.board-row > .eval-bar)) {
     --ts-w: 240px;
   }
   /* His words (Nov 1): his text box is no wider than his column, so its left edge stays in the window (boss alone's column is
      196 px now; Babur's 220 px fits his). */
-  .arena .boss-side .bc-bubble {
+  :where([data-wide]) .arena .boss-side .bc-bubble {
     max-width: min(var(--side-words, 220px), var(--ts-w, 196px), var(--side-room, 220px));
   }
   /* The God King's words beside your pawn (Boss alone): they open right of him, and the room there is the column's width less
      98 px (the board's share of the window is what's left: a bigger board pushes him right). They wrap to fit it, up to 250 px;
      at 340 px (the window's height is the limit) that's 242 px. (Nov 1: at 1440 × 900 they ran 44 px off the window.) */
-  .screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble {
+  :where([data-wide]) .screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble {
     max-width: min(250px, calc(var(--side-w) - 98px));
   }
-  .arena .screen.game:has(> .boss-dock) {
+  :where([data-wide]) .arena .screen.game:has(> .boss-dock) {
     --gk-screen: var(--scr);
   }
 }
 
-/* A computer window from 900 to 1099 px (Dec 8, the director's call on Eric's "what is this device where it would have this scaling?" at
+/* A computer window from 900 px with two columns (Dec 8, the director's call on Eric's "what is this device where it would have this scaling?" at
    900 × 700): Boss alone's and a tower floor's boss column too (`.tower-space`, 170 px: the one boss size, 2, for the widest boss, his
    words above his head, speech-place.ts), and the figures at their real size (BossCharacter.tsx SIDES), the board giving up the width it
    takes. A tablet on its side keeps its layout (no mouse). docs/decisions/2026-12-08-tower-side-panel.md. */
-@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   /* (Round 2, the director: the column right of the board takes the least it needs, 190 px (the Moves box narrow, your pawn and the God
-     King at 1x), the boss's 170 px (the widest boss at 2, over the board's edge by `over` as from 1100 px), and the board the rest, up to
+     King at 1x), the boss's 170 px (the widest boss at 2, over the board's edge by `over` as beside three columns), and the board the rest, up to
      what the window's height allows: 404 px at 900 × 700.) */
-  .tower-space {
+  :where(.gm-frame:not([data-wide])) .tower-space {
     display: block;
     flex: 0 0 170px;
   }
-  .arena:has(> .tower-space) .screen.game {
+  :where(.gm-frame:not([data-wide])) .arena:has(> .tower-space) .screen.game {
     --scr: min(var(--win-w) - 170px - 20px, max(1000px, var(--scr-need)));
     --side-w: 190px;
   }
-  .arena .boss-side .bc-bubble {
+  :where(.gm-frame:not([data-wide])) .arena .boss-side .bc-bubble {
     max-width: min(170px, var(--side-room, 170px));
   }
-  .screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .boss-dock):has(.you-pawn) > .boss-dock .gk-bubble {
     max-width: min(250px, calc(var(--side-w) - 98px));
   }
   /* (A 50 v 50, its vote too (Dec 17): no eval bar, so the column takes all the board leaves, up to 340 px: 314 at 900 × 700.) */
-  .screen.game:is(.crowd-50, .cf-vote) {
+  :where(.gm-frame:not([data-wide])) .screen.game:is(.crowd-50, .cf-vote) {
     --side-w: clamp(280px, calc(var(--scr) - 2 * var(--gutter) - 28px - var(--bd-h)), 340px);
   }
 }
@@ -193,19 +200,19 @@
   }
 }
 
-/* A raid's and a tower party's scoreboard and chat, under 1100 px (Dec 22, docs/decisions/2026-12-22-small-window.md): with no left column they
+/* A raid's and a tower party's scoreboard and chat, beside two columns (Dec 22, docs/decisions/2026-12-22-small-window.md): with no left column they
    were beside the board's corner, right of the God King's figure (`--gk-clear`), 80 to 260 px wide: the chat's Send was cut and the list lay
    over the words of the champion. Now they are a row of their own under the board and its dock, down to the window's foot: the scoreboard the
    board's width, the chat the Moves box's column (its left and right edges, by the same sums as its translate). The board's height leaves the
    row 135 px (`--bd-under`, a party of four's scoreboard whole; its size at 900 x 700 and 1024 x 768 is what it was), and in a window under
    about 640 px tall the board stops shrinking at 336 px, the least the figures beside it need, and the row gives way. */
-@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
-  .screen.game:has(> .boss-dock):has(> .under-board) {
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .boss-dock):has(> .under-board) {
     --bd-under: 147px;
-    --bd-h: max(336px, calc(var(--app-h) - var(--bd-room) - var(--bd-under)));
+    --bd-h: min(max(336px, calc(var(--app-h) - var(--bd-room) - var(--bd-under))), var(--bd-most, 100vh));
     grid-template-rows: auto auto auto auto minmax(0, 1fr);
   }
-  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .boss-dock):has(> .under-board) > .under-board {
     --bd-in: calc((var(--gk-column) - var(--board-px, 456px)) / 2);
     grid-column: 1 / -1;
     grid-row: 5;
@@ -215,17 +222,17 @@
     gap: 13px;
   }
   /* (`contain: size`: the row is the window's, never its content's; folded, just the headers.) */
-  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board:not(.closed) {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .boss-dock):has(> .under-board) > .under-board:not(.closed) {
     contain: size;
   }
-  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board > .mini-tower:not(.closed) {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .boss-dock):has(> .under-board) > .under-board > .mini-tower:not(.closed) {
     align-self: stretch;
   }
-  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board > .mini-tower:not(:only-child) {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .boss-dock):has(> .under-board) > .under-board > .mini-tower:not(:only-child) {
     flex: 0 0 var(--board-px, 456px);
   }
-  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board:not(.closed) > .qchat,
-  .screen.game:has(> .boss-dock):has(> .under-board) > .under-board .mini-tower-body {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .boss-dock):has(> .under-board) > .under-board:not(.closed) > .qchat,
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .boss-dock):has(> .under-board) > .under-board .mini-tower-body {
     height: auto;
   }
 }
@@ -267,8 +274,7 @@
    after this move" don't fit on one line, so the move goes under the status, in room no boss draws in, and the bar keeps its height. Under
    about 640 px tall (a board of 336 to 368 px) the name and the status are a little smaller too. */
 @media (min-width: 900px) and (max-width: 939px) and (min-height: 600px) and (hover: hover) and (pointer: fine),
-  (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine),
-  (min-width: 1100px) and (max-width: 1207px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  (min-width: 900px) and (max-width: 1207px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine) {
   .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar .boss-move {
     grid-column: 3;
     position: relative;
@@ -282,9 +288,9 @@
     min-height: 61px;
   }
 }
-/* (Babur's taller bar leaves him a smaller board, so his is under 432 px in windows up to 731 px tall. Dec 23.) */
-@media (min-width: 940px) and (max-width: 1099px) and (min-height: 710px) and (max-height: 731px) and (hover: hover) and (pointer: fine) {
-  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.tg-pump-slot.tg-tall) .boss-move {
+/* (Babur's taller bar leaves him a smaller board, so beside two columns his is under 432 px in windows up to 731 px tall. Dec 23.) */
+@media (min-width: 940px) and (min-height: 710px) and (max-height: 731px) and (hover: hover) and (pointer: fine) {
+  :where(.gm-frame:not([data-wide])) .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.tg-pump-slot.tg-tall) .boss-move {
     grid-column: 3;
     position: relative;
     top: 14px;
@@ -293,8 +299,7 @@
     line-height: 12px;
   }
 }
-@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine),
-  (min-width: 1100px) and (max-width: 1144px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 900px) and (max-width: 1144px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine) {
   .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.boss-move) .boss-name strong {
     font-size: 14px;
     line-height: 17.25px;
@@ -304,8 +309,7 @@
   }
 }
 @media (min-width: 900px) and (max-width: 939px) and (min-height: 600px) and (hover: hover) and (pointer: fine),
-  (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine),
-  (min-width: 1100px) and (max-width: 1207px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 709px) and (hover: hover) and (pointer: fine) {
   .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar .boss-move {
     grid-column: 3;
     position: relative;
@@ -318,8 +322,7 @@
     min-height: 61px;
   }
 }
-@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine),
-  (min-width: 1100px) and (max-width: 1144px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 900px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine) {
   .screen.game:has(> .boss-dock):has(> .mini-tower) > .boss-bar:has(.boss-move) .boss-name strong {
     font-size: 14px;
     line-height: 17.25px;
@@ -349,7 +352,7 @@
   .screen.game.crowd-50,
   .screen.game.cf-vote,
   .screen.game.sq-game,
-  .screen.game.bf-frame {
+  :where([data-wide]) .screen.game.bf-frame {
     --cf-gap: 28px;
     /* (The least room either side of the block, as the old layout had at 1280 × 800: every board is at least its old size.) */
     --cf-edge: 10px;
@@ -376,7 +379,7 @@
     --cf-bw: calc(round(down, min(var(--bd-h), var(--cf-free) - 280px - 48px), var(--cf-step, 1px)) + var(--cf-snap, 0px));
     grid-template-columns: calc(var(--cf-bw) + 48px) var(--side-w);
   }
-  .screen.game:is(.crowd-50, .cf-vote, .sq-game, .bf-frame) .board-area .board-wrap,
+  :where([data-wide]) .screen.game:is(.crowd-50, .cf-vote, .sq-game, .bf-frame) .board-area .board-wrap,
   .screen.game:is(.crowd-50, .cf-vote) .board-row .eval-bar ~ .board-wrap {
     width: var(--cf-bw);
     flex: none;
@@ -918,8 +921,8 @@
  * the clock's bar under it (the 50 v 50's). The Hidden Boss's whole fight too (round 2: his phase change and phase 2 on phase 1's boxes,
  * so every boss's figures are sized for the same room). A phone, a tablet, a computer under 1100 px and a Battle Tower floor are unchanged
  * (game.ts `bossFramed`). */
-@media (min-width: 1100px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
-  .screen.game.bf-frame {
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  :where([data-wide]) .screen.game.bf-frame {
     /* (The boss's room by the window's edge is the left column's now: the board gives none of its width for him.) */
     --bs-need: 0px;
     padding-left: var(--cf-gap);
@@ -927,7 +930,7 @@
   }
   /* (Boss alone: the boss's column, as wide as before (`--ts-w`: 240 px, Babur's his own), and room for your pawn and the God King beside
      the board: the column up to 340 px, as before.) */
-  .arena:has(> .tower-space) > .screen.game.bf-frame {
+  :where([data-wide]) .arena:has(> .tower-space) > .screen.game.bf-frame {
     --cf-left: var(--ts-w, 196px);
     --cf-side-most: 340px;
   }
@@ -935,39 +938,46 @@
      right of the column, so the board is where the centered block puts it and the boss's room (Babur's pump in front of him) is at least
      the old layout's: at 1920 × 1080 the centered block left the pump no room and his board took the taller bar's 832. The column's half
      is worked out from the window as the screen's sums are (its board unrounded, so never more than the screen's half).) */
-  .arena:has(> .screen.game.bf-frame) > .tower-space {
+  :where([data-wide]) .arena:has(> .screen.game.bf-frame) > .tower-space {
     --bf-free: calc(var(--win-w) - 20px - var(--ts-w, 196px) - 56px);
     flex: 0 0 calc(var(--ts-w, 196px) + round(down, max(0px, var(--bf-free) - min(var(--app-h) - 123px, var(--bf-free) - 280px) - 340px) / 2, 1px));
   }
-  .arena:has(> .tower-space) > .screen.game.bf-frame {
+  :where([data-wide]) .arena:has(> .tower-space) > .screen.game.bf-frame {
     margin-right: round(down, max(0px, var(--cf-free) - var(--cf-bw) - var(--side-w)) / 2, 1px);
   }
   /* (A raid: with the side menu's labels, the block keeps at least 40 px either side (the director, Nov 26: its column ran to the window's
      edge at 1536 × 730); where that would cost the board, the menu shows icons (FrontMenu.tsx useMenuLabels), and the block is centered with
      the room the 50 v 50 has there. Boss alone keeps its own: its boss column takes half the room either way, and his figures their sizes.) */
-  .gm-frame.gm-labels .arena:has(> .tower-side) > .screen.game.bf-frame {
+  .gm-frame.gm-labels:where([data-wide]) .arena:has(> .tower-side) > .screen.game.bf-frame {
     --cf-edge: 40px;
   }
   /* The gear row: level with the bar, at the column's right end (no shift: the column starts one gap off the board). */
-  .screen.game.bf-frame > .gm-tools {
+  :where([data-wide]) .screen.game.bf-frame > .gm-tools {
     left: 0;
   }
   /* The Moves panel: the board's top line down to 12 px over the God King's frame, its left edge one gap off the board. His frame (his
      canvas) reaches 200 px times his size (`--king-k`) over the board's foot, and his tallest pose fills it: never over the list's text
      (boss-side.spec.ts, Nov 4). A party's team (2 x 84 px and their checks) is under it too. */
-  .screen.game.bf-frame > .mv-side {
+  :where([data-wide]) .screen.game.bf-frame > .mv-side {
     translate: none;
     align-self: stretch;
     height: auto;
     margin-bottom: calc(200px * var(--king-k, 1) + 12px);
   }
   /* (An online raid's chat: under the moves (their old half height), 12 px between, down to the God King's room, as before.) */
-  .screen.game.bf-frame:has(> .under-board.side) > .mv-side {
+  :where([data-wide]) .screen.game.bf-frame:has(> .under-board.side) > .mv-side {
     align-self: start;
     height: var(--mv-h);
     margin-bottom: 0;
   }
-  .screen.game.bf-frame > .under-board.side {
+  /* (The chat keeps two whole lines (121 px) beside a small board: the moves give them their room. Dec 22; a tower party's too.) */
+  :where([data-wide]) .screen.game.bf-frame:has(> .mv-side):has(> .under-board.side) {
+    --mv-h: max(68px, min(calc(var(--board-px, 456px) / 2 - 73px), calc(var(--board-px, 456px) - 333px)));
+  }
+  [data-wide] .screen.game:has(> .mv-side):has(> .boss-dock.dk-party):has(.tw-col-title, .tw-strip) {
+    --mv-h: max(calc(var(--board-px, 456px) - 374px), clamp(68px, calc(var(--board-px, 456px) - 333px), 120px));
+  }
+  :where([data-wide]) .screen.game.bf-frame > .under-board.side {
     translate: none;
     align-self: stretch;
     height: auto;
@@ -976,7 +986,7 @@
   /* (A raid's scoreboard: its table's top on the board's top, as the 50 v 50's; its foot over the boss, who stands over its edge on the
      board's foot (his frame and his words' room: the director, Nov 26, "the boss must never cover the scoreboard"), its rows scrolling in
      it: board-foot.ts. The left column is the scoreboard and the boss under it, as the right one is the moves and the God King.) */
-  .arena:has(> .screen.game.bf-frame) > .tower-side {
+  :where([data-wide]) .arena:has(> .screen.game.bf-frame) > .tower-side {
     max-height: var(--side-foot, var(--app-h));
     padding-top: var(--side-pad, 14px);
     padding-bottom: 0;

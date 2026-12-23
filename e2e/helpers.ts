@@ -1263,6 +1263,59 @@ export async function townTapPoint(page: Page, kind: TownThing, id: TownId, wait
 export const townLetGo = (page: Page) =>
   page.evaluate(() => (window as unknown as { __townHold?: (on: boolean) => void }).__townHold?.(false)).catch(() => undefined);
 
+/**
+ * A boss battle's board never steps down as a computer's window widens, 1024 to 1400 px, light and dark, and once its three columns are on
+ * they stay on. Its boss never gets smaller either (from 1099 px) or stands over the side menu, and nothing passes the window's right edge
+ * (packages/app/src/wide-columns.ts; Dec 22: a raid's board went from 536 to 320 px as the window reached 1100 px). Beside two columns the side
+ * menu has its icons only, and from 1100 px a chat has room for two whole lines. `words`: the God King says them at every step, off the
+ * scoreboard under the moves (a raid with bots).
+ */
+export async function boardNeverShrinks(page: Page, at: string, words = "") {
+  const was = page.viewportSize()!;
+  const widths = [1099, ...Array.from({ length: 19 }, (_, i) => 1024 + 20 * i), 1100, 1400].sort((a, b) => a - b);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const height of [680, 800]) {
+      let last = { board: 0, boss: 0, wide: false };
+      for (const width of widths) {
+        await page.setViewportSize({ width, height });
+        // (Its size and place once three frames in a row agree.)
+        const now = await page.evaluate(async (line) => {
+          const box = (q: string) => document.querySelector(q)?.getBoundingClientRect();
+          const board = () => box(".rc-big .hb-board, .board-area .board-row > .board-wrap .hb-container");
+          const fig = () => box(".boss-char.place-side");
+          if (line) for (const say of ["", line]) (window as any).sayKing(say);
+          const at = () => [board(), fig()].map((b) => b && [b.left, b.width].join()).join();
+          for (let same = 0, was = "", i = 0; same < 3 && i < 60; i++) {
+            await new Promise((r) => requestAnimationFrame(r));
+            same = at() === was ? same + 1 : 0;
+            was = at();
+          }
+          const out = Math.max(0, ...[...document.querySelectorAll(".screen.game > :is(.mv-side, .mini-tower, .under-board)")].map((e) => e.getBoundingClientRect().right));
+          const [says, list] = [box(".gk-unit .gk-bubble"), box(".screen.game > .mini-tower")];
+          const over = says && list ? Math.min(says.right, list.right) - Math.max(says.left, list.left) > 1 && says.top < list.bottom : false;
+          return { over, feed: box(".under-board .qchat .qfeed")?.height ?? null, labels: !!document.querySelector(".gm-labels"), board: board()?.width ?? 0, boss: fig()?.width ?? 0, left: fig()?.left ?? innerWidth, menu: box(".gm-frame > .fd-side")?.right ?? 0, out, wide: !!document.querySelector(".gm-frame[data-wide]") };
+        }, words);
+        const where = `${at}, ${colorScheme}, ${width} x ${height}`;
+        expect(now.board, `${where}: the board, ${last.board} px a step narrower`).toBeGreaterThanOrEqual(Math.max(1, last.board));
+        // (From 1099 px: under it a boss's own column sizes him by the board, a few pixels up and down. A floor of several has no lone figure.)
+        if (width > 1099) expect(now.boss, `${where}: the boss, ${last.boss} px wide a step narrower`).toBeGreaterThanOrEqual(last.boss);
+        expect(now.left, `${where}: the boss's box clear of the side menu`).toBeGreaterThanOrEqual(now.menu);
+        expect(now.out, `${where}: the moves, the scoreboard and the chat inside the window`).toBeLessThanOrEqual(width);
+        expect(now.labels && !now.wide, `${where}: the side menu's icons only, beside two columns`).toBe(false);
+        // (From 1100 px: under it a raid with bots has main's layout, the list by his words.)
+        if (width >= 1100) expect(now.over, `${where}: the God King's longest words off the scoreboard under the moves`).toBe(false);
+        if (width >= 1100 && now.feed !== null) expect(now.feed, `${where}: the chat's room, two whole lines`).toBeGreaterThanOrEqual(50);
+        expect(now.wide || !last.wide, `${where}: the three columns stay on`).toBe(true);
+        last = now;
+      }
+      expect(last.wide, `${at}, ${colorScheme}, 1400 x ${height}: three columns`).toBe(true);
+    }
+  }
+  await page.emulateMedia({ colorScheme: null });
+  await page.setViewportSize(was);
+}
+
 /** The other players' pages (`anotherPlayer`): their towns stay held once open. */
 const idlePlayers = new WeakSet<Page>();
 

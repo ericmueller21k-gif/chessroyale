@@ -34,8 +34,6 @@ const MAIN_BOARD: Record<string, number> = { "390x844": 312, "360x640": 282.7, "
  * at 1920 × 1080 (icons now); its foot over the boss, not the window's.
  */
 const MAIN_TOWER: Record<string, { x: number; y: number; w: number }> = {
-  "1280x800": { x: 90, y: 0, w: 340 },
-  "1440x900": { x: 90, y: 0, w: 340 },
   "1920x1080": { x: 176, y: 0, w: 340 },
 };
 /** …and the "Your move" row's height (two lines' room). */
@@ -67,7 +65,7 @@ const MAIN_BOARD_BOX: Record<string, { x: number; y: number; w: number }> = {
  * A raid's board box at 1280 × 800 (its scoreboard beside it keeps the board width-bound there). Round 2: x 488 → 468, 376 → 456.
  * Nov 1 (the eval bar off for everyone): x 468 → 444, 456 → 504. Nov 26, the shared frame: x 444 → 458 (28 px off the scoreboard).
  */
-const RAID_BOARD_BOX: Record<string, { x: number; y: number; w: number }> = { "1280x800": { x: 458, y: 63.2, w: 504 } };
+const RAID_BOARD_BOX: Record<string, { x: number; y: number; w: number }> = { "1280x800": { x: 311, y: 63.3, w: 536 } };
 /** …and the move list's height, twice: the board's half less 73 px, at least 120 px (styles.css, `--mv-h`; Nov 1: a smaller board). */
 const mainSideH = (board: number) => Math.max(240, board - 146);
 
@@ -271,13 +269,15 @@ test("a computer: Boss alone has no scoreboard and your pawn left of the God Kin
   for (const { raid, size } of runs) {
     const [w, h] = size.split("x").map(Number) as [number, number];
     const at = `${raid ? "raid" : "alone"} ${size}`;
+    const two = w < 1100 || (raid && size === "1280x800");
     const { ctx, page } = await open(browser, w, h);
     await into(page, raid);
     const b = await boxes(page);
     expect(b.board && b.king && b.side, at).toBeTruthy();
     if (raid) {
       // The scoreboard on the left (a column beside the board from 900 to 1099 px), the same box as on main.
-      if (size !== "1024x768") {
+      // (Dec 22: a raid at 1280 × 800 too, its board 536 px there, 504 beside three columns: packages/app/src/wide-columns.ts.)
+      if (!two) {
         const t = b.tower!;
         expect(t, `${at}: the scoreboard`).toBeTruthy();
         const m = MAIN_TOWER[size]!;
@@ -294,8 +294,7 @@ test("a computer: Boss alone has no scoreboard and your pawn left of the God Kin
     }
     const { board, king, side } = { board: b.board!, king: b.king!, side: b.side! };
     // The board is exactly where and as big as on main.
-    // (A raid at 1280 × 800: its own box, main's, unchanged since its scoreboard leaves the board width-bound. It was checked
-    // against Boss alone's, the same box until Oct 29, when Boss alone's grew.)
+    // (A raid at 1280 × 800: its own box. Dec 22: 536 px beside two columns, was 504 at x 458 beside three.)
     const main = raid ? RAID_BOARD_BOX[size]! : MAIN_BOARD_BOX[size]!;
     if (!raid || size === "1280x800") for (const [k, v] of [["x", board.x - main.x], ["y", board.y - main.y], ["width", board.r - board.x - main.w], ["height", board.b - board.y - main.w]] as const) expect(Math.abs(v), `${at}: the board's ${k} (${JSON.stringify(board)})`).toBeLessThanOrEqual(1);
     // The moves: from the board's top, half as tall as they were, the column's width, a small gap off the board; over nothing.
@@ -306,7 +305,7 @@ test("a computer: Boss alone has no scoreboard and your pawn left of the God Kin
     // (Dec 8: Boss alone from 900 to 1099 px with a mouse, 190 px, the least it needs; the board takes the rest.)
     expect(side.r - side.x, `${at}: the column's width`).toBeGreaterThanOrEqual(w >= 1100 ? 279 : 189);
     expect(side.r - side.x, `${at}: the column's width`).toBeLessThanOrEqual(341);
-    if (w >= 1100) {
+    if (!two) {
       // (Nov 26, the shared frame (docs/decisions/2026-11-26-boss-frame.md): the frame's one gap, 28 px, off the board, the left column's
       // the same; down to 12 px over the God King's frame (his canvas: his tallest pose's room). Was: 12 to 16.5 px off it, half as tall.)
       expect(Math.abs(side.x - board.r - 28), `${at}: the frame's gap off the board`).toBeLessThanOrEqual(1);

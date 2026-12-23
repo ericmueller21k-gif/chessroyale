@@ -2,10 +2,10 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOSS_KITS, placeFacing } from "../packages/app/src/characters/kits.ts";
 import { GOD_KING } from "../packages/app/src/characters/god-king.ts";
-import { SIDE_FEEL } from "../packages/app/src/characters/side-size.ts";
+import { SIDE_FEEL, SIDE_REACH } from "../packages/app/src/characters/side-size.ts";
 import { renderFrame, type Character } from "../packages/app/src/characters/sprite.ts";
 import { bodyHeight } from "../packages/app/src/characters/body.ts";
-import { BOARD_SEL, asAdmin, bossAloneFromHome, engineTop, settled, submitMove, test, expectSameBoxes } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, bossAloneFromHome, engineTop, openBossRaid, settled, submitMove, test, expectSameBoxes } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 
 /**
@@ -665,3 +665,44 @@ test("the God King whole inside every box that clips him, menu open and sword up
     await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 60_000 }).toBe("play");
   }
 });
+
+/**
+ * A raid beside two columns (from 1100 px, Dec 22): its boss keeps the 96 x 120 px he has beside three, and the battle moves right for his widest
+ * frame (SIDE_REACH), so nothing of his ever lies over the side menu. The styles keep room for 44 sprite px left of his box's middle and add what a
+ * boss reaches past it (`--bs-head`): one boss inside the 44 (Ginger), Folio (inside it, but his drawing stands 12 px out in his box) and every boss past it.
+ */
+const OUTWARD = Object.values(BOSS_KITS).filter((k) => SIDE_REACH[k.ch.id]![placeFacing(k, k.ch, "side").mirror ? 2 : 0] > 44).map((k) => k.ch.id);
+for (const id of new Set(["gingerbread", "folio", ...OUTWARD])) {
+  test(`a raid beside two columns, ${id} (Dec 22): his full size, and his widest frame clear of the side menu`, async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "a computer only");
+    await asAdmin(page);
+    await page.addInitScript(() => localStorage.setItem("brc.evalBar", "0"));
+    // (`wip=1`: this boss in a raid, though some are met alone only.)
+    await page.goto(`/?debug&pace=quick&clock=600&laststand=0&boss=${id}&wip=1`);
+    await openBossRaid(page);
+    await page.getByRole("button", { name: /^Play with bots/ }).click();
+    await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+    const kit = Object.values(BOSS_KITS).find((k) => k.ch.id === id)!;
+    const { mirror } = placeFacing(kit, kit.ch, "side");
+    for (const [w, h] of [[1100, 680], [1100, 800], [1200, 800], [1280, 800], [1300, 800]] as const) {
+      const at = `${w} x ${h}`;
+      await page.setViewportSize({ width: w, height: h });
+      await expect(page.locator(".gm-frame:not([data-wide])"), `${at}: two columns`).toHaveCount(1);
+      await expect
+        .poll(
+          async () => {
+            const r = await page.evaluate(() => {
+              const b = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+              const [cv, box, menu, moves] = [b(".boss-char.place-side .boss-char-sprite"), b(".boss-char.place-side"), b(".gm-frame > .fd-side"), b(".mv-side")];
+              return { left: cv.left, right: cv.right, box: [box.width, box.height], menu: menu.right, moves: moves.right };
+            });
+            const s = (r.right - r.left) / kit.ch.w;
+            const reach = mirror ? r.right - (kit.ch.foot[0] + SIDE_REACH[id]![2]) * s : r.left + (kit.ch.foot[0] - SIDE_REACH[id]![0]) * s;
+            return { box: r.box, clear: reach >= r.menu, inside: r.moves <= w };
+          },
+          { message: at },
+        )
+        .toEqual({ box: [96, 120], clear: true, inside: true });
+    }
+  });
+}
