@@ -5,21 +5,33 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 
 ## How it works
 
-- **Strings:** `packages/app/src/i18n/en.json`, flat, keyed `<area>.<name>` (`settings.premoves`); each language is `<code>.json` with
-  the same keys. A missing key shows the English. Placeholders are `{name}`. The translators' rules: `packages/app/src/i18n/README.md`.
-- **Code:** `t(key, vars?)` from `packages/app/src/i18n/index.ts`. Never call `t()` at a module's top level (it runs before the language
-  loads): call it while rendering, or keep a list of keys and call `t()` on them while rendering (`THEMES` in Settings).
+- **Strings:** a folder an area, `packages/app/src/i18n/<area>/<code>.json`, flat, each key `<area>.<name>` (`settings.premoves`).
+  `en.json` is the source; a language without a file, or a key it doesn't have, shows the English. Placeholders are `{name}`. The
+  translators' rules: `packages/app/src/i18n/README.md`. The tutorials' lines are the same thing in their own folders
+  (`tutorial/<part>/words/`), read by a key that isn't typed (`say`, there called `tt`).
+- **Code:** `t(key, vars?)` from `packages/app/src/i18n/index.ts`; a wrong key fails the typecheck (`areas.ts` lists the folders, for
+  the types only: a new area is its folder with an `en.json` and a line there). Never call `t()` at a module's top level (it runs before
+  the words load): call it while rendering, or keep a list of keys (`THEMES` in Settings).
+- **Counts:** `{n} {n|player|players}`: after the count's name, its forms as the language counts, one and other (Russian: one, few, many).
+- **Numbers and dates:** the browser's own formatting in the language shown: `num(1234)`, or `locale()` for a date's
+  `toLocaleDateString`. A count that needs both: `t("x.players", { n, shown: num(n) })` with `"{shown} {n|player|players}"`.
 - **Labels that may run long:** `<Fit k="…" />` (`packages/app/src/components/Fit.tsx`) shows `t(k)` on one line and, in a language
   other than English, gives the words a smaller font when they'd make their box bigger than the English words do, or spill out of it
   (and keeps the line's height). Measured against an English twin put in the label's place for a moment, once when the words change and
   once more after a window resize settles, never per frame. Used by the side menu's items, Settings' theme buttons and Sign out, and the
   queue's Leave, Cancel and Exit.
-- **Loading:** `main.tsx` awaits `loadLang()` before the first render: English is in the main bundle, each other language a lazy chunk
-  (`import.meta.glob`). A chunk that fails to load leaves English.
+- **Loading:** the English of the areas home and the side menu are made of (`FIRST` in `index.ts`) is in the main bundle; every other file
+  is its own small chunk, loaded with its area's screens. A screen says which areas its texts are in, and isn't drawn before they're here:
+  - a lazy screen: `lazyGroup(() => import("./X.tsx"), ["x"])`;
+  - a screen that's in the main bundle: `export const XScreen = worded(X, ["x"], <its loading view>)` (`lazy.tsx`). Its words load once home is
+    up (`warmWords`), so it opens at once.
+  `main.tsx` awaits `loadLang()` (FIRST's words in the language shown) before the first render. A translation that fails to load leaves
+  English. A text drawn without its words shows its key and logs `i18n: no words for …`, which fails the languages guard. The service
+  worker keeps a translation once it's used; it precaches English only.
 - **Which language:** Settings → Language (stored on the device, `brc.lang`; a pick reloads the page), else the browser's language when
   it's one of ours, else English. `?lang=<code>` shows one for that page only, not remembered.
-- **Moved to `t()` so far:** Settings and the side menu (`FrontMenu.tsx`). Next: home and its options, the queue, the result screens,
-  the Handbook's short version. Each screen moved joins the guard's `SCREENS` list.
+- **Moved to `t()` so far:** Settings, the side menu (`FrontMenu.tsx`), the queue, the Handbook's frame, the tutorials' list. Each screen
+  moved joins the guard's `SCREENS` list.
 
 ## Eric's rule: a translation may run longer, but never grows a box (Dec 18)
 
@@ -31,7 +43,8 @@ wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded
   box (a block, a flex or grid item, a button) may be bigger than its English twin; nothing may reach further out of its box than in
   English or hold more than fits in it. Words (inline text, a `Fit` label) may be wider. It also lists the texts that run long (below),
   each with whether a screen it measures showed it.
-- `packages/app/test/i18n.test.ts`: each file has English's keys only and the same placeholders. A text more than `LONGER_BY` (a fifth)
+- `packages/app/test/i18n.test.ts`: in every folder, each file has English's keys only, the same placeholders and its language's number of
+  counted forms. A key not translated yet is listed, never failed. A text more than `LONGER_BY` (a fifth)
   longer than its English in letters is listed for the layout check, never failed (`packages/app/src/i18n/longer.ts`, the one threshold).
 
 ## Cyrillic in the Archivo font (Dec 18)
