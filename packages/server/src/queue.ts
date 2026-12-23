@@ -218,12 +218,11 @@ export class QueueCore {
     const uid = typeof info?.uid === "string" ? info.uid : null;
     const known = (ticketId ? this.byId.get(ticketId) : undefined) ?? (uid ? this.line.find((t) => t.info?.uid === uid) : undefined);
     const search = info?.search as SearchId | undefined;
-    let before: Map<string, number> | undefined;
-    if (known && isNext(known, search)) this.cancel(known.id);
-    else if (known && info && inviteOf(known)?.code !== (info.invite as AcInvite | undefined)?.code && !(search && (known.searches?.get(search.tab) ?? 0) >= search.n)) {
-      before = known.searches;
-      this.cancel(known.id);
-    } else if (known) {
+    // (A friend's invite in place of a search, or the other way round. Not from a search this ticket already counts: a tab whose own went.)
+    const other = !!known && !!info && inviteOf(known)?.code !== (info.invite as AcInvite | undefined)?.code && !(search && (known.searches?.get(search.tab) ?? 0) >= search.n);
+    const before = known?.searches;
+    if (known && (other || isNext(known, search))) this.cancel(known.id);
+    else if (known) {
       known.seenAt = now;
       joins(known, search);
       return known;
@@ -254,9 +253,10 @@ export class QueueCore {
     return this.byId.get(ticketId);
   }
 
-  /** Whether the one who sent this invite is still waiting for the one accepting it (`uid`). */
+  /** Whether the one who sent this invite is still waiting for the one accepting it (`uid`), their app still asking. */
   inviterWaits(invite: AcInvite, uid: string, now: number): boolean {
-    return this.line.some((t) => t.info?.uid === invite.friend && inviteOf(t)?.code === invite.code && inviteOf(t)?.friend === uid && now - t.seenAt <= this.cfg.ticketTtlMs);
+    this.expire(now);
+    return this.line.some((t) => t.info?.uid === invite.friend && inviteOf(t)?.code === invite.code && inviteOf(t)?.friend === uid);
   }
 
   /** The invites whose sender stopped waiting since the last call: canceled, gone quiet, or searching for something else. */

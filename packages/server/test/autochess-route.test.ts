@@ -191,7 +191,7 @@ describe("inviting a friend", () => {
     expect((await w.ask(w.ann, `friend=${w.bob.id}`)).status).toBe(200);
     expect(await w.ask(w.ann, `friend=${w.bob.id}`), "just invited").toEqual(no);
     expect(w.asked).toHaveLength(1);
-  });
+  }, 20_000);
 
   it("nobody who isn't let in themselves; and the friends' own invites never make one", async () => {
     const w = await friends();

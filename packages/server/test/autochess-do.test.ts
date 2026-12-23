@@ -231,6 +231,10 @@ describe("the queue", () => {
     expect(pairs(ticket("ann", ["bob"]), ticket("bob"), ticket("cy"), ticket("di"))).toEqual(["ann+cy", "bob+di"]);
     expect(pairs(ticket("bob"), ticket("ann", ["bob"]))).toEqual([]);
     expect(pairs({ id: "x", at: 0, seenAt: 0 }, ticket("ann"))).toEqual([]);
+    // (A friend's invite: those two alone, each named on the other's ticket.)
+    const to = (uid: string, friend: string, code = "AAAAA"): Ticket => ({ ...ticket(uid), info: { ...ticket(uid).info, invite: { code, friend } } });
+    expect(pairs(to("ann", "bob"), ticket("bob"), ticket("cy"), to("bob", "ann"))).toEqual(["ann+bob", "bob+cy"]);
+    for (const other of [to("cy", "ann"), to("bob", "cy"), to("bob", "ann", "BBBBB")]) expect(pairs(to("ann", "bob"), other)).toEqual([]);
   });
 
   class Queue extends Matchmaker {
@@ -323,7 +327,6 @@ describe("the queue", () => {
     await gone("CCCCC");
     await w.invite("ann", "bob", "DDDDD", 5);
     vi.useFakeTimers({ now: Date.now() + CAPACITY.queue.ticketTtlMs + 1, toFake: ["Date"] });
-    await w.search("cy", 1);
     await gone("DDDDD");
     vi.useRealTimers();
     expect(w.made).toEqual([]);
