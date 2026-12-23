@@ -7,7 +7,7 @@ const kept = new Map<string, string>();
 const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
 vi.stubGlobal("localStorage", storage);
 
-let profile: { user: { id: string; signedIn: boolean }; tutorials?: string[] } | null;
+let profile: { user: { id: string; signedIn: boolean }; admin?: boolean; tutorials?: string[] } | null;
 let calls: string[];
 let answer: (what: string, part: string) => unknown;
 const refreshed = vi.fn(async () => undefined);
@@ -44,6 +44,26 @@ beforeEach(async () => {
 });
 afterEach(() => vi.useRealTimers());
 const settle = () => vi.advanceTimersByTimeAsync(0);
+
+describe("who has tutorials", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.stubGlobal("location", undefined);
+  });
+
+  it("on the real site: admins until they're live, then everyone signed in; never a guest, and the address opens none for others", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubGlobal("location", { search: "?tutorial=crowd&quick" });
+    const { hasTutorials, tutorialAsked } = await import("../src/tutorial/open.ts");
+    expect([hasTutorials(), tutorialAsked()]).toEqual([TUTORIAL.live, null]);
+    profile!.user.signedIn = false;
+    expect([hasTutorials(), tutorialAsked()]).toEqual([false, null]);
+    profile = null;
+    expect([hasTutorials(), tutorialAsked()]).toEqual([false, null]);
+    profile = { user: { id: "ann", signedIn: true }, admin: true };
+    expect([hasTutorials(), tutorialAsked()]).toEqual([true, { part: "crowd", at: null }]);
+  });
+});
 
 describe("a finished tutorial", () => {
   it("is told to the server, and once taken nothing is kept", async () => {
