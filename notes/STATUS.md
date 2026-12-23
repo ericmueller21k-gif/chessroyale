@@ -385,6 +385,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Queue, because of the no:** old wins' ribbons after 90 days (before Feb 28, 2027): a small full-lane job of its own, after bosses-easier merges (same code).
 - **The mumbles:** he didn't see them; sent again as one labeled video (three-mumbles.mp4). Still waiting for 1, 2 or 3.
 
+## 2026-12-23 02:46Z by the clock (Auto Chess PR 2: MERGE AFTER FIXES)
+- Review: notes/reviews/autochess-server.md. All five findings go in on claude/autochess-pvp before the PR opens (a game always ends; the gate tested; Buy XP twice; three guards' tests; the watching time). Then a delta read by session_01JuCWRsGHD5oegewc7zqNNZ (waiting), then the PR with full-e2e after #1688 and #1687.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
