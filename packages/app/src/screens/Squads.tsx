@@ -110,7 +110,7 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
     const you = id === me;
     const dress = you ? { look: myLook } : pawnLook({ id, name: p.name, isYou: false, isBot: p.isBot, look: client.looks.get(id) });
     return (
-      <span key={id} class={`fd-seat pop${you ? " you" : ""}${p.isBot ? " bot" : ""}${!p.isBot && p.partyId === myParty && !you && myParty ? " friend" : ""}`} title={you ? "You" : p.name}>
+      <span key={id} class={`fd-seat pop${you ? " you" : ""}${p.isBot ? " bot" : ""}${!p.isBot && p.partyId === myParty && !you && myParty ? " friend" : ""}`} data-tut={you && squads ? "sq-seat" : undefined} title={you ? "You" : p.name}>
         <DressedPawn size="seat" look={dress.look} />
       </span>
     );
@@ -142,9 +142,9 @@ export function SquadsQueue({ client, onCancel, onAway }: { client: SquadsClient
         {/* (The seats and the squads share one box, each drawn in it all along and the other hidden, so the box is the larger of the two and
             nothing moves when the squads form: Eric's rule, nothing shifts. Before they form, the squads are eight empty ones.) */}
         <div class={`sq-room${squads ? " formed" : ""}`}>
-          <div class="sq-squads-grid" aria-hidden={squads ? undefined : "true"}>
+          <div class="sq-squads-grid" data-tut="sq-squads" aria-hidden={squads ? undefined : "true"}>
             {(squads ?? EMPTY_SQUADS).map((sq) => (
-              <div key={sq.id} class={`sq-squad-box${sq.seats.includes(me ?? "") ? " you" : ""}`} style={{ "--sq": squadColour(sq.id) }}>
+              <div key={sq.id} class={`sq-squad-box${sq.seats.includes(me ?? "") ? " you" : ""}`} data-tut={sq.seats.includes(me ?? "") ? "sq-mine" : undefined} style={{ "--sq": squadColour(sq.id) }}>
                 <SquadTag id={sq.id} you={sq.seats.includes(me ?? "")} />
                 <div class="sq-squad-seats">{sq.seats.map((id, i) => (id ? pawn(id) : <span key={`e${i}`} class="fd-seat empty" />))}</div>
               </div>

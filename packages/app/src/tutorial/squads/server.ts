@@ -30,7 +30,7 @@ import {
   type SquadsRules,
   type SquadsServerMessage,
 } from "@chessroyale/chess/squads";
-import { SQUADS, voteResultMs } from "@chessroyale/core";
+import { SQUADS } from "@chessroyale/core";
 import { DEMO_SEED, FINAL_GAME, FINAL_ODD_PICK, PAIRS_PICKS, RELAY_GAMES } from "./games.ts";
 
 /** You in the demo: seat 0 of squad 0. */
@@ -64,6 +64,8 @@ const thinkMs = (turn: number, squad: number, seat: number) => 2600 + ((turn * 7
 const YOUR_MOST_MS = 4000;
 /** A match's card (its format and the squads) holds until the demo starts the match: this far off, by its clock. */
 const BREAK_MS = 5000;
+/** A match's last move stays on the screen until the demo ends the match, however long the lesson holds on it. */
+const HOLD_MS = 3_600_000;
 
 interface Live {
   m: SquadsMatch;
@@ -77,7 +79,7 @@ interface Live {
  * A Squads lobby's server, on this device, for the tutorial: the real rules (`@chessroyale/chess/squads`) with every pick but yours
  * scripted (games.ts), told to the app's own client in the real protocol, so the real screens draw it. Nothing leaves the device.
  *
- * It does nothing on its own clock: the tutorial's steps call its actions one by one (part.tsx). `quiet` runs actions without telling
+ * It does nothing on its own clock: the tutorial's steps call its actions one by one (demo.ts). `quiet` runs actions without telling
  * the client, to skip ahead; `sync` then tells it everything at once.
  */
 export class DemoServer {
@@ -175,7 +177,13 @@ export class DemoServer {
     const def = this.votes[v.index]!;
     this.results[def.id as "mode" | "start" | "clock"] = def.defaultOption;
     const now = this.now();
-    this.vote = { ...v, until: Math.min(v.until, now), result: def.defaultOption, nextAt: now + voteResultMs(SQUADS) };
+    this.vote = { ...v, until: Math.min(v.until, now), result: def.defaultOption };
+    this.out({ t: "vote", vote: this.vote });
+  }
+
+  /** What comes after the vote begins in `ms` (until then its result stays, with no countdown): the pawns go, the pieces drop. */
+  leaveVote(ms: number) {
+    this.vote = { ...this.vote!, nextAt: this.now() + ms };
     this.out({ t: "vote", vote: this.vote });
   }
 
@@ -307,7 +315,7 @@ export class DemoServer {
     lm.m = o.match;
     lm.half = null;
     lm.state = "show";
-    lm.startsAt = this.now() + show * 1000;
+    lm.startsAt = this.now() + (lm.m.result ? HOLD_MS : show * 1000);
     lm.m.sides.forEach((s, side) => (this.banks[s.squadId] = lm.m.banks[side as 0 | 1]));
     this.out({ t: "half", key: lm.m.key, seq, events: o.events, acted: o.acted, missed: o.missed, replaced: [], match: this.netMatch(false) });
     this.tellClocks();

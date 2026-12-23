@@ -102,11 +102,11 @@ export function StandingsPanel({ client, onLeave, exit = null }: { client: Squad
   const delay = lobby.rules ? lobby.rules.clock.delaySeconds * 1000 : 3000;
   // (Mercenary: every squad's coins, for everyone.)
   const wallets = client.wallets;
-  const row = (id: number) => {
+  const row = (id: number, tut?: string) => {
     const sq = lobby.squads.find((s) => s.id === id)!;
     const clock = clocks.find((c) => c.squadId === id);
     return (
-      <div key={id} class={`sq-row${id === mine ? " you" : ""}${clock?.suddenDeath ? " sd" : ""}${sq.placement && sq.placement !== 1 ? " out" : ""}`} style={{ "--sq": squadColour(id) }}>
+      <div key={id} class={`sq-row${id === mine ? " you" : ""}${clock?.suddenDeath ? " sd" : ""}${sq.placement && sq.placement !== 1 ? " out" : ""}`} data-tut={tut} style={{ "--sq": squadColour(id) }}>
         <div class="sq-row-top">
           <SquadTag id={id} you={id === mine} />
           <span class="sq-row-pos">{standingLine(lobby, id)}</span>
@@ -123,7 +123,7 @@ export function StandingsPanel({ client, onLeave, exit = null }: { client: Squad
     );
   };
   return (
-    <section class="sq-standings" aria-label="Squads">
+    <section class="sq-standings" data-tut="sq-standings" aria-label="Squads">
       <h2 class="sq-standings-head">
         Squads <span class="muted">· team clocks</span>
       </h2>
@@ -132,11 +132,11 @@ export function StandingsPanel({ client, onLeave, exit = null }: { client: Squad
       <div class="sq-standings-rows">
         {mine !== null && (
           <>
-            {row(mine)}
+            {row(mine, "sq-place")}
             <hr class="sq-pin" aria-hidden="true" />
           </>
         )}
-        {standingsOrder(lobby).map(row)}
+        {standingsOrder(lobby).map((id) => row(id))}
         {onLeave && <LeaveButton client={client} onLeave={onLeave} exit={exit} />}
       </div>
     </section>
@@ -203,12 +203,12 @@ export function StandingsStrip({ client, onLeave, exit = null }: { client: Squad
   const mine = client.mySquad?.id ?? null;
   return (
     <>
-      <button type="button" class="sq-strip" aria-label="Squads: show the standings" onClick={() => setOpen(true)}>
+      <button type="button" class="sq-strip" data-tut="sq-standings" aria-label="Squads: show the standings" onClick={() => setOpen(true)}>
         {standingsOrder(lobby).map((id) => {
           const sq = lobby.squads.find((s) => s.id === id)!;
           const clock = clocks.find((c) => c.squadId === id);
           return (
-            <span key={id} class={`sq-strip-chip${id === mine ? " you" : ""}${clock?.suddenDeath ? " sd" : ""}${sq.placement && sq.placement !== 1 ? " out" : ""}`} style={{ "--sq": squadColour(id) }}>
+            <span key={id} class={`sq-strip-chip${id === mine ? " you" : ""}${clock?.suddenDeath ? " sd" : ""}${sq.placement && sq.placement !== 1 ? " out" : ""}`} data-tut={id === mine ? "sq-place" : undefined} style={{ "--sq": squadColour(id) }}>
               <span class="sq-strip-name">{squadName(id)}</span>
               <ClockText clock={clock} short />
             </span>
@@ -312,7 +312,7 @@ export function SquadsBoards({
   const mine = client.mySquad?.id ?? null;
   const total = list.reduce((n, m) => n + m.boards.length, 0);
   return (
-    <div class={`sq-boards n${Math.min(16, total)}`} role="list" aria-label="Every board">
+    <div data-tut="sq-boards" class={`sq-boards n${Math.min(16, total)}`} role="list" aria-label="Every board">
       {list.map((m) => (
         <MatchBoards key={m.key} m={m} client={client} mine={mine} watching={watching} onWatch={onWatch} />
       ))}
@@ -455,7 +455,7 @@ function BracketCard({ b, mine, now }: { b: NetBracketMatch; mine: number | null
           ? `in ${Math.max(0, Math.ceil(((b.startsAt ?? now) - now) / 1000))} s`
           : "waiting";
   return (
-    <div class={`sq-bcard${b.squads.includes(mine as number) ? " ours" : ""} ${b.state}`}>
+    <div data-tut={`sq-bracket-${b.key}`} class={`sq-bcard${b.squads.includes(mine as number) ? " ours" : ""} ${b.state}`}>
       {b.squads.map((id, i) => (
         <div key={i} class={`sq-bline${b.winner !== null && b.winner === id ? " won" : b.winner !== null ? " lost" : ""}`}>
           {id === null ? <span class="muted">—</span> : <SquadTag id={id} you={id === mine} />}
