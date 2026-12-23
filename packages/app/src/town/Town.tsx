@@ -41,7 +41,7 @@ import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { UserIcon } from "../components/PixelIcon.tsx";
 import { DEFAULT_ICON } from "../glyph-art.ts";
 import { openProfile } from "../profile-nav.ts";
-import { account, askForfeitFirst, onAccountChange, playerName } from "../account.ts";
+import { KEPT_NOT_LOADED, account, askForfeitFirst, onAccountChange, playerName } from "../account.ts";
 import { TOWN_ASKED, dungeonAsked, testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { setHooks } from "../window-hooks.ts";
 import { snowOn } from "./snow.ts";
@@ -915,8 +915,12 @@ export function TownScreen({
       if (!gone.current) enterPartyFloor(s.party);
       return;
     }
-    const a = await ask!;
-    if (a.kind === "entry" && !gone.current) return enterTowerFloor(a.entry);
+    let a = await ask!;
+    if (a.kind === "entry" && !gone.current) {
+      if ((await enterTowerFloor(a.entry)) || gone.current) return;
+      // (Its battle wouldn't load (Dec 23: the screen stayed black): down to the lobby, which says so.)
+      a = { kind: "error", message: KEPT_NOT_LOADED };
+    }
     if (cv) cv.style.transition = cv.style.transform = cv.style.transformOrigin = "";
     doorBusy.current = false;
     s.mode = "out";
@@ -1061,6 +1065,8 @@ export function TownScreen({
   // the room's holds it (ShopRoom.tsx), and so does a question or window over the town (back-steps.ts `OnTop`).)
   const [lobbyUp, setLobbyUp] = useState<LoadedRoom | null>(null);
   useTakeIn("tower", !!lobbyUp && lobbyUp === inside?.room);
+  /** Back was tapped while the lobby was still black for the tutorial: it shows now, and you go out (`goOut`). */
+  const outAsked = useRef<() => void>(() => undefined);
   /** The room drew its first frame: the black lifts. */
   const shopReady = () => {
     const at = insideNow.current;
@@ -1075,19 +1081,25 @@ export function TownScreen({
     if (at && canStartIn(at.room.def.home)) keepSpot(spotKeyNow(), at.room.def.home);
     if (at?.room.def.home === "tower" && at.room.def.part === "top") floorShown();
     if (byDoor.current && at) roomMusic(roomMusicFor(at.room.def));
-    if (at?.room.def.home === "tower" && !at.room.def.part && (passNext.current ?? "front") === "front" && !partyNext.current) {
+    const lobby = at?.room.def.home === "tower" && !at.room.def.part;
+    // (Asked first: it lets go of the last visit's answer, and you may have climbed since.)
+    const asking = lobby && towerDoor(() => insideNow.current === at);
+    if (lobby && (passNext.current ?? "front") === "front" && !partyNext.current && !outNext.current) {
       setLobbyUp(at.room);
       // (An account's first time in: the tower's tutorial, once ever, opens under the black, and the lobby shows as it ends.)
-      if (tutorialWaits("tower")) return void tookIn("tower").then(() => insideNow.current === at && roomShown(at, false, true));
+      if (tutorialWaits("tower")) {
+        const out = new Promise<void>((ok) => (outAsked.current = ok));
+        return void Promise.race([tookIn("tower"), out]).then(() => insideNow.current === at && roomShown(at, false, true));
+      }
     }
-    roomShown(at, !!bar, false);
+    roomShown(at, !!bar, asking);
   };
-  /** The black lifts off the room (`now`: at once), and what goes with that. `taught`: the tower's tutorial has just been over it. */
+  /** The black lifts off the room (`now`: at once), and what goes with that. `taught`: the tower's tutorial has just been over it, or may be yet (its door is asking). */
   const roomShown = (at: typeof insideNow.current, now: boolean, taught: boolean) => {
     // (Back from a climb's last floor, in front of the clerk: he starts on his lines as the lobby shows, Dec 20.)
     // (Or, Dec 21, down from a floor with the climb still on, or your first time here: his line for that, the next time if the tutorial comes first.)
     if (at?.room.def.home === "tower" && !at.room.def.part) {
-      const first = !towerDoor(() => insideNow.current === at) && !taught && !tutorialWaits("tower") && clerkFirstVisit();
+      const first = !taught && !tutorialWaits("tower") && clerkFirstVisit();
       const moment = floorEnd.current ?? (first ? "firstVisit" : null);
       floorEnd.current = null;
       if (clerkS.current?.t0 !== null) clerkS.current = moment && { lines: [clerkLine(moment)], t0: null };
@@ -1112,9 +1124,12 @@ export function TownScreen({
   /** "Go out" (or the back button inside): the room fades to black, and the town zooms back out from the door. */
   const goOut = async () => {
     if (summoning.current) return;
+    // (On your way out: the tower's tutorial waits for your next visit.)
+    setLobbyUp(null);
     if (doorBusy.current) {
       // (Tapped as the room fades in: it waits for the room, then goes out. Not while already going out.)
       if (insideNow.current && !outNext.current && !leaving.current) outNext.current = true;
+      outAsked.current();
       return;
     }
     outNext.current = false;

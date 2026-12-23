@@ -55,6 +55,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   fetch handler lets it pass. Before, every heartbeat woke the old worker, and one arriving as Chrome stopped it for the takeover started
   it again, after which it held the new version up to those 5 minutes ([decision](../decisions/2026-12-02-sw-api-routes.md)). Tests: `sw-versions.test.ts`, `stale.test.ts`, town.spec's two "a deploy landed" describes
   (the e2e server's `/api/e2e/sw.js`, `e2e-sql.ts`, serves the next deploy's worker).
+  A solo battle whose screens aren't in yet comes back too, by Try again's reload or a deploy's, and starts by itself (`setStart`, Dec 23,
+  [decision](../decisions/2026-12-23-try-again-keeps-the-battle.md); install.spec's "Try again brings the battle in").
 - **A page the network answered is never replaced by the saved app** (Nov 20, [decision](../decisions/2026-11-20-account-load-fail.md)):
   the worker's `navigate` branch passes on whatever the network answers (an error page, the site's gate's redirect to its login, which
   the browser follows) and gives the saved `/` only when the fetch fails (offline). So the app's "Sign in again" is a plain reload.

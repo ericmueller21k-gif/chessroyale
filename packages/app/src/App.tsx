@@ -32,7 +32,7 @@ import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./s
 import { useTrialOver } from "./trial.ts";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
-import { KEPT_ELSEWHERE, KEPT_ENDED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
+import { KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, askAgeAgain, askAgeForGoogle, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, offerKeptSolo, youngGuest, playerName, recordSoloResult, reofferKeptSolo, setTestXp, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
 import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
@@ -51,7 +51,7 @@ import { loadKeptPair, keptPairGame } from "./two-boards-kept.ts";
 import { notePair } from "./two-boards-xp.ts";
 import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
-import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry } from "./tower.ts";
+import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry, type RunKind } from "./tower.ts";
 import { joinTowerParty, onEnterPartyFloor, onTowerParty, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
@@ -96,7 +96,7 @@ import { partyMayMeet } from "./solo-party.ts";
 import { isPaused, pausedBosses } from "./status.ts";
 import { kingSay, type KingCue } from "./godKing.ts";
 import { game } from "./lazy-game.ts";
-import { dropPlace, setPlace, takePlace } from "./stale.ts";
+import { dropPlace, reloadOnTap, setPlace, setStart, takePlace } from "./stale.ts";
 
 // Off the first load (Nov 10, phone load: home starts fast), each its own chunk: a match's screens (preloaded when play is
 // near), solo play with its runner and the boss rules, the Handbook and Auto chess (loaded on entry).
@@ -149,6 +149,10 @@ const SANTA_JOIN_WAIT_MS = 12_000;
 const PRIZE_LINES: readonly string[] = Object.values(SANTA_PRIZE_LINES);
 /** The token dungeon (Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). */
 const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx")).screen("DungeonTokensScreen", pageLoading);
+/** A solo start as a reload keeps it (startSolo's own words; stale.ts `setStart`). */
+type SoloStart = { mode?: ModeChoiceId; fill?: boolean; botLevel?: number | "random"; party?: readonly SoloBot[]; matchChallenges?: MatchChallengesOption };
+/** What a start came to: a match on, the game's code not loaded, or no start (solo resting, the player's Cancel). */
+type Started = "on" | "load" | "off";
 /** A solo match (SoloMatch, solo.ts), told apart without loading its chunk. */
 const isSolo = (m: unknown): m is SoloMatch => !!(m as { isSolo?: boolean } | null)?.isSolo;
 
@@ -2019,6 +2023,7 @@ export function App() {
   );
 
   const use = (m: AnyMatch) => {
+    starting.current = null;
     match?.dispose();
     setEnded(null);
     // (An invite link is used up once you're in: back home, its join form doesn't open again.)
@@ -2031,33 +2036,61 @@ export function App() {
     if (debugSwitch()) (window as unknown as { match: GameView }).match = m;
   };
 
+  // (Kept until the match's screens are in, so a page loaded again on the way, by Try again or for a deploy, starts it again: stale.ts
+  // `setStart`, Dec 23. Not a fight while a search goes on or a dungeon minion's: those belong to the search and the maze.)
+  const starting = useRef<{ start: SoloStart; made: boolean } | null>(null);
+  // (The same for a Battle Tower floor whose code is loading: its run's kind.)
+  const floorStarting = useRef<RunKind | null>(null);
+  /**
+   * The game's code didn't load (Dec 23). The first time, false: its screen says so. After that the player's tap loads the page again, as
+   * Try again does (an older browser keeps a failed file until it does): true. Not offline, when the page stays and says so again.
+   */
+  const startFailed = useRef(false);
+  const reloadToStart = (): boolean => {
+    if (startFailed.current && navigator.onLine !== false) return (reloadOnTap(), true);
+    startFailed.current = true;
+    return false;
+  };
+  useEffect(() => {
+    setStart(() => (floorStarting.current ? { floor: floorStarting.current } : starting.current && !(starting.current.made && game.loaded()) ? { solo: starting.current.start } : null));
+    return () => setStart(null);
+  }, []);
+
   /**
    * Against bots in your browser, in the mode given or the one picked. Solo (`fill`): the queue screen fills with your
    * bots first, and a raid has 49 of them in the crowd with a boss matched to you. Boss alone: you against the boss
    * picked from the menu, at once.
    */
-  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean; dungeon?: FightAsk; party?: readonly SoloBot[]; /** Match challenges (Dec 18; docs/areas/match-challenges.md): three by a seed or by ids, in a boss battle alone. */ matchChallenges?: MatchChallengesOption; /** Told the challenges' result once, at the battle's end. */ onChallenges?: (r: ChallengeResult) => void } = {}) => {
+  const startSolo = async (mode?: ModeChoiceId, opts: { fill?: boolean; town?: string; botLevel?: number | "random"; waiting?: boolean; dungeon?: FightAsk; party?: readonly SoloBot[]; /** Match challenges (Dec 18; docs/areas/match-challenges.md): three by a seed or by ids, in a boss battle alone. */ matchChallenges?: MatchChallengesOption; /** Told the challenges' result once, at the battle's end. */ onChallenges?: (r: ChallengeResult) => void } = {}): Promise<Started> => {
     // (Solo and Boss alone resting, a kill switch: not even from a results screen's "again".)
     if (isPaused("solo")) {
       leave();
-      return setError(pausedLine("solo"));
+      setError(pausedLine("solo"));
+      return "off";
     }
     unlockAudio();
     // (A solo boss battle kept on this device (step 2): "Forfeit your game in progress?" first, never recorded as left unasked. Not for a
     // random boss fight while the 1 v 1 search goes on (`waiting`): it isn't kept or recorded, so the kept one stays.)
-    if (!opts.waiting && !(await askForfeitFirst(account().profile?.user.id))) return;
+    if (!opts.waiting && !(await askForfeitFirst(account().profile?.user.id))) return "off";
+    const { fill: filled, botLevel, party: team, matchChallenges } = opts;
+    const start: SoloStart | null = opts.waiting || opts.dungeon ? null : { mode, fill: filled, botLevel, party: team, matchChallenges };
+    starting.current = start && { start, made: false };
     setLoading(true);
     // (Solo's code, its opening library and the match's screens, each fetched once: usually here already, play was near. One that won't
     // load says so, never a screen stuck loading: Nov 25.)
     const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null)) ?? [];
     if (!soloCode || !engines) {
+      // (A dungeon minion's fight: the maze says it, `onFight`.)
+      if (start && reloadToStart()) return "load";
+      starting.current = null;
       setLoading(false);
-      return setError("Couldn't load the game. Check your connection and try again.");
+      if (!opts.dungeon) setError(KEPT_NOT_LOADED);
+      return "load";
     }
     const { SoloMatch } = soloCode;
     setLoading(false);
     // (A game found, or the search ended, while it loaded: no battle.)
-    if (opts.waiting && !bossWaitRef.current) return;
+    if (opts.waiting && !bossWaitRef.current) return "off";
     const fill = !!opts.fill;
     // (`botLevel`: home's Bot level box, the bots' average rating: Settings.botLevel.)
     // (The Hidden Boss starts as the child where his forms say so (RECLUSE_FORMS); ?form=adult, a test switch, starts at his adult form,
@@ -2079,12 +2112,13 @@ export function App() {
     const bots = fill || !!party;
     const m = new SoloMatch(engines, playerName(), party ? { ...base, ...soloPartySettings(party, base) } : base, practiceOn(), bots);
     m.onChallenges = opts.onChallenges ?? null;
-    m.fromMaze = !!opts.dungeon;
+    dungeonReturn.current = m.fromMaze = !!opts.dungeon;
     // (A random boss fight while the search goes on: played, never recorded: no battle or game on the server, not kept, no result saved.)
     if (opts.waiting) {
       waitingBattles.add(m);
       use(m);
-      return void m.start();
+      void m.start();
+      return "on";
     }
     // A boss battle (Boss alone, a Solo raid): the server notes its start, to time it for a boss token (boss-tokens.ts).
     // (`town`: a boss challenged from the town: the server announces it in the town's chat, and how it ended.)
@@ -2095,9 +2129,22 @@ export function App() {
     // (A boss battle, kept on this device as it's played, so a reload can resume it: step 2. Not a test game: it counts for nothing.)
     if (m.settings.raid && !soloTestGame(practiceOn())) keepSolo(m, bots, lostToTab(m), opts.dungeon && { minion: opts.dungeon.minion.id, theme: opts.dungeon.theme });
     use(m);
+    // (Its screens may not be in: they say so, with Try again.)
+    starting.current = start && { start, made: true };
     if (fill) m.fill();
     else m.start();
+    return "on";
   };
+  // (The start the page before this one was on its way into, once the account is known: asked for with a tap, so never asked again.)
+  const [startAgain] = useState(() => takePlace("solo") as SoloStart | null);
+  const startedAgain = useRef(false);
+  useEffect(() => {
+    if (!startAgain || !config || startedAgain.current) return;
+    startedAgain.current = true;
+    const { mode, ...opts } = startAgain;
+    // (Held until it's in, or it failed: no tutorial opens in between.)
+    joining(startSolo(mode, opts));
+  }, [config]);
 
   /**
    * Resume (the card's: components/GameInProgress.tsx): back into the kept boss battle exactly where it was (SoloMatch.resume: its
@@ -2128,7 +2175,7 @@ export function App() {
     // (A piece that wouldn't load (the game's code, the openings, an engine): said, never a silent home.)
     const [open, engines, soloCode] = loaded ?? [true];
     if (!open) return setError(KEPT_ENDED);
-    if (!soloCode || !engines) return setError("Couldn't load the game. Check your connection and try again.");
+    if (!soloCode || !engines) return setError(KEPT_NOT_LOADED);
     const m = new soloCode.SoloMatch(engines, playerName(), { ...DEFAULT_SETTINGS, ...k.settings }, false, k.bots);
     resumeSoloBattle(m, k.battle);
     resumeSoloGame(m, k.game, soloWatch(m));
@@ -2191,12 +2238,15 @@ export function App() {
    * (the server's settings: `towerFloor`, `bossIds`), from its start, or rejoined where this device kept it. Its address is /tower, so
    * a reload rejoins it (`rejoinTower`).
    */
-  const startTowerFloor = async (e: FloorEntry) => {
+  const startTowerFloor = async (e: FloorEntry): Promise<boolean> => {
     unlockAudio();
     setLoading(true);
+    floorStarting.current = e.kept.kind ?? "solo";
     const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null)) ?? [];
+    floorStarting.current = null;
     setLoading(false);
-    if (!soloCode || !engines) return setError("Couldn't load the game. Check your connection and try again.");
+    // (The tower says so, down in its lobby: Town.tsx `floorGo`.)
+    if (!soloCode || !engines) return false;
     // (The floor's own strength: no difficulty, no Maia of your pick, no boss avoided or resting: the server dealt them.)
     const base: Settings = { ...DEFAULT_SETTINGS, ...overridesFromUrl("raid"), bossDifficulty: 0, bossAloneMaia: 0, bossHidden: false, bossUnfinished: false, bossesOff: undefined, ...e.start.settings };
     // (The refilling test switch, Eric's preview: a Dice Block carried in from floor 1 when you hold none, added on this device only, last in
@@ -2216,25 +2266,33 @@ export function App() {
     use(m);
     if (e.game) void m.resume(e.game);
     else m.start();
+    return true;
   };
-  useEffect(() => onEnterFloor((e) => void startTowerFloor(e)), []);
+  useEffect(() => onEnterFloor(startTowerFloor), []);
   /**
    * A two-board match (two-boards.ts startTwoBoardMatch, Dec 17; docs/areas/two-boards.md): one Boss alone battle per opponent, at its
    * Maia rating, under one coordinator (your one clock, the God King's pool and board pick, the joint result), on its own screen. Each
    * board's own move clock is past any bank, so the match's decides; their bosses share one Maia worker. Kept on the device for a
    * caller that names its fight (`keep`: two-boards-kept.ts). `onLeave` (or home) when its result is left.
    */
-  const startTwoBoards = async (o: TwoBoardOptions) => {
-    if (isPaused("solo")) return setError(pausedLine("solo"));
+  const startTwoBoards = async (o: TwoBoardOptions): Promise<Started> => {
+    if (isPaused("solo")) {
+      setError(pausedLine("solo"));
+      return "off";
+    }
     // (It's one solo game on the server (two-boards-xp.ts), so a kept game asks first, as before a boss battle; not this very match, kept.)
     const kept = o.keep && loadKeptPair(o.keep) ? keptPairGame() : null;
-    if (!kept && !(await askForfeitFirst(account().profile?.user.id))) return;
+    if (!kept && !(await askForfeitFirst(account().profile?.user.id))) return "off";
     unlockAudio();
     setLoading(true);
     // (Kept, and its game ended on the server meanwhile (another device's start): dropped there, and the match starts again.)
     const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload(), kept && keptSoloOpen(kept)]).catch(() => null)) ?? [];
     setLoading(false);
-    if (!soloCode || !engines) return setError("Couldn't load the game. Check your connection and try again.");
+    if (!soloCode || !engines) {
+      if (!o.fight) setError(KEPT_NOT_LOADED);
+      return "load";
+    }
+    dungeonReturn.current = !!o.fight;
     const maia = soloCode.sharedMaia();
     const tb = new TwoBoardMatch(
       o,
@@ -2270,6 +2328,7 @@ export function App() {
     if (debugSwitch()) (window as unknown as { twoBoards: TwoBoardMatch }).twoBoards = tb;
     setTwoBoards((was) => (was?.dispose(), tb));
     tb.start();
+    return "on";
   };
   useEffect(() => onTwoBoards((o) => void startTwoBoards(o)), []);
   // (The test address, /?twoboards=1: two roster bosses at TWO_BOARDS.testMaia, powers off; tb1, tb2, tbmaia, tbpowers, tbclock (your
@@ -2321,6 +2380,12 @@ export function App() {
     const kept = loadKept();
     if (!kept || kept.done || !kept.game) return;
     void askFloor(0, kept.kind ?? "solo").then((a) => a.kind === "entry" && a.entry.game && void startTowerFloor(a.entry));
+  }, []);
+  // (A floor the page before this one was on its way into, Dec 23: an older browser's second Start loads the page again. The same floor, no
+  // second tap; not in after all, the town, whose tower's clerk has it.)
+  useEffect(() => {
+    const kind = takePlace("floor") as RunKind | null;
+    if (kind) joining(askFloor(0, kind).then((a) => a.kind === "entry" && startTowerFloor(a.entry)));
   }, []);
 
   /**
@@ -2598,6 +2663,7 @@ export function App() {
   );
 
   const leave = () => {
+    starting.current = null;
     // (A random boss fight's end: back to the search's stage, the search going on.)
     bossWaitRef.current = false;
     // On purpose: opening the app again doesn't bring you back to this match.
@@ -2955,8 +3021,8 @@ export function App() {
       else go();
     },
   });
-  /** An invite accepted: no tutorial opens by itself until you're in, or it failed (let go once the app has drawn what came of it). */
-  function joining(join: Promise<void>) {
+  /** An invite accepted, or a reload's battle: no tutorial opens by itself until you're in, or it failed (let go once the app has drawn what came of it). */
+  function joining(join: Promise<unknown>) {
     const release = holdTutorials();
     void join.catch(() => undefined).then(() => setTimeout(release));
   }
@@ -2986,11 +3052,11 @@ export function App() {
   }
   // In a match (not its lobby or results): the live line says so, for friends' lists.
   setLiveBusy((!!match && !["loading", "lobby", "results"].includes(match.phase.kind)) || (!!squads && !squadsWaiting(squads.lobby)) || (!!duel && !duel.snapshot().end));
-  // (What a new account's tutorials wait for, tutorial/open.ts. `duelLinkUsed`: /1v1 or a reload's search starts once the account is known.)
+  // (What a new account's tutorials wait for, tutorial/open.ts. `duelLinkUsed`, `startedAgain`: /1v1, a reload's search or its battle starts once the account is known.)
   setBusy(
     () =>
       !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty || townLayer) ||
-      loading || rejoining || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
+      loading || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
   );
   // What you're doing, for friends' lists (the friends page's "In Chess Town", Eric, Nov 11): a match's mode, a queue or lobby
   // waiting, the town, auto chess, else the front door's pages ("On the home screen").
@@ -3308,6 +3374,7 @@ export function App() {
         // clock, with the golden present as its prize. No answer: a boss battle on the device, which wins no present.)
         const snow = !santa && ask.bossId === SNOWMAN_MATCH.boss ? await askSnowmanMatch() : null;
         if (snow && "limit" in snow) return backToDungeon({ won: false, none: true, say: SNOWMAN_REFUSED_LINES[snow.limit] });
+        let got: Started = "on";
         if (seat) {
           if (!(await santaFight(seat))) return;
         } else if (snow) {
@@ -3320,7 +3387,7 @@ export function App() {
           // board, its default clock. Win both boards to beat both. Its result's one button goes back to the maze (no Try again,
           // as a minion's result has no Play again); losing, a draw, time and leaving all count as a loss there.)
           const end: { won: boolean } = { won: false };
-          await startTwoBoards({
+          got = await startTwoBoards({
             opponents: [
               { bossId: ask.bossId, maia: ask.maia, name: ask.minion.name },
               { bossId: ask.pair.bossId, maia: ask.pair.maia, name: ask.pair.minion.name },
@@ -3336,9 +3403,16 @@ export function App() {
               keepFightResult({ result: { won: r.won, n: dungeonN.current + 1, minion: ask.minion.id }, fought: santaFought.current });
             },
             onLeave: () => backToDungeon({ won: end.won }),
-          });
+          }).catch(() => "off" as const);
           history.replaceState(null, "", "/dungeon-tokens");
-        } else await startSolo("raid", { dungeon: ask });
+        } else got = await startSolo("raid", { dungeon: ask }).catch(() => "off" as const);
+        // (No fight after all, whatever failed (Dec 23: home showed, and the next battle, an ordinary one, was settled as this fight): back
+        // in the maze, nothing lost, with why. The game's code failing again: the page loads again on the maze, whose fight goes on.)
+        if (got !== "on") {
+          history.replaceState(null, "", "/dungeon-tokens");
+          if (got === "load" && reloadToStart()) return new Promise<void>(() => {});
+          return backToDungeon({ won: false, none: true, ...(got === "load" ? { say: KEPT_NOT_LOADED } : {}) });
+        }
         setDungeonTokens(false);
         await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
       }}

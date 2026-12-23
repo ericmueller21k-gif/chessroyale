@@ -468,6 +468,39 @@ test.describe("a new account", () => {
     await opens(other, "crowd");
   });
 
+  test("a battle that comes back after Try again loads the page again (Dec 23): nothing opens on the way in, and the first tutorial opens once it's left @phone-only", async ({ page }) => {
+    test.setTimeout(120_000);
+    // (Its files fail until the page is asked for again, as in a browser that keeps a failed file.)
+    let loads = 0;
+    await signedIn(page, "battle-back");
+    await page.evaluate(() => localStorage.setItem("hunchess.tutorials.taken", "all"));
+    page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
+    await page.route(/\/assets\/game-screens-[^/]*\.js$/, (r) => (loads === 1 ? r.abort("connectionreset") : r.continue()));
+    await page.goto("/?nolanding");
+    await pickMode(page);
+    await page.getByRole("radiogroup", { name: "Matchmaking" }).getByRole("radio", { name: /^Bots/ }).click();
+    await page.getByRole("button", { name: "PLAY", exact: true }).click();
+    const box = page.getByRole("dialog", { name: "Bot level" });
+    await box.getByRole("radio", { name: /^Medium/ }).click();
+    await box.getByRole("button", { name: "OK", exact: true }).click();
+    const again = page.getByRole("alert").filter({ hasText: "This screen didn't load" }).getByRole("button", { name: "Try again" });
+    await expect(again).toBeVisible({ timeout: 30_000 });
+    // (New to the tutorials from here on; any that opens is noted.)
+    await page.evaluate(() => localStorage.removeItem("hunchess.tutorials.taken"));
+    await page.addInitScript(() => {
+      new MutationObserver(() => document.querySelector(".tut-root") && ((window as any).__tutOpened = true)).observe(document, { childList: true, subtree: true });
+    });
+    await again.click();
+    await expect(page.locator(".board-area .board-wrap").first()).toBeVisible({ timeout: 40_000 });
+    expect(loads, "loaded again by the tap, once").toBe(2);
+    await waits(page);
+    expect(await page.evaluate(() => (window as any).__tutOpened ?? false), "no tutorial on the way in").toBe(false);
+    await page.locator(".mm-more").first().click();
+    await page.locator(".mm-list").getByText(/^(Resign|Leave the match)$/).click();
+    await page.locator(".mm-confirm .mm-go").click();
+    await opens(page, "crowd");
+  });
+
   test("the friends list never comes: the first tutorial doesn't wait on it for long @phone-only", async ({ page }) => {
     await signedIn(page, "no-list");
     await page.route("**/api/friends", () => undefined);
