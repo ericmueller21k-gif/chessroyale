@@ -10,7 +10,7 @@ import { LONGEST_LINE, TEACHING_LINES } from "../packages/app/src/power-tips.ts"
  * the tablet in the phone project, the computer windows in the desktop one. (Its touch is left as the project has it: CI's Chromium 141
  * takes the mouse away for good on Emulation.setTouchEmulationEnabled, "off" too, and the page is laid out as no computer's is: Dec 22.)
  */
-const SIZES = [...KEY_SIZES, { name: "1536 × 730 laptop", width: 1536, height: 730, mobile: false }];
+export const SIZES = [...KEY_SIZES, { name: "1536 × 730 laptop", width: 1536, height: 730, mobile: false }];
 
 const silly = (Object.keys(CHAMPION_VOICES) as ChampionId[]).filter((id) => onlyNoise(CHAMPION_VOICES[id]));
 export type Silly = { id: ChampionId; noise: string; short: string };
@@ -23,12 +23,12 @@ export const SILLY: Silly[] = silly.length
 type Fit = { size: string; lines: number; steps: number[]; tallest: { text: string; w: number; h: number }; problems: string[] };
 
 /** Looks at the battle on `page` at every size of its own kind, touch or mouse, one after another. */
-async function eachSize<T>(page: Page, where: string, look: (size: string) => Promise<T>): Promise<T[]> {
+export async function eachSize<T>(page: Page, where: string, look: (size: string) => Promise<T>, sizes = SIZES): Promise<T[]> {
   const cdp = await page.context().newCDPSession(page);
   const was = page.viewportSize()!;
   const { touch, scale } = await page.evaluate(() => ({ touch: matchMedia("(pointer: coarse)").matches, scale: devicePixelRatio }));
   const out: T[] = [];
-  for (const s of SIZES.filter((s) => s.mobile === touch)) {
+  for (const s of sizes.filter((s) => s.mobile === touch)) {
     await page.setViewportSize({ width: s.width, height: s.height });
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: s.width, height: s.height, deviceScaleFactor: 1, mobile: s.mobile, screenWidth: s.width, screenHeight: s.height });
     // (The screen's size: a tablet across is laid out as a computer's window, scaled down, tablet-across.ts.)

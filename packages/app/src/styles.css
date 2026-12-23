@@ -6554,6 +6554,8 @@ body:has(.gk-command) > .dk-plus {
   font-family: "Press Start 2P", ui-monospace, monospace;
   /* (Never under 8 px as drawn: a sideways tablet's page is drawn smaller, tablet-across.ts.) */
   font-size: max(9px, calc(8px * var(--across, 1)));
+  /* ("fi" stays two letters: joined, it took one letter's width once typed. Dec 22.) */
+  font-variant-ligatures: none;
   line-height: 1.6;
   color: #1a1406;
   background: #fffbea;
@@ -6594,6 +6596,7 @@ body:has(.gk-command) > .dk-plus {
   padding: 5px 7px 6px;
   /* (12 px as drawn, 11 where that doesn't fit (SpeechBox's `tight`): a sideways tablet's page is drawn smaller, tablet-across.ts.) */
   font: italic 600 calc(12px * var(--across, 1)) / 1.25 system-ui, sans-serif;
+  font-variant-ligatures: normal;
   color: #fff;
   background: #1a1406;
   text-align: center;
@@ -6605,6 +6608,12 @@ body:has(.gk-command) > .dk-plus {
 /* A speech box at its full size from its first frame: the words not typed yet hold their place, unseen (speech.tsx). */
 .speech-rest {
   visibility: hidden;
+}
+/* (So no word changes rows as its line types (Dec 22, e2e/speech-steady.spec.ts): a browser rounds the typed and the untyped letters' widths
+   apart, so a row that just fits has half a pixel to spare, unseen. Half: letters and boxes are whole pixels, so no row just fits that.) */
+.speech-clip {
+  display: block;
+  margin-right: -0.5px;
 }
 /* (A noise over its subtitle stays on one row, or it goes: SpeechBox.) */
 .speech-clip:has(+ .speech-sub) {
@@ -18560,6 +18569,7 @@ img.qicon {
   font-family: "Press Start 2P", ui-monospace, monospace;
   /* (Never under 8 px as drawn: a sideways tablet's page is drawn smaller, tablet-across.ts.) */
   font-size: max(9px, calc(8px * var(--across, 1)));
+  font-variant-ligatures: none;
   line-height: 1.6;
   color: #1a1406;
   background: #fffbea;
@@ -18596,7 +18606,7 @@ img.qicon {
 }
 /* A phone's boss bar (Eric, Oct 24): his words inside the bar, from the name column's left edge to the bar's right padding, under
    the status (the grid's second row, so never over the status; it may cover the name's lower bars and the boss's prop for its
-   moment). One row when the line is short, else two balanced rows (`text-wrap: balance`; SpeechBox sets its width to half the
+   moment). One row when the line is short, else two balanced rows (speech.tsx's bubbleFit; SpeechBox sets its width to half the
    line, `balanced`), at most three. Its font is the speech font: 9 px, 8 px on a 320 px screen, so the longest line (64 characters)
    still takes three rows. Its bottom sits 4 px into the bar's bottom padding; the row's height (72 px under the status in the bar) holds
    three rows. */
@@ -18610,7 +18620,6 @@ img.qicon {
   /* (Two rows under the name, LVL and meter, in the God King's font size: the line's pitch is 1.4, so two rows and the box's frame fit the
      bar's 99 px under the meter, 5 px clear: e2e/boss-bubble-header.spec.ts. A line too long for two rows is shortened: lines.test.ts.) */
   line-height: 1.4;
-  text-wrap: balance;
   /* (Its shadow drops 2 px, not 4: its bottom sits 2 px over the bar's, so the shadow ends on the bar's edge, never on the board's line
      under it. Nov 14's visual check of the Hidden Boss's fight.) */
   box-shadow: 4px 2px 0 rgba(26, 20, 6, 0.85);
@@ -18632,9 +18641,9 @@ img.qicon {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-/* Three rows (a line too long for two at the room's width): the text wraps to fill the box, not balanced into narrow rows. */
-.bc-bar-bubble.wide3 {
-  text-wrap: wrap;
+/* (Two balanced rows: the width they wrap at, speech.tsx's bubbleFit. Three fill the box.) */
+.bc-bar-bubble > .speech-clip {
+  max-width: var(--rows, none);
 }
 /* (The Hidden Boss's keep every word, his real quotes first: three smaller rows in the height of two, 3 x 8.4 px for 2 x 12.6. Dec 22.) */
 .boss-bar:has([class*="ch-recluse"]) .bc-bar-bubble.wide3 {
