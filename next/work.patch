@@ -1,0 +1,461 @@
+From 1fcf0612b34c08db02c77802beaa05a387daeeae Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:15:46 +0000
+Subject: [PATCH 1/4] Layout fixes: the tower's title with an item, a touch
+ laptop's whole page, an admin's Lights Out panel
+
+Claude-Session: https://claude.ai/code/session_01JuCWRunc8yiSLMGxykXzSo
+---
+ docs/areas/battle-tower.md                   |  3 +-
+ docs/areas/hub.md                            |  3 +-
+ docs/decisions/2026-12-23-layout-fixes-11.md | 10 ++++
+ e2e/battle-tower.spec.ts                     | 18 ++++++-
+ e2e/hollow.spec.ts                           |  7 +++
+ e2e/home-layout.spec.ts                      | 12 +++++
+ packages/app/src/styles.css                  |  5 ++
+ packages/app/src/tablet-across.ts            | 12 +++--
+ packages/app/src/tower.css                   | 52 ++++++++++++++++++--
+ 9 files changed, 112 insertions(+), 10 deletions(-)
+ create mode 100644 docs/decisions/2026-12-23-layout-fixes-11.md
+
+diff --git a/docs/areas/battle-tower.md b/docs/areas/battle-tower.md
+index 6e2ee2b75..954753cbf 100644
+--- a/docs/areas/battle-tower.md
++++ b/docs/areas/battle-tower.md
+@@ -169,7 +169,8 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
+   about one figure wide at every window, so he shows above the front one's shoulder); two fixed places for the floor. A turn trades
+   them in 0.6 s, the one going back bowing left and the one coming forward right (`ttPairPlace`), and the next trades them back.
+   Checks: `e2e/battle-tower-shared.spec.ts` ("the split bar as an accordion": the title's rows and hearts; "a floor of Alfil and Big Boy": the
+-  two places), `test/tower-side.test.ts` (the turntable, the pair's places).
++  two places), `test/tower-side.test.ts` (the turntable, the pair's places). From 900 to 1099 px, with an
++  item, the hearts sit beside "Floor N" and the item has the third row (Dec 23).
+ - **The strip** (Nov 20, Eric: "it should just say Battle Tower floor 1, … right in the center"; `screens/TowerBar.tsx` `TowerStrip`): one
+   centered line, "Battle Tower · Floor N", nothing else (Nov 21: the hearts left it). No floor total (nobody is to know how many floors there are),
+   no next floor and no moves left (the boss card says those). On a computer it's the top of the column right of the board (Nov 21, Eric:
+diff --git a/docs/areas/hub.md b/docs/areas/hub.md
+index b25fff415..9511a502b 100644
+--- a/docs/areas/hub.md
++++ b/docs/areas/hub.md
+@@ -319,7 +319,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
+     no live window and nothing fetched. The key-sizes sheet's "tablet across" cell gets it from its touch emulation.
+     Since Dec 13 the page is also the laptop's 768 px tall (Eric: "the laptop's screen exactly, with bars above and below"): `<html
+     class="tablet-across">`, `--app-h` 768 px, the page 768 px tall, centered by a transform on `<html>` (the containing block of everything fixed; the body scrolls inside it, so a window opened down a page stays on the screen, Dec 22),
+-    black bars above and below ([2026-12-13-tablet-across-bars.md](../decisions/2026-12-13-tablet-across-bars.md)).
++    black bars above and below ([2026-12-13-tablet-across-bars.md](../decisions/2026-12-13-tablet-across-bars.md)). The class waits until the page really is
++    1366 px wide: a touch laptop's browser ignores the viewport tag, so its window keeps its own size (Dec 23).
+     Home fits that frame with no scrolling (Dec 18): in the 1024 to 1279 px home everything but your pawn takes 609 px of height, so under
+     879 px the pawn gives back what's missing (down to 120 px wide), read from `--app-h` (the tablet's media queries see 1025 px). A
+     1024 to 1279 px window under 879 px tall fits the same way. [2026-12-18-tablet-across-home-fits.md](../decisions/2026-12-18-tablet-across-home-fits.md).
+diff --git a/docs/decisions/2026-12-23-layout-fixes-11.md b/docs/decisions/2026-12-23-layout-fixes-11.md
+new file mode 100644
+index 000000000..6dbd7529d
+--- /dev/null
++++ b/docs/decisions/2026-12-23-layout-fixes-11.md
+@@ -0,0 +1,10 @@
++# Three layout fixes, second batch (Dec 23, 2026)
++
++- **84, the Battle Tower's title in a 900 to 1099 px window:** the item you carry took its full width first and covered the floor's
++  number. With an item, "Floor N" and the hearts share a row, and the item has the row under them. With two or three items the icons are
++  18 px, and on every computer they no longer take width from the title.
++- **85, a touch laptop's window:** computers ignore the viewport tag that makes a sideways tablet's page 1366 px wide, but the page
++  still took the tablet's 768 px frame. Its top and bottom were cut off. The frame now waits until the page is that wide. Tablets are
++  unchanged.
++- **89, an admin's phone:** in solo and the tower, the panel's words start under the testing buttons. Players have no buttons, so nothing
++  changes for them.
+diff --git a/e2e/battle-tower.spec.ts b/e2e/battle-tower.spec.ts
+index 6b1326d52..f39bfc241 100644
+--- a/e2e/battle-tower.spec.ts
++++ b/e2e/battle-tower.spec.ts
+@@ -443,10 +443,11 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as
+   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
+ });
+ 
+-test("a small computer window (900 × 700, Dec 22): the town's chat box ends above the clerk, his name and his speech bubble, and a click on him opens his card; Start, then the window made wider, and the climb goes on", async ({ page }) => {
++test("a small computer window (900 × 700, Dec 22): the town's chat box ends above the clerk, his name and his speech bubble, and a click on him opens his card; Start, then the window made wider, and the climb goes on; on the floor, small again, the title and the item you carry are clear of each other", async ({ page }) => {
+   test.skip(test.info().project.name !== "desktop", "a computer's small window");
+   await page.setViewportSize({ width: 900, height: 700 });
+   await intoTower(page);
++  await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, 'freeze', 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", await pageAccountId(page));
+   // (`__shopAt` gives a point of him nothing lies over, or none: until Dec 22 the box, 340 px tall, covered him whole.)
+   await expect.poll(() => page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null), { timeout: 10_000, message: "a point of the clerk with nothing over him" }).not.toBeNull();
+   const chat = (await page.locator(".town-chat").boundingBox())!;
+@@ -458,6 +459,21 @@ test("a small computer window (900 × 700, Dec 22): the town's chat box ends abo
+   await page.setViewportSize({ width: 1366, height: 768 });
+   await expect(page.locator(".town-screen.in-frame")).toBeVisible();
+   await expect(room(page), "you ride up").toHaveAttribute("data-part", "top", { timeout: 20_000 });
++  // (On the floor, small again, Dec 23: "Floor N", the hearts, the items you carry and the gear each clear of the others.)
++  await floorThenMatch(page, 1, 1);
++  await page.setViewportSize({ width: 900, height: 700 });
++  const title = () =>
++    page.evaluate(() => {
++      const boxes = [".tw-col-name", ".tw-col-floor", ".tw-col-lives", ".ti-chip", ".mm"].flatMap((s) => {
++        const e = document.querySelector(`.gm-tools ${s}`);
++        if (!e) return [];
++        const r = document.createRange();
++        r.selectNodeContents(e);
++        return [{ s, b: r.getBoundingClientRect() }];
++      });
++      return { parts: boxes.length, over: boxes.flatMap((x, i) => boxes.slice(i + 1).filter((y) => x.b.left < y.b.right - 1 && x.b.right > y.b.left + 1 && x.b.top < y.b.bottom - 2 && x.b.bottom > y.b.top + 2).map((y) => `${x.s} ${y.s}`)) };
++    });
++  await expect.poll(title, { timeout: 10_000, message: "the column's title at 900 x 700" }).toEqual({ parts: 5, over: [] });
+ });
+ 
+ test("your pawn and its ride drawn from their shapes at the size they show in the tower (Eric, Dec 9: \"the pawn should always be sharp\"; Dec 22): in by its door, by a refresh, and back from a floor's result; the room's view and its Close (on a computer, Eric's 2000 px window); opened straight in, nobody's ride frames made behind the room", async ({ page }, info) => {
+diff --git a/e2e/hollow.spec.ts b/e2e/hollow.spec.ts
+index 79333e82b..ff0da07f8 100644
+--- a/e2e/hollow.spec.ts
++++ b/e2e/hollow.spec.ts
+@@ -417,6 +417,13 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a
+   // (70%) it must hold, nothing settled yet.
+   await expect(page.locator(".lo-dock .lo-prompt")).toContainText(/Find/);
+   expect(await onScreen(page, ".lo-dock .lo-prompt")).toBe(true);
++  // (The panel's words start under the admins' testing buttons, Dec 23.)
++  const [words, tools] = await page.evaluate(() => {
++    const r = document.createRange();
++    r.selectNodeContents(document.querySelector(".bp .mv-empty")!);
++    return [r.getBoundingClientRect().top, Math.max(...[...document.querySelectorAll(".boss-dock > .gk-tool")].map((e) => e.getBoundingClientRect().bottom))];
++  });
++  expect(words, "the panel's words are under the testing buttons").toBeGreaterThanOrEqual(tools!);
+   const meter = page.locator(".lo-meter[role=meter]");
+   await nothingMoved(page, atRest);
+   await expect(meter).toBeVisible();
+diff --git a/e2e/home-layout.spec.ts b/e2e/home-layout.spec.ts
+index 82bc0d233..844e20613 100644
+--- a/e2e/home-layout.spec.ts
++++ b/e2e/home-layout.spec.ts
+@@ -743,6 +743,18 @@ test("a tablet held sideways (Dec 8, Eric: \"reuse the same dimensions that we d
+   await ctx.close();
+ });
+ 
++test("a touch laptop's small window (Dec 23): its browser ignores the tablet's viewport, so the page keeps the window's own height, nothing cut off", async ({ browser }) => {
++  test.skip(!desktop(), "opens its own touch window");
++  const ctx = await browser.newContext({ viewport: { width: 900, height: 700 }, hasTouch: true, deviceScaleFactor: 1 });
++  const page = await ctx.newPage();
++  await page.goto("/");
++  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
++  expect(await page.evaluate(() => matchMedia("(pointer: coarse) and (hover: none)").matches), "a touch screen").toBe(true);
++  await expect(page.locator("html")).not.toHaveClass(/tablet-across/);
++  expect(await page.evaluate(() => [document.body.getBoundingClientRect().top, document.body.getBoundingClientRect().bottom, innerHeight])).toEqual([0, 700, 700]);
++  await ctx.close();
++});
++
+ test("the lobby on a tablet held sideways (Dec 22): 50 v 50's chat is whole beside the seats; Squads', with no chat, has the whole width (it was squeezed into the chat's column)", async ({ browser }) => {
+   test.skip(!desktop(), "opens its own tablet window");
+   for (const mode of ["50 v 50", "Squads"] as const) {
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+index 4d8a1a105..451ff290e 100644
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -28897,6 +28897,11 @@ body.mo-on .mm-scrim {
+   color: #8a93a3;
+   font-size: 12px;
+ }
++/* (An admin's phone: the testing buttons lie over the panel's top 32 px (.gk-tool), so with no tabs above them the words start under
++   the buttons, Dec 23.) */
++.boss-dock:has(> .gk-tool):not(.dk-beside) .bp:not(:has(> .bp-tabs)) .mv-empty {
++  padding-top: 34px;
++}
+ 
+ /* The panel (a phone, left of the God King): a small switch on top when there are players to show, then the scoreboard or
+    the moves in the same box. */
+diff --git a/packages/app/src/tablet-across.ts b/packages/app/src/tablet-across.ts
+index f1b463855..ee40b7e84 100644
+--- a/packages/app/src/tablet-across.ts
++++ b/packages/app/src/tablet-across.ts
+@@ -28,6 +28,8 @@ export function acrossWidth(d: { touchNoHover: boolean; landscape: boolean; scre
+ 
+ const TOUCH = "(pointer: coarse) and (hover: none)";
+ const LANDSCAPE = "(orientation: landscape)";
++/** The page really is laid out that wide: a computer's browser (a touch laptop's) ignores the viewport tag, and keeps its window's own. */
++const LAID_OUT = `(min-width: ${TABLET_ACROSS.width}px)`;
+ 
+ /** This window's viewport, now (the meta tag's content). */
+ export function viewportNow(): string {
+@@ -47,7 +49,8 @@ export const ACROSS_CLASS = "tablet-across";
+  * Sets the viewport now and whenever the tablet turns, its pointer changes (a keyboard with a trackpad) or its screen changes size without
+  * turning (a foldable opened; a test's window made another device's): the class goes with the viewport, so a window that stops being a
+  * sideways tablet never keeps the laptop's frame (Dec 13: a 2000 px window kept it, and its full-window panels were held to the frame).
+- * Changing the viewport fires a resize too, which finds the same viewport: nothing loops.
++ * Changing the viewport fires a resize too, which finds the same viewport: nothing loops. The class waits for the page to be that wide
++ * (LAID_OUT, asked again as it changes): a touch laptop's window keeps its own width, so the 768 px frame cut its page (Dec 23).
+  */
+ export function watchTabletAcross(): void {
+   const meta = document.querySelector('meta[name="viewport"]');
+@@ -55,13 +58,14 @@ export function watchTabletAcross(): void {
+   const apply = () => {
+     const v = viewportNow();
+     if (meta.getAttribute("content") !== v) meta.setAttribute("content", v);
+-    document.documentElement.classList.toggle(ACROSS_CLASS, v !== DEVICE_VIEWPORT);
++    const across = v !== DEVICE_VIEWPORT && matchMedia(LAID_OUT).matches;
++    document.documentElement.classList.toggle(ACROSS_CLASS, across);
+     // (How much bigger a size has to be here to be drawn as asked: a silly champion's subtitle.)
+-    if (v === DEVICE_VIEWPORT) document.documentElement.style.removeProperty("--across");
++    if (!across) document.documentElement.style.removeProperty("--across");
+     else document.documentElement.style.setProperty("--across", String(TABLET_ACROSS.width / Math.max(screen.width, screen.height)));
+   };
+   apply();
+-  for (const q of [TOUCH, LANDSCAPE]) matchMedia(q).addEventListener("change", apply);
++  for (const q of [TOUCH, LANDSCAPE, LAID_OUT]) matchMedia(q).addEventListener("change", apply);
+   addEventListener("resize", apply);
+ }
+ 
+diff --git a/packages/app/src/tower.css b/packages/app/src/tower.css
+index 4e2d8f103..f2402a846 100644
+--- a/packages/app/src/tower.css
++++ b/packages/app/src/tower.css
+@@ -1899,6 +1899,23 @@
+   .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip .ti-name::after {
+     content: none;
+   }
++  /* (Two or three items, Dec 23: a size smaller, low in the row beside the hearts, and drawn leftward from the right edge without taking
++     width from the title, which the tools then lay over.) */
++  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many {
++    align-self: end;
++    justify-content: flex-end;
++    width: 0;
++    height: 22px;
++    gap: 3px;
++    overflow: visible;
++  }
++  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many > * {
++    flex: none;
++  }
++  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many .ti-piece {
++    width: 18px;
++    height: 18px;
++  }
+ }
+ /* The Dice Block's and every other item's that isn't a piece (Dec 7): its own icon, the shop's, in the piece's place. */
+ .ti-piece.ti-dice,
+@@ -1951,7 +1968,7 @@
+ }
+ 
+ /* (A computer window from 900 to 1099 px, Dec 8: the column is 190 px. "Battle Tower" has the first row to itself beside the gear; "Floor N"
+-   and the hearts under it on the left; the item you carry and the admins' tools on the right of rows 2 and 3.) */
++   and the hearts under it on the left; the admins' tools on the right of row 3.) */
+ @media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+   .screen.game > .gm-tools > .tw-col-title {
+     display: contents;
+@@ -1977,11 +1994,40 @@
+     grid-row: 3;
+     justify-self: end;
+   }
+-  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip {
+-    grid-column: 2 / -1;
++  /* (With an item, Dec 23: "Floor N" and the hearts share row 2 with the admins' tools, and the item has row 3 to itself. Beside the
++     floor it covered its number.) */
++  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) {
++    grid-template-columns: auto auto minmax(0, 1fr) auto;
++    column-gap: 6px;
++  }
++  .screen.game > .gm-tools:has(> .ti-chip) > .tw-col-title > .tw-col-name {
++    grid-column: 1 / 4;
++  }
++  .screen.game > .gm-tools:has(> .ti-chip) > .tw-col-title > .tw-col-lives {
++    grid-column: 2;
++    grid-row: 2;
++  }
++  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .match-tools {
++    grid-column: 3 / -1;
+     grid-row: 2;
++    gap: 0;
++  }
++  /* (24 px each, so the three clear the second heart.) */
++  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .match-tools > .gk-tool {
++    width: 24px;
++  }
++  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .mm {
++    grid-column: 4;
++  }
++  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip {
++    grid-column: 1 / -1;
++    grid-row: 3;
++    justify-self: start;
+     height: 22px;
+   }
++  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many {
++    justify-content: flex-start;
++  }
+   /* (A boss's name one size down in the narrower bar, before it's ever cut short: the director, Dec 8.) */
+   .screen.game:has(> .gm-tools > .tw-col-title) .boss-bar.has-char .boss-name {
+     zoom: 1;
+-- 
+2.43.0
+
+
+From d3a24554b32a888410fd16298fe02c95b7d2841c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:16:10 +0000
+Subject: [PATCH 2/4] Docs: the tower title's rows with an item
+
+Claude-Session: https://claude.ai/code/session_01JuCWRunc8yiSLMGxykXzSo
+---
+ docs/areas/battle-tower.md                   | 5 ++---
+ docs/decisions/2026-12-23-layout-fixes-11.md | 7 +++----
+ 2 files changed, 5 insertions(+), 7 deletions(-)
+
+diff --git a/docs/areas/battle-tower.md b/docs/areas/battle-tower.md
+index 954753cbf..566dd3040 100644
+--- a/docs/areas/battle-tower.md
++++ b/docs/areas/battle-tower.md
+@@ -155,7 +155,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
+ - **Beside the board on a computer (from 900 px with a mouse: the boss's column there too, Dec 8) and a tablet held across (Dec 8, Eric's design; [2026-12-08-tower-side-panel.md](../decisions/2026-12-08-tower-side-panel.md)):**
+   the column's title is three rows (`TowerColTitle`, `.tw-col-title`): "Battle Tower" (21 px), "Floor N", the hearts; the gear at the top
+   right, the admins' test tools beside it, the item you carry under them, all inside the bar's 89 px (900 to 1099 px: the column is 190 px,
+-  "Battle Tower" a size down on the first row by itself, the tools and the item on the right of rows 2 and 3; a boss's name a size down). The Moves box is as tall as its room:
++  "Battle Tower" a size down on the first row by itself, the tools on the right of row 3; with an item, Dec 23, "Floor N", the hearts and the tools share row 2 and the item has row 3; a boss's name a size down). The Moves box is as tall as its room:
+   from the board's top line down to 12 px over your pawn's box and the God King's head (`--mv-h`, tower.css; in a party the chat keeps 150 px
+   over the team, the moves 120 px at least). Your pawn, the God King and a party's teammates draw over it, his raised sword too (Eric, Dec 8:
+   "The move list should be behind the pawn and the king"; [2026-12-08-tower-side-r2.md](../decisions/2026-12-08-tower-side-r2.md)). A floor of several stands on **the turntable** (`TowerSide`): an unseen ring as wide as the space left of the board (no disc, no
+@@ -169,8 +169,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
+   about one figure wide at every window, so he shows above the front one's shoulder); two fixed places for the floor. A turn trades
+   them in 0.6 s, the one going back bowing left and the one coming forward right (`ttPairPlace`), and the next trades them back.
+   Checks: `e2e/battle-tower-shared.spec.ts` ("the split bar as an accordion": the title's rows and hearts; "a floor of Alfil and Big Boy": the
+-  two places), `test/tower-side.test.ts` (the turntable, the pair's places). From 900 to 1099 px, with an
+-  item, the hearts sit beside "Floor N" and the item has the third row (Dec 23).
++  two places), `test/tower-side.test.ts` (the turntable, the pair's places).
+ - **The strip** (Nov 20, Eric: "it should just say Battle Tower floor 1, … right in the center"; `screens/TowerBar.tsx` `TowerStrip`): one
+   centered line, "Battle Tower · Floor N", nothing else (Nov 21: the hearts left it). No floor total (nobody is to know how many floors there are),
+   no next floor and no moves left (the boss card says those). On a computer it's the top of the column right of the board (Nov 21, Eric:
+diff --git a/docs/decisions/2026-12-23-layout-fixes-11.md b/docs/decisions/2026-12-23-layout-fixes-11.md
+index 6dbd7529d..058fa8a86 100644
+--- a/docs/decisions/2026-12-23-layout-fixes-11.md
++++ b/docs/decisions/2026-12-23-layout-fixes-11.md
+@@ -4,7 +4,6 @@
+   number. With an item, "Floor N" and the hearts share a row, and the item has the row under them. With two or three items the icons are
+   18 px, and on every computer they no longer take width from the title.
+ - **85, a touch laptop's window:** computers ignore the viewport tag that makes a sideways tablet's page 1366 px wide, but the page
+-  still took the tablet's 768 px frame. Its top and bottom were cut off. The frame now waits until the page is that wide. Tablets are
+-  unchanged.
+-- **89, an admin's phone:** in solo and the tower, the panel's words start under the testing buttons. Players have no buttons, so nothing
+-  changes for them.
++  still took the tablet's 768 px frame. Its top and bottom were cut off. The frame now waits until the page is that wide.
++- **89, an admin's phone:** in solo and the tower, the panel's words start under the testing buttons. Players have no
++  buttons.
+-- 
+2.43.0
+
+
+From 6f5476b9b76a8685399bd9514286b67eea9ea3ed Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:28:18 +0000
+Subject: [PATCH 3/4] Squads: a test lobby's Next round sits clear of the
+ board's number
+
+Claude-Session: https://claude.ai/code/session_01JuCWRunc8yiSLMGxykXzSo
+---
+ docs/decisions/2026-12-23-layout-fixes-11.md | 16 ++++++++--------
+ e2e/squads-three-boards.spec.ts              |  7 +++++++
+ packages/app/src/board-size.css              |  5 +++--
+ 3 files changed, 18 insertions(+), 10 deletions(-)
+
+diff --git a/docs/decisions/2026-12-23-layout-fixes-11.md b/docs/decisions/2026-12-23-layout-fixes-11.md
+index 058fa8a86..86619f6d5 100644
+--- a/docs/decisions/2026-12-23-layout-fixes-11.md
++++ b/docs/decisions/2026-12-23-layout-fixes-11.md
+@@ -1,9 +1,9 @@
+-# Three layout fixes, second batch (Dec 23, 2026)
++# Four layout fixes, second batch (Dec 23, 2026)
+ 
+-- **84, the Battle Tower's title in a 900 to 1099 px window:** the item you carry took its full width first and covered the floor's
+-  number. With an item, "Floor N" and the hearts share a row, and the item has the row under them. With two or three items the icons are
+-  18 px, and on every computer they no longer take width from the title.
+-- **85, a touch laptop's window:** computers ignore the viewport tag that makes a sideways tablet's page 1366 px wide, but the page
+-  still took the tablet's 768 px frame. Its top and bottom were cut off. The frame now waits until the page is that wide.
+-- **89, an admin's phone:** in solo and the tower, the panel's words start under the testing buttons. Players have no
+-  buttons.
++- **84, the Battle Tower's title in a 900 to 1099 px window:** the item you carry covered the floor's number. Now "Floor N"
++  and the hearts share a row, and the item has the row under them. With two or three items the icons are 18 px and take no width from the title.
++- **85, a touch laptop's window:** computers ignore the viewport tag that makes a sideways tablet's page 1366 px wide, but took the
++  tablet's 768 px frame, which cut the page's top and bottom. The frame now waits until the page is that wide.
++- **89, an admin's phone:** in solo and the tower, the panel's words start under the testing buttons.
++- **Squads' "Next round" (test lobbies):** on a computer it covered the board's number. It now sits in the gap between the board and the
++  column.
+diff --git a/e2e/squads-three-boards.spec.ts b/e2e/squads-three-boards.spec.ts
+index b31b58bad..8b8d4ec9f 100644
+--- a/e2e/squads-three-boards.spec.ts
++++ b/e2e/squads-three-boards.spec.ts
+@@ -438,6 +438,12 @@ test("a computer window from 1099 to 1452 px (Dec 17, Dec 18): the board never s
+   await page.getByRole("button", { name: "Skip votes" }).click();
+   await nextDuty(page);
+   await realNames(page);
++  const nextClear = () =>
++    page.evaluate(() => {
++      const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
++      const n = r(".sq-game > .hud-row > .sq-next");
++      return n.width > 0 && n.left >= r(".board-area .sq-status-row").right && n.right <= r(".sq-hud").left && n.left >= r(".sq-board-no").right;
++    });
+   // (Wider at one height, the board never smaller: 1452 × 768 is where the standings' column starts at that height, SQ_SIDE.)
+   let last = { h: 0, board: 0 };
+   for (const [w, h] of [[1099, 700], [1100, 700], [1200, 700], [1280, 800], [1366, 768], [1451, 768], [1452, 768]] as [number, number][]) {
+@@ -446,6 +452,7 @@ test("a computer window from 1099 to 1452 px (Dec 17, Dec 18): the board never s
+     const at = await look();
+     expect(at.over, `${w} × ${h}: « » over the clocks`).toBe(false);
+     expect(at.youCut, `${w} × ${h}: "You" cut`).toBe(false);
++    if (w >= 1100) expect(await nextClear(), `${w} × ${h}: the test lobby's "Next round" between the board and the column (Dec 23; it lay on the board's number)`).toBe(true);
+     if (last.h === h) expect(at.board, `${w} × ${h}: the board ${at.board} px, ${last.board} px a step narrower`).toBeGreaterThanOrEqual(last.board);
+     if (w === 1100) expect(at.board).toBeGreaterThanOrEqual(608);
+     if (w === 1366) expect(at.top).toBe(voteTop);
+diff --git a/packages/app/src/board-size.css b/packages/app/src/board-size.css
+index 74d04aaa6..148e472a1 100644
+--- a/packages/app/src/board-size.css
++++ b/packages/app/src/board-size.css
+@@ -675,11 +675,12 @@
+     align-items: center;
+   }
+   /* (The score in what the replay button and the gear leave: at the column's least, 280 px, the widest two squads and score, "Bishops
+-     2½–1½ Knights", whole. A test lobby's "Next round" at the strip's left end, over the board's left edge.) */
++     2½–1½ Knights", whole. A test lobby's "Next round" (22 px) in the gap between the board and the column, 28 px at least: over the board's left
++     edge it covered the board's number, Dec 23.) */
+   .screen.game.sq-game > .hud-row > .sq-next {
+     position: absolute;
+     top: 6px;
+-    left: calc(-1 * (var(--cf-gap) + var(--cf-bw)));
++    left: -25px;
+   }
+   .screen.game.sq-game > .hud-row > .hud {
+     flex: 1 1 auto;
+-- 
+2.43.0
+
+
+From 2c3f70fb2f8d625516b4c2d9cace6437230bff8b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:28:22 +0000
+Subject: [PATCH 4/4] Docs: where Squads' Next round sits
+
+Claude-Session: https://claude.ai/code/session_01JuCWRunc8yiSLMGxykXzSo
+---
+ docs/areas/squads.md                         | 4 ++--
+ docs/decisions/2026-12-23-layout-fixes-11.md | 3 +--
+ 2 files changed, 3 insertions(+), 4 deletions(-)
+
+diff --git a/docs/areas/squads.md b/docs/areas/squads.md
+index ea6c523d2..c3966df7a 100644
+--- a/docs/areas/squads.md
++++ b/docs/areas/squads.md
+@@ -575,8 +575,8 @@ door's look; every class is `sq-`.
+   `board-size.css`, "Squads' frame"): the 50 v 50's frame, reused. Eric's column rule ([eric.md](../rules/eric.md)): the standings,
+   the board and the column beside it start and end on the board's two lines (its squares' top, and their foot with the clock's bar),
+   with one 28 px gap either side of the board. No title line: the board line is the top strip, centered on the board. The score and
+-  round sit at the column's top, the replay button and the gear at its right end (under 1100 px across the whole top, Dec 22); a test lobby's "Next round" sits at the strip's left
+-  end. The column: the tiny boards (two matches a row) on the board's top line, then the panel, a standing box to the board's foot
++  round sit at the column's top, the replay button and the gear at its right end (under 1100 px across the whole top, Dec 22); a test lobby's "Next round" sits in the gap
++  between the board and the column (Dec 23). The column: the tiny boards (two matches a row) on the board's top line, then the panel, a standing box to the board's foot
+   (`board-foot.ts`). The panel holds your pick or vote, a gray "Waiting…" (`SlotIdle`) while there's nothing to pick, the rules line,
+   and a Relay's turn order (at its top, its own height, so it's one size on every board whatever else the panel shows). The standings: "Squads · team clocks" in the strip, their rows in a box from the
+   board's top to its foot (`.sq-standings-rows`, no box elsewhere), scrolling inside it where they're taller (Eric's laptop). The votes
+diff --git a/docs/decisions/2026-12-23-layout-fixes-11.md b/docs/decisions/2026-12-23-layout-fixes-11.md
+index 86619f6d5..0f09e779b 100644
+--- a/docs/decisions/2026-12-23-layout-fixes-11.md
++++ b/docs/decisions/2026-12-23-layout-fixes-11.md
+@@ -5,5 +5,4 @@
+ - **85, a touch laptop's window:** computers ignore the viewport tag that makes a sideways tablet's page 1366 px wide, but took the
+   tablet's 768 px frame, which cut the page's top and bottom. The frame now waits until the page is that wide.
+ - **89, an admin's phone:** in solo and the tower, the panel's words start under the testing buttons.
+-- **Squads' "Next round" (test lobbies):** on a computer it covered the board's number. It now sits in the gap between the board and the
+-  column.
++- **Squads' "Next round" (test lobbies):** on a computer it covered the board's number. It now sits between the board and the column.
+-- 
+2.43.0
+
