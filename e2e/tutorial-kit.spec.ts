@@ -41,6 +41,9 @@ test("only the glow answers a tap, and the box never covers it", async ({ page }
   await page.mouse.click(12, 300);
   await page.mouse.click(12, 300);
   expect(await step(page)).toBe("piece");
+  // (And the skip never does: the real screen starts under its strip.)
+  const strip = (await page.getByTestId("tut-skip").locator("span").boundingBox())!;
+  expect(strip.y + strip.height).toBeLessThanOrEqual((await page.locator(".tut-stage").boundingBox())!.y);
   const [g, b] = [(await glow.boundingBox())!, (await page.getByTestId("tut-box").boundingBox())!];
   expect(g.x + g.width <= b.x || b.x + b.width <= g.x || g.y + g.height <= b.y || b.y + b.height <= g.y).toBe(true);
   await glow.click();

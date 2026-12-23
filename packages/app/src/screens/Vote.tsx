@@ -445,6 +445,7 @@ export function VoteScreen({
                   return (
                     <div
                       key={o.id}
+                      data-tut={`vote-zone-${o.id}`}
                       class={`vote-zone${state}${mine?.option === i ? " mine" : ""}${overOption === i && !o.disabled ? " over" : ""}${o.disabled ? " disabled" : ""}`}
                       style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` }}
                     />
@@ -534,6 +535,7 @@ export function VoteScreen({
               role="radio"
               aria-checked={mine?.option === i}
               key={o.id}
+              data-tut={`vote-card-${o.id}`}
               class={`vote-card${mine?.option === i ? " on" : ""}${state}${o.disabled ? " disabled" : ""}`}
               disabled={!canAct || !!o.disabled}
               aria-disabled={o.disabled ? true : undefined}

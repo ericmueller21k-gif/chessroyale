@@ -62,10 +62,12 @@ export function TutorialStage({ part, at }: Opened) {
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The scene's box and light wait this long before they go, so a step that says its next line at once keeps them on the screen. */
 const LINGER_MS = 90;
-/** The beam: a moment of black, the light, then a breath before he speaks (ms); and the dark opening from your pawn. */
+/** The beam: a moment of black, the light, then a breath before he speaks (ms); and the dark opening from your pawn. The first part's, and the others' shorter one. */
 const BEAM = { blackMs: 700, litMs: 1300, upMs: 1200 };
+const SHORT_BEAM = { blackMs: 250, litMs: 750, upMs: 800 };
 
 function Running({ part, at }: { part: AnyPart; at: string | null }) {
+  const beam = part.id === TUTORIAL.parts[0] ? BEAM : SHORT_BEAM;
   const [, redraw] = useReducer((n: number, _: void) => n + 1, 0);
   const stage = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
@@ -118,17 +120,18 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
       {
         id: "opening",
         before: async () => {
-          await wait(BEAM.blackMs);
+          await wait(beam.blackMs);
           show("beam");
-          await wait(BEAM.litMs);
+          await wait(beam.litMs);
         },
         say: part.opening,
+        vars: () => ({ name: ctx.you.name }),
       },
       {
         id: "lights",
         before: async () => {
           show("up");
-          await wait(reduced ? 300 : BEAM.upMs);
+          await wait(reduced ? 300 : beam.upMs);
           if (!part.keepPawn) pawnUp.current = false;
           show("gone");
         },
@@ -270,7 +273,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
             if (!asking && !done) tap(inGlow(e));
           }}
         >
-          <Opening look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
+          <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
           {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} glide={gliding} />}
           {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}
           {!done && (
