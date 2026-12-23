@@ -44,6 +44,18 @@ describe("the easy stand-in's draw (easyDraw)", () => {
     expect(BOSS_STAND_IN.maxLoss).toBeLessThan(100 * BOSS_CHECK.throwLoss);
   });
 
+  it("a capture is `captures` times as likely as a quiet move just as good, en passant too, and Santa's draw has no such lean", () => {
+    // (e5 pawn: takes on d6, en passant, or f6; the king's three steps are quiet. All scored alike.)
+    const fen = "4k3/8/5n2/3pP3/8/8/8/4K3 w - d6 0 1";
+    const moves = ["e5f6", "e5d6", "e1d1", "e1e2", "e1f1"];
+    const even = moves.map((move) => ({ move, expected: 0.5 })) as MoveScore[];
+    const taken = (draw: (rng: () => number) => string) => Array.from({ length: 4000 }, (_, seed) => draw(mulberry32(seed))).filter((m) => m.startsWith("e5")).length / 4000;
+    const { captures } = BOSS_STAND_IN;
+    expect(captures).toBeGreaterThan(1);
+    expect(taken((rng) => easyDraw(fen, even, 600, rng))).toBeCloseTo((2 * captures) / (2 * captures + 3), 1);
+    expect(taken((rng) => looseDraw(fen, even, 60, rng))).toBeCloseTo(2 / 5, 1);
+  });
+
   it("never the queen for nothing, however likely the draw", () => {
     const fen = "4k3/8/4p3/8/8/8/3Q4/4K3 w - - 0 1";
     expect(isGift(fen, "d2d5")).toBe(true);
