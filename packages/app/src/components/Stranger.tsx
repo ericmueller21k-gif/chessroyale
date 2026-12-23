@@ -335,17 +335,17 @@ export function strangerTurnMoments(boss: BossView, now = Date.now()): Moment[] 
  * piece) his move on it (the moment's `move`), his piece sliding onto the square as any move slides, the move marked; until then the
  * board as it is, held still. When his held move shows, the board already matches it, so nothing moves twice. Null: no finisher now.
  */
-export function strangerBoard(boss: Pick<BossView, "id">, moments: readonly Moment[], now: number, fen: string, orientation: Orientation = "white"): { fen: string; still: boolean; lastMove?: string } | null {
+export function strangerBoard(boss: Pick<BossView, "id">, moments: readonly Moment[], now: number, fen: string, orientation: Orientation = "white"): { fen: string; still: boolean; lastMove?: string; evalFen?: string } | null {
   if (boss.id !== "stranger") return null;
   // (His storm's scene: the pieces his landing nudges aside are drawn by the scene from their nudge to their way back; the board draws
-  // the rest, held still, so nothing moves twice. As the scene ends they're on their squares, and the board draws them again.)
+  // the rest, held still, so nothing moves twice. Your king can be among them, so the eval bar keeps the game's position. As the scene ends they're on their squares, and the board draws them again.)
   const scene = moments.find((x) => x.kind === "storm");
   if (scene && now >= scene.at + STORM_SCENE.nudgeAt && now < scene.at + STORM_SCENE.healAt + STORM_SCENE.healMs) return { fen: withoutSquares(fen, nudged(fen, orientation).map((n) => n.square)), still: true };
   const m = moments.find((x) => x.kind === "finisher");
   if (!m?.square) return null;
   if (now < m.at + finishTimeline(finisherOf(m.pick)).goneAt) return { fen, still: true };
   const after = m.move ? played(fen, m.move) : null;
-  return after ? { fen: after, still: false, lastMove: m.move } : { fen, still: true };
+  return after ? { fen: after, still: false, lastMove: m.move, evalFen: after } : { fen, still: true };
 }
 /** `fen`'s placement with `squares` emptied (a drawing only: never played, nor read by chess.js). */
 function withoutSquares(fen: string, squares: readonly string[]): string {

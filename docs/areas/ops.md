@@ -157,6 +157,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     `[renderer-hang]` and attaches it to the test (the HTML report, kept for a failed or flaky run). "It didn't pause either" means no
     script was running (layout, painting, decoding, or the browser stuck); "timed out with the page still answering" means the wait
     was Playwright's, not the page's. It only reports: no test fails because of it.
+  - **A failed test prints what its pages threw** (Dec 23, `docs/decisions/2026-12-23-eval-bar-real-position.md`): `saysPageErrors` in
+    `e2e/helpers.ts`, every player's page, in the log and attached as `page-errors`. It only reports.
   - **A test of what comes after a battle ends it with the hook** (Nov 23, `docs/decisions/2026-11-23-e2e-end-hook.md`): `endBattle(page,
     "win" | "loss" | "draw")` in `e2e/helpers.ts` (the admins' 🏆 path, `asAdmin` first), through the battle's real end; only a test of
     playing a battle plays it to its end. A spec that played moves to reach a screen assumed how long the battle lasts ("play" vs "results").

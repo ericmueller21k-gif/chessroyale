@@ -443,10 +443,10 @@ export function diceShownBoard(boss: BossView, moments: readonly Moment[], now: 
   const m = moments.find((x) => (x.kind === "dice" || x.kind === "diceCast") && now < x.at + x.ms);
   const roll = m ? rollOf(boss, m) : null;
   if (!m || !roll?.done) return null;
-  if (m.kind === "dice") return roll.done.square && now < m.at + B.dropAt + B.fallMs ? { fen: withoutPiece(fen, roll.done.square), still: true, under: true } : { fen, still: true, under: true };
+  if (m.kind === "dice") return roll.done.square && now < m.at + B.dropAt + B.fallMs ? { fen: withoutPiece(fen, roll.done.square), evalFen: withoutPiece(fen, roll.done.square), still: true, under: true } : { fen, still: true, under: true };
   if (isDiceMove(roll.move) && !diceMove(roll.move).hold && now < m.at + B.castAt + editLandMs(roll.move)) {
     const before = beforeEdit(fen, roll, boss.crowdSide);
-    return { fen: now < m.at + B.castAt ? before : castBoard(roll, before, fen, now - m.at - B.castAt), still: true, under: true };
+    return { fen: now < m.at + B.castAt ? before : castBoard(roll, before, fen, now - m.at - B.castAt), evalFen: before, still: true, under: true };
   }
   return { fen, still: true, under: true };
 }

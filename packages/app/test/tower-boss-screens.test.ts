@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BATTLE_TOWER, BOSS_ROSTER, towerPool } from "@chessroyale/core";
-import type { MatchRunner } from "@chessroyale/chess";
+import { gameEnd, type MatchRunner } from "@chessroyale/chess";
 import { KIT_OPENING, hash, runBattle, type KitBattle } from "../../chess/test/boss-kit-lib.ts";
-import { bossUi, casterOf, crowdView, joltOf, momentsOf, ownKind, shownBoardOf } from "../src/components/BossPowers.tsx";
+import { bossUi, casterOf, crowdView, evalFenOf, joltOf, momentsOf, ownKind, shownBoardOf } from "../src/components/BossPowers.tsx";
 import { partsOf, sideOf } from "../src/boss-side.ts";
 import type { BossView } from "../src/game.ts";
 import type { Moment } from "../src/components/PowerParts.tsx";
@@ -27,6 +27,16 @@ function alone(view: BossView, part: BossView): BossView {
   return { ...view, ...part, side: undefined, board: view.board, powers: part.powers && { ...part.powers, events: own } } as BossView;
 }
 
+/** Why the eval bar can't read the position it's given with this board (it asks the rules, and throwing took the screen down: Dec 23), or null. */
+function unread(shown: Parameters<typeof evalFenOf>[0], game: string): string | null {
+  try {
+    gameEnd(evalFenOf(shown, game), []);
+    return null;
+  } catch (e) {
+    return `${(e as Error).message} (${evalFenOf(shown, game)})`;
+  }
+}
+
 /**
  * What a screen does with boss `who`'s moment `m` of `list`, `d` ms into it: his own board's answer (BossUi.shownBoard, on the game's
  * position), the board the screen shows, the jolt, the caster.
@@ -39,7 +49,7 @@ function screenAt(view: BossView, who: BossView, list: readonly Moment[], m: Mom
   const mine = bossUi(who)?.shownBoard?.({ boss: who, moments: list, now, fen, orientation }) ?? null;
   // (His answer on the board so far, as the screens' fold asks him: what the board must show while his moment holds it.)
   const asked = bossUi(who)?.shownBoard?.({ boss: who, moments: list, now, fen: s.fen, orientation }) ?? null;
-  return { mine: mine && JSON.stringify(mine), held: asked && !asked.under ? asked.fen : null, shown: s.top?.fen ?? s.fen, jolt: joltOf(view, list, m, now), caster: casterOf(view, m).id };
+  return { mine: mine && JSON.stringify(mine), held: asked && !asked.under ? asked.fen : null, shown: s.top?.fen ?? s.fen, unread: unread(s, fen), jolt: joltOf(view, list, m, now), caster: casterOf(view, m).id };
 }
 
 const plain = (m: Moment) => {
@@ -72,6 +82,7 @@ function differences(view: BossView, where: string): string[] {
       if (a.caster !== m.boss) out.push(`${where}: ${m.boss}'s ${m.kind} is cast by ${a.caster}`);
       if (a.mine !== b.mine) out.push(`${where}: ${m.boss}'s ${m.kind} at ${d} ms: his board ${a.mine}, alone ${b.mine}`);
       if (a.held !== null && a.shown !== a.held) out.push(`${where}: ${m.boss}'s ${m.kind} at ${d} ms holds ${a.held}, the screen shows ${a.shown}`);
+      for (const [who, u] of [["the floor", a.unread], ["alone", b.unread]]) if (u) out.push(`${where}: ${m.boss}'s ${m.kind} at ${d} ms, ${who}: the eval bar can't read its position: ${u}`);
       if (a.jolt !== b.jolt) out.push(`${where}: ${m.boss}'s ${m.kind} at ${d} ms jolts ${a.jolt}, alone ${b.jolt}`);
       if (out.length > 12) return out;
     }

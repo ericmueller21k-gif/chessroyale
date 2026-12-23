@@ -104,7 +104,7 @@ export const turnMomentsOf = (boss: BossView): Moment[] => partsOf(boss).flatMap
 
 /**
  * What the board shows now (BossUi.shownBoard): the bosses on the side asked in the screens' order. An answer `under` the rest (Chandy's,
- * the Stranger's) is the position the next ones start from (`fen`; `under` keeps its stillness and last move); the first other answer
+ * the Stranger's) is the position the next ones start from (`fen`; `under` keeps its stillness, last move and eval bar's position); the first other answer
  * is `top`, and the fold stops there.
  */
 export const shownBoardOf = (boss: BossView, moments: readonly Moment[], now: number, fen: string, orientation: "white" | "black"): { fen: string; under: ShownBoard | null; top: ShownBoard | null } =>
@@ -118,11 +118,17 @@ export function foldShownBoard(asks: readonly ((fen: string) => ShownBoard | nul
     const s = ask(base);
     if (!s) continue;
     if (!s.under) return { fen: base, under, top: s };
-    under = { fen: s.fen, still: !!under?.still || !!s.still, lastMove: s.lastMove ?? under?.lastMove };
+    under = { fen: s.fen, still: !!under?.still || !!s.still, lastMove: s.lastMove ?? under?.lastMove, evalFen: s.evalFen ?? under?.evalFen };
     base = s.fen;
   }
   return { fen: base, under, top: null };
 }
+
+/**
+ * The position the eval bar reads: the one the shown board names, else the `game`'s, never the drawn board on its own. The bar asks the
+ * rules about it, and a drawn board can lack a king (thrown in the air by the Storm, Dec 23).
+ */
+export const evalFenOf = (shown: { under: ShownBoard | null; top: ShownBoard | null }, game: string): string => shown.top?.evalFen ?? shown.under?.evalFen ?? game;
 
 /** The board's jolt now (BossUi.jolt): the first boss's answer, in the screens' order; null: none. */
 export function joltOf(boss: BossView, moments: readonly Moment[], moment: Moment | null, now: number): "bump" | "crash" | null {
