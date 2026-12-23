@@ -203,7 +203,6 @@ const STEPS: readonly CheerCue[] = ["ahead", "thin", "nearly"];
 
 /** A power's answer waiting for your turn: from the crowd move `turn` of its own match (two boards have one each). */
 interface Pending {
-  match: object;
   turn: number;
   cue: PowerReact;
   power: PowerEventKind;
@@ -220,16 +219,17 @@ export interface Plan {
 /** This battle so far. */
 const fresh = () => ({
   battle: kingBattle(),
-  pending: null as Pending | null,
-  /** The turn a power's own cue speaks for, and when each match's boss's turn began. */
-  owned: "",
+  /** Each match's power to answer (two boards: one each), the turn a power's own cue speaks for there, and when the boss's turn began. */
+  pending: new Map<object, Pending>(),
+  owned: new Map<object, number>(),
   began: { match: null as object | null, turn: -1, at: 0 },
   /** The powers he has answered: each one's first use is always answered. */
   answered: new Set<PowerEventKind>(),
   lines: 0,
   gestures: 0,
-  /** The crowd move of the last reaction. */
+  /** The crowd move of the last reaction, and its time (ms). */
   at: -Infinity,
+  reactedAt: -Infinity,
   /** Cheering: the highest step said, the good moves running (and the last one counted), the runs cheered, a piece won and not yet cheered. */
   step: -1,
   run: 0,
@@ -237,7 +237,7 @@ const fresh = () => ({
   runs: 0,
   won: -Infinity,
   his: new WeakMap<object, number>(),
-  plans: new Map<string, { plan: Plan | null; done: boolean }>(),
+  plans: new Map<string, { match: object; plan: Plan | null; done: boolean }>(),
 });
 let state: ReturnType<typeof fresh> | null = null;
 const battleNow = () => (state?.battle === kingBattle() ? state : (state = fresh()));
@@ -251,14 +251,14 @@ export function notePowers(match: object, boss: BossView, moments: readonly (Fac
   const placed = (boss.powers?.events ?? []).filter((e) => e.kind === "place");
   for (const m of [...moments, ...placed]) {
     const cue = reactTo(m, partOf(boss, m.boss));
-    if (cue === "own") s.owned = `${turn}`;
+    if (cue === "own") s.owned.set(match, turn);
     if (!cue || cue === "own") continue;
-    const p = { match, turn, cue, power: m.kind };
-    const had = s.pending?.match === match ? s.pending : null;
+    const p = { turn, cue, power: m.kind };
+    const had = s.pending.get(match);
     // (One from the turn before still waiting for its first answer: only another first, or an ultimate, takes its place.)
     const waits = had && had.turn < turn && turn - had.turn <= waitOf(had);
     const better = !had || (had.turn === turn ? rankOf(p, s.answered) < rankOf(had, s.answered) : !waits || rankOf(p, s.answered) < RANK.length);
-    if (better) s.pending = p;
+    if (better) s.pending.set(match, p);
   }
 }
 /**
@@ -318,8 +318,8 @@ export function planReact(match: object, turn: number, fen: string, ours: number
   kingTurn(fen);
   const R = KING_SPEECH.react;
   const cheer = cheerFor(s, match, fen, ours);
-  const p = s.pending;
-  const live = !askedCheer() && p?.match === match && turn - p.turn <= waitOf(p) ? p : null;
+  const p = s.pending.get(match);
+  const live = !askedCheer() && p && turn - p.turn <= waitOf(p) ? p : null;
   const soon = kingMoves() - s.at < R.gapMoves;
   const first = !!live && !s.answered.has(live.power);
   const must = first || (!!live && ULTIMATES.has(live.power));
@@ -328,18 +328,18 @@ export function planReact(match: object, turn: number, fen: string, ours: number
   // (That line still unsaid, a gesture having come first: said the next time he may.)
   const owed = !!own && ownLineLeft(own);
   const answer = live && (must || (!soon && (owed || rng() < R.repeatChance))) ? live : null;
-  if (live && !answer) s.pending = null;
+  if (live && !answer) s.pending.delete(match);
   const cue = answer?.cue ?? (live || soon ? null : cheer);
   const danger = () => inCheck(fen) || queenInDanger(fen, sideToMove(fen)) || mateThreatened(fen);
   let plan: Plan | null = null;
-  if (cue && s.owned !== `${turn}` && !kingFallen() && !danger()) {
+  if (cue && s.owned.get(match) !== turn && !kingFallen() && !danger()) {
     const step = STEPS.indexOf(cue as CheerCue);
     const fresh = answer ? first || owed : cue === "streak" ? !s.runs : step > s.step;
     const power = answer ? own : undefined;
     const words = !soon && reactLines(cue, power).length > 0 && s.lines < R.linesMax && (fresh || rng() < R.repeatWords);
     if (words || must || s.gestures < R.gesturesMax) plan = { cue, words, ...(answer ? { answers: answer.power, power } : {}) };
   }
-  s.plans.set(fen, { plan, done: false });
+  s.plans.set(fen, { match, plan, done: false });
   return plan;
 }
 
@@ -347,9 +347,9 @@ export function planReact(match: object, turn: number, fen: string, ours: number
 export function doReact(plan: Plan, fen: string, now = Date.now(), rng: () => number = Math.random): "line" | "gesture" {
   const s = battleNow();
   const p = s.plans.get(fen);
-  if (p) p.done = true;
+  if (p) p.done = true, s.pending.delete(p.match);
   s.at = kingMoves();
-  s.pending = null;
+  s.reactedAt = now;
   const i = STEPS.indexOf(plan.cue as CheerCue);
   if (i >= 0) s.step = i;
   else if (plan.cue === "streak") s.runs++, (s.run = 0);
@@ -365,12 +365,13 @@ export function doReact(plan: Plan, fen: string, now = Date.now(), rng: () => nu
 
 /**
  * Whether he may react now: the boss's words and his own are over, he hasn't spoken since the boss's turn began (his warning, his word
- * on a queen or a power, a tip) nor just before it, and your clock has the time.
+ * on a queen or a power, a tip) nor just before it, his last reaction was a while ago, and your clock has the time.
  */
 export function mayReact(now: number, clockLeft: number | null): "yes" | "wait" | "no" {
   const R = KING_SPEECH.react;
   if (kingFallen() || kingVoice.lastSaid >= battleNow().began.at) return "no";
   if (clockLeft !== null && clockLeft < R.clockMs) return "no";
+  if (now - battleNow().reactedAt < R.apartMs) return "wait";
   return bossVoice.silent(now) && kingVoice.silent(now) && !kingHeld(now) && now - kingVoice.lastSaid >= KING_SPEECH.quietMs ? "yes" : "wait";
 }
 

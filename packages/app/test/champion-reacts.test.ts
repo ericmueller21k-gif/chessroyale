@@ -45,6 +45,23 @@ function turn(n: number, kinds: PowerEventKind[], opts: { fen?: string; rng?: ()
 /** Quiet turns, from crowd move `n`: enough for the gap between two reactions. */
 const rest = (n: number) => Array.from({ length: R.gapMoves }, (_, i) => turn(n + i, [], { ours: 0 }));
 
+describe("two boards at once", () => {
+  it("leaves room between the two boards' reactions, gestures too: his sword never starts up twice", () => {
+    const other = {};
+    // (A gesture on the first board: soon after his line of the turn before.)
+    expect(turn(1, ["freeze"]).did).toBe("line");
+    t += 60_000;
+    notePowers(match, boss(2), [moment("bounce")], t);
+    notePowers(other, boss(2), [moment("drag")], t);
+    const [one, two] = [planReact(match, 2, board(2), undefined, never)!, planReact(other, 2, board(2, "rnb"), undefined, never)];
+    expect(mayReact(t + 5000, null)).toBe("yes");
+    expect(doReact(one, board(2), t + 5000)).toBe("gesture");
+    expect(two, "the other board's, still to come").toBeTruthy();
+    expect(mayReact(t + 5200, null)).toBe("wait");
+    expect(mayReact(t + 5000 + R.apartMs, null)).toBe("yes");
+  });
+});
+
 describe("what each power is to him", () => {
   it("answers every boss's powers: each boss has at least one that is answered", () => {
     for (const b of BOSS_ROSTER.filter((x) => x.powers && x.kit)) expect(bossMomentKinds(b.id).filter((k) => POWER_REACTS[k]).length, b.name).toBeGreaterThan(0);

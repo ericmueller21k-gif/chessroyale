@@ -4116,6 +4116,8 @@ export const KING_SPEECH = {
     gesturesMax: 10,
     /** …no line sooner than this many crowd moves after the last reaction. */
     gapMoves: 3,
+    /** Any two reactions are at least this far apart (ms): on two boards, both boards' may come due at once. */
+    apartMs: 6000,
     /** A power he has answered this battle is answered again this often, and that often with words. */
     repeatChance: 0.5,
     repeatWords: 0.35,
