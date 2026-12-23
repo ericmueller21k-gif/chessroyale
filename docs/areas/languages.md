@@ -31,8 +31,9 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
 - **Which language:** Settings → Language (stored on the device, `brc.lang`; a pick reloads the page), else the browser's language when
   it's one of ours, else English. `?lang=<code>` shows one for that page only, not remembered.
 - **Moved to `t()` so far:** the front door (home, the side menu, the queue, parties, sign-in, friends, profiles, the ladder, the notices,
-  `App.tsx`'s home notes), the chats, Daily Quests, the Weekly Cup, Settings, the Handbook's frame, the tutorials' list. Each screen moved joins the guard's `SCREENS` list. What the
-  server sends shows in English. A text core keeps too (the server or a test reads it) says the same in both (`i18n.test.ts`).
+  `App.tsx`'s home notes), the chats, Daily Quests, the Weekly Cup, Settings, the Handbook's frame, the
+  tutorials' list. Each screen moved joins the guard's `SCREENS` list. What the server sends shows in English. A text core keeps too (the
+  server or a test reads it) says the same in both (`i18n.test.ts`).
 - **A text with an element in it:** `rich("x.sentCode", { code: <b>…</b> })` (`i18n/rich.ts`) puts it where the translation has `{code}`.
 - **Words for core's things, found by id or by their English:** quick chat's lines (`say-words.ts`: a pick travels as its id, so each reader
   sees their own language), quests (`quest-words.ts`), the Weekly Cup's lines from the server (`cupLine`), what's resting (`rest-words.ts`).
