@@ -240,7 +240,14 @@ every connection mid-test.
 2. Give it to the session as the environment variable `CLOUDFLARE_API_TOKEN` (claude.ai → the environment's
    settings → environment variables/secrets). Never paste it into a chat or a file.
 
-Then (any session with the token):
+Then (any session with the token, once Eric has said yes to the run):
+
+```sh
+scripts/load/staging.sh check                 # says what the whole run costs (1,000 players: about 2 cents) and starts nothing
+scripts/load/staging.sh check --yes           # the whole run: up, 1,000 players, the report, down. Deleted however it ends
+```
+
+Or a step at a time:
 
 ```sh
 scripts/load/staging.sh up                    # creates D1 "hunchess-staging", deploys chessroyale-staging, a stats key

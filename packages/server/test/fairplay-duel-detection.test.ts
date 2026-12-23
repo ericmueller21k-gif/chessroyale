@@ -4,7 +4,7 @@ import { duelAnchorLevel, duelClocks } from "@chessroyale/anticheat";
 import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale/chess";
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, createSession, ensureSchema } from "../src/accounts.ts";
-import { caseDetail, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
+import { caseDetail, caseLine, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
 import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
 import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
@@ -416,7 +416,10 @@ describe("a flag from the games, for a person", () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ userId: s.ann.id, level: "review", status: "pool" });
     expect(list[0]!.score).toBe(list[0]!.signals!.evidence);
-    expect((await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 90 * MIN }))!.duel).toMatchObject({ level: "review" });
+    const page = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 90 * MIN }))!;
+    expect(page.duel).toMatchObject({ level: "review" });
+    // The case page's first line, in plain words (Dec 23).
+    expect(caseLine(page, null, false, T0 + 90 * MIN)).toMatch(/^1 v 1: moves an engine plays and people rarely do, (in one of|over) \d+ games, [\d.]+ times the review bar of \d+\.$/);
   });
 
   it("a person's Clear: off the 1 v 1 tab at once, and the games before it never counted again", async () => {

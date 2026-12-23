@@ -1,4 +1,4 @@
-import { BOSS_TIERS, SOLO_ABANDON, SOLO_PAY, XP, XP_DAILY, bossDef, gameCoins, gameXp, isXpNone, levelOf, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type SoloPay, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
+import { BOSS_TIERS, SOLO_ABANDON, SOLO_PAY, XP, XP_DAILY, XP_ROOM_LIMIT, XP_SOLO_LIMIT, bossDef, gameCoins, gameXp, isXpNone, levelOf, questPartLabel, readPlayCoins, readRewards, xpDayStart, xpGrant, xpParts, type CoinResult, type PlayCoins, type QuestGame, type SoloPay, type XpFacts, type XpGrant, type XpNone, type XpPart } from "@chessroyale/core";
 import type { SoloMode } from "@chessroyale/chess";
 import type { Sql, Stmt } from "./accounts.ts";
 import { ABANDONED_BOSS_BATTLE, bossLevelOf } from "./fairplay-bosses.ts";
@@ -267,9 +267,12 @@ export async function endSoloGame(sql: Sql, userId: string, game: unknown, now: 
 
 /** How the win bonus is capped for this game. */
 export type WinCap =
-  /** None: a matchmade game (strangers), or a friends' lobby with no other account against you. */
+  /** None: a matchmade game (strangers). */
   | null
-  /** A friends' lobby: once an XP day per opponent (their account ids): no win today against any of them yet. */
+  /**
+   * A private room (a friends' lobby): once an XP day per opponent (their account ids): no win today against any of them yet; and
+   * XP.roomMinutesPerDay minutes an XP day (Dec 23).
+   */
   | { vs: readonly string[] }
   /** A solo game (its result is the device's word): XP.soloWinsPerDay wins and XP.soloMinutesPerDay minutes an XP day. */
   | "solo";
@@ -316,25 +319,33 @@ export async function xpOf(sql: Sql, userId: string): Promise<number> {
 
 /** A solo time leg's source (the daily cap counts these), and the win's. */
 const SOLO = "solo";
+/** A private room's time leg's source: its own daily cap counts these (XP.roomMinutesPerDay). */
+const ROOM = "room";
+/** An XP day's length, ms. */
+const DAY_MS = 86_400_000;
 
 /**
  * Who this is, for the rules: a guest (no sign-in identity), banned, held by fair play (in review or banned: no coins; since Dec 3 a
- * player in review is rated like anyone, so this is the only thing review still holds back), their XP now, their ledger id (null: none yet), for the solo cap, the solo time XP already paid this XP
- * day, and (Nov 26) the coin boost's minutes left and whether this game's boost op is in already (`game`: its key): one read. Null: no
+ * player in review is rated like anyone, so this is the only thing review still holds back), their XP now, their ledger id (null: none yet), for the daily caps, the time XP already paid this XP
+ * day from `source` (SOLO or ROOM), this game's own time XP if it's in already (null: not yet), and (Nov 26) the coin boost's minutes left and whether this game's boost op is in already (`game`: its key): one read. Null: no
  * such account (deleted).
  */
-async function standing(sql: Sql, userId: string, day: number, game: string) {
-  return sql.first<{ signed: number; banned: number; held: number; xp: number; account: string | null; solo: number; boost: number; boosted: number }>(
+async function standing(sql: Sql, userId: string, day: number, game: string, source: string) {
+  return sql.first<{ signed: number; banned: number; held: number; xp: number; account: string | null; timed: number; paid: number | null; boost: number; boosted: number }>(
     `SELECT (u.email IS NOT NULL OR u.google_sub IS NOT NULL) AS signed,
        EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned,
        EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status IN ('review', 'banned')) AS held,
        COALESCE((SELECT w.xp FROM wallets w WHERE w.user_id = u.id), 0) AS xp,
        a.account AS account,
-       COALESCE((SELECT SUM(l.delta) FROM ledger l WHERE l.account = a.account AND l.asset_kind = 'xp' AND l.reason = 'xp' AND l.source_id = '${SOLO}' AND l.created_at >= ?), 0) AS solo,
+       COALESCE((SELECT SUM(l.delta) FROM ledger l WHERE l.account = a.account AND l.asset_kind = 'xp' AND l.reason = 'xp' AND l.source_id = ? AND l.created_at >= ? AND l.created_at < ?), 0) AS timed,
+       (SELECT l.delta FROM ledger l WHERE l.op_id = 'xp:' || ? || ':' || a.account AND l.leg = 0) AS paid,
        COALESCE((SELECT w.boost_minutes FROM wallets w WHERE w.user_id = u.id), 0) AS boost,
        EXISTS (SELECT 1 FROM ledger l WHERE l.op_id = 'boost:' || ? || ':' || a.account AND l.leg = 0) AS boosted
      FROM users u LEFT JOIN ledger_accounts a ON a.user_id = u.id WHERE u.id = ?`,
+    source,
     day,
+    day + DAY_MS,
+    game,
     game,
     userId,
   );
@@ -400,11 +411,15 @@ async function winCap(sql: Sql, account: string, game: XpGame, day: number): Pro
  *
  * A solo game's time XP is capped at XP.soloMinutesPerDay minutes an XP day (review M2, Nov 9): its leg's source is "solo", what's
  * left today is read first and paid (the parts say "Daily solo limit" if that trimmed it), and the guard checks the day's sum again
- * in the same statement, so two results at once can't pass the cap (the later one is refused: +0).
+ * in the same statement, so two results at once can't pass the cap (the later one is refused: +0). A private room's is capped the same
+ * way at XP.roomMinutesPerDay, its source "room" and its words "Daily limit" (Dec 23).
  */
 export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<XpGrant | null> {
   const day = xpDayStart(game.now);
-  const who = await standing(sql, userId, day, game.key);
+  const solo = game.cap === "solo";
+  // (The day's cap on time XP this game falls under, if any: its legs' source, which the day's sum reads, and its XP.)
+  const dayCap = solo ? { source: SOLO, xp: XP.soloMinutesPerDay * XP.perMinute, words: XP_SOLO_LIMIT } : game.cap ? { source: ROOM, xp: XP.roomMinutesPerDay * XP.perMinute, words: XP_ROOM_LIMIT } : null;
+  const who = await standing(sql, userId, day, game.key, dayCap?.source ?? SOLO);
   if (!who) return null;
   const g = gameXp({ ...game.facts, guest: game.signedInOnly && !who.signed, banned: !!who.banned });
   if (game.paused) return xpGrant(who.xp, [], g.none ?? "paused");
@@ -412,21 +427,20 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
   if (g.none) return { ...xpGrant(who.xp, [], g.none), coins: gameCoins({ xp: g }, who.account ? await coinDayOf(sql, who.account, day) : { play: 0, bonus: 0 }) };
   const me = who.account ? { user: userId, account: who.account } : await ledgerAccount(sql, userId);
   if (!me) return null;
-  const solo = game.cap === "solo";
   // (The daily reward: a game of XP.dailyMinMoves of your own moves; solo, also XP.dailySoloMinMinutes of the server's own time.)
   const daily = game.facts.moves >= XP.dailyMinMoves && (!solo || game.facts.ms >= XP.dailySoloMinMinutes * 60_000) ? dailyOp(me, day, game.key, game.now) : null;
   // (A new account's first daily reward has its key too, Dec 3: right after the daily op in the batch, guarded on it going in.)
   const firstKey = daily ? firstDailyKeyOp(me, game.key, game.now) : null;
-  const soloLimit = XP.soloMinutesPerDay * XP.perMinute;
-  const timeXp = solo ? Math.max(0, Math.min(g.time, soloLimit - (who.solo ?? 0))) : g.time;
+  // (A game granted before (its result row failed, say) keeps what it was paid: the day's sum has it in already.)
+  const timeXp = dayCap ? (who.paid ?? Math.max(0, Math.min(g.time, dayCap.xp - (who.timed ?? 0)))) : g.time;
   const time: Op = {
     id: `xp:${game.key}:${me.account}`,
     reason: "xp",
     now: game.now,
-    ...(solo
-      ? { when: cond(`COALESCE((SELECT SUM(delta) FROM ledger WHERE account = ? AND asset_kind = 'xp' AND reason = 'xp' AND source_id = '${SOLO}' AND created_at >= ?), 0) + ? <= ?`, me.account, day, timeXp, soloLimit) }
+    ...(dayCap
+      ? { when: cond("COALESCE((SELECT SUM(delta) FROM ledger WHERE account = ? AND asset_kind = 'xp' AND reason = 'xp' AND source_id = ? AND created_at >= ? AND created_at < ?), 0) + ? <= ?", me.account, dayCap.source, day, day + DAY_MS, timeXp, dayCap.xp) }
       : {}),
-    legs: timeXp ? [leg.xp(userId, timeXp, solo ? SOLO : game.key)] : [],
+    legs: timeXp ? [leg.xp(userId, timeXp, dayCap?.source ?? game.key)] : [],
   };
   const capped = g.win ? await winCap(sql, me.account, game, day) : null;
   const win: Op = {
@@ -479,14 +493,14 @@ export async function grantXp(sql: Sql, userId: string, game: XpGame): Promise<X
     game.key,
     userId,
   );
-  const timePaid = nonces.has(time) ? (after?.time ?? 0) : 0;
+  const timePaid = after?.time ?? 0;
   const winPaid = nonces.has(win) && after?.win != null;
   const dailyPaid = daily ? (after?.daily ?? 0) : 0;
   // (The quests this game completed, as the ledger has them: a replay answers the same.)
   const done = game.quest ? await questsPaidBy(sql, me, game.key).catch(() => []) : [];
   const questXp = done.reduce((s, q) => s + q.xp, 0);
   const parts = [
-    ...(solo ? xpParts(g, winPaid, timePaid) : xpParts({ ...g, time: timePaid ? g.time : 0 }, winPaid)),
+    ...(dayCap ? xpParts(g, winPaid, timePaid, dayCap.words) : xpParts({ ...g, time: timePaid ? g.time : 0 }, winPaid)),
     ...(dailyPaid ? [{ label: XP_DAILY, xp: dailyPaid }] : []),
     ...(questXp ? [{ label: questPartLabel(done.length), xp: questXp }] : []),
   ];

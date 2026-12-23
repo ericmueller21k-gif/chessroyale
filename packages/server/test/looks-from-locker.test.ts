@@ -5,6 +5,7 @@ import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/
 import { equipLocker } from "../src/locker.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
 import type { SquadsRecord } from "../src/squads-lobby.ts";
+import { counting } from "./arrival-fixture.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server is a Container, which needs the Workers runtime: not here.)
@@ -92,6 +93,18 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("what a player wears comes from their locker, never the device (audit job D)", () => {
+  it("a lobby's hello reads who's joining in one trip of four statements (their account, items, chat ban and look: arrival.test.ts's guard, for the socket)", async () => {
+    const rt = await runtime();
+    const { db, n } = counting((rt.env as { DB: D1Database }).DB);
+    await ensureSchema(rt.sql, db);
+    const lobby = new Lobby(rt.ctx, { DB: db } as never);
+    await rt.loaded();
+    await lobby.create("LOOKS");
+    const ws = rt.socket({ userId: await account(rt.sql, "Ann"), guest: false, banned: false });
+    Object.assign(n, { statements: 0, trips: 0 });
+    await lobby.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ t: "hello", name: "Ann", device: "computer" }));
+    expect(n).toMatchObject({ statements: 4, trips: 1 });
+  });
   it("a lobby (raids, 50 v 50, boss battles): the hello's look is ignored; a reconnect reads the locker again", async () => {
     const rt = await runtime();
     const lobby = new Lobby(rt.ctx, rt.env);

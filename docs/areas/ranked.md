@@ -259,7 +259,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     delayed queue gives the ticket `notBefore`, which `PAIR_BY_RATING` won't pair before (the ticket keeps its place), and
     the "still looking" answers carry `delayMs`. Every later ask (with its ticket) reads the standing again (`QueueCore.restrict`):
     a lockout takes the ticket out of line (the same 403), the delayed queue sets `notBefore` once. An ask answered with the
-    game's code tells the game (`Matchmaker.told` → `DuelGame.delivered`), once per player;
+    game's code tells the game (`Matchmaker.told` → `DuelGame.delivered`), once per player. An overloaded database answers either ask
+    "busy" (no ticket, `reads.ts` `overloadAnswer`): the app keeps searching;
   - **On screen:** home's line above PLAY with 1 v 1 picked: "You left early: 1 v 1 opens in 4:32" (or "Too many leaves: …")
     with PLAY greyed until it's over (drawn again as it ends), or "3 leaves in your last 20: +2 min queue" with PLAY on (the
     wait starts with the search); the stage's line: "Delayed queue · 1:42" in place of "Finding opponent…" while it counts
@@ -314,7 +315,9 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     (40) from the other in the window (`pairCapped`: the game that passes it gains up to it). `server/ranked.ts pairToday` reads the
     pair's day; Weekly Cup and unranked games don't count, and Rank Protection, the pool's undo and the profile's recent games leave
     unranked ones out. In an unranked game a leave is marked with no fee, since the game moves no rank points, while a dodge costs its fee
-    as in any game: it calls the game off before it starts, so its fee is for the other player's wasted wait (#1195's review, nit 3). An unranked game still pays XP and play coins, within XP's own caps: it's a game played (nit 5). Never below Wood 5 0: the points are the ladder's real change (a loss at 3 RP is −3), so what's stored, shown and given back is
+    as in any game: it calls the game off before it starts, so its fee is for the other player's wasted wait (#1195's review, nit 3). An unranked game still pays XP and play coins, within XP's own caps: it's a game played (nit 5); since Dec 23
+    its win bonus, XP and coins, and a draw's coins grow with the game's length, in full from `pair.fullWinMinutes` (3; core `pairWinShare`,
+    `duel-do.ts withXp`; [decision](../decisions/2026-12-23-pvp-pay.md)). Never below Wood 5 0: the points are the ladder's real change (a loss at 3 RP is −3), so what's stored, shown and given back is
     what moved (the same in 50 v 50's `modeMatch`).
     The ladder's rating: 800 at Wood 5 0, +1600/2800 a point (2400 at the top tiers' floor).
   - **Placements:** the first 5 rated games show "Placement N/5"; the fifth places the player from the hidden rating,

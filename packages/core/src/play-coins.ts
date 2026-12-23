@@ -27,6 +27,8 @@ export interface CoinResult {
   won?: boolean;
   /** A ranked 1 v 1 draw. */
   draw?: boolean;
+  /** The share of the win's or draw's bonus this game pays (XpFacts.winShare). Absent: all of it. */
+  winShare?: number;
   /** One of the first PLAY_COINS.crowdTopPlaces rows of your team's 50 v 50 scoreboard at the end. */
   crowdTop?: boolean;
   /** Squads: your squad's placement (1st, 2nd, 3rd-4th, 5th-8th). */
@@ -160,9 +162,10 @@ const SQUADS_PLACE: Readonly<Record<1 | 2 | 3 | 5, string>> = { 1: "1st place", 
 export function coinParts(r: CoinResult | undefined, solo = false, s = PLAY_COINS): CoinPart[] {
   if (!r || solo) return [];
   const parts: CoinPart[] = [];
+  const share = (coins: number) => Math.round(coins * (r.winShare ?? 1));
   if (r.squads) parts.push({ label: SQUADS_PLACE[r.squads], coins: s.bonus.squads[r.squads] });
-  else if (r.won) parts.push({ label: "Win", coins: s.bonus.win });
-  if (r.draw && !r.won && !r.squads) parts.push({ label: "Draw", coins: s.bonus.draw });
+  else if (r.won) parts.push({ label: "Win", coins: share(s.bonus.win) });
+  if (r.draw && !r.won && !r.squads) parts.push({ label: "Draw", coins: share(s.bonus.draw) });
   if (r.crowdTop) parts.push({ label: `Top ${s.crowdTopPlaces}`, coins: s.bonus.crowdTop3 });
   return parts.filter((p) => p.coins > 0);
 }
