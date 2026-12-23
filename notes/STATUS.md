@@ -984,6 +984,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **bb8cc94ea live 11:52Z; Eric told his tester can play** (floor 14 and up is still a jump on a device without Maia; main's full run still to come: by99kxqzl).
 - **#1714** online Santa 9cf11afc2 running (by1x1xojt).
 
+## 2026-12-23 11:56 (by the clock): main counts as red again: a chat test's unlucky random letters
+
+- **Main fd53940e9** (14 of 15 shards): 1,766 passed, 0 failed, **1 flaky: town-afk.spec.ts:245**. Cause by elimination: its message ends in six random characters and the chat filter refuses about 1 in 2,400 of them (85 of 200,000 measured with chatRefusal). Test only. session_01JuCWRsBTUxJ7Smdi7VUfAx fixes it for every chat spec: claude/chat-test-tags, PR text notes/pr-body-chat-tags.md. **Only that merges until it's in, or main's run on bb8cc94ea (by99kxqzl) ends clean.**
+- **#1702 (1 v 1 tutorial) is GREEN at 3aa13db5b2c64f2bd63e3561e23da7b76071a4bc: 1,864/0/0.** First to merge after that. Then #1712, #1708, #1713, #1711, #1714 as they come green, and claude/stranger-storm-read (the crash) as soon as its sha is there.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
