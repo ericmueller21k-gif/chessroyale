@@ -126,6 +126,56 @@ test.describe("at the tower's door", () => {
     await other.context().close();
   });
 
+  test("never climbed as the door asked, but up to floor 1 since: back in the lobby, it doesn't open over the climb @phone-only", async ({ page }) => {
+    test.setTimeout(180_000);
+    await older(page);
+    let answer = () => {};
+    const late = new Promise<void>((ok) => (answer = ok));
+    await page.route("**/api/tower", async (route) => {
+      await late;
+      await route.fallback();
+    });
+    await page.goto("/?nolanding");
+    await asSignedIn(page, "climbs");
+    await page.goto("/town?clerkend=3&towerdoor");
+    const room = page.locator(".town-shop-canvas").first();
+    await expect(room).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    // The clerk's card is open as the answer comes, so it's held; then his Start.
+    const clerk = page.getByRole("dialog", { name: "Clerk", exact: true });
+    await expect(async () => {
+      if (await clerk.isVisible()) return;
+      const [at, box] = [await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null), await room.boundingBox()];
+      await page.mouse.click(box!.x + at!.x, box!.y + at!.y);
+      await expect(clerk).toBeVisible({ timeout: 8000 });
+    }).toPass({ timeout: 40_000 });
+    answer();
+    const start = clerk.getByRole("button", { name: "Start", exact: true });
+    await expect(start).toBeEnabled({ timeout: 20_000 });
+    await start.click();
+    const floor = () => page.evaluate(() => (window as any).__towerFloor?.()?.floor ?? null);
+    await expect.poll(floor, { timeout: 60_000 }).toBe(1);
+    await expect(room).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect.poll(floor, { timeout: 40_000 }).toBeNull();
+    await expect(room).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+    await page.waitForTimeout(4000);
+    await expect(page.locator(".tut-root")).toHaveCount(0);
+  });
+
+  test("Back tapped while the lobby is still black for it: you go out, and it's still to come @phone-only", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto("/?nolanding&tutorial=sample");
+    await asSignedIn(page, "black");
+    // (The friends list never answers, so the lobby stays black for `inviteWaitMs`.)
+    await page.route(/\/api\/friends(\?|$)/, () => undefined);
+    await page.goto("/town?clerkend=3");
+    await expect(page.locator("[data-room='tower']")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.locator(".town-shop-canvas")).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator(".tut-root")).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("hunchess.tutorials.taken") ?? "")).not.toContain(":tower");
+  });
+
   for (const over of ["the seal's shop", "a question or a window"] as const)
     test(`the server's answer late, it doesn't open over ${over} in the lobby: it waits until that closes`, async ({ page }, info) => {
       test.setTimeout(120_000);
