@@ -1,6 +1,7 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
-import { account, api, noteTutorials, noteTutorialTaken, refreshProfile } from "../account.ts";
-import { hasTutorials, openTutorial, tutorialAsked, tutorialOpen, type TutorialId } from "./open.ts";
+import { useEffect, useState } from "preact/hooks";
+import { account, api, noteTutorials, onAccountChange, noteTutorialTaken, refreshProfile } from "../account.ts";
+import { hasTutorials, openTutorial, tutorialAsked, tutorialOpen, tutorialsHeld, watchTutorials, type TutorialId } from "./open.ts";
 
 /**
  * Which tutorials you've finished: the account's, on the server (server tutorial.ts). This tells it when a part starts and when it's been played
@@ -59,17 +60,27 @@ function taken(): string[] {
     return [];
   }
 }
-/** Whether a new account is still to be taken into `part` by itself. */
+/** Whether a new account is to be taken into `part` by itself now. Busy (open.ts), or with a tutorial asked for by the address: not now, and nothing is spent. */
 export function tutorialWaits(part: TutorialPartId): boolean {
   const user = me();
-  if (!user || !hasTutorials() || !account().profile?.tutorialsWaiting?.includes(part)) return false;
+  if (!user || tutorialsHeld() || tutorialAsked() || !hasTutorials() || !account().profile?.tutorialsWaiting?.includes(part)) return false;
   const done = taken();
   return !done.includes("all") && !done.includes(`${user}:${part}`);
 }
+/** The same, drawn again as it changes: the account in, or what holds it over. */
+export function useTutorialWaits(part: TutorialPartId): boolean {
+  const [, draw] = useState(() => tutorialWaits(part));
+  useEffect(() => {
+    const look = () => draw(tutorialWaits(part));
+    const off = [watchTutorials(look), onAccountChange(look)];
+    look();
+    return () => off.forEach((f) => f());
+  }, [part]);
+  return tutorialWaits(part);
+}
 /** Takes a new account into `part`, once ever: from home, after the walkthrough (the first part), or as it walks into the tower (the tower's). */
 export function takeIn(part: TutorialPartId): void {
-  // (Not over one already open, or asked for by the address.)
-  if (!tutorialWaits(part) || tutorialOpen() || tutorialAsked() || !openTutorial(part)) return;
+  if (!tutorialWaits(part) || tutorialOpen() || !openTutorial(part)) return;
   noteTutorialTaken(part);
   try {
     localStorage.setItem(TAKEN_KEY, [...taken(), `${me()}:${part}`].join(" "));

@@ -37,7 +37,8 @@ import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
-import { setInviteHost } from "./friends.ts";
+import { inviteToast, onFriendsChange, setInviteHost } from "./friends.ts";
+import { busyChanged, setBusy } from "./tutorial/open.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
 import { COMPUTER as TOWN_FRAMED, TownPage, WorldFrame, type BotGameAsk, type Stand } from "./town/TownPage.tsx";
@@ -50,7 +51,7 @@ import { notePair } from "./two-boards-xp.ts";
 import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry } from "./tower.ts";
-import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } from "./tower-party.ts";
+import { joinTowerParty, onEnterPartyFloor, onTowerParty, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
@@ -1571,6 +1572,12 @@ export function App() {
       if (duelQueueLink || saved) startDuel(saved, !duelQueueLink);
     }
   }, [!!profile]);
+  // (After the one above: a search it starts is known by then. The tower's party and an invite's toast change without the app being drawn.)
+  useEffect(busyChanged);
+  useEffect(() => {
+    const off = [onTowerParty(busyChanged), onFriendsChange(busyChanged)];
+    return () => off.forEach((f) => f());
+  }, []);
   // Another way into a match while the search goes on (an invite's lobby, a party's): the search ends, no ghost bar. (Not the stage's
   // random boss fight, which is played while the search goes on: bossWaitRef.)
   useEffect(() => {
@@ -2949,6 +2956,12 @@ export function App() {
   }
   // In a match (not its lobby or results): the live line says so, for friends' lists.
   setLiveBusy((!!match && !["loading", "lobby", "results"].includes(match.phase.kind)) || (!!squads && !squadsWaiting(squads.lobby)) || (!!duel && !duel.snapshot().end));
+  // (What a new account's tutorials wait for, tutorial/open.ts. `duelLinkUsed`: /1v1 or a reload's search starts once the account is known.)
+  setBusy(
+    () =>
+      !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || party || partyOpen || crowdParty) ||
+      loading || rejoining || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
+  );
   // What you're doing, for friends' lists (the friends page's "In Chess Town", Eric, Nov 11): a match's mode, a queue or lobby
   // waiting, the town, auto chess, else the front door's pages ("On the home screen").
   const doing: Activity = match

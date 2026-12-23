@@ -79,8 +79,9 @@ describe("a new account", () => {
     const match = { closed: false };
     realMatches.add(match);
     takeIn("crowd");
-    expect([tutorialOpen(), tutorialWaits("crowd")]).toEqual([null, true]);
+    expect([tutorialOpen(), tutorialWaits("crowd")]).toEqual([null, false]);
     match.closed = true;
+    expect(tutorialWaits("crowd")).toBe(true);
     takeIn("crowd");
     expect(tutorialOpen()?.part).toBe("crowd");
     closeTutorial();
@@ -88,6 +89,41 @@ describe("a new account", () => {
     expect([tutorialWaits("crowd"), tutorialWaits("tower")]).toEqual([false, true]);
     profile = { ...waiting(), user: { id: "bo", signedIn: true } };
     expect(tutorialWaits("crowd")).toBe(true);
+  });
+});
+
+describe("a new account that's busy", () => {
+  it("isn't taken in during a search, a party or an invite; nothing is spent, and whoever waits is told as it ends", async () => {
+    const { busyChanged, setBusy, tutorialOpen, watchTutorials } = await import("../src/tutorial/open.ts");
+    const { takeIn, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] };
+    let busy = true;
+    setBusy(() => busy);
+    busyChanged();
+    const told = vi.fn();
+    watchTutorials(told);
+    takeIn("crowd");
+    takeIn("tower");
+    expect([tutorialOpen(), tutorialWaits("crowd"), kept.size, profile.tutorialsWaiting]).toEqual([null, false, 0, ["crowd", "tower"]]);
+    busyChanged();
+    expect(told).not.toHaveBeenCalled();
+    busy = false;
+    busyChanged();
+    expect(told).toHaveBeenCalledTimes(1);
+    takeIn("tower");
+    expect(tutorialOpen()?.part).toBe("tower");
+  });
+
+  it("isn't taken in where tutorials aren't live, whatever the server says", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubGlobal("location", { search: "" });
+    const { tutorialOpen } = await import("../src/tutorial/open.ts");
+    const { takeIn, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] };
+    takeIn("crowd");
+    expect([tutorialWaits("crowd"), tutorialOpen()?.part ?? null]).toEqual([TUTORIAL.live, TUTORIAL.live ? "crowd" : null]);
+    vi.unstubAllEnvs();
+    vi.stubGlobal("location", undefined);
   });
 });
 

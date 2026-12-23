@@ -35,7 +35,7 @@ import { FriendsBadge } from "../components/Friends.tsx";
 import { noteLinkCopied } from "./Lobby.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { useTutorialOpen } from "../tutorial/open.ts";
-import { takeIn, tutorialWaits } from "../tutorial/progress.ts";
+import { takeIn, useTutorialWaits } from "../tutorial/progress.ts";
 import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
@@ -949,12 +949,13 @@ export function HomeScreen({
   // (The walkthrough is open: home's pop-ups that open by themselves wait until it closes (the Welcome Crate's notice, review of #1012,
   // S4; Daily Quests and the Weekly Cup, Eric, Dec 8: "it just should take priority"). Known from the first draw, so none opens first.)
   const [touring, setTourUp] = useState(walkthroughDue);
-  // (A new account goes on into its first tutorial as the walkthrough closes, and home's pop-ups wait for that too: docs/areas/tutorial.md.)
-  const taking = tutorialWaits(TUTORIAL.parts[0]);
+  // (A new account goes on into its first tutorial as the walkthrough closes, and home's pop-ups wait for that too: docs/areas/tutorial.md. Not
+  // over something you've opened here, nor while you're busy elsewhere (tutorial/open.ts): it waits, and nothing here waits for it.)
+  const taking = useTutorialWaits(TUTORIAL.parts[0]) && !queueing && !raid && !friends && !party && !bossMenu && !chatSheet;
   const tourUp = !!useTutorialOpen() || touring || taking;
   useEffect(() => {
-    if (taking && !touring && !queueing) takeIn(TUTORIAL.parts[0]);
-  }, [taking, touring, queueing]);
+    if (taking && !touring) takeIn(TUTORIAL.parts[0]);
+  }, [taking, touring]);
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
   const quests = useQuests(questsOn === true, queueing, false, tourUp);

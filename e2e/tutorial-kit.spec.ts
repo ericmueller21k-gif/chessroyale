@@ -317,4 +317,76 @@ test.describe("a new account", () => {
     await page.waitForTimeout(1500);
     await expect(root(page)).toHaveCount(0);
   });
+
+  /** Nothing has opened by itself, and nothing is spent. */
+  const waits = async (page: Page) => {
+    await page.waitForTimeout(2500);
+    await expect(root(page)).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("hunchess.tutorials.taken"))).toBeNull();
+  };
+  const opens = (page: Page, part: string) => expect(page.locator(`.tut-root[data-tutorial="${part}"]`)).toBeVisible({ timeout: 15_000 });
+  /** Signed in, home's walkthrough behind it. */
+  const signedIn = async (page: Page, name: string) => {
+    await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+    // (On a page that isn't home: its first tutorial would open there and then.)
+    await page.goto("/faq");
+    await asSignedIn(page, name);
+  };
+
+  test("in a 1 v 1 search, on home with it going on, at a party's link or a lobby's: the first tutorial waits, and opens as that ends", async ({ page, browser }) => {
+    test.setTimeout(180_000);
+    await signedIn(page, "busy");
+    const pool = `tut-${Date.now().toString(36)}`;
+    await page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+    await expect(page.locator(".dv-search")).toContainText("Finding opponent…", { timeout: 30_000 });
+    await waits(page);
+    // (Stepped out of the search, onto home.)
+    await page.locator(".dv-wait-row, .dv-search").getByRole("button", { name: /Back/ }).first().click();
+    await expect(page.getByRole("button", { name: /^Cancel/ })).toBeVisible();
+    await waits(page);
+    await page.goto("/squads/party/ABCDE?nolanding");
+    const sheet = page.getByRole("dialog", { name: "Squads party" });
+    await expect(sheet).toBeVisible({ timeout: 30_000 });
+    await waits(page);
+    const host = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    await host.goto("/?nolanding");
+    const code = await host.evaluate(() => fetch("/api/lobby", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then((r) => r.json()).then((l) => l.code as string));
+    await page.goto(`/lobby/${code}?nolanding`);
+    await expect(page.getByRole("button", { name: "Join lobby" })).toBeVisible({ timeout: 30_000 });
+    await waits(page);
+    // (The sheet closed: free now.)
+    await page.keyboard.press("Escape");
+    await opens(page, "crowd");
+  });
+
+  test("a friend's invite into the tower: the tower's tutorial waits for the party, and opens as it's left @phone-only", async ({ page, browser }) => {
+    test.setTimeout(240_000);
+    await signedIn(page, "invited");
+    // (Its first tutorial behind it: home would open that.)
+    const me = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+    const post = (p: Page, path: string, body: object) =>
+      p.evaluate(([path, body]) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json()), [path, body] as const);
+    await post(page, "/api/tutorial/start", { part: "crowd", user: me });
+    const friend = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    await friend.goto("/?nolanding");
+    const them = await friend.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+    await post(friend, "/api/friends/request", { id: me });
+    await post(page, "/api/friends/answer", { id: them, accept: true });
+    await page.goto("/?nolanding&debug");
+    const { code } = (await post(friend, "/api/tower/party", {})) as { code: string };
+    await post(friend, "/api/friends/invite", { id: me, kind: "tower", code });
+    await page.locator(".fr-toast").getByRole("button", { name: "Accept" }).click({ timeout: 40_000 });
+    await expect(page.locator("[data-room='tower']")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await waits(page);
+    // (Leave party, on the clerk's card.)
+    const clerk = page.getByRole("dialog", { name: "Clerk", exact: true });
+    await expect(async () => {
+      const at = await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null);
+      const room = (await page.locator("canvas.town-shop-canvas").boundingBox())!;
+      if (!(await clerk.isVisible())) await page.mouse.click(room.x + at.x, room.y + at.y);
+      await expect(clerk).toBeVisible({ timeout: 8000 });
+    }).toPass({ timeout: 40_000 });
+    await clerk.getByRole("button", { name: "Leave party" }).click();
+    await opens(page, "tower");
+  });
 });

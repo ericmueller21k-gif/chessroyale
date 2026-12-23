@@ -78,7 +78,7 @@ import { Renderer, pawnImage, pawnSvg, type Hit, type PlainPawn, type YouArt } f
 import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { takeIn, tutorialWaits } from "../tutorial/progress.ts";
+import { takeIn, tutorialWaits, useTutorialWaits } from "../tutorial/progress.ts";
 import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
@@ -1044,6 +1044,12 @@ export function TownScreen({
     // Back after a reload, his room opens: his Challenge is a tap away there again.)
     await enterRoom(at.room.def.home, "front", { by: "challenge" });
   };
+  // (The tower's tutorial, for a new account in its lobby: as the lobby shows, or, busy then, as that ends (tutorial/progress.ts).)
+  const [lobbyUp, setLobbyUp] = useState<LoadedRoom | null>(null);
+  const towerTeaches = useTutorialWaits("tower") && !!lobbyUp && lobbyUp === inside?.room;
+  useEffect(() => {
+    if (towerTeaches) takeIn("tower");
+  }, [towerTeaches]);
   /** The room drew its first frame: the black lifts. */
   const shopReady = () => {
     const at = insideNow.current;
@@ -1061,9 +1067,8 @@ export function TownScreen({
     // (Or, Dec 21, down from a floor with the climb still on, or your first time here: his line for that.)
     if (at?.room.def.home === "tower" && !at.room.def.part) {
       // (A new account's first time in: the tower's tutorial, once ever. His first line is for the next time.)
-      const taught = tutorialWaits("tower");
-      takeIn("tower");
-      const first = !taught && clerkFirstVisit();
+      setLobbyUp(at.room);
+      const first = !tutorialWaits("tower") && clerkFirstVisit();
       const moment = floorEnd.current ?? (first ? "firstVisit" : null);
       floorEnd.current = null;
       if (clerkS.current?.t0 !== null) clerkS.current = moment && { lines: [clerkLine(moment)], t0: null };
