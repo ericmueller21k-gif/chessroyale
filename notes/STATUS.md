@@ -947,6 +947,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1712** claude/alfil-slam-queens 34b34263d78febeef4888ab9f8115f6a4de04d51 (on #1710's fe6dbcffb; one spec and a note; read, right). After #1710.
 - **#1708** claude/crowd-top-names 3325f3b9de3bb800195bcd4c5e231be60615b913 (main fd53940e9 and fe6dbcffb merged in, nothing else). Whole suite queued. After #1710 and #1712. Both driven by session_01JuCWRsBTUxJ7Smdi7VUfAx.
 
+## 2026-12-23 11:35 (by the clock): Wrangler on #1707, first numbers
+
+- Real battles at Very easy with the stand-in: lasso in 45 of 46 so far (without it 37 of 40, 33 of 38): not rarer. His smoke test at Very easy: failed 10 of 30 on #1707, 0 of 20 on main; 20 of 20 at Medium on #1707. session_01JuCWRuHmJdwVRQ2Mk8r19W records each turn to see whether no fair drag exists there or the app drops one (a bug: fixed in #1707). #1707 HELD till then; the other bosses' passives after.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
