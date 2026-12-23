@@ -261,7 +261,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
   const cur = scene && state.kind !== "line" ? null : shown.current;
   const glows = !done && state.kind === "line" && state.last && !!step?.only;
 
-  const { lit, target, place, gliding, of, half } = useLight(over, cur?.step ?? null, done, () => stage.current && run.bars.sync(stage.current));
+  const { lit, target, place, gliding, of, half } = useLight(over, cur?.step ?? null, done, state.kind === "line", () => stage.current && run.bars.sync(stage.current));
 
   const ask = () => {
     if (done) return;
@@ -385,15 +385,19 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
  * What a step lights, followed on every frame it's up (a pawn walks, a board resizes), the glow's box, the boards that dim less, and where the
  * narrator's box stands (light.ts): one place for the whole step, unless what's lit comes under it or the screen changes size.
  */
-function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> | null, done: boolean, onFrame: () => void) {
+function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> | null, done: boolean, saying: boolean, onFrame: () => void) {
   const [s, set] = useState<{ lit: SpotBox[]; target: SpotBox | null; place: Area | null; gliding: boolean; half: SpotBox[]; /** The step they're for. */ of: Step<unknown> | null }>({ lit: [], target: null, place: null, gliding: false, half: [], of: null });
   const last = useRef(s);
   const lastStep = useRef<Step<unknown> | null>(null);
   const glideUntil = useRef(0);
   const screen = useRef("");
   const brought = useRef<{ names: string[]; until: number }>({ names: [], until: 0 });
+  /** The boards' boxes when last measured, and until when his place still follows them after a new size. */
+  const laid = useRef<{ boards: SpotBox[]; until: number }>({ boards: [], until: 0 });
   const frame = useRef(onFrame);
   frame.current = onFrame;
+  const says = useRef(saying);
+  says.current = saying;
   const measure = () => {
     const root = over.current;
     if (!root) return;
@@ -410,6 +414,8 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const b = brought.current;
     if (fresh) Object.assign(b, { names: [], until: 0 });
     if (moved && b.names.length) b.until = performance.now() + 3000;
+    // (Tapped on: the next step may be scrolling to its own already.)
+    if (!says.current) b.until = 0;
     if (performance.now() < b.until) for (const n of b.names) if (boxesOf(n, root).some((x) => !whole(x, W, H))) bringUp(n);
     const boxes = names.map((n) => boxesOf(n, root));
     if (performance.now() >= b.until && document.querySelector(".tut-stage")!.scrollTop > 0) b.names = names.filter((_, k) => boxes[k]!.length > 0 && boxes[k]!.every((x) => whole(x, W, H)));
@@ -420,8 +426,12 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const clear = (step?.clear ?? []).flatMap((n) => boxesOf(n, root));
     const boards = boardsIn(root);
     const half = lit.length ? openBoards(boards, root) : [];
+    // (A board gets its new size a frame or more after the screen does: his place is chosen again with it.)
+    if (moved) laid.current.until = performance.now() + 3000;
+    const relaid = performance.now() < laid.current.until && !sameBoxes(boards, laid.current.boards);
+    laid.current.boards = boards;
     let place = last.current.place;
-    if (!place || fresh || moved || covers(place, [...all, ...clear])) {
+    if (!place || fresh || moved || relaid || covers(place, [...all, ...clear])) {
       const css = getComputedStyle(root);
       const safe = { top: parseFloat(css.paddingTop) || 0, bottom: parseFloat(css.paddingBottom) || 0 };
       place = placeFor(placesFor(W, H, all, safe), all, W >= 900 ? boards : [], clear);

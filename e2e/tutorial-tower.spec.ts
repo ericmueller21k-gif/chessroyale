@@ -80,6 +80,34 @@ test.describe("at the tower's door", () => {
     await expect(page.locator(".tut-root")).toHaveCount(0);
   });
 
+  test("a new account's opens under the door's black: the lobby never shows before it, and does as it's left", async ({ page }) => {
+    test.setTimeout(120_000);
+    // (Every frame until it's up: whether the lobby could be seen, neither under the black nor under the tutorial's own.)
+    await page.addInitScript(() => {
+      const seen = ((window as any).__lobbySeen = [] as string[]);
+      const look = () => {
+        const [fade, lobby] = [document.querySelector(".town-fade"), document.querySelector("[data-room='tower'][data-ready='1']")];
+        const covered = document.documentElement.classList.contains("tut-on") || [...document.querySelectorAll<HTMLElement>("body div")].some((d) => d.style.zIndex === "2147482000");
+        if (document.querySelector(".tut-root")) return;
+        if (fade && lobby && !covered && Number(getComputedStyle(fade).opacity) < 0.97) seen.push(getComputedStyle(fade).opacity);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto("/?nolanding&tutorial=sample");
+    await asSignedIn(page, `flash-${test.info().project.name}`);
+    await page.goto("/town?clerkend=3");
+    await expect(tower(page)).toBeVisible({ timeout: 60_000 });
+    expect(await page.evaluate(() => (window as any).__lobbySeen)).toEqual([]);
+    await page.getByTestId("tut-skip").click({ timeout: 30_000 });
+    await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByRole("button", { name: "Finish later" }).click();
+    await expect(page.locator(".tut-root")).toHaveCount(0);
+    await expect(page.locator(".town-fade")).toHaveCSS("opacity", "0", { timeout: 10_000 });
+    // (And you can walk to the clerk: the door is done.)
+    await expect(page.locator("[data-room='tower']")).toHaveAttribute("data-ready", "1");
+  });
+
   test("started and skipped on one device, it doesn't open at the door of another @phone-only", async ({ page, browser }) => {
     test.setTimeout(120_000);
     await older(page);

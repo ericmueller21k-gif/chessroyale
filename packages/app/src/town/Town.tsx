@@ -79,7 +79,7 @@ import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type R
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { tutorialWaits } from "../tutorial/progress.ts";
-import { useTakeIn } from "../tutorial/take-in.ts";
+import { tookIn, useTakeIn } from "../tutorial/take-in.ts";
 import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
@@ -1074,12 +1074,20 @@ export function TownScreen({
     // (Inside a return point: where the next town load starts you, spot.ts. Any other building keeps none: the plaza, Eric, Dec 9.)
     if (at && canStartIn(at.room.def.home)) keepSpot(spotKeyNow(), at.room.def.home);
     if (at?.room.def.home === "tower" && at.room.def.part === "top") floorShown();
+    if (byDoor.current && at) roomMusic(roomMusicFor(at.room.def));
+    if (at?.room.def.home === "tower" && !at.room.def.part && (passNext.current ?? "front") === "front" && !partyNext.current) {
+      setLobbyUp(at.room);
+      // (An account's first time in: the tower's tutorial, once ever, opens under the black, and the lobby shows as it ends.)
+      if (tutorialWaits("tower")) return void tookIn("tower").then(() => insideNow.current === at && roomShown(at, false, true));
+    }
+    roomShown(at, !!bar, false);
+  };
+  /** The black lifts off the room (`now`: at once), and what goes with that. `taught`: the tower's tutorial has just been over it. */
+  const roomShown = (at: typeof insideNow.current, now: boolean, taught: boolean) => {
     // (Back from a climb's last floor, in front of the clerk: he starts on his lines as the lobby shows, Dec 20.)
-    // (Or, Dec 21, down from a floor with the climb still on, or your first time here: his line for that.)
+    // (Or, Dec 21, down from a floor with the climb still on, or your first time here: his line for that, the next time if the tutorial comes first.)
     if (at?.room.def.home === "tower" && !at.room.def.part) {
-      // (An account's first time in: the tower's tutorial, once ever. His first line is for the next time.)
-      if ((passNext.current ?? "front") === "front" && !partyNext.current) setLobbyUp(at.room);
-      const first = !towerDoor(() => insideNow.current === at) && !tutorialWaits("tower") && clerkFirstVisit();
+      const first = !towerDoor(() => insideNow.current === at) && !taught && !tutorialWaits("tower") && clerkFirstVisit();
       const moment = floorEnd.current ?? (first ? "firstVisit" : null);
       floorEnd.current = null;
       if (clerkS.current?.t0 !== null) clerkS.current = moment && { lines: [clerkLine(moment)], t0: null };
@@ -1088,10 +1096,9 @@ export function TownScreen({
     } else if (at?.room.def.home !== "tower") floorEnd.current = null;
     if (byDoor.current && at) {
       byDoor.current = false;
-      roomMusic(roomMusicFor(at.room.def));
       setBanner({ ...areaBannerOf(at.room.def, HOMES.find((h) => h.id === at.room.def.home)?.name ?? at.room.def.title ?? ""), n: ++bannerN.current });
     }
-    fadeTo(0, bar ? 0 : SHOP_FEEL.fadeMs);
+    fadeTo(0, now ? 0 : SHOP_FEEL.fadeMs);
     setTimeout(() => {
       doorBusy.current = false;
       doorPhase(0);

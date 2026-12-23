@@ -110,3 +110,21 @@ test("skipped in the middle of Hollow's power or of a move, the battle stops: 5 
     expect(await sounds(), at).toBe(heard);
   }
 });
+
+test("a window made smaller while he talks: his box goes where it would have been from the start", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "a computer's window");
+  const [small, big] = [{ width: 900, height: 700 }, { width: 1920, height: 1080 }];
+  const place = () => page.locator(".tut-box.on").evaluate((b: HTMLElement) => [b.style.left, b.style.top, b.style.width, b.style.height]);
+  await page.setViewportSize(small);
+  await page.goto("/?nolanding&tutorial=boss&at=hollow");
+  await expect(page.locator(".tut-box.on")).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(500);
+  const first = await place();
+  for (let i = 0; i < 3; i++) {
+    await page.setViewportSize(big);
+    await expect.poll(place).not.toEqual(first);
+    await page.waitForTimeout(500);
+    await page.setViewportSize(small);
+    await expect.poll(place, { timeout: 3000 }).toEqual(first);
+  }
+});

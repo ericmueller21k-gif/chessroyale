@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FRIENDS, TUTORIAL } from "@chessroyale/core";
-import { asSignedIn, localSql, tapInTown, test } from "./helpers.ts";
+import { asSignedIn, localSql, pickMode, tapInTown, test } from "./helpers.ts";
 import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /**
@@ -219,6 +219,37 @@ test("the tutorials' list opens from your card on home and from the bottom of Se
   await page.getByTestId("settings-tutorials").click();
   await list.locator('li[data-part="duel"] button').click();
   await expect(page.locator('.tut-root[data-tutorial="duel"]')).toBeVisible({ timeout: 30_000 });
+});
+
+test("asked for from the list while a match is on: the list stays and its row says why, and nothing in it moves", async ({ page }) => {
+  // (The lobby you're queued in goes quiet once you've stepped out of it: it never fills and takes you in while the list is looked at.)
+  let quiet = false;
+  await page.routeWebSocket(/\/api\/lobby\/[^/]+\/ws/, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => void (!quiet && ws.send(m)));
+  });
+  await page.goto("/?nolanding");
+  await pickMode(page);
+  await page.getByRole("button", { name: "PLAY", exact: true }).click({ timeout: 30_000 });
+  await expect(page.getByRole("checkbox", { name: "Keep me in the queue" })).toBeChecked({ timeout: 30_000 });
+  quiet = true;
+  await page.getByRole("button", { name: "Exit", exact: true }).click();
+  await page.getByTestId("home-tutorials").click();
+  const list = page.getByTestId("tutorials");
+  const places = () => list.locator(".tl-row, .tl-chest, .tl-name, .tl-play").evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }));
+  for (const size of test.info().project.name === "phone" ? [{ width: 360, height: 640 }, { width: 390, height: 844 }] : [page.viewportSize()!]) {
+    await page.setViewportSize(size);
+    await expect(list).toBeVisible();
+    await page.waitForTimeout(300);
+    for (const part of TUTORIAL.parts) {
+      const before = await places();
+      const row = list.locator(`li[data-part="${part}"]`);
+      await row.locator(".tl-play").click();
+      await expect(row.getByText("Finish your match first.")).toBeVisible();
+      expect(await places(), `${part} at ${size.width}`).toEqual(before);
+    }
+  }
+  await expect(page.locator(".tut-root")).toHaveCount(0);
 });
 
 test("a part played to its end is ticked by the server and stays so; a skipped one isn't @phone-only", async ({ page }) => {
