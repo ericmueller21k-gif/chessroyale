@@ -10,7 +10,8 @@ test("the fight with Hollow plays from the dark to checkmate by tapping only wha
   page.on("pageerror", (e) => errors.push(e.message));
   const posts: string[] = [];
   await page.goto("/?nolanding");
-  const kept = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /boss|tip|solo|resume|quest/i.test(k)).sort()));
+  // (Not `quests.shown`: the quests home last showed you, which home itself writes as it loads.)
+  const kept = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /boss|tip|solo|resume|quest/i.test(k) && k !== "hunchess.quests.shown").sort()));
   const before = await kept();
   page.on("request", (r) => r.method() === "POST" && posts.push(new URL(r.url()).pathname));
   await page.goto("/?nolanding&tutorial=boss");
