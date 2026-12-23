@@ -80,9 +80,9 @@ export function lang(): Lang {
   return shown;
 }
 
-/** The browser's formatting for numbers and dates in the language shown (English: the device's own, as it always was). */
-export function locale(): string | undefined {
-  return shown === "en" ? undefined : shown;
+/** For the browser's own formatting of numbers and dates in the language shown. */
+export function locale(): string {
+  return shown === "en" ? "en-US" : shown;
 }
 
 /** A number as the language on screen writes it (1,234 or 1.234). A count in a text: `t(key, { n, shown: num(n) })`. */

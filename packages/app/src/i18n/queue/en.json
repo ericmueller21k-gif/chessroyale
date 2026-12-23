@@ -45,5 +45,15 @@
   "queue.exitKeep": "Exit, keep searching",
   "queue.exitLeave": "Exit, leave the queue",
   "queue.inLine": "You're in line",
-  "queue.seatSoon": "You'll get a seat as soon as one is free"
+  "queue.seatSoon": "You'll get a seat as soon as one is free",
+  "queue.stopSearching": "stop searching",
+  "queue.stopAsk": "Stop search?",
+  "queue.sure": "are you sure",
+  "queue.stop": "stop",
+  "queue.lobby": "Lobby",
+  "queue.seeWho": "see who's in",
+  "queue.startBots": "Start with bots",
+  "queue.playNow": "play now",
+  "queue.playBotsAsk": "Play bots?",
+  "queue.endsSearch": "ends your search"
 }

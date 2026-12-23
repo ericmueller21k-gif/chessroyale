@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { LADDER, PLAYER_COUNTS, type LadderAnswer, type LadderMode, type LadderRow, type RankView } from "@chessroyale/core";
@@ -57,7 +58,7 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
     setNote(null);
     setMode(m);
   };
-  const modeName = MODES.find((m) => ladderModeOf(m.id) === mode)!.label;
+  const modeName = t(MODES.find((m) => ladderModeOf(m.id) === mode)!.label);
   const places = mode !== "1v1";
   // (Back from a profile: the list where it was, on the rows' first frame, whether they were kept or asked again.)
   const scrollTo = useRef(back);
@@ -95,7 +96,7 @@ export function LadderScreen({ onBack, onSignIn }: { onBack: () => void; onSignI
           const id = ladderModeOf(m.id);
           return (
             <button key={m.id} type="button" role="tab" data-mode={m.id} aria-selected={id === mode} class={id === mode ? "on" : ""} onClick={() => pick(id)}>
-              {m.label}
+              {t(m.label)}
               <span>Ranked</span>
             </button>
           );

@@ -203,7 +203,7 @@ export function FdButton({
  */
 /** One part of the live line, its number in HunChess gold and bold ("1,234" of "1,234 games played today": Eric, Nov 28). */
 export function LivePart({ text }: { text: string }) {
-  const m = /^([\d,]+)(.*)$/.exec(text);
+  const m = /^([\d.,\u00a0\u202f]+)(.*)$/.exec(text);
   return m ? (
     <>
       <strong class="live-num">{m[1]}</strong>

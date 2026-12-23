@@ -1,3 +1,4 @@
+import { t, type Key } from "../i18n/index.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
@@ -174,9 +175,9 @@ export function bossTierFromUrl(): number {
 /** A boss's strength against yours, in words and a color. */
 function versus(elo: number, you: number): { text: string; tone: "easy" | "even" | "hard" | "brutal" } {
   const d = Math.round((elo - you) / 10) * 10;
-  if (Math.abs(d) < 100) return { text: "≈ your level", tone: "even" };
-  if (d < 0) return { text: `−${-d} vs you`, tone: "easy" };
-  return { text: `+${d} vs you`, tone: d >= 400 ? "brutal" : "hard" };
+  if (Math.abs(d) < 100) return { text: t("home.evenLevel"), tone: "even" };
+  if (d < 0) return { text: t("home.easierBy", { n: -d }), tone: "easy" };
+  return { text: t("home.harderBy", { n: d }), tone: d >= 400 ? "brutal" : "hard" };
 }
 
 /**
@@ -232,13 +233,12 @@ export function BossMenu({
       <div class="boss-menu" role="dialog" aria-modal="true" aria-labelledby="boss-menu-title">
         <div class="boss-menu-head">
           <div>
-            <h2 id="boss-menu-title">{only === undefined ? "Choose your boss" : "Boss alone"}</h2>
+            <h2 id="boss-menu-title">{t(only === undefined ? "home.chooseBoss" : "home.bossAlone")}</h2>
             <span class="muted small">
-              Your rating: {Math.round(you)}
-              {rating === null ? " (unrated)" : ""}
+              {t(rating === null ? "home.yourRatingUnrated" : "home.yourRating", { n: Math.round(you) })}
             </span>
           </div>
-          <button type="button" class="tower-close" aria-label="Close" onClick={onClose}>
+          <button type="button" class="tower-close" aria-label={t("common.close")} onClick={onClose}>
             ✕
           </button>
         </div>
@@ -250,8 +250,8 @@ export function BossMenu({
                 <Glyph id="dice" />
               </span>
               <span class="br-main">
-                <strong>Random boss</strong>
-                <span class="br-sub">a different one from last time</span>
+                <strong>{t("home.randomBoss")}</strong>
+                <span class="br-sub">{t("home.randomBossSub")}</span>
               </span>
             </button>
           )}
@@ -313,10 +313,10 @@ const RAID_SIZE = RAID_SETTINGS.lobbySize ?? S.lobbySize;
  * is still played with ?mode=classic while it's reworked; the boss raid is its own card and screen.
  */
 /** The RANKED row's modes, in its order (the season ladder's tabs follow it: screens/Ladder.tsx). */
-export const MODES: { id: HomeMode; label: string; sub: string }[] = [
-  { id: "crowd", label: `${CROWD_SIZE / 2} v ${CROWD_SIZE / 2}`, sub: "Crowd chess" },
-  { id: "1v1", label: "1 v 1", sub: "Classic chess" },
-  { id: "squads", label: "Squads", sub: `${SQUADS.squadCount} squads of ${SQUADS.squadSize}` },
+export const MODES: { id: HomeMode; label: Key; sub: () => string }[] = [
+  { id: "crowd", label: "common.crowd", sub: () => t("home.crowdSub") },
+  { id: "1v1", label: "common.duel", sub: () => t("home.duelSub") },
+  { id: "squads", label: "common.squads", sub: () => t("home.squadsSub", { n: SQUADS.squadCount, size: SQUADS.squadSize }) },
 ];
 
 /** A stored or linked pick, as the RANKED row knows it (a raid or anything unknown: none). */
@@ -439,34 +439,34 @@ function FriendsSheet({
     return () => removeEventListener("keydown", key, true);
   }, []);
   // (A friend code: a lobby made for you and your friends, its link copied to share: Eric, Oct 18.)
-  const label = mode === "raid" ? "Create a Boss Battle" : mode === "classic" ? "Get a Classic friend code" : "Get friend code";
+  const label = t(mode === "raid" ? "home.createBoss" : mode === "classic" ? "home.classicCode" : "home.friendCode");
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="friends-title">
         <div class="fd-sheet-head">
           <h2 id="friends-title">{initialCode ? (
             <>
-              Join lobby <JoinCode code={initialCode} />
+              {t("home.joinLobby")} <JoinCode code={initialCode} />
             </>
           ) : (
-            "Play with friends"
+            t("home.playWithFriends")
           )}</h2>
-          <button type="button" class="fd-icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" class="fd-icon-btn" aria-label={t("common.close")} onClick={onClose}>
             ✕
           </button>
         </div>
         {onlineLocked ? (
           <>
-            <p class="fd-sub">Lobbies are online, so they need an account. It takes a few seconds with Google or your email.</p>
+            <p class="fd-sub">{t("home.lobbiesNeedAccount")}</p>
             <FdButton primary onClick={onSignIn}>
-              Sign in to play online
+              {t("home.signInOnline")}
             </FdButton>
           </>
         ) : (
           <>
             {!initialCode && (
               <>
-                <p class="fd-sub">{resting ?? (mode === "raid" ? "Make a lobby and share its code. Empty seats fill with bots when you start." : "Makes a lobby and copies its link: send it to your friends. Empty seats fill with bots when you start.")}</p>
+                <p class="fd-sub">{resting ?? (t(mode === "raid" ? "home.lobbyInfoBoss" : "home.lobbyInfo"))}</p>
                 <FdButton primary disabled={loading || !!resting} onClick={onCreate}>
                   {label}
                 </FdButton>
@@ -477,13 +477,13 @@ function FriendsSheet({
                 class="fd-code"
                 value={code}
                 maxLength={5}
-                placeholder="CODE"
-                aria-label="Lobby code"
+                placeholder={t("common.code")}
+                aria-label={t("home.lobbyCode")}
                 autoFocus={!!initialCode}
                 onInput={(e) => setCode(e.currentTarget.value.toUpperCase())}
               />
               <FdButton primary={!!initialCode} disabled={loading || code.trim().length !== 5} onClick={() => onJoin(code.trim())}>
-                Join lobby
+                {t("home.joinLobby")}
               </FdButton>
             </div>
           </>
@@ -491,7 +491,7 @@ function FriendsSheet({
         {/* (Your friends list: requests, who's online, inviting one. Not for guests who can't have friends.) */}
         {!initialCode && status !== "off" && status !== "signIn" && (
           <button type="button" class="fd-row-link fd-sheet-friends" onClick={onFriends}>
-            Your friends <FriendsBadge n={news} /> ›
+            {t("home.yourFriends")} <FriendsBadge n={news} /> ›
           </button>
         )}
         {/* (Practicing against bots is Solo now, on the home screen.) */}
@@ -507,10 +507,10 @@ function FriendsSheet({
  * public matchmaking, on one team; PLAY opens your party's queue screen). Bots off is gone from home. docs/decisions/2026-11-09-home-modes-options.md,
  * 2026-11-16-crowd-party.md.
  */
-const types: { id: "default" | "party" | "solo"; label: string; sub: string }[] = [
-  { id: "default", label: "Solo queue", sub: "join a lobby" },
-  { id: "party", label: "Party", sub: `up to ${CROWD_PARTY_MAX - 1} friends` },
-  { id: "solo", label: "Bots", sub: `${CROWD_SIZE - 1} bots, now` },
+const types: { id: "default" | "party" | "solo"; label: Key; sub: () => string }[] = [
+  { id: "default", label: "home.soloQueue", sub: () => t("home.joinALobby") },
+  { id: "party", label: "home.party", sub: () => t("home.upToFriends", { n: CROWD_PARTY_MAX - 1 }) },
+  { id: "solo", label: "home.bots", sub: () => t("home.botsNow", { n: CROWD_SIZE - 1 }) },
 ];
 
 /**
@@ -550,10 +550,10 @@ export function Notice({ notice }: { notice: HomeNotice }) {
       <span class="fd-notice-text">{notice.text}</span>
       {notice.onSeeResult && (
         <FdButton primary class="small fd-notice-go" onClick={notice.onSeeResult}>
-          See your result
+          {t("home.seeResult")}
         </FdButton>
       )}
-      <button type="button" class="fd-icon-btn fd-notice-x" aria-label="Dismiss" onClick={notice.onDismiss}>
+      <button type="button" class="fd-icon-btn fd-notice-x" aria-label={t("common.dismiss")} onClick={notice.onDismiss}>
         ✕
       </button>
     </div>
@@ -573,7 +573,7 @@ function RaidOption({ label, sub, disabled, locked, onClick }: { label: string; 
       <strong>
         {label}
         {locked && (
-          <span class="rd-lock" aria-label="locked">
+          <span class="rd-lock" aria-label={t("home.locked")}>
             <Glyph id="lock" />
           </span>
         )}
@@ -888,7 +888,7 @@ export function HomeScreen({
   // that line always say something"; each fits 320 px: e2e/home-ranked.spec.ts).
   const hint = !mode ? (
     // (Nothing picked yet.)
-    "Tap a game mode to get started"
+    t("home.tapMode")
   ) : resting ? (
     resting
   ) : guestLocked ? (
@@ -897,30 +897,30 @@ export function HomeScreen({
       {GUEST_LINES.mode}
     </button>
   ) : mode === "squads" ? (
-    <LeavesLine mode="squads" otherwise={party ? `Queue with up to ${SQUADS.partyMax - 1} friends` : `Solo queue: bots fill any empty seat after ${fill} s`} />
+    <LeavesLine mode="squads" otherwise={party ? t("home.queueWith", { n: SQUADS.partyMax - 1 }) : t("home.squadsHint", { s: fill })} />
   ) : mode === "1v1" ? (
     // (Your rank: in the panel. A lockout or the delayed queue says so here instead, L1.)
-    <LeavesLine otherwise="Ranked chess vs one player near your level" />
+    <LeavesLine otherwise={t("home.duelHint")} />
   ) : mode === "classic" && type !== "solo" ? (
-    "Classic is being reworked"
+    t("home.classicHint")
   ) : type === "solo" && !partyPicked ? (
-    `Start at once with ${bots} bots`
+    t("home.botsHint", { n: bots })
   ) : (
     <LeavesLine
       mode="crowd"
       otherwise={
         partyPicked
-          ? `Queue with up to ${CROWD_PARTY_MAX - 1} friends`
+          ? t("home.queueWith", { n: CROWD_PARTY_MAX - 1 })
           : type === "botsoff"
-            ? `People only: starts when ${CROWD_SIZE} have joined`
+            ? t("home.peopleHint", { n: CROWD_SIZE })
             : wait
-              ? `Usually about ${wait} s to find a match`
-              : `Starts within ${fill} s; bots fill any empty seats`
+              ? t("home.waitHint", { s: wait })
+              : t("home.fillHint", { s: fill })
       }
     />
   );
   const look = profile?.locker?.look;
-  const name = profile?.user.name ?? "Player";
+  const name = profile?.user.name ?? t("common.player");
   const queueing = queue !== undefined && queue !== null;
   // Searching while you browse (Eric, Nov 10: "the exact container ... that would be lit up, but everything else below it would be
   // gray"): home's rows show it, so the bar on other pages stands aside here.
@@ -991,21 +991,21 @@ export function HomeScreen({
     if (intent?.kind === "quests") quests.show();
   }, [intent?.n]);
   const computer = useMedia("(min-width: 1024px)");
-  const questsLabel = questsOn === false ? "Sign in for quests" : "Quests";
+  const questsLabel = t(questsOn === false ? "menu.questsSignIn" : "home.quests");
   // The day streak (Dec 4; StreakTrack.tsx): in the Quests pop-up, and its flame and day count on the Quests entry.
   const streak = yourStreak(profile?.streak);
   const hero = (
-    <section class="fd-hero" aria-label="You">
+    <section class="fd-hero" aria-label={t("common.you")}>
       {/* (A phone sizes your pawn to the room the card has. Home shows your tag above the pawn's head, centered (styles.css, `order`); the
           pawn comes first here, as the queue's small card has it beside the pawn.) */}
       <div class="fd-hero-in">
       {/* (Your pawn opens your inventory (Eric, Nov 6); your icon opens the icon picker and your name, rank and public profile: Eric, Nov 7.) */}
-      <DressedPawn look={look} size="hero" shadow ride own onTap={onInventory} tapLabel="Open your inventory" />
+      <DressedPawn look={look} size="hero" shadow ride own onTap={onInventory} tapLabel={t("home.openInventory")} />
       {/* (Your icon to the left of your name and rating, as beside your name in chat; its height is the two lines'.) Only the
           icon and the name and rank line are taps; the rest of the card does nothing. */}
       <div class="fd-hero-id">
         <span class="fd-hero-icon">
-          <button type="button" class="fd-hero-iconbtn" aria-label="Edit icon" onClick={onIcon}>
+          <button type="button" class="fd-hero-iconbtn" aria-label={t("home.editIcon")} onClick={onIcon}>
             <UserIcon icon={profile?.user.icon ?? DEFAULT_ICON} />
           </button>
           {/* (Your level, Nov 9: a ring round the icon and "LVL 7" above it, from your XP, wherever you can earn XP: signed in, or
@@ -1013,7 +1013,7 @@ export function HomeScreen({
           {profile && account().config && !mustSignInToPlayOnline() && <LevelRing xp={profile.xp ?? 0} />}
         </span>
         <div class="fd-hero-text">
-          <button type="button" class="fd-hero-namebtn" aria-label="View your profile" onClick={onName}>
+          <button type="button" class="fd-hero-namebtn" aria-label={t("home.viewYourProfile")} onClick={onName}>
             <span class="fd-hero-name">{name}</span>
             <span class="fd-hero-sub">
               {/* (The picked mode's rank, R2, Dec 5: 50 v 50's or Squads' own with its name first; 1 v 1's otherwise, as ever.) */}
@@ -1030,7 +1030,7 @@ export function HomeScreen({
       {/* (Eric, Nov 11: "View profile" in the card's top right, a normal blue, a chevron and a light sweep; the same screen the pawn opened.
           Out of the flow (styles.css, `.fd-hero-profile`): nothing else on the card moves.) */}
       <button type="button" class="fd-hero-profile" data-tour="profile" onClick={onProfile}>
-        <span class="fd-hero-profile-text">View profile</span>
+        <span class="fd-hero-profile-text">{t("home.viewProfile")}</span>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 6l6 6-6 6" />
         </svg>
@@ -1130,7 +1130,7 @@ export function HomeScreen({
       </div>
     );
   // (Where the invite used to be: friends play together in the Battle Tower now, so solo stays on this device. Eric, Dec 17.)
-  const partyLine = "To play with friends, use the Battle Tower in Chess Town.";
+  const partyLine = t("home.towerFriends");
   if (raid) {
     // The Boss raid screen (?mode=raid, the test link): every way to play a raid, each through its flow from before (Eric,
     // Oct 16: "from there you can pick if you want to solo against bosses or play with bots or queue with other players").
@@ -1144,7 +1144,7 @@ export function HomeScreen({
       <div class="fd-page rd-page">
         <header class="fd-page-head">
           <BackButton onClick={() => onRaid(false)} />
-          <h1>Boss Battle</h1>
+          <h1>{t("home.bossBattle")}</h1>
           <span class="fd-head-spacer" />
         </header>
         {/* (Why you're here: a match that closed while this screen was where you'd come back to, as on home.) */}
@@ -1155,8 +1155,8 @@ export function HomeScreen({
           {/* (The public queues share their lobby: always a random boss.) */}
           {full && (
             <RaidOption
-              label="Join a Boss Battle"
-              sub={online(`Random boss · up to ${RAID_SIZE} players · bots after ${fill} s`)}
+              label={t("home.joinBoss")}
+              sub={online(t("home.joinBossSub", { n: RAID_SIZE, s: fill }))}
               disabled={loading || !!raidResting}
               locked={locked}
               onClick={() => (onlineLocked ? onSignIn() : onPlay("raid", "default"))}
@@ -1164,35 +1164,35 @@ export function HomeScreen({
           )}
           {full && (
             <RaidOption
-              label="People only"
-              sub={online(`Random boss · no bots · starts at ${RAID_SIZE}, or ${MATCHMAKING.raidBotsOffMinPlayers} after ${fill} s`)}
+              label={t("home.peopleOnly")}
+              sub={online(t("home.peopleOnlySub", { n: RAID_SIZE, min: MATCHMAKING.raidBotsOffMinPlayers, s: fill }))}
               disabled={loading || !!raidResting}
               locked={locked}
               onClick={() => (onlineLocked ? onSignIn() : onPlay("raid", "botsoff"))}
             />
           )}
-          {full && <RaidOption label="Play with bots" sub={online(`You and ${RAID_SIZE - 1} bots · starts at once`)} disabled={loading || !!soloResting} locked={locked} onClick={() => (onlineLocked ? onSignIn() : onSolo("raid", { fill: true }))} />}
+          {full && <RaidOption label={t("home.playBots")} sub={online(t("home.playBotsSub", { n: RAID_SIZE - 1 }))} disabled={loading || !!soloResting} locked={locked} onClick={() => (onlineLocked ? onSignIn() : onSolo("raid", { fill: true }))} />}
           {full ? (
-            <RaidOption label="Boss alone" sub={pick === RANDOM ? "Just you vs a random boss" : "Just you vs this boss"} disabled={loading || !!soloResting} locked={locked} onClick={bossAlone} />
+            <RaidOption label={t("home.bossAlone")} sub={t(pick === RANDOM ? "home.aloneRandom" : "home.aloneBoss")} disabled={loading || !!soloResting} locked={locked} onClick={bossAlone} />
           ) : (
             // (Boss Battle's START: straight into the battle with the picked boss at the screen's difficulty; the old Boss alone menu is skipped.
             // With bots behind you, START is their party's battle; the line under it says where friends play.)
             <>
               <button type="button" class="bs-start" disabled={loading || !!soloResting || locked} onClick={start}>
                 <SwordsIcon />
-                START
+                {t("home.start")}
               </button>
               <p class="bs-line" role="status">
                 {unlockPicked ? (guestBossLocked(pick) ? GUEST_LINES.boss : unlockLine(pick)) : partyLine}
               </p>
             </>
           )}
-          {full && <RaidOption label="Play with friends" sub={online("Make a Boss Battle and share its code, or join one")} locked={locked} onClick={() => (onlineLocked ? onSignIn() : setFriends(true))} />}
+          {full && <RaidOption label={t("home.playWithFriends")} sub={online(t("home.friendsBossSub"))} locked={locked} onClick={() => (onlineLocked ? onSignIn() : setFriends(true))} />}
         </div>
-        {full && <p class="fd-sub rd-about">{`Up to ${RAID_SIZE} of you pick the crowd's moves together against a boss. The most popular pick is played.`}</p>}
+        {full && <p class="fd-sub rd-about">{t("home.bossAbout", { n: RAID_SIZE })}</p>}
         {raidResting && <p class="fd-rest">{raidResting}</p>}
         {soloResting && soloResting !== raidResting && <p class="fd-rest">{soloResting}</p>}
-        {loading && <p class="fd-hint">Loading the engine…</p>}
+        {loading && <p class="fd-hint">{t("home.loadingEngine")}</p>}
         {error && <p class="fd-error">{error}</p>}
         {overlays}
       </div>
@@ -1202,12 +1202,12 @@ export function HomeScreen({
   const ranked = (
     <div class={`fd-ranked${searching ? " fd-searching" : ""}`}>
       <h2 class={`fd-label${off}`} id="fd-ranked-label">
-        RANKED
+        {t("home.ranked")}
       </h2>
       {/* (The season ladder's way in (Eric, Nov 25; the mockup's option A): at the end of the label's line, out of the flow, so nothing
           moves. Lit while a search goes on: the ladder is a page to browse, as any.) */}
       <button type="button" class={`fd-ladder-a${onlineLocked ? " guest-locked" : ""}`} data-testid="home-ladder" onClick={() => (onlineLocked ? onSignIn() : onLadder())}>
-        LADDER
+        {t("home.ladder")}
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 6l6 6-6 6" />
         </svg>
@@ -1219,9 +1219,9 @@ export function HomeScreen({
         <div class="fd-modes" role="radiogroup" aria-labelledby="fd-ranked-label">
           {MODES.map((m) => (
             <button type="button" role="radio" key={m.id} data-tour={`mode-${m.id}`} aria-checked={mode === m.id} class={mode === m.id ? "on" : ""} onClick={() => pickMode(m.id)}>
-              {m.label}
+              {t(m.label)}
               <br />
-              <span>{m.sub}</span>
+              <span>{m.sub()}</span>
             </button>
           ))}
         </div>
@@ -1243,11 +1243,11 @@ export function HomeScreen({
   ) : (
     <div class={`fd-mode-panel${mode ? "" : " idle"}`}>
       {mode === "squads" ? (
-        <div class="fd-modes fd-types fd-squad-pick fd-three" role="radiogroup" aria-label="Squads">
+        <div class="fd-modes fd-types fd-squad-pick fd-three" role="radiogroup" aria-label={t("common.squads")}>
           {(
             [
-              { id: false, label: "Solo queue", sub: "join a squad" },
-              { id: true, label: "Party", sub: `up to ${SQUADS.partyMax - 1} friends` },
+              { id: false, label: "home.soloQueue", sub: t("home.joinASquad") },
+              { id: true, label: "home.party", sub: t("home.upToFriends", { n: SQUADS.partyMax - 1 }) },
             ] as const
           ).map((c) => (
             <button
@@ -1262,16 +1262,16 @@ export function HomeScreen({
                 if (c.id) onParty();
               }}
             >
-              {c.label}
+              {t(c.label)}
               <br />
               <span>{c.sub}</span>
             </button>
           ))}
           {/* (Squads with bots (Eric, Nov 9: "play a squad game with 31 bots"): shown greyed until its server part lands: nothing hidden.) */}
-          <button type="button" role="radio" aria-checked={false} aria-disabled class="off" title="Coming soon">
-            Bots
+          <button type="button" role="radio" aria-checked={false} aria-disabled class="off" title={t("common.comingSoon")}>
+            {t("home.bots")}
             <br />
-            <span>Soon</span>
+            <span>{t("common.soon")}</span>
           </button>
         </div>
       ) : mode === "1v1" ? (
@@ -1281,25 +1281,25 @@ export function HomeScreen({
           <RankBarRow rank={rank1v1} />
         </div>
       ) : (
-        <div class="fd-modes fd-types fd-three" role="radiogroup" aria-label="Matchmaking">
-          {types.map((t) => {
-            const off = typeLocked(t.id);
+        <div class="fd-modes fd-types fd-three" role="radiogroup" aria-label={t("home.matchmaking")}>
+          {types.map((type) => {
+            const off = typeLocked(type.id);
             const idle = !mode;
             return (
               <button
                 type="button"
                 role="radio"
-                key={t.id}
-                aria-checked={!idle && option === t.id}
+                key={type.id}
+                aria-checked={!idle && option === type.id}
                 // (A guest's locked option opens the sign-up prompt: greyed, but a tap that does something, so not aria-disabled.)
                 aria-disabled={idle || undefined}
-                class={`${option === t.id && !idle ? "on" : ""}${off ? " off" : ""}`}
+                class={`${option === type.id && !idle ? "on" : ""}${off ? " off" : ""}`}
                 title={off ? GUEST_LINES.mode : undefined}
-                onClick={() => pickType(t.id)}
+                onClick={() => pickType(type.id)}
               >
-                {t.label}
+                {t(type.label)}
                 <br />
-                <span>{t.sub}</span>
+                <span>{type.sub()}</span>
               </button>
             );
           })}
@@ -1312,7 +1312,7 @@ export function HomeScreen({
   const go = (
     <div class={`fd-go${off}`} inert={searching}>
       <div class="fd-hint" aria-live="polite">
-        <span>{loading ? "Loading the engine…" : hint}</span>
+        <span>{loading ? t("home.loadingEngine") : hint}</span>
       </div>
       {/* (Dimmed until a mode is picked: Eric, Oct 18.) */}
       <button
@@ -1322,7 +1322,7 @@ export function HomeScreen({
         disabled={searching || !mode || loading || !!resting || !!lockUntil || (mode === "classic" && type !== "solo")}
         onClick={play}
       >
-        PLAY
+        {t("home.play")}
       </button>
       {error && <p class="fd-error">{error}</p>}
     </div>
@@ -1344,7 +1344,7 @@ export function HomeScreen({
       data-snow={TOWN_SNOW ? "on" : undefined}
     >
       <Scene ch={TOWN_SCENE} dropBottom={TOWN_PICTURE.dropBottom} groundRow={TOWN_PICTURE.groundRow} class="fd-town-scene" />
-      <span class="fd-town-label">Chess Town</span>
+      <span class="fd-town-label">{t("home.chessTown")}</span>
     </button>
   );
   // Boss Battle's card (Eric, Oct 26 as Solo Boss Mode): the rotating boss faces (from the old Boss Arena card; Nov 1), its tap the
@@ -1356,7 +1356,7 @@ export function HomeScreen({
         <BossCardFace everyMs={cardEveryMs()} fadeMs={FRONT_DOOR.bossCardFadeMs} />
       </span>
       <span class="rd-card-text">
-        <strong>Boss Battle</strong>
+        <strong>{t("home.bossBattle")}</strong>
       </span>
     </button>
   );
@@ -1368,7 +1368,7 @@ export function HomeScreen({
         <Pic ch={ARENA_AUTO_CARD} scale={1} />
       </span>
       <span class="rd-card-text">
-        <strong>Auto chess</strong>
+        <strong>{t("home.autoChess")}</strong>
       </span>
     </button>
   );
@@ -1383,7 +1383,7 @@ export function HomeScreen({
     <button type="button" class={`rd-card rd-half fd-events-card${onlineLocked ? " guest-locked" : ""}`} data-tour="events" aria-label={chipLabel(events)} onClick={() => (onlineLocked ? onSignIn() : setEventsOpen(true))}>
       <EventsChip list={events} />
       <span class="rd-card-text">
-        <strong>Events</strong>
+        <strong>{t("home.events")}</strong>
       </span>
       {/* (A green dot on the card's corner while this week's event is new to you (Dec 17, as the Quests button's), over it: nothing moves.) */}
       {unseen && !eventsOpen && !onlineLocked && <span class="fd-dot ev-new-dot" data-testid="events-dot" aria-hidden="true" />}
@@ -1413,14 +1413,14 @@ export function HomeScreen({
         <div class="fd-top-end">
           {!computer && (
             // (Eric, Nov 11: a phone's top bar has the chat where the pawn was, the same square; a computer has neither (its side menu has Profile and the chat).)
-            <button type="button" class={`fd-icon-btn fd-top-chat${onlineLocked ? " guest-locked" : ""}`} aria-label="Chat" onClick={() => (onlineLocked ? onSignIn() : setChatSheet(true))}>
+            <button type="button" class={`fd-icon-btn fd-top-chat${onlineLocked ? " guest-locked" : ""}`} aria-label={t("home.chat")} onClick={() => (onlineLocked ? onSignIn() : setChatSheet(true))}>
               <ChatIcon />
             </button>
           )}
           {!computer && (
             // (The Quests entry (Nov 9): one more square button in a phone's top bar, the quests icon, as the shop's; greyed until quests
             // are yours.)
-            <button type="button" class={`fd-icon-btn fd-top-quests${onlineLocked ? " guest-locked" : ""}`} aria-label="Quests" title={questsLabel} disabled={questsOn !== true && !onlineLocked} onClick={() => (onlineLocked ? onSignIn() : quests.show())}>
+            <button type="button" class={`fd-icon-btn fd-top-quests${onlineLocked ? " guest-locked" : ""}`} aria-label={t("home.quests")} title={questsLabel} disabled={questsOn !== true && !onlineLocked} onClick={() => (onlineLocked ? onSignIn() : quests.show())}>
               <QuestsBarIcon />
               <StreakBadge streak={streak} />
               <QuestsDot />
@@ -1430,7 +1430,7 @@ export function HomeScreen({
             type="button"
             class={`fd-icon-btn fd-top-shop${onlineLocked ? " guest-locked" : ""}`}
             data-tour="shop"
-            aria-label="Shop & crates"
+            aria-label={t("menu.shop")}
             title={onlineLocked ? GUEST_LINES.shop : undefined}
             onClick={() => onShop()}
           >
@@ -1439,7 +1439,7 @@ export function HomeScreen({
           <button
             type="button"
             class={`fd-icon-btn fd-top-friends${onlineLocked ? " guest-locked" : ""}`} data-tour="play-with-friends"
-            aria-label={friendsNews ? `Friends, ${friendsNews} new` : "Friends"}
+            aria-label={friendsNews ? t("home.friendsNew", { n: friendsNews }) : t("home.friends")}
             onClick={() => (onlineLocked ? onSignIn() : onFriends())}
           >
             <FriendsIcon />
@@ -1449,7 +1449,7 @@ export function HomeScreen({
               </span>
             )}
           </button>
-          <button type="button" class="fd-icon-btn fd-top-gear" data-tour="settings" aria-label="Settings" onClick={onSettings}>
+          <button type="button" class="fd-icon-btn fd-top-gear" data-tour="settings" aria-label={t("menu.settings")} onClick={onSettings}>
             <GearIcon />
           </button>
         </div>
@@ -1516,10 +1516,10 @@ function SearchRow({ search }: { search: AwaySearch }) {
   const now = useSecond();
   const [words, more] = search.detail(now);
   return (
-    <div class="fd-modes fd-search" role="group" aria-label={`Searching ${search.name}`}>
+    <div class="fd-modes fd-search" role="group" aria-label={t("home.searching", { name: search.name })}>
       <span class="fd-search-ring" aria-hidden="true" />
       <span class="fd-search-words">
-        <strong class="fd-search-title">Searching · {search.name}</strong>
+        <strong class="fd-search-title">{t("home.searchingRow", { name: search.name })}</strong>
         <span class="fd-search-detail">
           {words}
           {more && <span class="fd-search-more">{more}</span>}
@@ -1561,27 +1561,27 @@ function SearchActions({ search }: { search: AwaySearch }) {
             slot.run?.();
           }}
         >
-          Yes
+          {t("home.yes")}
           <br />
           <span>{a.yes}</span>
         </button>
         <button type="button" class="fd-search-no" onClick={() => setAsking(null)}>
-          No
+          {t("home.no")}
           <br />
-          <span>keep searching</span>
+          <span>{t("home.keepSearching")}</span>
         </button>
       </div>
     );
   }
   return (
-    <div class="fd-modes fd-types fd-three fd-search-acts" role="group" aria-label={`${search.name} search`}>
+    <div class="fd-modes fd-types fd-three fd-search-acts" role="group" aria-label={t("home.searchActions", { name: search.name })}>
       {search.slots.map((s, i) => (
         <button
           type="button"
           key={i}
           aria-disabled={!s.run || undefined}
           class={`${s.red ? "red" : ""}${s.run ? "" : " off"}`}
-          title={s.run ? undefined : "Coming soon"}
+          title={s.run ? undefined : t("common.comingSoon")}
           onClick={() => (!s.run ? undefined : s.ask ? setAsking(i) : s.run())}
         >
           {s.label}

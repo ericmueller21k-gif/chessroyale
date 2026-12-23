@@ -1,5 +1,20 @@
 {
   "common.back": "Back",
   "common.tryAgain": "That didn't work. Try again.",
-  "common.soon": "Soon"
+  "common.soon": "Soon",
+  "common.close": "Close",
+  "common.dismiss": "Dismiss",
+  "common.comingSoon": "Coming soon",
+  "common.cancel": "Cancel",
+  "common.ok": "OK",
+  "common.loading": "Loading…",
+  "common.notNow": "Not now",
+  "common.crowd": "50 v 50",
+  "common.duel": "1 v 1",
+  "common.squads": "Squads",
+  "common.signIn": "Sign in",
+  "common.signUp": "Sign up",
+  "common.code": "CODE",
+  "common.you": "You",
+  "common.player": "Player"
 }
