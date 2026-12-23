@@ -10,14 +10,13 @@ import { hearsTyped, holdTyped, typedReads, typedSay, typedSeat, type TypedHeld,
 import { QUICK_CHAT, botChatLines, canSay, canSayToAll, chatCheck, chatSay, chatSent, mulberry32, noChatSent, ownedChatPacks, type BotChatMoment, type ChatSent } from "@chessroyale/core";
 import { CROWD_PARTY, CRYSTAL_BALL, FAIRPLAY, PLAY_COINS, botStrength, crowdCounts, leaverBotSkill, packParties, type CrowdEntrant, type GameStats, type ModeRecord } from "@chessroyale/core";
 import { crowdPicks, type CrowdBoard, type FairMove } from "@chessroyale/anticheat";
-import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, SANTA_MATCH, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
+import { SNOWMAN_MATCH, BOSS_BRAIN, BOSS_CHECK, BOSS_PARTY, BOSS_POWERS, levelForMaia, drawLooser, HIDDEN_ROOM, RECLUSE_ONLINE, RECLUSE_PHASE2, finishBoss, recluseFormsAt, recluseNextForm, DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, isTeamMatch, type JudgeConfig, FRONT_DOOR, LEAVING, LOBBY_LIFE, MATCHMAKING, isRankedMatch, type PlayerState, brilliance, cleanLook, matchFeats, type ItemLook, type MatchFeats, botVotes, steadyVoteOption, castPregameVote, closePregameVote, extraTimeAt, midgameVote, midgameVoteAfter, type MidgameVoteId, raidBossElo, bossDef, clockAfterVote, cutSeconds, pregameVotes, voteResultMs, VOTE_CLOSE_MS, type Augment, type DrawRule, type Settings } from "@chessroyale/core";
 import {
   MatchRunner,
   BOT_NAMES,
   bossGuardFrom,
   bossMoveFromScores,
   hatSteer,
-  looseDraw,
   bossRules,
   botRoster,
   bossIntroTimeline,
@@ -3730,10 +3729,7 @@ export class LobbyCore {
     // would keep the first legal moves, not the mate. The review of #686, m1; as phase 2's pick.)
     const allowed = runner.bossAllowed();
     const mate = ok.length ? mateFirst(a.fen, ok, allowed) : undefined;
-    // (Santa's refereed match: his own looser draw, SANTA_MATCH.serverDraw. The Abominable Snowman's plays at his strength.)
-    const mine = ok.filter((x) => !allowed || allowed.includes(x.move));
-    const loose = !!this.r.party?.referee && runner.boss?.id === SANTA_MATCH.boss && a.kind === "elo" && mine.length > 0;
-    let move = mate ?? (loose ? looseDraw(a.fen, mine, SANTA_MATCH.serverDraw, () => this.rng()) : ok.length ? bossMoveFromScores(ok, a.kind, a.elo, () => this.rng(), this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed) : null);
+    let move = mate ?? (ok.length ? bossMoveFromScores(ok, a.kind, a.elo, () => this.rng(), this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed) : null);
     // (Santa's hats steer his ordinary move here as they do on a device (runner-tools.ts bossMoveFrom): hatSteer, from the same scores.)
     if (move && !mate && a.kind === "elo") move = hatSteer(a.fen, move, ok, runner.bossHats(), allowed);
     if (!move) {

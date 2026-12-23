@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_BRAIN, BOSS_CHECK, BOSS_DIFFICULTY, BOSS_POWERS, BOSS_STAND_IN, levelForMaia, mulberry32, type Settings } from "@chessroyale/core";
-import { MatchRunner, easyDraw, isGift, looseDraw, type BrainNote, type HumanEngineLike, type MoveScore } from "../src/index.ts";
+import { MatchRunner, easyDraw, isGift, type BrainNote, type HumanEngineLike, type MoveScore } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 
 /**
@@ -49,13 +49,6 @@ describe("the easy stand-in's draw (easyDraw)", () => {
     expect(isGift(fen, "d2d5")).toBe(true);
     const two = [{ move: "d2d4", expected: 0.9 }, { move: "d2d5", expected: 0.89 }] as MoveScore[];
     for (let seed = 0; seed < 100; seed++) expect(easyDraw(fen, two, 600, mulberry32(seed))).toBe("d2d4");
-  });
-});
-
-describe("Santa's draw on the server (looseDraw)", () => {
-  it("the best move is never held back as a gift, whatever it leaves hanging", () => {
-    const fen = "4k3/8/4p3/8/8/8/3Q4/4K3 w - - 0 1";
-    expect(looseDraw(fen, [{ move: "d2d5", expected: 0.9 }, { move: "d2d4", expected: 0.2 }] as MoveScore[], 1, mulberry32(1))).toBe("d2d5");
   });
 });
 
