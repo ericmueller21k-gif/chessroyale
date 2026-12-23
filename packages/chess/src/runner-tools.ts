@@ -593,7 +593,7 @@ async function pickBossMove(
   const topP = human?.draw?.topP ?? human?.settings?.topP ?? BOSS_BRAIN.topP;
   const ask = human && k !== "stagger" && !share && human.engine.ready() ? human.engine.candidates(fen, human.rating, allowed, { temperature, topP, multipv: human.settings?.multipv ?? BOSS_BRAIN.multipv, ...(human.seed ? { seed: human.seed } : {}) }) : null;
   // A boss power can stop the boss too (nobody moves onto a pie): it plays the best of what's allowed.
-  // (The easy stand-in draws from many more of his moves: BOSS_STAND_IN.looks. Maia asked: the usual eight, which it draws from if she's late.)
+  // (The easy stand-in draws from many more of his moves: BOSS_STAND_IN.looks. Maia asked: the usual eight, which it draws from if it's late.)
   const easy = guard.easy !== undefined && (k === "elo" || k === "stumble") ? guard.easy : null;
   const all = await engine.topMoves(fen, easy !== null && !ask ? BOSS_STAND_IN.looks : 8);
   let ok = allowed ? new Set(allowed) : null;

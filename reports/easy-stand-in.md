@@ -10,6 +10,8 @@ Maia at the rating. Only a win counts: a draw, or 60 moves without a decision fo
 | Floor 1, 600 player | 0/20 | 16/20 (80%) | 16/20 (80%) |
 | Floor 1, 800 player | 0/20 | 19/20 (95%) | 17/20 (85%) |
 
+The stand-in's 40 games on floor 1 had Moo's Full Moon at Maia 1400, not the 1000 chosen since (Moo is one of its 14 bosses).
+
 Very easy on the stand-in (played before the table was tightened near 1000; at 600 it is the same):
 
 | Boss | 600 player | 800 player |

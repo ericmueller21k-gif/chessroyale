@@ -167,7 +167,7 @@ test("an online raid on the Maia brain: the host's device plays Maia's move, the
   await expect(guest.locator(".brain-debug")).toHaveCount(0);
 });
 
-test("online, Maia's model comes late to the host: his first moves are the easy stand-in's, and she plays from the boss's next move once it's here (Dec 23)", async ({ browser }) => {
+test("online, Maia's model comes late to the host: his first moves are the easy stand-in's, and Maia plays from the boss's next move once it's here (Dec 23)", async ({ browser }) => {
   test.skip(test.info().project.name !== "desktop", "one run is enough: a computer");
   test.setTimeout(4 * 60_000);
   const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block" });
@@ -345,7 +345,7 @@ test("the loading step gives up when Maia can't load (its model missing): the ba
   expect(await page.evaluate(() => (window as any).match.brainLine as string)).toMatch(/Stockfish/);
 });
 
-test("Maia's model comes late, on Very easy: the easy stand-in plays the boss's first moves, and she takes over from his next move once it's here (Dec 23)", async ({ browser }) => {
+test("Maia's model comes late, on Very easy: the easy stand-in plays the boss's first moves, and Maia takes over from his next move once it's here (Dec 23)", async ({ browser }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough: a phone");
   test.setTimeout(4 * 60_000);
   // (No service worker: the route answers every request, the Maia worker's own too.)
