@@ -210,6 +210,10 @@ describe("the narrator", () => {
       expect(covers(stand([], { W: 980 }), [board])).toBe(false);
     });
 
+    it("the screen's top right in a narrower shape before its top left", () => {
+      expect(standBy(1024, 768, { lit: [], about: null, boards: [], clear: [at(400, 20, 275, 40)], was: null })).toMatchObject({ right: 1008, left: 708 });
+    });
+
     it("he stays where he was while that's beside the next lit thing and covers nothing", () => {
       const was = stand([square(3, 6)]);
       expect(stand([square(3, 5)], { was })).toBe(was);

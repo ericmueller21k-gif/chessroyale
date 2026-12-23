@@ -176,12 +176,13 @@ export function standBy(W: number, H: number, at: { lit: readonly SpotBox[]; abo
   const all = (shapes: readonly (readonly [number, number])[]) => {
     const each = (f: (w: number, h: number) => Area[]) => shapes.flatMap(([w, h]) => f(w, h));
     const own = about ? each((w, h) => [right(about, y(about, h), w, h), left(about, y(about, h), w, h), boxAt(x(about, w), about.top + about.height + GAP, w, h), boxAt(x(about, w), about.top - h - GAP, w, h)]) : [];
-    // (Beside a board: its right side in any shape before its left, where a team's list may be.)
+    // (Beside a board: its right side in any shape before its left, where a team's list may be. The corners the same.)
     const beside = [right, left].flatMap((side) => [
       ...(about ? each((w, h) => boards.map((b) => side(b, y(about, h), w, h))) : []),
       ...each((w, h) => boards.map((b) => side(b, up(b), w, h))),
     ]);
-    const corners = each((w, h) => [boxAt(W - w - 16, top, w, h), boxAt(16, top, w, h), boxAt(W - w - 16, H - h - 16, w, h), boxAt(16, H - h - 16, w, h)]);
+    const corner = (right: boolean, low: boolean) => each((w, h) => [boxAt(right ? W - w - 16 : 16, low ? H - h - 16 : top, w, h)]);
+    const corners = [...corner(true, false), ...corner(false, false), ...corner(true, true), ...corner(false, true)];
     return { near: [...own, ...beside.filter((p) => about && !farFrom(p, about))], beside, corners };
   };
   const usual = all(SHAPES.slice(0, -1));
