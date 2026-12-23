@@ -15,6 +15,9 @@ or an engine.
 **What players see change outside the tutorial:** nothing. Real screens get `data-tut` names. In a scripted battle only, the boss isn't
 marked as met and no power tip shows or counts.
 
+**The walk:** its own notes, cost and checks are in `notes/pr-body-tutorial-town.md` (director-notes): 268 KB of pictures, 880 KB in all
+after home has loaded; the frame rate on a real phone is not measured.
+
 **Changed checks (old → new):** `e2e/tutorial-town.spec.ts` (new on its own branch): the walk ends on black → on black or on the fight's
 first step, as the fight now follows. No check on `main` is changed or removed.
 **New checks:** `tutorial-boss.test.ts` (the whole script without a screen, and from every step; the names it lights and its lines exist;
