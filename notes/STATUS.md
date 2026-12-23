@@ -678,6 +678,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Finding 94** (live, small): on a 360 x 640 phone with a bar at the top, Hollow's "Bulb out · 9 left" is cut beside "Your move.": to #1689's helper with the boss bar's name/move overlap.
 - The watch's order: tower 307b5913a (five of nine in light), claude/reveal-name-tags, the chest ebffe1cfb.
 
+## 2026-12-23 08:04 (by the clock): #1694 merged, the easier bosses
+
+- **#1694 merged** (1,792/0/0; layout watch MERGE): main **bb0f6527766c3e56af451332004d5a538b9dece4**; watchers by31wyhtz (full run), bb5qrubu6 (live). **Eric's tester still waits for claude/easy-stand-in; I promised to tell Eric when both are live.**
+- **#1700** now holds both name-tag parts at e3e0918555c0306dcf6dffa2c1e3d8cd22bdb41e, text updated, watcher running; the layout watch looks at the reveal and 50 v 50. The replay test's fix is only in its helper's container (branch claude/replay-test-start) and waits for Eric's yes.
+- **#1689** 4f2ef74e7 finished 1,797/0/2: board-layout:365 and shop.spec.ts:822 (a tap on Grex's dealer opened no card); its helper finds both causes, adds finding 94 if small, merges bb0f65277, pushes once.
+- **#1699** conflicts with main in e2e/ranked-1v1.spec.ts; its helper merges bb0f65277 with the third read's fixes. **#1704** likewise merges it.
+- Main's run on ffbcbf371: 1,146/0/0 with 9 of 15 shards.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
