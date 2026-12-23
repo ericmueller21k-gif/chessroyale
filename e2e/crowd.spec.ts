@@ -1,4 +1,4 @@
-import { devices, expect } from "@playwright/test";
+import { devices, expect, type Page } from "@playwright/test";
 import { BOT_NAMES } from "@chessroyale/chess";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { createLobbyFromHome, engineTop, named, openBossRaid, soloFromHome, pickMove, submitMove, test, expectSameBoxes } from "./helpers.ts";
@@ -698,3 +698,81 @@ test("the 50 v 50's ghosts (Dec 23): different moves to one square share one nam
       .toEqual({ names: 3, counts: ["+1", "+1", "+4"], over: [] });
   }
 });
+
+test("the 50 v 50's names on the top row (Dec 23): each inside the board and its own square, clear of its +N and of the names under it, corners and g and h files too, at every key size, and a raid's on the small window's board", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  test.skip(test.info().project.name !== "phone", "one run is enough");
+  const bad: string[] = [];
+  // (A computer's sizes in a mouse window: as a touch tablet, 900 x 700 is laid out 1366 px wide. The raid's board there has 50 px squares, a
+  // phone's, in a window that isn't one.)
+  await Promise.all(
+    [
+      { raid: false, mobile: true, sizes: KEY_SIZES.filter((z) => z.mobile) },
+      { raid: false, mobile: false, sizes: KEY_SIZES.filter((z) => !z.mobile) },
+      { raid: true, mobile: false, sizes: KEY_SIZES.filter((z) => z.name === "small window") },
+    ].map(async ({ raid, mobile, sizes }) => {
+      const { width, height } = sizes[0]!;
+      const page = await (await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 })).newPage();
+      if (raid) {
+        await page.goto("/?debug&pace=quick&clock=60&laststand=0&boss=gingerbread");
+        await openBossRaid(page);
+        await page.getByRole("button", { name: /^Play with bots/ }).click();
+      } else {
+        await page.goto("/?debug&pace=quick&mode=crowd&augments=0");
+        await soloFromHome(page);
+      }
+      bad.push(...(await topNames(page, sizes, raid ? "raid, " : "")));
+    }),
+  );
+  expect(bad).toEqual([]);
+});
+
+/** What's wrong with the names of picks on the board's top row, at each size (the picks are ours; the match is held just after your move). */
+async function topNames(page: Page, sizes: typeof KEY_SIZES, of: string): Promise<string[]> {
+  await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 90_000 }).toBe("play");
+  // The picks: on the top row two each to its corners, g and d, one to f, and two and one under g and d; names of one line and two.
+  await page.evaluate(() => {
+    const m = (window as any).match;
+    const ids = m.standings().filter((s: any) => !s.isYou).slice(0, 12).map((s: any) => s.id);
+    const to = () => {
+      const [top, under] = document.querySelector(".hb.orientation-black") ? ["1", "2"] : ["8", "7"];
+      return [`a${top}`, `h${top}`, `g${top}`, `d${top}`, `f${top}`, `g${under}`, `d${under}`].flatMap((sq, i) => (i === 4 || i === 6 ? [sq] : [sq, sq]));
+    };
+    const names = ["Skewer Sue", "Rookie", "Coffeehousewhale", "Zugzwang Zoe"];
+    const real = m.nameOf.bind(m);
+    m.nameOf = (id: string) => (ids.includes(id) ? names[ids.indexOf(id) % 4] : real(id));
+    m.livePicks = () => ids.map((playerId: string, i: number) => ({ playerId, move: `e2${to()[i]}`, at: 0 }));
+    const held = { kind: "scoring", board: m.phase.board, move: null };
+    Object.defineProperty(m, "phase", { get: () => held, set: () => {} });
+    m.emit();
+  });
+  const bad: string[] = [];
+  for (const { name, width, height } of sizes) {
+    await page.setViewportSize({ width, height });
+    let wrong: string[] = [];
+    const look = () =>
+      page.evaluate(() => {
+        const board = document.querySelector(".crowd-layer.faint")?.getBoundingClientRect();
+        const box = (e: Element) => ({ text: e.textContent!, r: e.getBoundingClientRect() });
+        const tags = [...document.querySelectorAll(".crowd-layer.faint .crowd-tag")].map(box);
+        const all = [...tags, ...[...document.querySelectorAll(".crowd-layer.faint .crowd-count")].map(box)];
+        if (!board || tags.length !== 7 || all.length !== 12) return [`${tags.length} names and ${all.length - tags.length} counts`];
+        const square = board.width / 8;
+        return all.flatMap((a, i) => [
+          ...(i < 5 && a.r.top > board.top + square ? [`${a.text} not on the top row`] : []),
+          ...(a.r.top < board.top - 0.5 || a.r.left < board.left - 0.5 || a.r.right > board.right + 0.5 ? [`${a.text} off the board by ${Math.round(board.top - a.r.top)} px`] : []),
+          ...(Math.floor((a.r.left + 0.5 - board.left) / square) !== Math.floor((a.r.right - 0.5 - board.left) / square) ? [`${a.text} wider than its square`] : []),
+          ...all.slice(i + 1).flatMap((b) => (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 0.5 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 0.5 ? [`${a.text} over ${b.text}`] : [])),
+        ]);
+      });
+    // (A count pops in a little larger.)
+    await expect.poll(async () => !(wrong = await look())[0]?.endsWith("counts"), { timeout: 40_000, intervals: [100], message: name }).toBe(true);
+    for (let i = 0; i < 8 && wrong.length; i++) {
+      await page.waitForTimeout(100);
+      const next = await look();
+      if (!next[0]?.endsWith("counts")) wrong = next;
+    }
+    if (wrong.length) bad.push(`${of}${name}: ${wrong.join("; ")}`);
+  }
+  return bad;
+}

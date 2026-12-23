@@ -4406,6 +4406,35 @@ button.history-label {
   box-shadow: 0 0 0 1px rgba(16, 18, 22, 0.6);
   animation: ghost-pop 200ms ease-out;
 }
+/* On the board's top row: the name at the top of its own square, "+N" under it at the right. */
+.crowd-mark.top {
+  position: absolute;
+  top: 0;
+  width: 12.5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.crowd-mark.top > * {
+  position: static;
+  transform: none;
+}
+.crowd-mark.top > .crowd-tag {
+  max-width: calc(100% - 2px);
+}
+.crowd-mark.top > .crowd-count {
+  align-self: flex-end;
+}
+/* A square under about 58 px (a phone's board, a raid's in a small window) has no room for two names of two lines and a "+N": there,
+   one line each. By the board's own size, which the layer has. */
+.crowd-layer {
+  container: crowd-layer / inline-size;
+}
+@container crowd-layer (max-width: 479px) {
+  .crowd-mark.tight .crowd-tag span {
+    -webkit-line-clamp: 1;
+  }
+}
 .crowd-mark.not-chosen .crowd-tag,
 .crowd-mark.not-chosen .crowd-count {
   opacity: 0.08;
