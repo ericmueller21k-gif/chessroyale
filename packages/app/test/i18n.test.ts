@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { FORMS, LANGUAGES, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Key, type Lang } from "../src/i18n/index.ts";
 import { cupLine } from "../src/events.ts";
-import { sayLabel } from "../src/chat-emoji.tsx";
-import { groupWords, packWords, sayWords } from "../src/say-words.ts";
+import { CHAT_EMOJI, sayLabel } from "../src/chat-emoji.tsx";
+import { emojiTitle, groupWords, packWords, sayWords } from "../src/say-words.ts";
 import { questGoal, questName, timeLeft } from "../src/quest-words.ts";
 import { restLine } from "../src/rest-words.ts";
 import { CHESS_FIRST } from "../src/handbook/chess-first.ts";
@@ -84,6 +84,7 @@ describe("i18n", () => {
       expect(packWords(pack)).toBe(pack.name);
       for (const l of chatSays(pack.lines.map((x) => x.id))) expect([sayWords(l), sayLabel(l), groupWords(l)]).toEqual([l.text, l.name ?? l.text, CHAT_GROUPS.find((g) => g.id === l.group)?.name ?? ""]);
     }
+    for (const e of CHAT_EMOJI) expect(emojiTitle(e.name)).toBe(e.label);
     for (const q of [...QUESTS.daily, ...QUESTS.weekly, QUESTS.forger]) expect([questName(q), questGoal(q), t(`quests.name.${q.id}` as Key)]).toEqual([q.name, q.goal, q.name]);
     for (const ms of [0, 59 * 60_000, 60 * 60_000, 47 * 3_600_000, 49 * 3_600_000]) expect(timeLeft(ms)).toBe(questCountdown(ms));
     for (const what of ["solo", "ranked1v1", "trades", "signin"] as const) expect(restLine(what)).toBe(pausedLine(what));

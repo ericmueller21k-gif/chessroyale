@@ -1,5 +1,5 @@
 import type { ChatSay } from "@chessroyale/core";
-import { emojiWords, sayWords } from "./say-words.ts";
+import { emojiTitle, emojiWords, sayWords } from "./say-words.ts";
 import { t } from "./i18n/index.ts";
 import type { ComponentChildren } from "preact";
 
@@ -210,7 +210,7 @@ export function pixelPaths(key: string, rows: readonly string[], ink: Readonly<R
 export function ChatEmoji({ e, size }: { e: ChatEmojiDef; size?: number }) {
   return (
     <svg class="chat-emo" viewBox="0 0 12 12" width={size} height={size} shape-rendering="crispEdges" role="img" aria-label={`:${e.name}:`} data-emoji={e.name}>
-      <title>{emojiWords(e.name)}</title>
+      <title>{emojiTitle(e.name)}</title>
       {pixelPaths(`chat:${e.name}`, e.rows).map(([fill, d]) => (
         <path key={fill} fill={fill} d={d} />
       ))}
@@ -246,7 +246,7 @@ export function EmojiPicker({ onPick }: { onPick: (code: string) => void }) {
   return (
     <div class="chat-emo-picker" role="group" aria-label={t("chat.emojiTitle")}>
       {CHAT_EMOJI.map((e) => (
-        <button key={e.name} type="button" class="chat-emo-pick" title={`${emojiWords(e.name)} :${e.name}:`} aria-label={`${emojiWords(e.name)} :${e.name}:`} onClick={() => onPick(`:${e.name}:`)}>
+        <button key={e.name} type="button" class="chat-emo-pick" title={`${emojiTitle(e.name)} :${e.name}:`} aria-label={`${emojiTitle(e.name)} :${e.name}:`} onClick={() => onPick(`:${e.name}:`)}>
           <ChatEmoji e={e} size={24} />
         </button>
       ))}
