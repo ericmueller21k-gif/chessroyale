@@ -151,7 +151,7 @@ export class Matchmaker extends DurableObject<Env> {
     const uid = ticketId ? null : (info!.uid as string);
     const open = uid && this.q.playingOf(uid) ? await this.openGame(uid, this.env.AUTOCHESS!) : null;
     if (open) {
-      this.q.joinPlaying(uid!, open, info!.search);
+      this.q.joinPlaying(uid!, open, info!.search as SearchId | undefined);
       return { playing: open };
     }
     return this.ask({}, 0, { autochess: true }, ticketId, ticketId ? undefined : info);

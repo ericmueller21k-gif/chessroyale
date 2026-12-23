@@ -969,6 +969,10 @@ function saveQueue(q: SavedQueue | null) {
   }
 }
 
+/** This opening of the app, and its searches so far: each search's own id, for its cancel (server queue.ts SearchId). */
+const TAB = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+let searches = 0;
+
 /**
  * The 1 v 1 queue: asks the server for an opponent (POST /api/1v1/play) and asks again at once with its ticket (each
  * ask waits up to a few seconds on the server) until it's paired, or busy (asks again when told); a ticket the server
@@ -976,10 +980,6 @@ function saveQueue(q: SavedQueue | null) {
  * that very moment is called off there). It belongs to the app, not to a screen: it keeps asking while you browse the
  * shop or a profile (docs/areas/ranked.md, "Browsing while queued"), and a reload carries on with it (`savedDuelQueue`).
  */
-/** This opening of the app, and its searches so far: each search's own id, for its cancel (server queue.ts SearchId). */
-const TAB = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
-let searches = 0;
-
 export class DuelQueue {
   state: DuelQueueState;
   /** Your hidden rating, rounded (the first answer's): the bot game's strength. */

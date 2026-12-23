@@ -161,6 +161,17 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(savedDuelQueue()).toEqual(saved);
   });
 
+  it("a game you were already in is told from one just found: leaving it asks first (AutoChess.tsx)", async () => {
+    vi.stubGlobal("location", { search: "" });
+    const { DuelQueue } = await import("../src/duel.ts");
+    for (const back of [true, undefined]) {
+      vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ code: "ABCDE", back })));
+      const q = new DuelQueue(null, false, "autochess");
+      await q.start();
+      expect(q.state).toEqual({ kind: "found", code: "ABCDE", ...(back ? { back } : {}) });
+    }
+  });
+
   it("the server's clock: the quickest message's sample is kept, not the latest", async () => {
     const { NetDuel } = await import("../src/duel.ts");
     const d = new NetDuel("ABCDE") as unknown as { onMessage(m: unknown): void; offset: number };

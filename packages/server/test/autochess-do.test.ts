@@ -253,7 +253,7 @@ describe("the queue", () => {
       waitUntil: () => undefined,
     };
     const mm = new Queue(ctx as unknown as DurableObjectState, { AUTOCHESS: games } as never);
-    const ask = (uid: string): Promise<DuelPlayAnswer> => mm.autochessNext(null, ticket(uid).info);
+    const ask = (uid: string, n = 1): Promise<DuelPlayAnswer> => mm.autochessNext(null, { ...ticket(uid).info, search: { tab: uid, n } });
     const first = await ask("ann");
     expect(first).toMatchObject({ searching: true });
     const second = await ask("bob");
@@ -261,7 +261,9 @@ describe("the queue", () => {
     expect(made.size).toBe(1);
     expect([made.get(code)!.a.uid, made.get(code)!.b.uid].sort()).toEqual(["ann", "bob"]);
     expect(await mm.autochessNext((first as { ticket: string }).ticket)).toMatchObject({ code });
-    expect(await ask("ann")).toEqual({ playing: code });
+    expect(await ask("ann", 2)).toEqual({ playing: code });
+    // (That game is the second search's now: the first one's late cancel leaves it be.)
+    expect(await mm.cancel((first as { ticket: string }).ticket, { tab: "ann", n: 1 })).toEqual({});
     over.add(code);
     expect(await ask("ann")).toMatchObject({ searching: true });
     expect(await mm.autochessNext("unknown-ticket")).toEqual({ expired: true });

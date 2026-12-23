@@ -288,7 +288,7 @@ test("a found game that doesn't open lets you go back, and the other player sear
   await other.close();
 });
 
-test("Cancel, then Find a player again at once: the canceled search's late answer never ends the new game; a reload that hasn't heard from the server asks before it leaves; and so does joining a friend's invite @phone-only", async ({ page, browser }) => {
+test("Cancel, then Find a player again at once: the canceled search's late answer never ends the new game; a reload that hasn't heard from the server asks before it leaves; and so does joining a friend's invite, to a lobby or a Battle Tower party @phone-only", async ({ page, browser }) => {
   test.setTimeout(150_000);
   const [bob, cy] = [await (await browser.newContext()).newPage(), await (await browser.newContext()).newPage()];
   for (const [p, name] of [[page, "ann"], [bob, "bob"], [cy, "cy"]] as const) await comeIn(p, name);
@@ -338,10 +338,26 @@ test("Cancel, then Find a player again at once: the canceled search's late answe
   await expect(page.locator(".ac-root")).toBeVisible({ timeout: 15_000 });
   await expect(bob.locator(".ac-card")).toHaveCount(0);
 
-  // A friend's invite: Accept asks, Cancel stays, and Leave goes to their lobby.
+  // A friend's invite to their Battle Tower party: Accept asks, and Cancel stays with the invite still there.
+  const accept = page.locator(".fr-toast").getByRole("button", { name: "Accept" });
+  const sent = await cy.evaluate(async (id) => {
+    const post = (path: string, body: object) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const { code } = await (await post("/api/tower/party", {})).json();
+    return (await post("/api/friends/invite", { id, kind: "tower", code })).status;
+  }, ann);
+  expect(sent).toBe(200);
+  await expect(page.locator(".fr-toast")).toContainText("Battle Tower", { timeout: 45_000 });
+  await accept.click();
+  await expect(ask).toContainText("Leave this game?");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(new URL(page.url()).pathname).toBe("/autochess");
+  await expect(page.locator(".ac-root")).toBeVisible();
+  await page.locator(".fr-toast").getByRole("button", { name: "Decline" }).click();
+  await expect(page.locator(".fr-toast")).toHaveCount(0);
+
+  // To their lobby: the same, and Leave goes there.
   await cy.goto(`/profile/${ann}?nolanding`);
   await cy.getByRole("button", { name: "Challenge" }).click();
-  const accept = page.locator(".fr-toast").getByRole("button", { name: "Accept" });
   await accept.click({ timeout: 45_000 });
   await expect(ask).toContainText("Leave this game?");
   await ask.getByRole("button", { name: "Cancel" }).click();
@@ -351,4 +367,25 @@ test("Cancel, then Find a player again at once: the canceled search's late answe
   await expect(page.getByRole("heading", { name: /^Lobby / })).toBeVisible({ timeout: 15_000 });
   await expect(bob.locator(".ac-card")).toContainText("You win the match!");
   await Promise.all([bob, cy].map((p) => p.context().close()));
+});
+
+test("a computer's side menu, just after a reload in the middle of a game: it asks, Cancel stays with nothing told, and Leave leaves for the page", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a phone has no side menu");
+  // (The game's server hears this page and says nothing: whether the game is running isn't known yet.)
+  const sent: string[] = [];
+  await page.routeWebSocket(/\/api\/autochess\/game\//, (ws) => ws.onMessage((m) => void sent.push(JSON.parse(String(m)).t)));
+  await page.goto("/autochess?game=ABCDE");
+  await expect.poll(() => sent, { timeout: 15_000 }).toEqual(["hello"]);
+  const ladder = page.getByRole("button", { name: "Ladder", exact: true }).first();
+  const ask = page.getByRole("alertdialog");
+  await ladder.click();
+  await expect(ask).toContainText("Leave this game?");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe("/autochess");
+  expect(sent).toEqual(["hello"]);
+  await ladder.click();
+  await ask.getByRole("button", { name: "Leave", exact: true }).click();
+  await expect(page).toHaveURL(/\/ladder/);
+  await expect.poll(() => sent).toEqual(["hello", "leave"]);
 });

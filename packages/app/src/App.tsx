@@ -2909,6 +2909,8 @@ export function App() {
     },
     // (The invite toast's Join, over the town on a computer: "Leave Chess Town?" first, as every way out (Eric, Nov 13).)
     join: (kind, code, taken) => {
+      // (A Battle Tower party's: into it, and into the tower's lobby, to its clerk; in the town already, you stay where you are.)
+      const tower = kind === "tower" && !showingMaze;
       const go = () => {
         // (A 50 v 50 party's invite is the only way in: it goes once you're in, never before.)
         if (kind === "crowdparty") {
@@ -2917,14 +2919,10 @@ export function App() {
           return void joinCrowdParty(code, () => taken());
         }
         taken();
+        if (tower) return joinTowerFromInvite(code, inTown);
         joinNow(kind, code);
       };
-      // (A Battle Tower party's: into it, and into the tower's lobby, to its clerk; in the town already, you stay where you are.)
-      if (kind === "tower" && !showingMaze) {
-        taken();
-        return void joinTowerFromInvite(code, inTown);
-      }
-      if (inTown) askLeave("their game", go);
+      if (inTown && !tower) askLeave("their game", go);
       // (Auto chess is in the front door's frame, where the toast shows: over a game against a person it asks as the side menu does.)
       else if (showAutoChess && autoExit.playing) setSideAsk({ from: "auto", then: go });
       else go();

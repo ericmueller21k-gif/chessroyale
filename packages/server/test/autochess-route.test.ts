@@ -106,9 +106,13 @@ describe("who may search", () => {
       await w.post(`/api/autochess/play?${q}`, token);
       await w.post(`/api/autochess/cancel?ticket=ticket-0001&${q}`, token);
     }
+    const auto = w.canceled.splice(0);
+    // (1 v 1's Cancel asks both its queues.)
+    await w.post("/api/1v1/cancel?ticket=ticket-0001&search=0123456789abcdef-2", token);
     const second = { tab: "0123456789abcdef", n: 2 };
     expect(w.asked.map((a) => a.info!.search)).toEqual([second, undefined, undefined]);
-    expect(w.canceled).toEqual([["ticket-0001", second], ["ticket-0001", undefined], ["ticket-0001", undefined]]);
+    expect(auto).toEqual([["ticket-0001", second], ["ticket-0001", undefined], ["ticket-0001", undefined]]);
+    expect(w.canceled).toEqual([["ticket-0001", second], ["ticket-0001", second]]);
   });
 
   it("not a banned person on another account of theirs, even an admin's", async () => {

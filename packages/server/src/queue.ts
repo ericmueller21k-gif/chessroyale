@@ -20,6 +20,8 @@ export interface Ticket {
   seenAt: number;
   /** For matching rules (ranked): anything the rules want, e.g. a skill estimate. Unused by the default rules. */
   info?: Record<string, unknown>;
+  /** The searches it's for: each tab's newest (SearchId). */
+  searches?: Map<string, number>;
 }
 
 /** A group of tickets to seat together, in lobbies of their own (`key`: the group's lobby line, e.g. a skill band). */
@@ -144,9 +146,14 @@ export const queueConfig = (): QueueConfig => ({ ...CAPACITY.queue, maxPlayers: 
  * a cancel for a search its own tab has replaced does nothing.
  */
 export type SearchId = { tab: string; n: number };
-const replaces = (by: unknown, was: unknown): boolean => {
-  const [b, w] = [by, was] as (SearchId | undefined)[];
-  return !!b && !!w && b.tab === w.tab && b.n > w.n;
+/** What remembers its searches (a ticket, a placed one): each tab's newest, as a reload or a second tab joins the same ticket. */
+type Searched = { searches?: Map<string, number> };
+/** The tab's newest search here is older than this one (never when the tab has none here). */
+const isNext = (at: Searched, s?: SearchId): boolean => !!s && (at.searches?.get(s.tab) ?? Infinity) < s.n;
+/** That tab has begun another search here since this one. */
+const isReplaced = (at: Searched | undefined, s?: SearchId): boolean => !!s && (at?.searches?.get(s.tab) ?? 0) > s.n;
+const joins = (at: Searched, s?: SearchId): void => {
+  if (s && !isReplaced(at, s)) (at.searches ??= new Map()).set(s.tab, s.n);
 };
 
 export class QueueCore {
@@ -163,7 +170,7 @@ export class QueueCore {
    * Placed tickets: their lobby, until when it's remembered; ranked 1 v 1's also their account (`uid`) and whether an ask has
    * been answered with the code yet (`told`: ranked's leave rules charge a no-show only then).
    */
-  private placed = new Map<string, { code: string; until: number; uid?: string; told?: boolean; search?: unknown }>();
+  private placed = new Map<string, { code: string; until: number; uid?: string; told?: boolean; searches?: Map<string, number> }>();
   /** Each account's latest game here and when it was seated (ranked 1 v 1: one game at a time, Dec 3). */
   private playing = new Map<string, { code: string; at: number }>();
   /** Accounts whose latest game `expire` let go of (PLAYING_KEEP_MS old), for the matchmaker to delete its stored copy. */
@@ -190,9 +197,11 @@ export class QueueCore {
   enqueue(ticketId: string | null | undefined, now: number, info?: Record<string, unknown>): Ticket {
     const uid = typeof info?.uid === "string" ? info.uid : null;
     const known = (ticketId ? this.byId.get(ticketId) : undefined) ?? (uid ? this.line.find((t) => t.info?.uid === uid) : undefined);
-    if (known && !ticketId && replaces(info?.search, known.info?.search)) this.cancel(known.id);
+    const search = info?.search as SearchId | undefined;
+    if (known && isNext(known, search)) this.cancel(known.id);
     else if (known) {
       known.seenAt = now;
+      joins(known, search);
       return known;
     }
     // Being seated this moment: the same ticket (not back in line), so its ask waits for the seat. So is the account's
@@ -200,11 +209,12 @@ export class QueueCore {
     const seating = (ticketId ? this.seating.get(ticketId)?.t : undefined) ?? (uid ? this.seatingOf(uid) : undefined);
     if (seating) {
       seating.seenAt = now;
-      if (!ticketId && replaces(info?.search, seating.info?.search)) seating.info = { ...seating.info, search: info!.search };
+      joins(seating, search);
       return seating;
     }
     if (ticketId && this.placed.has(ticketId)) return { id: ticketId, at: now, seenAt: now };
     const t: Ticket = { id: this.newId(), at: now, seenAt: now, ...(info ? { info } : {}) };
+    joins(t, search);
     this.line.push(t);
     this.byId.set(t.id, t);
     return t;
@@ -272,7 +282,7 @@ export class QueueCore {
    */
   cancel(ticketId: string, search?: SearchId): string | undefined {
     const t = this.byId.get(ticketId);
-    if (replaces(t ? t.info?.search : this.placed.get(ticketId)?.search, search)) return undefined;
+    if (isReplaced(t ?? this.placed.get(ticketId), search)) return undefined;
     if (t) {
       this.line = this.line.filter((x) => x !== t);
       this.byId.delete(ticketId);
@@ -285,7 +295,7 @@ export class QueueCore {
     for (const t of tickets) {
       this.seating.delete(t.id);
       const uid = typeof t.info?.uid === "string" ? t.info.uid : undefined;
-      this.placed.set(t.id, { code, until: now + this.cfg.placedKeepMs, ...(uid ? { uid } : {}), ...(t.info?.search ? { search: t.info.search } : {}) });
+      this.placed.set(t.id, { code, until: now + this.cfg.placedKeepMs, ...(uid ? { uid } : {}), ...(t.searches ? { searches: t.searches } : {}) });
       // (Ranked 1 v 1's one game at a time: its tickets carry their player. Other queues' carry the account only to be in line once.)
       if (uid && duelTicketComplete(t)) this.playing.set(uid, { code, at: now });
     }
@@ -300,8 +310,8 @@ export class QueueCore {
   }
 
   /** A new search answered with the account's open game: the game is that search's now, whatever the one before it cancels. */
-  joinPlaying(uid: string, code: string, search: unknown): void {
-    for (const p of this.placed.values()) if (p.uid === uid && p.code === code && replaces(search, p.search)) p.search = search;
+  joinPlaying(uid: string, code: string, search?: SearchId): void {
+    for (const p of this.placed.values()) if (p.uid === uid && p.code === code) joins(p, search);
   }
 
   /** An account's latest game as the matchmaker's storage kept it (restored as the object starts; #1195's review, S1). */

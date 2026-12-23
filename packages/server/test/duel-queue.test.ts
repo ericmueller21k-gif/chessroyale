@@ -416,6 +416,43 @@ describe("a search canceled and begun again at once (Dec 23): the late cancel is
     expect(q.waiting).toBe(0);
   });
 
+  it("after a reload, or with a second tab: that tab's searches too, in line and being seated", () => {
+    const own = (n: number) => ({ tab: "tab-new", n });
+    // In line: the other tab's ticket, joined by this tab's first search, then its second: the first one's late cancel does nothing.
+    const q = new QueueCore(cfg(), T0, nextId);
+    const other = q.enqueue(null, T0, nth("a", 1));
+    expect(q.enqueue(null, T0, nth("a", 1, "tab-new")).id).toBe(other.id);
+    const again = q.enqueue(null, T0, nth("a", 2, "tab-new"));
+    for (const id of [other.id, again.id]) q.cancel(id, own(1));
+    expect([q.waiting, q.position(again.id)]).toEqual([1, 1]);
+    // Being seated: the same.
+    const s = new QueueCore(cfg(), T0, nextId);
+    const t = s.enqueue(null, T0, nth("a", 1));
+    s.enqueue(null, T0, nth("b", 1, "tab-two"));
+    const [group] = s.admit(T0, 0, PAIR_BY_RATING);
+    for (const n of [1, 2]) expect(s.enqueue(null, T0, nth("a", n, "tab-new")).id).toBe(t.id);
+    s.place(group!.tickets, "GAMEX", T0);
+    expect(s.cancel(t.id, own(1))).toBeUndefined();
+    // (The first tab hasn't begun another: its Cancel is its account's, as ever.)
+    expect(s.cancel(t.id, { tab: "tab-one", n: 1 })).toBe("GAMEX");
+  });
+
+  it("a search carried on after a reload (it asks with its ticket, by no name), canceled and begun again: the new one's game stays, in line or being seated", () => {
+    for (const seated of [false, true]) {
+      const q = new QueueCore(cfg(), T0, nextId);
+      const t = q.enqueue(null, T0, nth("a", 1));
+      q.enqueue(null, T0, nth("b", 1, "tab-two"));
+      let [group] = seated ? q.admit(T0, 0, PAIR_BY_RATING) : [];
+      expect(q.enqueue(t.id, T0).id).toBe(t.id);
+      // (The resumed search is the new page's first; its Cancel is still on its way as the second begins.)
+      expect(q.enqueue(null, T0, nth("a", 2, "tab-new")).id).toBe(t.id);
+      group ??= q.admit(T0, 0, PAIR_BY_RATING)[0];
+      q.place(group!.tickets, "GAMEX", T0);
+      expect(q.cancel(t.id, { tab: "tab-new", n: 1 }), seated ? "seated" : "in line").toBeUndefined();
+      expect(q.cancel(t.id, { tab: "tab-new", n: 2 })).toBe("GAMEX");
+    }
+  });
+
   it("the whole way: both asks out, a pair found, then the old search's cancel: the game isn't touched", async () => {
     const D = duels();
     const mm = matchmaker(D.ns);
