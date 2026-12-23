@@ -1,10 +1,10 @@
-import { BOSS_BRAIN, BOSS_CHECK, BOSS_POWERS, cpFromExpected, lossForRating, openingPlies, type BossBrain, type BossPowerSettings, type MaiaDraw, type Rng, type SantaHats } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_CHECK, BOSS_POWERS, BOSS_STAND_IN, cpFromExpected, lossForRating, openingPlies, type BossBrain, type BossPowerSettings, type MaiaDraw, type Rng, type SantaHats } from "@chessroyale/core";
 import type { BoardSlot, NetBoard } from "./protocol.ts";
 import { recentMoves, type BoardState } from "./boards.ts";
 import { takenSquare } from "./board-layer.ts";
 import { applyMove, gameEnd, legalMoves, sideToMove } from "./rules.ts";
 import type { MoveScore } from "./uci.ts";
-import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
+import { humanBrainMove, isGift, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
 import { hatSteer, huntTakes, moveLoss, pullsOf, raceAfter, raceAdjust, raceWorth, steerPick, swapJudged, topEach, type CarrotRace } from "./boss-powers.ts";
 
 /**
@@ -245,6 +245,8 @@ export interface BossGuard {
   slipLoss: readonly [number, number];
   maxLoss: number;
   maxLogitLoss: number;
+  /** The Maia rating he was meant to play at, BOSS_STAND_IN.upTo or under: without Maia his moves are the easy stand-in's (easyDraw). */
+  easy?: number;
 }
 
 /** The mate test's start (settings.bossMateTest): 1.f3 e5 2.g4, and the boss (Black) mates with Qh4. */
@@ -256,10 +258,11 @@ export const ITEM_TEST_MOVES: readonly string[] = ["e2e4", "d7d5", "e4d5", "d8d5
 
 export const DEFAULT_BOSS_GUARD: BossGuard = { slipLoss: [2, 7], maxLoss: 10, maxLogitLoss: 1 };
 
-export const bossGuardFrom = (s: { bossSlipLoss: readonly [number, number]; bossMaxLoss: number; bossMaxLogitLoss: number }): BossGuard => ({
+export const bossGuardFrom = (s: { bossSlipLoss: readonly [number, number]; bossMaxLoss: number; bossMaxLogitLoss: number }, easy?: number | null): BossGuard => ({
   slipLoss: s.bossSlipLoss,
   maxLoss: s.bossMaxLoss,
   maxLogitLoss: s.bossMaxLogitLoss,
+  ...(easy ? { easy } : {}),
 });
 
 /** Within the guard: never more than maxLoss points, nor more than maxLogitLoss log-odds (a couple of points is always fine). */
@@ -590,7 +593,9 @@ async function pickBossMove(
   const topP = human?.draw?.topP ?? human?.settings?.topP ?? BOSS_BRAIN.topP;
   const ask = human && k !== "stagger" && !share && human.engine.ready() ? human.engine.candidates(fen, human.rating, allowed, { temperature, topP, multipv: human.settings?.multipv ?? BOSS_BRAIN.multipv, ...(human.seed ? { seed: human.seed } : {}) }) : null;
   // A boss power can stop the boss too (nobody moves onto a pie): it plays the best of what's allowed.
-  const all = await engine.topMoves(fen, 8);
+  // (The easy stand-in draws from many more of his moves: BOSS_STAND_IN.looks. Maia asked: the usual eight, which it draws from if she's late.)
+  const easy = guard.easy !== undefined && (k === "elo" || k === "stumble") ? guard.easy : null;
+  const all = await engine.topMoves(fen, easy !== null && !ask ? BOSS_STAND_IN.looks : 8);
   let ok = allowed ? new Set(allowed) : null;
   let top = ok ? all.filter((m) => ok!.has(m.move)) : all;
   if (ok && !top.length) top = await engine.scoreMoves(fen, [...ok]);
@@ -627,6 +632,7 @@ async function pickBossMove(
       }
     }
   }
+  if (easy !== null) return easyDraw(fen, top, easy, rng);
   const bestMove = top[0]!.move;
   // A move other than the best is checked once more, head to head with the best in one focused search (the
   // eight-line search spreads itself thin and now and then misjudges a move); failing that, the best is played.
@@ -697,6 +703,28 @@ export function eloDraw(top: readonly MoveScore[], elo: number, rng: Rng): strin
     if (r < 0) return top[i]!.move;
   }
   return top[0]!.move;
+}
+
+/**
+ * The easy stand-in's move (BOSS_STAND_IN): Stockfish's scored moves drawn as loosely as the Maia rating he was meant to play at asks,
+ * blunders too, but never one past `maxLoss` nor a queen or rook for nothing (isGift). The same seed draws the same move (BOSS_CHECK).
+ */
+export function easyDraw(fen: string, top: readonly MoveScore[], rating: number, rng: Rng, s: typeof BOSS_STAND_IN = BOSS_STAND_IN): string {
+  const [[xa, ta], [xb, tb]] = [s.draw[0]!, s.draw[s.draw.length - 1]!];
+  const t = ta + ((Math.min(xb, Math.max(xa, rating)) - xa) * (tb - ta)) / (xb - xa);
+  const best = Math.max(...top.map((m) => m.expected));
+  const left = top.map((m) => ({ move: m.move, points: moveLoss(best, m.expected).points })).filter((m) => m.points <= s.maxLoss);
+  const weights = left.map((m) => Math.exp(-m.points / t));
+  // (Drawn, and drawn again without it if it's a gift: the check is only made on moves drawn.)
+  for (;;) {
+    const total = weights.reduce((a, b) => a + b, 0);
+    if (!total) return top.find((m) => m.expected === best)!.move;
+    let r = rng() * total;
+    let i = weights.findIndex((w) => (r -= w) < 0);
+    if (i < 0) i = weights.reduce((last, w, j) => (w > 0 ? j : last), 0);
+    if (!isGift(fen, left[i]!.move)) return left[i]!.move;
+    weights[i] = 0;
+  }
 }
 
 /**

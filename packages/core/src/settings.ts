@@ -4209,6 +4209,26 @@ export const BOSS_BRAIN = {
 export type BossBrainSettings = typeof BOSS_BRAIN;
 
 /**
+ * The easy stand-in: a battle meant for Maia at `upTo` or under, while Maia isn't there (loading, failed, too slow, a device that can't
+ * run it). Stockfish's own strength stops at 1320 with no blunders, so nobody at 600 or 800 beat the tower's floor 1 against it (0 of 40;
+ * reports/easy-stand-in.md). Above `upTo`, Stockfish at the boss's strength, as ever. docs/decisions/2026-12-23-easy-stand-in.md.
+ *   - `looks`: how many of his moves the one search scores (at the usual nodes), so the bad ones are there to draw.
+ *   - `draw`: by the Maia rating he was meant to play at (straight between the points, held past the ends), how many points of expected
+ *     score worse a move is when it's a third as likely as the best (as eloDraw's).
+ *   - `maxLoss`: never a move giving away more points than this. Under BOSS_CHECK.throwLoss, so an honest device never looks like it threw.
+ * Never a queen or rook for nothing either (BATTLE_TOWER.giftPieces).
+ */
+export const BOSS_STAND_IN = {
+  upTo: 1000,
+  looks: 30,
+  draw: [
+    [600, 25],
+    [1000, 8],
+  ] as readonly (readonly [number, number])[],
+  maxLoss: 60,
+} as const;
+
+/**
  * Who plays the boss online (the outside review of Nov 10, finding 2, and its review; docs/decisions/2026-11-10-boss-and-lone-devices.md
  * and docs/areas/bosses.md, "Who plays the boss online"): his own move (the brain's, a slip, the King's stagger, a power's best) and
  * Boingo's funhouse move are asked of the host and a checker (an up-to-date app outside the host's account and party, drawn at random;

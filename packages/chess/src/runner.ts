@@ -92,7 +92,7 @@ import { pickOpenings, startsInCheck, type Opening } from "./openings.ts";
 import { START_FEN, applyMove, baseAt, fenAtPly, gameEnd, legalMoves, materialSlips, moveNumber, sideToMove, toSan, type GameEnd } from "./rules.ts";
 import { timeoutChoices, timeoutMove, type ScoredMove } from "./timeout-move.ts";
 import type { MoveScore } from "./uci.ts";
-import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, ENGINE_MAX_ELO, RECLUSE_CHILD, TOWER_SHOP, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, difficultyDraw, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, BOSS_STAND_IN, ENGINE_MAX_ELO, RECLUSE_CHILD, TOWER_SHOP, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, difficultyDraw, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
 import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
 import {
   allowedSearch,
@@ -1974,7 +1974,7 @@ export class MatchRunner {
       mate ??
       paint ??
       grab ??
-      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks(), this.bossHeldPawns(), this.bossHats()));
+      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings, this.standInRating()), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks(), this.bossHeldPawns(), this.bossHats()));
     const asks = this.bossAsks();
     if (asks) {
       // (His long pull, drag or showdown on every engine of this device; his ordinary move on `engine`, as ever.)
@@ -2066,6 +2066,15 @@ export class MatchRunner {
     // (Very easy draws looser, alone or a party alike; never the Hidden Boss, whose brain is fixed.)
     const draw = plan.brain === "stockfish" || BOSS_BRAIN.fixed[b.id ?? ""] ? undefined : difficultyDraw(this.settings);
     return draw ? { ...plan, draw } : plan;
+  }
+
+  /**
+   * The Maia rating his move now is meant for, when it's low enough that Stockfish at its weakest is no stand-in (BOSS_STAND_IN.upTo): if
+   * Maia isn't there, the easy stand-in plays (easyDraw). Null: Stockfish at the boss's strength, as ever.
+   */
+  standInRating(): number | null {
+    const rating = this.brainNow(this.bossBrainPlan("", true)?.rating ?? null).rating;
+    return rating !== null && rating <= BOSS_STAND_IN.upTo ? rating : null;
   }
 
   /** The moves the boss may play now (a pie stops it too), or null: any legal move. */

@@ -1199,6 +1199,11 @@ export type ServerMessage = { now: number } & (
        * band's share of Stockfish's moves is the lobby's draw: a request with no `stockfishShare` draws none.
        */
       brain?: NetBossBrain;
+      /**
+       * The Maia rating his move is meant for, low enough for the easy stand-in (BOSS_STAND_IN): played by the host and the checker alike
+       * when Maia isn't there. An older app ignores it (Stockfish at `elo`).
+       */
+      easy?: number;
       /** On the Maia brain, this move is the bridge band's share (the lobby drew it): Stockfish's, with no brain (BOSS_CHECK). */
       share?: true;
       /** This device checks the host's move (BOSS_CHECK): a phone doesn't download Maia for it. */
