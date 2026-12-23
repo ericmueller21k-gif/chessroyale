@@ -106,7 +106,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Bosses' names in the tower's shared bar | `watch-tower` with `WATCH_NAMES="Boingo the Clown\|Big Boy"` |
 | Hollow's Lights Out, every frame: what moves, his words, the meter | `watch-lightsout` with `LO_WHERE=solo,raid,tower,shared` |
 | The "SQUAD FINAL" card's names, real ones and long ones | `watch-sqfinal` |
-| Squads once your squad is through or out, while others still play | `watch-sqthrough` (`TH_START=relay,pairs`) with `--repeat-each 6` |
+| Squads once your squad is through or out, while others still play | `watch-sqthrough` (`TH_START=relay,pairs`) with `--repeat-each 6`; `TH_ONLY=small-phone-360x640` opens it at that size, `TH_FINAL=1` goes on to the final |
+| "Pick with …" above the Squads board, short and long names | `watch-sqpick` |
 | What a boss's words cover in his own bar | `watch-sayover` (`SO_BOSSES="gardener,hollow"`) |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
