@@ -733,7 +733,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
 
 - **The bosses' banter (Dec 21, [2026-12-21-boss-banter.md](../decisions/2026-12-21-boss-banter.md)):** on a floor of several one boss says a line to another, who answers
   (`characters/tower-banter.ts`; when and which: app `tower-banter.ts`, run by TowerBar; pace: core `TOWER_BANTER_PACE`). Only on your turn, nobody talking, clock to
-  spare; a power beginning takes it off (`castOn`). Beside the board words are over every figure (`.tw-side-fig` is never a layer of its own) and lifted clear of the other bosses' heads (`liftOver`, speech-place.ts). The clerk's lines
+  spare; a power beginning takes it off (`castOn`); none on the tutorial's scripted floor. Beside the board words are over every figure (`.tw-side-fig` is never a layer of its own) and lifted clear of the other bosses' heads (`liftOver`, speech-place.ts). The clerk's lines
   (`CLERK_LINES`) are Town.tsx's: Start, down from a floor, your first visit. Checks: `tower-banter-pace.test.ts`, `e2e/battle-tower-shared.spec.ts`.
 
 ### For PR 10 (the app)

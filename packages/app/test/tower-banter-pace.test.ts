@@ -24,6 +24,7 @@ describe("when the bosses may chat (banterRoom, castOn)", () => {
     expect(banterRoom(view(turn, {}, { ...boss, result: { winner: "crowd" } }), now)).toBeNull();
     expect(banterRoom(view(turn, {}, { ...boss, side: undefined }), now)).toBeNull();
     expect(banterRoom(view(turn, { tower: null }), now)).toBeNull();
+    expect(banterRoom(view(turn, { scripted: true }), now), "a tutorial's floor").toBeNull();
   });
   it("a cast is on through an ultimate's own screens, the God King's move and a Last Stand; not on your turn or a boss's plain move", () => {
     const his = { kind: "boss", boss, until: T };

@@ -84,9 +84,10 @@ export function pickExchange(bosses: readonly string[], said: readonly string[],
 }
 
 /** The time left of your turn (ms) if the bosses may chat now: your own move on a floor of several, settled, nothing else going on; else null. */
-export function banterRoom(m: Pick<GameView, "boss" | "phase" | "tower" | "towerParty">, now: number): number | null {
+export function banterRoom(m: Pick<GameView, "boss" | "phase" | "tower" | "towerParty" | "scripted">, now: number): number | null {
   const p = m.phase;
-  if (!m.boss || !(m.tower || m.towerParty) || !sideOf(m.boss) || m.boss.result) return null;
+  // (A tutorial's floor has none: it would cover what's lit, and count as heard in your real climb.)
+  if (m.scripted || !m.boss || !(m.tower || m.towerParty) || !sideOf(m.boss) || m.boss.result) return null;
   if (p.kind !== "play" || p.strike || p.stall || now < p.startsAt + PACE.settleMs) return null;
   return Math.max(0, p.deadline - now);
 }
