@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 23, 2026 (12:50 UTC), seventh shift. Hollow's box (#1711) and the Battle Tower tutorial (#1713) looked at before they go live, both fine. One new small finding, 98. Newest main checked: `bb8cc94e`.
+**Last update:** December 23, 2026 (17:45 UTC), eighth shift. The tutorials' lights and automatic start (#1720) looked at before they went live. Three new findings, 99 to 101, all in the tutorials, which are still off for players. Findings 95 to 98 are fixed on main. Newest main checked: `f3fe4535`.
 
 ## 1. The sizes
 
@@ -131,6 +131,8 @@ Nothing is waiting. The last ones were settled on December 23 at `6b1dd7c0`. All
 | The Welcome Chest's page and its opening | all nine | light, some of the pictures by eye | Dec 23 | `bb8cc94e` | nothing wrong |
 | The Boss Battle tutorial, from the town to the end card | small phone, upright tablet, laptop | light | Dec 23 | `bb8cc94e` | only 96, 97 and 98, and the champion's light 3 to 5 px off the window on the tablet and the laptop, which `claude/tutorial-kit-2` fixes |
 | Five scenes picked at random: a 50 v 50's end page after you were away and after you resigned, the Gold Forge's "Pick one to replace", a climb over with a new best, a 1 v 1 won into the next division exactly | all nine | light, by eye at five to seven sizes and the rest by their measurements | Dec 23 | `bb8cc94e` | nothing wrong |
+| Every match screen: the boss battle, a Last Stand, a raid, the 50 v 50, the votes, the 1 v 1 with a full chat, Squads, and their menus | all nine | light: phone and small window by eye, the 50 v 50 and the 1 v 1 by eye at all nine, the rest by their measurements | Dec 23 | `f3fe4535` | nothing new. A long name in the 50 v 50's tags continues on a second line, as decided on Dec 17 |
+| Five scenes picked at random: a 1 v 1 won into the next tier exactly, one lost out of the top tier, a scoresheet's card opened in a 1 v 1, a Transcendent Etching, and the Forge Crate's item | all nine | light: by eye at four sizes and the rest by their measurements | Dec 23 | `f3fe4535` | nothing wrong |
 | Inviting a friend to Auto Chess, both sides, every step and answer | all nine | light | Dec 23 | `f3fe4535` | nothing moves on the start, every name is whole |
 | All five tutorials at real speed | phone, upright tablet | light | Dec 23 | `f3fe4535` | the same as the quick walks |
 | All five tutorials with a phone turned on its side and back at every step | phone | light | Dec 23 | `f3fe4535` | nothing wrong: upright again, every light and box is where it should be |
@@ -147,8 +149,8 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 | The shop | all but tablet across and laptop | those two, until the rest of finding 38 is fixed |
 | The queues, while you wait | all nine | in the 1 v 1's, the puzzle and which side it shows change from run to run |
 | A boss battle, as the boss thinks | all nine | |
-| The 50 v 50, as you pick | phones, tablet, small window | the wide sizes, until finding 13's names are fixed |
-| The 1 v 1, as you pick the speed | all but the small phone and the phone | finding 12: a 16-letter name is cut on the phone too |
+| The 50 v 50, as you pick | all nine | |
+| The 1 v 1, as you pick the speed | all nine | |
 | Squads, the tower | none | Squads' test page shows two buttons players never see, so its picture has to come from a real match |
 | Computer windows 1024, 1099, 1100, 1199, 1240 and 1299 px wide, 700 px tall: home, the shop and its three other tabs, ladder, friends, events, profile, settings, Handbook, the town, the maze, the 1 v 1 queue, two boards, and the end pages of a boss battle, a raid, a tower floor, a 50 v 50, a 1 v 1 and Squads | six widths, plus a maze pair at thirteen windows from 900 to 1299 px | light | Dec 22 | `5f49cace` | nothing cut, covered or past the edge |
 | Ten scenes picked at random: a champion's opening, a 1 v 1's countdown and lost division, the end pages of the dungeon, a tower floor and a ranked 50 v 50, and the Gold Forge's five pages | all nine | light | Dec 22 | `5f49cace` | nothing wrong seen |
@@ -156,9 +158,9 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 ## 4. What's next
 
 1. Every new thing before it goes live. Waiting now:
-   - `claude/tutorial-kit-2`, when the director says it's ready: your side's light no longer runs off the window, and the tutorials start by themselves on home and in the tower.
-2. Findings to see again on main: 95 once #1708 is in, 96 and 97 once #1711 is in, 24 (#1679, `watch-columns`) once it's in.
-3. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
+   - `claude/tutorial-kit-3`, when the director sends it: findings 99 to 101 and the part's name that moves 8 px down on phones.
+2. Finding 24 again on main, once #1679 is in (`watch-columns`).
+3. Known-good pictures of Squads and the tower, the two still missing (section 3).
 4. Five random spots, different ones than last time (section 3 lists the ones already seen).
 
 ## New things checked before they went live
