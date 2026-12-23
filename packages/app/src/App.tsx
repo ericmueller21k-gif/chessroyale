@@ -1,8 +1,9 @@
+import { restLine } from "./rest-words.ts";
 import { t } from "./i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
-import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, matchClockSettings, snowmanClockSeconds, snowmanMatchSettings, SNOWMAN_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, pausedLine, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
+import { type Activity, type InviteKind, type MatchmakingType, BUY_LINES, CROWD_MISSES, DICE_ITEM, guestMayMeet, playableBosses, RECLUSE_MUSIC, recluseChildFirst, SQUADS, botLevelMean, POWER_IDS, POWER_TEST_SWITCHES, WEAK_BOTS, bossDef, bossRatingShown, bossIdFromLink, CROWD_KNOCKOUTS, RAID_SETTINGS, bossPartySettings, soloPartySettings, type SoloBot, towerPartySettings, hiddenRoomSettings, santaMatchSettings, SANTA_MATCH, matchClockSettings, snowmanClockSeconds, snowmanMatchSettings, SNOWMAN_MATCH, HIDDEN_ROOM, raidBossElo, DEFAULT_SETTINGS, TWO_BOARDS, DRAW_RULES, QUICK_PACE, bestMoveOf, definedOnly, matchFeats, modeSettings, ownMoves, speedOption, startOption, type DrawRule, type FinalFormat, type ModeChoiceId, type Settings } from "@chessroyale/core";
 import { bossInUrl, bossTierFromUrl, chosenBoss, guestBossLocked, chosenHomeMode, chosenMode, lobbyModeOf, prefetchBossAlone, raidInUrl, rememberBossPick } from "./screens/Home.tsx";
 import { lastBoss } from "./boss-history.ts";
 import { BoardFoot } from "./board-foot.ts";
@@ -874,7 +875,7 @@ export function App() {
     // (A closed account's Google sign-in, refused: payments PR 9, the 2nd chargeback. Its emailed code answers the same line.)
     if (signinParam === "closed") setSquadsNote(BUY_LINES.closed);
     // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)
-    if (signinParam === "paused") setSquadsNote(pausedLine("signin"));
+    if (signinParam === "paused") setSquadsNote(restLine("signin"));
     const q = new URLSearchParams(location.search);
     q.delete("signin");
     history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
@@ -1140,7 +1141,7 @@ export function App() {
     // Already searching (1 v 1's PLAY while you browse): back to the stage, the same search.
     if (duelQueue && !duel && duelQueue.state.kind === "searching") return duelBackToStage();
     if (mustSignInToPlayOnline()) return chooseGuest(false);
-    if (isPaused("ranked1v1")) return setError(pausedLine("ranked1v1"));
+    if (isPaused("ranked1v1")) return setError(restLine("ranked1v1"));
     duel?.dispose();
     setDuel(null);
     setError(null);
@@ -2089,7 +2090,7 @@ export function App() {
     // (Solo and Boss alone resting, a kill switch: not even from a results screen's "again".)
     if (isPaused("solo")) {
       leave();
-      setError(pausedLine("solo"));
+      setError(restLine("solo"));
       return "off";
     }
     unlockAudio();
@@ -2185,7 +2186,7 @@ export function App() {
     offerKeptSolo(null);
     // (Never over a match: the card is taken off as one starts, below.)
     if (match) return;
-    if (isPaused("solo")) return setError(pausedLine("solo"));
+    if (isPaused("solo")) return setError(restLine("solo"));
     const k = takeKeptSolo(card);
     if (typeof k === "string") return setError(t(k));
     unlockAudio();
@@ -2301,7 +2302,7 @@ export function App() {
    */
   const startTwoBoards = async (o: TwoBoardOptions): Promise<Started> => {
     if (isPaused("solo")) {
-      setError(pausedLine("solo"));
+      setError(restLine("solo"));
       return "off";
     }
     // (It's one solo game on the server (two-boards-xp.ts), so a kept game asks first, as before a boss battle; not this very match, kept.)
@@ -3383,7 +3384,7 @@ export function App() {
         // (With it, where the account's crate is now, for the end card's line: "You won" only on the run that won it.)
         const santa = !!ask.minion.boss && ask.bossId === SANTA_MATCH.boss;
         // (Solo resting, and this very fight is kept on the device, Santa's or the Snowman's too: never a second one on the server beside it.)
-        if (isPaused("solo") && keptSoloFor(account().profile?.user.id)?.dungeon?.minion === ask.minion.id) return backToDungeon({ won: false, none: true, say: pausedLine("solo") });
+        if (isPaused("solo") && keptSoloFor(account().profile?.user.id)?.dungeon?.minion === ask.minion.id) return backToDungeon({ won: false, none: true, say: restLine("solo") });
         // (Asked for at his "!", `onMeet` below; asked for here when that answer is missing or old, a page left in the background.)
         const held = santaAsked.current;
         santaAsked.current = null;
@@ -3405,7 +3406,7 @@ export function App() {
           if (!(await santaFight(snow, true))) return;
         } else if (isPaused("solo")) {
           // (Solo resting, a kill switch: no fight, and nothing lost in the maze; a pair's kept match stays kept.)
-          return backToDungeon({ won: false, none: true, say: pausedLine("solo") });
+          return backToDungeon({ won: false, none: true, say: restLine("solo") });
         } else if (ask.pair) {
           // (A pair, Cocoa and Nutmeg (Eric, Dec 20: "a pair of guys that appear and you play 2"): a two-board match, one minion a
           // board, its default clock. Win both boards to beat both. Its result's one button goes back to the maze (no Try again,

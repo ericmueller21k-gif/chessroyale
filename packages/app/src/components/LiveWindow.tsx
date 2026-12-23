@@ -78,7 +78,7 @@ export function LiveWindow() {
             <span class="fd-dot" /> {t("home.live")}
           </>
         }
-        mode={`${WEEKLY_CUP.name} · ${cup.final ? t("home.finalRound") : t("home.roundOf", { n: cup.round, of: cup.rounds })}`}
+        mode={`${t("events.name")} · ${cup.final ? t("home.finalRound") : t("home.roundOf", { n: cup.round, of: cup.rounds })}`}
         meta={[t("home.board1"), cup.ply ? t("home.move", { n: Math.ceil(cup.ply / 2) }) : null].filter(Boolean).join(" · ")}
         boardKey={cup.code}
         fen={cup.fen}

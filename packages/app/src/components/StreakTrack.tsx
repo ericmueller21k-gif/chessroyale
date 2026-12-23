@@ -1,3 +1,4 @@
+import { locale, t } from "../i18n/index.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { STREAK, XP, dayStreak, readStreak, streakPrize, streakToday, xpDayStart, type StreakView } from "@chessroyale/core";
 import { BossCrateArt, KeyArt, WinterCrateArt } from "./Items.tsx";
@@ -27,17 +28,17 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
   // (The line's gold reaches the last day played, today's once today is played: a share of the gaps between the bubbles.)
   const reach = off ? 0 : Math.max(0, Math.min(STREAK.week - 1, s.played - 1)) / (STREAK.week - 1);
   return (
-    <section class={`qo-streak${off ? " off" : ""}`} aria-label="Your day streak">
+    <section class={`qo-streak${off ? " off" : ""}`} aria-label={t("quests.streak")}>
       <div class="qo-streak-top">
         <span class="qo-streak-count streak-fire">
           <Flame width={13} height={17} />
-          {off ? "Day streak" : s.days ? `${s.days}-day streak` : "Start a streak today"}
+          {off ? t("quests.streakShort") : s.days ? t("quests.streakDays", { n: s.days }) : t("quests.streakStart")}
         </span>
         {/* (The button is the ⓘ; its tap area is the whole panel: styles.css.) */}
         <button
           type="button"
           class="qo-streak-info"
-          aria-label="How your day streak works"
+          aria-label={t("quests.streakHow")}
           onClick={() => {
             play("menuSelect");
             onAbout();
@@ -49,14 +50,14 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
           </svg>
         </button>
       </div>
-      <ol class="qo-track" style={{ "--qo-reach": String(reach) }} aria-label={`${off ? 0 : s.played} of ${STREAK.week} days played`}>
+      <ol class="qo-track" style={{ "--qo-reach": String(reach) }} aria-label={t("quests.daysPlayed", { n: off ? 0 : s.played, max: STREAK.week })}>
         {Array.from({ length: STREAK.week }, (_, i) => {
           const n = i + 1;
           const done = !off && i < s.played;
           const today = !off && i + 1 === s.todayCell;
           const p = streakPrize(n);
           // (What a screen reader hears after the day's name, since the check and the drawings are pictures: "Day 3, played, crate key".)
-          const say = `${done ? ", played" : ""}${p.bossPicks ? ", boss crate" : p.keys ? ", crate key" : ""}`;
+          const say = `${done ? t("quests.sayPlayed") : ""}${p.bossPicks ? t("quests.sayBossCrate") : p.keys ? t("quests.sayKey") : ""}`;
           return (
             <li key={i} class={`qo-step${done ? " done" : ""}${today ? " today" : ""}${p.bossPicks ? " prize pick" : p.keys ? " prize key" : ""}`} aria-current={today ? "date" : undefined}>
               <span class="qo-bub">
@@ -72,7 +73,7 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
                 {done && (p.keys || p.bossPicks) ? <span class="qo-bub-check" aria-hidden="true" /> : null}
               </span>
               {/* (Always the day's number (Eric, Dec 4: "It doesn't need to say today"): today is its ring.) */}
-              <span class="qo-step-day">Day {n}</span>
+              <span class="qo-step-day">{t("quests.day", { n })}</span>
               {say && <span class="qo-say">{say}</span>}
             </li>
           );
@@ -82,24 +83,24 @@ export function StreakTrack({ streak, onAbout }: { streak: StreakView | undefine
         {off ? (
           " "
         ) : s.savedYesterday && !s.today ? (
-          <span class="qo-streak-saved">You missed yesterday, and your streak was saved.</span>
+          <span class="qo-streak-saved">{t("quests.saved")}</span>
         ) : (
           <>
-            <span>{s.today ? "Tomorrow:" : "Play a game today:"}</span>
-            <strong>+{next.xp} XP</strong>
+            <span>{t(s.today ? "quests.tomorrow" : "quests.today")}</span>
+            <strong>{t("quests.xpPlus", { n: next.xp })}</strong>
             {/* (Each drawing is named for a screen reader, the last with "and": "+200 XP, a crate, and a crate key".) */}
             {next.crates > 0 && (
-              <span class="qo-streak-art" role="img" aria-label={next.keys > 0 || next.bossPicks > 0 ? "a crate" : "and a crate"}>
+              <span class="qo-streak-art" role="img" aria-label={next.keys > 0 || next.bossPicks > 0 ? t("quests.aCrate") : t("quests.andCrate")}>
                 <WinterCrateArt />
               </span>
             )}
             {next.keys > 0 && (
-              <span class="qo-streak-art key" role="img" aria-label={next.bossPicks > 0 ? "a crate key" : "and a crate key"}>
+              <span class="qo-streak-art key" role="img" aria-label={next.bossPicks > 0 ? t("quests.aKey") : t("quests.andKey")}>
                 <KeyArt />
               </span>
             )}
             {next.bossPicks > 0 && (
-              <span class="qo-streak-art" role="img" aria-label="and a boss crate">
+              <span class="qo-streak-art" role="img" aria-label={t("quests.andBossCrate")}>
                 <BossCrateArt />
               </span>
             )}
@@ -132,27 +133,25 @@ export function StreakNote({ onClose }: { onClose: () => void }) {
   const ok = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => ok.current?.focus(), []);
   // (When the day turns, in this device's own time: the XP day starts at XP.dayStartUtcHour UTC.)
-  const turns = new Date(xpDayStart(Date.now()) + 86_400_000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const turns = new Date(xpDayStart(Date.now()) + 86_400_000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
   const p3 = streakPrize(3);
   const p7 = streakPrize(7);
   return (
     <div class="locker-dialog-back streak-note-back" onClick={onClose}>
-      <div class="ff-window locker-dialog streak-note-card" role="dialog" aria-modal="true" aria-label="Your day streak" onClick={(e) => e.stopPropagation()}>
-        <h2 class="ff-title">Your day streak</h2>
+      <div class="ff-window locker-dialog streak-note-card" role="dialog" aria-modal="true" aria-label={t("quests.streak")} onClick={(e) => e.stopPropagation()}>
+        <h2 class="ff-title">{t("quests.streak")}</h2>
         <p>
-          Play a game with at least {XP.dailyMinMoves} moves of your own each day to keep your streak going. A game against bots or a boss on your own must also
-          last a little while.
+          {t("quests.streakPlay", { n: XP.dailyMinMoves })}
         </p>
         <p>
-          Every day pays +{XP.dailyBonus} XP and a crate.{p3.keys ? " Day 3 of each week of your streak adds a crate key" : ""}
-          {p7.bossPicks ? ", and day 7 adds a boss crate you choose." : "."}
-          {p3.keys || p7.bossPicks ? " A game that earns few coins, like one against bots, keeps your streak going, but its key or boss crate comes with a later game that earns full coins." : ""}
+          {t(p3.keys ? (p7.bossPicks ? "quests.streakPaysBoth" : "quests.streakPaysKey") : "quests.streakPays", { n: XP.dailyBonus })}
+          {p3.keys || p7.bossPicks ? ` ${t("quests.streakFewCoins")}` : ""}
         </p>
-        <p>You can miss one day in any 7 and keep your streak. Missing a second day within 7 days, or two days in a row, starts it again.</p>
-        <p>A new day starts at {turns} your time.</p>
+        <p>{t("quests.streakMiss")}</p>
+        <p>{t("quests.streakTurns", { time: turns })}</p>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={onClose}>
-            ▶ OK
+            {t("notices.okArrow")}
           </button>
         </div>
       </div>

@@ -80,5 +80,8 @@
   "common.promoteQueen": "Queen",
   "common.promoteRook": "Rook",
   "common.promoteBishop": "Bishop",
-  "common.promoteKnight": "Knight"
+  "common.promoteKnight": "Knight",
+  "common.daysShort": "{n}d",
+  "common.hoursShort": "{n}h",
+  "common.minutesShort": "{n}m"
 }

@@ -1,3 +1,4 @@
+import { restLine } from "../rest-words.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
@@ -172,7 +173,7 @@ export function TradePage(p: TradePageProps) {
       ? t("trades.done")
       : t("trades.gone")
     : p.paused
-    ? t("trades.paused")
+    ? restLine("trades")
     : p.hold
     ? p.hold
     : t("trades.how");

@@ -1,3 +1,4 @@
+import { sayWords } from "./say-words.ts";
 import { controlLabel, BOSS_BRAIN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
@@ -204,7 +205,8 @@ const talkLock = () => {
 export function pawnLines(lines: readonly ChatLine[], since: number): PawnLine[] {
   return lines.flatMap((l) => {
     if (l.at < since || (l.from !== "w" && l.from !== "b")) return [];
-    const text = l.text ?? chatSay(l.say)?.text ?? "";
+    const say = l.text === undefined ? chatSay(l.say) : null;
+    const text = l.text ?? (say ? sayWords(say) : "");
     return text ? [{ key: String(l.n), from: l.from, text, at: l.at }] : [];
   });
 }
@@ -746,7 +748,7 @@ export class BotDuel implements DuelSession {
   private speak(from: Color, id: string, at: number) {
     const say = chatSay(id);
     if (!say) return;
-    this.spoken = [...this.spoken, { key: String(this.spoken.length + 1), from, text: say.text, at }].slice(-QUICK_CHAT.feedSize);
+    this.spoken = [...this.spoken, { key: String(this.spoken.length + 1), from, text: sayWords(say), at }].slice(-QUICK_CHAT.feedSize);
     this.emit();
   }
 

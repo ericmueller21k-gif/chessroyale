@@ -1,8 +1,14 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { FORMS, LANGUAGES, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Lang } from "../src/i18n/index.ts";
-import { ACTIVITIES, ACTIVITY_LINES, AGE_GATE, AGE_STEP_LINE, GUEST, GUEST_LINES, RANKED_1V1, RANK_PROTECTION_LINE, SIGN_UP_PROMPT, TOO_YOUNG_LINE, TRIAL_ENDED, rankSteps, rankView } from "@chessroyale/core";
+import { FORMS, LANGUAGES, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Key, type Lang } from "../src/i18n/index.ts";
+import { cupLine } from "../src/events.ts";
+import { CHAT_EMOJI, sayLabel } from "../src/chat-emoji.tsx";
+import { emojiTitle, groupWords, packWords, sayWords } from "../src/say-words.ts";
+import { questGoal, questName, timeLeft } from "../src/quest-words.ts";
+import { restLine } from "../src/rest-words.ts";
+import { CHESS_FIRST } from "../src/handbook/chess-first.ts";
+import { ACTIVITIES, ACTIVITY_LINES, AGE_GATE, ASK_AGE_LINE, CAPSULE_TEXT, CHAT_GROUPS, CHAT_PACKS, HOME_CHAT_PACK, QUESTS, WEEKLY_CUP, WEEKLY_CUP_TEXT, WELCOME_GIFT, WELCOME_TEXT, chatSays, pausedLine, questCountdown, AGE_STEP_LINE, GUEST, GUEST_LINES, RANKED_1V1, RANK_PROTECTION_LINE, SIGN_UP_PROMPT, TOO_YOUNG_LINE, TRIAL_ENDED, rankSteps, rankView } from "@chessroyale/core";
 import { rankShown, divisionShown } from "../src/rank-words.ts";
 import { LONGER_BY, longerKeys } from "../src/i18n/longer.ts";
 
@@ -71,6 +77,31 @@ describe("i18n", () => {
     expect([t("landing.guestNote", { bosses: "three", n: GUEST.trialMinutes }), t("landing.guestTitle"), t("landing.guestBody", { bosses: GUEST.bosses, n: GUEST.trialMinutes }), t("landing.guestOk")]).toEqual([g.landing, g.popup.title, g.popup.body, g.popup.ok]);
     expect(t("common.rankProtectionAbout")).toBe(RANK_PROTECTION_LINE);
     expect(ACTIVITIES.map((a) => t(`friends.doing.${a}`))).toEqual(ACTIVITIES.map((a) => ACTIVITY_LINES[a]));
+  });
+
+  it("quick chat's lines, quests, the Weekly Cup's lines and what else core says too are core's own words in English", () => {
+    for (const pack of [...CHAT_PACKS, HOME_CHAT_PACK].filter((p) => !p.retired)) {
+      expect(packWords(pack)).toBe(pack.name);
+      for (const l of chatSays(pack.lines.map((x) => x.id))) expect([sayWords(l), sayLabel(l), groupWords(l)]).toEqual([l.text, l.name ?? l.text, CHAT_GROUPS.find((g) => g.id === l.group)?.name ?? ""]);
+    }
+    for (const e of CHAT_EMOJI) expect(emojiTitle(e.name)).toBe(e.label);
+    for (const q of [...QUESTS.daily, ...QUESTS.weekly, QUESTS.forger]) expect([questName(q), questGoal(q), t(`quests.name.${q.id}` as Key)]).toEqual([q.name, q.goal, q.name]);
+    for (const ms of [0, 59 * 60_000, 60 * 60_000, 47 * 3_600_000, 49 * 3_600_000]) expect(timeLeft(ms)).toBe(questCountdown(ms));
+    for (const what of ["solo", "ranked1v1", "trades", "signin"] as const) expect(restLine(what)).toBe(pausedLine(what));
+    const { young, games, ...cup } = WEEKLY_CUP_TEXT;
+    for (const [k, text] of Object.entries(cup)) expect([t(`events.why.${k}` as Key), cupLine(text)]).toEqual([text, text]);
+    expect([t("events.why.young", { n: 7 }), t("events.why.games", { need: 5, have: 2 }), t("events.name")]).toEqual([young(7), games(2, 5), WEEKLY_CUP.name]);
+    expect([t("notices.crateWaiting"), t("notices.crateEarned"), t("notices.crateThanks"), t("notices.notTradeable")]).toEqual([WELCOME_TEXT.waiting, WELCOME_TEXT.earned, WELCOME_TEXT.thanks, WELCOME_TEXT.notTradeable]);
+    expect([t("notices.bothWaiting"), t("notices.bothLocked", { n: WELCOME_GIFT.openLevel }), t("notices.bothWhere")]).toEqual([CAPSULE_TEXT.waiting, CAPSULE_TEXT.whereLocked, CAPSULE_TEXT.where]);
+    const C = CHESS_FIRST;
+    expect((["chess", "cheat", "rank"] as const).map((k) => [1, 2, 3].map((n) => t(`landing.${k}${n}` as Key)))).toEqual([C.bullets, C.antiCheat.bullets, C.rankProtection.bullets]);
+    expect([t("signin.askAge"), t("notices.rankProtection")]).toEqual([ASK_AGE_LINE, C.rankProtection.title]);
+  });
+
+  it("a Weekly Cup line from the server is known by its English, its numbers too; any other shows as it was sent", () => {
+    expect(cupLine("A note Eric typed.")).toBe("A note Eric typed.");
+    expect(cupLine(WEEKLY_CUP_TEXT.games(2, 5))).toBe(t("events.why.games", { need: 5, have: 2 }));
+    expect(cupLine(WEEKLY_CUP_TEXT.young(7))).toBe(t("events.why.young", { n: 7 }));
   });
 
   it("loads an area's words with its screens, in English and in the language shown, each once", async () => {

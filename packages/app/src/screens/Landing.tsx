@@ -178,7 +178,7 @@ function PromiseCard({ cls, icon, title, bullets, anchor }: { cls: string; icon:
   );
 }
 
-/** Chess first, HunChess AntiCheat and Rank Protection (handbook/chess-first.ts: one source with the Handbook). */
+/** Chess first, HunChess AntiCheat and Rank Protection (the Handbook's own points, handbook/chess-first.ts: the i18n test holds the English to them). */
 function Promises() {
   const C = CHESS_FIRST;
   return (
@@ -186,18 +186,18 @@ function Promises() {
       <PromiseCard
         cls="lp-chess"
         title={t("landing.chessFirst")}
-        bullets={C.bullets}
+        bullets={[t("landing.chess1"), t("landing.chess2"), t("landing.chess3")]}
         anchor={C.anchor}
         icon={<ChessFirstIcon />}
       />
       <PromiseCard
         cls="lp-anticheat"
         title={C.antiCheat.title}
-        bullets={C.antiCheat.bullets}
+        bullets={[t("landing.cheat1"), t("landing.cheat2"), t("landing.cheat3")]}
         anchor={C.antiCheat.anchor}
         icon={<AntiCheatIcon />}
       />
-      <PromiseCard cls="lp-rank" title={C.rankProtection.title} bullets={C.rankProtection.bullets} anchor={C.rankProtection.anchor} icon={<RankProtectionIcon />} />
+      <PromiseCard cls="lp-rank" title={t("notices.rankProtection")} bullets={[t("landing.rank1"), t("landing.rank2"), t("landing.rank3")]} anchor={C.rankProtection.anchor} icon={<RankProtectionIcon />} />
     </>
   );
 }
