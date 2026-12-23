@@ -942,6 +942,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1707's re-run flaked too** (job 158528566281, boss-smoke Wrangler on the phone; the run says success, the tally says 1 flaky): 2 of 2 on #1707, on no other PR's run seen. Taken as #1707's own doing until shown otherwise. No third run. session_01JuCWRuHmJdwVRQ2Mk8r19W measures how often his lasso comes in real Very easy battles with the stand-in; if rarer, it's fixed in #1707, and the other bosses' passives are checked too. #1710's Medium alone doesn't free #1707.
 - Lesson for me: a re-run's "success" isn't clean; read the tally before telling anyone.
 
+## 2026-12-23 11:32 (by the clock): the Slam test's fix is PR 1712; #1708 has a new sha
+
+- **#1712** claude/alfil-slam-queens 34b34263d78febeef4888ab9f8115f6a4de04d51 (on #1710's fe6dbcffb; one spec and a note; read, right). After #1710.
+- **#1708** claude/crowd-top-names 3325f3b9de3bb800195bcd4c5e231be60615b913 (main fd53940e9 and fe6dbcffb merged in, nothing else). Whole suite queued. After #1710 and #1712. Both driven by session_01JuCWRsBTUxJ7Smdi7VUfAx.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
