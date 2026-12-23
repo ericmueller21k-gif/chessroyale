@@ -778,6 +778,16 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1689** 80db3206ed2a12c86411971db2c7c7ed2d2e0d95 (main in): watcher bqq7gjgqs; layout look after Boss Battle's.
 - **kit-2** 27d4e52f31aa248644ea578c3d525982b0d00bd6: the reviewer's small ones done (`partyNext` too); its #1699 half waits for the last merge. The reviewer reads `git diff 783c5f4f9 <last merge>` once.
 
+## 2026-12-23 09:29 (by the clock): Auto Chess for two and the 50 v 50 tutorial are in main
+
+- **Main 8621ef2bc** = #1701 (50 v 50 tutorial, 1,830/0/0 after shard 14's one re-run) on b90f8fb7e = #1699 (Auto Chess for two, 1,837/0/0). Main's run on bb0f65277 (easier bosses): 1,828/0/0. Watchers: main and deploy on 8621ef2bc.
+- When it's live: tell Eric he can try Auto Chess against another admin or a tester, and play the 50 v 50 part (/?tutorial=crowd).
+- **#1702**: clashes with #1699 in PlayerName.tsx; its helper merges main, one push, new sha to come. I hold merges that touch its files.
+- **#1705** 34a0a9ebadecc61b9a99105f6469ee03591545d0: failures cured (the new Tradeable row pushed the items down; the rows sit 6 px apart on phones), "Next" stays put, pictures looked at by me: good. Clashes with #1699 in server api.ts: one more merge of main, then its sha.
+- **#1708** 57bd34784: layout watch NOT YET (a raid at 900 x 700: "+N" over the name below). Run canceled; helper fixes, merges main, pushes once.
+- **Auto Chess invites**: session_01JuCWRrnmF6AK6nqM9BoaP7 on claude/autochess-invite: a plan and mockup to me first, then full lane.
+- Archived: the 50 v 50 tutorial's helper.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
