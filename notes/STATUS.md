@@ -515,6 +515,16 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - #1689: both failures fixed locally, its helper is checking and pushes one sha.
 - #1692 1,629 passed, 0 failed, 0 flaky so far; #1693 687 and 0; #1694 on hold for its flake.
 
+## 2026-12-23 04:55 (by the clock): #1692 merged; the kit's and the chest's reviews say MERGE
+
+- **#1692 merged** (Auto Chess's server, 1,778/0/0): main **6bdeaf8651c90f3db55f21138a8c190636d3b86a**. da34de13f's full run: 1,776/0/0. The start screen's helper merges main and fixes the review's 1 to 9.
+- **#1693 red** at ee6c231ed: ranked-tiers.spec.ts:67 and :276 on phone (finding 82's badge shrinks where it was fine). Its helper fixes it in the CSS and puts its next batch (84, 85, 89, 91) in the same push. After that the layout watch looks once more (the badge and the four new ones).
+- **#1689** third push 4e81bc405cc6d5d811590ef30fac9f176e82354a: read, picture good, fits main; merge on green (watcher bi0fzk1vc).
+- **#1694 HOLD:** Sawyer's line hidden as he leaps for the split while its clock runs: a real bug, on main too. Helper reproduces, fixes in #1694. **claude/easy-stand-in**: Stockfish at 600 gives 75% on floor 1 (Maia 80%); Moo & Moon's Full Moon plays best moves at every level, so on Very easy only it drops to about 1400 (my call; aim 65%+).
+- **Kit** 651b2f590: review MERGE (notes/reviews/tutorial-kit.md); waits for one unit test, the PR body and the sheet, then its PR with full-e2e.
+- **Chest** 5ef330b9e: review MERGE; its next push merges the kit, then the reviewer reads the four conflict files.
+- **Final shas with the kit in:** 50 v 50 db693de1aba21cfe7bdb5386d1ec0bedbfdf1512; Squads 60f1dcadfe859b726a563b4d06e9cee7d8bf0437 (needs #1696 first). Tower 7ec30b12b is NOT its hand-in (waits for the boss part). 1 v 1 and boss to come.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
