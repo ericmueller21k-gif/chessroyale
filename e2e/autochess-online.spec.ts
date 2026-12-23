@@ -346,7 +346,9 @@ test("Cancel, then Find a player again at once: the canceled search's late answe
     return (await post("/api/friends/invite", { id, kind: "tower", code })).status;
   }, ann);
   expect(sent).toBe(200);
-  await expect(page.locator(".fr-toast")).toContainText("Battle Tower", { timeout: 45_000 });
+  // (In a game news comes with the second heartbeat, up to a minute later; a page just loaded reads its invites at once.)
+  await page.reload();
+  await expect(page.locator(".fr-toast")).toContainText("Battle Tower", { timeout: 15_000 });
   await accept.click();
   await expect(ask).toContainText("Leave this game?");
   await ask.getByRole("button", { name: "Cancel" }).click();
@@ -358,7 +360,9 @@ test("Cancel, then Find a player again at once: the canceled search's late answe
   // To their lobby: the same, and Leave goes there.
   await cy.goto(`/profile/${ann}?nolanding`);
   await cy.getByRole("button", { name: "Challenge" }).click();
-  await accept.click({ timeout: 45_000 });
+  await expect(cy.getByRole("heading", { name: /^Lobby / })).toBeVisible({ timeout: 15_000 });
+  await page.reload();
+  await accept.click({ timeout: 15_000 });
   await expect(ask).toContainText("Leave this game?");
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".ac-root")).toBeVisible();
