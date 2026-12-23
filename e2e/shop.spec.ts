@@ -845,9 +845,21 @@ test("Grex's Fireworks (Nov 4): Go in (its card its name and Go in), his warehou
   await still("room");
   // The dealer in his corner: a tap on him walks you in front of him; his card says "Shopkeeper".
   await expect.poll(() => shopAt(page, "keeper"), { message: "the dealer is drawn" }).not.toBeNull();
-  const at = (await shopAt(page, "keeper"))!;
-  await page.mouse.click(at.x, at.y);
   const card = page.getByRole("dialog", { name: "Shopkeeper", exact: true });
+  const from = await room(page).getAttribute("data-you");
+  const tapDealer = async () => {
+    const at = (await shopAt(page, "keeper"))!;
+    await page.mouse.click(at.x, at.y);
+  };
+  await tapDealer();
+  // (The forklift can roll into your way: you stop where you are, and a second tap goes round it (grex-crew-scene.ts, `beforeYou`; one tap in
+  // forty, Dec 23). A tap that doesn't set you off at all still fails.)
+  const came = await card.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+  if (!came) {
+    await expect(room(page), "the tap set you off").not.toHaveAttribute("data-you", from!);
+    await viewOnYou(page);
+    await tapDealer();
+  }
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card.getByRole("heading", { name: "Shopkeeper", exact: true })).toBeVisible();
   await expect(room(page)).toHaveAttribute("data-you", /^(16|17),4$/);
