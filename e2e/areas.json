@@ -224,6 +224,10 @@
       "paths": ["packages/app/src/tutorial/town/**", "packages/app/src/tutorial/boss/**"],
       "specs": ["e2e/tutorial-town.spec.ts"]
     },
+    "The Squads tutorial (Dec 23): its stand-in lobby, its steps and its lines, on the real Squads screens": {
+      "paths": ["packages/app/src/tutorial/squads/**"],
+      "specs": ["e2e/tutorial-squads.spec.ts"]
+    },
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
       "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
       "specs": ["e2e/match-challenges.spec.ts"]
