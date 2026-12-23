@@ -18,10 +18,8 @@ export interface BossMark {
   difficulty: BossDifficultyId | null;
 }
 
-/** Very easy's Maia rating until Dec 23: the wins stored at it stay Very easy wins. */
-const OLD_VERY_EASY = 700;
-/** Boss alone's difficulty from its level (its Maia rating), or null for any other level (a test switch's strength). */
-export const difficultyOfLevel = (level: number | null): BossDifficultyId | null => (level === OLD_VERY_EASY ? "very-easy" : (BOSS_DIFFICULTY.find((d) => d.maia === level)?.id ?? null));
+/** Boss alone's difficulty from its level (its Maia rating, now or before: BOSS_DIFFICULTY's `was`), or null for any other level (a test switch's strength). */
+export const difficultyOfLevel = (level: number | null): BossDifficultyId | null => BOSS_DIFFICULTY.find((d) => d.maia === level || ("was" in d && (d.was as readonly (number | null)[]).includes(level)))?.id ?? null;
 
 const rankOf = (d: BossDifficultyId | null) => (d === null ? -1 : BOSS_DIFFICULTY.findIndex((x) => x.id === d));
 

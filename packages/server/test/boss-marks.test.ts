@@ -26,8 +26,6 @@ async function world() {
 describe("boss marks", () => {
   it("a level is a difficulty only when it's one of Boss alone's Maia ratings", () => {
     expect(BOSS_DIFFICULTY.map((d) => difficultyOfLevel(d.maia))).toEqual(BOSS_DIFFICULTY.map((d) => d.id));
-    // (Very easy was 700 until Dec 23: a win stored then keeps its mark.)
-    expect(difficultyOfLevel(700)).toBe("very-easy");
     expect([difficultyOfLevel(1601), difficultyOfLevel(null)]).toEqual([null, null]);
   });
 
@@ -47,6 +45,23 @@ describe("boss marks", () => {
       { boss: "clown", difficulty: "hard" },
       { boss: "gingerbread", difficulty: "very-easy" },
     ]);
+  });
+
+  it("a win stored at Very easy's old 700 (before Dec 23) still marks Very easy and nothing harder, as a new one at 600 does; a harder win on top wins", async () => {
+    const { sql, user } = await world();
+    for (const [id, b, level] of [["old", "clown", 700], ["new", "bigboy", 600], ["both", "gingerbread", 700], ["hard", "gingerbread", maia("hard")]] as const) {
+      await recordResult(sql, user.id, boss(b, true), 2000);
+      await recordBossBattle(sql, user.id, { kind: "alone", battle: `solo:${id}`, boss: b, level, outcome: "won", moves: null, ms: null }, 2000);
+    }
+    expect(await bossMarks(sql, user.id)).toEqual([
+      { boss: "bigboy", difficulty: "very-easy" },
+      { boss: "clown", difficulty: "very-easy" },
+      { boss: "gingerbread", difficulty: "hard" },
+    ]);
+    expect(maia("very-easy")).toBe(600);
+    // (No rating, now or before, names two difficulties.)
+    const all = BOSS_DIFFICULTY.flatMap((d) => [d.maia, ...("was" in d ? d.was : [])]);
+    expect(new Set(all).size).toBe(all.length);
   });
 
   it("from what's stored: results rows' wins, fair play's Boss alone wins for the difficulty; GET /api/tower answers them", async () => {

@@ -4069,9 +4069,11 @@ export const KING_SPEECH = {
  *   offered ("better they are a bit harder rn"); a too easy / too hard button on the results screen will tune it.
  * - `draw`: Very easy draws Maia's moves looser, as the tower's first floor does (BATTLE_TOWER.carelessDraw), and never gives its queen
  *   or rook for nothing (difficultyDraw). Eric, Dec 23: "it's got to be like stupid easy".
+ * - `was`: the Maia ratings a difficulty had before. A stored win names its difficulty only by that rating (server boss-marks.ts), so a
+ *   rating that changes goes on this list, or the old wins lose their difficulty.
  */
 export const BOSS_DIFFICULTY = [
-  { id: "very-easy", label: "Very easy", elo: -800, maia: 600, draw: { temperature: 2.5, topP: 1, noGift: true } },
+  { id: "very-easy", label: "Very easy", elo: -800, maia: 600, was: [700], draw: { temperature: 2.5, topP: 1, noGift: true } },
   { id: "easy", label: "Easy", elo: -300, maia: 1150 },
   { id: "normal", label: "Medium", elo: 0, maia: 1600 },
   { id: "hard", label: "Hard", elo: 250, maia: 2050 },
