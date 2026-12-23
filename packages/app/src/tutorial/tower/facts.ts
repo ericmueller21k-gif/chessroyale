@@ -2,7 +2,7 @@
  * The Battle Tower tutorial's climb (docs/areas/battle-tower.md): the floor it shows and what you'd hold there, worked out from the
  * settings so a changed price or prize changes the tutorial too. Nothing here is asked of the server or kept.
  */
-import { BATTLE_TOWER, TOWER_SHOP, floorTickets, shopItems, towerItem, type TowerItemId } from "@chessroyale/core";
+import { BATTLE_TOWER, DEFAULT_SETTINGS, RAID_SETTINGS, TOWER_SHOP, floorTickets, shopItems, towerItem, type Settings, type TowerItemId } from "@chessroyale/core";
 import type { Answer, TicketsPaid, TowerRun, TowerShop, TowerState } from "../../tower.ts";
 import type { OpenParty } from "../../tower-party.ts";
 
@@ -16,6 +16,30 @@ export const BOUGHT: TowerItemId = "extra-pawn";
 /** The seal's three items after it, cheapest first as his are, the one to buy first (it's chosen as the page opens); and the one dealt into its spot. */
 export const SHELF: readonly TowerItemId[] = [BOUGHT, "lullaby", "reinforcement-bishop"];
 export const DEALT: TowerItemId = "extra-strike";
+
+/**
+ * The floor's battle, both sides' moves. Its powers come from the seed: Ginger freezes your queen after your first move, and the Dice Block
+ * freezes the queen of theirs, which leaves the next moves legal (`HELD`). test/tutorial-tower.test.ts plays it: if a settings change moves
+ * any of that, try other seeds until it passes.
+ */
+const SEED = 23;
+export const SCRIPT = { seed: SEED, moves: "e4 e5 Nf3 Nc6 Bc4 Bc5 Nc3 Nge7 Ng5 O-O Qh5 d6 Qxh7#".split(" ") };
+/** Half moves played as your checkmate is there. */
+export const MATE_PLY = SCRIPT.moves.length - 1;
+/** What SEED holds: your queen, by Ginger after your first move; and the piece of theirs your roll freezes. */
+export const HELD = { queen: "d1", his: "d8" } as const;
+/** Your moves in the lesson: the piece, then its square. */
+export const YOURS = { pawn: ["e2", "e4"], knight: ["g1", "f3"], mate: ["h5", "h7"] } as const;
+
+export const SETTINGS = {
+  ...DEFAULT_SETTINGS,
+  ...RAID_SETTINGS,
+  bossId: BOSSES[0],
+  bossIds: [...BOSSES],
+  bossFixedElo: 1600,
+  towerFloor: FLOOR,
+  towerItems: [{ item: BROUGHT, holder: "you", seed: SEED * 7919 }],
+} as Settings;
 
 /** The floor's result: its tickets, and your purse after it (the climb's gift, each floor won, less the item brought up). */
 export const PAID: TicketsPaid = {

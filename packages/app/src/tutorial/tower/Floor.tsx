@@ -1,37 +1,18 @@
 /**
  * The tower tutorial's floor: SoloMatch's own battle on a script (solo-demo.ts) against two bosses, on the game's screens, to its result.
- * Its powers come from SEED: Ginger freezes your queen after your first move, and the Dice Block rolls a hold of one of his pieces that
- * leaves the script's next moves legal. test/tutorial-tower.test.ts plays it, so a settings change that moves either one is caught there
- * (try other seeds until it passes).
  */
-import { DEFAULT_SETTINGS, RAID_SETTINGS, diceMove, isDiceMove, type Settings } from "@chessroyale/core";
+import { diceMove, isDiceMove } from "@chessroyale/core";
 import { useEffect, useReducer } from "preact/hooks";
 import { GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
 import { game } from "../../lazy-game.ts";
 import type { SoloMatch } from "../../solo.ts";
 import type { DemoNext, SoloDemo } from "../../solo-demo.ts";
 import type { FloorPlay } from "../../tower.ts";
+import { seenKey } from "../../hooks.ts";
 import { sceneGame } from "../../xp.ts";
 import { BattleView, loadBattle } from "../BattleView.tsx";
 import type { TutorialContext } from "../types.ts";
-import { BOSSES, BROUGHT, FLOOR, PAID, climb, deskState } from "./facts.ts";
-
-export const SEED = 23;
-export const MOVES = "e4 e5 Nf3 Nc6 Bc4 Bc5 Nc3 Nge7 Ng5 O-O Qh5 d6 Qxh7#".split(" ");
-/** Half moves played as your checkmate is there. */
-export const MATE_PLY = MOVES.length - 1;
-/** Your moves in the lesson: the piece, then its square. */
-export const YOURS = { pawn: ["e2", "e4"], knight: ["g1", "f3"], mate: ["h5", "h7"] } as const;
-
-export const SETTINGS = {
-  ...DEFAULT_SETTINGS,
-  ...RAID_SETTINGS,
-  bossId: BOSSES[0],
-  bossIds: [...BOSSES],
-  bossFixedElo: 1600,
-  towerFloor: FLOOR,
-  towerItems: [{ item: BROUGHT, holder: "you", seed: SEED * 7919 }],
-} as Settings;
+import { BOSSES, FLOOR, MATE_PLY, PAID, SCRIPT, SETTINGS, climb, deskState } from "./facts.ts";
 
 type Make = (demo: SoloDemo) => SoloMatch;
 let make: Make;
@@ -64,6 +45,9 @@ const play = (): FloorPlay => {
   } as unknown as FloorPlay;
 };
 
+/** The floor's one board (before your first turn too, when no seat has one yet). */
+const boardOf = (m: SoloMatch) => m.runner.boards.get(m.runner.state.boards[0]!)!;
+
 export class FloorDemo {
   match: SoloMatch | null = null;
   /** Lets the battle go on from his second answer, where it waits for the skip ahead. */
@@ -76,7 +60,7 @@ export class FloorDemo {
   private fresh(): SoloMatch {
     this.match?.dispose();
     this.on = null;
-    const m: SoloMatch = make({ moves: MOVES, seed: SEED, wait: (next) => this.gate(m, next) });
+    const m: SoloMatch = make({ ...SCRIPT, wait: (next) => this.gate(m, next) });
     m.tower = play();
     // (Its result has no XP: the tutorial isn't a game.)
     sceneGame(m, null);
@@ -85,11 +69,16 @@ export class FloorDemo {
   }
   /** Half moves played. */
   get ply(): number {
-    return this.match?.runner?.state.boards.length ? this.match.runner.boards.get(this.match.runner.state.boards[0]!)!.history.length : 0;
+    return this.match?.runner ? boardOf(this.match).history.length : 0;
   }
   private gate(m: SoloMatch, next: DemoNext): Promise<void> | void {
     if (next !== "yours" || m !== this.match || this.ply !== 4) return;
-    return new Promise<void>((ok) => (this.on = ok)).then(() => m.skipTo(MATE_PLY));
+    return new Promise<void>((ok) => (this.on = ok)).then(() => m.skipTo(MATE_PLY)).then(() => this.seen(m));
+  }
+  /** The moves skipped count as seen, so the board doesn't play them all again as it shows. */
+  private seen(m: SoloMatch): void {
+    const b = boardOf(m);
+    m.seen.set(seenKey({ id: b.id, generation: b.generation }), b.history.length);
   }
 
   /** Waits until it's so (never, once the tutorial is left). */
@@ -125,14 +114,10 @@ export class FloorDemo {
     await this.until(() => this.match!.phase.kind !== "play");
     await this.yourTurn(2);
   }
-  /** What it rolled. */
-  get rolled(): { name: string; square: string } {
-    const r = this.match?.runner.state.towerItems?.[0]?.roll;
-    return { name: isDiceMove(r?.move) ? diceMove(r.move).name : "", square: r?.done?.squares?.[0] ?? "" };
-  }
-  /** The piece Ginger froze. */
-  get frozen(): string {
-    return this.match?.boss?.powers?.iced?.[0] ?? "";
+  /** The power it rolled. */
+  get rolled(): string {
+    const move = this.match?.runner.state.towerItems?.[0]?.roll?.move;
+    return isDiceMove(move) ? diceMove(move).name : "";
   }
   /** On to your checkmate. */
   async toMate(): Promise<void> {
@@ -149,6 +134,7 @@ export class FloorDemo {
   async show(ply: number, rolled = false): Promise<void> {
     const m = this.fresh();
     await m.skipTo(ply);
+    this.seen(m);
     m.start();
     this.ctx.redraw();
     await this.yourTurn(ply);

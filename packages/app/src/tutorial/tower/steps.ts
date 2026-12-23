@@ -1,8 +1,8 @@
 import { BATTLE_TOWER, BOSS_CLOCK, TOWER_PARTY, TOWER_SHOP } from "@chessroyale/core";
 import { TheChampion } from "../../champion-on.ts";
 import type { Step, TutorialContext } from "../types.ts";
-import { FLOOR, PAID, climb } from "./facts.ts";
-import { MATE_PLY, SETTINGS, YOURS, type FloorDemo } from "./Floor.tsx";
+import { FLOOR, HELD, MATE_PLY, PAID, SETTINGS, YOURS, climb } from "./facts.ts";
+import type { FloorDemo } from "./Floor.tsx";
 import type { LobbyDemo } from "./Lobby.tsx";
 
 export interface TowerDemo {
@@ -77,17 +77,18 @@ const LIST: readonly TowerStep[] = [
   { id: "two", before: (d) => d.floor.ready(), say: k("two"), light: "floor-bosses", end: floor(0) },
   { id: "cards", say: k("cards"), light: "floor-bosses", end: floor(0) },
   { id: "other", say: k("other"), only: "floor-boss-moo", after: async (d) => (press("floor-boss-moo"), await d.ctx.wait(400)), end: floor(0) },
-  { id: "meter", say: k("meter"), light: "rage-moo", end: floor(0) },
+  { id: "meter", say: k("meter"), light: "floor-rage-moo", end: floor(0) },
   { id: "moves", say: k("moves"), vars: () => ({ moves: SETTINGS.bossMaxMoves }), light: "moves-left-moo", end: floor(0) },
   { id: "clock", say: k("clock"), vars: () => ({ minutes: BOSS_CLOCK.bankSeconds / 60, seconds: BOSS_CLOCK.incrementSeconds }), light: "clock", end: floor(0) },
   ...move("pawn", YOURS.pawn, floor(0), floor(2)),
   { id: "turns", say: k("turns"), light: "floor-bosses", end: floor(2) },
-  { id: "froze", say: k("froze"), light: "square:d1", end: floor(2) },
+  { id: "froze", say: k("froze"), light: `square:${HELD.queen}`, end: floor(2) },
   { id: "powers", say: k("powers"), light: "floor-bosses", end: floor(2) },
   { id: "item", say: k("item"), light: "floor-item", end: floor(2) },
   { id: "king", say: k("king"), vars: () => ({ champion: TheChampion() }), only: "champion", after: (d) => d.floor.openMenu(), end: floor(2, false, true) },
   { id: "roll", say: k("roll"), only: "cmd-dice", after: (d) => d.floor.roll(), end: floor(2, true) },
-  { id: "rolled", say: [k("rolled"), k("extra")], vars: (d) => ({ move: d.floor.rolled.name }), end: floor(2, true) },
+  { id: "rolled", say: k("rolled"), vars: (d) => ({ move: d.floor.rolled }), light: `square:${HELD.his}`, end: floor(2, true) },
+  { id: "extra", say: k("extra"), light: "floor-item", end: floor(2, true) },
   ...move("knight", YOURS.knight, floor(2, true), floor(2, true)),
 
   ...move("mate", YOURS.mate, floor(MATE_PLY), result, { skipAhead: true, before: (d) => d.floor.toMate() }, (d) => d.floor.win()),
