@@ -8,12 +8,13 @@
 
 **What it checks is the same,** and it is a little stricter: the old rule could read the page before the new size was drawn.
 
-**Proof (desktop):**
-- The page held still for 2 s as the window changes: the old rule fails with CI's words, the new one passes.
-- His box held off the screen: the new rule fails 4 times of 4, the old one 3 of 4 (once it read too early).
-- 10 clean runs of the tower's walk, 5 on phone and 5 on desktop, no retries. Every other part's walk passes once on each.
+**Proof, with main f3fe45352 in** (its new `settled` wait is kept, before this one):
+- Every part's walk passes on phone and desktop, no retries: all 14, then the Boss Battle's and the tower's again after the note's last change.
+- The page held still for 2 s as the window changes: passes, and is noted. A clean walk notes nothing.
+- His box held off the screen: fails, `buy at 900 x 700: off the screen`.
+- Before the merge, the same 2 s hold failed the old rule with CI's own words.
 
-**Not found: why the page stood still.** Both times it was about 62 s after the page loaded, just as the window changed size, in the tower's lobby. It was that page alone: the other test on the machine ran on. 130 more walks on 20 of GitHub's machines, with CI's own Chromium, never did it (the longest hold was 0.89 s). This change stops a freeze failing the rule; it doesn't stop one happening. So a page that draws nothing for over 1 s is now noted on the run's page, with the step, the size and the time since load, and the test still passes (tried with a forced 2 s hold; a clean walk notes nothing).
+**Not found: why the page stood still.** Both times it was about 62 s after the page loaded, just as the window changed size, in the tower's lobby. It was that page alone: the other test on the machine ran on. 130 more walks on 20 of GitHub's machines, with CI's own Chromium, never did it (the longest hold was 0.89 s). This change stops a freeze failing the rule; it doesn't stop one happening. So a page that draws nothing for over 1 s, from the first window change on, is now noted on the run's page with the step, the size and the time since load, and the test still passes.
 
 **Lane:** targeted (a shared test helper).
 
