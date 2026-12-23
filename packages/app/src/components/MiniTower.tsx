@@ -6,6 +6,7 @@ import { RaceTower } from "./RaceTower.tsx";
 import { pickRows } from "../pick-rows.ts";
 import type { ChatFloat } from "../chat.ts";
 import { foldUnderBoard, onPrefsChange, underBoardView } from "../prefs.ts";
+import { t, type Key } from "../i18n/index.ts";
 
 const ROW = 22;
 const HEAD = 18;
@@ -28,7 +29,7 @@ let lastSpace = 0;
 
 /** The team each match's scoreboard shows (Black, White or All): picked on the scoreboard, your team when it starts. */
 const picks = new WeakMap<object, TeamPick>();
-const PICK_LABEL: Record<TeamPick, string> = { b: "Black", w: "White", all: "All" };
+const PICK_LABEL: Record<TeamPick, Key> = { b: "match.black", w: "match.white", all: "match.all" };
 
 /** Height the tower takes for a set of rows (rows, "⋯" gaps and the cut line), matching RaceTower's layout. */
 function towerHeight(keep: Set<number>, cutoff: number, n: number): number {
@@ -120,12 +121,12 @@ export function MiniTower({
 
   return (
     // (Alone against a boss: your own row, no more; the panel holds just that, not a crowd's worth of empty space.)
-    <section class={`mini-tower${open ? "" : " closed"}${narrow ? " narrow" : ""}${standings.length === 1 ? " one" : ""}`} aria-label="Leaderboard">
+    <section class={`mini-tower${open ? "" : " closed"}${narrow ? " narrow" : ""}${standings.length === 1 ? " one" : ""}`} aria-label={t("match.leaderboard")}>
       <div class="mini-tower-head">
         {teamed ? (
           // (Black · White · All: the picked one in white, the others grey. A tap on another picks it; a tap on the picked
           // one opens the full list. The picked one carries the title's class: the list's tap target.)
-          <div class="mini-picks" role="group" aria-label="Show on the scoreboard">
+          <div class="mini-picks" role="group" aria-label={t("match.showOnBoard")}>
             {(["b", "w", "all"] as const).map((p) => (
               <button
                 key={p}
@@ -134,24 +135,24 @@ export function MiniTower({
                 aria-pressed={pick === p}
                 onClick={() => (pick === p ? setSheet(true) : choose(p))}
               >
-                {PICK_LABEL[p]}
+                {t(PICK_LABEL[p])}
               </button>
             ))}
           </div>
         ) : (
           <button type="button" class="mini-tower-title" onClick={() => setSheet(true)}>
-            {view.teamLabel ?? "Leaderboard"}
+            {view.teamLabel ?? t("match.leaderboard")}
           </button>
         )}
         {chatTab && (
-          <button type="button" class="mini-pick mini-chat-tab" data-tut="chat" onClick={chatTab.onOpen} aria-label="Chat" title={chatTab.unread ? `${chatTab.unread} new` : "Chat"}>
-            Chat
+          <button type="button" class="mini-pick mini-chat-tab" data-tut="chat" onClick={chatTab.onOpen} aria-label={t("match.chat")} title={chatTab.unread ? t("match.newCount", { n: chatTab.unread }) : t("match.chat")}>
+            {t("match.chat")}
             {chatTab.unread > 0 && <span class="mini-unread" aria-hidden="true">{chatTab.unread}</span>}
           </button>
         )}
         {head}
         {openProp === undefined && (
-          <button type="button" class="mini-tower-toggle" onClick={toggle} aria-expanded={open} aria-label={open ? "Minimize the leaderboard" : "Show the leaderboard"}>
+          <button type="button" class="mini-tower-toggle" onClick={toggle} aria-expanded={open} aria-label={open ? t("match.minimizeBoard") : t("match.showLeaderboard")}>
             {open ? "▾" : "▴"}
           </button>
         )}

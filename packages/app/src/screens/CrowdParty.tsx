@@ -5,9 +5,9 @@ import type { PartyClient } from "../squads.ts";
 import { InviteSheet } from "../components/Friends.tsx";
 import { QueueScreen, type PartySlot, type QueueParty, type QueueView } from "./Queue.tsx";
 import { Notice } from "./Home.tsx";
+import { t } from "../i18n/index.ts";
 
 /** The party's last search stopped because everyone was away (the server's CROWD_PARTY.awayStopMs): a pop-up on top, with its X (N5). */
-export const AWAY_STOP_LINE = "The search stopped: everyone was away.";
 
 /**
  * 50 v 50's party (Eric, Nov 16; docs/decisions/2026-11-16-crowd-party.md): the queue screen in party mode, from the party's own
@@ -76,7 +76,7 @@ export function CrowdPartyScreen({
   }, [awayStop]);
   const party: QueueParty = {
     slots,
-    leaderName: client.isLeader ? "You" : (leader?.name ?? "the leader"),
+    leaderName: client.isLeader ? t("match.you") : (leader?.name ?? t("crowd.theLeader")),
     leading: client.isLeader,
     idle: !searching && !asking,
     ...(asking ? { asking: p?.busy ? { busy: p.busy.waitSeconds, line: p.busy.message } : { busy: null } } : {}),
@@ -90,7 +90,7 @@ export function CrowdPartyScreen({
   return (
     <>
       <QueueScreen match={lobby ?? idle} onCancel={onLeave} chat={searching && chat} party={party} />
-      {awayStop && !stopGone && <Notice notice={{ text: AWAY_STOP_LINE, onDismiss: () => setStopGone(true) }} />}
+      {awayStop && !stopGone && <Notice notice={{ text: t("crowd.awayStop"), onDismiss: () => setStopGone(true) }} />}
       {sheet && !searching && !asking && <InviteSheet onClose={() => setSheet(false)} party={{ inParty, invited, full: inParty.size + invited.size >= CROWD_PARTY_MAX }} />}
     </>
   );

@@ -14,6 +14,7 @@ import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
 import { DEFAULT_ICON } from "../glyph-art.ts";
 import { media } from "../media";
+import { t } from "../i18n/index.ts";
 
 /**
  * Quick chat in a match: preset lines and emoji only (see DECISIONS.md, "Quick chat in matches"). It never covers
@@ -78,7 +79,6 @@ function sender(people: ChatPeople, id: string) {
  */
 const lineTag = (line: ChatLine, teams: boolean): "lobby" | "all" | null => (!teams ? null : line.lobby ? "lobby" : line.to === "all" ? "all" : null);
 
-const sideName = (t: "w" | "b") => (t === "w" ? "White" : "Black");
 
 /** A sender's icon: their pixel drawing (sent with their first line), else a pawn. */
 function ChatIcon({ chat, id }: { chat: MatchChat; id: string }) {
@@ -98,10 +98,10 @@ function ChatRow({ people, chat, line, teams, onName, tight }: { people: ChatPeo
   return (
     <div class={`qline${who.you ? " you" : ""}${say.kind === "emoji" ? " emoji" : ""}${tag ? ` ${tag}` : ""}`} data-from={line.from}>
       <ChatIcon chat={chat} id={line.from} />
-      <button type="button" class="qline-name" onClick={() => onName(line.from)} aria-label={who.you ? "You: profile" : `${who.name}: profile or mute`}>
+      <button type="button" class="qline-name" onClick={() => onName(line.from)} aria-label={who.you ? t("match.chatYou") : t("match.chatName", { name: who.name })}>
         {/* (A line said in the lobby had no team yet.) */}
-        {tag === "all" && team && <span class={`team-chip ${team}`} aria-label={`${sideName(team)} team`} />}
-        <span class="qline-who">{who.you ? "You" : who.name}</span>
+        {tag === "all" && team && <span class={`team-chip ${team}`} aria-label={t(team === "w" ? "match.whiteTeam" : "match.blackTeam")} />}
+        <span class="qline-who">{who.you ? t("match.you") : who.name}</span>
       </button>
       <span class="qline-text">{say.text}</span>
       {tag && !tight && <span class="qline-to">{tag}</span>}
@@ -129,7 +129,7 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
     ),
     muted.length > 0 && (
       <p key="muted" class="qfeed-empty">
-        Muted: {muted.map((id) => people.nameOf(id)).join(", ")}
+        {t("match.mutedNames", { names: muted.map((id) => people.nameOf(id)).join(", ") })}
       </p>
     ),
     hint && (
@@ -142,14 +142,14 @@ function ChatFeed({ people, chat, scroll, teams, onName, hint, empty }: { people
   // wrap out of sight (no half-cut line at the top).
   if (!scroll) {
     return (
-      <div class="qfeed fit" ref={box} role="log" aria-label="Chat messages">
+      <div class="qfeed fit" ref={box} role="log" aria-label={t("match.chatMessages")}>
         {[...notes].reverse()}
         {rows.reverse()}
       </div>
     );
   }
   return (
-    <div class="qfeed scroll" ref={box} role="log" aria-label="Chat messages">
+    <div class="qfeed scroll" ref={box} role="log" aria-label={t("match.chatMessages")}>
       {rows}
       {notes}
     </div>
@@ -196,7 +196,7 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
       setDraft("");
       setPicker(false);
       onSent?.();
-    } else if (Date.now() < chat.typedReadyAt()) setWait(`One message every ${GLOBAL_CHAT.gapMs / 1000} s.`);
+    } else if (Date.now() < chat.typedReadyAt()) setWait(t("match.chatWait", { n: GLOBAL_CHAT.gapMs / 1000 }));
     field.current?.focus();
   };
   return (
@@ -243,7 +243,7 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
           // (Chat's opt-in off: the field's place is a tap that turns it on, the notice first once.)
           // (Its short words fit the narrowest column, a tablet across's; a screen reader hears the whole line.)
           <button type="button" class="qtype-field qtype-lock" aria-label={why ?? undefined} onClick={turnOn.ask}>
-            Turn on chat
+            {t("match.chatTurnOn")}
           </button>
         ) : (
           <input
@@ -253,8 +253,8 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
             enterKeyHint="send"
             autoComplete="off"
             maxLength={200}
-            aria-label="Send a message"
-            placeholder={why ?? (!chat.hasTeams() ? "Send a message" : chat.to === "team" ? "Message your team" : "Message everyone")}
+            aria-label={t("match.chatSend")}
+            placeholder={why ?? (!chat.hasTeams() ? t("match.chatSend") : chat.to === "team" ? t("match.chatTeam") : t("match.chatAll"))}
             disabled={shut}
             value={shut ? "" : draft}
             onInput={(e) => setDraft(e.currentTarget.value)}
@@ -264,7 +264,7 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
         <button
           type="button"
           class="qtype-quick"
-          aria-label="Quick chat: your lines"
+          aria-label={t("match.chatQuickLines")}
           aria-expanded={quick}
           disabled={shut}
           onClick={() => {
@@ -277,14 +277,14 @@ function TypeBar({ chat, focus = false, onSent, lock = null, post = false }: { c
             <path d="M8 9.5h8M8 12.5h5" />
           </svg>
         </button>
-        <button type="button" class="qtype-emo" aria-label="Emoji" aria-expanded={picker} disabled={shut} onClick={() => {
+        <button type="button" class="qtype-emo" aria-label={t("match.chatEmoji")} aria-expanded={picker} disabled={shut} onClick={() => {
           setQuick(false);
           setPicker(!picker);
         }}>
           <EmojiIcon />
         </button>
         <button type="submit" class="qtype-send" disabled={shut || !draft.trim()}>
-          Send
+          {t("match.chatSendButton")}
         </button>
       </form>
       {turnOn.notice}
@@ -317,7 +317,7 @@ function SayButton({ chat, say, now, onSent }: { chat: MatchChat; say: ChatSay; 
       type="button"
       class={`qchip${say.kind === "emoji" ? " emoji" : ""}`}
       disabled={!ok}
-      aria-label={say.kind === "emoji" ? `Send ${sayLabel(say)}` : undefined}
+      aria-label={say.kind === "emoji" ? t("match.chatSendOne", { what: sayLabel(say) }) : undefined}
       onClick={(e) => {
         e.stopPropagation();
         chat.say(say.id);
@@ -351,7 +351,7 @@ function ChatButtons({ chat, layout, fit, now, only, onSent, post = false }: { c
   // (A finished game: its post-game lines, "GG", "Well played", "Thanks!", "Rematch?", not your mid-game picks.)
   const lines = only === "emoji" ? [] : post ? chatSays(QUICK_CHAT.postGameLines) : picked.lines;
   const emoji = only === "lines" ? [] : picked.emoji;
-  const none = !lines.length && !emoji.length && <p class="qbuttons-none">Nothing picked. Choose your lines and emoji in your profile, under Quick chat and emoji.</p>;
+  const none = !lines.length && !emoji.length && <p class="qbuttons-none">{t("match.chatNonePicked")}</p>;
   const lineButtons = lines.map((s) => <SayButton key={s.id} chat={chat} say={s} now={now} onSent={onSent} />);
   const emojiButtons = emoji.map((s) => <SayButton key={s.id} chat={chat} say={s} now={now} onSent={onSent} />);
   if (layout === "groups") {
@@ -359,12 +359,12 @@ function ChatButtons({ chat, layout, fit, now, only, onSent, post = false }: { c
       <div class="qbuttons groups">
         {none}
         {lines.length > 0 && (
-          <div class="qgroup-lines" role="group" aria-label="Lines">
+          <div class="qgroup-lines" role="group" aria-label={t("match.chatLines")}>
             {lineButtons}
           </div>
         )}
         {emoji.length > 0 && (
-          <div class="qgroup-lines emoji" role="group" aria-label="Emoji">
+          <div class="qgroup-lines emoji" role="group" aria-label={t("match.chatEmoji")}>
             {emojiButtons}
           </div>
         )}
@@ -375,12 +375,12 @@ function ChatButtons({ chat, layout, fit, now, only, onSent, post = false }: { c
     <div class="qbuttons rows">
       {none}
       {lines.length > 0 && (
-        <div class="qrow" role="group" aria-label="Lines">
+        <div class="qrow" role="group" aria-label={t("match.chatLines")}>
           {lineButtons}
         </div>
       )}
       {emoji.length > 0 && (
-        <div class={`qrow emoji${fit ? " fit" : ""}`} role="group" aria-label="Emoji" style={fit ? { "--n": emoji.length } : undefined}>
+        <div class={`qrow emoji${fit ? " fit" : ""}`} role="group" aria-label={t("match.chatEmoji")} style={fit ? { "--n": emoji.length } : undefined}>
           {emojiButtons}
         </div>
       )}
@@ -394,8 +394,8 @@ function SplitButton({ full, what, onClick }: { full: boolean; what: string; onC
     <button
       type="button"
       class="qhead-btn"
-      aria-label={full ? "Side by side" : `${what} full width`}
-      title={full ? "Side by side" : `${what} full width`}
+      aria-label={full ? t("match.sideBySide") : t("match.fullWidth", { what })}
+      title={full ? t("match.sideBySide") : t("match.fullWidth", { what })}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
@@ -422,7 +422,7 @@ function FoldButton({ open, onToggle }: { open: boolean; onToggle: () => void })
       type="button"
       class="qhead-btn fold"
       aria-expanded={open}
-      aria-label={open ? "Minimize the leaderboard and chat" : "Show the leaderboard and chat"}
+      aria-label={open ? t("match.minimizeBoth") : t("match.showBoth")}
       onClick={(e) => {
         e.stopPropagation();
         onToggle();
@@ -439,7 +439,7 @@ function FoldButton({ open, onToggle }: { open: boolean; onToggle: () => void })
  */
 function ToSwitch({ chat, disabled = false }: { chat: MatchChat; disabled?: boolean }) {
   return (
-    <div class="qto" role="group" aria-label="Send to">
+    <div class="qto" role="group" aria-label={t("match.chatTo")}>
       {(["team", "all"] as const).map((to) => (
         <button
           key={to}
@@ -452,7 +452,7 @@ function ToSwitch({ chat, disabled = false }: { chat: MatchChat; disabled?: bool
             chat.setTo(to);
           }}
         >
-          {to === "team" ? "Team" : "All"}
+          {to === "team" ? t("match.chatToTeam") : t("match.chatToAll")}
         </button>
       ))}
     </div>
@@ -555,9 +555,9 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
   const waitS = Math.ceil((ready - now) / 1000);
   const hint =
     waitS > 3
-      ? `Easy: one message every ${QUICK_CHAT.minGapMs / 1000} s, ${QUICK_CHAT.burstMax} in ${QUICK_CHAT.burstWindowMs / 1000} s. Next in ${waitS} s.`
+      ? t("match.chatEasy", { gap: QUICK_CHAT.minGapMs / 1000, max: QUICK_CHAT.burstMax, window: QUICK_CHAT.burstWindowMs / 1000, n: waitS })
       : !lock && teams && chat.to === "all"
-        ? "All: Hello and Sporting lines and emoji go to both teams. Plans and reactions stay in your team."
+        ? t("match.chatAllNote")
         : null;
   const target = menu ? sender(people, menu) : null;
   // A page's chat (the end page, watching, the cut) is as tall as its feed and buttons, so its options, a name's menu and "chat off"
@@ -577,7 +577,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
       style={hold}
       data-tut="chat"
       class={`qchat qchat-${variant}${chat.off ? " off" : ""}`}
-      aria-label={lobby ? "Lobby chat" : "Quick chat"}
+      aria-label={lobby ? t("match.lobbyChat") : t("match.quickChat")}
       onClick={(e) => e.stopPropagation()}
     >
       <div class="qhead">
@@ -586,27 +586,27 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
           <button
             type="button"
             class="qhead-back"
-            aria-label="Back"
+            aria-label={t("common.back")}
             onClick={(e) => {
               e.stopPropagation();
               back();
             }}
           >
-            ‹ Back
+            {t("match.chatBack")}
           </button>
         )}
         {/* (A phone's split is narrow: with teams, the Team / All switch takes the title's place.) */}
-        {!back && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{lobby ? "Lobby" : "Chat"}</span>}
-        {lobby && !chat.off && <span class="qhead-sub">Teams come with the match</span>}
+        {!back && !(variant === "split" && teams && !chat.off) && <span class="qhead-title">{lobby ? t("match.lobby") : t("match.chat")}</span>}
+        {lobby && !chat.off && <span class="qhead-sub">{t("match.chatTeamsLater")}</span>}
         {teams && !chat.off && <ToSwitch chat={chat} disabled={!!lock} />}
         <span class="qhead-gap" />
-        {tab && (typing ? pickButton("lines", "Type a message", "T") : pickButton("lines", "Quick phrases", "T"))}
-        {tab && pickButton("emoji", "Emoji", <EmojiIcon />)}
+        {tab && (typing ? pickButton("lines", t("match.chatType"), "T") : pickButton("lines", t("match.chatPhrases"), "T"))}
+        {tab && pickButton("emoji", t("match.chatEmoji"), <EmojiIcon />)}
         {variant !== "split" && (
           <button
             type="button"
             class={`qhead-btn${options ? " on" : ""}`}
-            aria-label="Chat options"
+            aria-label={t("match.chatOptions")}
             aria-expanded={options}
             onClick={(e) => {
               e.stopPropagation();
@@ -623,9 +623,9 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
       </div>
       {chat.off ? (
         <div class="qoff" ref={feed}>
-          <p>Chat is off: no messages show, and you can't send any.</p>
+          <p>{t("match.chatIsOff")}</p>
           <button type="button" class="btn btn-small" onClick={() => chat.setOff(false)}>
-            Turn chat on
+            {t("match.chatOnAgain")}
           </button>
         </div>
       ) : options ? (
@@ -645,7 +645,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
                 setMenu(id);
               }}
               hint={hint}
-              empty={lock ? "No messages yet." : lobby ? "Say hello while the seats fill." : typing ? (tab ? "Tap T to type a message." : teams ? "Type a message to your team." : "Type a message.") : tab ? (teams ? "Tap T or the emoji button to send to your team." : "Tap T or the emoji button to send.") : teams ? "Tap a line to send it to your team." : "Tap a line to send it."}
+              empty={lock ? t("match.noMessages") : lobby ? t("match.sayHello") : typing ? (tab ? t("match.tapToType") : teams ? t("match.typeTeam") : t("match.typeOne")) : tab ? (teams ? t("match.tapTTeam") : t("match.tapTOne")) : teams ? t("match.tapLineTeam") : t("match.tapLineOne")}
             />
           </div>
           {tab ? (
@@ -676,8 +676,8 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
   function nameMenu() {
     if (!target || !menu) return null;
     return (
-      <div class="qmenu" role="group" aria-label={`${target.you ? "You" : target.name}`}>
-        <strong class="qmenu-name">{target.you ? "You" : target.name}</strong>
+      <div class="qmenu" role="group" aria-label={`${target.you ? t("match.you") : target.name}`}>
+        <strong class="qmenu-name">{target.you ? t("match.you") : target.name}</strong>
         <button
           type="button"
           class="qchip"
@@ -686,7 +686,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
             openProfile({ uid: target.uid, name: target.name, you: target.you, bot: target.bot });
           }}
         >
-          Profile
+          {t("match.profile")}
         </button>
         {!target.you && (
           <button
@@ -698,10 +698,10 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
             }}
           >
             {/* (By account, for every chat on this device; a bot for this match only.) */}
-            {chat.isMuted(menu) ? "Unmute" : chat.mutesByAccount(menu) ? "Mute" : "Mute for this match"}
+            {chat.isMuted(menu) ? t("match.unmute") : chat.mutesByAccount(menu) ? t("match.mute") : t("match.muteMatch")}
           </button>
         )}
-        <button type="button" class="qchip quiet" aria-label="Close" onClick={() => setMenu(null)}>
+        <button type="button" class="qchip quiet" aria-label={t("match.close")} onClick={() => setMenu(null)}>
           ✕
         </button>
       </div>
@@ -719,26 +719,26 @@ function ChatOptions({ people, chat, onDone }: { people: ChatPeople; chat: Match
     <>
       <label class="qopt">
         <input type="checkbox" checked={chat.off} onChange={(e) => chat.setOff((e.target as HTMLInputElement).checked)} />
-        <span>Chat off (no messages, on this device)</span>
+        <span>{t("match.chatOffOption")}</span>
       </label>
       {/* Typed chat's opt-in (Nov 7): players' typed messages here too; the notice once, as in the global chat and Settings. */}
       {CHAT_TYPED && (
         <label class="qopt">
           <input type="checkbox" checked={chatOn()} onChange={(e) => ((e.target as HTMLInputElement).checked ? turnOn.ask() : void setChatOn(false))} />
-          <span>Typed chat (players' messages)</span>
+          <span>{t("match.chatTypedOption")}</span>
         </label>
       )}
       {turnOn.notice}
       <div class="qopt-muted">
-        <span class="muted small">{muted.length ? "Muted:" : "Tap a name in the chat to mute that player. Mutes stay on this device."}</span>
+        <span class="muted small">{muted.length ? t("match.muted") : t("match.muteHint")}</span>
         {muted.map((id) => (
-          <button key={id} type="button" class="qchip" onClick={() => chat.mute(id, false)} aria-label={`Unmute ${people.nameOf(id)}`}>
+          <button key={id} type="button" class="qchip" onClick={() => chat.mute(id, false)} aria-label={t("match.unmuteName", { name: people.nameOf(id) })}>
             {people.nameOf(id)} ✕
           </button>
         ))}
       </div>
       <button type="button" class="qchip quiet" onClick={onDone}>
-        Done
+        {t("match.done")}
       </button>
     </>
   );
@@ -788,7 +788,7 @@ export function UnderBoard({ match }: { match: GameView }) {
                 <button
                   type="button"
                   class="qunread"
-                  aria-label={`${unread} new in chat: show chat`}
+                  aria-label={t("match.chatUnread", { n: unread })}
                   onClick={(e) => {
                     e.stopPropagation();
                     showUnderBoard("split");
@@ -797,7 +797,7 @@ export function UnderBoard({ match }: { match: GameView }) {
                   <BubbleIcon /> {unread}
                 </button>
               )}
-              <SplitButton full={layout === "board"} what="Leaderboard" onClick={() => showUnderBoard(layout === "board" ? "split" : "board")} />
+              <SplitButton full={layout === "board"} what={t("match.leaderboard")} onClick={() => showUnderBoard(layout === "board" ? "split" : "board")} />
               {layout === "board" && fold}
             </>
           }
@@ -808,7 +808,7 @@ export function UnderBoard({ match }: { match: GameView }) {
           people={matchPeople(match)}
           chat={chat}
           variant={layout === "chat" ? "full" : "split"}
-          head={<SplitButton full={layout === "chat"} what="Chat" onClick={() => showUnderBoard(layout === "chat" ? "split" : "chat")} />}
+          head={<SplitButton full={layout === "chat"} what={t("match.chat")} onClick={() => showUnderBoard(layout === "chat" ? "split" : "chat")} />}
           fold={fold}
         />
       )}

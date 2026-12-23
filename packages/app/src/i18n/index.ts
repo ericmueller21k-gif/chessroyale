@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { chunk } from "../stale.ts";
 import type { Area, Key } from "./areas.ts";
 
@@ -104,6 +105,7 @@ export async function loadLang(code: Lang): Promise<void> {
   here.clear();
   for (const f of FIRST) here.add(f);
   coming.clear();
+  heard.clear();
   if (typeof document !== "undefined") document.documentElement.lang = code;
   await Promise.all(FIRST.map(readTheirs));
 }
@@ -115,7 +117,7 @@ export async function loadFolders(folders: readonly string[]): Promise<void> {
       if (here.has(f)) return;
       let load = coming.get(f);
       if (!load) {
-        load = Promise.all([read(f, "en", english), readTheirs(f)]).then(() => void here.add(f));
+        load = Promise.all([read(f, "en", english), readTheirs(f)]).then(() => (heard.clear(), void here.add(f)));
         coming.set(f, load);
         load.catch(() => coming.delete(f));
       }
@@ -180,6 +182,52 @@ export function say(key: string, vars?: Vars): string {
 
 /** The shown language's text for `key`, else the English. */
 export const t: (key: Key, vars?: Vars) => string = say;
+
+/** `t` for a sentence with a drawn part in it (a bold name, an icon): `parts` fill their `{name}`, wherever the language puts it. */
+export function rich(key: Key, parts: Record<string, ComponentChildren>, vars: Vars = {}): ComponentChildren[] {
+  return t(key, vars)
+    .split(/\{(\w+)\}/)
+    .map((s, i) => (i % 2 ? parts[s] : s))
+    .filter((s) => s !== "");
+}
+
+const heard = new Map<string, string | null>();
+/**
+ * A text made outside the app's words (core's vote cards and coin lines, a line a server sends), in the language shown: found by its
+ * English among `areas`' words, its names and numbers read back out of it. In English it's the text itself, always. One we have no words
+ * for stays as it came. Whatever goes through here has its English in a test (i18n-told.test.ts), so a reworded line can't be missed.
+ */
+export function told(areas: Area | readonly Area[], text: string): string {
+  if (shown === "en") return text;
+  return heardAs(areas, text) ?? text;
+}
+/** `told`, or null when no text of those areas says it (the test's way in: any language, English too). */
+export function heardAs(areas: Area | readonly Area[], text: string): string | null {
+  const list: readonly Area[] = typeof areas === "string" ? [areas] : areas;
+  const id = `${shown} ${list.join()} ${text}`;
+  const was = heard.get(id);
+  if (was !== undefined) return was;
+  const keys = Object.keys(english).filter((k) => list.some((a) => k.startsWith(`${a}.`)));
+  // (The plainest first: the text itself, then the pattern with the most words of its own.)
+  const own = (k: string) => english[k]!.replace(/\{[^}]*\}/g, "").length;
+  let found = keys.some((k) => english[k] === text) ? say(keys.find((k) => english[k] === text)!) : null;
+  for (const k of found === null ? keys.filter((k) => english[k]!.includes("{") && own(k) > 0).sort((a, b) => own(b) - own(a)) : []) {
+    const names: string[] = [];
+    const pattern = english[k]!.split(/(\{[^}]*\})/).map((part) => {
+      const [, name, forms] = /^\{(\w+)(\|[^}]*)?\}$/.exec(part) ?? [];
+      if (!name) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (forms) return `(?:${forms.slice(1).split("|").join("|")})`;
+      names.push(name);
+      return "(.+?)";
+    });
+    const m = new RegExp(`^${pattern.join("")}$`).exec(text);
+    if (!m) continue;
+    found = say(k, Object.fromEntries(names.map((n, i) => [n, m[i + 1]!])));
+    break;
+  }
+  heard.set(id, found);
+  return found;
+}
 
 /** The English text for `key`, whatever the language shown (the measure a longer translation is fitted to: components/Fit.tsx). */
 export function inEnglish(key: Key, vars?: Vars): string {

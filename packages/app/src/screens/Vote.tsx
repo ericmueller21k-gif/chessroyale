@@ -26,7 +26,7 @@ import { Board } from "../components/Board.tsx";
 import { TimerBar, useNowAt } from "../components/Countdown.tsx";
 import { EvalBar } from "../components/EvalBar.tsx";
 import { MuteButton } from "../components/MuteButton.tsx";
-import { RECONNECTING, sidesLeft, type GameView, type VoteView } from "../game.ts";
+import { reconnecting, sidesLeft, type GameView, type VoteView } from "../game.ts";
 import { pawnLook } from "../looks.ts";
 import { underBoardView } from "../prefs.ts";
 import { play } from "../sound.ts";
@@ -37,6 +37,7 @@ import { VoteZoneTags } from "../components/VoteZoneTags.tsx";
 import { VoteZoneHits } from "../components/VoteZoneHits.tsx";
 import { UnderBoard, useMedia } from "../components/QuickChat.tsx";
 import { CROWD_FRAME } from "../components/MatchMenu.tsx";
+import { lang, t, told } from "../i18n/index.ts";
 
 /** No pieces while the votes run: only everyone's pawns. */
 const EMPTY_FEN = "8/8/8/8/8/8/8/8 w - - 0 1";
@@ -172,7 +173,7 @@ export interface VoteHost {
  * the first vote doesn't see it again in the second.
  */
 function FirstVoteHint({ open, done }: { open: boolean; done: boolean }) {
-  return <VoteHint show={useVoteHint(open, done)} text="Drag your pawn into a zone to vote" class="vh-zones" />;
+  return <VoteHint show={useVoteHint(open, done)} text={t("vote.dragHint")} class="vh-zones" />;
 }
 
 /** A Crowd match's votes, the one held among them (heldVotes: by the message's id, else its settings' pregameVotes). */
@@ -180,6 +181,11 @@ function crowdVotes(vote: VoteView, match: VoteHost): readonly PregameVote[] {
   const s = match.settings;
   return heldVotes(vote, { ...s, mode: s.mode ?? "crowd", crowdTeams: s.crowdTeams ?? true, augments: s.augments ?? true, crowdCuts: s.crowdCuts });
 }
+
+/** A vote's words in the language shown (they're made in core, and chess for Squads; in English, the vote itself). */
+const VOTE_WORDS = ["vote", "squads"] as const;
+export const shownVote = (v: PregameVote): PregameVote =>
+  lang() === "en" ? v : { ...v, title: told(VOTE_WORDS, v.title), options: v.options.map((o) => ({ ...o, label: told(VOTE_WORDS, o.label), blurb: told(VOTE_WORDS, o.blurb) })) };
 
 export function VoteScreen({
   match,
@@ -223,10 +229,11 @@ export function VoteScreen({
   // names none (bossFinalOption without him).
   useServerStatus();
   const off = pausedBosses();
-  const def =
+  const def = shownVote(
     off.length && given.id === "format"
       ? { ...given, options: given.options.map((o) => (o.id === "boss" ? { ...bossFinalOption(rosterWithout(off)), ...(o.disabled ? { disabled: true } : {}) } : o)) }
-      : given;
+      : given,
+  );
   // (Its look changes only at moments it knows: drawn again at each of them, not every frame (Dec 3, perf-battle-2: a hundred pawns
   // drawn every frame took a slowed phone's whole main thread). `voteMoments`: every moment the code below compares the time with.)
   const animate = useBoardAnimations();
@@ -394,26 +401,26 @@ export function VoteScreen({
   const overZone = dragAt ? voteZoneAt(dragAt) : null;
   const overOption = overZone === null ? null : zoneOf(overZone);
 
-  const nextLabel = next ? next(vote.index + 1) : mid ? (restarted ? "A new game begins" : "The game goes on") : vote.index + 1 < vote.count ? (crowdVotes(vote, match)[vote.index + 1]?.title ?? "The game begins") : "The game begins";
+  const nextLabel = next ? next(vote.index + 1) : mid ? (restarted ? t("vote.newGame") : t("vote.goesOn")) : told("vote", (vote.index + 1 < vote.count && crowdVotes(vote, match)[vote.index + 1]?.title) || t("vote.gameBegins"));
   const nextIn = vote.nextAt ? Math.max(0, Math.ceil((vote.nextAt - now) / 1000)) : null;
   const hint = winner
     ? // (Only to someone who didn't vote: Dec 21.)
       youJoined && now < Math.max(walkedAt, vote.until) + CROWD_LINE_MS
-      ? "No vote: you're with the crowd."
-      : `${nextLabel}${nextIn ? ` in ${nextIn}…` : "…"}`
+      ? t("vote.noVote")
+      : nextIn ? t("vote.nextIn", { next: nextLabel, n: nextIn }) : `${nextLabel}…`
     : !open
-      ? "Counting the votes…"
+      ? t("vote.counting")
       : mid && !me
-        ? "The players still in are voting."
+        ? t("vote.stillIn")
         : mine
         ? vote.changeAllowed
-          ? "Vote in. Drag to change it."
-          : "Vote in. Watch the crowd decide."
+          ? t("vote.inDrag")
+          : t("vote.inWatch")
         : selected
-          ? "Now tap a zone."
+          ? t("vote.tapZone")
           : vote.id === "restart"
-            ? "Your score stays the same whatever wins."
-            : "Drag your pawn or tap a card.";
+            ? t("vote.scoreSame")
+            : t("vote.dragOrTap");
 
   return (
     <div class={`screen game vote-screen${towerClosed ? " tower-closed" : ""}${frame ? " cf-vote" : ""}`}>
@@ -421,7 +428,7 @@ export function VoteScreen({
           bar), so the board stays exactly where it is when the game begins. */}
       <div class="hud-row vote-hud">
         <div class="hud vote-title">
-          <span class="vote-step">{mid ? midStage : `Vote ${vote.index + 1} of ${vote.count}`}</span>
+          <span class="vote-step">{mid ? midStage : t("vote.step", { n: vote.index + 1, of: vote.count })}</span>
           <h1>{def.title}</h1>
         </div>
         {extra}
@@ -429,7 +436,7 @@ export function VoteScreen({
       </div>
       <div class="board-area">
         <div class={`opening-name vote-hint${match.reconnecting ? " link-down" : ""}`} aria-live="polite">
-          {match.reconnecting ? RECONNECTING : hint}
+          {match.reconnecting ? reconnecting() : hint}
         </div>
         <div class={`board-row vote-board-row${dropping ? " dropping" : ""}`}>
           {evalBar && <EvalBar fen={after} orientation={side} evaluate={match.evaluate ? (f) => match.evaluate!(f) : undefined} />}
@@ -476,7 +483,7 @@ export function VoteScreen({
                   const state = vote.result === null ? "" : vote.result === i ? " win" : " lose";
                   return (
                     <div key={o.id} class={`vote-label${state}${o.disabled ? " disabled" : ""}`} style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height / 2}%` }}>
-                      {o.disabled ? <span class="vote-zone-soon">Soon</span> : <PopCount n={counts[i]!} class="vote-zone-count" />}
+                      {o.disabled ? <span class="vote-zone-soon">{t("vote.soon")}</span> : <PopCount n={counts[i]!} class="vote-zone-count" />}
                     </div>
                   );
                 })}
@@ -493,7 +500,7 @@ export function VoteScreen({
               {/* A tap on a zone puts your pawn there: your vote (Eric's rule, every pawn vote: VoteZoneHits). */}
               {canAct && (
                 <VoteZoneHits
-                  zones={def.options.map((o, i) => ({ key: o.id, label: `Vote ${o.label}`, box: zoneOnScreen(zoneOf(i), orientation), disabled: o.disabled }))}
+                  zones={def.options.map((o, i) => ({ key: o.id, label: t("vote.pick", { option: o.label }), box: zoneOnScreen(zoneOf(i), orientation), disabled: o.disabled }))}
                   onTap={(i) => cast(i, voteZoneCentre(zoneOf(i), side))}
                 />
               )}
@@ -505,7 +512,7 @@ export function VoteScreen({
                       class={`vote-pawn vote-me${dragAt ? " lifted" : ""}${selected ? " selected" : ""}${canAct ? " can" : ""}${mine ? " in" : ""}${popClass(delay)}`}
                       style={{ left: `${onScreen(myAt, orientation).left}%`, top: `${onScreen(myAt, orientation).top}%`, ...popStyle(delay) }}
                       role="button"
-                      aria-label={canAct ? "Your pawn: drag it into a zone to vote" : "Your pawn"}
+                      aria-label={canAct ? t("vote.yourPawnDrag") : t("vote.yourPawn")}
                       onPointerDown={onDown}
                       onPointerMove={onMove}
                       onPointerUp={onUp}

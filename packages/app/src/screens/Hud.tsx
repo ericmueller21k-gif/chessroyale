@@ -14,6 +14,7 @@ import { roundsInStage } from "@chessroyale/core";
 import { sideToMove } from "@chessroyale/chess";
 import { BossBar } from "./Boss.tsx";
 import { TowerBar, TowerColTitle, TowerItemSlot, TowerStrip, TowerStripLives, sideOf } from "./TowerBar.tsx";
+import { t, told } from "../i18n/index.ts";
 
 /**
  * Your total time left (the bank), ticking down while you think. Each move
@@ -42,7 +43,7 @@ function BankTime({ match }: { match: GameView }) {
  */
 export function BankBox({ bank, out }: { bank: number; out: boolean }) {
   return (
-    <span class={`hud-bank${out ? " out" : bank < 60_000 ? " low" : ""}`} aria-hidden={out ? "true" : undefined} title={out ? undefined : "Your total time left (bank): +5 s every move, at most 30 s per move"}>
+    <span class={`hud-bank${out ? " out" : bank < 60_000 ? " low" : ""}`} aria-hidden={out ? "true" : undefined} title={out ? undefined : t("match.bankTitle")}>
       {clockShown(bank)}
     </span>
   );
@@ -118,27 +119,27 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
     return (
       <>
         <div class="hud-row cf-row">
-          <button type="button" class="hud" onClick={() => setOpen(true)} aria-label="Show the leaderboard">
-            <Stat label="Move">{match.final ? "Final" : (moveNo ?? "–")}</Stat>
+          <button type="button" class="hud" onClick={() => setOpen(true)} aria-label={t("match.showLeaderboard")}>
+            <Stat label={t("match.statMove")}>{match.final ? t("match.statFinal") : (moveNo ?? "–")}</Stat>
             {picks && (
-              <Stat label="Picked" cls="cf-picked">
+              <Stat label={t("match.statPicked")} cls="cf-picked">
                 {picks.done}/{picks.of}
               </Stat>
             )}
-            {!match.final && <Stat label="Next cut" tut="next-cut">{nextCutValue(countdown, movesLeft)}</Stat>}
+            {!match.final && <Stat label={t("match.statNextCut")} tut="next-cut">{told("match", nextCutValue(countdown, movesLeft))}</Stat>}
             {rank > 0 && !duel && (
-              <Stat label="Your place" cls={`hud-rank${inZone ? " danger" : ""}`}>
+              <Stat label={t("match.statPlace")} cls={`hud-rank${inZone ? " danger" : ""}`}>
                 <LiveNumber value={rank} format={(x) => String(Math.round(x))} goodWhenDown />
                 <span class="muted">/{match.final ? match.final.order.length : alive.length}</span>
               </Stat>
             )}
             {me && !match.final && (
-              <Stat label="Your points" cls={`hud-score ${inZone ? "danger" : "safe"}`}>
+              <Stat label={t("match.statPoints")} cls={`hud-score ${inZone ? "danger" : "safe"}`}>
                 <LiveNumber value={me.points} format={pts} />
               </Stat>
             )}
             {cutScore !== null && me && !match.final && (
-              <Stat label="Cut line" cls="hud-cut" tut="cut-score">
+              <Stat label={t("match.statCutLine")} cls="hud-cut" tut="cut-score">
                 <LiveNumber value={cutScore} format={pts} />
               </Stat>
             )}
@@ -153,10 +154,10 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
   return (
     <>
       <div class="hud-row">
-        <button type="button" class="hud" onClick={() => setOpen(true)} aria-label="Show the leaderboard">
+        <button type="button" class="hud" onClick={() => setOpen(true)} aria-label={t("match.showLeaderboard")}>
           <span class="hud-stage">
             {match.final ? (
-              "FINAL"
+              t("match.finalCaps")
             ) : boss && (match.tower || match.towerParty) ? (
               // (A Battle Tower floor: the run's strip in place of "BOSS · move 1", its lives at the strip's right end.)
               <>
@@ -172,29 +173,29 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
                 {team && <span class={`team-chip ${team}`} title={view.teamLabel ?? ""} aria-label={view.teamLabel ?? ""} />}
                 {/* (Two short lines on a phone, so the numbers beside it fit.) */}
                 <span class="hud-stage-text">
-                  <span>{moveNo ? `Move ${moveNo}` : "Crowd"}</span>
+                  <span>{moveNo ? t("match.moveN", { n: moveNo }) : t("match.crowd")}</span>
                   <span class="muted">
                     <span class="hud-dot"> · </span>
                     {countdown ? (
                       // (A narrow phone's line under "Move 34" has about 60 px: "to 34v34", "1v1 at 43" there; C3.)
                       <>
-                        <span class="cd-long">{countdown}</span>
-                        <span class="cd-short">{shortCountdown(countdown)}</span>
+                        <span class="cd-long">{told("match", countdown)}</span>
+                        <span class="cd-short">{told("match", shortCountdown(countdown))}</span>
                       </>
                     ) : movesLeft <= 1 ? (
-                      "cut now"
+                      t("match.cutNow")
                     ) : (
-                      `cut in ${movesLeft}`
+                      t("match.cutIn", { n: movesLeft })
                     )}
                   </span>
                 </span>
               </>
             ) : (
               <>
-                S{match.stage + 1}
+                {t("match.stageShort", { n: match.stage + 1 })}
                 <span class="muted">
                   {" "}
-                  · R{Math.min(shownRound, roundsInStage(match.settings, match.stage))}/{roundsInStage(match.settings, match.stage)}
+                  · {t("match.roundShort", { n: Math.min(shownRound, roundsInStage(match.settings, match.stage)), of: roundsInStage(match.settings, match.stage) })}
                 </span>
               </>
             )}
@@ -207,13 +208,13 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
             </span>
           )}
           {me && !match.final && !boss && (
-            <span class={`hud-score ${inZone ? "danger" : "safe"}`} title="Your points this stage">
+            <span class={`hud-score ${inZone ? "danger" : "safe"}`} title={t("match.pointsTitle")}>
               <LiveNumber value={me.points} format={pts} />
             </span>
           )}
           {cutScore !== null && me && !match.final && !boss && (
-            <span class="hud-cut" data-tut="next-cut cut-score" title="Points on the cut line (the last place that goes through)">
-              <small>cut</small>
+            <span class="hud-cut" data-tut="next-cut cut-score" title={t("match.cutTitle")}>
+              <small>{t("match.cutWord")}</small>
               <LiveNumber value={cutScore} format={pts} />
             </span>
           )}

@@ -9,15 +9,16 @@ import { allowanceNote, bossFramed, type BoardView, type GameView, type GroupRev
 import { seenKey, useStillKey } from "../hooks.ts";
 import { play } from "../sound.ts";
 import { Hud } from "./Hud.tsx";
+import { rich, t } from "../i18n/index.ts";
 
 const fmt = (x: number) => (x >= 0 ? "+" : "") + x.toFixed(1);
 
 /** Why this move continues the board, in a few words. */
 function reason(rule: DrawRule, tied: boolean): string {
-  if (rule === "popular") return tied ? "tied for most picks, so drawn among those" : "the most popular move in your group";
-  if (rule === "best") return tied ? "the best move picked (a tie, drawn among those)" : "the best move in your group";
-  if (rule === "weighted") return "drawn at random, with better moves more likely";
-  return "drawn at random from your group's picks";
+  if (rule === "popular") return tied ? t("match.popularTied") : t("match.popular");
+  if (rule === "best") return tied ? t("match.bestTied") : t("match.best");
+  if (rule === "weighted") return t("match.weighted");
+  return t("match.random");
 }
 
 /**
@@ -75,7 +76,7 @@ export function RevealScreen({ match, mine, board, until }: { match: GameView; m
       if (!p.move) continue;
       const s = byMove.get(p.move) ?? { move: p.move, names: [], you: false };
       const you = match.isYou(p.playerId);
-      s.names.push({ name: you ? "You" : match.nameOf(p.playerId), you });
+      s.names.push({ name: you ? t("match.you") : match.nameOf(p.playerId), you });
       s.you ||= match.isYou(p.playerId);
       byMove.set(p.move, s);
     }
@@ -109,12 +110,12 @@ export function RevealScreen({ match, mine, board, until }: { match: GameView; m
   const yoursDrawn = drawnBy.some((p) => match.isYou(p.playerId));
   const others = drawnBy.filter((p) => !match.isYou(p.playerId)).map((p) => match.nameOf(p.playerId));
   const whose = !drawnBy.length
-    ? "the engine's move (nobody picked)"
+    ? t("match.engineMove")
     : yoursDrawn
       ? others.length
-        ? `your pick (and ${others.join(" & ")}'s)`
-        : "your pick"
-      : `${others.join(" & ")}'s pick`;
+        ? t("match.yourPickAnd", { names: others.join(" & ") })
+        : t("match.yourPick")
+      : t("match.theirPick", { names: others.join(" & ") });
 
   // The screen draws 20 times a second for the reel; the parts that don't move with it (the header, the picks, the
   // words under them, the chat) only as the match changes, five times a second (useStillKey), and as the move lands
@@ -132,8 +133,8 @@ export function RevealScreen({ match, mine, board, until }: { match: GameView; m
           .map((p) => (
             <li key={p.playerId} class={`${match.isYou(p.playerId) ? "you" : ""}${landed && p.move === mine.result.playedMove ? " chosen" : ""}`}>
               <span class="pick-name">{match.nameOf(p.playerId)}</span>
-              <span class="pick-move">{p.move ? toSan(fen, p.move) : "no move"}</span>
-              <span class="pick-loss">{p.loss === null ? "−25 pts" : p.loss < 0.05 ? "best" : `−${p.loss.toFixed(1)}`}</span>
+              <span class="pick-move">{p.move ? toSan(fen, p.move) : t("match.noMove")}</span>
+              <span class="pick-loss">{p.loss === null ? t("match.missPts") : p.loss < 0.05 ? t("match.bestPick") : `−${p.loss.toFixed(1)}`}</span>
             </li>
           ))}
       </ul>
@@ -146,15 +147,15 @@ export function RevealScreen({ match, mine, board, until }: { match: GameView; m
         <span class="drawn-main">
           {landed ? (
             <>
-              The board continues with <strong>{toSan(fen, mine.result.playedMove)}</strong>, {whose}: {reason(rule, tied)}.
+              {rich("match.continuesWith", { move: <strong>{toSan(fen, mine.result.playedMove)}</strong> }, { whose, why: reason(rule, tied) })}
             </>
           ) : (
-            "Everyone's moves are in. One of them will continue the board…"
+            t("match.movesIn")
           )}
         </span>
         <span class="muted small">
-          Your score only depends on your own move. Best was {toSan(fen, mine.bestMove)}.
-          {played && !match.serverPaced ? " Tap to continue." : ""}
+          {t("match.ownMoveOnly", { move: toSan(fen, mine.bestMove) })}
+          {played && !match.serverPaced ? ` ${t("match.tapOn")}` : ""}
         </span>
       </div>
     ),
@@ -179,14 +180,14 @@ export function RevealScreen({ match, mine, board, until }: { match: GameView; m
           {!played && (
             <ShadeMoves fen={fen} moves={shades} orientation={orientation} highlight={reelOn} chosen={landed ? mine.result.playedMove : null} />
           )}
-          {selecting && <div class="selecting-label">Selecting move…</div>}
+          {selecting && <div class="selecting-label">{t("match.selecting")}</div>}
         </Board>
         </div>
       </div>
       <div class="reveal">
         <div class={`round-score ${me.roundScore >= 0 ? "good" : "bad"}`}>
           {fmt(me.roundScore)}
-          <span class="round-score-label">{me.move ? "this round" : "missed move"}</span>
+          <span class="round-score-label">{me.move ? t("match.thisRound") : t("match.missedMove")}</span>
           {allowanceNote(me) && <span class="allowance-line">{allowanceNote(me)}</span>}
         </div>
         {picks}

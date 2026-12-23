@@ -103,7 +103,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   not counted · opening", "counted in full · gave up material", "counted in full · missed a capture" (Crowd under the poll,
   Classic under the round score, a boss battle as the dock's second line, shortened under 380 px: "8 of 9.6
   not counted", "counted in full"; plain words since Dec 3, the first-hour review: "forgiven", "no allowance" and "not capped" before,
-  `ALLOWANCE_WORDS`); the breakdown says what counted, and the group's average as it counted. Squads isn't scored per move: untouched.
+  `match.notCounted` and its neighbors in `i18n/match/en.json`); the breakdown says what counted, and the group's average as it counted. Squads isn't scored per move: untouched.
 - **50 v 50's scoring** (Eric, Oct 23; docs/decisions/2026-10-24-crowd-scoring.md; `CROWD_SCORING` in settings.ts, as
   `crowdScoring` in `CROWD_SETTINGS`, off in Classic; raids have their own, below; measured with Maia players in
   `reports/crowd-scoring.md`).

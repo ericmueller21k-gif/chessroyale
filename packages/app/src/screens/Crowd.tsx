@@ -23,7 +23,7 @@ import { KING_COMMAND, KING_SUMMON, LAST_STAND, lastStandMs } from "@chessroyale
 import { BossDock, Dots } from "../components/BossDock.tsx";
 import { Extra, Long, Short } from "../components/DockWords.tsx";
 import { SideFigures } from "./TowerBar.tsx";
-import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, RECONNECTING, sidesLeft, finalName, isCrowdFifty, myTeam, oneEach, oneVOneBegins, scoreDp, stagesAhead, stagesLine, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
+import { allowanceNote, allowanceShort, bossAlone, bossFramed, missLine, elimination, reconnecting, sidesLeft, finalKind, isCrowdFifty, myTeam, oneEach, oneVOneBegins, scoreDp, stagesAhead, stagesLine, type BoardView, type GameView, type GroupReveal, type Standing } from "../game.ts";
 import { StreakFire } from "../components/StreakFire.tsx";
 import { GavelPiece } from "../components/Gavel.tsx";
 import { FightBanner } from "../components/FightBanner.tsx";
@@ -33,6 +33,7 @@ import { pawnLook } from "../looks.ts";
 import { Glyph } from "../components/Glyph.tsx";
 // (The status box on your own pick: its own module since Nov 26, Squads' frame shows it too.)
 import { LinkDown } from "../components/SlotIdle.tsx";
+import { rich, t as tx, type Key } from "../i18n/index.ts";
 export { LinkDown, SlotIdle } from "../components/SlotIdle.tsx";
 import { seenKey, useBoardAnimations, useMotionTrail, useReplay, useStillKey } from "../hooks.ts";
 import { play } from "../sound.ts";
@@ -40,9 +41,9 @@ import { Hud } from "./Hud.tsx";
 import { CROWD_FRAME } from "../components/MatchMenu.tsx";
 import { exitMatch } from "../match-exit.ts";
 import { usePane } from "../pane.ts";
-import { ordinal } from "./StageBreak.tsx";
+import { nth } from "./StageBreak.tsx";
 
-const sideName = (s: "w" | "b") => (s === "w" ? "White" : "Black");
+const sideName = (s: "w" | "b") => tx(s === "w" ? "match.white" : "match.black");
 
 /** Picks as ghost pieces with names, ranked by the leaderboard. */
 export function ghostPicks(match: GameView, picks: readonly { playerId: string; move: string | null }[]): GhostPick[] {
@@ -94,14 +95,14 @@ export function OneVOneBanner({ match }: { match: GameView }) {
   const left = match.standings().filter((s) => !s.out);
   const name = (side: "w" | "b") => {
     const p = left.find((s) => s.team === side);
-    return p ? (p.isYou ? "You" : p.name) : side === "w" ? "White" : "Black";
+    return p ? (p.isYou ? tx("match.you") : p.name) : sideName(side);
   };
-  return <FightBanner text="1 V 1!" sub={`${name("w")} v ${name("b")}`} />;
+  return <FightBanner text={tx("crowd.oneVOneBanner")} sub={tx("match.sides", { a: name("w"), b: name("b") })} />;
 }
 
 export function namesLine(ids: readonly string[], match: Pick<GameView, "isYou" | "nameOf">): string {
-  const names = [...ids].sort((a, b) => Number(match.isYou(b)) - Number(match.isYou(a))).map((id) => (match.isYou(id) ? "You" : match.nameOf(id)));
-  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const names = [...ids].sort((a, b) => Number(match.isYou(b)) - Number(match.isYou(a))).map((id) => (match.isYou(id) ? tx("match.you") : match.nameOf(id)));
+  return names.length < 2 ? (names[0] ?? "") : tx("match.namesAnd", { names: names.slice(0, -1).join(", "), last: names.at(-1)! });
 }
 
 /**
@@ -157,7 +158,7 @@ export function WatchScreen({
       <Hud match={match} />
       <div class="board-area">
         <div class="opening-name">
-          <strong>{sideName(side)}{choosing.length === 1 ? "" : " team"}</strong> is choosing<span class="on-team"> · {spectating ? "you're watching" : <>you're on <strong>{sideName(team)}</strong></>}</span>
+          {rich("crowd.isChoosing", { who: <strong>{choosing.length === 1 ? sideName(side) : tx(side === "w" ? "match.whiteTeam" : "match.blackTeam")}</strong> })}<span class="on-team"> · {spectating ? tx("crowd.youWatch") : rich("crowd.youreOn", { team: <strong>{sideName(team)}</strong> })}</span>
         </div>
         <div class="board-row" data-tut="board">
           <EvalBar fen={board.fen} orientation={team} evaluate={(f) => match.evaluate(f)} />
@@ -184,8 +185,8 @@ export function WatchScreen({
               <i />
             </span>
             <span>
-              <strong>{counting ? "Counting the votes…" : extraWait ? `${extraWait.name} is on extra time.` : `${sideName(side)} is choosing.`}</strong>{" "}
-              {counting ? "" : extraWait ? `${extraWait.secs} s left.` : spectating ? "You're watching." : oneEach(match) ? "You move next." : "Your team moves next."}
+              <strong>{counting ? tx("vote.counting") : extraWait ? tx("crowd.onExtraTime", { name: extraWait.name }) : tx("crowd.sideChoosing", { side: sideName(side) })}</strong>{" "}
+              {counting ? "" : extraWait ? tx("crowd.secsLeft", { n: extraWait.secs }) : spectating ? tx("crowd.watching") : oneEach(match) ? tx("crowd.youNext") : tx("crowd.teamNext")}
             </span>
             {choosing.length > 1 && (
               <span class="waiting-count">
@@ -649,19 +650,18 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
               {/* The brilliant find (CrowdScoring): a small mark on its bar, its names and bonus in its label. */}
               <span class="poll-mark">
                 {marked && (
-                  <span class={`brilliant-line shoutout${youFound ? " you" : ""}`} role="img" aria-label={`Brilliant find! ${namesLine(mark!.players, match)} found it · +${shoutBonus}${mark!.players.length > 1 ? " each" : ""}`}>
+                  <span class={`brilliant-line shoutout${youFound ? " you" : ""}`} role="img" aria-label={tx(mark!.players.length > 1 ? "crowd.brilliantFindEach" : "crowd.brilliantFind", { names: namesLine(mark!.players, match), n: shoutBonus })}>
                     <span class="brilliant-mark" aria-hidden="true">
                       !!
                     </span>
                     <span aria-hidden="true">
-                      +{shoutBonus}
-                      {mark!.players.length > 1 ? " each" : ""}
+                      {mark!.players.length > 1 ? tx("crowd.bonusEach", { n: shoutBonus }) : `+${shoutBonus}`}
                     </span>
                   </span>
                 )}
               </span>
               <span class="poll-votes">{Math.round(r.votes * grow)}</span>
-              <span class="poll-you">{r.you ? "you" : ""}</span>
+              <span class="poll-you">{r.you ? tx("crowd.youMark") : ""}</span>
             </div>
           );
         })}
@@ -682,31 +682,31 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           <div class={`brilliant-line${youBrilliant ? " you" : ""}`} role="status">
             <span class="brilliant-mark" aria-hidden="true">!!</span>
             <span>
-              <strong>{youBrilliant ? "Brilliant! " : "Brilliant move: "}</strong>
-              {bril.moves.map((m) => seenSan(fen, m)).join(" / ")} · only {bril.found} of {bril.total} found it
-              {youHelped ? " (with a power-up: it doesn't count)" : ""}
+              <strong>{youBrilliant ? tx("crowd.brilliantYou") : tx("crowd.brilliantMove")} </strong>
+              {bril.moves.map((m) => seenSan(fen, m)).join(" / ")} · {tx("crowd.onlyFound", { n: bril.found, of: bril.total })}
+              {youHelped ? ` ${tx("crowd.withPowerUp")}` : ""}
             </span>
           </div>
         )}
         {/* (Only for your own pick: a turn you watched has no result line, its line a skeleton in the 50 v 50.) */}
         {!me && isCrowdFifty(match) && (
           <div class="poll-result-skel" aria-hidden="true">
-            {match.reconnecting ? <span class="link-down">{RECONNECTING}</span> : <i />}
+            {match.reconnecting ? <span class="link-down">{reconnecting()}</span> : <i />}
           </div>
         )}
         {me && (
           <div class="poll-result" data-tut="your-score">
             <span class={`round-score ${me.roundScore >= 0 ? "good" : "bad"}`}>{fmt(me.roundScore, dp)}</span>
             <span class={`result-text${match.reconnecting ? " link-down" : ""}`}>
-              {match.reconnecting ? RECONNECTING : (<>
+              {match.reconnecting ? reconnecting() : (<>
               {/* (50 v 50's miss: a move was picked for you, and how many misses you've used: CrowdMisses.) */}
               {miss ? (
                 <>
                   <span class="miss-wide">{miss}</span>
                   <span class="miss-narrow">{missLine(me!, match.settings.crowdMisses?.allowed, true)}</span>
                 </>
-              ) : me.move ? `you ${seenSan(fen, me.move)}` : "no move"}
-              {miss ? "" : me.move && me.move === mine.bestMove ? " · best move" : ` · best ${seenSan(fen, mine.bestMove)}`}
+              ) : me.move ? tx("crowd.youPicked", { move: seenSan(fen, me.move) }) : tx("match.noMove")}
+              {miss ? "" : me.move && me.move === mine.bestMove ? ` · ${tx("crowd.bestMove")}` : ` · ${tx("crowd.bestIs", { move: seenSan(fen, mine.bestMove) })}`}
               {allowance && ` · ${allowance}`}
               {!!me.streakBonus && (
                 <>
@@ -731,7 +731,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
         {/* (A boss battle has no line above its board: the dock says what's happening, and "N votes" is in it, Eric, Oct 24.) */}
         {!match.boss && (
           <div class="opening-name">
-            <strong>{sideName(sideToMove(fen))}</strong>{voters !== 1 && ` · ${voters} votes`}
+            <strong>{sideName(sideToMove(fen))}</strong>{voters !== 1 && ` · ${tx("crowd.votes", { n: voters })}`}
           </div>
         )}
         {/* Same row as the play screen (eval bar + board), so the board never moves or resizes between phases. */}
@@ -772,10 +772,10 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   );
 }
 
-const AUGMENTS: { choice: Augment; title: string; step: number }[] = [
-  { choice: "more", title: "More time", step: 1 },
-  { choice: "same", title: "Same", step: 0 },
-  { choice: "less", title: "Less time", step: -1 },
+const AUGMENTS: { choice: Augment; title: Key; step: number }[] = [
+  { choice: "more", title: "crowd.moreTime", step: 1 },
+  { choice: "same", title: "crowd.sameTime", step: 0 },
+  { choice: "less", title: "crowd.lessTime", step: -1 },
 ];
 
 /** The judge strikes this long after the screen opens (the cut's names: CUT_NAMES in settings.ts). */
@@ -847,13 +847,13 @@ function CutPile({ names, tl, tied }: { names: Standing[]; tl: ReturnType<typeof
   }, []);
   const p = size && names.length ? pileLayout(names.length, size.w, size.h) : null;
   return (
-    <div class={`cut-pile${names.length ? " has-names" : ""}`} ref={box} role="list" aria-label="Knocked out">
+    <div class={`cut-pile${names.length ? " has-names" : ""}`} ref={box} role="list" aria-label={tx("crowd.knockedOut")}>
       {/* (Real numbers: ties at the line go through, so a cut can take nobody.) */}
-      {!names.length && tied && <p class="muted small cut-tied">Everyone at the cut line was tied, and ties go through.</p>}
+      {!names.length && tied && <p class="muted small cut-tied">{tx("crowd.tied")}</p>}
       {p &&
         names.map((k, i) => {
           const s = p.spots[i]!;
-          const name = k.isYou ? "You" : k.name;
+          const name = k.isYou ? tx("match.you") : k.name;
           const face = (cls: string) => (
             <span class={`cut-tile ${cls}`} aria-hidden={cls !== "whole"}>
               <i class={`cut-dot ${k.team === "b" ? "b" : "w"}`} />
@@ -927,7 +927,7 @@ export function CrowdCut({
   const aliveAfter = standings.filter((s) => !s.out).length - knockedOut.length;
   // The last cut: what comes next (team final, boss final or duel).
   const final = stage >= match.settings.knockoutsPerStage.length - 1;
-  const next = finalName(match.settings);
+  const next = finalKind(match.settings);
   const s = match.settings;
   const clock = moveClock ?? s.moveClockSeconds;
   const at = (step: number) => Math.max(s.clockRange[0], Math.min(s.clockRange[1], clock + step * s.clockStepSeconds));
@@ -999,24 +999,24 @@ export function CrowdCut({
       onClick={() => !match.serverPaced && !augments && !why && match.continueFromBreak()}
     >
       <div class="cut-head">
-        <span class="cut-badge">CUT</span>
+        <span class="cut-badge">{tx("crowd.cut")}</span>
         <span>
           {/* (Real numbers: ties at the line go through, so a cut can take fewer than usual, or nobody.) */}
-          {knockedOut.length ? `${knockedOut.length} out` : "Nobody out"} ·{" "}
-          {keep !== null ? `${final ? "1 v 1" : stillIn} next` : `${aliveAfter} left${final ? ` · the ${next.toLowerCase()} is next` : ""}`}
+          {knockedOut.length ? tx("crowd.outCount", { n: knockedOut.length }) : tx("crowd.nobodyOut")} ·{" "}
+          {keep !== null ? tx("crowd.sizeNext", { sides: final ? tx("match.oneVOne") : stillIn }) : `${tx("crowd.leftCount", { n: aliveAfter })}${final ? ` · ${tx(next === "boss" ? "crowd.nextBoss" : next === "duel" ? "crowd.nextDuel" : "crowd.nextTeam")}` : ""}`}
         </span>
       </div>
       <div class="judge-stage">
         <GavelPiece slam={slammed} />
       </div>
-      <div class="pawn-grid" role="img" aria-label={`${aliveAfter} players through, ${knockedOut.length} cut`}>
+      <div class="pawn-grid" role="img" aria-label={tx("crowd.cutLabel", { n: aliveAfter, cut: knockedOut.length })}>
         {seats.map((p) => {
           const side = p.team === "b" ? "b" : "w";
           const { look } = pawnLook(p);
           // (Going out: it glows until its turn, then fades as its name drops: --d, on the screen's clock.)
           const state = cutNow.has(p.id) ? (slammed ? " going cut-now" : " going doomed") : p.out ? " gone" : "";
           return (
-            <span key={p.id} class={`grid-pawn${state}${p.isYou ? " you" : ""}`} style={cutNow.has(p.id) ? `--d:${dropOf.get(p.id)}ms` : undefined} title={p.isYou ? "You" : p.name}>
+            <span key={p.id} class={`grid-pawn${state}${p.isYou ? " you" : ""}`} style={cutNow.has(p.id) ? `--d:${dropOf.get(p.id)}ms` : undefined} title={p.isYou ? tx("match.you") : p.name}>
               <Avatar look={look} side={side} outlined="dark" />
             </span>
           );
@@ -1031,18 +1031,18 @@ export function CrowdCut({
           {/* (The verdict's line is there from the first frame, empty until the gavel lands: nothing under it moves.) */}
           <p class={`cut-verdict ${youOut || outBefore ? "out-msg" : "safe-msg"}`} style={slammed ? undefined : "visibility:hidden"}>
             {youOut
-              ? `You're out, in ${match.placement}${ordinal(match.placement ?? 0)} place.`
+              ? tx("crowd.outPlace", { place: nth(match.placement ?? 0) })
               : outBefore
-                ? `You went out earlier, in ${match.placement}${ordinal(match.placement ?? 0)} place.`
+                ? tx("crowd.outEarlier", { place: nth(match.placement ?? 0) })
                 : final
-                ? next === "Boss final"
-                  ? "You face the boss!"
-                  : next === "Duel"
-                    ? "You're in the duel!"
-                    : `You made the ${next.toLowerCase()}!`
+                ? next === "boss"
+                  ? tx("crowd.faceBoss")
+                  : next === "duel"
+                    ? tx("crowd.inDuel")
+                    : tx(next === "one" ? "crowd.madeOne" : "crowd.madeTeam")
                 : keep !== null
-                  ? `You're through to the ${stillIn}.`
-                  : "You're through."}
+                  ? tx("crowd.throughTo", { sides: stillIn })
+                  : tx("crowd.through")}
           </p>
           {youOut && slammed && (
             <button
@@ -1053,7 +1053,7 @@ export function CrowdCut({
                 setWhy(true);
               }}
             >
-              Why was I cut?
+              {tx("crowd.whyCut")}
             </button>
           )}
           <CutPile names={pile} tl={tl} tied={slammed} />
@@ -1069,7 +1069,7 @@ export function CrowdCut({
                 exitMatch();
               }}
             >
-              Leave the match
+              {tx("match.leaveMatch")}
             </button>
           )}
         </>
@@ -1091,10 +1091,10 @@ export function CrowdCut({
       {augments && !youOut && !outBefore && (
         <>
           <h2 class="cut-vote-title">
-            Next round's clock{" "}
-            <span class="muted small">{match.serverPaced ? "· the majority decides" : "· your call"}</span>
+            {tx("crowd.nextClock")}{" "}
+            <span class="muted small">{match.serverPaced ? tx("crowd.majorityDecides") : tx("crowd.yourCall")}</span>
           </h2>
-          <div class="augments" role="radiogroup" aria-label="Augment: next round's move clock">
+          <div class="augments" role="radiogroup" aria-label={tx("crowd.clockAugment")}>
             {AUGMENTS.map((a) => (
               <button
                 type="button"
@@ -1110,14 +1110,14 @@ export function CrowdCut({
                 <span class="augment-icon" aria-hidden="true">
                   {a.step > 0 ? <Glyph id="hourglass" /> : a.step < 0 ? <Glyph id="bolt" /> : "＝"}
                 </span>
-                <strong>{a.title}</strong>
+                <strong>{tx(a.title)}</strong>
                 <span class="augment-secs">{at(a.step)} s</span>
               </button>
             ))}
           </div>
         </>
       )}
-      {left !== null && !outView && <p class={`small cut-timer ${match.reconnecting ? "link-down" : "muted"}`}>{match.reconnecting ? RECONNECTING : `Next round in ${left}…`}</p>}
+      {left !== null && !outView && <p class={`small cut-timer ${match.reconnecting ? "link-down" : "muted"}`}>{match.reconnecting ? reconnecting() : tx("crowd.nextRoundIn", { s: left })}</p>}
       {/* The slash's damage pulse: once, red from the screen's edges. */}
       {pile.length > 0 && <div class="cut-pulse" aria-hidden="true" />}
     </div>
@@ -1125,7 +1125,7 @@ export function CrowdCut({
 }
 
 /** The names on one side of the still-in box: the best first; the box shows as many as fit, the count in its title. */
-const sideNames = (xs: readonly Standing[]) => [...xs].sort((a, b) => b.points - a.points).map((p) => (p.isYou ? "You" : p.name)).join(", ");
+const sideNames = (xs: readonly Standing[]) => [...xs].sort((a, b) => b.points - a.points).map((p) => (p.isYou ? tx("match.you") : p.name)).join(", ");
 
 /**
  * The 50 v 50 rework's cut screen once you're out (C3; mockup crowd-cut, the design's rule 8): your place and the gap to the last
@@ -1170,7 +1170,7 @@ function CutOut({
   const black = still.filter((p) => p.team === "b");
   const size = Math.max(white.length, black.length);
   // (Ties at a line go through, so the sides can differ for a while: "50 v 48".)
-  const sides = white.length === black.length ? `${size} a side` : sidesLeft(still);
+  const sides = white.length === black.length ? tx("crowd.aSide", { n: size }) : sidesLeft(still);
   const ahead = nextMove ? stagesAhead(s, stage + 1, nextMove) : [];
   const gap = me ? Math.max(0, line - me.points) : 0;
   // (Out earlier: why you were cut then, from your own cut's numbers; after a reload they're gone, so the row greys.)
@@ -1182,35 +1182,34 @@ function CutOut({
   return (
     <div class={`cut-outview${slammed ? " on" : ""}`}>
       <h2 class="co-title">
-        You're out: {place}
-        {ordinal(place)} of {match.totalPlayers}
+        {tx("crowd.outOf", { place: nth(place), of: match.totalPlayers })}
       </h2>
       <p class={`co-sub ${match.reconnecting ? "link-down" : "muted"}`}>
         {match.reconnecting
-          ? RECONNECTING
+          ? reconnecting()
           : youOut
-            ? `Cut at move ${cutMove ?? "?"} · ${gap.toFixed(dp)} behind the last one through`
-            : `You went out earlier · ${size ? `${sides} still in` : "watching to the end"}`}
+            ? tx("crowd.cutAtMove", { move: cutMove ?? "?", points: gap.toFixed(dp) })
+            : tx(size ? "crowd.earlierStill" : "crowd.earlierWatch", { sides })}
       </p>
       {children}
       <button type="button" class="co-why" disabled={!canWhy} onClick={stop(onWhy)}>
-        <strong>Why was I cut?</strong>
-        <span class="muted">Breakdown ›</span>
+        <strong>{tx("crowd.whyCut")}</strong>
+        <span class="muted">{tx("crowd.breakdown")}</span>
       </button>
-      <div class="co-still" aria-label="Still in">
+      <div class="co-still" aria-label={tx("crowd.stillIn")}>
         <p class="co-still-line">
-          <strong>Still in: {sides}.</strong> <span class="muted">{stagesLine(ahead, sidesLeft(still))}</span>
+          <strong>{tx("crowd.stillInSides", { sides })}</strong> <span class="muted">{stagesLine(ahead, sidesLeft(still))}</span>
         </p>
         <div class="co-sides">
           {(
             [
-              ["White", white],
-              ["Black", black],
+              ["match.white", white],
+              ["match.black", black],
             ] as const
           ).map(([side, xs]) => (
             <div class="co-side" key={side}>
               <span class="co-side-name">
-                {side} <span class="muted">· {xs.length}</span>
+                {tx(side)} <span class="muted">· {xs.length}</span>
               </span>
               <span class="co-names muted">{sideNames(xs)}</span>
             </div>
@@ -1221,15 +1220,15 @@ function CutOut({
       <div class="co-foot">
         <div class="co-buttons">
           <button type="button" class={`btn btn-primary co-spectate${match.spectateAsked ? " on" : ""}`} disabled={!match.spectate} onClick={stop(() => match.spectate?.())}>
-            <span class="co-btn-main">Spectate</span>
-            <span class="co-btn-sub">{match.spectateAsked ? "from the next move" : "watch to the podium"}</span>
+            <span class="co-btn-main">{tx("crowd.spectate")}</span>
+            <span class="co-btn-sub">{match.spectateAsked ? tx("crowd.fromNextMove") : tx("crowd.watchToPodium")}</span>
           </button>
           <button type="button" class="btn btn-secondary co-leave" disabled={!match.exit} onClick={stop(exitMatch)}>
-            <span class="co-btn-main">Leave the match</span>
-            <span class="co-btn-sub">your place stands</span>
+            <span class="co-btn-main">{tx("match.leaveMatch")}</span>
+            <span class="co-btn-sub">{tx("crowd.placeStands")}</span>
           </button>
         </div>
-        <p class="co-note muted small">You're watching the live board, who's left and the scores. Leave any time from <Glyph id="gear" label="the gear" />.</p>
+        <p class="co-note muted small">{rich("crowd.watchNote", { gear: <Glyph id="gear" label={tx("crowd.theGear")} /> })}</p>
       </div>
     </div>
   );

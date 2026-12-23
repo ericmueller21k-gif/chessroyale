@@ -1,5 +1,8 @@
 {
   "common.back": "Back",
   "common.tryAgain": "That didn't work. Try again.",
-  "common.soon": "Soon"
+  "common.soon": "Soon",
+  "common.dontShowAgain": "Don't show this again",
+  "common.cancel": "Cancel",
+  "common.connecting": "Connecting…"
 }

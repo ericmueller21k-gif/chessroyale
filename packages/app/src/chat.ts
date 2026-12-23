@@ -27,6 +27,7 @@ import { account, tooYoung } from "./account.ts";
 import { chatOn, chatOnSaved, onChatOn } from "./chat-on.ts";
 import { chatOff, onPrefsChange, setChatOff } from "./prefs.ts";
 import { play } from "./sound.ts";
+import { t } from "./i18n/index.ts";
 
 /** A chat line as this device keeps it: `at` is local time (when it shows). */
 export type ChatLine = NetChatLine;
@@ -610,7 +611,7 @@ export class SoloLobbyChat {
     if (typeof m.text === "string") {
       const text = m.text.replace(/\s+/g, " ").trim();
       if (chatOff()) return this.chat.onRefused("", "off", now);
-      if (!text || [...text].length > GLOBAL_CHAT.maxChars) return this.chat.onRefused("", "text", now, undefined, text ? `Messages are at most ${GLOBAL_CHAT.maxChars} characters.` : "Type a message first.");
+      if (!text || [...text].length > GLOBAL_CHAT.maxChars) return this.chat.onRefused("", "text", now, undefined, text ? t("match.chatMax", { n: GLOBAL_CHAT.maxChars }) : t("match.chatTypeFirst"));
       const side = this.sideOf?.(this.me) ?? null;
       if (!this.sideOf) return this.chat.onLine({ n: ++this.n, from: this.me, say: "", text, to: "all", team: null, at: now, lobby: true });
       return this.chat.onLine({ n: ++this.n, from: this.me, say: "", text, to: side && m.to !== "all" ? "team" : "all", team: side, at: now });
