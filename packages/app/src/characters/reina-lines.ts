@@ -82,7 +82,149 @@ export const REINA_LINES: ChampionLines = {
   rushAsk: ["Put all the pieces back where they were. Hurry!", "Everyone back to their own squares. Quick!", "You saw the board. Set it back, fast!"],
   rushWell: ["What a memory!", "All home again. Great job!", "Smart crowd! The board is ours again."],
   ballNo: ["The Crystal Ball can't be used now.", "The Crystal Ball is resting now.", "No ball now. Trust your own eyes."],
+  // Answers to a boss's powers, then cheering you on (godKing.ts ReactCue; champion-reacts.ts). Each is true of every power of its kind.
+  tricked: [
+    "Excuse me! We saw that!",
+    "Somebody skipped their manners class.",
+    "Honey, that's not a move.",
+    "No dessert for that boss tonight.",
+    "I'm telling every pawn about this.",
+    "Cute. Now do it fair and square.",
+  ],
+  hurt: [
+    "Not my sweet one!",
+    "Oh, now you've made me frown.",
+    "Hey! That one could dance.",
+    "Hold my crown.",
+    "I'm saving that one a seat at the party.",
+    "We don't do that here.",
+  ],
+  rushed: [
+    "Don't let a clock boss you around.",
+    "That clock and I are no longer friends.",
+    "Quick feet, big smile!",
+    "I do my best dancing in a hurry.",
+    "First good idea you get, go with it.",
+    "Who invited the clock?",
+  ],
+  stuck: [
+    "Hold that pose! It suits you.",
+    "We'll dance around you for now.",
+    "Stay put. We'll keep your spot warm.",
+    "I was a pawn. I know about waiting.",
+    "Nobody puts our pieces in time-out!",
+    "Cheer for the ones who can still move!",
+  ],
+  closed: [
+    "Smaller dance floor. No problem!",
+    "Somebody blocked off my runway!",
+    "Pawns only get one lane. I managed.",
+    "Squeeze in, everybody. It's cozy.",
+    "Did anyone ask to redecorate?",
+    "I've worn shoes tighter than this.",
+  ],
+  aimed: [
+    "That is not a friendly sparkle.",
+    "I don't like surprises I didn't plan.",
+    "I know that look. It means trouble.",
+    "Whatever that is, I didn't order it.",
+    "Uh-oh. Eyes up, team!",
+    "This is about to get messy.",
+  ],
+  stronger: [
+    "Somebody got a makeover.",
+    "I got promoted once too. I earned mine.",
+    "Pawns have beaten bigger, and I should know.",
+    "Oh, so we're showing off now?",
+    "A bigger boss makes a better story.",
+    "Is that supposed to help?",
+  ],
+  shrugged: [
+    "Aww, nice try.",
+    "My hair didn't even move.",
+    "And the crowd goes... mild.",
+    "Somebody give it a ribbon for trying.",
+    "Well, that was adorable.",
+    "Moving on, everybody!",
+  ],
+  ahead: [
+    "Look at you go! We're ahead!",
+    "That's how you do it! Another one?",
+    "I knew I liked you. We're winning!",
+    "The pawns are cheering!",
+    "You make this look easy. Don't stop!",
+    "Ahead, and with style. Keep it up!",
+  ],
+  streak: [
+    "Wow, again? You're spoiling me.",
+    "Another beauty! You're on a roll.",
+    "Somebody came to win tonight!",
+    "I'm running out of ways to clap.",
+    "You haven't missed a step. Go on!",
+  ],
+  thin: [
+    "Their side of the room is emptying out.",
+    "Hardly anyone's left at its party.",
+    "Their wall is full of holes. Go, pawns, go!",
+    "They're running low. Stay on them!",
+    "We've got them looking around for help.",
+  ],
+  nearly: [
+    "Last dance, everyone. Make it good!",
+    "One last step. I know this part!",
+    "Don't rush it. You've got it.",
+    "Get the confetti ready. Not yet, though!",
+    "I'm about to get my chair back. Finish it!",
+    "I'm already proud of you. Now go finish it!",
+  ],
 };
 
 /** For one power of one boss, by its moment (king-power-lines.ts has the God King's): at least one for every boss once there are any. */
-export const REINA_POWER_LINES: PowerLines = {};
+export const REINA_POWER_LINES: PowerLines = {
+  // Ginger
+  freeze: ["Chilled by a cookie. Somebody get milk."],
+  // Boingo
+  pie: ["A pie in the face? Not the crown!"],
+  // Grex
+  candle: ["Fireworks, and we haven't even won yet!"],
+  // Hollow
+  dark: ["Who turned off my spotlight?"],
+  // Big Boy
+  bounce: ["Everybody off the trampoline, please!"],
+  // Sawyer
+  boardsaw: ["I walked that whole board, and you sawed it?"],
+  // Wrangler
+  drag: ["Hands off! Ask before you dance with us."],
+  // Alfil
+  slam: ["Don't look down, sweeties! You're flying!"],
+  // Chub & Chirp
+  hop: ["That rabbit just skipped the whole line!"],
+  // Smudgy
+  repaint: ["That is so not our piece's color."],
+  // Moo & Moon
+  moonbeam: ["That cow got the moon to do its work!"],
+  // Puddles
+  cheer: ["Flowers would have been a nicer gift."],
+  // Babur
+  place: ["Balloons? So it is a party!"],
+  // Folio
+  crease: ["You don't fold a dance floor!"],
+  // Timber
+  gnaw: ["It ate a pawn? This is personal now!"],
+  // Dash
+  slap: ["Kitty, give us our time back!"],
+  // Don Dough
+  doughRise: ["Bread got promoted. Now I've seen it all."],
+  // Chandy
+  upgrade: ["That rifle has more sparkle than my wand!"],
+  // Birdie
+  trainSmash: ["That bird needs to learn the brakes!"],
+  // The Stranger
+  frostfire: ["Cold, then hot? I'd send that soup back."],
+  // Santa
+  sleigh: ["Santa brought himself presents this year."],
+  // The Abominable Snowman
+  snowball: ["Snowball fight! Oh, it's on now."],
+  // The Hidden Boss
+  bullet: ["No time to fix my crown. Move, move!"],
+};
