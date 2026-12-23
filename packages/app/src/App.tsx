@@ -95,7 +95,7 @@ import { partyMayMeet } from "./solo-party.ts";
 import { isPaused, pausedBosses } from "./status.ts";
 import { kingSay, type KingCue } from "./godKing.ts";
 import { game } from "./lazy-game.ts";
-import { dropPlace, setPlace, setStart, takePlace } from "./stale.ts";
+import { dropPlace, reloadOnTap, setPlace, setStart, takePlace } from "./stale.ts";
 
 // Off the first load (Nov 10, phone load: home starts fast), each its own chunk: a match's screens (preloaded when play is
 // near), solo play with its runner and the boss rules, the Handbook and Auto chess (loaded on entry).
@@ -2030,6 +2030,7 @@ export function App() {
   // (Kept until the match's screens are in, so a page loaded again on the way, by Try again or for a deploy, starts it again: stale.ts
   // `setStart`, Dec 23. Not a fight while a search goes on or a dungeon minion's: those belong to the search and the maze.)
   const starting = useRef<{ start: SoloStart; made: boolean } | null>(null);
+  const startFailed = useRef(false);
   useEffect(() => {
     setStart(() => (starting.current && !(starting.current.made && game.loaded()) ? { solo: starting.current.start } : null));
     return () => setStart(null);
@@ -2058,6 +2059,10 @@ export function App() {
     // load says so, never a screen stuck loading: Nov 25.)
     const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload()]).catch(() => null)) ?? [];
     if (!soloCode || !engines) {
+      // (Said once already: the player's next tap loads the page again, the start kept, as Try again does (an older browser keeps a failed
+      // file until it does). Not offline, when the page stays and says so again.)
+      if (start && startFailed.current && navigator.onLine !== false) return reloadOnTap();
+      startFailed.current = true;
       starting.current = null;
       setLoading(false);
       return setError("Couldn't load the game. Check your connection and try again.");

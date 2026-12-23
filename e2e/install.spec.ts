@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { APP_CACHE } from "@chessroyale/core";
-import { pickMode, test } from "./helpers.ts";
+import { pickMode, soloFromHome, test } from "./helpers.ts";
 
 test.describe(() => {
   test.use({ serviceWorkers: "allow" }); // (the test is about the service worker: it registers and precaches the engine)
@@ -86,6 +86,21 @@ test.describe("never waiting for good, no service worker (a first visit, before 
     await expect(page.locator(".board-area .board-wrap").first()).toBeVisible({ timeout: 40_000 });
     await expect(box, "the Bot level isn't asked for again").toHaveCount(0);
     if (again === "the page loaded again") expect(loads, "loaded again by the tap, once").toBe(2);
+  });
+
+  test("solo's code won't load (Dec 23): home says so, and the next PLAY loads the page again and starts the battle", { tag: "@phone-only" }, async ({ page }) => {
+    // (It fails until the page is asked for again, as in a browser that keeps a failed file: every PLAY said the same line for good.)
+    let loads = 0;
+    page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
+    await page.route(/\/assets\/solo-[^/]*\.js$/, (r) => (loads === 1 ? r.abort("connectionreset") : r.continue()));
+    await page.goto("/");
+    await page.locator(".fd-home").waitFor();
+    await soloFromHome(page);
+    await expect(page.getByText("Couldn't load the game. Check your connection and try again.")).toBeVisible({ timeout: 30_000 });
+    expect(loads, "no reload by itself").toBe(1);
+    await soloFromHome(page);
+    await expect(page.locator(".board-area .board-wrap").first()).toBeVisible({ timeout: 40_000 });
+    expect(loads, "loaded again by the tap, once").toBe(2);
   });
 
   test("a screen whose styles alone won't load (Dec 22) says so as one whose code won't, and Try again opens it with them", { tag: "@phone-only" }, async ({ page }) => {
