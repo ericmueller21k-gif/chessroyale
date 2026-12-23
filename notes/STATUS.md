@@ -1176,6 +1176,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - The branch claude/tower-freeze-probe can't be deleted from a session (403, the proxy's rule): harmless, left there; Eric can delete it on GitHub's branches page any time.
 - #1720: layout watch shift 8 is on the resizing checks. Safety net trig_012uvzyUUb6VuMFvr3a6tXXp (17:37Z).
 
+## 2026-12-23 16:55 (by the clock): the tutorials' last merge is in (#1720)
+
+- **Main is f3fe453527c6ee77d3f8949b4ff52ae92e0e4835** (#1720: 1,924/0/0, review MERGE, layout watch MERGE). Its deploy and full run are on. **Once live, Eric gets the link to play all five.**
+- **claude/tutorial-kit-3** (session_01JuCWRsMkcSDU1yceabb2Kz): the review's two (second device, opening over things) + the layout watch's: the tower's automatic start flashes the lobby ~0.2 s; 50 v 50's XP step dark after a resize in the podium; the Boss Battle box over Hollow after shrinking to 900x700; an 8 px drop of a name in the list. Then the reviewer's delta (session_01JuCWRrtLr9EzWvpeD8e8ui) and shift 8's short look. Before `TUTORIAL.live`.
+- **claude/tower-box-flake** (session_01JuCWRtzE7VGMLJiMss3Unh) and **claude/install-try-again** (session_01JuCWRsBTUxJ7Smdi7VUfAx; 335d12fcc read whole, right: maze and tower too) are merging main in; each sends its sha, then I open it.
+- Layout watch shift 8 (session_01JuCWRszukpZCQ21wSimrp4) goes on: real speed, a phone turned, dark for the starts, then its round on main.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
