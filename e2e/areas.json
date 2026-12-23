@@ -939,6 +939,7 @@
         "packages/chess/src/autochess/**",
         "e2e/autochess-helpers.ts",
         "packages/app/src/screens/AutoChess.tsx",
+        "packages/app/src/screens/AutoChessStart.tsx",
         "packages/app/src/components/AcStarArt.tsx",
         "packages/app/src/components/FloatGold.tsx",
         "packages/app/src/components/AcHits.tsx",

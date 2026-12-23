@@ -313,7 +313,7 @@ export function Privacy() {
             you and when you joined, and the coins we give you.
           </p>
         }
-        why="to give you your starting coins, and to know who's testing the game."
+        why="to give you your starting coins, to know who's testing the game, and to let you try parts of it that aren't open to everyone yet."
         kept="until we remove you from the testers or you delete your account. If you were given the coins, we keep a hash of your email address for as long as we run the game, so they're only given once. The record of the coins is kept as Your locker and rewards says above."
       />
       <Item

@@ -25043,6 +25043,12 @@ button.sq-tiny {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+/* Auto chess's start: why a search or a game ended, up to three lines on a phone. It takes no room, so the puzzle under it never moves. */
+.ac-start-note {
+  height: 0;
+  font-size: 13px;
+  line-height: 1.2;
+}
 /* "Expanding the search": one line and two buttons side by side, as tall at 320 px as on a computer. */
 .dv-few {
   display: flex;
@@ -27062,6 +27068,10 @@ button.sq-tiny {
   cursor: pointer;
   box-shadow: 0 3px 0 var(--ac-lip);
 }
+.ac-chat.off,
+.ac-go.off {
+  opacity: 0.5;
+}
 .ac-go-2 {
   background: var(--fd-panel-2);
   color: var(--fd-text);
@@ -27711,6 +27721,7 @@ button.sq-tiny {
   bottom: 10px;
   z-index: 7;
   transform: translateX(-50%);
+  width: max-content;
   max-width: 88%;
   padding: 5px 10px;
   border-radius: 999px;
@@ -27721,6 +27732,10 @@ button.sq-tiny {
   line-height: 1.2;
   text-align: center;
   pointer-events: none;
+}
+/* (One that lasts, against a person: half on the frame, so your back rank shows.) */
+.ac-msg.stays {
+  bottom: -8px;
 }
 /* ---- The action box: as wide as the board, the same border, a little under it. The band: gold, Income, the hexagon timer, the odds. ---- */
 .ac-dock {
@@ -28174,23 +28189,29 @@ button.sq-tiny {
   justify-self: center;
   margin-top: var(--rgap);
 }
-/* (Your name has the room up to your bench, past its bars (96 px), the block staying where it is: half of what's left of the half column
-   beside the block (its pawn, 6 px and the bars), less 4 px. A name too long for that at 11 px takes two rows, the block's words 8 px
+/* (Both names. Yours has the room up to your bench, past its bars (96 px), the block staying where it is: half of what's left of the half column
+   beside the block (its pawn, 6 px and the bars), less 2 px. A name too long for that at 11 px takes two rows, the block's words 8 px
    lower, over the free gap under them: AutoChess.tsx, useFitLines. Dec 22.) */
-.ac-me .ac-info {
+.ac-side .ac-info {
   width: 96px;
 }
-.ac-me .ac-name {
-  width: calc(96px + (min(var(--colw), var(--fw) + 48px) / 2 - var(--pawn-c) * 1.107 - 102px) / 2 - 4px);
+.ac-side .ac-name {
+  --name-w: calc(96px + (min(var(--colw), var(--fw) + 48px) / 2 - var(--pawn-c) * 1.107 - 102px) / 2 - 2px);
+  width: var(--name-w);
   max-width: none;
 }
-.ac-me .ac-name.fit-two {
+.ac-side .ac-name.fit-two {
+  width: min(var(--name-w), var(--two, 999px));
   line-height: 11.5px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .ac-me .ac-info:has(> .fit-two) {
   margin-bottom: -8px;
+}
+/* (Theirs stands on the board, so its second row goes up over the free gap above.) */
+.ac-opp .ac-info:has(> .fit-two) {
+  margin-top: -8px;
 }
 .ac-bench {
   flex-direction: row;
