@@ -462,6 +462,20 @@ export function diceTurn(items: readonly HoldItem[] | undefined, crowdMoves: num
   return !!diceMarks(items, crowdMoves, fen, history)?.pieces?.some((m) => m.binds === "crowd");
 }
 
+/**
+ * An item's hold changes this turn of yours (`crowdMoves`: your moves made) or the bosses' reply to it, so the champion's Last Stand sits
+ * out, as it does for a boss's power (boss-powers.ts boardAltered): a piece of his you can't take now, or a piece or square of his held
+ * as he answers (your moves made, one more).
+ */
+export function itemsAlter(items: readonly HoldItem[] | undefined, crowdMoves: number, fen: string, history: readonly string[] = []): boolean {
+  const reply = diceMarks(items, crowdMoves + 1, fen, history);
+  return (
+    !!diceMarks(items, crowdMoves, fen, history)?.pieces?.some((m) => m.binds === "crowd") ||
+    !!reply?.squares?.length ||
+    !!reply?.pieces?.some((m) => m.binds === "bosses")
+  );
+}
+
 // ---------------- In the match ----------------
 
 /** The battle's one board. */

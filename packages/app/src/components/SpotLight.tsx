@@ -45,15 +45,15 @@ export function holeOf(s: SpotBox) {
 
 /**
  * The dim, with a hole for each lit element (a mask: the holes never dim, whatever overlaps them). `glide`: the holes move to their new places.
- * `half`: a place that dims about half as much (the tutorials' board, while something on it is lit).
+ * `half`: places that dim about half as much (a tutorial's board, so the game can still be read).
  */
-export function Dim({ id, holes, half, glide, class: cls = "" }: { id: string; holes: readonly ReturnType<typeof holeOf>[]; half?: SpotBox | null; glide: boolean; class?: string }) {
+export function Dim({ id, holes, half, glide, class: cls = "" }: { id: string; holes: readonly ReturnType<typeof holeOf>[]; half?: readonly SpotBox[]; glide: boolean; class?: string }) {
   return (
     <svg class={`wt-dim ${cls}`.trim()} aria-hidden="true">
       <defs>
         <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
           <rect x="0" y="0" width="100%" height="100%" fill="#fff" />
-          {half && <rect class="wt-half" x={half.left} y={half.top} width={half.width} height={half.height} rx={half.radius} fill="#000" fill-opacity="0.6" />}
+          {half?.map((h, i) => <rect key={`half${i}`} class="wt-half" x={h.left} y={h.top} width={h.width} height={h.height} rx={h.radius} fill="#000" fill-opacity="0.6" />)}
           {holes.map((h, i) => (
             <rect
               key={i}

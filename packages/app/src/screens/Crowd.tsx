@@ -459,7 +459,10 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
   const away = (!!godKing && now >= godKing.startAt && now < godKing.exitAt + 900) || (!!stand && ts >= LAST_STAND.leapAt + 450 && ts < LAST_STAND.fadeAt);
   const leaping = !!stand && ts >= LAST_STAND.leapAt && ts < LAST_STAND.leapAt + 450;
   const charges = stand && ts < LAST_STAND.leapAt ? (match.boss?.lastStand?.charges ?? 0) : undefined;
-  const fallen = stand ? ts >= LAST_STAND.fadeAt : undefined;
+  // (On a Battle Tower floor he gets up again as he's back in the dock: championDown.)
+  const back = !!stand && !!match.boss?.lastStand?.back;
+  const fallen = stand ? !back && ts >= LAST_STAND.fadeAt : undefined;
+  const risesAt = back && ts >= LAST_STAND.fadeAt ? start + playAt + LAST_STAND.fadeAt : undefined;
   const warning = ts < LAST_STAND.slideAt;
   const blow = ts < LAST_STAND.fadeAt;
   const dockCommand = useMemo(() => (command ? { mode: "move" as const, startAt: command.startAt } : undefined), [command]);
@@ -475,6 +478,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           leaping={leaping}
           charges={charges}
           fallen={fallen}
+          risesAt={risesAt}
           panel={layout.strip ? <BossPanel match={match} /> : undefined}
           status={
             stand && played ? (
@@ -496,13 +500,13 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
                 <>
                   <span class={`dock-line${blow ? " dk-extra" : ""}`}>
                     <strong class="gold">
-                      {blow ? <><Long><Glyph id="crown" /> </Long>{championWords().He} takes <Long>the blow</Long><Short>it</Short>!</> : <><Extra><Glyph id="crown" /> </Extra><Long>{TheChampion()}</Long><Short>{championWords().He}</Short> has fallen</>}
+                      {blow ? <><Long><Glyph id="crown" /> </Long>{championWords().He} takes <Long>the blow</Long><Short>it</Short>!</> : <><Extra><Glyph id="crown" /> </Extra><Long>{TheChampion()}</Long><Short>{championWords().He}</Short> {back ? "is back up" : "has fallen"}</>}
                     </strong>
                   </span>
                   <span class="dock-line stand-line muted">
                     {blow
                       ? <>{seenSan(fen, stand.move)} <Long>is </Long>taken back</>
-                      : (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps > 0
+                      : !back && (match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps > 0
                         ? <><Long>{championWords().He} leaves you </Long><Glyph id="bolt" label="power-ups" />×{(match.boss?.lastStand?.charges ?? 0) * match.settings.lastStandPowerUps}<Extra><Short> for you</Short></Extra></>
                         : alone
                           ? "Pick again"
@@ -611,7 +615,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           }
         />
       ) : null,
-    [match, mine, still, landed, played, away, leaping, charges, fallen, warning, blow, dockCommand, layout.strip],
+    [match, mine, still, landed, played, away, leaping, charges, fallen, risesAt, warning, blow, dockCommand, layout.strip],
   );
   // (Crowd: the vote bars count up as the ghosts come in, then hold. Nov 1: the box is as tall as the bars and the one
   // result line; the brilliant find is a mark on its bar; the result is one line, the score then your move and the best.)
@@ -757,7 +761,7 @@ export function CrowdReveal({ match, mine, board, until }: { match: GameView; mi
           {boardClock}
           {godKing && t >= godKing.startAt - start && <KingSummon {...godKing} />}
           {command && t >= command.startAt - start && <KingCommand {...command} />}
-          {stand && standMove && played && <LastStand side={sideToMove(fen)} orientation={orientation} fen={fen} move={standMove} startAt={start + playAt} boss={match.boss} />}
+          {stand && standMove && played && <LastStand side={sideToMove(fen)} orientation={orientation} fen={fen} move={standMove} startAt={start + playAt} boss={match.boss} quiet={!!match.party && layout.strip} />}
           {/* (The run's hearts beside the board on a computer stay through the reveal, as on the play and boss screens.) */}
         </Board>
         </div>

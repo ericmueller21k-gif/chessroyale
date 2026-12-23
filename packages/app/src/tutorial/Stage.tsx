@@ -11,7 +11,7 @@ import { LoadFailed } from "../lazy.tsx";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
-import { boardUnder, boardsIn, boxesOf, covers, placeFor, placesFor, sameBoxes, type Area } from "./light.ts";
+import { boardsIn, boxesOf, covers, openBoards, placeFor, placesFor, sameBoxes, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
@@ -254,7 +254,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
   const cur = scene && state.kind !== "line" ? null : shown.current;
   const glows = !done && state.kind === "line" && state.last && !!step?.only;
 
-  const { lit, target, place, gliding, of, board } = useLight(over, cur?.step ?? null, done, () => stage.current && run.bars.sync(stage.current));
+  const { lit, target, place, gliding, of, half } = useLight(over, cur?.step ?? null, done, () => stage.current && run.bars.sync(stage.current));
 
   const ask = () => {
     if (done) return;
@@ -344,7 +344,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
           }}
         >
           <Opening upMs={beam.upMs} look={look.current} name={ctx.you.name} pawn={pawnUp.current} pawnRef={pawnEl} />
-          {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={board} glide={gliding} />}
+          {!done && lit.length > 0 && <Dim id="tut-holes" class="tut-dim" holes={lit.map(holeOf)} half={half} glide={gliding} />}
           {/* (Under the glow: a glowing Back button beside it is the one tapped.) */}
           {!done && (
             <button type="button" class="tut-skip" data-testid="tut-skip" onClick={(e) => { e.stopPropagation(); ask(); }}>
@@ -375,11 +375,11 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
 }
 
 /**
- * What a step lights, followed on every frame it's up (a pawn walks, a board resizes), the glow's box, the board it's on, and where the
+ * What a step lights, followed on every frame it's up (a pawn walks, a board resizes), the glow's box, the boards that dim less, and where the
  * narrator's box stands (light.ts): one place for the whole step, unless what's lit comes under it or the screen changes size.
  */
 function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> | null, done: boolean, onFrame: () => void) {
-  const [s, set] = useState<{ lit: SpotBox[]; target: SpotBox | null; place: Area | null; gliding: boolean; board: SpotBox | null; /** The step they're for. */ of: Step<unknown> | null }>({ lit: [], target: null, place: null, gliding: false, board: null, of: null });
+  const [s, set] = useState<{ lit: SpotBox[]; target: SpotBox | null; place: Area | null; gliding: boolean; half: SpotBox[]; /** The step they're for. */ of: Step<unknown> | null }>({ lit: [], target: null, place: null, gliding: false, half: [], of: null });
   const last = useRef(s);
   const lastStep = useRef<Step<unknown> | null>(null);
   const glideUntil = useRef(0);
@@ -398,7 +398,7 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const target = step?.only ? (boxesOf(step.only, root)[0] ?? null) : null;
     const all = target ? [...lit, target] : lit;
     const boards = boardsIn(root);
-    const board = boardUnder(boards, all);
+    const half = lit.length ? openBoards(boards, root) : [];
     const [W, H] = [root.clientWidth, root.clientHeight];
     const moved = screen.current !== (screen.current = `${W} ${H}`);
     let place = last.current.place;
@@ -410,8 +410,8 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const gliding = performance.now() < glideUntil.current;
     const was = last.current;
     const samePlace = was.place && (["left", "top", "right", "bottom"] as const).every((k) => was.place![k] === place![k]);
-    if (samePlace && step === was.of && gliding === was.gliding && sameBoxes(lit, was.lit) && sameBoxes(target ? [target] : [], was.target ? [was.target] : []) && sameBoxes(board ? [board] : [], was.board ? [was.board] : [])) return;
-    last.current = { lit, target, place, gliding, board, of: step };
+    if (samePlace && step === was.of && gliding === was.gliding && sameBoxes(lit, was.lit) && sameBoxes(target ? [target] : [], was.target ? [was.target] : []) && sameBoxes(half, was.half)) return;
+    last.current = { lit, target, place, gliding, half, of: step };
     set(last.current);
   };
   useLayoutEffect(measure);

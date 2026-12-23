@@ -5582,7 +5582,7 @@ export const SHOP = {
    */
   boards: { basic: 150, rank: 400 },
   /**
-   * A random champion in a random color (Dec 21; core champions.ts): its price in coins, a placeholder, and the champions in the roll, each
+   * A random champion in a random color (Dec 21; core champions.ts): its price in coins (Eric, Dec 22) and the champions in the roll, each
    * as likely. A champion is sold only once he's listed, so one still for testers stays out. Empty: nothing is on sale and the button says so.
    */
   champions: { price: 500, roll: READY_CHAMPIONS },
@@ -6210,6 +6210,16 @@ export const AGE_GATE = {
  */
 export const ADMIN = {
   sessionHours: 12,
+} as const;
+
+/**
+ * Beta testers (Eric, Dec 23: "50,000 tokens to start marked internally as a beta play tester"; server testers.ts, the admins' Testers
+ * tab): the starting `coins` its form is filled in with and the most it takes (`coinsMax`), and the note's length.
+ */
+export const TESTERS = {
+  coins: 50_000,
+  coinsMax: 100_000,
+  noteMax: 200,
 } as const;
 
 /**

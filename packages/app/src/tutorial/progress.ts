@@ -10,7 +10,7 @@ import type { TutorialId } from "./open.ts";
 const KEY = "brc.tutorialsPlayed";
 /** The finishes to send, by account: two may share this device. */
 type Unsent = Record<string, TutorialPartId[]>;
-/** The same as this page last kept them, for a device whose storage is full or off. */
+/** An account's finishes this device wouldn't store (its storage full or off), until it does. Otherwise storage alone says: another tab writes there too. */
 const here: Unsent = {};
 const isPart = (p: unknown): p is TutorialPartId => (TUTORIAL.parts as readonly unknown[]).includes(p);
 const me = () => (account().profile?.user.signedIn ? account().profile!.user.id : null);
@@ -28,14 +28,14 @@ const unsent = (user: string): TutorialPartId[] => {
   return Array.isArray(parts) ? parts.filter(isPart) : [];
 };
 function keep(user: string, parts: TutorialPartId[]): void {
-  here[user] = parts;
   try {
     const { [user]: _was, ...others } = kept();
     const all = parts.length ? { ...others, [user]: parts } : others;
     if (Object.keys(all).length) localStorage.setItem(KEY, JSON.stringify(all));
     else localStorage.removeItem(KEY);
+    delete here[user];
   } catch {
-    // (No storage: `here` has it until the page goes.)
+    here[user] = parts;
   }
 }
 

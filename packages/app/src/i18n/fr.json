@@ -151,5 +151,26 @@
   "handbook.toContents": "↑ En haut",
   "handbook.privacy": "Vie privée",
   "handbook.terms": "Conditions",
-  "handbook.contact": "Contact"
+  "handbook.contact": "Contact",
+
+  "tutorials.title": "Tutoriels",
+  "tutorials.count": "{n} sur {all} joués",
+  "tutorials.home": "Tutoriel {n}/{all}",
+  "tutorials.play": "Jouer",
+  "tutorials.again": "Rejouer",
+  "tutorials.open": "Ouvrir",
+  "tutorials.close": "Fermer",
+  "tutorials.crowd": "50 v 50",
+  "tutorials.crowdAbout": "Votre équipe vote chaque coup.",
+  "tutorials.duel": "1 v 1",
+  "tutorials.duelAbout": "Des échecs classiques pour des points de rang.",
+  "tutorials.boss": "Défi boss",
+  "tutorials.bossAbout": "Affrontez un boss aux pouvoirs spéciaux.",
+  "tutorials.squads": "Escouades",
+  "tutorials.squadsAbout": "Votre escouade joue à tour de rôle.",
+  "tutorials.tower": "Tour de combat",
+  "tutorials.towerAbout": "Montez étage par étage.",
+  "tutorials.chest": "Coffre d'accueil",
+  "tutorials.chestAbout": "À vous après les cinq.",
+  "tutorials.chestOpened": "Vous l'avez ouvert."
 }
