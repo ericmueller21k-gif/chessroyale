@@ -5,4 +5,4 @@ import { lazyGroup } from "../lazy.tsx";
  * and styles are their own chunk, never in the main bundle or the town's first load. Until it arrives (a moment) the page
  * is its plain background; not arriving, it says so, with Try again (lazy.tsx).
  */
-export const ColosseumPage = lazyGroup(() => import("./Colosseum.tsx")).screen("ColosseumScreen", <div class="screen col-screen" />);
+export const ColosseumPage = lazyGroup(() => import("./Colosseum.tsx"), ["colosseum"]).screen("ColosseumScreen", <div class="screen col-screen" />);
