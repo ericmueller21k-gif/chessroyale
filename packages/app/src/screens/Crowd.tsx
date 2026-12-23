@@ -994,7 +994,7 @@ export function CrowdCut({
       style={`--slash:${tl.slash}ms`}
       onClick={() => !match.serverPaced && !augments && !why && match.continueFromBreak()}
     >
-      <div class="cut-head" data-tut="cut-left">
+      <div class="cut-head">
         <span class="cut-badge">CUT</span>
         <span>
           {/* (Real numbers: ties at the line go through, so a cut can take fewer than usual, or nobody.) */}

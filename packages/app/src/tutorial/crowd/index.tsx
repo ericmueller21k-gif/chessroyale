@@ -82,7 +82,8 @@ const steps: Step<CrowdDemo>[] = [
       await d.reveal();
     },
   },
-  { id: "cut", before: (d) => d.showCut(), say: say("cut", "cutCarry"), light: "cut-left", vars: (d) => ({ out: d.cut.out }) },
+  // (The cut's page stays bright through all its lines: he talks about all of it, the pawns and your line too.)
+  { id: "cut", before: (d) => d.showCut(), say: say("cut", "cutCarry"), vars: (d) => ({ out: d.cut.out }) },
   { id: "cut-out", say: say("cutOut") },
   { id: "cuts", say: say("cuts", "cutsVotes"), vars: (d) => ({ cuts: d.settings.crowdCuts!.length }) },
 
