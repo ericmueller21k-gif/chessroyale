@@ -525,6 +525,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Chest** 5ef330b9e: review MERGE; its next push merges the kit, then the reviewer reads the four conflict files.
 - **Final shas with the kit in:** 50 v 50 db693de1aba21cfe7bdb5386d1ec0bedbfdf1512; Squads 60f1dcadfe859b726a563b4d06e9cee7d8bf0437 (needs #1696 first). Tower 7ec30b12b is NOT its hand-in (waits for the boss part). 1 v 1 and boss to come.
 
+## 2026-12-23 05:12 (by the clock): #1696 merged; the kit's PR is #1697
+
+- **#1696 merged** (Squads after a round; layout watch MERGE; 467/0/0): main **56920106df2b141dcd46f784aad5181ad75fcd50**. Its helper is archived. Main's full runs: da34de13f 1,776/0/0, 6f0e9ee65 1,780/0/0.
+- **#1697** the tutorials' kit at 11f8b84527e6eef43d294710a986d05d239adfb6, full-e2e, review MERGE; the layout watch looks at it now. Helper drives it, watcher bdty0iy55. The parts' PRs open once it's in main (it carries the areas.json fix they need).
+- **#1694** at 32df685d1: 1,775/0/3 flaky (boss-speech:114 real bug; maia:69 Big Boy's debug line without its rank; champion-tab:92 the test misses the Ninja's cuts). One push with all three comes.
+- **Final shas:** crowd db693de1a, squads 60f1dcadf, duel a700158d84bb474641344ea1449c6caad1902ca9, chest a279fc06de6a15c01dda7c2430118f2aa256c53f (one more push after the kit is in: "Yours to open.", chestWaits, two review lines). Boss and tower to come.
+- Layout watch's list: kit, crowd, squads, duel, then boss, tower, chest, Auto chess screen, layout-fixes-10's new push.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
