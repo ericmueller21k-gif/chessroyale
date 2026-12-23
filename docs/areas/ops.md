@@ -812,6 +812,10 @@ the overload limit counts their players (since Oct 15); the home page's line sti
   every arrival call's number is held by `arrival.test.ts`; Dec 22: 15, the session read once a call, and
   [who reads it](../../reports/load/local-500-sessions.md)), an overloaded D1 is answered "busy" (`overloadAnswer`) and the app waits in
   line on the splash. `run.ts --signed-in KEY` load-tests signed-in players on a local server.
+  **Since Dec 23** ([decision](../decisions/2026-12-23-arrival-reads-part-2.md), [numbers](../../reports/load/arrival-2026-12-23.md)): a
+  new account's home is 46 statements and a later one 30; 1 v 1 PLAY 11 (it was 25). `arrival.test.ts` holds each call's number exactly:
+  a read added or saved changes it in the same PR. An overload keeps a 1 v 1 or Auto chess search going. Staging's next run, when Eric
+  says yes: `scripts/load/staging.sh check --yes` (`check` alone says its cost and starts nothing).
 
 ## Rules for this area
 

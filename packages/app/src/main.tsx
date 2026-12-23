@@ -25,7 +25,8 @@ import { watchStaleChunks } from "./stale.ts";
 import { prepareAudio, wakeAudio } from "./sound.ts";
 import { holdTheme, watchTheme } from "./theme.ts";
 import { sceneAsked, scenePath, type Scene } from "./scenes.ts";
-import { chosenLang, loadLang, matchLang } from "./i18n/index.ts";
+import { chosenLang, loadAllWords, loadLang, matchLang } from "./i18n/index.ts";
+import { warmWords } from "./lazy.tsx";
 import { testSwitchesAllowed } from "./test-switches.ts";
 import { applyBoardColors, setAccountBoard } from "./prefs.ts";
 import { mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
@@ -178,7 +179,7 @@ async function openScene(view: NonNullable<Scene["view"]>, app: HTMLElement, hel
   await loadAccount().catch(() => undefined);
   if (!testSwitchesAllowed()) return render(<Top />, app);
   held();
-  const { SceneRoot } = await import("./scene-views.tsx");
+  const [{ SceneRoot }] = await Promise.all([import("./scene-views.tsx"), loadAllWords()]);
   render(
     <ErrorBoundary>
       <SceneRoot view={view} />
@@ -204,6 +205,8 @@ requestAnimationFrame(() =>
     const wornRide = () => void loadRide(mountOf(shownLook(account().profile?.locker?.look))?.def);
     onAccountChange(wornRide);
     wornRide();
+    // (And the words of the screens a tap away: lazy.tsx.)
+    warmWords();
   }),
 );
 

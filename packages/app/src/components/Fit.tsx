@@ -1,6 +1,6 @@
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { english, lang, t, type Key } from "../i18n/index.ts";
+import { inEnglish, lang, t, type Key, type Vars } from "../i18n/index.ts";
 
 /**
  * A label whose words may run longer in another language than in English (Eric, Dec 18: "it can go longer as long as it doesn't throw
@@ -12,10 +12,10 @@ import { english, lang, t, type Key } from "../i18n/index.ts";
  * the label's place for a moment: the box's size with the English words is the size it keeps. Use it for a label in a box sized by its
  * words (a button) or a tight one (the side menu); a sentence in a paragraph needs none, as the guard (e2e/languages.spec.ts) measures it.
  */
-export function Fit({ k, vars }: { k: Key; vars?: Record<string, string | number> }) {
+export function Fit({ k, vars }: { k: Key; vars?: Vars }) {
   const ref = useRef<HTMLSpanElement>(null);
   const shown = t(k, vars);
-  const en = english(k, vars);
+  const en = inEnglish(k, vars);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || lang() === "en" || shown === en) return;

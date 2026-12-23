@@ -30,7 +30,7 @@ export function busyAnswer(headers = new Headers()): Response {
 }
 /**
  * What a request the overload stopped is answered (index.ts): a read, and the app's load (POST /api/me), "busy"; PLAY, a place in line, as
- * its own queue answers (asked again with the ticket). Any other action is the plain failure it was (500: the shop reads a 503 as
+ * its own queue answers (asked again with the ticket), or for 1 v 1 and Auto chess a search that goes on. Any other action is the plain failure it was (500: the shop reads a 503 as
  * resting, and a buy or an open is sent once more with the same request id), in words that say why. So is PLAY `from` a queue ("let bots
  * fill"): there "busy" means that queue's seat was handed back, which the overload may have stopped, so the player stays in it.
  */
@@ -42,6 +42,12 @@ export function overloadAnswer(method: string, url: URL): Response {
     const { maxMs, waitSeconds } = CAPACITY.overload.retry;
     // (Each told its own time, so those turned away together don't ask again together.)
     return json({ ...BUSY, ticket: url.searchParams.get("ticket") || crypto.randomUUID(), waitSeconds, retryMs: Math.round(maxMs * (0.5 + Math.random())) }, 200);
+  }
+  if (path === "/api/1v1/play" || path === "/api/autochess/play") {
+    // (No ticket: these queues know only the ones they made (matchmaker.ts duelNext), so the app keeps the one it has. That one is asked
+    // about again soon, before the queue drops it as gone (CAPACITY.queue.ticketTtlMs).)
+    const { firstMs, maxMs } = CAPACITY.overload.retry;
+    return json({ ...BUSY, retryMs: Math.round((url.searchParams.has("ticket") ? firstMs : maxMs) * (0.5 + Math.random())) }, 200);
   }
   return json({ message: BUSY.message }, 500);
 }

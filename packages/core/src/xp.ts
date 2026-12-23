@@ -30,6 +30,8 @@ export const XP_NONE_LINES: Readonly<Record<XpNone, string>> = {
 export const XP_DAILY = "Daily reward";
 /** A solo game's time XP the daily cap (XP.soloMinutesPerDay) trimmed: its part's words. */
 export const XP_SOLO_LIMIT = "Daily solo limit";
+/** A private room's, by its own cap (XP.roomMinutesPerDay, Dec 23). */
+export const XP_ROOM_LIMIT = "Daily limit";
 export const isXpNone = (x: unknown): x is XpNone => typeof x === "string" && Object.hasOwn(XP_NONE_LINES, x);
 
 /** One part of a game's XP ("12 min" +120, "Win" +50); a screen shows them through xpShownParts (never the minutes). */
@@ -281,6 +283,8 @@ export interface XpFacts {
   /** Your own moves that went in. */
   moves: number;
   won: boolean;
+  /** The share of the win bonus this game pays (0 to 1; pairWinShare). Absent: all of it. */
+  winShare?: number;
   /** You resigned (a game under the minimum then says so). */
   resigned?: boolean;
   /** You left: gone too long, idle, removed (the match room's `abandoned`). */
@@ -326,28 +330,28 @@ export function gameXp(f: XpFacts): GameXp {
   if (f.abandoned) return { none: "left" };
   if (!(f.moves >= XP.minMoves)) return { none: f.resigned ? "resigned" : "short" };
   const minutes = Math.min(XP.maxMinutes, Math.floor(Math.max(0, f.ms) / 60_000));
-  return { minutes, time: minutes * XP.perMinute, win: f.won ? XP.win : 0 };
+  return { minutes, time: minutes * XP.perMinute, win: f.won ? Math.round(XP.win * (f.winShare ?? 1)) : 0 };
 }
 
 /**
  * The box's parts: the time ("12 min"), then the win; a win the cap held back says so, at +0. `timePaid`: the time XP actually paid
  * when a cap (solo's daily minutes) trimmed it: "Daily solo limit" at what was left (+0 for none); a held-back win's +0 is then left
- * out, so the line fits a 320 px phone ("Daily solo limit +300 · Win (paid once today) +0" doesn't).
+ * out, so the line fits a 320 px phone ("Daily solo limit +300 · Win (paid once today) +0" doesn't). `limit`: the cap's words.
  */
-export function xpParts(g: Exclude<GameXp, { none: XpNone }>, winPaid = true, timePaid = g.time): XpPart[] {
+export function xpParts(g: Exclude<GameXp, { none: XpNone }>, winPaid = true, timePaid = g.time, limit = XP_SOLO_LIMIT): XpPart[] {
   const paid = Math.max(0, Math.min(g.time, timePaid));
   const trimmed = !!g.time && paid < g.time;
-  const time = !g.time ? [] : trimmed ? [{ label: XP_SOLO_LIMIT, xp: paid }] : [{ label: `${g.minutes} min`, xp: g.time }];
+  const time = !g.time ? [] : trimmed ? [{ label: limit, xp: paid }] : [{ label: `${g.minutes} min`, xp: g.time }];
   return [...time, ...(g.win && (winPaid || !trimmed) ? [winPaid ? { label: "Win", xp: g.win } : { label: "Win (paid once today)", xp: 0 }] : [])];
 }
 
 /**
  * The parts as a screen shows them (Eric, Nov 9: "remove the 12 min, we dont want players to know they could just stall to get more
- * XP"): never the time's part; the daily solo limit as its words alone (no number: its XP is time XP); the win's as it is. The
+ * XP"): never the time's part; a daily limit as its words alone (no number: its XP is time XP); the win's as it is. The
  * total ("+N XP") still counts them all. `xp` null: no number shown. `of`: the part's index in `parts` (its share of the fill).
  */
 export function xpShownParts(parts: readonly XpPart[]): { label: string; xp: number | null; of: number }[] {
-  return parts.flatMap((p, of) => (/^\d+ min$/.test(p.label) ? [] : [{ label: p.label, xp: p.label === XP_SOLO_LIMIT ? null : p.xp, of }]));
+  return parts.flatMap((p, of) => (/^\d+ min$/.test(p.label) ? [] : [{ label: p.label, xp: p.label === XP_SOLO_LIMIT || p.label === XP_ROOM_LIMIT ? null : p.xp, of }]));
 }
 
 /** A grant as the screen shows it, from your XP before and the parts (or the reason there was none). */

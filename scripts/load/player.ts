@@ -9,8 +9,8 @@
  * (Dec 17: the status, events and quests asks and the heartbeat's busy=1 added, as the app makes them since October's runs. Not
  * faked: many judges (no "speed" is sent, so the host scores every round, as with fewer than two capable devices), the town
  * (/town, a page of its own) and global chat (off until a guest turns it on).)
- * (Dec 21: a player with a session given (`cookie`, run.ts --signed-in) arrives as the signed-in app does: POST /api/me?settle=1, then its
- * friends and trades too. Either kind asks /api/me again while it's "busy", as account.ts does.)
+ * (Dec 21: a player with a session given (`cookie`, run.ts --signed-in) arrives as the signed-in app does: POST /api/me?settle=1. Dec 23: each
+ * asks /api/auth/config, its friends and the tower too, and no longer its trades, as the app does today. Either kind asks /api/me again while it's "busy", as account.ts does.)
  * When the lobby makes it the host, it answers the host's work (scores, bot plans, the boss's move) with
  * deterministic fake numbers at once, so the test measures the servers, not Stockfish.
  */
@@ -129,6 +129,7 @@ export class FakePlayer {
       void this.http("GET", "/api/events", "events");
     };
     page();
+    void this.http("GET", "/api/auth/config", "auth config");
     const pageTimer = setInterval(page, 60_000);
     try {
       await this.visit();
@@ -148,9 +149,9 @@ export class FakePlayer {
     }
     if (me.status !== 200) return this.fail();
     this.m.time("arrival (to your account)", performance.now() - arrived);
-    if (this.o.cookie) for (const what of ["friends", "trades"]) void this.http("GET", `/api/${what}`, what);
-    // Home: your quests (dealt on the day's first read; a guest has them where sign-in isn't set up, as on staging).
-    void this.http("GET", "/api/quests", "quests");
+    // Home: your friends, your quests (dealt on the day's first read) and the tower's marks, as a signed-in app asks (Dec 23, counted in the
+    // real app: reports/load/arrival-2026-12-23.md). A guest's too: where sign-in isn't set up, as on staging, a guest has an account.
+    for (const what of ["friends", "quests", "tower"]) void this.http("GET", `/api/${what}`, what);
     // The home screen: the live line every 5 s.
     const dwell = rand(0, this.o.homeDwellMs);
     const homeUntil = Date.now() + dwell;
