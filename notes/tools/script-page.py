@@ -15,7 +15,7 @@ V=dict(friends='3',lives='2',floor='6',moves='60',minutes='10',seconds='10',cham
 f=lambda s: re.sub(r'\{([^}]*)\}',lambda m: V.get(m[1],m[1]),html.escape(re.sub(r'[*`]','',s),quote=False))
 def says(s):
     q=re.findall(r'"([^"]+)"',s) if s.startswith('"') else re.sub(r'\s*\([^)]*\)$','',s).split('<br>'); return ''.join(f'<p class="say">{f(x)}</p>' for x in q) or f'<p class="what">{f(s)}</p>'
-body=''.join(f'<li><p class="what">{f(c[0])}</p>{says(c[1])}'+('' if re.match(r'taps?( to continue)?$',c[2]) or not c[2] else f'<p class="do">You: {f(c[2])}</p>')+'</li>' for c in rows)
+body=''.join(f'<li><p class="what">{f(c[0])}</p>{says(c[1])}'+('' if re.match(r'taps?( to continue)?(, tap| ×[23])*$',c[2],re.I) or not c[2] else f'<p class="do">You: {f(c[2])}</p>')+'</li>' for c in rows)
 open(out,'w').write(f'''<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)}</title>
 <style>:root{{color-scheme:light dark}}body{{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:auto;padding:1.25rem;background:light-dark(#faf8f4,#17161a);color:light-dark(#222,#eee)}}h1{{font-size:1.4rem}}li{{margin:0 0 1.4rem;padding-left:.3rem}}p{{margin:.2rem 0}}.what{{color:light-dark(#666,#a9a6b0);font-size:.9rem}}.say{{font-size:1.1rem;font-weight:600}}.do{{color:light-dark(#8a5a00,#f2c14e);font-size:.9rem}}</style>
 <h1>{html.escape(title)}</h1><p class="what">Bold is what the narrator says. Gray is what's on the screen. Gold is what the player does; everywhere else it's a tap to go on.</p><ol>{body}</ol></html>''')
