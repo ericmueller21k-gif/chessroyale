@@ -751,6 +751,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1700**: layout MERGE, run in line. Shift 6 archived; shift 7 has everything.
 - A question for later, small: the forklift in Grex's shop stops you mid-walk and no card opens (his Nov 4 design); walking on by yourself would be a game change.
 
+## 2026-12-23 09:00 (by the clock): the test server's port is in main
+
+- **Main 9852b94dd** = #1706 (45/0/0, tests only). Main's run: watcher blwp7ludt (it replaces 6c226ef36's; bb0f65277's was still in line). Squads' tutorial is live since 08:56Z, admins only: hunchess.com/?tutorial=squads. Its helper is archived.
+- **#1701**: shard 14 of 15 is running again (job 158444872607, watcher bx3yx59zb); clean → merge.
+- Told Eric he can already play the Squads part; his tester still waits for #1707.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
