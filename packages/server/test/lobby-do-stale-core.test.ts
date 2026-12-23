@@ -32,7 +32,7 @@ class FakeSocket {
   close() {}
 }
 
-type Stmt = { bind(...p: unknown[]): Stmt; first(): Promise<unknown>; all(): Promise<unknown>; run(): Promise<unknown> };
+type Stmt = { bind(...p: unknown[]): Stmt; first(): Promise<unknown>; all(): Promise<unknown>; run(): Promise<unknown>; runNow(): unknown };
 
 /** A 50 v 50 lobby on a fake runtime whose every D1 read and write waits while `hold()` is on. Ann (typed chat on) is in its match. */
 async function playing() {
@@ -61,18 +61,18 @@ async function playing() {
   await ensureSchema(sql);
   let gate: Promise<void> | null = null;
   let held = 0;
+  const wait = async <T>(f: () => Promise<T>) => {
+    if (gate) {
+      held++;
+      await gate;
+    }
+    return f();
+  };
   const wrap = (s: Stmt): Stmt => {
-    const wait = async <T>(f: () => Promise<T>) => {
-      if (gate) {
-        held++;
-        await gate;
-      }
-      return f();
-    };
-    return { bind: (...p) => wrap(s.bind(...p)), first: () => wait(() => s.first()), all: () => wait(() => s.all()), run: () => wait(() => s.run()) };
+    return { bind: (...p) => wrap(s.bind(...p)), first: () => wait(() => s.first()), all: () => wait(() => s.all()), run: () => wait(() => s.run()), runNow: () => s.runNow() };
   };
   const real = d1 as unknown as { prepare(q: string): Stmt; batch(s: unknown[]): Promise<unknown> };
-  const slow = { prepare: (q: string) => wrap(real.prepare(q)), batch: async (s: unknown[]) => (gate && (await gate), real.batch(s)) };
+  const slow = { prepare: (q: string) => wrap(real.prepare(q)), batch: (s: unknown[]) => wait(() => real.batch(s)) };
   const lobby = new Lobby(ctx as unknown as DurableObjectState, { DB: slow } as never);
   await loading;
   await lobby.create("RACEY", JSON.parse(JSON.stringify(modeSettings("crowd", { augments: false }))) as LobbyRecord["overrides"]);

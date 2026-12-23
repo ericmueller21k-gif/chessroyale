@@ -583,6 +583,7 @@ export const GARDENER: BossRules = {
       play: (b, engines) => gardenerBattle.play(b, engines),
       apply: (b, answer) => gardenerBattle.apply(b, pickOf(answer)),
       wholeTurn: true,
+      edits: true,
     },
   ],
   // Watering: the meter full as a turn begins, its warning that turn; at the start of his turn, after the crowd's move

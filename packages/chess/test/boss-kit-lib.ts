@@ -35,6 +35,8 @@
  * 10. The held pieces' rule (Eric, Dec 4): the crowd's pieces a power kept from moving on its last turn, as the kit counts them there
  *     (`kitKept`: every held mark on the board on a crowd piece with no move the turn allowed), are the ones the battle keeps safe
  *     (BossState.heldSafe), and his move takes none of them (a pawn only with check) unless every move he was allowed does.
+ * 11. A step that changes the board outside a move (nothing in the history, no `moved`) says so on its sheet (BossStep.edits; the crash
+ *     hunt, Dec 23), or the other bosses on a floor keep tracking pieces it moved or took off.
  */
 import { afterAll, beforeAll, vi } from "vitest";
 import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, BOSS_STAND_IN, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings, type UltQuietSettings } from "@chessroyale/core";
@@ -59,6 +61,7 @@ import {
   stockfishRefuses,
   trackedPieces,
   type DueStep,
+  type StepDone,
   type EngineLike,
   type Opening,
   type RoundReport,
@@ -500,7 +503,7 @@ export class Checker {
   private count(name: string) {
     this.ran[name] = (this.ran[name] ?? 0) + 1;
   }
-  private board(r: MatchRunner) {
+  board(r: MatchRunner) {
     return r.boards.get(r.state.boards[0]!)!;
   }
 
@@ -673,6 +676,15 @@ export class Checker {
     if (now.length) this.fail(`a power gave him a promotion for his very next move: ${now.join(" ")}`, r, step);
   }
 
+  /** Invariant 11: the step just played changed the board (`before`: the board it was due on) by a move, or its sheet says `edits`. */
+  marked(r: MatchRunner, before: { fen: string; history: readonly string[] }, done: StepDone | null, step: string) {
+    if (!done) return;
+    this.count("edits marked");
+    const now = this.board(r);
+    if (done.step.edits || now.history.length !== before.history.length || done.step.moved?.(done.result)) return;
+    if (now.fen.split(" ")[0] !== before.fen.split(" ")[0]) this.fail("it changed the board outside a move, but its sheet's `edits` isn't set", r, step);
+  }
+
   /** Invariants 6 and 7 at the end (before finishBossBattle), then the result; returns it. */
   end(r: MatchRunner, step: string): "crowd" | "boss" | "draw" {
     const b = this.board(r);
@@ -814,7 +826,8 @@ export async function runBattle(
         const why = never(step, last, s);
         if (why) return stuck(step, why);
         last = mark(step);
-        await r.playStep(engines, "hisTurn");
+        const due = c.board(r);
+        c.marked(r, due, await r.playStep(engines, "hisTurn"), `his ${step.kind} step`);
         note(step.kind);
         await c.position(r, `his ${step.kind} step`);
         c.promotion(r, crowdLeft, `his ${step.kind} step`);
@@ -857,7 +870,8 @@ export async function runBattle(
       // (A step that's the crowd's move, the funhouse's: invariant 10 counts it as any crowd move.)
       const crowdBefore = r.boss!.crowdMoves;
       const keptNow = step.step.crowdMove ? kitKept(r, before, r.crowdAllowed() ?? legalMoves(before)) : null;
-      await r.playStep(engines);
+      const due = c.board(r);
+      c.marked(r, due, await r.playStep(engines), `the ${step.kind} step`);
       if (keptNow) keptAfter(keptNow, crowdBefore);
       note(step.kind);
       if (!step.step.timed || step.step.edits) await c.position(r, `the ${step.kind} step`);
