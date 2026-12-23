@@ -1,14 +1,15 @@
 import { writeFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { play, yourMove } from "../../e2e/boss-battle.ts";
-import { asAdmin, bossAloneFromHome, createLobbyFromHome, localSql, tapInTown, test } from "../../e2e/helpers.ts";
+import { asAdmin, bossAloneFromHome, createLobbyFromHome, joinFromInvite, localSql, named, tapInTown, test } from "../../e2e/helpers.ts";
 import { SIX, THEME } from "./nine.ts";
 import { account } from "./watch-account.ts";
 import { only, OUT, shooter } from "./shots.ts";
+import { watchWords } from "./watch-words.ts";
 /**
  * Hollow's Lights Out, alone (the admins' trigger), in a raid and in the Battle Tower: where the parts of the battle are in every frame, from your turn before it to
  * the turn after it; its prompts and what's cut of them; the crowd's meter against the window. A picture before, in each round, and after.
- * LO_WHERE=solo,raid,tower,shared (a Battle Tower floor of Hollow alone, and of Hollow and Babur, also by the admins' trigger). lightsout-<where>--<size>.json.
+ * LO_WHERE=solo,raid,people,tower,shared (people: a raid with a second player, its list and chat under the board; a Battle Tower floor of Hollow alone, and of Hollow and Babur, also by the admins' trigger). lightsout-<where>--<size>.json.
  */
 test.describe.configure({ mode: "parallel" });
 const PARTS: Record<string, string> = { board: ".board-wrap", dock: ".boss-dock-main", unit: ".gk-unit", you: ".you-pawn", panel: ".dk-panel", bar: ".tw-bar, .boss-bar", list: ".tower", chat: ".chat" };
@@ -66,18 +67,22 @@ for (const where of (process.env.LO_WHERE ?? "solo,raid").split(","))
       const page = await account(browser, v), { step, errors } = shooter(page, v, `lightsout-${where}`), lights = () => page.evaluate(() => (window as any).match?.phase?.lights ?? null), got: string[] = [];
       const shot = async (n: string) => { got.push(n); await page.screenshot({ path: `${OUT}/lo-${where}-${n}--${v.id}.png`, scale: "css" }); };
       await step("lights", async () => {
-        if (where !== "raid") {
+        if (where !== "raid" && where !== "people") {
           await asAdmin(page);
           if (where === "solo") { await page.goto("/?debug&clock=60&boss=hollow&laststand=0"); await bossAloneFromHome(page); await yourMove(page, { timeout: 90_000 }); }
           else await floor(page, v, where === "tower" ? ["hollow"] : ["hollow", "tiger"]);
-          await page.locator(".ult-test").click(); await page.waitForTimeout(500); await record(page); await follow(page); await shot("before"); await play(page, "e2e4", { timeout: 60_000 });
+          await page.locator(".ult-test").click(); await page.waitForTimeout(500); await record(page); await follow(page); await watchWords(page); await shot("before"); await play(page, "e2e4", { timeout: 60_000 });
         } else {
-          await page.goto("/?debug&pace=quick&mode=raid&boss=hollow&power=lightsout&bossMoves=6&clock=40"); await createLobbyFromHome(page); await page.getByRole("button", { name: /^Start with 1 player$/ }).click();
-          await yourMove(page, { timeout: 90_000 }); await play(page, "e2e4", { timeout: 60_000 }); await yourMove(page, { timeout: 60_000 }); await page.waitForTimeout(500); await record(page); await follow(page); await shot("before"); await play(page, "d2d4", { timeout: 60_000 });
+          await page.goto("/?debug&pace=quick&mode=raid&boss=hollow&power=lightsout&bossMoves=6&clock=40"); await createLobbyFromHome(page); let guest: Page | null = null;
+          if (where === "people") { await page.getByRole("heading", { name: /^Lobby / }).waitFor(); guest = await (await browser.newContext()).newPage(); await named(guest, "Guesty"); await guest.goto(`/lobby/${(await page.locator(".invite-code").textContent())!.trim()}?debug`); await joinFromInvite(guest); await page.getByRole("button", { name: /^Start with 2 players/ }).click(); }
+          else await page.getByRole("button", { name: /^Start with 1 player$/ }).click();
+          // (The second player passes each turn, so nobody waits for the clock.)
+          void guest?.evaluate(() => void setInterval(() => { const m = (window as any).match; if (m?.phase?.kind === "play" || m?.phase?.kind === "pick") try { m.submit(null); } catch { /* not your turn */ } }, 400));
+          await yourMove(page, { timeout: 90_000 }); await play(page, "e2e4", { timeout: 60_000 }); await yourMove(page, { timeout: 60_000 }); await page.waitForTimeout(500); await record(page); await follow(page); await watchWords(page); await shot("before"); await play(page, "d2d4", { timeout: 60_000 });
         }
         await expect.poll(async () => !!(await lights()), { timeout: 60_000 }).toBe(true);
         for (const r of [0, 1, 2]) { await expect(page.locator(`.lo-marks[data-round="${r}"][data-open="1"]`)).toHaveCount(1, { timeout: 40_000 }); await page.waitForTimeout(700); await shot(`round${r + 1}`); }
         await expect.poll(async () => !!(await lights()), { timeout: 60_000 }).toBe(false); await page.waitForTimeout(150); await shot("ends"); await page.waitForTimeout(4000); await shot("after");
       });
-      writeFileSync(`${OUT}/lightsout-${where}--${v.id}.json`, JSON.stringify({ got, errors, moved: await page.evaluate(() => (window as any).__moved?.() ?? []), rows: await page.evaluate(() => (window as any).__lo ?? []) }, null, 1)); await page.context().close();
+      writeFileSync(`${OUT}/lightsout-${where}--${v.id}.json`, JSON.stringify({ got, errors, moved: await page.evaluate(() => (window as any).__moved?.() ?? []), words: await page.evaluate(() => ({ ask: (window as any).__ask, dock: (window as any).__dock })), rows: await page.evaluate(() => (window as any).__lo ?? []) }, null, 1)); await page.context().close();
     });

@@ -104,7 +104,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Inside a boss's house in the town, as you come in and five seconds later | `watch-house` (`HO_IDS="tiger=Babur's Circus"`) |
 | What a boss's figure draws over the words in his bar as he acts | `watch-acts` (`AC_BOSS`, `AC_MOVES`) |
 | Bosses' names in the tower's shared bar | `watch-tower` with `WATCH_NAMES="Boingo the Clown\|Big Boy"` |
-| Hollow's Lights Out, every frame: what moves, his words, the meter | `watch-lightsout` with `LO_WHERE=solo,raid,tower,shared` |
+| Hollow's Lights Out, every frame: what moves, his words, the meter | `watch-lightsout` with `LO_WHERE=solo,raid,people,tower,shared`; it also lists the words his box covers, and what the row under the board says (`words`) |
 | The "SQUAD FINAL" card's names, real ones and long ones | `watch-sqfinal` |
 | Squads once your squad is through or out, while others still play | `watch-sqthrough` (`TH_START=relay,pairs`) with `--repeat-each 6`; `TH_ONLY=small-phone-360x640` opens it at that size, `TH_FINAL=1` goes on to the final |
 | "Pick with …" above the Squads board, short and long names | `watch-sqpick` |
@@ -127,7 +127,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Babur's bar in a raid with people or with bots, window by window | `watch-baburbar` (`BB_MODE=bots`, `BB_BOSS`, `BB_SIZES`) |
 | Squads' three first-time tips as the big board jumps | `watch-tips` |
 | Inviting a friend to Auto Chess, both sides, every step and answer | `watch-acinvite` |
-| Which words Hollow's asking box covers in Lights Out, and the meter's gap at 100% | `watch-askline`, with `--repeat-each 3` |
+| Which words Hollow's box covers in Lights Out, the row with what to find (its size, cut or not), and the meter's gap at 100% | `watch-askline`, with `--repeat-each 3` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
