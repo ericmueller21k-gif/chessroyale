@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  AUTOCHESS,
   BOOST_CRATE_NAME,
   bossFinalOption,
   BOSS_ROSTER,
@@ -28,6 +29,7 @@ import {
   type SoloPay,
   type XpGrant,
 } from "@chessroyale/core";
+import { QUICK_CHAT as AC_CHAT, adjustWords, buyWords, freezeWords, heldWords, rerollWords, undoWords, xpWords } from "@chessroyale/chess/autochess";
 import { matchClockLine, squadsVotes } from "@chessroyale/chess/squads";
 import { cutCountdown, nextCutValue, shortCountdown } from "../src/game.ts";
 import { rewardWords, streakWords, waitWords } from "../src/reward-words.ts";
@@ -55,6 +57,25 @@ describe("texts from outside the app's words", () => {
   it("Squads' votes and its clock line", () => {
     known(["vote", "squads"], [squadsVotes(), squadsVotes(SQUADS, true)].flat().flatMap((v) => [...wordsOf(v), ...v.options.flatMap((o) => (o.detail ? [o.detail] : []))]));
     known(["squads"], SQUADS.clocks.map(matchClockLine));
+  });
+
+  it("Auto chess's refused taps and its meeting's lines", () => {
+    const place = ["half", "king", "taken", "limit", "backrank", "file"] as const;
+    const buys = (["starup", "gold", "limit", "bench", "taken", "queen", "pawns", "extras"] as const).map((b) => buyWords(b, { kind: "q", square: "d2" }, 3));
+    const two = { ...AUTOCHESS, queenLimit: 2, adjustMoves: 2 };
+    known(["autochess"], [
+      ...buys.flatMap((w) => [w.short, w.line]),
+      buyWords("queen", { kind: "q", square: "d2" }, 3, two).line,
+      ...place.map((b) => heldWords(b, "d2")),
+      ...[...place, "used", "none", "kingfixed", "notpicked", "nomove", "illegal", "plain"].map((b) => adjustWords(b as Parameters<typeof adjustWords>[0])),
+      adjustWords("used", two),
+      ...(["none", "needed"] as const).map(undoWords),
+      ...(["max", "gold"] as const).map((b) => xpWords(b, 1)),
+      freezeWords("locked_in"),
+      freezeWords("time"),
+      rerollWords(0, 3),
+      ...AC_CHAT,
+    ]);
   });
 
   it("the 50 v 50's countdown to the next cut, long and short", () => {

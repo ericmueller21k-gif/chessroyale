@@ -167,7 +167,7 @@ const pageLoading = (
   </div>
 );
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx"), ["handbook"]).screen("HandbookScreen", pageLoading);
-const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).screen("AutoChessScreen", pageLoading);
+const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["autochess", "duel", "match"]).screen("AutoChessScreen", pageLoading);
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
 /** Every line the maze's end card can say of the Claus Crate: the card keeps room for the longest from its first frame. */
