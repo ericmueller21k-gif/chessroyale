@@ -277,6 +277,35 @@ test("friend bots (Eric, Nov 20): an admin's Add puts bots on their own friends 
   await expect(page.locator(".fr-list .fr-row")).toHaveCount(0);
 });
 
+test("the friends list's answer that lands just as the page is drawn, before the page listens for changes, shows at once (Dec 23: \"Loading…\" stayed up)", async ({ browser }) => {
+  const { page } = await player(browser, "Gap Pal");
+  // (The list's answer is read, then held until the friends page is in the document, and given in that same task: before any effect that
+  // runs after the paint. Its `json` is already read, so the app takes it with nothing else in between.)
+  await page.addInitScript(() => {
+    const drawn = new Promise<void>((go) => {
+      new MutationObserver((_, seen) => {
+        if (!document.querySelector(".fp-page")) return;
+        seen.disconnect();
+        (window as unknown as { __loadingAsAnswered: boolean }).__loadingAsAnswered = !!document.querySelector(".fp-page .page-loading");
+        go();
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const real = window.fetch;
+    window.fetch = async (input, init) => {
+      const res = await real(input, init);
+      if (input !== "/api/friends") return res;
+      const list: unknown = await res.json();
+      await drawn;
+      return Object.assign(res, { json: () => Promise.resolve(list) });
+    };
+  });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+  await openFriends(page);
+  await expect(page.locator("#fp-offline")).toHaveText("OFFLINE · 0");
+  expect(await page.evaluate(() => (window as unknown as { __loadingAsAnswered: boolean }).__loadingAsAnswered), "the page was drawn before the answer").toBe(true);
+});
+
 test("the friends page never stays on \"Loading…\" (Dec 21): one dropped request is asked again by itself; the server failing, it says so, and Try again brings the list", async ({ browser }) => {
   const { page } = await player(browser, "Drop Pal");
   // (`fails`: how many of the next list requests are dropped on the way, as a lost connection is, or answered with the server's error.)
