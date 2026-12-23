@@ -4271,13 +4271,15 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
  * Never a queen or rook for nothing either (BATTLE_TOWER.giftPieces).
  */
 export const BOSS_STAND_IN = {
-  upTo: 1000,
+  upTo: 2050,
+  except: ["recluse", "santa", "abominable-snowman"] as readonly string[],
   looks: 30,
   draw: [
     [600, 120],
     [750, 30],
     [950, 7],
-    [1400, 4],
+    [1600, 4],
+    [2050, 2],
   ] as readonly (readonly [number, number])[],
   maxLoss: 75,
   captures: 2,
