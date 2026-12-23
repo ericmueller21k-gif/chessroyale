@@ -46,6 +46,9 @@ html.tut-on clipPath * {
 .tut-dim {
   pointer-events: none;
 }
+.tut-dim .wt-half {
+  animation: wt-fade-in 250ms ease;
+}
 
 /* The one thing that answers a tap. */
 .tut-glow {

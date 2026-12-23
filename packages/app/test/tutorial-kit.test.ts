@@ -6,7 +6,7 @@ import { openTutorial, tutorialOpen } from "../src/tutorial/open.ts";
 import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
-import { placeFor } from "../src/tutorial/light.ts";
+import { boardUnder, covers, placeFor, placesFor } from "../src/tutorial/light.ts";
 import { mumbleLine, syllables } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
@@ -174,9 +174,24 @@ describe("the narrator", () => {
     const foot = { left: 0, top: 700, right: 390, bottom: 822 };
     const top = { left: 0, top: 52, right: 390, bottom: 174 };
     const spot = (y: number) => [{ left: 20, top: y, width: 100, height: 40, radius: 0, scale: 1 }];
-    expect(placeFor([foot, top], [])).toBe(0);
-    expect(placeFor([foot, top], spot(300))).toBe(0);
-    expect(placeFor([foot, top], spot(680))).toBe(1);
+    expect(placeFor([foot, top], [])).toBe(foot);
+    expect(placeFor([foot, top], spot(300))).toBe(foot);
+    expect(placeFor([foot, top], spot(680))).toBe(top);
+  });
+
+  it("on a computer the box stands off what's lit and, where there's room, off the board", () => {
+    const at = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, radius: 0, scale: 1 });
+    // (A board that leaves 290 px at its right: the narrowest shape fits there.)
+    const board = at(300, 60, 660, 660);
+    const own = placeFor(placesFor(1250, 760, []), [], [board]);
+    expect(own).toMatchObject({ right: 1234, bottom: 744 });
+    expect(own.right - own.left).toBe(260);
+    // (Both sides lit: over the board, never over the light.)
+    const lit = [at(0, 30, 290, 730), at(970, 30, 280, 730)];
+    expect(covers(placeFor(placesFor(1250, 760, lit), lit, [board]), lit)).toBe(false);
+    expect(boardUnder([board], [at(382, 142, 82, 82)])).toBe(board);
+    expect(boardUnder([board], [board])).toBeNull();
+    expect(boardUnder([board], [at(0, 0, 200, 60)])).toBeNull();
   });
 
   it("the mumble is the same for the same words, a few syllables a word, and never clips", () => {
