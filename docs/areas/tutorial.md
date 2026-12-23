@@ -50,3 +50,4 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 `TUTORIAL` in `packages/core/src/settings.ts`. `packages/app/test/tutorial-kit.test.ts` and `tutorial-progress.test.ts`,
 `packages/server/test/tutorial.test.ts`, `e2e/tutorial-kit.spec.ts`. `e2e/tutorial-box.spec.ts` walks each part at every key size and fails where
 his box covers what it explains, or that is off the screen; a part in `TUTORIAL.parts` is in it by itself.
+The walk plays on at the project's smallest size between steps (a town on the biggest canvas takes 2 s a call on CI); a part near 3 minutes is split (`from`, `until`).
