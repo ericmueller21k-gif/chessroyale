@@ -709,6 +709,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Battle Tower tutorial** 307b5913a: good at nine sizes in light; one cut name ("Moo & …", #1689 fixes it); the real result page's box is right. Dark and real speed are running.
 - **Shift 7** of the watch: brief notes/briefs/layout-watch-shift-7.md; it starts once shift 6 has pushed AUDIT.md.
 
+## 2026-12-23 08:30 (by the clock): main ffbcbf371 green; a test server's port
+
+- **Main's full run on ffbcbf371: 1,791/0/0.** Next: d9ba24f23 or bb0f65277.
+- **#1701's one flaky (kill-switches:71, shard 14)** isn't the part's: that spec's own server stopped at its start, "Address already in use" (which port isn't known; seen once on main on Dec 22 too, without its reason). My fix: **#1706** 13dd8ae2d49a466c3454675048af9ca2e4da5764 on claude/gallant-hamilton-laoi45 (that start is made again, twice at most; light lane, 2 shards). When #1701's run is finished with nothing else flaky: run shard 14's job once more (`gh api -X POST repos/…/actions/jobs/<id>/rerun`), then merge.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
