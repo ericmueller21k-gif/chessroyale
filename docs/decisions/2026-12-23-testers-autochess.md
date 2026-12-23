@@ -4,4 +4,5 @@
 - **The server decides,** from its own table, at every search. Removing a tester shuts it again at their next search; a game under way goes on.
 - **Still not told why.** `/api/me` says `autochessOpen`, that this mode is open to the account, and never that they're a tester. It's read
   with the profile's other reads, so home loads as fast. Once the mode is live, neither the read nor the field is sent.
+- The privacy policy's reasons for keeping a tester's record now include letting them try parts that aren't open to everyone yet.
 - Testers get no test switches and no other admin tool.
