@@ -707,23 +707,25 @@ export function eloDraw(top: readonly MoveScore[], elo: number, rng: Rng): strin
 
 /**
  * The easy stand-in's move (BOSS_STAND_IN): Stockfish's scored moves drawn as loosely as the Maia rating he was meant to play at asks,
- * blunders too, but never one past `maxLoss` nor a queen or rook for nothing (isGift). The same seed draws the same move (BOSS_CHECK).
+ * blunders too, but never one past `maxLoss` nor a queen or rook for nothing (isGift), and a capture `captures` times as likely as its
+ * score alone makes it, as people play. The same seed draws the same move (BOSS_CHECK).
  */
 export function easyDraw(fen: string, top: readonly MoveScore[], rating: number, rng: Rng, s: typeof BOSS_STAND_IN = BOSS_STAND_IN): string {
   const i1 = Math.max(1, s.draw.findIndex(([x], i) => rating <= x || i === s.draw.length - 1));
   const [[xa, ta], [xb, tb]] = [s.draw[i1 - 1]!, s.draw[i1]!];
   const t = ta + ((Math.min(xb, Math.max(xa, rating)) - xa) * (tb - ta)) / (xb - xa);
-  return looseDraw(fen, top, t, rng, s.maxLoss);
+  return looseDraw(fen, top, t, rng, s.maxLoss, s.captures);
 }
 
 /**
  * One of the scored moves, each weighed exp(−loss ÷ `t`), never one past `maxLoss` points nor a queen or rook for nothing (isGift; the
- * best move is never that). The easy stand-in's draw, and Santa's on the server (SANTA_MATCH.serverDraw).
+ * best move is never that); a capture's weight times `captures`. The easy stand-in's draw, and Santa's on the server
+ * (SANTA_MATCH.serverDraw, captures as any move).
  */
-export function looseDraw(fen: string, top: readonly MoveScore[], t: number, rng: Rng, maxLoss: number = BOSS_STAND_IN.maxLoss): string {
+export function looseDraw(fen: string, top: readonly MoveScore[], t: number, rng: Rng, maxLoss: number = BOSS_STAND_IN.maxLoss, captures = 1): string {
   const best = Math.max(...top.map((m) => m.expected));
   const left = top.map((m) => ({ move: m.move, points: moveLoss(best, m.expected).points })).filter((m) => m.points <= maxLoss);
-  const weights = left.map((m) => Math.exp(-m.points / t));
+  const weights = left.map((m) => Math.exp(-m.points / t) * (captures !== 1 && takenSquare(fen, m.move) ? captures : 1));
   // (Drawn, and drawn again without it if it's a gift: the check is only made on moves drawn.)
   for (;;) {
     const total = weights.reduce((a, b) => a + b, 0);

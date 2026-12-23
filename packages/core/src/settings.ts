@@ -4256,6 +4256,9 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
  *   - `draw`: by the Maia rating he was meant to play at (straight between the points, held past the ends), how many points of expected
  *     score worse a move is when it's a third as likely as the best (as eloDraw's).
  *   - `maxLoss`: never a move giving away more points than this. Under BOSS_CHECK.throwLoss, so an honest device never looks like it threw.
+ *   - `captures`: how many times likelier a capture is than its score alone makes it. A person at these ratings takes a piece about
+ *     twice as often as the plain draw did, and Dash's Clock Slap and Chandy's lock-on come only after a capture
+ *     (docs/decisions/2026-12-23-stand-in-captures.md).
  * Never a queen or rook for nothing either (BATTLE_TOWER.giftPieces).
  */
 export const BOSS_STAND_IN = {
@@ -4268,6 +4271,7 @@ export const BOSS_STAND_IN = {
     [1400, 4],
   ] as readonly (readonly [number, number])[],
   maxLoss: 75,
+  captures: 2.2,
 } as const;
 
 /**
