@@ -1072,6 +1072,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Green but tested before #1707: #1702, #1712, #1708, #1713 (and #1711 once its re-run ends). I'm running their specs with main and #1718 all merged together in scratchpad/together (detached worktree, logs tog-*.log). Clean → merge them one after the other once #1718 is in.
 - **Captures (Dash at Very easy, 800 player):** Maia takes 21% of the captures on offer, the stand-in 11%: that's why his Clock Slap is rarer. The weight on captures goes to about 2; claude/stand-in-captures, on top of #1714.
 
+## 2026-12-23 13:00 (by the clock): the kit's light follows the board's squares
+
+- **claude/tutorial-kit-2** now 8087e2a4f5cbf67bb26d8c33242caa70b23c3bec: finding 98 fixed at its cause (a lit board is measured by its squares; it also drew wide bright strips beside the board at 360x640 and 768x1024). The box rule guards it at every step and key size. Still waits for my word on the last merge; then the reviewer's delta `783c5f4f9..` and layout shift 8.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
