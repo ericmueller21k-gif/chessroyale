@@ -1222,7 +1222,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **Sent him** his own 50 v 50 vote and ten steps of the other parts (stills/tutorial-kit 9b747e6d6). Told him: not live yet; a lower box is asked for; the other sizes and dark come next; say which step if he wants it elsewhere.
 - **#1724** now at 6e6a6fd6a8ca5a29ba8ba8b1cf9f1e0abb600257: 334c73df1's run was 1,934 / 1 / 0, a weak test (tutorial-town.spec.ts waited for the half-second step "table"); I pushed that one test line. Review MERGE, layout watch MERGE: merges on green.
-- **claude/boss-walk-time** 4cf2a7406 (+ 6e6a6fd6a to be merged in): open its PR when its sha comes; goes in AFTER #1724. PR text: notes/pr-body-boss-walk-time.md.
+- **#1725** claude/boss-walk-time 5a02b8be34cf7eed0c22b2220eda7dcde3bc6fe6 (tests only; read, right; its helper session_01JuCWRte6uHxydhAJbtqJa9 watches it): goes in right AFTER #1724.
 - **#1723**: the tower's second Start left the player in the lobby on browsers that keep a failed file (a real fault, being fixed: the page comes back into that floor by itself); the maze's two were the test only (`?debug` lost on the reload). One push to come after 5 runs each on CI's Chromium.
 - **claude/tower-door-order**: with the tower tutorial's helper.
 
