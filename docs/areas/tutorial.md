@@ -18,7 +18,8 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **The music** under a tutorial plays on at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
 - **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
-  waiting, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`). A part started once, played or skipped, never opens by itself again.
+  waiting, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`). The tower's opens for any other account that has never climbed too,
+  once the tutorials are live: `tower/door.ts` asks the server each visit until it's settled, and the rest here holds for it as well. A part started once, played or skipped, never opens by itself again.
   It waits while you're busy (`tutorialsHeld`, `open.ts`): a match, a search or lobby (stepped out of too), a party or its sheet, an invite, or
   joining one. App.tsx says so with `setBusy`. A pop-up or a card that one mustn't cover holds them with `useHoldTutorials` (home's own, the tower's
   clerk). Nothing is marked taken, home's pop-ups don't wait for it, and it opens as that ends. A new way to search or play goes in `setBusy`.
@@ -28,7 +29,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none.
 - **Progress** is one row a part in the `tutorials` table (server `tutorial.ts`), by the server's clock, never finished sooner after its start than
   `minPlaySec`. A finish the server hasn't answered for stays on the device, under its account, and is sent again. A skipped part isn't ticked.
-- **All five finished** is one condition (`tutorialsDone`). The Welcome Chest opens on it.
+- **All five finished** is one condition (`tutorialsDone`). The Welcome Chest opens on it, and the server says whether it waits or has been opened (`chestState`).
 - **Renaming a part's id** renames its rows in the same change, or it drops out of everyone's five.
 
 ## Trying one

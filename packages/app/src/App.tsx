@@ -14,7 +14,7 @@ import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyR
 import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
-import type { AcExit } from "./screens/AutoChess.tsx";
+import type { AcAccept, AcExit } from "./screens/AutoChess.tsx";
 import type { LeftHow } from "@chessroyale/chess";
 import type { ChallengeResult, MatchChallengesOption } from "@chessroyale/core";
 import type { Results, SoloMatch } from "./solo.ts";
@@ -595,6 +595,11 @@ export function App() {
    * 19 until then), and Settings' Testing row does too.
    */
   const [showAutoChess, setShowAutoChess] = useState(() => location.pathname === "/autochess");
+  /** The friend's invite to Auto chess that opened it. */
+  const [autoAccept, setAutoAccept] = useState<AcAccept | null>(null);
+  useEffect(() => {
+    if (!showAutoChess) setAutoAccept(null);
+  }, [showAutoChess]);
   /** The town square (/town; hidden, nothing links to it yet: slice 1 of Boss raid's town square, docs/areas/town-square.md). */
   // (Also /tower: the address of a Battle Tower floor's match; a reload there rejoins the floor kept on this device, else the town.)
   const [showTown, setShowTown] = useState(() => location.pathname === "/town" || location.pathname === "/tower");
@@ -2842,6 +2847,7 @@ export function App() {
   );
   // (What leaving would lose is the page's to say: a bot game, a game against a person, or nothing before one: AutoChess.tsx.)
   const autoExit: AcExit = useRef<MatchExit | null>(null);
+  autoExit.redraw = () => rerender(null);
   const autoNav = sideNav("auto", () => autoExit.current, autoBack);
   // (Once the game is out, the page the side menu asked for: a match gone or at its results, a duel over, a squad out, auto chess left.)
   useEffect(() => {
@@ -2875,7 +2881,7 @@ export function App() {
   });
   const sideConfirm = sideAsk && sideExit && (
     <div class="mm-scrim" onClick={() => setSideAsk(null)}>
-      <ConfirmExit exit={{ ...sideExit, go: () => { setSideNext({ page: sideAsk.then, from: sideAsk.from, maze: dungeonReturn.current }); sideExit.go(); } }} onCancel={() => setSideAsk(null)} />
+      <ConfirmExit exit={{ ...sideExit, note: (typeof sideAsk.then === "function" && sideExit.joinNote) || sideExit.note, go: () => { setSideNext({ page: sideAsk.then, from: sideAsk.from, maze: dungeonReturn.current }); sideExit.go(); } }} onCancel={() => setSideAsk(null)} />
     </div>
   );
   // Friends (friends.ts): what an invite can point at (a private lobby still waiting, your party), making one at the
@@ -2917,7 +2923,7 @@ export function App() {
       return { kind: "squads", code: r.code };
     },
     // (The invite toast's Join, over the town on a computer: "Leave Chess Town?" first, as every way out (Eric, Nov 13).)
-    join: (kind, code, taken) => {
+    join: (kind, code, taken, from) => {
       // (A Battle Tower party's: into it, and into the tower's lobby, to its clerk; in the town already, you stay where you are.)
       const tower = kind === "tower" && !showingMaze;
       const go = () => {
@@ -2927,13 +2933,25 @@ export function App() {
           if (party) closeParty();
           return joining(joinCrowdParty(code, () => taken()));
         }
+        // (A game of Auto chess: its start, joining them. Another queue's search is left first, asked as ever.)
+        if (kind === "autochess")
+          return leavingSearchFirst(() => {
+            joining(Promise.resolve());
+            taken();
+            goHome();
+            if (party) closeParty();
+            if (crowdParty) leaveCrowdParty();
+            setAutoAccept({ invite: code, name: from });
+            setShowAutoChess(true);
+            history.replaceState(null, "", `/autochess${location.search}`);
+          });
         // (Held before the invite counts as taken: no tutorial opens in between.)
         joining(tower ? joinTowerFromInvite(code, inTown) : joinNow(kind, code));
         taken();
       };
       if (inTown && !tower) askLeave("their game", go);
-      // (Auto chess is in the front door's frame, where the toast shows: over a game against a person it asks as the side menu does.)
-      else if (showAutoChess && autoExit.playing) setSideAsk({ from: "auto", then: go });
+      // (Auto chess is in the front door's frame, where the toast shows: over a game that isn't over, a bot's too, it asks as the side menu does.)
+      else if (showAutoChess && (autoExit.playing || autoExit.on)) setSideAsk({ from: "auto", then: go });
       else go();
     },
   });
@@ -3141,7 +3159,7 @@ export function App() {
       <>
         {/* The front door's frame (Nov 8): the same side menu and right column as home, so neither moves on the way in. */}
         <FrontFrame page="autochess" nav={autoNav}>
-          <AutoChessScreen onBack={autoBack} exit={autoExit} leavingSearch={leavingSearchFirst} />
+          <AutoChessScreen key={autoAccept?.invite} accept={autoAccept ?? undefined} onBack={autoBack} exit={autoExit} leavingSearch={leavingSearchFirst} />
         </FrontFrame>
         {/* (A name tapped in a game against a person: their profile over it, as 1 v 1's.) */}
         {profileOpen && (

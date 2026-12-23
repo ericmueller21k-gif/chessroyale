@@ -126,8 +126,12 @@ describe("a new account that's busy", () => {
     const release = holdTutorials();
     doorSays("bea", true);
     takeIn("tower");
-    expect([doorAsks(), tutorialOpen()]).toEqual([false, null]);
+    expect(tutorialOpen()).toBe(null);
+    // (Held until a climb began, and back in the lobby since: the next visit asks again, and doesn't open it on the old answer.)
+    expect(doorAsks()).toBe(true);
     release();
+    expect(tutorialWaits("tower")).toBe(false);
+    doorSays("bea", true);
     takeIn("tower");
     expect(tutorialOpen()?.part).toBe("tower");
     closeTutorial();

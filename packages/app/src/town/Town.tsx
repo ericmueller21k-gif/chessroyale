@@ -1078,10 +1078,9 @@ export function TownScreen({
     // (Back from a climb's last floor, in front of the clerk: he starts on his lines as the lobby shows, Dec 20.)
     // (Or, Dec 21, down from a floor with the climb still on, or your first time here: his line for that.)
     if (at?.room.def.home === "tower" && !at.room.def.part) {
-      // (A new account's first time in: the tower's tutorial, once ever. His first line is for the next time.)
+      // (An account's first time in: the tower's tutorial, once ever. His first line is for the next time.)
       if ((passNext.current ?? "front") === "front" && !partyNext.current) setLobbyUp(at.room);
-      const first = !tutorialWaits("tower") && clerkFirstVisit();
-      void towerDoor(() => insideNow.current === at);
+      const first = !towerDoor(() => insideNow.current === at) && !tutorialWaits("tower") && clerkFirstVisit();
       const moment = floorEnd.current ?? (first ? "firstVisit" : null);
       floorEnd.current = null;
       if (clerkS.current?.t0 !== null) clerkS.current = moment && { lines: [clerkLine(moment)], t0: null };

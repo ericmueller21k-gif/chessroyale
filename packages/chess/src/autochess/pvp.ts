@@ -125,6 +125,8 @@ export interface AcView {
   end: AcEnd | null;
   /** Short steps (a test's game). */
   quick?: true;
+  /** One of the two invited the other: Play again invites them, never a stranger. */
+  invited?: true;
 }
 
 /** What a tap asks for. Each names what it was made on (the offer, the piece), so one that comes late or twice never does something else. */

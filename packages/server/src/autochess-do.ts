@@ -140,10 +140,10 @@ export class AutoChessGame extends DurableObject<Env> {
   }
 
   /** A new game under this code between these two (false: the code is in use). */
-  async create(code: string, players: Record<Seat, AcPlayer>, quick = false): Promise<boolean> {
+  async create(code: string, players: Record<Seat, AcPlayer>, quick = false, invited = false): Promise<boolean> {
     if (!players?.a?.uid || !players.b?.uid || players.a.uid === players.b.uid) throw new Error("AutoChessGame.create: a seat without its player");
     if (await this.open()) return false;
-    this.room = this.roomOf(newAcRecord(code, Date.now(), players, quick));
+    this.room = this.roomOf(newAcRecord(code, Date.now(), players, quick, invited));
     await this.keep(this.room);
     return true;
   }

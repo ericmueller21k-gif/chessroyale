@@ -96,18 +96,36 @@ export function duelTicketComplete(t: Ticket): boolean {
 }
 
 /**
+ * A friend's invite to Auto chess, on both players' tickets: its code and the other player. The one who accepts is let in line only while
+ * the one who invited is (`QueueCore.inviterWaits`), so a late Accept never opens a game with someone who has left.
+ */
+export interface AcInvite {
+  code: string;
+  friend: string;
+  accepts?: true;
+}
+/** A ticket's invite, if its search is for one. */
+export const inviteOf = (t: Ticket | undefined): AcInvite | undefined => t?.info?.invite as AcInvite | undefined;
+
+/**
  * Casual Auto Chess (docs/areas/autochess.md, "Two players"): the two who have waited longest play each other, whatever their skill. Never
  * one account against itself, nor two where one has blocked the other (`info.blocks`: the accounts on either side of a block with this one).
+ * A friend's invite is for those two alone: the one who sent it and the one who accepted it, or two who have invited each other.
  */
 export const PAIR_OLDEST: MatchRules = {
   group(tickets) {
     const left = tickets.filter(duelTicketComplete);
     const uid = (t: Ticket) => t.info!.uid as string;
     const blocks = (t: Ticket) => (Array.isArray(t.info!.blocks) ? (t.info!.blocks as unknown[]) : []);
+    const invited = (a: Ticket, b: Ticket) => {
+      const [x, y] = [inviteOf(a), inviteOf(b)];
+      if (!x && !y) return true;
+      return x?.friend === uid(b) && y?.friend === uid(a) && (x.code === y.code || (!x.accepts && !y.accepts));
+    };
     const pairs: TicketGroup[] = [];
     while (left.length > 1) {
       const a = left.shift()!;
-      const i = left.findIndex((b) => uid(b) !== uid(a) && !blocks(a).includes(uid(b)) && !blocks(b).includes(uid(a)));
+      const i = left.findIndex((b) => uid(b) !== uid(a) && !blocks(a).includes(uid(b)) && !blocks(b).includes(uid(a)) && invited(a, b));
       if (i >= 0) pairs.push({ key: `autochess:${a.id}`, tickets: [a, left.splice(i, 1)[0]!] });
     }
     return pairs;
@@ -173,6 +191,8 @@ export class QueueCore {
   private placed = new Map<string, { code: string; until: number; uid?: string; told?: boolean; searches?: Map<string, number> }>();
   /** Each account's latest game here and when it was seated (ranked 1 v 1: one game at a time, Dec 3). */
   private playing = new Map<string, { code: string; at: number }>();
+  /** Friends' invites whose sender's ticket left the line unanswered (`takeEndedInvites`). */
+  private endedInvites: { from: string; to: string; code: string }[] = [];
   /** Accounts whose latest game `expire` let go of (PLAYING_KEEP_MS old), for the matchmaker to delete its stored copy. */
   private forgottenPlaying: string[] = [];
   private tokens: number;
@@ -192,13 +212,18 @@ export class QueueCore {
   /**
    * A PLAY press (or a player in line asking again with their ticket: it keeps its place). A press from an account
    * already in line or being seated (`info.uid`: every queue's signed-in ticket since Dec 17, a second tab or device) is that
-   * account's ticket, so an account is in line once. A new search from the same tab begins afresh: the canceled one's ticket goes.
+   * account's ticket, so an account is in line once. A new search from the same tab begins afresh: the canceled one's ticket goes. So it
+   * does when one is a friend's invite and the other isn't the same one, whichever tab: the newer stays, and the older's tab, asking
+   * again, joins it.
    */
   enqueue(ticketId: string | null | undefined, now: number, info?: Record<string, unknown>): Ticket {
     const uid = typeof info?.uid === "string" ? info.uid : null;
     const known = (ticketId ? this.byId.get(ticketId) : undefined) ?? (uid ? this.line.find((t) => t.info?.uid === uid) : undefined);
     const search = info?.search as SearchId | undefined;
-    if (known && isNext(known, search)) this.cancel(known.id);
+    // (A friend's invite in place of a search, or the other way round. Not from a search this ticket already counts: a tab whose own went.)
+    const other = !!known && !!info && inviteOf(known)?.code !== (info.invite as AcInvite | undefined)?.code && !(search && (known.searches?.get(search.tab) ?? 0) >= search.n);
+    const before = known?.searches;
+    if (known && (other || isNext(known, search))) this.cancel(known.id);
     else if (known) {
       known.seenAt = now;
       joins(known, search);
@@ -213,7 +238,7 @@ export class QueueCore {
       return seating;
     }
     if (ticketId && this.placed.has(ticketId)) return { id: ticketId, at: now, seenAt: now };
-    const t: Ticket = { id: this.newId(), at: now, seenAt: now, ...(info ? { info } : {}) };
+    const t: Ticket = { id: this.newId(), at: now, seenAt: now, ...(info ? { info } : {}), ...(before ? { searches: new Map(before) } : {}) };
     joins(t, search);
     this.line.push(t);
     this.byId.set(t.id, t);
@@ -223,6 +248,37 @@ export class QueueCore {
   /** Whether this queue knows the ticket: in line (even past its time, until it's dropped), being seated, or placed. */
   known(ticketId: string): boolean {
     return this.byId.has(ticketId) || this.seating.has(ticketId) || this.placed.has(ticketId);
+  }
+
+  /** The ticket while it waits in line (not being seated, nor placed). */
+  inLine(ticketId: string): Ticket | undefined {
+    return this.byId.get(ticketId);
+  }
+
+  /** Whether the one who sent this invite is still waiting for the one accepting it (`uid`), their app still asking. */
+  inviterWaits(invite: AcInvite, uid: string, now: number): boolean {
+    this.expire(now);
+    return this.line.some((t) => t.info?.uid === invite.friend && inviteOf(t)?.code === invite.code && inviteOf(t)?.friend === uid);
+  }
+
+  /** The ticket this very search already has for its invite to `friend` (its answer was lost, so it asks again). */
+  invitedBy(uid: string, friend: string, search: SearchId): Ticket | undefined {
+    return this.line.find((t) => t.info?.uid === uid && inviteOf(t)?.friend === friend && !inviteOf(t)!.accepts && t.searches?.get(search.tab) === search.n);
+  }
+
+  /** The invites whose sender stopped waiting since the last call: canceled, gone quiet, or searching for something else. */
+  takeEndedInvites(): { from: string; to: string; code: string }[] {
+    return this.endedInvites.splice(0);
+  }
+
+  private inviteEnds(t: Ticket): void {
+    const i = inviteOf(t);
+    if (i && !i.accepts) this.endedInvites.push({ from: t.info!.uid as string, to: i.friend, code: i.code });
+  }
+
+  /** Whether this account's ticket is being seated this moment. */
+  accountSeating(uid: string): boolean {
+    return !!this.seatingOf(uid);
   }
 
   /** Whether this ticket is being seated this moment (taken from the line, its lobby or game being opened). */
@@ -286,6 +342,7 @@ export class QueueCore {
     if (t) {
       this.line = this.line.filter((x) => x !== t);
       this.byId.delete(ticketId);
+      this.inviteEnds(t);
     }
     return this.placedIn(ticketId);
   }
@@ -389,7 +446,10 @@ export class QueueCore {
     if (this.line.some((t) => now - t.seenAt > this.cfg.ticketTtlMs)) {
       this.line = this.line.filter((t) => {
         const keep = now - t.seenAt <= this.cfg.ticketTtlMs;
-        if (!keep) this.byId.delete(t.id);
+        if (!keep) {
+          this.byId.delete(t.id);
+          this.inviteEnds(t);
+        }
         return keep;
       });
     }

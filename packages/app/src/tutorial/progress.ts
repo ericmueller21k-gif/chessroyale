@@ -64,8 +64,11 @@ const isTaken = (part: TutorialPartId): boolean => taken().some((t) => t === "al
 let firstAtDoor: string | null = null;
 /** Whether `part` is still to open by itself for this account: the server's word for a new one, the tower's door for any other. */
 const toCome = (part: TutorialPartId): boolean => !!account().profile?.tutorialsWaiting?.includes(part) || (part === "tower" && firstAtDoor !== null && firstAtDoor === me());
-/** The tower's door: whether it has to ask the server about this account. */
-export const doorAsks = (): boolean => !toCome("tower") && !isTaken("tower") && !finishedTutorials().includes("tower");
+/** The tower's door: whether it has to ask the server about this account. Every visit asks afresh until it's settled: you may have climbed since. */
+export function doorAsks(): boolean {
+  firstAtDoor = null;
+  return !toCome("tower") && !isTaken("tower") && !finishedTutorials().includes("tower");
+}
 /** Its answer about `user`: never climbed, so its tutorial is still to come; or it has, and it never opens by itself. */
 export function doorSays(user: string, first: boolean): void {
   if (user !== me()) return;

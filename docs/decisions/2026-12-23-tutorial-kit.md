@@ -10,3 +10,4 @@ mumbling style text on the screen like pikmin", and "it can be like a checklist 
 - **"New" is when the account was made,** guest or not. Someone who first came as a guest before go-live and signs up later isn't taken in: they know
   the game, and the checklist is there for them.
 - **Finishes are kept on the device by account** until the server answers, so a lost connection or a second account loses none.
+- **The tower's door says who, the kit says when:** an account that has never climbed, by the server's answer, opens it by the new accounts' own path.

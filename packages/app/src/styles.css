@@ -24814,6 +24814,7 @@ button.sq-tiny {
   gap: 12px;
 }
 .dv-st-side {
+  position: relative;
   width: var(--dv-pw);
   min-width: 0;
   display: flex;
@@ -25141,6 +25142,42 @@ button.sq-tiny {
 .dv-wait {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
+}
+/* Auto chess's start: the empty platform invites a friend. The button lies over the whole side and the "+" on the empty pawn: neither takes room. */
+.dv-st-tap {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  cursor: pointer;
+}
+.dv-st-plus {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--fd-gold-text);
+  color: var(--fd-bg);
+  font: 700 26px/32px "Archivo", sans-serif;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+/* A friend's invite: the words, then their name on a line of its own. */
+.dv-stage .ac-start-with {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  width: 100%;
+  text-align: center;
+}
+.ac-start-with [data-fit] {
+  white-space: nowrap;
 }
 /* Auto chess's start: why a search or a game ended, up to three lines on a phone. It takes no room, so the puzzle under it never moves. */
 .ac-start-note {

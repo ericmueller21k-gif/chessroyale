@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren } from "preact";
-import { AUTOCHESS, AUTOCHESS_PVP, AUTOCHESS_QUICK, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
+import { AUTOCHESS, AUTOCHESS_PVP, AUTOCHESS_QUICK, FRIENDS, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { account } from "../account.ts";
 import { useAccount } from "./Profile.tsx";
 import { Board } from "../components/Board.tsx";
@@ -14,6 +14,9 @@ import { useBoardAnimations } from "../hooks.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { AcOnline } from "../autochess/online.ts";
+import { InviteSheet } from "../components/Friends.tsx";
+import { useFriends } from "../friends.ts";
+import { watchLive } from "../live.ts";
 import { DuelQueue } from "../duel.ts";
 import { searchFoundAlert } from "../search.ts";
 import { AutoChessStart, type AcStartStep } from "./AutoChessStart.tsx";
@@ -474,9 +477,9 @@ function Bar({ kind, frac, text, label, cls }: { kind: "hp" | "xp"; frac: number
  * does an address with any of the bot game's test switches. A plain address draws at once with what is known (Dec 2: on a slow connection
  * it was a blank screen until the account answered); one with anything after it waits for that answer, `?start` too, the choice's own
  * address, so a reload comes back to it. `exit`: what the app's side menu asks before it leaves (null: nothing to
- * lose). `leavingSearch`: runs its action once any other queue's search has been given up.
+ * lose). `leavingSearch`: runs its action once any other queue's search has been given up. `accept`: a friend's invite just accepted.
  */
-export function AutoChessScreen({ onBack, exit, leavingSearch }: { onBack: () => void; exit: AcExit; leavingSearch: (go: () => void) => void }) {
+export function AutoChessScreen({ onBack, exit, leavingSearch, accept }: { onBack: () => void; exit: AcExit; leavingSearch: (go: () => void) => void; accept?: AcAccept }) {
   const { config, profile, failed } = useAccount();
   const people = useRef<boolean | null>(null);
   const code = new URLSearchParams(location.search).get("game")?.toUpperCase();
@@ -489,24 +492,35 @@ export function AutoChessScreen({ onBack, exit, leavingSearch }: { onBack: () =>
   // (Settled once: an account that loads again never swaps the game being played for the choice.)
   if (people.current === null) {
     const asked = testParams();
-    people.current = !!code || ((AUTOCHESS_PVP.live || !!profile?.autochessOpen || testSwitchesAllowed()) && (asked.size === 0 || asked.has("start")));
+    people.current = !!accept || !!code || ((AUTOCHESS_PVP.live || !!profile?.autochessOpen || testSwitchesAllowed()) && (asked.size === 0 || asked.has("start")));
   }
-  return people.current ? <AutoChessPeople code={code && /^[A-Z2-9]{5}$/.test(code) ? code : null} onBack={onBack} exit={exit} leavingSearch={leavingSearch} /> : <AutoChessGame onBack={onBack} exit={exit} />;
+  return people.current ? <AutoChessPeople code={code && /^[A-Z2-9]{5}$/.test(code) ? code : null} accept={accept} onBack={onBack} exit={exit} leavingSearch={leavingSearch} /> : <AutoChessGame onBack={onBack} exit={exit} />;
 }
 
+/** A friend's invite to a game, accepted: its code and their name. */
+export type AcAccept = { invite: string; name: string };
+/** Who a search is for: a friend invited, or the invite accepted (none: anyone). */
+type AcWith = { friend: string; name: string } | AcAccept;
+/** When you last invited each friend, for an invite you took back or they declined: the server takes no other to them within FRIENDS.reinviteMs. */
+const invitedAt = new Map<string, number>();
+
 /** What leaving the page now would lose (null: nothing), for the app's side menu. */
-export type AcExit = { current: MatchExit | null; /** In a game against a person that isn't over, or may be: nothing may start another game over it, and joining one asks first. */ playing?: boolean };
+export type AcExit = { current: MatchExit | null; /** In a game against a person that isn't over, or may be: nothing may start another game over it, and joining one asks first. */ playing?: boolean; /** In a game that isn't over, a bot's too: joining a friend's asks first. */ on?: boolean; /** The app's: draws its question again, as the game ends under it. */ redraw?: () => void };
 
 /**
  * The choice, the search and a game against a person, by its code (`/autochess?game=CODE`, so a reload comes back to it). The start's
  * stage stays up until round 1 is dealt, so nothing flashes between.
  */
-function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string | null; onBack: () => void; exit: AcExit; leavingSearch: (go: () => void) => void }) {
+function AutoChessPeople({ code, accept, onBack, exit, leavingSearch }: { code: string | null; accept?: AcAccept; onBack: () => void; exit: AcExit; leavingSearch: (go: () => void) => void }) {
   const me = useAccount().profile;
   const [bot, setBot] = useState(false);
   const [note, setNote] = useState<string | undefined>();
   const [, redraw] = useState(0);
   const queue = useRef<DuelQueue | null>(null);
+  /** Who `queue`'s search is for. */
+  const withWhom = useRef<AcWith | undefined>();
+  const [sheet, setSheet] = useState(false);
+  const friends = useFriends();
   const online = useRef<AcOnline | null>(null);
   const joinedAt = useRef(0);
   /** The game was under way before this page came to it (a reload, or the queue gave it back). */
@@ -523,6 +537,8 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
   /** Until the server says where that game is, it may be running: leaving it asks first. */
   const mayBeOn = () => !!online.current && begun.current && !online.current.view;
   const drop = () => {
+    const [w, s] = [withWhom.current, queue.current?.state];
+    if (w && "friend" in w && s?.kind === "searching") invitedAt.set(w.friend, s.since);
     queue.current?.cancel();
     queue.current = null;
     // (Left before the game began, by Back or the side menu: the server is told, so the other player searches again at once.)
@@ -545,28 +561,33 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
         drop();
         address("start");
         if (noShow && searched) return find();
-        setNote(game.gone ?? "Your opponent didn't come.");
+        setNote(game.gone ?? `${game.view?.invited && game.them ? game.them.name : "Your opponent"} didn't come.`);
       }
       redraw((n) => n + 1);
     });
     game.connect();
     redraw((n) => n + 1);
   };
-  const find = () => {
+  /** Searches for anyone, or for a friend alone (`w`: one you invite, or whose invite you accepted). */
+  const find = (w?: AcWith) => {
     drop();
     address("start");
     setNote(undefined);
-    const q = (queue.current = new DuelQueue(null, false, "autochess"));
+    setSheet(false);
+    withWhom.current = w;
+    const at = Date.now();
+    const q = (queue.current = new DuelQueue(null, false, "autochess", w && ("friend" in w ? { friend: w.friend } : { invite: w.invite })));
     q.subscribe(() => {
       if (queue.current !== q) return;
       const s = q.state;
       if (s.kind === "found") {
-        searchFoundAlert();
-        return join(s.code, true, !s.back);
+        if (!w || "friend" in w) searchFoundAlert();
+        return join(s.code, !w, !s.back);
       }
       if (s.kind === "refused") {
         queue.current = null;
-        setNote(s.message);
+        if (w && "friend" in w && s.ended === "declined") invitedAt.set(w.friend, at);
+        setNote(w && s.ended === "declined" ? `${w.name} declined.` : w && s.ended === "unanswered" ? `${w.name} didn't answer.` : s.message);
       }
       redraw((n) => n + 1);
     });
@@ -574,10 +595,15 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
     redraw((n) => n + 1);
   };
   useEffect(() => {
-    if (code) join(code, false);
+    if (accept) find(accept);
+    else if (code) join(code, false);
     else address("start");
     // (The search's clock. A page that goes takes its search with it, so nobody is paired with someone who has gone.)
-    const tick = setInterval(() => (queue.current || (online.current && !online.current.view?.you)) && redraw((n) => n + 1), 500);
+    const tick = setInterval(() => {
+      const greyed = invitedAt.size > 0;
+      for (const [id, at] of invitedAt) if (Date.now() - at >= FRIENDS.reinviteMs) invitedAt.delete(id);
+      if (queue.current || greyed || (online.current && !online.current.view?.you)) redraw((n) => n + 1);
+    }, 500);
     const gone = () => {
       queue.current?.cancel();
       queue.current = null;
@@ -591,16 +617,26 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
     };
   }, []);
   const playing = !!online.current?.view?.you;
+  // (Before a game and once it's over, news comes as fast as at home: a friend's invite, for another game too.)
+  const quiet = !bot && (!playing || !!online.current?.view?.end);
+  useEffect(() => (quiet ? watchLive() : undefined), [quiet]);
   const unsure = mayBeOn();
   const leave: MatchExit = { ...LEAVE_ONLINE, go: () => (online.current?.leave(), onBack()) };
   useLayoutEffect(() => {
     if (!playing) exit.playing = unsure;
+    if (!playing && !bot) exit.on = unsure;
     if (!playing && !bot) exit.current = unsure ? leave : null;
   });
+  /** Play again after a friend's game invites that friend, never a stranger. */
+  const again = () => {
+    const { view, them } = online.current!;
+    leavingSearch(() => find(view?.invited && them ? { friend: them.uid, name: them.name } : undefined));
+  };
   if (bot) return <AutoChessGame onBack={onBack} exit={exit} />;
-  if (playing) return <AutoChessGame key={online.current!.code} onBack={onBack} exit={exit} online={online.current!} onAgain={() => leavingSearch(find)} />;
+  if (playing) return <AutoChessGame key={online.current!.code} onBack={onBack} exit={exit} online={online.current!} onAgain={again} />;
   const s = queue.current?.state;
-  const step: AcStartStep = online.current ? { kind: "found", slow: Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000 } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since) } : { kind: "choose", note };
+  const w = withWhom.current;
+  const step: AcStartStep = online.current ? { kind: "found", slow: Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000 } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since), ...(w ? { with: { words: "friend" in w ? "Waiting for" : "Joining", name: w.name } } : {}) } : { kind: "choose", note };
   const start = (
     <AutoChessStart
       step={step}
@@ -611,7 +647,8 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
         address(null);
         setBot(true);
       }}
-      onFind={() => leavingSearch(find)}
+      onFind={() => leavingSearch(() => find())}
+      onInvite={friends.status === "off" || friends.status === "signIn" ? undefined : () => setSheet(true)}
       onCancel={() => {
         drop();
         redraw((n) => n + 1);
@@ -621,6 +658,12 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
   return (
     <>
       {start}
+      {sheet && (
+        <InviteSheet
+          onClose={() => setSheet(false)}
+          party={{ inParty: new Set(), invited: new Set(invitedAt.keys()), full: false, line: "Pick a friend to play Auto chess with.", pick: (f) => leavingSearch(() => find({ friend: f.id, name: f.name })) }}
+        />
+      )}
       {asking && unsure && (
         <div class="mm-scrim" onClick={() => setAsking(false)}>
           <ConfirmExit exit={leave} onCancel={() => setAsking(false)} />
@@ -631,7 +674,7 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
 }
 
 /** Leaving a game against a person, before it's over: it loses at once. */
-const LEAVE_ONLINE = { kind: "leave", note: "You lose this game and go home. It doesn't change your rank or coins.", row: "Leave", ask: "Leave this game?" } as const;
+const LEAVE_ONLINE = { kind: "leave", note: "You lose this game and go home. It doesn't change your rank or coins.", joinNote: "You lose this game. It doesn't change your rank or coins.", row: "Leave", ask: "Leave this game?" } as const;
 
 /**
  * The game itself. `online`: a game against a person (autochess/online.ts): the state comes from the server, which decides everything;
@@ -646,7 +689,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   // (Against a person, leaving loses the game at once.)
   const leave: MatchExit = online
     ? { ...LEAVE_ONLINE, ...(online.view?.end ? { note: "You go home." } : {}), go: () => (online.leave(), onBack()) }
-    : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
+    : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", joinNote: "This game ends, and nothing from it is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
   exit.current = leave;
   exit.playing = !!online && !online.view?.end;
   // (Against a person: any tap or key says you're there: AcOnline.here.)
@@ -754,6 +797,10 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   const latest = useRef({ endPress: (_e: PointerEvent, _cancel?: boolean) => {}, cancelGesture: () => {} });
 
   const g = game;
+  const on = (exit.on = g.phase !== "over" && !online?.view?.end);
+  // (As long as the lines it takes the place of, so the box and its buttons stay where they are.)
+  if (!on) leave.joinNote = "This game is over, and nothing from it is recorded.";
+  useEffect(() => (on ? undefined : exit.redraw?.()), [on]);
   // The two avatars (v6): your pawn as home and your profile dress it (your name and items), and the bot's own, a plain look seeded by the match.
   const profile = account().profile;
   const myName = profile?.user.name || "You";
