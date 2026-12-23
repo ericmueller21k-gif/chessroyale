@@ -46,7 +46,7 @@ export const SHOP_RESTING = "Shop resting";
  * shows greyed with why ("Your hands are full", "Not enough tickets"), and so do Sell and the refresh. Only items built and unlocked
  * take a slot (v2), so a slot left over shows empty. The server decides every state (server tower-shop.ts) and checks a buy again.
  */
-export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Character | null; says: readonly string[]; /** You're in a tower party (a host's guest holds no climb of their own, and still buys for its floors). */ inParty?: boolean; onClose: () => void }) {
+export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi }: { seal: Character | null; says: readonly string[]; /** You're in a tower party (a host's guest holds no climb of their own, and still buys for its floors). */ inParty?: boolean; onClose: () => void; /** What answers it: the tower's server, or the tutorial's fixed answers (tutorial/tower/). */ api?: Pick<typeof towerApi, "visit" | "buy" | "refresh" | "sell"> }) {
   const [shop, setShop] = useState<Shop | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,7 +62,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
     // (The page covers the room: the town and the room draw no frames under it, as under a crate opening.)
     const release = holdOpening();
     warmSounds(["acReroll", "sell"]);
-    void towerApi.visit().then((a) => {
+    void api.visit().then((a) => {
       if (!alive.current) return;
       const stocked = says.length ? pickLine(says, null) : "";
       if (!a.ok) {
@@ -115,18 +115,18 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
   // we currently have set for re-rolling in auto chess. And then the sell back sound should be the sound when you sell a piece in auto chess").)
   const buy = (item: ShopItemView) =>
     void ask(
-      () => towerApi.buy(item.id, shop!.roll, shop!.draw, newRequestId(), inParty),
+      () => api.buy(item.id, shop!.roll, shop!.draw, newRequestId(), inParty),
       shop!.items.findIndex((i) => i.id === item.id),
       (last) => sealBuyLine(item.id, last),
     ).then((ok) => ok && play("acReroll"));
   const sell = (id: TowerItemId) =>
-    void ask(() => towerApi.sell(id, newRequestId(), inParty), undefined, (last) => sealSellLine(id, last)).then((ok) => {
+    void ask(() => api.sell(id, newRequestId(), inParty), undefined, (last) => sealSellLine(id, last)).then((ok) => {
       // (Sold: the slot it was in may be empty now; the counter's first item is chosen again.)
       if (!ok) return;
       play("sell");
       setPick({ mine: false, k: 0 });
     });
-  const refresh = () => void ask(() => towerApi.refresh(shop!.roll, inParty));
+  const refresh = () => void ask(() => api.refresh(shop!.roll, inParty));
   // (No climb of yours open and no party: he says to come back, and nothing else shows.)
   const closed = !!shop && shop.climbing === false && !inParty;
   const talk = () => {
@@ -155,13 +155,13 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
   return (
     <div class="tws" data-testid="tower-shop" data-ready={shop ? "" : undefined} data-closed={closed ? "" : undefined}>
       <div class="tws-top">
-        <button type="button" class="tws-back" aria-label="Back" onClick={onClose}>
+        <button type="button" class="tws-back" data-tut="shop-back" aria-label="Back" onClick={onClose}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
         <h2>Shop</h2>
-        <p class="tws-purse" aria-label={shop ? ticketsWords(shop.tickets) : undefined}>
+        <p class="tws-purse" data-tut="shop-purse" aria-label={shop ? ticketsWords(shop.tickets) : undefined}>
           <PurseIcon />
           <TicketIcon w={24} />
           <span data-testid="tower-tickets">{shop ? shop.tickets : " "}</span>
@@ -181,7 +181,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
       </div>
       {/* (The shelves, and the chosen item's picture, name, rarity and line under them: Eric, Dec 7.) */}
       <div class="tws-stock">
-        <ul class="tws-shelf">
+        <ul class="tws-shelf" data-tut="shop-shelf">
           {rows.map((i, k) => (
             <li key={i?.id ?? k}>
               <button
@@ -221,7 +221,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
       {/* (Your inventory and the two buttons: Eric, Dec 7. Choose an item of yours to sell it back to the seal.) */}
       <div class="tws-inv">
         <h3 class="tws-inv-head">Inventory</h3>
-        <div class="tws-mine" role="group" aria-label="Your items">
+        <div class="tws-mine" data-tut="shop-mine" role="group" aria-label="Your items">
           {mine.map((id, k) => (
             <button
               key={k}
@@ -244,7 +244,7 @@ export function TowerShop({ seal, says, inParty = false, onClose }: { seal: Char
               Sell for <TicketIcon w={22} /> {sellFor(own)}
             </button>
           ) : (
-            <button type="button" class="tws-buy" disabled={!it || it.state !== "buy" || busy || paused} onClick={() => it && buy(it)}>
+            <button type="button" class="tws-buy" data-tut="shop-buy" disabled={!it || it.state !== "buy" || busy || paused} onClick={() => it && buy(it)}>
               Buy for <TicketIcon w={22} /> {it?.price ?? ""}
             </button>
           )}

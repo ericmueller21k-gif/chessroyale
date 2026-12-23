@@ -102,6 +102,8 @@ export interface RoomKit {
   readonly youFoot: Spot & { k: number };
   /** Where the Shopkeeper was drawn this frame: his box, his head's point and his height on screen (`on` false: not drawn). */
   readonly kidBox: { x0: number; y0: number; x1: number; y1: number; on: boolean; hx: number; hy: number; px: number };
+  /** The same for the room's second keeper (the Battle Tower's seal). */
+  readonly asideBox: { x0: number; y0: number; x1: number; y1: number; on: boolean; hx: number; hy: number; px: number };
   /** Where you came in through the door from the home's other room, or null: from the street. */
   readonly arrive: Sq | null;
   /** A light's middle on screen, as `litAt` last worked it out. */
