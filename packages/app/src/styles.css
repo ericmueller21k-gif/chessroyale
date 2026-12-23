@@ -1676,15 +1676,15 @@ p {
   padding-left: 4px;
   margin-right: -2px;
   container-type: inline-size;
-  --keep: 11px;
+  --keep: 10px;
 }
 .t-name:has(> .team-chip) {
-  --keep: 29px;
+  --keep: 28px;
 }
 .t-name > * {
   flex: none;
 }
-/* (The ✓'s 11 px are always kept, so nothing moves as someone picks; a name too long for the rest is drawn smaller from the start, 11 px at
+/* (The ✓'s 10 px are always kept, so nothing moves as someone picks; a name too long for the rest is drawn smaller from the start, 11 px at
    the least. From its width in ems, `--ems`: no row is measured. Dec 23, the layout audit's 76.) */
 .t-name > .t-name-text {
   flex: 0 1 auto;
@@ -1693,12 +1693,16 @@ p {
   overflow: hidden;
   text-overflow: ellipsis;
   font-variant-numeric: normal;
-  font-size: clamp(11px, calc((100cqw - var(--keep) - 0.5px) / var(--ems, 1)), 1em);
+  font-size: clamp(11px, calc((100cqw - var(--keep) - 1px) / var(--ems, 1)), 1em);
 }
 /* A finished player's ✓ goes after the name, so the name never jumps right as the round's players finish (Dec 11, nothing shifts). */
 .t-name > .t-check {
   order: 1;
-  margin-left: 2px;
+  /* (Its box one width everywhere, the mark in its middle: it's drawn in a font of the device's own, 9 to 10 px wide.) */
+  display: flex;
+  justify-content: center;
+  width: 9px;
+  margin-left: 1px;
   font-size: 10px;
 }
 .t-practice {
