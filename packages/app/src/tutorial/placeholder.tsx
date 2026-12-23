@@ -31,8 +31,8 @@ export function placeholder(id: TutorialId): TutorialPart<PlaceholderDemo> {
     ],
     View: ({ demo }) => (
       <div class="screen tut-placeholder">
-        <div class="tut-placeholder-board" data-tut="board">
-          <Board fen={demo.fen} orientation="white" lastMove={demo.last} interactive={false} />
+        <div class="tut-placeholder-board">
+          <Board tut="board" fen={demo.fen} orientation="white" lastMove={demo.last} interactive={false} />
         </div>
         <p class="tut-placeholder-under" data-tut="under">50 v 50</p>
       </div>

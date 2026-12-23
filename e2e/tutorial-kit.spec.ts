@@ -168,7 +168,8 @@ test("the light is as big as what it lights where the page is zoomed, words get 
   const off = () =>
     page.evaluate(() => {
       const h = document.querySelector(".tut-dim .wt-hole")!;
-      const r = document.querySelector('.tut-stage [data-tut="board"]')!.getBoundingClientRect();
+      // (A board's squares: a hair less than the element they're in.)
+      const r = document.querySelector('.tut-stage [data-tut="board"] .hb-container')!.getBoundingClientRect();
       return Math.max(...([["x", r.left], ["y", r.top], ["width", r.width], ["height", r.height]] as const).map(([k, v]) => Math.abs(Number(h.getAttribute(k)) - v)));
     });
   await expect.poll(off).toBeLessThan(1);

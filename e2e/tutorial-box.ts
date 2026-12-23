@@ -41,7 +41,7 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
 }
 
 /**
- * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut; or a lit thing or the glow's line off the screen. The
+ * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut; a lit thing or the glow's line off the screen; or the light past a board's squares. The
  * light's own boxes are read (its holes' places, not where they're gliding from).
  */
 const boxFault = (page: Page) =>
@@ -56,6 +56,12 @@ const boxFault = (page: Page) =>
     if (words.scrollHeight > words.clientHeight + 1) return "words cut";
     const n = (el: Element, k: string) => Number(el.getAttribute(k));
     const lit = [...document.querySelectorAll(".tut-dim .wt-hole")].map((h) => ({ left: n(h, "x"), top: n(h, "y"), right: n(h, "x") + n(h, "width"), bottom: n(h, "y") + n(h, "height") }));
+    // (A lit board is lit to its squares' edge: more shows as a bright line or strip beside it. Not a card over the board, or one round it: they are narrower, or reach well past it above or below.)
+    for (const c of document.querySelectorAll(".tut-stage .hb-container")) {
+      const q = c.getBoundingClientRect();
+      const past = lit.find((l) => Math.abs(l.top - q.top) < 9 && Math.abs(l.bottom - q.bottom) < 9 && l.left < q.left + 1 && l.right > q.right - 1 && Math.max(q.left - l.left, q.top - l.top, l.right - q.right, l.bottom - q.bottom) > 0.75);
+      if (q.width && past) return `lit past the board's squares: ${JSON.stringify(past)}, squares ${JSON.stringify(q)}`;
+    }
     const glow = document.querySelector<HTMLElement>(".tut-glow");
     if (glow) lit.push({ left: parseFloat(glow.style.left), top: parseFloat(glow.style.top), right: parseFloat(glow.style.left) + glow.offsetWidth, bottom: parseFloat(glow.style.top) + glow.offsetHeight });
     const off = lit.find((l) => l.left < -1 || l.top < -1 || l.right > innerWidth + 1 || l.bottom > innerHeight + 1);

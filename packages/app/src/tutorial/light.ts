@@ -30,11 +30,17 @@ export function roomOf(el: HTMLElement, css: CSSStyleDeclaration): readonly [top
 }
 
 /**
+ * What's measured for `el`: a board's own squares, not the row or the wrap they're in. A small phone's or an upright tablet's row is wider than its
+ * board, and the wrap a few px (the squares are a whole number of the screen's own pixels): lit, that showed beside the board (Dec 23).
+ */
+const shape = (el: HTMLElement): Element => (el.matches(".board-row, .board-wrap, .board.hb") && el.querySelector(".hb-container")) || el;
+
+/**
  * An element's box as it's drawn now, whatever zooms or scales it (a match's side column is zoomed on a big window), with its own corners. (Home's
  * walkthrough measures the unlifted size instead, SpotLight.tsx `boxOf`: it lifts what it lights.)
  */
 function drawnBox(el: HTMLElement, root: HTMLElement): SpotBox {
-  const r = el.getBoundingClientRect();
+  const r = shape(el).getBoundingClientRect();
   const o = root.getBoundingClientRect();
   const css = getComputedStyle(el);
   const corner = css.borderTopLeftRadius;
