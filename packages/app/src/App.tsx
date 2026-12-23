@@ -14,6 +14,7 @@ import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyR
 import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
+import type { AcExit } from "./screens/AutoChess.tsx";
 import type { LeftHow } from "@chessroyale/chess";
 import type { ChallengeResult, MatchChallengesOption } from "@chessroyale/core";
 import type { Results, SoloMatch } from "./solo.ts";
@@ -2831,7 +2832,7 @@ export function App() {
     () => leaveTwoBoards(true),
   );
   // (What leaving would lose is the page's to say: a bot game, a game against a person, or nothing before one: AutoChess.tsx.)
-  const autoExit = useRef<MatchExit | null>(null);
+  const autoExit: AcExit = useRef<MatchExit | null>(null);
   const autoNav = sideNav("auto", () => autoExit.current, autoBack);
   // (Once the game is out, the page the side menu asked for: a match gone or at its results, a duel over, a squad out, auto chess left.)
   useEffect(() => {
@@ -2883,7 +2884,7 @@ export function App() {
       if (!match && tp) return { kind: "tower", code: tp.code };
       return party ? { kind: "squads", code: party.code } : null;
     },
-    canCreate: () => !match && !squads,
+    canCreate: () => !match && !squads && !(showAutoChess && autoExit.playing),
     create: async () => {
       // (In Chess Town it asks first, as every way out does: Eric, Nov 13. A profile's Challenge over the town makes a game.)
       if (inTown && !(await new Promise<boolean>((ok) => setTownAsk({ dest: "your game", go: () => { if (showingMaze) leaveDungeon(false, true); ok(true); }, stay: () => ok(false) })))) return "stayed";

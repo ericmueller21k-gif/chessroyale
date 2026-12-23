@@ -267,6 +267,8 @@ test("a found game that doesn't open lets you go back, and the other player sear
   const code = new URL(page.url()).searchParams.get("game");
   await page.locator(".ac-opp .ac-name").click();
   await expect(page.locator(".fd-overlay")).toBeVisible();
+  // (A challenge would make a new game and leave this one.)
+  await expect(page.locator(".fd-overlay").getByRole("button", { name: "Challenge" })).toBeDisabled();
   await page.locator(".fd-overlay").getByRole("button", { name: /Back/ }).first().click();
   await expect(page.locator(".fd-overlay")).toHaveCount(0);
   await expect(page.locator(".ac-root")).toBeVisible();

@@ -495,7 +495,7 @@ export function AutoChessScreen({ onBack, exit, leavingSearch }: { onBack: () =>
 }
 
 /** What leaving the page now would lose (null: nothing), for the app's side menu. */
-export type AcExit = { current: MatchExit | null };
+export type AcExit = { current: MatchExit | null; /** In a game against a person that isn't over: nothing may start another game over it. */ playing?: boolean };
 
 /**
  * The choice, the search and a game against a person, by its code (`/autochess?game=CODE`, so a reload comes back to it). The start's
@@ -586,6 +586,7 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
   }, []);
   const playing = !!online.current?.view?.you;
   useLayoutEffect(() => {
+    if (!playing) exit.playing = false;
     if (!playing && !bot) exit.current = null;
   }, [playing, bot]);
   if (bot) return <AutoChessGame onBack={onBack} exit={exit} />;
@@ -626,6 +627,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     ? { kind: "leave", note: online.view?.end ? "You go home." : "You lose this game and go home. It doesn't change your rank or coins.", go: () => (online.leave(), onBack()), row: "Leave", ask: "Leave this game?" }
     : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
   exit.current = leave;
+  exit.playing = !!online && !online.view?.end;
   // (Against a person: any tap or key says you're there: AcOnline.here.)
   useLayoutEffect(() => {
     if (!online) return;
