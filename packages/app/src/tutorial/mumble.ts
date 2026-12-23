@@ -30,9 +30,9 @@ interface Voice {
 }
 const VOICES: Record<MumbleId, Voice> = {
   // Warm and low, mouth half closed: someone humming words to a friend.
-  hum: { hz: 176, spread: 3, len: 0.15, glide: [1.5, -2, 2.5, -1], vowels: [["m", "o"], ["m", "a"], ["o", "u"], ["u", "e"], ["m", "u"], ["a", "o"]], head: 1.05, harmonics: 16, flutter: [6, 0.15], knock: 0.05, every: 3.4, level: 0.5 },
+  hum: { hz: 176, spread: 3, len: 0.15, glide: [1.5, -2, 2.5, -1], vowels: [["m", "o"], ["m", "a"], ["o", "u"], ["u", "e"], ["m", "u"], ["a", "o"]], head: 1.05, harmonics: 16, flutter: [6, 0.15], knock: 0.05, every: 3.4, level: 0.35 },
   // Small and bright, quick little upward calls.
-  pip: { hz: 432, spread: 5, len: 0.092, glide: [5, 3, -3, 6], vowels: [["u", "i"], ["o", "a"], ["i", "a"], ["e", "i"], ["u", "e"], ["a", "i"]], head: 1.5, harmonics: 9, flutter: [0, 0], knock: 0.12, every: 2.7, level: 0.36 },
+  pip: { hz: 432, spread: 5, len: 0.092, glide: [5, 3, -3, 6], vowels: [["u", "i"], ["o", "a"], ["i", "a"], ["e", "i"], ["u", "e"], ["a", "i"]], head: 1.5, harmonics: 9, flutter: [0, 0], knock: 0.12, every: 2.7, level: 0.56 },
   // Round and bubbly, a flutter in it and a soft wooden knock on each syllable.
   burr: { hz: 262, spread: 4, len: 0.12, glide: [-3, 4, -2, 3], vowels: [["o", "u"], ["u", "o"], ["a", "u"], ["o", "e"], ["m", "o"], ["u", "a"]], head: 1.2, harmonics: 12, flutter: [27, 1.1], knock: 0.4, every: 3, level: 0.42 },
 };

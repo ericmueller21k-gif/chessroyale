@@ -26,8 +26,8 @@ const yourMove = (id: string, line: string, { from, to }: { from: string; to: st
 
 /** A vote: the middle is the only one you can pick, and the middle wins. */
 const vote = (id: string, index: number, middle: string, before: (d: CrowdDemo) => void | Promise<void>, asks: string, won: string[], vars: (d: CrowdDemo) => Record<string, string | number>, after?: (d: CrowdDemo) => Promise<void>): Step<CrowdDemo>[] => [
-  { id, before, say: say(asks), only: `zone-${middle}`, after: (d) => d.castAndCount(1) },
-  { id: `${id}-won`, say: say(...won), light: "vote-card-1", vars: (d) => ({ option: d.wonLabel(index), ...vars(d) }), after },
+  { id, before, say: say(asks), only: `vote-zone-${middle}`, after: (d) => d.castAndCount(1) },
+  { id: `${id}-won`, say: say(...won), light: `vote-card-${middle}`, vars: (d) => ({ option: d.wonLabel(index), ...vars(d) }), after },
 ];
 const nextVote = (index: number) => async (d: CrowdDemo) => {
   d.openVote(index);
@@ -140,4 +140,4 @@ function View({ demo }: { demo: CrowdDemo }) {
   );
 }
 
-export const part: TutorialPart<CrowdDemo> = { id: "crowd", keepPawn: true, open: (ctx) => new CrowdDemo(ctx), steps, View };
+export const part: TutorialPart<CrowdDemo> = { id: "crowd", opening: ["tutorial.kit.welcome", "tutorial.kit.lights"], keepPawn: true, open: (ctx) => new CrowdDemo(ctx), steps, View };

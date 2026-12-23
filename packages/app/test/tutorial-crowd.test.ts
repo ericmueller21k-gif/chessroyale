@@ -67,9 +67,9 @@ describe("the 50 v 50's tutorial", () => {
     const src = new URL("../src/", import.meta.url);
     const files = ["screens/", "components/"].flatMap((d) => readdirSync(new URL(d, src)).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(new URL(d + f, src), "utf8")));
     const code = files.join("\n");
-    const zones = new Set(pregameVotes({ ...DEFAULT_SETTINGS, ...CROWD_SETTINGS }).map((v) => v.options[1]!.id));
-    // (Three are made as they're drawn: a vote's zones by their option, its cards by their number, and the two bars by their kind.)
-    const has = (n: string) => new RegExp(`(data-tut|tut)="([^"]* )?${n}[ "]`).test(code) || (/^vote-card-\d$/.test(n) && code.includes("data-tut={`vote-card-${i}`}")) || (/^zone-/.test(n) && zones.has(n.slice(5)) && code.includes("data-tut={`zone-${z.key}`}")) || (["xp", "rp"].includes(n) && code.includes("data-tut={kind}"));
+    const middles = new Set(pregameVotes({ ...DEFAULT_SETTINGS, ...CROWD_SETTINGS }).map((v) => v.options[1]!.id));
+    // (Made as they're drawn: a vote's zones and cards by their option, and the two bars by their kind.)
+    const has = (n: string) => new RegExp(`(data-tut|tut)="([^"]* )?${n}[ "]`).test(code) || (/^vote-(zone|card)-/.test(n) && middles.has(n.slice(10)) && (code.includes(`data-tut={\`${n.slice(0, 10)}\${o.id}\`}`))) || (["xp", "rp"].includes(n) && code.includes("data-tut={kind}"));
     expect([...new Set(part.steps.flatMap(names))].filter((n) => !n.startsWith("square:") && !has(n))).toEqual([]);
   });
 });
