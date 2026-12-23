@@ -24,9 +24,9 @@ const yourMove = (id: string, line: string, { from, to }: { from: string; to: st
   { id: `${id}-to`, light: [`square:${from}`, `square:${to}`], only: `square:${to}`, after },
 ];
 
-/** A vote: the middle is the only one you can pick, and the middle wins. His box keeps off the others: they're what you choose from. */
+/** A vote: the middle is the only one you can pick, and the middle wins. */
 const vote = (id: string, index: number, middle: string, before: (d: CrowdDemo) => void | Promise<void>, asks: string, won: string[], vars: (d: CrowdDemo) => Record<string, string | number>, after?: (d: CrowdDemo) => Promise<void>): Step<CrowdDemo>[] => [
-  { id, before, say: say(asks), only: `vote-zone-${middle}`, clearWide: CROWD_VOTES[index]!.options.map((o) => `vote-zone-${o.id}`), after: (d) => d.castAndCount(1) },
+  { id, before, say: say(asks), only: `vote-zone-${middle}`, after: (d) => d.castAndCount(1) },
   { id: `${id}-won`, say: say(...won), light: `vote-card-${middle}`, vars: (d) => ({ option: d.wonLabel(index), ...vars(d) }), after },
 ];
 const nextVote = (index: number) => async (d: CrowdDemo) => {
@@ -83,11 +83,11 @@ const steps: Step<CrowdDemo>[] = [
     },
   },
   // (The cut's page stays bright through all its lines: he talks about all of it, the pawns and your line too.)
-  { id: "cut", before: (d) => d.showCut(), say: say("cut", "cutCarry"), clearWide: ["cut"], vars: (d) => ({ out: d.cut.out }) },
-  { id: "cut-out", say: say("cutOut"), clearWide: ["cut"] },
-  { id: "cuts", say: say("cuts", "cutsVotes"), clearWide: ["cut"], vars: (d) => ({ cuts: d.settings.crowdCuts!.length }) },
+  { id: "cut", before: (d) => d.showCut(), say: say("cut", "cutCarry"), vars: (d) => ({ out: d.cut.out }) },
+  { id: "cut-out", say: say("cutOut") },
+  { id: "cuts", say: say("cuts", "cutsVotes"), vars: (d) => ({ cuts: d.settings.crowdCuts!.length }) },
 
-  { id: "ahead-end", say: say("aheadEnd"), clearWide: ["cut"] },
+  { id: "ahead-end", say: say("aheadEnd") },
   { id: "final", skipAhead: true, before: (d) => d.lastTurn(), say: say("final"), light: "board", vars: (d) => ({ rival: d.rival }) },
   ...yourMove("mate", "mate", whiteMove(LAST_MOVE), async (d) => {
     await d.pick();
