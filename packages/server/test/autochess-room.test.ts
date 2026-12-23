@@ -211,7 +211,9 @@ describe("buying", () => {
       { t: "xp" },
     ];
     for (const m of bad) t.send("a", m as unknown as AcClientMessage);
-    expect(JSON.stringify(t.room.r)).toBe(before);
+    // (But that this player is there: any message for this round says so.)
+    expect(t.room.r.acted).toEqual({ a: true });
+    expect(JSON.stringify({ ...t.room.r, acted: {} })).toBe(before);
     expect(t.inbox.a.slice(-bad.length).every((m) => m.t === "state" && m.no)).toBe(true);
   });
 
@@ -322,6 +324,44 @@ describe("every game ends", () => {
       round(t);
     }
     expect(t.last("a").end).toEqual({ winner: "you", why: "gone" });
+  });
+
+  it("nobody who is there loses as gone: a refused tap counts, and so does one that does nothing (here); one for another round doesn't", () => {
+    for (const [msg, there] of [[{ t: "sell", square: "a1", kind: "p" }, true], [{ t: "here" }, true], [{ t: "here", late: true }, false]] as const) {
+      const t = buying();
+      for (let n = 1; n <= AUTOCHESS_PVP.idleRounds && !t.room.r.end; n++) {
+        t.send("b", { t: "reroll", round: n, done: 0 });
+        t.send("a", { ...msg, round: "late" in msg ? n - 1 : n } as AcClientMessage);
+        round(t);
+      }
+      expect(t.room.r.end, JSON.stringify(msg)).toEqual(there ? null : { winner: "b", why: "gone", at: expect.any(Number) });
+    }
+  });
+
+  it("a player who has done nothing is told for how many rounds, and only them, until they do anything", () => {
+    const t = buying();
+    const other = (n: number) => t.send("b", { t: "reroll", round: n, done: 0 });
+    for (let n = 1; n < AUTOCHESS_PVP.idleRounds; n++) {
+      expect(t.view("a").you!.idle).toBe(n > 1 ? n - 1 : undefined);
+      other(n);
+      round(t);
+    }
+    expect(t.last("a").you!.idle).toBe(AUTOCHESS_PVP.idleRounds - 1);
+    expect(t.last("b").you!.idle).toBeUndefined();
+    expect(JSON.stringify(t.last("b"))).not.toContain("idle");
+    const sent = t.inbox.b.length;
+    t.send("a", { t: "here", round: AUTOCHESS_PVP.idleRounds });
+    expect(t.last("a").you!.idle).toBeUndefined();
+    expect(t.inbox.b.length).toBe(sent);
+    expect(t.inbox.a.at(-1)).not.toHaveProperty("no");
+    // (And with nothing to warn of, it is answered with nothing.)
+    const mine = t.inbox.a.length;
+    t.send("a", { t: "here", round: AUTOCHESS_PVP.idleRounds });
+    expect(t.inbox.a.length).toBe(mine);
+    other(AUTOCHESS_PVP.idleRounds);
+    round(t);
+    expect(t.room.r.end).toBeNull();
+    expect(t.last("a").you!.idle).toBeUndefined();
   });
 
   it("two people who do nothing: nobody wins", () => {

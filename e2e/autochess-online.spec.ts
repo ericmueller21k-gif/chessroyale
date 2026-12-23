@@ -56,7 +56,8 @@ const play = (page: Page, code: string, { dropAt = 0, leaveAt = 0 }) =>
               tried = key;
               ws.send(JSON.stringify({ t: "buy", round: g.round, slot, ...g.you.shop.slots[slot] }));
             }
-            if (g.phase === "fight" && g.fight.done && fights.length < g.round) fights.push(JSON.stringify(g.fight));
+            // (In the result too: a round that starts with both kings attacked is a draw at once, with no fight step.)
+            if ((g.phase === "fight" || g.phase === "result") && g.fight.done && fights.length < g.round) fights.push(JSON.stringify(g.fight));
             if (g.phase === "result" && !g.ready.you) ws.send(JSON.stringify({ t: "next", round: g.round }));
           };
           ws.onerror = () => reject(new Error("socket error"));

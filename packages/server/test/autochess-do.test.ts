@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AUTOCHESS, AUTOCHESS_PVP } from "@chessroyale/core";
+import { AUTOCHESS, AUTOCHESS_PVP, mulberry32 } from "@chessroyale/core";
 import { AC_PROTOCOL, AC_UPDATE, type AcPlayer, type AcServerMessage, type AcView } from "@chessroyale/chess/autochess";
 import { ensureSchema } from "../src/accounts.ts";
 import { AutoChessGame } from "../src/autochess-do.ts";
@@ -85,8 +85,20 @@ async function playing(env: object = {}) {
 }
 
 describe("the game's object", () => {
-  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: T0 }));
-  afterEach(() => void vi.useRealTimers());
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: T0 });
+    // (The same rolls every run: by chance two first buys can draw at once, a fight with no moves.)
+    const rng = mulberry32(3);
+    vi.spyOn(crypto, "getRandomValues").mockImplementation((into) => {
+      const list = into as unknown as Uint32Array;
+      for (let i = 0; i < list.length; i++) list[i] = Math.floor(rng() * 2 ** 32);
+      return into;
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it("plays a round: each step on its alarm, the fight worked out by the object, the same moves to both", async () => {
     const { r, g, a, b, at, settled, say } = await playing();

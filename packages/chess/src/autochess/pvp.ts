@@ -63,6 +63,11 @@ export interface AcYouView extends AcSideView {
   /** In the move step: what you've moved so far, and your army and theirs as the buying ended (startStars plays them again). */
   moves?: AdjustAction[];
   start?: Army;
+  /**
+   * How many rounds in a row before this one you did nothing at all, while you've done nothing in this one either (missing: none, or you
+   * have). At `idleRounds` - 1 this round is the last before you count as gone.
+   */
+  idle?: number;
 }
 
 /** The other side, as far as you may see it. */
@@ -132,7 +137,9 @@ export type AcAction =
   | { t: "xp"; level: number; xp: number }
   | { t: "move"; from: string; to: string }
   | { t: "undo"; at: string }
-  | { t: "next" };
+  | { t: "next" }
+  /** A tap anywhere on the game: you're there (it does nothing else; the app sends it at most once a round). */
+  | { t: "here" };
 
 export type AcClientMessage =
   | { t: "hello"; v?: number }
