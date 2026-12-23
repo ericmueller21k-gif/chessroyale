@@ -1,0 +1,21 @@
+/* The 1 v 1 tutorial (tutorial/duel/View.tsx): the squares its steps light, over the real board, in eighths of the board's own size. */
+.tut-duel-squares {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  z-index: 4;
+  pointer-events: none;
+}
+.tut-duel-sq,
+.tut-duel-path {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+}
+/* The impossible move's way, square by square. */
+.tut-duel-path {
+  background: rgba(229, 57, 53, 0.45);
+  box-shadow: inset 0 0 0 2px #e53935;
+}

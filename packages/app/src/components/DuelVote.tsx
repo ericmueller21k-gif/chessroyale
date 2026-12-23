@@ -210,6 +210,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
             return (
               <div
                 key={z}
+                data-tut={`duel-zone-${z}`}
                 class={`vote-zone${flash}${mine === z && !won ? " mine" : ""}${over === zoneOf(i) ? " over" : ""}`}
                 style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%`, ...(won === z ? { animationDelay: winDelay } : {}) }}
               />
@@ -300,6 +301,7 @@ function DuelLines({ talk, now }: { talk: DuelTalk; now: number }) {
         <button
           key={l.id}
           type="button"
+          data-tut={`duel-line-${l.id}`}
           class={`dv-sx-line${optIn ? " dv-sx-line-off" : ""}`}
           style={{ "--i": String(i), "--c": String(i % 4), "--r": String(Math.floor(i / 4)) }}
           disabled={!optIn && !talk.canSay(l.id, now)}

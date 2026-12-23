@@ -63,7 +63,7 @@ export type EndTone = "win" | "loss" | "draw";
 /** `plain`: the line in body type, still. A long line (over 22 characters) a size smaller, so it stays on one line on a phone. */
 export function EndHeadline({ title, line, tone, plain = false }: { title: ComponentChildren; line: string; tone: EndTone; plain?: boolean }) {
   return (
-    <div class={`es-head es-${tone}${plain ? " es-plain" : ""}`}>
+    <div class={`es-head es-${tone}${plain ? " es-plain" : ""}`} data-tut="end-head">
       {/* (Its letter count, so a title fits clear of the match's gear: end-screen.css, `.results-top > .es-head > .es-title`.) */}
       <h1
         class={`boss-title es-title${typeof title === "string" && title.length > 12 ? " es-title-long" : ""}`}
@@ -839,7 +839,7 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
       {middle?.(hopAt)}
       {/* (The plate, mockup B: a mode with a rank of its own has its emblem big at the left and the rank's row over the level's; a game with
           no rank, the level's row alone, the plate's full width.) */}
-      <div class={`es-plate${rpP ? " es-plate-rank" : ""}`} data-testid="es-plate">
+      <div class={`es-plate${rpP ? " es-plate-rank" : ""}`} data-testid="es-plate" data-tut="end-plate">
         {rpP && <Track plan={rpP} refs={rpRefs} emblem={emblem} />}
         <Track plan={xpP} refs={xpRefs} />
       </div>

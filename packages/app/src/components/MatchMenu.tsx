@@ -309,7 +309,7 @@ export function MatchMenu({ exit, crowd = false, extra, animations }: { exit: Ma
   }, [open]);
   return (
     <span class="mm">
-      <button type="button" class={`mm-more${open ? " on" : ""}`} aria-label="Match options" aria-haspopup="dialog" aria-expanded={!!open} onClick={() => setOpen(open ? null : "menu")}>
+      <button type="button" class={`mm-more${open ? " on" : ""}`} data-tut="match-gear" aria-label="Match options" aria-haspopup="dialog" aria-expanded={!!open} onClick={() => setOpen(open ? null : "menu")}>
         <span aria-hidden="true">
           <GearIcon />
         </span>

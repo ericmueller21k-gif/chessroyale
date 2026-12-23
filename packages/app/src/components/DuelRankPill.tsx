@@ -38,11 +38,11 @@ export function DuelRankPill({ rank, class: cls = "" }: { rank: RankView; class?
  * list of rankings"): their emblem (its box always there, empty in placements, as on the stage) and the pill, one button
  * that opens the Ranks pop-up with their rank marked. Ranked games only: a town or bot game keeps its pill alone (Duel.tsx DuelStrip).
  */
-export function DuelRankButton({ rank, who }: { rank: RankView; who: string }) {
+export function DuelRankButton({ rank, who, tut }: { rank: RankView; who: string; /** Its `data-tut` name (the tutorial's light). */ tut?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" class="dv-rank-btn" aria-label={`${who}: ${rank.label}. All ranks`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" class="dv-rank-btn" data-tut={tut} aria-label={`${who}: ${rank.label}. All ranks`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <span class="dv-strip-emblem">
           <RankEmblem rank={rank} />
         </span>
@@ -113,10 +113,10 @@ export function RanksSheet({ rank, who, onClose }: { rank: RankView; who: string
         Each rank's Elo is a rough approximation.
       </p>
       {/* (Rank Protection, Eric's line: core support.ts. Above the list, which alone scrolls.) */}
-      <p class="rk-line rk-protect">
+      <p class="rk-line rk-protect" data-tut="ranks-protect">
         <b>Rank Protection.</b> {RANK_PROTECTION_LINE}
       </p>
-      <ol class="rk-list" ref={list}>
+      <ol class="rk-list" ref={list} data-tut="ranks-list">
         {tops.map((r) => (
           <RankRow key={r.emblem} r={r} on={!placing && rank.emblem === r.emblem} tag={tag} />
         ))}
