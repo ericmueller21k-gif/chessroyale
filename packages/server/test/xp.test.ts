@@ -179,6 +179,41 @@ describe("the solo time cap (review M2): XP.soloMinutesPerDay minutes an XP day"
   });
 });
 
+describe("a private room's daily minutes (Dec 23): XP.roomMinutesPerDay an XP day", () => {
+  const limit = XP.roomMinutesPerDay * XP.perMinute;
+  const room = (sql: Sql, id: string, key: string, minutes: number, over: Partial<XpGame> = {}, won = false) => grantXp(sql, id, game(key, { cap: { vs: [] }, ...over }, { ms: minutes * MIN, won }));
+
+  it("full games until the limit, then what's left, then none; a win still pays; other games and the next day aren't touched", async () => {
+    expect(XP.roomMinutesPerDay).toBe(240);
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    for (let i = 0; i < XP.roomMinutesPerDay / XP.maxMinutes - 1; i++) expect((await room(sql, ann.id, `lobby:A${i}:1`, 30))?.parts).toEqual([{ label: "30 min", xp: 300 }]);
+    expect((await room(sql, ann.id, "lobby:B:1", 20))?.parts).toEqual([{ label: "20 min", xp: 200 }]);
+    expect((await room(sql, ann.id, "lobby:C:1", 25))?.parts).toEqual([{ label: "Daily limit", xp: 100 }]);
+    expect(await xpOf(sql, ann.id)).toBe(limit);
+    expect(await room(sql, ann.id, "lobby:D:1", 25)).toMatchObject({ before: limit, after: limit, parts: [{ label: "Daily limit", xp: 0 }] });
+    expect((await room(sql, ann.id, "lobby:E:1", 12, {}, true))?.parts).toEqual([
+      { label: "Daily limit", xp: 0 },
+      { label: "Win", xp: XP.win },
+    ]);
+    // (A matchmade game, a solo one, and a room on the next XP day.)
+    expect((await room(sql, ann.id, "lobby:F:1", 12, { cap: null }))?.parts).toEqual([{ label: "12 min", xp: 120 }]);
+    expect((await room(sql, ann.id, "solo:a", 12, { cap: "solo" }))?.parts).toEqual([{ label: "12 min", xp: 120 }]);
+    expect((await room(sql, ann.id, "lobby:G:1", 12, { now: xpDayStart(T0) + 86_400_000 }))?.parts).toEqual([{ label: "12 min", xp: 120 }]);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+
+  it("at once: rooms ending together never pass it, and a replay answers the same parts", async () => {
+    const { sql } = await world();
+    const ann = await signedIn(sql, "ann@example.com");
+    await Promise.all(Array.from({ length: 12 }, (_, i) => room(sql, ann.id, `lobby:A${i}:1`, 30)));
+    expect(await xpOf(sql, ann.id)).toBeLessThanOrEqual(limit);
+    const first = await room(sql, ann.id, "lobby:Z:1", 30, { now: T0 + 86_400_000 });
+    expect((await room(sql, ann.id, "lobby:Z:1", 30, { now: T0 + 86_400_000 }))?.parts).toEqual(first?.parts);
+    expect(await ledgerMismatches(sql, ann.id)).toEqual([]);
+  });
+});
+
 describe("where the XP is kept", () => {
   it("on the result row, for the result screen to ask by its lobby code (not someone else's, not a stale one)", async () => {
     const { sql } = await world();

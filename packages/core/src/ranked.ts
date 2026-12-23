@@ -341,6 +341,12 @@ export function newCapped(points: number, me: Pick<RankedRecord, "games">, opp: 
   return points > 0 && !isNewAccount(me.games, s) && isNewAccount(opp.games, s) ? Math.min(points, Math.max(0, s.newAccounts.pointsPerDay - fromNew)) : points;
 }
 
+/**
+ * The share of its win bonus (XP and coins) a game pays that the pair's daily limit left unranked (Dec 23; `pair.fullWinMinutes`): it
+ * grows with the game's length (`ms`), in full from there.
+ */
+export const pairWinShare = (ms: number, s: Settings = RANKED_1V1): number => Math.min(1, Math.max(0, ms) / (s.pair.fullWinMinutes * 60_000));
+
 /** A game's rank points within the pair's daily cap: a gain at most what's left of `pair.pointsPerDay`; a loss as it is. */
 export const pairCapped = (points: number, pair: PairToday, s: Settings = RANKED_1V1): number => (points > 0 ? Math.min(points, Math.max(0, s.pair.pointsPerDay - pair.gained)) : points);
 
