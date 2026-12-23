@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { TUTORIAL } from "@chessroyale/core";
-import { asServerAdmin, localSql, test } from "./helpers.ts";
+import { asServerAdmin, giveItems, localSql, test } from "./helpers.ts";
 
 /**
  * The Welcome Chest and the locker walk after it (docs/areas/shop.md): opened with `?chest=earned`, the test servers' word that every
@@ -66,8 +66,16 @@ test("the chest opens once with an item a slot, then the walk puts the first one
   const filter = page.getByTestId("locker-trade");
   await filter.getByRole("button", { name: "Tradeable", exact: true }).click();
   await expect(page.getByText("Nothing here can be traded.")).toBeVisible();
+  // (One that can be traded, a ride, which the chest never gives: under Tradeable alone.)
+  await giveItems(page, [{ def: "skateboard", color: "red" }]);
+  await page.goto("/shop");
+  await page.getByRole("tab", { name: "Locker" }).click();
+  await expect(items).toHaveCount(slots + 1);
+  await filter.getByRole("button", { name: "Tradeable", exact: true }).click();
+  await expect(items).toHaveText([/Skateboard/]);
   await filter.getByRole("button", { name: "Not tradeable" }).click();
   await expect(items).toHaveCount(slots);
+  await expect(items.filter({ hasText: "Skateboard" })).toHaveCount(0);
   await page.getByRole("tab", { name: "Boards" }).click();
   await expect(filter).toHaveCount(0);
 });
@@ -109,7 +117,7 @@ test("the walk skipped: it asks, then closes with no end card", async ({ page })
   await expect(page.getByTestId("tut-end")).toHaveCount(0);
 });
 
-test("a chest earned by the five finished parts waits in the Crates tab, and is gone from it once opened", async ({ page }) => {
+test("a chest earned by the five finished parts waits in the Crates tab until its cards have shown: an answer lost on the way shows the same items the next time", async ({ page }) => {
   // (An admin, as the tutorials are theirs alone until TUTORIAL.live. The account may be one an earlier try opened the chest on.)
   await page.goto("/?nolanding");
   const id = await asServerAdmin(page);
@@ -126,9 +134,24 @@ test("a chest earned by the five finished parts waits in the Crates tab, and is 
   await expect(row).toHaveCount(0);
   await finish(TUTORIAL.parts[0]!);
   await crates();
-  await row.click();
-  await page.getByTestId("chest-page").getByRole("button", { name: "▶ Open" }).click();
+  // (The server opens it and the answer is lost; then the page is loaded again.)
+  const lost: unknown[] = [];
+  await page.route("**/api/locker/open", async (route) => {
+    lost.push(...((await (await route.fetch()).json()) as { items: unknown[] }).items);
+    await route.abort();
+  }, { times: 1 });
+  const open = async () => {
+    await row.click();
+    await page.getByTestId("chest-page").getByRole("button", { name: "▶ Open" }).click();
+  };
+  await open();
+  await expect(page.locator(".cox-status.error")).toBeVisible();
+  await crates();
+  await expect(row).toBeVisible();
+  const again = page.waitForResponse("**/api/locker/open");
+  await open();
   await expect(page.locator(".cox-status")).toHaveText(/^1 of /);
+  expect(((await (await again).json()) as { items: unknown[] }).items).toEqual(lost);
   await crates();
   await expect(row).toHaveCount(0);
 });

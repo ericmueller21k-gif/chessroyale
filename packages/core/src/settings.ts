@@ -4002,6 +4002,11 @@ export type TutorialPartId = (typeof TUTORIAL)["parts"][number];
  */
 export const WELCOME_CHEST = {
   minItems: 3,
+  /**
+   * Items the chest never gives (`[]`: none, each at its usual odds). The Christmas Tree Tee is the only Common skin, so about 3 of 4 accounts
+   * would get the same holiday shirt all year round. Without it every chest gives an Epic skin, as the other six are all Epic.
+   */
+  leaveOut: ["tree-tee"] as readonly string[],
 } as const;
 
 /**

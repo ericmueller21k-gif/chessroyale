@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHEST_SLOTS, CHEST_TEXT, TUTORIAL, WELCOME_CHEST_ID, itemDef, mulberry32 } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -8,6 +8,22 @@ import { deleteLockerItems, lockerState } from "../src/locker.ts";
 import { chestReady, openWelcomeChest } from "../src/welcome-chest.ts";
 import { finishTutorial, startTutorial } from "../src/tutorial.ts";
 import { memoryDb } from "./memory-db.ts";
+
+// (The tutorials' switch, off until they're out for players: on in the tests that turn it on.)
+const tutorials = vi.hoisted(() => ({ live: false }));
+vi.mock("@chessroyale/core", async (orig) => {
+  const real = await orig<typeof import("@chessroyale/core")>();
+  return {
+    ...real,
+    TUTORIAL: {
+      ...real.TUTORIAL,
+      get live() {
+        return tutorials.live;
+      },
+    },
+  };
+});
+afterEach(() => void (tutorials.live = false));
 
 /** The Welcome Chest (Eric, Dec 23; welcome-chest.ts): once per account ever, on the server's word, a random item a slot, never tradeable. */
 const T0 = Date.UTC(2026, 11, 23, 12, 0);
@@ -41,6 +57,10 @@ describe("opening it", () => {
     }
     expect(await chestReady(sql, id)).toBe(true);
     expect((await lockerState(sql, id, true)).chest).toBe("ready");
+    // (An admin's alone while the tutorials are off; everyone's once they're live.)
+    expect((await lockerState(sql, id)).chest).toBeUndefined();
+    tutorials.live = true;
+    expect((await lockerState(sql, id)).chest).toBe("ready");
     expect(await openWelcomeChest(sql, id, end, { seen: true })).toEqual({ ok: false, message: CHEST_TEXT.locked });
     expect(await chestReady(sql, id)).toBe(true);
     const r = await openWelcomeChest(sql, id, end);
@@ -85,16 +105,44 @@ describe("opening it", () => {
 });
 
 describe("POST /api/locker/open", () => {
-  it("isn't there while the tutorials are off, and a test's word counts only on a test server", async () => {
-    const { sql, d1, id } = await account();
-    const session = await createSession(sql, id, Date.now());
+  async function asPlayer() {
+    const a = await account();
+    const session = await createSession(a.sql, a.id, Date.now());
     const open = (env: object, body: object) =>
       handleAccountApi(
         new Request("https://x/api/locker/open", { method: "POST", headers: { cookie: `hc_session=${session}`, "content-type": "application/json" }, body: JSON.stringify({ crate: WELCOME_CHEST_ID, ...body }) }),
-        { DB: d1, ...env } as never,
+        { DB: a.d1, ...env } as never,
       );
+    return { ...a, open };
+  }
+
+  it("isn't there while the tutorials are off, and a test's word counts on a test server", async () => {
+    const { open } = await asPlayer();
     expect((await open({}, EARNED))!.status).toBe(404);
     expect((await open({ TEST_SWITCHES: "1" }, {}))!.status).toBe(400);
     expect((await open({ TEST_SWITCHES: "1" }, EARNED))!.status).toBe(200);
+  });
+
+  it("once live, a player's own word that it's earned opens nothing", async () => {
+    tutorials.live = true;
+    const { open, sql, id } = await asPlayer();
+    const r = (await open({}, EARNED))!;
+    expect([r.status, ((await r.json()) as { message: string }).message]).toEqual([400, CHEST_TEXT.locked]);
+    expect((await lockerState(sql, id)).items).toEqual([]);
+  });
+
+  it("the walk asking for its items (`seen`) opens nothing, and gets them once it's open", async () => {
+    tutorials.live = true;
+    const { open, sql, id } = await asPlayer();
+    for (const part of TUTORIAL.parts) {
+      await startTutorial(sql, id, part, T0);
+      await finishTutorial(sql, id, part, T0 + TUTORIAL.minPlaySec * 1000);
+    }
+    expect((await open({}, { seen: true }))!.status).toBe(400);
+    expect(await chestReady(sql, id)).toBe(true);
+    const items = async (body: object) => ((await (await open({}, body))!.json()) as { items: unknown[] }).items;
+    const got = await items({});
+    expect(got).toHaveLength(CHEST_SLOTS.length);
+    expect(await items({ seen: true })).toEqual(got);
   });
 });

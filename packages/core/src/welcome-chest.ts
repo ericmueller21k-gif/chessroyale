@@ -8,7 +8,7 @@ import { WELCOME_CHEST_ID } from "./welcome.ts";
  * ever. It opens right away and holds one random item for each slot, never a ride, none of them tradeable.
  *
  * Each slot is rolled as a crate of its own (`CrateDef`, so the roll, the odds and the pages are every crate's): the Beta Crate's strip and
- * Transcendent odds over the series crates' items for that slot, but none that come from one crate only (`only`: Spring's, Santa's). A slot
+ * Transcendent odds over the series crates' items for that slot, but none that come from one crate only (`only`: Spring's, Santa's) or are in WELCOME_CHEST.leaveOut. A slot
  * is in the chest once it has WELCOME_CHEST.minItems to draw from, so outfits and boards join when the series crates hold enough of them.
  */
 export interface ChestSlot extends CrateDef {
@@ -25,7 +25,7 @@ export const CHEST_TEXT = {
 /** The chest's slots over these crates, in the locker's order. */
 export function chestSlots(crates: readonly CrateDef[] = CRATES): ChestSlot[] {
   const base = crates.find((c) => c.id === "beta-001")!;
-  const pool = [...new Set(crates.filter((c) => !c.only).flatMap((c) => c.items))].filter((id) => !itemDef(id)!.only);
+  const pool = [...new Set(crates.filter((c) => !c.only).flatMap((c) => c.items))].filter((id) => !itemDef(id)!.only && !WELCOME_CHEST.leaveOut.includes(id));
   return [...ITEM_SLOTS, "board" as const]
     .filter((slot) => slot !== "ride")
     .map((slot) => ({

@@ -13,6 +13,7 @@ import { showChest } from "../tutorial/ChestButton.tsx";
 import { openTutorial } from "../tutorial/open.ts";
 import { WelcomeChestArt } from "./ChestArt.tsx";
 import { keepGot } from "./got.ts";
+import { chestWaits, setChestUnseen } from "./unseen.ts";
 
 /**
  * The Welcome Chest's page and opening (Eric, Dec 23; docs/decisions/2026-12-23-welcome-chest.md), built of the crates' own parts: the crate
@@ -58,9 +59,9 @@ export function ChestFrame({ children }: { children: ComponentChildren }) {
 }
 
 export function ChestPage({ onBack, onOpen, scene = false }: { onBack: () => void; onOpen: () => void; /** A scene's: ready to open. */ scene?: boolean }) {
-  const { profile } = useAccount();
+  useAccount();
   const [peek, openPeek] = usePeek();
-  const ready = scene || profile?.locker?.chest === "ready" || testParams().get("chest") === "earned";
+  const ready = scene || chestWaits() || testParams().get("chest") === "earned";
   useEffect(() => {
     warmCrateSounds();
   }, []);
@@ -135,9 +136,11 @@ export function ChestOpening({ onGot, onRefused, onDone, scene }: { onGot?: (ite
   useEffect(() => {
     if (scene) return;
     let live = true;
+    setChestUnseen(true);
     openWelcomeChest(testParams().get("chest") === "earned" ? { earned: true } : {})
       .then((got) => {
         if (!live) return;
+        setChestUnseen(false);
         // (Opened before, on another device, and every item since deleted: nothing to show.)
         if (!got.length) return onRefused?.();
         onGot?.(got);

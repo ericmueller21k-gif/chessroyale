@@ -102,8 +102,9 @@ import {
   type PawnColor,
   type PresentTier,
 } from "@chessroyale/core";
-import { showChest } from "../tutorial/ChestButton.tsx";
+import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
+import { chestWaits } from "../welcome-chest/unseen.ts";
 import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { t } from "../i18n/index.ts";
@@ -286,6 +287,9 @@ export function CratesPanel() {
   const [boostOpen, setBoostOpen] = useState(false);
   // (The Forge Crate, Dec 17: its straight reveal over the page, once opened.)
   const [forgeOpen, setForgeOpen] = useState(false);
+  // (The Welcome Chest, Dec 23: drawn again as its page opens and closes, as its cards may have shown there.)
+  useChestShown();
+  const chest = chestWaits();
   if (picking) return <BossPickPage onBack={() => setPicking(false)} />;
   if (open) return <CratePage crate={open} resume={resume?.crate === open.id ? resume : undefined} onBack={() => setOpen(null)} />;
   if (welcomeOpen !== null) {
@@ -313,7 +317,7 @@ export function CratesPanel() {
   // reviews of #1012, N4 and D3.)
   // (The Item Forger quest's Forge Crate, Dec 17: under Ready to open while you hold it; once opened it's gone.)
   const forgeCrate = locker?.scoresheets?.crate?.status === "ready";
-  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !heldSeries.some((c) => c.keyless || keysOf(locker)) && !heldBoss.length && !picks && !boostCrates && !forgeCrate && locker?.chest !== "ready";
+  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !heldSeries.some((c) => c.keyless || keysOf(locker)) && !heldBoss.length && !picks && !boostCrates && !forgeCrate && !chest;
   const welcomeRow = (row: WelcomeRowView) => <WelcomeRow key={`w${row.n}`} row={row} onOpen={() => setWelcomeOpen(row.n)} />;
   const seriesRow = (c: CrateDef) => <SeriesCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} keys={keysOf(locker)} onOpen={() => setOpen(c)} />;
   const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
@@ -343,7 +347,7 @@ export function CratesPanel() {
         {picks > 0 && pickRow}
         {heldSeries.map(seriesRow)}
         {boostCrates > 0 && boostRow}
-        {locker?.chest === "ready" && <WelcomeChestRow onOpen={() => showChest(true)} />}
+        {chest && <WelcomeChestRow onOpen={() => showChest(true)} />}
         {forgeCrate && <ForgeCrateRow onOpen={() => setForgeOpen(true)} />}
         {heldBoss.map(bossRow)}
         {nothingReady && <p class="small muted crates-none">Nothing to open right now.</p>}
