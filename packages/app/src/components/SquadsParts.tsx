@@ -417,8 +417,8 @@ export function shownTurn(m: LocalMatch): number {
 }
 
 /**
- * Scrolls the panel the bracket is in (never the page) just enough to show your squad's newest box whole. The card's buttons over it stay in
- * sight: where both don't fit, the panel stays at its top.
+ * Scrolls the panel the bracket is in (never the page) just enough to show your squad's newest box whole, and never so far that it goes under
+ * the card that stays at the panel's top (the box's scroll-margin-top, styles.css).
  */
 function showOwnBox(bracket: HTMLElement) {
   const panel = bracket.closest<HTMLElement>(".sq-panel");
@@ -426,9 +426,10 @@ function showOwnBox(bracket: HTMLElement) {
   if (!panel || !own) return;
   panel.scrollTop = 0;
   const room = panel.getBoundingClientRect();
-  const past = own.getBoundingClientRect().bottom - (room.bottom - parseFloat(getComputedStyle(panel).paddingBottom));
-  const keep = panel.querySelector(".sq-card .fd-btn") ?? own;
-  if (past > 0 && past <= keep.getBoundingClientRect().top - room.top) panel.scrollTop = Math.ceil(past);
+  const box = own.getBoundingClientRect();
+  const past = box.bottom - (room.bottom - parseFloat(getComputedStyle(panel).paddingBottom));
+  const under = box.top - room.top - (parseFloat(getComputedStyle(own).scrollMarginTop) || 0);
+  panel.scrollTop = Math.min(Math.ceil(past), under);
 }
 
 /**

@@ -4,5 +4,5 @@ After a round, the card and the bracket were drawn over a phone's board, "Queue 
 900 × 700 window cut your next match off.
 
 - On phones, upright tablets and windows 900 to 1099 px wide the panel scrolls inside itself. The board keeps its size.
-- The turn order comes last. The card is shorter (44 px buttons).
-- On phones and upright tablets the panel scrolls once to your newest match, unless that hides the buttons.
+- The turn order comes last.
+- On phones and upright tablets the card is 50 px tall and stays in sight. The panel scrolls once, under it, to your newest match.

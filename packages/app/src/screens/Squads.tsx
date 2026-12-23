@@ -363,7 +363,7 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
   const panel = (
     <>
       {placed && spectating && (
-        <div class="sq-card">
+        <div class="sq-card sq-after">
           <div class="sq-card-title">Spectating · {squadName(placed.squadId)} placed {placementText(placed.placement)}</div>
           <div class="sq-card-actions">
             <button type="button" class="fd-btn primary" onClick={actions.onAgain}>
@@ -376,7 +376,7 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
         </div>
       )}
       {through && (
-        <div class="sq-card">
+        <div class="sq-card sq-after">
           <div class="sq-card-title">Through! {squadName(mine!.id)} won its match</div>
           <p class="muted small">Your next match starts once the other one ends. Tap any tiny board to watch it.</p>
         </div>

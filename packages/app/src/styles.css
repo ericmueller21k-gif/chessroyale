@@ -30822,6 +30822,51 @@ body.mo-on .mm-scrim {
     flex: 1 1 0;
     padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
   }
+  /* The card after a round stays at the panel's top while the bracket scrolls under it: 50 px, its words beside its 44 px buttons, so a whole
+     box of the bracket (52 px) fits under it in the smallest key size's room (Pairs at 360 × 640: 115 px). A box scrolled to (`showOwnBox`,
+     the tutorial's light) stops 4 px below it. The shadow is the screen's color, over what passes its corners. */
+  .sq-game > .sq-panel > .sq-after {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    height: 50px;
+    padding: 3px 3px 3px 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    align-content: center;
+    align-items: center;
+    box-shadow: 0 0 0 4px var(--bg);
+  }
+  /* (3 lines at 320 px wide.) */
+  .sq-game > .sq-panel > .sq-after > .sq-card-title {
+    font-size: 13px;
+    line-height: 14px;
+  }
+  .sq-game > .sq-panel > .sq-after > p {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    line-height: 14px;
+  }
+  .sq-game > .sq-panel > .sq-after > .sq-card-actions {
+    grid-template-columns: auto auto;
+    gap: 6px;
+  }
+  .sq-game > .sq-panel > .sq-after .fd-btn {
+    max-width: 124px;
+    padding: 0 8px;
+    font-size: 14px;
+    line-height: 16px;
+  }
+  /* (A 320 px phone: "Queue again" on two lines, so the title has room for its three.) */
+  @container (max-width: 310px) {
+    .sq-game > .sq-panel > .sq-after .fd-btn {
+      max-width: 100px;
+    }
+  }
+  .sq-game > .sq-panel:has(> .sq-after) .sq-bcard {
+    scroll-margin-top: 54px;
+  }
   /* The turn order (Relay) fills the room the panel's other lines leave, at least 2 of its rows (a Mercenary Relay's Block button is whole
      under it at 390 × 664), and scrolls inside itself; whole once the bracket is there. */
   .sq-game > .sq-panel:not(:has(> .sq-bracket)) > .sq-island-slot {

@@ -452,7 +452,7 @@ test(`after a round ${where} (${format}): the panel has its own room, the board 
   await page.getByRole("button", { name: "Watch the bracket" }).click();
   await expect(page.locator(".sq-panel .sq-card-title")).toContainText("Spectating");
   await at("watching", true);
-  // A phone: your squad's newest box is brought into sight once, by the panel's own scroll; the card's buttons win where both don't fit.
+  // A phone: the card stays whole at the panel's top, and your squad's newest box is brought under it once, by the panel's own scroll.
   if (touch)
     for (const state of ["through", "watching"] as const)
       for (const [width, height] of sizes) {
@@ -477,21 +477,33 @@ test(`after a round ${where} (${format}): the panel has its own room, the board 
           const room = panel.getBoundingClientRect();
           const whole = (el: Element) => el.getBoundingClientRect().top >= room.top - 0.5 && el.getBoundingClientRect().bottom <= Math.min(room.bottom, innerHeight) + 0.5;
           const own = [...panel.querySelectorAll(".sq-bcard.ours")].pop()!;
-          const buttons = [...panel.querySelectorAll(".sq-card .fd-btn")];
+          const card = panel.querySelector(".sq-after")!;
           const foot = parseFloat(getComputedStyle(panel).paddingBottom);
-          const fits = own.getBoundingClientRect().bottom - (buttons[0] ?? own).getBoundingClientRect().top <= room.height - foot;
-          const out = { own: whole(own), fits, top: panel.scrollTop, buttons: buttons.every(whole), page: scrollY, stays: true };
+          const over = card.getBoundingClientRect().bottom > own.getBoundingClientRect().top;
+          // (Whole with every squad's name in it.)
+          let cut = false;
+          for (const q of s.lobby.squads) {
+            if (s.placed) s.placed = { ...was.placed, squadId: q.id };
+            await drawn();
+            const top = card.getBoundingClientRect();
+            cut ||= [...card.querySelectorAll("*")].some((e) => e.getBoundingClientRect().top < top.top || e.getBoundingClientRect().bottom > top.bottom || e.scrollWidth > e.clientWidth + 1);
+          }
+          const fits = card.getBoundingClientRect().height + 4 + own.getBoundingClientRect().height + foot <= room.height;
+          const out = { own: whole(own) && !over, fits, room: room.height, top: panel.scrollTop, card: whole(card) && !cut, page: scrollY, stays: true };
           // (A player's own scroll stays, whatever is drawn after it.)
           panel.scrollTop = 7;
           await drawn();
           out.stays = panel.scrollTop === 7;
+          // (Scrolled to its end, the card is still there.)
+          panel.scrollTop = 1e6;
+          out.card &&= whole(card);
           return out;
         }, state);
         const size = `${state}, ${width} × ${height}`;
         test.info().annotations.push({ type: "own box", description: `${size}: ${JSON.stringify(seen)}` });
-        expect.soft([seen.buttons, seen.page, seen.stays], size).toEqual([true, 0, true]);
-        expect.soft(seen.own, `your newest box in sight wherever it fits, ${size}`).toBe(seen.fits);
-        if (state === "through") expect.soft(seen.own, `your next match in sight, ${size}`).toBe(true);
+        expect.soft([seen.card, seen.page, seen.stays], size).toEqual([true, 0, true]);
+        expect.soft(seen.own, `your newest box whole under the card wherever both fit, ${size}`).toBe(seen.fits);
+        if (KEY_SIZES.some((k) => k.width === width && k.height === height)) expect.soft(seen.own, `your newest box in sight, ${size}`).toBe(true);
       }
   await page.locator(".sq-panel").getByRole("button", { name: format === "relay" ? "Home" : "Queue again" }).click();
   await expect(page.locator(".sq-game")).toHaveCount(0);

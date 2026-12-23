@@ -702,8 +702,9 @@ door's look; every class is `sq-`.
   party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **The panel's own
   room** (Dec 23, `2026-12-23-squads-under-the-board.md`): on a phone, an upright tablet or a window 900 to 1099 px wide the panel is the room the
   board and its clocks leave and scrolls inside itself; the board never gives way. After a round: the card with its buttons, the bracket, then the
-  turn order. On a phone or an upright tablet the panel then scrolls to your squad's newest box, once each time the card or that box changes
-  (`Bracket`'s `follow`), but never past the card's buttons: at 360 × 640 the box shows once you're through, and seldom once you're out.
+  turn order. On a phone or an upright tablet that card (`.sq-after`, 50 px) stays at the panel's top and the bracket scrolls under it: the panel
+  scrolls just enough to show your squad's newest box whole, once each time the card or that box changes (`Bracket`'s `follow`). Anything else
+  that scrolls to a box stops below the card by the box's `scroll-margin-top` (54 px). Both are whole at every key size.
   Its check: `e2e/squads-three-boards.spec.ts`, "after a round…". **Results:** every
   squad's placement and members, yours ringed, your reward, then Play again or Home (above the table since Dec 17, in reach without
   scrolling), the table, the tokens and the bracket.
