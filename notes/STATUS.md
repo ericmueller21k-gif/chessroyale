@@ -587,6 +587,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1698**: its helper merges 13aaf403d and pushes once more, so the run on 767a99262 (watcher bg6cwx690) gets replaced: new watcher and a new sha for the layout watch.
 - **claude/easy-stand-in** conflicts with main in several-bosses.test.ts; its helper merges main with #1694 in it.
 
+## 2026-12-23 06:33 (by the clock): one flake each on #1694 and #1697
+
+- **#1694** 414be2d92: 1,698/0 failed/1 flaky with 14 of 15 shards in: tiger.spec.ts:529 phone (no balloon flight in 60 s after your move). Its helper (session_01JuCWRuHmJdwVRQ2Mk8r19W) reads the trace, fixes the cause, merges main 13aaf403d, one push. Before the stand-in.
+- **#1697** c032dee49: 851/0/1 with 7 shards in: ranked-1v1.spec.ts:756 desktop; its helper is on the cause, one push once the run is in.
+- **#1698** now beae133f38e8958a80ddc94405b7f7393c64c907 (main with #1693 in): fits main, watcher bcfjehzyq; the layout watch has the sha and also checks that nothing moves as Lights Out starts on both tablets and at 1536 x 730.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
