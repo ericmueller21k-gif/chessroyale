@@ -1135,6 +1135,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - After it: main's full run, then Eric gets the link to play all five.
 - **#1719**: its one re-run (shard 6) still on.
 
+## 2026-12-23 15:22 (by the clock): #1720 has its reviewer's MERGE
+
+- **#1720**: review MERGE; still to come its CI and layout watch shift 8's verdict. I read the game code too: right.
+- **claude/tutorial-kit-3** (session_01JuCWRsMkcSDU1yceabb2Kz, after #1720 is in): the tower's tutorial opening again on a second device; opening over the seal's shop page and "Leave Chess Town?"; the Android Back try on the go-live list. Then a short delta by session_01JuCWRrtLr9EzWvpeD8e8ui. Needed before `TUTORIAL.live`, not before Eric plays.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.

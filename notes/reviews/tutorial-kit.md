@@ -79,3 +79,15 @@ Fix: clear it in towerUp's failed answer and in goOut. (The director: goes in wi
 **Right:** a list start marked taken, "no tutorial open" in `go`, the open list's hold, Auto Chess's whole screen as busy (its search lives there).
 **For the last merge with #1699:** App.tsx, the invite host's `join`: every join needs joining(...) before taken(); reads.ts: keep both columns.
 **Run:** 69 tests in 5 files, app typecheck; no Playwright specs.
+
+## The last merge, 1bc0f68d4 (PR #1720), Dec 23 15:22Z: MERGE once CI is green
+
+Before `TUTORIAL.live` turns on (both go into claude/tutorial-kit-3; no player reaches either while it's false):
+1. Taken in twice: the tower's tutorial opens again on a second device after it was started and skipped on the first (doorAsks() doesn't know the server has the start). Shown by a unit test and in Chromium.
+   Fix: /api/me says whether the tower's was started; doorAsks() answers false if it was.
+2. In the tower's lobby it opens over the seal's shop page (a delayed start) and over "Leave Chess Town?" on a computer (as an invite's toast runs out). Fix: hold in ShopRoom while a card is open, and in OnTop.
+
+Tried and held: an Auto Chess invite accepted at home; a door with no answer; a non-admin with live off, even with a wrong /api/me; the chest's words after opening on another device; Back.
+Not testable here: Chrome's own Back button may skip a step added at load before any tap: one try on a real Android phone before going live.
+Still due before live: es, de and pt-BR have none of the 22 `tutorials.*` lines.
+Ran: 142 tests in 15 files, typechecks, the app's build; five deliberate changes each failed a test. No Playwright specs, no layout.
