@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { pawnColorOf, rankView, sideOfPawn, type RankView } from "@chessroyale/core";
@@ -228,7 +229,7 @@ function Picture({ p, loading }: { p: PublicProfile | null; loading: boolean }) 
           ))}
         {!loading && <DressedPawn size="avatar" ride look={p?.look} side={sideOfPawn(pawnColorOf(p?.pawn))} own={own} />}
       </span>
-      {p?.online && !p.hidden && <span class="pp-online" role="img" aria-label="Online" />}
+      {p?.online && !p.hidden && <span class="pp-online" role="img" aria-label={t("profile.online")} />}
     </div>
   );
 }
@@ -257,7 +258,7 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
   const state = loading ? "ranked" : rankedState(rank, banned);
   const shown = state !== "banned" && (loading || !!entry);
   const resting = !loading && state !== "banned" && !entry;
-  const title = state === "unranked" ? "Unranked" : tierTitle(rank);
+  const title = state === "unranked" ? t("profile.unranked") : tierTitle(rank);
   // (Rank points: none in placements or before a first game.)
   const rp = loading ? "00" : rank.placement ? null : String(rank.points);
   const sk = loading ? " sk" : "";
@@ -265,9 +266,9 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
     <section class="pp-panel pp-ranked" aria-labelledby="pp-ranked-title">
       <div class="pp-panel-head">
         <h2 class="pp-h" id="pp-ranked-title">
-          Ranked Standing
+          {t("profile.rankedStanding")}
         </h2>
-        <Menu label={`Ranked mode: ${current.label}`} triggerClass="pp-mode" trigger={<>{current.label}<ChevronDown /></>} disabled={loading || banned}>
+        <Menu label={t("profile.rankedMode", { mode: current.label() })} triggerClass="pp-mode" trigger={<>{current.label()}<ChevronDown /></>} disabled={loading || banned}>
           {(close) =>
             RANKED_MODES.map((m) => (
               <button
@@ -281,12 +282,12 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
                   close();
                 }}
               >
-                {m.label}
+                {m.label()}
               </button>
             ))
           }
         </Menu>
-        <span class="pp-season">Season 1</span>
+        <span class="pp-season">{t("common.season", { n: 1 })}</span>
       </div>
       {/* (Every layer sits in one cell, so the card keeps one height in every mode: each mode's rank uses the same layer.) */}
       <div class="pp-body">
@@ -295,7 +296,7 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
             {/* (The emblem's art in whole steps of its 48 px: 96 on a phone, 144 on a computer; the card's CSS shows it at the mockup's size.) */}
             <span class="pp-emblem">{loading ? null : state === "ranked" ? <RankEmblem rank={rank} scale={wide ? 3 : 2} /> : <PlainBadge text={state === "placement" ? `${rank.placement!.played}/${rank.placement!.of}` : "?"} />}</span>
             <div class="pp-rk-words">
-              <span class="pp-cap">CURRENT TIER</span>
+              <span class="pp-cap">{t("profile.currentTier")}</span>
               <strong class={`pp-tier${sk}`}>{loading ? "Platinum III" : title}</strong>
               <span class={`pp-rp${sk}`}>
                 {(loading || rp) && (
@@ -307,11 +308,11 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
                   </>
                 )}
               </span>
-              <span class={`pp-peak${sk}`}>{loading ? "Peak rank: Platinum III" : peakLine(entry?.peak)}</span>
+              <span class={`pp-peak${sk}`}>{loading ? t("profile.peak", { rank: "Platinum III" }) : peakLine(entry?.peak)}</span>
             </div>
           </div>
           <div class="pp-stats">
-            {(loading ? LOADING_STATS : (entry?.stats ?? LOADING_STATS)).map(([v, k]) => (
+            {(entry && !loading ? entry.stats : duelStats("00%", "00 – 00", "0")).map(([v, k]) => (
               <div key={k} class="pp-stat">
                 <strong class={sk}>{v}</strong>
                 <span>{k}</span>
@@ -321,12 +322,12 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
         </div>
         {resting && (
           <div class="pp-layer pp-center">
-            <p class="pp-soon">Not ranked right now</p>
+            <p class="pp-soon">{t("profile.notRankedNow")}</p>
           </div>
         )}
         {state === "banned" && (
           <div class="pp-layer pp-center">
-            <span class="fd-pill fp-banned">Banned</span>
+            <span class="fd-pill fp-banned">{t("profile.banned")}</span>
           </div>
         )}
       </div>
@@ -334,10 +335,11 @@ function RankedCard({ p, own, loading, wide }: { p: PublicProfile | null; own: b
   );
 }
 
-const LOADING_STATS: readonly (readonly [string, string])[] = [
-  ["00%", "Win rate"],
-  ["00 – 00", "W / L"],
-  ["0", "Win streak"],
+/** A 1 v 1 record's three stats (while the page loads: zeros, clear on gray bars). */
+const duelStats = (rate: string, record: string, streak: string): readonly (readonly [string, string])[] => [
+  [rate, t("profile.winRate")],
+  [record, t("profile.winsLosses")],
+  [streak, t("profile.winStreak")],
 ];
 
 /**
@@ -353,11 +355,7 @@ function modeEntry(p: PublicProfile | null, mode: RankedModeId, own: boolean): {
     return {
       rank: own ? yourRankShown(real) : real,
       peak: r?.peak,
-      stats: [
-        [winRate(r?.wins ?? 0, r?.games ?? 0), "Win rate"],
-        [recordText(r?.wins ?? 0, r?.losses ?? 0), "W / L"],
-        [streakText(r ? r.streak : 0), "Win streak"],
-      ],
+      stats: duelStats(winRate(r?.wins ?? 0, r?.games ?? 0), recordText(r?.wins ?? 0, r?.losses ?? 0), streakText(r ? r.streak : 0)),
     };
   }
   const m = mode === "50v50" ? p.crowdRank : p.squadsRank;
@@ -407,13 +405,13 @@ function PgnSlot({ row }: { row: RecentRow }) {
   if (!row.pgn) return <span class="pp-pgn pp-pgn-none" aria-hidden="true" />;
   if (!row.pgn.kept)
     return (
-      <span class="pp-pgn" role="link" aria-disabled="true" title="This game's moves aren't kept anymore.">
-        PGN
+      <span class="pp-pgn" role="link" aria-disabled="true" title={t("profile.pgnGone")}>
+        {t("profile.pgn")}
       </span>
     );
   return (
-    <a class="pp-pgn" href={pgnHref(row.pgn.game)} download aria-label={`Download PGN: ${row.title}`} data-testid="pp-pgn">
-      PGN
+    <a class="pp-pgn" href={pgnHref(row.pgn.game)} download aria-label={t("profile.pgnDownload", { title: row.title })} data-testid="pp-pgn">
+      {t("profile.pgn")}
     </a>
   );
 }
@@ -427,10 +425,10 @@ function RecentCard({ rows, loading, onAll, none, own = false }: { rows: RecentR
           <Clock />
         </span>
         <h2 class="pp-h" id="pp-recent-title">
-          Recent Matches
+          {t("profile.recentMatches")}
         </h2>
         <button type="button" class="pp-all" disabled={loading || none} onClick={onAll}>
-          View all <ChevronRight />
+          {t("profile.viewAll")} <ChevronRight />
         </button>
       </div>
       <ol class="pp-rows">
@@ -447,7 +445,7 @@ function RecentCard({ rows, loading, onAll, none, own = false }: { rows: RecentR
             {own && !loading && <PgnSlot row={r} />}
           </li>
         ))}
-        {!loading && none && <li class="pp-empty">No matches yet.</li>}
+        {!loading && none && <li class="pp-empty">{t("profile.noMatches")}</li>}
       </ol>
     </section>
   );
@@ -464,10 +462,10 @@ function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading
           <Shirt />
         </span>
         <h2 class="pp-h" id="pp-cosmetics-title">
-          Equipped Cosmetics
+          {t("profile.equippedCosmetics")}
         </h2>
         <button type="button" class="pp-all" disabled={loading || !tiles.length} onClick={onAll}>
-          View all <ChevronRight />
+          {t("profile.viewAll")} <ChevronRight />
         </button>
       </div>
       {/* (One row of three tiles, or of four when four are worn: the card is one size whatever is worn.) */}
@@ -483,21 +481,21 @@ function CosmeticsCard({ p, loading, onAll }: { p: PublicProfile | null; loading
               </span>
             </div>
           ))}
-        {tiles.map((t) => (
-          <div key={t.slot} class="pp-tile" style={`--w:${tileWeight(t.line)}`}>
+        {tiles.map((w) => (
+          <div key={w.slot} class="pp-tile" style={`--w:${tileWeight(w.line)}`}>
             <span class="pp-tile-art" aria-hidden="true">
-              <ItemArt def={t.def} finish={t.finish} live />
+              <ItemArt def={w.def} finish={w.finish} live />
             </span>
             <span class="pp-tile-text">
-              <strong>{t.name}</strong>
-              <span>{t.line}</span>
-              <span class="pp-rarity" style={{ background: t.tier.color }}>
-                {t.tier.name}
+              <strong>{w.name}</strong>
+              <span>{w.line}</span>
+              <span class="pp-rarity" style={{ background: w.tier.color }}>
+                {w.tier.name}
               </span>
             </span>
           </div>
         ))}
-        {!loading && !tiles.length && <p class="pp-nothing">Nothing equipped</p>}
+        {!loading && !tiles.length && <p class="pp-nothing">{t("profile.nothingEquipped")}</p>}
       </div>
     </section>
   );
@@ -569,7 +567,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
       const r = await openTradeWith(uid);
       setTrade({ id: r.trade.id, framed });
     } catch (e) {
-      act.setNote(e instanceof Error ? e.message : "Something went wrong.");
+      act.setNote(e instanceof Error ? e.message : t("profile.failed"));
     } finally {
       setTrading(false);
     }
@@ -583,12 +581,12 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
   const friendOff = idle || !act.on || blocked;
   const friend =
     act.rel === "friend"
-      ? { label: act.confirm === "remove" ? "Tap again to remove" : "Remove Friend", go: act.remove }
+      ? { label: t(act.confirm === "remove" ? "profile.removeAgain" : "profile.removeFriend"), go: act.remove }
       : act.rel === "sent"
-        ? { label: "Cancel Request", go: act.cancel }
+        ? { label: t("profile.cancelRequest"), go: act.cancel }
         : act.rel === "received"
-          ? { label: "Accept Friend", go: act.accept }
-          : { label: "Add Friend", go: act.add };
+          ? { label: t("profile.acceptFriend"), go: act.accept }
+          : { label: t("profile.addFriend"), go: act.add };
   const sk = loading && !name ? " sk" : "";
   const note = loading ? error : act.note;
 
@@ -596,8 +594,8 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
     <div ref={root} class={`fd-page pp${wide ? " pp-wide" : ""}${loading ? " pp-loading" : ""}${loading && error ? " pp-failed" : ""}`} aria-busy={loading && !error}>
       <header class="fd-page-head pp-head">
         <BackButton onClick={onBack} />
-        <h1 class="pp-title">Player Profile</h1>
-        <Menu label="More options" triggerClass="fd-icon-btn pp-dots" trigger={<Dots />} align="right" disabled={idle}>
+        <h1 class="pp-title">{t("profile.title")}</h1>
+        <Menu label={t("profile.more")} triggerClass="fd-icon-btn pp-dots" trigger={<Dots />} align="right" disabled={idle}>
           {(close) => (
             <>
               <button
@@ -616,7 +614,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
                   }
                 }}
               >
-                {blocked ? "Unblock" : act.confirm === "block" ? "Tap again to block" : "Block"}
+                {t(blocked ? "profile.unblock" : act.confirm === "block" ? "profile.blockAgain" : "profile.block")}
               </button>
               <button
                 type="button"
@@ -627,19 +625,19 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
                   setSheet("report");
                 }}
               >
-                Report
+                {t("profile.report")}
               </button>
             </>
           )}
         </Menu>
       </header>
 
-      <section class="pp-card" aria-label="Player">
+      <section class="pp-card" aria-label={t("common.player")}>
         <Picture p={p} loading={loading} />
-        <h2 class={`pp-name${sk}`}>{name || "Loading name"}</h2>
+        <h2 class={`pp-name${sk}`}>{name || t("profile.loadingName")}</h2>
         <div class="pp-seen">
           {seen?.dot && <span class="fd-dot small" aria-hidden="true" />}
-          <span class={loading ? "sk" : undefined}>{seen?.text ?? "Online now · Joined Oct 2026"}</span>
+          <span class={loading ? "sk" : undefined}>{seen?.text ?? t("profile.onlineJoined", { joined: t("profile.joined", { date: "Oct 2026" }) })}</span>
         </div>
         {/* (Its line is there while the page loads too, so nothing moves when the level comes. The longest day streak (Dec 3) ends it as a
             flame and the number, "Longest streak: 12 days" read aloud: in the line, so the mockup's sizes hold; "Level 38 · 🔥 120" fits one line at 320 px.) */}
@@ -656,7 +654,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
         {/* (Their best Battle Tower floors, solo and squad (Dec 4): its own line, there while the page loads too, so nothing moves.) */}
         <TowerBests bests={p?.towerBests} class="pp-tower" />
         <div class="pp-actions">
-          <InviteButton uid={uid ?? ""} onNote={act.setNote} label="Challenge" small={false} primary greyed disabled={idle || blocked} icon={<Swords />} title="Invite to play" />
+          <InviteButton uid={uid ?? ""} onNote={act.setNote} label={t("profile.challenge")} small={false} primary greyed disabled={idle || blocked} icon={<Swords />} title={t("profile.inviteToPlay")} />
           <button type="button" class="fd-btn pp-friend" disabled={friendOff} onClick={friend.go}>
             {act.confirm === "remove" ? null : <PersonPlus />}
             {friend.label}
@@ -666,7 +664,7 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
           {tradingOn() && (
             <button type="button" class="fd-btn pp-trade" disabled={idle || blocked || act.rel !== "friend" || trading} onClick={(e) => void startTrade(e.currentTarget)}>
               <TradeArrows />
-              Trade
+              {t("profile.trade")}
               <FriendsBadge n={waiting} />
             </button>
           )}
@@ -680,21 +678,21 @@ export function PublicProfileScreen({ target, onBack, match }: { target: Profile
       </div>
 
       {/* (What just happened: "Request sent.", "Invited…", a refusal. A note over the bottom of the screen for a few seconds, never in the page's flow, so it moves nothing.) */}
-      {(note ?? (blocked ? `You blocked ${name}. Unblock is in the ••• menu.` : "")) && (
+      {(note ?? (blocked ? t("profile.youBlocked", { name }) : "")) && (
         <p key={note ?? "blocked"} class="fd-note fr-note pp-note" role="status">
-          {note ?? `You blocked ${name}. Unblock is in the ••• menu.`}
+          {note ?? t("profile.youBlocked", { name })}
         </p>
       )}
 
       {trade && <TradeLayer id={trade.id} framed={trade.framed} onClose={() => setTrade(null)} />}
       {sheet === "report" && p && <ReportSheet p={p} match={match} onClose={() => setSheet(null)} />}
       {sheet === "matches" && p && (
-        <Sheet id="pp-matches-title" title="Recent matches" onClose={() => setSheet(null)}>
+        <Sheet id="pp-matches-title" title={t("profile.recentSheet")} onClose={() => setSheet(null)}>
           <Recent p={p} bare />
         </Sheet>
       )}
       {sheet === "cosmetics" && p && (
-        <Sheet id="pp-cosmetics-title" title="Equipped cosmetics" onClose={() => setSheet(null)}>
+        <Sheet id="pp-cosmetics-title" title={t("profile.cosmeticsSheet")} onClose={() => setSheet(null)}>
           <WearingRows look={p.look} etchings={p.etchings} />
         </Sheet>
       )}

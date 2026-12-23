@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { bossDef } from "@chessroyale/core";
 import { play } from "../sound.ts";
@@ -42,7 +43,7 @@ export function UnlockNotice() {
         </p>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={done}>
-            ▶ OK
+            {t("notices.okArrow")}
           </button>
         </div>
       </div>

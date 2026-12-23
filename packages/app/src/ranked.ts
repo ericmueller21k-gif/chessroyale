@@ -1,3 +1,5 @@
+import { rankShown } from "./rank-words.ts";
+import { t } from "./i18n/index.ts";
 import { LEAVES, RANKED_1V1, rankView, type ModeRankResult, type ModeSummary, type RankChange, type RankMode, type RankView, type RankedLeaves } from "@chessroyale/core";
 import { account } from "./account.ts";
 import type { MatchExit } from "./components/MatchMenu.tsx";
@@ -51,7 +53,8 @@ export function yourRankShown(real: RankView | null): RankView | null {
 
 /** Your rank as it shows: "Gold II – 45", "Transcendent – 120", "Placement 2/5" (null: no account loaded yet). */
 export function ranked1v1Label(): string | null {
-  return ranked1v1Rank()?.label ?? null;
+  const rank = ranked1v1Rank();
+  return rank && rankShown(rank);
 }
 
 /** Your rank in full (tier, division, rank points, its color and emblem; placements), or null with no account loaded. */
@@ -98,16 +101,16 @@ export function rankedLockedUntil(l: RankedLeaves | null, now: number): number |
  */
 export function leavesLine(l: RankedLeaves | null, now: number): string | null {
   const until = rankedLockedUntil(l, now);
-  if (until) return `${l!.lock === "leaves" ? "Too many leaves" : "You left early"}: 1 v 1 opens in ${untilShown(until - now)}`;
-  if (l?.delaySec) return `${l.marks} leaves in your last ${LEAVES.window}: +${Math.round(l.delaySec / 60)} min queue`;
+  if (until) return l!.lock === "leaves" ? t("home.leavesLocked", { mode: t("common.duel"), time: untilShown(until - now) }) : t("home.leftEarly", { time: untilShown(until - now) });
+  if (l?.delaySec) return t("home.leavesDelay", { n: l.marks, of: LEAVES.window, min: Math.round(l.delaySec / 60) });
   return null;
 }
 
 /** Home's note (the note slot at its top) from your standing: just after a dodge, or while finishing games would clear a delay. */
 export function leavesNote(l: RankedLeaves | null): string | null {
-  if (l?.dodged) return `You left before the game started${l.dodged.rp > 0 ? `: −${l.dodged.rp} RP` : ""}`;
+  if (l?.dodged) return l.dodged.rp > 0 ? t("home.leftBeforeCost", { n: l.dodged.rp }) : t("home.leftBefore");
   // (The count is in the line above PLAY: "5 leaves in your last 20: +5 min queue".)
-  if (l && l.marks >= LEAVES.noteAt) return "Finish ranked games to clear your leaves.";
+  if (l && l.marks >= LEAVES.noteAt) return t("home.clearRanked");
   return null;
 }
 
@@ -157,7 +160,7 @@ export function duelExit(session: Pick<DuelSession, "snapshot" | "resign">): Mat
 export type ShownModeRank = ModeRankResult & { late?: true };
 
 /** Each mode's name as players read it. */
-export const MODE_RANK_NAME: Record<RankMode, string> = { crowd: "50 v 50", squads: "Squads" };
+export const modeRankName = (mode: RankMode) => t(mode === "squads" ? "common.squads" : "common.crowd");
 
 /** Your rank in a mode from your profile (/api/me): null with no account loaded, or while that mode's rank isn't recorded. */
 export function yourModeRank(mode: RankMode): ModeSummary | null {
@@ -241,11 +244,9 @@ export function yourModeLeaves(mode: RankMode): RankedLeaves | null {
  */
 export function modeLeavesLine(mode: RankMode, l: RankedLeaves | null, now: number): string | null {
   const until = rankedLockedUntil(l, now);
-  const name = MODE_RANK_NAME[mode];
-  if (until) return `Too many leaves: ${name} opens in ${untilShown(until - now)}`;
+    if (until) return t("home.leavesLocked", { mode: modeRankName(mode), time: untilShown(until - now) });
   if (l && l.marks >= LEAVES.noteAt) {
-    const left = Math.max(1, LEAVES.lockAt - l.marks);
-    return `${left} more ${left === 1 ? "leave locks" : "leaves lock"} ${name} for ${LEAVES.lockHours} h`;
+    return t("home.leavesToLock", { n: Math.max(1, LEAVES.lockAt - l.marks), mode: modeRankName(mode), h: LEAVES.lockHours });
   }
   return null;
 }
@@ -270,5 +271,5 @@ export function yourModeLeaveCost(mode: RankMode): string | null {
 
 /** Home's note (its top slot) for a mode, from LEAVES.noteAt marks: finishing matches clears them. */
 export function modeLeavesNote(mode: RankMode, l: RankedLeaves | null): string | null {
-  return l && l.marks >= LEAVES.noteAt ? `Finish ${MODE_RANK_NAME[mode]} matches to clear your leaves.` : null;
+  return l && l.marks >= LEAVES.noteAt ? t("home.clearMode", { mode: modeRankName(mode) }) : null;
 }

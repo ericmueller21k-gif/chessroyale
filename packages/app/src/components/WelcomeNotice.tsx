@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CAPSULE_TEXT, WELCOME_GIFT, WELCOME_TEXT, welcomeOpens } from "@chessroyale/core";
 import { refreshProfile, welcomeNoticeSeen } from "../account.ts";
@@ -71,12 +72,12 @@ export function WelcomeNotice({ refresh = false, held = false, home = false }: {
           <p class="small welcome-where">{below ? CAPSULE_TEXT.whereLocked : CAPSULE_TEXT.where}</p>
         ) : (
           <p class="small">
-            It's in your inventory's Crates{below ? `: see what's inside now, and open it at level ${WELCOME_GIFT.openLevel}` : ""}. {WELCOME_TEXT.notTradeable}.
+            {t(below ? "notices.inCratesLevel" : "notices.inCrates", { n: WELCOME_GIFT.openLevel, note: WELCOME_TEXT.notTradeable })}
           </p>
         )}
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={close}>
-            ▶ OK
+            {t("notices.okArrow")}
           </button>
           <button
             type="button"
@@ -86,7 +87,7 @@ export function WelcomeNotice({ refresh = false, held = false, home = false }: {
               setInventory(true);
             }}
           >
-            ▶ Go to inventory
+            {t("notices.goToInventory")}
           </button>
         </div>
       </div>

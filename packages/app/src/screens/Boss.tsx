@@ -1,4 +1,5 @@
-import { rich, t as say } from "../i18n/index.ts";
+import { t as say } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 import { dockSay } from "../dock-lines.ts";
 import { bossIn, capital, countWord, placeWord } from "../boss-words.ts";
 import { MatchChallenges } from "../components/MatchChallenges.tsx";

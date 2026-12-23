@@ -1,8 +1,8 @@
+import { t, locale } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { AGE_STEP_LINE, MONTHS, SIGN_IN, TOO_YOUNG_LINE, birthYears, cleanCode, pausedLine } from "@chessroyale/core";
+import { AGE_GATE, SIGN_IN, birthYears, cleanCode, pausedLine } from "@chessroyale/core";
 import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
-import { BUSY_STEP } from "../loadbar.ts";
 import { useServerStatus } from "../status.ts";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
 
@@ -20,7 +20,7 @@ type SignInProps = {
   email: boolean;
   next?: string;
   failed?: boolean;
-  /** What signing in is for, in the box's heading ("play online": "Sign in to play online"); none: a plain "Sign in" (Settings, the profile). */
+  /** The box's heading where it says what signing in is for ("Sign in or sign up to join lobby CODE"); none: a plain "Sign in" (Settings, the profile). */
   title?: string;
   /** The view it opens at: Sign in, or Sign up (the sign-up prompt's Sign up, Dec 2). */
   start?: "in" | "up";
@@ -50,13 +50,7 @@ type SignInProps = {
  * account new to us, from the Sign in view: the #1130 review's 2). The first starts ticked only in the US (the server's `updatesTicked`), the
  * second never.
  */
-export const EMAIL_BOXES = {
-  updates: "Email me about my account, fair play (like points returned after a cheater is caught) and game updates.",
-  offers: "Email me about events, sponsors and offers.",
-} as const;
-
-/** The Sign up view's heading: the age question itself, as neutral as before (no age mentioned). */
-export const SIGN_UP_ASK = "Sign up: when were you born?";
+const EMAIL_BOXES = { updates: "signin.emailUpdates", offers: "signin.emailOffers" } as const;
 
 /**
  * Signing in, wherever it's offered (Eric, Nov 12: "put a sign in already [first], and then below that... a sign up button, and
@@ -95,9 +89,9 @@ export function SignIn(props: SignInProps) {
   }, [props.steady]);
   const young = (
     <>
-      {(props.title || props.oneWay) && <h2 class="signin-title">Online play needs an account</h2>}
+      {(props.title || props.oneWay) && <h2 class="signin-title">{t("signin.needsAccount")}</h2>}
       <p class="signin-young" role="status">
-        {TOO_YOUNG_LINE}
+        {t("signin.tooYoung", { age: AGE_GATE.minAge })}
       </p>
       {props.after?.()}
     </>
@@ -107,10 +101,10 @@ export function SignIn(props: SignInProps) {
   // (A sign-in waiting for the answer asks first, whichever view; Sign up asks before anything else, until it's answered; one way in
   // asks as a way is tapped.)
   const waiting = age === "ok" ? null : first;
-  const ask = pending || waiting ? AGE_STEP_LINE : up && age !== "ok" ? SIGN_UP_ASK : null;
-  const verb = up ? "Sign up" : "Sign in";
-  const heading = props.oneWay ? "Sign in or sign up" : verb;
-  const title = `${heading}${props.title ? ` to ${props.title}` : ""}`;
+  const ask = pending || waiting ? t("signin.ageStep") : up && age !== "ok" ? t("signin.signUpAsk") : null;
+  const verb = t(up ? "common.signUp" : "common.signIn");
+  const heading = props.oneWay ? t("signin.either") : verb;
+  const title = props.title ?? heading;
   // (The way held goes on: Google with the boxes as they are now, or the email's send.)
   const goOn = (way: FirstWay, choices?: EmailChoices) => {
     setFirst(null);
@@ -121,7 +115,7 @@ export function SignIn(props: SignInProps) {
   // in the same row, so the question is no taller than the code's step and the box keeps the size Eric approved.)
   const links = props.oneWay && (
     <div class="signin-links">
-      {pending?.kind === "google" && <span class="muted small">{GOOGLE_AGAIN}</span>}
+      {pending?.kind === "google" && <span class="muted small">{t("signin.googleAgain")}</span>}
       {waiting && !pending && (
         <button
           type="button"
@@ -131,7 +125,7 @@ export function SignIn(props: SignInProps) {
             goOn(waiting);
           }}
         >
-          {HAVE_ACCOUNT}
+          {t("signin.iHaveOne")}
         </button>
       )}
       <button
@@ -142,13 +136,13 @@ export function SignIn(props: SignInProps) {
           setFirst(null);
         }}
       >
-        {pending?.kind === "email" ? "Use a different email" : "Back"}
+        {t(pending?.kind === "email" ? "signin.otherEmail" : "common.back")}
       </button>
     </div>
   );
   const switchRow = (
     <div class="signin-switch">
-      <span class="muted">{up ? "Have an account?" : "New to HunChess?"}</span>
+      <span class="muted">{t(up ? "signin.haveAccount" : "signin.newHere")}</span>
       <button
         type="button"
         class="btn btn-secondary"
@@ -157,7 +151,7 @@ export function SignIn(props: SignInProps) {
           setView(up ? "in" : "up");
         }}
       >
-        {up ? "Sign in" : "Sign up"}
+        {t(up ? "common.signIn" : "common.signUp")}
       </button>
     </div>
   );
@@ -167,7 +161,7 @@ export function SignIn(props: SignInProps) {
       <Heading class="signin-title">{title}</Heading>
       <SignInOptions
         {...props}
-        verb={props.oneWay ? "Continue" : verb}
+        verb={props.oneWay ? t("signin.continue") : verb}
         emails={age === "ok" ? boxes : undefined}
         boxesShown={!asked}
         askFirst={props.oneWay && age !== "ok" && !skip ? (way) => (setAsked(true), setFirst(way)) : undefined}
@@ -220,12 +214,7 @@ export function SignIn(props: SignInProps) {
 }
 
 /** A sign-in that went through, its account waited for while the servers are busy: the loading screen's own words (account.ts `inLine`). */
-const InLine = () => <span role="status">{BUSY_STEP[1]}</span>;
-
-/** One way in's link under the question a tapped way waits on: on without the question, as Sign in (Nov 12). */
-export const HAVE_ACCOUNT = "I already have an account";
-/** Under the question a Google sign-in waits on: the answer goes back to Google. */
-const GOOGLE_AGAIN = "Then pick your Google account again.";
+const InLine = () => <span role="status">{t("signin.busy")}</span>;
 
 /** The way in tapped on a device that hasn't answered the age question (one way in): Google, or the email's send, held until it has. */
 type FirstWay = { kind: "google" } | { kind: "email"; send: () => void };
@@ -250,24 +239,24 @@ function Reserve({ Heading, oneWay, after, heading, boxes }: { Heading: "h2" | "
           {/* (As its tallest, the code's step: the code, its button, the two links and the line saying where it went.) */}
           <div class="signin-options">
             <button type="button" tabIndex={-1} class="btn btn-google">
-              <GoogleG /> Continue with Google
+              <GoogleG /> {t("signin.google")}
             </button>
             <div class="signin-row">
-              <input type="text" tabIndex={-1} placeholder="6-digit code" />
+              <input type="text" tabIndex={-1} placeholder={t("signin.code6")} />
               <button type="button" tabIndex={-1} class="btn btn-primary">
-                Continue
+                {t("signin.continue")}
               </button>
             </div>
             <div class="signin-links">
               <button type="button" tabIndex={-1} class="link-btn">
-                Send a new code
+                {t("signin.newCode")}
               </button>
               <button type="button" tabIndex={-1} class="link-btn">
-                Use a different email
+                {t("signin.otherEmail")}
               </button>
             </div>
             {boxes && <EmailBoxes {...none} reserve />}
-            <p class="muted small signin-msg">We sent a code to your.name@example.com. It works for {SIGN_IN.codeMinutes} minutes.</p>
+            <p class="muted small signin-msg">{t("signin.codeSent", { email: "your.name@example.com", n: SIGN_IN.codeMinutes })}</p>
           </div>
           {after()}
         </div>
@@ -275,20 +264,20 @@ function Reserve({ Heading, oneWay, after, heading, boxes }: { Heading: "h2" | "
       {/* (Sign up's question: never asked with one way in.) */}
       {!oneWay && (
         <div class="signin-view signin-reserve" aria-hidden="true" inert>
-          <Heading class="signin-title">{SIGN_UP_ASK}</Heading>
+          <Heading class="signin-title">{t("signin.signUpAsk")}</Heading>
           <AgeQuestion again={false} reserve />
           <ReserveSwitch />
         </div>
       )}
       <div class="signin-view signin-reserve" aria-hidden="true" inert>
-        <Heading class="signin-title">{AGE_STEP_LINE}</Heading>
+        <Heading class="signin-title">{t("signin.ageStep")}</Heading>
         <AgeQuestion again={!oneWay} reserve emails={none} />
         {/* (One way in: the question's row of links at its widest, Google's line and Back, and what's under the ways in, as on screen.) */}
         {oneWay && (
           <div class="signin-links">
-            <span class="muted small">{GOOGLE_AGAIN}</span>
+            <span class="muted small">{t("signin.googleAgain")}</span>
             <button type="button" tabIndex={-1} class="link-btn">
-              Back
+              {t("common.back")}
             </button>
           </div>
         )}
@@ -303,8 +292,8 @@ function Reserve({ Heading, oneWay, after, heading, boxes }: { Heading: "h2" | "
 function ReserveSwitch() {
   return (
     <div class="signin-switch">
-      <span class="muted">Have an account?</span>
-      <span class="btn btn-secondary">Sign in</span>
+      <span class="muted">{t("signin.haveAccount")}</span>
+      <span class="btn btn-secondary">{t("common.signIn")}</span>
     </div>
   );
 }
@@ -318,15 +307,18 @@ function EmailBoxes({ value, set, reserve }: Boxes & { reserve?: boolean }) {
     <div class="signin-emails">
       <label class="signin-check">
         <input type="checkbox" tabIndex={reserve ? -1 : undefined} checked={value.updates} onChange={(e) => set({ ...value, updates: e.currentTarget.checked })} />
-        <span>{EMAIL_BOXES.updates}</span>
+        <span>{t(EMAIL_BOXES.updates)}</span>
       </label>
       <label class="signin-check">
         <input type="checkbox" tabIndex={reserve ? -1 : undefined} checked={value.offers} onChange={(e) => set({ ...value, offers: e.currentTarget.checked })} />
-        <span>{EMAIL_BOXES.offers}</span>
+        <span>{t(EMAIL_BOXES.offers)}</span>
       </label>
     </div>
   );
 }
+
+/** The twelve months in the language shown, as the browser writes them. */
+const monthNames = () => Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(locale(), { month: "long" }));
 
 /**
  * The age question: a birth month and year, nothing chosen to start with and no age mentioned, so the answer can't
@@ -351,23 +343,23 @@ function AgeQuestion({ again, emails, reserve, onOk }: { again: boolean; emails?
   };
   const go = (
     <button type="button" class="btn btn-primary" disabled={busy || !month || !year} onClick={answer}>
-      Continue
+      {t("signin.continue")}
     </button>
   );
   // (With the boxes, Continue joins the month and the year in one row, so the view keeps Sign in's size: eric.md, "nothing shifts".)
   return (
     <div class="signin-options">
       <div class={`signin-row signin-born${emails ? " signin-born-go" : ""}`} role={reserve ? undefined : "group"} aria-labelledby={reserve ? undefined : "signin-ask"}>
-        <select aria-label={reserve ? undefined : "Birth month"} value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
-          <option value="">Month</option>
-          {MONTHS.map((m, i) => (
+        <select aria-label={reserve ? undefined : t("signin.birthMonth")} value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
+          <option value="">{t("signin.month")}</option>
+          {monthNames().map((m, i) => (
             <option key={m} value={String(i + 1)}>
               {m}
             </option>
           ))}
         </select>
-        <select aria-label={reserve ? undefined : "Birth year"} value={year} onChange={(e) => setYear(e.currentTarget.value)}>
-          <option value="">Year</option>
+        <select aria-label={reserve ? undefined : t("signin.birthYear")} value={year} onChange={(e) => setYear(e.currentTarget.value)}>
+          <option value="">{t("signin.year")}</option>
           {birthYears(new Date()).map((y) => (
             <option key={y} value={String(y)}>
               {y}
@@ -378,7 +370,7 @@ function AgeQuestion({ again, emails, reserve, onOk }: { again: boolean; emails?
       </div>
       {!emails && go}
       {emails && <EmailBoxes {...emails} />}
-      {again && <p class="muted small signin-msg">{GOOGLE_AGAIN}</p>}
+      {again && <p class="muted small signin-msg">{t("signin.googleAgain")}</p>}
       {msg && <p class="muted small signin-msg">{msg}</p>}
     </div>
   );
@@ -401,7 +393,7 @@ function SignInOptions({ google, email, next, failed, verb, emails, boxesShown, 
   // owner's next code long while the 6-digit field is open): what's typed or pasted is read as long once it has a letter or more than 6
   // characters without the dash and spaces, and Sign in takes 6 digits or a long code's length. Typed or pasted, dash and all.)
   const [long, setLong] = useState(false);
-  const codeName = long ? `${SIGN_IN.longLength}-character code` : "6-digit code";
+  const codeName = long ? t("signin.codeLong", { n: SIGN_IN.longLength }) : t("signin.code6");
   const readsLong = (typed: string) => long || /[a-z]/i.test(typed) || typed.replace(/[\s-]/g, "").length > 6;
   const codeReady = /^\d{6}$/.test(code) || code.length === SIGN_IN.longLength;
   // ("Send a new code" shows greyed for SIGN_IN.resendSeconds after a send, as the server refuses one sooner: eric.md, "nothing hidden".)
@@ -415,7 +407,7 @@ function SignInOptions({ google, email, next, failed, verb, emails, boxesShown, 
     return () => clearTimeout(t);
   }, [sentAt]);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(note?.message ?? (failed ? "Google sign-in didn't work. Try again, or use your email." : null));
+  const [msg, setMsg] = useState<string | null>(note?.message ?? (failed ? t("signin.googleFailed") : null));
   // (PAUSE_SIGNIN, Dec 3: the ways in show greyed with the line, nothing hidden. Turnstile's check, while the server has it on: its
   // token goes with the code's start, and each try starts a new check.)
   const paused = useServerStatus().paused.includes("signin");
@@ -447,13 +439,13 @@ function SignInOptions({ google, email, next, failed, verb, emails, boxesShown, 
       } finally {
         if (siteKey) setRound((r) => r + 1);
       }
-    }, `We sent a code to ${address}. It works for ${SIGN_IN.codeMinutes} minutes.`);
+    }, t("signin.codeSent", { email: address, n: SIGN_IN.codeMinutes }));
   const sendBlocked = busy || paused || (!!siteKey && !check);
   return (
     <div class="signin-options">
       {google && (
         <button type="button" class="btn btn-google" disabled={paused} onClick={() => (askFirst ? askFirst({ kind: "google" }) : signInWithGoogle(next, emails?.value))}>
-          <GoogleG /> Continue with Google
+          <GoogleG /> {t("signin.google")}
         </button>
       )}
       {/* (Above both of the email's views, so a new code can be sent from the code view too and switching views moves nothing.) */}
@@ -497,24 +489,24 @@ function SignInOptions({ google, email, next, failed, verb, emails, boxesShown, 
             </div>
             <div class="signin-links">
               <button type="button" class="link-btn" disabled={sendBlocked || inGap} onClick={send}>
-                Send a new code
+                {t("signin.newCode")}
               </button>
               <button type="button" class="link-btn" onClick={() => (setCodeSent(false), setCode(""), setMsg(null))}>
-                Use a different email
+                {t("signin.otherEmail")}
               </button>
             </div>
           </>
         ) : (
           <>
             <div class="signin-row signin-email">
-              <input type="email" autoComplete="email" placeholder="you@example.com" aria-label="Email" value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
+              <input type="email" autoComplete="email" placeholder="you@example.com" aria-label={t("signin.email")} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
               <button
                 type="button"
                 class="btn btn-secondary"
                 disabled={sendBlocked || !address.includes("@")}
                 onClick={() => (askFirst ? askFirst({ kind: "email", send }) : send())}
               >
-                Email me a code
+                {t("signin.emailCode")}
               </button>
             </div>
           </>

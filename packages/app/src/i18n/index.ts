@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import { chunk } from "../stale.ts";
 import type { Area, Key } from "./areas.ts";
 
@@ -36,8 +35,8 @@ export const LANG_KEY = "brc.lang";
 let first: Record<string, { default: Words }> = {};
 let files: Record<string, () => Promise<{ default: Words }>> = {};
 try {
-  first = import.meta.glob<{ default: Words }>("./{common,menu,home,queue,party,signin,notices,tutorials}/en.json", { eager: true });
-  files = import.meta.glob<{ default: Words }>(["./*/*.json", "!./{common,menu,home,queue,party,signin,notices,tutorials}/en.json", "../tutorial/words/*.json", "../tutorial/*/words/*.json"]);
+  first = import.meta.glob<{ default: Words }>("./{common,menu,home,queue,party,friends,signin,landing,notices,tutorials}/en.json", { eager: true });
+  files = import.meta.glob<{ default: Words }>(["./*/*.json", "!./{common,menu,home,queue,party,friends,signin,landing,notices,tutorials}/en.json", "../tutorial/words/*.json", "../tutorial/*/words/*.json"]);
 } catch {
   // (tsx: see above.)
 }
@@ -81,9 +80,9 @@ export function lang(): Lang {
   return shown;
 }
 
-/** The browser's formatting for numbers and dates in the language shown (English: the device's own, as it always was). */
-export function locale(): string | undefined {
-  return shown === "en" ? undefined : shown;
+/** For the browser's own formatting of numbers and dates in the language shown. */
+export function locale(): string {
+  return shown === "en" ? "en-US" : shown;
 }
 
 /** A number as the language on screen writes it (1,234 or 1.234). A count in a text: `t(key, { n, shown: num(n) })`. */
@@ -182,14 +181,6 @@ export function say(key: string, vars?: Vars): string {
 
 /** The shown language's text for `key`, else the English. */
 export const t: (key: Key, vars?: Vars) => string = say;
-
-/** `t` for a sentence with a drawn part in it (a bold name, an icon): `parts` fill their `{name}`, wherever the language puts it. */
-export function rich(key: Key, parts: Record<string, ComponentChildren>, vars: Vars = {}): ComponentChildren[] {
-  return t(key, vars)
-    .split(/\{(\w+)\}/)
-    .map((s, i) => (i % 2 ? parts[s] : s))
-    .filter((s) => s !== "");
-}
 
 const heard = new Map<string, string | null>();
 /**
