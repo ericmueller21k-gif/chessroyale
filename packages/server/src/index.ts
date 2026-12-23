@@ -62,6 +62,7 @@ import { counted } from "./query-count.ts";
 import { codeInPath, guardEntries, handleProblems, pruneProblems, serverError } from "./problems.ts";
 import { handleOpsAdmin } from "./ops-admin.ts";
 import { handlePaymentsAdmin } from "./payments-admin.ts";
+import { handleTestersAdmin } from "./testers-admin.ts";
 import { checkAlerts, type AlertEnv } from "./alerts.ts";
 import { pruneChatMod } from "./chat-mod.ts";
 import { e2eSql, e2eWorker, type E2eSqlEnv } from "./e2e-sql.ts";
@@ -296,7 +297,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   const url = new URL(request.url);
   // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
-  const admin = /^\/admin\/(fairplay|payments|ops|events)(\/|$)/.test(url.pathname);
+  const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
   // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
   if (!url.pathname.startsWith("/api/") && !admin) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
@@ -429,6 +430,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // The Payments tab beside it (admins only): refunds, chargebacks, holds, closures, an account's payments and its actions.
     const payments = await handlePaymentsAdmin(request, env, refundSender(env));
     if (payments) return payments;
+    // The Testers tab (admins only): beta testers added by email, their starting coins (testers.ts).
+    const testers = await handleTestersAdmin(request, env);
+    if (testers) return testers;
     // The ops page and the health view (admins only; the health view's JSON also for scripts through Access).
     const ops = await handleOpsAdmin(request, env);
     if (ops) return ops;

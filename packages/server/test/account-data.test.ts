@@ -247,6 +247,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   sessions: "token_hash user_id created_at expires_at",
   solo_battles: "user_id id started_at",
   solo_games: "user_id id started_at test_minutes real_at mode players team boss_id boss_elo boss_level",
+  testers: "hash paid ref email note coins added_at user_id joined_at",
   tower_best: "user_id kind floor at",
   tower_items: "user_id item n",
   tower_runs: "id user_id kind seed floor met members fight last status started_at updated_at squad peak",

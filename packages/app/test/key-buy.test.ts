@@ -213,3 +213,53 @@ describe("a crate buy", () => {
     expect(s.sent[5]!.request).not.toBe(gift);
   });
 });
+
+/** The price a buy sends (Dec 22): what the Shop shows (account.ts priceNow), so a page left open is never charged another. */
+describe("the price shown", () => {
+  const BUYS = [
+    ["key", () => m.buyCrateKey()],
+    ["gift", () => m.buyShopCrate("gift")],
+    ["bundle", () => m.buyShopCrate("bundle")],
+    ["champion", () => m.buyRandomChampion()],
+  ] as const;
+  const core = () => import("@chessroyale/core");
+
+  it("is this page's own, the discount taken off, a champion's too", async () => {
+    const { SHOP } = (await core()) as unknown as { SHOP: { discount: number; prices: Record<string, number>; champions: { price: number } } };
+    const [champion, key] = [SHOP.champions.price, SHOP.prices.key!];
+    expect([m.priceNow("champion"), m.priceNow("key")]).toEqual([champion, key]);
+    SHOP.discount = 0.5;
+    try {
+      expect([m.priceNow("champion"), m.priceNow("key")]).toEqual([champion / 2, key / 2]);
+    } finally {
+      SHOP.discount = 0;
+    }
+  });
+
+  for (const [what, buy] of BUYS)
+    it(`goes with a ${what} buy; the server's is another: refused, then shown and sent with the next buy, under the same id (a first try still on its way is never paid for twice)`, async () => {
+      const sent: { request: string; price: number }[] = [];
+      const { priceMoved } = await core();
+      vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+        if (path.startsWith("/api/auth/config")) return Response.json({ accounts: true, google: false, email: false });
+        if (path.startsWith("/api/me")) return Response.json(PROFILE);
+        const body = JSON.parse(String(init?.body)) as { request: string; price: number };
+        sent.push(body);
+        if (body.price !== 123) return Response.json({ message: priceMoved(123), price: 123 }, { status: 409 });
+        return Response.json({ shop: { coins: 177 }, locker: PROFILE.locker, bought: { crates: [], keys: 0 } });
+      });
+      await m.loadAccount();
+      const shown = m.priceNow(what);
+      let told = 0;
+      m.onAccountChange(() => told++);
+      const no = await buy().then(() => null, (e: Thrown & { price?: number }) => e);
+      expect([no?.message, no?.status, no?.price, no?.lost]).toEqual(["The price is 123 coins now. You weren't charged.", 409, 123, undefined]);
+      // (What shows the price is told, and only that thing's price changed.)
+      expect(told).toBeGreaterThan(0);
+      expect(BUYS.map(([w]) => m.priceNow(w) === 123)).toEqual(BUYS.map(([w]) => w === what));
+      await buy();
+      expect(sent.map((x) => x.price)).toEqual([shown, 123]);
+      expect(sent[1]!.request).toBe(sent[0]!.request);
+      expect(m.account().profile!.shop!.coins).toBe(177);
+    });
+});

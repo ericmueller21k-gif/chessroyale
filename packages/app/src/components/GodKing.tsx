@@ -485,6 +485,15 @@ export function kingCommandAct(mode: "move" | "strike", startAt: number, now: nu
   return m.anim === "idle" ? undefined : { anim: m.anim, since: startAt + m.at, then: m.then };
 }
 
+/** His figure in the dock as he gets up again after a Battle Tower floor's Last Stand (from `startAt`), then nothing: he stands by. */
+export function kingRiseAct(startAt: number, now: number): { anim: GodKingAnim; since: number; then: GodKingAnim } | undefined {
+  const t = now - startAt;
+  const ms = (anim: "rise" | "lower") => withChampion(({ ch }) => ch.anims[anim]!.frames.reduce((n, f) => n + f.ms, 0));
+  const up = ms("rise");
+  if (t < 0 || t >= up + ms("lower")) return undefined;
+  return t < up ? { anim: "rise", since: startAt, then: "raised" } : { anim: "lower", since: startAt + up, then: "idle" };
+}
+
 /**
  * The God King's portrait for his banners, from his drawing: crown and helm, eyes blazing and the
  * flaming sword raised beside him; `hurt`, battle-worn for his Last Stand (cracked, eyes dimmed, the flame low).

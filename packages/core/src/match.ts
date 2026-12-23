@@ -176,6 +176,7 @@ export interface BossState {
    * the crowd's power-ups). Set, he has fallen: no charges, no menu. For the results card: the position (`fen`,
    * before the move), the judge's best move there, the crowd's chances (expected score, 0-1) after the best move
    * and after the blunder, the boss's best reply and a forced mate it allowed (the boss's moves to mate).
+   * `back`: on a Battle Tower floor he got up again (Eric, Dec 23): his charges stayed his, and only the save is spent (championDown).
    */
   lastStand?: {
     atMove: number;
@@ -189,6 +190,7 @@ export interface BossState {
     after?: number;
     reply?: string;
     mateIn?: number;
+    back?: true;
   };
   /** The re-pick after his Last Stand: this move (the one he took back) can't be picked. Cleared once it's played. */
   barred?: string;
@@ -214,6 +216,9 @@ export interface BossState {
 export type BossOwn = Pick<BossState, "id" | "elo" | "tier" | "form" | "powers">;
 /** The fields of a boss's own part (BossOwn). */
 export const BOSS_OWN_FIELDS = ["id", "elo", "tier", "form", "powers"] as const satisfies readonly (keyof BossState)[];
+
+/** The crowd's champion lies fallen after his Last Stand, for the rest of the battle (never on a Battle Tower floor: `back`). */
+export const championDown = (boss: { lastStand?: { back?: true } | null } | null | undefined): boolean => !!boss?.lastStand && !boss.lastStand.back;
 
 /** The King's charges: the ten's leftover power-ups, one charge per kingPowerUpsPerCharge (rounded), 1 to kingChargesMax. */
 export function kingCharges(powerUpsLeft: number, s: Pick<Settings, "kingPowerUpsPerCharge" | "kingChargesMax">): number {
