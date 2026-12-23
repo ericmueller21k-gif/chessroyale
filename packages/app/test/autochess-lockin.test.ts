@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AUTOCHESS, mulberry32, type AutoChessSettings } from "@chessroyale/core";
-import { bonusFor, botLocked, bothLocked, buyFreeze, freezeWords, noLocks, tickLocks, youLock } from "../src/autochess/lockin.ts";
-import { botPlan } from "../src/autochess/bot.ts";
-import { kingSquares } from "../src/autochess/army.ts";
+import { bonusFor, bothLocked, botLocked, botPlan, buyFreeze, freezeWords, kingSquares, noLocks, tickLocks, youLock } from "@chessroyale/chess/autochess";
 
 /** Lock-in as it was (v5): off since v7, kept behind `lockIn` (Eric, Oct 21: "just remove the button keep the logic there, might wanna readd it later"). */
 const ON: AutoChessSettings = { ...AUTOCHESS, lockIn: true };

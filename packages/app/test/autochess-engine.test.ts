@@ -30,7 +30,7 @@ afterAll(() => {
 });
 
 const { botEvaluator, enginePick, newFight } = await import("../src/autochess/engine.ts");
-const { playFight, fightMoves } = await import("../src/autochess/fight.ts");
+const { playFight, fightMoves } = await import("@chessroyale/chess/autochess");
 
 const START = "4k3/pp3ppp/8/8/8/8/PP3PPP/2R1K3 w - - 0 1";
 const cfg = { ...AUTOCHESS, fightNodes: 2000 };

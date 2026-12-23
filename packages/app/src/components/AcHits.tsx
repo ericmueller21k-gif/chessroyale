@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AUTOCHESS, type AutoChessSettings } from "@chessroyale/core";
 import { cellOf } from "../board/logic.ts";
 import { firers, particleFrames, planHits, type Pt } from "../autochess/hit.ts";
-import type { Color } from "../autochess/types.ts";
+import type { Color } from "@chessroyale/chess/autochess";
 
 /**
  * Auto chess: the round's damage flying at the loser's pawn (Eric, Dec 5; `AUTOCHESS.hit`, `autochess/hit.ts`;

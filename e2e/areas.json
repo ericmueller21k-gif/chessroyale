@@ -923,6 +923,7 @@
     "Auto chess, the demo": {
       "paths": [
         "packages/app/src/autochess/**",
+        "packages/chess/src/autochess/**",
         "e2e/autochess-helpers.ts",
         "packages/app/src/screens/AutoChess.tsx",
         "packages/app/src/components/AcStarArt.tsx",
