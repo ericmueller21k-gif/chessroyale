@@ -662,6 +662,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1705 Welcome Chest** (full), ebffe1cfbea53640f436d59598fe3380d7c10f3b, watcher bl2ysekx8; its helper drives it; the chest reviewer (session_01JuCWRtQJge4dEBMF2tVf58) reads c1efc3bf4 and the merge; the layout watch looks after the tower part. I looked at its list at every size: right.
 - **Layout watch MERGE:** #1701 (50 v 50), #1702 (1 v 1, light and dark), #1703 (Squads, real speed too). They merge on green. #1689's two new changes at 4f2ef74e too (a new push is coming). Now: Boss Battle (#1704), then the tower, then the chest.
 
+## 2026-12-23 07:50 (by the clock): #1700's flake explained; a fifth question for Eric
+
+- **#1700's flake (squads-replay:135) is the test's:** its boards start from a random opening; this time its own simple moves got the squad mated on two boards, so no next turn came. Fails the same way on plain main from that position. Fix (12 of 12): both tests start from a fixed, locked position; no check changes. **That file guards Eric's "Squads: move replay" rule, so the edit waits for Eric's yes (asked now).** Then it's its own small PR, claude/replay-test-start.
+- **#1700 takes in claude/reveal-name-tags (50def66b6)**: the reveal's and the 50 v 50's names never lie on each other; I read it and its sheet: good. The helper merges main and it into claude/layout-fixes-11, pushes once, writes one PR text (notes/pr-body-layout-fixes-11.md); I patch the PR's text; the layout watch looks at the reveal and 50 v 50.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
