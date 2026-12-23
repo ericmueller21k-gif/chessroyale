@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren } from "preact";
-import { AUTOCHESS, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
+import { AUTOCHESS, AUTOCHESS_QUICK, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { account } from "../account.ts";
 import { useAccount } from "./Profile.tsx";
 import { Board } from "../components/Board.tsx";
@@ -162,7 +162,7 @@ const SAY_MS = 4200;
 /** At the end of the adjust step the fight waits at most this long for the bot's last look. */
 const BOT_WAIT_MS = 2500;
 /** A pawn that cashes in stands on the last rank this long from the first frame that draws it there (its move's slide), then leaves the board. */
-const CASH_LEAVE_MS = 220;
+const CASH_LEAVE_MS = AUTOCHESS.cashInMs;
 /** The fight waits at most this long for a frame that draws a cashing-in pawn on its square (a hidden tab draws none). */
 const CASH_FRAME_WAIT_MS = 1500;
 /** A press on a silhouette on the board is a tap while the pointer stays this close to where it went down (a finger always wobbles); farther, it is neither a tap nor a drag, and does nothing. */
@@ -322,8 +322,7 @@ function newGame(seed: number, cfg: AutoChessSettings, presets?: Presets): Game 
  * `?quick=1` makes the meeting 2 s, and the bot answers in 0.3 to 0.6 s so it still answers within it.
  */
 function settingsFor(quick: boolean, gold: number, adjust: boolean, lockIn: boolean, mode: AutoChessSettings["adjustMode"] | null, level: number, fightGlow: boolean, introOff: boolean): AutoChessSettings {
-  // (Two seconds locked, so a test has time to try buying in the lock before the reveal.)
-  const base = quick ? { ...AUTOCHESS, buySeconds: 7, lockSeconds: 2, revealSeconds: 1.5, fightMoveMs: 60, fightFastMoveMs: 30, introSeconds: 2, introReplyMs: [300, 600] as const } : AUTOCHESS;
+  const base = quick ? AUTOCHESS_QUICK : AUTOCHESS;
   let out = gold > 0 ? { ...base, startGold: base.startGold + gold } : base;
   if (!adjust) out = { ...out, adjustStep: false };
   if (lockIn) out = { ...out, lockIn: true };

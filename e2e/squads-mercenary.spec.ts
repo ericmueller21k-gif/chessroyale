@@ -331,6 +331,8 @@ test("who each squad plays, the bracket's headings and its squads' names are who
       s.emit();
     });
     await page.getByRole("button", { name: "Watch the bracket" }).click();
+    // (From here the page is what the test sets in it: the server's next message put the squads' real clocks back over "SD", CI, Dec 23.)
+    await page.evaluate(() => void ((window as any).squads.onMessage = () => undefined));
     const sizes = touch ? [[1024, 768], [768, 1024], [430, 932], [390, 844], [360, 640]] : [[1536, 730], [1920, 1080], [1366, 768], [1100, 700], [900, 700]];
     for (const state of ["Mercenary", "Mercenary, sudden death", "Classic, sudden death"]) for (const [width, height] of sizes as [number, number][]) {
       await page.setViewportSize({ width, height });

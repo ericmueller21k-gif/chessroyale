@@ -1,0 +1,267 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AUTOCHESS, AUTOCHESS_PVP, mulberry32 } from "@chessroyale/core";
+import { AC_PROTOCOL, AC_UPDATE, type AcPlayer, type AcServerMessage, type AcView } from "@chessroyale/chess/autochess";
+import { ensureSchema } from "../src/accounts.ts";
+import { AutoChessGame } from "../src/autochess-do.ts";
+import { Matchmaker, type DuelPlayAnswer } from "../src/matchmaker.ts";
+import { PAIR_OLDEST, type Ticket } from "../src/queue.ts";
+import { memoryDb } from "./memory-db.ts";
+
+/**
+ * Auto Chess between two people: the game's object (autochess-do.ts) on a fake runtime, and its queue (queue.ts PAIR_OLDEST, matchmaker.ts
+ * autochessNext). The game itself: autochess-room.test.ts; on the real runtime: e2e/autochess-online.spec.ts.
+ */
+
+const T0 = 1_800_000_000_000;
+const player = (uid: string): AcPlayer => ({ uid, name: uid, look: null });
+
+class FakeSocket {
+  readyState = 1;
+  sent: AcServerMessage[] = [];
+  constructor(private attachment: unknown) {}
+  serializeAttachment(a: unknown) {
+    this.attachment = JSON.parse(JSON.stringify(a));
+  }
+  deserializeAttachment() {
+    return this.attachment;
+  }
+  send(text: string) {
+    this.sent.push(JSON.parse(text));
+  }
+  close() {
+    this.readyState = 3;
+  }
+  get game(): AcView {
+    return (this.sent.filter((m) => m.t === "state").at(-1) as Extract<AcServerMessage, { t: "state" }>).game;
+  }
+}
+
+function runtime() {
+  const store = new Map<string, unknown>();
+  const sockets: FakeSocket[] = [];
+  const pending: Promise<unknown>[] = [];
+  const r = { alarm: null as number | null, puts: 0 };
+  const ctx = {
+    storage: {
+      get: async (k: string) => structuredClone(store.get(k)),
+      put: async (k: string, v: unknown) => (r.puts++, void store.set(k, structuredClone(v))),
+      setAlarm: async (t: number) => void (r.alarm = t),
+      deleteAlarm: async () => void (r.alarm = null),
+      deleteAll: async () => store.clear(),
+    },
+    getWebSockets: () => sockets,
+    waitUntil: (p: Promise<unknown>) => void pending.push(p),
+    blockConcurrencyWhile: (fn: () => Promise<unknown>) => fn(),
+  };
+  /** The object as Cloudflare starts it (again): the storage and sockets stay, everything in memory is new. */
+  const wake = async (env: object = {}) => {
+    const g = new AutoChessGame(ctx as unknown as DurableObjectState, env as never);
+    await new Promise((res) => setImmediate(res));
+    return g;
+  };
+  const socket = (seat: "a" | "b", marks: object = { typer: true }) => {
+    const ws = new FakeSocket({ seat, uid: seat === "a" ? "ann" : "bob", ...marks });
+    sockets.push(ws);
+    return ws;
+  };
+  const say = (g: AutoChessGame, ws: FakeSocket, msg: object) => g.webSocketMessage(ws as unknown as WebSocket, JSON.stringify(msg));
+  const at = async (g: AutoChessGame, ms: number) => {
+    vi.setSystemTime(ms);
+    await g.alarm();
+  };
+  return { r, store, wake, socket, say, at, settled: () => Promise.all(pending) };
+}
+
+const hello = { t: "hello", v: AC_PROTOCOL };
+
+async function playing(env: object = {}) {
+  const rt = runtime();
+  const g = await rt.wake(env);
+  expect(await g.create("ABCDE", { a: player("ann"), b: player("bob") })).toBe(true);
+  const [a, b] = [rt.socket("a"), rt.socket("b")];
+  await rt.say(g, a, hello);
+  await rt.say(g, b, hello);
+  return { ...rt, g, a, b };
+}
+
+describe("the game's object", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: T0 });
+    // (The same rolls every run: by chance two first buys can draw at once, a fight with no moves.)
+    const rng = mulberry32(3);
+    vi.spyOn(crypto, "getRandomValues").mockImplementation((into) => {
+      const list = into as unknown as Uint32Array;
+      for (let i = 0; i < list.length; i++) list[i] = Math.floor(rng() * 2 ** 32);
+      return into;
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("plays a round: each step on its alarm, the fight worked out by the object, the same moves to both", async () => {
+    const { r, g, a, b, at, settled, say } = await playing();
+    expect(a.game.phase).toBe("meet");
+    expect(r.alarm).toBe(T0 + AUTOCHESS.introSeconds * 1000);
+    await at(g, r.alarm!);
+    expect(b.game).toMatchObject({ phase: "buy", round: 1 });
+    // (The next alarm is the first reveal.)
+    expect(r.alarm).toBe(Date.now() + AUTOCHESS.revealSeconds * 1000);
+    for (const ws of [a, b]) {
+      const offer = ws.game.you!.shop!.slots[0]!;
+      await say(g, ws, { t: "buy", round: 1, slot: 0, ...offer });
+    }
+    while (a.game.phase !== "fight") await at(g, r.alarm!);
+    await settled();
+    expect(a.game.fight).toMatchObject({ done: true });
+    expect(a.game.fight!.moves.length).toBeGreaterThan(0);
+    expect(b.game.fight).toEqual(a.game.fight);
+    expect(r.alarm).toBe(a.game.endsAt);
+    await at(g, r.alarm!);
+    expect(a.game.phase).toBe("result");
+  }, 30_000);
+
+  it("a restart in the middle of a fight works it out again, the same", async () => {
+    const rt = await playing();
+    const { r, g, a, at } = rt;
+    await at(g, r.alarm!);
+    for (const ws of [a, rt.b]) await rt.say(g, ws, { t: "buy", round: 1, slot: 0, ...ws.game.you!.shop!.slots[0]! });
+    while (a.game.phase !== "fight") await at(g, r.alarm!);
+    // (As stored when the fight began: nothing of it worked out yet.)
+    const stored = structuredClone(rt.store.get("game"));
+    expect(stored).toMatchObject({ phase: "fight", fight: { done: false } });
+    await rt.settled();
+    const moves = a.game.fight!.moves;
+    rt.store.set("game", stored);
+    const again = await rt.wake();
+    await at(again, Date.now() + AUTOCHESS_PVP.fightRetrySeconds * 1000);
+    await rt.settled();
+    expect(a.game.fight).toMatchObject({ done: true, moves });
+  }, 30_000);
+
+  it("a player who drops can come back after a restart; the socket's own seat decides who it is", async () => {
+    const rt = await playing();
+    await rt.at(rt.g, rt.r.alarm!);
+    rt.a.close();
+    await rt.g.webSocketClose(rt.a as unknown as WebSocket);
+    expect(rt.b.game.themGoneUntil).toBe(Date.now() + AUTOCHESS_PVP.goneSeconds * 1000);
+    const again = await rt.wake();
+    const back = rt.socket("a");
+    await rt.say(again, back, hello);
+    expect(back.game).toMatchObject({ phase: "buy", players: { you: { uid: "ann" } } });
+    expect(rt.b.game.themGoneUntil).toBeNull();
+  });
+
+  it("an older app is told to reload, and one that hasn't said hello is sent nothing and does nothing", async () => {
+    const rt = await playing();
+    const old = rt.socket("a");
+    await rt.say(rt.g, old, { t: "leave" });
+    await rt.say(rt.g, old, { t: "hello", v: 0 });
+    expect(old.sent).toMatchObject([{ t: "error", message: AC_UPDATE, reload: true }]);
+    expect(rt.a.game.phase).toBe("meet");
+  });
+
+  it("a guest or a device too young sends no line; a player signed in does", async () => {
+    const rt = await playing();
+    const young = rt.socket("a", { young: true, hello: true });
+    const guest = rt.socket("a", { hello: true });
+    for (const ws of [young, guest]) {
+      await rt.say(rt.g, ws, { t: "say", line: 1 });
+      expect(ws.sent.at(-1)).toMatchObject({ t: "sayNo", reason: "signin" });
+    }
+    expect(rt.b.sent.some((m) => m.t === "said")).toBe(false);
+    await rt.say(rt.g, rt.a, { t: "say", line: 1 });
+    expect(rt.b.sent.at(-1)).toMatchObject({ t: "said", from: "them", line: 1 });
+  });
+
+  it("a player with a chat ban sends no line, and is told until when", async () => {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql);
+    await sql.run("INSERT INTO chat_mod_log (at, user_id, action, by, reason, until) VALUES (?, 'ann', 'ban', 'admin:e', 'slurs', ?)", T0, T0 + 86_400_000);
+    const rt = await playing({ DB: d1 });
+    for (const ws of [rt.a, rt.b]) await rt.say(rt.g, ws, { t: "say", line: 1 });
+    expect(rt.a.sent.filter((m) => m.t === "sayNo")).toMatchObject([{ reason: "mod", block: { until: T0 + 86_400_000 } }]);
+    expect(rt.a.sent.filter((m) => m.t === "said")).toMatchObject([{ from: "them" }]);
+  });
+
+  it("Cancel just after pairing calls the game off at once, so the other player isn't left waiting", async () => {
+    const rt = runtime();
+    const g = await rt.wake();
+    await g.create("ABCDE", { a: player("ann"), b: player("bob") });
+    const b = rt.socket("b");
+    await rt.say(g, b, hello);
+    await g.abandon("someone-else");
+    expect(b.game.phase).toBe("waiting");
+    await g.abandon("ann");
+    expect(b.game.end).toEqual({ winner: null, why: "noshow" });
+  });
+
+  it("two open tabs nobody touches: the game ends by itself, closes, and sets no alarm again", async () => {
+    const rt = await playing();
+    for (let i = 0; rt.r.alarm !== null; i++) {
+      expect(i).toBeLessThan(200);
+      await rt.at(rt.g, rt.r.alarm);
+      await rt.settled();
+    }
+    expect(rt.a.game).toMatchObject({ round: AUTOCHESS_PVP.idleRounds, end: { winner: null, why: "both_gone" } });
+    expect([rt.store.size, rt.r.alarm, await rt.g.status()]).toEqual([0, null, null]);
+  }, 30_000);
+
+  it("a finished game refuses its code to another until it closes, then deletes everything", async () => {
+    const rt = await playing();
+    await rt.say(rt.g, rt.a, { t: "leave" });
+    expect(rt.b.game.end).toEqual({ winner: "you", why: "left" });
+    expect(await rt.g.create("ABCDE", { a: player("cy"), b: player("di") })).toBe(false);
+    await rt.at(rt.g, rt.r.alarm!);
+    expect(rt.b.sent.at(-1)).toMatchObject({ t: "closed" });
+    expect([rt.store.size, rt.r.alarm, await rt.g.status()]).toEqual([0, null, null]);
+  });
+});
+
+describe("the queue", () => {
+  const ticket = (uid: string, blocks: string[] = []): Ticket => ({ id: uid, at: 0, seenAt: 0, info: { uid, player: player(uid), blocks } });
+  const pairs = (...t: Ticket[]) => PAIR_OLDEST.group(t, 0).map((g) => g.tickets.map((x) => x.id).join("+"));
+
+  it("pairs the two who waited longest; never an account with itself, nor two with a block between them, whoever made it", () => {
+    expect(pairs(ticket("ann"), ticket("bob"), ticket("cy"))).toEqual(["ann+bob"]);
+    expect(pairs(ticket("ann"), ticket("ann"), ticket("bob"))).toEqual(["ann+bob"]);
+    expect(pairs(ticket("ann", ["bob"]), ticket("bob"), ticket("cy"), ticket("di"))).toEqual(["ann+cy", "bob+di"]);
+    expect(pairs(ticket("bob"), ticket("ann", ["bob"]))).toEqual([]);
+    expect(pairs({ id: "x", at: 0, seenAt: 0 }, ticket("ann"))).toEqual([]);
+  });
+
+  class Queue extends Matchmaker {
+    protected override holdMs = 60;
+  }
+  it("two searches make one game with both in it; a second search while it's open answers that game", async () => {
+    const made = new Map<string, { a: AcPlayer; b: AcPlayer }>();
+    const over = new Set<string>();
+    const games = {
+      idFromName: (n: string) => n,
+      get: (code: string) => ({
+        create: async (c: string, players: { a: AcPlayer; b: AcPlayer }) => !!made.set(c, players),
+        status: async () => ({ phase: over.has(code) ? "over" : "buy" }),
+      }),
+    };
+    const store = new Map<string, unknown>();
+    const ctx = {
+      storage: { get: async (k: string) => store.get(k), put: async (k: string, v: unknown) => void store.set(k, v), delete: async (k: string) => store.delete(k), list: async () => new Map() },
+      blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn(),
+      waitUntil: () => undefined,
+    };
+    const mm = new Queue(ctx as unknown as DurableObjectState, { AUTOCHESS: games } as never);
+    const ask = (uid: string): Promise<DuelPlayAnswer> => mm.autochessNext(null, ticket(uid).info);
+    const first = await ask("ann");
+    expect(first).toMatchObject({ searching: true });
+    const second = await ask("bob");
+    const code = (second as { code: string }).code;
+    expect(made.size).toBe(1);
+    expect([made.get(code)!.a.uid, made.get(code)!.b.uid].sort()).toEqual(["ann", "bob"]);
+    expect(await mm.autochessNext((first as { ticket: string }).ticket)).toMatchObject({ code });
+    expect(await ask("ann")).toEqual({ playing: code });
+    over.add(code);
+    expect(await ask("ann")).toMatchObject({ searching: true });
+    expect(await mm.autochessNext("unknown-ticket")).toEqual({ expired: true });
+  });
+});
