@@ -282,6 +282,17 @@
     min-height: 61px;
   }
 }
+/* (Babur's taller bar leaves him a smaller board, so his is under 432 px in windows up to 731 px tall. Dec 23.) */
+@media (min-width: 940px) and (max-width: 1099px) and (min-height: 710px) and (max-height: 731px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.tg-pump-slot.tg-tall) .boss-move {
+    grid-column: 3;
+    position: relative;
+    top: 14px;
+    padding-right: 0;
+    font-size: 11px;
+    line-height: 12px;
+  }
+}
 @media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (max-height: 649px) and (hover: hover) and (pointer: fine),
   (min-width: 1100px) and (max-width: 1144px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .screen.game:has(> .boss-dock):has(> .under-board) > .boss-bar:has(.boss-move) .boss-name strong {
