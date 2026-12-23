@@ -8,7 +8,7 @@ What was left on the kit before the tutorials can go live. `TUTORIAL.live` is st
 - **A new account is taken in once.** 50 v 50 opens as home's walkthrough closes, and the tower's tutorial opens on the first walk into the tower. `TUTORIAL.newFrom` (off for now) says which accounts count as new.
 - **It waits while you're busy:** a match, a search or lobby, a party or its sheet, an invite or joining one, a card or pop-up of home's or the tower clerk's, Auto chess, the walk up to a tower floor, or a question about that floor. Nothing is marked taken, home's pop-ups don't wait for it, and it opens as that ends.
 - **The music plays at half its level** under a tutorial, so the narrator is heard over it.
-- **The light and the glow stay on the screen.** When a phone is turned, what a part scrolled to comes back.
+- **The light and the glow stay on the screen.** When a phone is turned, what a part scrolled to comes back. A lit board is lit to its squares: the row it's in showed as a bright line or strip beside it on phones, tablets and at 900 x 700.
 - **A tutorial that can't open says why:** the list stays, and the row reads "Finish your match first."
 - **A match that closes a tutorial** no longer leaves an extra step for Back.
 - **Home's link to the tutorials** stays until the Welcome Chest is opened, not only until it's ready.
@@ -19,7 +19,9 @@ What was left on the kit before the tutorials can go live. `TUTORIAL.live` is st
 **Order:** after #1697, #1693 (it brings Lights Out's meter into a computer's window; the box rule fails on the boss's `two` without it) and the Welcome Chest.
 
 **Changed checks.** None removed, and no guard of `docs/rules/eric.md` touched.
-- `tutorial-box.ts`: fails when the narrator covers what's lit → also when a lit thing or the glow's line is off the screen.
+- `tutorial-box.ts`: fails when the narrator covers what's lit → also when a lit thing or the glow's line is off the screen, or a lit board's light reaches past its squares.
+- `tutorial-kit.spec.ts`: the light is as big as the board's element → as its squares.
+- Time limits, for machines that draw 2 or 3 frames a second: the kit's walk 60 → 270 s and its server-tick test 180 → 300 s; Squads' walk 120 → 270 s and its test 150 → 300 s. Both walk with the shared `e2e/tutorial-walk.ts`, their expected steps unchanged.
 - `music-dip.test.ts`: a second dip, "one undip brings it back" → it comes back as the last of the two ends (Gravity Well's in a tutorial).
 - `golden/me-answers.txt`: four answers gain `tutorialsWaiting: [crowd, tower]`.
 - e2e browsers start with the tutorials already taken, so other specs aren't interrupted; a spec can opt out (`tutorialsTaken`).
