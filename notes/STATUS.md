@@ -1103,6 +1103,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - #1716 + #1714 on the new main: tests running again (tog5-e2e.log); the first tries never started (my own leftover server held port 8788; stopped).
 - Archived: the Welcome Chest's helper.
 
+## 2026-12-23 14:01 (by the clock): the Auto Chess invites and online Santa are in
+
+- **Main is 5899b3458e041f98fbd0f7ad7ae341c647a932ad**: #1716 and #1714 merged (their specs passed together on it first: 28 phone). Deploying.
+- **Open now:** claude/tutorial-kit-2 (last merge under way; next: reviewer's delta, layout shift 8, PR), claude/stand-in-captures (coming), #1679 (Eric's yes).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
