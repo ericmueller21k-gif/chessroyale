@@ -1,1 +1,6 @@
-{}
+{
+  "notices.partyClosed": "That party has closed.",
+  "notices.lobbyClosed": "That lobby has closed.",
+  "notices.matchEnded": "That match has ended.",
+  "notices.leftResigned": "You resigned that match."
+}

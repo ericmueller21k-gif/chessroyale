@@ -13,6 +13,7 @@ import {
   midgameVote,
   PLAY_COINS,
   PREGAME_VOTES,
+  SQUADS,
   questPartLabel,
   rewardLines,
   SOLO_COIN_LINES,
@@ -27,6 +28,7 @@ import {
   type SoloPay,
   type XpGrant,
 } from "@chessroyale/core";
+import { matchClockLine, squadsVotes } from "@chessroyale/chess/squads";
 import { cutCountdown, nextCutValue, shortCountdown } from "../src/game.ts";
 import { rewardWords, streakWords, waitWords } from "../src/reward-words.ts";
 import { heardAs, loadAllWords, type Area } from "../src/i18n/index.ts";
@@ -48,6 +50,11 @@ describe("texts from outside the app's words", () => {
     const votes = [...CROWD_VOTES, ...PREGAME_VOTES, midgameVote("restart", s), midgameVote("restart", { ...s, crowdStart: "freestyle" }), midgameVote("time", s)];
     known(["vote"], votes.flatMap(wordsOf));
     known(["vote"], [bossFinalOption([]).label, bossFinalOption([]).blurb]);
+  });
+
+  it("Squads' votes and its clock line", () => {
+    known(["vote", "squads"], [squadsVotes(), squadsVotes(SQUADS, true)].flat().flatMap((v) => [...wordsOf(v), ...v.options.flatMap((o) => (o.detail ? [o.detail] : []))]));
+    known(["squads"], SQUADS.clocks.map(matchClockLine));
   });
 
   it("the 50 v 50's countdown to the next cut, long and short", () => {

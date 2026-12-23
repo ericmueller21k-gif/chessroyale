@@ -9,10 +9,11 @@ import { Coins } from "./SquadsBlocks.tsx";
 import { TinyBoard } from "./TinyBoard.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import type { SquadsClient } from "../squads.ts";
+import { t } from "../i18n/index.ts";
 import {
-  FORMAT_NAME,
+  formatName,
   LOW_BANK_MS,
-  ROUND_NAME,
+  roundName,
   bankText,
   myBoards,
   placementText,
@@ -78,8 +79,8 @@ export function ClockText({ clock, delayMs, short }: { clock: SquadClock | undef
   if (!clock) return <span class="sq-clock">–</span>;
   if (clock.suddenDeath)
     return (
-      <span class="sq-clock sd" title={`Sudden death: every move within ${Math.round((delayMs ?? 3000) / 1000)} s`}>
-        {short ? "SD" : "Sudden death"}
+      <span class="sq-clock sd" title={t("squads.suddenDeathAbout", { n: Math.round((delayMs ?? 3000) / 1000) })}>
+        {t(short ? "squads.suddenDeathShort" : "squads.suddenDeath")}
       </span>
     );
   return (
@@ -123,9 +124,9 @@ export function StandingsPanel({ client, onLeave, exit = null }: { client: Squad
     );
   };
   return (
-    <section class="sq-standings" data-tut="sq-standings" aria-label="Squads">
+    <section class="sq-standings" data-tut="sq-standings" aria-label={t("squads.squads")}>
       <h2 class="sq-standings-head">
-        Squads <span class="muted">· team clocks</span>
+        {t("squads.squads")} <span class="muted">· {t("squads.teamClocks")}</span>
       </h2>
       {/* (Your own squad first, pinned: then a thicker line, then the whole table as it stands, you in your place too. The rows' box: a
           computer's frame only, from the board's top to its foot, Nov 26; elsewhere no box of its own.) */}
@@ -153,7 +154,7 @@ function LeaveButton({ client, onLeave, exit }: { client: SquadsClient; onLeave:
   const playing = resign || (!!client.mySquad && !client.placed && client.lobby?.phase !== "results");
   return (
     <button type="button" class={`sq-leave${sure ? " sure" : ""}`} onClick={() => (playing && !sure ? setSure(true) : resign ? exit!.go() : onLeave())}>
-      {playing ? (sure ? (resign ? "Resign: a loss, and a bot takes your seat" : "Leave now: a bot takes your seat") : "Leave the lobby") : "Leave the lobby"}
+      {t(playing && sure ? (resign ? "squads.sureResign" : "squads.sureLeave") : "squads.leaveLobby")}
     </button>
   );
 }
@@ -166,14 +167,14 @@ export function Member({ client, id }: { client: SquadsClient; id: string }) {
   return (
     <span class={`sq-member${you ? " you" : ""}${p.isBot || p.botPlays ? " bot" : ""}${p.left ? " left" : ""}`}>
       <PlayerName name={p.name} uid={p.uid} you={you} bot={p.isBot}>
-        {you ? "You" : p.name}
+        {you ? t("squads.you") : p.name}
       </PlayerName>
       {p.isBot ? (
-        <small aria-label="bot">
+        <small aria-label={t("squads.bot")}>
           <Glyph id="robot" />
         </small>
       ) : p.botPlays ? (
-        <small title="A bot plays this seat">
+        <small title={t("squads.botPlays")}>
           <Glyph id="robot" />
         </small>
       ) : null}
@@ -203,7 +204,7 @@ export function StandingsStrip({ client, onLeave, exit = null }: { client: Squad
   const mine = client.mySquad?.id ?? null;
   return (
     <>
-      <button type="button" class="sq-strip" data-tut="sq-standings" data-tut-room="4 6" aria-label="Squads: show the standings" onClick={() => setOpen(true)}>
+      <button type="button" class="sq-strip" data-tut="sq-standings" data-tut-room="4 6" aria-label={t("squads.showStandings")} onClick={() => setOpen(true)}>
         {standingsOrder(lobby).map((id) => {
           const sq = lobby.squads.find((s) => s.id === id)!;
           const clock = clocks.find((c) => c.squadId === id);
@@ -216,11 +217,11 @@ export function StandingsStrip({ client, onLeave, exit = null }: { client: Squad
         })}
       </button>
       {open && (
-        <div class="tower-overlay" role="dialog" aria-label="Squads" onClick={() => setOpen(false)}>
+        <div class="tower-overlay" role="dialog" aria-label={t("squads.squads")} onClick={() => setOpen(false)}>
           <div class="tower-sheet sq-sheet" onClick={(e) => e.stopPropagation()}>
             <div class="tower-sheet-head">
-              <strong>Squads</strong>
-              <button type="button" class="tower-close" onClick={() => setOpen(false)} aria-label="Close">
+              <strong>{t("squads.squads")}</strong>
+              <button type="button" class="tower-close" onClick={() => setOpen(false)} aria-label={t("squads.close")}>
                 ✕
               </button>
             </div>
@@ -272,14 +273,14 @@ const SquadTiny = memo(
           </svg>
         </span>
       ) : null}
-      {you && <span class="sq-mark you">YOU</span>}
-      {!you && next && <span class="sq-mark next">NEXT</span>}
+      {you && <span class="sq-mark you">{t("squads.youCaps")}</span>}
+      {!you && next && <span class="sq-mark next">{t("squads.nextCaps")}</span>}
     </>
   );
   const cls = `sq-tiny${on ? " on" : ""}${over ? " over" : ""}${you ? " is-you" : ""}${won ? (won === "draw" ? " is-draw" : " is-won") : ""}`;
   const style = won && won !== "draw" ? { "--sq-won": won } : undefined;
   return onTap ? (
-    <button type="button" class={cls} style={style} aria-label={`Watch ${label}`} onClick={onTap}>
+    <button type="button" class={cls} style={style} aria-label={t("squads.watch", { boards: label })} onClick={onTap}>
       {body}
     </button>
   ) : (
@@ -312,7 +313,7 @@ export function SquadsBoards({
   const mine = client.mySquad?.id ?? null;
   const total = list.reduce((n, m) => n + m.boards.length, 0);
   return (
-    <div class={`sq-boards n${Math.min(16, total)}`} role="list" aria-label="Every board">
+    <div class={`sq-boards n${Math.min(16, total)}`} role="list" aria-label={t("squads.everyBoard")}>
       {list.map((m) => (
         <MatchBoards key={m.key} m={m} client={client} mine={mine} watching={watching} onWatch={onWatch} />
       ))}
@@ -339,7 +340,7 @@ function MatchBoards({ m, client, mine, watching, onWatch }: { m: LocalMatch; cl
           key={b.id}
           fen={b.fen}
           lastMove={b.lastMove}
-          label={`${squadName(m.sides[0].squadId)} v ${squadName(m.sides[1].squadId)}, board ${b.id + 1}`}
+          label={t("squads.boardOf", { a: squadName(m.sides[0].squadId), b: squadName(m.sides[1].squadId), n: b.id + 1 })}
           you={!!marks && marks.you === b.id}
           next={!!marks && marks.next === b.id && marks.next !== marks.you}
           on={watching === `${m.key}/${b.id}`}
@@ -393,7 +394,7 @@ export const Watchers = memo(
     const shown = list.slice(0, SQUADS_LOBBY.watching.shown);
     const names = list.map((id) => client.nameOf(id)).join(", ");
     return (
-      <span class="sq-watchers" title={`Watching: ${names}`} role="img" aria-label={`Watching this board: ${names}`}>
+      <span class="sq-watchers" title={t("squads.watchingNames", { names })} role="img" aria-label={t("squads.watchingBoard", { names })}>
         <EyeIcon />
         <span class="sq-watchers-pawns">
           {shown.map((id) => (
@@ -437,23 +438,23 @@ function showOwnBox(bracket: HTMLElement) {
  * squad's newest box is brought into sight once each time this or that box changes, so it never fights a player who scrolls.
  */
 export function Bracket({ lobby, mine, now, follow }: { lobby: NetSquadsLobby; mine: number | null; now?: number; follow?: string }) {
-  const t = now ?? Date.now();
+  const at = now ?? Date.now();
   const ref = useRef<HTMLDivElement>(null);
   const newest = lobby.bracket.filter((b) => b.squads.includes(mine as number)).sort((a, b) => a.round - b.round).pop()?.key;
   useLayoutEffect(() => {
     if (follow && ref.current) showOwnBox(ref.current);
   }, [follow, newest]);
   return (
-    <div class="sq-bracket" aria-label="The bracket" ref={ref}>
+    <div class="sq-bracket" aria-label={t("squads.theBracket")} ref={ref}>
       {[0, 1, 2].map((round) => (
         <div key={round} class="sq-bracket-round">
           <div class="sq-bracket-title">
-            {ROUND_NAME[round]} <span class="muted">· {FORMAT_NAME[(["relay", "pairs", "final"] as const)[round]!]}</span>
+            {roundName(round)} <span class="muted">· {formatName((["relay", "pairs", "final"] as const)[round]!)}</span>
           </div>
           {lobby.bracket
             .filter((b) => b.round === round)
             .map((b) => (
-              <BracketCard key={b.key} b={b} mine={mine} now={t} />
+              <BracketCard key={b.key} b={b} mine={mine} now={at} />
             ))}
         </div>
       ))}
@@ -464,20 +465,12 @@ export function Bracket({ lobby, mine, now, follow }: { lobby: NetSquadsLobby; m
 function BracketCard({ b, mine, now }: { b: NetBracketMatch; mine: number | null; now: number }) {
   const state =
     b.state === "over"
-      ? b.how === "time"
-        ? "on time"
-        : b.how === "coin"
-          ? "coin"
-          : b.how === "clinch"
-            ? "clinched"
-            : b.how === "admin"
-              ? "ended"
-              : "final score"
+      ? t(b.how === "time" ? "squads.howTime" : b.how === "coin" ? "squads.howCoin" : b.how === "clinch" ? "squads.howClinch" : b.how === "admin" ? "squads.howEnded" : "squads.howScore")
       : b.state === "playing"
-        ? "playing"
+        ? t("squads.playing")
         : b.state === "break"
-          ? `in ${Math.max(0, Math.ceil(((b.startsAt ?? now) - now) / 1000))} s`
-          : "waiting";
+          ? t("squads.inSeconds", { n: Math.max(0, Math.ceil(((b.startsAt ?? now) - now) / 1000)) })
+          : t("squads.waiting");
   return (
     <div data-tut={`sq-bracket-${b.key}`} class={`sq-bcard${b.squads.includes(mine as number) ? " ours" : ""} ${b.state}`}>
       {b.squads.map((id, i) => (

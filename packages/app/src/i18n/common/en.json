@@ -4,5 +4,9 @@
   "common.soon": "Soon",
   "common.dontShowAgain": "Don't show this again",
   "common.cancel": "Cancel",
-  "common.connecting": "Connecting…"
+  "common.connecting": "Connecting…",
+  "common.offline": "You're offline.",
+  "common.noMatch": "Couldn't find a match.",
+  "common.partyFailed": "Couldn't make a party.",
+  "common.leftMatch": "You left that match."
 }

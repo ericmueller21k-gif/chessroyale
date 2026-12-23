@@ -185,7 +185,7 @@ function crowdVotes(vote: VoteView, match: VoteHost): readonly PregameVote[] {
 /** A vote's words in the language shown (they're made in core, and chess for Squads; in English, the vote itself). */
 const VOTE_WORDS = ["vote", "squads"] as const;
 export const shownVote = (v: PregameVote): PregameVote =>
-  lang() === "en" ? v : { ...v, title: told(VOTE_WORDS, v.title), options: v.options.map((o) => ({ ...o, label: told(VOTE_WORDS, o.label), blurb: told(VOTE_WORDS, o.blurb) })) };
+  lang() === "en" ? v : { ...v, title: told(VOTE_WORDS, v.title), options: v.options.map((o) => ({ ...o, label: told(VOTE_WORDS, o.label), blurb: told(VOTE_WORDS, o.blurb), ...(o.detail ? { detail: told(VOTE_WORDS, o.detail) } : {}) })) };
 
 export function VoteScreen({
   match,
