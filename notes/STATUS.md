@@ -623,6 +623,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Main 13aaf403d's full run:** 1,790/0/0.
 - **Easy stand-in:** on a slow line the stand-in plays the 1st move, Maia from the 2nd; not checked on an iPhone. Moo at 1400 or 1000: 30 more games each running.
 
+## 2026-12-23 07:21 (by the clock): #1698 merged
+
+- **#1698 merged** (Hollow whole in Lights Out; 543/0/0; layout watch MERGE): main **ffbcbf3715181cda27bb298eff9cc3d7dbfe7045**. Watchers btrv0frr1 (full run), b5dfqcc2p (live). Its helper is archived. Every open branch still fits.
+- **#1694 with #1698 in one tree:** both touch speech.tsx; they merge by themselves, 74 speech and Hollow unit tests pass on the merge (typecheck there wasn't usable: it read an old core). Main's full run after #1694 is the first browser run of both.
+- **#1700**: 468/0/1: squads-replay.spec.ts:135 desktop, its helper finds the cause and pushes once. **#1699**: layout watch MERGE with nothing open.
+- **#1697** 30ddbf12e: 1,521/0/0 with 12 of 15 shards in.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
