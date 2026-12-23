@@ -131,7 +131,8 @@ export class CrowdDemo implements GameView {
     });
     this.lobbyChat = new SoloLobbyChat(YOU, () => ctx.redraw(), () => undefined, () => null);
     this.lobbyChat.open();
-    ctx.onLeave(() => this.lobbyChat.close());
+    // (Its timers only: the chat panel stays drawn behind the end card.)
+    ctx.onLeave(() => this.lobbyChat.chat.dispose());
     // (The lights come up on the first vote's board, only your own pawn on it: `arriving`.)
     this.openVote(0);
   }

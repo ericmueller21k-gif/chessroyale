@@ -39,7 +39,13 @@ const firstCut = (d: CrowdDemo) => d.settings.crowdCuts![0]!;
 const side = (d: CrowdDemo) => d.settings.lobbySize / 2;
 
 /** Brings a part of the end screen into view (a phone's page is longer than its screen). */
-const bringUp = (name: string) => document.querySelector(`.tut-stage [data-tut~="${name}"]`)?.scrollIntoView({ block: "center" });
+const bringUp = (name: string, block: ScrollLogicalPosition = "center") => document.querySelector(`.tut-stage [data-tut~="${name}"]`)?.scrollIntoView({ block });
+/** The page's top with its title while the podium stands whole over his box, else the podium at the top. */
+const bringPodium = () => {
+  document.querySelector(".tut-stage .results")?.scrollIntoView({ block: "start" });
+  const podium = document.querySelector(`.tut-stage [data-tut~="podium"]`);
+  if (podium && podium.getBoundingClientRect().bottom > innerHeight * 0.78) bringUp("podium", "start");
+};
 
 const steps: Step<CrowdDemo>[] = [
   { id: "shrink", before: (d) => d.arrive(), say: say("shrink"), vars: (d) => ({ players: d.totalPlayers, side: side(d) }) },
@@ -65,10 +71,11 @@ const steps: Step<CrowdDemo>[] = [
 
   { id: "ahead", say: say("ahead") },
   { id: "late", skipAhead: true, before: (d) => d.yourTurn(firstCut(d).after), say: say("late", "lateOut"), light: "next-cut", vars: (d) => ({ move: firstCut(d).after, out: side(d) - firstCut(d).keep }) },
+  { id: "line", say: say("line"), light: "cut-score" },
   {
-    id: "line",
-    say: say("line"),
-    light: ["cut-score", "scoreboard"],
+    id: "line-safe",
+    say: say("lineSafe"),
+    light: "scoreboard",
     vars: (d) => ({ place: d.teamPlace }),
     after: async (d) => {
       await d.pick();
@@ -86,7 +93,7 @@ const steps: Step<CrowdDemo>[] = [
     await d.reveal();
   }),
   { id: "won", say: say("won", "wonLimit"), light: "board", vars: (d) => ({ limit: d.settings.crowdMoveLimit! }) },
-  { id: "podium", before: async (d) => { await d.finish(); bringUp("podium"); }, say: say("podium"), light: "podium" },
+  { id: "podium", before: async (d) => { await d.finish(); bringPodium(); }, say: say("podium"), light: "podium" },
   { id: "xp", before: () => bringUp("xp"), say: say("xp"), light: "xp", vars: () => ({ every: XP.levelRewardEvery }) },
   { id: "rank", before: () => bringUp("rp"), say: say("rank", "rankPractice"), light: "rp" },
 ];
