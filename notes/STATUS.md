@@ -580,6 +580,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1697**: one flaky so far at c032dee49, ranked-1v1:756 desktop (the leave question from the side menu); its helper finds the cause; the rest of the run goes on.
 - **kit-2** 5a7e2587122c715536f1f64459b9e41ec2561c42 in review (session_01JuCWRrtLr9EzWvpeD8e8ui). Order: #1697, chest, the five parts as they stand, kit-2 last (it settles areas.json and Town.tsx, adds the server's "opened", takes the parts' old workarounds out).
 
+## 2026-12-23 06:29 (by the clock): 13aaf403d live; kit-2's review back
+
+- **Main 13aaf403d is live** (06:27Z); its full run: watcher bl95te5i1.
+- **kit-2** 5a7e25871: MERGE AFTER fix 1 (the automatic start opens over a 1 v 1 search, a party or an invite; nothing players can meet while it's off). Fixes with its helper; the same reviewer reads the delta. notes/reviews/tutorial-kit.md, "kit-2".
+- **#1698**: its helper merges 13aaf403d and pushes once more, so the run on 767a99262 (watcher bg6cwx690) gets replaced: new watcher and a new sha for the layout watch.
+- **claude/easy-stand-in** conflicts with main in several-bosses.test.ts; its helper merges main with #1694 in it.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
