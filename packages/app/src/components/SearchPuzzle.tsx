@@ -3,9 +3,17 @@ import { SEARCH_PUZZLES } from "@chessroyale/core";
 import { Board } from "./Board.tsx";
 import { searchPuzzlesHidden, setSearchPuzzlesHidden } from "../prefs.ts";
 import { autoMove, loadPuzzles, markSolved, puzzleAfter, puzzleStars, puzzleUpNow, solvedWord, startPuzzle, takeBack, tryMove, yourTurn, type Puzzle, type PuzzleState } from "../search-puzzles.ts";
+import { t } from "../i18n/index.ts";
 
 /** The board with no pieces: while the puzzles load, or with "Hide puzzles" checked. */
 const EMPTY = "8/8/8/8/8/8/8/8 w - - 0 1";
+
+/** The solved words (SEARCH_PUZZLES.solvedWords, picked by their English) in the language shown. */
+const SOLVED = ["duel.solvedGreat", "duel.solvedNice", "duel.solvedWell", "duel.solvedSolved", "duel.solvedBrilliant"] as const;
+const solvedShown = (word: string): string => {
+  const key = SOLVED[(SEARCH_PUZZLES.solvedWords as readonly string[]).indexOf(word)];
+  return key ? t(key) : word;
+};
 
 /**
  * The puzzle board on the 1 v 1 search (Eric, Dec 17: "a small chessboard that has puzzles with difficulty ratings"; search-puzzles.ts
@@ -91,8 +99,8 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
   return (
     <div class={`dv-pz${hidden ? " dv-pz-off" : ""}`} data-puzzle={s?.puzzle.id} data-ply={s?.ply} data-you={s?.you} data-hidden={hidden ? "1" : "0"}>
       <div class="dv-pz-head">
-        <span class="dv-pz-level" aria-label={s ? `Difficulty: ${stars} of 5 stars` : "Difficulty"}>
-          Difficulty{" "}
+        <span class="dv-pz-level" aria-label={s ? t("duel.difficultyOf", { n: stars }) : t("duel.difficulty")}>
+          {t("duel.difficulty")}{" "}
           <span class="dv-pz-stars" aria-hidden="true">
             {"★".repeat(stars)}
             <span class="dv-pz-hollow">{"★".repeat(5 - stars)}</span>
@@ -100,7 +108,7 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
         </span>
         <button type="button" role="checkbox" aria-checked={hidden} class="dv-pz-hide" onClick={toggle}>
           <span class="dv-pz-box" aria-hidden="true" />
-          Hide puzzles
+          {t("duel.hidePuzzles")}
         </button>
       </div>
       <div class="dv-pz-board">
@@ -114,14 +122,14 @@ export function SearchPuzzle({ initial, initialWord, initialHidden }: { initial?
         >
           {word && on && (
             <div class="dv-pz-solved" role="status">
-              <span>{word}</span>
+              <span>{solvedShown(word)}</span>
             </div>
           )}
         </Board>
       </div>
       <div class="dv-pz-foot">
         <button type="button" class="dv-pz-retry" onClick={retry} disabled={!on}>
-          <span aria-hidden="true">↻</span> Retry
+          <span aria-hidden="true">↻</span> {t("duel.retry")}
         </button>
       </div>
     </div>
