@@ -13,6 +13,8 @@ const zone = (index: number) => {
   const v = squadsVotes()[index]!;
   return `vote-zone-${v.options[v.defaultOption]!.id}`;
 };
+/** All of a vote's: his box keeps off them. */
+const zones = (index: number) => squadsVotes()[index]!.options.map((o) => `vote-zone-${o.id}`);
 /** A teammate's name (the unit test checks each one did what its line says). */
 const mate = (d: SquadsDemo, seat: number) => d.client.nameOf(seatId(0, seat));
 
@@ -43,9 +45,9 @@ export const SQUADS_STEPS: readonly Step<SquadsDemo>[] = [
   { id: "lobby", say: k("lobby"), vars: () => ({ squads: SQUADS.squadCount }), light: "sq-squads" },
 
   // ---------------- The votes ----------------
-  { id: "vote-mode", before: (d) => (d.stage.openVote(0), d.play(700)), say: k("voteMode"), only: zone(0), after: (d) => d.vote(0) },
-  { id: "vote-start", before: (d) => (d.stage.openVote(1), d.play(900)), say: k("voteStart"), only: zone(1), after: (d) => d.vote(1) },
-  { id: "vote-clock", before: (d) => (d.stage.openVote(2), d.play(900)), say: k("voteClock"), vars: () => ({ clock: clock.label }), only: zone(2), after: (d) => d.vote(2) },
+  { id: "vote-mode", before: (d) => (d.stage.openVote(0), d.play(700)), say: k("voteMode"), only: zone(0), clear: zones(0), after: (d) => d.vote(0) },
+  { id: "vote-start", before: (d) => (d.stage.openVote(1), d.play(900)), say: k("voteStart"), only: zone(1), clear: zones(1), after: (d) => d.vote(1) },
+  { id: "vote-clock", before: (d) => (d.stage.openVote(2), d.play(900)), say: k("voteClock"), vars: () => ({ clock: clock.label }), only: zone(2), clear: zones(2), after: (d) => d.vote(2) },
   { id: "voted", say: k("voted"), vars: () => ({ clock: clock.label }), light: `vote-card-${clock.id}`, after: (d) => (d.stage.leaveVote(1000), d.play(1000)) },
 
   // ---------------- Round 1, Relay ----------------

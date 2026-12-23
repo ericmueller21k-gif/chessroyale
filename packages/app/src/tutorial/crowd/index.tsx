@@ -1,4 +1,4 @@
-import { XP } from "@chessroyale/core";
+import { CROWD_VOTES, XP } from "@chessroyale/core";
 import { BoardFoot } from "../../board-foot.ts";
 import { GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
 import { MatchMenu } from "../../components/MatchMenu.tsx";
@@ -24,9 +24,9 @@ const yourMove = (id: string, line: string, { from, to }: { from: string; to: st
   { id: `${id}-to`, light: [`square:${from}`, `square:${to}`], only: `square:${to}`, after },
 ];
 
-/** A vote: the middle is the only one you can pick, and the middle wins. */
+/** A vote: the middle is the only one you can pick, and the middle wins. His box keeps off the others: they're what you choose from. */
 const vote = (id: string, index: number, middle: string, before: (d: CrowdDemo) => void | Promise<void>, asks: string, won: string[], vars: (d: CrowdDemo) => Record<string, string | number>, after?: (d: CrowdDemo) => Promise<void>): Step<CrowdDemo>[] => [
-  { id, before, say: say(asks), only: `vote-zone-${middle}`, after: (d) => d.castAndCount(1) },
+  { id, before, say: say(asks), only: `vote-zone-${middle}`, clear: CROWD_VOTES[index]!.options.map((o) => `vote-zone-${o.id}`), after: (d) => d.castAndCount(1) },
   { id: `${id}-won`, say: say(...won), light: `vote-card-${middle}`, vars: (d) => ({ option: d.wonLabel(index), ...vars(d) }), after },
 ];
 const nextVote = (index: number) => async (d: CrowdDemo) => {

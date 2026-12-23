@@ -1,3 +1,4 @@
+import { DUEL_ZONES } from "@chessroyale/core";
 import type { Step } from "../types.ts";
 import type { DuelDemo, Point } from "./demo.ts";
 
@@ -22,7 +23,7 @@ export const DUEL_OPENING = say("intro");
 
 const STEPS: readonly DuelStep[] = [
   { id: "versus", say: say("versus", "match"), light: "duel-pair", before: at("versus") },
-  { id: "vote", say: say("vote"), only: "vote-zone-blitz", before: at("vote"), after: (d) => d.exchange("mine", "both") },
+  { id: "vote", say: say("vote"), only: "vote-zone-blitz", clear: DUEL_ZONES.map((z) => `vote-zone-${z}`), before: at("vote"), after: (d) => d.exchange("mine", "both") },
   { id: "meet", say: say("meet"), light: ["vote-zone-blitz", "vote-zone-rapid"], before: at("both") },
   { id: "control", say: say("control"), light: "vote-zone-blitz", before: at("result") },
   { id: "line", say: say("line"), only: "duel-line-good-luck", before: at("count"), after: (d) => d.countdown() },

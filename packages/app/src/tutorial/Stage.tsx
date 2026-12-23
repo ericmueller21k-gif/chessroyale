@@ -12,7 +12,7 @@ import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
-import { boardsIn, boxesOf, bringUp, covers, inside, openBoards, placeFor, placesFor, sameBoxes, whole, type Area } from "./light.ts";
+import { aboutOf, boardsIn, boxesOf, bringUp, bubblesIn, covers, farFrom, inside, openBoards, placeFor, placesFor, sameBoxes, standBy, whole, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
@@ -392,6 +392,8 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
   const glideUntil = useRef(0);
   const screen = useRef("");
   const brought = useRef<{ names: string[]; until: number }>({ names: [], until: 0 });
+  /** What he stands by and the boards: as last measured, as they were when his place was chosen, and until when it follows a new size. */
+  const laid = useRef<{ now: SpotBox[]; then: SpotBox[]; until: number }>({ now: [], then: [], until: 0 });
   const frame = useRef(onFrame);
   frame.current = onFrame;
   const measure = () => {
@@ -417,14 +419,23 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const glow = step?.only ? boxesOf(step.only, root)[0] : undefined;
     const target = glow ? inside(glow, W, H, GLOW_LINE) : null;
     const all = target ? [...lit, target] : lit;
-    const clear = (step?.clear ?? []).flatMap((n) => boxesOf(n, root));
+    const clear = [...(step?.clear ?? []).flatMap((n) => boxesOf(n, root)), ...(W >= 900 ? bubblesIn(root) : [])];
     const boards = boardsIn(root);
     const half = lit.length ? openBoards(boards, root) : [];
+    // (A computer's: what he stands by, and the boards, can still move once his place is chosen: the town's camera glides to its next square, and
+    // a board gets its new size a frame or more after the screen does. Once they're at rest he moves after them, if he's far off now.)
+    const wide = W >= 900;
+    const about = wide ? aboutOf(W, H, lit, target, boards) : null;
+    const by = wide ? [...(about ? [about] : []), ...boards] : [];
+    if (moved) laid.current.until = performance.now() + 3000;
+    const rest = sameBoxes(by, laid.current.now) && !sameBoxes(by, laid.current.then);
+    laid.current.now = by;
     let place = last.current.place;
-    if (!place || fresh || moved || covers(place, [...all, ...clear])) {
+    if (!place || fresh || moved || covers(place, [...all, ...clear]) || (rest && (performance.now() < laid.current.until || farFrom(place, about)))) {
+      laid.current.then = by;
       const css = getComputedStyle(root);
       const safe = { top: parseFloat(css.paddingTop) || 0, bottom: parseFloat(css.paddingBottom) || 0 };
-      place = placeFor(placesFor(W, H, all, safe), all, W >= 900 ? boards : [], clear);
+      place = wide ? standBy(W, H, { lit: all, about, boards, clear, was: fresh && !moved ? place : null }) : placeFor(placesFor(W, H, all, safe), all, clear);
     }
     const gliding = performance.now() < glideUntil.current;
     const was = last.current;
