@@ -1761,7 +1761,7 @@ export function Reveal({ item, etching, again = true, quiet = false, forge = fal
     play(cls ? "bannerStart" : "select");
   }, []);
   return (
-    <div class={`ff-window reveal-card cox-card-still${cls ? ` ${cls}` : ""}`} style={{ "--tier": t.color }}>
+    <div class={`ff-window reveal-card cox-card-still${cls ? ` ${cls}` : ""}${only ? " steady" : ""}`} style={{ "--tier": t.color }}>
       <span class="reveal-tier">{t.name}</span>
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />

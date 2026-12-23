@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { TUTORIAL } from "@chessroyale/core";
+import { CHEST_SLOTS, TUTORIAL, itemDef } from "@chessroyale/core";
 import { asServerAdmin, giveItems, localSql, test } from "./helpers.ts";
 
 /**
@@ -32,12 +32,16 @@ test("the chest opens once with an item a slot, then the walk puts the first one
   await chest.getByRole("button", { name: "▶ Open" }).click();
   const open = page.getByTestId("chest-open");
   const names: string[] = [];
+  const places: unknown[] = [];
   for (let i = 1; i <= slots; i++) {
     await expect(page.locator(".cox-status")).toHaveText(`${i} of ${slots}`);
     await expect(open.getByText("Not tradeable")).toBeVisible();
     names.push((await open.locator(".reveal-name").textContent())!);
+    places.push(await open.locator(".reveal-actions").evaluate((el) => (el as HTMLElement).offsetTop));
     await open.getByRole("button", { name: i < slots ? "▶ Next" : "▶ Go to your locker" }).click();
   }
+
+  expect(new Set(places).size, `the button in one place on every card: ${places.join(" ")}`).toBe(1);
 
   const glow = page.getByTestId("tut-glow");
   await expect(page.locator(".tut-root[data-step]")).toHaveCount(1, { timeout: 15_000 });
@@ -106,6 +110,25 @@ test("on a wide window the walk starts at the top of the page: the shop's tabs u
       return { tabs: box(".tut-stage .area-tabs").top >= box('[data-testid="tut-skip"]').bottom, items: items.bottom <= innerHeight, clear: items.right <= box(".tut-box").left };
     });
     expect(at, `${width}`).toEqual({ tabs: true, items: true, clear: true });
+  }
+});
+
+test("the chest's cards are one height whatever the item, so the button never moves", async ({ page }) => {
+  await page.goto("/?scene=welcome-chest-reveal");
+  await expect(page.locator(".reveal-card.steady")).toBeVisible({ timeout: 30_000 });
+  const words = CHEST_SLOTS.flatMap((s) => s.items).map((id) => [itemDef(id)!.name, itemDef(id)!.description] as const);
+  for (const width of [320, 360, 390, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    // (Every item's words on the card, plain and shiny.)
+    const tops = await page.evaluate((all) => {
+      const at = (s: string) => document.querySelector<HTMLElement>(`.reveal-card.steady ${s}`)!;
+      document.querySelector(".reveal-card .reveal-shiny")?.remove();
+      const go = () => all.map(([name, words]) => ((at(".reveal-name").textContent = name), (at(".reveal-desc").textContent = words), at(".reveal-actions").offsetTop));
+      const plain = go();
+      at(".reveal-finish").insertAdjacentHTML("afterend", '<span class="reveal-shiny">Shiny!</span>');
+      return [...plain, ...go()];
+    }, words);
+    expect([...new Set(tops)], `${width}`).toHaveLength(1);
   }
 });
 
