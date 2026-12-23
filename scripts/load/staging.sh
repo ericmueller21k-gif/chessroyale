@@ -29,9 +29,12 @@ if [ "${1:-}" = check ]; then
   echo "Cost: about $(( (n * 2 + 999) / 1000 )) cent(s), or nothing while the month is inside the plan's included usage. The run takes about 6 minutes, plus the deploy. The live game isn't touched."
   if [ -z "$yes" ]; then echo "Nothing was started. Run it with --yes once Eric has said yes."; exit 0; fi
   : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN first (DEPLOY.md, Load testing)}"
-  # (Once it's ending, another Ctrl-C is ignored, by the clean-up's own commands too, so it can't leave staging up.)
+  # (Once it's ending, another Ctrl-C can't leave staging up: this script ignores it, and the clean-up runs in a session of its own, which the
+  # terminal's Ctrl-C doesn't reach (ignoring it isn't enough for wrangler: Node listens for it again as it starts). A Mac has no setsid:
+  # there a second Ctrl-C can still cut a delete off. A clean-up that failed runs once more either way.)
+  clean_up() { if command -v setsid >/dev/null; then setsid -w scripts/load/staging.sh down; else scripts/load/staging.sh down; fi; }
   trap 'trap "" INT TERM HUP; exit 130' INT TERM HUP
-  trap 'code=$?; trap "" INT TERM HUP; trap - EXIT; scripts/load/staging.sh down || code=1; exit $code' EXIT
+  trap 'code=$?; trap "" INT TERM HUP; trap - EXIT; clean_up || clean_up || code=1; exit $code' EXIT
   scripts/load/staging.sh up
   scripts/load/staging.sh run "$n" 60 300
   exit
