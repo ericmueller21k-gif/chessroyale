@@ -80,6 +80,7 @@ import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
 import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
+import { TESTERS_SCHEMA } from "./testers.ts";
 import { CAPSULE_SCHEMA, grantCapsule } from "./champion-capsule.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
@@ -315,6 +316,8 @@ const SCHEMA = [
   ...CHAMPIONS_SCHEMA,
   // The Welcome Champion Capsule: one row per account that got one (Dec 21; champion-capsule.ts).
   ...CAPSULE_SCHEMA,
+  // Beta testers an admin added by email, and whose starting coins were given (Dec 23; testers.ts).
+  ...TESTERS_SCHEMA,
 ];
 
 /**
