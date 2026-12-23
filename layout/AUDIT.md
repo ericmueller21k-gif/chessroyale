@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 23, 2026 (03:27 UTC), sixth shift. 70, 71 and 72 seen fixed on main. Eight new findings (76 to 83). Nothing is waiting for a second look. Newest main checked: `6b1dd7c0`.
+**Last update:** December 23, 2026 (03:31 UTC), sixth shift. 70, 71 and 72 seen fixed on main. Eight new findings (76 to 83). Nothing is waiting for a second look. Newest main checked: `da34de13`.
 
 ## 1. The sizes
 
@@ -140,6 +140,7 @@ Nothing is waiting. The last ones were settled on December 23 at `6b1dd7c0`. All
 | Inside 19 of the bosses' houses, as you come in | phone; seven of them on Eric's laptop; Babur's on four more sizes | light | Dec 23 | `6b1dd7c0` | finding 79 |
 | Bosses' names in the tower's shared bar, 16 names | the three phones and the tablet | light | Dec 23 | `6b1dd7c0` | finding 80 |
 | Five scenes picked at random: the 1 v 1's search, its scoresheet pops, its end page into a top tier, the end page's scoresheets line, and a tower floor lost to Don Dough | all nine | light, dark | Dec 23 | `6b1dd7c0` | findings 81 and 82. A scoresheet pop over the rank is how Eric approved it |
+| Five more scenes picked at random: a friend request accepted, a gift, "Check your trade", the bundle after you buy it, and an item's card with four scoresheet counts | all nine | light by eye, dark by its measurements and two of them by eye | Dec 23 | `da34de13` | nothing wrong. The friend note over the chat's title is a written choice |
 | A boss battle against its known-good pictures | all nine | light | Dec 23 | `6b1dd7c0` | the board and what is beside it haven't moved |
 
 ### The known-good pictures
@@ -164,7 +165,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 1. Every new thing before it goes live. Waiting now, in this order:
    - `claude/layout-fixes-9` (73 to 78) waits for one small fix, then a last look at the tower's shared bar on phones. Next are `claude/squads-after-relay` (83), `claude/layout-fixes-10` (79 to 82) and the six tutorials (`claude/tutorial-*`). Once #1679 is on main, look at finding 24 there (`watch-columns`).
 2. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
-3. Five random spots, different ones than last time (section 3 lists the fifteen already seen).
+3. Five random spots, different ones than last time (section 3 lists the twenty already seen).
 
 ## New things checked before they went live
 
