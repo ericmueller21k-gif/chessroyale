@@ -504,6 +504,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Welcome Chest:** claude/tutorial-chest 5ef330b9ed6318398bf77095e1b159d56e138328 (five review points, Tee left out), looked at and good; its reviewer reads the delta (61cee2d0a..5ef330b9e + 6051fb4ba). Merges the kit's next sha after, with four conflict files.
 - **#1694 HOLD:** boss-speech.spec.ts:114 desktop flaky (Sawyer's line up 1.0 s of 4.2). Its helper looks for the cause; don't merge on that run.
 - Videos Eric still waits for: the Boss Battle tutorial.
+- **Leftover, not a job yet:** on a touch-only computer (a Windows tablet with no mouse) Home still scrolls 25 to 105 px; touch laptops with a trackpad are right on main. Next layout batch's saved copy: stills/layout-fixes-10 6e02a7bc7, next/.
+- Kit merges main with: both sides' names in account.ts, main's plain date in Legal.tsx (go-live list: set the date by hand that day). Boss part waits for the kit's sha (then ~20 min).
 
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
