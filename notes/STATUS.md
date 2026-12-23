@@ -1128,6 +1128,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - install.spec:61 (claude/install-try-again): Try again reloads the page on browsers that keep a failed import, so the player lands on home; the helper checks whether the battle survives.
 - Still to come: claude/tutorial-kit-2's final sha.
 
+## 2026-12-23 15:15 (by the clock): the tutorials' last merge is PR 1720
+
+- **#1720** claude/tutorial-kit-2 1bc0f68d48a5fa3f5f4bf64efe2b805b095d822a (main 5899b3458 in, fits, clean with #1719), whole suite running; session_01JuCWRsMkcSDU1yceabb2Kz drives it. Three things before it merges: CI green with 0 flaky; the reviewer's last delta (session_01JuCWRrtLr9EzWvpeD8e8ui, `783c5f4f9..1bc0f68d4`); **layout watch shift 8** = session_01JuCWRszukpZCQ21wSimrp4 (brief layout-watch-shift-8.md; light and dark). Shift 7 archived.
+- It changes `e2e/helpers.ts`: any PR still waiting when it merges takes main in and runs again first.
+- After it: main's full run, then Eric gets the link to play all five.
+- **#1719**: its one re-run (shard 6) still on.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
