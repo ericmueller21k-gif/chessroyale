@@ -49,6 +49,7 @@ test("an admin adds an email, that person signs up and has the coins, and their 
 
   // Auto chess against people, not open to everyone yet: her card opens on the choice of a bot or a player.
   const findPlayer = tia.getByRole("button", { name: "Find a player" });
+  await tia.getByRole("dialog", { name: /Welcome Crate/ }).getByRole("button", { name: "OK" }).click();
   await tia.locator(".fd-auto-card").click();
   await expect(findPlayer).toBeEnabled();
 
