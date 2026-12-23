@@ -1,15 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
-import { CRATE_BONUS, bonusOddsLine } from "@chessroyale/core";
+import { describe, expect, it } from "vitest";
+import { CRATE_BONUS, bonusOddsLine, bossCrateDef, crateDef } from "@chessroyale/core";
 import { BonusCard } from "../src/screens/Crates.tsx";
-import { BONUS, timeline } from "../src/crate-open/timeline.ts";
+import { BONUS } from "../src/crate-open/timeline.ts";
 import { TokenArt } from "../src/components/TokenArt.tsx";
-import { KeyArt } from "../src/components/Items.tsx";
 import { FAQ_DEFAULTS, faqPage } from "../internal/faq-content.ts";
 import { handbookPage } from "../src/handbook/content.ts";
 
 /**
- * The bonus crate's card (Nov 24; docs/decisions/2026-11-24-bonus-crate.md): after the item's reveal card, "BONUS!" with the crate's art
- * (a boss crate's with its token), its name, "+1 crate key" when a key came with it, and OK; each crate's odds line and the FAQ's.
+ * "BONUS!" (Nov 24; Dec 23, docs/decisions/2026-12-23-bonus-crate-opens.md): after the item's reveal card, the crate's art and its
+ * name, with no button and no key, as it opens by itself; each crate's odds line and the FAQ's.
  */
 type V = { type: unknown; props: Record<string, unknown> & { children?: unknown } };
 /** Every element in a tree, as returned (components left unrendered: their props say what they'd draw). */
@@ -28,49 +27,29 @@ function texts(node: unknown): string[] {
   if (node && typeof node === "object" && "props" in node) return texts((node as V).props.children);
   return [];
 }
-const card = (bonus: { crate: string; key: boolean }, onOk = () => undefined) => BonusCard({ bonus, onOk });
+const card = (id: string) => BonusCard({ crate: (crateDef(id) ?? bossCrateDef(id))! });
 
 describe("the bonus crate's card", () => {
-  it("a series crate with its key: BONUS!, the crate's name, +1 crate key with the key's picture, where it is, OK", () => {
-    const tree = card({ crate: "winter-1", key: true });
-    const words = texts(tree).join("");
-    expect(words).toContain("BONUS!");
-    expect(words).toContain("+1 crate key");
-    expect(words).toContain("A bonus crate and its key, in your inventory's Crates.");
+  it("a series crate: BONUS! and the crate's name, with no button and no word of a crate or key to keep", () => {
+    const tree = card("winter-1");
+    expect(texts(tree).join("")).toBe("BONUS!");
     const all = nodes(tree);
     expect(all.some((n) => (n.props as { name?: string }).name === "Winter Crate · Series 1")).toBe(true);
-    expect(all.some((n) => n.type === KeyArt)).toBe(true);
     // (No boss token on a series crate.)
-    expect(all.some((n) => n.type === TokenArt)).toBe(false);
+    expect(all.some((n) => n.type === TokenArt || n.type === "button")).toBe(false);
   });
 
-  it("a boss crate: its boss's own drawn crate (Dec 6, no token), no key (a boss crate opens without one)", () => {
-    const tree = card({ crate: "boss-tiger", key: false });
-    const words = texts(tree).join("");
-    expect(words).toContain("BONUS!");
-    expect(words).not.toContain("crate key");
-    expect(words).toContain("A bonus crate, in your inventory's Crates.");
-    const all = nodes(tree);
+  it("a boss crate: its boss's own drawn crate (Dec 6, no token)", () => {
+    const all = nodes(card("boss-tiger"));
     expect(all.find((n) => typeof n.type === "function" && n.type !== TokenArt && (n.props as { boss?: string }).boss)?.props.boss).toBe("tiger");
     expect(all.some((n) => n.type === TokenArt)).toBe(false);
     expect(all.some((n) => (n.props as { name?: string }).name === "Babur's Boss Crate")).toBe(true);
-    expect(all.some((n) => n.type === KeyArt)).toBe(false);
   });
 
-  it("its OK closes it (back to the item's card)", () => {
-    const onOk = vi.fn();
-    const ok = nodes(card({ crate: "beta-001", key: true }, onOk)).find((n) => n.type === "button" && texts(n).join("").includes("OK"))!;
-    expect(ok).toBeDefined();
-    (ok.props.onClick as () => void)();
-    expect(onOk).toHaveBeenCalledTimes(1);
-  });
-
-  it("comes a beat after the item's card has formed, its card forming as its beam comes up", () => {
-    const T = timeline();
-    expect(BONUS.afterCardMs).toBeGreaterThan(0);
+  it("comes a beat after the item's card has formed, and stays long enough to read before its crate opens", () => {
+    expect(BONUS.afterCardMs).toBeGreaterThanOrEqual(1000);
     expect(BONUS.cardAt).toBeLessThan(BONUS.beamMs);
-    // (The whole bonus is shorter than the opening's own card forming and a beat: it's the short beam.)
-    expect(BONUS.cardAt + BONUS.cardMs).toBeLessThan(T.cardMs + 400);
+    expect(BONUS.holdMs).toBeGreaterThanOrEqual(1200);
   });
 });
 

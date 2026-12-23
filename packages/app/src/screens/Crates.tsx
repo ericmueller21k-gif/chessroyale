@@ -87,7 +87,6 @@ import {
   boardItemId,
   boardNeverTrades,
   crateBoardOf,
-  type BonusRoll,
   type BossCrateDef,
   type CrateDef,
   type CrateLook,
@@ -104,7 +103,7 @@ import {
 import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
-import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
+import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { t } from "../i18n/index.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
@@ -1052,7 +1051,7 @@ const CrateOdds = memo(
             setBonusOpen(!bonusOpen);
           }}
         >
-          <span>{bonusCrates > 0 && CRATE_BONUS.chance > 0 ? `Bonus crates · ${pct(CRATE_BONUS.chance)}` : "Bonus crates"}</span>
+          <span>{bonusCrates > 0 && CRATE_BONUS.chance > 0 ? `Bonus item · ${pct(CRATE_BONUS.chance)}` : "Bonus item"}</span>
           <span class="tier-chev" aria-hidden="true">
             ›
           </span>
@@ -1406,7 +1405,7 @@ const TWO_WAIT_MS = 10_000;
  * What's rolled, how and what's shown as won are unchanged: only the picture and the sound are new.
  */
 export function CrateOpening({
-  crate,
+  crate: base,
   force,
   resume,
   onClose,
@@ -1429,7 +1428,7 @@ export function CrateOpening({
   // Crate, Dec 18). (A Welcome Crate: another only while a second waits.)
   const lockerNow = useAccount().profile?.locker;
   const welcomeLeft = lockerNow?.welcome?.unopened ?? 0;
-  const more = isWelcomeCrate(crate.id) ? welcomeLeft > 0 : heldOf(lockerNow, crate) > 0 && (isBossCrate(crate) || !!crate.keyless || keysOf(lockerNow) > 0);
+  const more = isWelcomeCrate(base.id) ? welcomeLeft > 0 : heldOf(lockerNow, base) > 0 && (isBossCrate(base) || !!base.keyless || keysOf(lockerNow) > 0);
   const [error, setError] = useState<string | null>(null);
   // The strip (and, for a present, its box and the card), Fischer Random's banner, its second strip.
   const [stage, setStage] = useState<"spin" | "fischer" | "spin2">("spin");
@@ -1438,83 +1437,70 @@ export function CrateOpening({
   // The first strip has shown (Dec 2: it waits unseen under "Opening…" until everything it needs is in, then holds still a beat).
   const [stripUp, setStripUp] = useState(false);
   const [round, setRound] = useState(0);
-  // The bonus crate's card (Nov 24): up a beat after the item's card has formed, until its OK (`bonusSeen`: its OK tapped).
-  const [bonusUp, setBonusUp] = useState<BonusRoll | null>(null);
-  const [bonusSeen, setBonusSeen] = useState(false);
-  // The ~300 ms after its OK (the review, Nov 25): the item's buttons stay inert, so a double tap on OK (over "Open another") opens
-  // nothing; then the focus goes back to the item's first button.
-  const [calming, setCalming] = useState(false);
-  const stages = useRef<HTMLDivElement>(null);
-  const refocus = useRef(false);
-  // "Open another": everything back to the start in the same update as the new round, so the new strip never mounts with the last
-  // answer (it would start on it, then be stopped as the answer cleared, and wait for ever: its card never shown).
-  const again = () => {
+  const still = round === 0 && !!resume;
+  // The bonus crate (Nov 24; it opens itself since Dec 23): a beat after the item's card has formed, "BONUS!" comes up over it
+  // (`bonusUp`), then this same opening runs once more for that crate (`second`: it and its item, rolled and yours with the first).
+  // (A crate this app doesn't know, a newer server's: not shown; its item is in the locker.)
+  const [second, setSecond] = useState<{ crate: CrateDef; got: OpenedCrate; first: Opened } | null>(null);
+  const bonusOf = (r: Opened | null) => {
+    const c = r?.opened && itemDef(r.opened.item.def) ? anyCrate(r.opened.crate) : undefined;
+    return c ? { crate: c, got: r!.opened!, first: r! } : null;
+  };
+  const bonus = bonusOf(result);
+  const [bonusUp, setBonusUp] = useState<CrateDef | null>(null);
+  const crate = second?.crate ?? base;
+  // Both items at the end (each a tap away on the card: `at`, the one shown; null: the opening's own card).
+  const [at, setAt] = useState<0 | 1 | null>(null);
+  // Everything back to the start in the same update as the new round, so the new strip never mounts with the last answer (it would start
+  // on it, then be stopped as the answer cleared, and wait for ever: its card never shown).
+  const start = (next: typeof second) => {
+    setSecond(next);
+    setAt(null);
     setResult(null);
     setError(null);
     setStage("spin");
     setShown(false);
     setStripUp(false);
-    setBonusUp(null);
-    setBonusSeen(false);
-    setCalming(false);
     setRound((r) => r + 1);
   };
-  const showBonus = (bonus: BonusRoll) => {
-    setBonusUp(bonus);
+  const showBonus = () => {
+    setBonusUp(bonus!.crate);
     play("bannerStart");
   };
+  // (Its item's ride drawing on its way while the first plays: its own chunk.)
+  useEffect(() => void loadRide(bonus?.got.item.def), [result]);
   useEffect(() => {
-    const bonus = shown ? result?.bonus : undefined;
-    if (!bonus || bonusUp || bonusSeen) return;
-    const t = setTimeout(() => showBonus(bonus), BONUS.afterCardMs);
+    if (!shown || !bonus || bonusUp || still) return;
+    const t = setTimeout(showBonus, BONUS.afterCardMs);
     return () => clearTimeout(t);
-  }, [shown, result, bonusUp, bonusSeen]);
-  // A bonus not seen yet comes first (the review, Nov 25): Done or Open another tapped before its card is up shows it at once, and does
-  // nothing else; its OK goes back to the item's card, as always.
+  }, [shown, result, bonusUp]);
+  // A bonus not opened yet comes first (the review, Nov 25): Done or Open another tapped before its card is up shows it at once.
   const bonusFirst = (): boolean => {
-    const bonus = result?.bonus;
-    if (!bonus || bonusSeen) return false;
-    if (!bonusUp) showBonus(bonus);
+    if (!bonus || still) return false;
+    if (!bonusUp) showBonus();
     return true;
   };
-  // It's seen once its card has formed and, with a bonus, the bonus's card has had its OK (leave before that, and both wait for you);
-  // and the moment Done, Wear or Open another is tapped (Nov 25): they can be tapped while the card is still forming, before its timer
-  // (`shown`) fires, and the next visit to the crates then resumed this reveal over the list.
+  // It's seen once its card has formed (with a bonus, the bonus's item's; leave before that, and both wait for you); and the moment Done,
+  // Wear or Open another is tapped (Nov 25): they can be tapped while the card is still forming, before its timer (`shown`) fires, and the
+  // next visit to the crates then resumed this reveal over the list.
   const seen = () => {
-    if (result && (!result.bonus || bonusSeen)) setUnseen(null);
+    if (result && (!bonus || still)) setUnseen(null);
   };
   useEffect(() => {
     if (shown) seen();
-  }, [shown, result, bonusSeen]);
+  }, [shown, result]);
   const onAgain = () => {
     if (bonusFirst()) return;
     seen();
-    again();
+    start(null);
   };
   const onDone = () => {
     if (bonusFirst()) return;
     seen();
     onClose();
   };
-  const bonusOk = () => {
-    setBonusUp(null);
-    setBonusSeen(true);
-    setCalming(true);
-    refocus.current = true;
-  };
-  useEffect(() => {
-    if (calming) {
-      const t = setTimeout(() => setCalming(false), BONUS.calmMs);
-      return () => clearTimeout(t);
-    }
-    // (Inert no more: the focus back to the item's card, its first button that takes one.)
-    if (!refocus.current) return;
-    refocus.current = false;
-    stages.current?.querySelector<HTMLElement>(".reveal-actions button:not(:disabled)")?.focus({ preventScroll: true });
-  }, [calming]);
-  // The item's buttons: inert while the bonus card is up and the ~300 ms after (not reachable by tap or keyboard).
-  const quiet = !!bonusUp || calming;
-  const still = round === 0 && !!resume;
+  // The item's buttons: inert while the bonus card is up (not reachable by tap or keyboard).
+  const quiet = !!bonusUp;
   useEffect(() => {
     if (still) return;
     let here = true;
@@ -1526,10 +1512,10 @@ export function CrateOpening({
     warmCrateSounds();
     // (Under "Opening…": the server's answer, the strip's first sounds made in the worker (up to a short wait) and the fonts.)
     const ready = Promise.all([crateSoundsReady(1500), document.fonts?.ready]);
-    opener(crate.id, force)
+    (second ? Promise.resolve<Opened>(second.got) : opener(base.id, force))
       .then(async (r) => {
-        // It's yours now: if you leave before the reveal, it waits for you (the reveal clears it).
-        setUnseen({ crate: crate.id, ...r });
+        // It's yours now: if you leave before the reveal, it waits for you (the reveal clears it). (The bonus crate's is in the first's.)
+        if (!second) setUnseen({ crate: base.id, ...r });
         warmCrateSounds(itemDef(r.item.def)!.tier);
         await ready;
         if (here) setResult(r);
@@ -1609,8 +1595,17 @@ export function CrateOpening({
   const art = result && <ItemArt def={result.item.def} finish={result.item} live />;
   // (Its items never trade: "Not tradeable" on the reveal too, as on its row and page. Dec 18. Not on an item that trades all the same: the
   // Claus Crate's Santa's Board, Dec 19.)
-  const noTrade = neverTrades(crate.id, result?.item.def);
-  const details = result && <RevealDetails item={result.item} etching={result.etching} again={more} quiet={quiet} noTrade={noTrade} onAgain={onAgain} onClose={onDone} onWear={seen} />;
+  // Both items, at the end of an opening with a bonus crate (or straight away, for one you left part way: its first item's card, then).
+  const pair = second ?? (still ? bonus : null);
+  const both = pair && [{ crate: base, got: pair.first as OpenedCrate }, { crate: pair.crate, got: pair.got }];
+  const on = at ?? (still ? 0 : 1);
+  const card = both ? both[on]! : result && { crate, got: result };
+  const props = card && {
+    ...{ item: card.got.item, etching: card.got.etching, noTrade: neverTrades(card.crate.id, card.got.item.def) },
+    ...{ again: more, quiet, onAgain, onClose: onDone, onWear: seen },
+    pair: both ? { items: both.map((b) => b.got.item), at: on, onPick: (i: number) => setAt(i as 0 | 1) } : undefined,
+  };
+  const details = props && <RevealDetails {...props} />;
   const one = strips?.one ?? decoys;
   return (
     <OpenLayer label={crate.name}>
@@ -1624,9 +1619,9 @@ export function CrateOpening({
         </p>
       </div>
       <div class="cox-room">
-        <div class="cox-stages" ref={stages}>
-          {still && result && <Reveal item={result.item} etching={result.etching} again={more} quiet={quiet} noTrade={noTrade} onAgain={onAgain} onClose={onDone} onWear={seen} />}
-          {!still && (stage !== "spin2" || !twoUp) && (
+        <div class="cox-stages">
+          {(still || at !== null) && props && <Reveal key={`r${on}`} {...props} />}
+          {!still && at === null && (stage !== "spin2" || !twoUp) && (
             <CrateStage
               // (A tease's path or a rider landing is built at mount, as every strip is: those answers set it up anew, under "Opening…".)
               key={`a${round}${strips?.path ? "t" : ""}${rider ? "r" : ""}`}
@@ -1644,7 +1639,10 @@ export function CrateOpening({
               cardClass={result ? revealClass(result.item) : ""}
               cardBody={fischer ? null : details}
               go={!!strips}
-              onShown={() => setStripUp(true)}
+              onShown={() => {
+                setStripUp(true);
+                setBonusUp(null);
+              }}
               onStop={
                 fischer
                   ? () => {
@@ -1659,7 +1657,7 @@ export function CrateOpening({
           )}
           {/* Fischer Random's second strip: set up under its banner; after it, shown once its drawings are in, held still and pulled back
               as the first is (Dec 6), then spun; its winner's beam comes up without a box. */}
-          {!still && strips && fischer && (ahead || stage !== "spin") && (
+          {!still && at === null && strips && fischer && (ahead || stage !== "spin") && (
             <CrateStage
               key={`b${round}`}
               tiles={STRIPS.fischer.tiles}
@@ -1690,8 +1688,8 @@ export function CrateOpening({
             </button>
           )}
           {bonusUp && (
-            <BonusStage key={`c${round}`}>
-              <BonusCard bonus={bonusUp} onOk={bonusOk} />
+            <BonusStage onGone={() => start(bonus)}>
+              <BonusCard crate={bonusUp} />
             </BonusStage>
           )}
         </div>
@@ -1701,46 +1699,33 @@ export function CrateOpening({
 }
 
 /**
- * The bonus crate's card's words and buttons (Nov 24; docs/decisions/2026-11-24-bonus-crate.md), under "BONUS!": the crate's art (a boss
- * crate's with its boss's token), its name, "+1 crate key" with the key when one came with it, where it is, and OK (back to the item's
- * card). It's in your inventory already: the opening's answer brought it.
+ * "BONUS!" (Nov 24; Dec 23): the crate's art (a boss crate with no drawn crate yet: the Beta look and his token) and its name. No
+ * button: it opens by itself (docs/decisions/2026-12-23-bonus-crate-opens.md).
  */
-export function BonusCard({ bonus, onOk }: { bonus: BonusRoll; onOk: () => void }) {
-  const crate = anyCrate(bonus.crate);
-  const { Crate } = CRATE_LOOKS[crate?.look ?? "beta"];
-  // (A boss crate: its boss's own drawn crate, Dec 6; one with none drawn yet, the Beta look and his token.)
-  const drawn = crate && isBossCrate(crate) && BOSS_CRATE_PICS[crate.boss] ? crate.boss : null;
+export function BonusCard({ crate }: { crate: CrateDef }) {
+  const { Crate } = CRATE_LOOKS[crate.look];
+  const boss = isBossCrate(crate) ? crate.boss : null;
+  const drawn = boss && BOSS_CRATE_PICS[boss] ? boss : null;
   return (
     <>
       <span class="reveal-tier">BONUS!</span>
       <span class="reveal-art cox-bonus-art">
         {drawn ? <BossCratePic boss={drawn} /> : <Crate />}
-        {!drawn && crate && isBossCrate(crate) && (
+        {!drawn && boss && (
           <span class="crate-row-token">
-            <TokenArt boss={crate.boss} />
+            <TokenArt boss={boss} />
           </span>
         )}
       </span>
       <strong class="reveal-name">
-        <CrateName name={crate?.name ?? bonus.crate} />
+        <CrateName name={crate.name} />
       </strong>
-      {bonus.key && (
-        <span class="cox-bonus-key">
-          <span class="stock-art">
-            <KeyArt />
-          </span>
-          +1 crate key
-        </span>
-      )}
-      <span class="reveal-desc">A bonus crate{bonus.key ? " and its key" : ""}, in your inventory's Crates.</span>
-      <div class="reveal-actions">
-        <button type="button" class="ff-button small" onClick={onOk}>
-          ▶ OK
-        </button>
-      </div>
     </>
   );
 }
+
+/** An opening's two items (a bonus crate's and the first's, Dec 23): which card is up, and a tap for the other. */
+type Pair = { items: ItemInstance[]; at: number; onPick: (i: number) => void };
 
 /** The reveal card's classes: shiny (a high purity), special (Legendary and Mythic). (A HunChess ride: no purity, so no shine; Eric, Nov 6.) */
 function revealClass(item: ItemInstance) {
@@ -1753,7 +1738,7 @@ function revealClass(item: ItemInstance) {
 /**
  * The reveal card already opened and not seen (you left during the spin, Oct 8): the card alone, at once, with the game's reveal sound.
  */
-export function Reveal({ item, etching, again = true, quiet = false, forge = false, noTrade = false, only, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+export function Reveal({ item, etching, again = true, quiet = false, forge = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const t = tierInfo(d.tier);
   const cls = revealClass(item);
@@ -1766,18 +1751,18 @@ export function Reveal({ item, etching, again = true, quiet = false, forge = fal
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />
       </span>
-      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} noTrade={noTrade} only={only} onAgain={onAgain} onClose={onClose} onWear={onWear} />
+      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} noTrade={noTrade} only={only} pair={pair} onAgain={onAgain} onClose={onClose} onWear={onWear} />
     </div>
   );
 }
 
 /**
  * The reveal's words and buttons, under its picture: the item, its tier, color, purity and (if so) its shine; Wear, Open another, Done.
- * `quiet`: its buttons inert (the bonus card over it, and a beat after: CrateOpening). (Its opening clears the unseen record: CrateOpening.)
+ * `quiet`: its buttons inert (the bonus card over it: CrateOpening). (Its opening clears the unseen record: CrateOpening.)
  * `noTrade`: its crate's items never trade (core neverTrades), so "Not tradeable" shows, as on a HunChess ride or the Forge Crate's copy.
  * `only`: one button in place of the three, with these words (the Welcome Chest's "Next": its items are put on in the walk after it).
  */
-function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = false, only, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = false, only, pair, onAgain, onClose, onWear }: { pair?: Pair; item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
@@ -1803,6 +1788,16 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
       )}
       {/* (The Forge Crate's copy, Dec 17: where it's from and what it's for, in place of the item's own line.) */}
       <span class="reveal-desc">{forge ? FORGE_CRATE_LINE : d.description}</span>
+      {pair && (
+        <div class="reveal-pair" data-testid="reveal-pair" role="group" aria-label="Your two items">
+          {pair.items.map((it, i) => (
+            <button type="button" key={it.id} aria-pressed={i === pair.at} style={{ "--tier": tierInfo(itemDef(it.def)!.tier).color }} onClick={() => i !== pair.at && pair.onPick(i)}>
+              <ItemArt def={it.def} finish={it} />
+              <span>{itemName(it)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div class={`reveal-actions${quiet ? " quiet" : ""}`} inert={quiet}>
         {only ? (
           <button type="button" class="ff-button small" onClick={unlessQuiet(onClose)}>
