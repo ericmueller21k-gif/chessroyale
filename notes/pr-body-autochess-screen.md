@@ -1,6 +1,6 @@
 # Auto chess between two people: the start screen and the game, and two live 1 v 1 fixes
 
-**1. A canceled search no longer ends your next 1 v 1 (a live bug).** Cancel, then PLAY again within a second: the new game could end at once as "You left before the first moves". Both searches shared one ticket, so the first one's late cancel canceled the second's. Each search now names itself, and so does its cancel (`queue.ts` `SearchId`; 1 v 1 and Auto chess). A search begun again goes to the end of the line. An app from before the deploy works as it did.
+**1. A canceled search no longer ends your next 1 v 1 (a live bug).** Cancel, then PLAY again within a second: the new game could end at once as "You left before the first moves". Both searches shared one ticket, so the first one's late cancel canceled the second's. Each search now names itself, and so does its cancel, and a ticket remembers each tab's newest search, so this holds after a reload or with a second tab too (`queue.ts` `SearchId`; 1 v 1 and Auto chess). A search begun again goes to the end of the line. An app from before the deploy works as it did.
 
 **2. Challenge is greyed during a 1 v 1 (a live bug).** On your opponent's profile it put you in a new 50 v 50 lobby with your clock running. It works again once the game is over.
 
@@ -13,7 +13,7 @@
 
 **4. Leaving a game after a reload asks first.** Until the server had answered, Back or the side menu left a running game with no question, and you lost it.
 
-**5. Accepting a friend's invite during that game asks "Leave this game?"** Cancel keeps the game.
+**5. Accepting a friend's invite during that game, to a lobby or a Battle Tower party, asks "Leave this game?"** Cancel keeps the game.
 
 **6. Beta testers are let in.** The server decides at every search. `/api/me` says only `autochessOpen`, and asks D1 nothing more. The privacy policy's beta testing part gives this reason too.
 
@@ -27,7 +27,7 @@
 - `autochess.spec.ts`, the admin's Settings row: opens the bot game → opens the start screen, and Play a bot opens the bot game.
 - `autochess-room.test.ts`: reads the shop's offers from `shop.slots`. **Checks removed:** none.
 
-**Tested:** typecheck, and the app's unit tests and the new browser tests, with main 13aaf403d merged in. Before that merge: all the server's unit tests; the online, home, testers and friends specs on a phone and a computer; `ranked-1v1.spec.ts` and `autochess.spec.ts` on a phone. Bug 1 was repeated in the browser on main. With each new fix taken out, a test fails, except the side menu's half of 4: that was tried once on a computer and has no test of its own. **Stills:** `stills/autochess-start` (`sizes-leave-asks.png` is new) and `stills/challenge-in-1v1`.
+**Tested:** typecheck and the queue, Auto chess, 1 v 1, friends, testers and core unit tests with main bb0f65277 merged in. Before that merge, on main d9ba24f23: all the app's and server's unit tests; on a phone and a computer, the online, friends, tower party, town leave, testers and `ranked-1v1` specs. Earlier: `home-ranked.spec.ts`, and `autochess.spec.ts` on a phone. Bug 1 was repeated in the browser on main. Each part of 1, 4, 5 and 6 was taken out once, and a test failed each time; 2's test fails on main. **Stills:** `stills/autochess-start` (`sizes-leave-asks.png` is new) and `stills/challenge-in-1v1`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
