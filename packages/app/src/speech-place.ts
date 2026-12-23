@@ -262,13 +262,24 @@ const visibleBoxes = (sel: string, not: Element): Box[] =>
     .filter((r) => r.width > 0 && r.height > 0)
     .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
 
-/** The room a bubble may use: the window, less a computer's side menu at its left and past the game screen's right edge. */
+/**
+ * The page's top and bottom edges in the window (px): the window's own, or a sideways tablet's frame inside its black bars, less the strip
+ * across its top when there is one (`--banner-h`, the body's padding: the maintenance banner, the 1 v 1 search bar, a tutorial's Skip bar).
+ */
+export function pageEdges(): { top: number; bottom: number } {
+  const root = document.documentElement;
+  const page = root.classList.contains(ACROSS_CLASS) ? root.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+  return { top: page.top + (parseFloat(getComputedStyle(document.body).paddingTop) || 0), bottom: page.bottom };
+}
+
+/** The room a bubble may use: the page (a sideways tablet's black bars are off it), less a computer's side menu at its left and past the game screen's right edge. */
 export function bubbleBounds(e: Element, margin = 4): Box {
   const nav = document.querySelector(".gm-frame > .fd-side")?.getBoundingClientRect();
   const minX = nav && nav.width > 0 && nav.right < innerWidth / 2 ? Math.ceil(nav.right) : 0;
   const clip = e.closest(".screen")?.getBoundingClientRect();
   const maxX = clip && clip.width > 0 ? Math.min(innerWidth, Math.floor(clip.right)) : innerWidth;
-  return { left: minX + margin, top: margin, right: maxX - margin, bottom: innerHeight - margin };
+  const page = pageEdges();
+  return { left: minX + margin, top: page.top + margin, right: maxX - margin, bottom: page.bottom - margin };
 }
 
 /** How much further than BUBBLE_GAP a kept bubble may end up from his head (he crouched, knelt) before it's placed again by it. */

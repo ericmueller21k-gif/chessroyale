@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { pausedLine } from "@chessroyale/core";
+import { createSession, ensureSchema, markAgeOk, signInWithIdentity } from "../src/accounts.ts";
+import { forgetSecrets } from "../src/api.ts";
+import { setCase } from "../src/fairplay.ts";
+import { memoryDb } from "./memory-db.ts";
+
+// (The engine server's container needs the Workers runtime; nothing here reaches it.)
+vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => ({ fetch: async () => new Response("{}") }) }));
+const { default: worker } = await import("../src/index.ts");
+
+/**
+ * Who gets into Auto chess against people while AUTOCHESS_PVP.live is false (index.ts autochessRoute), through the whole Worker with the
+ * test switches off: admins only, and an admin is still held to a ban, the pause and the blocks. Each of these fails without its guard.
+ */
+
+const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined), passThroughOnException() {} } as unknown as ExecutionContext;
+const now = Date.now();
+
+afterEach(() => void vi.unstubAllGlobals());
+
+async function world() {
+  forgetSecrets();
+  const { sql, d1 } = memoryDb();
+  await ensureSchema(sql, d1);
+  /** Every search that reached the queue: its ticket, and who. */
+  const asked: { ticket: string | null; info?: { uid: string; blocks: string[] } }[] = [];
+  const queue = { autochessNext: async (ticket: string | null, info?: { uid: string; blocks: string[] }) => (asked.push({ ticket, info }), { searching: true, ticket: "ticket-0001", waitedMs: 0 }) };
+  const games = { idFromName: (n: string) => n, get: () => ({}) };
+  const env = { DB: d1, LOAD_TEST: "1", RESEND_API_KEY: "re_test", ADMIN_EMAILS: "boss@example.com, cheat+alt@example.com", MATCHMAKER: { idFromName: (n: string) => n, get: () => queue }, AUTOCHESS: games };
+  const account = async (email: string) => {
+    const user = await signInWithIdentity(sql, null, "email", email, {}, now);
+    await markAgeOk(sql, user.id, now);
+    return { id: user.id, token: await createSession(sql, user.id, now) };
+  };
+  const play = async (token: string | null, { ticket = "", more = {} }: { ticket?: string; more?: object } = {}) => {
+    const res = await worker.fetch(new Request(`https://hunchess.com/api/autochess/play${ticket && `?ticket=${ticket}`}`, { method: "POST", headers: token ? { cookie: `hc_session=${token}` } : {} }), { ...env, ...more } as never, ctx);
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+  return { sql, asked, account, play };
+}
+
+describe("who may search", () => {
+  it("not someone signed out, nor a player: with a ticket or without, the queue is never asked", async () => {
+    const w = await world();
+    const ann = await w.account("ann@example.com");
+    for (const token of [null, ann.token]) for (const ticket of ["", "ticket-0001"]) expect((await w.play(token, { ticket })).status, `${token ? "a player" : "signed out"} ${ticket}`).toBe(403);
+    expect(w.asked).toEqual([]);
+  });
+
+  it("an admin, on their own account, with everyone they blocked and everyone who blocked them", async () => {
+    const w = await world();
+    const [boss, ann, bob, cy] = [await w.account("boss@example.com"), await w.account("ann@example.com"), await w.account("bob@example.com"), await w.account("cy@example.com")];
+    for (const [by, whom] of [[boss, ann], [bob, boss], [cy, ann]] as const) await w.sql.run("INSERT INTO blocks (user_id, blocked_id, at) VALUES (?, ?, ?)", by.id, whom.id, now);
+    expect(await w.play(boss.token)).toMatchObject({ status: 200, body: { searching: true, ticket: "ticket-0001" } });
+    expect(w.asked).toHaveLength(1);
+    expect(w.asked[0]!.info!.uid).toBe(boss.id);
+    expect([...w.asked[0]!.info!.blocks].sort()).toEqual([ann.id, bob.id].sort());
+    expect((await w.play(boss.token, { ticket: "ticket-0001" })).status).toBe(200);
+    expect(w.asked[1]!.ticket).toBe("ticket-0001");
+  });
+
+  it("not a banned person on another account of theirs, even an admin's", async () => {
+    const w = await world();
+    const [cheat, alt] = [await w.account("cheat@example.com"), await w.account("cheat+alt@example.com")];
+    expect((await w.play(alt.token)).status).toBe(200);
+    await setCase(w.sql, cheat.id, "banned", "admin:e", "engine moves", Date.now());
+    expect(await w.play(alt.token)).toMatchObject({ status: 403, body: { banned: true } });
+    expect(w.asked).toHaveLength(1);
+  });
+
+  it("nobody while it rests (PAUSE_AUTOCHESS)", async () => {
+    const w = await world();
+    const boss = await w.account("boss@example.com");
+    expect(await w.play(boss.token, { more: { PAUSE_AUTOCHESS: "1" } })).toEqual({ status: 503, body: { message: pausedLine("autochess"), paused: "autochess" } });
+    expect(w.asked).toEqual([]);
+  });
+});

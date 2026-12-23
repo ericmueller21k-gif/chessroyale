@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, RAID_SETTINGS, bannerPlusMs, championDown, countedOf, lastStandBar, lastStandDue, mulberry32, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, RAID_SETTINGS, bannerPlusMs, championDown, countedOf, lastStandBar, lastStandDue, mulberry32, type DiceMoveId, type Settings, type TowerItemPlay } from "@chessroyale/core";
 import { LAST_STAND, lastStandMs, MatchRunner, blunderCost, fenAfter, lastStandHits, legalMoves, sanLineToUci, toSan, type EngineLike, type Opening, type UciEngine } from "../src/index.ts";
 import { createNodeEngine } from "../src/node.ts";
 
@@ -561,6 +561,25 @@ describe("the champion's Last Stand on a Battle Tower floor (Eric, Dec 23: \"We 
     expect((await r.score(pick(BLUNDER))).boards[0]!.lastStand).toBeUndefined();
     expect(r.boss!.lastStand).toBeUndefined();
     expect(r.boss!.kingCharges).toBe(3);
+  });
+
+  // (Each used on your first turn. A piece caught is safe from your captures for one turn after his last held move; a pawn never is. A
+  // Roadblock's square, and a pawn caught, bind nobody once his last held move is made.)
+  const roll = (move: DiceMoveId, square: string, piece: string) => ({ item: "dice-block", holder: "you", roll: { at: 0, can: { faces: [], moves: [] }, face: "boss", move, done: { squares: [square], pieces: [piece] } } }) as const;
+  const freeze = { item: "freeze", holder: "you", used: { at: 0 }, hold: { squares: ["d8"], pieces: ["bq"] } } as const;
+  const roadblock = { item: "roadblock", holder: "you", used: { at: 0 }, hold: { squares: ["g5"] } } as const;
+  it.each([
+    ["a Freeze's last turn, his queen only safe from you", freeze, 2, false],
+    ["the turn after it", freeze, 3, true],
+    ["a Dice Block's Moonbeam as he answers, a pawn held", roll("moonbeam", "a6", "bp"), 0, false],
+    ["the turn after it, the pawn free", roll("moonbeam", "a6", "bp"), 1, true],
+    ["a Dice Block's Moonbeam's last turn, his queen only safe from you", roll("moonbeam", "d8", "bq"), 1, false],
+    ["the turn after a Roadblock's one move", roadblock, 1, true],
+  ] as const)("your items' holds, turn by turn: %s", async (_, item, crowdMoves, saves) => {
+    const r = raid(disaster(), { towerFloor: 4, bossId: "gingerbread", towerItems: [{ item: item.item, holder: "you" }] });
+    r.state = { ...r.state, boss: { ...r.state.boss!, crowdMoves }, towerItems: [structuredClone(item) as unknown as TowerItemPlay] };
+    r.deal();
+    expect(!!(await r.score(pick(BLUNDER))).boards[0]!.lastStand).toBe(saves);
   });
 
   it("off the tower he still falls for the rest of the battle", async () => {

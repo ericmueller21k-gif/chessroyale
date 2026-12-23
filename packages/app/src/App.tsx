@@ -3584,7 +3584,8 @@ export function App() {
   function homeFrame(queue?: ComponentChildren, chat?: ComponentChildren, side = computer) {
     return (
     // (A phone's queue is the whole screen: no hidden menu or panel to draw again with every arrival.)
-    <FrontFrame page={queue ? "queue" : raidOpen ? "raid" : "home"} nav={!queue ? nav : computer ? queueNav : undefined}>
+    // (A 1 v 1 found, its versus screen up: leaving is leaving the game, so the menu asks first, as on the board.)
+    <FrontFrame page={queue ? "queue" : raidOpen ? "raid" : "home"} nav={!queue ? nav : !computer ? undefined : duel ? duelNav : queueNav}>
       <HomeScreen
         queue={queue}
         search={awaySearchNow}
