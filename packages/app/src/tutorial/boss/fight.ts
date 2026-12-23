@@ -107,8 +107,8 @@ export class HollowFight {
     this.black = false;
     await m.skipTo(ply);
     // (The board opens as it stands, with no replay of the moves you didn't see.)
-    const board = m.runner.boardOf("you")!;
-    m.seen.set(seenKey(board), board.history.length);
+    const board = m.runner.boardOf("you");
+    if (board) m.seen.set(seenKey(board), board.history.length);
     m.start();
     this.ctx.redraw();
     await this.yourTurn(ply);
