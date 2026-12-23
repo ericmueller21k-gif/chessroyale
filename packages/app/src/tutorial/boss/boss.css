@@ -1,0 +1,17 @@
+/*
+ * His rage meter and his bulbs leave his bar when he's beaten. A real battle's result page is up at once; here the lesson goes on over the
+ * board, so their rows keep their height, empty, and nothing under the bar moves.
+ */
+.tut-root[data-tutorial="boss"] .boss-ult:empty,
+.tut-root[data-tutorial="boss"] .boss-passive:empty {
+  display: flex;
+  height: 6px;
+}
+.tut-root[data-tutorial="boss"] .boss-passive:empty {
+  height: 11.25px;
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .tut-root[data-tutorial="boss"] .boss-ult:empty {
+    height: 10px;
+  }
+}
