@@ -1013,7 +1013,7 @@ export function CrowdCut({
           const state = cutNow.has(p.id) ? (slammed ? " going cut-now" : " going doomed") : p.out ? " gone" : "";
           return (
             <span key={p.id} class={`grid-pawn${state}${p.isYou ? " you" : ""}`} style={cutNow.has(p.id) ? `--d:${dropOf.get(p.id)}ms` : undefined} title={p.isYou ? "You" : p.name}>
-              <Avatar look={look} side={side} />
+              <Avatar look={look} side={side} outlined="dark" />
             </span>
           );
         })}

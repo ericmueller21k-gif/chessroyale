@@ -580,6 +580,58 @@ test("a reload mid-game comes back to the same game, its clocks running; a decli
   expect(await record(white)).toMatchObject({ games: 1, draws: 1 });
 });
 
+/** The line in your strip on a computer (Dec 22, the layout audit's 70): its seconds were cut first, and with a long name so was the vote's line. */
+test("the line beside your clock is whole in every computer window, from the vote to the second move, for both players, 16-letter names beside it whole too", async ({ browser }) => {
+  test.skip(!isComputer(), "a computer only: a phone has its own row for it");
+  test.setTimeout(3 * 60_000);
+  const windows = [[900, 700], [1280, 600], [1366, 768], [1536, 730], [1920, 1080]] as const;
+  const a = await player(browser, "Maximilian Wolfe");
+  const b = await player(browser, "Bartholomew Fox1");
+  await meet(a, b, poolName());
+  const whole = async (says: RegExp, ...pages: Page[]) => {
+    for (const [width, height] of windows)
+      await Promise.all(
+        pages.map(async (p) => {
+          await p.setViewportSize({ width, height });
+          await expect(p.locator(".dv-chip")).toHaveText(says);
+          // (A name's size is fitted again once a resize settles, 200 ms: Fit.tsx.)
+          await expect(async () => {
+            const g = await p.evaluate(() => {
+              const chip = document.querySelector<HTMLElement>(".dv-chip")!;
+              const name = document.querySelector<HTMLElement>(".dv-you .dv-name")!;
+              const over = (e: HTMLElement) => e.scrollWidth - e.clientWidth;
+              const px = (e: HTMLElement) => parseFloat(getComputedStyle(e).fontSize);
+              // (To the fraction of a pixel: a name that little too wide already ends in "…".)
+              const words = document.createRange();
+              words.selectNodeContents(name);
+              return { words: chip.textContent, over: over(chip), px: px(chip), name: words.getBoundingClientRect().width - name.getBoundingClientRect().width, namePx: px(name) };
+            });
+            expect(g.over, `${width} × ${height}: "${g.words}" cut`).toBeLessThanOrEqual(0);
+            expect(g.px, `${width} × ${height}: its size`).toBeGreaterThanOrEqual(11);
+            expect(g.name, `${width} × ${height}: the name beside "${g.words}" cut`).toBeLessThan(0.02);
+            expect(g.namePx, `${width} × ${height}: the name's size`).toBeGreaterThanOrEqual(11);
+          }).toPass({ timeout: 3_000 });
+        }),
+      );
+  };
+  // b's rank drawn as the longest one (new players are in their placements): the name beside it gets smaller words where it must.
+  await expect(b.locator(".dv-you .dv-rank")).toBeVisible();
+  await b.evaluate(() => {
+    const pill = document.querySelector(".dv-you .dv-rank")!;
+    pill.querySelector(".dv-rank-word")!.textContent = "";
+    pill.lastChild!.textContent = "Transcendent";
+    pill.insertAdjacentHTML("beforeend", '<span class="dv-rank-pts"> – 2200</span>');
+  });
+  await whole(/^Drag your pawn to vote$/, a, b);
+  await waitForPlay(a, b);
+  const { white, black } = await bySide(a, b);
+  await Promise.all([whole(/^Your first move: \d+ s$/, white), whole(/^Their first move: \d+ s$/, black)]);
+  await tapMove(white, "e2e4");
+  await expect(black.locator(".dv-status")).toContainText("Your first move", { timeout: 10_000 });
+  await tapMove(black, "e7e5");
+  await Promise.all([whole(/^Your move$/, white), whole(/^Their move$/, black)]);
+});
+
 /**
  * A dropped game socket (the Dec 17 playtest's F04: nothing said so, and a move made meanwhile looked played, its clock stopped and "… is
  * thinking", while the server still had that player to move, their clock running). Cut, the status line says "Reconnecting…" in its own

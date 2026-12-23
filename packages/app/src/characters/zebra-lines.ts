@@ -24,7 +24,7 @@ export const ZEBRA_LINES: Partial<Record<Beat, readonly string[]>> = {
   smug: ["Fresh out of the oven.", "Told you. I'm always right.", "Like I said. Nothing fancy here."],
   rattled: ["This wasn't in the recipe!", "Relax. Relax. I'm relaxed.", "Who's out there shaking the flour?"],
   power: ["Let it proof.", "A little something for later.", "Fresh dough, coming up.", "Warm bread for everybody."],
-  cheer: ["Out of the oven!", "Hot and fresh. Mind the crust.", "Told you. Never rush good dough."],
+  cheer: ["Out of the oven!", "It's hot. Watch the crust.", "Told you. Never rush good dough."],
   bigCheer: ["Out of the oven! A queen, no less!", "Told you. Never rush good dough.", "A queen, straight out of the oven!"],
   squashed: ["Hey! That was proofing!", "My dough! You flattened my dough!", "Rude. That was a good batch."],
   ultimateWarn: ["Time to get fancy.", "Get the good flour out.", "Something special's in the oven."],

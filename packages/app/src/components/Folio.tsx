@@ -22,7 +22,7 @@ import { SoundAt, type BossUi, type Moment, type MomentProps, type MomentUi } fr
  *   its red seal at the foot; "Folded. It'll keep." Then drawn while the view's `folded` holds the square; it opens again when
  *   it's free. (A tap on its moves: "That piece is folded.", refused.ts.)
  * - **The Crease's warning** (`creaseWarn`, with the RAGE warning): a faint pencil line along the crease's line, the whole length
- *   of the board, from the view's `creaseNext` until it lands. "Mind the crease." is the warning's own line, said once.
+ *   of the board, from the view's `creaseNext` until it lands. "Watch the fold." is the warning's own line, said once.
  * - **The Crease** (`crease`, as your next turn begins): banner CREASE!; its wing sweeps toward the board (`move`) and at its
  *   `sweep` the board folds along the line: a crisp dark crease on the squares' edges, a highlight on its lit side (left or
  *   top) and a thin shadow on the other. Drawn while the view's `crease` holds. **creaseEnd**: it unfolds (no banner; the dock
@@ -293,7 +293,7 @@ const MOMENTS: Record<"draft" | "fold" | "creaseWarn" | "crease" | "creaseEnd" |
   // (Its lines as its banner goes: the bubble never says the same moment as the banner at once.)
   draft: { order: 0, kit: "power", lineAt: BANNER, view: draftMoment },
   fold: { order: 0, kit: "fold", lineAt: BANNER, view: foldMoment },
-  // (The warning's line is the RAGE warning's own, "Mind the crease.": said once, never again for the line.)
+  // (The warning's line is the RAGE warning's own, "Watch the fold.": said once, never again for the line.)
   creaseWarn: { order: 1, kit: "ultimateWarn", line: () => null, view: nothing },
   crease: { order: 2, kit: "ultimate", view: creaseMoment },
   creaseEnd: { order: 2, kit: "ultimateHit", dock: () => FOLIO_WORDS.creaseEnd, view: nothing },

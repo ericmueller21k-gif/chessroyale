@@ -165,7 +165,7 @@ export const SHOPS: Readonly<Partial<Record<HomeId, ShopDef>>> = {
   hollow: { home: "hollow", boss: "Hollow", crate: "Hollow's Boss Crate", kid: "hollowdog", at: [5.5, 2.4], keeper: [{ c: 5, r: 2 }, { c: 6, r: 2 }], prizes: ["hollow-bulb"], roof: "cave", chatTone: "night" },
   // Chub & Chirp's burrow (Dec 17): Hollow's cave as theirs (hopper-art.ts), Bun & Bug behind the counter in the dog's spot. No Boss Crate
   // yet: Talk says a line. A dark burrow: the night tone.
-  hopper: { home: "hopper", boss: "Chub & Chirp", crate: null, says: ["Mind the carrots. They're counted.", "Chirp sorted these. Don't tell Chub.", "Chub and Chirp are out hopping. They'll be back for supper."], kid: "chubchirp", at: [5.5, 2.4], keeper: [{ c: 5, r: 2 }, { c: 6, r: 2 }], prizes: [], roof: "burrow", chatTone: "night" },
+  hopper: { home: "hopper", boss: "Chub & Chirp", crate: null, says: ["I counted the carrots. Every one.", "Chirp sorted these. Don't tell Chub.", "Chub and Chirp are out hopping. They'll be back for supper."], kid: "chubchirp", at: [5.5, 2.4], keeper: [{ c: 5, r: 2 }, { c: 6, r: 2 }], prizes: [], roof: "burrow", chatTone: "night" },
   // Wrangler's rooster stands ON the 30 px counter (Eric's pick, Nov 4), on its middle (column 9.5 of row 3, its own row, between
   // the corn basket and the rope coil), raised to its plank top (`lift`: the counter's foot is 27 px under it, shop-pig-nov4.md);
   // his squares are behind it, as every Shopkeeper's. He has no name: "Shopkeeper". A plank barn in the evening light: the day tone.

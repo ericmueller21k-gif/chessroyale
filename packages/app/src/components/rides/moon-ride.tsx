@@ -612,7 +612,7 @@ export const moonRide: RiderDraft = {
   id: "moon-ride",
   name: "Moon's Ride",
   tier: "mythic",
-  description: "A sleepy crescent that gives rides on its way to bed. Mind the horns; it never minds anything.",
+  description: "A sleepy crescent that gives rides on its way to bed. Watch the horns; nothing bothers it.",
   frame: [-4, 4, 106, 102],
   idle: { ms: Array(IDLE_N).fill(170) },
   move: { ms: Array(MOVE_N).fill(70) },

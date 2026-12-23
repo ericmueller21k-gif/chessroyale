@@ -12,7 +12,7 @@
 import type { Beat } from "./boss-beats.ts";
 
 export const GARDENER_LINES: Partial<Record<Beat, readonly string[]>> = {
-  entrance: ["Mind the flower beds.", "Big feet, gentle hands. Wipe yours.", "Welcome! Stay as long as you like."],
+  entrance: ["Watch the flowers.", "Big feet, gentle hands. Wipe yours.", "Welcome! Stay as long as you like."],
   plantMany: ["A few seeds to start…", "Good soil here. Very good soil.", "Let's fill the whole row with them."],
   plant: ["Another one.", "Take your time. They grow either way.", "Plop."],
   move: ["Slow and steady.", "One step at a time.", "Easy does it.", "Patience."],

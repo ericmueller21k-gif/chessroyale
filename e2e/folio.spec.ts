@@ -17,7 +17,7 @@ const creaseStops = (move: string, line: string, fen: string): boolean => !!mark
  * - Draft (`&power=draft`: from turn 2, again every turn once a mark is gone): the ink mark under the piece and the attack's dotted
  *   line, its count of your moves left (2, then 1), the banner DRAFT and its line; left standing for your two moves, the piece is
  *   folded (the paper drawn over it, banner FOLDED and its line); its moves are refused, and the dock says why.
- * - Crease (`&power=crease`): the pencil line with the warning ("Mind the crease." once), then the crease drawn for four turns,
+ * - Crease (`&power=crease`): the pencil line with the warning ("Watch the fold." once), then the crease drawn for four turns,
  *   none of your moves crossing it, refused with why, another move working; then it unfolds (the dock says so).
  * - Revision (`&power=revision`): after your fifth move the board holds the position after it, the strokes cross out both moves,
  *   the pieces go back, its new move plays; the move list strikes both moves through.
@@ -169,7 +169,7 @@ test("Folio's Draft: the ink mark and its line, DRAFT and its line, a count of y
   expect(errors).toEqual([]);
 });
 
-test("Folio's Crease: its pencil line with the warning ('Mind the crease.' once), then the crease drawn for four turns, none of your moves across it (refused with why, another works); then it unfolds", { tag: "@phone-only" }, async ({ page }) => {
+test("Folio's Crease: its pencil line with the warning ('Watch the fold.' once), then the crease drawn for four turns, none of your moves across it (refused with why, another works); then it unfolds", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

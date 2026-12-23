@@ -2096,11 +2096,11 @@ export function warmItemArt(items: readonly (Finish & { def: string })[], go: ()
 // ---------------- Rides (Oct 31) ----------------
 
 /** The plain pawn on its 100 × 100 square (the board's pawn, as the chimney draws it), in SVG: what rides a ride. */
-function PawnShape({ side, outlined = false }: { side: "w" | "b"; outlined?: boolean }) {
-  // (`outlined`: the default color's black pawn, its outline light; a match's black piece keeps its own.)
+function PawnShape({ side, outlined = false }: { side: "w" | "b"; outlined?: boolean | "dark" }) {
+  // (`outlined`: the default color's black pawn, its outline light, or only on the dark page; a match's black piece keeps its own.)
   return (
     <g transform="scale(2.2222)">
-      <path d={PAWN_PATH} fill={side === "w" ? "#fff" : "#000"} stroke={outlined && side === "b" ? PAWN_OUTLINE_ON_BLACK : "#000"} stroke-width="1.5" stroke-linecap="round" />
+      <path class={outlined === "dark" && side === "b" ? "dark-edge" : undefined} d={PAWN_PATH} fill={side === "w" ? "#fff" : "#000"} stroke={outlined === true && side === "b" ? PAWN_OUTLINE_ON_BLACK : "#000"} stroke-width="1.5" stroke-linecap="round" />
     </g>
   );
 }
@@ -2260,9 +2260,10 @@ function RidingAvatar({ id, c, mount, side, rider, live }: { id: string; c: Ride
  * A player as a pawn (or a snowman) wearing their items: skin, then face, head and a weapon at their side. Used in
  * the votes, the cut screen, the queue and profiles. `ride` (the locker and the profiles, Oct 31): on their ride, if they
  * have one on, in its idle; everywhere else a ride isn't drawn (a match's screens, the crowd, home's pawn). `live` (Nov 25): its
- * items' animations play (your own pawn, a profile's); everywhere else (the crowd, the grids) they rest still.
+ * items' animations play (your own pawn, a profile's); everywhere else (the crowd, the grids) they rest still. `outlined`: a
+ * black pawn's light edge, in both themes, or "dark" (Dec 22): a thin one on the dark page only, the light page's pawn unchanged.
  */
-export function Avatar({ look: equipped, side = "w", ride = false, outlined = false, live = false }: { look?: ItemLook; side?: "w" | "b"; ride?: boolean; outlined?: boolean; live?: boolean }) {
+export function Avatar({ look: equipped, side = "w", ride = false, outlined = false, live = false }: { look?: ItemLook; side?: "w" | "b"; ride?: boolean; outlined?: boolean | "dark"; live?: boolean }) {
   // (An outfit, Nov 10: only it and any eyewear show; it's drawn round the pawn everywhere, with or without `ride`: core's shownLook.)
   const look = shownLook(equipped);
   const at = (slot: WornSlot) => look?.[slot];
@@ -2330,7 +2331,7 @@ export function Avatar({ look: equipped, side = "w", ride = false, outlined = fa
         <svg class="avatar-skin" viewBox="0 0 100 100">
           <ItemLayer def={skin.def} finish={skin} side={side} />
         </svg>
-      ) : outlined && side === "b" ? (
+      ) : outlined === true && side === "b" ? (
         // The default color's black pawn: the piece's own drawing in black, its outline light (PAWN_OUTLINE_ON_BLACK).
         <svg class="avatar-skin default-black" viewBox="0 0 100 100">
           <g transform="scale(2.2222)">
@@ -2339,6 +2340,12 @@ export function Avatar({ look: equipped, side = "w", ride = false, outlined = fa
         </svg>
       ) : (
         <piece class={`${side === "w" ? "white" : "black"} pawn`} />
+      )}
+      {!skin && outlined === "dark" && side === "b" && (
+        // (Shown on the dark page only, in the piece's place: styles.css, `.dark-edged`.)
+        <svg class="avatar-skin dark-edged" viewBox="0 0 100 100">
+          <PawnShape side="b" outlined="dark" />
+        </svg>
       )}
       {layer(false)}
     </span>

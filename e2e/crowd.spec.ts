@@ -83,6 +83,17 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
         }),
       );
     const first = await boxes();
+    // In dark mode a black pawn's light edge is a sliver of its width, so the black team still looks black (Dec 22: at 1.5 px it looked cream).
+    if (colorScheme === "dark") {
+      const edge = await page.locator(".crowd-cut .grid-pawn .dark-edge").first().evaluate((e) => {
+        const { strokeWidth, vectorEffect } = getComputedStyle(e);
+        const box = (e as SVGPathElement).getBBox();
+        const px = (e as SVGPathElement).getScreenCTM()!.a;
+        return (parseFloat(strokeWidth) * (vectorEffect === "none" ? px : 1)) / (box.width * px);
+      });
+      expect(edge, "the edge, as a share of the pawn's width").toBeGreaterThan(0.02);
+      expect(edge, "the edge, as a share of the pawn's width").toBeLessThan(0.07);
+    }
     // Every name out is on the pile (one slab each, the names as the cut has them), each whole inside the pile's box, and the
     // rows clear of each other, so every name reads (a 32-name pile on a 360 px phone: nine rows of four).
     const out: string[] = await page.evaluate(() => (window as any).match.phase.knockedOut.map((k: any) => (k.isYou ? "You" : k.name)));
