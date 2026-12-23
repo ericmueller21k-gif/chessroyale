@@ -2291,11 +2291,57 @@ p {
   color: #fff;
   white-space: nowrap;
 }
-.shade-tag.you span:first-child {
+/* Names over the squares their moves land on (NameTags.tsx: the Squads final's picks, the reveal's ghosts): a pill a name, side by side
+   while they fit two fifths of the board, else one under another. Each tag's place: `placeNameTags`. */
+.name-tags {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--board-size, 100%);
+  height: var(--board-size, 100%);
+  z-index: 5;
+  pointer-events: none;
+}
+.name-tag {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px;
+  width: max-content;
+  min-width: min-content;
+  max-width: calc(var(--board-size, 320px) * 0.4);
+}
+.name-tag span {
+  max-width: var(--board-size, 320px);
+  box-sizing: border-box;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sq-pick-tag span {
+  background: #003088;
+}
+.sq-pick-tag .you {
+  background: #15781b;
+}
+.reveal-tag {
+  animation: fade 300ms ease-out;
+}
+.reveal-tag span {
+  background: rgba(16, 18, 22, 0.85);
+}
+.reveal-tag .you {
   background: #2f6fe4;
 }
 /* Animations off (Settings → Board): no see-through pieces, so the names carry the reel. */
-.shade-tag.reel-on span {
+.reveal-tag.reel-on span {
   background: #1f9d5c;
 }
 .round-over {
@@ -2856,7 +2902,7 @@ button.history-label {
   }
 }
 .shade-layer piece.not-chosen,
-.shade-tag.not-chosen {
+.reveal-tag.not-chosen {
   opacity: 0.12;
   transition: opacity 0.4s;
 }
@@ -22887,38 +22933,6 @@ button.sq-tiny {
   height: 32%;
   border-radius: 50%;
   background: rgba(192, 38, 45, 0.75);
-}
-/* The final: teammates' picks named where they land. */
-.sq-pick-tags {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--board-size, 100%);
-  height: var(--board-size, 100%);
-  z-index: 5;
-  pointer-events: none;
-}
-.sq-pick-tag {
-  position: absolute;
-  /* (`--sq-ax`: 0.5 centered over its square; on the two files by each edge, its left end on the square's left side (0) or its right end
-     on the square's right side (1), so it stays on the board.) */
-  left: calc(var(--board-size, 100%) * (var(--sq-x, 0) + var(--sq-ax, 0.5)) / 8);
-  top: calc(var(--board-size, 100%) * var(--sq-y, 0) / 8);
-  transform: translate(calc(-100% * var(--sq-ax, 0.5)), -55%);
-  max-width: calc(var(--board-size, 320px) * 0.4);
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: #003088;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sq-pick-tag.you {
-  background: #15781b;
 }
 /* A block placed or lifted: said in the line above the board for a few seconds, both squads. */
 .sq-status-block {
