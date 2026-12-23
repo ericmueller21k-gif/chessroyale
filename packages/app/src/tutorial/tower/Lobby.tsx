@@ -1,8 +1,9 @@
 /**
  * The tower's lobby for its tutorial: the real room (town/shops/ShopRoom.tsx) with your pawn in it, the clerk's desk and the seal's shop on
- * the real cards, answered from facts.ts. The clerk and the seal are drawn on the room's canvas, so a clear button follows each (`data-tut`
- * `tower-clerk`, `tower-seal`): the light goes on it, and a tap on it walks you over as a tap on him does.
+ * the real cards, answered from facts.ts. The clerk, the seal and your pawn are drawn on the room's canvas, so an empty box follows each
+ * (`data-tut` `tower-clerk`, `tower-seal`, `tower-you`) for the kit's light and glow.
  */
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { yourFigure, type YouFigure } from "../../town/you-figure.ts";
 import { ShopRoom, loadRoom, type LoadedRoom, type RoomFx, type ShopCtl } from "../../town/shops/ShopRoom.tsx";
@@ -11,8 +12,8 @@ import type { RoomKit } from "../../town/shops/room-kit.ts";
 import { TowerDesk } from "../../town/TowerDesk.tsx";
 import { TowerShop } from "../../town/TowerShop.tsx";
 import { TOWN_FEEL } from "../../town/feel.ts";
-import { playerName } from "../../account.ts";
 import type { TowerRun } from "../../tower.ts";
+import type { TutorialContext } from "../types.ts";
 import { FLOOR, PARTIES, deskState, shopStandIn } from "./facts.ts";
 import "../../town/town.css";
 
@@ -22,36 +23,63 @@ const ELEVATOR = { c: 4, r: 1 };
 /** Where you stand as it opens: far enough in to be seen whole in a wide, low window (the door's square is under its edge). */
 const START = { c: 5, r: 5 };
 
+/** Where the pawn's foot is down its box (render.ts draws it so). */
+const PAWN_FOOT = 40.25 / 45;
+
+/** What the lobby draws, loaded before it shows. */
+let loaded: { room: LoadedRoom; you: YouFigure; done: () => void } | null = null;
+export async function loadLobby(): Promise<void> {
+  const figure = yourFigure();
+  const [room, you] = await Promise.all([loadRoom("tower"), figure.ready]);
+  loaded = { room, you, done: figure.done };
+}
+
 /** The lobby as the steps drive it. */
 export class LobbyDemo {
   readonly ctl: { current: ShopCtl | null } = { current: null };
   /** The climb on the clerk's desk: none, or the one between floors. */
   run: TowerRun | null = null;
   readonly shop = shopStandIn();
+  /** Your own pawn stands in the room (the opening's has come down into its place). */
+  here = false;
+  /** You're on your way into the elevator: its own card stays shut. */
+  up = false;
   private shown!: () => void;
-  /** The room is drawn, your pawn in it. */
-  readonly ready = new Promise<void>((ok) => (this.shown = ok));
-  private up = new Set<Keeper>();
-  /** The view's: a card shows (`up`), so the keepers' buttons go from over it. */
-  onCards: (up: boolean) => void = () => {};
+  private room = new Promise<void>((ok) => (this.shown = ok));
+  private readonly cards = new Set<Keeper>();
   private waits: { who: Keeper; on: boolean; done: () => void }[] = [];
 
+  constructor(private readonly ctx: TutorialContext) {}
+
+  /** The room is drawn. */
+  ready(): Promise<void> {
+    return this.room;
+  }
   roomReady(): void {
     this.shown();
   }
+  /** The room is taken down (a floor shows): it's drawn afresh next time. */
+  gone(): void {
+    this.room = new Promise((ok) => (this.shown = ok));
+    this.up = false;
+  }
   /** A keeper's card shows, or has gone. */
   card(who: Keeper, on: boolean): void {
-    if (on) this.up.add(who);
-    else this.up.delete(who);
-    this.onCards(this.up.size > 0);
+    if (on) this.cards.add(who);
+    else this.cards.delete(who);
     this.waits = this.waits.filter((w) => w.who !== who || w.on !== on || void w.done());
   }
+  /** His page covers the room. */
+  get covered(): boolean {
+    return this.cards.has("aside");
+  }
   private until(who: Keeper, on: boolean): Promise<void> {
-    return this.up.has(who) === on ? Promise.resolve() : new Promise((done) => this.waits.push({ who, on, done }));
+    return this.cards.has(who) === on ? Promise.resolve() : new Promise((done) => this.waits.push({ who, on, done }));
   }
   /** You walk over to a keeper; done once his card shows. */
   async callOn(who: Keeper): Promise<void> {
-    if (!this.up.has(who)) this.ctl.current?.callOn?.(who);
+    this.up = false;
+    if (!this.cards.has(who)) this.ctl.current?.callOn?.(who);
     await this.until(who, true);
   }
   /** Any card closed. */
@@ -61,13 +89,15 @@ export class LobbyDemo {
   }
   /** From the desk into the elevator. */
   async goUp(): Promise<void> {
+    await this.close();
+    this.up = true;
     const steps = this.ctl.current?.walkTo?.(ELEVATOR) ?? 0;
-    await new Promise((r) => setTimeout(r, Math.max(0, steps) * TOWN_FEEL.youStepMs + 150));
+    await this.ctx.wait(Math.max(0, steps) * TOWN_FEEL.youStepMs + 150);
   }
 }
 
 /** Tells the demo when what it wraps comes up and goes. */
-function Shown({ demo, who, children }: { demo: LobbyDemo; who: Keeper; children: preact.ComponentChildren }) {
+function Shown({ demo, who, children }: { demo: LobbyDemo; who: Keeper; children: ComponentChildren }) {
   useEffect(() => {
     demo.card(who, true);
     return () => demo.card(who, false);
@@ -75,63 +105,60 @@ function Shown({ demo, who, children }: { demo: LobbyDemo; who: Keeper; children
   return <>{children}</>;
 }
 
-/** Puts a button over a keeper as he was last drawn. */
-function follow(el: HTMLElement | null, b: RoomKit["kidBox"]): void {
-  if (!el) return;
-  el.style.visibility = b.on ? "" : "hidden";
-  el.style.transform = `translate(${Math.round(b.x0)}px, ${Math.round(b.y0)}px)`;
-  el.style.width = `${Math.round(b.x1 - b.x0)}px`;
-  el.style.height = `${Math.round(b.y1 - b.y0)}px`;
+/** Puts a box over what the room last drew there. */
+function put(el: HTMLElement | null, x: number, y: number, w: number, h: number): void {
+  if (el) el.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;transform:translate(${Math.round(x)}px,${Math.round(y)}px);width:${Math.round(w)}px;height:${Math.round(h)}px`;
 }
+const over = (el: HTMLElement | null, b: RoomKit["kidBox"]) => b.on && put(el, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
 
-export function LobbyView({ demo }: { demo: LobbyDemo }) {
-  const [loaded, setLoaded] = useState<{ room: LoadedRoom; you: YouFigure } | null>(null);
-  const [cards, setCards] = useState(false);
-  demo.onCards = setCards;
-  const clerk = useRef<HTMLButtonElement>(null);
-  const seal = useRef<HTMLButtonElement>(null);
-  const [fx] = useState(() => (R: RoomKit): RoomFx => ({ ...towerLobbyFx(() => (demo.run ? FLOOR : 0))(R), step: () => (follow(clerk.current, R.kidBox), follow(seal.current, R.asideBox)) }));
-  useEffect(() => {
-    let on = true;
-    const figure = yourFigure();
-    void Promise.all([loadRoom("tower"), figure.ready]).then(([room, you]) => on && setLoaded({ room, you }));
-    return () => {
-      on = false;
-      figure.done();
-    };
-  }, []);
+export function LobbyView({ demo, name }: { demo: LobbyDemo; name: string }) {
+  const clerk = useRef<HTMLSpanElement>(null);
+  const seal = useRef<HTMLSpanElement>(null);
+  const you = useRef<HTMLSpanElement>(null);
+  const [fx] = useState(() => (R: RoomKit): RoomFx => ({
+    ...towerLobbyFx(() => (demo.run ? FLOOR : 0))(R),
+    // (The kit stops the town's frames under it; this room's go on while it's seen, and nothing but the steps walks you.)
+    hold: () => !demo.covered,
+    noCards: () => demo.up,
+    hideYou: () => !demo.here,
+    step: () => {
+      over(clerk.current, R.kidBox);
+      over(seal.current, R.asideBox);
+      if (demo.here || !R.P(START.c, START.r)) return;
+      const s = TOWN_FEEL.youSquares * R.pt.k;
+      put(you.current, R.pt.x - s / 2, R.pt.y - s * PAWN_FOOT, s, s);
+    },
+  }));
+  useEffect(() => () => demo.gone(), []);
+  const l = loaded!;
   return (
     <div class="town-screen">
       <div class="town-box town-inside">
-        {loaded && (
-          <ShopRoom
-            room={loaded.room}
-            youArt={() => loaded.you.art}
-            youRider={() => loaded.you.rider}
-            youName={playerName}
-            onZoom={() => {}}
-            onOut={() => {}}
-            onReady={() => demo.roomReady()}
-            ctl={demo.ctl}
-            at={START}
-            fx={fx}
-            talkCard={
-              <Shown demo={demo} who="talk">
-                <TowerDesk onGo={() => {}} onBest={() => {}} standIn={{ state: deskState(demo.run), parties: demo.run ? [] : PARTIES }} />
-              </Shown>
-            }
-            asideCard={(close) => (
-              <Shown demo={demo} who="aside">
-                <TowerShop seal={loaded.room.art.aside ?? null} says={loaded.room.def.aside?.says ?? []} onClose={close} api={demo.shop} />
-              </Shown>
-            )}
-          />
-        )}
-        {/* (Clear, over the canvas; the lit one is the light's to show.) */}
-        <div class="tut-keepers" hidden={cards}>
-          <button type="button" ref={clerk} class="tut-keeper" data-tut="tower-clerk" aria-label="The clerk" onClick={() => void demo.callOn("talk")} />
-          <button type="button" ref={seal} class="tut-keeper" data-tut="tower-seal" aria-label="The seal's shop" onClick={() => void demo.callOn("aside")} />
-        </div>
+        <ShopRoom
+          room={l.room}
+          youArt={() => l.you.art}
+          youRider={() => l.you.rider}
+          youName={() => name}
+          onZoom={() => {}}
+          onOut={() => {}}
+          onReady={() => demo.roomReady()}
+          ctl={demo.ctl}
+          at={START}
+          fx={fx}
+          talkCard={
+            <Shown demo={demo} who="talk">
+              <TowerDesk onGo={() => {}} onBest={() => {}} standIn={{ state: deskState(demo.run), parties: demo.run ? [] : PARTIES }} />
+            </Shown>
+          }
+          asideCard={(close) => (
+            <Shown demo={demo} who="aside">
+              <TowerShop seal={l.room.art.aside ?? null} says={l.room.def.aside?.says ?? []} onClose={close} api={demo.shop} />
+            </Shown>
+          )}
+        />
+        <span ref={clerk} data-tut="tower-clerk" />
+        <span ref={seal} data-tut="tower-seal" />
+        <span ref={you} data-tut="tower-you" />
       </div>
     </div>
   );

@@ -3908,7 +3908,9 @@ function startRoom(
       going = null;
       close();
       asked = who;
-      return setOff(to);
+      const off = setOff(to);
+      run();
+      return off;
     },
     busy: () => !!roomFx?.busy?.(),
     stop: () => {
