@@ -417,6 +417,13 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   // (70%) it must hold, nothing settled yet.
   await expect(page.locator(".lo-dock .lo-prompt")).toContainText(/Find/);
   expect(await onScreen(page, ".lo-dock .lo-prompt")).toBe(true);
+  // (The panel's words start under the admins' testing buttons, Dec 23.)
+  const [words, tools] = await page.evaluate(() => {
+    const r = document.createRange();
+    r.selectNodeContents(document.querySelector(".bp .mv-empty")!);
+    return [r.getBoundingClientRect().top, Math.max(...[...document.querySelectorAll(".boss-dock > .gk-tool")].map((e) => e.getBoundingClientRect().bottom))];
+  });
+  expect(words, "the panel's words are under the testing buttons").toBeGreaterThanOrEqual(tools!);
   const meter = page.locator(".lo-meter[role=meter]");
   await nothingMoved(page, atRest);
   await expect(meter).toBeVisible();
