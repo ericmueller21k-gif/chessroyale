@@ -36,7 +36,7 @@ import { TrialEnded } from "./components/TrialEnded.tsx";
 import { EventLoading } from "./events/EventsUI.tsx";
 import { TradePage } from "./components/Trade.tsx";
 import { BuyPop } from "./screens/Shop.tsx";
-import { ChestOpening, ChestPage } from "./welcome-chest/ChestPage.tsx";
+import { ChestFrame, ChestOpening, ChestPage } from "./welcome-chest/ChestPage.tsx";
 import { sampleItems } from "./welcome-chest/got.ts";
 import { AcceptedToast } from "./components/Friends.tsx";
 import { END_MOVED, ForgeCrateRevealScene, ForgeFlowScene, ForgeWindowScene, ForgerDoneScene, ForgerQuestScene, ItemCardScene } from "./scoresheets/scenes.tsx";
@@ -695,16 +695,14 @@ export const VIEWS: Record<string, () => VNode> = {
     </FrontFrame>
   ),
   welcomeChest: () => (
-    <FrontFrame page="shop" nav={NO_NAV}>
-      <div class="screen shop">
-        <ChestPage onBack={noop} onOpen={noop} scene />
-      </div>
-    </FrontFrame>
+    <ChestFrame>
+      <ChestPage onBack={noop} onOpen={noop} scene />
+    </ChestFrame>
   ),
   welcomeChestReveal: () => (
-    <FrontFrame page="shop" nav={NO_NAV}>
+    <ChestFrame>
       <ChestOpening onDone={noop} scene={sampleItems()} />
-    </FrontFrame>
+    </ChestFrame>
   ),
   // (The bundle bought, Dec 21: its drop plays as it opens. `&crates=mythic,winter-1,spring-1` for others than 2 Spring and a Winter;
   // `&crates=ask` its pop-up asking, before the buy, the same size.)

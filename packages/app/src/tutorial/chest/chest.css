@@ -1,0 +1,7 @@
+/* The locker walk: what a step lights scrolls clear of the skip above it and the narrator's box below, with room under the page to do so. */
+.locker-walk .fd-center {
+  padding-bottom: 220px;
+}
+.locker-walk [data-tut] {
+  scroll-margin: 44px 0 208px;
+}

@@ -103,6 +103,7 @@ import {
   type PresentTier,
 } from "@chessroyale/core";
 import { showChest } from "../tutorial/ChestButton.tsx";
+import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { t } from "../i18n/index.ts";
@@ -236,7 +237,7 @@ const TEASE_ASKED = (() => {
  * The Crates tab's page background (Eric, Dec 6): settings' `CRATES_TAB.background`, or `?cratesbg=blue|purple` in the address (to
  * compare the two on a phone). As the page opened.
  */
-export const CRATES_BG = (() => {
+const CRATES_BG = (() => {
   const b = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("cratesbg");
   return b === "blue" || b === "purple" ? b : CRATES_TAB.background;
 })();
@@ -1171,7 +1172,7 @@ function WelcomeChestRow({ onOpen }: { onOpen: () => void }) {
   return (
     <button type="button" class="ff-window crate-row" data-crate={WELCOME_CHEST_ID} onClick={onOpen}>
       <span class="crate-row-art">
-        <HunchessCrateArt />
+        <WelcomeChestArt />
       </span>
       <span class="crate-row-text">
         <strong>{CHEST_TEXT.name}</strong>

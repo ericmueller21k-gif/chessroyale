@@ -4,6 +4,7 @@ import { t } from "../../i18n/index.ts";
 import { ShopScreen } from "../../screens/Shop.tsx";
 import { walkItems } from "../../welcome-chest/got.ts";
 import type { TutorialContext, TutorialPart } from "../types.ts";
+import "./chest.css";
 
 /**
  * The walk through the locker after the Welcome Chest (Eric, Dec 23; notes/tutorial/chest.md on claude/director-notes is its script): the
@@ -30,9 +31,9 @@ function start(ctx: TutorialContext): Demo {
   return { ctx, equipped, look };
 }
 
-/** Scrolls what the step is about into view (a small phone's locker is taller than its screen). */
+/** Scrolls what the step is about clear of the narrator's box, if it isn't (chest.css). */
 const see = (name: string) => (d: Demo) => {
-  document.querySelector(`.tut-stage [data-tut="${name}"]`)?.scrollIntoView({ block: "center", behavior: d.ctx.reduced ? "auto" : "smooth" });
+  document.querySelector(`.tut-stage [data-tut="${name}"]`)?.scrollIntoView({ block: "nearest", behavior: d.ctx.reduced ? "auto" : "smooth" });
 };
 
 function putOn(d: Demo): void {
@@ -70,7 +71,7 @@ export const part: TutorialPart<Demo> = {
     ];
   },
   View: ({ demo: d }) => (
-    <div class="fd-root framed fd-on-shop">
+    <div class="fd-root framed fd-on-shop locker-walk">
       <main class="fd-center">
         <ShopScreen initial="locker" onBack={() => undefined} demo={{ items: walk.items, equipped: d.equipped, look: d.look, pick: pick().id }} />
       </main>

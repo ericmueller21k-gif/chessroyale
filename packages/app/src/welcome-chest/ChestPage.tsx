@@ -1,15 +1,17 @@
 import { CHEST_SLOTS, CHEST_TEXT, SLOT_NAMES, frameClass, itemChance, itemDef, type ChestSlot, type LockerCopy } from "@chessroyale/core";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { openWelcomeChest } from "../account.ts";
-import { HunchessCrateArt, ItemArt } from "../components/Items.tsx";
+import { ItemArt } from "../components/Items.tsx";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
-import { CRATES_BG, ColorsAndPurity, NotTradeable, ROOM_TINT, Reveal, RoomStage, byTierThenName, openTap, pct, usePeek, type PeekItem } from "../screens/Crates.tsx";
+import { ColorsAndPurity, NotTradeable, ROOM_TINT, Reveal, RoomStage, byTierThenName, openTap, pct, usePeek, type PeekItem } from "../screens/Crates.tsx";
 import { useAccount } from "../screens/Profile.tsx";
 import { warmCrateSounds } from "../sound.ts";
 import { testParams } from "../test-switches.ts";
 import { showChest } from "../tutorial/ChestButton.tsx";
 import { openTutorial } from "../tutorial/open.ts";
+import { WelcomeChestArt } from "./ChestArt.tsx";
 import { keepGot } from "./got.ts";
 
 /**
@@ -26,25 +28,32 @@ export function ChestPageLayer() {
   const close = useRef(() => showChest(false));
   return (
     <PageLayer label={CHEST_TEXT.name} testid="chest-layer" onClose={() => close.current()}>
-      <div class="fd-root framed fd-on-shop">
-        <main class="fd-center">
-          <div class="screen shop">
-            <ChestPage onBack={() => showChest(false)} onOpen={() => (openTap(), setOpening(true))} />
-          </div>
-          {opening && (
-            <ChestOpening
-              onGot={(items) => {
-                keepGot(items);
-                // (The back gesture on a card goes on to the walk too: every item is in the locker already.)
-                close.current = walk;
-              }}
-              onRefused={() => setOpening(false)}
-              onDone={walk}
-            />
-          )}
-        </main>
-      </div>
+      <ChestFrame>
+        <ChestPage onBack={() => showChest(false)} onOpen={() => (openTap(), setOpening(true))} />
+        {opening && (
+          <ChestOpening
+            onGot={(items) => {
+              keepGot(items);
+              // (The back gesture on a card goes on to the walk too: every item is in the locker already.)
+              close.current = walk;
+            }}
+            onRefused={() => setOpening(false)}
+            onDone={walk}
+          />
+        )}
+      </ChestFrame>
     </PageLayer>
+  );
+}
+
+/** The shop page's frame with no side columns: nothing is beside the chest, so its page is in the window's middle and its opening fills the window. */
+export function ChestFrame({ children }: { children: ComponentChildren }) {
+  return (
+    <div class="fd-root framed fd-on-shop" style={{ "--fd-menu": "0px", "--fd-rail": "0px" }}>
+      <main class="fd-center">
+        <div class="screen shop">{children}</div>
+      </main>
+    </div>
   );
 }
 
@@ -56,10 +65,10 @@ export function ChestPage({ onBack, onOpen, scene = false }: { onBack: () => voi
     warmCrateSounds();
   }, []);
   return (
-    <div class={`crate-page crate-room crates-backdrop crates-bg-${CRATES_BG}`} style={{ "--room": ROOM_TINT.hunchess }} data-testid="chest-page">
+    <div class="crate-page crate-room" style={{ "--room": ROOM_TINT.hunchess }} data-testid="chest-page">
       {peek}
       <div class="welcome-crate-hero">
-        <RoomStage art={<HunchessCrateArt />} onBack={onBack} back="‹ Back" onArt={ready ? onOpen : undefined} />
+        <RoomStage art={<WelcomeChestArt />} onBack={onBack} back="‹ Back" onArt={ready ? onOpen : undefined} />
         <h2 class="crate-title">{CHEST_TEXT.name}</h2>
         <span class="small">{CHEST_TEXT.blurb}</span>
         <NotTradeable />

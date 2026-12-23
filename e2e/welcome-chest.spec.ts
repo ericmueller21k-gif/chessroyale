@@ -7,6 +7,15 @@ import { test } from "./helpers.ts";
  */
 const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step", { timeout: 500 });
 
+/** The step whose lit items, item or pawn the narrator's box stands on, once its line is up and nothing scrolls. */
+const boxOverLight = () => {
+  const box = document.querySelector(".tut-box.on")?.getBoundingClientRect();
+  const at = document.querySelector<HTMLElement>(".tut-root[data-step]")?.dataset.step ?? "";
+  const lit = { locker: "locker-items", slots: "locker-tabs", wear: "locker-pick", worn: "locker-pawn", off: "locker-pick", keep: "locker-never", find: "shop-locker" }[at];
+  const el = lit && document.querySelector(`.tut-stage [data-tut="${lit}"]`)?.getBoundingClientRect();
+  return box && el && el.bottom > box.top + 1 && el.top < box.bottom - 1 && el.right > box.left + 1 && el.left < box.right - 1 ? [at] : [];
+};
+
 test("the chest opens once with an item a slot, then the walk puts the first one on by its glow and ends", async ({ page }) => {
   await page.goto("/?nolanding&chest=earned");
   const chest = page.getByTestId("chest-page");
@@ -32,8 +41,10 @@ test("the chest opens once with an item a slot, then the walk puts the first one
   const glow = page.getByTestId("tut-glow");
   await expect(page.locator(".tut-root[data-step]")).toHaveCount(1, { timeout: 15_000 });
   const seen: string[] = [];
+  const covered: string[] = [];
   await expect(async () => {
     if (!(await page.locator(".tut-root").count())) return;
+    covered.push(...(await page.evaluate(boxOverLight)));
     const at = await step(page).catch(() => null);
     if (at && at !== seen.at(-1)) seen.push(at);
     if (await glow.isVisible()) await glow.click({ timeout: 1000 });
@@ -41,6 +52,7 @@ test("the chest opens once with an item a slot, then the walk puts the first one
     expect(await page.locator(".tut-root").count()).toBe(0);
   }).toPass({ intervals: [80], timeout: 60_000 });
   expect(seen).toEqual(["opening", "lights", "locker", "slots", "wear", "worn", "off", "keep", "find"]);
+  expect(covered).toEqual([]);
   await expect(page.getByTestId("chest-layer")).toHaveCount(0);
 
   // It's really on, and nothing in the chest trades: the locker's filter.
