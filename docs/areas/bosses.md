@@ -1651,6 +1651,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   `e2e/helpers.ts`; `settings.bossSpareTest`, the runner's `spared`): in a solo battle the boss never plays a mate, stalemate or draw
   while he has another move. A test ends a battle itself (resign, `?mate=1`, `endBattle`); one that needs his own mate opens with
   `?spare=0` ([decision](../decisions/2026-12-07-boss-spares-tests.md)).
+- A boss a test meets alone plays at Medium (Dec 23): every e2e context starts there (`bossesAtMedium`, `e2e/helpers.ts`), the level the
+  specs were written at. A new player starts at Very easy, where his powers can be held back by an early ultimate. A test about the first
+  difficulty sets `test.use({ firstDifficulty: true })` ([decision](../decisions/2026-12-23-boss-tests-medium.md)).
 - Unit, the danger line (`dangerAt`, Nov 26): `dangerBosses` (`ult-danger.test.ts`: losing before his first ultimate, it comes within two of his turns, none close after; a level battle the same with the rule off); Birdie's two in a row (`birdie.test.ts`); Chandy left out (his meter or your mate only, Nov 26: `chandy.test.ts`).
 - Unit, the brain: `packages/chess/test/boss-brain.test.ts` (the rule, the bridge, the guards, the fallbacks),
   `maia-bosses.test.ts` (every boss's Maia path: its powers' limits kept, its special moves untouched),

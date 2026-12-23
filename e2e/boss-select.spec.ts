@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { adminFirstBosses, playableBosses, unlockBosses } from "@chessroyale/core";
-import { asAdmin, localSql, named, openBossRaid, openSoloBoss, pageAccountId, test , readsProfile } from "./helpers.ts";
+import { adminFirstBosses, BOSS_DIFFICULTY, playableBosses, unlockBosses } from "@chessroyale/core";
+import { asAdmin, bossAloneFromHome, localSql, named, openBossRaid, openSoloBoss, pageAccountId, test , readsProfile } from "./helpers.ts";
 import { SAY_AT, SAY_AT_DEFAULT, SELECT_LINES, rowSizes } from "../packages/app/src/characters/boss-select.ts";
 import { plainLine } from "../packages/app/src/speech-icons.ts";
 /** A guest's tiles, counted from the roster: the bosses you can meet, each boss unlocked by a win (his card: the Stranger, Nov 27), the
@@ -8,6 +8,9 @@ import { plainLine } from "../packages/app/src/speech-icons.ts";
 const GUEST_TILES = playableBosses().length + unlockBosses().length + 2;
 /** A computer's two rows (the first the longer: BossSelect's `--bs-two`), a phone's rows of six. */
 const twoRows = (n: number) => [Math.ceil(n / 2), Math.floor(n / 2)];
+
+// (This screen starts as a new player's does, at Very easy; the other specs' bosses play at Medium: helpers.ts, bossesAtMedium.)
+test.use({ firstDifficulty: true });
 
 /**
  * The Boss raid screen as an old-school character select (Eric, Oct 16; docs/decisions/2026-10-16-boss-character-select.md):
@@ -908,6 +911,15 @@ test("a boss you've beaten wears a green ribbon on his platform (Eric, Dec 4): a
   const row = page.getByRole("dialog", { name: "Boss alone" }).locator(".boss-row:not(.match)");
   await expect(row).toHaveAttribute("title", "Beaten on Hard");
   await expect(row.locator(".br-icon .boss-mark.won")).toHaveAttribute("data-level", "hard");
+});
+
+test("a player's first battle is at Very easy (Eric, Dec 23): START with nothing picked, and the boss plays at that strength", { tag: "@phone-only" }, async ({ page }) => {
+  await page.goto("/?debug");
+  await bossAloneFromHome(page, "Ginger");
+  await expect.poll(() => page.evaluate(() => (window as any).match?.boss?.id ?? null), { timeout: 45_000 }).toBe("gingerbread");
+  const veryEasy = BOSS_DIFFICULTY.find((d) => d.id === "very-easy")!;
+  const plays = await page.evaluate(() => { const r = (window as any).match.runner; return { ...r.bossBrainPlan("", true), elo: r.state.settings?.bossDifficulty ?? r.settings?.bossDifficulty }; });
+  expect(plays).toMatchObject({ rating: veryEasy.maia, draw: veryEasy.draw, elo: veryEasy.elo });
 });
 
 test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; five difficulty levels, the arrows stepping through them and stopping at the ends (greyed there, not hidden); your two bot circles (\"Add a bot\", Dec 17) are there, named, and nothing moves", async ({ page }) => {
