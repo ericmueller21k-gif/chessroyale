@@ -41,7 +41,7 @@ import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { UserIcon } from "../components/PixelIcon.tsx";
 import { DEFAULT_ICON } from "../glyph-art.ts";
 import { openProfile } from "../profile-nav.ts";
-import { account, askForfeitFirst, onAccountChange, playerName } from "../account.ts";
+import { KEPT_NOT_LOADED, account, askForfeitFirst, onAccountChange, playerName } from "../account.ts";
 import { TOWN_ASKED, dungeonAsked, testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { setHooks } from "../window-hooks.ts";
 import { snowOn } from "./snow.ts";
@@ -904,8 +904,12 @@ export function TownScreen({
       if (!gone.current) enterPartyFloor(s.party);
       return;
     }
-    const a = await ask!;
-    if (a.kind === "entry" && !gone.current) return enterTowerFloor(a.entry);
+    let a = await ask!;
+    if (a.kind === "entry" && !gone.current) {
+      if ((await enterTowerFloor(a.entry)) || gone.current) return;
+      // (Its battle wouldn't load (Dec 23: the screen stayed black): down to the lobby, which says so.)
+      a = { kind: "error", message: KEPT_NOT_LOADED };
+    }
     if (cv) cv.style.transition = cv.style.transform = cv.style.transformOrigin = "";
     doorBusy.current = false;
     s.mode = "out";

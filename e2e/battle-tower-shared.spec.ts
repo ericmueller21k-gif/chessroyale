@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { BATTLE_TOWER, BOSS_ROSTER, isPlayable } from "@chessroyale/core";
-import { test, tapInTown, localSql, expectSameBoxes, watchFor, BOARD_SEL, matchScreens } from "./helpers.ts";
+import { test, tapInTown, localSql, expectSameBoxes, watchFor, BOARD_SEL, matchScreens, pageAccountId } from "./helpers.ts";
 import { SAWYER_LINES } from "../packages/app/src/characters/sawyer.ts";
 import { TOWER_BANTER } from "../packages/app/src/characters/tower-banter.ts";
 import { phase, playQuiet } from "./boss-battle.ts";
@@ -945,4 +945,33 @@ test("Moo & Moon's Full Moon on a shared floor (Eric, Nov 22: \"the cow didn't g
     await page.waitForTimeout(400);
     await still(page, "moo-full-moon-open");
   }
+});
+
+test.describe(() => {
+  // (No service worker: it answers the game's files from its copy, so a failed load can't be staged through it.)
+  test.use({ serviceWorkers: "block" });
+  test("a floor whose battle won't load (Dec 23: the screen stayed black): back down in the lobby, which says so, and Start plays the same floor", { tag: "@phone-only" }, async ({ page }) => {
+    test.setTimeout(4 * 60_000);
+    const solo = /\/assets\/solo-[^/]*\.js$/;
+    const runs = () => localSql<{ id: string; floor: number; status: string; fight: string | null; last: string | null }>(page, "SELECT id, floor, status, fight, last FROM tower_runs WHERE user_id = ?", user);
+    await page.route(solo, (r) => r.abort("connectionreset"));
+    await intoTower(page);
+    const user = await pageAccountId(page);
+    await (await tapRoom(page, "keeper", "Clerk")).getByRole("button", { name: "Start", exact: true }).click();
+    const note = page.locator(".hb-note");
+    await expect(note).toContainText("Couldn't load the game. Check your connection and try again.", { timeout: 60_000 });
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".town-fade")!).opacity), { timeout: 20_000 }).toBe("0");
+    await still(page, "floor-not-loaded");
+    const before = await runs();
+    expect(before).toMatchObject([{ floor: 1, status: "open", last: null }]);
+    expect(before[0]!.fight).toBeTruthy();
+    await note.getByRole("button", { name: "OK" }).click();
+    // The code can be had again: the same floor, the same fight, no life spent.
+    await page.unroute(solo);
+    const clerk = await tapRoom(page, "keeper", "Clerk");
+    await clerk.getByRole("button", { name: /^(Start|Continue: floor 1)$/ }).click();
+    await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
+    await expect(page.locator(".tw-match-lives").first()).toHaveAttribute("data-lives", "2");
+    expect(await runs()).toEqual(before);
+  });
 });

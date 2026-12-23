@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { asAdmin, endBattle, keepMazeRun, pickMove, settled, submitMove, test } from "./helpers.ts";
+import { asAdmin, bossAloneFromHome, endBattle, keepMazeRun, pickMove, settled, submitMove, test } from "./helpers.ts";
 
 /**
  * The dungeon's run on the server (docs/areas/dungeon-tokens.md, "Saving"; the app's dungeon-tokens/server-save.ts and the server's
@@ -633,4 +633,58 @@ test("following the account's wall of ice isn't play: the run follows it, and no
   await page.goto("/");
   await page.waitForTimeout(500);
   expect(posts).toEqual([]);
+});
+
+test.describe("a minion's fight whose code won't load (Dec 23)", () => {
+  // (No service worker: it answers the game's files from its copy, so a failed load can't be staged through it.)
+  test.use({ serviceWorkers: "block" });
+  const SAID = "Couldn't load the game. Check your connection and try again.";
+  const solo = /\/assets\/solo-[^/]*\.js$/;
+
+  // (Home showed instead, and the next battle, an ordinary one, was settled as the minion's: a loss took the maze's extra life.)
+  for (const outcome of ["win", "loss"] as const)
+    test(`you're back in the maze with nothing lost, and the next boss battle is an ordinary one (a ${outcome})`, { tag: "@phone-only" }, async ({ page }) => {
+      test.setTimeout(180_000);
+      await asAdmin(page);
+      await page.goto("/?debug");
+      await keepMazeRun(page, BY_JINGLE, { onServer: true });
+      await page.route(solo, (r) => r.abort("connectionreset"));
+      await page.goto("/dungeon-tokens?debug");
+      await mazeShown(page);
+      await tapTile(page, "queen", 17, 9);
+      await expect(page.getByTestId("dt-line")).toHaveText(SAID, { timeout: 30_000 });
+      await mazeShown(page);
+      const before = { you: { c: 17, r: 7 }, fight: null, beaten: [], lives: 1 };
+      expect(await state(page)).toMatchObject(before);
+      // The code can be had again: out of the maze to home, and a battle from Boss Battle on this same page.
+      await page.unroute(solo);
+      await page.locator('.dt-top button[aria-label="Back"]').click();
+      await page.getByRole("alertdialog", { name: "Leave the dungeon?" }).getByRole("button", { name: "Leave", exact: true }).click();
+      await bossAloneFromHome(page);
+      await endBattle(page, outcome);
+      await expect(page.locator(".es-screen .actions .btn").first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("button", { name: "Back to the dungeon" })).toHaveCount(0);
+      expect(await deviceRun(page)).toMatchObject({ at: before.you, fight: null, beaten: [], lives: 1 });
+    });
+
+  test("the pair's fight failing twice: the second meeting loads the page again on the maze, once, and their match opens", { tag: "@phone-only" }, async ({ page }) => {
+    test.setTimeout(180_000);
+    // (It fails until the page is asked for again, as in a browser that keeps a failed file.)
+    let loads = 0;
+    await page.goto("/");
+    await keepMazeRun(page, { ...BY_JINGLE, at: { c: 15, r: 21 }, beaten: ["jingle", "tinsel", "sprout"], roll: "rook" }, { onServer: true });
+    page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
+    await page.route(solo, (r) => (loads === 1 ? r.abort("connectionreset") : r.continue()));
+    await page.goto("/dungeon-tokens");
+    await mazeShown(page);
+    await tapTile(page, "rook", 17, 21);
+    await expect(page.getByTestId("dt-line")).toHaveText(SAID, { timeout: 30_000 });
+    await mazeShown(page);
+    expect(await state(page)).toMatchObject({ you: { c: 15, r: 21 }, fight: null, lives: 1 });
+    expect(loads, "no reload by itself").toBe(1);
+    await tapTile(page, "rook", 17, 21);
+    await expect(page.locator(".tb-pane .boss-bar .boss-name strong")).toHaveText(["Little Snowman", "Little Reindeer"], { timeout: 60_000 });
+    expect(loads, "loaded again by the move, once").toBe(2);
+    expect(await deviceRun(page)).toMatchObject({ lives: 1, fight: { minion: "cocoa" } });
+  });
 });

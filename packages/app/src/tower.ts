@@ -807,18 +807,21 @@ export async function startOver(): Promise<string | null> {
   return a.ok ? null : (a.body.message ?? TOWER_WORDS.offline);
 }
 
-let floorHandler: ((e: FloorEntry) => void) | null = null;
+let floorHandler: ((e: FloorEntry) => Promise<boolean>) | null = null;
 /** The app's way into a floor's battle (App.tsx registers it). */
-export function onEnterFloor(fn: (e: FloorEntry) => void): () => void {
+export function onEnterFloor(fn: (e: FloorEntry) => Promise<boolean>): () => void {
   floorHandler = fn;
   return () => {
     if (floorHandler === fn) floorHandler = null;
   };
 }
 
-/** Into a floor's battle: the only way one starts (the floor room's walk-in done, town/Town.tsx; or one rejoined after a reload, App.tsx). */
-export function enterTowerFloor(e: FloorEntry): void {
-  floorHandler?.(e);
+/**
+ * Into a floor's battle: the only way one starts (the floor room's walk-in done, town/Town.tsx; or one rejoined after a reload, App.tsx).
+ * False: it didn't start (the game's code wouldn't load). The floor is still under way on the server, nothing spent.
+ */
+export async function enterTowerFloor(e: FloorEntry): Promise<boolean> {
+  return (await floorHandler?.(e).catch(() => false)) ?? false;
 }
 
 // ---------------- A party's floor on this device (Nov 20) ----------------

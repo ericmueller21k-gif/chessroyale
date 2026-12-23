@@ -1,10 +1,9 @@
-# Try again keeps the battle you asked for (Dec 23, 2026)
+# A battle whose files won't load is never lost (Dec 23, 2026)
 
-**Problem:** when a match's file fails, an older browser (CI's, Safari) can't fetch it again, so Try again loads the page again. The player
-landed on home, the battle gone. When solo's own code failed, every PLAY said "Couldn't load the game" for good.
+**Problem:** an older browser (CI's, Safari) keeps a failed file until the page loads again. Try again landed on home, the battle gone; PLAY
+said "Couldn't load the game" for good; a tower floor stayed black; a maze fight left you on home, and your next battle counted as that fight.
 
-**Changed:** a solo battle still loading is kept through that reload and starts by itself (`stale.ts` `setStart`, `App.tsx` `startSolo`).
-The next PLAY after "Couldn't load the game" loads the page again the same way.
+**Changed:** a solo battle still loading is kept through the reload (`setStart`). PLAY's or the maze's second failure loads the page again. A
+floor goes down to the lobby, a maze fight back to the maze, each saying why, nothing lost. The start itself sets `dungeonReturn`.
 
-**Calls:** a fight during a 1 v 1 search and a dungeon minion's aren't kept: they belong to the search and the maze. A battle from the town
-starts again, but leaving it goes home.
+**Calls:** a fight during a 1 v 1 search isn't kept. A battle from the town starts again, but leaving it goes home.
