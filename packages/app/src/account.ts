@@ -78,6 +78,8 @@ export interface Profile {
   beatSanta?: boolean;
   /** The tutorials finished, of the five (Dec 23; tutorial/progress.ts). Missing from an older server. */
   tutorials?: TutorialPartId[];
+  /** A new account's: the tutorials it's still to be taken into by itself (tutorial/progress.ts takeIn). */
+  tutorialsWaiting?: TutorialPartId[];
 }
 
 /** Your 1 v 1 flag's settings (users.country, flag_off). */
@@ -1077,8 +1079,8 @@ export interface Locker {
    * earned yet), whether a one-time notice is due, and the latest one's ride. Missing from an older server.
    */
   welcome?: { games: number; next?: number | null; unopened?: number; status: "locked" | "ready" | "opened"; notice: boolean; item?: string; /** The Welcome Champion Capsule (Dec 21), while there's one to show. */ capsule?: CapsuleState };
-  /** The Welcome Chest (Dec 23; server welcome-chest.ts), only while it waits to be opened. */
-  chest?: "ready";
+  /** The Welcome Chest (Dec 23; server welcome-chest.ts): it waits to be opened, or it has been. Missing: not every tutorial is finished. */
+  chest?: "ready" | "opened";
   /**
    * Scoresheets (Dec 17; server locker.ts), only where they're open to you (TRACKERS.enabled, or an admin while it's off): the etchings on
    * your copies by copy (only copies with one), your unused forges, and why each of your stored copies can't take a forge (only those that
@@ -1928,6 +1930,11 @@ export async function setTestXp(xp: number): Promise<void> {
   set({ profile: await api<Profile>(meUrl()) });
 }
 
+/** A tutorial a new account has been taken into: none of it waits any more. */
+export function noteTutorialTaken(part: TutorialPartId): void {
+  const p = state.profile;
+  if (p) set({ profile: { ...p, tutorialsWaiting: p.tutorialsWaiting?.filter((w) => w !== part) } });
+}
 /** The tutorials the server says you've finished (tutorial/progress.ts). */
 export function noteTutorials(tutorials: TutorialPartId[]): void {
   if (state.profile) set({ profile: { ...state.profile, tutorials } });

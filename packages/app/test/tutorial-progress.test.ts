@@ -7,7 +7,7 @@ const kept = new Map<string, string>();
 const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
 vi.stubGlobal("localStorage", storage);
 
-let profile: { user: { id: string; signedIn: boolean }; admin?: boolean; tutorials?: string[] } | null;
+let profile: { user: { id: string; signedIn: boolean }; admin?: boolean; tutorials?: string[]; tutorialsWaiting?: string[] } | null;
 let calls: string[];
 let answer: (what: string, part: string) => unknown;
 const refreshed = vi.fn(async () => undefined);
@@ -21,6 +21,7 @@ vi.mock("../src/account.ts", () => ({
     return answer(what, part);
   },
   noteTutorials: (t: string[]) => void (profile = { ...profile!, tutorials: t }),
+  noteTutorialTaken: (part: string) => void (profile = { ...profile!, tutorialsWaiting: profile!.tutorialsWaiting?.filter((p) => p !== part) }),
   refreshProfile: () => refreshed(),
 }));
 let { finishedTutorials, sendFinished, tutorialFinished, tutorialStarted } = await import("../src/tutorial/progress.ts");
@@ -62,6 +63,118 @@ describe("who has tutorials", () => {
     expect([hasTutorials(), tutorialAsked()]).toEqual([false, null]);
     profile = { user: { id: "ann", signedIn: true }, admin: true };
     expect([hasTutorials(), tutorialAsked()]).toEqual([true, { part: "crowd", at: null }]);
+  });
+});
+
+describe("a new account", () => {
+  it("is taken into a part once: not over an open one, not while a match is on, and not again though the server never heard of it", async () => {
+    const { closeTutorial, openTutorial, realMatches, tutorialOpen } = await import("../src/tutorial/open.ts");
+    const { takeIn, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    const waiting = () => (profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] });
+    waiting();
+    openTutorial("duel");
+    takeIn("crowd");
+    expect(tutorialOpen()?.part).toBe("duel");
+    closeTutorial();
+    const match = { closed: false };
+    realMatches.add(match);
+    takeIn("crowd");
+    expect([tutorialOpen(), tutorialWaits("crowd")]).toEqual([null, false]);
+    match.closed = true;
+    expect(tutorialWaits("crowd")).toBe(true);
+    takeIn("crowd");
+    expect(tutorialOpen()?.part).toBe("crowd");
+    closeTutorial();
+    waiting();
+    expect([tutorialWaits("crowd"), tutorialWaits("tower")]).toEqual([false, true]);
+    profile = { ...waiting(), user: { id: "bo", signedIn: true } };
+    expect(tutorialWaits("crowd")).toBe(true);
+  });
+});
+
+describe("a new account that's busy", () => {
+  it("isn't taken in during a search, a party or an invite; nothing is spent, and whoever waits is told as it ends", async () => {
+    const { busyChanged, setBusy, tutorialOpen, watchTutorials } = await import("../src/tutorial/open.ts");
+    const { takeIn, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] };
+    let busy = true;
+    setBusy(() => busy);
+    busyChanged();
+    const told = vi.fn();
+    watchTutorials(told);
+    takeIn("crowd");
+    takeIn("tower");
+    expect([tutorialOpen(), tutorialWaits("crowd"), kept.size, profile.tutorialsWaiting]).toEqual([null, false, 0, ["crowd", "tower"]]);
+    busyChanged();
+    expect(told).not.toHaveBeenCalled();
+    busy = false;
+    busyChanged();
+    expect(told).toHaveBeenCalledTimes(1);
+    takeIn("tower");
+    expect(tutorialOpen()?.part).toBe("tower");
+  });
+
+  it("the tower's door: an older account that has never climbed is taken in, one that has climbed never is, nor one that began it from the list", async () => {
+    const { doorAsks, doorSays, takeIn, tutorialStarted, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    const { closeTutorial, holdTutorials, tutorialOpen } = await import("../src/tutorial/open.ts");
+    const old = (id: string) => void (profile = { user: { id, signedIn: true }, tutorials: [] });
+    old("bea");
+    expect([doorAsks(), tutorialWaits("tower")]).toEqual([true, false]);
+    // (An answer about someone else, signed out meanwhile, says nothing.)
+    doorSays("ann", true);
+    expect(tutorialWaits("tower")).toBe(false);
+    const release = holdTutorials();
+    doorSays("bea", true);
+    takeIn("tower");
+    expect(tutorialOpen()).toBe(null);
+    // (Held until a climb began, and back in the lobby since: the next visit asks again, and doesn't open it on the old answer.)
+    expect(doorAsks()).toBe(true);
+    release();
+    expect(tutorialWaits("tower")).toBe(false);
+    doorSays("bea", true);
+    takeIn("tower");
+    expect(tutorialOpen()?.part).toBe("tower");
+    closeTutorial();
+    expect([doorAsks(), tutorialWaits("tower")]).toEqual([false, false]);
+    old("cy");
+    doorSays("cy", false);
+    expect([doorAsks(), tutorialWaits("tower")]).toEqual([false, false]);
+    old("dee");
+    tutorialStarted("tower");
+    expect([doorAsks(), tutorialWaits("tower")]).toEqual([false, false]);
+  });
+
+  it("a part begun from the list never opens by itself after", async () => {
+    const { takeIn, tutorialStarted, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    const { tutorialOpen } = await import("../src/tutorial/open.ts");
+    profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] };
+    tutorialStarted("crowd");
+    // (The account read again before the server has the start: this device's own note holds.)
+    profile = { ...profile, tutorialsWaiting: ["crowd", "tower"] };
+    takeIn("crowd");
+    expect([tutorialWaits("crowd"), tutorialWaits("tower"), tutorialOpen()]).toEqual([false, true, null]);
+  });
+
+  it("each hold is let go once, and it's free when the last one is", async () => {
+    const { holdTutorials, tutorialsHeld } = await import("../src/tutorial/open.ts");
+    const [a, b] = [holdTutorials(), holdTutorials()];
+    a();
+    a();
+    expect(tutorialsHeld()).toBe(true);
+    b();
+    expect(tutorialsHeld()).toBe(false);
+  });
+
+  it("isn't taken in where tutorials aren't live, whatever the server says", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubGlobal("location", { search: "" });
+    const { tutorialOpen } = await import("../src/tutorial/open.ts");
+    const { takeIn, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] };
+    takeIn("crowd");
+    expect([tutorialWaits("crowd"), tutorialOpen()?.part ?? null]).toEqual([TUTORIAL.live, TUTORIAL.live ? "crowd" : null]);
+    vi.unstubAllEnvs();
+    vi.stubGlobal("location", undefined);
   });
 });
 

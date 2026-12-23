@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
+import { WALK_TEST_MS, walkTutorial } from "./tutorial-walk.ts";
 
 /** The 50 v 50's tutorial (docs/areas/crowd.md): its whole script on the real screens, tapping only what glows. The admins' switch is on for the local server. */
 const words = (page: Page) => page.locator(".tut-words").textContent();
@@ -7,25 +8,16 @@ const words = (page: Page) => page.locator(".tut-words").textContent();
 /** What each box said, by step, until the end card. */
 async function playThrough(page: Page): Promise<Map<string, string[]>> {
   const said = new Map<string, string[]>();
-  const end = page.getByTestId("tut-end");
-  const glow = page.getByTestId("tut-glow");
-  const root = page.locator(".tut-root[data-step]");
-  await expect(async () => {
-    if (await end.isVisible()) return;
-    if ((await root.getAttribute("data-state")) === "line") {
-      const step = (await root.getAttribute("data-step"))!;
-      const text = (await words(page)) ?? "";
-      const had = said.get(step) ?? [];
-      if (!had.includes(text)) said.set(step, [...had, text]);
-      if (await glow.isVisible()) await glow.click({ timeout: 1000 });
-      else await page.mouse.click(12, 300);
-    }
-    expect(await end.isVisible()).toBe(true);
-  }).toPass({ intervals: [60], timeout: 200_000 });
+  await walkTutorial(page, ({ step, state, words: text }) => {
+    if (state !== "line") return;
+    const had = said.get(step) ?? [];
+    if (!had.includes(text)) said.set(step, [...had, text]);
+  });
   return said;
 }
 
 test("the 50 v 50 tutorial plays from the beam to its end by tapping only what glows, and saves nothing", async ({ page }) => {
+  test.setTimeout(WALK_TEST_MS);
   // (The helpers start every test as coached already: this one starts as a new player's device, so a count would show.)
   const kept = ["hunchess.crowdCoached", "brc.voteHintSeen"];
   await page.addInitScript((keys) => keys.forEach((k) => localStorage.removeItem(k)), kept);

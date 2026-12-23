@@ -63,8 +63,8 @@ const broken = (): never => {
 
 const sample = (d: Demo) => (
   <div class="screen tut-placeholder">
-    <div class="tut-placeholder-board" data-tut="board">
-      <Board fen={d.fen} orientation="white" lastMove={d.last} interactive={false}>
+    <div class="tut-placeholder-board">
+      <Board tut="board" fen={d.fen} orientation="white" lastMove={d.last} interactive={false}>
         {d.clock && <TimerBar startsAt={d.clock.startsAt} deadline={d.clock.deadline} total={CLOCK_MS} quiet />}
         {d.zone && <div data-tut="vote-zone-one" style={{ position: "absolute", left: 0, top: "50%", width: "50%", height: "25%" }} />}
       </Board>
@@ -91,8 +91,8 @@ const second: TutorialPiece<TutorialContext> = {
   steps: [{ id: "second", say: "tutorial.sample.second", light: "second-board" }],
   View: () => (
     <div class="screen tut-placeholder">
-      <div class="tut-placeholder-board" data-tut="second-board">
-        <Board fen={START_FEN} orientation="black" interactive={false} />
+      <div class="tut-placeholder-board">
+        <Board tut="second-board" fen={START_FEN} orientation="black" interactive={false} />
       </div>
     </div>
   ),

@@ -286,7 +286,7 @@ function ClockLine({ client, m, board }: { client: SquadsClient; m: LocalMatch; 
             </span>
           )}
           <span key={side} class={`sq-clockline-side${side === mine ? " you" : ""}`}>
-            <span class="sq-clockline-top" data-tut={side === mine ? "sq-clock" : undefined}>
+            <span class="sq-clockline-top" data-tut={side === mine ? "sq-clock" : undefined} data-tut-room="4 -2 4 6">
               <SquadTag id={m.sides[side].squadId} you={side === mine} />
               <span class={`mc-chip-clock${clockOf(side).chip ? " on" : ""}`}>
                 <ClockText clock={clockOf(side)} delayMs={m.delayMs} short />

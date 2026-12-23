@@ -5,7 +5,7 @@ import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { cond, ledgerMismatches } from "../src/ledger.ts";
 import { deleteLockerItems, lockerState } from "../src/locker.ts";
-import { chestReady, openWelcomeChest } from "../src/welcome-chest.ts";
+import { chestState, openWelcomeChest } from "../src/welcome-chest.ts";
 import { finishTutorial, startTutorial } from "../src/tutorial.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -41,7 +41,7 @@ async function account() {
 describe("opening it", () => {
   it("is refused until every part is finished, and gives nothing", async () => {
     const { sql, id } = await account();
-    expect(await chestReady(sql, id)).toBe(false);
+    expect(await chestState(sql, id)).toBe(null);
     expect(await openWelcomeChest(sql, id, T0)).toEqual({ ok: false, message: CHEST_TEXT.locked });
     expect((await lockerState(sql, id)).items).toEqual([]);
   });
@@ -50,35 +50,35 @@ describe("opening it", () => {
     const { sql, id } = await account();
     const end = T0 + TUTORIAL.minPlaySec * 1000;
     for (const [n, part] of TUTORIAL.parts.entries()) {
-      expect(await chestReady(sql, id)).toBe(false);
+      expect(await chestState(sql, id)).toBe(null);
       expect((await openWelcomeChest(sql, id, end)).ok, `after ${n} parts`).toBe(false);
       await startTutorial(sql, id, part, T0);
       await finishTutorial(sql, id, part, end);
     }
-    expect(await chestReady(sql, id)).toBe(true);
+    expect(await chestState(sql, id)).toBe("ready");
     expect((await lockerState(sql, id, true)).chest).toBe("ready");
     // (An admin's alone while the tutorials are off; everyone's once they're live.)
     expect((await lockerState(sql, id)).chest).toBeUndefined();
     tutorials.live = true;
     expect((await lockerState(sql, id)).chest).toBe("ready");
     expect(await openWelcomeChest(sql, id, end, { seen: true })).toEqual({ ok: false, message: CHEST_TEXT.locked });
-    expect(await chestReady(sql, id)).toBe(true);
+    expect(await chestState(sql, id)).toBe("ready");
     const r = await openWelcomeChest(sql, id, end);
     expect(r).toMatchObject({ ok: true, again: false });
     expect(await openWelcomeChest(sql, id, end, { seen: true })).toEqual({ ...r, again: true });
-    expect((await lockerState(sql, id, true)).chest).toBeUndefined();
+    expect((await lockerState(sql, id, true)).chest).toBe("opened");
   });
 
   it("gives an item a slot, none of them tradeable, and the ledger agrees", async () => {
     const { sql, id } = await account();
-    expect(await chestReady(sql, id, YES)).toBe(true);
+    expect(await chestState(sql, id, YES)).toBe("ready");
     const r = await openWelcomeChest(sql, id, T0, { ...EARNED, rng: mulberry32(3) });
     expect(r.ok && !r.again && r.items.map((i) => itemDef(i.def)!.slot)).toEqual(CHEST_SLOTS.map((s) => s.slot));
     const { items } = await lockerState(sql, id);
     expect(items).toHaveLength(CHEST_SLOTS.length);
     expect(items.every((i) => i.noTrade)).toBe(true);
     expect(await ledgerMismatches(sql, id)).toEqual([]);
-    expect(await chestReady(sql, id, YES)).toBe(false);
+    expect(await chestState(sql, id, YES)).toBe("opened");
   });
 
   it("opens once ever, under three tabs at once and after its items are deleted", async () => {
@@ -92,7 +92,7 @@ describe("opening it", () => {
     await deleteLockerItems(sql, id, ids[0], false, T0);
     expect(await openWelcomeChest(sql, id, T0 + 1, EARNED)).toEqual({ ok: true, items: [], again: true });
     expect((await lockerState(sql, id)).items).toEqual([]);
-    expect(await chestReady(sql, id, YES)).toBe(false);
+    expect(await chestState(sql, id, YES)).toBe("opened");
   });
 
   it("is in the account's download, and goes with the account", async () => {
@@ -139,7 +139,7 @@ describe("POST /api/locker/open", () => {
       await finishTutorial(sql, id, part, T0 + TUTORIAL.minPlaySec * 1000);
     }
     expect((await open({}, { seen: true }))!.status).toBe(400);
-    expect(await chestReady(sql, id)).toBe(true);
+    expect(await chestState(sql, id)).toBe("ready");
     const items = async (body: object) => ((await (await open({}, body))!.json()) as { items: unknown[] }).items;
     const got = await items({});
     expect(got).toHaveLength(CHEST_SLOTS.length);

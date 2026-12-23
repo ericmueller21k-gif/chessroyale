@@ -173,5 +173,6 @@
   "tutorials.chest": "Coffre d'accueil",
   "tutorials.chestAbout": "À vous après les cinq.",
   "tutorials.chestReady": "À vous de l'ouvrir.",
-  "tutorials.chestOpened": "Vous l'avez ouvert."
+  "tutorials.chestOpened": "Vous l'avez ouvert.",
+  "tutorials.inMatch": "Terminez d'abord votre partie."
 }

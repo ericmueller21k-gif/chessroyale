@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, adminFirst, adminFirstBosses, bossDef, canPick, chooseBoss, finishFloor, floorBoss, floorUnlocks, isPlayable, menuBosses, mulberry32, newRun, startFloor, towerPool, unlockBosses, unlockFloor, unlockReady, type BossDef, type PowerEvent } from "@chessroyale/core";
 import { FINISHERS, FINISHER_BLOCK_MS, FINISHER_TEST, MatchRunner, POWER_FX, STORM_SCENE, STRANGER, STRANGER_FX, bossRules, bossThinkMs, hisLoss, strangerTurnMs, finisherOf, firePick, icePick, icedSquares, burnAll, burnJudged, burnLoss, burnSquares, chooseStrike, crowdAllowed, frostfireOutcome, legalMoves, pieceAt, prepareTurn, stormCheck, stormCode, stormFair, stormFirst, triggerUltimate, type EngineLike, type MoveScore } from "../src/index.ts";
-import { KIT_OPENING, fakeEngine, kitSettings, withUltQuiet } from "./boss-kit-lib.ts";
+import { KIT_OPENING, fakeEngine, kitSettings, recordedGame, withUltQuiet } from "./boss-kit-lib.ts";
 import { powerRoll } from "../src/bosses/base.ts";
 import { WELL_SCENE, pickWell, ultInPlay, wellCandidates, wellFrom, wellMoved } from "../src/bosses/stranger.ts";
 import { kingAttacked } from "../src/rules.ts";
@@ -430,7 +430,7 @@ describe("his ultimate, the Storm of Two Worlds (Eric, Nov 27; docs/decisions/20
     expect(STRANGER.spentMeterShown).toBe(true);
   });
 
-  it("his Frostfire waits from each storm's warning to stormRest turns after it, then strikes again on its cadence, after his last storm too", async () => {
+  it("his Frostfire waits from each storm's warning to stormRest turns after it, then strikes again on its cadence, after his last storm too", recordedGame(async () => {
     // (Dec 14: after his last storm its warning is never cleared, and read alone it held his Frostfire for the rest of the battle.)
     const S = BOSS_POWERS.stranger;
     const hold = Math.round(S.stormTurns) + Math.round(S.stormRest);
@@ -475,7 +475,7 @@ describe("his ultimate, the Storm of Two Worlds (Eric, Nov 27; docs/decisions/20
       expect(after.length, `seed ${seed}`).toBeGreaterThanOrEqual(5);
       for (let i = 1; i < 4; i++) expect(after[i]! - after[i - 1]!, `seed ${seed}`).toBe(S.strikeEvery);
     }
-  });
+  }));
 
   it("the storm's ask comes with his move before each of its turns, never during a Frostfire strike; a calm turn without an answer", async () => {
     const r = battle(6, "w", "storm");

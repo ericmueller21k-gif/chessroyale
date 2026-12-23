@@ -870,7 +870,7 @@ computer window): the lobby by its door and by a refresh (its view and Close), a
 ## Its tutorial (Dec 23)
 
 `packages/app/src/tutorial/tower/` (the kit: tutorial.md): the lobby, floor 6 scripted on the device (`facts.ts`: its seed and moves) and the seal's shop, on the real screens through their
-`data-tut` marks; no run, ticket or result is ever sent. `door.ts` starts it on a never-climbed account's first walk in, once `TUTORIAL.live` is on (`?towerdoor` in tests).
+`data-tut` marks; no run, ticket or result is ever sent. `door.ts` says it's a never-climbed account's first walk in, once `TUTORIAL.live` is on (`?towerdoor` in tests); the kit opens it, never while you're busy (tutorial.md).
 A change to a mark, the Dice Block, Ginger's freeze or the clerk's card runs `tutorial-tower.test.ts` and `e2e/tutorial-tower.spec.ts`. `docs/decisions/2026-12-23-tutorial-tower.md`.
 
 ## Tests (planned)

@@ -3995,12 +3995,21 @@ export const SPEECH = {
  */
 export const TUTORIAL = {
   live: false,
+  /**
+   * Accounts made from this moment on (ms) are taken in by themselves, once: into the first part on home, once the walkthrough closes, and into the
+   * tower's as they first walk into it. Null: none are, except on test servers. Set to the go-live time on the day `live` turns true.
+   */
+  newFrom: null as number | null,
   /** The parts in their order: 1 to 4 follow on from each other, the last starts the first time an account walks into the Battle Tower. */
   parts: ["crowd", "duel", "boss", "squads", "tower"],
   /** The least time a part takes to play (s): the server never counts one as finished sooner after its start (server tutorial.ts). */
   minPlaySec: 20,
   /** The narrator's one type speed (ms a letter). */
   typeMs: 26,
+  /** The music under a tutorial, as a share of its normal level, so the narrator is clearly heard over it (about 8 dB over the tower's theme). */
+  musicDip: 0.5,
+  /** A new account's first tutorial waits this long at most to hear whether a friend's invite is waiting. */
+  inviteWaitMs: 3_000,
   /** The skip-ahead transition: the dark comes in, holds while the scene is set, and goes (ms each way). */
   skipAheadMs: 420,
   /** The light's glide from one thing to the next (ms). */
@@ -4256,18 +4265,22 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
  *   - `draw`: by the Maia rating he was meant to play at (straight between the points, held past the ends), how many points of expected
  *     score worse a move is when it's a third as likely as the best (as eloDraw's).
  *   - `maxLoss`: never a move giving away more points than this. Under BOSS_CHECK.throwLoss, so an honest device never looks like it threw.
+ *   - `captures`: how many times likelier a capture is than its score alone makes it. A person at these ratings takes a piece about
+ *     twice as often as the plain draw did, and Dash's Clock Slap and Chandy's lock-on come only after a capture
+ *     (docs/decisions/2026-12-23-stand-in-captures.md).
  * Never a queen or rook for nothing either (BATTLE_TOWER.giftPieces).
  */
 export const BOSS_STAND_IN = {
   upTo: 1000,
   looks: 30,
   draw: [
-    [600, 60],
+    [600, 120],
     [750, 30],
     [950, 7],
     [1400, 4],
   ] as readonly (readonly [number, number])[],
   maxLoss: 75,
+  captures: 2,
 } as const;
 
 /**

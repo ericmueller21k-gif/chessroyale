@@ -167,5 +167,6 @@
   "tutorials.chest": "Сундук новичка",
   "tutorials.chestAbout": "Твой, когда пройдёшь все пять.",
   "tutorials.chestReady": "Открой его.",
-  "tutorials.chestOpened": "Сундук уже открыт."
+  "tutorials.chestOpened": "Сундук уже открыт.",
+  "tutorials.inMatch": "Сначала закончи партию."
 }

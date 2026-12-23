@@ -18,9 +18,10 @@ const earnedBy = (userId: string): Cond => {
 const OPENED = "EXISTS (SELECT 1 FROM ledger_accounts a JOIN ledger l ON l.op_id = ? || a.account AND l.leg = 0 WHERE a.user_id = ?)";
 const prefix = keyFor(opKeys.welcomeChest, { user: "", account: "" });
 
-/** Whether the account's chest waits to be opened (one read). */
-export async function chestReady(sql: Sql, userId: string, earned: Cond = earnedBy(userId)): Promise<boolean> {
-  return !!(await sql.first(`SELECT 1 AS n WHERE (${earned.sql}) AND NOT ${OPENED}`, ...earned.params, prefix, userId));
+/** The account's chest: it has been opened, it waits to be, or (null) it isn't earned yet. One read. */
+export async function chestState(sql: Sql, userId: string, earned: Cond = earnedBy(userId)): Promise<"ready" | "opened" | null> {
+  const r = await sql.first<{ state: "ready" | "opened" | null }>(`SELECT CASE WHEN ${OPENED} THEN 'opened' WHEN (${earned.sql}) THEN 'ready' END AS state`, prefix, userId, ...earned.params);
+  return r?.state ?? null;
 }
 
 const randomHex = (bytes: number) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");

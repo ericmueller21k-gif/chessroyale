@@ -1,32 +1,31 @@
-import { TUTORIAL } from "@chessroyale/core";
 import { beforeEach, expect, it, vi } from "vitest";
 
 /** Whether the Welcome Chest waits, for every screen that offers it (welcome-chest/unseen.ts). */
 
 const kept = new Map<string, string>();
 vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
-let profile: { user: { id: string }; tutorials: string[]; locker: { chest?: "ready" } };
+let profile: { user: { id: string }; locker: { chest?: "ready" | "opened" } };
 vi.mock("../src/account.ts", () => ({ account: () => ({ profile }) }));
 const { chestOpened, chestRefused, chestWaits, setChestUnseen } = await import("../src/welcome-chest/unseen.ts");
 
 beforeEach(() => {
   kept.clear();
-  profile = { user: { id: "ann" }, tutorials: [...TUTORIAL.parts], locker: {} };
+  profile = { user: { id: "ann" }, locker: {} };
 });
 
 it("waits by the server's word, or while an opening's cards haven't shown, for that account alone", () => {
+  profile.locker = { chest: "opened" };
   expect([chestWaits(), chestOpened()]).toEqual([false, true]);
   profile.locker = { chest: "ready" };
   expect([chestWaits(), chestOpened()]).toEqual([true, false]);
-  profile.locker = {};
+  profile.locker = { chest: "opened" };
   setChestUnseen(true);
   expect([chestWaits(), chestOpened()]).toEqual([true, false]);
   profile.user.id = "bo";
   expect(chestWaits()).toBe(false);
 });
 
-it("isn't opened with a tutorial left to finish", () => {
-  profile.tutorials = TUTORIAL.parts.slice(1);
+it("isn't opened until the server says so", () => {
   expect([chestWaits(), chestOpened()]).toEqual([false, false]);
 });
 

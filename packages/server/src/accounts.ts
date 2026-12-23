@@ -71,7 +71,7 @@ import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, o
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, finishedGames, grantWelcomeCrate } from "./welcome.ts";
-import { TUTORIAL_SCHEMA, finishedParts } from "./tutorial.ts";
+import { TUTORIAL_SCHEMA, finishedParts, partsWaiting } from "./tutorial.ts";
 import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
@@ -1639,6 +1639,8 @@ export interface Profile {
   modeLeaves: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
   /** The tutorials finished, of the five, in their order (Dec 23; tutorial.ts). */
   tutorials: TutorialPartId[];
+  /** A new account's: the tutorials it's still to be taken into by itself (tutorial.ts partsWaiting). Missing: none. */
+  tutorialsWaiting?: TutorialPartId[];
   /** The day streak (Dec 3; rewards.ts userStreak, core's streak.ts): today's and the longest. Missing if it couldn't be read. */
   streak?: StreakView;
   /**
@@ -1656,7 +1658,7 @@ export async function profile(
   sql: Sql,
   user: User,
   admins: AdminCheck = NO_ADMINS,
-  opts: { leaves?: boolean; after?: (sql: Sql) => Promise<unknown>; modes?: Partial<Record<RankMode, boolean>>; country?: string | null } = {},
+  opts: { leaves?: boolean; after?: (sql: Sql) => Promise<unknown>; modes?: Partial<Record<RankMode, boolean>>; country?: string | null; /** Accounts made from then on are new to the tutorials (TUTORIAL.newFrom; every one, on a test server). */ newFrom?: number | null } = {},
 ): Promise<Profile> {
   const admin = admins(user);
   // (Dec 21: this answer's reads go together, each table read once: reads.ts. A part that can't be read has its fallback, but an overload
@@ -1702,6 +1704,7 @@ export async function profile(
     orElse(clausCrateWon(sql, user.id), false),
   ]);
   const chatOnRow = account.known ? account : null;
+  const waiting = user.email || user.google_sub ? partsWaiting(user.created_at, account.tutorials_started, opts.newFrom ?? null) : [];
   const stats = (ms: readonly ModeSums[]): ModeStats => {
     const sum = (k: "matches" | "wins" | "finals" | "total" | "team_wins") => ms.reduce((s, m) => s + (m[k] ?? 0), 0);
     const matches = sum("matches");
@@ -1751,6 +1754,7 @@ export async function profile(
     modeLeaves: { crowd: crowdLeaves, squads: squadsLeaves },
     beatSanta,
     tutorials: finishedParts(account.tutorials),
+    ...(waiting.length ? { tutorialsWaiting: waiting } : {}),
     recent: rows.map((r) => ({
       mode: r.mode,
       online: !!r.online,

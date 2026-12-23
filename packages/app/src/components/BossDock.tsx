@@ -897,7 +897,7 @@ const GodKingUnit = memo(function GodKingUnit({
           then={leaping ? undefined : (act?.then ?? (cant ? "idle" : undefined))}
           class={leaping ? "leap" : act ? "act" : "idle"}
         />
-        <span class="gk-whole" data-tut="champion-whole" aria-hidden="true" style={litBox()} />
+        <span class="gk-whole" data-tut="champion-whole" data-tut-room="0" aria-hidden="true" style={litBox()} />
       </button>
       <span class="gk-unit-charges" aria-label={`${charges} charges left`}>
         <Crowns n={charges} />
