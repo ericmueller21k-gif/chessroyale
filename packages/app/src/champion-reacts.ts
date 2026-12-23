@@ -281,12 +281,17 @@ export function sayMove(fen: string, played: string, loss: number | null) {
   for (const c of crowdMoveCues(fen, played, loss)) if (kingSay(c.cue, c.key)) break;
 }
 
+/** `?cheer=thin` (a test switch): that cheer from your second move, whatever the board says, and no power answered. */
+function askedCheer(): CheerCue | null {
+  const c = testParams().get("cheer") as CheerCue | null;
+  return c && REACT_CUES.includes(c) ? c : null;
+}
+
 /** How close you are to winning, as your turn begins (`ours`: your chances, if known). */
 function cheerFor(s: ReturnType<typeof fresh>, match: object, fen: string, ours: number | undefined): CheerCue | null {
   const R = KING_SPEECH.react;
-  // (`?cheer=thin`, a test switch: that cheer from your second move, whatever the board says.)
-  const asked = testParams().get("cheer") as CheerCue | null;
-  if (asked && REACT_CUES.includes(asked)) return kingMoves() > 1 ? asked : null;
+  const asked = askedCheer();
+  if (asked) return kingMoves() > 1 ? asked : null;
   const side = sideToMove(fen);
   const his = materialOf(fen, side === "w" ? "b" : "w");
   const lead = materialOf(fen, side) - his;
@@ -314,7 +319,7 @@ export function planReact(match: object, turn: number, fen: string, ours: number
   const R = KING_SPEECH.react;
   const cheer = cheerFor(s, match, fen, ours);
   const p = s.pending;
-  const live = p?.match === match && turn - p.turn <= waitOf(p) ? p : null;
+  const live = !askedCheer() && p?.match === match && turn - p.turn <= waitOf(p) ? p : null;
   const soon = kingMoves() - s.at < R.gapMoves;
   const first = !!live && !s.answered.has(live.power);
   const must = first || (!!live && ULTIMATES.has(live.power));
