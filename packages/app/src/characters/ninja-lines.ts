@@ -81,7 +81,149 @@ export const NINJA_LINES: ChampionLines = {
   rushAsk: ["Put the pieces back where they were. Be quick!", "Each piece to its own square. Quickly!", "You saw the board. Put it back, fast!"],
   rushWell: ["You remember well.", "Every piece is home. Good work.", "You have sharp eyes. The board is ours again."],
   ballNo: ["The Crystal Ball cannot be used now.", "The Crystal Ball is dark for now.", "No ball now. Watch the board."],
+  // Answers to a boss's powers, then cheering you on (godKing.ts ReactCue; champion-reacts.ts). Each is true of every power of its kind.
+  tricked: [
+    "I saw that. I see all.",
+    "Sneaking is my job. Get your own.",
+    "That was sneaky. I am jealous.",
+    "It forgot to bow before cheating.",
+    "Shameful. And the footwork was bad.",
+    "My teacher would have sent it home.",
+  ],
+  hurt: [
+    "One breath. Go on.",
+    "That one never made a noise.",
+    "I am calm. I am very calm.",
+    "Noted. In ink.",
+    "I lent that one my best rope.",
+    "My list grows longer.",
+  ],
+  rushed: [
+    "Clocks are loud. I never liked them.",
+    "I once hid in a clock. I know its tricks.",
+    "Be quick. Be quiet.",
+    "Fast is fine. Do not be loud.",
+    "My heart is slow. My hands are fast.",
+    "I can silence that clock.",
+  ],
+  stuck: [
+    "Standing still is also a skill.",
+    "Blend in. It will pass.",
+    "Stay very still. You are doing well.",
+    "I once spent three days inside a vase.",
+    "The others will move for all of us.",
+    "If you cannot move, at least look scary.",
+  ],
+  closed: [
+    "I usually take the roof anyway.",
+    "We will fit. Breathe in.",
+    "I climb walls for fun.",
+    "Step where it is not looking.",
+    "As a trap, I give it six out of ten.",
+    "I have crossed worse on my tiptoes.",
+  ],
+  aimed: [
+    "It is planning something. Loudly.",
+    "A good trap is secret. We can see this one.",
+    "My eyes are on it. Both of them.",
+    "Trouble has heavy feet. I hear it coming.",
+    "Stay light on your feet.",
+    "I already picked my hiding place.",
+  ],
+  stronger: [
+    "Big things are easy to sneak up on.",
+    "It grows. I have also been stretching.",
+    "The waterfall I fought was tougher.",
+    "It needed help to face us. Good.",
+    "Then I will hit it more times.",
+    "My hands are not worried.",
+  ],
+  shrugged: [
+    "I did not flinch.",
+    "It worked so hard on that one.",
+    "I have seen scarier laundry.",
+    "We are still here. It seems confused.",
+    "Practice more. Come back.",
+    "Nobody clap for that.",
+  ],
+  ahead: [
+    "We are winning. Whisper it.",
+    "That was clean. Do it again.",
+    "That was quiet and perfect.",
+    "I nodded. Did you see?",
+    "The boss is counting its pieces again.",
+    "You would make a fine ninja.",
+  ],
+  streak: [
+    "Every step lands. Do not look down.",
+    "You move like someone I trained.",
+    "I have stopped worrying.",
+    "The boss has not kept up. Go on.",
+    "My foot is tapping. That is rare.",
+  ],
+  thin: [
+    "Its walls have few guards left.",
+    "I can hear how empty it is there.",
+    "Soon there will be nobody left to hide from.",
+    "They keep leaving. Show them out.",
+    "Few remain. Even my shadow is relaxing.",
+  ],
+  nearly: [
+    "One more door, and we are inside.",
+    "Almost done. Stay quiet to the end.",
+    "Slow breath, then finish it.",
+    "It wants a way out. I locked them all.",
+    "I have prepared one very small cheer.",
+    "After this, I will teach you the smoke bomb.",
+  ],
 };
 
 /** For one power of one boss, by its moment (king-power-lines.ts has the God King's): at least one for every boss once there are any. */
-export const NINJA_POWER_LINES: PowerLines = {};
+export const NINJA_POWER_LINES: PowerLines = {
+  // Ginger
+  freeze: ["A cookie with ice powers. I was not told."],
+  // Boingo
+  pie: ["I dodged the pie. Our piece did not."],
+  // Grex
+  candle: ["Fireworks. The loudest weapon there is."],
+  // Hollow
+  dark: ["It made the dark. The dark is my house."],
+  // Big Boy
+  bounce: ["Our pieces are bouncing. Land quietly!"],
+  // Sawyer
+  boardsaw: ["It cut the board in two. The noise alone!"],
+  // Wrangler
+  drag: ["My knots are better than that."],
+  // Alfil
+  slam: ["Our pieces are up there. Wave to them."],
+  // Chub & Chirp
+  hop: ["A rabbit hopped past, and I heard nothing."],
+  // Smudgy
+  repaint: ["It changed our piece's clothes. A classic."],
+  // Moo & Moon
+  moonbeam: ["Moonlight is a ninja's worst enemy."],
+  // Puddles
+  cheer: ["Soldiers hid in the flower bed. Clever."],
+  // Babur
+  place: ["One needle would settle this."],
+  // Folio
+  crease: ["I fold paper cranes. That was a bad fold."],
+  // Timber
+  gnaw: ["It ate our pawn, and it chewed loudly."],
+  // Dash
+  slap: ["It stole time. I only steal scrolls."],
+  // Don Dough
+  doughRise: ["The bread was pretending to be asleep."],
+  // Chandy
+  upgrade: ["A bigger rifle is a louder rifle."],
+  // Birdie
+  trainSmash: ["How did we not hear a train coming?"],
+  // The Stranger
+  frostfire: ["Frost and fire on one blade. I want one."],
+  // Santa
+  sleigh: ["He uses chimneys. I have studied him."],
+  // The Abominable Snowman
+  snowball: ["A snowball. My throwing stars feel silly."],
+  // The Hidden Boss
+  bullet: ["Little time is left. Be swift and light."],
+};
