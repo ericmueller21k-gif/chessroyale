@@ -15,3 +15,24 @@
   background: rgba(229, 57, 53, 0.45);
   box-shadow: inset 0 0 0 2px #e53935;
 }
+/* The end page's points and rank row, lit: room round their words, one light over the two, and nothing on the page moves for it. (The kit
+   gives the points 6 x 4 px of its own.) */
+[data-tutorial="duel"] :is(.es-spot, .es-plate.es-plate-rank) {
+  --row: min(var(--es-col, 340px), 100%);
+  width: calc(var(--row) + var(--room));
+  margin-inline: calc((100% - var(--row) - var(--room)) / 2);
+}
+[data-tutorial="duel"] .es-spot {
+  --room: 4px;
+  padding-block: 4px 20px;
+  margin-block: -4px -20px;
+}
+[data-tutorial="duel"] .es-plate.es-plate-rank {
+  --room: 16px;
+  margin-block: -6px;
+  padding: 6px 8px 6px 68px;
+  border-radius: 8px;
+}
+[data-tutorial="duel"] .es-plate-emblem {
+  left: 8px;
+}
