@@ -90,3 +90,12 @@ conflicts in `e2e/areas.json`.
 
 **Run at a279fc06d:** typecheck; 31 test files (the chest, tutorials, key listener, handbook, prices, CI map), 585 passed; `welcome-chest.spec.ts` on phone and desktop (9 passed,
 1 skipped by design); one probe of a lost answer, as written and with the fix. Not run: the rest of the e2e, WebKit, the list's picture on tablet and computer.
+
+## The last fixes c1efc3bf4 and the merge ebffe1cfb (Dec 23): MERGE, once GitHub is green
+
+**The fix from the last round is in.** The tutorials' list and home's card ask `chestWaits()`, as the Crates tab does. After a lost answer the list says "Yours to open." and its button is Open; the spec checks both.
+**Notes 2 and 3 are fixed too.** A refused open clears the mark, on a 400 or 404 only (by reading: the server answers those for the chest only when it opened nothing); a lost answer, a busy server or a limit keeps it.
+A chest opened before with nothing left to show says "You've opened it."
+**The merge is right:** its one conflict, `e2e/areas.json`, takes main's lines; the only difference from main there is the chest's own entry.
+**One note, not needed before merging:** clearing the mark redraws nothing by itself. Open the chest from home, go back on the first card and leave the walk at once: "Tutorial 5/5" is still on home for a moment (gone 3 s later).
+**Run at ebffe1cfb:** typecheck; 12 test files, 146 passed; `welcome-chest.spec.ts` on phone and desktop (9 passed, 1 skipped by design); two probes on phone. Not run: the rest of the e2e, WebKit.
