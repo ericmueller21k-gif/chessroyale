@@ -36,6 +36,15 @@ test("skipped in the middle of the floor, it goes to its end and closes", async 
 test.describe("at the tower's door", () => {
   test.use({ tutorialsTaken: false });
 
+  /** An account from before the tutorials, never climbed: on a test server every account is a new one. */
+  const older = (page: Page) =>
+    page.route(/\/api\/me(\?|$)/, async (route) => {
+      const r = await route.fetch();
+      const { tutorialsWaiting: _new, ...me } = await r.json();
+      await route.fulfill({ response: r, json: me });
+    });
+  const tower = (page: Page) => page.locator('.tut-root[data-tutorial="tower"]');
+
   test("the first walk into the tower starts it once; an account that has climbed walks in as ever @phone-only", async ({ page }) => {
     test.setTimeout(120_000);
     const climbed = { on: false };
@@ -46,12 +55,7 @@ test.describe("at the tower's door", () => {
       const body = await r.json();
       await route.fulfill({ response: r, json: { ...body, runs: { solo: null, party: null }, best: { solo: climbed.on ? 3 : 0, party: 0 } } });
     });
-    // (On a test server every account is a new one: here it's one from before the tutorials.)
-    await page.route(/\/api\/me(\?|$)/, async (route) => {
-      const r = await route.fetch();
-      const { tutorialsWaiting: _new, ...me } = await r.json();
-      await route.fulfill({ response: r, json: me });
-    });
+    await older(page);
     const enter = async () => {
       await page.goto("/town?clerkend=3&towerdoor");
       // (The town's lobby; the tutorial, once open, has one of its own over it.)
@@ -75,4 +79,59 @@ test.describe("at the tower's door", () => {
     expect(asked).toBeGreaterThan(0);
     await expect(page.locator(".tut-root")).toHaveCount(0);
   });
+
+  test("started and skipped on one device, it doesn't open at the door of another @phone-only", async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    await older(page);
+    await page.goto("/?nolanding");
+    await asSignedIn(page, "door-two");
+    await page.goto("/town?clerkend=3&towerdoor");
+    await expect(tower(page)).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.towerTutorialBegun)), { timeout: 20_000 }).toBe(true);
+    // (The same account in a second browser: signed in, with nothing of the first's on it.)
+    const other = await (await browser.newContext({ storageState: { cookies: await page.context().cookies(), origins: [] } })).newPage();
+    await older(other);
+    await other.goto("/town?clerkend=3&towerdoor");
+    await expect(other.locator(".town-shop-canvas").first()).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+    await other.waitForTimeout(3000);
+    await expect(other.locator(".tut-root")).toHaveCount(0);
+    await other.context().close();
+  });
+
+  for (const over of ["the seal's shop", "a question or a window"] as const)
+    test(`the server's answer late, it doesn't open over ${over} in the lobby: it waits until that closes`, async ({ page }, info) => {
+      test.setTimeout(120_000);
+      await older(page);
+      let answer = () => {};
+      const late = new Promise<void>((ok) => (answer = ok));
+      await page.route("**/api/tower", async (route) => {
+        await late;
+        await route.fallback();
+      });
+      await page.goto("/?nolanding");
+      await asSignedIn(page, `late-${over.length}-${info.project.name}`);
+      await page.goto("/town?clerkend=3&towerdoor");
+      const lobby = page.locator(".town-shop-canvas").first();
+      await expect(lobby).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
+      const shop = page.getByRole("dialog", { name: "Shop", exact: true });
+      const leave = page.getByRole("alertdialog", { name: "Leave Chess Town?" });
+      const settings = page.getByRole("dialog", { name: "Town settings" });
+      const open = over === "the seal's shop" ? shop : info.project.name === "desktop" ? leave : settings;
+      if (open === shop)
+        await expect(async () => {
+          if (await shop.isVisible()) return;
+          const [at, box] = [await page.evaluate(() => (window as any).__shopAt?.("aside") ?? null), await lobby.boundingBox()];
+          await page.mouse.click(box!.x + at!.x, box!.y + at!.y);
+          await expect(shop).toBeVisible({ timeout: 8000 });
+        }).toPass({ timeout: 40_000 });
+      else await page.getByRole("button", { name: open === leave ? "Main menu" : "Town settings" }).first().click();
+      await expect(open).toBeVisible();
+      answer();
+      await page.waitForTimeout(3000);
+      await expect(open).toBeVisible();
+      await expect(page.locator(".tut-root")).toHaveCount(0);
+      if (open === leave) await leave.getByRole("button", { name: "Stay" }).click();
+      else await page.keyboard.press("Escape");
+      await expect(tower(page)).toBeVisible({ timeout: 20_000 });
+    });
 });

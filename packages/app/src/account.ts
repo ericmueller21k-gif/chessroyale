@@ -80,6 +80,8 @@ export interface Profile {
   tutorials?: TutorialPartId[];
   /** A new account's: the tutorials it's still to be taken into by itself (tutorial/progress.ts takeIn). */
   tutorialsWaiting?: TutorialPartId[];
+  /** The tower's tutorial was started, on this device or another: its door doesn't open it again (tutorial/progress.ts doorAsks). */
+  towerTutorialBegun?: true;
 }
 
 /** Your 1 v 1 flag's settings (users.country, flag_off). */

@@ -79,7 +79,7 @@ import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type R
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { tutorialWaits } from "../tutorial/progress.ts";
-import { useHoldTutorials, useTakeIn } from "../tutorial/take-in.ts";
+import { useTakeIn } from "../tutorial/take-in.ts";
 import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
@@ -1057,11 +1057,10 @@ export function TownScreen({
     await enterRoom(at.room.def.home, "front", { by: "challenge" });
   };
   // (The tower's tutorial, for a new account in its lobby: as the lobby shows, or, busy then, as that ends (tutorial/take-in.ts). `lobbyUp`:
-  // the lobby you're in, null from a START on (its walk to the elevator, then goThrough), so none opens over the way up to a floor.)
+  // the lobby you're in, null from a START on (its walk to the elevator, then goThrough), so none opens over the way up to a floor. A card of
+  // the room's holds it (ShopRoom.tsx), and so does a question or window over the town (back-steps.ts `OnTop`).)
   const [lobbyUp, setLobbyUp] = useState<LoadedRoom | null>(null);
   useTakeIn("tower", !!lobbyUp && lobbyUp === inside?.room);
-  // (Nor over a floor's question, back in the lobby: Bosses resting, Floor under way.)
-  useHoldTutorials(!!towerAsk);
   /** The room drew its first frame: the black lifts. */
   const shopReady = () => {
     const at = insideNow.current;

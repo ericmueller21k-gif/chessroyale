@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { holdTutorials } from "./tutorial/open.ts";
 
 /**
  * The history steps of what isn't a page (Nov 22, Dec 3, Dec 21): a page layer's, a pop-up's (home's Quests and Chat) and an inner
@@ -131,6 +132,7 @@ const onTop: (() => void)[] = [];
 /**
  * A question or a window over Chess Town or the dungeon, drawn inside it (nothing on screen): the back gesture is its Cancel or its Close,
  * and nothing under it moves (Dec 22). It has no history step of its own: the town's step is taken and put back (App.tsx's popstate).
+ * No tutorial opens over it by itself.
  */
 export function OnTop({ close }: { close: () => void }) {
   const ref = useRef(close);
@@ -138,7 +140,11 @@ export function OnTop({ close }: { close: () => void }) {
   useLayoutEffect(() => {
     const mine = () => ref.current();
     onTop.push(mine);
-    return () => void onTop.splice(onTop.indexOf(mine), 1);
+    const release = holdTutorials();
+    return () => {
+      onTop.splice(onTop.indexOf(mine), 1);
+      release();
+    };
   }, []);
   return null;
 }
