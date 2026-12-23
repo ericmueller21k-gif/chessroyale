@@ -424,6 +424,9 @@ test("the reveal's names (Dec 23): two moves to one square, long names side by s
   expect(bad).toEqual([]);
   // A tie: from the names' first frame to the last one before the move plays, each stays where it is while the reel steps and lands.
   await page.setViewportSize({ width: 390, height: 844 });
+  // (The window and the board are the phone's first: the board takes its size a moment after the window, and a reading in between saw
+  // 1920's 984 px board. Dec 23.)
+  await expect.poll(() => page.evaluate(() => innerWidth === 390 && document.querySelector(".board-area .shade-layer")!.getBoundingClientRect().right <= 390)).toBe(true);
   const places = await page.evaluate(async () => {
     const w = window as any;
     w.__reveal(["g1f3", "e2f3", "d2e3", "f2e3"]);
