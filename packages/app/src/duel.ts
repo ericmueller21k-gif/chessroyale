@@ -1112,7 +1112,9 @@ export class DuelQueue {
   }
 
   private tellCancel(ticket: string) {
-    void fetch(`/api/${this.game}/cancel?ticket=${encodeURIComponent(ticket)}`, { method: "POST", keepalive: true }).catch(() => undefined);
+    // (A test's own pool is a queue of its own: told there.)
+    const pool = this.test.pool ? `&pool=${encodeURIComponent(this.test.pool)}` : "";
+    void fetch(`/api/${this.game}/cancel?ticket=${encodeURIComponent(ticket)}${pool}`, { method: "POST", keepalive: true }).catch(() => undefined);
   }
 }
 
