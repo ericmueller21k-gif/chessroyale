@@ -21,6 +21,7 @@ import { PARTS } from "./parts.ts";
 import { tutorialFinished, tutorialStarted } from "./progress.ts";
 import { Runner, litNames } from "./runner.ts";
 import { SkipAsk } from "./SkipAsk.tsx";
+import { testParams } from "../test-switches.ts";
 import type { Step, TutorialContext, TutorialPart } from "./types.ts";
 import { lineText, loadWords, tt } from "./words.ts";
 import "./tutorial.css";
@@ -127,7 +128,10 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
     let gone = false;
     const leaving: (() => void)[] = [];
     const clock = new TutorialClock(() => gone || redraw());
-    const wait = (ms: number) => (runner.fast ? Promise.resolve() : new Promise<void>((r) => setTimeout(() => gone || r(), ms)));
+    // (`&quick`, a test switch: the scenes' waits are short, every line and light is as ever.)
+    const most = testParams().has("quick") ? 40 : Infinity;
+    // (Skipping ahead it's no time at all, but the page still gets its turn: a part may wait in a loop for its match to come round.)
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(() => gone || r(), runner.fast ? 0 : Math.min(ms, most)));
     const ctx: TutorialContext = {
       you: { name: account().profile?.user.name ?? tt("tutorial.kit.you") },
       reduced,

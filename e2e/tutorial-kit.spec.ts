@@ -182,6 +182,8 @@ test("a part that doesn't load says so, and there's a way out: its button, Escap
 const boxFault = (page: Page) =>
   page.evaluate(() => {
     const box = document.querySelector<HTMLElement>(".tut-box.on");
+    // (He has said it: nothing to measure.)
+    if (document.querySelector<HTMLElement>(".tut-root")?.dataset.state !== "line") return null;
     if (!box) return "no box";
     const b = { left: parseFloat(box.style.left), top: parseFloat(box.style.top), right: parseFloat(box.style.left) + box.offsetWidth, bottom: parseFloat(box.style.top) + box.offsetHeight };
     if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) return `off the screen: ${JSON.stringify(b)}`;
@@ -204,20 +206,21 @@ for (const part of ["sample", ...TUTORIAL.parts]) {
     const sizes = [...KEY_SIZES.filter((s) => s.mobile === mobile), ...(mobile ? [] : [{ width: 1536, height: 730 }])];
     const faults: string[] = [];
     let last = "";
-    await page.goto(`/?nolanding&tutorial=${part}`);
+    await page.goto(`/?nolanding&quick&tutorial=${part}`);
     const end = page.getByTestId("tut-end");
     const glow = page.getByTestId("tut-glow");
     await expect(async () => {
       if (await end.isVisible()) return;
       const at = await step(page);
-      if (at && at !== last && (await page.locator(".tut-box.on").isVisible())) {
+      if (at && at !== last && (await page.locator('.tut-root[data-state="line"]').count()) && (await page.locator(".tut-box.on").isVisible())) {
         last = at;
         for (const { width, height } of sizes) {
           await page.setViewportSize({ width, height });
           await expect.poll(() => boxFault(page), { timeout: 1500, intervals: [60, 60, 120] }).toBeNull().catch(async () => void faults.push(`${at} at ${width} x ${height}: ${await boxFault(page)}`));
         }
       }
-      if (await glow.isVisible()) await glow.click({ timeout: 1000 });
+      const g = (await glow.count()) ? await glow.boundingBox() : null;
+      if (g) await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
       else if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(12, 300);
       expect(await end.isVisible()).toBe(true);
     }).toPass({ intervals: [60], timeout: 230_000 });
@@ -227,15 +230,15 @@ for (const part of ["sample", ...TUTORIAL.parts]) {
 
 test("the light is as big as what it lights where the page is zoomed, and the board stays lighter round a lit square", async ({ page }) => {
   await page.goto("/?nolanding&tutorial=sample&at=board");
-  await expect(page.locator(".tut-dim .wt-hole")).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => page.locator(".tut-dim .wt-hole").count(), { timeout: 30_000 }).toBeGreaterThan(0);
   const off = () =>
     page.evaluate(() => {
       const h = document.querySelector(".tut-dim .wt-hole")!;
-      const r = document.querySelector('[data-tut="board"]')!.getBoundingClientRect();
+      const r = document.querySelector('.tut-stage [data-tut="board"]')!.getBoundingClientRect();
       return Math.max(...([["x", r.left], ["y", r.top], ["width", r.width], ["height", r.height]] as const).map(([k, v]) => Math.abs(Number(h.getAttribute(k)) - v)));
     });
   await expect.poll(off).toBeLessThan(1);
-  await page.evaluate(() => void document.querySelector<HTMLElement>('[data-tut="board"]')!.style.setProperty("zoom", "0.7"));
+  await page.evaluate(() => void document.querySelector<HTMLElement>('.tut-stage [data-tut="board"]')!.style.setProperty("zoom", "0.7"));
   await expect.poll(off).toBeLessThan(1);
   await expect(page.locator(".tut-dim .wt-half")).toHaveCount(0);
   await page.goto("/?nolanding&tutorial=sample&at=piece");

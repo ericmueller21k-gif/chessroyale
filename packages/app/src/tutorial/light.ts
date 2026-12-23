@@ -79,8 +79,8 @@ export const boardUnder = (boards: readonly SpotBox[], lit: readonly SpotBox[]):
 
 /** The skip's strip at the top (tutorial.css). */
 const STRIP_H = 28;
-/** The box's shapes on a computer, his own first: the narrower ones fit beside a board. */
-const SHAPES = [[340, 168], [300, 186], [260, 216]] as const;
+/** The box's shapes on a computer, his own first: the narrower ones fit beside a board, the wide one under or over a sheet, the last beside a board in a small window. */
+const SHAPES = [[340, 168], [300, 186], [260, 216], [520, 122], [164, 300]] as const;
 
 /**
  * Where the narrator's box may stand on a screen of W x H, his own place first. A phone: its foot, its top, then right over or under what's lit.
