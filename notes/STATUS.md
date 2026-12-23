@@ -1201,7 +1201,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Main is 8e2d1a418bc87d204cf7f4ed536098e6b7e9517d.** #1721 (ca517a207; 99/0/0) and #1722 (110/0/0). Tell Eric when 8e2d1a41 is live: he reloads and hears the new voice.
 - Main f3fe45352: 1,569/0/0 with shards 3 and 12 still going. The runs on ca517a207 and 8e2d1a418 wait behind it (one replaces the other).
 - #1721's note came up once on GitHub (Boss Battle's walk, 1366 x 1025, no frame for 1.05 s): slow drawing on a machine with no graphics chip is the helper's reading, not traced. If it keeps coming, look into it.
-- Working: claude/tutorial-box-near (kit helper; pictures to Eric first), claude/install-try-again (final sha to come), claude/tutorial-kit-3 (after the box).
+- Working: claude/tutorial-box-near (kit helper; pictures to Eric first), **#1723** claude/install-try-again 45c7f8b3c (read, right; its helper session_01JuCWRsBTUxJ7Smdi7VUfAx watches it; merge on green), claude/tutorial-kit-3 (after the box).
 
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
