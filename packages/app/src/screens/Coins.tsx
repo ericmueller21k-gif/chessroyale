@@ -405,8 +405,10 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
                     <span class="coins-pack-n">
                       <strong>{count(p.coins)}</strong> coins
                     </span>
-                    <span class="coins-pack-play">{playLine(p.coins)}</span>
-                    <span class="coins-pack-play">{cratesLine(p.coins)}</span>
+                    <span class="coins-pack-facts">
+                      <span class="coins-pack-play">{playLine(p.coins)}</span>
+                      <span class="coins-pack-play">{cratesLine(p.coins)}</span>
+                    </span>
                   </div>
                   <button type="button" class="coins-buy" aria-disabled={greyed} onClick={() => tap(p.id)}>
                     {price(p.cents)}

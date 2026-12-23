@@ -168,7 +168,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   animation but the bundle's drop; one size through every step (shop.spec measures the crate's, the key's and the bundle's). CSS: `.shop-pop*` in styles.css.
 - **A buy's odds** (Dec 23; [2026-12-23-buy-odds.md](../decisions/2026-12-23-buy-odds.md)): under the coin rows, every random buy shows its odds by rarity (a champion's:
   its colors), the rarest item's chance, a crate with its key in coins, and dollars only while coins are sold (`PAYMENTS.live`; tests: `?coinsales`). The facts are
-  `components/buy-odds.ts`, from core's `offerOdds`, `keyOdds`, `crateAndKey`, `coinsInCents`; `BuyOdds.tsx` draws them, and the Forge window uses its rows. Tests: app
+  `components/buy-odds.ts`, from core's `offerOdds`, `keyOdds`, `crateAndKey`, `coinsInCents`; `BuyOdds.tsx` draws them, and the Forge window uses its rows. Chances show one place from 1% up and two under it (the Handbook's are exact). Tests: app
   `buy-odds.test.ts` (against the Handbook's table and the real rolls), shop.spec "crates and the bundle".
 - **The bundle's drop** (Dec 21; [2026-12-21-bundle-drop.md](../decisions/2026-12-21-bundle-drop.md)): bought, the bundle's art box (196 × 124 at every step) shows
   `BundleDrop` (components/BundleDrop.tsx; timings `BUNDLE_DROP`): the crates it gave, in their own art, fall onto a stack (a Mythic Crate on top) with the crate

@@ -21,8 +21,11 @@ export interface OddsRow {
   dollars?: string;
 }
 
-/** A chance as the odds panels write one, to two places at most: "40%", "0.13%". */
-export const chance = (x: number): string => `${Number((x * 100).toFixed(2))}%`;
+/** A chance here, short enough to sit beside its neighbors: one place from 1% up ("40%", "28.3%"), two under it ("0.13%"). The Handbook has it exact. */
+export const chance = (x: number): string => {
+  const places = x < 0.01 ? 100 : 10;
+  return `${Math.round(Number((x * 100 * places).toFixed(6))) / places}%`;
+};
 const range = (low: string, high: string): string => (low === high ? low : `${low} to ${high}`);
 const num = (n: number): string => n.toLocaleString("en-US");
 

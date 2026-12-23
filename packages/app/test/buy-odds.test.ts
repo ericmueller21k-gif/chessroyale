@@ -13,6 +13,9 @@ const book = (tier: string, column: string) => table.find((r) => r[0] === tier)!
 const row = (rows: readonly { name: string; value: string }[], name: string) => rows.find((r) => r.name === name)?.value;
 
 describe("the buy pop-ups' odds", () => {
+  it("a chance shows one place from 1% up and two under it", () => {
+    expect([0.4, 0.2825, 0.2693, 0.1001, 0.0111, 0.01, 0.0056, 0.00399, 0].map(chance)).toEqual(["40%", "28.3%", "26.9%", "10%", "1.1%", "1%", "0.56%", "0.4%", "0%"]);
+  });
   it("a series crate's and the Boss Crate's gems are the Handbook's table", () => {
     for (const [offer, column] of [["gift", crateDef("winter-1")!.name], ["beta", crateDef("beta-001")!.name], ["spring", crateDef("spring-1")!.name], ["boss", "Boss crates"]] as const) {
       const { gems } = crateFacts(offer, offerPrice);
@@ -30,7 +33,8 @@ describe("the buy pop-ups' odds", () => {
   it("a random champion's colors are the Handbook's, and his rarest pair is a champion's share of the rarest color", () => {
     const { gems, rows } = championFacts([], SHOP.champions.roll, SHOP.champions.price);
     expect(gems).toHaveLength(CHROMAS.length);
-    for (const g of gems) expect(crates).toContain(`${g.name} (${chance(g.chance)})`);
+    // (The Handbook has it exact, "28.25%"; the pop-up rounds that to one place.)
+    for (const g of gems) expect(chance(parseFloat(crates.split(`${g.name} (`)[1]!) / 100), g.name).toBe(chance(g.chance));
     const n = SHOP.champions.roll.length;
     expect(row(rows, "Each champion")).toBe(chance(1 / n));
     expect(row(rows, "Rarest champion and color")).toBe(chance(gems.at(-1)!.chance / n));

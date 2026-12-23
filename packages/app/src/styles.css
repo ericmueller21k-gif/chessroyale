@@ -35104,6 +35104,9 @@ html:has(.coins-scrim) {
   color: #fff;
   text-shadow: 2px 2px 0 #0b0b1a;
 }
+.coins-pack-facts {
+  display: contents;
+}
 .coins-pack-play {
   font-size: 11.5px;
   font-weight: 600;
@@ -35256,6 +35259,17 @@ html:has(.coins-scrim) {
 @media (max-width: 380px) {
   .coins-pack-play {
     font-size: 11px;
+  }
+}
+/* A wide, short window (900 × 700): a pack's two facts on one line, so the pop-up scrolls no further than it did. */
+@media (min-width: 820px) and (max-width: 1023px) and (orientation: landscape) {
+  .coins-pack-facts {
+    display: block;
+    font-size: 11.5px;
+    line-height: 1.2;
+  }
+  .coins-pack-play + .coins-pack-play::before {
+    content: " · ";
   }
 }
 @media (min-width: 1024px) {
