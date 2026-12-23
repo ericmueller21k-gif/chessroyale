@@ -30,6 +30,7 @@ export const TIGER_LINES: Partial<Record<Beat, readonly string[]>> = {
   victory: ["Show's over. Gift shop exit.", "Bow. Curtain. Nap.", "Encore! Encore! Fine, one more."],
   defeat: ["Back to the circus, I guess…", "My balloons… all of them…", "No more balloons for me, I guess."],
   kingAttack: ["A balloon for you, majesty!", "Bonk! Bonk! Bonk!", "Hold still. This one's a crown."],
+  championAttack: ["One balloon animal, coming up.", "Bonk. That's part of the act.", "Hold still for the big finish."],
 };
 
 /**

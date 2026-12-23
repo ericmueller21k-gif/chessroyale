@@ -552,9 +552,23 @@ test("a kept game's card or question and \"Leave the dungeon?\" are never up tog
   }
 
   // "Leave the dungeon?" asked on the walk to him: his fight, and its question, wait for the answer.
-  await tapTile(page, "queen", 17, 9);
-  await page.locator(".dt-top").getByRole("button", { name: "Back", exact: true }).click();
+  // (Back is pressed in the page as the tile's tap ends: a slow machine's own tap on it came after the walk, on the question. Dec 23.)
+  await page.locator('[data-piece="queen"]').click();
+  const pressed = await page.evaluateHandle(() => {
+    const at = { stage: "", onTop: false };
+    const press = () => {
+      const back = document.querySelector<HTMLElement>('.dt-top button[aria-label="Back"]')!;
+      const b = back.getBoundingClientRect();
+      at.stage = (window as any).__dungeonTokens().stage;
+      at.onTop = back.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+      back.click();
+    };
+    addEventListener("click", press, { once: true });
+    return at;
+  });
+  await tapTile(page, null, 17, 9);
   await only(leaving);
+  expect(await pressed.jsonValue()).toEqual({ stage: "moving", onTop: true });
   await expect.poll(async () => (await state(page)).stage, { timeout: 15_000 }).toBe("fight");
   await page.waitForTimeout(500);
   await only(leaving);
