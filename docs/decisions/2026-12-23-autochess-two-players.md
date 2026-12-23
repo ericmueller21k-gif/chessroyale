@@ -3,7 +3,7 @@
 The rules are the bot game's own (`@chessroyale/chess/autochess`).
 
 - **The server works out every fight** and sends both players its moves; devices only play them back. The result has to be beyond either
-  player's reach, and Safari and Chrome can't disagree. It costs little: about 1.5 s of computing a fight. It works a few moves at a time and
+  player's reach, and Safari and Chrome can't disagree. A fight takes about 1.5 s to compute. It works in steps and
   sends them as they come, so nobody waits.
 - **No seeds.** The bot game rolls everything from one seed. A player could work a seed out from their own shop and read every later offer, so
   online each roll is drawn fresh.
