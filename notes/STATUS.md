@@ -1233,6 +1233,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **claude/tutorial-box-near**: the kit's helper on the other sizes, dark, a lower box, tests, docs; then the layout watch.
 - Not tested in #1723: real Safari; a file failing yet again after the reload (the floor waits at the clerk, no line says why).
 
+## 2026-12-23 19:17 (by the clock): #1724 and #1725 are merged; main is 7302226fa
+
+- **Main 7302226fa1c84cb8f7161091ea51ddaf6618358d**: #1724 (tutorial-kit-3; 1,935/0/0) and #1725 (the box rule's walks; 1,937/0/0). Its own full run is going.
+- **#1723** claude/install-try-again now 55917f68fb43d256fdd61d88e8f2810b042c7524: was green (707/0/0) but clashed with #1724 in App.tsx's `setBusy`; I joined the line and pushed. Merge on green.
+- **claude/tower-door-order**: review MERGE; its helper (session_01JuCWRtzE7VGMLJiMss3Unh) merges main in and sends the sha; then its PR.
+- **claude/tutorial-box-near**: with the kit's helper (session_01JuCWRsMkcSDU1yceabb2Kz); then the layout watch at every size.
+- Lesson: `fits.sh a b` tests each branch against main alone. Two green PRs that share a file: merge them together in the worktree first.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
