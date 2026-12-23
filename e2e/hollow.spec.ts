@@ -37,6 +37,24 @@ const empties = (fen: string, squares: string[]) => squares.filter((s) => !new C
 /** The sounds played since the log was started (sound.ts logs every play()), by name. */
 const soundsHeard = (p: Page) => p.evaluate(() => ((window as any).__soundLog ?? []).map((s: string) => s.split(":")[0]) as string[]);
 
+/**
+ * Where the battle's parts are (Dec 23): Lights out's dock keeps a turn's height, so nothing moves as it starts (it was 62 px for 34: the
+ * meter ran out of a computer's window, and on a phone your pawn, Hollow and the panel went down 28 px).
+ */
+const places = (page: Page) =>
+  page.evaluate(() =>
+    [".board-wrap", ".boss-dock-main", ".gk-unit", ".you-pawn", ".dk-panel"].map((sel) => {
+      const r = document.querySelector(sel)?.getBoundingClientRect();
+      return `${sel} ${r ? [r.top, r.bottom].map(Math.round) : "none"}`;
+    }),
+  );
+/** Lights out's round is on: every part where it was, the crowd's meter whole in the window. */
+async function nothingMoved(page: Page, before: string[]) {
+  await expect.poll(() => places(page), { message: "Lights out moves nothing" }).toEqual(before);
+  const under = await page.locator(".lo-meter[role=meter]").evaluate((e) => Math.round(e.getBoundingClientRect().bottom - innerHeight));
+  expect(under, "the crowd's meter in the window").toBeLessThanOrEqual(0);
+}
+
 /** His line in his speech bubble now (its whole text), or null. */
 const bubbleLine = (p: Page) => p.evaluate(() => document.querySelector(".bc-bubble")?.getAttribute("aria-label") ?? null).catch(() => null);
 /**
@@ -372,6 +390,7 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   await page.goto("/?debug&clock=60&boss=hollow&laststand=0");
   await bossAloneFromHome(page);
   await yourMove(page, { timeout: 60_000 });
+  const atRest = await places(page);
   // Pressed during your turn: it comes at the start of his turn, after your move.
   const btn = page.locator(".ult-test");
   await expect(btn).toHaveAccessibleName("Trigger ultimate (testing)");
@@ -398,7 +417,15 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   // (70%) it must hold, nothing settled yet.
   await expect(page.locator(".lo-dock .lo-prompt")).toContainText(/Find/);
   expect(await onScreen(page, ".lo-dock .lo-prompt")).toBe(true);
+  // (The panel's words start under the admins' testing buttons, Dec 23.)
+  const [words, tools] = await page.evaluate(() => {
+    const r = document.createRange();
+    r.selectNodeContents(document.querySelector(".bp .mv-empty")!);
+    return [r.getBoundingClientRect().top, Math.max(...[...document.querySelectorAll(".boss-dock > .gk-tool")].map((e) => e.getBoundingClientRect().bottom))];
+  });
+  expect(words, "the panel's words are under the testing buttons").toBeGreaterThanOrEqual(tools!);
   const meter = page.locator(".lo-meter[role=meter]");
+  await nothingMoved(page, atRest);
   await expect(meter).toBeVisible();
   await expect(meter).toHaveAttribute("data-settled", "0");
   const target = his(lights.rounds[0].targets[0])[0]!;
@@ -539,6 +566,7 @@ test("Hollow online: the server judges an attempt into the dark (-5, only for yo
   // turn after). His first cover comes after the quiet, on turn 5.
   await yourMove(page, { timeout: 60_000 });
   expect((await powers(page)).dark ?? []).toEqual([]);
+  const atRest = await places(page);
   await play(page, "d2d4", { timeout: 60_000 });
   // Lights out at the start of his turn (the meter full as this turn began): the server's rounds.
   await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.lights), { timeout: 60_000 }).toBe(true);
@@ -550,6 +578,7 @@ test("Hollow online: the server judges an attempt into the dark (-5, only for yo
   // The crowd's count comes from the server: the meter shows it, against the line.
   expect(lights.crowd).toMatchObject({ found: 0, settled: 0 });
   await expect(page.locator(".lo-meter[role=meter]")).toBeVisible();
+  await nothingMoved(page, atRest);
   await tap(page, target);
   await expect(page.locator(`.lo-found[data-square="${target}"][data-round="0"]`)).toHaveCount(1);
   await expect(page.locator(".lo-meter[role=meter]")).toHaveAttribute("data-found", "1");
