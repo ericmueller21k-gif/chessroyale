@@ -17,12 +17,15 @@ protocol, so the real screens draw it. No server, engine, XP, coins, rank or his
 
 **Left out:** Mercenary (players see "Coming soon"), sudden death, Armageddon, move replay and the results page.
 
-**Sizes:** looked at in every key size and 1536 x 730, each in light or dark, and played through with reduced motion. Every lit box has
-room round its words (`tutorial/squads/squads.css`; nothing on the screen moves), and on a low computer window the squad list scrolls so
-all eight squads show whole.
+**Sizes:** ten of the steps looked at in every key size and 1536 x 730, each size in light or dark, on the final kit; `e2e/tutorial-box.spec.ts`
+checks the narrator's box at every step in every size. An earlier build was played through with reduced motion. Pictures and videos:
+branch `stills/tutorial-squads` (the videos and the 20 stills were taken before the board got lighter).
 
-**Before this merges:** `claude/squads-after-relay` (#1696) and the kit, both merged in here, go to main first. The other five languages
-come once the English is settled.
+**A small stylesheet** (`tutorial/squads/squads.css`): room for three lit things the kit's own room doesn't fit, with nothing on the screen
+moving. On a low computer window the step about the squads scrolls their list, so all eight show whole.
+
+**Before this merges:** `claude/squads-after-relay` (#1696) and the kit (`651b2f590`), both merged in here, go to main first. The other five
+languages come once the English is settled.
 
 **Lane:** targeted.
 
