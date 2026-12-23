@@ -357,6 +357,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **claude/tutorial-duel 03fe07260**: built on kit 556d7cf, read, pictures seen and sent to Eric. PR after the kit is on main. Body notes/pr-body-tutorial-duel.md. Its kit findings (the light under CSS zoom at 1920, his box over what's lit at 900 x 700, the skip's place, room around text) are with the kit.
 - **83 is real:** Squads on phones after Relay: claude/squads-after-relay, session_01JuCWRrWqHQHPpgGuc8Qjfq.
 
+## 2026-12-23 02:36Z by the clock (the kit's third push; the town walk plays)
+- **Kit a2608bd0a** (clock the plain way, the skip's own strip, `vote-zone-<option id>`): merged by the parts, except the 1 v 1 and the chest, which wait for the NEXT kit sha. The kit's list, in order: a skip runs onLeave at once; cherry-pick c1a6621f (chest button, `plainEnd`); the table and "all five finished"; checklist mockup; the 1 v 1's four findings; a lighter dimming over the board.
+- **Sent to Eric:** the opening (phone, laptop) and three mumbles (1 hum, 2 pip, 3 burr). His pick goes to the kit's helper.
+- **Town f6b906ed4** plays beam to black; the boss's helper joins the two on claude/tutorial-boss, one PR for both. A video of the walk is coming for Eric.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
