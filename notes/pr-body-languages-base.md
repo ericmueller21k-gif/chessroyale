@@ -11,7 +11,7 @@ The words move from one `en.json` to a folder per area, `packages/app/src/i18n/<
 Nothing changes: no new text and no moved box. A player who picked a language and is offline before its file was ever loaded sees English.
 
 ## Changed checks (old → new)
-- `e2e/languages.spec.ts` (guards Eric's languages rule; needs his OK):
+- `e2e/languages.spec.ts` (guards Eric's languages rule; his yes, Dec 23):
   - languages found from `i18n/<code>.json` → from every `i18n/<area>/<code>.json`
   - words read from one file → all areas' files together, English too
   - the "longer" list's pattern allows `{name}` → also a counted `{n|a|b}`

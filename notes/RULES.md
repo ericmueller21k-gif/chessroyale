@@ -413,3 +413,6 @@ Paste into every helper brief, under "Before you start":
   settled for now: don't research it, price it or raise it** ("don't mess with anything ... we've already looked at the numbers in a previous chat"). When he
   does go private we'll need "a different unique solution for running tests". *(mine: at each merge or report, count the busy machines; idle ones with work waiting is a mistake to fix.)*
 - **A merge that changes what every browser test starts from (`e2e/helpers.ts`) goes into each waiting PR, with a new run, before that PR merges** (Dec 23: #1710 and #1707 were each green, and main went red on their meeting).
+
+- **The crate spin is Eric's own design; leave it (Dec 5; again Dec 23, when I asked him to change it: "that's intentional design ... leave it, and don't be fucking with things that I've already spent with Claude building").** Transcendent and Rider tiles pass three times as often as they land, and 10% of boss-crate opens tease next to a rider. Never propose changing either.
+- **Before asking Eric to change something that's built (Dec 23), read why it's there:** the code's comment, `docs/decisions/`, `docs/history/`. If he asked for it, it stays, and it isn't a question. Only a new fact he hasn't heard may be told, once, as a fact.

@@ -35,4 +35,4 @@ opening), `docs/decisions/2026-11-24-bonus-crate.md` and `2026-11-25-bonus-crate
 - Others in the same files: claude/shop-odds (session_01JuCWRvLq88oTfkmC4ibSHs: buy pop-ups), claude/languages-2-shop
   (session_01JuCWRrLBaXVJDSke5xh2sQ: moves the words), claude/money-fixes (session_01JuCWRvLfTQNGrNzD9inqFk: prices, the ledger). Tell each which
   components and functions you change.
-- Not yours: the near misses in the strip (Eric hasn't answered yet).
+- Not yours: the near misses in the strip. They're Eric's design and stay (Dec 23).
