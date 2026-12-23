@@ -14,7 +14,8 @@
 //   position startpos|fen <fen> [moves …] → the position
 //   go [searchmoves m1 m2 …]              → for the top K moves (among searchmoves, if given):
 //                                             info depth 1 multipv k time <ms> p <probability> pv <move>
-//                                           then bestmove <move> (drawn as set above), or bestmove (none)
+//                                           then bestmove <move> (drawn as set above; "rank n" after it when it's
+//                                           past the top K), or bestmove (none)
 //   quit                                  → frees the model and ends the worker
 //
 // The probability (p) sits before pv because UCI ends an info line with its pv; other UCI tools ignore it.
@@ -187,6 +188,8 @@ export class MaiaUci {
     const ranked = policy(out.logits, moves, blackToMove(this.fen));
     ranked.slice(0, this.multipv).forEach((m, i) => this.host.send(`info depth 1 multipv ${i + 1} time ${ms} p ${m.p.toFixed(4)} pv ${m.move}`));
     const best = sample(ranked, this.temperature, this.topP, this.rand);
-    this.host.send(`bestmove ${best ?? "(none)"}`);
+    // (Drawn from past the lines sent, as a loose draw may be: its place with it.)
+    const rank = ranked.findIndex((m) => m.move === best) + 1;
+    this.host.send(`bestmove ${best ?? "(none)"}${rank > this.multipv ? ` rank ${rank}` : ""}`);
   }
 }
