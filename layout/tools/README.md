@@ -121,6 +121,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Squads' final: the name tags with picks put in one at a time | `watch-sqtagset` |
 | The names on Squads' reveal, every frame; the 50 v 50's names with several moves to one square | `watch-revealtags` (`RT_PARTS=reveal,ghosts`) |
 | A won tower floor's result page, with the tickets' wider box and without | `watch-towerwon` |
+| A boss battle's end, every frame from the winning move to the result page | `watch-bossend` (`BE_BOSSES=hollow,gardener`) |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
