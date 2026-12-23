@@ -32,14 +32,14 @@ const randomHex = (bytes: number) => [...crypto.getRandomValues(new Uint8Array(b
 
 /**
  * Opens the account's chest: an item a slot (core rollChest, the server's randomness), all in one transaction, once ever. Asked again (a lost
- * answer, a second tab), it gives nothing new and answers the same items, those the account still has. `earned`: a test server's own word
- * that the parts are done.
+ * answer, a second tab), it gives nothing new and answers the same items, those the account still has. `seen`: the locker walk asking for them
+ * again, which never opens a chest. `earned`: a test server's own word that the parts are done.
  */
 export async function openWelcomeChest(
   sql: Sql,
   userId: string,
   now: number,
-  opts: { earned?: boolean; rng?: Rng } = {},
+  opts: { earned?: boolean; seen?: boolean; rng?: Rng } = {},
 ): Promise<{ ok: true; items: ItemInstance[]; again: boolean } | { ok: false; message: string }> {
   const refused = { ok: false, message: CHEST_TEXT.locked } as const;
   const me = await ledgerAccount(sql, userId);
@@ -51,7 +51,7 @@ export async function openWelcomeChest(
     id,
     reason: "welcome chest",
     now,
-    when: opts.earned ? cond("1") : earnedBy(userId),
+    when: opts.seen ? cond("0") : opts.earned ? cond("1") : earnedBy(userId),
     legs: rolls.map((r) => leg.item(userId, r, WELCOME_CHEST_ID, now)),
   });
   if (done === "refused") return refused;

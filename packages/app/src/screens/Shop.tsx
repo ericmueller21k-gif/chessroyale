@@ -11,7 +11,7 @@ import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, Mythic
 import { play, warmCrateSounds } from "../sound.ts";
 import { BundleDrop } from "../components/BundleDrop.tsx";
 import { useAccount } from "./Profile.tsx";
-import { CratesPanel, LockerPanel } from "./Crates.tsx";
+import { CratesPanel, LockerPanel, type LockerDemo } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { Coin } from "../components/Coin.tsx";
 import { GamblingWarning } from "../components/GamblingWarning.tsx";
@@ -31,7 +31,7 @@ type Area = (typeof AREAS)[number][0];
  * with your crate items (one place to wear things, Eric, Oct 8, 2026). Chat packs are yours to use once you have
  * them. Your choices are saved to your account.
  */
-export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void; initial?: Area | "chat"; onHandbook?: (section: string) => void }) {
+export function ShopScreen({ onBack, initial, onHandbook, demo }: { onBack: () => void; initial?: Area | "chat"; onHandbook?: (section: string) => void; /** The locker walk's (tutorial/chest). */ demo?: LockerDemo }) {
   const { profile, config, failed } = useAccount();
   // (Your account still on its way: the locker opens at once all the same, its free boards ready, LockerPanel `loading`.)
   const loadingAccount = !profile && !failed && (!config || config.accounts);
@@ -93,7 +93,7 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
       </div>
       <div class="area-tabs" role="tablist">
         {AREAS.map(([a, name]) => (
-          <button type="button" role="tab" key={a} aria-selected={area === a} class={area === a ? "on" : ""} onClick={() => setArea(a)}>
+          <button type="button" role="tab" key={a} aria-selected={area === a} class={area === a ? "on" : ""} data-tut={a === "locker" ? "shop-locker" : undefined} onClick={() => setArea(a)}>
             {name}
           </button>
         ))}
@@ -109,8 +109,8 @@ export function ShopScreen({ onBack, initial, onHandbook }: { onBack: () => void
         <ChampionsTab />
       ) : config?.accounts && profile && area === "crates" ? (
         <CratesPanel />
-      ) : area === "locker" && ((config?.accounts && profile) || loadingAccount) ? (
-        <LockerPanel onShop={() => setArea("shop")} onChampions={() => setArea("champions")} loading={!profile} />
+      ) : area === "locker" && ((config?.accounts && profile) || loadingAccount || demo) ? (
+        <LockerPanel onShop={() => setArea("shop")} onChampions={() => setArea("champions")} loading={!profile} demo={demo} />
       ) : (
         <>
       {!shop ? (

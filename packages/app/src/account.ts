@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -1176,6 +1176,16 @@ export async function openForgeCrate(etch = false): Promise<ForgeCrateOpened> {
   });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
   return { item: r.item, ...(r.etching ? { etching: r.etching } : {}) };
+}
+
+/**
+ * Opens the Welcome Chest (Dec 23; server welcome-chest.ts): once ever; a retry answers the same items. `seen`: the locker walk asking for
+ * them again, which never opens one. `earned` (test servers only): as if every tutorial were finished. Throws the server's line.
+ */
+export async function openWelcomeChest(ask: { seen?: true; earned?: true } = {}): Promise<LockerCopy[]> {
+  const r = await api<{ items: ItemInstance[]; locker: Locker }>("/api/locker/open", { method: "POST", body: JSON.stringify({ crate: WELCOME_CHEST_ID, ...ask }) });
+  if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
+  return r.items.map((i) => ({ ...i, noTrade: true }));
 }
 
 /** Closes the Item Forger's "Quest complete!" pop-up for good (Dec 17; the server keeps that it was seen). */

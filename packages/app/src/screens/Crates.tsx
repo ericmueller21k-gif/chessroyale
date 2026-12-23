@@ -6,6 +6,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { useInnerStep } from "../back-steps.ts";
 import {
   BOSS_CRATES,
+  CHEST_TEXT,
+  WELCOME_CHEST_ID,
   BOSS_TOKENS,
   CRATES,
   LOCKER_ART,
@@ -100,7 +102,8 @@ import {
   type PawnColor,
   type PresentTier,
 } from "@chessroyale/core";
-import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
+import { showChest } from "../tutorial/ChestButton.tsx";
+import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { t } from "../i18n/index.ts";
 import { TokenArt } from "../components/TokenArt.tsx";
@@ -138,7 +141,7 @@ const colorIndex = (c: string) => {
 };
 /** FISCHER RANDOM!'s banner (ms): 2.5 s since Oct 15, and the banners' extra since Oct 24 (bannerPlusMs). */
 const fischerBannerMs = () => 2500 + bannerPlusMs();
-const pct = (x: number) => (x >= 0.01 ? `${(x * 100).toFixed(x >= 0.1 ? 0 : 1)}%` : `${(x * 100).toFixed(2)}%`);
+export const pct = (x: number) => (x >= 0.01 ? `${(x * 100).toFixed(x >= 0.1 ? 0 : 1)}%` : `${(x * 100).toFixed(2)}%`);
 
 /** An item's one-line finish: "Emerald · Purity 91.5%". */
 /** Its color name (both, for a two-color item). */
@@ -233,7 +236,7 @@ const TEASE_ASKED = (() => {
  * The Crates tab's page background (Eric, Dec 6): settings' `CRATES_TAB.background`, or `?cratesbg=blue|purple` in the address (to
  * compare the two on a phone). As the page opened.
  */
-const CRATES_BG = (() => {
+export const CRATES_BG = (() => {
   const b = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("cratesbg");
   return b === "blue" || b === "purple" ? b : CRATES_TAB.background;
 })();
@@ -309,7 +312,7 @@ export function CratesPanel() {
   // reviews of #1012, N4 and D3.)
   // (The Item Forger quest's Forge Crate, Dec 17: under Ready to open while you hold it; once opened it's gone.)
   const forgeCrate = locker?.scoresheets?.crate?.status === "ready";
-  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !heldSeries.some((c) => c.keyless || keysOf(locker)) && !heldBoss.length && !picks && !boostCrates && !forgeCrate;
+  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !heldSeries.some((c) => c.keyless || keysOf(locker)) && !heldBoss.length && !picks && !boostCrates && !forgeCrate && locker?.chest !== "ready";
   const welcomeRow = (row: WelcomeRowView) => <WelcomeRow key={`w${row.n}`} row={row} onOpen={() => setWelcomeOpen(row.n)} />;
   const seriesRow = (c: CrateDef) => <SeriesCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} keys={keysOf(locker)} onOpen={() => setOpen(c)} />;
   const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
@@ -339,6 +342,7 @@ export function CratesPanel() {
         {picks > 0 && pickRow}
         {heldSeries.map(seriesRow)}
         {boostCrates > 0 && boostRow}
+        {locker?.chest === "ready" && <WelcomeChestRow onOpen={() => showChest(true)} />}
         {forgeCrate && <ForgeCrateRow onOpen={() => setForgeOpen(true)} />}
         {heldBoss.map(bossRow)}
         {nothingReady && <p class="small muted crates-none">Nothing to open right now.</p>}
@@ -695,7 +699,7 @@ function AdminGrants() {
  * the series crates' blue, the Mythic Crate's purple, the Welcome Crate's gold, and each boss crate its boss's own. A boss crate not in
  * the list (a new boss) gets the series blue until it's given one.
  */
-const ROOM_TINT: Record<CrateLook, string> = { winter: "#2a3a9a", beta: "#2a3a9a", hunchess: "#6b4c12", mythic: "#5a2296", claus: "#1d5e36", spring: "#2f7d3a" };
+export const ROOM_TINT: Record<CrateLook, string> = { winter: "#2a3a9a", beta: "#2a3a9a", hunchess: "#6b4c12", mythic: "#5a2296", claus: "#1d5e36", spring: "#2f7d3a" };
 const BOSS_ROOM_TINT: Record<string, string> = {
   tiger: "#a2541a",
   gardener: "#2e7a3c",
@@ -718,7 +722,7 @@ const roomTint = (c: CrateDef) => (isBossCrate(c) ? (BOSS_ROOM_TINT[c.boss] ?? R
  * The crate on its stage (Dec 2): a soft spotlight, faint rays, a glow and three twinkling sparkles behind the crate's real art, all
  * CSS (no frame loop: Eric, Oct 14, simple beats flashy). The back button sits in its top left corner, the gambling ring over its right.
  */
-function RoomStage({ art, onBack, onArt, className = "" }: { art: JSX.Element; onBack: () => void; onArt?: () => void; className?: string }) {
+export function RoomStage({ art, onBack, onArt, className = "", back = "‹ Crates" }: { art: JSX.Element; onBack: () => void; onArt?: () => void; className?: string; back?: string }) {
   return (
     <div class={`crate-hero crate-stage${className}`}>
       <span class="stage-rays" aria-hidden="true" />
@@ -740,7 +744,7 @@ function RoomStage({ art, onBack, onArt, className = "" }: { art: JSX.Element; o
         <span class="crate-hero-art">{art}</span>
       )}
       <button type="button" class="btn btn-secondary btn-small crate-back" onClick={onBack}>
-        ‹ Crates
+        {back}
       </button>
     </div>
   );
@@ -758,7 +762,7 @@ export function exclusiveColorsLine(crate: BossCrateDef): string {
 }
 
 /** A crate's items in one row's grid: by tier, then name (Legendary before Mythic in a Transcendent spin). */
-const byTierThenName = (a: string, b: string) => tierIndex(a) - tierIndex(b) || itemDef(a)!.name.localeCompare(itemDef(b)!.name);
+export const byTierThenName = (a: string, b: string) => tierIndex(a) - tierIndex(b) || itemDef(a)!.name.localeCompare(itemDef(b)!.name);
 
 /**
  * What's inside a crate (Eric, Dec 2): one row per tier it holds (its supply boxes or presents, and the Transcendent spin), each with
@@ -973,6 +977,54 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
   );
 }
 
+/** "Colors and purity", every crate page's last closed row (and the Welcome Chest's). It starts closed, and its choice isn't stored (Eric, Dec 2: every section closes again when you leave the page). */
+export function ColorsAndPurity({ crate, admin }: { crate: CrateDef; admin: boolean }) {
+  const [colorsOpen, setColorsOpen] = useState(false);
+  return (
+    <details class="odds-more odds-colors" open={colorsOpen}>
+      <summary
+        onClick={(e) => {
+          e.preventDefault();
+          setColorsOpen(!colorsOpen);
+        }}
+      >
+        <span>Colors and purity</span>
+        <span class="tier-chev" aria-hidden="true">
+          ›
+        </span>
+      </summary>
+      <p class="small">Every item also rolls a color and a purity, 0-100%. The lower its purity, the more it's blotched (at 0%, all over: one color, a shade darker). At 90% or more it's shiny <Glyph id="sparkle" /> (about 1 in 250). Exactly 100% and exactly 0% are each {purityOddsText(PURITY_EXACT)}.</p>
+      {isBossCrate(crate) && <p class="small odds-exclusive">{exclusiveColorsLine(crate)}</p>}
+      {ownColorsLine(crate) && <p class="small odds-exclusive">{ownColorsLine(crate)}</p>}
+      <div class="color-odds">
+        {ITEM_COLORS.map((c) => (
+          <span key={c.id} class="color-chip">
+            <i style={{ background: c.hex2 ? `linear-gradient(135deg, ${c.hex}, ${c.hex2}, ${c.hex})` : c.hex }} />
+            {c.name} {c.weight}%
+          </span>
+        ))}
+      </div>
+      <div class="color-odds">
+        {PURITY_BANDS.map((b) => (
+          <span key={b.low} class="color-chip">
+            {`Purity ${b.low === b.high ? b.low : `${b.low}-${b.high}`}%`}
+            {b.low >= 90 && <Glyph id="sparkle" label="shiny" class="glyph-after" />}
+            {`: ${purityOddsText(b.weight)}`}
+          </span>
+        ))}
+      </div>
+      {/* Scoresheets (Dec 17): a forgeable item's chance of its own etching, and the tiers' (core crateEtchingOddsLine), where they're open.
+          A section of this panel, not a row of its own: one more closed row pushed the closed page past a 390 × 844 phone. */}
+      {(TRACKERS.enabled || admin) && !FORGE_EXCLUDED_CRATES.includes(crate.id) && (
+        <div class="odds-etchings" data-testid="crate-etching-odds">
+          <h4 class="odds-sub">Etchings · {Number((TRACKERS.crateChance * 100).toFixed(2))}%</h4>
+          <p class="small">{crateEtchingOddsLine()}</p>
+        </div>
+      )}
+    </details>
+  );
+}
+
 /**
  * A crate's odds: what's inside, the bonus crates, and the colors and purity (Dec 2). Memoized by the crate (and whether you're an admin, for the
  * bonus line): the page round it draws again as an opening starts and as its answer brings your locker back, and these rows (an item's
@@ -981,8 +1033,6 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
  */
 const CrateOdds = memo(
   function CrateOdds({ crate, admin, onPeek }: { crate: CrateDef; admin: boolean; onPeek: (it: PeekItem) => void }) {
-    // "Colors and purity" starts closed, and its choice isn't stored (Eric, Dec 2: every section closes again when you leave the page).
-    const [colorsOpen, setColorsOpen] = useState(false);
     // (The bonus crate's odds in their own closed row under the tiers, the director's review of the stills, Dec 2: five lines of small print
     // mid-page pushed Colors and purity to the screen's edge. The same words, opened with a tap, and closed again on leaving.)
     const [bonusOpen, setBonusOpen] = useState(false);
@@ -1005,47 +1055,7 @@ const CrateOdds = memo(
         </summary>
         <p class="small crate-bonus-odds">{bonusOddsLine(undefined, bonusCrates)}</p>
       </details>
-      <details class="odds-more odds-colors" open={colorsOpen}>
-        <summary
-          onClick={(e) => {
-            e.preventDefault();
-            setColorsOpen(!colorsOpen);
-          }}
-        >
-          <span>Colors and purity</span>
-          <span class="tier-chev" aria-hidden="true">
-            ›
-          </span>
-        </summary>
-        <p class="small">Every item also rolls a color and a purity, 0-100%. The lower its purity, the more it's blotched (at 0%, all over: one color, a shade darker). At 90% or more it's shiny <Glyph id="sparkle" /> (about 1 in 250). Exactly 100% and exactly 0% are each {purityOddsText(PURITY_EXACT)}.</p>
-        {isBossCrate(crate) && <p class="small odds-exclusive">{exclusiveColorsLine(crate)}</p>}
-        {ownColorsLine(crate) && <p class="small odds-exclusive">{ownColorsLine(crate)}</p>}
-        <div class="color-odds">
-          {ITEM_COLORS.map((c) => (
-            <span key={c.id} class="color-chip">
-              <i style={{ background: c.hex2 ? `linear-gradient(135deg, ${c.hex}, ${c.hex2}, ${c.hex})` : c.hex }} />
-              {c.name} {c.weight}%
-            </span>
-          ))}
-        </div>
-        <div class="color-odds">
-          {PURITY_BANDS.map((b) => (
-            <span key={b.low} class="color-chip">
-              {`Purity ${b.low === b.high ? b.low : `${b.low}-${b.high}`}%`}
-              {b.low >= 90 && <Glyph id="sparkle" label="shiny" class="glyph-after" />}
-              {`: ${purityOddsText(b.weight)}`}
-            </span>
-          ))}
-        </div>
-        {/* Scoresheets (Dec 17): a forgeable item's chance of its own etching, and the tiers' (core crateEtchingOddsLine), where they're open.
-            A section of this panel, not a row of its own: one more closed row pushed the closed page past a 390 × 844 phone. */}
-        {(TRACKERS.enabled || admin) && !FORGE_EXCLUDED_CRATES.includes(crate.id) && (
-          <div class="odds-etchings" data-testid="crate-etching-odds">
-            <h4 class="odds-sub">Etchings · {Number((TRACKERS.crateChance * 100).toFixed(2))}%</h4>
-            <p class="small">{crateEtchingOddsLine()}</p>
-          </div>
-        )}
-      </details>
+      <ColorsAndPurity crate={crate} admin={admin} />
       </>
     );
   },
@@ -1147,6 +1157,25 @@ function ForgeCrateRow({ onOpen }: { onOpen: () => void }) {
       <span class="crate-row-text">
         <strong>{FORGE_CRATE_NAME}</strong>
         <span class="crate-row-blurb">One Legendary or Mythic item you can forge</span>
+        <span class="crate-row-held">You have 1 · No key needed</span>
+      </span>
+      <span class="ff-cursor" aria-hidden="true">
+        ▶
+      </span>
+    </button>
+  );
+}
+
+/** The Welcome Chest's row under Ready to open (Dec 23), while it waits: it opens the chest's own page (welcome-chest/ChestPage.tsx). */
+function WelcomeChestRow({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" class="ff-window crate-row" data-crate={WELCOME_CHEST_ID} onClick={onOpen}>
+      <span class="crate-row-art">
+        <HunchessCrateArt />
+      </span>
+      <span class="crate-row-text">
+        <strong>{CHEST_TEXT.name}</strong>
+        <span class="crate-row-blurb">{CHEST_TEXT.blurb}</span>
         <span class="crate-row-held">You have 1 · No key needed</span>
       </span>
       <span class="ff-cursor" aria-hidden="true">
@@ -1720,7 +1749,7 @@ function revealClass(item: ItemInstance) {
 /**
  * The reveal card already opened and not seen (you left during the spin, Oct 8): the card alone, at once, with the game's reveal sound.
  */
-function Reveal({ item, etching, again = true, quiet = false, forge = false, noTrade = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; noTrade?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+export function Reveal({ item, etching, again = true, quiet = false, forge = false, noTrade = false, only, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again?: boolean; quiet?: boolean; forge?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const t = tierInfo(d.tier);
   const cls = revealClass(item);
@@ -1733,7 +1762,7 @@ function Reveal({ item, etching, again = true, quiet = false, forge = false, noT
       <span class="reveal-art">
         <ItemArt def={item.def} finish={item} live />
       </span>
-      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} noTrade={noTrade} onAgain={onAgain} onClose={onClose} onWear={onWear} />
+      <RevealDetails item={item} etching={etching} again={again} quiet={quiet} forge={forge} noTrade={noTrade} only={only} onAgain={onAgain} onClose={onClose} onWear={onWear} />
     </div>
   );
 }
@@ -1742,8 +1771,9 @@ function Reveal({ item, etching, again = true, quiet = false, forge = false, noT
  * The reveal's words and buttons, under its picture: the item, its tier, color, purity and (if so) its shine; Wear, Open another, Done.
  * `quiet`: its buttons inert (the bonus card over it, and a beat after: CrateOpening). (Its opening clears the unseen record: CrateOpening.)
  * `noTrade`: its crate's items never trade (core neverTrades), so "Not tradeable" shows, as on a HunChess ride or the Forge Crate's copy.
+ * `only`: one button in place of the three, with these words (the Welcome Chest's "Next": its items are put on in the walk after it).
  */
-function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = false, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; noTrade?: boolean; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
+function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = false, only, onAgain, onClose, onWear }: { item: ItemInstance; etching?: OpenedEtching; again: boolean; quiet: boolean; forge?: boolean; noTrade?: boolean; only?: string; onAgain: () => void; onClose: () => void; onWear?: () => void }) {
   const d = itemDef(item.def)!;
   const hc = isHunchess(item.def);
   const shiny = !hc && isShiny(item.blemish);
@@ -1770,29 +1800,37 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
       {/* (The Forge Crate's copy, Dec 17: where it's from and what it's for, in place of the item's own line.) */}
       <span class="reveal-desc">{forge ? FORGE_CRATE_LINE : d.description}</span>
       <div class={`reveal-actions${quiet ? " quiet" : ""}`} inert={quiet}>
-        {/* (A board, Dec 19, isn't worn: it goes on your boards, as the board keeper's "Put on".) */}
-        <button
-          type="button"
-          class="ff-button small"
-          disabled={worn}
-          onClick={unlessQuiet(() => {
-            onWear?.();
-            const slot = d.slot;
-            void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setWorn(true));
-            play("menuSelect");
-          })}
-        >
-          {d.slot === "board" ? (worn ? "✓ On" : "▶ Put on") : worn ? "Wearing it" : "▶ Wear"}
-        </button>
-        {/* (Not on the Forge Crate's card, Dec 17: there's one per account, ever; the approved mockup has Wear and Done.) */}
-        {!forge && (
-          <button type="button" class="ff-button small" disabled={!again} onClick={unlessQuiet(onAgain)}>
-            ▶ Open another
+        {only ? (
+          <button type="button" class="ff-button small" onClick={unlessQuiet(onClose)}>
+            {only}
           </button>
+        ) : (
+          <>
+            {/* (A board, Dec 19, isn't worn: it goes on your boards, as the board keeper's "Put on".) */}
+            <button
+              type="button"
+              class="ff-button small"
+              disabled={worn}
+              onClick={unlessQuiet(() => {
+                onWear?.();
+                const slot = d.slot;
+                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setWorn(true));
+                play("menuSelect");
+              })}
+            >
+              {d.slot === "board" ? (worn ? "✓ On" : "▶ Put on") : worn ? "Wearing it" : "▶ Wear"}
+            </button>
+            {/* (Not on the Forge Crate's card, Dec 17: there's one per account, ever; the approved mockup has Wear and Done.) */}
+            {!forge && (
+              <button type="button" class="ff-button small" disabled={!again} onClick={unlessQuiet(onAgain)}>
+                ▶ Open another
+              </button>
+            )}
+            <button type="button" class="ff-button small" onClick={unlessQuiet(onClose)}>
+              ▶ Done
+            </button>
+          </>
         )}
-        <button type="button" class="ff-button small" onClick={unlessQuiet(onClose)}>
-          ▶ Done
-        </button>
       </div>
     </>
   );
@@ -1823,6 +1861,19 @@ type LockerTab = WornSlot | "all" | "boards" | "champions";
 const LOCKER_TABS: readonly LockerTab[] = ["all", "head", "face", "skin", "weapon", "ride", "boards", "champions"];
 const tabName = (t: LockerTab) => (t === "all" ? "All" : t === "boards" ? "Boards" : t === "champions" ? "Champions" : SLOT_NAMES[t]);
 const topOf = (s: ItemStack) => s.items[0]!;
+
+/** The locker's second row of buttons (Eric, Dec 23): everything, what you can trade, or what you can't (an admin's copies too: nothing's stored). */
+type TradeFilter = "all" | "yes" | "no";
+const TRADE_FILTERS: readonly (readonly [TradeFilter, string])[] = [["all", "All"], ["yes", "Tradeable"], ["no", "Not tradeable"]];
+const stackNever = (s: ItemStack) => isAdminCopy(topOf(s).id) || isHunchess(topOf(s).def) || (topOf(s) as LockerCopy).noTrade === true;
+
+/** The locker as the walk after the Welcome Chest shows it (tutorial/chest): these items worn this way, whatever the account's own holds. `pick`: the copy it asks you to tap. */
+export interface LockerDemo {
+  items: readonly LockerCopy[];
+  equipped: Partial<Record<WornSlot, string>>;
+  look: ItemLook;
+  pick: string | null;
+}
 
 /**
  * A locker tab's stacks, in the locker's order: rarest first, then by color, the purest first. A copy with etchings (`etched`, Dec 17:
@@ -1864,12 +1915,13 @@ export function warmLocker(items: readonly ItemInstance[] | undefined): () => vo
  * (core/admin-copies.ts) carries an "Admin" tag, wears like any item and can't be deleted (there's nothing stored).
  * The preview is one pawn in your default color (W or B, bottom right: pawn-color.ts; Eric, Nov 7).
  */
-export function LockerPanel({ onShop, onChampions, loading }: { onShop?: () => void; onChampions?: () => void; loading?: boolean }) {
+export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: () => void; onChampions?: () => void; loading?: boolean; demo?: LockerDemo }) {
   const { profile, lookSave } = useAccount();
   const [tab, setTab] = useState<LockerTab>("all");
+  const [trade, setTrade] = useState<TradeFilter>("all");
   const [deleting, setDeleting] = useState<ItemStack | null>(null);
   const [peek, openPeek] = usePeek();
-  const locker = profile?.locker;
+  const locker: Pick<Locker, "equipped" | "look" | "scoresheets"> & { items: readonly LockerCopy[] } | undefined = demo ?? profile?.locker;
   const shop = profile?.shop;
   const pawn = myPawnColor();
   // (Your account still loading (the review of #1569, nit 3): the locker's frame and tabs at once, the same size, and the Boards tab's free
@@ -1880,7 +1932,8 @@ export function LockerPanel({ onShop, onChampions, loading }: { onShop?: () => v
   // (The Outfit slot is secret, Eric, Nov 10: its tab shows only once you own an outfit; his exception to "nothing hidden".)
   const outfits = ownsOutfit(locker.items);
   const etched = locker.scoresheets?.etchings ?? {};
-  const stacks = lockerStacks(locker.items, tab, etched);
+  const inTab = lockerStacks(locker.items, tab, etched);
+  const stacks = trade === "all" ? inTab : inTab.filter((s) => stackNever(s) === (trade === "no"));
   // What you got in the shop: God King effects (under All; the God King tab is gone, Eric, Nov 7).
   const fromShop = GOD_KING_SHOP ? SHOP_ITEMS.filter((i) => wornFromLocker(i) && shop?.owned.includes(i.id)) : [];
   const shopTab = tab === "all" && GOD_KING_SHOP;
@@ -1892,7 +1945,7 @@ export function LockerPanel({ onShop, onChampions, loading }: { onShop?: () => v
   };
   return (
     <div class="locker">
-      <div class="ff-window locker-preview">
+      <div class="ff-window locker-preview" data-tut="locker-pawn">
         <span class="locker-avatar">
           {tab === "champions" ? <LockerChampion /> : <Avatar look={locker.look} side={sideOfPawn(pawn)} ride outlined live />}
         </span>
@@ -1917,18 +1970,26 @@ export function LockerPanel({ onShop, onChampions, loading }: { onShop?: () => v
         </div>
       </div>
       {/* (Champions, Dec 21: the ninth place holds the secret Outfit tab once you own an outfit, so nothing moves when it comes.) */}
-      <div class={`shop-tabs locker-tabs${outfits ? " with-outfit" : ""}`} role="tablist">
+      <div class={`shop-tabs locker-tabs${outfits ? " with-outfit" : ""}`} role="tablist" data-tut="locker-tabs">
         {(outfits ? [...LOCKER_TABS, "outfit" as const] : LOCKER_TABS).map((t) => (
           <button type="button" role="tab" key={t} aria-selected={tab === t} class={tab === t ? "on" : ""} onClick={() => setTab(t)}>
             {tabName(t)}
           </button>
         ))}
       </div>
+      {/* (Always there, so nothing shifts: greyed on Boards and Champions, which show choices of their own.) */}
+      <div class="shop-tabs locker-trade" role="group" aria-label="Show" data-testid="locker-trade">
+        {TRADE_FILTERS.map(([f, name]) => (
+          <button type="button" key={f} aria-pressed={trade === f} disabled={ownTab} class={trade === f ? "on" : ""} data-tut={f === "no" ? "locker-never" : undefined} onClick={() => setTrade(f)}>
+            {name}
+          </button>
+        ))}
+      </div>
       {tab === "boards" && <BoardsTab />}
       {tab === "champions" && <LockerChampions onShop={onChampions} />}
-      {!ownTab && !stacks.length && <p class="muted">No crate items here yet. Open a crate!</p>}
+      {!ownTab && !stacks.length && <p class="muted">{inTab.length ? (trade === "no" ? "Everything here can be traded." : "Nothing here can be traded.") : "No crate items here yet. Open a crate!"}</p>}
       {!ownTab && stacks.length > 0 && (
-        <div class="locker-grid">
+        <div class="locker-grid" data-tut="locker-items">
           {stacks.map((s) => {
             const it = top(s);
             const d = itemDef(it.def)!;
@@ -1942,7 +2003,7 @@ export function LockerPanel({ onShop, onChampions, loading }: { onShop?: () => v
             // (An outfit on, Nov 10: every other item but eyewear shows greyed, still wearable underneath; nothing hidden.)
             const covered = hiddenByOutfit(locker.look, it.def);
             return (
-              <div key={s.key} class="locker-cell">
+              <div key={s.key} class="locker-cell" data-tut={demo && demo.pick === it.id ? "locker-pick" : undefined}>
                 <HoldButton
                   class={`locker-item${frameClass(d.tier)}${worn ? " worn" : ""}${covered ? " covered" : ""}${!hc && isShiny(it.blemish) ? " shiny" : ""}${hc ? " hunchess-item" : ""}`}
                   style={{ "--tier": tierInfo(d.tier).color }}
@@ -1997,7 +2058,7 @@ export function LockerPanel({ onShop, onChampions, loading }: { onShop?: () => v
           })}
         </div>
       )}
-      {shopTab && shop && (
+      {shopTab && shop && !demo && (
         <>
           <h3 class="ff-title locker-subhead">From the shop</h3>
           <div class="locker-grid">
@@ -2221,7 +2282,7 @@ function HoldButton({
 export type PeekItem = NonNullable<ItemLook[WornSlot]>;
 
 /** The preview pop-up and its opener, for a screen with item tiles (Nov 27). */
-function usePeek() {
+export function usePeek() {
   const [item, setItem] = useState<PeekItem | null>(null);
   const open = (it: PeekItem) => {
     play("menuOpen");
