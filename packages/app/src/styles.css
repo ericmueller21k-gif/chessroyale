@@ -1523,7 +1523,7 @@ p {
   grid-template-columns: 30px minmax(0, 1fr) 46px 40px 46px 38px 20px;
   align-items: center;
   column-gap: 4px;
-  padding: 0 8px 0 0;
+  padding: 0 4px 0 0;
 }
 .tower-head {
   height: 26px;
@@ -1673,21 +1673,33 @@ p {
   overflow: hidden;
   white-space: nowrap;
   font-weight: 700;
-  padding-left: 6px;
+  padding-left: 4px;
+  margin-right: -2px;
+  container-type: inline-size;
+  --keep: 11px;
+}
+.t-name:has(> .team-chip) {
+  --keep: 29px;
 }
 .t-name > * {
   flex: none;
 }
+/* (The ✓'s 11 px are always kept, so nothing moves as someone picks; a name too long for the rest is drawn smaller from the start, 11 px at
+   the least. From its width in ems, `--ems`: no row is measured. Dec 23, the layout audit's 76.) */
 .t-name > .t-name-text {
   flex: 0 1 auto;
   min-width: 0;
+  max-width: calc(100% - var(--keep));
   overflow: hidden;
   text-overflow: ellipsis;
+  font-variant-numeric: normal;
+  font-size: clamp(11px, calc((100cqw - var(--keep) - 0.5px) / var(--ems, 1)), 1em);
 }
 /* A finished player's ✓ goes after the name, so the name never jumps right as the round's players finish (Dec 11, nothing shifts). */
 .t-name > .t-check {
   order: 1;
-  margin-left: 4px;
+  margin-left: 2px;
+  font-size: 10px;
 }
 .t-practice {
   margin-left: 4px;

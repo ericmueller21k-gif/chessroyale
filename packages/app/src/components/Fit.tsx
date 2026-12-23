@@ -107,6 +107,27 @@ function fitLines(els: readonly HTMLElement[], min: number): void {
   }
 }
 
+let measurer: CanvasRenderingContext2D | null | undefined;
+/** A text's width in ems, in `face` (a canvas: no layout); a rough width where there's no canvas (unit tests). */
+export function ems(text: string, weight: string, spacing: number, face: string): number {
+  measurer ??= typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  if (!measurer) return text.length * (0.72 + spacing);
+  measurer.font = `${weight} 100px ${face}`;
+  return measurer.measureText(text).width / 100 + text.length * spacing;
+}
+
+const names = new Map<string, number>();
+let pageFace = "";
+/** A bold name's width in ems, in the page's font, measured once a name: a list of 100 sizes its names in CSS from it (RaceTower). */
+export function nameEms(name: string): number {
+  let w = names.get(name);
+  if (w === undefined) {
+    if (typeof document !== "undefined") pageFace ||= getComputedStyle(document.body).fontFamily;
+    names.set(name, (w = ems(name, "700", 0, pageFace)));
+  }
+  return w;
+}
+
 /** The labels being fitted, each with its fit: all fitted again once a resize settles (a phone turned, a window dragged). */
 const fitting = new Map<HTMLElement, () => void>();
 let settle = 0;

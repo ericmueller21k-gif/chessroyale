@@ -1,6 +1,6 @@
 import { devices, expect } from "@playwright/test";
 import { BOT_NAMES } from "@chessroyale/chess";
-import { createLobbyFromHome, engineTop, named, soloFromHome, submitMove, test, expectSameBoxes } from "./helpers.ts";
+import { createLobbyFromHome, engineTop, named, soloFromHome, pickMove, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /** (Crowd's specs: this file and crowd-play.spec.ts, split Nov 10 so neither runs over about 6 minutes a project.) */
 const phase = (p: any) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
@@ -159,12 +159,60 @@ test("a small computer window (900 × 700, Dec 17): no side menu, as home; besid
   // (Bots are drawn at random, so the check above passed or failed by luck, Dec 18: every name in the pool, in a row's name cell.)
   const pool = await page.locator(".under-board .t-name-text").first().evaluate((el, all) => {
     const was = el.textContent;
-    const cut = all.filter((n) => ((el.textContent = n), el.scrollWidth > el.clientWidth));
+    // (Each at its own size: a long name is drawn smaller, from `--ems`, its width: RaceTower. Dec 23.)
+    const pen = document.createElement("canvas").getContext("2d")!;
+    pen.font = `700 100px ${getComputedStyle(el).fontFamily}`;
+    const cell = el.parentElement!;
+    const ems = cell.style.getPropertyValue("--ems");
+    const cut = all.filter((n) => (cell.style.setProperty("--ems", String(pen.measureText(n).width / 100)), (el.textContent = n), el.scrollWidth > el.clientWidth));
+    cell.style.setProperty("--ems", ems);
     el.textContent = was;
     return cut;
   }, [...BOT_NAMES]);
   expect(pool, "every bot's name whole").toEqual([]);
   expect(at.page, "nothing scrolls").toEqual([900, 700]);
+});
+
+/** The layout audit's 76 (Dec 23): a name of 13 letters or more was cut as soon as its player picked, the ✓ after it taking its room. */
+test("the players' list keeps the ✓'s room: as you pick, your 16-letter name stays whole, the same size in the same place, 11 px or more", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const sizes = test.info().project.name === "phone" ? ([[360, 640], [390, 844], [430, 932]] as const) : ([[1024, 768], [1366, 768], [1536, 730]] as const);
+  await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
+  await named(page, "Bartholomew Fox1");
+  await page.goto("/?debug&pace=quick&mode=crowd&rounds=6&clock=60&augments=0&format=majority");
+  await soloFromHome(page);
+  // Your row at every frame, whether your pick is in or not.
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__row = [];
+    const look = () => {
+      const row = [...document.querySelectorAll<HTMLElement>(".tower-rows .tower-row.you")].find((e) => e.getClientRects().length);
+      const name = row?.querySelector<HTMLElement>(".t-name-text");
+      if (row && name) {
+        const words = document.createRange();
+        words.selectNodeContents(name);
+        const [at, box] = [row.getBoundingClientRect(), name.getBoundingClientRect()];
+        const seen = JSON.stringify({ wide: innerWidth, picked: !!row.querySelector(".t-check"), over: +Math.max(0, words.getBoundingClientRect().width - box.width - 0.05).toFixed(1), px: +parseFloat(getComputedStyle(name).fontSize).toFixed(2), x: +(box.x - at.x).toFixed(1), w: +box.width.toFixed(1) });
+        if (!w.__row.includes(seen)) w.__row.push(seen);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
+    const seen = async () => ((await page.evaluate(() => (window as any).__row)) as string[]).map((x) => JSON.parse(x)).filter((r) => r.wide === width);
+    await expect.poll(async () => (await seen()).some((r) => !r.picked), { timeout: 30_000 }).toBe(true);
+    const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
+    await submitMove(page, pickMove(fen), fen);
+    await expect.poll(async () => (await seen()).some((r) => r.picked), { timeout: 30_000 }).toBe(true);
+    const rows = await seen();
+    const at = `${width} x ${height}: ${JSON.stringify(rows)}`;
+    expect(new Set(rows.map(({ picked: _, ...r }) => JSON.stringify(r))).size, `the same before and after your pick: ${at}`).toBe(1);
+    expect(rows[0].over, `whole: ${at}`).toBe(0);
+    expect(rows[0].px, `its size: ${at}`).toBeGreaterThanOrEqual(11);
+  }
 });
 
 test("the opening allowance on the reveal: a sound move off the engine's line isn't counted, said in plain words (Dec 3) in one line at 320 px", async ({ browser }) => {

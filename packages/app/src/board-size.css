@@ -508,9 +508,9 @@
     font-size: 12px;
   }
   .arena:not(.sq-arena):has(> .screen.game:is(.crowd-50, .cf-vote)) > .tower-side :is(.tower-head, .tower-row) {
-    grid-template-columns: 28px minmax(0, 1fr) auto 38px 38px 36px 14px;
+    grid-template-columns: 28px minmax(0, 1fr) auto 38px 38px 34px 14px;
     column-gap: 3px;
-    padding-right: 6px;
+    padding-right: 4px;
   }
   /* (The streak's fire on the rank square's corner reaches 4 px into the gap after it (styles.css, .t-pos .streak-fire), so that gap stays
      4 px, the name's cell 1 px further right; and a two-digit rank keeps clear of the fire's left edge in the 28 px square.) */
