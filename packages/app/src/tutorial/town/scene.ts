@@ -10,6 +10,7 @@ import { bakedFile, bakedManifest } from "../../town/baked-files.ts";
 import { newView, setHeading, setView, stepCams, type View } from "../../town/camera.ts";
 import { NoContext, engineModule, signDecals, townLook } from "../../town/engine3d.ts";
 import { TOWN_FEEL } from "../../town/feel.ts";
+import { pxOf } from "../../town/boxes.ts";
 import type { TownKind } from "../../town/manifest.ts";
 import { BOSS_ART } from "../../town/pictures.ts";
 import { PAWN_FOOT, loopAt, pawnImage, type YouArt } from "../../town/render.ts";
@@ -40,8 +41,9 @@ export const WALK = {
   shadowMs: 230,
   /** The shadow stands this tall (squares): between a pawn and a boss. */
   shadowSquares: 1.5,
-  /** The camera closes this share of the way to where it should be in a second. */
-  follow: 0.94,
+  /** The camera closes this share of the way to where it should be in a second: gliding to a place, and going along with you. */
+  glide: 0.94,
+  along: 0.998,
 } as const;
 const EVENING: SkyWeights = { dawn: 0, day: 0, dusk: 0.8, night: 0.2 };
 const HOLLOW = BOSS_ART.hollow;
@@ -58,7 +60,6 @@ class Mover {
   private to: Spot;
   private t0 = 0;
   private ms = 0;
-  private done: (() => void) | null = null;
   constructor(at: Spot, private readonly squareMs: number) {
     this.x = at.x;
     this.y = at.y;
@@ -70,39 +71,47 @@ class Mover {
   put(at: Spot): void {
     this.x = at.x;
     this.y = at.y;
-    this.end();
+    this.ms = 0;
   }
-  walk(to: Spot, now: number): Promise<void> {
-    this.end();
+  /** How long the walk to `to` takes at this figure's own pace (ms). */
+  time(to: Spot): number {
+    return Math.hypot(to.x - this.x, to.y - this.y) * this.squareMs;
+  }
+  walk(to: Spot, ms = this.time(to), now = performance.now()): void {
     this.from = { x: this.x, y: this.y };
     this.to = to;
     this.dx = to.x - this.x;
     this.dy = to.y - this.y;
     this.t0 = now;
-    this.ms = Math.hypot(this.dx, this.dy) * this.squareMs;
-    return this.ms > 0 ? new Promise((go) => (this.done = go)) : Promise.resolve();
+    this.ms = this.dx || this.dy ? ms : 0;
   }
   /** Moves on to `now`; how far through its present square (0 to 1). */
   step(now: number): number {
     if (!this.ms) return 0;
     const t = Math.min(1, Math.max(0, (now - this.t0) / this.ms));
-    this.x = this.from.x + (this.to.x - this.from.x) * t;
-    this.y = this.from.y + (this.to.y - this.from.y) * t;
-    if (t >= 1) {
-      this.end();
-      return 0;
-    }
-    return ((now - this.t0) / this.squareMs) % 1;
-  }
-  private end(): void {
-    this.ms = 0;
-    const go = this.done;
-    this.done = null;
-    go?.();
+    this.x = this.from.x + this.dx * t;
+    this.y = this.from.y + this.dy * t;
+    if (t >= 1) return this.put(this.to), 0;
+    return (t * Math.max(1, Math.round(Math.hypot(this.dx, this.dy)))) % 1;
   }
 }
 
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+export type Named = "square" | "you" | "shadow" | "hollow" | "moo" | "peak";
+const around = (pts: readonly ({ x: number; y: number } | null)[]): Box | null => {
+  if (pts.some((p) => !p)) return null;
+  const [xs, ys] = [pts.map((p) => p!.x), pts.map((p) => p!.y)];
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+};
+
 export class TownScene {
+  gone = false;
   private W = 1;
   private H = 1;
   private readonly view: View = newView();
@@ -128,8 +137,12 @@ export class TownScene {
   /** Where the camera looks, and where it's going. */
   private readonly cam: Spot;
   private aimAt: Spot;
+  /** Going along with you, this many squares ahead; null: looking at `aimAt`. */
+  private ahead: number | null = null;
   /** The lit square, or null. */
   lit: Spot | null = null;
+  /** Your pawn is drawn (not while the opening's own is still flying to its place). */
+  youOn = true;
 
   private constructor(
     readonly engine: Engine,
@@ -137,7 +150,7 @@ export class TownScene {
     readonly place: Place,
     private readonly hollow: { pics: (Pic | null)[]; ms: readonly number[]; all: number },
     private readonly frames: Record<ShadowView, ShadowFrames>,
-    private readonly pawn: { plain: HTMLCanvasElement; art: YouArt | null },
+    readonly pawn: { plain: HTMLCanvasElement; art: YouArt | null },
     newFigure: () => FigureDraw,
   ) {
     this.fig = newFigure();
@@ -222,8 +235,13 @@ export class TownScene {
     });
   }
 
+  /** The camera goes along with your pawn, `ahead` squares in front of it. */
+  along(ahead: number): void {
+    this.ahead = ahead;
+  }
   /** The camera glides to look at `to`; `now`: it's there at once. */
   look(to: Spot, now = false): void {
+    this.ahead = null;
     this.aimAt = { ...to };
     if (now) Object.assign(this.cam, to);
   }
@@ -249,7 +267,8 @@ export class TownScene {
     this.last = now;
     const youT = this.you.step(now);
     this.shadow.step(now);
-    const k = 1 - (1 - WALK.follow) ** dt;
+    if (this.ahead !== null) this.aimAt = { x: this.you.x + this.ahead, y: this.you.y };
+    const k = 1 - (1 - (this.ahead === null ? WALK.glide : WALK.along)) ** dt;
     this.cam.x += (this.aimAt.x - this.cam.x) * k;
     this.cam.y += (this.aimAt.y - this.cam.y) * k;
     this.seen += Math.max(-dt * 1.2, Math.min(dt * 2.5, this.seenTo - this.seen));
@@ -266,7 +285,7 @@ export class TownScene {
     }
     if (this.out > 0.01) this.drawHollow(now);
     if (this.seen > 0.01) this.drawShadow(now);
-    this.drawYou(now, youT);
+    if (this.youOn) this.drawYou(now, youT);
     e.draw(dt);
   }
 
@@ -383,7 +402,28 @@ export class TownScene {
     return this.engine.project(x, y, z, this.pt) ? { x: this.pt.x, y: this.pt.y, k: this.pt.k } : null;
   }
 
+  /** What a step can light, as a box on the screen: the lit square, a figure foot to head, Moo and Moon's home. Null: it isn't in view. */
+  boxOf(what: Named): Box | null {
+    const s = this.place.stops;
+    if (what === "square") {
+      const q = this.lit;
+      return q && around([[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].map(([dx, dy]) => this.screenOf(q.x + dx!, q.y + dy!)));
+    }
+    if (what === "moo" || what === "peak") {
+      const b = this.place.homeBox[what === "moo" ? 0 : 1]!;
+      const [w, h] = [b.box.front.w / pxOf(b.box) / 2, b.box.front.h / pxOf(b.box)];
+      return around([[-w, 0], [w, 0], [-w, h], [w, h]].map(([dx, z]) => this.screenOf(b.fx + dx!, b.fy, z)));
+    }
+    const [at, w, h] = what === "you" ? [this.you, TOWN_FEEL.youSquares, TOWN_FEEL.youSquares] : what === "shadow" ? [this.shadow, 0.8, WALK.shadowSquares] : [s.hollow.boss, (TOWN_FEEL.bossSquares * HOLLOW.w) / HOLLOW.h, TOWN_FEEL.bossSquares];
+    const foot = this.screenOf(at.x, at.y);
+    // (Your pawn's picture has a little room under its foot: the opening's pawn lands on it to the pixel.)
+    const up = what === "you" ? PAWN_FOOT : 1;
+    return foot && { left: foot.x - (w * foot.k) / 2, top: foot.y - up * h * foot.k, width: w * foot.k, height: h * foot.k };
+  }
+
   dispose(): void {
+    if (this.gone) return;
+    this.gone = true;
     this.engine.dispose();
     this.canvas.width = this.canvas.height = 0;
   }

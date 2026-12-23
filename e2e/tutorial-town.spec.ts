@@ -1,0 +1,47 @@
+import { expect, type Page } from "@playwright/test";
+import { test } from "./helpers.ts";
+
+/** Part 3's way in (docs/areas/tutorial.md): the small empty town, from the beam of light to the black after Hollow's challenge. */
+const root = (page: Page) => page.locator(".tut-root[data-step]");
+
+test("the shadow walks you to Hollow by tapping only what glows, his challenge plays, and it ends on black; the live town's server is never asked", async ({ page }) => {
+  test.setTimeout(150_000);
+  const asked: string[] = [];
+  page.on("websocket", (w) => asked.push(w.url()));
+  page.on("request", (r) => /\/api\/town/.test(r.url()) && asked.push(r.url()));
+  await page.goto("/?nolanding&tutorial=boss&at=town-welcome");
+  const seen = new Set<string>();
+  const phases = new Set<string>();
+  await expect(async () => {
+    const at = await page.evaluate(() => {
+      const r = document.querySelector<HTMLElement>(".tut-root[data-step]");
+      return { step: r?.dataset.step ?? "", state: r?.dataset.state ?? "", phase: document.querySelector<HTMLElement>(".tut-town")?.dataset.phase ?? "" };
+    });
+    seen.add(at.step);
+    phases.add(at.phase);
+    if (at.phase === "black") return;
+    const glow = page.getByTestId("tut-glow");
+    if (await glow.isVisible()) await glow.click({ timeout: 1000 });
+    else if (at.state === "line") await page.mouse.click(12, 300);
+    expect(at.phase).toBe("black");
+  }).toPass({ intervals: [100], timeout: 130_000 });
+  for (const s of ["town-welcome", "town-shadow", "town-walk-1", "town-moo", "town-walk-2", "town-hollow", "town-talk", "town-goodbye", "town-in"]) expect(seen).toContain(s);
+  expect(phases).toContain("room");
+  expect(asked.filter((u) => /town/.test(u))).toEqual([]);
+});
+
+test("the box never covers Hollow or his bubble, both whole on the screen; skipped, it goes to the part's end", async ({ page }) => {
+  await page.goto("/?nolanding&tutorial=boss&at=town-talk");
+  await expect(page.locator(".tut-box.on")).toBeVisible({ timeout: 60_000 });
+  const size = page.viewportSize()!;
+  const [box, bubble, hollow] = [(await page.getByTestId("tut-box").boundingBox())!, (await page.locator(".tut-town-bubble").boundingBox())!, (await page.locator("[data-tut=town-hollow]").boundingBox())!];
+  for (const b of [bubble, hollow]) {
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(size.width);
+    expect(b.x + b.width <= box.x || box.x + box.width <= b.x || b.y + b.height <= box.y || box.y + box.height <= b.y).toBe(true);
+  }
+  await page.getByTestId("tut-skip").click();
+  await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("tut-end")).toBeVisible();
+  await expect(root(page)).toHaveAttribute("data-step", "town-talk");
+});

@@ -152,7 +152,8 @@ export function makePlace(pics: TownPics, tone: Tone = () => null): Place {
       hide: { x: 20.6, y: 14.4 },
       meet: { x: 17, y: STREET_ROW },
       moo: { shadow: { x: mx + 1, y: STREET_ROW }, you: { x: mx - 1, y: STREET_ROW } },
-      hollow: { shadow: { x: hx, y: STREET_ROW }, you: { x: hx - 2, y: STREET_ROW }, boss: { x: hx + 2, y: STREET_ROW + 1 } },
+      // (The shadow stands clear of Hollow Peak's sign: his bubble is over his head, and a bubble never covers words.)
+      hollow: { shadow: { x: hx - 1, y: STREET_ROW }, you: { x: hx - 3, y: STREET_ROW }, boss: { x: hx + 2, y: STREET_ROW + 1 } },
     },
     gaps,
   };

@@ -23,6 +23,8 @@ export async function loadWords(part: TutorialPartId): Promise<void> {
   await Promise.all([
     file(".", "en", english),
     file(`./${part}`, "en", english),
+    // (Stopgap on this branch: part 3's way in, the town, keeps its lines in a folder of its own.)
+    ...(part === "boss" ? [file("./town", "en", english), file("./town", own, shown).catch(() => undefined)] : []),
     ...(own === "en" ? [] : [file(".", own, shown).catch(() => undefined), file(`./${part}`, own, shown).catch(() => undefined)]),
   ]);
 }
