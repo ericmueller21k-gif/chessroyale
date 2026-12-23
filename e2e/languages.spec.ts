@@ -110,7 +110,7 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     // (A text drawn before its area's words were loaded shows its key: i18n/index.ts says so.)
     const wordless: string[] = [];
     page.on("console", (m) => m.text().startsWith("i18n:") && wordless.push(m.text()));
-    await page.goto(`${path}?lang=${lang}`);
+    await page.goto(`${path}${path.includes("?") ? "&" : "?"}lang=${lang}`);
     await expect(page.locator(ready)).toBeVisible();
     await open?.(page);
     await page.evaluate(() => document.fonts.ready);

@@ -32,6 +32,10 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   it's one of ours, else English. `?lang=<code>` shows one for that page only, not remembered.
 - **Moved to `t()` so far:** Settings, the side menu (`FrontMenu.tsx`), the queue, the Handbook's frame, the tutorials' list. Each screen
   moved joins the guard's `SCREENS` list.
+- **The shop** (shop, champions, crates, locker, coins, trades, scoresheets) is moved. What its screens share is in `i18n/shop-parts.tsx`:
+  `usd`, `percent`, `listed`, the words for rarities, slots and colors. Core keeps its own English for the server and the Handbook, and
+  `packages/app/test/shop-words.test.ts` holds the two equal, word for word. Names (items, crates, boards, champions, bosses) stay in
+  English, and so does any line the server sends. Its guard entries are in `e2e/languages-shop.ts`, a test a screen.
 
 ## Eric's rule: a translation may run longer, but never grows a box (Dec 18)
 

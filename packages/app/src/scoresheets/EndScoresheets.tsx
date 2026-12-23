@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { itemDef, itemName, tierInfo, type EtchCounts, type ItemInstance } from "@chessroyale/core";
 import { account, fetchEtchings, noteEtchings, type EtchingView } from "../account.ts";
 import { ItemArt } from "../components/Items.tsx";
+import { worded } from "../lazy.tsx";
 import { EtchRow, Slots } from "./etchings.tsx";
 
 /** One worn copy this game counted on: the copy, its etchings now, and what the game added to each (by the etching's own id). */
@@ -125,7 +126,8 @@ export function ScoresheetsPopup({ moved, onClose }: { moved: readonly SheetMove
 }
 
 /** The end page's one small line, at the foot of the quest box; it opens the popup. Only when a worn copy counted this game. */
-export function EndScoresheets({ moved }: { moved: readonly SheetMoved[] | null }) {
+export const EndScoresheets = worded(Line, ["scoresheets"], null);
+function Line({ moved }: { moved: readonly SheetMoved[] | null }) {
   const [open, setOpen] = useState(!!scene?.open);
   if (!moved?.length) return null;
   return (

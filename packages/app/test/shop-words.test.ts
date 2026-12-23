@@ -37,12 +37,27 @@ import {
   discountLabel,
   offerLine,
   pausedLine,
+  BUY_LINES,
+  FORGE_LINES,
+  PAYMENTS,
+  QUESTS,
+  TRADES,
+  TRADE_LINES,
+  capLine,
+  forgeName,
+  holdLine,
+  returnsLeftLine,
   type CrateOffer,
+  type TraderHold,
   type ItemSlot,
 } from "@chessroyale/core";
 import { KEY_LOST_LINE, NEEDS_ACCOUNT_LINE, SIGNED_OUT_LINE } from "../src/account.ts";
 import { loadWords, t } from "../src/i18n/index.ts";
 import { bonusOddsWords, colorWord, crateBlurb, etchingOdds, everyLevelWords, listed, offerWords, ownColorsWords, percent, purityOdds, slotWord, tierWord, tradeWords, usd, wordsOf } from "../src/i18n/shop-parts.tsx";
+import { holdWords } from "../src/components/Trade.tsx";
+import { COIN_WORDS } from "../src/payments.ts";
+import { popWords } from "../src/scoresheets/DuelEtchings.tsx";
+import { returnsLeftWords } from "../src/screens/Coins.tsx";
 import { etchingCounts, etchingWord, tierName } from "../src/scoresheets/etchings.tsx";
 
 /**
@@ -105,6 +120,31 @@ describe("the shop's English is core's, word for word", () => {
   it("every etching's name and what it counts", () => {
     for (const e of ETCHINGS) expect([etchingWord(e.id), etchingCounts(e.id)]).toEqual([e.name, etchingWhat(e.stat)]);
     for (const x of ETCH_TIERS) expect(tierName(x)).toBe(ETCH_TIER_NAMES[x]);
+  });
+
+  it("coins and purchases", () => {
+    expect(t("coins.headsUp")).toBe(COIN_WORDS.headsUp);
+    for (const cents of [0, 1, 2500, 10000, 1234]) expect(t("coins.monthlyLimit", { age: PAYMENTS.buyers.adultAge, left: usd(cents, true) })).toBe(capLine(cents));
+    for (const left of [0, 1, 2]) for (const champions of [false, true]) expect(returnsLeftWords(left, champions)).toBe(returnsLeftLine(left, champions));
+    expect([t("coins.band"), t("coins.noPack"), t("coins.retry")]).toEqual([BUY_LINES.band, BUY_LINES.noPack, BUY_LINES.retry]);
+  });
+
+  it("trades: the final screen's warning, what holds you, and the lines", () => {
+    const L = TRADE_LINES;
+    expect([t("trades.finalTitle"), t("trades.final"), t("trades.done"), t("trades.gone"), t("trades.tooMany", { n: TRADES.maxItems }), t("trades.held", { day: "Dec 30" })]).toEqual([L.finalTitle, L.final, L.done, L.gone, L.tooMany, L.held("Dec 30")]);
+    expect(t("trades.paused")).toBe(pausedLine("trades"));
+    for (const kind of ["email", "newSignIn", "wayIn"] as const) expect(holdWords({ kind, until: 1767050000000 } as TraderHold)).toBe(holdLine({ kind, until: 1767050000000 } as TraderHold));
+  });
+
+  it("the forge: its lines, its tiers, the quest that gives one, and the pop in a 1 v 1", () => {
+    const L = FORGE_LINES;
+    expect([t("scoresheets.off"), t("scoresheets.noForgeable"), t("scoresheets.which"), t("scoresheets.noWelcome"), t("scoresheets.noCup")]).toEqual([L.off, L.noForgeable, L.block.tier, L.block.welcome, L.block.cup]);
+    for (const x of ETCH_TIERS) expect(t(`scoresheets.forge.${x}`)).toBe(forgeName(x));
+    expect(t("scoresheets.questGot", { n: 5 })).toBe(`${QUESTS.forger.name}: you played 5 games. Here's what you got:`);
+    for (const e of ETCHINGS) {
+      const name = e.name.toUpperCase();
+      for (const words of e.stat.kind === "grand" ? [`${name} CAPTURES`, `${name} CHECKS`] : [name]) expect(popWords({ etching: e.id, tier: e.tier, words })).toBe(words);
+    }
   });
 
   it("lists, percentages and dollars read as the game writes them", () => {
