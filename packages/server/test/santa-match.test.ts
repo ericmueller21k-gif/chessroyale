@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { BOSS_POWERS, CLAUS_CRATE, DEFAULT_SETTINGS, FAIRPLAY, RECLUSE_ONLINE, SANTA_MATCH, cpFromExpected, expectedFromCp, levelForMaia, mulberry32, santaMatchSettings, type Settings } from "@chessroyale/core";
+import { BOSS_POWERS, CLAUS_CRATE, DEFAULT_SETTINGS, FAIRPLAY, RECLUSE_ONLINE, SANTA_MATCH, SNOWMAN_MATCH, cpFromExpected, expectedFromCp, mulberry32, santaMatchSettings, type Settings } from "@chessroyale/core";
 import { legalMoves, type MatchRunner, type MoveScore, type ScoreJob, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, PARTY_ONLY, lobbyClosing, newLobbyRecord, refereeBoard, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import type { Phase2SearchRequest } from "../src/bosses/recluse.ts";
@@ -36,12 +36,12 @@ const T0 = 1_800_000_000_000;
  * for no answer at all. Without it a ride's searches are answered as any other (`score`).
  */
 type RideAsk = { look: "g" | "l"; i: number; fen: string };
-function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: number) => number; ride?: (a: RideAsk) => number | null | undefined; base?: Partial<Settings> } = {}) {
+function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: number) => number; ride?: (a: RideAsk) => number | null | undefined; base?: Partial<Settings>; settings?: Partial<Settings> } = {}) {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
   const searches: Phase2SearchRequest[] = [];
   const asked: Phase2SearchRequest[] = [];
-  const overrides = JSON.parse(JSON.stringify(santaMatchSettings()));
+  const overrides = JSON.parse(JSON.stringify({ ...santaMatchSettings(), ...o.settings }));
   const core = new LobbyCore(
     newLobbyRecord("SANTA", now, overrides, santaParty("u0", "pass0", now)),
     {
@@ -67,7 +67,8 @@ function match(o: { engine?: boolean; auto?: boolean; score?: (m: string, i: num
   const all = <K extends Msg["t"]>(t: K) => (inbox.get("p1") ?? []).filter((m) => m.t === t) as Extract<Msg, { t: K }>[];
   /** How many of a ride's searches are out now (asked, not yet answered or dropped), and the most that ever were. */
   const ride = { out: 0, most: 0 };
-  const answer = (s: { id: string; fen: string }, score: (m: string, i: number) => number = o.score ?? ((_m, i) => (i === 0 ? 0.6 : 0.4))) => {
+  // (His own move's search ("p1-"): one move far ahead of the rest, so his looser draw (SANTA_MATCH.serverDraw) plays it and each test's game is the same.)
+  const answer = (s: { id: string; fen: string }, score: (m: string, i: number) => number = o.score ?? ((_m, i) => (i === 0 ? 0.6 : s.id.startsWith("p1-") ? -0.4 : 0.4))) => {
     const r = /^rr-.+\.([gl])(\d+)$/.exec(s.id);
     if (r) ride.out--;
     if (r && o.ride) {
@@ -471,8 +472,26 @@ describe("a refereed match: the server plays Santa's moves and scores the player
     expect(refereeBoard({ ...job, barred: "e2e4" } as unknown as ScoreJob, scores)).toMatchObject({ bestMove: "d2d4", bestExpected: 0.57 });
   });
 
-  it("Santa's strength on the server is the stand-in for his Maia rating", () => {
-    expect(levelForMaia(SANTA_MATCH.maia)).toBeGreaterThan(0);
+  it("Santa's moves on the server are drawn loosely (SANTA_MATCH.serverDraw), past what the blunder guard allows; the Abominable Snowman's keep the guard (Dec 23)", () => {
+    // (One move 12 points better than every other: the guard, 10 points, never lets another play.)
+    const bests = (settings: Partial<Settings> = {}) => {
+      const m = match({ auto: true, settings, score: (_m, i) => (i === 0 ? 0.6 : 0.48) });
+      const his: boolean[] = [];
+      for (let t = 0; t < 6 && m.core.record.phase !== "results"; t++) {
+        m.toTurn();
+        const n = m.asked.length;
+        m.pick();
+        m.advance(3000);
+        m.toTurn();
+        const ask = m.asked.slice(n).find((x) => x.id.startsWith("p1-"));
+        const last = m.runner().boards.get(m.runner().state.boards[0]!)!.history.at(-1);
+        if (ask && last) his.push(last === legalMoves(ask.fen)[0]);
+      }
+      expect(his.length).toBeGreaterThan(2);
+      return his;
+    };
+    expect(bests()).toContain(false);
+    expect(bests({ bossId: SNOWMAN_MATCH.boss })).not.toContain(false);
   });
 });
 
