@@ -1001,6 +1001,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1714** (online Santa): I canceled its queued run to let #1715 pass; its helper merges main in and pushes once → new sha.
 - Main fd53940e9 ended 1,859/0/1 (the chat test). Next main run: bb8cc94ea, queued.
 
+## 2026-12-23 12:07 (by the clock): the Auto Chess invite is PR 1716
+
+- **#1716** claude/autochess-invite 82c35bec117d24a1a0ac28f4fcdcd1acef690667 (full-e2e; both last fixes read by me; pictures right). session_01JuCWRrnmF6AK6nqM9BoaP7 drives it; the reviewer's last short look is running. Goes in before kit-2.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
