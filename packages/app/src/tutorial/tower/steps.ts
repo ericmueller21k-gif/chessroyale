@@ -113,7 +113,7 @@ const LIST: readonly TowerStep[] = [
   ...move("knight", YOURS.knight, ROLLED, ROLLED),
 
   ...move("mate", YOURS.mate, floor(MATE_PLY), result, { skipAhead: true, before: (d) => (show(d, "floor"), d.floor.toMate()) }, (d) => d.floor.win()),
-  { id: "won", say: k("won"), vars: () => ({ tickets: PAID.earned }), light: ["tickets", "tickets-name"], end: result },
+  { id: "won", say: k("won"), vars: () => ({ tickets: PAID.earned }), light: "tickets", end: result },
   { id: "back", say: k("back"), only: "tower-back", after: lobby(true), end: lobby(true) },
 
   { id: "seal", say: k("seal"), only: "tower-seal", after: (d) => d.lobby.callOn("aside"), end: lobby(true, "aside") },

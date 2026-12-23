@@ -41,11 +41,8 @@ export const SETTINGS = {
   towerItems: [{ item: BROUGHT, holder: "you", seed: SEED * 7919 }],
 } as Settings;
 
-/** The floor's result: its tickets, and your purse after it (the climb's gift, each floor won, less the item brought up). */
-export const PAID: TicketsPaid = {
-  earned: floorTickets(FLOOR),
-  total: TOWER_SHOP.startTickets + Array.from({ length: FLOOR }, (_, i) => floorTickets(i + 1)).reduce((a, b) => a + b, 0) - towerItem(BROUGHT).price,
-};
+/** The floor's result: its own tickets alone, so the page says the number he does; the seal's gift comes on top in his shop. */
+export const PAID: TicketsPaid = { earned: floorTickets(FLOOR), total: floorTickets(FLOOR) };
 
 /** The climb between floors: `FLOOR` won, no floor lost. */
 export const climb = (): TowerRun => ({
@@ -66,11 +63,11 @@ export const PARTIES: readonly OpenParty[] = [
   { code: "TUTOR2", leader: "PawnStorm", members: 3, max: 4 },
 ];
 
-/** The seal's shop answered here: `PAID.total` tickets, the shelf above; a buy takes its price, puts the item in your inventory and deals `DEALT` into its spot. */
+/** The seal's shop answered here: the floor's tickets and his gift, the shelf above; a buy takes its price, puts the item in your inventory and deals `DEALT` into its spot. */
 export function shopStandIn() {
   let shelf = SHELF;
   const held: Partial<Record<TowerItemId, number>> = {};
-  let tickets = PAID.total;
+  let tickets = PAID.total + TOWER_SHOP.startTickets;
   const card = (): TowerShop => {
     const heldN = Object.values(held).reduce((a, n) => a + (n ?? 0), 0);
     return { tickets, held: { ...held }, roll: 0, draw: 0, refresh: "free", items: shopItems(shelf, { tickets, best: FLOOR, held: heldN, heldOf: held }), busy: false, more: true, climbing: true };

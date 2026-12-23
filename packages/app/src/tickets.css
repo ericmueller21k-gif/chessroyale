@@ -58,6 +58,11 @@
   gap: var(--es-gap-in, 6px);
   pointer-events: none;
 }
+/* (Its rows reach past that box, the name and the "+30": as wide as they are, for the tutorial's light. They're centered, so nothing moves.) */
+.tk-over:has(> .tk-label) {
+  inset: -6px -40px;
+  padding: 6px 0;
+}
 /* (The box is as wide as the XP's own lines, often narrower than these: each row keeps to one line, centered over it.) */
 .tk-over > * {
   flex: none;

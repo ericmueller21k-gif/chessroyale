@@ -1,8 +1,9 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { TOWER_SHOP } from "@chessroyale/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HUMAN, SoloMatch } from "../src/solo.ts";
-import { HELD, MATE_PLY, SCRIPT, SETTINGS, YOURS } from "../src/tutorial/tower/facts.ts";
+import { HELD, MATE_PLY, PAID, SCRIPT, SETTINGS, YOURS, shopStandIn } from "../src/tutorial/tower/facts.ts";
 import { steps, type TowerDemo } from "../src/tutorial/tower/steps.ts";
 import en from "../src/tutorial/tower/words/en.json" with { type: "json" };
 
@@ -51,6 +52,11 @@ describe("the tower tutorial's floor", () => {
     for (let i = 0; i < 400 && !so(); i++) await vi.advanceTimersByTimeAsync(100);
     expect(so()).toBe(true);
   };
+
+  it("the result's tickets are this floor's own, and the seal's purse adds up from them and his gift", async () => {
+    expect(PAID).toEqual({ earned: TOWER_SHOP.tickets.base, total: TOWER_SHOP.tickets.base });
+    expect((await shopStandIn().visit()).body.tickets).toBe(TOWER_SHOP.tickets.base + TOWER_SHOP.startTickets);
+  });
 
   it("Ginger freezes your queen, the Dice Block freezes theirs, and the script plays on to your checkmate, asking nobody", async () => {
     let skip = false;
