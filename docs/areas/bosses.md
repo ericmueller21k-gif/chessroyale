@@ -867,7 +867,8 @@ below):
   hoops' line cut in); the rest wait their turn, highest first, and lapse after 5 s of waiting,
   but for a line kept until it's said (`sayKept`: a Freeze item's line, critical, while the ice is on; Dec 11).
   A move that brings a power's moment says nothing of its own (the moment's line is the boss's word that turn). Lights
-  out's round prompt keeps its own box above the board for the whole round (and the dock). (Hollow himself plays Lights out where he
+  out's list of pieces stands in the row under the board, whole, all round; Hollow says a short taunt by his head as each round opens
+  (`lightsFind`; on a phone in the corner he left: `.lights-find`; Dec 23, finding 96), and his box covers no word and no square. (Hollow himself plays Lights out where he
   stands beside a computer's board, and on a phone or an upright tablet above the board, never bigger than in his bar:
   `lightsOutSpot`, Dec 23.) No box leaves the page (`pageEdges`): it starts under a sideways tablet's black bar and any strip across the top (`--banner-h`). Each speaker's box keeps
   itself current (`VoiceBubble`: it listens to its voice and draws every frame while a line types and fades), so
@@ -889,8 +890,9 @@ below):
   `.bc-bar-bubble`; Oct 24, docs/decisions/2026-10-24-boss-bar-same.md): from the name column's left edge to the bar's right
   padding, under the status (its grid row 2, so never over the status), one row when short, else two balanced rows when two
   hold it at the room's width, else three, never more (`SpeechBox`'s `balanced`, `bubbleFit` in `speech.tsx`); its speech font,
-  9 px (8 px at 320). It may cover the name's lower bars and his
-  prop for its moment. Never over the line and board under the bar.
+  9 px (8 px at 320). It may cover his
+  prop for its moment, never a count or a meter under his name: a bar with one has a shorter box (styles.css, `.bc-bar-bubble`; a split bar's in tower.css; Dec 23,
+  guard: `e2e/boss-bubble-header.spec.ts`). A new boss's count goes in that rule. Timber's strip, two rows tall, is still covered. Never over the line and board under the bar.
 - **The boss bar and the level in it** (Eric, Oct 23; docs/decisions/2026-10-23-boss-bar.md): `BossBar` (`screens/Boss.tsx`) is a
   figure (a phone) and a grid. **On a phone, every boss has the same bar and the same figure box** (Oct 24;
   docs/decisions/2026-10-24-boss-bar-same.md): one bar, 99 px tall, and one figure box (58 px wide, the bar's content tall) for
@@ -920,7 +922,7 @@ below):
   `boss.ts`), computed in the runner's `bossView` (`level`, `levelBase`; the same on every screen and after a reload), "LVL ???"
   for the Hidden Boss (`BossDef.levelUnknown`, in both phases). Its rating is Boss alone's Maia rating (what Boss alone's
   menu shows, `bossRatingShown`; the Boss raid stage shows no number since Oct 25), else his strength in the battle. **It follows his strength**
-  (`runner.bossStrengthNow`): up to the engine's top (`ENGINE_MAX_ELO`) for the Full Moon's whole stretch (`BossRules.fullStretch`,
+  (`runner.bossStrengthNow`): up to the engine's top (`ENGINE_MAX_ELO`; `fullMoonEasy`'s Maia 1000 on Very easy and floors 1 to 10) for the Full Moon's whole stretch (`BossRules.fullStretch`,
   the crowd's turns between his moves too) and for a power's engine-best reply when he's to move (`bestReply`: Wrangler's reply
   to the showdown), `weakDrop` (700 Elo, 25 levels) lower for the move the King's strike weakens (`staggerNext`); gold with a small
   arrow while up, red with a quick slash while down (color only under reduced motion), the pop or slash played once as it begins:
@@ -1511,7 +1513,7 @@ pieces** (Eric, Nov 20; [decision](../decisions/2026-11-20-tower-primary-boss.md
 no dough drops, `zebra.ts`; no split, `sawyer.ts` `firstMoveDue`; Puddles' Watering rolls no pieces, `gardener.ts` `grows`). A boss
 added to the list needs his own gate and a reading in `several-bosses.test.ts` (`addedBy`).
 
-A boss's screen file fills in a `BossUi` (`components/PowerParts.tsx`): its moments by event kind (`order`, `kit` moment, `dock` words where no banner says what it means, `appearAt`, `own` screen, `line`, `lineAt`, `priority`, `view`), its ultimate's name for the warning, an optional `bar` piece (its passive's bar, the row under the rage meter: Hollow's bulbs, Puddles' Seeds), `ultBar` (beside the rage meter: Moo's moon), `barProp` (its prop in the boss bar's free room at the right, under the status: none yet) and its `board` layer; since Nov 29 (phase 0, [2026-11-29-boss-phase0-hooks.md](../decisions/2026-11-29-boss-phase0-hooks.md)) `turnMoments` (his moments while he thinks), `shownBoard` (the board while his moment plays: `shownBoardOf` asks the side's bosses in `BOSS_UI`'s order and shows the first answer; `under` answers, Chandy's and the Stranger's, go beneath), `jolt`, `prewarm` and `reset`. A moment's line is said for it (its kit's line for the moment, as the moment begins, an ultimate's critical): a view never draws a boss's words itself. While a moment plays the boss's figure leaves its spot (it steps up to cast), unless the view's root has `pm-stay` (a moment it doesn't cast in: Ginger's thaw).
+A boss's screen file fills in a `BossUi` (`components/PowerParts.tsx`): its moments by event kind (`order`, `kit` moment, `dock` words where no banner says what it means, `appearAt`, `own` screen, `line`, `lineAt`, `priority`, `view`), its ultimate's name for the warning, an optional `bar` piece (its passive's bar, the row under the rage meter: Hollow's bulbs, Puddles' Seeds), `ultBar` (beside the rage meter: Moo's moon), `barProp` (its prop in the boss bar's free room at the right, under the status: none yet) and its `board` layer; since Nov 29 (phase 0, [2026-11-29-boss-phase0-hooks.md](../decisions/2026-11-29-boss-phase0-hooks.md)) `turnMoments` (his moments while he thinks), `shownBoard` (the board while his moment plays: `shownBoardOf` asks the side's bosses in `BOSS_UI`'s order and shows the first answer; `under` answers, Chandy's and the Stranger's, go beneath; the eval bar reads `evalFenOf`: the position the answer names as `evalFen`, else the game's, never the drawn board on its own, which can lack a king: [2026-12-23-eval-bar-real-position.md](../decisions/2026-12-23-eval-bar-real-position.md)), `jolt`, `prewarm` and `reset`. A moment's line is said for it (its kit's line for the moment, as the moment begins, an ultimate's critical): a view never draws a boss's words itself. While a moment plays the boss's figure leaves its spot (it steps up to cast), unless the view's root has `pm-stay` (a moment it doesn't cast in: Ginger's thaw).
 A line for a moment that takes him away (a toss at the board's corner, a leap onto the board) is said once he's back in his spot: `lineAt` at
 that beat, the view `pm-stay` from then, so his text box never travels with him (Big Boy's toss `tossDone`, his Big Bounce `BOUNCE.homeAt`;
 Eric, Nov 27: "wait to have him say something until after he throws it"; [2026-12-11-tower-small-asks.md](../decisions/2026-12-11-tower-small-asks.md)).
@@ -1650,6 +1652,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   `e2e/helpers.ts`; `settings.bossSpareTest`, the runner's `spared`): in a solo battle the boss never plays a mate, stalemate or draw
   while he has another move. A test ends a battle itself (resign, `?mate=1`, `endBattle`); one that needs his own mate opens with
   `?spare=0` ([decision](../decisions/2026-12-07-boss-spares-tests.md)).
+- A boss a test meets alone plays at Medium (Dec 23): every e2e context starts there (`bossesAtMedium`, `e2e/helpers.ts`), the level the
+  specs were written at. A new player starts at Very easy, where his powers can be held back by an early ultimate. A test about the first
+  difficulty sets `test.use({ firstDifficulty: true })` ([decision](../decisions/2026-12-23-boss-tests-medium.md)).
 - Unit, the danger line (`dangerAt`, Nov 26): `dangerBosses` (`ult-danger.test.ts`: losing before his first ultimate, it comes within two of his turns, none close after; a level battle the same with the rule off); Birdie's two in a row (`birdie.test.ts`); Chandy left out (his meter or your mate only, Nov 26: `chandy.test.ts`).
 - Unit, the brain: `packages/chess/test/boss-brain.test.ts` (the rule, the bridge, the guards, the fallbacks),
   `maia-bosses.test.ts` (every boss's Maia path: its powers' limits kept, its special moves untouched),
@@ -1883,7 +1888,7 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   `wakeFigure` (`boss-figure.ts`); a render looks again by itself. Only the figure that shows is mounted: the bar's or the side's, by
   `COMPUTER_LAYOUT`, as the CSS shows them (not `SIDES`). `docs/decisions/2026-12-22-boss-figure-sleeps.md`.
 - Tables keyed by a closed set (powers, events) are typed by it (`Record<PowerId, …>`).
-- Text a player must read to play (Lights out's prompt) stays on screen as long as it applies, outside the speech box.
+- Text a player must read to play (Lights out's prompt) stays on screen as long as it applies, in the row under the board and never in a speech box.
 - A boss's words go into its voice (`speech.tsx`), never into a box a screen or a moment owns: a line lives as long as
   the rule says, not as long as the screen that said it. Nothing hides a speech box to make it fit: it shrinks, then
   moves into view, by whole pixels rounded away from the edge (rounded to the nearest, Lights out's four-row prompt
@@ -1900,3 +1905,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
 Every boss moment that speaks has at least 3 lines (4 for an ultimate's and a power's announce), and the God King's cues the same. Guard:
 `packages/app/test/boss-lines-count.test.ts`. Exempt: tower banter, the clerk, Zebra's opening, the Stranger's floor pairs, Recluse's chant.
 Decision: `docs/decisions/2026-12-13-boss-line-variety.md`.
+
+## The Boss Battle tutorial (Dec 23, admins only until `TUTORIAL.live`)
+
+A scripted fight with Hollow in `packages/app/src/tutorial/boss/`: `fight.ts` (the script, on `SoloMatch`'s `demo`), `steps.ts`, the lines in
+`words/`; `tutorial/BattleView.tsx` draws any scripted battle. A change to his powers, seed order or Lights Out can break the script:
+`packages/app/test/tutorial-boss.test.ts` plays it all, from every step. Open one: `/?tutorial=boss&at=<step>`.

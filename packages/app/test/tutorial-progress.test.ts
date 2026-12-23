@@ -114,6 +114,32 @@ describe("a new account that's busy", () => {
     expect(tutorialOpen()?.part).toBe("tower");
   });
 
+  it("the tower's door: an older account that has never climbed is taken in, one that has climbed never is, nor one that began it from the list", async () => {
+    const { doorAsks, doorSays, takeIn, tutorialStarted, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    const { closeTutorial, holdTutorials, tutorialOpen } = await import("../src/tutorial/open.ts");
+    const old = (id: string) => void (profile = { user: { id, signedIn: true }, tutorials: [] });
+    old("bea");
+    expect([doorAsks(), tutorialWaits("tower")]).toEqual([true, false]);
+    // (An answer about someone else, signed out meanwhile, says nothing.)
+    doorSays("ann", true);
+    expect(tutorialWaits("tower")).toBe(false);
+    const release = holdTutorials();
+    doorSays("bea", true);
+    takeIn("tower");
+    expect([doorAsks(), tutorialOpen()]).toEqual([false, null]);
+    release();
+    takeIn("tower");
+    expect(tutorialOpen()?.part).toBe("tower");
+    closeTutorial();
+    expect([doorAsks(), tutorialWaits("tower")]).toEqual([false, false]);
+    old("cy");
+    doorSays("cy", false);
+    expect([doorAsks(), tutorialWaits("tower")]).toEqual([false, false]);
+    old("dee");
+    tutorialStarted("tower");
+    expect([doorAsks(), tutorialWaits("tower")]).toEqual([false, false]);
+  });
+
   it("a part begun from the list never opens by itself after", async () => {
     const { takeIn, tutorialStarted, tutorialWaits } = await import("../src/tutorial/progress.ts");
     const { tutorialOpen } = await import("../src/tutorial/open.ts");

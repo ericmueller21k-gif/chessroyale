@@ -60,6 +60,40 @@ for (const w of [320, 390]) {
   });
 }
 
+/**
+ * A boss with a count or a meter of his own in his bar (Dec 23, the layout audit's 75: Puddles' words lay over the lower half of "Seeds 7"):
+ * his longest words, two rows, end under all of it on the three phones. A split bar's: battle-tower-shared.spec.ts, Puddles and Babur.
+ */
+for (const [boss, own] of [["gardener", ".seed-meter"], ["hollow", ".bulb-strip"], ["chandy", ".ch-bar"], ["hopper", ".hp-turfbar"]] as const) {
+  test(`${boss}: his words never cover the count or the meter in his bar, on the three phones`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "the phone project only");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await asAdmin(page);
+    await page.goto(`/?debug&pace=quick&clock=60&laststand=0&brain=stockfish&boss=${boss}`);
+    await bossAloneFromHome(page);
+    await expect(page.locator(`.boss-bar ${own}`)).toBeVisible({ timeout: 60_000 });
+    for (const [width, height] of [[360, 640], [390, 844], [430, 932]] as const) {
+      await page.setViewportSize({ width, height });
+      const say = () => page.evaluate(() => (window as unknown as { sayBoss(t: string): void }).sayBoss("Check! Bussin. Is that the word?"));
+      await say();
+      await expect(async () => {
+        const g = await page.evaluate((own) => {
+          const words = document.querySelector(".bc-bar-bubble")?.getBoundingClientRect();
+          const bar = document.querySelector(".boss-bar")!;
+          const parts = [own, ".boss-ult", ".hp-count"].flatMap((s) => [...bar.querySelectorAll(s)]).map((e) => e.getBoundingClientRect().bottom);
+          return words && { top: words.top, tall: words.height, foot: words.bottom - bar.getBoundingClientRect().bottom, parts: Math.max(...parts), font: getComputedStyle(document.querySelector(".bc-bar-bubble")!).fontSize };
+        }, own);
+        expect(g, `${width} px: his words up`).toBeTruthy();
+        expect(g!.tall, `${width} px: two rows`).toBeGreaterThan(28);
+        expect(g!.top, `${width} px: his words' top, under his count and his meter`).toBeGreaterThanOrEqual(g!.parts);
+        expect(g!.foot, `${width} px: inside the bar`).toBeLessThanOrEqual(0);
+        expect(g!.font, `${width} px: the shared font`).toBe("9px");
+      }).toPass({ timeout: 6_000 });
+    }
+  });
+}
+
 test("1280 px computer: the bar isn't drawn, so its words never cover anything in it", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "the computer project only");
   test.setTimeout(240_000);

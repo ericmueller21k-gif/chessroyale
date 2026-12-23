@@ -47,7 +47,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   panel beside it whose top and foot are the board's (to the pixel at 100%, 125%, 150% and 200%: at 125% and 150% the box is rounded to the
   board's step too), the gaps either side of the board equal (Eric's column rule, Nov 25 round 2: the gap to the panel is the screen's left
   padding; 62 px both sides at 1536 × 730, 47 at 1920 × 960 and 1858 × 1040): the chat over one row (Offer a draw | Resign, greyed until they apply; a draw
-  offer's words, Accept and Decline take the row); "Your move" a chip by your clock, never narrower than its longest line and never with their name in it ("Their first move: 28 s", Dec 22); a long name beside a long rank shrinks, to 11 px at the least (`useFitLines`). The end page is the same frame. A phone and a touch
+  offer's words, Accept and Decline take the row); "Your move" a chip by your clock, never narrower than its longest line and never with their name in it ("Their first move: 28 s", Dec 22); a long name beside a long rank shrinks, to 11 px at the least (`useFitLines`). The end page is the same frame. On a phone the
+  rank gives up its points first, then the name shrinks, and only a name still cut at 11 px leaves the rank's emblem alone (`data-tight`, Dec 23). A phone and a touch
   tablet keep their layouts (the title line, the panel under the board). There the panel keeps its room from the vote to the end (Dec 11,
   nothing shifts): the status line (blank under the Timer) and the draw row (Offer a draw greyed until play), so the chat never moves.
 - **The mode** (Eric, Oct 16): "1 v 1 · Classic chess". Normal chess between two signed-in players: checkmate wins, real
@@ -417,6 +418,11 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **The first-time vote hint** (`components/VoteHint.tsx`, shared by every pawn vote): "Drag your pawn into the speed
   you want" at the foot of the board, the first time a device meets a pawn vote (`brc.voteHintSeen`), until the pawn is
   dropped or the vote ends.
+
+- **The tutorial's match** (Dec 23; admins only until `TUTORIAL.live`; `packages/app/src/tutorial/duel/`): the real screens over a scripted `DuelSession` on
+  this device (`demo.ts`), its moments played by the game's own rules, its clock standing still at each. Nothing is sent, paid or kept; your rank there is a borrowed
+  Gold III. The impossible move is drawn over the position, since the rules refuse it. His fair play lines say only what the Handbook says. A screen
+  that loses a `data-tut` name a step lights fails `test/tutorial-duel.test.ts`; `e2e/tutorial-duel.spec.ts` plays it all. [Decision](../decisions/2026-12-23-tutorial-duel.md).
 
 ## Mode ranks (50 v 50 recorded: PR 3; Squads: PR 4, Nov 30; on for players: Dec 5)
 

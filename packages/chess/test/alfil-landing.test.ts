@@ -31,6 +31,7 @@ import {
 } from "../src/index.ts";
 import { createNodeEngine } from "../src/node.ts";
 import { dueKind } from "./steps-lib.ts";
+import { recordedGame } from "./boss-kit-lib.ts";
 
 /**
  * Alfil sees his Mammoth Slam's pieces coming down (Eric, after playing him: "can we make the engine think, the turn
@@ -123,7 +124,7 @@ describe("the landing guard: Eric's position, on the real engine", () => {
     expect(brainLine(notes.at(-1)!)).toBe("Maia 1200 · no guard · landing guard → Stockfish");
   });
 
-  it("in a battle: on his move just before they land, he doesn't play it, and they land; a turn earlier he does (no look ahead)", async () => {
+  it("in a battle: on his move just before they land, he doesn't play it, and they land; a turn earlier he does (no look ahead)", recordedGame(async () => {
     const r = alfilAt(picking(engine, QXE5), ERIC, up(UP, 11, 15));
     expect(r.bossAhead()).not.toBeNull();
     const move = await r.playBoss();
@@ -142,10 +143,27 @@ describe("the landing guard: Eric's position, on the real engine", () => {
     expect(await early.playBoss()).toBe(QXE5);
     expect(early.landingCheck).toBeNull();
     expect(early.boss!.powers!.airborne).toEqual(UP);
-  }, 60_000);
+  }), 60_000);
 });
 
 // ---------------- With stand-in engines ----------------
+
+it("the easy stand-in's pick too (BOSS_STAND_IN, Dec 23): the landing guard looks at it as at any other", async () => {
+  // (Taking the knight scored far above the rest, so it's the only move his loose draw may play.)
+  const only: EngineLike = {
+    topMoves: async (f, n) => legalMoves(f).map((move) => ({ move, expected: f === ERIC && move === QXE5 ? 0.95 : 0.1 })).sort((a, b) => b.expected - a.expected).slice(0, n),
+    // (After it, the crowd's pawn takes his queen; after any other, he's level.)
+    topMovesAt: async (f) => [{ move: legalMoves(f)[0]!, expected: legalMoves(f).includes("d4e5") && pieceAt(f, "e5")?.type === "q" ? 0.99 : 0.5 }],
+    scoreMoves: async (f, moves) => moves.map((move) => ({ move, expected: f === ERIC && move === QXE5 ? 0.95 : 0.1 })),
+  };
+  const early = alfilAt(only, ERIC, up(UP, 11, 16));
+  expect(early.standInRating()).not.toBeNull();
+  expect(await early.playBoss()).toBe(QXE5);
+  const r = alfilAt(only, ERIC, up(UP, 11, 15));
+  const move = await r.playBoss();
+  expect(move).not.toBe(QXE5);
+  expect(r.landingCheck).toMatchObject({ pick: QXE5, move });
+});
 
 /** Every engine call, for counting what the guard adds. */
 type Call = { what: "top" | "topAt" | "score" | "elo"; fen: string; nodes?: number };

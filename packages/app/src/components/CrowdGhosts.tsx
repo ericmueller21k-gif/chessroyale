@@ -96,7 +96,7 @@ function StillGhost({ fen, move, orientation, chosenCls }: { fen: string; move: 
 }
 
 /**
- * Crowd picks on the board. Every square picked gets a tag over it: one
+ * Crowd picks on the board. Every square picked gets a tag over it (in it, on the board's top row): one
  * name ("You" if you picked it, else the best-placed) and "+N" for the rest, and one ghost piece
  * on the square it moves to (one spot per square, however many picked it).
  * With animations on, each new pick pops that ghost (20 knight picks are 20
@@ -192,8 +192,15 @@ export function CrowdGhosts({
         const top = [...ps].sort((a, b) => Number(b.you) - Number(a.you) || a.rank - b.rank)[0]!;
         const more = ps.length - 1;
         const you = ps.some((p) => p.you);
+        // On the board's top row the name stands inside its square, not above the board over the clock, and "+N" right under it (Dec 23).
+        // `tight`: this square and the one under it (or over it) both have a name in the top square, one line each on a small board.
+        const row = to.top / 12.5;
+        const tight = row < 2 && [...bySquare.keys()].some((sq) => {
+          const o = at(sq, orientation, turn);
+          return o.left === to.left && o.top / 12.5 === 1 - row;
+        });
         return (
-          <div key={`tag${square}`} class={`crowd-mark${you ? " you" : ""}${chosen ? (wins ? " chosen" : " not-chosen") : ""}`}>
+          <div key={`tag${square}`} style={row ? undefined : { left: `${to.left}%` }} class={`crowd-mark${row ? "" : " top"}${tight ? " tight" : ""}${you ? " you" : ""}${chosen ? (wins ? " chosen" : " not-chosen") : ""}`}>
             <div class="shade-tag crowd-tag" style={{ left: `${to.left + 6.25}%`, top: `${to.top}%` }}>
               <span>{top.you ? "You" : top.name}</span>
             </div>

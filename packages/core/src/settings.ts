@@ -2692,6 +2692,12 @@ export const BOSS_POWERS = {
    */
   // (Eric, Nov 20: "If it's only 5, it should be like 10 moves probably.")
   fullMoonMoves: 10,
+  /**
+   * On Very easy and the Battle Tower's floors up to `floors`, the Full Moon plays at this Maia rating instead (Dec 23): over his
+   * own 600 to 730, but a new player can still win. At the engine's best a 600 player won about 6 in 10, where he wins 8 or 9 in 10 against
+   * most (Eric: "it's got to be like stupid easy"). reports/easy-stand-in.md.
+   */
+  fullMoonEasy: { floors: 10, maia: 1000 },
   flurryBeams: 5,
   /**
    * The hippo gardener's Seeds (his passive; Eric, Oct 20: "a second meter on a real timer... every 30 seconds it fills and
@@ -4010,6 +4016,19 @@ export const TUTORIAL = {
 export type TutorialPartId = (typeof TUTORIAL)["parts"][number];
 
 /**
+ * The Welcome Chest, for finishing every tutorial part (Eric, Dec 23: "basically one of every different random thing, except for a rider";
+ * core welcome-chest.ts): one item for each slot, never a ride, that has at least `minItems` to draw from (so it's always random).
+ */
+export const WELCOME_CHEST = {
+  minItems: 3,
+  /**
+   * Items the chest never gives (`[]`: none, each at its usual odds). The Christmas Tree Tee is the only Common skin, so about 3 of 4 accounts
+   * would get the same holiday shirt all year round. Without it every chest gives an Epic skin, as the other six are all Epic.
+   */
+  leaveOut: ["tree-tee"] as readonly string[],
+} as const;
+
+/**
  * Power tips (packages/app/src/power-tips.ts): the first time you see a boss's power, he and the God King trade a line or two
  * explaining it. Eric, Nov 24: "it says it once always the first time, but then maybe it comes up again in a game or two, and then
  * maybe in like 5 or 6 games, and then after that just every like 5 games against that boss, so you don't really see it too often.
@@ -4235,6 +4254,28 @@ export const BOSS_BRAIN = {
   multipv: 8,
 };
 export type BossBrainSettings = typeof BOSS_BRAIN;
+
+/**
+ * The easy stand-in: a battle meant for Maia at `upTo` or under, while Maia isn't there (loading, failed, too slow, a device that can't
+ * run it). Stockfish's own strength stops at 1320 with no blunders, so nobody at 600 or 800 beat the tower's floor 1 against it (0 of 40;
+ * reports/easy-stand-in.md). Above `upTo`, Stockfish at the boss's strength, as ever. docs/decisions/2026-12-23-easy-stand-in.md.
+ *   - `looks`: how many of his moves the one search scores (at the usual nodes), so the bad ones are there to draw.
+ *   - `draw`: by the Maia rating he was meant to play at (straight between the points, held past the ends), how many points of expected
+ *     score worse a move is when it's a third as likely as the best (as eloDraw's).
+ *   - `maxLoss`: never a move giving away more points than this. Under BOSS_CHECK.throwLoss, so an honest device never looks like it threw.
+ * Never a queen or rook for nothing either (BATTLE_TOWER.giftPieces).
+ */
+export const BOSS_STAND_IN = {
+  upTo: 1000,
+  looks: 30,
+  draw: [
+    [600, 60],
+    [750, 30],
+    [950, 7],
+    [1400, 4],
+  ] as readonly (readonly [number, number])[],
+  maxLoss: 75,
+} as const;
 
 /**
  * Who plays the boss online (the outside review of Nov 10, finding 2, and its review; docs/decisions/2026-11-10-boss-and-lone-devices.md

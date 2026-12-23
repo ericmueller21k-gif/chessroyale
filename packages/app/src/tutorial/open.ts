@@ -68,6 +68,9 @@ export function busyChanged(): void {
   for (const f of [...subs]) f();
 }
 
+/** What's still to come has changed by itself (the tower's door has its answer): those waiting look again. */
+export const tutorialsChanged = (): void => [...subs].forEach((f) => f());
+
 function set(o: Opened | null): void {
   opened = o;
   for (const f of [...subs]) f();

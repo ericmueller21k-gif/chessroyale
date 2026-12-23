@@ -212,9 +212,13 @@
     "e2e/mem-probe.d.ts"
   ],
   "areas": {
+    "The 1 v 1 tutorial (Dec 23)": {
+      "paths": ["packages/app/src/tutorial/duel/**", "e2e/tutorial-walk.ts"],
+      "specs": ["e2e/tutorial-duel.spec.ts"]
+    },
     "The tutorials (Dec 23, admins only until TUTORIAL.live): the kit every part shares, and each part": {
       "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts", "e2e/tutorial-box.ts", "e2e/tutorial-walk.ts"],
-      "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts"]
+      "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-tower.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts", "e2e/tutorial-crowd.spec.ts"]
     },
     "The Squads tutorial (Dec 23): its stand-in lobby, its steps and its lines, on the real Squads screens": {
       "paths": ["packages/app/src/tutorial/squads/**", "e2e/tutorial-walk.ts"],
@@ -223,6 +227,14 @@
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
       "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
       "specs": ["e2e/match-challenges.spec.ts"]
+    },
+    "The Boss Battle tutorial (Dec 23): the scripted fight with Hollow": {
+      "paths": ["packages/app/src/tutorial/boss/**", "packages/app/src/tutorial/BattleView.tsx", "e2e/tutorial-walk.ts"],
+      "specs": ["e2e/tutorial-boss.spec.ts"]
+    },
+    "The tutorials: part 3's small town (Dec 23)": {
+      "paths": ["packages/app/src/tutorial/town/**", "packages/app/src/tutorial/boss/**", "e2e/tutorial-walk.ts"],
+      "specs": ["e2e/tutorial-town.spec.ts"]
     },
     "The token dungeon (Dec 18, admins only): /dungeon-tokens, its tray of piece tokens, the moves, a minion's stop and its fight": {
       "paths": ["packages/app/src/dungeon-tokens/**"],
@@ -1062,6 +1074,10 @@
       ],
       "specs": ["e2e/champion-capsule.spec.ts", "e2e/welcome-crate.spec.ts"]
     },
+    "The Welcome Chest (Dec 23): its page and opening, and the locker walk after it": {
+      "paths": ["packages/app/src/welcome-chest/**", "packages/app/src/tutorial/**", "packages/server/src/welcome-chest.ts"],
+      "specs": ["e2e/welcome-chest.spec.ts"]
+    },
     "the shop, crates and icons": {
       "paths": [
         "packages/app/src/screens/Shop.tsx",
@@ -1095,6 +1111,10 @@
         "packages/app/src/crate-open/**"
       ],
       "specs": ["e2e/champion-tab.spec.ts", "e2e/crate-banner.spec.ts", "e2e/home-layout.spec.ts", "e2e/icon-editor.spec.ts", "e2e/profile.spec.ts", "e2e/votes.spec.ts", "e2e/shop.spec.ts", "e2e/welcome-crate.spec.ts", "e2e/claw.spec.ts", "e2e/xp-rewards.spec.ts"]
+    },
+    "the tests' own random tags in chat lines and names (the specs that use them)": {
+      "paths": ["e2e/plain-tag.ts"],
+      "specs": ["e2e/town-chat-history.spec.ts", "e2e/town-afk.spec.ts", "e2e/global-chat.spec.ts", "e2e/chat-mod.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/friends.spec.ts"]
     },
     "chat": {
       "paths": [
@@ -1172,7 +1192,7 @@
         "packages/server/src/duel-room.ts",
         "packages/server/src/test-ladder.ts"
       ],
-      "specs": ["e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts"]
+      "specs": ["e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts"]
     },
     "errors, reports, kill switches and capacity": {
       "paths": [

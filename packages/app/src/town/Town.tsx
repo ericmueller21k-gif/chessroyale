@@ -112,6 +112,7 @@ import { TOWER_WORDS, askFloor, enterTowerFloor, livesOf, startOver, towerApi, t
 import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, type PartyFloor } from "../tower-party.ts";
 import type { FloorScript } from "./shops/tower-floor-scene.ts";
 import type { ClerkSay } from "./shops/tower-scene.ts";
+import { towerDoor } from "../tutorial/tower/door.ts";
 import { clerkClimbLines, clerkFirstVisit, clerkLine, type ClimbEnd } from "../characters/tower-clerk-climb.ts";
 import { FLOOR_YOU, TOWER_FLOOR_FEEL, farewellTimes, floorTimes, ownEntrance, whileShown } from "./shops/tower-floor.ts";
 import { closeUnlockNotice, farewellDue, showUnlockNotice } from "../unlocks.ts";
@@ -1080,6 +1081,7 @@ export function TownScreen({
       // (A new account's first time in: the tower's tutorial, once ever. His first line is for the next time.)
       if ((passNext.current ?? "front") === "front" && !partyNext.current) setLobbyUp(at.room);
       const first = !tutorialWaits("tower") && clerkFirstVisit();
+      void towerDoor(() => insideNow.current === at);
       const moment = floorEnd.current ?? (first ? "firstVisit" : null);
       floorEnd.current = null;
       if (clerkS.current?.t0 !== null) clerkS.current = moment && { lines: [clerkLine(moment)], t0: null };

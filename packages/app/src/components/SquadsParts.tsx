@@ -203,7 +203,7 @@ export function StandingsStrip({ client, onLeave, exit = null }: { client: Squad
   const mine = client.mySquad?.id ?? null;
   return (
     <>
-      <button type="button" class="sq-strip" data-tut="sq-standings" aria-label="Squads: show the standings" onClick={() => setOpen(true)}>
+      <button type="button" class="sq-strip" data-tut="sq-standings" data-tut-room="4 6" aria-label="Squads: show the standings" onClick={() => setOpen(true)}>
         {standingsOrder(lobby).map((id) => {
           const sq = lobby.squads.find((s) => s.id === id)!;
           const clock = clocks.find((c) => c.squadId === id);

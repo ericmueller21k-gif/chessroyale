@@ -6,11 +6,18 @@ import { InviteSheet } from "../components/Friends.tsx";
 import { PARTY_COLORS } from "../board/logic.ts";
 import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, squadHeadsUp, towerApi, type RunKind, type TowerState } from "../tower.ts";
 import { account } from "../account.ts";
+import { maiaEarly } from "../boss-brain.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
 import { addTowerBot, joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
 import { chatTestRoom } from "./chat-net.ts";
 import "../tower.css";
 import { useHoldTutorials } from "../tutorial/take-in.ts";
+
+/** What the tutorial's desk shows in place of the server's answers (TowerDesk `standIn`). */
+export interface DeskStandIn {
+  state: TowerState;
+  parties: readonly OpenParty[];
+}
 
 /** The clerk's card's lives line, capitalized ("2 lives left", "No lives left", Eric, Nov 21). */
 const capitalLine = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -33,8 +40,10 @@ const capitalLine = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * (`plan`) or how your climb stands, READY or START and Leave party, then your solo climb (its lives and floors lost: Nov 20; Continue or
  * Start, End run, Alone). What doesn't apply now shows greyed: the party's half until you're in one, the solo half while you are.
  * `onGo`: a floor of yours is ready, you walk into the elevator (Town.tsx).
+ * `standIn`: the tutorial's desk (tutorial/tower/): its climb and open parties given, nothing asked of the server, kept or changed, and no
+ * party of yours in it.
  */
-export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onBest: (best: number) => void }) {
+export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => void; onBest: (best: number) => void; standIn?: DeskStandIn }) {
   // (The tower's tutorial doesn't open over the card.)
   useHoldTutorials();
   const [st, setSt] = useState<TowerState | null>(null);
@@ -51,7 +60,9 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
    * why you can't join one (a guest where signing in is set up), shown in the list's box, and then it isn't read again while the card shows.
    */
   const [opens, setOpens] = useState<{ parties: OpenParty[]; message: string | null } | null>(null);
+  useEffect(maiaEarly, []);
   useEffect(() => {
+    if (standIn) return setOpens({ parties: [...standIn.parties], message: null });
     let live = true;
     const read = () =>
       void openTowerParties(chatTestRoom() ?? undefined).then((l) => {
@@ -70,6 +81,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
   useEffect(() => () => void (alive.current = false), []);
   useEffect(() => onTowerParty(() => redraw((n) => n + 1)), []);
   const load = async () => {
+    if (standIn) return (setBusy(false), setSt(standIn.state));
     setBusy(true);
     const kept = loadKept();
     if (kept?.done) {
@@ -86,6 +98,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
   useEffect(() => void load(), []);
   /** A new run, then up the elevator. One open already (begun on another device): its words, and the card read again (Continue, End run). */
   const start = async () => {
+    if (standIn) return onGo("solo");
     setBusy(true);
     setNote(null);
     const a = await towerApi.newRun(false);
@@ -97,6 +110,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
   };
   /** End run (Dec 11): the run ends and nothing starts; you stay by the clerk, the card read again (Start). Ended already: read again too. */
   const endRun = async () => {
+    if (standIn) return;
     setBusy(true);
     setNote(null);
     const a = await towerApi.endRun();
@@ -109,6 +123,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
   };
   /** Into a party (made the first time). False: it couldn't be (its words shown). */
   const party = async (): Promise<boolean> => {
+    if (standIn) return false;
     if (towerParty()) return true;
     setBusy(true);
     setNote(null);
@@ -152,6 +167,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
     });
   /** Join from the list: seated once the party welcomes you; turned away, its words on the line. */
   const joinOpen = async (code: string) => {
+    if (standIn) return;
     setBusy(true);
     setNote(null);
     const words = await joinTowerPartyAnswer(code);
@@ -162,7 +178,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
   };
   const run = st?.runs.solo ?? null;
   const copy = st?.runs.party ?? null;
-  const p = towerParty();
+  const p = standIn ? null : towerParty();
   const view = p?.party ?? null;
   const me = p?.me ?? null;
   const leading = !!p?.isLeader;
@@ -204,7 +220,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
   const status = p ? (p.error ?? note ?? (plan.ok && leading && waiting.length ? planWaiting(plan.line, waiting.length) : plan.line || "Joining…")) : (note ?? soloNote);
   return (
     <div class="tw-desk">
-      <div class="tw-desk-ways" role="group" aria-label="How to climb">
+      <div class="tw-desk-ways" data-tut="tower-ways" role="group" aria-label="How to climb">
         <button type="button" class={`tw-way${p ? "" : " on"}`} aria-pressed={!p} disabled={!!p} title={p ? "Leave the party to climb alone" : undefined}>
           Solo
         </button>
@@ -216,7 +232,7 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
         </button>
       </div>
       {/* (The parties open to newcomers: one box whatever it holds, scrolling inside; your own shows "Joined", the others' Join greyed while you're in a party.) */}
-      <div class="tw-open" role="group" aria-label="Open parties">
+      <div class="tw-open" data-tut="tower-open" role="group" aria-label="Open parties">
         <p class="tw-open-head">Open parties</p>
         <ul class="tw-open-list">
           {opens === null ? (
@@ -276,16 +292,16 @@ export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onB
           </button>
         </div>
         {/* (Your solo climb, greyed while you're in a party: Leave party first. Its lives and floors lost always on their line (Nov 20).) */}
-        <p class="tw-desk-lives" data-tower-lives={run ? livesOf(run.lives) : BATTLE_TOWER.lives}>
+        <p class="tw-desk-lives" data-tut="tower-lives" data-tower-lives={run ? livesOf(run.lives) : BATTLE_TOWER.lives}>
           <TowerHearts lives={run ? livesOf(run.lives) : BATTLE_TOWER.lives} />
           <span>{!run ? TOWER_WORDS.livesAClimb : capitalLine(livesLeftWords(livesOf(run.lives)))}</span>
         </p>
         {run ? (
-          <button type="button" class="town-btn primary tw-solo-go" disabled={busy || !!p} onClick={() => onGo("solo")}>
+          <button type="button" class="town-btn primary tw-solo-go" data-tut="tower-go" disabled={busy || !!p} onClick={() => onGo("solo")}>
             Continue: floor {run.floor}
           </button>
         ) : (
-          <button type="button" class="town-btn primary tw-solo-go" disabled={busy || !st || !!p} onClick={() => void start()}>
+          <button type="button" class="town-btn primary tw-solo-go" data-tut="tower-go" disabled={busy || !st || !!p} onClick={() => void start()}>
             Start
           </button>
         )}

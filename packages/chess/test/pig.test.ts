@@ -7,6 +7,7 @@ import {
   SHOWDOWN,
   START_FEN,
   applyMove,
+  bossGuardFrom,
   bossMoveFrom,
   bossRules,
   brainLine,
@@ -53,6 +54,7 @@ import {
   type LineupScore,
   type Opening,
 } from "../src/index.ts";
+import { recordedGame } from "./boss-kit-lib.ts";
 
 /**
  * Wrangler, the cowboy pig (code id `pig`): his long pull (his first move, a center pawn three squares), his lasso drag
@@ -391,7 +393,7 @@ const dragging = () => {
 };
 
 describe("Wrangler's lasso drag in the match", () => {
-  it("after his move as turn dragFirst begins, then every dragEvery turns: a base on the board, its moment, a power turn", async () => {
+  it("after his move as turn dragFirst begins, then every dragEvery turns: a base on the board, its moment, a power turn", recordedGame(async () => {
     // (Level for the crowd before each drag, half a pawn worse after one: the crowd's positions are all "after".)
     let dragFen = "";
     const e = valueEngine((f) => (f === dragFen ? 0.5 : f.split(" ")[1] === "w" ? forEdge(-0.5) : 0.5));
@@ -422,7 +424,7 @@ describe("Wrangler's lasso drag in the match", () => {
     expect(asked).toContain(BOSS_POWERS.dragFirst + BOSS_POWERS.dragEvery);
     expect(asked.filter((t) => t > BOSS_POWERS.dragFirst && t < BOSS_POWERS.dragFirst + BOSS_POWERS.dragEvery)).toEqual([]);
     // (His meter full from turn 6 and no line-up ever qualifying here: each of his turns searches its showdownTurnMs.)
-  }, 60_000);
+  }), 60_000);
 
   it("none in the band (or no answer): no drag that turn, and it doesn't count (he tries after his next move)", () => {
     const fen = applyMove(applyMove(START_FEN, "e2e4"), "e7e5");
@@ -839,7 +841,7 @@ describe("Wrangler's showdown in the match", () => {
     }
   }, 60_000);
 
-  it("host and solo agree: the host's answer to the server's request is the line-up solo plays", async () => {
+  it("host and solo agree: the host's answer to the server's request is the line-up solo plays", recordedGame(async () => {
     const make = () => showdownRaid(duelEngine());
     const solo = make();
     const host = make();
@@ -856,6 +858,42 @@ describe("Wrangler's showdown in the match", () => {
     expect(answer.showdown).toBeTruthy();
     expect(host.boss!.powers!.showdown!.pairs).toEqual(solo.boss!.powers!.showdown!.pairs);
     expect(fenOf(host)).toBe(fenOf(solo));
+  }));
+
+  it("host and solo agree with the easy stand-in playing his ordinary moves too, seed by seed (Dec 23)", async () => {
+    let lineups = 0;
+    const plain = new Set<string>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const [solo, host] = [0, 1].map(() => raid({ engine: duelEngine(), seed, patch: { bossPowerTest: "showdown" } })) as [MatchRunner, MatchRunner];
+      for (const r of [solo, host]) {
+        await turn(r, "e2e4");
+        await crowdOnly(r, "g1f3");
+      }
+      const fen = fenOf(host);
+      expect(fenOf(solo)).toBe(fen);
+      const easy = host.standInRating();
+      expect(easy).not.toBeNull();
+      // (As net.ts's host plays the request: his ordinary move by the same draw, with the rating the server sent; the same random numbers.)
+      const asks = host.bossAsks()!;
+      const { rng } = (host as unknown as { opts: { rng: () => number } }).opts;
+      const kind = host.bossMoveKind();
+      const s = host.settings;
+      const ordinary = async () => {
+        const m = await bossMoveFrom(duelEngine(), fen, host.boss!.elo, s.bossNodes, kind, rng, s.kingStrikeLoss, bossGuardFrom(s, easy), host.bossAllowed());
+        plain.add(m);
+        return m;
+      };
+      const answer = await pigTurn([duelEngine()], fen, asks, ordinary);
+      const move = await solo.playBoss();
+      host.applyBossMove(answer.move, false, { showdown: answer.showdown ?? null });
+      expect(answer.move, `seed ${seed}`).toBe(move);
+      expect(fenOf(host)).toBe(fenOf(solo));
+      expect(host.boss!.powers!.showdown?.pairs).toEqual(solo.boss!.powers!.showdown?.pairs);
+      if (answer.showdown) lineups++;
+    }
+    expect(lineups).toBeGreaterThan(0);
+    // (Its draw really played: more than one ordinary move over the seeds.)
+    expect(plain.size).toBeGreaterThan(1);
   });
 
   /**

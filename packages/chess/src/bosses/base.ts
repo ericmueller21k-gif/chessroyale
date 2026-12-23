@@ -271,6 +271,8 @@ export function ticksAt(since: number, now: number, everyMs: number): { ticks: n
 export interface BrainNow {
   rating: number | null;
   elo: number;
+  /** Maia's move drawn as BOSS_BRAIN draws it, not by the battle's own looser draw. */
+  steady?: true;
 }
 
 export interface TurnContext {

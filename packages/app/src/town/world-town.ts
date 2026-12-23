@@ -34,12 +34,15 @@ export interface TownPics {
   sizes: { w: number; h: number }[];
 }
 
-/** This town's pictures by name: every full page a town of `kind` draws from (the far copies are left out: the engine holds each picture once). */
-export function townPics(manifest: TownManifest, kind: TownKind): TownPics {
+/**
+ * This town's pictures by name: every full page a town of `kind` draws from (the far copies are left out: the engine holds each picture
+ * once). `only`: just these of the manifest's files (the tutorial's small town, tutorial/boss/town/place.ts).
+ */
+export function townPics(manifest: TownManifest, kind: TownKind, only?: ReadonlySet<number>): TownPics {
   const files: number[] = [];
   const pageOf = new Map<number, number>();
   manifest.files.forEach((f, i) => {
-    if (f.far || !f.towns.includes(kind)) return;
+    if (f.far || !f.towns.includes(kind) || (only && !only.has(i))) return;
     pageOf.set(i, files.length);
     files.push(i);
   });
@@ -118,7 +121,7 @@ const HEDGE_GREEN: Color = 0x4a8a3e;
  * A box's pictures' glows (its windows' light at dusk and night: the bake's `glow:<art>` pieces), as the engine's.
  * Each piece: sx, sy, w, h on its sheet, x, y in its art's pixels, 1 if it flickers.
  */
-function glowsOf(pics: TownPics, id: string): Glow[] {
+export function glowsOf(pics: TownPics, id: string): Glow[] {
   const row = pics.manifest.glows[`glow:${id}`];
   const sheet = row ? pics.pic(`glow:${id}`) : null;
   if (!row || !sheet) return [];
@@ -193,7 +196,7 @@ export function glowTones(world: WorldData, pages: readonly Page[]): void {
 }
 
 /** An art's frames, if its picture moves: the bake's frames' times (`anims`) and each frame's picture. Undefined: it stands still. */
-function framesOf(pics: TownPics, id: string): Frames | undefined {
+export function framesOf(pics: TownPics, id: string): Frames | undefined {
   const ms = pics.manifest.anims[id];
   if (!ms || ms.length < 2) return undefined;
   const all = ms.map((_, k) => pics.pic(`${id}#${k}`));
@@ -207,7 +210,7 @@ export type Tone = (name: string) => Color | null;
  * Box `b` as a block. `art`: the town's art (a hedge's fronts are its props' pictures). `tone`: its front's own tone, for its inside
  * (where it's cut, it shows its own color in shade).
  */
-export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, art: TownArt, tone: Tone = () => null): Block {
+export function boxBlock(b: BoxInst, pics: TownPics, gaps: TownWorldGaps, art: Pick<TownArt, "props">, tone: Tone = () => null): Block {
   const B = b.box;
   const px = pxOf(B);
   const p = { x: 0, y: 0 };
@@ -399,7 +402,7 @@ export async function loadPages(pics: TownPics, file: (name: string) => Promise<
  * Each box's front's own tone: the mean color of its picture's drawn pixels, read from the decoded pages (every front drawn down to
  * one pixel of one small canvas, read back once: a few milliseconds as the town loads).
  */
-export function pictureTones(pics: TownPics, pages: readonly Page[], art: TownArt): Tone {
+export function pictureTones(pics: TownPics, pages: readonly Page[], art: Pick<TownArt, "boxes">): Tone {
   const names = [...new Set(art.boxes.map((b) => `${b.box.front.id}#0`))].filter((n) => pics.pic(n));
   const tones = new Map<string, Color>();
   if (!names.length || typeof document === "undefined") return () => null;

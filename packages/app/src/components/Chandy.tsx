@@ -312,7 +312,7 @@ export const CHANDY_UI = {
   // (His queen lock: the piece his round hits on its square until the round reaches it, under everyone's board.)
   shownBoard: ({ boss, moments, now, fen }) => {
     const shown = chandyFen(boss, moments, now, fen);
-    return shown !== fen ? { fen: shown, under: true } : null;
+    return shown !== fen ? { fen: shown, evalFen: shown, under: true } : null;
   },
   // (His Dodge clones, the rifle's stages, his figure at each (his phone bar's too, "chandy-bar"), his board art.)
   prewarm: (ch) => {

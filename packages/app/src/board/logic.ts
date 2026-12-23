@@ -9,7 +9,7 @@
  * couldn't tell the two apart.
  */
 import { HAPTICS } from "@chessroyale/core";
-import { castleShortcuts960, isChess960Fen, legalMoves, touchesDark } from "@chessroyale/chess";
+import { castleShortcuts960, inCheck, isChess960Fen, legalMoves, touchesDark } from "@chessroyale/chess";
 import { realSquare, viewSquare, type QuarterTurn } from "../board-view.ts";
 import type { BoardProps } from "./types.ts";
 
@@ -97,6 +97,19 @@ export const boardSize = (width: number, dpr: number) => (Math.floor((width * dp
 
 /** Whether a press that has moved (dx, dy) px has become a drag. */
 export const dragStarted = (dx: number, dy: number) => dx * dx + dy * dy >= DRAG_DISTANCE_PX * DRAG_DISTANCE_PX;
+
+/**
+ * Whether the side to move is in check on the position the board draws. A position drawn for a moment that isn't one chess
+ * can read (Smudgy's revealed rook, still a pawn on the back rank until the paint drips off it; a board whose king is
+ * in the air) has no check to ring.
+ */
+export function inCheckDrawn(fen: string): boolean {
+  try {
+    return inCheck(fen);
+  } catch {
+    return false;
+  }
+}
 
 /** Whether any piece's center is within a square's width of a point: a touch there means the board, not a scroll. */
 export function pieceCloseTo(pieces: ReadonlyMap<string, PieceCode>, x: number, y: number, box: Box, orientation: Orientation, turn: QuarterTurn = 0): boolean {

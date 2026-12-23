@@ -34,7 +34,8 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   scoreboard or chat, the column's whole width, since Dec 17, [2026-12-17-crowd-match-layout.md](../decisions/2026-12-17-crowd-match-layout.md)),
   taking the room left (`contain: size`), so the screen is the window's height in every phase. The column takes all the board leaves (314 px at 900).
 - **Sizes (Dec 17):** an upright tablet's board is the height less 430 px (594 at 768 × 1024), its vote's too; the reveal's name tags grow with the
-  board (9 to 14 px, two lines before a cut); the frame's vote cards stay side by side in bigger type (16, 13 and 18 px); the cut's grid up to 640 px on a computer.
+  board (9 to 14 px, two lines before a cut), on the top row inside the board with "+N" under them (Dec 23,
+  [2026-12-23-crowd-top-names.md](../decisions/2026-12-23-crowd-top-names.md)); the frame's vote cards stay side by side in bigger type (16, 13 and 18 px); the cut's grid up to 640 px on a computer.
 - **A computer's 50 v 50** (Nov 26, Eric's approved mock; [2026-11-26-crowd-frame.md](../decisions/2026-11-26-crowd-frame.md); built on
   the 1 v 1's frame): at 1100 px and up with a mouse (`CROWD_FRAME` in MatchMenu.tsx; board-size.css, "The 50 v 50's frame") three columns
   on one top and one bottom line, one 28 px gap between them (`--cf-gap`), centered: the scoreboard (340), the board (the window's height
@@ -409,6 +410,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
 | Stages, grouping, the cut, retirement, bot picks (pure) | `packages/core/src/match.ts` |
 | Scoring, the opening allowance, brilliant moves, 50 v 50's scoring (`scoreGroup`'s context, `crowdBrilliant`) | `packages/core/src/scoring.ts`; streaks in `applyRound` (`match.ts`); the fire `components/StreakFire.tsx`; the exchange check `packages/chess/src/rules.ts` (`exchangeNet`, `materialSlips`) |
 | The cut: ties, what's owed, the last cut's tie-break | `packages/core/src/match.ts` (`cutPlan`, `standings`, `endStage`) |
+| The tutorial | `packages/app/src/tutorial/crowd/`: `index.tsx` (steps and screens), `demo.ts` (the fixed match), `game.json`, `words/`. A change to the 50 v 50's rules, scoring or bots can move its places and cuts: `test/tutorial-crowd.test.ts` says so (a new `SEED`), and `e2e/tutorial-crowd.spec.ts` plays it. |
 | Pre-game votes | `packages/core/src/votes.ts`; screen `packages/app/src/screens/Vote.tsx` |
 | The start vote's boards (Normal, Random opening, Freestyle) | `MatchRunner.setUpStart` / `freshStart` (`runner.ts`), `freestyleBoard` (`boards.ts`), `freestyleStart` (`chess960.ts`) |
 | The match runner (rounds, judging, the boss battle) | `packages/chess/src/runner.ts` |
@@ -418,7 +420,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
 | Screens | `packages/app/src/screens/` (`Play`, `Crowd`, `Reveal`, `StageBreak`, `Final`, `Results`, `Hud`, `Spectate`) |
 | The board and its overlays | `components/Board.tsx` (the board itself: [board.md](board.md)), `CrowdGhosts.tsx`, `EvalBar.tsx`, `Breakdown.tsx`, `Gavel.tsx`, `ShadeMoves.tsx`, `NameTags.tsx` (the reveal's names, apart and on the board) |
 | Online lobby flow | `packages/server/src/lobby.ts` (pure), `lobby-do.ts` (the Durable Object) |
-| The players' list | `components/RaceTower.tsx`, `MiniTower.tsx`. Dark in both themes, except the small list by the board (`.mini-tower`), white in the light one: a color for a name there needs its light twin (styles.css; `e2e/panel.spec.ts`, 4.5 to 1) |
+| The players' list | `components/RaceTower.tsx`, `MiniTower.tsx`. Dark in both themes, except the small list by the board (`.mini-tower`), white in the light one: a color for a name there needs its light twin (styles.css; `e2e/panel.spec.ts`, 4.5 to 1). The ✓ keeps its room, picked or not, and a long name is drawn smaller to fit the rest, in CSS from its width in ems (`nameEms`; no row is measured; Dec 23) |
 | Resigning and leaving | `components/MatchMenu.tsx` (the gear and its list, the confirms), `match-exit.ts` (what it offers, its words), `SoloMatch.resign`, `NetMatch.resign`, `LobbyCore.resign` (`lobby.ts`), `runner.handOver` / `retire` / `withdraw` |
 
 ## Settings

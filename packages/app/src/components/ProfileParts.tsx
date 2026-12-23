@@ -182,7 +182,7 @@ export function Recent({ p, mark, bare }: { p: PublicProfile; mark?: number; /**
  * (FAIRPLAY.reports.typedReason: the server attaches what they typed, from its own copy) is for those who may type: greyed with why
  * for a guest or a device marked too young.
  */
-export function ReportSheet({ p, match, onClose }: { p: Pick<PublicProfile, "id" | "name">; match?: string; onClose: () => void }) {
+export function ReportSheet({ p, match, onClose, demo = false }: { p: Pick<PublicProfile, "id" | "name">; match?: string; onClose: () => void; /** The tutorial's: shown as it is, its reasons sending nothing. */ demo?: boolean }) {
   const [sent, setSent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const typed = FAIRPLAY.reports.typedReason;
@@ -191,7 +191,7 @@ export function ReportSheet({ p, match, onClose }: { p: Pick<PublicProfile, "id"
   const typedWhy = mayTyped ? null : tooYoung() ? REPORT_CHAT_YOUNG : "Sign in to report something a player typed in chat.";
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="report-title" data-tut="report-sheet">
         <div class="fd-sheet-head">
           <h2 id="report-title">Report {p.name}</h2>
           <button type="button" class="fd-icon-btn" aria-label="Close" onClick={onClose}>
@@ -208,6 +208,7 @@ export function ReportSheet({ p, match, onClose }: { p: Pick<PublicProfile, "id"
                 key={r}
                 disabled={busy || (r === typed && !mayTyped)}
                 onClick={() => {
+                  if (demo) return;
                   setBusy(true);
                   // (A test's own chat rooms, where the test switches count, so the server reads that test's lines.)
                   const rooms = r === typed ? { townroom: chatTestRoom() ?? undefined, chatroom: globalTestRoom() ?? undefined } : {};

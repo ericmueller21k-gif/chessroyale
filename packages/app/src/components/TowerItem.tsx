@@ -84,5 +84,5 @@ export function itemShownBoard(moments: readonly Moment[], now: number, fen: str
   const playing = moments.filter((x) => x.kind === "item" && x.square && now < x.at + x.ms);
   if (!playing.length) return null;
   const shown = playing.reduce((f, m) => (now < m.at + ITEM_BEATS.dropAt + ITEM_BEATS.fallMs ? withoutPiece(f, m.square!) : f), fen);
-  return { fen: shown, still: true, under: true };
+  return { fen: shown, evalFen: shown, still: true, under: true };
 }

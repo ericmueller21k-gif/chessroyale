@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { START_FEN } from "@chessroyale/chess";
-import { everyBossUi, foldShownBoard } from "../src/components/BossPowers.tsx";
+import { START_FEN, STORM_SCENE, gameEnd } from "@chessroyale/chess";
+import { inCheckDrawn } from "../src/board/logic.ts";
+import { strangerBoard } from "../src/components/Stranger.tsx";
+import type { Moment } from "../src/components/PowerParts.tsx";
+import { evalFenOf, everyBossUi, foldShownBoard } from "../src/components/BossPowers.tsx";
 import type { ShownBoard } from "../src/components/PowerParts.tsx";
 
 /**
@@ -29,6 +32,25 @@ describe("the bosses' screens, in order: who wins a shown board", () => {
     // (No one else answers: the board is the one under, with nothing on top.)
     expect(foldShownBoard([ask({ fen: AFTER, under: true }), ask(null)], START_FEN)).toEqual({ fen: AFTER, under: { fen: AFTER, still: false, lastMove: undefined }, top: null });
     expect(foldShownBoard([ask(null)], START_FEN)).toEqual({ fen: START_FEN, under: null, top: null });
+  });
+
+  it("a king thrown in the air by the Storm, yours or his, either way up (Dec 23: the screen went down): the board is drawn without it, the eval bar keeps the game's position", () => {
+    const storm = [{ kind: "storm", at: 0, ms: STORM_SCENE.ms }] as unknown as Moment[];
+    // (Your king on e2, then his on e7.)
+    for (const [game, king] of [["rnbqkbnr/1pppp1pp/5p2/p7/4P3/8/PPPPKPPP/RNBQ1BNR b kq - 1 2", "K"], ["rnbq1bnr/ppppkppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQ - 2 3", "k"]] as const)
+      for (const o of ["white", "black"] as const) {
+        const scene = strangerBoard({ id: "stranger" }, storm, STORM_SCENE.nudgeAt, game, o)!;
+        expect(scene.fen.split(" ")[0]).not.toContain(king);
+        const shown = foldShownBoard([ask({ ...scene, under: true })], game);
+        expect(shown.fen).toBe(scene.fen);
+        expect(evalFenOf(shown, game)).toBe(game);
+        expect(() => gameEnd(evalFenOf(shown, game), [])).not.toThrow();
+        // (Hollow's check in the dark, on a floor the two share: no king on the board, no check to ring.)
+        expect(inCheckDrawn(scene.fen)).toBe(false);
+      }
+    // (A board that names the bar's position keeps it there: the first on top, else the one under.)
+    expect(evalFenOf(foldShownBoard([ask({ fen: AFTER, evalFen: AFTER, under: true }), ask({ fen: START_FEN })], START_FEN), START_FEN)).toBe(AFTER);
+    expect(evalFenOf(foldShownBoard([ask({ fen: AFTER, evalFen: AFTER, under: true }), ask({ fen: AFTER, evalFen: START_FEN })], AFTER), AFTER)).toBe(START_FEN);
   });
 
   it("the bosses that show a board, in the old chain's order (Chandy's and the Stranger's under everyone's; the Saw Swap at Sawyer's place, Nov 29; Boingo's tower's piece at his, Dec 14)", () => {

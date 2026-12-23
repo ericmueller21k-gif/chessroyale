@@ -267,6 +267,53 @@ test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue u
   expect(JSON.parse((await climbs(eric.page, eric.id))[0]!.members!).uids).toEqual([eric.id]);
 });
 
+/** The layout audit's 73 (Dec 23): his pump's taller bar and a board of 536 px left the crowd's list one player of four, and the chat no whole line. */
+test("a party of four on Babur's floor in a computer window under 1100 px: his board the size every other boss's is, the crowd's four and the chat whole in the row under it", async ({ browser }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer window's layout");
+  test.setTimeout(4 * 60_000);
+  const eric = await player(browser, "Eric Tower");
+  await admin(eric);
+  const { page } = eric;
+  // (His floor dealt in the local database: a floor's boss is random.)
+  expect(await page.evaluate(() => fetch("/api/tower/run", { method: "POST", body: "{}", headers: { "content-type": "application/json" } }).then((r) => r.ok))).toBe(true);
+  await localSql(page, "UPDATE tower_runs SET met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["tiger"]], deck: [], decks: 1 }), eric.id);
+  await intoTower(page);
+  const clerk = await tapRoom(page, "keeper", "Clerk");
+  for (const n of [2, 3, 4]) {
+    await clerk.getByRole("button", { name: "Add a bot" }).click();
+    await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(n, { timeout: 20_000 });
+  }
+  await clerk.getByRole("button", { name: "START", exact: true }).click({ timeout: 20_000 });
+  await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
+  // (The board's size with any other boss in his place, measured Dec 22 and 23.)
+  for (const [width, height, size] of [[900, 700, 400], [1024, 768, 464], [1098, 800, 496]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(async () => {
+      const b = await page.evaluate(() => {
+        const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        const list = r(".under-board .mini-tower-body");
+        return {
+          boss: document.querySelector(".tg-pump-slot")?.getAttribute("data-place"),
+          board: r(".hb-board").width,
+          bar: r(".boss-bar").height,
+          whole: [...document.querySelectorAll(".under-board .tower-rows .t-name-text")].filter((e) => e.getBoundingClientRect().bottom <= list.bottom + 1).length,
+          chat: r(".under-board > .qchat").height,
+          foot: r(".under-board").bottom,
+          scroll: document.documentElement.scrollHeight - innerHeight,
+        };
+      });
+      const at = `${width} x ${height}: ${JSON.stringify(b)}`;
+      expect(b.boss, `his pump in the bar: ${at}`).toBe("tall");
+      expect(b.board, `his board: ${at}`).toBe(size);
+      expect(b.whole, `players whole in the list: ${at}`).toBeGreaterThanOrEqual(4);
+      expect(b.chat, `the chat's height: ${at}`).toBeGreaterThanOrEqual(130);
+      expect(b.foot, `inside the window: ${at}`).toBeLessThanOrEqual(height);
+      expect(b.scroll, at).toBeLessThanOrEqual(0);
+    }).toPass({ timeout: 4_000 });
+    await still(page, `babur-${width}`);
+  }
+});
+
 test("friends in your solo climb (Eric, Dec 4): floor 3 with a friend stays solo; at floor 11 the heads-up, until said yes once; the climb then squad; the profile's line", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(10 * 60_000);
   const ann = await player(browser, "Ann Climber");

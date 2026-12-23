@@ -16,6 +16,9 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   Light the free starter) and chat packs (not equipped: you use every pack you own). Prices in coins (God King effects `SHOP.godKing`, 300-400; chat packs `QUICK_CHAT.packPrices`, 100-150; both since Nov 18); `SHOP_FREE` is
   on (its items are free: "Get · Free"; the "free while we test" note is gone since Nov 9). The pawn hats it used to sell are Beta crate items now (Oct 11, 2026); the shop
   is kept for God King packs and, later, things like boss and attack animations.
+- **The Welcome Chest** (Dec 23, behind `TUTORIAL.live`; [2026-12-23-welcome-chest.md](../decisions/2026-12-23-welcome-chest.md)): for finishing all five tutorials, once an account ever:
+  a random item a slot, never a ride, never tradeable or forged. No table: its one op, `welcome-chest:<ledger id>`, is its state. `/?chest=earned` opens it on a test server.
+- **The locker's All / Tradeable / Not tradeable row** (Dec 23): over the items, on every tab that lists items (Boards and Champions have their own choices there); not remembered.
 - **Friend trades** (Dec 16, built with `TRADES.enabled` off: only admins trade, both sides; [2026-12-16-friend-trades.md](../decisions/2026-12-16-friend-trades.md);
   core `trades.ts`, server `trades.ts` and `trades-api.ts`; the screens: Eric's pick, option A of the mockups on branch `stills/friend-trades`, built Dec 16,
   [2026-12-16-friend-trades-screens.md](../decisions/2026-12-16-friend-trades-screens.md)):
@@ -621,6 +624,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 | Item list, tiers, colors, crate odds, rolls | `packages/core/src/crates.ts` |
 | The bonus crate: its pool, roll and odds line; its legs, storage and stored answer; its card | `packages/core/src/bonus-crate.ts`; `server/src/ledger.ts` (`bonusLegs`, `openedBonus`, `foldBonus`), `locker.ts` (`openCrate`, `BonusMode`), `boss-tokens.ts` (`openBossCrate`); `crate-open/CrateOpenStage.tsx` (`BonusStage`), `screens/Crates.tsx` (`BonusCard`) |
 | The Welcome Crate: the crate, its roll, `tradeable`, its text; the grant, opening and notice | `packages/core/src/welcome.ts`; `packages/server/src/welcome.ts`; `components/WelcomeNotice.tsx`; the colorway `components/rides/hunchess.tsx` |
+| The Welcome Chest: its slots, roll and odds; the grant and opening; its page, cards and art; the locker walk | `packages/core/src/welcome-chest.ts`; `packages/server/src/welcome-chest.ts`; `packages/app/src/welcome-chest/`; `tutorial/chest/` |
 | Shop cosmetics | `packages/core/src/shop.ts`; drawn by `packages/app/src/components/Cosmetics.tsx` |
 | Item drawings, fit, cards (`ItemArt`, `Avatar`); crate and box art (`WinterCrateArt`, `PresentArt`, `BetaCrateArt`, `SupplyBoxArt`; the shop page's `BossCrateArt`, `MythicCrateArt`, `BundleArt`) | `packages/app/src/components/Items.tsx` |
 | The paint every item uses (color, shine, sparkle, `Region`, `LINE`) and its blotches and dots (by `purityLook`) | `packages/app/src/components/item-paint.tsx` and `blotches.ts` (moved out of Items.tsx, Oct 31) |
@@ -652,6 +656,7 @@ spins (4 s, Nov 24); its other beats are in `crate-open/timeline.ts`.
 
 ## Tests and tools
 
+- The Welcome Chest (Dec 23): unit core and server `welcome-chest.test.ts`; e2e `welcome-chest.spec.ts` (opened, the walk played by its glow, the filter).
 - Friend trades (Dec 16): unit `packages/server/test/trades.test.ts` (both ways and a gift through the ledger, worn copies, the ledger agreeing;
   a changed offer after Ready, an old version refused, Back clearing confirmations; a retry with the same op id, both confirming at once; two
   trades racing on one copy, a copy gifted or deleted mid-trade; not friends, the switch off for a non-admin, no email, a new sign-in, a new

@@ -10,7 +10,7 @@ import { test } from "./helpers.ts";
  */
 export function boxRule(part: string, { from, until }: { from?: string; until?: string } = {}) {
   test(`the narrator never covers what's lit, at any key size: ${part}${from ? ` from ${from}` : ""}${until ? ` until ${until}` : ""}`, async ({ page }, info) => {
-    test.setTimeout(240_000);
+    test.setTimeout(480_000);
     const mobile = info.project.name === "phone";
     const sizes = [...KEY_SIZES.filter((s) => s.mobile === mobile), ...(mobile ? [] : [{ width: 1536, height: 730 }])];
     const faults: string[] = [];
@@ -27,6 +27,7 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
         last = at;
         for (const { width, height } of sizes) {
           await page.setViewportSize({ width, height });
+          await settled(page);
           await expect.poll(() => boxFault(page), { timeout: 1500, intervals: [60, 60, 120] }).toBeNull().catch(async () => void faults.push(`${at} at ${width} x ${height}: ${await boxFault(page)}`));
         }
       }
@@ -34,11 +35,31 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
       if (g) await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
       else if (await talking.isVisible()) await page.mouse.click(12, 300);
       expect(over).toBe(true);
-    }).toPass({ intervals: [60], timeout: 230_000 });
+    }).toPass({ intervals: [60], timeout: 460_000 });
     expect(faults).toEqual([]);
     expect(last, "no step was measured").not.toBe("");
   });
 }
+
+/** Waits until the boards, the light and his box have stood still for 100 ms and two frames, 2 s at most: just after a new size the old one's light still shows, and it passed for the new one's. */
+const settled = (page: Page) =>
+  page.evaluate(async () => {
+    const now = () =>
+      [...document.querySelectorAll(".tut-stage .hb-container, .tut-box, .tut-glow, .tut-dim .wt-hole")]
+        .map((e) => {
+          const r = e.getBoundingClientRect();
+          return e.matches(".hb-container") ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ["x", "y", "width", "height"].map((k) => e.getAttribute(k)).join() + (e.getAttribute("style") ?? "");
+        })
+        .join("|");
+    const end = performance.now() + 2000;
+    let [was, since, frames] = [now(), performance.now(), 0];
+    while (performance.now() < end && (frames < 2 || performance.now() - since < 100)) {
+      await new Promise(requestAnimationFrame);
+      const is = now();
+      if (is === was) frames++;
+      else [was, since, frames] = [is, performance.now(), 0];
+    }
+  });
 
 /**
  * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut; a lit thing or the glow's line off the screen; or the light past a board's squares. The

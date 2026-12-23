@@ -132,6 +132,23 @@ async function bossesSpare(context: import("@playwright/test").BrowserContext) {
 }
 
 /**
+ * A boss a test meets alone plays at Medium (Dec 23; docs/decisions/2026-12-23-boss-tests-medium.md), the level the specs were written
+ * at, in every context (packages/app/src/boss-difficulty.ts's key). A new player's first difficulty is Very easy: there he can be lost
+ * within a few moves, and a power of his that a test waits for is then held back by his ultimate, or never comes. A test that picks
+ * another keeps it; one about the first difficulty itself sets `test.use({ firstDifficulty: true })`.
+ */
+async function bossesAtMedium(context: import("@playwright/test").BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      if (!localStorage.getItem("brc.bossDifficulty")) localStorage.setItem("brc.bossDifficulty", "normal");
+    } catch {
+      /* no storage: the first difficulty */
+    }
+  });
+}
+let firstDifficultyDefault = false;
+
+/**
  * The renderer watchdog (Nov 24; docs/decisions/2026-11-24-renderer-watchdog.md). Twice in CI (moo.spec Nov 20, boss-bar.spec Nov 24) a
  * 5 s expect ran for minutes, to the test's timeout, with no trace: Playwright's expect makes its first check without any timeout, so a
  * page whose main thread never answers holds it until the test times out. This names the code: the test's page is pinged every
@@ -216,7 +233,11 @@ async function watchRenderer(page: Page, testInfo: import("@playwright/test").Te
   };
 }
 
-export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; cspHolds: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean; tutorialsTaken: boolean }>({
+/** What the running test's pages threw (each one's stack, its address before it), every player's: printed if it fails (`saysPageErrors`). */
+let thrown: string[] = [];
+const noteThrown = (ctx: import("@playwright/test").BrowserContext) => ctx.on("weberror", (e) => void thrown.push(`${e.page()?.url() ?? "(no page)"}\n${e.error().stack ?? e.error().message}`));
+
+export const test = base.extend<{ saysPageErrors: void; closeOwnContexts: void; penDrawsAll: void; cspHolds: void; tutorialSeen: boolean; tutorialsTaken: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean; firstDifficulty: boolean }>({
   tutorialSeen: [true, { option: true }],
   // Sets the default for this test's contexts, then puts it back.
   seenDefaultForTest: [
@@ -229,16 +250,33 @@ export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; csp
   ],
   questsSeen: [true, { option: true }],
   newPlayer: [false, { option: true }],
+  firstDifficulty: [false, { option: true }],
   tutorialsTaken: [true, { option: true }],
   questsSeenForTest: [
-    async ({ questsSeen, newPlayer, tutorialsTaken }, use) => {
+    async ({ questsSeen, newPlayer, firstDifficulty, tutorialsTaken }, use) => {
       questsSeenDefault = questsSeen;
       newPlayerDefault = newPlayer;
+      firstDifficultyDefault = firstDifficulty;
       tutorialsTakenDefault = tutorialsTaken;
       await use();
       questsSeenDefault = true;
       newPlayerDefault = false;
+      firstDifficultyDefault = false;
       tutorialsTakenDefault = true;
+    },
+    { auto: true },
+  ],
+  // (Dec 23) A failed test says what its pages threw. A crash takes the match's screen with it, and the Storm's read as a missing
+  // element: the error itself was in a list the test only checked at its end.
+  saysPageErrors: [
+    async ({ context, seenWalkthrough: _w, seenQuests: _q }, use, testInfo) => {
+      thrown = [];
+      noteThrown(context);
+      await use();
+      if (testInfo.status === testInfo.expectedStatus || !thrown.length) return;
+      const text = `The page threw ${thrown.length === 1 ? "an error" : `${thrown.length} errors`} during "${testInfo.title}":\n${thrown.slice(0, 5).join("\n\n")}`;
+      console.log(text);
+      await testInfo.attach("page-errors", { body: text, contentType: "text/plain" });
     },
     { auto: true },
   ],
@@ -252,9 +290,10 @@ export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; csp
   ],
   // (After both defaults are set: the context is made by the first fixture that asks for it, with the defaults then in force.)
   seenQuests: [
-    async ({ context, questsSeen, newPlayer, tutorialsTaken, questsSeenForTest: _ }, use) => {
+    async ({ context, questsSeen, newPlayer, firstDifficulty, tutorialsTaken, questsSeenForTest: _ }, use) => {
       if (questsSeen) await markQuestsSeen(context);
       if (!newPlayer) await markPastFirstGames(context);
+      if (!firstDifficulty) await bossesAtMedium(context);
       if (tutorialsTaken) await markTutorialsTaken(context);
       await quietEvents(context);
       await bossesSpare(context);
@@ -297,10 +336,12 @@ export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; csp
       const real = browser.newContext.bind(browser);
       browser.newContext = (async (options?: Parameters<typeof real>[0]) => {
         const ctx = await real(options);
+        noteThrown(ctx);
         if (seenDefault) await markSeen(ctx);
         if (questsSeenDefault) await markQuestsSeen(ctx);
         if (!newPlayerDefault) await markPastFirstGames(ctx);
         if (tutorialsTakenDefault) await markTutorialsTaken(ctx);
+        if (!firstDifficultyDefault) await bossesAtMedium(ctx);
         await quietEvents(ctx);
         await bossesSpare(ctx);
         return ctx;

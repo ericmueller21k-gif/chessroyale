@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { asServerAdmin, asSignedIn, createLobbyFromHome, joinFromInvite, named, test } from "./helpers.ts";
 import { rot13 } from "../packages/server/src/text-filter.ts";
+import { plainTag } from "./plain-tag.ts";
 
 /**
  * Chat moderation (docs/areas/chat.md, "Moderation"): mute a player from their name (by account, on this device), report
@@ -9,7 +10,7 @@ import { rot13 } from "../packages/server/src/text-filter.ts";
  * (playwright.config.ts, asServerAdmin).
  */
 
-const run = Date.now().toString(36).slice(-4);
+const run = plainTag(4, { names: ["Ann", "Bo", "AnnR", "BoR"] });
 /** A slur from the filter's list (written ROT13-encoded, as in the list), with digits for two letters. */
 const blocked = `x${rot13("avttre").replace("i", "1").replace("e", "3")}`;
 

@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { BOSS_BRAIN, BOSS_CHECK, BOSS_DIFFICULTY, BOSS_POWERS, BOSS_STAND_IN, levelForMaia, mulberry32, type Settings } from "@chessroyale/core";
+import { MatchRunner, easyDraw, isGift, type BrainNote, type HumanEngineLike, type MoveScore } from "../src/index.ts";
+import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
+
+/**
+ * The easy stand-in for a weak boss while Maia isn't there, Maia taking over mid-battle, and Moo's easier Full Moon (Dec 23;
+ * docs/decisions/2026-12-23-easy-stand-in.md).
+ */
+const very = BOSS_DIFFICULTY[0]!;
+const medium = BOSS_DIFFICULTY.find((d) => d.id === "normal")!;
+const alone = (d: { elo: number; maia: number }): Partial<Settings> => ({ bossDifficulty: d.elo, bossAloneMaia: d.maia });
+/** Where a weak boss is met on this device or as a party's host: a tower floor, Boss Battle or the town's challenge, a dungeon minion. */
+const PLACES: [string, Partial<Settings>, number][] = [
+  ["the tower's floor 1", { towerFloor: 1 }, 600],
+  ["Very easy (Boss Battle, the town, a party)", alone(very), 600],
+  ["a dungeon minion", { bossDifficulty: 0, bossAloneMaia: 750 }, 750],
+];
+const runner = (boss: string, patch: Partial<Settings>, test = "") =>
+  new MatchRunner({ settings: kitSettings({ boss, test, maxMoves: 40 }, patch), rng: mulberry32(5), engines: [fakeEngine()], library: [KIT_OPENING], entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
+
+async function crowdMove(r: MatchRunner) {
+  while (r.nextStep()) await r.playStep([fakeEngine()]);
+  r.deal();
+  const move = (await fakeEngine().topMoves(r.boards.get(0)!.fen, 40)).find((m) => (r.crowdAllowed() ?? [m.move]).includes(m.move))!.move;
+  await r.score(new Map([["h0", { move, thinkMs: 1000 }]]));
+}
+
+describe("the easy stand-in's draw (easyDraw)", () => {
+  const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const top: MoveScore[] = [["e2e4", 0.9], ["d2d4", 0.88], ["g1f3", 0.7], ["a2a3", 0.5], ["h2h4", 0.3], ["f2f3", 0.1]].map(([move, expected]) => ({ move, expected }) as MoveScore);
+  const draws = (rating: number, n = 400) => Array.from({ length: n }, (_, seed) => easyDraw(START, top, rating, mulberry32(seed)));
+  const loss = (moves: string[]) => moves.reduce((s, m) => s + 90 - 100 * top.find((t) => t.move === m)!.expected, 0) / moves.length;
+
+  it("the same seed draws the same move (the host and the checker)", () => {
+    expect(draws(600)).toEqual(draws(600));
+  });
+
+  it("weaker plays looser, and never a move past maxLoss, which is under what the check calls a throw", () => {
+    expect(loss(draws(600))).toBeGreaterThan(loss(draws(750)));
+    expect(loss(draws(750))).toBeGreaterThan(loss(draws(950)));
+    expect(new Set(draws(600))).toContain("h2h4");
+    expect(new Set(draws(600))).not.toContain("f2f3");
+    expect(BOSS_STAND_IN.maxLoss).toBeLessThan(100 * BOSS_CHECK.throwLoss);
+  });
+
+  it("never the queen for nothing, however likely the draw", () => {
+    const fen = "4k3/8/4p3/8/8/8/3Q4/4K3 w - - 0 1";
+    expect(isGift(fen, "d2d5")).toBe(true);
+    const two = [{ move: "d2d4", expected: 0.9 }, { move: "d2d5", expected: 0.89 }] as MoveScore[];
+    for (let seed = 0; seed < 100; seed++) expect(easyDraw(fen, two, 600, mulberry32(seed))).toBe("d2d4");
+  });
+});
+
+describe("who gets it (standInRating)", () => {
+  it.each(PLACES)("%s: yes, at the rating Maia would play", (_, patch, rating) => {
+    expect(runner("clown", patch).standInRating()).toBe(rating);
+  });
+  it("above BOSS_STAND_IN.upTo: no, Stockfish at the boss's strength as ever", () => {
+    expect(runner("clown", alone(medium)).standInRating()).toBeNull();
+    expect(runner("clown", { towerFloor: 20 }).standInRating()).toBeNull();
+  });
+});
+
+describe("Maia takes over from the boss's next move once loaded", () => {
+  it.each(PLACES)("%s", async (_, patch) => {
+    const r = runner("clown", patch);
+    let ready = false;
+    const maia: HumanEngineLike = {
+      ready: () => ready,
+      candidates: async (_fen, _rating, allowed) => ({ best: null, moves: (allowed ?? []).slice(0, 1).map((move) => ({ move, p: 1 })), ms: 1 }),
+    };
+    const legal = maia.candidates;
+    maia.candidates = async (fen, rating, allowed, opts) => legal(fen, rating, allowed ?? (await fakeEngine().topMoves(fen, 1)).map((m) => m.move), opts);
+    const plan = r.bossBrainPlan("", true)!;
+    r.humanBrain = { brain: plan.brain, rating: plan.rating!, engine: maia, ...(plan.draw ? { draw: plan.draw } : {}) };
+    const by: BrainNote["by"][] = [];
+    for (let k = 0; k < 4; k++) {
+      await crowdMove(r);
+      ready = k >= 2;
+      await r.playBoss();
+      by.push(r.brainNote!.by);
+    }
+    expect(by).toEqual(["stockfish", "stockfish", "maia", "maia"]);
+  });
+});
+
+describe("Moo's Full Moon on Very easy and the tower's first floors (BOSS_POWERS.fullMoonEasy)", () => {
+  /** Moo with his Full Moon on. */
+  const lit = (patch: Partial<Settings>) => {
+    const r = runner("moo", patch);
+    r.state = { ...r.state, boss: { ...r.state.boss!, powers: { ...r.state.boss!.powers!, moo: { ...r.state.boss!.powers!.moo!, full: { at: 1, left: 5 } } } } };
+    return r;
+  };
+  const his = async (r: MatchRunner) => (await r.score(new Map([["h0", { move: "e2e4", thinkMs: 1000 }]])), r);
+
+  it("Maia at 1400, drawn as she usually draws, never the engine's best; Stockfish stands in at the same rating", async () => {
+    for (const patch of [alone(very), { towerFloor: 1 }, { towerFloor: BOSS_POWERS.fullMoonEasy.floors }]) {
+      const r = lit(patch);
+      r.deal();
+      await his(r);
+      expect(r.bossToMove()).toBe(true);
+      expect(r.bossMoveKind()).not.toBe("best");
+      expect(r.brainNow(600)).toEqual({ rating: BOSS_POWERS.fullMoonEasy.maia, elo: levelForMaia(BOSS_POWERS.fullMoonEasy.maia), steady: true });
+      expect(r.standInRating()).toBe(BOSS_POWERS.fullMoonEasy.maia);
+    }
+    expect(BOSS_POWERS.fullMoonEasy.maia).toBeLessThan(BOSS_BRAIN.maiaRating.at(-1)![1]);
+  });
+
+  it("every other level and floor: the engine's best, as ever; and his own rating once it's over", async () => {
+    for (const patch of [alone(BOSS_DIFFICULTY[1]!), alone(medium), { towerFloor: BOSS_POWERS.fullMoonEasy.floors + 1 }, { bossDifficulty: 0, bossAloneMaia: 600 }]) {
+      const r = lit(patch);
+      r.deal();
+      await his(r);
+      expect(r.bossMoveKind()).toBe("best");
+    }
+    expect(runner("moo", alone(very)).brainNow(600)).toMatchObject({ rating: 600 });
+  });
+});

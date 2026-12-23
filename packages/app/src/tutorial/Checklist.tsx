@@ -9,6 +9,7 @@ import { ChestPicture } from "./ChestPicture.tsx";
 import { openTutorial, showTutorials } from "./open.ts";
 import { finishedTutorials } from "./progress.ts";
 import { useHoldTutorials } from "./take-in.ts";
+import { chestOpened, chestWaits } from "../welcome-chest/unseen.ts";
 
 const Check = () => (
   <span class="qo-check" aria-hidden="true">
@@ -38,7 +39,7 @@ function Picture({ part }: { part: TutorialPartId }) {
  */
 export function Checklist() {
   useHoldTutorials();
-  const { profile } = useAccount();
+  useAccount();
   const first = useRef<HTMLButtonElement>(null);
   const close = () => showTutorials(false);
   useLayoutEffect(() => {
@@ -50,8 +51,8 @@ export function Checklist() {
   const done = finishedTutorials();
   const all = TUTORIAL.parts.length;
   const next = TUTORIAL.parts.find((p) => !done.includes(p));
-  const ready = profile?.locker?.chest === "ready";
-  const opened = profile?.locker?.chest === "opened";
+  const ready = chestWaits();
+  const opened = chestOpened();
   /** The one tapped while a match is on: its own line says why nothing opened, and the list stays. */
   const [refused, setRefused] = useState<TutorialPartId | "chest" | null>(null);
   const play = (part: TutorialPartId | "chest") => (openTutorial(part) ? close() : setRefused(part));
@@ -99,7 +100,7 @@ export function Checklist() {
           <ChestPicture />
           <span class="tl-text">
             <strong class="tl-name">{t("tutorials.chest")}</strong>
-            {about("chest", opened ? "tutorials.chestOpened" : "tutorials.chestAbout")}
+            {about("chest", ready ? "tutorials.chestReady" : opened ? "tutorials.chestOpened" : "tutorials.chestAbout")}
           </span>
           <button
             type="button"

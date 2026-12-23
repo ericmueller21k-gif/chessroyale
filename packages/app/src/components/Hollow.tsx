@@ -1,5 +1,6 @@
 import { BOSS_POWERS } from "@chessroyale/core";
-import { inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
+import { pieceAt, sideToMove } from "@chessroyale/chess";
+import { inCheckDrawn } from "../board/logic.ts";
 import type { BossKit } from "../characters/kits.ts";
 import { EFFECTS, animLength, cueAt, darkItem } from "../characters/power-art.ts";
 import { HOLLOW_CAST_FROM } from "../characters/hollow.ts";
@@ -152,7 +153,7 @@ function lifeStrip({ boss }: { boss: BossView }) {
   else if (seen.lit !== lit) lifeSeen.set(key, (seen = { lit, from: seen.lit, at: now }));
   const going = seen.at && lit < seen.from;
   return (
-    <span class="life-strip" role="img" aria-label={`Your bulbs: ${lit} of ${s.of} lit`} data-lit={lit} data-of={s.of}>
+    <span data-tut="bulbs" class="life-strip" role="img" aria-label={`Your bulbs: ${lit} of ${s.of} lit`} data-lit={lit} data-of={s.of}>
       <BossEffect name="lifeStrand" anim={going ? `out${seen.from}` : `lit${lit}`} then={going ? `lit${lit}` : undefined} since={going ? seen.at : 0} id={`life-${key}-${lit}-${seen.at}`} />
     </span>
   );
@@ -296,7 +297,7 @@ export const HOLLOW_UI = {
         return now < since + CLEAR_MS() ? [{ square: sq, state: "clear" as const, since }] : [];
       }),
     ];
-    const checked = darkNow.length && inCheck(board) ? kingOn(board, sideToMove(board)) : null;
+    const checked = darkNow.length && inCheckDrawn(board) ? kingOn(board, sideToMove(board)) : null;
     return {
       over: (
         <>

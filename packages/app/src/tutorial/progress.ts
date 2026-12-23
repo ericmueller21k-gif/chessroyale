@@ -1,6 +1,6 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
 import { account, api, noteTutorials, noteTutorialTaken, refreshProfile } from "../account.ts";
-import { hasTutorials, openTutorial, tutorialAsked, tutorialOpen, tutorialsHeld, type TutorialId } from "./open.ts";
+import { hasTutorials, openTutorial, tutorialAsked, tutorialOpen, tutorialsChanged, tutorialsHeld, type TutorialId } from "./open.ts";
 
 /**
  * Which tutorials you've finished: the account's, on the server (server tutorial.ts). This tells it when a part starts and when it's been played
@@ -59,20 +59,34 @@ function taken(): string[] {
     return [];
   }
 }
-/** Whether a new account is to be taken into `part` by itself now. Busy (open.ts), or with a tutorial asked for by the address: not now, and nothing is spent. */
+const isTaken = (part: TutorialPartId): boolean => taken().some((t) => t === "all" || t === `${me()}:${part}`);
+/** The account whose first walk into the tower this is, though it isn't a new one (tower/door.ts, `doorSays`). */
+let firstAtDoor: string | null = null;
+/** Whether `part` is still to open by itself for this account: the server's word for a new one, the tower's door for any other. */
+const toCome = (part: TutorialPartId): boolean => !!account().profile?.tutorialsWaiting?.includes(part) || (part === "tower" && firstAtDoor !== null && firstAtDoor === me());
+/** The tower's door: whether it has to ask the server about this account. */
+export const doorAsks = (): boolean => !toCome("tower") && !isTaken("tower") && !finishedTutorials().includes("tower");
+/** Its answer about `user`: never climbed, so its tutorial is still to come; or it has, and it never opens by itself. */
+export function doorSays(user: string, first: boolean): void {
+  if (user !== me()) return;
+  if (!first) return markTaken("tower");
+  firstAtDoor = user;
+  tutorialsChanged();
+}
+/** Whether an account is to be taken into `part` by itself now. Busy (open.ts), or with a tutorial asked for by the address: not now, and nothing is spent. */
 export function tutorialWaits(part: TutorialPartId): boolean {
   const user = me();
-  if (!user || tutorialsHeld() || tutorialAsked() || !hasTutorials() || !account().profile?.tutorialsWaiting?.includes(part)) return false;
-  const done = taken();
-  return !done.includes("all") && !done.includes(`${user}:${part}`);
+  if (!user || tutorialsHeld() || tutorialAsked() || !hasTutorials()) return false;
+  return toCome(part) && !isTaken(part);
 }
-/** Takes a new account into `part`, once ever: from home, after the walkthrough (the first part), or as it walks into the tower (the tower's). */
+/** Takes an account into `part`, once ever: from home, after the walkthrough (the first part), or as it walks into the tower (the tower's). */
 export function takeIn(part: TutorialPartId): void {
   if (tutorialWaits(part) && !tutorialOpen() && openTutorial(part)) markTaken(part);
 }
-/** Never opened by itself again: taken in, or begun from the list. (One that isn't still to come needs no note.) */
+/** Never opened by itself again: taken in, or begun from the list. (One that isn't still to come needs no note; the tower's always may be, at its door.) */
 function markTaken(part: TutorialPartId): void {
-  if (!account().profile?.tutorialsWaiting?.includes(part)) return;
+  if ((part !== "tower" && !toCome(part)) || isTaken(part)) return;
+  if (part === "tower") firstAtDoor = null;
   noteTutorialTaken(part);
   try {
     localStorage.setItem(TAKEN_KEY, [...taken(), `${me()}:${part}`].join(" "));

@@ -1,0 +1,215 @@
+import { expect, type Page } from "@playwright/test";
+import { CHEST_SLOTS, TUTORIAL, itemDef } from "@chessroyale/core";
+import { asServerAdmin, giveItems, localSql, test } from "./helpers.ts";
+
+/**
+ * The Welcome Chest and the locker walk after it (docs/areas/shop.md): opened with `?chest=earned`, the test servers' word that every
+ * tutorial is finished, then the walk played by tapping only what glows.
+ */
+const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step", { timeout: 500 });
+
+/** The step whose lit items, item or pawn the narrator's box stands on, once its line is up and nothing scrolls. */
+const boxOverLight = () => {
+  const box = document.querySelector(".tut-box.on")?.getBoundingClientRect();
+  const at = document.querySelector<HTMLElement>(".tut-root[data-step]")?.dataset.step ?? "";
+  const lit = { locker: "locker-items", slots: "locker-tabs", wear: "locker-pick", worn: "locker-pawn", off: "locker-pick", keep: "locker-never", find: "shop-locker" }[at];
+  const el = lit && document.querySelector(`.tut-stage [data-tut="${lit}"]`)?.getBoundingClientRect();
+  return box && el && el.bottom > box.top + 1 && el.top < box.bottom - 1 && el.right > box.left + 1 && el.left < box.right - 1 ? [at] : [];
+};
+
+test("the chest opens once with an item a slot, then the walk puts the first one on by its glow and ends", async ({ page }) => {
+  await page.goto("/?nolanding&chest=earned");
+  const chest = page.getByTestId("chest-page");
+  await expect(chest.getByRole("button", { name: "▶ Open" })).toBeEnabled({ timeout: 30_000 });
+  await expect(chest.getByText("Not tradeable")).toBeVisible();
+  // (Every slot's chances add up to 100%, as shown: within the rounding.)
+  const rows = chest.locator("[data-slot]");
+  const slots = await rows.count();
+  await rows.first().click();
+  const chances = await chest.locator(".crate-tile-pct").allTextContents();
+  expect(Math.abs(chances.reduce((s, x) => s + parseFloat(x), 0) - 100)).toBeLessThan(1);
+
+  await chest.getByRole("button", { name: "▶ Open" }).click();
+  const open = page.getByTestId("chest-open");
+  const names: string[] = [];
+  const places: unknown[] = [];
+  for (let i = 1; i <= slots; i++) {
+    await expect(page.locator(".cox-status")).toHaveText(`${i} of ${slots}`);
+    await expect(open.getByText("Not tradeable")).toBeVisible();
+    names.push((await open.locator(".reveal-name").textContent())!);
+    places.push(await open.locator(".reveal-actions").evaluate((el) => (el as HTMLElement).offsetTop));
+    await open.getByRole("button", { name: i < slots ? "▶ Next" : "▶ Go to your locker" }).click();
+  }
+
+  expect(new Set(places).size, `the button in one place on every card: ${places.join(" ")}`).toBe(1);
+
+  const glow = page.getByTestId("tut-glow");
+  await expect(page.locator(".tut-root[data-step]")).toHaveCount(1, { timeout: 15_000 });
+  const seen: string[] = [];
+  const covered: string[] = [];
+  await expect(async () => {
+    if (!(await page.locator(".tut-root").count())) return;
+    covered.push(...(await page.evaluate(boxOverLight)));
+    const at = await step(page).catch(() => null);
+    if (at && at !== seen.at(-1)) seen.push(at);
+    if (await glow.isVisible()) await glow.click({ timeout: 1000 });
+    else if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(12, 300);
+    expect(await page.locator(".tut-root").count()).toBe(0);
+  }).toPass({ intervals: [80], timeout: 60_000 });
+  expect(seen).toEqual(["opening", "lights", "locker", "slots", "wear", "worn", "off", "keep", "find"]);
+  expect(covered).toEqual([]);
+  await expect(page.getByTestId("chest-layer")).toHaveCount(0);
+
+  // It's really on, and nothing in the chest trades: the locker's filter.
+  await page.goto("/shop");
+  await page.getByRole("tab", { name: "Locker" }).click();
+  const items = page.locator(".locker-item");
+  await expect(items).toHaveCount(slots);
+  await expect(page.locator(".locker-item.worn")).toHaveCount(1);
+  await expect(page.locator(".locker-item.worn strong")).toHaveText(names[0]!);
+  const filter = page.getByTestId("locker-trade");
+  await filter.getByRole("button", { name: "Tradeable", exact: true }).click();
+  await expect(page.getByText("Nothing here can be traded.")).toBeVisible();
+  // (One that can be traded, a ride, which the chest never gives: under Tradeable alone.)
+  await giveItems(page, [{ def: "skateboard", color: "red" }]);
+  await page.goto("/shop");
+  await page.getByRole("tab", { name: "Locker" }).click();
+  await expect(items).toHaveCount(slots + 1);
+  await filter.getByRole("button", { name: "Tradeable", exact: true }).click();
+  await expect(items).toHaveText([/Skateboard/]);
+  await filter.getByRole("button", { name: "Not tradeable" }).click();
+  await expect(items).toHaveCount(slots);
+  await expect(items.filter({ hasText: "Skateboard" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Boards" }).click();
+  await expect(filter).toHaveCount(0);
+});
+
+test("the walk's pawn wears the item in the light, though home's hidden pawn has the same clip shape", async ({ page }) => {
+  await page.goto("/?nolanding&tutorial=chest&at=worn");
+  await expect(page.locator(".tut-box.on")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".tut-stage .locker-avatar .avatar-items")).toHaveCount(1);
+  // (Another drawing with the clip's id, first in the page and hidden with the app, as home's pawn once it wears an item.)
+  const hidden = await page.evaluate(() => {
+    const app = document.querySelector("#app > :not(.tut-root)")!;
+    app.insertAdjacentHTML("afterbegin", '<svg><defs><clipPath id="avatar-cap"><rect width="100" height="100"/></clipPath></defs></svg>');
+    return [getComputedStyle(app).visibility, getComputedStyle(app.querySelector("#avatar-cap rect")!).visibility];
+  });
+  expect(hidden).toEqual(["hidden", "visible"]);
+});
+
+test("on a wide window the walk starts at the top of the page: the shop's tabs under the skip, the pawn and the items whole", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's window");
+  for (const [width, height] of [[1240, 730], [1536, 730]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?nolanding&tutorial=chest&at=locker");
+    await expect(page.locator(".tut-box.on")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(700); // (A smooth scroll, if there were one, is over.)
+    const at = await page.evaluate(() => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const items = box(".tut-stage .locker-grid");
+      return { tabs: box(".tut-stage .area-tabs").top >= box('[data-testid="tut-skip"]').bottom, items: items.bottom <= innerHeight, clear: items.right <= box(".tut-box").left };
+    });
+    expect(at, `${width}`).toEqual({ tabs: true, items: true, clear: true });
+  }
+});
+
+test("the chest's cards are one height whatever the item, so the button never moves", async ({ page }) => {
+  await page.goto("/?scene=welcome-chest-reveal");
+  await expect(page.locator(".reveal-card.steady")).toBeVisible({ timeout: 30_000 });
+  const words = CHEST_SLOTS.flatMap((s) => s.items).map((id) => [itemDef(id)!.name, itemDef(id)!.description] as const);
+  for (const width of [320, 360, 390, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    // (Every item's words on the card, plain and shiny.)
+    const tops = await page.evaluate((all) => {
+      const at = (s: string) => document.querySelector<HTMLElement>(`.reveal-card.steady ${s}`)!;
+      document.querySelector(".reveal-card .reveal-shiny")?.remove();
+      const go = () => all.map(([name, words]) => ((at(".reveal-name").textContent = name), (at(".reveal-desc").textContent = words), at(".reveal-actions").offsetTop));
+      const plain = go();
+      at(".reveal-finish").insertAdjacentHTML("afterend", '<span class="reveal-shiny">Shiny!</span>');
+      return [...plain, ...go()];
+    }, words);
+    expect([...new Set(tops)], `${width}`).toHaveLength(1);
+  }
+});
+
+test("the walk skipped: it asks, then closes with no end card", async ({ page }) => {
+  await page.goto("/?nolanding&tutorial=chest&at=slots");
+  await page.getByTestId("tut-skip").click({ timeout: 30_000 });
+  await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.locator(".tut-root")).toHaveCount(0);
+  await expect(page.getByTestId("tut-end")).toHaveCount(0);
+});
+
+test("a chest earned by the five finished parts waits in the Crates tab until its cards have shown: an answer lost on the way shows the same items the next time", async ({ page }) => {
+  // (An admin, as the tutorials are theirs alone until TUTORIAL.live.)
+  await page.goto("/?nolanding");
+  const id = await asServerAdmin(page);
+  const finish = (part: string) => localSql(page, "INSERT OR REPLACE INTO tutorials (user_id, part, started_at, finished_at) VALUES (?, ?, 1, 2)", id, part);
+  for (const part of TUTORIAL.parts.slice(1)) await finish(part);
+  const row = page.locator('[data-crate="welcome-chest"]');
+  const crates = async () => {
+    await page.goto("/shop");
+    await page.getByRole("tab", { name: "Crates", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Ready to open" })).toBeVisible();
+  };
+  const open = async () => {
+    await row.click();
+    await page.getByTestId("chest-page").getByRole("button", { name: "▶ Open" }).click();
+  };
+  const listed = page.locator(".tl-chest");
+  const list = async () => {
+    await page.goto("/settings");
+    await page.getByTestId("settings-tutorials").click();
+  };
+  await crates();
+  await expect(row).toHaveCount(0);
+  // (A mark left with no chest to open: the server refuses, and the mark is gone.)
+  const mark = () => page.evaluate((k) => localStorage.setItem(k, "1"), `hunchess-chest-unseen.${id}`);
+  await mark();
+  await crates();
+  await open();
+  await expect(page.locator(".cox-status.error")).toHaveText("Finish all five tutorials to open your Welcome Chest.");
+  await crates();
+  await expect(row).toHaveCount(0);
+  await finish(TUTORIAL.parts[0]!);
+  await crates();
+  // (The server opens it and the answer is lost; then the page is loaded again.)
+  const lost: unknown[] = [];
+  await page.route("**/api/locker/open", async (route) => {
+    lost.push(...((await (await route.fetch()).json()) as { items: unknown[] }).items);
+    await route.abort();
+  }, { times: 1 });
+  await open();
+  await expect(page.locator(".cox-status.error")).toBeVisible();
+  // (The tutorials' list says the same as the Crates tab.)
+  await list();
+  await expect(listed).toHaveClass(/(^| )ready( |$)/);
+  await expect(listed).toContainText("Yours to open.");
+  await expect(listed.getByRole("button", { name: "Open", exact: true })).toBeEnabled();
+  await page.goto("/?nolanding");
+  await expect(page.getByTestId("home-tutorials")).toHaveText("Tutorial 5/5", { timeout: 30_000 });
+  await crates();
+  await expect(row).toBeVisible();
+  const again = page.waitForResponse("**/api/locker/open");
+  await open();
+  await expect(page.locator(".cox-status")).toHaveText(/^1 of /);
+  expect(((await (await again).json()) as { items: unknown[] }).items).toEqual(lost);
+  await crates();
+  await expect(row).toHaveCount(0);
+  // (Its page left open with nothing more to show says it's opened, never to finish the five.)
+  await mark();
+  await crates();
+  await page.route("**/api/locker/open", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), items: [] } });
+  }, { times: 1 });
+  await open();
+  await expect(page.locator(".crate-open-btn")).toHaveText(/You've opened it\.$/);
+  await expect(page.locator(".crate-open-btn")).toBeDisabled();
+  // (Opened, the tutorials' list plays its walk again.)
+  await list();
+  await expect(listed).toContainText("You've opened it.");
+  await page.getByTestId("tutorials-chest").click();
+  await expect(page.locator('.tut-root[data-tutorial="chest"]')).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.getByText("Let me show you around your locker.").first()).toBeVisible({ timeout: 15_000 });
+});

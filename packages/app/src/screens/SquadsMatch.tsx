@@ -286,7 +286,7 @@ function ClockLine({ client, m, board }: { client: SquadsClient; m: LocalMatch; 
             </span>
           )}
           <span key={side} class={`sq-clockline-side${side === mine ? " you" : ""}`}>
-            <span class="sq-clockline-top" data-tut={side === mine ? "sq-clock" : undefined}>
+            <span class="sq-clockline-top" data-tut={side === mine ? "sq-clock" : undefined} data-tut-room="4 -2 4 6">
               <SquadTag id={m.sides[side].squadId} you={side === mine} />
               <span class={`mc-chip-clock${clockOf(side).chip ? " on" : ""}`}>
                 <ClockText clock={clockOf(side)} delayMs={m.delayMs} short />
@@ -472,30 +472,40 @@ export function SquadsMatchScreen({
   const myColour: Colour = mySide === null ? "w" : colourOf(vb, mySide);
   const orientation = myColour === "w" ? "white" : "black";
   return (
-    <MatchView
-      key={`${vm.key}/${vb.id}`}
-      client={client}
-      m={vm}
-      boardId={vb.id}
-      orientation={orientation}
-      onMine={onMine}
-      watching={!!watch && !onMine}
-      studying={!onMine && !!mine && vm.key === mine.key && vb.id === studyBoard({ ...mine, turn: shownTurn(mine) }, me)}
-      canWatch={!duty || myLocked || vm.state !== "half"}
-      onWatch={(key, board) => {
-        // (A board you open yourself, your own too, calls off the jump still to come: it once took you from your own board, a
-        // beat after you'd opened it, to the next one. Main run 1171.)
-        clearTimeout(jumpTimer.current);
-        setWatch(mine && key === mine.key && board === myBoard ? null : { key, board });
-      }}
-      onShow={(board, ply) => setWatch({ key: vm.key, board, ply, at: Date.now() })}
-      showAt={viewing.ply !== undefined ? { ply: viewing.ply, at: viewing.at ?? 0 } : null}
-      canShow={!duty || myLocked || vm.state !== "half"}
-      panel={panel}
-      onNextRound={onNextRound}
-      onLeave={onLeave}
-      exit={exit}
-    />
+    <>
+      <MatchView
+        key={`${vm.key}/${vb.id}`}
+        client={client}
+        m={vm}
+        boardId={vb.id}
+        orientation={orientation}
+        onMine={onMine}
+        watching={!!watch && !onMine}
+        studying={!onMine && !!mine && vm.key === mine.key && vb.id === studyBoard({ ...mine, turn: shownTurn(mine) }, me)}
+        canWatch={!duty || myLocked || vm.state !== "half"}
+        onWatch={(key, board) => {
+          // (A board you open yourself, your own too, calls off the jump still to come: it once took you from your own board, a
+          // beat after you'd opened it, to the next one. Main run 1171.)
+          clearTimeout(jumpTimer.current);
+          setWatch(mine && key === mine.key && board === myBoard ? null : { key, board });
+        }}
+        onShow={(board, ply) => setWatch({ key: vm.key, board, ply, at: Date.now() })}
+        showAt={viewing.ply !== undefined ? { ply: viewing.ply, at: viewing.at ?? 0 } : null}
+        canShow={!duty || myLocked || vm.state !== "half"}
+        panel={panel}
+        onNextRound={onNextRound}
+        onLeave={onLeave}
+        exit={exit}
+      />
+      {/* The first-time tips (Nov 5, round 2): at a player's first Relay, once per device. Never over your turn (the playtest's item 9, Dec 17):
+          while you have a move to make, on any board, they step aside, and come back at the same tip once it's made. They show from the
+          round's intro, before the first move. */}
+      {/* (Beside the match view, never in it: that is made again for each board it shows, so the jump to your next board, just after your
+          move, took the tips back to the first and unticked "Don't show these again". Dec 23.) */}
+      {vm.format === "relay" && mySide !== null && (
+        <CoachMarks code={client.code} at={coachStart()} paused={!client.me?.botPlays && !!dutyOf(vm, me) && !vm.visible[me ?? ""] && !vm.locked.includes(me ?? "")} />
+      )}
+    </>
   );
 }
 
@@ -693,10 +703,6 @@ function MatchView({
         <ReplayButton />
         <MatchMenu exit={exit} extra={<QuickJumpRow />} />
       </div>
-      {/* The first-time tips (Nov 5, round 2): at a player's first Relay, once per device. */}
-      {/* (Never over your turn (the playtest's item 9, Dec 17): while you have a move to make, on any board, they step aside, and come back
-          at the same tip once it's made. They show from the round's intro, before the first move.) */}
-      {m.format === "relay" && mySide !== null && <CoachMarks code={client.code} at={coachStart()} paused={!client.me?.botPlays && !!dutyOf(m, me) && !mineChoice && !myLocked} />}
       <StandingsStrip client={client} onLeave={onLeave} exit={exit} />
       <SquadsBoards client={client} watching={`${m.key}/${boardId}`} onWatch={canWatch ? onWatch : null} />
       <div class="board-area">

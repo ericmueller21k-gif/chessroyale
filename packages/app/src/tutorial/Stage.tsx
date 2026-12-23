@@ -417,13 +417,14 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const glow = step?.only ? boxesOf(step.only, root)[0] : undefined;
     const target = glow ? inside(glow, W, H, GLOW_LINE) : null;
     const all = target ? [...lit, target] : lit;
+    const clear = (step?.clear ?? []).flatMap((n) => boxesOf(n, root));
     const boards = boardsIn(root);
     const half = lit.length ? openBoards(boards, root) : [];
     let place = last.current.place;
-    if (!place || fresh || moved || covers(place, all)) {
+    if (!place || fresh || moved || covers(place, [...all, ...clear])) {
       const css = getComputedStyle(root);
       const safe = { top: parseFloat(css.paddingTop) || 0, bottom: parseFloat(css.paddingBottom) || 0 };
-      place = placeFor(placesFor(W, H, all, safe), all, W >= 900 ? boards : []);
+      place = placeFor(placesFor(W, H, all, safe), all, W >= 900 ? boards : [], clear);
     }
     const gliding = performance.now() < glideUntil.current;
     const was = last.current;

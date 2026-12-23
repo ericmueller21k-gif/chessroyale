@@ -1,5 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { asAdmin, asSignedIn, named, pickMode, tapInTown, test, expectSameBoxes } from "./helpers.ts";
+import { plainTag } from "./plain-tag.ts";
 
 /**
  * The computer's right column and its typed global chat (Eric's approved mockup, Nov 7: docs/decisions/2026-11-07-typed-chat-column.md).
@@ -10,7 +11,7 @@ import { asAdmin, asSignedIn, named, pickMode, tapInTown, test, expectSameBoxes 
  * (Replaces the quick chips' spec of Oct 9: "post a line, everyone on the home page sees it, then the 30 s limit".)
  */
 
-const run = Date.now().toString(36).slice(-4);
+const run = plainTag(4, { names: ["Ann", "Bo", "Al", "Bea", "Cal", "Dee", "Ann3", "Kid", "Guest", "Phone", "Col1280", "Col1440", "Col1920"] });
 const desktopOnly = () => test.skip(test.info().project.name !== "desktop", "a computer's right column (a phone has none)");
 
 /** A signed-in player on the home page, in the test's chat `room`, with chat on (the notice, once) unless `off`. */
