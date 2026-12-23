@@ -18637,6 +18637,9 @@ img.qicon {
 .boss-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble {
   padding: 3px 8px 2px;
   line-height: 1.2;
+  /* (One row's box is as tall as in any other bar, its words in the middle: room for the tail, 18 px of it.) */
+  min-height: 30px;
+  align-content: center;
 }
 /* Its tail points at the portrait, at the bar's left (the God King's tail, turned): the same square, its left and bottom edges. */
 .bc-bar-bubble::after {
