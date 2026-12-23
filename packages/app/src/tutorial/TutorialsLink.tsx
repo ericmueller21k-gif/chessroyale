@@ -6,12 +6,12 @@ import { hasTutorials, showTutorials } from "./open.ts";
 import { finishedTutorials } from "./progress.ts";
 import "./list.css";
 
-/** "Tutorial 2/5" in your card's lower left corner on home, across from "View profile", until all five are played and the Welcome Chest is opened. Out of the flow: nothing moves when it goes. */
+/** "Tutorial 2/5" in your card's lower left corner on home, across from "View profile", until the Welcome Chest is opened, by the server's word. Out of the flow: nothing moves when it goes. */
 export function TutorialsLink() {
   const { profile } = useAccount();
   const n = finishedTutorials().length;
   const all = TUTORIAL.parts.length;
-  if (!hasTutorials() || (n >= all && profile?.locker?.chest !== "ready")) return null;
+  if (!hasTutorials() || profile?.locker?.chest === "opened") return null;
   return (
     <button type="button" class="fd-hero-profile tl-home" data-testid="home-tutorials" onClick={() => showTutorials(true)}>
       {t("tutorials.home", { n, all })}

@@ -23,10 +23,12 @@ export const hasTutorials = (): boolean => testSwitchesAllowed() || (TUTORIAL.li
 export const tutorialOpen = (): Opened | null => opened;
 /** The matches with a socket of their own (link.ts). A tutorial never opens over one: the match goes on, and a tutorial stops the clock on the screen. */
 export const realMatches = new Set<{ closed: boolean }>();
-export function openTutorial(part: TutorialId, at: string | null = null): void {
+/** False: it didn't open, for a match is on. */
+export function openTutorial(part: TutorialId, at: string | null = null): boolean {
   for (const m of realMatches) if (m.closed) realMatches.delete(m);
-  if (realMatches.size) return;
+  if (realMatches.size) return false;
   set({ part, at });
+  return true;
 }
 export function closeTutorial(): void {
   set(null);

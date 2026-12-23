@@ -172,5 +172,6 @@
   "tutorials.towerAbout": "Montez étage par étage.",
   "tutorials.chest": "Coffre d'accueil",
   "tutorials.chestAbout": "À vous après les cinq.",
-  "tutorials.chestOpened": "Vous l'avez ouvert."
+  "tutorials.chestOpened": "Vous l'avez ouvert.",
+  "tutorials.inMatch": "Terminez d'abord votre partie."
 }

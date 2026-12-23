@@ -1075,8 +1075,8 @@ export interface Locker {
    * earned yet), whether a one-time notice is due, and the latest one's ride. Missing from an older server.
    */
   welcome?: { games: number; next?: number | null; unopened?: number; status: "locked" | "ready" | "opened"; notice: boolean; item?: string; /** The Welcome Champion Capsule (Dec 21), while there's one to show. */ capsule?: CapsuleState };
-  /** The Welcome Chest (Dec 23; server welcome-chest.ts), only while it waits to be opened. */
-  chest?: "ready";
+  /** The Welcome Chest (Dec 23; server welcome-chest.ts): it waits to be opened, or it has been. Missing: not every tutorial is finished. */
+  chest?: "ready" | "opened";
   /**
    * Scoresheets (Dec 17; server locker.ts), only where they're open to you (TRACKERS.enabled, or an admin while it's off): the etchings on
    * your copies by copy (only copies with one), your unused forges, and why each of your stored copies can't take a forge (only those that

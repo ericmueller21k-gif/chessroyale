@@ -16,13 +16,17 @@ const named = (name: string): HTMLElement[] => [...document.querySelectorAll<HTM
 
 /**
  * The room the light leaves round what it lights (px each side), so it never ends right at a word. None for what has its own edge: a button, a
- * board and anything on one, a card with padding of its own; nor for a mark that says it's the whole of a thing already (`champion-whole`).
+ * board and anything on one, a card with padding of its own. `data-tut-room="4 6"` on it says otherwise: px in the order CSS has a padding's (top,
+ * right, bottom, left; or fewer), 0 for none, less than 0 to stop short of its edge.
  */
-function roomOf(el: HTMLElement, css: CSSStyleDeclaration): readonly [number, number] {
-  if (el.matches('button, [role="button"], [data-tut~="champion-whole"]') || el.closest(".board.hb") || el.querySelector(".board.hb")) return [0, 0];
+export function roomOf(el: HTMLElement, css: CSSStyleDeclaration): readonly [top: number, right: number, bottom: number, left: number] {
+  const [NONE, ROOM] = [[0, 0, 0, 0], [4, 6, 4, 6]] as const;
+  const said = el.dataset.tutRoom?.split(" ").map(Number);
+  if (said) return [said[0]!, said[1] ?? said[0]!, said[2] ?? said[0]!, said[3] ?? said[1] ?? said[0]!];
+  if (el.matches('button, [role="button"]') || el.closest(".board.hb") || el.querySelector(".board.hb")) return NONE;
   const edged = css.backgroundColor !== "rgba(0, 0, 0, 0)" || css.backgroundImage !== "none" || css.boxShadow !== "none" || parseFloat(css.borderTopWidth) > 0;
   const padded = Math.min(parseFloat(css.paddingLeft), parseFloat(css.paddingRight)) >= 6;
-  return edged && padded ? [0, 0] : [6, 4];
+  return edged && padded ? NONE : ROOM;
 }
 
 /**
@@ -36,8 +40,8 @@ function drawnBox(el: HTMLElement, root: HTMLElement): SpotBox {
   const corner = css.borderTopLeftRadius;
   const least = Math.min(r.width, r.height);
   const own = Math.min(least / 2, corner.endsWith("%") ? (parseFloat(corner) / 100) * least : (parseFloat(corner) || 0) * (el.offsetWidth ? r.width / el.offsetWidth : 1));
-  const [x, y] = roomOf(el, css);
-  return { top: r.top - o.top - y, left: r.left - o.left - x, width: r.width + 2 * x, height: r.height + 2 * y, radius: x ? Math.max(8, own + y) : own, scale: 1 };
+  const [top, right, bottom, left] = roomOf(el, css);
+  return { top: r.top - o.top - top, left: r.left - o.left - left, width: r.width + left + right, height: r.height + top + bottom, radius: left > 0 ? Math.max(8, own + top) : own, scale: 1 };
 }
 
 /** The boxes of `name`, measured from `root`'s corner and in its px. None: it isn't on the screen. */

@@ -166,5 +166,6 @@
   "tutorials.towerAbout": "Поднимайся этаж за этажом.",
   "tutorials.chest": "Сундук новичка",
   "tutorials.chestAbout": "Твой, когда пройдёшь все пять.",
-  "tutorials.chestOpened": "Сундук уже открыт."
+  "tutorials.chestOpened": "Сундук уже открыт.",
+  "tutorials.inMatch": "Сначала закончи партию."
 }

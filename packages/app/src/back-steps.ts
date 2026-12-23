@@ -38,6 +38,8 @@ export function closeInner(): boolean {
 export function layerTakesPop(): boolean {
   if (skip > 0) {
     skip--;
+    carried?.();
+    carried = null;
     return true;
   }
   if (held) {
@@ -92,6 +94,9 @@ export function useInnerStep(onClose: () => void) {
   useBackStep(onClose, true);
 }
 
+/** What the step just gone back to takes over from the one above it (`BackHeld`). */
+let carried: (() => void) | null = null;
+
 /** A tutorial's: while one is open every back gesture is its own, whatever is open over it (a pop-up its script opened stays). */
 let held: (() => void) | null = null;
 export function BackHeld({ onBack }: { onBack: () => void }) {
@@ -100,7 +105,16 @@ export function BackHeld({ onBack }: { onBack: () => void }) {
   useBackStep(() => ref.current());
   useLayoutEffect(() => {
     held = () => ref.current();
-    return () => void (held = null);
+    const steps = history.length;
+    return () => {
+      held = null;
+      // (A match closed it, and wrote its own address over our step: the match moves to the step under it, or one Back would do nothing.)
+      if (ours() || history.length !== steps) return;
+      const [state, url] = [history.state as unknown, location.href];
+      carried = () => history.replaceState(state, "", url);
+      skip++;
+      history.back();
+    };
   }, []);
   return null;
 }

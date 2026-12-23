@@ -1,9 +1,9 @@
 import { TUTORIAL, bossDef, type TutorialPartId } from "@chessroyale/core";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useAccount } from "../screens/Profile.tsx";
 import { BackStep } from "../back-steps.ts";
 import { BossPortrait } from "../components/BossPortrait.tsx";
-import { t } from "../i18n/index.ts";
+import { t, type Key } from "../i18n/index.ts";
 import { showChest } from "./ChestButton.tsx";
 import { ChestPicture } from "./ChestPicture.tsx";
 import { openTutorial, showTutorials } from "./open.ts";
@@ -49,12 +49,15 @@ export function Checklist() {
   const all = TUTORIAL.parts.length;
   const next = TUTORIAL.parts.find((p) => !done.includes(p));
   const ready = profile?.locker?.chest === "ready";
-  // (By the server's word: five kept on this device with no connection aren't a chest yet.)
-  const opened = !ready && TUTORIAL.parts.every((p) => profile?.tutorials?.includes(p));
-  const play = (part: TutorialPartId) => {
-    close();
-    openTutorial(part);
-  };
+  const opened = profile?.locker?.chest === "opened";
+  /** The one tapped while a match is on: its own line says why nothing opened, and the list stays. */
+  const [refused, setRefused] = useState<TutorialPartId | "chest" | null>(null);
+  const play = (part: TutorialPartId | "chest") => (openTutorial(part) ? close() : setRefused(part));
+  const about = (part: TutorialPartId | "chest", line: Key) => (
+    <span class="tl-about" role={refused === part ? "status" : undefined}>
+      {t(refused === part ? "tutorials.inMatch" : line)}
+    </span>
+  );
   return (
     <div class="qo-back tl-back" onClick={(e) => e.target === e.currentTarget && close()}>
       <BackStep onClose={close} />
@@ -81,7 +84,7 @@ export function Checklist() {
                 </span>
                 <span class="tl-text">
                   <strong class="tl-name">{t(`tutorials.${part}`)}</strong>
-                  <span class="tl-about">{t(`tutorials.${part}About`)}</span>
+                  {about(part, `tutorials.${part}About`)}
                 </span>
                 <button type="button" ref={part === (next ?? TUTORIAL.parts[0]) ? first : undefined} class={`tl-play${part === next ? " next" : ""}`} aria-label={`${t(played ? "tutorials.again" : "tutorials.play")}: ${t(`tutorials.${part}`)}`} onClick={() => play(part)}>
                   {t(played ? "tutorials.again" : "tutorials.play")}
@@ -94,19 +97,15 @@ export function Checklist() {
           <ChestPicture />
           <span class="tl-text">
             <strong class="tl-name">{t("tutorials.chest")}</strong>
-            <span class="tl-about">{t(opened ? "tutorials.chestOpened" : "tutorials.chestAbout")}</span>
+            {about("chest", opened ? "tutorials.chestOpened" : "tutorials.chestAbout")}
           </span>
           <button
             type="button"
             class={`tl-play${ready ? " next" : ""}`}
             data-testid="tutorials-chest"
             disabled={!ready && !opened}
-            onClick={() => {
-              close();
-              // (Opened: the same button plays its walk through your locker again.)
-              if (ready) showChest(true);
-              else openTutorial("chest");
-            }}
+            // (Opened: the same button plays its walk through your locker again.)
+            onClick={() => (ready ? (close(), showChest(true)) : play("chest"))}
           >
             {t(opened ? "tutorials.again" : "tutorials.open")}
           </button>
