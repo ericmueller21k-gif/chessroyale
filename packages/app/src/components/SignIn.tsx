@@ -1,7 +1,8 @@
+import { restLine } from "../rest-words.ts";
 import { t, locale } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { AGE_GATE, SIGN_IN, birthYears, cleanCode, pausedLine } from "@chessroyale/core";
+import { AGE_GATE, SIGN_IN, birthYears, cleanCode } from "@chessroyale/core";
 import { account, answerAge, dropPendingSignIn, onAccountChange, sendEmailCode, signInWithGoogle, takeSignInNote, verifyEmailCode, type EmailChoices } from "../account.ts";
 import { useServerStatus } from "../status.ts";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
@@ -511,7 +512,7 @@ function SignInOptions({ google, email, next, failed, verb, emails, boxesShown, 
             </div>
           </>
         ))}
-      {paused && <p class="muted small signin-msg">{pausedLine("signin")}</p>}
+      {paused && <p class="muted small signin-msg">{restLine("signin")}</p>}
       {emails && boxesShown && <EmailBoxes {...emails} />}
       {(msg || inLine) && (
         <p class="muted small signin-msg signin-stack">

@@ -1,3 +1,4 @@
+import { restLine } from "../rest-words.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
@@ -8,7 +9,6 @@ import {
   isAdminCopy,
   itemDef,
   itemName,
-  pausedLine,
   purity,
   showsPurity,
   tierInfo,
@@ -161,7 +161,7 @@ export function TradePage(p: TradePageProps) {
       ? TRADE_LINES.done
       : TRADE_LINES.gone
     : p.paused
-    ? pausedLine("trades")
+    ? restLine("trades")
     : p.hold
     ? p.hold
     : "Tap your items to add or take them out. If either of you changes anything, you both press Ready again.";

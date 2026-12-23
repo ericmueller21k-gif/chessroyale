@@ -1,5 +1,5 @@
 import { t, type Key } from "./i18n/index.ts";
-import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, championPrice, crateBoardOf, guestMayCall, offerPrice, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type CrateOffer, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { AGE_STEP_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, championPrice, crateBoardOf, guestMayCall, offerPrice, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type CrateOffer, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -275,7 +275,7 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const body: { message?: string; askAge?: boolean; tooYoung?: boolean } = read ?? {};
     // A sign-in the age gate refused: ask the question again, saying why (the answer ran out), or too young after all.
-    if (body.askAge) askAgeAgain(body.message ?? ASK_AGE_LINE);
+    if (body.askAge) askAgeAgain(body.message === AGE_STEP_LINE ? t("signin.ageStep") : body.message);
     if (body.tooYoung) rememberTooYoung();
     // (`long`: a refused code check whose address's live code is a long one, so the code field takes that form: SignIn.tsx.)
     throw Object.assign(new Error(body.message ?? t("common.failedCode", { code: res.status })), {
@@ -420,7 +420,7 @@ export const youngGuest = () => tooYoung() && !state.profile?.user.signedIn;
  * A sign-in was refused for want of an "old enough" answer (it ran out, or a sign-in in another tab used it up): the
  * question comes back, with `why` on it. (Too young stays too young.)
  */
-export function askAgeAgain(why: string = ASK_AGE_LINE) {
+export function askAgeAgain(why: string = t("signin.askAge")) {
   if (!tooYoung()) set({ age: null, ageNote: why });
 }
 

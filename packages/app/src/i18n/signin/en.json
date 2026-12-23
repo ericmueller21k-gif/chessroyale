@@ -36,5 +36,6 @@
   "signin.guestShop": "Sign up to use the shop.",
   "signin.guestTown": "Sign up to visit Chess Town.",
   "signin.guestProfile": "You're playing as a guest, and guests can only try the bosses. Sign up to play everything and keep your results.",
-  "signin.toJoinLobby": "Sign in or sign up to join lobby {code}"
+  "signin.toJoinLobby": "Sign in or sign up to join lobby {code}",
+  "signin.askAge": "Please answer again before you sign in."
 }
