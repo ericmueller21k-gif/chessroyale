@@ -790,3 +790,5 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   a piece in the air is off it, a king too. Whatever asks the chess rules (check, the game's end, moves) gets the game's position. When one reader
   of something shared breaks, check every other reader in the same fix. A test that fails on a missing element: look at its saved page for "Something went
   wrong" before blaming the reading, and when load doesn't bring a failure back, vary the position.
+- **While a move is taken for the player, nothing else plays that turn** (Dec 23, [story](../docs/history/lessons.md#the-darks-move-played-a-turn-late-dec-23-2026)):
+  a locked board isn't a locked turn. The rule sits in the match, checked by every command (your move, the God King, items), not only on the button.

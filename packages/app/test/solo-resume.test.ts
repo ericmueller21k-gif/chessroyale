@@ -807,6 +807,21 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
     m.dispose();
   }, 120_000);
 
+  it("Hollow alone, his last bulb out: nothing of yours is taken while the screen goes black, and the battle ends as his", async () => {
+    const m = battle({ ...ALONE, bossId: "hollow", bossPowerTest: undefined } as Settings);
+    m.start();
+    await until(m, () => yourTurn(m), "your first turn");
+    const self = m as unknown as { darkNote: unknown; blackoutTurn: () => void };
+    self.darkNote = { move: "e2e4", at: Date.now(), tries: 3, out: true, bulbs: 0, blackout: true };
+    self.blackoutTurn();
+    await step(200);
+    for (const act of [() => m.callKing(), () => m.callKing(true), () => m.submit("e2e4")]) act();
+    expect(m.phase).toMatchObject({ kind: "play" });
+    expect((m.phase as { strike?: unknown }).strike).toBeFalsy();
+    expect(m.kingCan()).toBe(false);
+    m.dispose();
+  }, 120_000);
+
   it("a Solo raid kept on the crowd's move, its strike due: the rejoin strikes first, before his reply, as it would have", async () => {
     const m = battle({ ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: "gingerbread", bossFixedElo: 1600 } as Settings, true);
     m.start();
