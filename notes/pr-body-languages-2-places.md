@@ -24,7 +24,7 @@ Job 4 of Languages, part 2. Every button, label, banner and line of these places
 **The three failures**
 - `hopper.spec.ts`: a real mistake here, fixed. Two texts shared one key, so the tap text of Chub & Chirp's holds said "Hold on!". It has its own key and a unit check now, and a comparison of all the old English with the new found no other lost text.
 - `languages.spec.ts`: the dungeon was measured while still loading. It now waits until it's drawn.
-- `boss-smoke.spec.ts`, The Stranger: his ultimate didn't come in one run. **Cause not found.** 19 later runs here, 14 on main and 4 on the old base passed. Nothing in `packages/chess` or `solo.ts` changes in this branch.
+- `boss-smoke.spec.ts`, The Stranger: his ultimate didn't come in one run. **Cause not found.** It hasn't come back: 49 later runs here, 44 on main and 4 on the old base passed, 30 each of here and main under load. 426 battles played by the rules alone all brought it two turns after the press. Nothing in `packages/chess` or `solo.ts` changes in this branch.
 
 Stills: branch `stills/languages-2-places`, one sheet of all eight sizes for each of five screens.
 
