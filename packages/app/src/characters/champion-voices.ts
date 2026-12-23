@@ -2,7 +2,7 @@
  * The champions' names, lines and sounds (champions.ts: what they are, and how to add one). Kept apart from their drawings, so the
  * voice, the sound worker and the front door never load a figure's art.
  */
-import type { KingCue } from "../godKing.ts";
+import type { KingCue, ReactCue } from "../godKing.ts";
 import { BABOON_LINES } from "./baboon-lines.ts";
 import { BABOON_SOUNDS } from "./baboon-sounds.ts";
 import type { GodKingSound } from "./god-king-sounds.ts";
@@ -26,7 +26,8 @@ export type ChampionCue = Exclude<GodKingSound, "start"> | keyof typeof KING_FIL
 export const KING_FILE_S = { shout: 0.32, slash: 0.408, leave: 0.912 } as const;
 /** Null: that one is the God King's own. */
 export type ChampionSounds = Readonly<Record<ChampionCue, ((rate: number) => Float32Array) | null>>;
-export type ChampionLines = Readonly<Record<KingCue, readonly string[]>>;
+/** (A champion with no lines of his own yet for a reaction, `ReactCue`, answers it with a gesture: champion-reacts.ts.) */
+export type ChampionLines = Readonly<Record<Exclude<KingCue, ReactCue>, readonly string[]> & Partial<Record<ReactCue, readonly string[]>>>;
 
 export interface ChampionVoice {
   /** The champion's own name, for the testers' switch (and a shop, later). */

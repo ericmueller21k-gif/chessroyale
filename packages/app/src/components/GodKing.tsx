@@ -494,6 +494,20 @@ export function kingRiseAct(startAt: number, now: number): { anim: GodKingAnim; 
   return t < up ? { anim: "rise", since: startAt, then: "raised" } : { anim: "lower", since: startAt + up, then: "idle" };
 }
 
+/** His figure in the dock for a wordless reaction (king-gesture.ts): his sword raised, held or pointed, and lowered. A wince is his "can't". */
+export function kingGestureAct(kind: "fist" | "point", startAt: number, now: number): { anim: GodKingAnim; since: number; then: GodKingAnim } | undefined {
+  const t = now - startAt;
+  const ms = (anim: "raise" | "point" | "lower") => withChampion(({ ch }) => ch.anims[anim]!.frames.reduce((n, f) => n + f.ms, 0));
+  const up = ms("raise");
+  const down = up + (kind === "point" ? ms("point") : KING_GESTURE_HOLD_MS);
+  if (t < 0 || t >= down + ms("lower")) return undefined;
+  if (t < up) return { anim: "raise", since: startAt, then: "raised" };
+  if (t < down) return kind === "point" ? { anim: "point", since: startAt + up, then: "raised" } : { anim: "raised", since: startAt + up, then: "raised" };
+  return { anim: "lower", since: startAt + down, then: "idle" };
+}
+/** How long his sword stays up in a cheer (ms: one turn of its flame). */
+const KING_GESTURE_HOLD_MS = 600;
+
 /**
  * The God King's portrait for his banners, from his drawing: crown and helm, eyes blazing and the
  * flaming sword raised beside him; `hurt`, battle-worn for his Last Stand (cracked, eyes dimmed, the flame low).

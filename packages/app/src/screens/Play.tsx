@@ -13,6 +13,7 @@ import { championWords } from "../champion-on.ts";
 import { COUNT_FROM_SECONDS, CenterCount, TimerBar, useTicks } from "../components/Countdown.tsx";
 import { BoardClock } from "../components/BoardClock.tsx";
 import { EvalBar, knownEval } from "../components/EvalBar.tsx";
+import { useChampionReacts } from "../champion-reacts.ts";
 import { kingTurn, turnCues } from "../godKing.ts";
 import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
 import { bossFramed, isCrowdFifty, oneEach, yourMoveLine } from "../game.ts";
@@ -291,15 +292,18 @@ export function PlayScreen({
       bossIcon: match.boss ? <BossFace boss={match.boss} /> : undefined,
     };
   }, [strike?.at, board.fen]);
+  // The champion's reaction to the boss's power, or his cheering (champion-reacts.ts).
+  const evalNow = knownEval(board.fen);
+  const ours = evalNow === undefined || side === "w" ? evalNow : 1 - evalNow;
+  const react = useChampionReacts(match, { fen: seenFen(board.fen), on: !!match.boss && !waiting && !strike?.at && !stallHolding(stall, now), ours, startsAt, deadline: frozen ? 0 : deadline });
   // What the God King might say about the position: danger first, then how it's going, then small talk.
   const kingCues = useMemo(() => {
     if (!match.boss || waiting) return [];
     // (The God King speaks of the board you see: a hidden rook's threat isn't one he warns of.)
     const seen = seenFen(board.fen);
     kingTurn(seen);
-    const w = knownEval(board.fen);
     const prevFen = board.history.length >= 2 ? seenFen(fenAtPly(board.history, board.history.length - 2, board.bases)) : undefined;
-    const cues = turnCues({ fen: seen, side, charges: match.boss.kingCharges, ply: board.ply, ours: w === undefined ? undefined : side === "w" ? w : 1 - w, struckAt: strike?.at, prevFen, noHelp: kingBlocked(match.boss) });
+    const cues = turnCues({ fen: seen, side, charges: match.boss.kingCharges, ply: board.ply, ours, struckAt: strike?.at, prevFen, noHelp: kingBlocked(match.boss), reacts: !!react });
     // (Wrangler's forced duel: the move must be a duel, so "move your queen" or "shield the king" can't be heeded.)
     return duelTurn(own("pig")!) ? cues.filter((c) => c.cue !== "queenDanger" && c.cue !== "mateThreat") : cues;
   }, [board.fen, strike?.at, waiting]);

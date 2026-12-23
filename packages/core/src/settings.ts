@@ -4106,6 +4106,41 @@ export const KING_SPEECH = {
     losing: 0.1,
     spent: 1,
   } as Record<string, number>,
+  /**
+   * The champion reacting on your turn (Eric, Dec 23): his answers to a boss's powers and his cheering as you get closer to a win
+   * (champion-reacts.ts). He talked too much once (Oct 9), so few of either.
+   */
+  react: {
+    /** At most this many with words and this many gestures a battle (they take turns)… */
+    linesMax: 6,
+    gesturesMax: 6,
+    /** …each this many crowd moves after the last. */
+    gapMoves: 3,
+    /** A kind of power he has answered this battle is answered again this often. */
+    repeatChance: 0.5,
+    /** The beat after the boss's words end, and how long into your turn he may still react (ms). */
+    afterMs: 500,
+    waitMs: 10_000,
+    /** Never with less than this left on your clock (ms). */
+    clockMs: 10_000,
+    /** An answer about your clock waits this many of your moves for one with the time (Time Scramble's five have 3 s each). */
+    rushedWaitMoves: 6,
+    /** Cheering: a move this close to the best (points) is a good one, so many running are a run, and so many runs a battle are cheered. */
+    goodLoss: 4,
+    streak: 4,
+    streaksMax: 2,
+    /** None while your chances are under this. */
+    cheerFrom: 0.55,
+    /** You won a piece (this many points at once) and lead by `aheadLead`; his army is down to `thinLeft` or `nearlyLeft`, you ahead by its lead. */
+    wonPiece: 3,
+    aheadLead: 2,
+    thinLeft: 13,
+    thinLead: 5,
+    nearlyLeft: 6,
+    nearlyLead: 8,
+    /** The last step comes again after this many moves. */
+    nearlyAgainMoves: 8,
+  },
 } as const;
 
 /**
