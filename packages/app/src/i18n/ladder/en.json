@@ -1,1 +1,25 @@
-{}
+{
+  "ladder.title": "Ladder",
+  "ladder.mode": "Ranked mode",
+  "ladder.matches": "Matches",
+  "ladder.games": "Games",
+  "ladder.firstShare": "1st %",
+  "ladder.streak": "Streak",
+  "ladder.firsts": "1st",
+  "ladder.record": "W – L",
+  "ladder.list": "Season {n} ladder, {mode}",
+  "ladder.emptyMatches": "Nobody is on the ladder yet. Finish your placement matches in {mode} to be the first.",
+  "ladder.emptyGames": "Nobody is on the ladder yet. Finish your placement games in {mode} to be the first.",
+  "ladder.failed": "The ladder didn't load.",
+  "ladder.yourPlace": "Your place",
+  "ladder.place": "Place {n}",
+  "ladder.row": "{place} {name}, {rank}, {record}",
+  "ladder.rowYou": "{place} {name} (You), {rank}, {record}",
+  "ladder.firstsIn": "{wins} 1st places in {n}",
+  "ladder.of": "of {n}",
+  "ladder.streakOf": "W{n}",
+  "ladder.total": "{shown} ranked {n|player|players}",
+  "ladder.placementGames": "Play {n} more placement {n|game|games} to join the ladder",
+  "ladder.placementMatches": "Play {n} more placement {n|match|matches} to join the ladder",
+  "ladder.signIn": "Sign in to join the ladder"
+}

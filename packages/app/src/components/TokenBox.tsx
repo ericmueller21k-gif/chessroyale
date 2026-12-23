@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tokenGotLine } from "@chessroyale/core";
 import { battleToken, tokenSeen, type TokenMatch } from "../boss-tokens.ts";
@@ -42,7 +43,7 @@ export function TokenBox({ match }: { match: TokenMatch & object }) {
         <p>{line}</p>
         <div class="locker-dialog-actions">
           <button type="button" class="ff-button small" ref={ok} onClick={close}>
-            ▶ OK
+            {t("notices.okArrow")}
           </button>
         </div>
       </div>
