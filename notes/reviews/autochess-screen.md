@@ -90,3 +90,23 @@ Read: `c3bb05f07..d1e30dbea` on `claude/autochess-pvp-screen`: 56267a89, 4775549
 I broke 18, one at a time. The new unit tests caught 14, both of finding 3's among them. Four still pass the app's online tests, all small: `hereIn` kept over a reconnect, a muted player's line shown, the film's end after the fight, and an abandoned round's result shown.
 
 **Run:** the 90 unit tests in the seven Auto Chess and duel files pass, and `tsc` for the app and server is clean. On the phone project, one run with this machine's Chromium: all 5 online specs, and the bot game's name and Settings specs, pass. I did not run the rest of the bot game's or 1 v 1's browser specs.
+
+# Third read: the combined push (Dec 23), filed by the director from the reviewer's message
+
+Read at 79e87446c: 65bfa8cd3, c4ad21eb2, c57aef017, b4c1c6b31, 7a3d1cb6a, 891c808d5, 41e03409d and the three merges. **MERGE AFTER fixes 1 and 2.** Neither makes live worse than today.
+
+1. **Accepting a friend's Battle Tower invite leaves a running Auto chess game without asking.** `packages/app/src/App.tsx:2923`: the `kind === "tower"` branch returns before the
+   question at 2929. Seen in the browser (phone): no question, `/town`, the opponent read "Player is away and loses in 53 s." Fix: the same question before the tower's join, `taken()` only after Leave.
+2. **A late cancel can still end the next search's game after a reload, or with a second tab.** `packages/server/src/queue.ts:195` and `:203`: a ticket keeps the name of the search that made
+   it, so `replaces` sees two tabs. Rare, but a ranked game. Seen in a Matchmaker test and two queue tests. Fix tried: a first ask that joins a ticket, in line or being seated, puts its own name
+   on it, unless the ticket already has a newer name from the same tab.
+
+**Tests to add** (22 lines broken, 18 caught): `matchmaker.ts:154` (the call to `joinPlaying`); `index.ts:910` (1 v 1's cancel passing the name: the browser test's late cancel names a ticket already gone);
+`duel.ts:1112` (`back`). 1 v 1's play passing the name has only the browser test: enough. The side menu's question after a reload (`AutoChess.tsx:598`) has none: small.
+
+**Looked hard at and found right:** made-up or repeated names (a name only ever makes a cancel do nothing); late, double, early and missing cancels; an old app against the new server and the reverse; who
+gets in (the queue's door asks the tester table every time, the socket only its two players; a removed tester's ticket can stay up to 15 s); no address in any answer, log or error; `/api/me` unchanged for
+ordinary players, no extra read; the merges.
+**Left as is:** PLAY again just after the canceled search was paired: the late cancel ends that game, as live does today. The side menu asks "Leave this game?" of an Auto chess game that's over (there before).
+**Nit:** `duel.ts`, `TAB` and `searches` sit between `DuelQueue`'s comment and its class.
+**Run:** all unit tests of server and app (7,749 passed, 4 skipped), typecheck clean; phone browser: the Auto chess online spec and the two new 1 v 1 specs. Not run: testers, home, friends, desktop.
