@@ -10686,6 +10686,15 @@ body:has(.gk-command) > .dk-plus {
   padding: 6px 4px;
   font-size: 12px;
 }
+/* (On a phone the rows between your pawn and your items are as close as the tabs' own three, so the first items are whole on a 664 px tall screen.) */
+@media (max-width: 599px) {
+  .locker-tabs {
+    margin-top: -6px;
+  }
+  .locker-trade {
+    margin: -6px 0;
+  }
+}
 /* The locker's Boards tab (Dec 19, BoardsTab; Settings' board list before): its boards in rows of three on a phone, more where there's
    room, each with its "Not tradeable" line's place kept so every box is the same height. */
 .locker-boards .bcol-list {
