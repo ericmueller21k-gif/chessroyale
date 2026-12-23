@@ -395,6 +395,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - notes/reviews/tutorial-progress.md: all eleven go to the kit's helper, 1 to 8 with its next push; then a delta read by session_01JuCWRrtLr9EzWvpeD8e8ui (waiting), the layout watch's look, and the kit's PR.
 - 83's cause and pictures are with claude/squads-after-relay. The layout watch is finishing layout-fixes-9.
 
+## 2026-12-23 02:56Z by the clock (main green; #1688 and #1681 in)
+- **Merged:** #1688 (1,768/0/0; main 750613130) and #1681 (main 9c3ee47d8; its full run is being watched).
+- **Open, waiting for their own green:** #1687 at 548321189 (main merged in); #1689 layout fixes 9 (also the layout watch's MERGE); #1690 the friends page's list (a real bug: it listened only after the paint). #1684 and #1686: their helpers merge main in and push once.
+- **Tutorials, all English still open to Eric:** 50 v 50 05be87153, 1 v 1 03fe07260, town 99f94190f, tower d12f66444 (252 tickets on the won page to change), chest 81e5be227 (one chest look, no bare strips on a computer), kit: review findings 1 and 2, then the checklist as drawn. Boss's fight and Squads still building. Sent to Eric: the town video, the checklist, the chest and locker walk, the tower.
+- **83** claude/squads-after-relay: fixed at d150b994b, being checked. **84, 85** went to layout fixes 10.
+- **Queue, after the tutorials merge:** one shared hook for every subscription (list in #1690's helper's report: useLive, useProfileTarget, the match, party and Squads subscriptions, the bare onAccountChange ones). The same gap has now bitten three times (Nov 14 twice, Dec 23).
+- Archived: the three tests' helper, the steady lines' helper, the town levels' helper.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
