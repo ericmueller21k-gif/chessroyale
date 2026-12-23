@@ -1,6 +1,6 @@
 # The 50 v 50's names on the top row stay inside the board
 
-Layout audit, finding 95. Stacked on #1700 (`claude/layout-fixes-11`): merge that first. A name stands on top of its square, so on the
+Layout audit, finding 95. A name stands on top of its square, so on the
 board's top row it stood 12 to 34 px above the board, over the clock, the cut line and "Black team is choosing". Main has it too.
 
 **What players see**
