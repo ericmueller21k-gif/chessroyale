@@ -603,6 +603,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1694's run at 414be2d92 finished:** 1,790/0/1 (tiger:529), its helper on it.
 - kit-2: music at half its level while a tutorial is open (`TUTORIAL.musicDip`), so the hum is about 8 dB over it.
 
+## 2026-12-23 06:59 (by the clock): #1700 open, #1697 pushed, #1698 green
+
+- **#1700 (finding 93, name tags in the Squads final)** 01278bc4075d3889779e230894f48318799f3caa: code and both sheets read, good; watcher b1ujwjw89; the layout watch looks after #1698. Its helper (session_01JuCWRsBTUxJ7Smdi7VUfAx) follows up on claude/reveal-name-tags: the same fault in the reveal (ShadeMoves) and the 50 v 50's ghosts (CrowdGhosts).
+- **#1697** 30ddbf12e06fe6639f6fe21cd5f247331afa41b4 (main 13aaf403d merged, the versus menu asks): diff and picture read, PR text on; watcher bapju3h4i. Green, then merge at once.
+- **#1698** beae133f3: green, 543/0/0; waits only for the layout watch's light and dark run.
+- **Layout watch:** #1699 at d1e30dbea MERGE (the "is away" line at four bigger sizes still queued); 50 v 50 tutorial db693de1a MERGE; Squads tutorial 60f1dcadf MERGE bar its real-speed look; 1 v 1 tutorial a700158d8 clean in light, dark running.
+- **#1689:** told to stop its local run of 649 tests, merge main and push. **#1699:** combined push nearly ready. **Tower tutorial:** taking out a slow `:has()` rule of its own before it hands in.
+- Safety net 07:45Z.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
