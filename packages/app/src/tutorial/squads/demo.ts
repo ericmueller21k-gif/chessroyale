@@ -1,3 +1,4 @@
+import { SQUADS_LOBBY } from "@chessroyale/core";
 import type { TutorialContext } from "../types.ts";
 import { dutyFreeMs, dutyOf } from "../../squads-view.ts";
 import { DemoSquads } from "./client.ts";
@@ -60,10 +61,10 @@ export class SquadsDemo {
     this.ctx.redraw();
   }
 
-  /** You make the lit move. */
+  /** You make the lit move, and the screen goes on to your next board. */
   async move(): Promise<void> {
     this.client.choose(this.key, this.stage.yourMove()!);
-    await this.play(700);
+    await this.play(SQUADS_LOBBY.watching.jumpAfterMs + 400);
   }
 
   /** The half ends and its moves show, for `ms`. */

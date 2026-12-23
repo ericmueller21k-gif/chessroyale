@@ -6,10 +6,10 @@ import { DemoSquads } from "../src/tutorial/squads/client.ts";
 import { DEMO_SEED, FINAL_GAME, PAIRS_PICKS, PAIRS_PLAYED, RELAY_GAMES } from "../src/tutorial/squads/games.ts";
 import { YOU } from "../src/tutorial/squads/server.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
-import { Runner, litNames, saidKeys } from "../src/tutorial/runner.ts";
+import { Runner, litNames, linesOf } from "../src/tutorial/runner.ts";
 import { SquadsDemo } from "../src/tutorial/squads/demo.ts";
 import { SQUADS_OPENING, SQUADS_STEPS } from "../src/tutorial/squads/steps.ts";
-import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
+import type { Line, Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
 import words from "../src/tutorial/squads/words/en.json";
 import { dutyOf, myBoards, standingsOrder } from "../src/squads-view.ts";
 
@@ -154,14 +154,16 @@ describe("the Squads tutorial's steps", () => {
   });
 
   it("say lines that exist, each with the values it names, and leave none over", () => {
-    const said = new Set([...SQUADS_OPENING, ...SQUADS_STEPS.flatMap((s) => saidKeys(s as Step<never>))]);
+    const said = new Set([...SQUADS_OPENING, ...SQUADS_STEPS.flatMap((s) => linesOf(s as Step<never>))].map(keyOf));
     expect([...said].sort()).toEqual(Object.keys(words).sort());
   });
+
+  const keyOf = (l: Line) => (typeof l === "string" ? l : l.k);
 
   /** Plays every step up to and with `id`, as `&at=` does, on a clock that stands still. */
   async function at(id: string): Promise<SquadsDemo> {
     let now = 1_000_000;
-    const ctx = { you: { name: "You" }, reduced: false, clock: new TutorialClock(() => now), pawn: { flyTo: async () => {}, off() {} }, wait: async () => {}, redraw() {}, onLeave() {} } satisfies TutorialContext;
+    const ctx = { you: { name: "You" }, reduced: false, clock: new TutorialClock(() => {}, () => now), pawn: { flyTo: async () => {}, off() {} }, wait: async () => {}, redraw() {}, onLeave() {} } satisfies TutorialContext;
     const d = new SquadsDemo(ctx);
     const part = { id: "squads", open: () => d, steps: SQUADS_STEPS, View: () => null as never } satisfies TutorialPart<SquadsDemo>;
     const runner = new Runner(part, d, { changed() {}, now: () => now, typeMs: () => 0, dark: async () => {} });
@@ -179,7 +181,8 @@ describe("the Squads tutorial's steps", () => {
   it("light the move the script plays, on the board that asks for it", async () => {
     for (const s of SQUADS_STEPS) {
       const square = /^square:(..)@sq-board$/.exec(s.only ?? "")?.[1];
-      if (square) expect((await at(s.id)).stage.yourMove()!.slice(2, 4), s.id).toBe(square);
+      const to = s.id.endsWith("-to");
+      if (square) expect((await at(s.id)).stage.yourMove()!.slice(to ? 2 : 0, to ? 4 : 2), s.id).toBe(square);
     }
   });
 
@@ -193,7 +196,10 @@ describe("the Squads tutorial's steps", () => {
   });
 
   it("fill every value a line names (none is left as {name})", async () => {
+    const beam = SQUADS_OPENING[0] as Exclude<Line, string>;
+    expect((words as Record<string, string>)[beam.k]).toContain("{size}");
+    expect(beam.vars).toEqual({ size: SQUADS.squadSize });
     for (const s of SQUADS_STEPS) if (s.vars) expect(line(await at(s.id), s.id), s.id).not.toMatch(/[{}]|undefined/);
-    for (const s of SQUADS_STEPS) if (!s.vars) for (const key of saidKeys(s as Step<never>)) expect((words as Record<string, string>)[key], key).not.toContain("{");
+    for (const s of SQUADS_STEPS) if (!s.vars) for (const key of linesOf(s as Step<never>).map(keyOf)) expect((words as Record<string, string>)[key], key).not.toContain("{");
   });
 });

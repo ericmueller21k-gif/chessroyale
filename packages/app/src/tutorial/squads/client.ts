@@ -9,11 +9,16 @@ import { DemoServer, YOU } from "./server.ts";
 export class DemoSquads extends SquadsClient {
   readonly stage: DemoServer;
 
-  constructor(now?: () => number) {
+  constructor(private readonly time: () => number = Date.now) {
     super("DEMO");
     this.myId = YOU;
-    this.stage = new DemoServer((msg) => this.onMessage(msg), now);
+    this.stage = new DemoServer((msg) => this.onMessage(msg), time);
     this.stage.sync();
+  }
+
+  /** The script's time, which the screens read too. */
+  protected override now(): number {
+    return this.time();
   }
 
   protected override send(msg: SquadsClientMessage) {

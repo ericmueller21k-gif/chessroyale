@@ -28,9 +28,14 @@ test("the Squads tutorial plays from the beam to its end card by tapping only wh
   await expect(page.locator('.tut-stage [data-tut="sq-bracket-r2m0"] .sq-bline.won')).toContainText("Rooks");
 });
 
-test("the Squads tutorial skips from the middle of a match", async ({ page }) => {
+test("the Squads tutorial stands still while he talks, and skips from the middle of a match", async ({ page }) => {
   await page.goto("/?nolanding&tutorial=squads&at=pick");
   await expect(page.getByTestId("tut-glow")).toBeVisible({ timeout: 30_000 });
+  // The match stands still while he talks: its clocks, the free seconds and the round's card. (Time itself is what's checked.)
+  const drawn = () => page.locator(".tut-stage").innerText();
+  const before = await drawn();
+  await page.waitForTimeout(3000);
+  expect(await drawn()).toBe(before);
   await page.getByTestId("tut-skip").click();
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.getByTestId("tut-end")).toBeVisible();
