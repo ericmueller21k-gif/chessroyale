@@ -30790,10 +30790,11 @@ body.mo-on .mm-scrim {
   .sq-game > .sq-panel > * {
     flex: none;
   }
-  /* The turn order (Relay) fills the room the panel's other lines leave, at least 4 of its rows, and scrolls inside itself. */
+  /* The turn order (Relay) fills the room the panel's other lines leave, at least 2 of its rows (a
+     Mercenary Relay's Block button is whole under it at 390 × 664), and scrolls inside itself. */
   .sq-game > .sq-panel > .sq-island-slot {
     flex: 1 1 0;
-    min-height: 77px;
+    min-height: 41px;
     order: -1;
   }
   .sq-game > .sq-panel > .sq-island-slot,

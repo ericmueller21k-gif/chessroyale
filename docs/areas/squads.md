@@ -699,7 +699,10 @@ door's look; every class is `sq-`.
     Armageddon: the choosing squad's people pick White or Black on the card (the times from settings).
   - A bot playing your seat (three misses): "Take my seat back" (`reclaim`).
 - **Knocked out:** a sheet (drawn beside the match view, so it's made once whatever board is behind it: Dec 21) with your placement and reward: "Watch the bracket" or "Queue again" ("Back to your
-  party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **Results:** every
+  party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **Under the
+  board on a phone or an upright tablet** (Dec 23, `2026-12-23-squads-under-the-board.md`): the panel has the room the board and its clocks leave,
+  down to the screen's foot, and scrolls inside itself; the board never gives way. After a round: the card with its buttons, the bracket, then
+  the turn order. Its check: `e2e/squads-three-boards.spec.ts`, "after a round on a phone…". **Results:** every
   squad's placement and members, yours ringed, your reward, then Play again or Home (above the table since Dec 17, in reach without
   scrolling), the table, the tokens and the bracket.
 - **Test controls on screen** (only when the server's `welcome` says `test`): "Next round" beside the title in a

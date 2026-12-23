@@ -378,12 +378,11 @@ for (const format of ["relay", "pairs", "final"] as const)
 test(`after a round on a phone (${format}): what stands under the board has its own room, the board and the clocks keep their place, and Queue again and Home are in reach`, { tag: "@phone-only" }, async ({ page }) => {
   await relayLobby(page, "", format);
   await expect.poll(() => page.evaluate(() => [...(window as any).squads.matches.values()].some((m: any) => m.state === "half")), { timeout: 40_000 }).toBe(true);
-  // (A knocked-out squad's player, or in Relay your own once its match is over: set in the page, its link closed so the server's next half
-  // doesn't undo it.)
+  // (Your squad's match over, set in the page, its link closed so the server's next half doesn't undo it. The final: a squad already out.)
   await page.evaluate((format) => {
     const s = (window as any).squads;
     s.link.dispose();
-    if (format === "relay") return;
+    if (format !== "final") return;
     const playing = new Set([...s.matches.values()].filter((m: any) => m.state !== "over").flatMap((m: any) => m.sides.map((x: any) => x.squadId)));
     s.myId = s.lobby.squads.find((q: any) => !playing.has(q.id)).seats[0];
     s.emit();
@@ -424,7 +423,7 @@ test(`after a round on a phone (${format}): what stands under the board has its 
     }
   };
   await at("playing on", false);
-  if (format === "relay") {
+  if (format !== "final") {
     await page.evaluate(() => {
       const s = (window as any).squads;
       [...s.matches.values()].find((m: any) => m.sides.some((x: any) => x.squadId === s.mySquad.id)).state = "over";
