@@ -695,7 +695,7 @@ export const rider: RiderDraft = {
   id: "jefferson-giraffe",
   name: "Giraffe Gallop",
   tier: "mythic",
-  description: "A young giraffe with a hot head, a hotter mane and no idea what a speed limit is. Mind the horns: they're lit.",
+  description: "A young giraffe with a hot head, a hotter mane and no idea what a speed limit is. Careful, the horns are lit.",
   frame: [-4, -44, 110, 144],
   idle: { ms: Array(N_IDLE).fill(170) },
   move: { ms: Array(N_MOVE).fill(65) },
