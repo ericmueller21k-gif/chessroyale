@@ -346,7 +346,7 @@
         "packages/app/src/characters/portraits.ts",
         "packages/app/src/characters/portraits.gen.ts",
         "packages/app/src/components/BossEffect.tsx",
-        "packages/app/src/components/PowerParts.tsx",
+        "packages/app/src/components/PowerParts.tsx", "packages/app/src/boss-words.ts",
         "packages/app/src/components/KingAttack.tsx",
         "packages/app/src/components/WipPreview.tsx",
         "packages/app/src/speech.tsx",
@@ -378,7 +378,7 @@
       "paths": [
         "packages/app/src/screens/Boss.tsx",
         "packages/app/src/components/BossDock.tsx",
-        "packages/app/src/components/DockWords.tsx",
+        "packages/app/src/components/DockWords.tsx", "packages/app/src/dock-lines.ts",
         "packages/app/src/components/DiceBlock.tsx",
         "packages/app/src/components/DiceCast.tsx",
         "packages/app/src/components/dice.css",
