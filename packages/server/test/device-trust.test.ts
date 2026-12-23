@@ -406,6 +406,63 @@ describe("a host that doesn't answer a round's score request (the outside review
   });
 });
 
+describe("a device that takes over the scoring", () => {
+  /** A crowd round locked, its scores asked of p1, with `phones` people here. */
+  function locked(phones: number) {
+    const L = lobby({ roundsPerStage: 8, firstStageRounds: 8 });
+    for (let i = 0; i < phones; i++) L.core.connect(undefined, `P${i}`, "phone", false, 1500);
+    L.core.message("p1", { t: "start" });
+    for (let i = 0; i < 400 && L.core.record.phase !== "play"; i++) L.advance(250);
+    for (let i = 1; i <= phones; i++) L.core.message(`p${i}`, { t: "pick", key: L.last(`p${i}`, "round")!.key, move: legalMoves(L.last(`p${i}`, "round")!.board!.fen)[0]! });
+    expect(L.core.record.phase).toBe("scoring");
+    expect(L.core.record.hostId).toBe("p1");
+    return L;
+  }
+  const back = (L: ReturnType<typeof lobby>, id: string) => L.core.connect(L.core.record.humans.find((h) => h.id === id)!.token, undefined);
+
+  it("gets its full time", () => {
+    for (const phones of [2, 3]) {
+      const L = locked(phones);
+      L.advance(8_000);
+      L.core.disconnect("p1");
+      const next = L.core.record.hostId!;
+      expect(next).not.toBe("p1");
+      expect(L.last(next, "scoreRequest")).toBeTruthy();
+      L.advance(14_000);
+      expect(L.core.record.phase, `${phones} people`).toBe("scoring");
+      expect(L.core.record.hostId).toBe(next);
+      L.advance(1_500);
+      expect(L.core.record.hostId === next && L.core.record.phase === "scoring", "no longer than that").toBe(false);
+    }
+  });
+
+  it("gets it once a round, so a round always ends", () => {
+    const L = locked(2);
+    const from = L.now;
+    for (let i = 0; i < 100 && L.core.record.phase === "scoring"; i++) {
+      L.advance(5_000);
+      if (L.core.record.phase !== "scoring") break;
+      const host = L.core.record.hostId!;
+      L.core.disconnect(host);
+      back(L, host);
+    }
+    expect(L.core.record.phase).not.toBe("scoring");
+    // (The first window, one for each device as it took over, and what's left of the scoreTimeout's own asks.)
+    expect(L.now - from).toBeLessThanOrEqual((1 + 2 + JUDGES.hostAsks) * 15_000);
+    expect(L.core.record.scoreAsked).toBeUndefined();
+  });
+
+  it("someone else coming back changes nothing for the device already asked", () => {
+    const L = locked(3);
+    L.advance(8_000);
+    L.core.disconnect("p2");
+    back(L, "p2");
+    expect(L.core.record.hostId).toBe("p1");
+    L.advance(7_500);
+    expect(L.core.record.hostId).not.toBe("p1");
+  });
+});
+
 describe("message fields", () => {
   it("botPlan: only this round's picking bots, each with a move allowed on the board", () => {
     const L = setup({ ...modeSettings("crowd", { augments: true }) });

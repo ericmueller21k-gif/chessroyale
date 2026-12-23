@@ -743,6 +743,8 @@ export interface LobbyRecord {
   hostMissed?: string[];
   /** How many devices the open score request has been asked of, each with a window of its own (scoreTimeout; JUDGES.hostAsks at most). */
   scoreAsks?: number;
+  /** The open score request: the device asked last, and those that have had a full window of their own as they took it over (one each a round: resendHostWork, scoreTimeout). */
+  scoreAsked?: { host: string; took: string[] };
   /**
    * Scoresheets (Dec 17; scoresheets-count.ts noteCrowdRound): each person's stats from their picks the crowd played, as each round is
    * played, by player id; their result's write adds their win and boss beaten and counts it on their worn etchings (lobby-do.ts). Kept only
@@ -1614,9 +1616,8 @@ export class LobbyCore {
         // (The phase's timer from now, for the device that hosts now: the old one would hand the work back to the resident when it
         // fires, a person back late in the window losing hosting again. The delta review's d-m2.)
         if (this.r.hostId === existing.id) {
-          if (this.r.phase === "scoring" && this.r.scoreRequest && !this.r.judges?.tasks && this.r.timer?.kind === "scoreTimeout") {
-            this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
-          } else if (this.r.phase === "boss" && this.r.bossKey && !this.r.bossCheck && this.r.recluse1?.key !== this.r.bossKey && this.r.timer?.kind === "bossTimeout") {
+          // (A round's scores: resendHostWork gives it its window.)
+          if (this.r.phase === "boss" && this.r.bossKey && !this.r.bossCheck && this.r.recluse1?.key !== this.r.bossKey && this.r.timer?.kind === "bossTimeout") {
             this.setTimer("bossTimeout", this.io.now() + bossTimeoutMs(this.bossAsks()) + hoopsMs(this.runner));
           }
         }
@@ -2227,7 +2228,11 @@ export class LobbyCore {
     if (!host || !this.human(host)?.connected) return;
     // (A refereed match's turn out to the engine server: nothing asked of a device.)
     if (this.r.phase === "scoring" && this.r.scoreRequest && !this.r.judges?.tasks && !this.r.refScore?.lockedAt) {
-      this.io.send(host, { t: "scoreRequest", ...this.r.scoreRequest });
+      // (A device that takes over the scoring gets its full time, once a round for each device, as reaskBoss's hosts do.)
+      if (this.r.scoreAsked?.host !== host && !this.r.scoreAsked?.took.includes(host) && this.r.timer?.kind === "scoreTimeout") {
+        this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
+        this.askHost(host, true);
+      } else this.askHost(host);
     }
     // (A checked move: re-asked around the host as it is now, the answers in kept: reaskBoss. The Hidden Boss's out to the engine
     // server: nothing asked of a device.)
@@ -4436,7 +4441,7 @@ export class LobbyCore {
     if (next && next !== silent) {
       this.r.scoreAsks = asks + 1;
       this.setHost(next);
-      this.askHost(next);
+      this.askHost(next, true);
       this.setTimer("scoreTimeout", this.io.now() + SCORE_TIMEOUT_MS);
       return;
     }
@@ -4462,8 +4467,10 @@ export class LobbyCore {
     this.applyScores(boards);
   }
 
-  /** The round's score request to a host, told whether the engine server re-checks its close calls (kept on the request: lobby-do.ts). */
-  private askHost(host: string) {
+  /** The round's score request to a host, told whether the engine server re-checks its close calls (kept on the request: lobby-do.ts). `took`: it takes the scoring over, with a window of its own. */
+  private askHost(host: string, took = false) {
+    const before = this.r.scoreAsked?.took ?? [];
+    this.r.scoreAsked = { host, took: took && !before.includes(host) ? [...before, host] : before };
     const req = this.r.scoreRequest!;
     if (this.serverRechecks(host)) req.serverRecheck = true;
     else delete req.serverRecheck;
@@ -4569,6 +4576,7 @@ export class LobbyCore {
     if (etchLobby(this.r) && noteCrowdRound((this.r.etch ??= {}), report.boards, (id) => !!this.human(id))) this.r.etchV = (this.r.etchV ?? 0) + 1;
     this.r.scoreRequest = null;
     delete this.r.scoreAsks;
+    delete this.r.scoreAsked;
     // (Audits owed from a rest, once the engine server can be asked again: their answers can let their pairs judge again. Asked once the
     // round's scores are in, so one never queues on the container ahead of the round's own audit: payOwed.)
     this.payOwed();
