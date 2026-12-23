@@ -1,3 +1,5 @@
+# Easier bosses, an easier tower start and an easier dungeon
+
 Eric, Dec 23: "very easy for like bosses is like 600 or whatever. Like it's got to be like stupid easy." Floor 1 is "supposed to be like a free as hell match", and on the dungeon, "Just dial the numbers down."
 
 **What players see**
@@ -9,7 +11,7 @@ Eric, Dec 23: "very easy for like bosses is like 600 or whatever. Like it's got 
 **Wins, before → after** (`reports/easy-bosses.md`): floor 1, 600 player 50/60 → 51/60 (85%), 800 player 56/60 → 57/60 (95%): on the aim, but within chance of before. Very easy, three bosses: 600 player 21/60 → 47/60, 800 player 42/60 → 59/60. Floor 5: 7/20 → 14/20 and 11/20 → 18/20. Floor 2 at 600: 17/20 → 13/20, within chance.
 Dungeon fights alone, reaching Santa: 800 player 1% → 14%, 1200 player 70% → 93%. The 1200 careful and typical bots reach him 94% and 87% of the time, above that report's targets.
 
-**Not fixed:** a device where Maia fails or isn't loaded in 20 s gets Stockfish, which won all 40 floor 1 games against the 600 and 800 players.
+**Not fixed:** a device where Maia fails or isn't loaded in 20 s gets Stockfish, which won all 40 floor 1 games against the 600 and 800 players. That gets its own PR next (claude/easy-stand-in).
 
 **Lane:** light plus the sim. CI runs every spec (`packages/core/src/settings.ts`).
 **Run here:** the full typecheck; 38 unit test files (1,099 tests), not the whole suite; `e2e/boss-select.spec.ts` on phone and desktop (33 passed, 11 skipped) on this machine's Chromium. Boss Battle at every key size.
