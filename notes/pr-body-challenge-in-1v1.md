@@ -7,6 +7,8 @@ During a 1 v 1, tapping the opponent's name and then Challenge on their profile 
 
 **The change:** one condition in `App.tsx`, where the app says whether an invite may make a new game.
 
+It holds #1699's commits too, which merges first; both add to the same condition, and both parts are kept.
+
 **Not needed here:** a question before joining a friend's invite. Tried on main in a 1 v 1 and in Squads: the invite arrives, but its box never shows over a game.
 
 **Lane:** targeted, with the review the director asked for, as it touches 1 v 1.
@@ -14,7 +16,7 @@ During a 1 v 1, tapping the opponent's name and then Challenge on their profile 
 **Checks changed or removed:** none.
 **Added:** `ranked-1v1.spec.ts`, Challenge greyed during the game and working after it. It fails on main's build and passes on this one.
 
-**Tested:** the new test and `friends.spec.ts` on a phone and a computer; `friends.test.ts`; typecheck of the app and the browser tests. The rest of `ranked-1v1.spec.ts` wasn't run here.
+**Tested** with #1699 merged in: the new test and `friends.spec.ts` on a phone and a computer; #1699's Auto chess Challenge test on both (on a computer from a copy, as it's a phone-only test); the app's unit tests for friends, 1 v 1 and online Auto chess; typecheck of the app and the browser tests. The rest of `ranked-1v1.spec.ts` wasn't run here.
 
 **Stills:** `stills/challenge-in-1v1`, before and after, phone and computer.
 
