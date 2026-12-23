@@ -19,9 +19,9 @@ kit's `tutorialsDone`. The roll is the crates' own, one `CrateDef` a slot, with 
 
 **Left out:** outfits and boards, which have one item each today (they join at three); the translations; a check on Eric's phone.
 
-**Before this merges:** the kit first (this branch holds its 0c334ac42).
+**Before this merges:** the kit first (this branch holds its 651b2f590).
 
-**Pictures:** branch `stills/tutorial-chest`: a phone, a computer, the Crates tab, and every key size in light and dark.
+**Pictures:** branch `stills/tutorial-chest`: a phone, a computer, the tutorials' list and the Crates tab, and every key size in light and dark.
 
 **Lane:** full (stored data and odds): the `full-e2e` label and an independent review.
 
