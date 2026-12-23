@@ -48,7 +48,7 @@ import { TAG_STYLE, type TagKind } from "../tags.ts";
 import { Walker, type HomeId } from "../world.ts";
 import type { Rider } from "../rides.ts";
 import { rideSpeed } from "../../components/rides/scale.ts";
-import { STORE_PANELS, opaqueNear, atDoor, doorGoal, doorOf, type DoorTo, onDoorPic, driftAt, type PoolDrift, camFocus, ceilingPanel, inAsideRange, inTalkRange, lightsAt, litDx, overlaps, upAlpha, walkable, youBox, isFloor, makeRoom, onDoor, onPass, passArrive, passAt, type RoomPart, tapTarget, findPath, stepRound, type Room, type ShopPlace, type Sq } from "./room.ts";
+import { STORE_PANELS, goesThru, opaqueNear, atDoor, doorGoal, doorOf, type DoorTo, onDoorPic, driftAt, type PoolDrift, camFocus, ceilingPanel, inAsideRange, inTalkRange, lightsAt, litDx, overlaps, upAlpha, walkable, youBox, isFloor, makeRoom, onDoor, onPass, passArrive, passAt, type RoomPart, tapTarget, findPath, stepRound, type Room, type ShopPlace, type Sq } from "./room.ts";
 import { POOL_LINE, bossHoldings, buyBossCrate, canAfford, gotLine, holdLine, homeTheme, priceLine, prizeRows, roomDef, wayText, type CrateWay, type RoomId, type ShopDef } from "./shops.ts";
 import { roomMusicLoad } from "../../music.ts";
 import { BossCrateArt, CrateOpening, openTap } from "../../screens/Crates.tsx";
@@ -141,8 +141,8 @@ export interface RoomArt {
    */
   aside?: Character;
   /**
-   * Only these pieces go see-through over you (its near wall and its door), though it has a floor's shape, or has none (the walk-up's
-   * box rooms, Nov 13) (Rolling Dough's rooms: the
+   * Only these pieces, and its doors (every room's do: room.ts `goesThru`), go see-through over you, though it has a floor's shape, or has
+   * none (the walk-up's box rooms, Nov 13) (Rolling Dough's rooms: the
    * table and its board, the counter and the lamps stay solid; Eric, Nov 11, saw the table and its board ghosted as "artifacts"). Without
    * it, a room with a floor's shape ghosts any piece nearer than you and over you (SHOP_FEEL.seeThrough: a cave's rock, the warehouse's
    * door, the igloo's walls).
@@ -1201,6 +1201,7 @@ function startRoom(
     ups.push({ name: p.name, col: p.col, i: 0, c: p.col + (w - 1) / 2, r: p.row + dr, z: p.row + dr, ox: 0, oy: 0, flip: !!p.flip, cut: 0, t0: p.t0 });
     if (to) doorUps.push({ u: ups[ups.length - 1]!, to });
   }
+  for (const d of doorUps) d.u.door = true;
   ups.sort((a, b) => a.z - b.z);
   ups.forEach((u, i) => (u.i = i));
 
@@ -1980,7 +1981,8 @@ function startRoom(
     // figure's middle, so the candy wall beside a stair's foot, a row nearer, isn't ghosted for covering your edge.)
     // (Rolling Dough's two rooms: only their doors and near walls, `seeThru`. The walk-up's box rooms, Nov 13: their front doors and near
     // walls too, listed though they have no floor's shape: you walk in, or come up, just behind them.)
-    const thru = !!cave || ((!!art.floor || !!art.seeThru) && (!art.seeThru || art.seeThru.includes(u.name)));
+    // (Every room's doors, whatever else it lists: you come in just behind one, Dec 23.)
+    const thru = goesThru(u.name, !!u.door, !!cave, !!art.floor, art.seeThru);
     const over = lv ? overlaps(youMid(), x, y, x + w, y + h * s) : overlaps(youFig, x, y, x + w, y + h * s);
     const ghost = thru && youFig.on && u.z > youFig.z && over;
     g.globalAlpha = upAlpha(pt.depth, ghost, thru);
