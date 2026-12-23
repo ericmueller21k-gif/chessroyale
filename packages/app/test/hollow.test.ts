@@ -376,9 +376,13 @@ describe("his dark on the board", () => {
   });
 
   it("stands him above the board for the test, his feet on its top edge, never over a square", () => {
-    const spot = lightsOutSpot(ch, 36);
-    expect(spot.top + (spot.height * ch.foot[1]) / ch.h).toBeCloseTo(0, 5);
-    expect(spot.left + (spot.width * ch.foot[0]) / ch.w).toBeCloseTo(50, 5);
+    const spot = lightsOutSpot(ch, 1.2);
+    // (His feet, moved from the box's corner, on the middle of the board's top edge; never wider than in his bar, whatever the board's size.)
+    expect([spot.left, spot.top]).toEqual(["50%", "0"]);
+    const [x, y] = spot.translate.split(" ").map(parseFloat);
+    expect(x! + (100 * ch.foot[0]) / ch.w).toBeCloseTo(0, 5);
+    expect(y! + (100 * ch.foot[1]) / ch.h).toBeCloseTo(0, 5);
+    expect(spot.width).toBe(`min(36%, ${ch.w * 1.2}px)`);
   });
 
   it("names its moments and effects in the contract", () => {

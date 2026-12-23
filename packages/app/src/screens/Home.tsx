@@ -34,6 +34,7 @@ import { friendsBadge, useFriends } from "../friends.ts";
 import { FriendsBadge } from "../components/Friends.tsx";
 import { noteLinkCopied } from "./Lobby.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
+import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
@@ -1027,6 +1028,7 @@ export function HomeScreen({
           <path d="M9 6l6 6-6 6" />
         </svg>
       </button>
+      <TutorialsLink />
     </section>
   );
   // The sheets and menus either view can open (and chat moderation's notice).

@@ -71,6 +71,7 @@ import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, o
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, finishedGames, grantWelcomeCrate } from "./welcome.ts";
+import { TUTORIAL_SCHEMA, finishedParts } from "./tutorial.ts";
 import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
@@ -84,7 +85,7 @@ import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
 import { TESTERS_SCHEMA } from "./testers.ts";
 import { CAPSULE_SCHEMA, grantCapsule } from "./champion-capsule.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
-import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
+import type { ModeSummary, RankMode, RankedLeaves, StreakView, TutorialPartId } from "@chessroyale/core";
 import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedSummary, type RankedSummary } from "./ranked-schema.ts";
 import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
 import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeSummary, readModeRow } from "./mode-ranks-schema.ts";
@@ -226,6 +227,8 @@ const SCHEMA = [
   ...BOSS_TOKENS_SCHEMA,
   // The Welcome Crate (Nov 6): one row per account that earned it (welcome.ts).
   ...WELCOME_SCHEMA,
+  // The tutorials each account has started and finished (Dec 23): one row a part (tutorial.ts).
+  ...TUTORIAL_SCHEMA,
   // The ledger (Nov 6): every change to a balance or an inventory, append-only (ledger.ts).
   ...LEDGER_SCHEMA,
   // Boingo's claw machine (Nov 6): one row a play (claw.ts).
@@ -1634,6 +1637,8 @@ export interface Profile {
    * picked. A mode's null while its rank isn't recorded or PAUSE_LEAVE_PENALTIES rests the rules. No delayed queue in these modes.
    */
   modeLeaves: { crowd: RankedLeaves | null; squads: RankedLeaves | null };
+  /** The tutorials finished, of the five, in their order (Dec 23; tutorial.ts). */
+  tutorials: TutorialPartId[];
   /** The day streak (Dec 3; rewards.ts userStreak, core's streak.ts): today's and the longest. Missing if it couldn't be read. */
   streak?: StreakView;
   /**
@@ -1745,6 +1750,7 @@ export async function profile(
     squadsRank,
     modeLeaves: { crowd: crowdLeaves, squads: squadsLeaves },
     beatSanta,
+    tutorials: finishedParts(account.tutorials),
     recent: rows.map((r) => ({
       mode: r.mode,
       online: !!r.online,

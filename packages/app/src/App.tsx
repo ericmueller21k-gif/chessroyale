@@ -3586,7 +3586,8 @@ export function App() {
   function homeFrame(queue?: ComponentChildren, chat?: ComponentChildren, side = computer) {
     return (
     // (A phone's queue is the whole screen: no hidden menu or panel to draw again with every arrival.)
-    <FrontFrame page={queue ? "queue" : raidOpen ? "raid" : "home"} nav={!queue ? nav : computer ? queueNav : undefined}>
+    // (A 1 v 1 found, its versus screen up: leaving is leaving the game, so the menu asks first, as on the board.)
+    <FrontFrame page={queue ? "queue" : raidOpen ? "raid" : "home"} nav={!queue ? nav : !computer ? undefined : duel ? duelNav : queueNav}>
       <HomeScreen
         queue={queue}
         search={awaySearchNow}
@@ -3840,7 +3841,7 @@ export function App() {
         />
       );
     case "play":
-      return <PlayScreen key={boardKey(p.board)} match={match} board={p.board} startsAt={p.startsAt} deadline={p.deadline} allowedMs={p.allowedMs} clock={p.clock} strike={p.strike} stall={p.stall} extras={p.extras} />;
+      return <PlayScreen key={boardKey(p.board)} match={match} board={p.board} startsAt={p.startsAt} deadline={p.deadline} allowedMs={p.allowedMs} clock={p.clock} strike={p.strike} stall={p.stall} extras={p.extras} still={p.still} />;
     case "scoring":
       if (p.watched) return <WatchScreen key={boardKey(p.board)} match={match} board={p.board} startsAt={0} deadline={0} counting />;
       return <PlayScreen key={boardKey(p.board)} match={match} board={p.board} deadline={0} picked={p.move} strike={p.strike} stall={p.stall} />;
