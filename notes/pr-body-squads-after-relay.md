@@ -7,7 +7,7 @@ On phones and upright tablets in Squads, the card and the bracket shown after a 
 - After a round the card comes first, with both buttons in sight, then the bracket, then the turn order (Relay) or the rules line (Pairs, the final).
 - On phones and upright tablets that card stays in sight at the panel's top, 50 px tall, with its words beside its 44 px buttons. The bracket scrolls under it: once, just enough to show your squad's newest match whole under the card.
 - "Pick with …" above the board stays on one line, a long name giving way, so the board no longer moves 8 px at 320 px wide (finding 88).
-- On the small phone the "SQUAD FINAL" card shows ordinary names of up to 16 letters whole, in 11 px text (finding 87). No text changed.
+- On the small phone the "SQUAD FINAL" card shows ordinary names of up to 16 letters whole, in 11 px text (finding 87). A place such as "5th–8th" never breaks across two lines, on computers too. No text changed.
 - Wider windows and a tablet on its side keep their layout.
 
 **Code:** the turn order is now always in the panel, as it was on a computer. `Bracket` has a new `follow` prop for the scroll. The rest is CSS.
