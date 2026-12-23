@@ -622,7 +622,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
   exit.current = leave;
   // (Against a person: any tap or key says you're there: AcOnline.here.)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!online) return;
     const here = () => online.here();
     addEventListener("pointerdown", here, true);
