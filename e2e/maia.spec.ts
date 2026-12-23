@@ -345,36 +345,41 @@ test("the loading step gives up when Maia can't load (its model missing): the ba
   expect(await page.evaluate(() => (window as any).match.brainLine as string)).toMatch(/Stockfish/);
 });
 
-test("Maia's model comes late, on Very easy: the easy stand-in plays the boss's first moves, and Maia takes over from his next move once it's here (Dec 23)", async ({ browser }) => {
-  test.skip(test.info().project.name !== "phone", "one run is enough: a phone");
-  test.setTimeout(4 * 60_000);
-  // (No service worker: the route answers every request, the Maia worker's own too.)
-  const ctx = await browser.newContext({ ...devices["iPhone 13"], browserName: undefined, serviceWorkers: "block" } as any);
-  const page = await ctx.newPage();
-  await asAdmin(page);
-  let here = () => {};
-  const held = new Promise<void>((done) => (here = done));
-  await ctx.route("**/engine/maia/maia3-23m-int8.onnx", async (route) => {
-    await held;
-    await route.continue().catch(() => {});
+test.describe("a first battle, at Very easy", () => {
+  // (The suite's tests start at Medium, helpers.ts `bossesAtMedium`; this one is about the difficulty a new player gets.)
+  test.use({ firstDifficulty: true });
+
+  test("Maia's model comes late, on Very easy: the easy stand-in plays the boss's first moves, and Maia takes over from his next move once it's here (Dec 23)", async ({ browser }) => {
+    test.skip(test.info().project.name !== "phone", "one run is enough: a phone");
+    test.setTimeout(4 * 60_000);
+    // (No service worker: the route answers every request, the Maia worker's own too.)
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], browserName: undefined, serviceWorkers: "block" } as any);
+    const page = await ctx.newPage();
+    await asAdmin(page);
+    let here = () => {};
+    const held = new Promise<void>((done) => (here = done));
+    await ctx.route("**/engine/maia/maia3-23m-int8.onnx", async (route) => {
+      await held;
+      await route.continue().catch(() => {});
+    });
+    await page.goto("/?debug&clock=90&bossMoves=9&laststand=0&boss=clown");
+    await bossAloneFromHome(page);
+    const line = () => page.evaluate(() => ((window as any).match?.brainLine as string | null) ?? "");
+    const turn = async () => {
+      await playQuiet(page, SAFE(90_000));
+      await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
+    };
+    // (Screen default, Very easy: Maia 600's battle.)
+    await expect.poll(() => page.evaluate(() => (window as any).match?.settings?.bossAloneMaia ?? null), { timeout: 60_000 }).toBe(600);
+    await turn();
+    expect(await line()).toMatch(/Stockfish/);
+    expect(await line()).not.toMatch(/Maia's #/);
+    here();
+    await expect.poll(() => page.evaluate(() => (window as any).match.maia?.status ?? null), { timeout: 90_000 }).toBe("ready");
+    await turn();
+    expect(await line()).toMatch(/Maia 600 · no guard · Maia's #\d+/);
+    await ctx.close();
   });
-  await page.goto("/?debug&clock=90&bossMoves=9&laststand=0&boss=clown");
-  await bossAloneFromHome(page);
-  const line = () => page.evaluate(() => ((window as any).match?.brainLine as string | null) ?? "");
-  const turn = async () => {
-    await playQuiet(page, SAFE(90_000));
-    await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/^(play|results)$/);
-  };
-  // (Screen default, Very easy: Maia 600's battle.)
-  await expect.poll(() => page.evaluate(() => (window as any).match?.settings?.bossAloneMaia ?? null), { timeout: 60_000 }).toBe(600);
-  await turn();
-  expect(await line()).toMatch(/Stockfish/);
-  expect(await line()).not.toMatch(/Maia's #/);
-  here();
-  await expect.poll(() => page.evaluate(() => (window as any).match.maia?.status ?? null), { timeout: 90_000 }).toBe("ready");
-  await turn();
-  expect(await line()).toMatch(/Maia 600 · no guard · Maia's #\d+/);
-  await ctx.close();
 });
 
 test("players meet Maia too (forPlayers on): no Brain picker and no debug line; Maia downloads", async ({ page }) => {
