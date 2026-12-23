@@ -1,7 +1,7 @@
 From 1fcf0612b34c08db02c77802beaa05a387daeeae Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 04:15:46 +0000
-Subject: [PATCH 1/4] Layout fixes: the tower's title with an item, a touch
+Subject: [PATCH 1/5] Layout fixes: the tower's title with an item, a touch
  laptop's whole page, an admin's Lights Out panel
 
 Claude-Session: https://claude.ai/code/session_01JuCWRunc8yiSLMGxykXzSo
@@ -286,7 +286,7 @@ index 4e2d8f103..f2402a846 100644
 From d3a24554b32a888410fd16298fe02c95b7d2841c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 04:16:10 +0000
-Subject: [PATCH 2/4] Docs: the tower title's rows with an item
+Subject: [PATCH 2/5] Docs: the tower title's rows with an item
 
 Claude-Session: https://claude.ai/code/session_01JuCWRunc8yiSLMGxykXzSo
 ---
@@ -339,7 +339,7 @@ index 6dbd7529d..058fa8a86 100644
 From 6f5476b9b76a8685399bd9514286b67eea9ea3ed Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 04:28:18 +0000
-Subject: [PATCH 3/4] Squads: a test lobby's Next round sits clear of the
+Subject: [PATCH 3/5] Squads: a test lobby's Next round sits clear of the
  board's number
 
 Claude-Session: https://claude.ai/code/session_01JuCWRunc8yiSLMGxykXzSo
@@ -422,7 +422,7 @@ index 74d04aaa6..148e472a1 100644
 From 2c3f70fb2f8d625516b4c2d9cace6437230bff8b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 04:28:22 +0000
-Subject: [PATCH 4/4] Docs: where Squads' Next round sits
+Subject: [PATCH 4/5] Docs: where Squads' Next round sits
 
 Claude-Session: https://claude.ai/code/session_01JuCWRunc8yiSLMGxykXzSo
 ---
@@ -456,6 +456,89 @@ index 86619f6d5..0f09e779b 100644
 -- **Squads' "Next round" (test lobbies):** on a computer it covered the board's number. It now sits in the gap between the board and the
 -  column.
 +- **Squads' "Next round" (test lobbies):** on a computer it covered the board's number. It now sits between the board and the column.
+-- 
+2.43.0
+
+
+From 08dacd2f269ab49c8b952bd728483d9769ae0656 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 04:37:51 +0000
+Subject: [PATCH 5/5] Name whom the tablet frame fix is for: a computer with
+ touch and no mouse
+
+Claude-Session: https://claude.ai/code/session_01JuCWRunc8yiSLMGxykXzSo
+---
+ docs/areas/hub.md                            | 2 +-
+ docs/decisions/2026-12-23-layout-fixes-11.md | 6 +++---
+ e2e/home-layout.spec.ts                      | 2 +-
+ packages/app/src/tablet-across.ts            | 5 +++--
+ 4 files changed, 8 insertions(+), 7 deletions(-)
+
+diff --git a/docs/areas/hub.md b/docs/areas/hub.md
+index 9511a502b..d0dacdcf1 100644
+--- a/docs/areas/hub.md
++++ b/docs/areas/hub.md
+@@ -320,7 +320,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
+     Since Dec 13 the page is also the laptop's 768 px tall (Eric: "the laptop's screen exactly, with bars above and below"): `<html
+     class="tablet-across">`, `--app-h` 768 px, the page 768 px tall, centered by a transform on `<html>` (the containing block of everything fixed; the body scrolls inside it, so a window opened down a page stays on the screen, Dec 22),
+     black bars above and below ([2026-12-13-tablet-across-bars.md](../decisions/2026-12-13-tablet-across-bars.md)). The class waits until the page really is
+-    1366 px wide: a touch laptop's browser ignores the viewport tag, so its window keeps its own size (Dec 23).
++    1366 px wide: the browser of a computer with touch and no mouse (a Windows tablet without its keyboard) ignores the viewport tag, so its window keeps its own size (Dec 23).
+     Home fits that frame with no scrolling (Dec 18): in the 1024 to 1279 px home everything but your pawn takes 609 px of height, so under
+     879 px the pawn gives back what's missing (down to 120 px wide), read from `--app-h` (the tablet's media queries see 1025 px). A
+     1024 to 1279 px window under 879 px tall fits the same way. [2026-12-18-tablet-across-home-fits.md](../decisions/2026-12-18-tablet-across-home-fits.md).
+diff --git a/docs/decisions/2026-12-23-layout-fixes-11.md b/docs/decisions/2026-12-23-layout-fixes-11.md
+index 0f09e779b..05c748442 100644
+--- a/docs/decisions/2026-12-23-layout-fixes-11.md
++++ b/docs/decisions/2026-12-23-layout-fixes-11.md
+@@ -1,8 +1,8 @@
+ # Four layout fixes, second batch (Dec 23, 2026)
+ 
+ - **84, the Battle Tower's title in a 900 to 1099 px window:** the item you carry covered the floor's number. Now "Floor N"
+-  and the hearts share a row, and the item has the row under them. With two or three items the icons are 18 px and take no width from the title.
+-- **85, a touch laptop's window:** computers ignore the viewport tag that makes a sideways tablet's page 1366 px wide, but took the
+-  tablet's 768 px frame, which cut the page's top and bottom. The frame now waits until the page is that wide.
++  and the hearts share a row, and the item has the row under them. Two or three items have 18 px icons and take no width from the title.
++- **85, a computer with touch and no mouse (a Windows tablet without its keyboard):** it ignores the viewport tag that makes a sideways tablet's page 1366 px wide, but took its
++  768 px frame, which cut the page. The frame now waits for that width.
+ - **89, an admin's phone:** in solo and the tower, the panel's words start under the testing buttons.
+ - **Squads' "Next round" (test lobbies):** on a computer it covered the board's number. It now sits between the board and the column.
+diff --git a/e2e/home-layout.spec.ts b/e2e/home-layout.spec.ts
+index 844e20613..b7b6ba1b3 100644
+--- a/e2e/home-layout.spec.ts
++++ b/e2e/home-layout.spec.ts
+@@ -743,7 +743,7 @@ test("a tablet held sideways (Dec 8, Eric: \"reuse the same dimensions that we d
+   await ctx.close();
+ });
+ 
+-test("a touch laptop's small window (Dec 23): its browser ignores the tablet's viewport, so the page keeps the window's own height, nothing cut off", async ({ browser }) => {
++test("a small window on a computer with touch and no mouse (a Windows tablet without its keyboard, Dec 23): its browser ignores the tablet's viewport, so the page keeps the window's own height, nothing cut off", async ({ browser }) => {
+   test.skip(!desktop(), "opens its own touch window");
+   const ctx = await browser.newContext({ viewport: { width: 900, height: 700 }, hasTouch: true, deviceScaleFactor: 1 });
+   const page = await ctx.newPage();
+diff --git a/packages/app/src/tablet-across.ts b/packages/app/src/tablet-across.ts
+index ee40b7e84..ea3f3593b 100644
+--- a/packages/app/src/tablet-across.ts
++++ b/packages/app/src/tablet-across.ts
+@@ -28,7 +28,7 @@ export function acrossWidth(d: { touchNoHover: boolean; landscape: boolean; scre
+ 
+ const TOUCH = "(pointer: coarse) and (hover: none)";
+ const LANDSCAPE = "(orientation: landscape)";
+-/** The page really is laid out that wide: a computer's browser (a touch laptop's) ignores the viewport tag, and keeps its window's own. */
++/** The page really is laid out that wide: a computer's browser ignores the viewport tag, and keeps its window's own. */
+ const LAID_OUT = `(min-width: ${TABLET_ACROSS.width}px)`;
+ 
+ /** This window's viewport, now (the meta tag's content). */
+@@ -50,7 +50,8 @@ export const ACROSS_CLASS = "tablet-across";
+  * turning (a foldable opened; a test's window made another device's): the class goes with the viewport, so a window that stops being a
+  * sideways tablet never keeps the laptop's frame (Dec 13: a 2000 px window kept it, and its full-window panels were held to the frame).
+  * Changing the viewport fires a resize too, which finds the same viewport: nothing loops. The class waits for the page to be that wide
+- * (LAID_OUT, asked again as it changes): a touch laptop's window keeps its own width, so the 768 px frame cut its page (Dec 23).
++ * (LAID_OUT, asked again as it changes): a computer with touch and no mouse (a Windows tablet without its keyboard)
++ * keeps its window's width, so the 768 px frame cut its page (Dec 23). A touch laptop's trackpad is a mouse: it never gets here.
+  */
+ export function watchTabletAcross(): void {
+   const meta = document.querySelector('meta[name="viewport"]');
 -- 
 2.43.0
 
