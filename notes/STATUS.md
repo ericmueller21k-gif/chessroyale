@@ -1034,6 +1034,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **#1711** 862faa9be ended 1,889/0/1 (only town-tags:86, phone). Its one re-run of shard 14 (job 158544162919) started now; the helper already read the trace. Read the tally before calling it green, and wait for the cause: it found so far that Bishop Bo stood still, so my "he walked off" guess is wrong; it looks at buildings hiding a tag.
 
+## 2026-12-23 12:33 (by the clock): online Santa has main in; the passives look right so far
+
+- **#1714** now 6cb4c47f9be754f85237b50b91e18643685e6437 (main bb8cc94ea merged; 11,193 unit tests).
+- **Passives at Very easy, stand-in vs Maia**, 12 battles each vs an 800 player: Ginger, Boingo, Grex, Hollow, Big Boy, Sawyer, Smudgy in every battle on both; Alfil 11/12 vs 12/12. Still running: Chub & Chirp, Timber, Dash, Don Dough, Chandy, Birdie, Moo & Moon (9/12 with the stand-in, Maia's number not in yet), Puddles, Babur, Santa.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
