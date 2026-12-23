@@ -118,9 +118,11 @@ export function placesFor(W: number, H: number, lit: readonly SpotBox[], safe = 
   return [...corners, ...beside];
 }
 
-/** The first place that covers nothing lit and none of `clear` (a computer's boards), else nothing lit, else the least of it. */
-export function placeFor(places: readonly Area[], lit: readonly SpotBox[], clear: readonly SpotBox[] = []): Area {
+/** The first place that covers nothing lit, none of `clear` (a step's own) and none of `boards` (a computer's); else those in that order; else the least of what's lit. */
+export function placeFor(places: readonly Area[], lit: readonly SpotBox[], boards: readonly SpotBox[] = [], clear: readonly SpotBox[] = []): Area {
   const free = places.filter((p) => covered(p, lit, 4) < 1);
-  if (free.length) return free.find((p) => covered(p, clear) < 1) ?? free[0]!;
+  const off = free.filter((p) => covered(p, clear) < 1);
+  const best = off.length ? off : free;
+  if (best.length) return best.find((p) => covered(p, boards) < 1) ?? best[0]!;
   return places.reduce((a, b) => (covered(b, lit) < covered(a, lit) - 1 ? b : a));
 }

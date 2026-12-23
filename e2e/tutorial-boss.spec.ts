@@ -1,0 +1,119 @@
+import { expect, type Page } from "@playwright/test";
+import { test } from "./helpers.ts";
+
+/** The Boss Battle tutorial (docs/areas/bosses.md): the scripted fight with Hollow, played by tapping only what glows. (The walk to him: tutorial-town.spec.ts.) */
+/** A device with no WebGL, where the part has no town and starts at the fight (so no test waits for the town to load). */
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...more: unknown[]) {
+      return /webgl/.test(kind) ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...more);
+    } as typeof get;
+  }),
+);
+
+const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step");
+
+test("the fight with Hollow plays from the dark to checkmate by tapping only what glows, and nothing of it is kept", async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const posts: string[] = [];
+  await page.goto("/?nolanding");
+  // (Not `quests.shown`: the quests home last showed you, which home itself writes as it loads.)
+  const kept = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /boss|tip|solo|resume|quest/i.test(k) && k !== "hunchess.quests.shown").sort()));
+  const before = await kept();
+  page.on("request", (r) => r.method() === "POST" && posts.push(new URL(r.url()).pathname));
+  await page.goto("/?nolanding&tutorial=boss");
+  const [end, glow, box] = [page.getByTestId("tut-end"), page.getByTestId("tut-glow"), page.locator(".tut-box.on")];
+  const seen: string[] = [];
+  await expect(async () => {
+    if (!(await end.isVisible())) {
+      const at = await step(page);
+      if (at && at !== seen.at(-1)) seen.push(at);
+      if (await glow.isVisible()) await glow.click({ timeout: 1000 });
+      else if (await box.isVisible()) await page.mouse.click(12, 300);
+    }
+    expect(await end.isVisible()).toBe(true);
+  }).toPass({ intervals: [80], timeout: 4 * 60_000 });
+  expect(seen[0]).toMatch(/^(opening|hollow)$/);
+  for (const id of ["bulbs", "dark", "careful", "queen", "fast", "king", "held", "play", "won", "others"]) expect(seen).toContain(id);
+  await expect(page.locator(".tut-stage .boss-bar")).toContainText("Defeated!");
+  expect(posts.filter((p) => /solo|match|battle|challenge/.test(p))).toEqual([]);
+  await page.getByRole("button", { name: "Finish later" }).click();
+  await expect(page.locator(".tut-root")).toHaveCount(0);
+  expect(await kept()).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test("the box never covers what a step lights, and Skip leaves the fight for the end card", async ({ page }) => {
+  for (const at of ["yours", "clock", "champion"]) {
+    await page.goto(`/?nolanding&tutorial=boss&at=${at}`);
+    const box = page.locator(".tut-box.on");
+    await expect(box).toBeVisible({ timeout: 30_000 });
+    expect(await step(page)).toBe(at);
+    // (The opening's own pawn, which the town would have taken, is off the board.)
+    await expect(page.locator(".tut-you")).toBeHidden();
+    const b = (await box.boundingBox())!;
+    for (const lit of at === "yours" ? ["you-pawn", "champion", "your-side"] : [at]) {
+      const g = (await page.locator(`.tut-stage [data-tut="${lit}"]`).boundingBox())!;
+      expect(g.x + g.width <= b.x || b.x + b.width <= g.x || g.y + g.height <= b.y || b.y + b.height <= g.y, `${at}: ${lit}`).toBe(true);
+    }
+  }
+  await page.getByTestId("tut-skip").click();
+  await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("tut-end")).toBeVisible();
+});
+
+// (Where his bar takes only the room it needs: a tablet across and a laptop.)
+test("the board stays where it is when he's beaten", async ({ page }, info) => {
+  await page.setViewportSize(info.project.name === "phone" ? { width: 1024, height: 768 } : { width: 1366, height: 768 });
+  await page.goto("/?nolanding&quick&tutorial=boss&at=play");
+  const board = page.locator(".tut-stage .board-area");
+  const says = (id: string) => expect(page.locator(`.tut-root[data-step="${id}"][data-state="line"]`)).toBeVisible({ timeout: 30_000 });
+  await says("play");
+  const before = await board.boundingBox();
+  await page.getByTestId("tut-glow").click();
+  await says("won");
+  await expect(page.locator(".tut-stage .boss-bar")).toContainText("Defeated!");
+  expect(await board.boundingBox()).toEqual(before);
+});
+
+// (Where there's least room: the small phone and the small window.)
+test("in Lights Out the narrator's box leaves the prompt and the meter to be read", async ({ page }, info) => {
+  await page.setViewportSize(info.project.name === "phone" ? { width: 360, height: 640 } : { width: 900, height: 700 });
+  await page.goto("/?nolanding&quick&tutorial=boss&at=two");
+  const box = page.locator(".tut-box.on");
+  await expect(box).toBeVisible({ timeout: 30_000 });
+  for (const name of ["lights-prompt", "lights-meter"]) {
+    const over = async () => {
+      const [b, g] = [(await box.boundingBox())!, (await page.locator(`.tut-stage [data-tut="${name}"]`).boundingBox())!];
+      return Math.min(b.x + b.width, g.x + g.width) > Math.max(b.x, g.x) && Math.min(b.y + b.height, g.y + g.height) > Math.max(b.y, g.y);
+    };
+    await expect.poll(over, { message: name }).toBe(false);
+  }
+});
+
+test("skipped in the middle of Hollow's power or of a move, the battle stops: 5 s later nothing has moved or sounded", async ({ page }) => {
+  await page.addInitScript(() => void ((window as any).__soundLog = []));
+  const sounds = () => page.evaluate(() => ((window as any).__soundLog as string[]).length);
+  const drawn = () => page.locator(".tut-stage").evaluate((el) => el.innerHTML);
+  for (const [at, begun] of [
+    ["watch-to", ".lo-dock"], // Your move, then Lights Out.
+    ["e4-to", ".tut-stage"], // Your move, his answer still to come.
+  ] as const) {
+    await page.goto(`/?nolanding&tutorial=boss&at=${at}`);
+    await expect(page.getByTestId("tut-glow")).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("tut-glow").click();
+    await expect(page.locator(".tut-root")).toHaveAttribute("data-state", "scene");
+    await expect(page.locator(begun).first()).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId("tut-skip").click();
+    await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(page.getByTestId("tut-end")).toBeVisible();
+    await expect(page.locator(".tut-stage .board.hb")).toHaveCount(0);
+    const [was, heard] = [await drawn(), await sounds()];
+    await page.waitForTimeout(5000);
+    expect(await drawn(), at).toBe(was);
+    expect(await sounds(), at).toBe(heard);
+  }
+});

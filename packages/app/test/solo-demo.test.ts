@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/core";
+import { sanLineToUci } from "@chessroyale/chess";
 import { HUMAN, SoloMatch } from "../src/solo.ts";
 import { clockLeft } from "../src/components/BossDock.tsx";
 import type { SoloDemo } from "../src/solo-demo.ts";
@@ -94,6 +95,18 @@ describe("SoloMatch's demo option (the tutorials' scripted battles)", () => {
     m.dispose();
   });
 
+  it("rolls the Dice Block however long you read first, with none of that time off your clock", async () => {
+    const m = new SoloMatch([], "Ann", { ...FLOOR, towerItems: [{ item: "dice-block", holder: HUMAN }] }, false, false, demo());
+    m.start();
+    for (let i = 0; i < 400 && m.phase.kind !== "play"; i++) await vi.advanceTimersByTimeAsync(250);
+    const bank = m.you.bankMs;
+    await vi.advanceTimersByTimeAsync(21_000);
+    m.rollDice();
+    expect(m.runner.state.towerItems?.[0]?.roll).toBeDefined();
+    expect(m.you.bankMs).toBe(bank);
+    m.dispose();
+  });
+
   it("skips to a later ply at once, to the very battle played by hand", async () => {
     const at = async (from: number) => {
       const m = new SoloMatch([], "Ann", boss("hollow"), false, false, demo());
@@ -110,6 +123,15 @@ describe("SoloMatch's demo option (the tutorials' scripted battles)", () => {
     };
     expect(await at(10)).toEqual(await at(0));
     expect(asked).toEqual([]);
+  });
+
+  it("skips past Lights Out with every piece found: the script's own position, one move from mate", async () => {
+    const m = new SoloMatch([], "Ann", boss("hollow"), false, false, demo());
+    await m.skipTo(24);
+    m.start();
+    expect(m.runner.boardOf(HUMAN)!.history).toEqual(sanLineToUci(MOVES.slice(0, 24)));
+    expect(m.scriptedMove).toBe("g5f7");
+    m.dispose();
   });
 
   it("plays the script's own extra move when Lights Out is missed, from a battle skipped to just before it", async () => {

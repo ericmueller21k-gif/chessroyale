@@ -1,0 +1,45 @@
+import { useEffect, useReducer } from "preact/hooks";
+import { BoardFoot } from "../board-foot.ts";
+import { GameFrame, type FrontNav } from "../components/FrontMenu.tsx";
+import { game } from "../lazy-game.ts";
+import type { SoloMatch } from "../solo.ts";
+
+type Screens = NonNullable<Awaited<ReturnType<typeof game.preload>>>;
+let screens: Screens | null = null;
+/** A battle's screens, for a part's `load`. */
+export async function loadBattle(): Promise<Screens> {
+  const m = await game.preload();
+  if (!m) throw new Error("The match's screens didn't load");
+  return (screens = m);
+}
+
+const noop = () => undefined;
+const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+
+/** A scripted battle (solo-demo.ts) on the game's own screens, in the frame App.tsx gives a battle alone. */
+export function BattleView({ match }: { match: SoloMatch }) {
+  const [, draw] = useReducer((n: number, _: void) => n + 1, 0);
+  useEffect(() => {
+    draw();
+    return match.subscribe(() => draw());
+  }, [match]);
+  const S = screens;
+  const p = match.phase;
+  if (!S || !match.runner) return null;
+  const key = "board" in p ? `${p.board.id}:${p.board.generation}:${p.board.ply}` : p.kind;
+  const screen =
+    p.kind === "boss" ? <S.BossScreen key="boss" match={match} boss={p.boss} until={p.until} thinking={p.thinking} intro={p.intro} lights={p.lights} rush={p.rush} dodge={p.dodge} stack={p.stack} fall={p.fall} timeUp={p.timeUp} />
+    : p.kind === "play" ? <S.PlayScreen key={key} match={match} board={p.board} startsAt={p.startsAt} deadline={p.deadline} allowedMs={p.allowedMs} clock={p.clock} strike={p.strike} still={p.still} />
+    : p.kind === "scoring" ? <S.PlayScreen key={key} match={match} board={p.board} deadline={0} picked={p.move} strike={p.strike} />
+    : p.kind === "reveal" ? <S.CrowdReveal key={key} match={match} mine={p.mine} board={p.board} until={p.until} />
+    : null;
+  return (
+    <GameFrame nav={NO_NAV}>
+      <div class="arena">
+        <div class="tower-space" aria-hidden="true" />
+        {screen}
+        <BoardFoot />
+      </div>
+    </GameFrame>
+  );
+}

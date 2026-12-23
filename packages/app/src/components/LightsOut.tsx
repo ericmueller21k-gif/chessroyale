@@ -137,12 +137,13 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
   const pct = rate === null ? null : Math.round(rate * 100);
   return (
     <div class="lo-dock" data-step={st.key}>
-      <span ref={box} class={`lo-prompt${level ? " small" : ""}`} data-fit={level}>
+      <span ref={box} data-tut="lights-prompt" class={`lo-prompt${level ? " small" : ""}`} data-fit={level}>
         {/* (A hyphenated word, "c-pawn" or "c-file", never splits over two rows.) */}
         <strong>{(level === 3 ? st.short : st.prompt).split(/(\S+-\S+)/).map((w, i) => (i % 2 ? <span class="lo-word">{w}</span> : w))}</strong> <span class="muted">{level > 1 ? st.brief : level ? st.note.replace(" for the others", "") : st.note}</span>
       </span>
       {st.meter && c ? (
         <span
+          data-tut="lights-meter"
           class={`lo-meter${rate !== null && rate >= hold ? " ok" : ""}`}
           role="meter"
           aria-valuemin={0}

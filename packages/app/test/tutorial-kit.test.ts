@@ -6,7 +6,7 @@ import { closeTutorial, openTutorial, tutorialOpen } from "../src/tutorial/open.
 import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
-import { covers, placeFor, placesFor } from "../src/tutorial/light.ts";
+import { covers, placeFor, placesFor, type Area } from "../src/tutorial/light.ts";
 import { mumbleLine, syllables } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
@@ -177,6 +177,14 @@ describe("the narrator", () => {
     expect(placeFor([foot, top], [])).toBe(foot);
     expect(placeFor([foot, top], spot(300))).toBe(foot);
     expect(placeFor([foot, top], spot(680))).toBe(top);
+  });
+
+  it("his box keeps clear of what a step says it must, over a board if need be, but never by covering what's lit", () => {
+    const [foot, top, over] = [700, 52, 400].map((y) => ({ left: 0, top: y, right: 390, bottom: y + 122 })) as [Area, Area, Area];
+    const at = (y: number, height = 40) => [{ left: 20, top: y, width: 100, height, radius: 0, scale: 1 }];
+    const board = at(200, 390);
+    expect(placeFor([foot, top, over], at(680), board, at(100))).toBe(over);
+    expect(placeFor([foot, top], at(680), board, at(100))).toBe(top);
   });
 
   it("on a computer the box stands off what's lit and, where there's room, off the board", () => {
