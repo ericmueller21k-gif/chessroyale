@@ -699,7 +699,14 @@ door's look; every class is `sq-`.
     Armageddon: the choosing squad's people pick White or Black on the card (the times from settings).
   - A bot playing your seat (three misses): "Take my seat back" (`reclaim`).
 - **Knocked out:** a sheet (drawn beside the match view, so it's made once whatever board is behind it: Dec 21) with your placement and reward: "Watch the bracket" or "Queue again" ("Back to your
-  party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **Results:** every
+  party" for a party). Through and waiting: a card and the bracket, every tiny board to watch. **The panel's own
+  room** (Dec 23, `2026-12-23-squads-under-the-board.md`): on a phone, an upright tablet or a window 900 to 1099 px wide the panel is the room the
+  board and its clocks leave and scrolls inside itself; the board never gives way. After a round: the card with its buttons, the bracket, then the
+  turn order. On a phone or an upright tablet that card (`.sq-after`, 50 px) stays at the panel's top and the bracket scrolls under it: the panel
+  scrolls just enough to show your squad's newest box whole, once each time the card or that box changes (`Bracket`'s `follow`). Anything else
+  that scrolls to a box stops below the card by the box's `scroll-margin-top` (54 px). Both are whole at every key size.
+  Its check: `e2e/squads-three-boards.spec.ts`, "after a round…". "Pick with …" over the board is one line, a long name giving way, and the
+  final's card shows a name of 16 ordinary letters whole on a small phone too (11 px there): "long names…" in that spec. **Results:** every
   squad's placement and members, yours ringed, your reward, then Play again or Home (above the table since Dec 17, in reach without
   scrolling), the table, the tokens and the bracket.
 - **Test controls on screen** (only when the server's `welcome` says `test`): "Next round" beside the title in a
