@@ -11,6 +11,7 @@ import { COUNT_FROM_SECONDS } from "../components/Countdown.tsx";
 import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { useBoardAnimations } from "../hooks.ts";
+import { useFitLines } from "../components/Fit.tsx";
 import { Avatar } from "../components/Items.tsx";
 import { StarArt } from "../components/AcStarArt.tsx";
 import { cellOf, dragStarted, squareAtPoint } from "../board/logic.ts";
@@ -359,7 +360,7 @@ function HopPawn({ look, side, cfg, badge, live, kick }: { look?: Parameters<typ
       <span class="ac-shadow" aria-hidden="true" />
       <span class="ac-hop">
         <span class="fd-pawn-box">
-          <Avatar look={look} side={side} live={live} />
+          <Avatar look={look} side={side} live={live} outlined="dark" />
         </span>
       </span>
       {badge}
@@ -539,6 +540,9 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   // The two avatars (v6): your pawn as home and your profile dress it (your name and items), and the bot's own, a plain look seeded by the match.
   const profile = account().profile;
   const myName = profile?.user.name || "You";
+  // (A long name gets a smaller font, then a second row, never a cut: Dec 22.)
+  const myInfo = useRef<HTMLDivElement>(null);
+  useFitLines(myInfo, myName);
   const myLook = profile?.locker?.look;
   const theirLook = useMemo(() => botLook(`autochess:${game.match.seed}`).look, [game.match.seed]);
   const mine = youColor(g.match.round);
@@ -1376,8 +1380,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
             <div class="ac-stage">
               <HopPawn look={myLook} side={mine} cfg={cfg} live kick={myKick} />
             </div>
-            <div class="ac-info" title={myName}>
-              <strong class="ac-name">{myName}</strong>
+            <div ref={myInfo} class="ac-info" title={myName}>
+              <strong class="ac-name" data-fit="two">{myName}</strong>
               <span class="ac-lvrow">
                 <span class="ac-lv">
                   Lv <LevelBadge level={g.match.you.level} xp={g.match.you.xp} cfg={cfg} />

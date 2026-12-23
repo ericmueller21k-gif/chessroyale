@@ -12,6 +12,7 @@ export function PlayerName({
   bot,
   children,
   class: cls,
+  fit,
 }: {
   name: string;
   uid?: string;
@@ -19,11 +20,14 @@ export function PlayerName({
   bot?: boolean;
   children?: ComponentChildren;
   class?: string;
+  /** A name too long for its box gets smaller words (the screen's `useFitLines`). */
+  fit?: boolean;
 }) {
   return (
     <button
       type="button"
       class={`player-name${cls ? ` ${cls}` : ""}`}
+      data-fit={fit ? "" : undefined}
       aria-label={`${you ? "Your" : `${name}'s`} profile`}
       onClick={(e) => {
         // (Names sit in rows and sheets that react to taps of their own.)

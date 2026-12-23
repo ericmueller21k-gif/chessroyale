@@ -14,6 +14,7 @@ import { Avatar } from "../components/Items.tsx";
 import { BrainLoadingCard } from "../components/BrainLoading.tsx";
 import { ActionRow, MatchMenu, MOUSE_LAYOUT, openExitConfirm, type MatchExit } from "../components/MatchMenu.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
+import { useFitLines } from "../components/Fit.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/QuickChat.tsx";
@@ -322,8 +323,12 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
   // (`outlined`: a black pawn's outline is light, so it shows on the dark page.)
   const pawn = p.face ? <img class="dv-face" src={p.face} alt="" /> : <Avatar look={p.look ?? undefined} side={c} outlined />;
   const onPawn = etch?.onPawn;
+  // (On a computer a long name beside a long rank gets smaller words, down to 11 px, as Auto Chess's does. Dec 22.)
+  const strip = useRef<HTMLDivElement>(null);
+  const wide = useMedia(MOUSE_LAYOUT);
+  useFitLines(strip, `${wide} ${p.name} ${p.rank.label}`);
   return (
-    <div class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c}>
+    <div ref={strip} class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c}>
       {/* (Scoresheets, part 3: a player who wears a crate etching has their pawn as a button, the same figure in the same box, that opens
           their card. Everyone else's pawn is a picture, as before.) */}
       {onPawn ? (
@@ -336,7 +341,7 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
         </span>
       )}
       <span class="dv-strip-who">
-        <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" />
+        <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" fit={wide} />
         {/* (Their country's flag, Dec 6: right after the name and always whole; a long name is cut before it.) */}
         {p.flag && <CountryFlag code={p.flag} class="dv-flag" />}
         {/* (A ranked game's rank: the emblem and the Ranks pop-up. A town or bot game has no rank to show or open: its pill alone, as
@@ -538,6 +543,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   // move shows in the premove color, and the board takes no other until the server answers.)
   const link = linkShown(snap, now);
   const waitMarks = link.waiting && snap.pending ? { [snap.pending.move.slice(0, 2)]: "premove", [snap.pending.move.slice(2, 4)]: "premove" } : undefined;
+  // (`wide`: the line is the chip in your strip, one size whatever it says, so it never has their name in it: Dec 22.)
   const status = over || snap.loading
     ? null
     : link.line
@@ -550,10 +556,12 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
         : first !== null
           ? myTurn
             ? `Your first move: ${first} s`
-            : `${theirName}'s first move: ${first} s`
+            : `${wide ? "Their" : `${theirName}'s`} first move: ${first} s`
           : myTurn
             ? "Your move"
-            : `${theirName} is thinking`;
+            : wide
+              ? "Their move"
+              : `${theirName} is thinking`;
   // Your move shown at once on the board; a move the board can't make (not your turn) is never sent. Premoves (chess.com's)
   // while it's the other side's move in play: the first plays the moment your turn comes (docs/areas/board.md). Nothing
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).

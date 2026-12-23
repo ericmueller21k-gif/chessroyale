@@ -1134,7 +1134,7 @@ export const HOPPER_LINES: Partial<Record<import("./boss-beats.ts").Beat, readon
   capture: ["Nibbled!", "Into the satchel!", "Chirp, look what I got!"],
   hurt: ["Not the ears!", "Chirp! You okay, buddy?", "My scarf!"],
   strike: ["Hop along now!", "Bounced out!", "Hop off, you big bully!"],
-  power: ["Leapfrog!", "Pardon us! Coming over!", "Mind your head!", "Up, over, and hello!", "Chirp never walks around."],
+  power: ["Leapfrog!", "Pardon us! Coming over!", "Heads up!", "Up, over, and hello!", "Chirp never walks around."],
   thinking: ["Chirp? …Chirp. Good point.", "Thinking with my ears…", "Chirp says wait. Chirp's right."],
   check: ["Check! Thump, thump!", "Check! Chirp says hi!", "Check! Hop to it, King!"],
   smug: ["Best team in the meadow!", "High five, Chirp! Er, high six!", "Two hops ahead of you, friend."],

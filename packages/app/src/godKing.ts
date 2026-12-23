@@ -90,7 +90,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
     "Every crowd needs a champion. Today, I'm yours.",
     "Think twice, move once. I'll guard the rest.",
     "Light the torches. We march.",
-    "Mind your queen. She's worth more than my crown.",
+    "Watch your queen. She's worth more than a crown.",
     "The board is set. Let the reckoning begin.",
     "A good opening is half a crown.",
     "I've waited all day for a worthy fight.",

@@ -33,7 +33,7 @@ export const LITTLE_SNOWMAN_LINES: Lines = {
   entrance: ["Play me before I melt!", "I've been standing here all day.", "Brr! A visitor!"],
   move: ["I'll roll this way.", "Nice and slow.", "There. That's settled."],
   capture: ["That one's snowed in!", "I'll keep it cold.", "I packed it away!"],
-  check: ["Check! Mind the frost!", "Check! Don't slip!", "Your king looks cold!"],
+  check: ["Check! Watch for ice!", "Check! Don't slip!", "Your king looks cold!"],
   hurt: ["Ow, my carrot!", "You knocked my hat!", "That left a dent!"],
   thinking: ["I have all winter.", "Let me stand on it.", "There's no hurry."],
   smug: ["Cool as can be.", "I won't melt today!", "This is snow much fun!"],
@@ -81,6 +81,6 @@ export const MINION_CHANCE: Partial<Record<Beat, number>> = {
 /** What each says as you walk on after its match, by its roster id (boss-select.ts GOODBYE_LINES keeps the same rule: under 60 characters). */
 export const MINION_GOODBYES: Readonly<Record<string, readonly string[]>> = {
   "gingerbread-man": ["Catch me again sometime!", "You ran a good race.", "I'll be faster next time!"],
-  "little-snowman": ["Come back before spring.", "I'll be standing right here.", "Mind the ice on your way."],
+  "little-snowman": ["Come back before spring.", "I'll be standing right here.", "Careful on the ice."],
   "little-reindeer": ["Thanks for playing with me!", "Will you come back and play?", "I'll practice for next time!"],
 };

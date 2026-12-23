@@ -97,7 +97,7 @@ describe("Puddles is live", () => {
 
 /** Every line of the director's draft (Oct 21), as written. */
 const WRITTEN = {
-  entrance: ["Mind the flower beds.", "Big feet, gentle hands. Wipe yours.", "Welcome! Stay as long as you like."],
+  entrance: ["Watch the flowers.", "Big feet, gentle hands. Wipe yours.", "Welcome! Stay as long as you like."],
   plantMany: ["A few seeds to start…", "Good soil here. Very good soil."],
   plant: ["Another one.", "Take your time. They grow either way.", "Plop."],
   move: ["Slow and steady.", "One step at a time.", "Easy does it.", "Patience."],
@@ -141,7 +141,7 @@ describe("his lines", () => {
   });
 
   it("has the select screen's three, and his happy grunt and a splash", () => {
-    expect(SELECT_LINES.gardener).toEqual(["Mind the flower beds.", "Good soil here. Very good soil.", "Everything's coming up roses."]);
+    expect(SELECT_LINES.gardener).toEqual(["Watch the flowers.", "Good soil here. Very good soil.", "Everything's coming up roses."]);
     expect(SELECT_SOUND.gardener).toBe("gardenerHello");
     expect(selectLine("gardener", SELECT_LINES.gardener![0]!, 0)).not.toBe(SELECT_LINES.gardener![0]);
   });

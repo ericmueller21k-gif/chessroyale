@@ -67,10 +67,10 @@ function fitLines(els: readonly HTMLElement[], min: number): void {
     return { el, room: box.width, line: box.height, px: parseFloat(getComputedStyle(el).fontSize), width: 0 };
   });
   for (let round = 0; round < 4 && left.length; round++) {
-    // (The words' own width: their box as wide as they are, for the moment of the measure.)
-    for (const t of left) t.el.style.width = "max-content";
+    // (The words' own width: their box as wide as they are, not shrunk by a row it's in, for the moment of the measure.)
+    for (const t of left) Object.assign(t.el.style, { width: "max-content", flexShrink: "0" });
     for (const t of left) t.width = t.el.getBoundingClientRect().width;
-    for (const t of left) t.el.style.width = "";
+    for (const t of left) Object.assign(t.el.style, { width: "", flexShrink: "" });
     left = left.filter((t) => t.width > t.room);
     for (const t of left) {
       if (t.px <= min) {
