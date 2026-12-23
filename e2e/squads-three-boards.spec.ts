@@ -374,52 +374,64 @@ test("nothing below the screen's bottom edge at the phone sizes with their brows
   }
 });
 
+const PHONES: [number, number][] = [...KEY_SIZES.filter((s) => s.mobile && s.width < s.height).map((s): [number, number] => [s.width, s.height]), [390, 664], [360, 560], [320, 568]];
+const WINDOWS: [number, number][] = [[900, 700], [1099, 700], [900, 600]];
+for (const [where, sizes] of [["on a phone", PHONES], ["in a small window", WINDOWS]] as const)
 for (const format of ["relay", "pairs", "final"] as const)
-test(`after a round on a phone (${format}): what stands under the board has its own room, the board and the clocks keep their place, and Queue again and Home are in reach`, { tag: "@phone-only" }, async ({ page }) => {
+test(`after a round ${where} (${format}): the panel has its own room, the board and the clocks keep their place, and Queue again and Home are in reach`, { tag: "@phone-only" }, async ({ browser }) => {
+  const touch = where === "on a phone";
+  const page = await (await browser.newContext({ viewport: { width: sizes[0]![0], height: sizes[0]![1] }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 })).newPage();
   await relayLobby(page, "", format);
   await expect.poll(() => page.evaluate(() => [...(window as any).squads.matches.values()].some((m: any) => m.state === "half")), { timeout: 40_000 }).toBe(true);
   // (Your squad's match over, set in the page, its link closed so the server's next half doesn't undo it. The final: a squad already out.)
   await page.evaluate((format) => {
     const s = (window as any).squads;
     s.link.dispose();
+    // (Short names: a long partner's wraps the line above the board at 320 px, "Pick with …", and that moves the board 8 px.)
+    for (const p of s.lobby.players) p.name = p.name.slice(0, 5);
+    s.emit();
     if (format !== "final") return;
     const playing = new Set([...s.matches.values()].filter((m: any) => m.state !== "over").flatMap((m: any) => m.sides.map((x: any) => x.squadId)));
     s.myId = s.lobby.squads.find((q: any) => !playing.has(q.id)).seats[0];
     s.emit();
   }, format);
-  const phones: [number, number][] = [...KEY_SIZES.filter((s) => s.mobile && s.width < s.height).map((s): [number, number] => [s.width, s.height]), [390, 664], [360, 560], [320, 568]];
   const read = () =>
     page.evaluate(() => {
+      const rect = (el: Element) => el.getBoundingClientRect();
       const box = (sel: string) => {
-        const { x, y, width, height } = document.querySelector(sel)!.getBoundingClientRect();
+        const { x, y, width, height } = rect(document.querySelector(sel)!);
         return { x, y, width, height };
       };
-      const under = document.querySelector(".history-nav")!.getBoundingClientRect().bottom;
+      const board = [".board-area .board-wrap", ".history-nav"].map((sel) => rect(document.querySelector(sel)!));
       const panel = document.querySelector<HTMLElement>(".sq-panel")!;
-      const room = panel.getBoundingClientRect();
       const wrong: string[] = [];
-      if (document.scrollingElement!.scrollHeight > innerHeight) wrong.push("the page scrolls");
-      if (room.bottom > innerHeight + 0.5) wrong.push(`the panel ends ${Math.round(room.bottom - innerHeight)} px below the screen`);
-      for (const k of panel.children) if (k.getBoundingClientRect().top < under) wrong.push(`${k.className} over the board`);
+      if (document.scrollingElement!.scrollHeight > innerHeight) wrong.push(`the page is ${document.scrollingElement!.scrollHeight} px tall`);
+      if (rect(panel).bottom > innerHeight + 0.5) wrong.push(`the panel ends ${Math.round(rect(panel).bottom - innerHeight)} px below the screen`);
+      for (const k of panel.children) if (board.some((b) => rect(k).left < b.right && rect(k).right > b.left && rect(k).top < b.bottom)) wrong.push(`${k.className} over the board`);
+      const bracket = panel.querySelector(".sq-bracket");
+      const bracketFoot = bracket ? rect(bracket).bottom : null;
       // (The last line in the panel comes into sight as it's scrolled.)
       panel.scrollTop = 1e6;
-      const last = Math.max(...[...panel.children].map((k) => k.getBoundingClientRect().bottom));
+      const last = Math.max(...[...panel.children].map((k) => rect(k).bottom));
       if (last > innerHeight + 0.5) wrong.push(`the last line ends ${Math.round(last - innerHeight)} px below the screen`);
       panel.scrollTop = 0;
-      return { wrong, boxes: { board: box(".board-area .board-wrap"), clocks: box(".history-nav") } };
+      return { wrong, bracketFoot, boxes: { board: box(".board-area .board-wrap"), clocks: box(".history-nav") } };
     });
   const before = new Map<string, Awaited<ReturnType<typeof read>>["boxes"]>();
   const at = async (state: string, buttons: boolean) => {
-    for (const [width, height] of phones) {
-      const size = `${width} × ${height}`;
+    for (const [width, height] of sizes) {
+      const size = `${state}, ${width} × ${height}`;
       await page.setViewportSize({ width, height });
-      await settled(page, async () => JSON.stringify((await read()).boxes), 150);
+      await settled(page, async () => (await read()).boxes, 150);
       const now = await read();
-      expect.soft(now.wrong, `${state}, ${size}`).toEqual([]);
-      if (before.has(size)) expectSameBoxes(now.boxes, before.get(size)!, `${state}, ${size}`);
-      else before.set(size, now.boxes);
-      // (A trial tap: the button is in sight and nothing lies over it.)
-      if (buttons) for (const name of ["Queue again", "Home"]) await page.locator(".sq-panel").getByRole("button", { name }).tap({ trial: true, timeout: 3_000 });
+      expect.soft(now.wrong, size).toEqual([]);
+      const was = before.get(`${width} × ${height}`);
+      if (was) expectSameBoxes(now.boxes, was, size);
+      else before.set(`${width} × ${height}`, now.boxes);
+      // (A window: the whole bracket, your next match in it, in sight without scrolling.)
+      if (!touch && now.bracketFoot !== null) expect.soft(now.bracketFoot, `the bracket's foot, ${size}`).toBeLessThanOrEqual(height);
+      // (A trial click: the button is in sight and nothing lies over it.)
+      if (buttons) for (const name of ["Queue again", "Home"]) await page.locator(".sq-panel").getByRole("button", { name }).click({ trial: true, timeout: 3_000 });
     }
   };
   await at("playing on", false);
@@ -437,11 +449,12 @@ test(`after a round on a phone (${format}): what stands under the board has its 
     s.placed = { squadId: s.mySquad.id, placement: 5, coins: 0, crates: 0, recorded: false };
     s.emit();
   });
-  await page.getByRole("button", { name: "Watch the bracket" }).tap();
+  await page.getByRole("button", { name: "Watch the bracket" }).click();
   await expect(page.locator(".sq-panel .sq-card-title")).toContainText("Spectating");
   await at("watching", true);
-  await page.locator(".sq-panel").getByRole("button", { name: format === "relay" ? "Home" : "Queue again" }).tap();
+  await page.locator(".sq-panel").getByRole("button", { name: format === "relay" ? "Home" : "Queue again" }).click();
   await expect(page.locator(".sq-game")).toHaveCount(0);
+  await page.context().close();
 });
 
 test("your turn snaps you live (Eric, Nov 9): stepped back with « while waiting, your turn comes on that board: it's live, \"back to live\" is gone, and your move plays", async ({ page }) => {

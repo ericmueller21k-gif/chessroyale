@@ -30770,49 +30770,20 @@ body.mo-on .mm-scrim {
   background: var(--surface);
   box-sizing: border-box;
 }
-/* A phone or an upright tablet, where a game's screen is exactly the visible height (`.screen.game`, "Phones: one locked screen"): the board and
-   its clocks keep their size, and the panel under them has the rest of the screen as its own room, down to its foot. What doesn't fit scrolls
-   in there, never the page, and never lies over the board. (Dec 23, the layout audit's 83: the panel had no height of its own, so after a
-   round its card and the bracket were drawn over a Relay's board and ran off the screen under a Pairs' one.) */
-@media (max-width: 899px) and (min-height: 520px) {
-  .screen.game.sq-game {
-    padding-bottom: 0;
-  }
-  .sq-game > .sq-panel {
+/* The panel has its own room, wherever it has no frame (a phone, an upright tablet, a small window): the board and its clocks keep their size,
+   and what doesn't fit the panel scrolls in there, never the page, and never lies over the board. (Dec 23, the layout audit's 83: it had no
+   height of its own, so after a round its card and the bracket were drawn over a Relay's board on a phone, ran off the screen under a Pairs'
+   one, and made a 900 × 700 window's page 853 px tall.) */
+@media (max-width: 899px) and (min-height: 520px), (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game.sq-game > .sq-panel {
     display: flex;
     flex-direction: column;
-    flex: 1 1 0;
     min-height: 0;
-    padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
   .sq-game > .sq-panel > * {
     flex: none;
-  }
-  /* The turn order (Relay) fills the room the panel's other lines leave, at least 2 of its rows (a
-     Mercenary Relay's Block button is whole under it at 390 × 664), and scrolls inside itself. */
-  .sq-game > .sq-panel > .sq-island-slot {
-    flex: 1 1 0;
-    min-height: 41px;
-    order: -1;
-  }
-  .sq-game > .sq-panel > .sq-island-slot,
-  .sq-game > .sq-panel .sq-island,
-  .sq-game > .sq-panel .sq-to {
-    display: grid;
-    height: 100%;
-  }
-  .sq-game > .sq-panel .sq-to-list {
-    height: 100%;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    /* (Each row a bigger target where the box has room (Dec 17): the 8 rows share its height, never under --sq-row (the box then
-       scrolls, as before) and never over a computer's 26 px.) */
-    grid-auto-rows: clamp(var(--sq-row), calc((100% - 7px) / 8), 26px);
-  }
-  .sq-game > .sq-panel .sq-to-list > .sq-to-row {
-    height: auto;
   }
   /* After a round (through and waiting, or out and watching): the card first, its buttons in sight (76 px tall: a short phone has 87 under the
      board), then the bracket, then the lines about the board on screen, the turn order whole: the panel is what scrolls. */
@@ -30831,13 +30802,48 @@ body.mo-on .mm-scrim {
   .sq-game > .sq-panel:has(> .sq-bracket) > :is(.sq-explain, .sq-island-slot) {
     order: 1;
   }
-  .sq-game > .sq-panel:has(> .sq-bracket) > .sq-island-slot {
-    flex: none;
-    height: auto;
+}
+/* A small window: the panel is as tall as its row, from the strip to the board's column's foot or the window's, and never makes it taller. */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game.sq-game > .sq-panel {
+    height: 0;
+    min-height: 100%;
   }
-  .sq-game > .sq-panel:has(> .sq-bracket) .sq-to-list {
-    overflow-y: visible;
+}
+/* A phone or an upright tablet, where a game's screen is exactly the visible height (`.screen.game`, "Phones: one locked screen"): the panel
+   is the rest of the screen under the clocks, down to its foot. */
+@media (max-width: 899px) and (min-height: 520px) {
+  .screen.game.sq-game {
+    padding-bottom: 0;
+  }
+  .screen.game.sq-game > .sq-panel {
+    flex: 1 1 0;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
+  }
+  /* The turn order (Relay) fills the room the panel's other lines leave, at least 2 of its rows (a Mercenary Relay's Block button is whole
+     under it at 390 × 664), and scrolls inside itself; whole once the bracket is there. */
+  .sq-game > .sq-panel:not(:has(> .sq-bracket)) > .sq-island-slot {
+    flex: 1 1 0;
+    min-height: 41px;
+    order: -1;
+  }
+  .sq-game > .sq-panel:not(:has(> .sq-bracket)) :is(.sq-island, .sq-to) {
+    display: grid;
+    height: 100%;
+  }
+  .sq-game > .sq-panel .sq-to-list {
     grid-auto-rows: 26px;
+  }
+  .sq-game > .sq-panel:not(:has(> .sq-bracket)) .sq-to-list {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* (Each row a bigger target where the box has room (Dec 17): the 8 rows share its height, never under --sq-row (the box then
+       scrolls, as before) and never over a computer's 26 px.) */
+    grid-auto-rows: clamp(var(--sq-row), calc((100% - 7px) / 8), 26px);
+  }
+  .sq-game > .sq-panel .sq-to-list > .sq-to-row {
+    height: auto;
   }
 }
 .sq-to-row {
