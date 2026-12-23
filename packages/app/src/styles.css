@@ -30770,27 +30770,39 @@ body.mo-on .mm-scrim {
   background: var(--surface);
   box-sizing: border-box;
 }
-/* A phone (Relay): the screen exactly the visible height (--app-h: dvh, less a maintenance banner), the board area taking
-   what's left under the tiny boards, and the turn order the rest of it under the arrows. */
-@media (max-width: 899px), (max-height: 599px) {
-  .screen.game.sq-game.sq-relay {
-    height: var(--app-h);
-    min-height: 0;
-    box-sizing: border-box;
-    overflow: hidden;
+/* A phone or an upright tablet, where a game's screen is exactly the visible height (`.screen.game`, "Phones: one locked screen"): the board and
+   its clocks keep their size, and the panel under them has the rest of the screen as its own room, down to its foot. What doesn't fit scrolls
+   in there, never the page, and never lies over the board. (Dec 23, the layout audit's 83: the panel had no height of its own, so after a
+   round its card and the bracket were drawn over a Relay's board and ran off the screen under a Pairs' one.) */
+@media (max-width: 899px) and (min-height: 520px) {
+  .screen.game.sq-game {
+    padding-bottom: 0;
   }
-  .sq-game.sq-relay > .board-area {
+  .sq-game > .sq-panel {
+    display: flex;
+    flex-direction: column;
     flex: 1 1 0;
     min-height: 0;
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-  .sq-game.sq-relay > .board-area > .sq-island-slot,
-  .sq-game.sq-relay .sq-island,
-  .sq-game.sq-relay .sq-to {
+  .sq-game > .sq-panel > * {
+    flex: none;
+  }
+  /* The turn order (Relay) fills the room the panel's other lines leave, at least 4 of its rows, and scrolls inside itself. */
+  .sq-game > .sq-panel > .sq-island-slot {
+    flex: 1 1 0;
+    min-height: 77px;
+    order: -1;
+  }
+  .sq-game > .sq-panel > .sq-island-slot,
+  .sq-game > .sq-panel .sq-island,
+  .sq-game > .sq-panel .sq-to {
     display: grid;
     height: 100%;
   }
-  .sq-game.sq-relay .sq-to-list {
+  .sq-game > .sq-panel .sq-to-list {
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -30798,12 +30810,33 @@ body.mo-on .mm-scrim {
        scrolls, as before) and never over a computer's 26 px.) */
     grid-auto-rows: clamp(var(--sq-row), calc((100% - 7px) / 8), 26px);
   }
-  .sq-game.sq-relay .sq-to-list > .sq-to-row {
+  .sq-game > .sq-panel .sq-to-list > .sq-to-row {
     height: auto;
   }
-  /* (Its panel holds nothing in Relay on a phone: no gap for it under the turn order.) */
-  .sq-game.sq-relay > .sq-panel:empty {
-    display: none;
+  /* After a round (through and waiting, or out and watching): the card first, its buttons in sight (76 px tall: a short phone has 87 under the
+     board), then the bracket, then the lines about the board on screen, the turn order whole: the panel is what scrolls. */
+  .sq-game > .sq-panel > .sq-card {
+    order: -2;
+    gap: 4px;
+    padding: 6px 10px;
+  }
+  .sq-game > .sq-panel > .sq-card > .sq-card-title {
+    font-size: 14px;
+    line-height: 16px;
+  }
+  .sq-game > .sq-panel > .sq-card .fd-btn {
+    min-height: 44px;
+  }
+  .sq-game > .sq-panel:has(> .sq-bracket) > :is(.sq-explain, .sq-island-slot) {
+    order: 1;
+  }
+  .sq-game > .sq-panel:has(> .sq-bracket) > .sq-island-slot {
+    flex: none;
+    height: auto;
+  }
+  .sq-game > .sq-panel:has(> .sq-bracket) .sq-to-list {
+    overflow-y: visible;
+    grid-auto-rows: 26px;
   }
 }
 .sq-to-row {

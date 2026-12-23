@@ -783,12 +783,11 @@ function MatchView({
           </Board>
         </div>
         <HistoryNav view={history} total={b.moves.length} clock={<ClockLine client={client} m={m} board={boardId} />} />
-        {/* Relay (Nov 5, round 2): under the board only the move arrows and the turn order; whose turn it is shows there.
-            (A computer: in the column beside the board, at its top.) */}
-        {m.format === "relay" && !computer && <Island id="sq-turn-order">{turnBox}</Island>}
       </div>
+      {/* The panel: beside the board on a computer; under it on a phone, with the rest of the screen as its own room (styles.css). */}
       <div class="sq-panel">
-        {m.format === "relay" && computer && <Island id="sq-turn-order">{turnBox}</Island>}
+        {/* Relay (Nov 5, round 2): the turn order at its top; whose turn it is shows there. */}
+        {m.format === "relay" && <Island id="sq-turn-order">{turnBox}</Island>}
         {cheatFen !== null && computer && <CheatLines on={client.cheatLines} top={cheat} fen={cheatFen} onToggle={() => client.toggleCheatLines()} />}
         {m.mode === "mercenary" && d && m.state === "half" && d.duty.board === boardId && (
           <StockfishToken

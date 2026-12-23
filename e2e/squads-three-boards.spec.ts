@@ -2,7 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { relaySeat } from "@chessroyale/chess/squads";
 import { SQUADS_LOBBY } from "@chessroyale/core";
-import { BOARD_SEL, named, pickMove, test } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import { BOARD_SEL, expectSameBoxes, named, pickMove, settled, test } from "./helpers.ts";
 
 /**
  * Squads Relay on 3 boards and the cleaner match screen (Eric, Nov 5; docs/decisions/2026-11-05-squads-three-boards.md),
@@ -69,9 +70,9 @@ const quiet = (fen: string) => {
 };
 
 /** A Relay test lobby (Classic, White on your first board), past the votes. */
-async function relayLobby(page: Page, extra = "") {
+async function relayLobby(page: Page, extra = "", format = "relay") {
   await named(page, "Tess");
-  await page.goto(`/squads/test/relay?nolanding&debug&clock=120,0,3,0,60&seat=white&mode=classic${extra}`);
+  await page.goto(`/squads/test/${format}?nolanding&debug&clock=120,0,3,0,60&seat=white&mode=classic${extra}`);
   await expect(page.getByRole("button", { name: "Skip votes" })).toBeVisible({ timeout: 40_000 });
   await page.getByRole("button", { name: "Skip votes" }).click();
 }
@@ -371,6 +372,77 @@ test("nothing below the screen's bottom edge at the phone sizes with their brows
     // The turn order's long names at every width: cut, never wrapped, the move column in place.
     expect(await rowsLaidOut(page), `${w}×${h}`).toEqual({ heights: 1, moveRights: 1, moveWidths: 1, wrapped: 0, tails: true, ellipsis: true });
   }
+});
+
+for (const format of ["relay", "pairs", "final"] as const)
+test(`after a round on a phone (${format}): what stands under the board has its own room, the board and the clocks keep their place, and Queue again and Home are in reach`, { tag: "@phone-only" }, async ({ page }) => {
+  await relayLobby(page, "", format);
+  await expect.poll(() => page.evaluate(() => [...(window as any).squads.matches.values()].some((m: any) => m.state === "half")), { timeout: 40_000 }).toBe(true);
+  // (A knocked-out squad's player, or in Relay your own once its match is over: set in the page, its link closed so the server's next half
+  // doesn't undo it.)
+  await page.evaluate((format) => {
+    const s = (window as any).squads;
+    s.link.dispose();
+    if (format === "relay") return;
+    const playing = new Set([...s.matches.values()].filter((m: any) => m.state !== "over").flatMap((m: any) => m.sides.map((x: any) => x.squadId)));
+    s.myId = s.lobby.squads.find((q: any) => !playing.has(q.id)).seats[0];
+    s.emit();
+  }, format);
+  const phones: [number, number][] = [...KEY_SIZES.filter((s) => s.mobile && s.width < s.height).map((s): [number, number] => [s.width, s.height]), [390, 664], [360, 560], [320, 568]];
+  const read = () =>
+    page.evaluate(() => {
+      const box = (sel: string) => {
+        const { x, y, width, height } = document.querySelector(sel)!.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      const under = document.querySelector(".history-nav")!.getBoundingClientRect().bottom;
+      const panel = document.querySelector<HTMLElement>(".sq-panel")!;
+      const room = panel.getBoundingClientRect();
+      const wrong: string[] = [];
+      if (document.scrollingElement!.scrollHeight > innerHeight) wrong.push("the page scrolls");
+      if (room.bottom > innerHeight + 0.5) wrong.push(`the panel ends ${Math.round(room.bottom - innerHeight)} px below the screen`);
+      for (const k of panel.children) if (k.getBoundingClientRect().top < under) wrong.push(`${k.className} over the board`);
+      // (The last line in the panel comes into sight as it's scrolled.)
+      panel.scrollTop = 1e6;
+      const last = Math.max(...[...panel.children].map((k) => k.getBoundingClientRect().bottom));
+      if (last > innerHeight + 0.5) wrong.push(`the last line ends ${Math.round(last - innerHeight)} px below the screen`);
+      panel.scrollTop = 0;
+      return { wrong, boxes: { board: box(".board-area .board-wrap"), clocks: box(".history-nav") } };
+    });
+  const before = new Map<string, Awaited<ReturnType<typeof read>>["boxes"]>();
+  const at = async (state: string, buttons: boolean) => {
+    for (const [width, height] of phones) {
+      const size = `${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await settled(page, async () => JSON.stringify((await read()).boxes), 150);
+      const now = await read();
+      expect.soft(now.wrong, `${state}, ${size}`).toEqual([]);
+      if (before.has(size)) expectSameBoxes(now.boxes, before.get(size)!, `${state}, ${size}`);
+      else before.set(size, now.boxes);
+      // (A trial tap: the button is in sight and nothing lies over it.)
+      if (buttons) for (const name of ["Queue again", "Home"]) await page.locator(".sq-panel").getByRole("button", { name }).tap({ trial: true, timeout: 3_000 });
+    }
+  };
+  await at("playing on", false);
+  if (format === "relay") {
+    await page.evaluate(() => {
+      const s = (window as any).squads;
+      [...s.matches.values()].find((m: any) => m.sides.some((x: any) => x.squadId === s.mySquad.id)).state = "over";
+      s.emit();
+    });
+    await expect(page.locator(".sq-panel .sq-card-title")).toContainText("Through!");
+    await at("through", false);
+  }
+  await page.evaluate(() => {
+    const s = (window as any).squads;
+    s.placed = { squadId: s.mySquad.id, placement: 5, coins: 0, crates: 0, recorded: false };
+    s.emit();
+  });
+  await page.getByRole("button", { name: "Watch the bracket" }).tap();
+  await expect(page.locator(".sq-panel .sq-card-title")).toContainText("Spectating");
+  await at("watching", true);
+  await page.locator(".sq-panel").getByRole("button", { name: format === "relay" ? "Home" : "Queue again" }).tap();
+  await expect(page.locator(".sq-game")).toHaveCount(0);
 });
 
 test("your turn snaps you live (Eric, Nov 9): stepped back with « while waiting, your turn comes on that board: it's live, \"back to live\" is gone, and your move plays", async ({ page }) => {
