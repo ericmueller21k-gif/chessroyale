@@ -772,6 +772,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1701**: shard 14 still in line. Safety net trig_014eRFaQeLUsaDfQ7aahBcDn 10:02Z.
 - Layout watch to list if true on main: Hollow's long line over "BOSS · move 8" on phones and the upright tablet.
 
+## 2026-12-23 09:22 (by the clock): Boss Battle's last sha, #1689's, kit-2's small ones
+
+- **#1704** e3fcf5903aa3c3a7b908cd01e9638c438ae81c80 (the board stays put at `won`; main in; text on GitHub updated): watcher b80ues8e8; the layout watch has one short look left (`won`) → then merge on green. Then the Battle Tower part merges main, pushes once, I open its PR.
+- **#1689** 80db3206ed2a12c86411971db2c7c7ed2d2e0d95 (main in): watcher bqq7gjgqs; layout look after Boss Battle's.
+- **kit-2** 27d4e52f31aa248644ea578c3d525982b0d00bd6: the reviewer's small ones done (`partyNext` too); its #1699 half waits for the last merge. The reviewer reads `git diff 783c5f4f9 <last merge>` once.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
