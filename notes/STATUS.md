@@ -353,6 +353,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - 06f8858c6: read, pictures seen (73, 74, 75, 76), no conflict with main. **Open its PR only after #1688 is in** (before it, its run would meet the same three red tests). Waits on the layout watch's MERGE too.
 - #1688 and #1687 are both running (15 shards each).
 
+## 2026-12-23 02:35Z by the clock (the 1 v 1 tutorial is built; Squads' phone bug)
+- **claude/tutorial-duel 03fe07260**: built on kit 556d7cf, read, pictures seen and sent to Eric. PR after the kit is on main. Body notes/pr-body-tutorial-duel.md. Its kit findings (the light under CSS zoom at 1920, his box over what's lit at 900 x 700, the skip's place, room around text) are with the kit.
+- **83 is real:** Squads on phones after Relay: claude/squads-after-relay, session_01JuCWRrWqHQHPpgGuc8Qjfq.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
