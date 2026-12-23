@@ -16,6 +16,16 @@ const zone = (index: number) => {
 /** A teammate's name (the unit test checks each one did what its line says). */
 const mate = (d: SquadsDemo, seat: number) => d.client.nameOf(seatId(0, seat));
 
+/** A computer's squad list, too long for a low window: scrolled past your pinned row, so all eight squads show whole, then back to its top. */
+async function listFrom(d: SquadsDemo, to: "all" | "top"): Promise<void> {
+  const rows = globalThis.document?.querySelector<HTMLElement>(".tut-stage .sq-standings-rows");
+  const first = rows?.querySelector<HTMLElement>(".sq-pin + *");
+  if (!rows || !first || rows.scrollHeight <= rows.clientHeight) return;
+  const past = first.getBoundingClientRect().top - rows.getBoundingClientRect().top + rows.scrollTop - 8;
+  rows.scrollTo({ top: to === "all" ? past : 0, behavior: d.ctx.reduced ? "auto" : "smooth" });
+  await d.ctx.wait(400);
+}
+
 /** What he says in the beam of light. */
 export const SQUADS_OPENING: readonly Line[] = [{ k: k("beam"), vars: { size: SQUADS.squadSize } }];
 
@@ -65,7 +75,7 @@ export const SQUADS_STEPS: readonly Step<SquadsDemo>[] = [
   ...move("g1f3", { id: "next-board", before: (d) => d.half(), say: k("nextBoard"), vars: (d) => ({ mate: mate(d, 1) }) }),
   { id: "clock", say: k("clock"), vars: () => ({ free: clock.delaySeconds }), light: "sq-clock" },
   { id: "clock-quick", say: k("clockQuick"), vars: () => ({ add: clock.incrementSeconds }), light: "sq-clock" },
-  { id: "standings", say: k("standings"), light: "sq-standings" },
+  { id: "standings", before: (d) => listFrom(d, "all"), say: k("standings"), light: "sq-standings", after: (d) => listFrom(d, "top") },
   ...move("c3d5", { id: "relay-mate", skipAhead: true, before: (d) => d.ahead(8, "w"), say: k("relayMate"), after: async (d) => (await d.move(), d.end(900)) }),
   { id: "relay-won", say: k("relayWon"), vars: () => ({ boards: relayBoards, need: Math.floor(relayBoards / 2) + 1 }), light: ["sq-board", "sq-boards"] },
   { id: "bracket", before: (d) => (d.stage.endMatch(), d.play(300)), say: k("bracket"), vars: () => ({ out: squadName(1), next: squadName(2) }), light: "sq-bracket-r1m0" },

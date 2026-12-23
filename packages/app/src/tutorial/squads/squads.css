@@ -1,0 +1,21 @@
+/* Room between what the Squads lesson lights and the light's edge. The box grows into the space around it, so nothing on the screen moves. */
+/* (Across the top on a phone and an upright tablet. In a computer's side panel it has a margin of its own.) */
+@media (max-width: 899px) {
+  .tut-stage .sq-strip {
+    width: calc(100% + 12px);
+    padding: 4px 6px;
+    margin: -4px -6px;
+  }
+}
+/* (It has room on its right already, up to the free seconds.) */
+.tut-stage [data-tut="sq-clock"] {
+  padding: 4px 0 4px 6px;
+  margin: -4px 0 -4px -6px;
+  border-radius: 8px;
+}
+/* (The clock is right above them.) */
+.tut-stage [data-tut="sq-tokens"] {
+  padding: 1px 6px 4px;
+  margin: -1px -6px -4px;
+  border-radius: 6px;
+}
