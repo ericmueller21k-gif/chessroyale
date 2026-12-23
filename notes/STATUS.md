@@ -1115,6 +1115,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Passives, all checked: Moonbeam 35/36, 35/36, 35/40 and the leapfrog 16/36, 12/36, 9/40 (before #1694 / Maia / stand-in): nothing to change. Chandy's lock-on 22/40 against Maia's 27/36: known, left.
 - Main 78966f586: 852/0/0 at 8 shards. 5899b3458 waits behind it.
 
+## 2026-12-23 14:54 (by the clock): main is red on a retry (the tower tutorial's box rule); two flakes being traced
+
+- **Main 78966f586: 1,901/0/1**, `tutorial-box.ts:12` tower, desktop: the narrator's box still at its 1536x730 place 1.5 s after the window shrank. session_01JuCWRtzE7VGMLJiMss3Unh finds whether it's a slow machine or a resize really missed → **claude/tower-box-flake**. Only that merges until main is clean (5899b3458's run is on, 383/0/0 at 3 shards; clean → the others may go).
+- **#1719** bbf67b6b5: 1,904/0/1, flaky `install.spec.ts:61` phone (not its own). session_01JuCWRsBTUxJ7Smdi7VUfAx → **claude/install-try-again** (does the battle still start after Try again?). Its one re-run (shard 6) started now.
+- Checked: "Tutorial 0/5" on home in tests comes from the test switches; players don't see it (hasTutorials).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
