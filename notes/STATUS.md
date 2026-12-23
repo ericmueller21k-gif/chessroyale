@@ -1237,7 +1237,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **Main 7302226fa1c84cb8f7161091ea51ddaf6618358d**: #1724 (tutorial-kit-3; 1,935/0/0) and #1725 (the box rule's walks; 1,937/0/0). Its own full run is going.
 - **#1723** claude/install-try-again now 55917f68fb43d256fdd61d88e8f2810b042c7524: was green (707/0/0) but clashed with #1724 in App.tsx's `setBusy`; I joined the line and pushed. Merge on green.
-- **claude/tower-door-order**: review MERGE; its helper (session_01JuCWRtzE7VGMLJiMss3Unh) merges main in and sends the sha; then its PR.
+- **#1726** claude/tower-door-order c71bca0d7e185f17e63cc0d1318d78bdd43faa11 (review MERGE; its helper session_01JuCWRtzE7VGMLJiMss3Unh watches it; merges cleanly beside #1723): merge on green, both new checks without a retry.
 - **claude/tutorial-box-near**: with the kit's helper (session_01JuCWRsMkcSDU1yceabb2Kz); then the layout watch at every size.
 - Lesson: `fits.sh a b` tests each branch against main alone. Two green PRs that share a file: merge them together in the worktree first.
 
