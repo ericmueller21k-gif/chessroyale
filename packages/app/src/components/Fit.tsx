@@ -40,20 +40,39 @@ export function Fit({ k, vars }: { k: Key; vars?: Record<string, string | number
  * font until it's whole, down to `min` px, and its box keeps its size (Eric: a smaller text before a bigger box). `data-fit="two"`: a name
  * still too long at `min` px takes two rows (class `fit-two`, whose styles the screen gives it). Measured before the first paint, all of
  * them in one layout a round (a list can hold 100), and again when the fonts are in and after a resize. `words`: what they say, so a
- * change measures them again.
+ * change measures them again. `gives`: what else sits in the row gives up room, only while a text is too long (`data-tight` on `root`;
+ * the screen's styles say what goes): "1" before any text gets smaller, "2" when one is still cut at `min` px.
  */
-export function useFitLines(root: RefObject<HTMLElement>, words: string, min = 11) {
+export function useFitLines(root: RefObject<HTMLElement>, words: string, min = 11, gives = false) {
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    const go = () => fitLines([...el.querySelectorAll<HTMLElement>("[data-fit]")], min);
+    const go = () => {
+      const lines = [...el.querySelectorAll<HTMLElement>("[data-fit]")];
+      delete el.dataset.tight;
+      for (const line of lines) line.style.fontSize = "";
+      if (gives && tooLong(lines)) el.dataset.tight = "1";
+      fitLines(lines, min);
+      if (!gives || !tooLong(lines)) return;
+      el.dataset.tight = "2";
+      fitLines(lines, min);
+    };
     go();
     fitting.set(el, go);
     void document.fonts?.ready.then(() => fitting.has(el) && go());
     return () => {
       fitting.delete(el);
     };
-  }, [words, min]);
+  }, [words, min, gives]);
+}
+
+/** Whether one of them is cut as it stands. */
+function tooLong(els: readonly HTMLElement[]): boolean {
+  return els.some((el) => {
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    return words.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.02;
+  });
 }
 
 function fitLines(els: readonly HTMLElement[], min: number): void {

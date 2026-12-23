@@ -18615,6 +18615,12 @@ img.qicon {
      under it. Nov 14's visual check of the Hidden Boss's fight.) */
   box-shadow: 4px 2px 0 rgba(26, 20, 6, 0.85);
 }
+/* (A bar with a count or a meter under his LVL and his meter: the same words in a shorter box, two rows in 33 px, so it ends under them.
+   Dec 23, the layout audit's 75; e2e/boss-bubble-header.spec.ts.) */
+.boss-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble {
+  padding: 3px 8px 2px;
+  line-height: 1.2;
+}
 /* Its tail points at the portrait, at the bar's left (the God King's tail, turned): the same square, its left and bottom edges. */
 .bc-bar-bubble::after {
   right: auto;
@@ -25396,6 +25402,12 @@ button.sq-tiny {
     min-width: 60px;
     padding: 0 6px;
   }
+}
+/* (Any phone's strip, only while its name is too long: the points go first, then the name gets smaller words, and a name still cut at
+   11 px leaves the emblem alone. Duel.tsx, useFitLines. Dec 23.) */
+.dv-strip[data-tight] :is(.dv-rank-pts, .dv-rank-word),
+.dv-strip[data-tight="2"] .dv-rank-btn .dv-rank {
+  display: none;
 }
 /* (Its least, 220 px: a short computer window's phone column. The emblem alone (a tap still opens Ranks), so the names keep some room.) */
 @container (max-width: 260px) {

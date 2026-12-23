@@ -253,6 +253,16 @@
   }
 }
 
+/* Babur's taller bar (his pump at its left: Tiger.tsx) with that row under the board: the board leaves the row its 135 px too, so on a tower's
+   floor it's the size every other boss's is (Dec 23, the layout audit's 73). The bar is a tower's 89 px up to a board of 512 px, 19 px more
+   past it. With no row (`--bd-under` unset) it's the taller bar's own size, as above. */
+@media (min-width: 900px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
+  .screen.game:has(> .boss-dock):has(> :is(.under-board, .mini-tower)):has(.tg-pump-slot.tg-tall) {
+    --bd-free: calc(var(--app-h) - 151px - var(--bd-under, 0px));
+    --bd-h: min(calc((var(--app-h) - var(--bd-room) + 38px) / 1.1876), max(336px, min(var(--bd-free), max(512px, calc(var(--bd-free) - 19px)))), var(--bd-most, 100vh));
+  }
+}
+
 /* The boss's bar over a raid's board under 432 px (Dec 22: "Boingo the Clown" ran into "Move 1" at 900 x 600): his name, "Move 100" and "Strikes
    after this move" don't fit on one line, so the move goes under the status, in room no boss draws in, and the bar keeps its height. Under
    about 640 px tall (a board of 336 to 368 px) the name and the status are a little smaller too. */

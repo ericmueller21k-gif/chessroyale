@@ -731,6 +731,20 @@
 .tw-bar .bc-bar-bubble.wide3 .speech-clip {
   -webkit-line-clamp: 3;
 }
+/* (A split bar's card is lower than a lone bar: with a count or a meter in it, its boxes are shorter still, and Puddles' seed bar goes beside
+   "Seeds 5", so every word ends under them. Dec 23, the layout audit's 75.) */
+.tw-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble {
+  padding-top: 2px;
+  padding-bottom: 1px;
+}
+.tw-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble.wide3 {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.tw-bar .boss-bar.has-char .seed-meter {
+  grid-template-areas: "icon label bar";
+  grid-template-columns: auto auto auto;
+}
 /* (Its tail turned to point right, at a window on its right: the square's top and right edges.) */
 .tw-say-left .bc-bar-bubble::after {
   left: auto;

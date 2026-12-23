@@ -481,6 +481,23 @@ test("a shared floor of Puddles and Babur (Eric, Nov 20: one boss adds pieces, t
   await off();
   // (Puddles is the primary: his seed meter as ever, no "no pieces" in its label.)
   await expect(page.locator('.tw-part[data-boss="gardener"] .seed-meter')).toHaveAttribute("aria-label", /^Seeds \d+ of \d+$/);
+  // (A phone's: neither boss's words, two rows or three, cover "Seeds 5" or its bar in the open part. Dec 23, the layout audit's 75.)
+  if (!desk) {
+    await expect(page.locator(".tw-part-open")).toHaveAttribute("data-boss", "gardener");
+    for (const who of ["gardener", "tiger"])
+      for (const words of ["Mind the flower beds.", "Check! Bussin. Is that the word? Yes it is."]) {
+        await page.evaluate(([t, w]) => (window as any).sayBoss(t, w), [words, who] as const);
+        await expect(async () => {
+          const g = await page.evaluate(() => {
+            const box = [...document.querySelectorAll(".tw-bar .bc-bar-bubble")].find((e) => e.getClientRects().length)?.getBoundingClientRect();
+            return box && { over: document.querySelector(".tw-part-open .seed-meter")!.getBoundingClientRect().bottom - box.top, tall: box.height };
+          });
+          expect(g, `${who}'s "${words}" up`).toBeTruthy();
+          expect(g!.tall, `${who}'s "${words}": two rows or three`).toBeGreaterThan(28);
+          expect(g!.over, `${who}'s "${words}" over the seed meter (px)`).toBeLessThanOrEqual(0);
+        }).toPass({ timeout: 4_000 });
+      }
+  }
   const powers = () => page.evaluate(() => Object.fromEntries((window as any).match.boss.side.bosses.map((b: any) => [b.id, { noAdd: !!b.powers.noAdd, placed: b.powers.balloons?.placed ?? 0 }])));
   // (Two of your moves: Babur's turn comes and goes with nothing on his pump.)
   for (let n = 1; n <= 2; n++) {
