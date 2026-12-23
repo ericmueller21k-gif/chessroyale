@@ -15,7 +15,7 @@ Part 2 of the tutorials, behind the admins' switch (`TUTORIAL.live` is false): `
 
 **Left out**
 - Translations: on hold until the English is settled, so every language shows English.
-- For the kit: in a 900 x 700 window the narrator's box covers a corner of the board, your strip, the report sheet and the ranks list (by 7 px on the first two). "Skip tutorial" covers the mode's name on a phone, and part of "Victory!" at 360 px. The light cuts close to bare text such as "RP EARNED".
+- For the kit: at 1920 x 1080 the light and the glow are smaller than what they light in the side column (Decline, "Victory!", the points), because that column is zoomed. In a 900 x 700 window the narrator's box covers a corner of the board, your strip, the report sheet and the ranks list (by 7 px on the first two). "Skip tutorial" covers the mode's name on a phone, and part of "Victory!" at 360 px. The light cuts close to bare text such as "RP EARNED".
 
 **Checks:** all added, none changed or removed. `packages/app/test/tutorial-duel.test.ts` (6): the match by the rules, the impossible move refused by them, every line and every lit name exists. `e2e/tutorial-duel.spec.ts` (2, phone and desktop): played start to end, and skipped from inside a pop-up. No check that guards a rule in `docs/rules/eric.md` is touched.
 
