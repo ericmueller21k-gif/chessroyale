@@ -104,6 +104,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Inside a boss's house in the town, as you come in and five seconds later | `watch-house` (`HO_IDS="tiger=Babur's Circus"`) |
 | What a boss's figure draws over the words in his bar as he acts | `watch-acts` (`AC_BOSS`, `AC_MOVES`) |
 | Bosses' names in the tower's shared bar | `watch-tower` with `WATCH_NAMES="Boingo the Clown\|Big Boy"` |
+| The "SQUAD FINAL" card's names, real ones and long ones | `watch-sqfinal` |
 | Squads once your squad is through or out, while others still play | `watch-sqthrough` (`TH_START=relay,pairs`) with `--repeat-each 6` |
 | What a boss's words cover in his own bar | `watch-sayover` (`SO_BOSSES="gardener,hollow"`) |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
