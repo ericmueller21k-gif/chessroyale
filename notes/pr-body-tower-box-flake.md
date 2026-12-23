@@ -13,7 +13,7 @@
 - His box held off the screen: the new rule fails 4 times of 4, the old one 3 of 4 (once it read too early).
 - 10 clean runs of the tower's walk, 5 on phone and 5 on desktop, no retries. Every other part's walk passes once on each.
 
-**Not found: why the page stood still.** Both times it was about 62 s after the page loaded, just as the window changed size, in the tower's lobby. It was that page alone: the other test on the machine ran on. It didn't happen in 12 runs here with the same timing, nor in the others, on a newer Chromium than CI's. No timer of the game's took more than 5 ms around then. This change stops it failing the rule; it doesn't stop it happening.
+**Not found: why the page stood still.** Both times it was about 62 s after the page loaded, just as the window changed size, in the tower's lobby. It was that page alone: the other test on the machine ran on. 130 more walks on 20 of GitHub's machines, with CI's own Chromium, never did it (the longest hold was 0.89 s). This change stops a freeze failing the rule; it doesn't stop one happening.
 
 **With `claude/tutorial-kit-2`:** one conflict, two lines next to each other. Keep its `await settled(page);`, then this branch's `const fault = await lastingFault(page);` and the line after it, and drop the `expect.poll` line. Tried together: passes.
 
