@@ -64,7 +64,7 @@ export async function handleTestersAdmin(request: Request, env: AdminEnv): Promi
   const said = url.searchParams.get("said");
   return adminPage(
     "Testers",
-    `<h1>Testers</h1><p class="muted">Add a beta tester by email. Their account gets the coins once, now or when they first sign in with that email. Players never see who is a tester.</p>${said ? `<p class="card"><b>${esc(said)}</b></p>` : ""}
+    `<h1>Testers</h1><p class="muted">Add a beta tester by email. Their account gets the coins once, now or when they first sign in with that email. Players never see who is a tester. Use the exact email they sign in with.</p>${said ? `<p class="card"><b>${esc(said)}</b></p>` : ""}
 <form class="card row" method="post" action="/admin/testers/add"><input type="text" name="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="254" placeholder="Email" aria-label="Email"><input type="text" name="coins" inputmode="numeric" required value="${TESTERS.coins}" aria-label="Coins"><input type="text" name="note" maxlength="${TESTERS.noteMax}" placeholder="Private note" aria-label="Private note"><button class="clear">Add tester</button></form>
 <h2>Beta testers (${rows.length})</h2>${list || '<p class="muted">No testers yet.</p>'}`,
     "testers",

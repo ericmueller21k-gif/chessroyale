@@ -217,6 +217,7 @@ describe("/admin/testers", () => {
   it("adds, lists and says why it can't; the address is in the page and never in a URL; what's typed is text", async () => {
     const w = await world();
     expect((await page(w)).text).toContain(`value="${TESTERS.coins}"`);
+    expect((await page(w)).text).toContain("Use the exact email they sign in with.");
     for (const [email, coins] of [["nobody", "50000"], [TIA, String(TESTERS.coinsMax + 1)], [TIA, "0"], [TIA, "1.5"], [TIA, ""]] as const) await page(w, "/add", { email, coins });
     expect(await row(w.sql)).toBeNull();
     const added = await page(w, "/add", { email: ` ${TIA.toUpperCase()} `, coins: "50,000", note: "<b>club</b>" });
