@@ -784,6 +784,24 @@ test("the question to leave a 1 v 1 follows the game (Dec 22): opened in the vot
   }
 });
 
+test("a computer's side menu on the versus screen asks first, as on the board (Dec 23: it left the game with no question, the opponent still in it)", async ({ browser }) => {
+  test.skip(!isComputer(), "a computer's side menu");
+  const a = await player(browser, "Ann versus");
+  const b = await player(browser, "Bo versus");
+  const pool = poolName();
+  await a.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
+  await b.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect.poll(() => a.evaluate(() => (window as any).duel?.snapshot().phase ?? null), { intervals: [20], timeout: 15_000 }).toBe("versus");
+  await a.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings" }).click();
+  const ask = a.getByRole("alertdialog");
+  await expect(ask).toContainText("Leave the match? The game is called off. Leaving before it starts goes on your record.");
+  await ask.getByRole("button", { name: "Leave" }).click();
+  await expect(a.locator(".fd-root.fd-on-settings"), "the page it asked for").toBeVisible({ timeout: 15_000 });
+  await expect(b.locator(".dv-result-why")).toHaveText("Ann versus left before the first moves. No rank change.");
+  for (const p of [a, b]) await p.context().close();
+});
+
 /** A move by two taps on the search's puzzle board, from the side the puzzle gives you (a promotion: a queen). */
 async function tapPuzzle(page: Page, uci: string) {
   const box = (await page.locator(`.dv-pz-board ${BOARD_SEL.squares}`).boundingBox())!;
