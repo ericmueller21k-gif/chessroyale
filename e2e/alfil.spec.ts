@@ -22,8 +22,6 @@ import { engineMove, goesOn, phase, play, powers, squareAt, yourMove } from "./b
  * rule out.
  */
 const going = (avoid?: (fen: string, move: string) => boolean) => ({ keep: (mv: string, fen: string) => mv.length === 4 && goesOn(fen, mv) && !avoid?.(fen, mv) });
-/** Every battle here at Medium: its tests were tuned at it, and Very easy (the first since Dec 23) plays loosely on purpose. */
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("brc.bossDifficulty", "normal")));
 const fenNow = (p: Page) => p.evaluate(() => (window as any).match.phase.board.fen as string);
 
 /** The pieces drawn on the board now, by color and kind (what the app shows: ghosts and fading pieces aside). */
