@@ -541,10 +541,6 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       e.classList.toggle("fit1", !!next.small || ownSmall.current);
       setPlaced(next);
     };
-    const wait = (on: boolean) => {
-      const e = el.current;
-      if (e && e.classList.contains("speech-wait") !== on) e.classList.toggle("speech-wait", on);
-    };
     const run = () => {
       const e = el.current;
       if (!e || !e.getClientRects().length) return;
@@ -564,15 +560,19 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       const kept = !placedRef.current && lineKey ? placings.get(lineKey) : undefined;
       if (kept?.place && kept.w === w && kept.h === h) apply(kept, e);
       const home = e.parentElement?.querySelector<HTMLCanvasElement>(speaker);
-      // (Away from his spot, a moment drawing him on the board: his words follow him there, Dec 4 (speech-place.ts `awayFigure`).)
+      // (Away from his spot, a moment drawing him on the board: his words follow him there, Dec 4 (speech-place.ts `awayFigure`). With no
+      // room by him there (a leap, his head past the screen's top) they're at his own spot, never hidden: their time runs on. Dec 23.)
       const away = home ? awayFigure(home) : null;
-      const cv = away ?? home;
+      if (!away || !by(e, w, h, away, true)) by(e, w, h, home, false);
+    };
+    /** Keeps or places the box by the figure `cv` (`away`: out on the board). False: he's away and there's no room by him. */
+    const by = (e: HTMLElement, w: number, h: number, cv: HTMLCanvasElement | null | undefined, away: boolean): boolean => {
       const { head, held } = cv ? wordsHead(cv) : { head: null, held: false };
-      if (!head) return;
+      if (!head) return !away;
       const entering = cv!.closest<HTMLElement>("[data-anim]")?.dataset.anim === "entrance";
       const cur = placedRef.current;
       // (While he acts they stay: speech-place.ts `wordsHead`.)
-      if (held && cur?.place && cur.w === w && cur.h === h) return;
+      if (held && cur?.place && cur.w === w && cur.h === h) return true;
       if (cur?.place && cur.w === w && cur.h === h && (entering || !cur.entering)) {
         // (Where it stands now, its own box: its pop-in's dip (gk-bubble-in's translate, BUBBLE_DIP lower) aside, as it was placed.)
         const r = e.getBoundingClientRect();
@@ -580,13 +580,11 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
         const top = r.top - m.m42;
         const left = r.left - m.m41;
         const box = { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight };
-        if (stillFits(e, box, head, cur.place.tail, !!away, cur.place.lift, cur.place.loose) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return wait(false);
+        if (stillFits(e, box, head, cur.place.tail, away, cur.place.lift, cur.place.loose) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return true;
       }
-      const res = placeBubble(e, head, ownSmall.current, !!away);
-      if (!res) return;
-      // (Never where he isn't: away, with no room by him there, his words wait hidden until he's back or there's room.)
-      wait(!!away && !res.place);
-      if (away && !res.place) return;
+      const res = placeBubble(e, head, ownSmall.current, away);
+      if (!res) return true;
+      if (away && !res.place) return false;
       // (Its box as placed: a narrower width's height measured with that width.)
       const wasW2 = e.style.width;
       const wasSmall2 = e.classList.contains("fit1");
@@ -599,7 +597,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       e.style.width = wasW2;
       e.classList.toggle("fit1", wasSmall2);
       const p = res.place;
-      const m = (most.current = sub && longest ? boxOfLine(e, longest, head, !!away) : null);
+      const m = (most.current = sub && longest ? boxOfLine(e, longest, head, away) : null);
       // (Neither placed by his head: both stand from the same corner, so the smaller covers no more.)
       const over = m && (bw > Math.round(m.right - m.left) || bh > Math.round(m.bottom - m.top) || (p ? coversMore(e, { left: p.left, top: p.top, right: p.left + exact.width, bottom: p.top + exact.height }, m) : m.placed));
       if (sub && (spills || over)) {
@@ -609,11 +607,13 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
         e.style.visibility = "hidden";
         // (Kept on the screen from the start again (`fit`): what the bigger box needed isn't what the words alone do.)
         setFit({ step: 0, dx: 0, dy: 0 });
-        return setTight(next);
+        setTight(next);
+        return true;
       }
       if (sub) e.style.visibility = "";
-      if (cur && !cur.place && !res.place) return;
+      if (cur && !cur.place && !res.place) return true;
       apply({ place: res.place, w: res.w, h: res.h, bw, bh, entering }, e);
+      return true;
     };
     run();
     // (Once more before the first paint: the dock round him lines itself up with the board after this, and his words' room with it, so a

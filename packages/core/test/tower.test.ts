@@ -49,21 +49,21 @@ describe("the tower: floors and strength", () => {
     expect([97, 96, 98, 99].map((f) => floorBossCount(f))).toEqual([1, 3, 2, 2]);
   });
 
-  it("the design's table, row by row (floor, bosses, brain, rating): Eric's gentler climb of Nov 20; two and three bosses weaker (Dec 10)", () => {
+  it("the design's table, row by row (floor, bosses, brain, rating): Eric's gentler climb of Nov 20, gentler still to floor 10 since Dec 23; two and three bosses weaker (Dec 10)", () => {
     const row = (f: number) => {
       const n = floorBossCount(f);
       const s = floorStrength(f, n);
       return [f, n, s.full ? "full" : s.brain, s.rating];
     };
     expect([1, 2, 3, 4, 5, 6, 10, 11, 20, 25, 30, 31, 40, 50, 51, 60, 97, 98, 99].map(row)).toEqual([
-      [1, 1, "maia", 700],
+      [1, 1, "maia", 600],
       [2, 2, "maia", 600],
       [3, 2, "maia", 600],
       [4, 3, "maia", 600],
-      [5, 1, "maia", 780],
-      [6, 2, "maia", 610],
-      [10, 2, "maia", 730],
-      [11, 2, "maia", 770],
+      [5, 1, "maia", 640],
+      [6, 2, "maia", 600],
+      [10, 2, "maia", 630],
+      [11, 2, "maia", 680],
       [20, 3, "maia", 1030],
       [25, 1, "maia", 1530],
       [30, 2, "maia", 1530],
@@ -78,20 +78,20 @@ describe("the tower: floors and strength", () => {
     ]);
   });
 
-  it("every floor: Maia +20 a floor to 5, +30 to 10, +40 to 30, +4 to 50 (held in Eric's 1500 to 1700 band from about 25), a lone boss +100, two -100, three -200; Stockfish from 51 at 1750, +31 a floor, its ceiling on 98, its best on 99", () => {
+  it("every floor: Maia +10 a floor to 5, +18 to 10, +50 to 20, +40 to 30, +4 to 50 (held in Eric's 1500 to 1700 band from about 25), a lone boss +100 from floor 11 (Dec 23), two -100, three -200; Stockfish from 51 at 1750, +31 a floor, its ceiling on 98, its best on 99", () => {
     // (Dec 10, Eric: two bosses clamped down a little, three a little more: two -100, three -200; never under Maia's 600.)
-    const bonus = (n: number) => [100, -100, -200][Math.min(n, 3) - 1]!;
-    const step = (g: number) => (g >= 31 ? 4 : g >= 11 ? 40 : g >= 6 ? 30 : g >= 2 ? 20 : 0);
+    const bonus = (n: number, f = 99) => (n === 1 && f < 11 ? 0 : [100, -100, -200][Math.min(n, 3) - 1]!);
+    const step = (g: number) => (g >= 31 ? 4 : g >= 21 ? 40 : g >= 11 ? 50 : g >= 6 ? 18 : g >= 2 ? 10 : 0);
     let maia = 600;
     for (let f = 1; f <= 99; f++) {
       const n = floorBossCount(f);
       const s = floorStrength(f, n);
       if (f <= 50) {
         maia += step(f);
-        expect(s).toEqual({ brain: "maia", rating: Math.max(600, maia + bonus(n)), full: false });
+        expect(s).toEqual({ brain: "maia", rating: Math.max(600, maia + bonus(n, f)), full: false });
         // (A lone boss plays more than the same floor with two, and two more than three, never less; the climb never goes down with
         // the same company.)
-        expect(floorStrength(f, 1).rating).toBeGreaterThan(floorStrength(f, 2).rating);
+        if (f > 1) expect(floorStrength(f, 1).rating).toBeGreaterThan(floorStrength(f, 2).rating);
         expect(floorStrength(f, 2).rating).toBeGreaterThanOrEqual(floorStrength(f, 3).rating);
         if (f > 1) for (const k of [1, 2, 3]) expect(floorStrength(f, k).rating).toBeGreaterThanOrEqual(floorStrength(f - 1, k).rating);
         if (f > 12) for (const k of [2, 3]) expect(floorStrength(f, k).rating, `floor ${f}, ${k} bosses`).toBeGreaterThan(floorStrength(f - 1, k).rating);
