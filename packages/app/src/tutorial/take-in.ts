@@ -33,6 +33,25 @@ export function useTakeIn(part: TutorialPartId, here: boolean): boolean {
   return waits;
 }
 
+/**
+ * Once `part`, about to open by itself, has been played or left, or isn't to open now after all (an invite came: it waits its turn). The screen
+ * it opens over stays dark until then, so it never shows for a moment first.
+ */
+export function tookIn(part: TutorialPartId): Promise<void> {
+  return new Promise((ok) => {
+    const over = () => {
+      clearTimeout(t);
+      off.forEach((f) => f());
+      ok();
+    };
+    const look = () => !tutorialOpen() && !tutorialWaits(part) && over();
+    // (Never dark for longer than it may wait for an invite, should nothing open.)
+    const t = setTimeout(() => !tutorialOpen() && over(), TUTORIAL.inviteWaitMs + 1000);
+    const off = [watchTutorials(look), onAccountChange(look)];
+    look();
+  });
+}
+
 /** Holds the tutorials' automatic start while `on`: something the player has open that one mustn't cover. */
 export function useHoldTutorials(on = true): void {
   useLayoutEffect(() => (on ? holdTutorials() : undefined), [on]);

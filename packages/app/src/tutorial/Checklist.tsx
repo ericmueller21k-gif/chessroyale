@@ -58,7 +58,9 @@ export function Checklist() {
   const play = (part: TutorialPartId | "chest") => (openTutorial(part) ? close() : setRefused(part));
   const about = (part: TutorialPartId | "chest", line: Key) => (
     <span class="tl-about" role={refused === part ? "status" : undefined}>
-      {t(refused === part ? "tutorials.inMatch" : line)}
+      {/* (Both lines are always there, one unseen, so the row is as tall either way and the name stays where it is.) */}
+      <span class={refused === part ? "tl-unseen" : undefined}>{t(line)}</span>
+      <span class={refused === part ? undefined : "tl-unseen"}>{t("tutorials.inMatch")}</span>
     </span>
   );
   return (
