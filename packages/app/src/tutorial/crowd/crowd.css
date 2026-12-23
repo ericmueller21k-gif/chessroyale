@@ -7,7 +7,3 @@
   opacity: 0;
   transition: none;
 }
-/* (A page without the board stands in the middle on a tablet too: in the app `#app` centers it.) */
-.tut-stage .gm-main > .screen {
-  margin-inline: auto;
-}
