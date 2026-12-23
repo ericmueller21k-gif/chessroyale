@@ -24,7 +24,9 @@ export function TutorialLayer() {
     const send = () => hasTutorials() && void sendFinished();
     const offSend = onAccountChange(send);
     send();
+    addEventListener("online", send);
     return () => {
+      removeEventListener("online", send);
       off();
       offSend();
     };
