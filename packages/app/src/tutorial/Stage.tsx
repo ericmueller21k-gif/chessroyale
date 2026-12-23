@@ -16,6 +16,7 @@ import { Narrator, lineMs } from "./Narrator.tsx";
 import { closeTutorial, openTutorial, type Opened } from "./open.ts";
 import { Opening, type OpeningLook } from "./Opening.tsx";
 import { PARTS } from "./parts.ts";
+import { tutorialFinished, tutorialStarted } from "./progress.ts";
 import { Runner, litNames } from "./runner.ts";
 import { SkipAsk } from "./SkipAsk.tsx";
 import type { Step, TutorialContext, TutorialPart } from "./types.ts";
@@ -76,6 +77,8 @@ function closeOn(error: unknown): void {
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The scene's box and light wait this long before they go, so a step that says its next line at once keeps them on the screen. */
 const LINGER_MS = 90;
+/** The longest the fifth part's end card waits for the server to say the Welcome Chest is there (ms). */
+const CARD_WAIT_MS = 2500;
 /** The beam: a moment of black, the light, then a breath before he speaks (ms); and the dark opening from your pawn. The first part's, and the others' shorter one. */
 const BEAM = { blackMs: 700, litMs: 1300, upMs: 1200 };
 const SHORT_BEAM = { blackMs: 250, litMs: 750, upMs: 800 };
@@ -104,7 +107,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
       clock,
       wait,
       redraw: () => gone || redraw(),
-      onLeave: (fn) => void leaving.push(fn),
+      onLeave: (fn) => void (gone ? fn() : leaving.push(fn)),
       pawn: {
         off() {
           pawnUp.current = false;
@@ -163,7 +166,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     const leave = () => {
       gone = true;
       runner.leave();
-      for (const f of leaving) f();
+      for (const f of leaving.splice(0)) f();
     };
     return { ctx, runner, leave, bars: new BarsOnClock(clock) };
   }, []);
@@ -171,6 +174,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
 
   useEffect(() => {
     warmMumble();
+    if (!at) tutorialStarted(part.id);
     void runner.start(at);
     return run.leave;
   }, []);
@@ -191,8 +195,22 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
   const state = runner.state;
   const done = state.kind === "done" || skipped;
   const step = runner.step;
-  // From here to the end card (or any other way out: this effect's own end), the time on every screen is the match's.
-  useLayoutEffect(() => (done ? undefined : wearClock(() => ctx.clock.screen())), [done]);
+  // Until the end card (or any other way out: this effect's own end) the time on every screen is the match's. As the card comes, played or
+  // skipped, the part is left: its scenes, sounds and match stop under it.
+  useLayoutEffect(() => {
+    if (!done) return wearClock(() => ctx.clock.screen());
+    run.leave();
+  }, [done]);
+  // (Played to its last step from its first: neither a skip nor a test's jump into the middle counts. The card waits a moment for the fifth's
+  // answer, so the Welcome Chest's button is on it from the start or not at all.)
+  const [card, setCard] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    if (part.plainEnd) return closeTutorial();
+    let live = true;
+    void (skipped || at ? Promise.resolve() : Promise.race([tutorialFinished(part.id), new Promise((r) => setTimeout(r, CARD_WAIT_MS))])).then(() => live && setCard(true));
+    return () => void (live = false);
+  }, [done]);
   // What's on the layer: the line up, or the last one for a moment after it (LINGER_MS).
   const shown = useRef<{ step: Step<unknown>; line: Extract<typeof state, { kind: "line" }> } | null>(null);
   if (state.kind === "line" && step) shown.current = { step, line: state };
@@ -310,8 +328,8 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
             <Narrator text={text} at={line?.at ?? 0} whole={!!line?.whole} hint={tt(line?.last && cur?.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
           </div>
           <div ref={darkEl} class="tut-dark" aria-hidden="true" />
-          {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { runner.leave(); setAsking(false); setSkipped(true); }} />}
-          {done && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
+          {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
+          {card && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
           {/* (The back gesture asks too. On the end card it closes, as "Finish later".) */}
           <BackHeld onBack={() => { if (done) closeTutorial(); else if (asking) setAsking(false); else ask(); }} />
         </div>,
