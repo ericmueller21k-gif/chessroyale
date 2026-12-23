@@ -726,6 +726,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1700** e3e091855: layout watch MERGE → merge on green (watcher b6v2bx6hb). Finding 95's fix follows on claude/crowd-top-names.
 - **Tower tutorial**: passed but for "Moo & Moon" cut on the small phone (#1693 on main fixes it): its helper merges main and claude/tutorial-boss, checks, holds the push until #1704 is in main.
 
+## 2026-12-23 08:40 (by the clock): Boss Battle's final sha; finding 95's fix
+
+- **#1704** final cfaae524baf483f56c165e9eeac1071ad574b02b (Hollow's bar shows LVL 21, a new player's first), text on GitHub updated; the layout watch looks at `smashed` to `three` after the chest; watcher running.
+- **claude/crowd-top-names** 57bd347841577542078f090c3307eb93dcaa1431 (finding 95): read, sheet looked at, good; body notes/pr-body-crowd-top-names.md; I open its PR once #1700 is in main. The layout watch looks at it after the chest.
+- **kit-2** 783c5f4f9 (three fixes, main bb0f65277 in): its reviewer reads `git diff 1fe7d17e2 783c5f4f9`.
+- Main's run on d9ba24f23 was replaced by bb0f65277's (normal).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
