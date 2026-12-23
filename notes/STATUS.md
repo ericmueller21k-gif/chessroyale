@@ -474,6 +474,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - #1695 (guard tests) is watched by its own helper; watcher br8awi1ho.
 - Eric told: the champion's save and the price fix are merged; tell him when f1c3ac55 is live.
 
+## 2026-12-23 04:19 (by the clock): #1696 opened, three tutorial videos with Eric, f1c3ac55 live
+
+- f1c3ac55 (champion's save, price fix) live 04:17Z; Eric told.
+- **#1696** Squads after a round, claude/squads-after-relay ebec039170d4529d2c61ad9021c7e6e70e4ceff0: targeted, watcher bry1qg2a2, its helper drives it; needs the layout watch's word (asked, after #1693).
+- Battle Tower tutorial handed in (session_01JuCWRtzE7VGMLJiMss3Unh, 6d59bea06): video sent to Eric; last push after the kit's AND the boss part's final shas: light the champion whole with his crowns, new video with the clock fix.
+- Squads tutorial's helper has ebec03917; finishing its picture and videos.
+- New layout finding: the admins' "Next round (test)" button over the board number in Squads on a computer: with layout fixes 10's helper for the next batch.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
