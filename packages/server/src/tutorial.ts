@@ -34,6 +34,16 @@ export const finishedParts = (column: string | null | undefined): TutorialPartId
   return TUTORIAL.parts.filter((p) => done.includes(p));
 };
 
+/** The parts a new account is taken into by itself: the first, and the tower's at its door. */
+const TAKEN_IN: readonly TutorialPartId[] = [TUTORIAL.parts[0], "tower"];
+
+/** Those of them still to come for an account made at `madeAt`: new (`from` on: TUTORIAL.newFrom), and the part never started, played or skipped. */
+export function partsWaiting(madeAt: number, started: string | null | undefined, from: number | null): TutorialPartId[] {
+  if (from === null || madeAt < from) return [];
+  const begun = (started ?? "").split(",");
+  return TAKEN_IN.filter((p) => !begun.includes(p));
+}
+
 /** A part starts, now by the server's clock: played again before it was ever finished, it starts over; once finished, nothing changes. */
 const startOf = (userId: string, part: TutorialPartId, now: number, onStarted: "again" | "keep"): Stmt => ({
   sql: `INSERT INTO tutorials (user_id, part, started_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL))

@@ -1,3 +1,4 @@
+import { TUTORIAL } from "@chessroyale/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccount } from "../src/account-data.ts";
 import { codeHash, createSession, d1Sql, endSession, ensureSchema, getUser, sha256, userOfRequest, type Sql } from "../src/accounts.ts";
@@ -80,6 +81,15 @@ describe("GET /api/me answers what it did before its reads were joined (Dec 21)"
       out += `// ${name}\n${pretty(r.body)}\n`;
     }
     await expect(out).toMatchFileSnapshot("./golden/me-answers.txt");
+  });
+
+  it("off the test servers no account counts as new to the tutorials until TUTORIAL.newFrom is set", async () => {
+    const waiting = async (env: Record<string, unknown>) => {
+      const { db, call } = await world(env);
+      return JSON.parse((await call("GET", "/api/me", await signedIn(db, "fresh", "Ann", "ann@example.com"))).body).tutorialsWaiting;
+    };
+    expect(await waiting({ TEST_SWITCHES: "1" })).toEqual(["crowd", "tower"]);
+    if (TUTORIAL.newFrom === null) for (const TEST_SWITCHES of [undefined, "0"]) expect(await waiting({ TEST_SWITCHES })).toBeUndefined();
   });
 });
 

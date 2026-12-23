@@ -38,7 +38,8 @@ import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
 import { isAdmin, maiaEarly } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
-import { setInviteHost } from "./friends.ts";
+import { inviteToast, onFriendsChange, setInviteHost } from "./friends.ts";
+import { busyChanged, holdTutorials, setBusy } from "./tutorial/open.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
 import { COMPUTER as TOWN_FRAMED, TownPage, WorldFrame, type BotGameAsk, type Stand } from "./town/TownPage.tsx";
@@ -51,7 +52,7 @@ import { notePair } from "./two-boards-xp.ts";
 import { TwoBoardMatch, onTwoBoards, soloBoard, startTwoBoardMatch, testOpponents, type TwoBoardOptions } from "./two-boards.ts";
 import { TWO_BOARD_LINES } from "./two-boards-lines.ts";
 import { FloorPlay, askFloor, floorOutcome, forgetPartyFloor, keepPartyFloor, loadKept, onEnterFloor, partyFloorOf, partyFloorTheme, type FloorEntry } from "./tower.ts";
-import { joinTowerParty, onEnterPartyFloor, towerParty, type PartyFloorEntry } from "./tower-party.ts";
+import { joinTowerParty, onEnterPartyFloor, onTowerParty, towerParty, type PartyFloorEntry } from "./tower-party.ts";
 import type { TowerBack } from "./town/Town.tsx";
 import { Logo } from "./components/FrontDoor.tsx";
 import { LadderScreen } from "./screens/Ladder.tsx";
@@ -1579,6 +1580,12 @@ export function App() {
       if (duelQueueLink || saved) startDuel(saved, !duelQueueLink);
     }
   }, [!!profile]);
+  // (After the one above: a search it starts is known by then. The tower's party and an invite's toast change without the app being drawn.)
+  useEffect(busyChanged);
+  useEffect(() => {
+    const off = [onTowerParty(busyChanged), onFriendsChange(busyChanged)];
+    return () => off.forEach((f) => f());
+  }, []);
   // Another way into a match while the search goes on (an invite's lobby, a party's): the search ends, no ghost bar. (Not the stage's
   // random boss fight, which is played while the search goes on: bossWaitRef.)
   useEffect(() => {
@@ -2924,11 +2931,12 @@ export function App() {
         if (kind === "crowdparty") {
           goHome();
           if (party) closeParty();
-          return void joinCrowdParty(code, () => taken());
+          return joining(joinCrowdParty(code, () => taken()));
         }
         // (A game of Auto chess: its start, joining them. Another queue's search is left first, asked as ever.)
         if (kind === "autochess")
           return leavingSearchFirst(() => {
+            joining(Promise.resolve());
             taken();
             goHome();
             if (party) closeParty();
@@ -2937,9 +2945,9 @@ export function App() {
             setShowAutoChess(true);
             history.replaceState(null, "", `/autochess${location.search}`);
           });
+        // (Held before the invite counts as taken: no tutorial opens in between.)
+        joining(tower ? joinTowerFromInvite(code, inTown) : joinNow(kind, code));
         taken();
-        if (tower) return joinTowerFromInvite(code, inTown);
-        joinNow(kind, code);
       };
       if (inTown && !tower) askLeave("their game", go);
       // (Auto chess is in the front door's frame, where the toast shows: over a game that isn't over, a bot's too, it asks as the side menu does.)
@@ -2947,9 +2955,14 @@ export function App() {
       else go();
     },
   });
+  /** An invite accepted: no tutorial opens by itself until you're in, or it failed (let go once the app has drawn what came of it). */
+  function joining(join: Promise<void>) {
+    const release = holdTutorials();
+    void join.catch(() => undefined).then(() => setTimeout(release));
+  }
   /** A friend's Battle Tower party (their invite, Nov 20): into it, then the town's tower lobby, its clerk the party's card. */
-  function joinTowerFromInvite(code: string, inTown: boolean) {
-    void joinTowerParty(code).then((ok) => {
+  function joinTowerFromInvite(code: string, inTown: boolean): Promise<void> {
+    return joinTowerParty(code).then((ok) => {
       if (!ok) return setSquadsNote("That party has closed.");
       if (inTown) return;
       goHome();
@@ -2958,13 +2971,13 @@ export function App() {
       history.replaceState(null, "", `/town${location.search}`);
     });
   }
-  function joinNow(kind: InviteKind, code: string) {
+  function joinNow(kind: InviteKind, code: string): Promise<void> {
     if (kind === "tower") return joinTowerFromInvite(code, false);
     goHome();
-    if (kind === "squads") return void joinParty(code);
-    if (kind === "crowdparty") return void joinCrowdParty(code);
+    if (kind === "squads") return joinParty(code);
+    if (kind === "crowdparty") return joinCrowdParty(code);
     // (An invite can outlive its lobby's start: ask first, so a stale one never costs you your party.)
-    void lobbyStatus(code).then((s) => {
+    return lobbyStatus(code).then((s) => {
       // (No answer, offline: carry on as if it's open, as lobbyStatus's other callers do.)
       if (s && (!s.open || s.phase !== "waiting")) return setSquadsNote("That lobby has started or closed.");
       if (party) closeParty();
@@ -2973,6 +2986,12 @@ export function App() {
   }
   // In a match (not its lobby or results): the live line says so, for friends' lists.
   setLiveBusy((!!match && !["loading", "lobby", "results"].includes(match.phase.kind)) || (!!squads && !squadsWaiting(squads.lobby)) || (!!duel && !duel.snapshot().end));
+  // (What a new account's tutorials wait for, tutorial/open.ts. `duelLinkUsed`: /1v1 or a reload's search starts once the account is known.)
+  setBusy(
+    () =>
+      !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty) ||
+      loading || rejoining || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
+  );
   // What you're doing, for friends' lists (the friends page's "In Chess Town", Eric, Nov 11): a match's mode, a queue or lobby
   // waiting, the town, auto chess, else the front door's pages ("On the home screen").
   const doing: Activity = match

@@ -1,4 +1,3 @@
-import { TUTORIAL } from "@chessroyale/core";
 import { account } from "../account.ts";
 
 /**
@@ -26,8 +25,8 @@ export function chestWaits(): boolean {
   }
 }
 
-/** Whether you've opened it. (By the server's word: five parts kept on this device with no connection aren't a chest yet.) */
-export const chestOpened = (): boolean => !chestWaits() && TUTORIAL.parts.every((p) => account().profile?.tutorials?.includes(p));
+/** Whether you've opened it, by the server's word. */
+export const chestOpened = (): boolean => !chestWaits() && account().profile?.locker?.chest === "opened";
 
 /** The server's word that you have no chest to open, so none was opened on the way: not a lost answer, a busy server or a limit. */
 export const chestRefused = (e: unknown): boolean => [400, 404].includes((e as { status?: number } | null)?.status ?? 0);

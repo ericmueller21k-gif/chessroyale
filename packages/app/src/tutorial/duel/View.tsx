@@ -22,7 +22,7 @@ const place = (sq: string) => ({ left: `${(sq.charCodeAt(0) - 97) * 12.5}%`, top
 
 function Path({ demo }: { demo: DuelDemo }) {
   return (
-    <div class="tut-duel-squares" data-tut="duel-board" aria-hidden="true">
+    <div class="tut-duel-squares" data-tut="duel-board" data-tut-room="0" aria-hidden="true">
       {demo.moment === "cheat" && CHEAT_PATH.map((sq) => <span key={sq} class="tut-duel-path" style={place(sq)} />)}
     </div>
   );

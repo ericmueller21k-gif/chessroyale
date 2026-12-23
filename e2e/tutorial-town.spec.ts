@@ -1,16 +1,17 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
+import { WALK_MS, WALK_TEST_MS, noteSteps } from "./tutorial-walk.ts";
 
 /** Part 3's way in (docs/areas/tutorial-town.md): the small empty town, from the beam of light to the black after Hollow's challenge. */
 const root = (page: Page) => page.locator(".tut-root[data-step]");
 
 test("the shadow walks you to Hollow by tapping only what glows, his challenge plays, and it ends on black; the live town's server is never asked", async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(WALK_TEST_MS);
   const asked: string[] = [];
   page.on("websocket", (w) => asked.push(w.url()));
   page.on("request", (r) => /\/api\/town/.test(r.url()) && asked.push(r.url()));
+  const steps = await noteSteps(page);
   await page.goto("/?nolanding&tutorial=boss&at=town-welcome");
-  const seen = new Set<string>();
   const phases = new Set<string>();
   await expect(async () => {
     const at = await page.evaluate(() => {
@@ -18,7 +19,6 @@ test("the shadow walks you to Hollow by tapping only what glows, his challenge p
       const g = document.querySelector('[data-testid="tut-glow"]')?.getBoundingClientRect();
       return { step: r?.dataset.step ?? "", state: r?.dataset.state ?? "", phase: document.querySelector<HTMLElement>(".tut-town")?.dataset.phase ?? "", glow: g?.width ? { x: g.x + g.width / 2, y: g.y + g.height / 2 } : null };
     });
-    seen.add(at.step);
     phases.add(at.phase);
     // (Its black, or the battle that opens from it.)
     if (at.phase === "black" || at.step === "hollow") return;
@@ -26,7 +26,8 @@ test("the shadow walks you to Hollow by tapping only what glows, his challenge p
     if (at.glow) await page.mouse.click(at.glow.x, at.glow.y);
     else if (at.state === "line") await page.mouse.click(12, 300);
     expect(at.phase).toBe("black");
-  }).toPass({ intervals: [100], timeout: 130_000 });
+  }).toPass({ intervals: [100], timeout: WALK_MS });
+  const seen = await steps();
   for (const s of ["town-welcome", "town-shadow", "town-walk-1", "town-moo", "town-walk-2", "town-hollow", "town-talk", "town-goodbye", "town-in"]) expect(seen).toContain(s);
   expect(phases).toContain("room");
   expect(asked.filter((u) => /town/.test(u))).toEqual([]);

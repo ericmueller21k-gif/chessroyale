@@ -376,7 +376,7 @@ html.tut-on clipPath * {
   height: 100%;
 }
 .tut-placeholder-board {
-  width: min(100vw, 70vh);
+  width: min(100vw - 28px, 70vh);
 }
 .tut-sample-sheet {
   position: fixed;

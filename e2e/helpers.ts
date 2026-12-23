@@ -85,6 +85,21 @@ async function markPastFirstGames(context: import("@playwright/test").BrowserCon
 let newPlayerDefault = false;
 
 /**
+ * On a test server every account is new to the tutorials (TUTORIAL.newFrom), and home and the tower would take it into one
+ * (packages/app/src/tutorial/progress.ts, TAKEN_KEY; Dec 23): every context starts past it. A test of it sets `test.use({ tutorialsTaken: false })`.
+ */
+async function markTutorialsTaken(context: import("@playwright/test").BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      if (!localStorage.getItem("hunchess.tutorials.taken")) localStorage.setItem("hunchess.tutorials.taken", "all");
+    } catch {
+      /* no storage: a new account's first tutorial opens over home */
+    }
+  });
+}
+let tutorialsTakenDefault = true;
+
+/**
  * The Weekly Cup keeps out of the way (packages/app/src/events.ts, EVENTS_QUIET_KEY; Dec 3): its pop-up opens over home by itself once a
  * week, which would block a signed-in test's clicks, and a computer's live window shows a live Cup's board (e2e/events.spec.ts runs one),
  * so every context starts with both off. A test of them sets `hunchess.events.test` and removes the key in its page.
@@ -222,7 +237,7 @@ async function watchRenderer(page: Page, testInfo: import("@playwright/test").Te
 let thrown: string[] = [];
 const noteThrown = (ctx: import("@playwright/test").BrowserContext) => ctx.on("weberror", (e) => void thrown.push(`${e.page()?.url() ?? "(no page)"}\n${e.error().stack ?? e.error().message}`));
 
-export const test = base.extend<{ saysPageErrors: void; closeOwnContexts: void; penDrawsAll: void; cspHolds: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean; firstDifficulty: boolean }>({
+export const test = base.extend<{ saysPageErrors: void; closeOwnContexts: void; penDrawsAll: void; cspHolds: void; tutorialSeen: boolean; tutorialsTaken: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean; firstDifficulty: boolean }>({
   tutorialSeen: [true, { option: true }],
   // Sets the default for this test's contexts, then puts it back.
   seenDefaultForTest: [
@@ -236,15 +251,18 @@ export const test = base.extend<{ saysPageErrors: void; closeOwnContexts: void; 
   questsSeen: [true, { option: true }],
   newPlayer: [false, { option: true }],
   firstDifficulty: [false, { option: true }],
+  tutorialsTaken: [true, { option: true }],
   questsSeenForTest: [
-    async ({ questsSeen, newPlayer, firstDifficulty }, use) => {
+    async ({ questsSeen, newPlayer, firstDifficulty, tutorialsTaken }, use) => {
       questsSeenDefault = questsSeen;
       newPlayerDefault = newPlayer;
       firstDifficultyDefault = firstDifficulty;
+      tutorialsTakenDefault = tutorialsTaken;
       await use();
       questsSeenDefault = true;
       newPlayerDefault = false;
       firstDifficultyDefault = false;
+      tutorialsTakenDefault = true;
     },
     { auto: true },
   ],
@@ -272,10 +290,11 @@ export const test = base.extend<{ saysPageErrors: void; closeOwnContexts: void; 
   ],
   // (After both defaults are set: the context is made by the first fixture that asks for it, with the defaults then in force.)
   seenQuests: [
-    async ({ context, questsSeen, newPlayer, firstDifficulty, questsSeenForTest: _ }, use) => {
+    async ({ context, questsSeen, newPlayer, firstDifficulty, tutorialsTaken, questsSeenForTest: _ }, use) => {
       if (questsSeen) await markQuestsSeen(context);
       if (!newPlayer) await markPastFirstGames(context);
       if (!firstDifficulty) await bossesAtMedium(context);
+      if (tutorialsTaken) await markTutorialsTaken(context);
       await quietEvents(context);
       await bossesSpare(context);
       await use();
@@ -321,6 +340,7 @@ export const test = base.extend<{ saysPageErrors: void; closeOwnContexts: void; 
         if (seenDefault) await markSeen(ctx);
         if (questsSeenDefault) await markQuestsSeen(ctx);
         if (!newPlayerDefault) await markPastFirstGames(ctx);
+        if (tutorialsTakenDefault) await markTutorialsTaken(ctx);
         if (!firstDifficultyDefault) await bossesAtMedium(ctx);
         await quietEvents(ctx);
         await bossesSpare(ctx);

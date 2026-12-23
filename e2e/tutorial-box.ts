@@ -27,11 +27,24 @@ async function lastingFault(page: Page): Promise<string | null> {
  */
 export function boxRule(part: string, { from, until }: { from?: string; until?: string } = {}) {
   test(`the narrator never covers what's lit, at any key size: ${part}${from ? ` from ${from}` : ""}${until ? ` until ${until}` : ""}`, async ({ page }, info) => {
-    test.setTimeout(240_000);
+    test.setTimeout(480_000);
     const mobile = info.project.name === "phone";
     const sizes = [...KEY_SIZES.filter((s) => s.mobile === mobile), ...(mobile ? [] : [{ width: 1536, height: 730 }])];
     const faults: string[] = [];
     let last = "";
+    // (From the first new size on, a page that stood still for over 1 s is noted on CI's run page, and fails nothing: main, Dec 23, 2 s with no cause found.)
+    await page.addInitScript(() => {
+      const held: string[] = ((window as unknown as { __held: string[] }).__held = []);
+      let was = 0;
+      let walking = false;
+      addEventListener("resize", () => (walking = true), { once: true });
+      requestAnimationFrame(function look(now) {
+        const step = document.querySelector<HTMLElement>(".tut-root[data-step]")?.dataset.step;
+        if (step && walking && now - was > 1000) held.push(`${step} at ${innerWidth} x ${innerHeight}: no frame for ${Math.round(now - was)} ms, ${(was / 1000).toFixed(1)} s after the page loaded`);
+        was = now;
+        requestAnimationFrame(look);
+      });
+    });
     await page.goto(`/?nolanding&quick&tutorial=${part}${from ? `&at=${from}` : ""}`);
     const root = page.locator(".tut-root[data-step]");
     const talking = page.locator(".tut-box.on");
@@ -44,6 +57,7 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
         last = at;
         for (const { width, height } of sizes) {
           await page.setViewportSize({ width, height });
+          await settled(page);
           const fault = await lastingFault(page);
           if (fault) faults.push(`${at} at ${width} x ${height}: ${fault}`);
         }
@@ -52,14 +66,35 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
       if (g) await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
       else if (await talking.isVisible()) await page.mouse.click(12, 300);
       expect(over).toBe(true);
-    }).toPass({ intervals: [60], timeout: 230_000 });
+    }).toPass({ intervals: [60], timeout: 460_000 });
+    for (const h of await page.evaluate(() => (window as unknown as { __held: string[] }).__held)) console.log(`::notice title=The page stood still (${part}, ${info.project.name})::${h}`);
     expect(faults).toEqual([]);
     expect(last, "no step was measured").not.toBe("");
   });
 }
 
+/** Waits until the boards, the light and his box have stood still for 100 ms and two frames, 2 s at most: just after a new size the old one's light still shows, and it passed for the new one's. */
+const settled = (page: Page) =>
+  page.evaluate(async () => {
+    const now = () =>
+      [...document.querySelectorAll(".tut-stage .hb-container, .tut-box, .tut-glow, .tut-dim .wt-hole")]
+        .map((e) => {
+          const r = e.getBoundingClientRect();
+          return e.matches(".hb-container") ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ["x", "y", "width", "height"].map((k) => e.getAttribute(k)).join() + (e.getAttribute("style") ?? "");
+        })
+        .join("|");
+    const end = performance.now() + 2000;
+    let [was, since, frames] = [now(), performance.now(), 0];
+    while (performance.now() < end && (frames < 2 || performance.now() - since < 100)) {
+      await new Promise(requestAnimationFrame);
+      const is = now();
+      if (is === was) frames++;
+      else [was, since, frames] = [is, performance.now(), 0];
+    }
+  });
+
 /**
- * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut. The
+ * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut; a lit thing or the glow's line off the screen; or the light past a board's squares. The
  * light's own boxes are read (its holes' places, not where they're gliding from).
  */
 const boxFault = (page: Page) =>
@@ -74,8 +109,20 @@ const boxFault = (page: Page) =>
     if (words.scrollHeight > words.clientHeight + 1) return "words cut";
     const n = (el: Element, k: string) => Number(el.getAttribute(k));
     const lit = [...document.querySelectorAll(".tut-dim .wt-hole")].map((h) => ({ left: n(h, "x"), top: n(h, "y"), right: n(h, "x") + n(h, "width"), bottom: n(h, "y") + n(h, "height") }));
+    // (A lit board is lit to its squares' edge: more shows as a bright line or strip beside it. Not a card over the board, or one round it: they are narrower, or reach well past it above or below.)
+    for (const c of document.querySelectorAll(".tut-stage .hb-container")) {
+      const q = c.getBoundingClientRect();
+      const past = lit.find((l) => Math.abs(l.top - q.top) < 9 && Math.abs(l.bottom - q.bottom) < 9 && l.left < q.left + 1 && l.right > q.right - 1 && Math.max(q.left - l.left, q.top - l.top, l.right - q.right, l.bottom - q.bottom) > 0.75);
+      if (q.width && past) return `lit past the board's squares: ${JSON.stringify(past)}, squares ${JSON.stringify(q)}`;
+    }
     const glow = document.querySelector<HTMLElement>(".tut-glow");
     if (glow) lit.push({ left: parseFloat(glow.style.left), top: parseFloat(glow.style.top), right: parseFloat(glow.style.left) + glow.offsetWidth, bottom: parseFloat(glow.style.top) + glow.offsetHeight });
+    const off = lit.find((l) => l.left < -1 || l.top < -1 || l.right > innerWidth + 1 || l.bottom > innerHeight + 1);
+    if (off) return `lit off the screen: ${JSON.stringify(off)}`;
+    if (glow) {
+      const g = lit.at(-1)!;
+      if (g.left < 3 || g.top < 3 || g.right > innerWidth - 3 || g.bottom > innerHeight - 3) return `the glow's line off the screen: ${JSON.stringify(g)}`;
+    }
     const over = lit.find((l) => Math.min(l.right, b.right) - Math.max(l.left, b.left) > 1 && Math.min(l.bottom, b.bottom) - Math.max(l.top, b.top) > 1);
     return over ? `over what's lit: box ${JSON.stringify(b)}, lit ${JSON.stringify(over)}` : null;
   });
