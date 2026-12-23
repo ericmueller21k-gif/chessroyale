@@ -1,0 +1,111 @@
+diff --git a/packages/app/src/characters/champions.ts b/packages/app/src/characters/champions.ts
+index 0460307dd..e91d80d81 100644
+--- a/packages/app/src/characters/champions.ts
++++ b/packages/app/src/characters/champions.ts
+@@ -42,15 +42,20 @@ export interface Champion {
+   portrait: { x: number; y: number; w: number; h: number };
+   /** His own effects on the board (champion-fx.tsx); one left out is the God King's. */
+   fx?: Partial<ChampionFx>;
++  /** The room a tutorial's light leaves left of him and over him, in hundredths of his square (champions.test.ts: his idle fits). Left out, LIT_ROOM's. */
++  lit?: { left: number; over: number };
+ }
+ 
++/** The light round a champion standing by: its room on each side of his square, in hundredths; the crowns fit in what's under him. */
++export const LIT_ROOM = { left: 8, over: 5, right: 10, under: 30 } as const;
++
+ export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
+   "god-king": { id: "god-king", ch: GOD_KING, tip: KING_TIP, portrait: GOD_KING_PORTRAIT },
+   "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT, fx: STORM_WIZARD_FX },
+-  ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT, fx: NINJA_FX },
+-  reina: { id: "reina", ch: REINA, tip: REINA_TIP, portrait: REINA_PORTRAIT, fx: REINA_FX },
++  ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT, fx: NINJA_FX, lit: { left: 15, over: 22 } },
++  reina: { id: "reina", ch: REINA, tip: REINA_TIP, portrait: REINA_PORTRAIT, fx: REINA_FX, lit: { left: 16, over: 15 } },
+   "god-queen": { id: "god-queen", ch: GOD_QUEEN, tip: GOD_QUEEN_TIP, portrait: GOD_QUEEN_PORTRAIT, fx: GOD_QUEEN_FX },
+-  goose: { id: "goose", ch: GOOSE, tip: GOOSE_TIP, portrait: GOOSE_PORTRAIT, fx: GOOSE_FX },
++  goose: { id: "goose", ch: GOOSE, tip: GOOSE_TIP, portrait: GOOSE_PORTRAIT, fx: GOOSE_FX, lit: { left: 15, over: 8 } },
+   bunny: { id: "bunny", ch: BUNNY, tip: BUNNY_TIP, portrait: BUNNY_PORTRAIT, fx: BUNNY_FX },
+   baboon: { id: "baboon", ch: BABOON, tip: BABOON_TIP, portrait: BABOON_PORTRAIT, fx: BABOON_FX },
+ };
+@@ -115,3 +120,10 @@ export const championFx = <K extends keyof ChampionFx>(what: K, side: "w" | "b",
+ 
+ /** Whether he has an animation of his own for a tap with no charges left (`cant`). */
+ export const championCant = (): boolean => withChampion((c) => !!c.ch.anims.cant);
++
++/** Where that light's box goes in his button, whose height is his square's, with his square in the middle of its foot. */
++export function litBox(): Record<string, string> {
++  const { left, over } = championOn().lit ?? LIT_ROOM;
++  const [w, h] = [left + 100 + LIT_ROOM.right, over + 100 + LIT_ROOM.under];
++  return { left: "50%", bottom: `-${LIT_ROOM.under}%`, height: `${h}%`, aspectRatio: `${w} / ${h}`, translate: `${(-100 * (left + 50)) / w}% 0` };
++}
+diff --git a/packages/app/src/components/BossDock.tsx b/packages/app/src/components/BossDock.tsx
+index 9741a4942..edb4a4510 100644
+--- a/packages/app/src/components/BossDock.tsx
++++ b/packages/app/src/components/BossDock.tsx
+@@ -9,7 +9,7 @@ import { aloneFrame, bossAlone, bossTeam, RECONNECTING, type GameView, type Stri
+ import { pawnLook } from "../looks.ts";
+ import { kingSay, kingVoice, setKingFallen, type KingCue } from "../godKing.ts";
+ import { championName, championWords, TheChampion } from "../champion-on.ts";
+-import { championCant } from "../characters/champions.ts";
++import { championCant, litBox } from "../characters/champions.ts";
+ import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
+ import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
+ import { bigScale, stackScale } from "../characters/side-size.ts";
+@@ -897,6 +897,7 @@ const GodKingUnit = memo(function GodKingUnit({
+           then={leaping ? undefined : (act?.then ?? (cant ? "idle" : undefined))}
+           class={leaping ? "leap" : act ? "act" : "idle"}
+         />
++        <span class="gk-whole" data-tut="champion-whole" aria-hidden="true" style={litBox()} />
+       </button>
+       <span class="gk-unit-charges" aria-label={`${charges} charges left`}>
+         <Crowns n={charges} />
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+index a5637a204..f95f78e64 100644
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -6484,6 +6484,12 @@ body:has(.gk-command) > .dk-plus {
+ .gk-unit.ready .gk-unit-btn {
+   cursor: pointer;
+ }
++/* What a tutorial lights: a champion's whole figure and the crowns under it (champions.ts `litBox` places it). It draws nothing. */
++.gk-whole {
++  position: absolute;
++  pointer-events: none;
++  border-radius: 12%;
++}
+ .gk-unit-btn:disabled {
+   opacity: 1;
+ }
+diff --git a/packages/app/test/champions.test.ts b/packages/app/test/champions.test.ts
+index 2af3c77fd..3ce9d2a1a 100644
+--- a/packages/app/test/champions.test.ts
++++ b/packages/app/test/champions.test.ts
+@@ -6,9 +6,9 @@ import { KING_LINES, kingLines } from "../src/godKing.ts";
+ import { championChroma, championId, championText, championWords, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
+ import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
+ import { BUNNY_BLACK, BUNNY_PALETTE } from "../src/characters/bunny.ts";
+-import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
++import { CHAMPIONS, LIT_ROOM, championLook, championOn, withChampion } from "../src/characters/champions.ts";
+ import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, isChampion, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
+-import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
++import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
+ import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
+ import { KING_REACH } from "../src/characters/side-size.ts";
+ import { frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
+@@ -405,3 +405,17 @@ describe("the Shop's roll (SHOP.champions.roll) and the Welcome Champion Capsule
+     for (const id of [...SHOP.champions.roll, ...WELCOME_GIFT.championCapsule]) expect(id !== DEFAULT_CHAMPION && isChampion(id), id).toBe(true);
+   });
+ });
++
++describe("a tutorial's light round your champion", () => {
++  it.each(Object.values(CHAMPIONS))("holds all of $id as drawn, in every frame of the idle", ({ ch, lit }) => {
++    const { left, over } = lit ?? LIT_ROOM;
++    const { x, y, size } = GOD_KING_BOX;
++    const [x0, y0, x1, y1] = [x - (left * size) / 100, y - (over * size) / 100, x + size * (1 + LIT_ROOM.right / 100), y + size * (1 + LIT_ROOM.under / 100)];
++    const out = ch.anims.idle!.frames.flatMap((f, i) => {
++      const { w, h, data } = renderFrame(ch, f);
++      for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) if (data[(py * w + px) * 4 + 3]! > 20 && (px < x0 || px + 1 > x1 || py < y0 || py + 1 > y1)) return [`frame ${i} at ${px},${py}`];
++      return [];
++    });
++    expect(out).toEqual([]);
++  });
++});
