@@ -14,6 +14,8 @@ import type { Clip } from "./moves.ts";
 /** The square's side, and how far its middle is from his feet to the left and up, in his pixels. */
 const SQUARE = 24;
 const AWAY = { x: 72, y: 82 } as const;
+/** The least its middle is from the stage's left and top edges, in its sides. */
+const IN = 0.97;
 /** How long the square comes and goes for (ms). */
 const FADE_MS = 150;
 
@@ -24,8 +26,8 @@ export function placed(w: number, h: number, s: number, tip: readonly [number, n
   const side = SQUARE * s;
   return {
     from: { x: feet.x + (GOD_KING_BOX.x + tip[0] * GOD_KING_BOX.size - fx) * s, y: feet.y + (GOD_KING_BOX.y + tip[1] * GOD_KING_BOX.size - fy) * s },
-    // (In from the stage's edges, whatever its size: his effect reaches a little past the square.)
-    at: { x: Math.max(side * 0.8, feet.x - AWAY.x * s), y: Math.max(side * 0.8, feet.y - AWAY.y * s) },
+    // (In from the stage's edges, whatever its size: the effects reach up to 0.95 of a side from its middle, Reina's rays the farthest.)
+    at: { x: Math.max(side * IN, feet.x - AWAY.x * s), y: Math.max(side * IN, feet.y - AWAY.y * s) },
     u: side / 100,
   };
 }
