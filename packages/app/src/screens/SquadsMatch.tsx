@@ -676,7 +676,7 @@ function MatchView({
           </button>
         )}
         <div class="hud sq-hud">
-          <span class="sq-hud-vs" data-tut="sq-score">
+          <span class="sq-hud-vs">
             {sideTag(mySide === 1 ? 1 : 0)}
             <span class="sq-hud-score">{points(scoreOf(m, mySide === 1 ? 1 : 0))}–{points(scoreOf(m, mySide === 1 ? 0 : 1))}</span>
             {sideTag(mySide === 1 ? 0 : 1)}

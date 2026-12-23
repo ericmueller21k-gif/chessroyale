@@ -13,6 +13,7 @@ const zone = (index: number) => {
   const v = squadsVotes()[index]!;
   return `vote-zone-${v.options[v.defaultOption]!.id}`;
 };
+/** A teammate's name (the unit test checks each one did what its line says). */
 const mate = (d: SquadsDemo, seat: number) => d.client.nameOf(seatId(0, seat));
 
 /** What he says in the beam of light. */
@@ -54,12 +55,12 @@ export const SQUADS_STEPS: readonly Step<SquadsDemo>[] = [
     light: "sq-boards",
   },
   { id: "order", say: k("order"), light: "sq-turns" },
-  { id: "next-board", before: (d) => d.half(), say: k("nextBoard"), vars: (d) => ({ mate: mate(d, 3) }), light: "sq-board", only: "square:f3@sq-board", after: (d) => d.move() },
+  { id: "next-board", before: (d) => d.half(), say: k("nextBoard"), vars: (d) => ({ mate: mate(d, 1) }), light: "sq-board", only: "square:f3@sq-board", after: (d) => d.move() },
   { id: "clock", say: k("clock"), vars: () => ({ free: clock.delaySeconds }), light: "sq-clock" },
   { id: "clock-quick", say: k("clockQuick"), vars: () => ({ add: clock.incrementSeconds }), light: "sq-clock" },
   { id: "standings", say: k("standings"), light: "sq-standings" },
   { id: "relay-mate", skipAhead: true, before: (d) => d.ahead(8, "w"), say: k("relayMate"), light: "sq-board", only: "square:d5@sq-board", after: async (d) => (await d.move(), d.end(900)) },
-  { id: "relay-won", say: k("relayWon"), vars: () => ({ boards: relayBoards, need: Math.floor(relayBoards / 2) + 1 }), light: "sq-score" },
+  { id: "relay-won", say: k("relayWon"), vars: () => ({ boards: relayBoards, need: Math.floor(relayBoards / 2) + 1 }), light: ["sq-board", "sq-boards"] },
   { id: "bracket", before: (d) => (d.stage.endMatch(), d.play(300)), say: k("bracket"), vars: () => ({ out: squadName(1), next: squadName(2) }), light: "sq-bracket-r1m0" },
 
   // ---------------- Round 2, Pairs ----------------

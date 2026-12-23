@@ -312,7 +312,7 @@ export function SquadsBoards({
   const mine = client.mySquad?.id ?? null;
   const total = list.reduce((n, m) => n + m.boards.length, 0);
   return (
-    <div data-tut="sq-boards" class={`sq-boards n${Math.min(16, total)}`} role="list" aria-label="Every board">
+    <div class={`sq-boards n${Math.min(16, total)}`} role="list" aria-label="Every board">
       {list.map((m) => (
         <MatchBoards key={m.key} m={m} client={client} mine={mine} watching={watching} onWatch={onWatch} />
       ))}
@@ -333,7 +333,7 @@ function MatchBoards({ m, client, mine, watching, onWatch }: { m: LocalMatch; cl
   // (Your marks follow the board you're on: during the show after a turn's second half, still last turn's.)
   const marks = ours ? myBoards({ ...m, turn: shownTurn(m) }, client.myId) : null;
   return (
-    <div role="listitem" class={`sq-match${ours ? " ours" : ""}${m.state === "over" ? " done" : ""}`} style={{ "--sq-a": squadColour(m.sides[0].squadId), "--sq-b": squadColour(m.sides[1].squadId) }}>
+    <div role="listitem" data-tut={ours ? "sq-boards" : undefined} class={`sq-match${ours ? " ours" : ""}${m.state === "over" ? " done" : ""}`} style={{ "--sq-a": squadColour(m.sides[0].squadId), "--sq-b": squadColour(m.sides[1].squadId) }}>
       {m.boards.map((b) => (
         <SquadTiny
           key={b.id}

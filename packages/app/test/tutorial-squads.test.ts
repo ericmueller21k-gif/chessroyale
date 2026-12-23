@@ -5,6 +5,12 @@ import { SQUADS } from "@chessroyale/core";
 import { DemoSquads } from "../src/tutorial/squads/client.ts";
 import { DEMO_SEED, FINAL_GAME, PAIRS_PICKS, PAIRS_PLAYED, RELAY_GAMES } from "../src/tutorial/squads/games.ts";
 import { YOU } from "../src/tutorial/squads/server.ts";
+import { TutorialClock } from "../src/tutorial/clock.ts";
+import { Runner, litNames, saidKeys } from "../src/tutorial/runner.ts";
+import { SquadsDemo } from "../src/tutorial/squads/demo.ts";
+import { SQUADS_OPENING, SQUADS_STEPS } from "../src/tutorial/squads/steps.ts";
+import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
+import words from "../src/tutorial/squads/words/en.json";
 import { dutyOf, myBoards, standingsOrder } from "../src/squads-view.ts";
 
 /** A demo on a clock the test holds. */
@@ -131,5 +137,63 @@ describe("the Squads tutorial's stand-in lobby", () => {
     c.choose("r0m0", "e2e4");
     c.stage.endHalf();
     expect(c.matches.get("r0m0")!.boards[2]!.moves).toEqual(["e2e4"]);
+  });
+});
+
+describe("the Squads tutorial's steps", () => {
+  const files = import.meta.glob("../src/{components,screens}/*.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const screens = Object.values(files).join("\n");
+  const names = SQUADS_STEPS.flatMap((s) => [...litNames(s as Step<never>), ...(s.only ? [s.only] : [])]).map((n) => n.replace(/^square:[a-h][1-8]@/, ""));
+
+  it("light only what the real screens mark", () => {
+    // (A mark with a value in it, `vote-zone-${…}`, is found by its start.)
+    for (const n of new Set(names)) {
+      const stem = /^(vote-zone-|vote-card-|sq-bracket-)/.exec(n)?.[0];
+      expect(screens.includes(stem ? `data-tut={\`${stem}` : `data-tut="${n}"`) || new RegExp(`data-tut=\\{[^}]*"${n}"`).test(screens) || screens.includes(`row(mine, "${n}")`), n).toBe(true);
+    }
+  });
+
+  it("say lines that exist, each with the values it names, and leave none over", () => {
+    const said = new Set([...SQUADS_OPENING, ...SQUADS_STEPS.flatMap((s) => saidKeys(s as Step<never>))]);
+    expect([...said].sort()).toEqual(Object.keys(words).sort());
+  });
+
+  /** Plays every step up to and with `id`, as `&at=` does, on a clock that stands still. */
+  async function at(id: string): Promise<SquadsDemo> {
+    let now = 1_000_000;
+    const ctx = { you: { name: "You" }, reduced: false, clock: new TutorialClock(() => now), pawn: { flyTo: async () => {}, off() {} }, wait: async () => {}, redraw() {}, onLeave() {} } satisfies TutorialContext;
+    const d = new SquadsDemo(ctx);
+    const part = { id: "squads", open: () => d, steps: SQUADS_STEPS, View: () => null as never } satisfies TutorialPart<SquadsDemo>;
+    const runner = new Runner(part, d, { changed() {}, now: () => now, typeMs: () => 0, dark: async () => {} });
+    await runner.start(id);
+    expect(runner.step?.id).toBe(id);
+    expect(ctx.clock.held).toBe(true);
+    return d;
+  }
+  const line = (d: SquadsDemo, id: string) => {
+    const s = SQUADS_STEPS.find((x) => x.id === id)!;
+    const text = (words as Record<string, string>)[s.say as string]!;
+    return text.replace(/\{(\w+)\}/g, (_, v: string) => String(s.vars!(d)[v]));
+  };
+
+  it("light the move the script plays, on the board that asks for it", async () => {
+    for (const s of SQUADS_STEPS) {
+      const square = /^square:(..)@sq-board$/.exec(s.only ?? "")?.[1];
+      if (square) expect((await at(s.id)).stage.yourMove()!.slice(2, 4), s.id).toBe(square);
+    }
+  });
+
+  it("say what happened: who started your next board, and whose move the coin played", async () => {
+    const next = await at("next-board");
+    expect(line(next, "next-board")).toContain(next.client.nameOf(next.client.matches.get("r0m0")!.boards[0]!.by![0]![0]!));
+    const coin = await at("coin");
+    const e = coin.client.matches.get("r1m0")!.last!.events.find((x) => x.kind === "pair")!;
+    if (e.kind !== "pair") throw new Error("no pair");
+    expect(line(coin, "coin")).toContain(coin.client.nameOf(e.players[e.coin!]!));
+  });
+
+  it("fill every value a line names (none is left as {name})", async () => {
+    for (const s of SQUADS_STEPS) if (s.vars) expect(line(await at(s.id), s.id), s.id).not.toMatch(/[{}]|undefined/);
+    for (const s of SQUADS_STEPS) if (!s.vars) for (const key of saidKeys(s as Step<never>)) expect((words as Record<string, string>)[key], key).not.toContain("{");
   });
 });
