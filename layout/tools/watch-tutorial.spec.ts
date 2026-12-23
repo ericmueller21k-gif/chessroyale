@@ -5,6 +5,7 @@ import { SIX, THEME } from "./nine.ts";
 import { account } from "./watch-account.ts";
 import { OUT, shooter } from "./shots.ts";
 import { watchWords } from "./watch-words.ts";
+import { underBox, watchBox } from "./watch-boxmoves.ts";
 /**
  * A tutorial played from its opening to its end card, at each of the nine sizes, by tapping only what glows. TUT_PART=crowd,duel (or boss, squads, tower, chest, sample), TUT_SLOW=1 without `&quick`, TUT_LINES=2 stops after two lines (with TUT_AT), TUT_SIZES=phone-390x844,...
  * At each line, once it's typed: a picture (tut-<part>-<n>-<step>--<size>.png) and, in tut-<part>--<size>--<theme>.json: his box, the lights and the glow; words cut in the box; what the box covers (lit, board, buttons, words); lights past the window;
@@ -46,7 +47,7 @@ for (const PART of (process.env.TUT_PART ?? "sample").split(",")) for (const v o
     });
     let last = "", asked = false, n = 0, was: Record<string, string> = {};
     const end = page.getByTestId("tut-end"), glow = page.getByTestId("tut-glow");
-    await expect(page.locator(".tut-root")).toBeVisible({ timeout: 40_000 }); await watchWords(page);
+    await expect(page.locator(".tut-root")).toBeVisible({ timeout: 40_000 }); await watchWords(page); await watchBox(page);
     const lines = Number(process.env.TUT_LINES ?? 1e9); for (const t0 = Date.now(); n < lines && Date.now() - t0 < 10 * 60_000; await page.waitForTimeout(60)) {
       if ((await end.count()) && (await end.isVisible())) break; if (!(await page.locator(".tut-root").count())) break;
       const now = await page.evaluate(() => { const r = document.querySelector<HTMLElement>(".tut-root"); return r?.dataset.state === "line" ? `${r.dataset.step}|${document.querySelector(".tut-words")?.textContent}|${!!document.querySelector(".tut-glow")}` : null; }).catch(() => null);
@@ -54,7 +55,7 @@ for (const PART of (process.env.TUT_PART ?? "sample").split(",")) for (const v o
       const [x, y] = [v.width / 2, v.id.startsWith("tablet-across") ? 130 : 34]; // (Inside the page: a sideways tablet has black bars.)
       if (now !== last) {
         last = now; await page.waitForFunction(() => document.querySelector(".tut-hint.on") || !document.querySelector(".tut-box.on") || document.querySelector<HTMLElement>(".tut-root")?.dataset.state !== "line", undefined, { timeout: 20_000 }).catch(() => {}); await page.waitForTimeout(450);
-        const r = await read().catch((e) => ({ step: "?", parts: {}, error: String(e) })) as Record<string, any>; const moved = Object.entries(r.parts as Record<string, string>).filter(([k, b]) => was[k] && was[k] !== b && was[k]!.split(",").some((q, i) => Math.abs(Number(q) - Number((b as string).split(",")[i])) > 1)).map(([k, b]) => `${k}: ${was[k]} > ${b}`); was = r.parts; delete r.parts;
+        const r = await read().catch((e) => ({ step: "?", parts: {}, error: String(e) })) as Record<string, any>; const moved = Object.entries(r.parts as Record<string, string>).filter(([k, b]) => was[k] && was[k] !== b && was[k]!.split(",").some((q, i) => Math.abs(Number(q) - Number((b as string).split(",")[i])) > 1)).map(([k, b]) => `${k}: ${was[k]} > ${b}`); was = r.parts; delete r.parts; r.under = await underBox(page).catch(() => []);
         n++; r.n = n; r.moved = moved.slice(0, 12); rows.push(r); await shot(`${String(n).padStart(2, "0")}-${r.step}`);
       }
       // (Once: the question "Skip tutorial" asks, and back.)
@@ -63,5 +64,5 @@ for (const PART of (process.env.TUT_PART ?? "sample").split(",")) for (const v o
     }
     await page.waitForTimeout(900); await shot("99-end");
     const ended = await page.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-testid="tut-end"]'); if (!e) return null; const b = e.getBoundingClientRect(); return { text: e.innerText.replace(/\s+/g, " "), box: [b.left, b.top, b.right, b.bottom].map(Math.round), cut: [...e.querySelectorAll<HTMLElement>("*")].filter((q) => q.scrollWidth > q.clientWidth + 1 && q.clientWidth > 0).map((q) => q.innerText.slice(0, 40)) }; });
-    writeFileSync(`${OUT}/tut-${PART}--${v.id}--${THEME}.json`, JSON.stringify({ rows, ended, errors, words: await page.evaluate(() => ({ ask: (window as any).__ask, dock: (window as any).__dock })) }, null, 1)); expect(ended || n >= lines || (await page.locator(".tut-root").count()) === 0, "it reached its end").toBeTruthy(); await page.context().close();
+    writeFileSync(`${OUT}/tut-${PART}--${v.id}--${THEME}.json`, JSON.stringify({ rows, ended, errors, moves: await page.evaluate(() => ({ ...(window as any).__moved, rows: (window as any).__moves })), words: await page.evaluate(() => ({ ask: (window as any).__ask, dock: (window as any).__dock })) }, null, 1)); expect(ended || n >= lines || (await page.locator(".tut-root").count()) === 0, "it reached its end").toBeTruthy(); await page.context().close();
   });

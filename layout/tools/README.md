@@ -115,6 +115,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | A boss's words while he leaps onto the board, frame by frame | `watch-leapwords` (`LW=boss:power,...`) |
 | Auto Chess against a person: the start page's states and a whole two-player game | `watch-acstart` |
 | The tutorials: a part from its first step to its last card; the list and its links; home's link beside wide rides | `watch-tutorial` (`TUT_PART=crowd`, `TUT_SIZES`, `TUT_AT`, `TUT_SLOW=1` for real speed, `TUT_LINES=2` to stop after two lines), `watch-tutlist`, `watch-tuthome` |
+| The narrator's box in a tutorial: every move it makes, and what it lies on | `watch-tutorial` (`TUT_PART=tower`, `STILLS_AT=1366x768,1886x959` for any window), then `boxmoves-report.py <folder> [part]` (jumps, and time over the glow), `box-under.py <folder> [part]` (what it covers), `box-newcover.py <main's folder> <the branch's folders>` (what it covers that main doesn't) |
+| One tap in a tutorial, frame by frame | `watch-boxfilm` (`BF_STEPS="part:step:tapped step:line"`), then `boxfilm-sheet.py <film folder> <picture>` |
 | A tutorial while the window changes size at every step, and one step with the change at a set time | `watch-tutsize` (`TUT_PART`, `TS_PAIRS=tablet,small,laptop,phone`), then `tutsize-report.py <its folder> <a watch-tutorial folder>`; `watch-tutshrink` (`TS_TAP=1` or `TS_BACK=1`) |
 | A picture of single tutorial steps right after a change of size | `watch-tutone` (`TO_STEPS="boss:careful:desktop:small-window"`: part, step, from, to) |
 | The tutorials' automatic start, on home and in the tower | `watch-tutstart` (`TS_PARTS=home,tower`), then `tutstart-flash.py <its folder> tower` for a flash between two blacks |
