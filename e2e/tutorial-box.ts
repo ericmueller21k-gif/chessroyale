@@ -3,6 +3,23 @@ import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "j
 import { test } from "./helpers.ts";
 
 /**
+ * What's still wrong 1.5 s after the window changed (null: it came right). Each look is at a frame drawn since the one before, the first at one
+ * drawn at the new size, and a stretch with none counts as a quarter second at most: a page that stood still for 2 s failed this with nothing
+ * wrong (main, Dec 23, `buy at 1536 x 730: null`).
+ */
+async function lastingFault(page: Page): Promise<string | null> {
+  const drawn = () => page.evaluate(() => new Promise<number>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(performance.now())))));
+  let at = await drawn();
+  for (let spent = 0; ; ) {
+    const fault = await boxFault(page);
+    if (!fault || spent >= 1500) return fault;
+    const now = await drawn();
+    spent += Math.min(now - at, 250);
+    at = now;
+  }
+}
+
+/**
  * The tutorials' rule for the narrator's box (Dec 23, after the 1 v 1's: "He may never cover what's lit, at any key size"): a part is played
  * through and at every step the window takes each key size. The phone project takes the phones and tablets, the computer's the windows. `from`
  * and `until`, steps: a long part is walked in pieces, in a file of its own, as CI gives a shard whole files. (`&quick`: the scenes' waits are
@@ -15,6 +32,19 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
     const sizes = [...KEY_SIZES.filter((s) => s.mobile === mobile), ...(mobile ? [] : [{ width: 1536, height: 730 }])];
     const faults: string[] = [];
     let last = "";
+    // (From the first new size on, a page that stood still for over 1 s is noted on CI's run page, and fails nothing: main, Dec 23, 2 s with no cause found.)
+    await page.addInitScript(() => {
+      const held: string[] = ((window as unknown as { __held: string[] }).__held = []);
+      let was = 0;
+      let walking = false;
+      addEventListener("resize", () => (walking = true), { once: true });
+      requestAnimationFrame(function look(now) {
+        const step = document.querySelector<HTMLElement>(".tut-root[data-step]")?.dataset.step;
+        if (step && walking && now - was > 1000) held.push(`${step} at ${innerWidth} x ${innerHeight}: no frame for ${Math.round(now - was)} ms, ${(was / 1000).toFixed(1)} s after the page loaded`);
+        was = now;
+        requestAnimationFrame(look);
+      });
+    });
     await page.goto(`/?nolanding&quick&tutorial=${part}${from ? `&at=${from}` : ""}`);
     const root = page.locator(".tut-root[data-step]");
     const talking = page.locator(".tut-box.on");
@@ -28,7 +58,8 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
         for (const { width, height } of sizes) {
           await page.setViewportSize({ width, height });
           await settled(page);
-          await expect.poll(() => boxFault(page), { timeout: 1500, intervals: [60, 60, 120] }).toBeNull().catch(async () => void faults.push(`${at} at ${width} x ${height}: ${await boxFault(page)}`));
+          const fault = await lastingFault(page);
+          if (fault) faults.push(`${at} at ${width} x ${height}: ${fault}`);
         }
       }
       const g = (await glow.count()) ? await glow.boundingBox() : null;
@@ -36,6 +67,7 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
       else if (await talking.isVisible()) await page.mouse.click(12, 300);
       expect(over).toBe(true);
     }).toPass({ intervals: [60], timeout: 460_000 });
+    for (const h of await page.evaluate(() => (window as unknown as { __held: string[] }).__held)) console.log(`::notice title=The page stood still (${part}, ${info.project.name})::${h}`);
     expect(faults).toEqual([]);
     expect(last, "no step was measured").not.toBe("");
   });
