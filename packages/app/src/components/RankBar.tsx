@@ -1,5 +1,7 @@
+import { divisionShown } from "../rank-words.ts";
+import { t, num } from "../i18n/index.ts";
 import type { ComponentChildren, RefObject } from "preact";
-import { RANKED_1V1, divisionTitle, rankView, type RankView } from "@chessroyale/core";
+import { RANKED_1V1, rankView, type RankView } from "@chessroyale/core";
 import { RankEmblem } from "./RankEmblem.tsx";
 
 /**
@@ -8,7 +10,7 @@ import { RankEmblem } from "./RankEmblem.tsx";
  * load). Its look is end-screen.css' (`.es-row`, `.es-plate`), imported in main.tsx.
  */
 
-export const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+export const fmt = (n: number) => num(Math.round(n));
 export const unit = (kind: "xp" | "rp") => kind.toUpperCase();
 
 /** A bar's parts the end screen's sequence moves (EndScreen.tsx useTrackRefs); home's still row has none. */
@@ -76,7 +78,7 @@ export function RankBarRow({ rank }: { rank: RankView | null }) {
   const per = RANKED_1V1.pointsPerDivision;
   const p = rank?.placement ?? null;
   const past = !!rank && !p && (rank.division === null || rank.points >= per);
-  const title = !rank ? "Your rank" : p ? "Placement" : divisionTitle(rank);
+  const title = !rank ? t("home.yourRank") : p ? t("home.placement") : divisionShown(rank);
   const value = !rank ? 0 : p ? p.played : Math.min(per, rank.points);
   const max = p ? p.of : per;
   return (
@@ -92,7 +94,7 @@ export function RankBarRow({ rank }: { rank: RankView | null }) {
         }
         share={past ? 1 : value / max}
         now={fmt(p ? p.played : (rank?.points ?? 0))}
-        tail={p ? ` of ${p.of} games` : past ? " RP" : ` / ${per} RP`}
+        tail={p ? t("home.ofGames", { n: p.of }) : past ? t("home.rp") : t("home.ofRp", { n: per })}
         max={max}
         value={value}
       />

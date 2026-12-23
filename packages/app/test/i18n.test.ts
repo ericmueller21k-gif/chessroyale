@@ -2,6 +2,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { FORMS, LANGUAGES, fill, loadFolders, loadLang, loadWords, matchLang, num, say, t, wordsHere, type Lang } from "../src/i18n/index.ts";
+import { ACTIVITIES, ACTIVITY_LINES, AGE_GATE, AGE_STEP_LINE, GUEST, GUEST_LINES, RANKED_1V1, RANK_PROTECTION_LINE, SIGN_UP_PROMPT, TOO_YOUNG_LINE, TRIAL_ENDED, rankSteps, rankView } from "@chessroyale/core";
+import { rankShown, divisionShown } from "../src/rank-words.ts";
 import { LONGER_BY, longerKeys } from "../src/i18n/longer.ts";
 
 /**
@@ -47,6 +49,23 @@ describe("i18n", () => {
     expect([0, 1, 2, 5, 11, 21, 22, 1.5].map(ru)).toEqual(["0 игроков", "1 игрок", "2 игрока", "5 игроков", "11 игроков", "21 игрок", "22 игрока", "1.5 игрока"]);
     const fr = (n: number) => fill("{n|joueur|joueurs}", { n }, "fr");
     expect([0, 1, 2, 1_000_000].map(fr)).toEqual(["joueur", "joueur", "joueurs", "joueurs"]);
+  });
+
+  it("a rank's English is core's own label, for every rank", () => {
+    const views = [rankView(null), rankView({ games: 2, ladder: null }), ...rankSteps().map((r) => rankView({ games: 9, ladder: r.from + 45, place: r.top }))];
+    expect(views.map(rankShown)).toEqual(views.map((v) => v.label));
+    expect(rankSteps().map((r) => { const [tier, d] = r.emblem.split("-d"); return divisionShown({ tier: tier!, division: d ? Number(d) : null }); })).toEqual(rankSteps().map((r) => r.title));
+    expect(views.length).toBe(RANKED_1V1.tiers.length * RANKED_1V1.divisions + RANKED_1V1.topTiers.length + 2);
+  });
+
+  it("a text core keeps too (for the server, or a test) says the same here", () => {
+    expect([t("signin.ageStep"), t("signin.tooYoung", { age: AGE_GATE.minAge }), t("signin.promptTitle"), t("signin.promptBody")]).toEqual([AGE_STEP_LINE, TOO_YOUNG_LINE, SIGN_UP_PROMPT.title, SIGN_UP_PROMPT.body]);
+    expect([t("signin.trialTitle"), t("signin.trialBody1"), t("signin.trialBody2"), t("signin.trialYoung")]).toEqual([TRIAL_ENDED.title, ...TRIAL_ENDED.body, TRIAL_ENDED.young]);
+    const g = GUEST_LINES;
+    expect([t("signin.guestMode"), t("signin.guestBoss"), t("signin.guestShop"), t("signin.guestTown"), t("signin.guestProfile")]).toEqual([g.mode, g.boss, g.shop, g.town, g.profile]);
+    expect([t("landing.guestNote", { bosses: "three", n: GUEST.trialMinutes }), t("landing.guestTitle"), t("landing.guestBody", { bosses: GUEST.bosses, n: GUEST.trialMinutes }), t("landing.guestOk")]).toEqual([g.landing, g.popup.title, g.popup.body, g.popup.ok]);
+    expect(t("common.rankProtectionAbout")).toBe(RANK_PROTECTION_LINE);
+    expect(ACTIVITIES.map((a) => t(`friends.doing.${a}`))).toEqual(ACTIVITIES.map((a) => ACTIVITY_LINES[a]));
   });
 
   it("loads an area's words with its screens, in English and in the language shown, each once", async () => {

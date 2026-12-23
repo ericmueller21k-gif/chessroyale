@@ -13,7 +13,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   the types only: a new area is its folder with an `en.json` and a line there). Never call `t()` at a module's top level (it runs before
   the words load): call it while rendering, or keep a list of keys (`THEMES` in Settings).
 - **Texts from outside the app's words** (core's and chess's: a vote's options, an XP line, a refused tap): `told("vote", text)` finds
-  the translation by its English; `test/i18n-told.test.ts` checks each has its key. `rich(key, parts)` (`rich.ts`) puts drawn parts in a sentence.
+  the translation by its English; `test/i18n-told.test.ts` checks each has its key.
 - **Counts:** `{n} {n|player|players}`: after the count's name, its forms as the language counts, one and other (Russian: one, few, many).
 - **Numbers and dates:** the browser's own formatting in the language shown: `num(1234)`, or `locale()` for a date's
   `toLocaleDateString`. A count that needs both: `t("x.players", { n, shown: num(n) })` with `"{shown} {n|player|players}"`.
@@ -32,9 +32,12 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   worker keeps a translation once it's used; it precaches English only.
 - **Which language:** Settings → Language (stored on the device, `brc.lang`; a pick reloads the page), else the browser's language when
   it's one of ours, else English. `?lang=<code>` shows one for that page only, not remembered.
-- **Moved to `t()` so far:** Settings, the side menu (`FrontMenu.tsx`), the queue, the Handbook's frame, the tutorials' list, the match's screens
-  (Dec 23: 50 v 50, Squads, 1 v 1, Auto Chess, the votes, the end pages; not a boss's own). Each screen moved joins the guard:
-  its `SCREENS` list, or its own list with a test each (`e2e/languages-match.ts`).
+- **Moved to `t()` so far:** the front door (home, the side menu, the queue, parties, sign-in, friends, profiles, the ladder, the notices,
+  `App.tsx`'s home notes), Settings, the Handbook's frame, the tutorials' list, the match's screens (Dec 23: 50 v 50, Squads, 1 v 1, Auto
+  Chess, the votes, the end pages; not a boss's own). Each screen moved joins the guard: its `SCREENS` list, or its own list with a test
+  each (`e2e/languages-match.ts`). What the server sends shows in English. A text core keeps too (the server or a test reads it) says the same in both (`i18n.test.ts`).
+- **A text with an element in it:** `rich("x.sentCode", { code: <b>…</b> })` (`i18n/rich.ts`) puts it where the translation has `{code}`.
+- **Ranks:** `rankShown(rank)` ("Gold II – 45") and its parts, in `rank-words.ts`, never core's `rank.label`.
 
 ## Eric's rule: a translation may run longer, but never grows a box (Dec 18)
 
@@ -47,7 +50,9 @@ wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded
   English or hold more than fits in it. Words (inline text, a `Fit` label) may be wider. It also lists the texts that run long (below),
   each with whether a screen it measures showed it.
 - `packages/app/test/i18n.test.ts`: in every folder, each file has English's keys only, the same placeholders and its language's number of
-  counted forms. A key not translated yet is listed, never failed. A text more than `LONGER_BY` (a fifth)
+  counted forms. A key not translated yet is listed, never failed. (At the end of this wave, once the translators are done, "has every key"
+  comes back as a failing check for every language, so a new English text can't go out with a language missing it.) A text more than
+  `LONGER_BY` (a fifth)
   longer than its English in letters is listed for the layout check, never failed (`packages/app/src/i18n/longer.ts`, the one threshold).
 
 ## Cyrillic in the Archivo font (Dec 18)

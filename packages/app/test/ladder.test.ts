@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { rankView, type LadderAnswer, type LadderRow } from "@chessroyale/core";
 import { LADDER_KEEP_MS, cameBack, firstLadderMode, forgetLadder, ladderModeOf, keptLadder, loadLadder, openFromLadder, placeText, placementLine, recordLine, totalLine, winPct } from "../src/ladder.ts";
+import { loadWords } from "../src/i18n/index.ts";
 import { closeProfile, openProfile, profileBack, profileTarget } from "../src/profile-nav.ts";
 
 /**
@@ -8,6 +9,8 @@ import { closeProfile, openProfile, profileBack, profileTarget } from "../src/pr
  * more on a failure and kept a minute, and the list's place kept for the Back of the profile a row opened (and only that Back).
  * (Your own row in the list, the engine pool's "as ever" view included, is the server's: server/test/ladder.test.ts.)
  */
+
+beforeAll(() => loadWords(["ladder"]));
 
 const row = (uid: string, place: number, ladder = 3000 - place): LadderRow => ({
   uid,

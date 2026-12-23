@@ -1,6 +1,6 @@
 import type { ComponentType } from "preact";
 import { useEffect, useReducer, useRef, useState } from "preact/hooks";
-import { loadWords, wordsHere, type Area } from "./i18n/index.ts";
+import { loadWords, wordsHere, type Area, t } from "./i18n/index.ts";
 import { chunk, reloadOnTap, styled } from "./stale.ts";
 
 /**
@@ -100,10 +100,10 @@ export function LoadFailed({ load, onLoad }: { load: () => Promise<unknown>; onL
   }, [trying]);
   return (
     <div class="screen center crash load-failed" role="alert">
-      <h1>This screen didn't load</h1>
-      <p class="muted">Check your connection and try again.</p>
+      <h1>{t("common.screenFailed")}</h1>
+      <p class="muted">{t("common.screenFailedAbout")}</p>
       <button type="button" class="btn btn-primary" disabled={trying} onClick={retry}>
-        Try again
+        {t("common.tryAgainButton")}
       </button>
     </div>
   );

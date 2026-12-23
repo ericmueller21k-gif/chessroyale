@@ -13737,7 +13737,7 @@ button.fd-logo {
   font-weight: 800;
   line-height: 1.15;
 }
-.rd-card-text span {
+.rd-card-text > span {
   font-size: 13px;
   color: var(--fd-sub);
 }
@@ -14581,7 +14581,7 @@ button.fd-logo {
 .fd-root .rd-pair .rd-card.rd-half .rd-card-text strong {
   font-size: 13px;
 }
-.fd-root .rd-pair .rd-card.rd-half .rd-card-text span {
+.fd-root .rd-pair .rd-card.rd-half .rd-card-text > span {
   font-size: 12px;
 }
 /* (A 320 px phone: the half card is 137 px wide, so a smaller picture and words keep "Solo Boss Mode" on one line, so no card grows.) */
@@ -14589,7 +14589,7 @@ button.fd-logo {
   .fd-root .fd-play-col .rd-card {
     gap: 10px;
   }
-  .fd-root .fd-play-col .rd-card-text span {
+  .fd-root .fd-play-col .rd-card-text > span {
     font-size: 12px;
   }
   .fd-root .rd-pair .rd-card.rd-half .rd-face {
@@ -14601,7 +14601,7 @@ button.fd-logo {
     height: 22px;
   }
   .fd-root .rd-pair .rd-card.rd-half .rd-card-text strong,
-  .fd-root .rd-pair .rd-card.rd-half .rd-card-text span {
+  .fd-root .rd-pair .rd-card.rd-half .rd-card-text > span {
     font-size: 11px;
   }
 }
@@ -15860,6 +15860,11 @@ a.fd-row-link {
   font-size: 14px;
   color: var(--fd-sub);
   text-align: center;
+}
+/* (The card's width, whatever the language: a longer date moves no edge.) */
+.fd-card > .fd-seen {
+  align-self: stretch;
+  justify-content: center;
 }
 .fd-dot.small {
   width: 9px;

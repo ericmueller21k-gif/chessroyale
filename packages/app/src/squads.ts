@@ -111,7 +111,7 @@ export async function squadsQueue(onBusy: (waitSeconds: number) => void, cancell
       if (cancelled()) return null;
       continue;
     }
-    return { error: body.message ?? t("common.noMatch") };
+    return { error: body.message ?? t("notices.noMatch") };
   }
 }
 

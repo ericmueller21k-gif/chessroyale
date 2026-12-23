@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
@@ -69,7 +70,6 @@ import { queuedSquads } from "./move-replay.ts";
 import { PartyClient, SquadsClient, createParty, crowdPartyScreen, crowdPassFor, currentParty, currentSquads, forgetParty, forgetSquads, markCrowdPartyScreen, partyStatus, rememberCrowdPass, squadsQueue, squadsSeat, squadsStatus, squadsTestLobby } from "./squads.ts";
 import { squadsExit, squadsWaiting } from "./screens/squads-exit.ts";
 import { lazyGroup, worded } from "./lazy.tsx";
-import { t } from "./i18n/index.ts";
 import { dropShell, markHome } from "./shell.ts";
 import { PartySheet } from "./screens/SquadsParty.tsx";
 import { CrowdPartyScreen } from "./screens/CrowdParty.tsx";
@@ -519,12 +519,12 @@ interface EndedNote {
 
 /** The home screen's note after coming back to a match you'd left (resigned, or gone too long). */
 function leftNote(how: LeftHow | null | undefined): string {
-  if (how === "away") return "You were away from that match too long: a bot took your seat, and it counted as a loss.";
-  if (how === "early") return "You left that match before it began.";
-  if (how === "out") return "You left that match after you were out.";
-  if (how === "kicked") return "You were removed from the party.";
-  if (how === "afk") return `You were removed from that match for being away (you missed ${CROWD_MISSES.allowed + 1} moves): it counted as a loss.`;
-  return "You resigned that match.";
+  if (how === "away") return t("notices.leftAway");
+  if (how === "early") return t("notices.leftEarly");
+  if (how === "out") return t("notices.leftOut");
+  if (how === "kicked") return t("notices.leftKicked");
+  if (how === "afk") return t("notices.leftAfk", { n: CROWD_MISSES.allowed + 1 });
+  return t("notices.leftResigned");
 }
 
 /**
@@ -792,7 +792,7 @@ export function App() {
   /** The 50 v 50 party closed for its match (its lobby filled): its screen stays through the fill and loading, then goes (M4). */
   const crowdHeld = useRef<PartyClient | null>(null);
   // (Boss Battle's online party is gone (Dec 17): an old party link lands on Boss Battle with "That party has closed.")
-  const [squadsNote, setSquadsNote] = useState<string | null>(() => (squadsLinkCode && !squadsRejoin ? "That match has ended." : bossPartyLinkCode ? "That party has closed." : null));
+  const [squadsNote, setSquadsNote] = useState<string | null>(() => (squadsLinkCode && !squadsRejoin ? t("notices.matchEnded") : bossPartyLinkCode ? t("notices.partyClosed") : null));
   // Home's notes from ranked's leave rules this tab has dismissed (by their words and dodge: a new dodge's note shows again).
   const [leavesDismissed, setLeavesDismissed] = useState<ReadonlySet<string>>(() => new Set());
   const dismissLeaves = (text: string) => setLeavesDismissed((d) => new Set([...d, text]));
@@ -955,7 +955,7 @@ export function App() {
       if (st?.open !== false && st?.phase !== "results") joinSquads(squadsRejoin, undefined, away);
       else {
         forgetSquads(squadsRejoin);
-        if (squadsLinkCode) setSquadsNote("That match has ended.");
+        if (squadsLinkCode) setSquadsNote(t("notices.matchEnded"));
         if (location.pathname !== "/") history.replaceState(null, "", "/");
       }
       setRejoining(false);
@@ -1709,7 +1709,7 @@ export function App() {
       if (currentMatch() === m.code) setCurrentMatch(null);
       setAwayMatch(null);
       saveAwayLobby(null);
-      setSquadsNote("That lobby has closed.");
+      setSquadsNote(t("notices.lobbyClosed"));
     } else if (m && (m.filledAt || m.started || (m.phase.kind !== "lobby" && m.phase.kind !== "loading"))) backToLobby(true);
     const c = awaySquads;
     if (c && (c.gone || c.error || c.left)) {
@@ -1734,26 +1734,26 @@ export function App() {
       const few = (now: number) => !q.keepWaiting && now >= q.fewAt;
       return {
         mode: "1v1",
-        name: "1 v 1",
+        name: t("common.duel"),
         since: st.since,
         detail: (now) => {
           const s = q.state;
           const delay = s.kind === "searching" && s.delayUntil ? s.delayUntil - now : 0;
-          return [delay > 0 ? `Delayed queue · ${clockShown(delay)}` : few(now) ? "Expanding search" : "Ranked · near your level"];
+          return [delay > 0 ? t("queue.delayed", { time: clockShown(delay) }) : t(few(now) ? "notices.expanding" : "queue.nearLevel")];
         },
         few,
         back: duelBackToStage,
         cancel: dropDuelSearch,
-        slots: searchSlots({ cancel: dropDuelSearch, back: duelBackToStage, bots: botDuel, backLine: "back to search" }),
+        slots: searchSlots({ cancel: dropDuelSearch, back: duelBackToStage, bots: botDuel, backLine: t("queue.backToSearchLine") }),
       };
     }
     if (awayMatch) {
       const m = awayMatch;
       return {
         mode: "crowd",
-        name: "50 v 50",
+        name: t("common.crowd"),
         since: sinceOf(m),
-        detail: () => [`Solo queue · ${Math.max(1, m.players.filter((p) => !p.isBot).length)} of ${m.settings.lobbySize}`, " in the lobby"],
+        detail: () => [t("queue.soloCount", { n: Math.max(1, m.players.filter((p) => !p.isBot).length), of: m.settings.lobbySize }), t("queue.inLobby")],
         few: () => false,
         back: () => backToLobby(),
         cancel: cancelAwayLobby,
@@ -1764,12 +1764,12 @@ export function App() {
       const c = awaySquads;
       return {
         mode: "squads",
-        name: "Squads",
+        name: t("common.squads"),
         since: sinceOf(c),
         detail: () => {
           const l = c.lobby;
           const people = Math.max(1, l?.players.filter((p) => !p.isBot).length ?? 1);
-          return [`${c.party ? "Party" : "Solo queue"} · ${people} of ${l?.seats ?? SQUADS.squadCount * SQUADS.squadSize}`, " in the lobby"];
+          return [t(c.party ? "queue.partyCountOf" : "queue.soloCount", { n: people, of: l?.seats ?? SQUADS.squadCount * SQUADS.squadSize }), t("queue.inLobby")];
         },
         few: () => false,
         back: () => backToLobby(),
@@ -1978,7 +1978,7 @@ export function App() {
     const code = currentParty("boss");
     if (!raidOpen || match || !code) return;
     forgetParty(code, "boss");
-    setSquadsNote("That party has closed.");
+    setSquadsNote(t("notices.partyClosed"));
   }, [raidOpen, !!match]);
   const joinParty = async (code: string) => {
     setPartyError(null);
@@ -1986,7 +1986,7 @@ export function App() {
     const open = await partyStatus(code);
     if (open === false) {
       forgetParty(code);
-      return setPartyError("That party has closed.");
+      return setPartyError(t("notices.partyClosed"));
     }
     const p = new PartyClient(code.toUpperCase(), partyPlaced);
     setParty((old) => {
@@ -2109,7 +2109,7 @@ export function App() {
       if (start && reloadToStart()) return "load";
       starting.current = null;
       setLoading(false);
-      if (!opts.dungeon) setError(KEPT_NOT_LOADED);
+      if (!opts.dungeon) setError(t(KEPT_NOT_LOADED));
       return "load";
     }
     const { SoloMatch } = soloCode;
@@ -2188,7 +2188,7 @@ export function App() {
     if (match) return;
     if (isPaused("solo")) return setError(pausedLine("solo"));
     const k = takeKeptSolo(card);
-    if (typeof k === "string") return setError(k);
+    if (typeof k === "string") return setError(t(k));
     unlockAudio();
     resuming.current = true;
     noteResuming(k.game);
@@ -2199,8 +2199,8 @@ export function App() {
     setLoading(false);
     // (A piece that wouldn't load (the game's code, the openings, an engine): said, never a silent home.)
     const [open, engines, soloCode] = loaded ?? [true];
-    if (!open) return setError(KEPT_ENDED);
-    if (!soloCode || !engines) return setError(KEPT_NOT_LOADED);
+    if (!open) return setError(t(KEPT_ENDED));
+    if (!soloCode || !engines) return setError(t(KEPT_NOT_LOADED));
     const m = new soloCode.SoloMatch(engines, playerName(), { ...DEFAULT_SETTINGS, ...k.settings }, false, k.bots);
     resumeSoloBattle(m, k.battle);
     resumeSoloGame(m, k.game, soloWatch(m));
@@ -2220,7 +2220,7 @@ export function App() {
       clearKeptSolo(k.game);
       dungeonReturn.current = false;
       setMatch((cur) => (cur === m ? null : cur));
-      setError("Couldn't resume that game.");
+      setError(t("notices.noResume"));
     }
   };
   /** Another tab took this kept battle over or ended it (solo-kept.ts SoloKeep's `lost`, I1): this tab's board stops, back home. */
@@ -2229,7 +2229,7 @@ export function App() {
     void soloGameId(m).then((g) => g && leftSoloLive(g));
     dungeonReturn.current = false;
     setMatch((cur) => (cur === m ? null : cur));
-    setError(KEPT_ELSEWHERE);
+    setError(t(KEPT_ELSEWHERE));
   };
   /** A minion's kept fight forfeited (Dec 22): the maze on screen holds the run as it was, so it's told, as a fight's result is. */
   const keptLost = (minion: string) => {
@@ -2314,7 +2314,7 @@ export function App() {
     const [engines, soloCode] = (await Promise.all([enginePool(), solo.preload().then(async (m) => (await m?.loadOpenings(), m)), game.preload(), kept && keptSoloOpen(kept)]).catch(() => null)) ?? [];
     setLoading(false);
     if (!soloCode || !engines) {
-      if (!o.fight) setError(KEPT_NOT_LOADED);
+      if (!o.fight) setError(t(KEPT_NOT_LOADED));
       return "load";
     }
     dungeonReturn.current = !!o.fight;
@@ -2509,7 +2509,7 @@ export function App() {
       const res = await fetch(`/api/lobby?${params}`, { method: "POST" });
       const body = (await res.json()) as { code?: string; message?: string; banned?: boolean };
       if (body.banned) return showBanNotice();
-      if (!body.code) throw new Error(body.message ?? "Couldn't create a lobby.");
+      if (!body.code) throw new Error(body.message ?? t("notices.noLobby"));
       await screens;
       joinLobby(body.code, { mode });
       return body.code;
@@ -2576,7 +2576,7 @@ export function App() {
           if (run !== lineRun.current) return;
           continue;
         }
-        throw new Error(body.message ?? "Couldn't find a match.");
+        throw new Error(body.message ?? t("notices.noMatch"));
       }
     } catch (e) {
       if (run !== lineRun.current) return;
@@ -3054,7 +3054,7 @@ export function App() {
   /** A friend's Battle Tower party (their invite, Nov 20): into it, then the town's tower lobby, its clerk the party's card. */
   function joinTowerFromInvite(code: string, inTown: boolean): Promise<void> {
     return joinTowerParty(code).then((ok) => {
-      if (!ok) return setSquadsNote("That party has closed.");
+      if (!ok) return setSquadsNote(t("notices.partyClosed"));
       if (inTown) return;
       goHome();
       setTowerBack({ lobby: true });
@@ -3070,7 +3070,7 @@ export function App() {
     // (An invite can outlive its lobby's start: ask first, so a stale one never costs you your party.)
     return lobbyStatus(code).then((s) => {
       // (No answer, offline: carry on as if it's open, as lobbyStatus's other callers do.)
-      if (s && (!s.open || s.phase !== "waiting")) return setSquadsNote("That lobby has started or closed.");
+      if (s && (!s.open || s.phase !== "waiting")) return setSquadsNote(t("notices.lobbyStarted"));
       if (party) closeParty();
       joinLobby(code);
     });
@@ -3145,7 +3145,7 @@ export function App() {
   // ?nolanding (a test switch): straight to home, without the landing page.
   const noLanding = testParams().has("nolanding");
   const inviteCode = invite === "open" ? linkCode : undefined;
-  const notice = ended ? (ended.why === "idle" ? "That lobby has closed." : ended.why === "left" ? leftNote(ended.how) : "That match has ended.") : (squadsNote ?? undefined);
+  const notice = ended ? (ended.why === "idle" ? t("notices.lobbyClosed") : ended.why === "left" ? leftNote(ended.how) : t("notices.matchEnded")) : (squadsNote ?? undefined);
   // Ranked's leave rules (L1): home's note after a dodge, or while finishing games would clear a delay; dismissed for the tab.
   // (50 v 50's and Squads' own marks warn the same way before their locks: Dec 5.)
   const leaves = leavesNote(profile?.leaves ?? null) ?? modeLeavesNote("crowd", profile?.modeLeaves?.crowd ?? null) ?? modeLeavesNote("squads", profile?.modeLeaves?.squads ?? null);
@@ -3212,10 +3212,10 @@ export function App() {
     if (squads.error)
       return (
         <div class="screen center">
-          <h1>Can't join</h1>
+          <h1>{t("notices.cantJoin")}</h1>
           <p class="muted">{squads.error}</p>
           <button type="button" class="btn btn-primary" onClick={leaveSquads}>
-            Home
+            {t("common.home")}
           </button>
         </div>
       );
@@ -3288,7 +3288,7 @@ export function App() {
    * menu does.
    */
   const townLayerNode = (l: NonNullable<typeof townLayer>) => {
-    const label = { friends: "Play with friends", quests: "Daily Quests", shop: "Shop & crates", profile: "Profile", ladder: "Ladder" }[l.page];
+    const label = t(({ friends: "home.playWithFriends", quests: "menu.quests", shop: "menu.shop", profile: "menu.profile", ladder: "menu.ladder" } as const)[l.page]);
     const page = profileOpen ? (
       <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
     ) : l.page === "shop" ? (
@@ -3436,7 +3436,7 @@ export function App() {
         if (got !== "on") {
           history.replaceState(null, "", "/dungeon-tokens");
           if (got === "load" && reloadToStart()) return new Promise<void>(() => {});
-          return backToDungeon({ won: false, none: true, ...(got === "load" ? { say: KEPT_NOT_LOADED } : {}) });
+          return backToDungeon({ won: false, none: true, ...(got === "load" ? { say: t(KEPT_NOT_LOADED) } : {}) });
         }
         setDungeonTokens(false);
         await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
@@ -3548,7 +3548,7 @@ export function App() {
         {overlayT}
         {/* A table's Ranked (Nov 27): the 1 v 1 search over the town, you seated under it; Cancel closes it, still seated. */}
         {townSearch && duelQueue && (
-          <div class="dv-town-search" role="dialog" aria-label="Finding an opponent">
+          <div class="dv-town-search" role="dialog" aria-label={t("queue.findingOpponent")}>
             <DuelFront
               queue={duelQueue}
               session={null}
@@ -3591,7 +3591,7 @@ export function App() {
     return (
       <FrontFrame page="handbook" nav={nav}>
         <HandbookScreen
-          backLabel={from === "settings" || viewUnder()?.page === "settings" ? "Back to Settings" : "Back"}
+          backLabel={from === "settings" || viewUnder()?.page === "settings" ? t("common.backToSettings") : t("common.back")}
           onBack={() =>
             pageBack(() => {
               if (from === "link") return leaveLink(() => setHandbook(null));
@@ -3836,10 +3836,10 @@ export function App() {
   if (match instanceof NetMatch && match.error) {
     return (
       <div class="screen center">
-        <h1>Can't join</h1>
+        <h1>{t("notices.cantJoin")}</h1>
         <p class="muted">{match.error}</p>
         <button type="button" class="btn btn-primary" onClick={leave}>
-          Home
+          {t("common.home")}
         </button>
       </div>
     );
@@ -3967,7 +3967,7 @@ export function App() {
       case "loading":
         return (
           <div class="screen center">
-            <p class="muted">{t("common.connecting")}</p>
+            <p class="muted">{t("notices.connecting")}</p>
         </div>
       );
     case "lobby":

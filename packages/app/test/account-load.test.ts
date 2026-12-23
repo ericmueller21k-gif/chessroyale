@@ -260,11 +260,11 @@ describe("never waiting for good (Dec 3, the app audit: a silent connection)", (
   });
 
   it("api() gives up a request with no answer after FRONT_DOOR.apiTimeoutMs: no answer (\"offline\"), in words a player can read", async () => {
-    const { api, failureOf, NO_ANSWER, timing } = await fresh();
+    const { api, failureOf, timing } = await fresh();
     timing.apiTimeoutMs = 20;
     silent();
     const e = await api("/api/quests").catch((e: unknown) => e);
-    expect((e as Error).message).toBe(NO_ANSWER);
+    expect((e as Error).message).toBe("HunChess didn't answer. Check your connection and try again.");
     expect(failureOf(e)).toBe("offline");
   });
 

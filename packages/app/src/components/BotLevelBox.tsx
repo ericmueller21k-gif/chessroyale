@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOT_LEVELS, BOT_LOBBY, botLevelMean, botRatingOf, type BotLevelId } from "@chessroyale/core";
 import { BOT_NAMES } from "@chessroyale/chess";
@@ -48,8 +49,8 @@ export function BotLevelBox({ rating, onStart, onClose }: { rating: number | nul
       BOT_LEVELS.map((l) => {
         const mean = botLevelMean(l.id, rating);
         // (A plain number: "~700" read as minus 700 on a phone, Eric, Nov 9. Random: every bot's level is its own.)
-        const about = mean === "random" ? "Mixed" : String(averageOf(mean));
-        return { id: l.id, label: l.label, about };
+        const about = mean === "random" ? t("home.mixed") : String(averageOf(mean));
+        return { id: l.id, label: t(`home.botLevel.${l.id}`), about };
       }),
     [rating],
   );
@@ -61,16 +62,16 @@ export function BotLevelBox({ rating, onStart, onClose }: { rating: number | nul
   return (
     <div class="qo-back bl-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="qo-card bl-card" role="dialog" aria-modal="true" aria-labelledby="bl-title" tabIndex={-1} ref={box}>
-        <button type="button" class="qo-x" aria-label="Close" onClick={onClose}>
+        <button type="button" class="qo-x" aria-label={t("common.close")} onClick={onClose}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
         <header class="qo-head">
           <h2 id="bl-title" class="qo-title bl-title">
-            Bot level
+            {t("home.botLevel")}
           </h2>
-          <span class="qo-when">Pick the bots' average rating</span>
+          <span class="qo-when">{t("home.botLevelAbout")}</span>
         </header>
         <div class="bl-rows" role="radiogroup" aria-labelledby="bl-title">
           {rows.map((r) => (
@@ -81,7 +82,7 @@ export function BotLevelBox({ rating, onStart, onClose }: { rating: number | nul
           ))}
         </div>
         <button type="button" class="fd-btn primary qo-ok bl-ok" disabled={!pick} onClick={ok}>
-          OK
+          {t("common.ok")}
         </button>
       </div>
     </div>

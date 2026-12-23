@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useServerStatus } from "../status.ts";
 
@@ -42,7 +43,7 @@ export function MaintenanceBanner() {
       <button
         type="button"
         class="maint-banner-x"
-        aria-label="Hide this message"
+        aria-label={t("notices.hideMessage")}
         onClick={() => {
           setDismissed(banner);
           try {

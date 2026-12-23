@@ -28,13 +28,15 @@ const wordsOf = (lang: string): Record<string, string> =>
 const EN = wordsOf("en");
 
 /**
- * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer) and the
- * Handbook. `settled`: what shows once its late parts are in, where it has any (Settings' account, email and friends sections wait on the
- * server): an element whose `data-settled` is "1" once all of them came, "failed" if one didn't.
+ * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer), the
+ * Handbook, your friends and your profile. `settled`: what shows once its late parts are in, where it has any (Settings' account, email
+ * and friends sections wait on the server): an element whose `data-settled` is "1" once all of them came, "failed" if one didn't.
  */
 const SCREENS: Screen[] = [
   { path: "/settings", ready: ".fd-settings h1", settled: ".fd-settings[data-settled]" },
   { path: "/handbook", ready: ".fd-faq .faq-toc" },
+  { path: "/friends", ready: "#fp-offline" },
+  { path: "/profile", ready: ".fd-page .fd-seen" },
 ];
 
 /** A pixel of rounding either way. */

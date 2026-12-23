@@ -35,8 +35,8 @@ export const LANG_KEY = "brc.lang";
 let first: Record<string, { default: Words }> = {};
 let files: Record<string, () => Promise<{ default: Words }>> = {};
 try {
-  first = import.meta.glob<{ default: Words }>("./{common,menu,home,queue,party,signin,notices,tutorials}/en.json", { eager: true });
-  files = import.meta.glob<{ default: Words }>(["./*/*.json", "!./{common,menu,home,queue,party,signin,notices,tutorials}/en.json", "../tutorial/words/*.json", "../tutorial/*/words/*.json"]);
+  first = import.meta.glob<{ default: Words }>("./{common,menu,home,queue,party,friends,signin,landing,notices,tutorials}/en.json", { eager: true });
+  files = import.meta.glob<{ default: Words }>(["./*/*.json", "!./{common,menu,home,queue,party,friends,signin,landing,notices,tutorials}/en.json", "../tutorial/words/*.json", "../tutorial/*/words/*.json"]);
 } catch {
   // (tsx: see above.)
 }
@@ -80,9 +80,9 @@ export function lang(): Lang {
   return shown;
 }
 
-/** The browser's formatting for numbers and dates in the language shown (English: the device's own, as it always was). */
-export function locale(): string | undefined {
-  return shown === "en" ? undefined : shown;
+/** For the browser's own formatting of numbers and dates in the language shown. */
+export function locale(): string {
+  return shown === "en" ? "en-US" : shown;
 }
 
 /** A number as the language on screen writes it (1,234 or 1.234). A count in a text: `t(key, { n, shown: num(n) })`. */

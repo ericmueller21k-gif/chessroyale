@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { COACH_MARKS } from "../src/move-replay.ts";
+import { rankShown } from "../src/rank-words.ts";
 import {
   AUTOCHESS,
   BOOST_CRATE_NAME,
@@ -29,6 +30,7 @@ import {
   type Settings,
   type SoloPay,
   type XpGrant,
+  rankView,
 } from "@chessroyale/core";
 import { QUICK_CHAT as AC_CHAT, adjustWords, buyWords, freezeWords, heldWords, rerollWords, undoWords, xpWords } from "@chessroyale/chess/autochess";
 import { matchClockLine, squadsVotes } from "@chessroyale/chess/squads";
@@ -58,6 +60,12 @@ describe("texts from outside the app's words", () => {
   it("Squads' votes and its clock line", () => {
     known(["vote", "squads"], [squadsVotes(), squadsVotes(SQUADS, true)].flat().flatMap((v) => [...wordsOf(v), ...v.options.flatMap((o) => (o.detail ? [o.detail] : []))]));
     known(["squads"], SQUADS.clocks.map(matchClockLine));
+  });
+
+  it("a side with no rank (a bot's, or a town game's) shows its label, never a key", () => {
+    const side = (tier: string, label: string) => ({ ...rankView(null), placement: null, tier, label });
+    expect([side("Bot", "Unranked"), side("Bot", "1200"), side("Casual", "Casual")].map(rankShown)).toEqual(["Unranked", "1200", "Casual"]);
+    expect(rankShown(rankView(null))).toBe(rankView(null).label);
   });
 
   it("the first Relay's tips", () => known(["match"], COACH_MARKS.map((c) => c.text)));
