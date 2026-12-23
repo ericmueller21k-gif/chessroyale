@@ -660,4 +660,9 @@ describe("the final's name tags (Dec 23)", () => {
     expect(at[1]!.top).toBe(at[0]!.top - ROW - 1);
     expect(placePickTags([first, second, name(3, 3), name(4, 4, 60, 2)], 244).slice(0, 2)).toEqual(at);
   });
+
+  it("a tag a little in the way of the next one's end slides it sideways, on the same row", () => {
+    const at = placePickTags([name(2, 4, 70), name(4, 4, 70)], 244);
+    expect(at[1]).toEqual({ left: at[0]!.left + 71, top: at[0]!.top });
+  });
 });

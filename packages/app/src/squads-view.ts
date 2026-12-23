@@ -673,8 +673,8 @@ export interface PickTagBox {
 
 /**
  * Where the final's name tags go on a board `board` px wide (Dec 23): each centered over its square's top edge, held inside the board, and
- * moved up or down to the nearest free place when a tag before it is there. Up is preferred, as down covers the square itself. A tag's
- * place depends only on those before it, so a new one never moves them.
+ * moved to the nearest free place beside, above or below the tags before it when one is there (below counts double, as it covers the
+ * square itself). A tag's place depends only on those before it, so a new one never moves them.
  */
 export function placePickTags(tags: readonly PickTagBox[], board: number): { left: number; top: number }[] {
   const GAP = 1;
@@ -682,14 +682,23 @@ export function placePickTags(tags: readonly PickTagBox[], board: number): { lef
   const OVER = 7;
   const sq = board / 8;
   const placed: { left: number; top: number; w: number; h: number }[] = [];
-  for (const t of tags) {
-    const left = Math.max(0, Math.min(board - t.w, (t.x + 0.5) * sq - t.w / 2));
-    const want = Math.max(0, Math.min(board - t.h, t.y * sq + OVER - t.h));
-    const near = placed.filter((p) => left < p.left + p.w + GAP && p.left < left + t.w + GAP);
-    const free = (top: number) => top >= 0 && top + t.h <= board && near.every((p) => top + t.h + GAP <= p.top || top >= p.top + p.h + GAP);
-    const cost = (top: number) => (top < want ? want - top : 2 * (top - want));
-    const tops = [want, ...near.flatMap((p) => [p.top - GAP - t.h, p.top + p.h + GAP])].filter(free).sort((a, b) => cost(a) - cost(b));
-    placed.push({ left, top: tops[0] ?? want, w: t.w, h: t.h });
+  for (const { x, y, w, h } of tags) {
+    const left = Math.max(0, Math.min(board - w, (x + 0.5) * sq - w / 2));
+    const top = Math.max(0, Math.min(board - h, y * sq + OVER - h));
+    const lefts = [left, ...placed.flatMap((p) => [p.left - GAP - w, p.left + p.w + GAP])];
+    const tops = [top, ...placed.flatMap((p) => [p.top - GAP - h, p.top + p.h + GAP])];
+    const free = (l: number, t: number) =>
+      l >= 0 && l + w <= board && t >= 0 && t + h <= board && placed.every((p) => l + w + GAP <= p.left || l >= p.left + p.w + GAP || t + h + GAP <= p.top || t >= p.top + p.h + GAP);
+    const cost = (l: number, t: number) => Math.abs(l - left) + (t < top ? top - t : 2 * (t - top));
+    let best = { left, top };
+    let least = Infinity;
+    for (const l of lefts)
+      for (const t of tops)
+        if (cost(l, t) < least && free(l, t)) {
+          best = { left: l, top: t };
+          least = cost(l, t);
+        }
+    placed.push({ ...best, w, h });
   }
   return placed.map(({ left, top }) => ({ left, top }));
 }
