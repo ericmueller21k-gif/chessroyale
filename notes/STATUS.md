@@ -541,6 +541,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Finding 90, wider:** Hollow's "Find one of my…" box also loses its first row under the tutorials' black skip bar on phones (steps `two`, `three`). claude/hollow-lights-out fixes the top edge for both bars; then the boss tutorial's two steps get another look.
 - **Chest review of a279fc06d:** MERGE after `chestWaits()` in Checklist.tsx and TutorialsLink.tsx, with its check. Goes in its last push, after #1697 is in main.
 
+## 2026-12-23 05:27 (by the clock): #1698 (Hollow in Lights Out) and #1699 (Auto chess for two) are open
+
+- **#1698** claude/hollow-lights-out 96735da5aad221f1a80058cf5056217d882a6314 (findings 90, 92): code and sheets looked at; needs green + the layout watch. Then claude/tutorial-kit-2 lets `pageEdges()` count the tutorials' skip bar. Whichever of #1693/#1698 merges second runs both's specs.
+- **#1699** claude/autochess-pvp-screen d1e30dbea5917a0e948aad670fc2480d97322d68, full-e2e: needs green + the reviewer's delta (session_01JuCWRtXmtQ2jN3c4461gxJ) + the layout watch. Once live, tell Eric he can try it against another admin; testers come with the next small PR.
+- Its helper next: testers let in (own PR); then the leave question when joining an invite or challenging during a game against a person, 1 v 1 too (own PR, reviewed).
+- Layout watch's order now: kit, #1698, #1699, crowd, squads, duel, boss (a85f354b7), then tower, chest, #1693's new push.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
