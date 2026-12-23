@@ -61,3 +61,32 @@ Read: `claude/autochess-pvp-screen` at **c3bb05f07**, `git diff ef6df9246...c3bb
 - **The film:** redrawn from the start for every message, a 104-move fight cost 66 ms in all, 11 ms at most at once.
 
 **Run:** the 81 unit tests in the seven Auto Chess and duel files pass, `tsc` for the app and server is clean, and `e2e/autochess-online.spec.ts` passes on the phone project (4 of 4, one run). Its browser was this machine's own Chromium, not the project's pinned one. No other browser spec was run.
+
+# Second read: the fixes (Dec 23)
+
+Read: `c3bb05f07..d1e30dbea` on `claude/autochess-pvp-screen`: 56267a89, 4775549d, d1e30dbe and the merge of main (a8274112, no hand-made changes in it).
+
+**Verdict: MERGE**, once CI is green (still running as I wrote this). Findings 1 to 9 are fixed. One new follow-up, A, should be in before `live`.
+
+## Follow-up
+
+**A. Back or the side menu, just after a reload in the middle of a game, loses the game without asking.**
+- Where: `screens/AutoChess.tsx`, `AutoChessPeople.drop`: `if (!online.current?.view?.you) online.current?.leave()`. After a reload `view` is empty until the server answers, so a running game looks like one that hasn't begun. `exit.current` is null then too, so the side menu doesn't ask.
+- Seen in the browser: I reloaded in round 1 with the line held up. The stage said "Opponent found…", Back worked after 4 s with no question, and the other player got "You win the match! Player left." On a computer the side menu can do it with no 4 s wait (by reading).
+- Before this fix the same steps only left you away, with 60 s to come back.
+- Fix: leave without asking only for a game this page's search has just made. For a code from the address, or one the queue gave `back`, ask first.
+
+## What I looked hard at
+
+- **4, the 403:** only the game's two accounts are told it is open. Anyone else, signed out included, gets the 403 and the app stops, with the reason on the start. A failed account read isn't taken for "not yours": `accountOf` throws, which isn't a 401 or 403, so the app tries again (by reading, and the app's test covers a 500).
+- **7, the kept link:** a Leave pressed with no connection goes right after the next hello. The link is put down when the game's end arrives, when it is refused or closed, or after 60 s. It shows nothing meanwhile and starts no film. If the leaver searches again and gets that same game back before the old link has reconnected, the late Leave still ends it. They did press Leave, so I'd accept that.
+- **Challenge and Invite:** the profile's Challenge is greyed (the browser spec). On a computer the friends list redraws on its own refresh, not when the game starts or ends, so Invite can show, or stay gone, until then. It is harmless: `invitePlayer` checks again at the tap and says "Finish your match first, then invite them." (by reading).
+- **The profile over the game** also covers the bot game, which is live. A friend's name tapped there on a computer now opens their profile at once. Before, nothing showed until you left (by reading).
+- **1 v 1:** its only change is that `OFFSET_KEEP_MS` is now exported.
+- **56267a89:** the new width applies only to Auto chess's two names. The podium shares `Fit.tsx` but doesn't use it.
+
+## Guards
+
+I broke 18, one at a time. The new unit tests caught 14, both of finding 3's among them. Four still pass the app's online tests, all small: `hereIn` kept over a reconnect, a muted player's line shown, the film's end after the fight, and an abandoned round's result shown.
+
+**Run:** the 90 unit tests in the seven Auto Chess and duel files pass, and `tsc` for the app and server is clean. On the phone project, one run with this machine's Chromium: all 5 online specs, and the bot game's name and Settings specs, pass. I did not run the rest of the bot game's or 1 v 1's browser specs.
