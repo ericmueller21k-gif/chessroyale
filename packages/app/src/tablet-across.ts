@@ -43,6 +43,12 @@ export function viewportNow(): string {
  */
 export const ACROSS_CLASS = "tablet-across";
 
+/** The page's top and bottom edges in the window (px): the window's own, or a sideways tablet's frame, inside its black bars. */
+export function pageEdges(): { top: number; bottom: number } {
+  const root = document.documentElement;
+  return root.classList.contains(ACROSS_CLASS) ? root.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+}
+
 /**
  * Sets the viewport now and whenever the tablet turns, its pointer changes (a keyboard with a trackpad) or its screen changes size without
  * turning (a foldable opened; a test's window made another device's): the class goes with the viewport, so a window that stops being a

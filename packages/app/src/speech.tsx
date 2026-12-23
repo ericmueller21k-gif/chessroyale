@@ -41,6 +41,7 @@ import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
 import { awayFigure, coversMore, overHard, placeBubble, stillFits, wordsHead, type Box, type Place } from "./speech-place.ts";
+import { pageEdges } from "./tablet-across.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;
@@ -699,11 +700,13 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
     // the box keeps inside the screen, over the pawn if need be.)
     const clip = e.closest(".screen")?.getBoundingClientRect();
     const maxX = clip && clip.width > 0 ? Math.min(innerWidth, Math.floor(clip.right)) : innerWidth;
-    const out = r.top < 0 || r.left < minX || r.right > maxX;
+    // (And a sideways tablet's black bar before the window's top: Dec 23, Hollow's "Find my…" lost its first rows under it.)
+    const minY = pageEdges().top;
+    const out = r.top < minY || r.left < minX || r.right > maxX;
     // (A box that keeps one place, over a board there or a word on its frame: the plain font, two-boards.css.)
     if (!out && !(!speaker && longest && !sub && fit.step < fits && (overHard(e) || wordOnFrame(e)))) return;
     if (fit.step < fits) setFit({ step: fit.step + 1, dx: 0, dy: 0 });
-    else setFit({ step: fit.step, dx: r.left < minX ? minX - r.left : r.right > maxX ? maxX - r.right : 0, dy: r.top < 0 ? -r.top : 0 });
+    else setFit({ step: fit.step, dx: r.left < minX ? minX - r.left : r.right > maxX ? maxX - r.right : 0, dy: r.top < minY ? minY - r.top : 0 });
   }, [fit, placed]);
   ownSmall.current = fit.step > 0;
   const { shown, rest } = sliceLine(text, typed ?? typedCount(text, at, now));

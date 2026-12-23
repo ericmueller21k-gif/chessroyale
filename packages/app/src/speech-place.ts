@@ -20,7 +20,7 @@
  * `choosePlace` is pure (unit-tested); `placeBubble` reads the page and calls it.
  */
 
-import { ACROSS_CLASS } from "./tablet-across.ts";
+import { ACROSS_CLASS, pageEdges } from "./tablet-across.ts";
 
 export interface Box {
   left: number;
@@ -262,13 +262,14 @@ const visibleBoxes = (sel: string, not: Element): Box[] =>
     .filter((r) => r.width > 0 && r.height > 0)
     .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
 
-/** The room a bubble may use: the window, less a computer's side menu at its left and past the game screen's right edge. */
+/** The room a bubble may use: the page (a sideways tablet's black bars are off it), less a computer's side menu at its left and past the game screen's right edge. */
 export function bubbleBounds(e: Element, margin = 4): Box {
   const nav = document.querySelector(".gm-frame > .fd-side")?.getBoundingClientRect();
   const minX = nav && nav.width > 0 && nav.right < innerWidth / 2 ? Math.ceil(nav.right) : 0;
   const clip = e.closest(".screen")?.getBoundingClientRect();
   const maxX = clip && clip.width > 0 ? Math.min(innerWidth, Math.floor(clip.right)) : innerWidth;
-  return { left: minX + margin, top: margin, right: maxX - margin, bottom: innerHeight - margin };
+  const page = pageEdges();
+  return { left: minX + margin, top: page.top + margin, right: maxX - margin, bottom: page.bottom - margin };
 }
 
 /** How much further than BUBBLE_GAP a kept bubble may end up from his head (he crouched, knelt) before it's placed again by it. */
