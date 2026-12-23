@@ -18,7 +18,7 @@ chess (shelved demo) ›"). Why it is the way it is: [docs/decisions/2026-10-19-
 - Casual: no rank, coins, XP or crates, and nothing kept. While `AUTOCHESS_PVP.live` is false, only admins get in (and a server with test switches on). Kill switch: `PAUSE_AUTOCHESS`. Why: [the decision](../decisions/2026-12-23-autochess-two-players.md).
 - **The queue** pairs the two who waited longest (`queue.ts` `PAIR_OLDEST`), never two with a block between them; one open game per account, and a new search answers its code. Routes: `index.ts` `autochessRoute`.
 - **The game:** `autochess-room.ts` is the logic (pure), `autochess-do.ts` the object, `autochess-fight.ts` the fight, `packages/chess/src/autochess/pvp.ts` the messages. The server decides everything; each player is sent only their own view (`AcRoom.view`), and every roll is drawn fresh, so there is no seed to work out.
-- Away for `goneSeconds` (60) or doing nothing for `idleRounds` (3) loses, Leave loses at once, both away means no winner. After `maxRounds` (25) more HP wins, or it's a tie. Tests: `packages/server/test/autochess-{room,do,route}.test.ts`, `e2e/autochess-online.spec.ts`.
+- Away for `goneSeconds` (60) or doing nothing for `idleRounds` (3; any tap counts, and `you.idle` warns that player) loses, Leave loses at once, both away means no winner. After `maxRounds` (25) more HP wins, or it's a tie. Tests: `packages/server/test/autochess-{room,do,route}.test.ts`, `e2e/autochess-online.spec.ts`.
 
 ## How it works today (v9)
 

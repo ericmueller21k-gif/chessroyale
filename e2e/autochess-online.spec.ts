@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { pausedLine } from "@chessroyale/core";
 import { asSignedIn, test } from "./helpers.ts";
 
 /**
@@ -56,7 +57,8 @@ const play = (page: Page, code: string, { dropAt = 0, leaveAt = 0 }) =>
               tried = key;
               ws.send(JSON.stringify({ t: "buy", round: g.round, slot, ...g.you.shop.slots[slot] }));
             }
-            if (g.phase === "fight" && g.fight.done && fights.length < g.round) fights.push(JSON.stringify(g.fight));
+            // (In the result too: a round that starts with both kings attacked is a draw at once, with no fight step.)
+            if ((g.phase === "fight" || g.phase === "result") && g.fight.done && fights.length < g.round) fights.push(JSON.stringify(g.fight));
             if (g.phase === "result" && !g.ready.you) ws.send(JSON.stringify({ t: "next", round: g.round }));
           };
           ws.onerror = () => reject(new Error("socket error"));
@@ -174,6 +176,13 @@ test("the start: a bot or a player on one stage where nothing moves, a found gam
   await startButton(page, "Cancel").click();
   await expect(startButton(page, "Find a player")).toBeEnabled();
   expect(await placesOf(page)).toEqual(chosen);
+
+  // A refusal says why under "Opponent", and still nothing moves.
+  await page.route("**/api/autochess/play*", (route) => route.fulfill({ status: 503, json: { message: pausedLine("autochess"), paused: "autochess" } }));
+  await startButton(page, "Find a player").click();
+  await expect(page.locator(".dv-st-them")).toContainText(pausedLine("autochess"));
+  expect(await placesOf(page)).toEqual(chosen);
+  await page.unroute("**/api/autochess/play*");
 
   // Bob is paired with Ann, but his answer is still on its way as he picks a bot: he gets the bot, and Ann goes back to searching.
   await startButton(page, "Find a player").click();

@@ -621,6 +621,17 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
     ? { kind: "leave", note: online.view?.end ? "You go home." : "You lose this game and go home. It doesn't change your rank or coins.", go: () => (online.leave(), onBack()), row: "Leave", ask: "Leave this game?" }
     : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
   exit.current = leave;
+  // (Against a person: any tap or key says you're there: AcOnline.here.)
+  useEffect(() => {
+    if (!online) return;
+    const here = () => online.here();
+    addEventListener("pointerdown", here, true);
+    addEventListener("keydown", here, true);
+    return () => {
+      removeEventListener("pointerdown", here, true);
+      removeEventListener("keydown", here, true);
+    };
+  }, []);
   const quick = params.get("quick") === "1";
   const extraGold = Math.max(0, Math.floor(Number(params.get("gold")) || 0));
   const modeParam = params.get("adjustmode");
@@ -1474,9 +1485,8 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   const outcome = g.outcome;
   const ended = view?.end && view.end.why !== "hp" ? endedWords(view.end, theirName) : null;
   const matchEnd = ended ?? (g.phase === "over" && outcome ? matchWords(outcome.result.outcome === "you") : null);
-  // (Against a person: a dropped connection, theirs or yours, says so in the message's place until it is back.)
-  const away = online?.themAway ?? null;
-  const linkLine = online?.down ? "Reconnecting…" : away !== null && !view?.end ? `${theirName} is away. They lose in ${away} s if they don't come back.` : "";
+  // (Against a person: a dropped connection, or that you'll count as gone, in the message's place while it lasts.)
+  const linkLine = online?.notice(theirName) ?? "";
   const waiting = !!view?.ready.you && g.phase === "result";
 
   // The opponent's level, as far as you see it: while you buy, the XP it has bought so far (live, as its pieces are).

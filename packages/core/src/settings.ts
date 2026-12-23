@@ -8945,7 +8945,8 @@ export const AUTOCHESS: AutoChessSettings = {
  * - `keepMinutes`: a finished game stays open this long, so a reload still shows how it ended.
  * - `maxRounds`: the last round. After it the side with more HP wins, and the same HP is a tie, so every game ends (within an hour). 137 whole
  *   games between bots took 6 to 11 rounds (Dec 23), so a real game never gets here.
- * - `idleRounds`: a player who does nothing at all for this many rounds in a row counts as gone, and loses.
+ * - `idleRounds`: a player who does nothing at all for this many rounds in a row counts as gone, and loses. Any tap on the game counts as
+ *   doing something, and the round before it would happen, their screen says so.
  * - `fightRetrySeconds`: a fight the server was stopped in the middle of working out (a deploy) starts again after this.
  */
 export const AUTOCHESS_PVP = {

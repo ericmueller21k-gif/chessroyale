@@ -31,7 +31,7 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
           waiting={
             <>
               <span class="dv-st-finding">{line}</span>
-              {under && <span class="dv-wait">{under}</span>}
+              {under && <span class={step.kind === "choose" ? "dv-wait ac-start-note" : "dv-wait"}>{under}</span>}
             </>
           }
         >

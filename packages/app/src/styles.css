@@ -25003,6 +25003,12 @@ button.sq-tiny {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+/* Auto chess's start: why a search or a game ended, up to three lines on a phone. It takes no room, so the puzzle under it never moves. */
+.ac-start-note {
+  height: 0;
+  font-size: 13px;
+  line-height: 1.2;
+}
 /* "Expanding the search": one line and two buttons side by side, as tall at 320 px as on a computer. */
 .dv-few {
   display: flex;

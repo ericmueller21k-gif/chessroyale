@@ -1,4 +1,4 @@
-import { AUTOCHESS, AUTOCHESS_QUICK, type AutoChessSettings } from "@chessroyale/core";
+import { AUTOCHESS, AUTOCHESS_PVP, AUTOCHESS_QUICK, type AutoChessSettings } from "@chessroyale/core";
 import {
   AC_PROTOCOL,
   emptyArmy,
@@ -107,6 +107,10 @@ export class AcOnline {
   private filmed = { round: 0, moves: -1 };
   private frameTimer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<() => void>();
+  /** A Buy XP or Reroll is waiting for its answer. */
+  private asked = false;
+  /** The last round this device told the server you're there in. */
+  private hereIn = 0;
   private readonly link: MatchLink;
 
   constructor(readonly code: string) {
@@ -115,6 +119,8 @@ export class AcOnline {
       url: () => `${wsBase()}/api/autochess/game/${code}/ws`,
       opened: () => {
         this.offset = null;
+        // (Anything told on the last connection may not have arrived.)
+        this.hereIn = 0;
         this.send({ t: "hello", v: AC_PROTOCOL });
       },
       message: (data) => this.onMessage(JSON.parse(data) as AcServerMessage),
@@ -137,15 +143,16 @@ export class AcOnline {
     return this.view?.players.them ?? null;
   }
 
-  /** Your connection dropped and is being made again. */
-  get down(): boolean {
-    return this.link.down && !this.view?.end;
-  }
-
-  /** Seconds the other player has left to come back (null: they're here). */
-  get themAway(): number | null {
-    const until = this.view?.themGoneUntil;
-    return until == null ? null : Math.max(0, Math.ceil((until - this.serverNow()) / 1000));
+  /**
+   * What the message's place says while it lasts: your connection being made again, the other player away (`name`) and how long they have,
+   * or that you'll count as gone unless you do something this round (`idleRounds`). "" for nothing to say.
+   */
+  notice(name: string): string {
+    const v = this.view;
+    if (!v || v.end) return "";
+    if (this.link.down) return "Reconnecting…";
+    if (v.themGoneUntil !== null) return `${name} is away. They lose in ${Math.max(0, Math.ceil((v.themGoneUntil - this.serverNow()) / 1000))} s if they don't come back.`;
+    return (v.you?.idle ?? 0) >= AUTOCHESS_PVP.idleRounds - 1 ? "Tap anything to stay in the game." : "";
   }
 
   connect() {
@@ -163,7 +170,19 @@ export class AcOnline {
   }
 
   act(action: AcAction) {
-    if (this.view) this.send({ ...action, round: this.view.round });
+    if (!this.view) return;
+    // (Buy XP and Reroll name what the app shows, so a second tap before the first one's answer would be refused: it waits for it.)
+    if (action.t === "xp" || action.t === "reroll") {
+      if (this.asked) return;
+      this.asked = true;
+    }
+    this.hereIn = this.view.round;
+    this.send({ ...action, round: this.view.round });
+  }
+
+  /** A tap anywhere: you're there. Told once a round at most. */
+  here() {
+    if (this.view?.round && !this.view.end && this.hereIn !== this.view.round) this.act({ t: "here" });
   }
 
   leave() {
@@ -211,6 +230,7 @@ export class AcOnline {
     if (msg.now !== undefined) this.offset = Math.max(this.offset ?? -Infinity, msg.now - Date.now());
     switch (msg.t) {
       case "state":
+        this.asked = false;
         this.link.welcomed();
         this.show(msg.game);
         if (msg.no) this.heard?.tell("That didn't go through.");

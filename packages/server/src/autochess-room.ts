@@ -106,7 +106,7 @@ export interface AcRecord {
   fight: RoomFight | null;
   outcome: { result: RoundResult; end: AcOutcomeView["end"]; winner: Color | null; gain?: number; next: Record<Seat, GoldBreakdown> | null } | null;
   ready: Partial<Record<Seat, true>>;
-  /** Who has done something this round, and for how many rounds in a row before it each did nothing at all (idleRounds). */
+  /** Who has done something this round (any message for it, a refused one too), and for how many rounds in a row before it each did nothing at all (idleRounds). */
   acted: Partial<Record<Seat, true>>;
   idle: Record<Seat, number>;
   /** When a player's connection went (missing: they're here, or haven't come yet). */
@@ -363,12 +363,13 @@ export class AcRoom {
     else if (msg.t === "leave") {
       if (!this.r.end) this.finish(this.r.phase === "waiting" ? null : foe(s), this.r.phase === "waiting" ? "noshow" : "left");
     } else if (msg.t !== "hello") {
+      // (Whatever comes of it, they're there.)
+      if (!this.r.end && this.r.round && msg.round === this.r.match.round) this.r.acted[s] = true;
       if (!this.act(s, msg)) {
         // (Not taken: the game as it is, to that player, so their app never waits on it.)
         this.show();
         return this.io.send(s, { t: "state", game: this.view(s), no: true });
       }
-      this.r.acted[s] = true;
     }
     // (Both pressed Next round.)
     this.advance();
@@ -380,6 +381,7 @@ export class AcRoom {
     const { r, cfg } = this;
     const round = r.round;
     if (r.end || !round || msg.round !== r.match.round) return false;
+    if (msg.t === "here") return true;
     if (msg.t === "next") {
       if (r.phase !== "result") return false;
       r.ready[s] = true;
@@ -507,7 +509,16 @@ export class AcRoom {
     const [mine, theirs] = [round[s], round[t]];
     const stats = ({ hp, level, xp }: MatchState["you"]) => ({ hp: Math.max(0, hp), level, xp });
     const purse = r.match[KEY[s]];
-    const you: AcYouView = { ...stats(purse), gold: purse.gold, wins: purse.wins, losses: purse.losses, army: mine.adj?.army ?? mine.army, shop: { slots: mine.shop.slots, rerolls: mine.shop.rerolls }, income: mine.income };
+    const you: AcYouView = {
+      ...stats(purse),
+      gold: purse.gold,
+      wins: purse.wins,
+      losses: purse.losses,
+      army: mine.adj?.army ?? mine.army,
+      shop: { slots: mine.shop.slots, rerolls: mine.shop.rerolls },
+      income: mine.income,
+      ...(r.idle[s] && !r.acted[s] && !r.end ? { idle: r.idle[s] } : {}),
+    };
     const them: AcThemView = { ...stats(r.match[KEY[t]]), king: theirs.army.king, bench: theirs.army.bench };
     // (A game that ended in the middle of a step shows no more of the other side than the step did.)
     if (!mine.adj) {
