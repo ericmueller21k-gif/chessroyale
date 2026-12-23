@@ -1,0 +1,49 @@
+# A throwaway probe on this branch only, never merged: what holds the tower tutorial's page for 2 s on CI (e2e/probe/).
+name: tower-freeze-probe
+on:
+  push:
+    branches: [claude/tower-freeze-probe]
+permissions:
+  contents: read
+concurrency:
+  group: tower-freeze-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    name: machine ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    env:
+      E2E_PREBUILT: "1"
+      TOWN_DOUBLED: "1"
+      PROBE_NAME: m${{ matrix.n }}
+      # (Even machines change the window's size at every step, as the box rule does; odd ones walk by the same clock with no change.)
+      PROBE_RESIZE: ${{ contains(fromJSON('[0,2,4,6,8]'), matrix.n) && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w maia-worker && (cd packages/app && npx vite build --sourcemap hidden)
+      - name: The walk, 8 times, 2 at once (the first 2 with no profiler)
+        run: timeout 600 npx playwright test -c e2e/probe/probe.config.ts --project desktop --retries 0 --repeat-each 8 --workers 2 || true
+      - name: What held the page
+        if: ${{ !cancelled() }}
+        run: node --max-old-space-size=12000 e2e/probe/read.mjs
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: probe-m${{ matrix.n }}
+          path: probe-out/
+          retention-days: 7

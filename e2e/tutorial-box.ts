@@ -2,6 +2,9 @@ import { expect, type Page } from "@playwright/test";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { test } from "./helpers.ts";
 
+/** (Probe) When each step ended in CI's traced run, seconds after the page loaded. */
+const PACE: Record<string, number> = {"opening": 3.35, "arrive": 3.65, "clerk": 5.47, "ways": 7.64, "open": 9.33, "lives": 10.84, "start": 12.31, "up": 13.97, "two": 19.86, "cards": 20.68, "other": 21.38, "meter": 22.18, "moves": 22.88, "clock": 23.73, "pawn": 24.37, "pawn-to": 29.69, "turns": 30.48, "froze": 31.22, "powers": 32.0, "item": 32.7, "king": 33.34, "roll": 43.09, "rolled": 43.9, "extra": 44.78, "save": 45.53, "knight": 46.17, "knight-to": 48.65, "mate": 49.62, "mate-to": 51.14, "won": 51.81, "back": 52.56, "seal": 54.21, "purse": 55.07, "shelf": 55.94, "buy": 56.77, "kept": 57.62, "leave": 58.45, "stop": 60.43, "lose": 62.27, "over": 65.73, "tenth": 67.35, "end": 68.9};
+
 /**
  * The tutorials' rule for the narrator's box (Dec 23, after the 1 v 1's: "He may never cover what's lit, at any key size"): a part is played
  * through and at every step the window takes each key size. The phone project takes the phones and tablets, the computer's the windows. `from`
@@ -25,7 +28,11 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
       const at = await root.getAttribute("data-step");
       if (at && at !== last && (await page.locator('.tut-root[data-state="line"]').count()) && (await talking.isVisible())) {
         last = at;
-        for (const { width, height } of sizes) {
+        if (process.env.PROBE_RESIZE === "0") {
+          const until = 1000 * (PACE[at] ?? 0);
+          await page.waitForFunction((t) => performance.now() >= t, until, { polling: 50 });
+          await boxFault(page);
+        } else for (const { width, height } of sizes) {
           await page.setViewportSize({ width, height });
           await expect.poll(() => boxFault(page), { timeout: 1500, intervals: [60, 60, 120] }).toBeNull().catch(async () => void faults.push(`${at} at ${width} x ${height}: ${await boxFault(page)}`));
         }
