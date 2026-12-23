@@ -87,6 +87,9 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   `lastStandShare` (half) of the chances left, when that's lower. Never when the best move is worth under
   `lastStandFrom` (20%: a lost position). Charges he falls with go to the crowd as power-ups. The round's scores
   stand.
+- **On a Battle Tower floor he gets up again** (Eric, Dec 23; docs/decisions/2026-12-23-tower-save.md): once a floor, by the same rules.
+  He keeps his charges and nothing becomes power-ups (`lastStand.back`; core `championDown` says whether he lies fallen). In the dock he
+  rises as he fades from the board (`kingRiseAct`), with a `rise` line in place of his last words.
 - **Not on the crowd's first five moves** (Eric, Nov 2: "always hard set each side five moves in no matter what before
   it will even look to make a save"; docs/decisions/2026-11-02-last-stand-from-move-6.md). `lastStandFromMove` (5):
   `lastStandDue` says no while the battle's `crowdMoves` (moves already played, the judged one not yet counted) is under

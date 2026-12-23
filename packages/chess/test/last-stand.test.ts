@@ -501,25 +501,27 @@ describe("the God King's Last Stand: real blunders, the real judge", () => {
 });
 
 describe("the champion's Last Stand on a Battle Tower floor (Eric, Dec 23: \"We need to turn back on the God King saving in Battle Tower\")", () => {
-  const disaster = () => judge({ bestExpected: 0.55, blunder: BLUNDER, blunderExpected: 0.08 });
+  const disaster = (blunder = BLUNDER) => judge({ bestExpected: 0.55, blunder, blunderExpected: 0.08 });
   const all = (players: number, move: string) => new Map(Array.from({ length: players }, (_, i) => [`h${i}`, { move, thinkMs: 1000 }]));
 
   it.each([
     ["alone, one boss", 1, ["gingerbread"]],
     ["alone, two bosses", 1, ["gingerbread", "clown"]],
-    ["alone, three bosses", 1, ["gingerbread", "clown", "sawyer"]],
+    ["alone, three bosses", 1, ["gingerbread", "clown", "hollow"]],
     ["a party, one boss", 3, ["gingerbread"]],
-    ["a party, three bosses", 3, ["gingerbread", "clown", "sawyer"]],
+    ["a party, three bosses", 3, ["gingerbread", "clown", "hollow"]],
   ] as const)("%s: he saves once a floor and gets up again, his charges and your items still his to use", async (_, players, bosses) => {
+    // (Several bosses always start from the first position: g4 there.)
+    const blunder = bosses.length > 1 ? "g2g4" : BLUNDER;
     const holder = players > 1 ? "ann" : "you";
-    const r = raid(disaster(), { towerFloor: 4, bossId: bosses[0], ...(bosses.length > 1 ? { bossIds: [...bosses], bossAvoid: "" } : {}), towerItems: [{ item: "extra-time", holder }, { item: "extra-strike", holder }] }, players, "w");
+    const r = raid(disaster(blunder), { towerFloor: 4, bossId: bosses[0], ...(bosses.length > 1 ? { bossIds: [...bosses], bossAvoid: "" } : {}), towerItems: [{ item: "extra-time", holder }, { item: "extra-strike", holder }] }, players, "w");
     const before = r.boards.get(0)!.fen;
     const powerUps = r.alive().map((p) => p.powerUps);
     r.deal();
-    const saved = await r.score(all(players, BLUNDER));
-    expect(saved.boards[0]!.lastStand).toMatchObject({ move: BLUNDER, loss: 47 });
+    const saved = await r.score(all(players, blunder));
+    expect(saved.boards[0]!.lastStand).toMatchObject({ move: blunder, loss: 47 });
     expect(r.boards.get(0)!.fen).toBe(before);
-    expect(r.boss!).toMatchObject({ crowdMoves: 0, barred: BLUNDER, kingCharges: 3, lastStand: { atMove: 1, move: BLUNDER, back: true } });
+    expect(r.boss!).toMatchObject({ crowdMoves: 0, barred: blunder, kingCharges: 3, lastStand: { atMove: 1, move: blunder, back: true } });
     expect(championDown(r.bossView())).toBe(false);
     // (His charges stayed his: none became power-ups.)
     expect(r.alive().map((p) => p.powerUps)).toEqual(powerUps);
@@ -536,7 +538,7 @@ describe("the champion's Last Stand on a Battle Tower floor (Eric, Dec 23: \"We 
     const calls = r.alive().map((p) => r.callStrike(p.id));
     expect(calls.some((c) => c.struck)).toBe(true);
     expect(r.boss!.kingCharges).toBe(2);
-    if (legalMoves(r.boards.get(0)!.fen).includes(BLUNDER)) expect((await r.score(all(players, BLUNDER))).boards[0]!.lastStand).toBeUndefined();
+    if (legalMoves(r.boards.get(0)!.fen).includes(blunder)) expect((await r.score(all(players, blunder))).boards[0]!.lastStand).toBeUndefined();
   });
 
   it("the same rules as in Boss Battle: not on your first five moves, not for a slip under the bar, not from a lost position", async () => {
