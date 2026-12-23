@@ -671,6 +671,25 @@
   .tw-bcard .boss-next {
     font-size: 11px;
   }
+  /* (The status a little tighter and 3 px clear of the name, so every name is whole at 11 px or more beside "60 moves left": Boss.tsx
+     BarName, Dec 23. His prop keeps its 8 px from the name column.) */
+  .tw-bcard.boss-bar.has-char .boss-main {
+    column-gap: 0;
+  }
+  .tw-bcard.boss-bar.has-char .boss-next {
+    margin-left: 3px;
+    letter-spacing: -0.4px;
+  }
+  .tw-bcard.boss-bar.has-char .boss-prop {
+    margin-left: 8px;
+  }
+  /* (A name still cut at 11 px, Boingo's on a small phone: "60 moves" over "left".) */
+  .tw-bcard.boss-bar.has-char .boss-main.name-long {
+    grid-template-columns: fit-content(130px) minmax(0, 1fr) fit-content(52px);
+  }
+  .tw-bcard.boss-bar.has-char .name-long .boss-next {
+    letter-spacing: -0.6px;
+  }
   .tw-bcard .boss-prop:not(:has(> .dd-timers)) {
     transform: scale(0.82);
     transform-origin: right top;
@@ -1903,6 +1922,23 @@
   .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip .ti-name::after {
     content: none;
   }
+  /* (Two or three items, Dec 23: a size smaller, low in the row beside the hearts, and drawn leftward from the right edge without taking
+     width from the title, which the tools then lay over.) */
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many {
+    align-self: end;
+    justify-content: flex-end;
+    width: 0;
+    height: 22px;
+    gap: 3px;
+    overflow: visible;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many > * {
+    flex: none;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many .ti-piece {
+    width: 18px;
+    height: 18px;
+  }
 }
 /* The Dice Block's and every other item's that isn't a piece (Dec 7): its own icon, the shop's, in the piece's place. */
 .ti-piece.ti-dice,
@@ -1955,7 +1991,7 @@
 }
 
 /* (A computer window from 900 to 1099 px, Dec 8: the column is 190 px. "Battle Tower" has the first row to itself beside the gear; "Floor N"
-   and the hearts under it on the left; the item you carry and the admins' tools on the right of rows 2 and 3.) */
+   and the hearts under it on the left; the admins' tools on the right of row 3.) */
 @media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) and (hover: hover) and (pointer: fine) {
   .screen.game > .gm-tools > .tw-col-title {
     display: contents;
@@ -1981,10 +2017,39 @@
     grid-row: 3;
     justify-self: end;
   }
-  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip {
-    grid-column: 2 / -1;
+  /* (With an item, Dec 23: "Floor N" and the hearts share row 2 with the admins' tools, and the item has row 3 to itself. Beside the
+     floor it covered its number.) */
+  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    column-gap: 6px;
+  }
+  .screen.game > .gm-tools:has(> .ti-chip) > .tw-col-title > .tw-col-name {
+    grid-column: 1 / 4;
+  }
+  .screen.game > .gm-tools:has(> .ti-chip) > .tw-col-title > .tw-col-lives {
+    grid-column: 2;
     grid-row: 2;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .match-tools {
+    grid-column: 3 / -1;
+    grid-row: 2;
+    gap: 0;
+  }
+  /* (24 px each, so the three clear the second heart.) */
+  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .match-tools > .gk-tool {
+    width: 24px;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title):has(> .ti-chip) > .mm {
+    grid-column: 4;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
     height: 22px;
+  }
+  .screen.game > .gm-tools:has(> .tw-col-title) > .ti-chip.ti-many {
+    justify-content: flex-start;
   }
   /* (A boss's name one size down in the narrower bar, before it's ever cut short: the director, Dec 8.) */
   .screen.game:has(> .gm-tools > .tw-col-title) .boss-bar.has-char .boss-name {
