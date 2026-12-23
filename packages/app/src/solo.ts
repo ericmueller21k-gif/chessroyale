@@ -1229,7 +1229,8 @@ export class SoloMatch implements GameView {
    * turn. The time you'd spent on it comes off your bank first (the runner's chargeTurn), so a used item never gives it back.
    */
   private dealAgain() {
-    if (this.phase.kind === "play") {
+    // (A demo's clock stands still, so there's nothing to charge.)
+    if (this.phase.kind === "play" && !this.demo) {
       const now = Date.now();
       this.runner.chargeTurn(Math.min(Math.max(0, now - this.playStartedAt - this.frozenMs(now)), this.phase.allowedMs));
     }

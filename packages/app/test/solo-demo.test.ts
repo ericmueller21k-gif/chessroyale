@@ -95,6 +95,18 @@ describe("SoloMatch's demo option (the tutorials' scripted battles)", () => {
     m.dispose();
   });
 
+  it("rolls the Dice Block however long you read first, with none of that time off your clock", async () => {
+    const m = new SoloMatch([], "Ann", { ...FLOOR, towerItems: [{ item: "dice-block", holder: HUMAN }] }, false, false, demo());
+    m.start();
+    for (let i = 0; i < 400 && m.phase.kind !== "play"; i++) await vi.advanceTimersByTimeAsync(250);
+    const bank = m.you.bankMs;
+    await vi.advanceTimersByTimeAsync(21_000);
+    m.rollDice();
+    expect(m.runner.state.towerItems?.[0]?.roll).toBeDefined();
+    expect(m.you.bankMs).toBe(bank);
+    m.dispose();
+  });
+
   it("skips to a later ply at once, to the very battle played by hand", async () => {
     const at = async (from: number) => {
       const m = new SoloMatch([], "Ann", boss("hollow"), false, false, demo());
