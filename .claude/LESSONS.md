@@ -528,6 +528,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A layer that woke by a clock that had stopped** (Dec 22, [story](../docs/history/lessons.md#a-layer-that-woke-by-a-clock-that-had-stopped-dec-22-2026)):
   - A part that redraws itself at its own times (`useWake`) reads `Date.now()` as it draws. A `now` from its props is when its parent last
     drew, so by it the beat it woke for hasn't come. A unit test draws it once and never draws its parent again.
+- **A new default that moved nearly every boss spec** (Dec 23, [story](../docs/history/lessons.md#a-new-default-that-moved-nearly-every-boss-spec-dec-23-2026)):
+  a change to a default moves every test that never set it. Set the tests' own value in `e2e/helpers.ts` in the same PR, and keep one test of the new default.
 
 ## Eric's rules hold
 
@@ -781,3 +783,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   position alone can be right with the board upside down.
 - **A picture made at a whole size is drawn at that size** (Dec 23, [story](../docs/history/lessons.md#name-tags-dimmed-between-two-sizes-dec-23-2026)):
   small text made at 9 px and drawn at 8.5 goes dim on a 1x screen. Round once, and use the rounded size for both.
+- **A late cancel says what it cancels** (Dec 23, [story](../docs/history/lessons.md#a-canceled-search-that-ended-the-next-ones-game-dec-23-2026)):
+  an ask that can be answered after a newer one has begun carries its own id, and so does its cancel. Test the two overlapping. A bug
+  that won't repeat isn't disproved until you've seen the request reach the right place.

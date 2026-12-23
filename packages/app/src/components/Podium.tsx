@@ -99,7 +99,7 @@ export function CrowdPodium({
         {lastMove ? `Move ${lastMove}` : ""}
         {lastMove && oneVOne && lastMove >= oneVOne ? ` · 1 v 1 from move ${oneVOne}` : ""}
       </p>
-      <div class="pod-steps">
+      <div class="pod-steps" data-tut="podium">
         <Step p={at(2)} place={2} titles={titles} />
         <Step p={at(1)} place={1} titles={titles} />
         <Step p={at(3)} place={3} titles={titles} />

@@ -9,7 +9,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   `words/<language>.json`. The kit has everything else: the box, his mumble, the light, the glow, the skip, the opening beam, the end card.
 - **Steps** run in order (`runner.ts`). A line waits for a tap; a step with `only` waits for that one thing. Nothing times out.
 - **The light** (`light.ts`) reads the thing's box as drawn, so a part names it (`data-tut`, `square:e4`) and never gives a position. His box goes
-  where it covers nothing lit, and off the board on a computer.
+  where it covers nothing lit, and off the board on a computer. A step's `clear` names more for it to keep off, before the board.
 - **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time
   reads `deviceNow()` (`device-time.ts`). The two are equal when no tutorial is open.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`).

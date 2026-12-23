@@ -1230,7 +1230,8 @@ export class SoloMatch implements GameView {
    * turn. The time you'd spent on it comes off your bank first (the runner's chargeTurn), so a used item never gives it back.
    */
   private dealAgain() {
-    if (this.phase.kind === "play") {
+    // (A demo's clock stands still, so there's nothing to charge.)
+    if (this.phase.kind === "play" && !this.demo) {
       const now = Date.now();
       this.runner.chargeTurn(Math.min(Math.max(0, now - this.playStartedAt - this.frozenMs(now)), this.phase.allowedMs));
     }
@@ -2182,7 +2183,7 @@ export class SoloMatch implements GameView {
   /**
    * A demo played on to `ply` half moves at once, nothing shown: before `start` (it then begins there, with no intro), or from its `wait`
    * (the battle goes on from there once it settles). To go back, start a new match at the earlier ply: it's the same battle. Each move of
-   * yours takes the time its increment gives back, so your clock reads what it did.
+   * yours takes the time its increment gives back, so your clock reads what it did, and a memory test of his (Lights Out) is passed.
    */
   async skipTo(ply: number): Promise<void> {
     if (!this.demo) return;
@@ -2190,10 +2191,17 @@ export class SoloMatch implements GameView {
     const r = this.runner;
     this.bossIntroDone = true;
     while (!this.stopped && !r.stageComplete() && r.boards.get(r.state.boards[0]!)!.history.length < ply) {
-      if (r.nextStep()) await r.playStep(this.engines);
+      const due = r.nextStep();
+      // (Lights Out: every piece found, so the scripted moves stay in step, with no extra move of his.)
+      if (due?.step.timed?.inputs === "misses") {
+        r.startStep();
+        r.applyStep({ [HUMAN]: 0 }, due.kind, undefined, HUMAN);
+      } else if (due) await r.playStep(this.engines);
       else if (r.bossToMove()) await r.playBoss(this.engines[0]);
       else {
         r.deal();
+        const tried = this.demo.tried?.[r.boardOf(HUMAN)!.history.length];
+        if (tried) r.darkTry(HUMAN, tried);
         const move = this.script!.best(r.boardOf(HUMAN)!.fen) ?? null;
         await r.score(new Map([[HUMAN, { move, thinkMs: this.settings.timeIncrementSeconds * 1000, usedPowerUp: false }]]));
       }

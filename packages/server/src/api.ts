@@ -18,13 +18,14 @@ import { jsonBody } from "./body.ts";
 import { battleToken, buyBossCrate, endSoloBattle, grantTestItems, openBossCrate, startSoloBattle } from "./boss-tokens.ts";
 import { playClaw } from "./claw.ts";
 import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcome.ts";
+import { openWelcomeChest } from "./welcome-chest.ts";
 import { requestId } from "./ledger.ts";
 import { THROWAWAY_LINE, newThrowaway } from "./throwaway-emails.ts";
 import { joinTester } from "./testers.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
 import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
-import { busyAnswer, orElse, overloaded } from "./reads.ts";
+import { accountRow, busyAnswer, orElse, overloaded } from "./reads.ts";
 import { checkSoloLog, type SoloMode } from "@chessroyale/chess";
 import { gameRankOf, modeRanksOn } from "./mode-ranks.ts";
 import { questsAnswer, rerollQuest, setTestQuests } from "./quests.ts";
@@ -43,7 +44,7 @@ import { countCall } from "./ops.ts";
 import { answerBand, buyHeadsUp, buyHeadsUpOff, buyStatus, chargebackNoticeSeen, closedSignIn, fakeCheckout, heldTap, openCheckouts, purchaseList, refundCoins, refundComment, returnItem, salesOpen } from "./purchases.ts";
 import { checkoutKind, returnCheck, salesFor, startCheckout, testMode } from "./checkout.ts";
 import { expireSession, refundSender, stripeOf, StripeError } from "./stripe.ts";
-import { CHAMPION_LINES, TUTORIAL, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
+import { AUTOCHESS_PVP, CHAMPION_LINES, TUTORIAL, WELCOME_CHEST_ID, XP, SIGN_IN, SUPPORT_EMAIL, TRADE_LINES, FORGE_CRATE_ID, FORGE_LINES, crateBuyingHere, shownCode, AGE_GATE, GUEST, GUEST_LINES, HIDDEN_ROOM, AGE_STEP_LINE, BUY_LINES, FAIRPLAY, REFUND_LINES, TOO_YOUNG_LINE, adminFirst, bossCrateDef, bossDef, cleanPawnColor, cleanCountry, isActivity, isBuyBand, isWelcomeCrate, soloQuestMode, tokenBossName, type RankMode } from "@chessroyale/core";
 import {
   checkName,
   buyItem,
@@ -613,7 +614,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       const settle = request.method === "POST" && url.searchParams.get("settle") === "1";
       const which = { ...(settle ? (resume ? { resumable: { game: resume, staleBefore: stale } } : {}) : { staleBefore: stale }), ...(unsent ? { except: unsent } : {}) };
       let open: Promise<boolean> | null = null;
+      // (Auto chess against people, while it's open to some only: a beta tester's app is told it may show it, by the row profile() reads anyway. The server decides again: index.ts.)
+      let autochess: Promise<boolean> | null = null;
       const after = (reads: Sql) => {
+        if (!AUTOCHESS_PVP.live) (autochess = accountRow(reads, current.id).then((a) => !!a.tester)).catch(() => undefined);
         const settled = orElse(abandonSoloGame(reads, current.id, which), false, "solo game left");
         if (resume) (open = settled.then(() => soloGameOpen(reads, current.id, resume))).catch(() => undefined);
         return settled;
@@ -621,7 +625,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       // (Admins, ADMIN_EMAILS as for the fair-play review, also see the boss battle's test trigger.)
       // (`country`: the request's, Cloudflare's, saved as the 1 v 1 flag's country the first time an account is seen: accounts.ts profile.)
       const me = await profile(sql, current, admins, { ...leaves, after, country: countryOf(request) });
-      return new Response(JSON.stringify({ ...me, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}) }), { headers });
+      return new Response(JSON.stringify({ ...me, ...(admin ? { admin: true } : {}), ...(open ? { soloOpen: await open } : {}), ...((await autochess) ? { autochessOpen: true } : {}) }), { headers });
     }
     // (A device that answered "too young" plays under the default name.)
     const g = await createGuest(sql, now, ageAnswer(request) === "under" ? "Player" : (url.searchParams.get("name") ?? "Player"));
@@ -1187,7 +1191,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   // with the last it read to say what a game added). Empty where scoresheets aren't open to you (TRACKERS.enabled, or an admin while off).
   if (path === "/api/scoresheets" && request.method === "GET") return json({ etchings: trackersOpen(admin) ? await etchingsOf(sql, current.id) : {} });
   if (path === "/api/locker/open" && request.method === "POST") {
-    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown; etch?: unknown };
+    const b = (await jsonBody(request)) as { crate?: unknown; fischer?: unknown; shiny?: unknown; request?: unknown; bonus?: unknown; etch?: unknown; earned?: unknown; seen?: unknown };
     const testing = (env as AdminEnv).TEST_SWITCHES === "1";
     const force = testing ? { fischer: b.fischer === true, shiny: b.shiny === true } : {};
     // The bonus crate (Nov 24; core bonus-crate.ts): the server's roll on every opening. Where TEST_SWITCHES is "1" (local, e2e,
@@ -1204,6 +1208,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (isWelcomeCrate(b.crate)) {
       const w = await openWelcomeCrate(sql, current.id, now);
       return w.ok ? json({ ...w, locker: await lockerState(sql, current.id, admin) }) : json({ message: w.message }, 400);
+    }
+    // (The Welcome Chest, Dec 23: every tutorial finished, opened once, the server's roll: welcome-chest.ts. `earned`: a test's own word.)
+    if (b.crate === WELCOME_CHEST_ID) {
+      if (!TUTORIAL.live && !admin && !testing) return json({ message: "Not found" }, 404);
+      const w = await openWelcomeChest(sql, current.id, now, { seen: b.seen === true, earned: testing && b.earned === true });
+      return w.ok ? json({ items: w.items, again: w.again, locker: await lockerState(sql, current.id, admin) }) : json({ message: w.message }, 400);
     }
     const once = requestId(b.request);
     // Scoresheets (Dec 17): a forgeable item's own etching, TRACKERS.crateChance, where they're open to the account (TRACKERS.enabled, or an

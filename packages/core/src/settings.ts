@@ -4009,6 +4009,19 @@ export const TUTORIAL = {
 export type TutorialPartId = (typeof TUTORIAL)["parts"][number];
 
 /**
+ * The Welcome Chest, for finishing every tutorial part (Eric, Dec 23: "basically one of every different random thing, except for a rider";
+ * core welcome-chest.ts): one item for each slot, never a ride, that has at least `minItems` to draw from (so it's always random).
+ */
+export const WELCOME_CHEST = {
+  minItems: 3,
+  /**
+   * Items the chest never gives (`[]`: none, each at its usual odds). The Christmas Tree Tee is the only Common skin, so about 3 of 4 accounts
+   * would get the same holiday shirt all year round. Without it every chest gives an Epic skin, as the other six are all Epic.
+   */
+  leaveOut: ["tree-tee"] as readonly string[],
+} as const;
+
+/**
  * Power tips (packages/app/src/power-tips.ts): the first time you see a boss's power, he and the God King trade a line or two
  * explaining it. Eric, Nov 24: "it says it once always the first time, but then maybe it comes up again in a game or two, and then
  * maybe in like 5 or 6 games, and then after that just every like 5 games against that boss, so you don't really see it too often.
@@ -9027,6 +9040,8 @@ export const AUTOCHESS_PVP = {
   keepMinutes: 5,
   maxRounds: 25,
   idleRounds: 3,
+  /** A found game that hasn't opened after this long (s): Back works, so nobody is stuck on "Opponent found…". */
+  backAfterSeconds: 4,
   fightRetrySeconds: 15,
 } as const;
 

@@ -889,8 +889,9 @@ below):
   `.bc-bar-bubble`; Oct 24, docs/decisions/2026-10-24-boss-bar-same.md): from the name column's left edge to the bar's right
   padding, under the status (its grid row 2, so never over the status), one row when short, else two balanced rows when two
   hold it at the room's width, else three, never more (`SpeechBox`'s `balanced`, `bubbleFit` in `speech.tsx`); its speech font,
-  9 px (8 px at 320). It may cover the name's lower bars and his
-  prop for its moment. Never over the line and board under the bar.
+  9 px (8 px at 320). It may cover his
+  prop for its moment, never a count or a meter under his name: a bar with one has a shorter box (styles.css, `.bc-bar-bubble`; a split bar's in tower.css; Dec 23,
+  guard: `e2e/boss-bubble-header.spec.ts`). A new boss's count goes in that rule. Timber's strip, two rows tall, is still covered. Never over the line and board under the bar.
 - **The boss bar and the level in it** (Eric, Oct 23; docs/decisions/2026-10-23-boss-bar.md): `BossBar` (`screens/Boss.tsx`) is a
   figure (a phone) and a grid. **On a phone, every boss has the same bar and the same figure box** (Oct 24;
   docs/decisions/2026-10-24-boss-bar-same.md): one bar, 99 px tall, and one figure box (58 px wide, the bar's content tall) for
@@ -1650,6 +1651,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   `e2e/helpers.ts`; `settings.bossSpareTest`, the runner's `spared`): in a solo battle the boss never plays a mate, stalemate or draw
   while he has another move. A test ends a battle itself (resign, `?mate=1`, `endBattle`); one that needs his own mate opens with
   `?spare=0` ([decision](../decisions/2026-12-07-boss-spares-tests.md)).
+- A boss a test meets alone plays at Medium (Dec 23): every e2e context starts there (`bossesAtMedium`, `e2e/helpers.ts`), the level the
+  specs were written at. A new player starts at Very easy, where his powers can be held back by an early ultimate. A test about the first
+  difficulty sets `test.use({ firstDifficulty: true })` ([decision](../decisions/2026-12-23-boss-tests-medium.md)).
 - Unit, the danger line (`dangerAt`, Nov 26): `dangerBosses` (`ult-danger.test.ts`: losing before his first ultimate, it comes within two of his turns, none close after; a level battle the same with the rule off); Birdie's two in a row (`birdie.test.ts`); Chandy left out (his meter or your mate only, Nov 26: `chandy.test.ts`).
 - Unit, the brain: `packages/chess/test/boss-brain.test.ts` (the rule, the bridge, the guards, the fallbacks),
   `maia-bosses.test.ts` (every boss's Maia path: its powers' limits kept, its special moves untouched),
@@ -1900,3 +1904,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
 Every boss moment that speaks has at least 3 lines (4 for an ultimate's and a power's announce), and the God King's cues the same. Guard:
 `packages/app/test/boss-lines-count.test.ts`. Exempt: tower banter, the clerk, Zebra's opening, the Stranger's floor pairs, Recluse's chant.
 Decision: `docs/decisions/2026-12-13-boss-line-variety.md`.
+
+## The Boss Battle tutorial (Dec 23, admins only until `TUTORIAL.live`)
+
+A scripted fight with Hollow in `packages/app/src/tutorial/boss/`: `fight.ts` (the script, on `SoloMatch`'s `demo`), `steps.ts`, the lines in
+`words/`; `tutorial/BattleView.tsx` draws any scripted battle. A change to his powers, seed order or Lights Out can break the script:
+`packages/app/test/tutorial-boss.test.ts` plays it all, from every step. Open one: `/?tutorial=boss&at=<step>`.

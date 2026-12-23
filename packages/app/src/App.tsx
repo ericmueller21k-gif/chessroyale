@@ -14,6 +14,7 @@ import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyR
 import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
+import type { AcExit } from "./screens/AutoChess.tsx";
 import type { LeftHow } from "@chessroyale/chess";
 import type { ChallengeResult, MatchChallengesOption } from "@chessroyale/core";
 import type { Results, SoloMatch } from "./solo.ts";
@@ -695,10 +696,10 @@ export function App() {
   /** Where the town opens you, back from a boss's challenge (Pokémon-gym style): where you stood as you challenged it. */
   const [townStand, setTownStand] = useState<Stand | null>(null);
   // A computer's side menu on a match's screen (Nov 1): its item asks Resign or Leave first (the gear's own confirm), then
-  // goes there. `sideAsk`: the game the confirm on screen is about, and the item behind it; `sideNext`: the page to go to once the match is
+  // goes there. `sideAsk`: the game the confirm on screen is about, and the item behind it (or an invite's joining, over Auto chess); `sideNext`: the page to go to once the match is
   // out (`maze`: a dungeon's fight, whose result goes back in first; "maze": it's back in, and the page opens once the maze has settled it).
-  const [sideAsk, setSideAsk] = useState<{ from: SideFrom; then: MatchPage } | null>(null);
-  const [sideNext, setSideNext] = useState<{ page: MatchPage; from: SideFrom | "maze"; maze?: boolean } | null>(null);
+  const [sideAsk, setSideAsk] = useState<{ from: SideFrom; then: MatchPage | (() => void) } | null>(null);
+  const [sideNext, setSideNext] = useState<{ page: MatchPage | (() => void); from: SideFrom | "maze"; maze?: boolean } | null>(null);
   // Chess Town's "Leave Chess Town?" (town/LeaveTown.tsx): where you asked to go, and what leaving does. `stay`: put back what
   // the browser's back gesture took (the town's address), for a back gesture only.
   const [townAsk, setTownAsk] = useState<{ dest: string; go: () => void; stay?: () => void } | null>(null);
@@ -2732,7 +2733,7 @@ export function App() {
     signIn: () => chooseGuest(false),
   };
   /** The page the side menu asked for, the game left. `maze`: it was a dungeon's fight, so the page opens as the maze's own menu opens it. */
-  const sideGo = (k: MatchPage, maze?: boolean) => (maze ? setSideNext({ page: k, from: "maze" }) : nav[k]());
+  const sideGo = (k: MatchPage | (() => void), maze?: boolean) => (typeof k === "function" ? k() : maze ? setSideNext({ page: k, from: "maze" }) : nav[k]());
   /**
    * A computer's side menu on a game screen (GameFrame, Nov 1): the page it asks for. Something to leave (`exit`): its
    * confirm first, the same as the gear's (ConfirmExit), then the leaving; the page once that's out (sideNext, below). Nothing
@@ -2832,7 +2833,9 @@ export function App() {
     twoBoardsExit,
     () => leaveTwoBoards(true),
   );
-  const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
+  // (What leaving would lose is the page's to say: a bot game, a game against a person, or nothing before one: AutoChess.tsx.)
+  const autoExit: AcExit = useRef<MatchExit | null>(null);
+  const autoNav = sideNav("auto", () => autoExit.current, autoBack);
   // (Once the game is out, the page the side menu asked for: a match gone or at its results, a duel over, a squad out, auto chess left.)
   useEffect(() => {
     const s = sideNext;
@@ -2883,7 +2886,9 @@ export function App() {
       if (!match && tp) return { kind: "tower", code: tp.code };
       return party ? { kind: "squads", code: party.code } : null;
     },
-    canCreate: () => !match && !squads,
+    // (Nor over a 1 v 1 or an Auto chess game against a person that's still on: a profile's Challenge made a lobby over the 1 v 1, its clock
+    // running. Dec 23.)
+    canCreate: () => !match && !squads && !(duel && duelExit(duel)) && !(showAutoChess && autoExit.playing),
     create: async () => {
       // (In Chess Town it asks first, as every way out does: Eric, Nov 13. A profile's Challenge over the town makes a game.)
       if (inTown && !(await new Promise<boolean>((ok) => setTownAsk({ dest: "your game", go: () => { if (showingMaze) leaveDungeon(false, true); ok(true); }, stay: () => ok(false) })))) return "stayed";
@@ -2906,6 +2911,8 @@ export function App() {
     },
     // (The invite toast's Join, over the town on a computer: "Leave Chess Town?" first, as every way out (Eric, Nov 13).)
     join: (kind, code, taken) => {
+      // (A Battle Tower party's: into it, and into the tower's lobby, to its clerk; in the town already, you stay where you are.)
+      const tower = kind === "tower" && !showingMaze;
       const go = () => {
         // (A 50 v 50 party's invite is the only way in: it goes once you're in, never before.)
         if (kind === "crowdparty") {
@@ -2914,14 +2921,12 @@ export function App() {
           return void joinCrowdParty(code, () => taken());
         }
         taken();
+        if (tower) return joinTowerFromInvite(code, inTown);
         joinNow(kind, code);
       };
-      // (A Battle Tower party's: into it, and into the tower's lobby, to its clerk; in the town already, you stay where you are.)
-      if (kind === "tower" && !showingMaze) {
-        taken();
-        return void joinTowerFromInvite(code, inTown);
-      }
-      if (inTown) askLeave("their game", go);
+      if (inTown && !tower) askLeave("their game", go);
+      // (Auto chess is in the front door's frame, where the toast shows: over a game against a person it asks as the side menu does.)
+      else if (showAutoChess && autoExit.playing) setSideAsk({ from: "auto", then: go });
       else go();
     },
   });
@@ -3118,8 +3123,16 @@ export function App() {
       <>
         {/* The front door's frame (Nov 8): the same side menu and right column as home, so neither moves on the way in. */}
         <FrontFrame page="autochess" nav={autoNav}>
-          <AutoChessScreen onBack={autoBack} />
+          <AutoChessScreen onBack={autoBack} exit={autoExit} leavingSearch={leavingSearchFirst} />
         </FrontFrame>
+        {/* (A name tapped in a game against a person: their profile over it, as 1 v 1's.) */}
+        {profileOpen && (
+          <div class="fd-overlay">
+            <FrontFrame>
+              <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
+            </FrontFrame>
+          </div>
+        )}
         {sideConfirm}
       </>
     );
@@ -3307,7 +3320,7 @@ export function App() {
       onSettled={() => {
         if (sideNext?.from !== "maze") return;
         setSideNext(null);
-        townNav[sideNext.page]();
+        if (typeof sideNext.page === "string") townNav[sideNext.page]();
       }}
       onLeave={() => askLeaveMaze(townLive.current.maze!)}
       prize={() => santaPrizeLine(santaFought.current)}
@@ -3462,6 +3475,7 @@ export function App() {
           onBack={() => pageBack(() => setShowSettings(false))}
           onHandbook={() => openHandbook("settings")}
           onAutoChess={() => {
+            closeProfile();
             setShowSettings(false);
             setShowAutoChess(true);
             history.replaceState(null, "", "/autochess");

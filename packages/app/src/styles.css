@@ -1523,7 +1523,7 @@ p {
   grid-template-columns: 30px minmax(0, 1fr) 46px 40px 46px 38px 20px;
   align-items: center;
   column-gap: 4px;
-  padding: 0 8px 0 0;
+  padding: 0 4px 0 0;
 }
 .tower-head {
   height: 26px;
@@ -1673,21 +1673,37 @@ p {
   overflow: hidden;
   white-space: nowrap;
   font-weight: 700;
-  padding-left: 6px;
+  padding-left: 4px;
+  margin-right: -2px;
+  container-type: inline-size;
+  --keep: 10px;
+}
+.t-name:has(> .team-chip) {
+  --keep: 28px;
 }
 .t-name > * {
   flex: none;
 }
+/* (The ✓'s 10 px are always kept, so nothing moves as someone picks; a name too long for the rest is drawn smaller from the start, 11 px at
+   the least. From its width in ems, `--ems`: no row is measured. Dec 23, the layout audit's 76.) */
 .t-name > .t-name-text {
   flex: 0 1 auto;
   min-width: 0;
+  max-width: calc(100% - var(--keep));
   overflow: hidden;
   text-overflow: ellipsis;
+  font-variant-numeric: normal;
+  font-size: clamp(11px, calc((100cqw - var(--keep) - 1px) / var(--ems, 1)), 1em);
 }
 /* A finished player's ✓ goes after the name, so the name never jumps right as the round's players finish (Dec 11, nothing shifts). */
 .t-name > .t-check {
   order: 1;
-  margin-left: 4px;
+  /* (Its box one width everywhere, the mark in its middle: it's drawn in a font of the device's own, 9 to 10 px wide.) */
+  display: flex;
+  justify-content: center;
+  width: 9px;
+  margin-left: 1px;
+  font-size: 10px;
 }
 .t-practice {
   margin-left: 4px;
@@ -6530,6 +6546,12 @@ body:has(.gk-command) > .dk-plus {
 .gk-unit.ready .gk-unit-btn {
   cursor: pointer;
 }
+/* What a tutorial lights: a champion's whole figure and the crowns under it (champions.ts `litBox` places it). It draws nothing. */
+.gk-whole {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 12%;
+}
 .gk-unit-btn:disabled {
   opacity: 1;
 }
@@ -8529,6 +8551,7 @@ body:has(.gk-command) > .dk-plus {
 }
 .cut-tied {
   margin: 0;
+  text-align: center;
 }
 /* A name's slab: a small block in the game's own surfaces, a lit top edge and a darker foot for its depth, a dot for its side.
    It drops onto the pile at --drop. */
@@ -9672,7 +9695,7 @@ body:has(.gk-command) > .dk-plus {
   min-height: 100%;
 }
 @media (min-width: 1024px) {
-  .page-layer > .fd-root.framed > .fd-center {
+  :is(.page-layer, .tut-stage) > .fd-root.framed > .fd-center {
     grid-column: 2;
   }
 }
@@ -10511,6 +10534,22 @@ body:has(.gk-command) > .dk-plus {
   gap: 8px;
   margin-top: 6px;
 }
+/* (Cards one after another, the Welcome Chest's: every card as tall as the tallest, a shiny item with the longest words, and its button
+   at the bottom, so "Next" stays under your finger.) */
+.reveal-card.steady {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 388px;
+}
+.reveal-card.steady > .reveal-actions {
+  margin-top: auto;
+}
+@media (max-width: 343px) {
+  .reveal-card.steady {
+    min-height: 408px;
+  }
+}
 /* A shiny item: its shine rolls across the drawing itself (Items.tsx). */
 /* The locker. The preview is one pawn in a box twice its old height (Eric, Nov 7: 126 px with its frame before, measured;
    252 px now, border-box). The W and B picker sits in its bottom-right corner. */
@@ -10725,6 +10764,20 @@ body:has(.gk-command) > .dk-plus {
 @media (min-width: 600px) and (max-width: 1023px), (min-width: 1240px) {
   .locker-tabs {
     grid-template-columns: repeat(7, 1fr) 1.45fr 1fr;
+  }
+}
+/* What you can trade and what you can't (Dec 23): one short row over the items, on every tab that lists items. */
+.locker-trade button {
+  padding: 6px 4px;
+  font-size: 12px;
+}
+/* (On a phone the rows between your pawn and your items are as close as the tabs' own three, so the first items are whole on a 664 px tall screen.) */
+@media (max-width: 599px) {
+  .locker-tabs {
+    margin-top: -6px;
+  }
+  .locker-trade {
+    margin: -6px 0;
   }
 }
 /* The locker's Boards tab (Dec 19, BoardsTab; Settings' board list before): its boards in rows of three on a phone, more where there's
@@ -18666,6 +18719,12 @@ img.qicon {
      under it. Nov 14's visual check of the Hidden Boss's fight.) */
   box-shadow: 4px 2px 0 rgba(26, 20, 6, 0.85);
 }
+/* (A bar with a count or a meter under his LVL and his meter: the same words in a shorter box, two rows in 33 px, so it ends under them.
+   Dec 23, the layout audit's 75; e2e/boss-bubble-header.spec.ts.) */
+.boss-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble {
+  padding: 3px 8px 2px;
+  line-height: 1.2;
+}
 /* Its tail points at the portrait, at the bar's left (the God King's tail, turned): the same square, its left and bottom edges. */
 .bc-bar-bubble::after {
   right: auto;
@@ -18675,6 +18734,13 @@ img.qicon {
   border-right: 0;
   border-bottom: 3px solid #1a1406;
   border-left: 3px solid #1a1406;
+}
+/* (In the shorter box, a smaller one: a one-row box is 16 px inside, and nothing of its tail lies past it.) */
+.boss-bar:has(:where(.seed-meter, .bulb-strip, .ch-bar, .hp-turfbar, .dd-timers)) .bc-bar-bubble::after {
+  left: -9px;
+  top: calc(50% - 5.5px);
+  width: 8px;
+  height: 8px;
 }
 /* Two rows at most (a line too long for them is shortened, never clamped in the game's own lines): an ellipsis is only a last-resort net. */
 .bc-bar-bubble .speech-clip {
@@ -25043,6 +25109,12 @@ button.sq-tiny {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+/* Auto chess's start: why a search or a game ended, up to three lines on a phone. It takes no room, so the puzzle under it never moves. */
+.ac-start-note {
+  height: 0;
+  font-size: 13px;
+  line-height: 1.2;
+}
 /* "Expanding the search": one line and two buttons side by side, as tall at 320 px as on a computer. */
 .dv-few {
   display: flex;
@@ -25449,6 +25521,12 @@ button.sq-tiny {
     min-width: 60px;
     padding: 0 6px;
   }
+}
+/* (Any phone's strip, only while its name is too long: the points go first, then the name gets smaller words, and a name still cut at
+   11 px leaves the emblem alone. Duel.tsx, useFitLines. Dec 23.) */
+.dv-strip[data-tight] :is(.dv-rank-pts, .dv-rank-word),
+.dv-strip[data-tight="2"] .dv-rank-btn .dv-rank {
+  display: none;
 }
 /* (Its least, 220 px: a short computer window's phone column. The emblem alone (a tap still opens Ranks), so the names keep some room.) */
 @container (max-width: 260px) {
@@ -27062,6 +27140,10 @@ button.sq-tiny {
   cursor: pointer;
   box-shadow: 0 3px 0 var(--ac-lip);
 }
+.ac-chat.off,
+.ac-go.off {
+  opacity: 0.5;
+}
 .ac-go-2 {
   background: var(--fd-panel-2);
   color: var(--fd-text);
@@ -27711,6 +27793,7 @@ button.sq-tiny {
   bottom: 10px;
   z-index: 7;
   transform: translateX(-50%);
+  width: max-content;
   max-width: 88%;
   padding: 5px 10px;
   border-radius: 999px;
@@ -27721,6 +27804,10 @@ button.sq-tiny {
   line-height: 1.2;
   text-align: center;
   pointer-events: none;
+}
+/* (One that lasts, against a person: half on the frame, so your back rank shows.) */
+.ac-msg.stays {
+  bottom: -8px;
 }
 /* ---- The action box: as wide as the board, the same border, a little under it. The band: gold, Income, the hexagon timer, the odds. ---- */
 .ac-dock {
@@ -28174,23 +28261,29 @@ button.sq-tiny {
   justify-self: center;
   margin-top: var(--rgap);
 }
-/* (Your name has the room up to your bench, past its bars (96 px), the block staying where it is: half of what's left of the half column
-   beside the block (its pawn, 6 px and the bars), less 4 px. A name too long for that at 11 px takes two rows, the block's words 8 px
+/* (Both names. Yours has the room up to your bench, past its bars (96 px), the block staying where it is: half of what's left of the half column
+   beside the block (its pawn, 6 px and the bars), less 2 px. A name too long for that at 11 px takes two rows, the block's words 8 px
    lower, over the free gap under them: AutoChess.tsx, useFitLines. Dec 22.) */
-.ac-me .ac-info {
+.ac-side .ac-info {
   width: 96px;
 }
-.ac-me .ac-name {
-  width: calc(96px + (min(var(--colw), var(--fw) + 48px) / 2 - var(--pawn-c) * 1.107 - 102px) / 2 - 4px);
+.ac-side .ac-name {
+  --name-w: calc(96px + (min(var(--colw), var(--fw) + 48px) / 2 - var(--pawn-c) * 1.107 - 102px) / 2 - 2px);
+  width: var(--name-w);
   max-width: none;
 }
-.ac-me .ac-name.fit-two {
+.ac-side .ac-name.fit-two {
+  width: min(var(--name-w), var(--two, 999px));
   line-height: 11.5px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .ac-me .ac-info:has(> .fit-two) {
   margin-bottom: -8px;
+}
+/* (Theirs stands on the board, so its second row goes up over the free gap above.) */
+.ac-opp .ac-info:has(> .fit-two) {
+  margin-top: -8px;
 }
 .ac-bench {
   flex-direction: row;
@@ -29515,10 +29608,12 @@ body.mo-on .mm-scrim {
   }
 }
 /* (The panel beside the God King is narrower than the old table: the average goes, so the names keep their room; the
-   sheet has every column.) */
+   sheet has every column. Its columns and gaps are as tight as their numbers allow, for the names: Dec 23, the layout audit's 77.) */
 .bp-tower .tower-mini .tower-head,
 .bp-tower .tower-mini .tower-row {
-  grid-template-columns: 26px minmax(0, 1fr) 50px 42px 18px;
+  grid-template-columns: 22px minmax(0, 1fr) 46px 40px 13px;
+  column-gap: 3px;
+  padding-right: 2px;
 }
 .bp-tower .tower-mini .tower-head span:nth-child(4),
 .bp-tower .tower-mini .t-avg {
@@ -29528,7 +29623,7 @@ body.mo-on .mm-scrim {
 @container bp-tower (max-width: 205px) {
   .bp-tower .tower-mini:not(.tower-room) .tower-head,
   .bp-tower .tower-mini:not(.tower-room) .tower-row {
-    grid-template-columns: 26px minmax(0, 1fr) 50px 18px;
+    grid-template-columns: 22px minmax(0, 1fr) 46px 13px;
   }
   .bp-tower .tower-mini:not(.tower-room) .tower-head span:nth-child(5),
   .bp-tower .tower-mini:not(.tower-room) .t-elo {

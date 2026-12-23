@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren } from "preact";
-import { AUTOCHESS, AUTOCHESS_QUICK, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
+import { AUTOCHESS, AUTOCHESS_PVP, AUTOCHESS_QUICK, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { account } from "../account.ts";
 import { useAccount } from "./Profile.tsx";
 import { Board } from "../components/Board.tsx";
@@ -9,8 +9,14 @@ import type { PieceDecor } from "../board/types.ts";
 import { createPortal } from "preact/compat";
 import { COUNT_FROM_SECONDS } from "../components/Countdown.tsx";
 import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
-import { MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
+import { ConfirmExit, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { useBoardAnimations } from "../hooks.ts";
+import { useTurnChatOn } from "../components/ChatOptIn.tsx";
+import { PlayerName } from "../components/PlayerName.tsx";
+import { AcOnline } from "../autochess/online.ts";
+import { DuelQueue } from "../duel.ts";
+import { searchFoundAlert } from "../search.ts";
+import { AutoChessStart, type AcStartStep } from "./AutoChessStart.tsx";
 import { useFitLines } from "../components/Fit.tsx";
 import { Avatar } from "../components/Items.tsx";
 import { StarArt } from "../components/AcStarArt.tsx";
@@ -18,7 +24,7 @@ import { cellOf, dragStarted, squareAtPoint } from "../board/logic.ts";
 import { play, unlockAudio, warmSounds } from "../sound.ts";
 import { FLOAT_MS, FloatGold, type FloatAt } from "../components/FloatGold.tsx";
 import { AcHits } from "../components/AcHits.tsx";
-import { testParams } from "../test-switches.ts";
+import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import {
   addXp,
   adjustBlock,
@@ -130,7 +136,7 @@ import {
 } from "@chessroyale/chess/autochess";
 import { botEvaluator, enginePick, newFight, stallEngine, warmEngine } from "../autochess/engine.ts";
 import { firstHopMs, hopWaitMs } from "../autochess/hop.ts";
-import { clockWords, damageWords, endWords, fightRulesWords, goldWords, headline, incomeLines, matchWords, moveCount, moveWords, type EndDetail, type EndKind } from "../autochess/words.ts";
+import { clockWords, damageWords, endedWords, endWords, fightRulesWords, goldWords, headline, incomeLines, matchWords, moveCount, moveWords, type EndDetail, type EndKind } from "../autochess/words.ts";
 
 /**
  * Auto chess, the demo (/autochess; docs/decisions/2026-10-19-autochess-demo.md, docs/areas/autochess.md): you against a
@@ -213,7 +219,7 @@ interface Outcome {
   next: GoldBreakdown | null;
 }
 
-interface Game {
+export interface Game {
   match: MatchState;
   phase: Phase;
   /** When this step began (performance.now), and the same moment on the wall clock (the move clock's bars read it). */
@@ -463,32 +469,202 @@ function Bar({ kind, frac, text, label, cls }: { kind: "hp" | "xp"; frac: number
 }
 
 /**
- * The screen waits for the app's answer about test switches (a moment, never an account: a failed one answers too), so
- * `?quick=1` and `?seed=` are read once they are known. An address with nothing after it (every player's) has no switch to read, so
- * it draws at once rather than waiting on that answer (Dec 2: on a slow connection it was a blank screen until it came).
+ * Auto chess's page (/autochess). Where games against people are open to this account (as the server says it: AUTOCHESS_PVP.live, or the
+ * test switches), it opens on the choice, a bot or a player (AutoChessStart.tsx); for everyone else, straight on the bot game, and so
+ * does an address with any of the bot game's test switches. A plain address draws at once with what is known (Dec 2: on a slow connection
+ * it was a blank screen until the account answered); one with anything after it waits for that answer, `?start` too, the choice's own
+ * address, so a reload comes back to it. `exit`: what the app's side menu asks before it leaves (null: nothing to
+ * lose). `leavingSearch`: runs its action once any other queue's search has been given up.
  */
-export function AutoChessScreen({ onBack }: { onBack: () => void }) {
-  const { config } = useAccount();
-  if (!config && location.search)
+export function AutoChessScreen({ onBack, exit, leavingSearch }: { onBack: () => void; exit: AcExit; leavingSearch: (go: () => void) => void }) {
+  const { config, profile, failed } = useAccount();
+  const people = useRef<boolean | null>(null);
+  const code = new URLSearchParams(location.search).get("game")?.toUpperCase();
+  if (location.search && (!config || (config.accounts && !profile && !failed)))
     return (
       <div class="screen">
         <PageLoading />
       </div>
     );
-  return <AutoChessGame onBack={onBack} />;
+  // (Settled once: an account that loads again never swaps the game being played for the choice.)
+  if (people.current === null) {
+    const asked = testParams();
+    people.current = !!code || ((AUTOCHESS_PVP.live || !!profile?.autochessOpen || testSwitchesAllowed()) && (asked.size === 0 || asked.has("start")));
+  }
+  return people.current ? <AutoChessPeople code={code && /^[A-Z2-9]{5}$/.test(code) ? code : null} onBack={onBack} exit={exit} leavingSearch={leavingSearch} /> : <AutoChessGame onBack={onBack} exit={exit} />;
 }
 
-function AutoChessGame({ onBack }: { onBack: () => void }) {
-  const params = testParams();
+/** What leaving the page now would lose (null: nothing), for the app's side menu. */
+export type AcExit = { current: MatchExit | null; /** In a game against a person that isn't over, or may be: nothing may start another game over it, and joining one asks first. */ playing?: boolean };
+
+/**
+ * The choice, the search and a game against a person, by its code (`/autochess?game=CODE`, so a reload comes back to it). The start's
+ * stage stays up until round 1 is dealt, so nothing flashes between.
+ */
+function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string | null; onBack: () => void; exit: AcExit; leavingSearch: (go: () => void) => void }) {
+  const me = useAccount().profile;
+  const [bot, setBot] = useState(false);
+  const [note, setNote] = useState<string | undefined>();
+  const [, redraw] = useState(0);
+  const queue = useRef<DuelQueue | null>(null);
+  const online = useRef<AcOnline | null>(null);
+  const joinedAt = useRef(0);
+  /** The game was under way before this page came to it (a reload, or the queue gave it back). */
+  const begun = useRef(false);
+  const [asking, setAsking] = useState(false);
+  /** The page's address: `?start` (the choice), `?game=CODE`, or neither (the bot game), with whatever else was after it. */
+  const address = (key: "start" | "game" | null, value = "") => {
+    const q = new URLSearchParams(location.search);
+    q.delete("game");
+    q.delete("start");
+    if (key) q.set(key, value);
+    history.replaceState(null, "", `/autochess${q.size ? `?${q}` : ""}`);
+  };
+  /** Until the server says where that game is, it may be running: leaving it asks first. */
+  const mayBeOn = () => !!online.current && begun.current && !online.current.view;
+  const drop = () => {
+    queue.current?.cancel();
+    queue.current = null;
+    // (Left before the game began, by Back or the side menu: the server is told, so the other player searches again at once.)
+    if (!mayBeOn() && !online.current?.view?.you) online.current?.leave();
+    online.current?.dispose();
+    online.current = null;
+  };
+  /** Into a game. `searched`: found by this page's search, so an opponent who never comes starts another one. `made`: by that search, just now. */
+  const join = (code: string, searched: boolean, made = searched) => {
+    drop();
+    begun.current = !made;
+    address("game", code);
+    const game = (online.current = new AcOnline(code));
+    joinedAt.current = Date.now();
+    game.subscribe(() => {
+      if (online.current !== game) return;
+      const noShow = !!game.view?.end && !game.view.you;
+      // (A game that closed while you were in it, too: a phone that slept through its end.)
+      if (game.gone || noShow) {
+        drop();
+        address("start");
+        if (noShow && searched) return find();
+        setNote(game.gone ?? "Your opponent didn't come.");
+      }
+      redraw((n) => n + 1);
+    });
+    game.connect();
+    redraw((n) => n + 1);
+  };
+  const find = () => {
+    drop();
+    address("start");
+    setNote(undefined);
+    const q = (queue.current = new DuelQueue(null, false, "autochess"));
+    q.subscribe(() => {
+      if (queue.current !== q) return;
+      const s = q.state;
+      if (s.kind === "found") {
+        searchFoundAlert();
+        return join(s.code, true, !s.back);
+      }
+      if (s.kind === "refused") {
+        queue.current = null;
+        setNote(s.message);
+      }
+      redraw((n) => n + 1);
+    });
+    void q.start();
+    redraw((n) => n + 1);
+  };
+  useEffect(() => {
+    if (code) join(code, false);
+    else address("start");
+    // (The search's clock. A page that goes takes its search with it, so nobody is paired with someone who has gone.)
+    const tick = setInterval(() => (queue.current || (online.current && !online.current.view?.you)) && redraw((n) => n + 1), 500);
+    const gone = () => {
+      queue.current?.cancel();
+      queue.current = null;
+      redraw((n) => n + 1);
+    };
+    addEventListener("pagehide", gone);
+    return () => {
+      clearInterval(tick);
+      removeEventListener("pagehide", gone);
+      drop();
+    };
+  }, []);
+  const playing = !!online.current?.view?.you;
+  const unsure = mayBeOn();
+  const leave: MatchExit = { ...LEAVE_ONLINE, go: () => (online.current?.leave(), onBack()) };
+  useLayoutEffect(() => {
+    if (!playing) exit.playing = unsure;
+    if (!playing && !bot) exit.current = unsure ? leave : null;
+  });
+  if (bot) return <AutoChessGame onBack={onBack} exit={exit} />;
+  if (playing) return <AutoChessGame key={online.current!.code} onBack={onBack} exit={exit} online={online.current!} onAgain={() => leavingSearch(find)} />;
+  const s = queue.current?.state;
+  const step: AcStartStep = online.current ? { kind: "found", slow: Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000 } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since) } : { kind: "choose", note };
+  const start = (
+    <AutoChessStart
+      step={step}
+      you={{ name: me?.user.name ?? "You", look: me?.locker?.look, rank: null }}
+      onBack={() => (mayBeOn() ? setAsking(true) : onBack())}
+      onBot={() => {
+        drop();
+        address(null);
+        setBot(true);
+      }}
+      onFind={() => leavingSearch(find)}
+      onCancel={() => {
+        drop();
+        redraw((n) => n + 1);
+      }}
+    />
+  );
+  return (
+    <>
+      {start}
+      {asking && unsure && (
+        <div class="mm-scrim" onClick={() => setAsking(false)}>
+          <ConfirmExit exit={leave} onCancel={() => setAsking(false)} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Leaving a game against a person, before it's over: it loses at once. */
+const LEAVE_ONLINE = { kind: "leave", note: "You lose this game and go home. It doesn't change your rank or coins.", row: "Leave", ask: "Leave this game?" } as const;
+
+/**
+ * The game itself. `online`: a game against a person (autochess/online.ts): the state comes from the server, which decides everything;
+ * a tap is checked here only to say why it can't go, then sent, and what it did shows with the server's answer. `onAgain`: another search.
+ */
+export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () => void; exit: AcExit; online?: AcOnline; onAgain?: () => void }) {
+  // (The test switches are the bot game's.)
+  const params = online ? new URLSearchParams() : testParams();
   // (Settings → Board, "Animations": off, the board's pieces jump to their squares instead of gliding; the gear's row too.)
   const animOn = useBoardAnimations();
   // (The gear's Leave: the back button's action, asked first. Nothing is kept: this game is client-only.)
-  const leave: MatchExit = { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
+  // (Against a person, leaving loses the game at once.)
+  const leave: MatchExit = online
+    ? { ...LEAVE_ONLINE, ...(online.view?.end ? { note: "You go home." } : {}), go: () => (online.leave(), onBack()) }
+    : { kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: onBack, row: "Leave", ask: "Leave this game?" };
+  exit.current = leave;
+  exit.playing = !!online && !online.view?.end;
+  // (Against a person: any tap or key says you're there: AcOnline.here.)
+  useLayoutEffect(() => {
+    if (!online) return;
+    const here = () => online.here();
+    addEventListener("pointerdown", here, true);
+    addEventListener("keydown", here, true);
+    return () => {
+      removeEventListener("pointerdown", here, true);
+      removeEventListener("keydown", here, true);
+    };
+  }, []);
   const quick = params.get("quick") === "1";
   const extraGold = Math.max(0, Math.floor(Number(params.get("gold")) || 0));
   const modeParam = params.get("adjustmode");
   const cfg = useMemo(
-    () => settingsFor(quick, extraGold, params.get("adjust") !== "0", params.get("lockin") === "1", modeParam === "legal" || modeParam === "teleport" || modeParam === "stars" ? modeParam : null, Math.floor(Number(params.get("level")) || 0), params.get("fightglow") === "1", params.get("intro") === "0"),
+    () => online?.cfg ?? settingsFor(quick, extraGold, params.get("adjust") !== "0", params.get("lockin") === "1", modeParam === "legal" || modeParam === "teleport" || modeParam === "stars" ? modeParam : null, Math.floor(Number(params.get("level")) || 0), params.get("fightglow") === "1", params.get("intro") === "0"),
     [],
   );
   const legal = cfg.adjustMode === "legal";
@@ -499,7 +675,7 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   stallEngine(params.get("stall") === "1");
   const fightFen = params.get("fightfen");
   const presets: Presets = { board: parsePresets(params.get("stars")), bench: parsePresets(params.get("benchstars")), bot: parsePresets(params.get("botbench")) };
-  const [game, setGame] = useState<Game>(() => newGame(Number.isFinite(seedParam) && params.get("seed") ? seedParam : (Math.random() * 2 ** 31) | 0, cfg, presets));
+  const [game, setGame] = useState<Game>(() => online?.game() ?? newGame(Number.isFinite(seedParam) && params.get("seed") ? seedParam : (Math.random() * 2 ** 31) | 0, cfg, presets));
   const gref = useRef(game);
   const commit = (next: Game) => {
     const prev = gref.current;
@@ -585,8 +761,15 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   const myInfo = useRef<HTMLDivElement>(null);
   useFitLines(myInfo, myName);
   const myLook = profile?.locker?.look;
-  const theirLook = useMemo(() => botLook(`autochess:${game.match.seed}`).look, [game.match.seed]);
-  const mine = youColor(g.match.round);
+  const botsLook = useMemo(() => botLook(`autochess:${game.match.seed}`).look, [game.match.seed]);
+  const them = online?.them ?? null;
+  const theirLook = them ? (them.look ?? undefined) : botsLook;
+  const theirName = them?.name ?? BOT_NAME;
+  const theirInfo = useRef<HTMLDivElement>(null);
+  useFitLines(theirInfo, theirName);
+  const turnChatOn = useTurnChatOn();
+  const chatLock = online?.chatLock ?? null;
+  const mine = g.round.you.color;
   const theirs = other(mine);
   const orientation = mine === "w" ? "white" : "black";
   // (Never negative: the clock was read a moment before this step began.)
@@ -599,11 +782,13 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   const bonusOpen = cfg.lockIn && g.phase === "buy" && g.round.locks.bonus === null && !botIsLocked;
 
   useEffect(() => {
-    warmEngine();
+    if (!online) warmEngine();
     const id = setInterval(() => {
       const cur = gref.current;
       const t = performance.now();
       setNow(t);
+      // (Against a person the server moves the game from step to step.)
+      if (online) return;
       if (cur.phase === "meet") {
         // The meeting: the bot's one line (its answer to your first, else its opening line once it is due), then the buying begins with the countdown's end.
         const at = t - cur.phaseStart;
@@ -644,6 +829,31 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
       if (mergeTimer.current) clearTimeout(mergeTimer.current);
       floatTimers.current.forEach(clearTimeout);
       for (const t of Object.values(sayTimers.current)) if (t) clearTimeout(t);
+    };
+  }, []);
+
+  /** Against a person: the game as the server says it, and what else it says. */
+  useEffect(() => {
+    if (!online) return;
+    const read = () => {
+      if (!online.view?.you) return;
+      gref.current = online.game();
+      setNow(performance.now());
+      setGame(gref.current);
+    };
+    online.heard = {
+      said: (from, line) => sayOver(from, QUICK_CHAT[line] ?? ""),
+      tell: say,
+      cashIn: (square) => {
+        play("acCash");
+        addFloat(cfg.cashInGold, cellOf(square, gref.current.round.you.color === "w" ? "white" : "black"));
+      },
+    };
+    read();
+    const stop = online.subscribe(read);
+    return () => {
+      stop();
+      online.heard = null;
     };
   }, []);
 
@@ -770,6 +980,7 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   }
 
   function nextRound() {
+    if (online) return online.act({ t: "next" });
     const cur = gref.current;
     if (cur.phase !== "result") return;
     const { match, round } = startRound(cur.match, cfg);
@@ -780,6 +991,7 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   }
 
   function playAgain() {
+    if (online) return onAgain?.();
     cancelGesture();
     setMsg("");
     setTheirTap(null);
@@ -801,6 +1013,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   /** A quick-chat line of yours in the meeting: its bubble over your pawn, and (your first line) the bot's answer on its way. */
   function quickChat(line: string) {
     if (gref.current.phase !== "meet") return;
+    if (chatLock === "off") return turnChatOn.ask();
+    if (online) return online.say(QUICK_CHAT.indexOf(line));
     sayOver("you", line);
     if (meetBot.current.replyAt === null) meetBot.current.replyAt = performance.now() + replyMs(Math.random, cfg.introReplyMs);
   }
@@ -845,7 +1059,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
       // (A board with no room still takes it on the bench: say so.)
       return say(bought.block === "limit" && !holdBlock(cur.round.you, cur.match.you.gold, offer, cfg) ? "Board full. Drag to bench" : line);
     }
-    commit({ ...cur, match: { ...cur.match, you: { ...cur.match.you, gold: bought.gold } }, round: { ...cur.round, you: bought.army, shop: bought.shop } });
+    if (online) online.act({ t: "buy", slot, kind: offer.kind, square: offer.square });
+    else commit({ ...cur, match: { ...cur.match, you: { ...cur.match.you, gold: bought.gold } }, round: { ...cur.round, you: bought.army, shop: bought.shop } });
     setSel(null);
     // (Another offer that could no longer use its square rolled again: the player is told, so an offer doesn't change under their finger unexplained.)
     if (bought.replaced) say(`${bought.from[0]} rolled again`);
@@ -872,7 +1087,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
     if (!offer) return;
     const held = holdFromSlot({ army: cur.round.you, gold: cur.match.you.gold, shop: cur.round.shop, level: boardRoom() }, slot, shopSeed(roundSeed(cur.match)), cfg);
     if ("block" in held) return say(buyWords(held.block, offer, cur.match.you.gold, cfg, boardRoom(), offerPrice(cur.round.you, offer, cfg)).line);
-    commit({ ...cur, match: { ...cur.match, you: { ...cur.match.you, gold: held.gold } }, round: { ...cur.round, you: held.army, shop: held.shop } });
+    if (online) online.act({ t: "hold", slot, kind: offer.kind, square: offer.square });
+    else commit({ ...cur, match: { ...cur.match, you: { ...cur.match.you, gold: held.gold } }, round: { ...cur.round, you: held.army, shop: held.shop } });
     setSel(null);
     say(`Held ${offer.square}`);
     play("acHold");
@@ -889,7 +1105,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
     const army = placeHeld(cur.round.you, index);
     // (Offers on that square roll again, as when an offer is bought onto it.)
     const { shop, replaced, from } = replaceTaken(cur.round.shop, shopSeed(roundSeed(cur.match)), army, cfg, boardRoom());
-    commit({ ...cur, round: { ...cur.round, you: army, shop } });
+    if (online) online.act({ t: "place", index, kind: held.kind, square: held.square });
+    else commit({ ...cur, round: { ...cur.round, you: army, shop } });
     setSel(null);
     if (replaced) say(`${from[0]} rolled again`);
     else setMsg("");
@@ -904,7 +1121,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
     const block = xpBlock(you, you.gold, cfg);
     if (block) return say(xpWords(block, you.gold, cfg));
     const next = buyXp(you, you.gold, cfg);
-    commit({ ...cur, match: { ...cur.match, you: { ...you, level: next.level, xp: next.xp, gold: next.gold } } });
+    if (online) online.act({ t: "xp", level: gref.current.match.you.level, xp: gref.current.match.you.xp });
+    else commit({ ...cur, match: { ...cur.match, you: { ...you, level: next.level, xp: next.xp, gold: next.gold } } });
     say(next.level > you.level ? `Level ${next.level}: ${next.level} pieces` : `+${cfg.levels.buyXp} XP`);
     play("acXp");
   }
@@ -929,7 +1147,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
     const cur = gref.current;
     const next = rerollFor({ gold: cur.match.you.gold, shop: cur.round.shop, army: cur.round.you, level: boardRoom() }, shopSeed(roundSeed(cur.match)), cfg);
     if ("block" in next) return say(rerollWords(cur.match.you.gold, cur.round.shop.rerolls, cfg));
-    commit({ ...cur, match: { ...cur.match, you: { ...cur.match.you, gold: next.gold } }, round: { ...cur.round, shop: next.shop } });
+    if (online) online.act({ t: "reroll", done: cur.round.shop.rerolls });
+    else commit({ ...cur, match: { ...cur.match, you: { ...cur.match.you, gold: next.gold } }, round: { ...cur.round, shop: next.shop } });
     setMsg("");
     play("acReroll");
   }
@@ -945,7 +1164,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
     setSel(null);
     if (!sold) return;
     const { army, gold } = sold;
-    withGold(cur.match.you.gold + gold, army);
+    if (online) online.act(isSquare(hold) ? { t: "sell", square: hold.at.square, kind: hold.kind as Kind } : { t: "sellHeld", index: hold.at.held, kind: hold.kind as Kind, square: cur.round.you.bench[hold.at.held]!.square });
+    else withGold(cur.match.you.gold + gold, army);
     play("sell");
     say(`Sold for ${gold}`);
     // The gold floats up from where the piece stood: its square, or its slot on the bench.
@@ -972,7 +1192,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
     if (from === to) return setSel(null);
     const block = adjustBlock(adj, from, to, cfg);
     if (block) return say(adjustWords(block, cfg));
-    commit({ ...cur, round: { ...cur.round, adj: adjustMove(adj, from, to) } });
+    if (online) online.act({ t: "move", from, to });
+    else commit({ ...cur, round: { ...cur.round, adj: adjustMove(adj, from, to) } });
     setSel(null);
     setMsg("");
     play("move");
@@ -986,7 +1207,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
     const block = undoBlock(adj, at, cfg);
     if (block === "needed") return say(undoWords(block));
     if (block) return;
-    commit({ ...cur, round: { ...cur.round, adj: undoAction(adj, at, cfg) } });
+    if (online) online.act({ t: "undo", at });
+    else commit({ ...cur, round: { ...cur.round, adj: undoAction(adj, at, cfg) } });
     setSel(null);
     setMsg("");
   }
@@ -1187,10 +1409,13 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   // of yours, or the other way round: reveal.ts). Your pieces they haven't seen yet are slightly grayed, and the next of yours to be revealed has a thin yellow border.
   // (Read at the latest of the clock and your last change: the clock is read every 120 ms, and a piece you just put down is grayed from its first frame, not a tick later.)
   const seenAt = Math.max(elapsed / 1000, g.round.log.at(-1)?.at ?? 0);
-  const seen = g.phase === "buy" ? botSeen(g.round.plan.events, g.round.log, seenAt, cfg) : null;
+  const view = online?.view ?? null;
+  const seen = view
+    ? view.phase === "buy" ? { circles: view.them?.circles ?? [], revealed: view.them?.revealed ?? [], unseen: view.you?.unseen ?? [], next: view.you?.next ?? null, xpBuys: 0 } : null
+    : g.phase === "buy" ? botSeen(g.round.plan.events, g.round.log, seenAt, cfg) : null;
   const unseen = new Set(seen?.unseen ?? []);
   // Their bench shows real pieces, each with the square it keeps (Eric, Oct 21: intentional): what it came in with and what it has held since, live as the circles are.
-  const theirBench: Held[] = g.phase === "buy" ? botBenchAt(g.round.plan.events, g.round.botBench, Math.max(0, elapsed / 1000 - cfg.circlesDelaySeconds)) : g.phase === "meet" ? botBenchAt(g.round.plan.events, g.round.botBench, 0) : (g.round.botStart ?? g.round.plan.army).bench;
+  const theirBench: Held[] = online ? g.match.bot.bench : g.phase === "buy" ? botBenchAt(g.round.plan.events, g.round.botBench, Math.max(0, elapsed / 1000 - cfg.circlesDelaySeconds)) : g.phase === "meet" ? botBenchAt(g.round.plan.events, g.round.botBench, 0) : (g.round.botStart ?? g.round.plan.army).bench;
   // (A tap on one of their bench pieces holds only while that piece is still there, in that slot.)
   const theirTapped = theirTap && theirBench[theirTap.index]?.kind === theirTap.kind && theirBench[theirTap.index]?.square === theirTap.square && (g.phase === "buy" || g.phase === "adjust") ? theirTap : null;
 
@@ -1286,7 +1511,11 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   const dragStars = drag ? (isSquare(drag) ? starsAt(you, drag.at.square) : isHeld(drag) ? heldStars(g.round.you.bench[drag.at.held] ?? { kind: "p", square: "" }) : 1) : 1;
 
   const outcome = g.outcome;
-  const matchEnd = g.phase === "over" && outcome ? matchWords(outcome.result.outcome === "you") : null;
+  const ended = view?.end && view.end.why !== "hp" ? endedWords(view.end, theirName) : null;
+  const matchEnd = ended ?? (g.phase === "over" && outcome ? matchWords(outcome.result.outcome === "you") : null);
+  // (Against a person: a dropped connection, or that you'll count as gone, in the message's place while it lasts.)
+  const linkLine = online?.notice(theirName) ?? "";
+  const waiting = !!view?.ready.you && g.phase === "result";
 
   // The opponent's level, as far as you see it: while you buy, the XP it has bought so far (live, as its pieces are).
   const botLevelNow = seen ? addXp({ level: g.match.bot.level, xp: g.match.bot.xp }, seen.xpBuys * cfg.levels.buyXp, cfg) : { level: g.match.bot.level, xp: g.match.bot.xp };
@@ -1398,10 +1627,10 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
             <div class="ac-stage">
               <HopPawn look={theirLook} side={theirs} cfg={cfg} kick={botKick} />
             </div>
-            <div class="ac-info ac-who">
-              <strong class="ac-name">{BOT_NAME}</strong>
+            <div ref={theirInfo} class="ac-info ac-who" title={them ? theirName : undefined}>
+              {them ? <PlayerName name={theirName} uid={them.uid} class="ac-name" fit="two" /> : <strong class="ac-name">{BOT_NAME}</strong>}
               <span class="ac-lvrow">
-                <span class="ac-lv" data-level={botLevelNow.level} aria-label={`${BOT_NAME}'s level ${botLevelNow.level}`}>
+                <span class="ac-lv" data-level={botLevelNow.level} aria-label={`${theirName}'s level ${botLevelNow.level}`}>
                   Lv <b>{botLevelNow.level}</b>
                 </span>
                 <PieceCount count={seen ? seen.circles.length + seen.revealed.length : Object.keys(botArmy.board).length} max={botLevelNow.level} who="Their" />
@@ -1530,7 +1759,7 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
                       </p>
                       <div class="ac-meet-chat" role="group" aria-label="Quick chat">
                         {QUICK_CHAT.map((line) => (
-                          <button key={line} type="button" class="ac-chat" onClick={() => quickChat(line)}>
+                          <button key={line} type="button" class={`ac-chat${chatLock ? " off" : ""}`} disabled={chatLock === "no"} onClick={() => quickChat(line)}>
                             {line}
                           </button>
                         ))}
@@ -1555,9 +1784,9 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
             </Board>
           </div>
           {/* A short message, for a moment, over the board's foot (the box under it never grows for one). */}
-          {msg && (
-            <span class="ac-msg" role="status" aria-live="polite">
-              {msg}
+          {(msg || linkLine) && (
+            <span class={`ac-msg${msg ? "" : " stays"}`} role="status" aria-live="polite">
+              {msg || linkLine}
             </span>
           )}
         </div>
@@ -1744,12 +1973,12 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
           ) : (
             <div class={`ac-card ac-card-${g.phase}`}>
               {g.phase === "fight" && <p class="ac-card-text">{fightRulesWords(cfg)}</p>}
-              {(g.phase === "result" || g.phase === "over") && outcome && (
+              {(g.phase === "result" || g.phase === "over") && (outcome || ended) && (
                 <>
                   <div class="ac-card-buttons">
                     {g.phase === "result" ? (
-                      <button type="button" class="ac-go" onClick={nextRound}>
-                        Next round
+                      <button type="button" class={`ac-go${waiting ? " off" : ""}`} disabled={waiting} onClick={nextRound}>
+                        {waiting ? "Waiting…" : "Next round"}
                       </button>
                     ) : (
                       <>
@@ -1763,12 +1992,12 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
                     )}
                   </div>
                   <div class="ac-card-body">
-                    <p class="ac-card-head">{matchEnd ? matchEnd.head : headline(outcome.result)}</p>
+                    <p class="ac-card-head">{matchEnd ? matchEnd.head : headline(outcome!.result)}</p>
                     <p class="ac-card-text">
-                      {endWords(outcome.end, outcome.result.outcome === "draw", cfg, outcome.detail)} {damageWords(outcome.result)}
+                      {outcome && `${endWords(outcome.end, outcome.result.outcome === "draw", cfg, outcome.detail)} ${damageWords(outcome.result)}`}
                       {matchEnd ? ` ${matchEnd.sub}` : ""}
                     </p>
-                    {outcome.next && <p class="ac-card-gold">{goldWords(outcome.next)}</p>}
+                    {outcome?.next && <p class="ac-card-gold">{goldWords(outcome.next)}</p>}
                   </div>
                 </>
               )}
@@ -1812,6 +2041,7 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
           cfg={cfg}
         />
       )}
+      {turnChatOn.notice}
       {drag && (g.phase === "buy" || g.phase === "adjust") && (
         <div ref={ghostRef} class="hb-pieces ac-ghost" style={{ width: `${boxOf().width / 8}px`, height: `${boxOf().width / 8}px` }} aria-hidden="true">
           {/* (A starred piece carries its stars and, while outlines are on, its outline; the piece it left behind stays as it was, as a plain piece's does.) */}

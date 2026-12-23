@@ -19,6 +19,8 @@ export interface SoloDemo {
   also?: Readonly<Record<string, string>>;
   /** Moves (UCI) you may try into Hollow's dark besides the scripted one. */
   tries?: readonly string[];
+  /** A try into the dark made on the turn that begins this many half moves in, so a skip past it (`skipTo`) has its bulb out too. */
+  tried?: Readonly<Record<number, string>>;
   /** Asked before everything the battle does: it goes on once this settles, the screen holding what it shows meanwhile. */
   wait?: (next: DemoNext) => Promise<void> | void;
 }

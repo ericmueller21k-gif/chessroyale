@@ -108,7 +108,7 @@ const SIGN_INK = "#2a2118";
  * and set on its front as a decal, a whole number of the art's pixels a font pixel where it fits so it reads as part of the art. All
  * the signs are on one picture: one texture, one draw.
  */
-function signDecals(tw: TownWorld): { img: HTMLCanvasElement; quads: { pts: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; u0: number; v0: number; u1: number; v1: number; box: readonly number[] }[] } | null {
+export function signDecals(tw: Pick<TownWorld, "world"> & { art: Pick<TownWorld["art"], "places" | "homeBox"> }): { img: HTMLCanvasElement; quads: { pts: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]; u0: number; v0: number; u1: number; v1: number; box: readonly number[] }[] } | null {
   const made: { b: BoxInst; face: { x: number; y: number; w: number; h: number }; cv: HTMLCanvasElement; w: number; h: number; top: number }[] = [];
   let W = 1;
   let H = 0;

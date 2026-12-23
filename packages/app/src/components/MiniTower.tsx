@@ -144,7 +144,7 @@ export function MiniTower({
           </button>
         )}
         {chatTab && (
-          <button type="button" class="mini-pick mini-chat-tab" onClick={chatTab.onOpen} aria-label="Chat" title={chatTab.unread ? `${chatTab.unread} new` : "Chat"}>
+          <button type="button" class="mini-pick mini-chat-tab" data-tut="chat" onClick={chatTab.onOpen} aria-label="Chat" title={chatTab.unread ? `${chatTab.unread} new` : "Chat"}>
             Chat
             {chatTab.unread > 0 && <span class="mini-unread" aria-hidden="true">{chatTab.unread}</span>}
           </button>
