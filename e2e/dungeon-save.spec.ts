@@ -663,6 +663,9 @@ test.describe("a minion's fight whose code won't load (Dec 23)", () => {
       await page.locator('.dt-top button[aria-label="Back"]').click();
       await page.getByRole("alertdialog", { name: "Leave the dungeon?" }).getByRole("button", { name: "Leave", exact: true }).click();
       await bossAloneFromHome(page);
+      // (START loads the page again here, see above: waited for in a way that lives through it. endBattle's own question, asked just as the
+      // page went, failed twice on main, Dec 23.)
+      await page.waitForFunction(() => (window as any).match?.phase?.kind === "play", undefined, { timeout: 60_000 });
       await endBattle(page, outcome);
       await expect(page.locator(".es-screen .actions .btn").first()).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole("button", { name: "Back to the dungeon" })).toHaveCount(0);
