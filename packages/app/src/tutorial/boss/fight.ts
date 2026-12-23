@@ -1,5 +1,6 @@
 import { BOSS_POWERS, DEFAULT_SETTINGS, RAID_SETTINGS, type Settings } from "@chessroyale/core";
 import { lightsBeat } from "../../components/LightsOut.tsx";
+import { seenKey } from "../../hooks.ts";
 import type { SoloMatch } from "../../solo.ts";
 import type { DemoNext, SoloDemo } from "../../solo-demo.ts";
 import type { TutorialContext } from "../types.ts";
@@ -16,6 +17,7 @@ export const SCRIPT: SoloDemo = {
   // (His extra move, after the first Lights Out, which nobody answers: a quiet one.)
   also: { "rnbkr3/ppppbppp/5n2/8/3P4/8/PPP1QPPP/RNB1KB1R b": "a7a6" },
   tries: ["e4e5"],
+  tried: { 4: "e4e5" },
 };
 export const SETTINGS = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: "hollow", bossFixedElo: 1600 } as Settings;
 
@@ -30,23 +32,42 @@ export interface Scene {
   found?: number;
   /** Your champion's menu is open. */
   menu?: boolean;
+  /** This turn's try into the dark is made. */
+  tried?: boolean;
+  /** Then your move, and his first Lights Out with nobody answering it. */
+  missed?: boolean;
 }
+
+/** What waits for you waits this long: longer than anyone stays. */
+const DAY_MS = 86_400_000;
 
 type Make = (demo: SoloDemo) => SoloMatch;
 
 export class HollowFight {
   match: SoloMatch;
-  /** The dark this begins from, as the town's part left it. */
+  /** The dark this begins from, as the town's part left it, and ends in when it's left early. */
   black = true;
+  /** Your pawn and your champion are framed, to be lit as one (SideFrame, index.tsx). */
+  side = false;
+  /** Going ahead to `&at=`: where the steps gone past leave the battle (steps.ts). */
+  ahead: Scene | null = null;
   /** Lights Out waits for you: each round stays open until its pieces are found. */
   private slow = false;
+  private left = false;
 
   constructor(
     readonly ctx: TutorialContext,
     private readonly make: Make,
   ) {
     this.match = this.fresh();
-    ctx.onLeave(() => this.match.dispose());
+    // (With no town before it, the opening's pawn is still up.)
+    ctx.pawn.off();
+    ctx.onLeave(() => {
+      this.left = true;
+      this.match.dispose();
+      // (Left before the end, the screen goes black: his scenes run on by their own timers and sounds for as long as they're drawn.)
+      if (!this.match.boss?.result) this.black = true;
+    });
   }
 
   private fresh(): SoloMatch {
@@ -55,11 +76,15 @@ export class HollowFight {
   }
 
   private gate(m: SoloMatch, next: DemoNext): Promise<void> | void {
-    // (The battle ends on the board, not on the result screen.)
-    if (next === "end") return new Promise(() => undefined);
+    // (The battle ends on the board, his bar saying so, not on the result screen.)
+    if (next === "end") {
+      m.runner.finishBossBattle();
+      this.ctx.redraw();
+      return new Promise(() => undefined);
+    }
     if (next !== "lightsout" || !this.slow || m.runner.begunStep()) return;
     m.runner.startStep();
-    for (const r of m.runner.state.boss!.powers!.lightsOut!.rounds) r.ms = 86_400_000;
+    for (const r of m.runner.state.boss!.powers!.lightsOut!.rounds) r.ms = DAY_MS;
   }
 
   /** Waits until it's so (never, once the tutorial is left). */
@@ -95,12 +120,18 @@ export class HollowFight {
 
   /** Straight to your turn `ply` half moves in, back or ahead: the same battle from its start, played there unseen. */
   async jump(ply: number): Promise<void> {
+    if (this.left) return;
     this.match.dispose();
     this.slow = false;
     const m = this.fresh();
     this.match = m;
     this.black = false;
     await m.skipTo(ply);
+    // (Left meanwhile: it never starts.)
+    if (this.left) return;
+    // (The board opens as it stands, with no replay of the moves you didn't see.)
+    const board = m.runner.boardOf("you");
+    if (board) m.seen.set(seenKey(board), board.history.length);
     m.start();
     this.ctx.redraw();
     await this.yourTurn(ply);
@@ -116,7 +147,7 @@ export class HollowFight {
     return this.until(() => {
       const p = this.match.phase;
       if (p.kind !== "boss" || !p.lights) return false;
-      const b = lightsBeat(p.lights, this.match.settings.lateGraceMs, Date.now());
+      const b = lightsBeat(p.lights, this.match.settings.lateGraceMs, this.ctx.clock.now());
       return b.round === round && b.open;
     });
   }
@@ -134,6 +165,11 @@ export class HollowFight {
     return FIND.flat().filter((s) => !found.includes(s));
   }
 
+  frameSide(on: boolean): void {
+    this.side = on;
+    this.ctx.redraw();
+  }
+
   /** Your champion tapped: its real menu opens. */
   openMenu(): void {
     document.querySelector<HTMLElement>('.tut-stage [data-tut~="champion"] .gk-unit-btn')?.click();
@@ -141,9 +177,7 @@ export class HollowFight {
   /** "Play move" chosen: the winning move, and he's beaten. */
   async playMove(): Promise<void> {
     document.querySelector<HTMLElement>('.tut-stage [data-tut~="cmd-move"]')?.click();
-    await this.until(() => this.match.phase.kind === "reveal");
-    const p = this.match.phase;
-    if (p.kind === "reveal") await this.ctx.wait(p.until - Date.now());
+    await this.until(() => !!this.match.boss?.result);
   }
 
   /** The battle as a step leaves it, for a start later on. */
@@ -157,6 +191,8 @@ export class HollowFight {
     }
     await this.jump(s.ply);
     if (s.menu) this.openMenu();
+    if (s.tried) await this.tryDark();
+    if (s.missed) await this.move();
     if (s.found === undefined) return;
     await this.slowLights();
     for (const sq of FIND.flat().slice(0, s.found)) await this.find(sq);

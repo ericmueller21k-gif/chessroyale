@@ -11,10 +11,10 @@ const k = (...names: string[]) => names.map((n) => `tutorial.boss.${n}`);
 const LOOK = { ply: PLY.start };
 
 /** A move: the piece glows with the line, then its square; `after`, once it's played (your move and his answer, unless it says). */
-const move = (id: string, say: string[], from: string, to: string, ply: number, more: Partial<FightStep> = {}): FightStep[] => {
+const move = (id: string, say: string[], from: string, to: string, ply: number, more: Partial<FightStep> = {}, now: Partial<Scene> = {}): FightStep[] => {
   const { before, light, vars, skipAhead, ...rest } = more;
   return [
-    { id, say: k(...say), only: `square:${from}`, end: { ply }, ...(before ? { before } : {}), ...(light ? { light } : {}), ...(vars ? { vars } : {}), ...(skipAhead ? { skipAhead } : {}) },
+    { id, say: k(...say), only: `square:${from}`, end: { ply, ...now }, ...(before ? { before } : {}), ...(light ? { light } : {}), ...(vars ? { vars } : {}), ...(skipAhead ? { skipAhead } : {}) },
     { id: `${id}-to`, only: `square:${to}`, light: [`square:${from}`, `square:${to}`], after: (f) => f.move(), end: { ply: ply + 2 }, ...rest },
   ];
 };
@@ -35,13 +35,13 @@ const LIST: readonly FightStep[] = [
   { id: "bar", say: k("bar"), light: "boss-bar", end: LOOK },
   { id: "rage", say: k("rage"), light: "rage", end: LOOK },
   { id: "bulbs", say: k("bulbs"), vars: () => ({ bulbs: BOSS_POWERS.darkBulbs }), light: "bulbs", end: LOOK },
-  { id: "yours", say: k("yours"), light: ["you-pawn", "champion"], end: LOOK },
-  { id: "crowns", say: k("crowns"), vars: (f) => ({ charges: f.match.boss?.kingCharges ?? 0 }), light: "champion", end: LOOK },
+  { id: "yours", before: (f) => f.frameSide(true), say: k("yours"), light: "your-side", after: (f) => f.frameSide(false), end: LOOK },
+  { id: "crowns", say: k("crowns"), vars: (f) => ({ charges: f.match.boss?.kingCharges ?? 0 }), light: "champion-whole", end: LOOK },
   { id: "clock", say: k("clock"), vars: () => ({ minutes: BOSS_CLOCK.bankSeconds / 60, seconds: BOSS_CLOCK.incrementSeconds }), light: "clock", end: LOOK },
   ...move("e4", ["e4"], "e2", "e4", 0),
   { id: "dark", say: k("dark", "darkStays"), vars: () => ({ turns: BOSS_POWERS.darkTurns }), light: "square:e5", end: { ply: 2 } },
   ...move("nf3", ["nf3"], "g1", "f3", 2),
-  ...move("try", ["try"], "e4", "e5", 4, { after: (f) => f.tryDark(), end: { ply: 4 } }),
+  ...move("try", ["try"], "e4", "e5", 4, { after: (f) => f.tryDark(), end: { ply: 4, tried: true } }),
   {
     id: "careful",
     say: k("careful", "cost", "left"),
@@ -50,16 +50,16 @@ const LIST: readonly FightStep[] = [
       return { left: s ? s.of - s.out : 0, first: BOSS_POWERS.darkBulbForced[0]!, second: BOSS_POWERS.darkBulbForced[1]! };
     },
     light: "bulbs",
-    end: { ply: 4 },
+    end: { ply: 4, tried: true },
   },
-  ...move("nxe5", ["nxe5"], "f3", "e5", 4),
+  ...move("nxe5", ["nxe5"], "f3", "e5", 4, {}, { tried: true }),
   { id: "in-dark", say: k("inDark"), light: "square:e5", end: { ply: 6 } },
   ...move("queen", ["queen"], "c6", "d8", PLY.queen, { skipAhead: true, before: (f) => f.jump(PLY.queen), light: ["square:c6", "square:d8"] }),
-  { id: "meter", say: k("meter", "danger", "full"), light: "rage", end: { ply: PLY.lights } },
+  { id: "meter", say: k("meter", "full"), light: "rage", end: { ply: PLY.lights } },
   { id: "look", say: k("look"), light: "board", end: { ply: PLY.lights } },
   // (Lights Out at its real speed, nobody answering: his rounds, his move and his extra move.)
-  ...move("watch", ["watch"], "d2", "d4", PLY.lights, { after: async (f) => { await f.move(); } }),
-  { id: "fast", say: k("fast"), end: { ply: PLY.lights + 2 } },
+  ...move("watch", ["watch"], "d2", "d4", PLY.lights, { end: { ply: PLY.lights, missed: true } }),
+  { id: "fast", say: k("fast"), end: { ply: PLY.lights, missed: true } },
   { id: "back", skipAhead: true, before: (f) => f.jump(PLY.lights), end: { ply: PLY.lights } },
   { id: "smashed", before: (f) => f.slowLights(), say: k("smashed"), light: "board", end: { ply: PLY.lights, found: 0 } },
   ...finds(0, "king", ["king", "kingTap"]),
@@ -67,33 +67,35 @@ const LIST: readonly FightStep[] = [
   ...finds(2, "three", ["three"]),
   { id: "held", say: k("held", "rate"), vars: () => ({ rate: Math.round(BOSS_POWERS.lightsOutHold * 100) }), end: { ply: PLY.lights + 2 } },
   { id: "late", skipAhead: true, before: (f) => f.jump(PLY.end), say: k("late"), light: ["square:a7", "square:b7", "square:a6", "square:b6"], end: { ply: PLY.end } },
-  { id: "champion", say: k("champion"), only: "champion", after: async (f) => { f.openMenu(); await f.ctx.wait(300); }, end: { ply: PLY.end, menu: true } },
-  { id: "strike", say: k("strike"), light: "cmd-strike", end: { ply: PLY.end, menu: true } },
+  { id: "champion", say: k("champion"), light: "champion-whole", only: "champion", after: async (f) => { f.openMenu(); await f.ctx.wait(300); }, end: { ply: PLY.end, menu: true } },
   { id: "play", say: k("play"), only: "cmd-move", after: (f) => f.playMove(), end: { ply: PLY.mate } },
   { id: "won", say: k("won", "save"), end: { ply: PLY.mate } },
   { id: "wins", say: k("wins", "loses"), vars: () => ({ moves: DEFAULT_SETTINGS.bossMaxMoves }), light: "boss-bar", end: { ply: PLY.mate } },
   { id: "others", say: k("others", "earn", "friends"), vars: () => ({ coins: SOLO_PAY.coinsPerDay, bots: SOLO_PARTY.bots }), end: { ply: PLY.mate } },
 ];
 
-/** `ctx.wait` is over at once while the runner goes ahead to `&at=`, and only then. */
+/**
+ * `ctx.wait` is over at once while the runner goes ahead to `&at=`, and only then: it's told by which of two timers ends first, which a busy
+ * device can't change (how long one took, it can).
+ */
 async function goingAhead(f: HollowFight): Promise<boolean> {
-  const t = Date.now();
-  await f.ctx.wait(40);
-  return Date.now() - t < 20;
+  const ahead = await Promise.race([f.ctx.wait(40).then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 20))]);
+  // (Left meanwhile: this never ends, so the step never begins.)
+  if (!ahead) await f.ctx.wait(0);
+  return ahead;
 }
 
-/** Going ahead to `&at=` plays nothing: the battle is set up once, as the step before the one asked for leaves it. */
-let ahead: Scene | null = null;
+/** Going ahead to `&at=` plays nothing: the battle is set up once, as the step before the one asked for leaves it (`f.ahead`). */
 export const steps: readonly Step<HollowFight>[] = LIST.map(({ end, ...s }) => ({
   ...s,
   before: async (f) => {
-    if (await goingAhead(f)) return void (ahead = end);
-    const from = ahead;
-    ahead = null;
+    if (await goingAhead(f)) return void (f.ahead = end);
+    const from = f.ahead;
+    f.ahead = null;
     if (from && !s.skipAhead) await f.show(from);
     await s.before?.(f);
   },
   after: async (f) => {
-    if (!ahead) await s.after?.(f);
+    if (!f.ahead) await s.after?.(f);
   },
 }));

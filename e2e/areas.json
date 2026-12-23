@@ -215,6 +215,14 @@
       "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts", "e2e/tutorial-box.ts"],
       "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-tower.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts"]
     },
+    "The Boss Battle tutorial (Dec 23): the scripted fight with Hollow": {
+      "paths": ["packages/app/src/tutorial/boss/**", "packages/app/src/tutorial/BattleView.tsx"],
+      "specs": ["e2e/tutorial-boss.spec.ts"]
+    },
+    "The tutorials: part 3's small town (Dec 23)": {
+      "paths": ["packages/app/src/tutorial/town/**", "packages/app/src/tutorial/boss/**"],
+      "specs": ["e2e/tutorial-town.spec.ts"]
+    },
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
       "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
       "specs": ["e2e/match-challenges.spec.ts"]

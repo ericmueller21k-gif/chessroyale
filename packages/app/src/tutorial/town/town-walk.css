@@ -1,0 +1,96 @@
+/* The tutorial's small town (TownView.tsx): all of it under the kit's own layer. */
+.tut-town {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+.tut-town-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+}
+.tut-town-room {
+  position: absolute;
+  inset: 0;
+}
+/* (Where a thing of the town is on the screen, for the kit to light: never seen.) */
+.tut-town-spot {
+  position: absolute;
+  pointer-events: none;
+}
+.tut-town-bubble {
+  position: absolute;
+  visibility: hidden;
+  box-sizing: border-box;
+  max-width: 220px;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: #fff;
+  color: #1d1b19;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  text-align: center;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.3));
+}
+.tut-town-bubble::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: var(--tail, 50%);
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top: 7px solid #fff;
+  border-bottom: 0;
+}
+.tut-town-dots {
+  display: flex;
+  gap: 5px;
+  height: 14px;
+  align-items: center;
+}
+.tut-town-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1d1b19;
+  animation: tut-town-dot 900ms ease-in-out infinite;
+}
+.tut-town-dots i:nth-child(2) {
+  animation-delay: 150ms;
+}
+.tut-town-dots i:nth-child(3) {
+  animation-delay: 300ms;
+}
+@keyframes tut-town-dot {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(-4px);
+  }
+}
+.tut-town-black {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 600ms ease;
+}
+.tut-town-black.on {
+  opacity: 1;
+}
+.tut-town-black.now {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tut-town-dots i {
+    animation: none;
+  }
+}

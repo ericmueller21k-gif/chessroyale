@@ -6484,6 +6484,12 @@ body:has(.gk-command) > .dk-plus {
 .gk-unit.ready .gk-unit-btn {
   cursor: pointer;
 }
+/* What a tutorial lights: a champion's whole figure and the crowns under it (champions.ts `litBox` places it). It draws nothing. */
+.gk-whole {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 12%;
+}
 .gk-unit-btn:disabled {
   opacity: 1;
 }

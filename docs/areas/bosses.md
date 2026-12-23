@@ -1896,3 +1896,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
 Every boss moment that speaks has at least 3 lines (4 for an ultimate's and a power's announce), and the God King's cues the same. Guard:
 `packages/app/test/boss-lines-count.test.ts`. Exempt: tower banter, the clerk, Zebra's opening, the Stranger's floor pairs, Recluse's chant.
 Decision: `docs/decisions/2026-12-13-boss-line-variety.md`.
+
+## The Boss Battle tutorial (Dec 23, admins only until `TUTORIAL.live`)
+
+A scripted fight with Hollow in `packages/app/src/tutorial/boss/`: `fight.ts` (the script, on `SoloMatch`'s `demo`), `steps.ts`, the lines in
+`words/`; `tutorial/BattleView.tsx` draws any scripted battle. A change to his powers, seed order or Lights Out can break the script:
+`packages/app/test/tutorial-boss.test.ts` plays it all, from every step. Open one: `/?tutorial=boss&at=<step>`.
