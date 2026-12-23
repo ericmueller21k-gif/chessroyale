@@ -27,13 +27,19 @@ const wordsOf = (lang: string): Record<string, string> =>
 const EN = wordsOf("en");
 
 /**
- * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer) and the
- * Handbook. `settled`: what shows once its late parts are in, where it has any (Settings' account, email and friends sections wait on the
- * server): an element whose `data-settled` is "1" once all of them came, "failed" if one didn't.
+ * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer), the
+ * Handbook, Chess Town, the dungeon's floor, a boss battle's end page, a tower floor won and a climb over. (Not the Colosseum: each opening
+ * seats other bots.) `settled`: what shows once its late parts are in, where it has any (Settings' account, email and friends sections wait
+ * on the server): an element whose `data-settled` is "1" once all of them came, "failed" if one didn't.
  */
 const SCREENS: { path: string; ready: string; settled?: string }[] = [
   { path: "/settings", ready: ".fd-settings h1", settled: ".fd-settings[data-settled]" },
   { path: "/handbook", ready: ".fd-faq .faq-toc" },
+  { path: "/town", ready: 'canvas[data-ready="1"]' },
+  { path: "/dungeon-tokens", ready: ".dt-title" },
+  { path: "/?scene=boss-win-stand", ready: ".boss-results .results-top" },
+  { path: "/?scene=tower-floor", ready: ".tw-result" },
+  { path: "/?scene=tower-climb-over", ready: ".tw-result" },
 ];
 
 /** A pixel of rounding either way. */
@@ -109,7 +115,7 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     // (A text drawn before its area's words were loaded shows its key: i18n/index.ts says so.)
     const wordless: string[] = [];
     page.on("console", (m) => m.text().startsWith("i18n:") && wordless.push(m.text()));
-    await page.goto(`${path}?lang=${lang}`);
+    await page.goto(`${path}${path.includes("?") ? "&" : "?"}lang=${lang}`);
     await expect(page.locator(ready)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     // The screen's late parts are in before measuring (Dec 18: Settings' account and email sections wait on the server's answers, and a
