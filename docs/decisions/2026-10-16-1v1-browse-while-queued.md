@@ -33,7 +33,7 @@ still reaching you, and nothing breaking on a reload or a phone's sleep. How it 
   in a match (an invite accepted, a party's lobby starting) ends the search without asking, so you're never in two
   places and no bar is left over a match.
 - **The computer's side menu** on the stage browses (the search goes on) instead of leaving the queue, as "‹ Home" does;
-  during the versus moment it still leaves the game.
+  during the versus moment it still leaves the game. (Since Dec 23 it asks first: [2026-12-23-versus-menu-asks.md](2026-12-23-versus-menu-asks.md).)
 - **A reload resumes the search** rather than showing nothing: the tab keeps the search (ticket, start, test switches)
   in sessionStorage after every ask, and a reload carries on with it, on the stage from /1v1 or with the bar from
   anywhere else. Showing nothing would leave the server's ticket waiting to be paired with someone who's no longer

@@ -1,3 +1,5 @@
+import { deviceNow } from "./device-time.ts";
+import { closeTutorial, realMatches, tutorialOpen } from "./tutorial/open.ts";
 import { DUEL_LINK, MATCH_LINK } from "@chessroyale/core";
 import { DUEL_PING, DUEL_PONG } from "@chessroyale/chess/duel";
 import { crumb } from "./problems.ts";
@@ -53,9 +55,12 @@ export class MatchLink {
 
   connect() {
     if (this.closed) return;
+    // (A real match: a tutorial open over it closes, and with it the clock it wore.)
+    realMatches.add(this);
+    if (tutorialOpen()) closeTutorial();
     const ws = new WebSocket(this.host.url());
     this.ws = ws;
-    this.startedAt = Date.now();
+    this.startedAt = deviceNow();
     let opened = false;
     ws.onopen = () => {
       opened = true;
@@ -135,7 +140,7 @@ export class MatchLink {
   private heartbeat = () => {
     const ws = this.ws;
     if (this.closed || !ws || document.visibilityState !== "visible") return;
-    const now = Date.now();
+    const now = deviceNow();
     if (ws.readyState !== WebSocket.CONNECTING && ws.readyState !== WebSocket.OPEN) return;
     if (!this.linked) {
       if (now - this.startedAt <= DUEL_LINK.deadAfterMs) return;
