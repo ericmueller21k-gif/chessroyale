@@ -1,4 +1,5 @@
 import { BATTLE_TOWER, BOSS_CLOCK, TOWER_PARTY, TOWER_SHOP } from "@chessroyale/core";
+import { deviceNow } from "../../device-time.ts";
 import { TheChampion } from "../../champion-on.ts";
 import type { Step, TutorialContext } from "../types.ts";
 import { FLOOR, HELD, MATE_PLY, PAID, SETTINGS, YOURS, climb } from "./facts.ts";
@@ -109,7 +110,7 @@ const LIST: readonly TowerStep[] = [
   { id: "purse", say: k("purse"), vars: () => ({ gift: TOWER_SHOP.startTickets }), light: "shop-purse", end: lobby(true, "aside") },
   { id: "shelf", say: k("shelf"), vars: () => ({ show: TOWER_SHOP.show, carry: TOWER_SHOP.carry }), light: "shop-shelf", end: lobby(true, "aside") },
   { id: "buy", say: k("buy"), only: "shop-buy", after: async (d) => (press("shop-buy"), await d.ctx.wait(700)), end: lobby(true, "aside") },
-  { id: "leave", say: k("leave"), light: "shop-mine", after: (d) => d.lobby.close(), end: lobby(true) },
+  { id: "leave", say: k("leave"), only: "shop-back", after: (d) => d.lobby.close(), end: lobby(true) },
   { id: "stop", before: (d) => d.lobby.callOn("talk"), say: k("stop"), light: "tower-go", end: lobby(true, "talk") },
   { id: "lose", say: k("lose"), light: "tower-lives", end: lobby(true, "talk") },
   { id: "over", say: k("over"), end: lobby(true, "talk") },
@@ -119,9 +120,9 @@ const LIST: readonly TowerStep[] = [
 
 /** `ctx.wait` is over at once while the runner goes ahead to `&at=`, and only then. */
 async function goingAhead(d: TowerDemo): Promise<boolean> {
-  const t = Date.now();
+  const t = deviceNow();
   await d.ctx.wait(40);
-  return Date.now() - t < 20;
+  return deviceNow() - t < 20;
 }
 
 /** Going ahead to `&at=` plays nothing: the scene is set once, as the step before the one asked for leaves it. */

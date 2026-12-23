@@ -155,7 +155,7 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
   return (
     <div class="tws" data-testid="tower-shop" data-ready={shop ? "" : undefined} data-closed={closed ? "" : undefined}>
       <div class="tws-top">
-        <button type="button" class="tws-back" aria-label="Back" onClick={onClose}>
+        <button type="button" class="tws-back" data-tut="shop-back" aria-label="Back" onClick={onClose}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>
@@ -221,7 +221,7 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
       {/* (Your inventory and the two buttons: Eric, Dec 7. Choose an item of yours to sell it back to the seal.) */}
       <div class="tws-inv">
         <h3 class="tws-inv-head">Inventory</h3>
-        <div class="tws-mine" data-tut="shop-mine" role="group" aria-label="Your items">
+        <div class="tws-mine" role="group" aria-label="Your items">
           {mine.map((id, k) => (
             <button
               key={k}
