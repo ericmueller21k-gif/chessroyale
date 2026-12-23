@@ -24,8 +24,8 @@ across a few files.
 3. **Cut the talking in the 1 v 1 tutorial.** After the funny illegal move come 12 to 15 boxes in a row, about 90 seconds, on cheating, reports
    and Rank Protection. This is where I would have quit. *Smallest version:* keep the illegal move and one line, "If something looks wrong,
    tap their name to report them." The Handbook can hold the rest. **S.** Picture: `03-one-on-one-talk.png`.
-4. **Give a slower clock in the first games.** All four 50 v 50 games I started had only bots with me, and all four became Bullet, with 10 seconds
-   at most for a move. On the 4th missed move you're removed. *Smallest version:* bots already vote Strong and Normal in a player's first
+4. **Give a slower clock in the first games.** I started five 50 v 50 games with only bots beside me. Four became Bullet, with 10 seconds at most
+   for a move, and one Rapid. On the 4th missed move you're removed. *Smallest version:* bots already vote Strong and Normal in a player's first
    3 games (`steadyVoteOption`), so have them vote Rapid there too. **S.** Picture: `13-first-clock.png`.
 5. **Say what the tutorials pay.** They take about 20 minutes, and each result says "No XP" and "No coins". The Welcome Chest is a lovely prize,
    but only the Tutorials list mentions it. After part 4 the only button is "Finish later", and nothing says part 5 is in the
