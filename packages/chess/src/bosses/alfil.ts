@@ -299,11 +299,15 @@ export function slamCandidates(fen: string, crowd: Side, seed: number, at: numbe
         }
     }
   const out: SlamCandidate[] = [];
+  const promotions = (f: string) => legalMoves(f).filter((m) => m.length === 5);
+  const had = new Set(promotions(fen));
   // (The engine's own checks only on the ones taken, in order: a chess.js board each.)
   for (const c of all.sort((a, b) => a.hang - b.hang || a.roll - b.roll)) {
     if (out.length >= s.slamLooks) break;
     const f = editedFen(fen, c.g);
-    if (!stockfishRefuses(f) && hasMove(f)) out.push({ fen: f, pieces: c.lift.map((sq) => ({ piece: g0.get(sq)!.toLowerCase(), square: sq })) });
+    // (Nor a promotion he hadn't before it: a piece lifted off the square his pawn is about to reach, or the pawn whose check held his own
+    // back. The boss kit's invariant 5, as Big Boy's bounce.)
+    if (!stockfishRefuses(f) && hasMove(f) && !promotions(f).some((m) => !had.has(m))) out.push({ fen: f, pieces: c.lift.map((sq) => ({ piece: g0.get(sq)!.toLowerCase(), square: sq })) });
   }
   return out;
 }

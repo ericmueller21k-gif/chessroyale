@@ -629,6 +629,17 @@ describe("the Mammoth Slam: what flies", () => {
     for (const c of list) expect(c.pieces.map((x) => x.piece)).toEqual(["p", "p"]);
   });
 
+  it("never a lift that hands him a promotion he hadn't (the crash hunt, Dec 23, battle 596): not the pawn whose check held his own back", () => {
+    // Your pawn on d5 checks his king on c6; his pawn on d2 could go to d1, or take your bishop on c1, were he not in check.
+    const fen = "rnb5/1R3p1b/2kp2Q1/P2P3P/6P1/5N2/3p1K2/1NB2B1R b - - 0 26";
+    expect(legalMoves(fen).filter((m) => m.length === 5)).toEqual([]);
+    for (let seed = 0; seed < 20; seed++) {
+      const list = slamCandidates(fen, "w", seed, 26);
+      expect(list.length).toBeGreaterThan(0);
+      for (const c of list) expect(legalMoves(c.fen).filter((m) => m.length === 5)).toEqual([]);
+    }
+  });
+
   it("a check on his king (your last move gave it) doesn't stop the Slam; a lift never adds a check on him", () => {
     // Your queen on e2 checks his king on e8 (the review's position): lifts are weighed as ever.
     const checked = "rnb1kbnr/pppp1ppp/8/8/8/2N2N2/PPPPQPPP/R1B1KB1R b KQkq - 0 5";
