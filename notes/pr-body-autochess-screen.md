@@ -1,35 +1,33 @@
-# Auto chess between two people: the start screen and the game
+# Auto chess between two people: the start screen and the game, and two live 1 v 1 fixes
 
-Admins can now play Auto chess against another person. Players see no change: `AUTOCHESS_PVP.live` is false.
-It builds on #1692, which is on main.
+**1. A canceled search no longer ends your next 1 v 1 (a live bug).** Cancel, then PLAY again within a second: the new game could end at once as "You left before the first moves". Both searches shared one ticket, so the first one's late cancel canceled the second's. Each search now names itself, and so does its cancel (`queue.ts` `SearchId`; 1 v 1 and Auto chess). A search begun again goes to the end of the line. An app from before the deploy works as it did.
 
-**What an admin sees**
-- `/autochess` opens on 1 v 1's search stage with Play a bot, Find a player, Cancel and Back, and the puzzle from the start. Nothing moves when a search begins or is refused.
-- Play a bot works during a search too. If a match was found at that moment, the other player goes back to searching.
-- The game against a person is the bot game's own screen. Each player is at the bottom of their own board, and both watch the same fight. A reload comes back to the game.
-- Where short messages show: "Reconnecting…", how long the other player has to come back, and "Tap anything to stay in the game." in the last round before doing nothing loses. Any tap or key counts.
-- Leaving asks first, and the server hears it even if the connection was down. Play again searches again.
-- A found game that hasn't opened after 4 s lets you go Back. One that closed, or isn't yours, returns to the start with the reason.
-- The opponent's name opens their profile over the game. Challenge is greyed there, as making a new game would leave this one.
-- The opponent's name of up to 16 letters shows whole, as yours already did. Short messages, the bot game's too, use more of the board's width.
+**2. Challenge is greyed during a 1 v 1 (a live bug).** On your opponent's profile it put you in a new 50 v 50 lobby with your clock running. It works again once the game is over.
 
-**Everyone else** goes straight to the bot game, as before.
+**3. Auto chess against a person, for admins and beta testers.** Everyone else goes straight to the bot game, as before (`AUTOCHESS_PVP.live` is false).
+- `/autochess` opens on 1 v 1's search stage: Play a bot, Find a player, Cancel, Back, and the puzzle. Nothing moves when a search begins or is refused.
+- The game is the bot game's own screen, with you at the bottom. A reload comes back to it.
+- Short messages say "Reconnecting…", how long the other player has to come back, and "Tap anything to stay in the game." before doing nothing loses.
+- Leaving asks first, and the server hears it even if the connection was down. A found game that hasn't opened after 4 s lets you go Back.
+- Your opponent's name opens their profile, where Challenge is greyed. Names of up to 16 letters show whole. Short messages use more of the board's width, in the bot game too.
 
-**On the server:** round 1 is dealt as the meeting begins, so it shows behind it as in the bot game. Its buying still starts when the meeting ends. Each player is also sent their own streaks, and their shop in every step. `GET /api/autochess/game/CODE` now answers 403 to anyone but the game's two players.
+**4. Leaving a game after a reload asks first.** Until the server had answered, Back or the side menu left a running game with no question, and you lost it.
 
-**Also changed:** 1 v 1's Cancel now names the test queue it was in. This only matters in tests.
+**5. Accepting a friend's invite during that game asks "Leave this game?"** Cancel keeps the game.
 
-**Lane:** full. Label `full-e2e`, with its own review.
-Good places to look: `AutoChessPeople` (`AutoChess.tsx`: search, found, leaving), `AcOnline` (`autochess/online.ts`) and `DuelQueue`'s new `game`.
+**6. Beta testers are let in.** The server decides at every search. `/api/me` says only `autochessOpen`, and asks D1 nothing more. The privacy policy's beta testing part gives this reason too.
 
-**Not in it:** inviting a friend, and the beta testers' check.
+**On the server:** round 1 is dealt as the meeting begins; each player is sent their streaks and their shop in every step; `GET /api/autochess/game/CODE` answers 403 to anyone but its two players.
+
+**Lane:** full, label `full-e2e`, with its own review. New since d1e30dbea: 1, 2, 4, 5 and 6. **Not in it:** inviting a friend to Auto chess.
 
 **Checks changed**
+- `home-ranked.spec.ts`, home's Auto chess card: any account → a player's home opens the bot game; added, an admin's opens the start screen.
+- `duel.test.ts`, four addresses: a first ask and a cancel → the same with the search's name.
 - `autochess.spec.ts`, the admin's Settings row: opens the bot game → opens the start screen, and Play a bot opens the bot game.
-- `autochess-room.test.ts`: reads the shop's offers from `shop.slots`, now sent with the reroll count.
+- `autochess-room.test.ts`: reads the shop's offers from `shop.slots`. **Checks removed:** none.
 
-**Tested** with main 6bdeaf865 merged in: typecheck of every package; the app's unit tests and the server's for Auto chess, the queue and 1 v 1; on a phone, the online spec and `autochess.spec.ts`; on a phone and a computer, `autochess-board.spec.ts` and `friends.spec.ts`. Before that merge: `autochess.spec.ts` on a computer, and one whole game to 0 HP between two browsers. 17 guards and fixes were removed once each, and a unit test failed every time. The other browser specs weren't run here.
-**Checks removed:** none.
+**Tested:** typecheck, and the app's unit tests and the new browser tests, with main 13aaf403d merged in. Before that merge: all the server's unit tests; the online, home, testers and friends specs on a phone and a computer; `ranked-1v1.spec.ts` and `autochess.spec.ts` on a phone. Bug 1 was repeated in the browser on main. With each new fix taken out, a test fails. **Stills:** `stills/autochess-start` (`sizes-leave-asks.png` is new) and `stills/challenge-in-1v1`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
