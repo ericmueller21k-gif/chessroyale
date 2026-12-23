@@ -6,12 +6,12 @@ import { account } from "./watch-account.ts";
 import { OUT, shooter } from "./shots.ts";
 import { watchWords } from "./watch-words.ts";
 /**
- * A tutorial played from its opening to its end card, at each of the nine sizes, by tapping only what glows. TUT_PART=crowd (or duel, boss, squads, tower, chest, sample), TUT_SLOW=1 without `&quick`, TUT_LINES=2 stops after two lines (with TUT_AT), TUT_SIZES=phone-390x844,...
+ * A tutorial played from its opening to its end card, at each of the nine sizes, by tapping only what glows. TUT_PART=crowd,duel (or boss, squads, tower, chest, sample), TUT_SLOW=1 without `&quick`, TUT_LINES=2 stops after two lines (with TUT_AT), TUT_SIZES=phone-390x844,...
  * At each line, once it's typed: a picture (tut-<part>-<n>-<step>--<size>.png) and, in tut-<part>--<size>--<theme>.json: his box, the lights and the glow; words cut in the box; what the box covers (lit, board, buttons, words); lights past the window;
  * which words a boss's own box covers (`words`), words a light's edge runs through; words cut on the screen behind; the skip over something; and which parts of the screen moved since the line before. STILLS_THEME.
  */
-const PART = process.env.TUT_PART ?? "sample", SIZES = process.env.TUT_SIZES?.split(",");
-for (const v of SIX.filter((s) => !SIZES || SIZES.includes(s.id)))
+const SIZES = process.env.TUT_SIZES?.split(",");
+for (const PART of (process.env.TUT_PART ?? "sample").split(",")) for (const v of SIX.filter((s) => !SIZES || SIZES.includes(s.id)))
   test(`tutorial ${PART} on ${v.label} (${THEME})`, async ({ browser }) => {
     test.setTimeout(12 * 60_000);
     const page = await account(browser, v), { errors } = shooter(page, v, `tut-${PART}`), rows: Record<string, unknown>[] = [];
@@ -37,9 +37,11 @@ for (const v of SIX.filter((s) => !SIZES || SIZES.includes(s.id)))
       const edge = texts.filter((t) => { const a = (t.q.r - t.q.l) * (t.q.b - t.q.t); return a > 0 && holes.some((h) => { const i = ov(t.q, h) / a; return i > 0.08 && i < 0.92; }) && !holes.some((h) => ov(t.q, h) / a >= 0.92); }).map((t) => t.s);
       const boards = [...document.querySelectorAll(".tut-stage .board.hb")].filter(seen).map(box), skip = document.querySelector(".tut-skip span"), sk = skip ? box(skip) : null;
       const parts: Record<string, string> = {}; document.querySelectorAll('.tut-stage .board.hb, .tut-stage [data-tut], .tut-stage button, .tut-stage header, .tut-stage [class*="hud"], .tut-stage [class*="dock"]').forEach((e) => { if (seen(e)) { const k = e.getAttribute("data-tut") ?? (e.matches(".board.hb") ? "board" : `${e.tagName}.${String(e.className).split(" ")[0]}`); let i = 0, key = k; while (parts[key]) key = `${k}#${++i}`; const b = box(e); if (b.r - b.l > 1) parts[key] = R(b); } });
+      // (A lit board's light past its own squares, finding 98: how many px on each side.)
+      const past = [...document.querySelectorAll(".tut-stage .hb-container")].filter(seen).map(box).flatMap((q) => holes.filter((h) => Math.abs(h.t - q.t) < 9 && Math.abs(h.b - q.b) < 9 && h.l < q.l + 1 && h.r > q.r - 1).map((h) => [q.l - h.l, q.t - h.t, h.r - q.r, h.b - q.b].map((n) => Math.round(n * 10) / 10)).filter((d) => Math.max(...d) > 0.75).map(String));
       const out = (b: B) => Math.round(Math.max(over.left - b.l, over.top - b.t, b.r - over.right, b.b - over.bottom, 0));
       return { step: root?.dataset.step, state: root?.dataset.state, text: words?.textContent ?? "", font: words ? getComputedStyle(words).fontSize : null, words_cut: words ? words.scrollHeight - words.clientHeight > 1 || words.scrollWidth - words.clientWidth > 1 : null, hint: hint?.textContent, hint_cut: hint ? hint.scrollWidth - hint.clientWidth > 1 : null, hint_on_words: words && hint ? (() => { const r = document.createRange(); r.selectNodeContents(words); return Math.round(ov({ ...box(words), b: r.getBoundingClientRect().bottom }, box(hint))); })() : null,
-        box: me && R(me), box_out: me && out(me), holes: holes.map(R), holes_out: Math.max(0, ...holes.map(out)), glow: glow && R(glow), box_on_lit: me ? lit.filter((h) => ov(h, me) > 1).map(R) : [], box_on_board: me ? boards.filter((b) => b.r - b.l >= 200).map((b) => Math.round((100 * ov(b, me)) / ((b.r - b.l) * (b.b - b.t)))) : [],
+        box: me && R(me), box_out: me && out(me), holes: holes.map(R), holes_out: Math.max(0, ...holes.map(out)), glow_line_out: glow ? out({ l: glow.l - 3, t: glow.t - 3, r: glow.r + 3, b: glow.b + 3 }) : 0, past_squares: past, glow: glow && R(glow), box_on_lit: me ? lit.filter((h) => ov(h, me) > 1).map(R) : [], box_on_board: me ? boards.filter((b) => b.r - b.l >= 200).map((b) => Math.round((100 * ov(b, me)) / ((b.r - b.l) * (b.b - b.t)))) : [],
         box_on_words: me ? texts.filter((t) => ov(t.q, me) > 2).map((t) => t.s).slice(0, 14) : [], light_through: edge, cut_words: texts.filter((t) => t.cut).map((t) => t.s), skip_on: sk ? texts.filter((t) => ov(t.q, sk) > 2).map((t) => t.s) : [], page: [document.documentElement.scrollWidth - innerWidth, scrollY], parts };
     });
     let last = "", asked = false, n = 0, was: Record<string, string> = {};
