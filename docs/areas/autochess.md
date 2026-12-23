@@ -13,6 +13,13 @@ chess (shelved demo) ›"). Why it is the way it is: [docs/decisions/2026-10-19-
 [a TFT-style economy: whole-number gold, Eric's prices](../decisions/2026-11-01-autochess-tft-economy.md), Nov 1, after that;
 [the reveal: live circles, piece for piece by kind every 3 s](../decisions/2026-11-02-autochess-reveal.md), Nov 2, last).
 
+## Two players (Dec 23; the server's half, not on a screen yet)
+
+- Casual: no rank, coins, XP or crates, and nothing kept. While `AUTOCHESS_PVP.live` is false, only admins get in (and a server with test switches on). Kill switch: `PAUSE_AUTOCHESS`. Why: [the decision](../decisions/2026-12-23-autochess-two-players.md).
+- **The queue** pairs the two who waited longest (`queue.ts` `PAIR_OLDEST`), never two with a block between them; one open game per account, and a new search answers its code. Routes: `index.ts` `autochessRoute`.
+- **The game:** `autochess-room.ts` is the logic (pure), `autochess-do.ts` the object, `autochess-fight.ts` the fight, `packages/chess/src/autochess/pvp.ts` the messages. The server decides everything; each player is sent only their own view (`AcRoom.view`), and every roll is drawn fresh, so there is no seed to work out.
+- Away for `goneSeconds` (60) loses, Leave loses at once, both away means no winner. Tests: `packages/server/test/autochess-{room,do}.test.ts`, `e2e/autochess-online.spec.ts`.
+
 ## How it works today (v9)
 
 - **The meeting (v9, Eric Oct 24).** Once per game, before round 1's ACTION PHASE: both custom pawns (yours left, mirrored to face theirs) drop into the middle of the board, drawn over it, about twice their corner size. The corner pawns, names and bars are hidden. "Starting in N" counts down from 10 (`introSeconds`). Four quick-chat lines under your pawn (`packages/chess/src/autochess/chat.ts`, one list): a tap shows its bubble over your pawn for 2.5 s, one bubble a side at a time. The bot answers once, 1 to 2 s after your first line, with a random line from the same list, or opens with "Good luck, have fun!" at 3 s if you haven't chatted. At 0 the middle pawns puff away to their corners and the names and bars fade in over 400 ms, then the game starts as before. The shop, the buy clock and round 1 wait for it. The shop's gold line, clock, odds pill, Buy XP, Reroll and cards are one rounded panel (the home panels' surface, light or dark). Decision: [docs/decisions/2026-10-24-autochess-meeting.md](../decisions/2026-10-24-autochess-meeting.md).

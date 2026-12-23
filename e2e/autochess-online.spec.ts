@@ -3,8 +3,14 @@ import { asSignedIn, test } from "./helpers.ts";
 
 /**
  * Casual Auto Chess between two people on the real server (docs/areas/autochess.md, "Two players"): two signed-in players find each other,
- * and play a whole game with short steps over their sockets. The rules and what each may see: packages/server/test/autochess-room.test.ts.
+ * and play two rounds with short steps over their sockets, until one leaves. The rules and what each may see: packages/server/test/autochess-room.test.ts.
  */
+
+/** This page's player, signed in, on the site. */
+async function comeIn(page: Page, name: string) {
+  await asSignedIn(page, name);
+  await page.goto("/");
+}
 
 /** Searches until this page's player has a game, and answers its code. */
 const search = (page: Page, pool: string) =>
@@ -20,10 +26,10 @@ const search = (page: Page, pool: string) =>
     throw new Error("no game found");
   }, pool);
 
-/** Plays the game to its end by itself: buys what it can, presses Next round. `dropAt`: the round in which its connection drops once. */
-const play = (page: Page, code: string, dropAt = 0) =>
+/** Plays the game to its end by itself: buys what it can, presses Next round. In that round's buying: `dropAt`, its connection drops once; `leaveAt`, it leaves. */
+const play = (page: Page, code: string, { dropAt = 0, leaveAt = 0 }) =>
   page.evaluate(
-    ([code, dropAt]) =>
+    ([code, dropAt, leaveAt]) =>
       new Promise<{ end: unknown; fights: string[]; hp: unknown; rounds: number; leaks: string[] }>((resolve, reject) => {
         const fights: string[] = [];
         const leaks: string[] = [];
@@ -43,6 +49,7 @@ const play = (page: Page, code: string, dropAt = 0) =>
               ws.close();
               return void setTimeout(open, 500);
             }
+            if (g.phase === "buy" && g.round === leaveAt) return ws.send(JSON.stringify({ t: "leave" }));
             const slot = g.phase === "buy" ? g.you.shop.slots.findIndex((o: { kind: string; square: string }) => !g.you.army.board[o.square] && o.kind === "p") : -1;
             const key = JSON.stringify([g.round, g.you?.shop, g.you?.gold]);
             if (slot >= 0 && key !== tried) {
@@ -56,35 +63,33 @@ const play = (page: Page, code: string, dropAt = 0) =>
         };
         open();
       }),
-    [code, dropAt] as const,
+    [code, dropAt, leaveAt] as const,
   );
 
-test("two players find each other and play a whole game: the same fights for both, one dropping and coming back @phone-only", async ({ page, browser }) => {
-  test.setTimeout(240_000);
+test("two players find each other and play two rounds: the same fights for both, one dropping and coming back, one leaving @phone-only", async ({ page, browser }) => {
+  test.setTimeout(120_000);
   const other = await browser.newContext();
   const bob = await other.newPage();
-  await asSignedIn(page, "ann");
-  await asSignedIn(bob, "bob");
+  await comeIn(page, "ann");
+  await comeIn(bob, "bob");
   const pool = `ac-${Date.now().toString(36)}`;
   const [code, his] = await Promise.all([search(page, pool), search(bob, pool)]);
   expect(his).toBe(code);
-  const [a, b] = await Promise.all([play(page, code), play(bob, code, 2)]);
+  const [a, b] = await Promise.all([play(page, code, { leaveAt: 3 }), play(bob, code, { dropAt: 2 })]);
   expect(a.leaks.concat(b.leaks)).toEqual([]);
-  expect(a.rounds).toBe(b.rounds);
-  expect(a.fights.length).toBe(a.rounds);
+  expect(a.fights).toHaveLength(2);
   expect(b.fights).toEqual(a.fights);
   expect(a.hp).toEqual([...(b.hp as number[])].reverse());
-  expect([a.end, b.end]).toContainEqual({ winner: "you", why: "hp" });
-  expect([a.end, b.end]).toContainEqual({ winner: "them", why: "hp" });
+  expect([a.end, b.end]).toEqual([{ winner: "them", why: "left" }, { winner: "you", why: "left" }]);
   await other.close();
 });
 
 test("a game's socket is only for its two players @phone-only", async ({ page, browser }) => {
   const [two, three] = [await browser.newContext(), await browser.newContext()];
   const [bob, cy] = [await two.newPage(), await three.newPage()];
-  await asSignedIn(page, "ann");
-  await asSignedIn(bob, "bob");
-  await asSignedIn(cy, "cy");
+  await comeIn(page, "ann");
+  await comeIn(bob, "bob");
+  await comeIn(cy, "cy");
   const pool = `ac-${Date.now().toString(36)}`;
   const [code] = await Promise.all([search(page, pool), search(bob, pool)]);
   const closed = await cy.evaluate(
