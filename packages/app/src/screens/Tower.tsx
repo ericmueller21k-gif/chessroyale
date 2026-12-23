@@ -78,7 +78,7 @@ export function TowerScreen({ name, look, onBack }: { name: string; look?: ItemL
     setNote(null);
     const a = await askFloor(now?.best.solo ?? 0);
     if (!alive.current) return;
-    if (a.kind === "entry") return enterTowerFloor(a.entry);
+    if (a.kind === "entry") return void enterTowerFloor(a.entry);
     setBusy(false);
     if (a.kind === "error") return setNote(a.message);
     setAsk(a);
