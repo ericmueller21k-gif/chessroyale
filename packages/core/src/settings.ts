@@ -1535,14 +1535,14 @@ export function hiddenRoomSettings(): Partial<Settings> {
  * get run on our server ... just so we can verify no cheating"; docs/areas/santa-match.md). All of it is here so Eric can tune it:
  * `boss` is who you meet; `maia` is the Maia rating his strength is set from. The engine server has no Maia, so there he draws
  * from Stockfish's scores (chess looseDraw) by `serverDraw`: how many points worse a move is when it's a third as likely as the best. It's
- * set so he gives away as much a move as Maia at 1600 (Dec 23; reports/easy-stand-in.md). No Stockfish level does: the blunder guard held
+ * set so players at 1200 and 1600 beat him about as often as they beat Maia at 1600 (Dec 23; reports/santa-server-draw.md). No Stockfish level does: the blunder guard held
  * every one from 1400 to 2333 near perfect play. `joinWaitSec` is how long the match waits for you to come in before it closes.
  * `atOnce` is how many of an account's matches may be on at a time, and `perDay` how many it may start in any 24 hours (each turn
  * costs the engine server two full searches, which the Hidden Boss shares: the review of #1542, S1; the director's numbers).
  * `dungeon` and `way`: the maze he waits in (one of DUNGEON_TOKENS.saved) and the minions nobody gets past on the way to him, by id. A saved
  * run has got to him once it has beaten them all (Dec 21; server santa-run.ts); a test holds the list to the app's maze.
  */
-export const SANTA_MATCH = { boss: "santa", maia: 1600, serverDraw: 8, joinWaitSec: 60, atOnce: 1, perDay: 20, dungeon: "holiday", way: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"] } as const;
+export const SANTA_MATCH = { boss: "santa", maia: 1600, serverDraw: 9, joinWaitSec: 60, atOnce: 1, perDay: 20, dungeon: "holiday", way: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"] } as const;
 
 /**
  * The settings of Santa's refereed match (SANTA_MATCH): Boss Battle's party battle for one (the team's one clock, the God King's

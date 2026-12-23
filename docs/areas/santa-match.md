@@ -62,7 +62,8 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
 - **Santa's moves** come from the engine server alone, on the path the Hidden Boss's phase 1 fallback uses, made general
   (`lobby.ts` `askHis`, `searchHis`, `hisSearched`): every legal move searched, then one drawn (`looseDraw`) by
   `SANTA_MATCH.serverDraw`, with `hatSteer`. The device is sent no `bossRequest` and no `bossBrain`. The engine server runs Stockfish,
-  so the draw is set to give away about as much a move as Maia at 1600; a Stockfish level can't (Dec 23, `reports/easy-stand-in.md`).
+  so the draw is set for about as many wins against him as against Maia at 1600; no Stockfish level allows that (Dec 23,
+  `reports/santa-server-draw.md`).
   The Abominable Snowman keeps his level and the guard. Real Maia on the server would be a new container
   image, which is Eric's to approve.
 - **The player's turns** are scored from the engine server's search of the turn's position (`lobby.ts`, "A refereed match":
