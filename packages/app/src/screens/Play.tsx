@@ -460,7 +460,8 @@ export function PlayScreen({
               </span>
             ) : (
               <span>
-                <strong>Your move.</strong>{" "}
+                {/* (A wrong try into the dark: in a narrow box what it cost says it alone. Dec 23, the layout audit's 94.) */}
+                <strong>{note && !note.pending ? <Long>Your move.</Long> : "Your move."}</strong>{" "}
                 {/* (How many have picked goes first when something else is said after it.) */}
                 {!alone && (note || hint !== null || barred || bulletOn(match.boss) || match.boss.staggerNext ? <Long><span class="muted">{doneCount}/{alive.length} picked </span></Long> : <span class="muted">{doneCount}/{alive.length} picked </span>)}
                 {note && !note.pending && strand ? (

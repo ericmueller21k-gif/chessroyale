@@ -7,6 +7,7 @@ import { LiveNumber } from "./LiveNumber.tsx";
 import { clockShown } from "../clock-text.ts";
 import { StreakFire } from "./StreakFire.tsx";
 import { Glyph } from "./Glyph.tsx";
+import { nameEms } from "./Fit.tsx";
 
 /** Points with their sign, to `dp` decimals (Crowd 50 v 50's are kept to 2: scoreDp). */
 const signed = (x: number, dp: number) => (x >= 0 ? "+" : "") + x.toFixed(dp);
@@ -153,7 +154,8 @@ export function RaceTower({
         {/* (A streak's fire: a badge on the rank square's corner, so the name keeps its room.) */}
         {!r.out && r.streak !== undefined && <StreakFire count={r.streak} />}
       </span>
-      <span class="t-name">
+      {/* (`--ems`: the name's width, so a long one is drawn smaller to fit beside its ✓, there or not yet: styles.css, .t-name-text.) */}
+      <span class="t-name" style={{ "--ems": nameEms(r.name).toFixed(3) }}>
         {done?.has(r.id) && <span class="t-check">✓</span>}
         {teams && r.team && <span class={`team-chip ${r.team}`} title={r.team === "w" ? "White team" : "Black team"} />}
         {mini ? <span class="t-name-text">{r.name}</span> : <PlayerName class="t-name-text" name={r.name} uid={r.uid} you={r.isYou} bot={r.isBot} />}
