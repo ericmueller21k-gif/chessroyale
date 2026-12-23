@@ -1261,7 +1261,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   - Load 2: session_01JuCWRuix7qdEpYKVnDp31v, claude/load-2 (local only; full lane).
   - Crash hunt: session_01JuCWRvBADPK2PcQoFAQEn9, claude/crash-hunt.
   - Fresh eyes: session_01JuCWRvJr4ocugi4hsYpr5q, review/fresh-eyes.
-- Champions react: the table came 20:38Z and is approved (seven kinds; the first use of a power is always answered, later about half, more without words); next from it: the God King's lines.
+- Champions react: the table and the God King's lines are approved (five small changes sent; core at 8a8a82250). Next from it: the simulation, screens at every size, two clips. The writers started 20:51Z from notes/briefs/champions-react-lines.md: words 1 (Storm Wizard, Ninja, Reina) session_01JuCWRv69asdXPEpG5fnsf8, claude/champion-words-1; words 2 (God Queen, Bunny, Goose, Baboon) session_01JuCWRvWigyDhckqUZFX2ez, claude/champion-words-2. Each sends me its list before pushing.
+- Load 2: an arrival costs 36 lookups for a returning player, 52 for a new one, and 1 v 1 PLAY 25 more; it starts with 1 v 1. Voice 1 (#1727) is live, and Eric has been told.
 - The anti-cheat audit is done (the list by message only, in its session and mine; never write it here). Its helper builds two: `claude/case-page` (the admin's case page: a question before every action on an account, the evidence first), then `claude/pvp-pay` (what 1 v 1 and private rooms pay; full lane, needs a reviewer).
 - Crash hunt: two real finds, both small (another boss still tracks pieces a power moved; the Mammoth Slam can free his own pawn to promote). Fixes in one PR from claude/crash-hunt; the hunt goes on.
 - Engine audit: compares 17.1 with 19 from npm's builds only (no other GitHub repository attached).
