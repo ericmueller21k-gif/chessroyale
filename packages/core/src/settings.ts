@@ -4111,13 +4111,14 @@ export const KING_SPEECH = {
    * (champion-reacts.ts). He talked too much once (Oct 9), so few of either.
    */
   react: {
-    /** At most this many with words and this many gestures a battle (they take turns)… */
-    linesMax: 6,
-    gesturesMax: 6,
-    /** …each this many crowd moves after the last. */
+    /** At most this many with words a battle, and this many gestures (but a power's first use and an ultimate are always answered)… */
+    linesMax: 10,
+    gesturesMax: 10,
+    /** …no line sooner than this many crowd moves after the last reaction. */
     gapMoves: 3,
-    /** A kind of power he has answered this battle is answered again this often. */
+    /** A power he has answered this battle is answered again this often, and that often with words. */
     repeatChance: 0.5,
+    repeatWords: 0.35,
     /** The beat after the boss's words end, and how long into your turn he may still react (ms). */
     afterMs: 500,
     waitMs: 10_000,

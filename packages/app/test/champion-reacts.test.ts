@@ -119,7 +119,7 @@ describe("when he answers", () => {
 });
 
 describe("how much", () => {
-  it("never two close together, words and gestures by turns, no line twice, and never more than a battle's share", () => {
+  it("never two close together, no line twice, and never more than a battle's share", () => {
     const at: number[] = [];
     const did: string[] = [];
     const said: string[] = [];
@@ -131,21 +131,25 @@ describe("how much", () => {
       if (out.did === "line") said.push(kingLine(t + 5000)!.text);
     }
     at.slice(1).forEach((m, i) => expect(m - at[i]!).toBeGreaterThanOrEqual(R.gapMoves));
-    expect(did.slice(0, 4)).toEqual(["line", "gesture", "line", "gesture"]);
+    expect(did.length).toBeGreaterThan(R.linesMax);
     expect(did.filter((d) => d === "line").length).toBeLessThanOrEqual(R.linesMax);
     expect(did.filter((d) => d === "gesture").length).toBeLessThanOrEqual(R.gesturesMax);
     expect(new Set(said).size).toBe(said.length);
   });
-  it("answers a kind he has answered before only now and then", () => {
+  it("answers a power's first use and every ultimate, and any other use only now and then", () => {
     expect(turn(1, ["drag"]).did).toBe("line");
     rest(2);
-    expect(turn(6, ["bounce"], { rng: never }).plan).toBeNull();
+    expect(turn(6, ["drag"], { rng: never }).plan).toBeNull();
     rest(7);
-    expect(turn(10, ["freeze"], { rng: never }).plan).toMatchObject({ cue: "held" });
+    expect(turn(10, ["freeze"], { rng: never }).plan).toMatchObject({ cue: "stuck", words: true });
+    // (Right after another: a gesture. The ultimate again: always, and mostly a gesture.)
+    expect(turn(11, ["bounce"], { rng: never }).did).toBe("gesture");
+    rest(12);
+    expect(turn(16, ["bounce"], { rng: never }).did).toBe("gesture");
   });
   it("a champion with no line of his own for it answers with a gesture, never the God King's words", () => {
     setChampion("ninja");
-    expect(turn(1, ["drag"])).toMatchObject({ plan: { words: true }, did: "gesture" });
+    expect(turn(1, ["drag"])).toMatchObject({ plan: { words: false }, did: "gesture" });
     expect(kingLine(t + 5000)).toBeNull();
   });
 });

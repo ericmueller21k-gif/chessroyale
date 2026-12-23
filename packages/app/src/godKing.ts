@@ -29,23 +29,25 @@ import { KING_VS_RECLUSE } from "./characters/recluse-lines.ts";
 
 /** What a boss's power is to him (champion-reacts.ts, POWER_REACTS). */
 export type PowerReact =
-  /** The board was changed: a piece moved, stolen, painted or hidden. */
+  /** No honest move: a piece moved, stolen, painted or hidden, or a move out of turn. */
   | "tricked"
   /** The power took a piece of ours. */
   | "hurt"
   /** Our clock. */
   | "rushed"
-  /** Pieces locked, or squares closed. */
-  | "held"
+  /** Pieces of ours that can't move. */
+  | "stuck"
+  /** Squares or lines we can't use. */
+  | "closed"
   /** Marked or started; it hasn't landed yet. */
   | "aimed"
-  /** The boss gained a piece, a move or strength. */
+  /** The boss gained a piece, a shield or strength. */
   | "stronger"
   /** It missed, ended or did little. */
   | "shrugged";
 /** Cheering you on: ahead after winning a piece, a run of good moves, his army thin, the end in sight. */
 export type CheerCue = "ahead" | "streak" | "thin" | "nearly";
-export const REACT_CUES = ["tricked", "hurt", "rushed", "held", "aimed", "stronger", "shrugged", "ahead", "streak", "thin", "nearly"] as const satisfies readonly (PowerReact | CheerCue)[];
+export const REACT_CUES = ["tricked", "hurt", "rushed", "stuck", "closed", "aimed", "stronger", "shrugged", "ahead", "streak", "thin", "nearly"] as const satisfies readonly (PowerReact | CheerCue)[];
 export type ReactCue = PowerReact | CheerCue;
 
 export type KingCue =
@@ -194,20 +196,20 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   // His answers to a boss's powers (Dec 23, champion-reacts.ts). Each has to be true of every power of its kind, and names no boss: a tower
   // floor has several. A power's own line of his is in characters/king-power-lines.ts.
   tricked: [
-    "Sorcery! Look at the board again.",
+    "Oh, for the love of me!",
     "A cheap trick. I have seen better.",
     "That was no honest move!",
     "Cheating, in front of a god?",
-    "The board has changed. So must our plan.",
+    "Is anyone reading the rules?",
     "I will remember that insult.",
   ],
   hurt: [
-    "We lost a brave one. Make it count.",
+    "I liked that one!",
     "That one will be avenged!",
     "Grr. That was one of mine.",
-    "A cruel blow. Hold the line.",
+    "Rude. Very rude.",
     "The bards will sing of that soldier.",
-    "Chin up. Fight harder.",
+    "Oh, now I'm angry.",
   ],
   rushed: [
     "Breathe. A god is never late.",
@@ -217,13 +219,21 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
     "Haste is for thieves and squires.",
     "Quick hands, cool head.",
   ],
-  held: [
-    "Chains do not hold forever.",
-    "We move what we can. Onward!",
-    "Blocked? Then we go around.",
+  stuck: [
     "Stand firm. This will pass.",
+    "We move what we can. Onward!",
+    "Nobody told me we could cheat.",
+    "I have been stuck in worse places.",
+    "Fine. We fight with the rest.",
+    "Hold on, brave one. We'll be back.",
+  ],
+  closed: [
+    "Blocked? Then we go around.",
+    "I was going to stand there!",
+    "Fewer squares, so choose well.",
     "A wall is only a slow door.",
-    "Fewer moves, so choose well.",
+    "Whose board is this? Ours!",
+    "There is always another road.",
   ],
   aimed: [
     "I do not like the look of that.",
@@ -234,9 +244,9 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
     "A threat is not yet a blow.",
   ],
   stronger: [
-    "So the tyrant grows. Good. I was bored.",
+    "So the tyrant wants more. Good.",
     "More for them? More glory for us.",
-    "Let it grow. It will fall harder.",
+    "The higher they climb, the longer the fall.",
     "Big is not the same as brave.",
     "Hmph. I was stronger at breakfast.",
     "Then we strike harder.",
@@ -335,7 +345,8 @@ const KIND: Record<KingCue, Kind> = {
   tricked: "react",
   hurt: "react",
   rushed: "react",
-  held: "react",
+  stuck: "react",
+  closed: "react",
   aimed: "react",
   stronger: "react",
   shrugged: "react",
@@ -356,7 +367,7 @@ const TEACHING: Record<KingCue, boolean> = {
   intro: false, idle: false, queenLost: false, queenWon: false, greatMove: false, goodMove: false, badMove: false,
   crowdCapture: false, crowdCheck: false, bossCapture: false, staggered: false, struck: false, kingPlays: false, winning: false,
   losing: false, lastStand: false, lastWords: false, rise: false, funhouse: false, rushWell: false,
-  tricked: false, hurt: false, rushed: false, held: false, aimed: false, stronger: false, shrugged: false, ahead: false, streak: false,
+  tricked: false, hurt: false, rushed: false, stuck: false, closed: false, aimed: false, stronger: false, shrugged: false, ahead: false, streak: false,
   thin: false, nearly: false,
 };
 export const TEACHES: ReadonlySet<KingCue> = new Set((Object.keys(TEACHING) as KingCue[]).filter((c) => TEACHING[c]));
@@ -449,6 +460,13 @@ const spoken = new Set<string>();
 /** The reactions said this battle: none comes twice. */
 const reacted = new Set<string>();
 
+/** What the champion can still say for a reaction this battle: the God King's own line for the `power`, else the kind's; none: a gesture. */
+export function reactLines(cue: KingCue, power?: PowerEventKind): string[] {
+  const fresh = (all: readonly string[] = []) => all.filter((l) => !reacted.has(l));
+  const own = power && kingLines() === KING_LINES ? fresh(KING_POWER_LINES[power]) : [];
+  return own.length ? own : fresh(kingLines()[cue]);
+}
+
 /**
  * Says a line for `cue` (unless the dice, a recent line or a repeat of `key`
  * say otherwise). `key` names the moment, so a screen drawn twice speaks once.
@@ -473,9 +491,7 @@ export function kingSay(cue: KingCue, key: string, now = Date.now(), rng: () => 
   }
   // (A silly champion's line that teaches: the God King's words, which his voice subtitles, `kingWords`.)
   const lines = (TEACHES.has(cue) && isSilly() ? KING_LINES : kingLines())[cue] ?? [];
-  const fresh = (all: readonly string[]) => all.filter((l) => !reacted.has(l));
-  const forPower = power && kingLines() === KING_LINES ? fresh(KING_POWER_LINES[power] ?? []) : [];
-  const options = kind === "react" ? (forPower.length ? forPower : fresh(lines)) : lines.length > 1 ? lines.filter((l) => l !== lastLine.get(cue)) : lines;
+  const options = kind === "react" ? reactLines(cue, power) : lines.length > 1 ? lines.filter((l) => l !== lastLine.get(cue)) : lines;
   // (A champion with no line for it, or none left this battle.)
   if (!options.length) return null;
   const text = options[Math.floor(rng() * options.length)]!;
