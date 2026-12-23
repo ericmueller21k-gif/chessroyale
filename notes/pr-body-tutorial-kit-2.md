@@ -1,10 +1,12 @@
 # The tutorials' kit, part 2: new accounts start by themselves, and the light stays on the screen
 
-What was left on the kit before the tutorials can go live. `TUTORIAL.live` is still false, so players see none of this.
+What was left on the kit before the tutorials can go live. `TUTORIAL.live` is still false, so players see none of the tutorials' changes. They do get one fix, below.
+
+**A fix for players:** when a Battle Tower party's START never got you up to the floor (the server couldn't be reached, or you went out during the walk), your own Start after it went to the old party's floor. Now it goes to yours.
 
 **What changes for admins and test servers**
 - **A new account is taken in once.** 50 v 50 opens as home's walkthrough closes, and the tower's tutorial opens on the first walk into the tower. `TUTORIAL.newFrom` (off for now) says which accounts count as new.
-- **It waits while you're busy:** a match, a search or lobby, a party or its sheet, an invite or joining one, a card or pop-up of home's or the tower clerk's, Auto chess, or the walk up to a tower floor. Nothing is marked taken, home's pop-ups don't wait for it, and it opens as that ends.
+- **It waits while you're busy:** a match, a search or lobby, a party or its sheet, an invite or joining one, a card or pop-up of home's or the tower clerk's, Auto chess, the walk up to a tower floor, or a question about that floor. Nothing is marked taken, home's pop-ups don't wait for it, and it opens as that ends.
 - **The music plays at half its level** under a tutorial, so the narrator is heard over it.
 - **The light and the glow stay on the screen.** When a phone is turned, what a part scrolled to comes back.
 - **A tutorial that can't open says why:** the list stays, and the row reads "Finish your match first."
@@ -22,9 +24,9 @@ What was left on the kit before the tutorials can go live. `TUTORIAL.live` is st
 - `golden/me-answers.txt`: four answers gain `tutorialsWaiting: [crowd, tower]`.
 - e2e browsers start with the tutorials already taken, so other specs aren't interrupted; a spec can opt out (`tutorialsTaken`).
 
-Added: the room attribute, a match's history step, a new account from home and in the tower, and one that's in a search, at a party's link, at a lobby's link, or joining a friend's tower party or lobby with the server slow to answer (`tutorial-kit.spec.ts`; each fails with its wait taken out); an invite that runs out unseen goes by itself (`friends.test.ts`); the walk up to a tower floor by both STARTs (`tower-party.spec.ts`); one held while another tutorial is open; unit tests for who is new, what's waiting, the music, and `/api/me` calling nobody new off the test servers (`arrival.test.ts`).
+Added: the room attribute, a match's history step, a new account from home and in the tower, and one that's in a search, at a party's link, at a lobby's link, or joining a friend's tower party or lobby with the server slow to answer (`tutorial-kit.spec.ts`; each fails with its wait taken out); an invite that runs out unseen goes by itself (`friends.test.ts`); the walk up to a tower floor by both STARTs, a floor's question in the lobby, and your own Start after a party's floor you never got up to, both ways (`tower-party.spec.ts`); one held while another tutorial is open; unit tests for who is new, what's waiting, the music, and `/api/me` calling nobody new off the test servers (`arrival.test.ts`).
 
-**Checked:** typecheck; app, core and e2e unit tests and two server files, 5,335 passed, 4 skipped. The tutorial and tower-party specs on the phone, 26 passed. Before the last round, friends, front-door, events and battle-tower passed too. The box rule passes on all five real parts merged in a scratch copy with #1693. Looked at every key size and 1536 x 730, in dark with reduced motion.
+**Checked:** typecheck; app and e2e unit tests, 4,615 passed, 4 skipped. The tutorial, tower-party and battle-tower specs on the phone, all passed. Core and two server files passed the round before; friends, front-door and events two rounds before. The box rule passes on all five real parts merged in a scratch copy with #1693. Looked at every key size and 1536 x 730, in dark with reduced motion.
 
 **Not in it yet:** the server saying the chest was opened, which waits for the chest to be in main.
 
