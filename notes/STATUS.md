@@ -937,6 +937,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Fix** (session_01JuCWRsL2gXAHrjzLqpVcvi, claude/stranger-storm-read): the eval bar gets the game's own position; the same for Hollow's check in the dark; sweep over every tower boss + a browser test that walks the king to e2. Its sha is coming; FRONT of the line. Text: notes/pr-body-stranger-storm-crash.md.
 - **#1702 is free to merge** once its two re-runs are done (bm5ywjk0z).
 
+## 2026-12-23 11:31 (by the clock): #1707 HELD: Wrangler flaked again
+
+- **#1707's re-run flaked too** (job 158528566281, boss-smoke Wrangler on the phone; the run says success, the tally says 1 flaky): 2 of 2 on #1707, on no other PR's run seen. Taken as #1707's own doing until shown otherwise. No third run. session_01JuCWRuHmJdwVRQ2Mk8r19W measures how often his lasso comes in real Very easy battles with the stand-in; if rarer, it's fixed in #1707, and the other bosses' passives are checked too. #1710's Medium alone doesn't free #1707.
+- Lesson for me: a re-run's "success" isn't clean; read the tally before telling anyone.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
