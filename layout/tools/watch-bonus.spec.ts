@@ -1,0 +1,53 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { expect, type Page } from "@playwright/test";
+import { CRATES, BOSS_CRATES, ETCH_TIERS, itemDef, itemName, tierEtchings } from "@chessroyale/core";
+import { giveCrates, test } from "../../e2e/helpers.ts";
+import { SIX, THEME } from "./nine.ts";
+import { account } from "./watch-account.ts";
+/**
+ * A crate opening whose bonus crate opens itself (Dec 23, claude/bonus-crate-opens), signed in: the first card, "BONUS!", the second opening and the end card with each of its two items, real buttons and all.
+ * The server's answer is changed on its way (BO_CASES): names, the two longest names with an etching on the bonus's; etched, a first item with the longest etching and a shiny; ride, a Transcendent ride as the bonus;
+ * rides, one as each. Every frame: does the stage, its head or the card's place jump; each stop: words cut, past their box or on each other, tiles, buttons off the window or under something, Done's room. bonus--<case>--<size>.json; bonus-report.py <folder>.
+ */
+const OUT = process.env.STILLS_OUT!; mkdirSync(OUT, { recursive: true }); test.describe.configure({ mode: "parallel" });
+const CASES = (process.env.BO_CASES ?? "names,etched,ride").split(",");
+const inst = (def: string, seed: number, color = "red", blemish = 40) => ({ id: `w${seed}`, def, color, color2: "yellow", blemish, seed });
+const pool = [...CRATES, ...BOSS_CRATES], defs = [...new Set(pool.flatMap((c) => c.items))].filter((d) => itemDef(d)), nm = (d: string) => itemName(inst(d, 1) as any);
+const word = (s: string) => Math.max(...s.split(" ").map((w) => w.length)), byLen = [...defs].sort((a, b) => nm(b).length - nm(a).length), byWord = [...defs].sort((a, b) => word(nm(b)) - word(nm(a)) || nm(b).length - nm(a).length), byDesc = [...defs].sort((a, b) => itemDef(b)!.description.length - itemDef(a)!.description.length);
+const etchs = ETCH_TIERS.flatMap((t) => tierEtchings(t).map((e) => ({ etching: e.id, tier: t, n: ((e as any).name ?? "").length + ((e as any).description ?? (e as any).line ?? "").length }))).sort((a, b) => b.n - a.n), etch = ({ etching, tier }: { etching: string; tier: string }) => ({ etching, tier });
+const RIDE = "balloon-pup", crateFor = (d: string) => (BOSS_CRATES.find((c) => c.items.includes(d)) ?? CRATES.find((c) => c.items.includes(d)) ?? BOSS_CRATES.find((c) => c.boss === "tiger")!).id;
+const one = (def: string, seed: number, o: { e?: any; fischer?: boolean; blemish?: number } = {}) => { const item = inst(def, seed, "red", o.blemish ?? 40); return { item, roll: { fischer: !!o.fischer, def, color: item.color, color2: item.color2, blemish: item.blemish, seed }, ...(o.e ? { etching: etch(o.e) } : {}) }; };
+const ANSWER: Record<string, () => any> = {
+  names: () => ({ ...one(byLen[0]!, 3), opened: { crate: crateFor(byLen[1]!), ...one(byLen[1]!, 4, { e: etchs[0] }) } }),
+  etched: () => ({ ...one(byDesc[0]!, 5, { e: etchs[1], blemish: 0 }), opened: { crate: crateFor(byWord[0]!), ...one(byWord[0]!, 6, { blemish: 0, e: etchs[2] }) } }),
+  ride: () => ({ ...one(byLen[2]!, 7), opened: { crate: crateFor(RIDE), ...one(RIDE, 8, { fischer: true }) } }),
+  rides: () => ({ ...one(RIDE, 9, { fischer: true, e: etchs[0] }), opened: { crate: crateFor(RIDE), ...one(RIDE, 10, { fischer: true }) } }),
+};
+const recorder = () => { const w = window as any; w.__b = []; let last = ""; const f = () => { requestAnimationFrame(f); const R = (s: string) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round); }; const now = { stages: R(".crate-opening .cox-stages"), head: R(".crate-opening .cox-head"), title: document.querySelector(".crate-opening .ff-title")?.textContent, status: document.querySelector(".crate-opening .cox-status")?.textContent, bonus: !!document.querySelector('[data-testid="crate-bonus"]'), strip: !!document.querySelector(".cox-stage:not(.cox-wait):not(.cox-bonus) .spin-tile, .cox-stage:not(.cox-wait) .present-art"), pair: !!document.querySelector(".reveal-pair") }, k = JSON.stringify(now); if (now.stages && k !== last) { last = k; w.__b.push({ t: Math.round(performance.now()), ...now }); } }; requestAnimationFrame(f); };
+const facts = (page: Page) => page.evaluate(() => {
+  const layer = document.querySelector<HTMLElement>(".crate-opening")!, vis = (e: Element) => (e as HTMLElement).checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !!e.getClientRects().length, L = layer.getBoundingClientRect(), bad: string[] = [];
+  const root = [...layer.querySelectorAll<HTMLElement>(".cox-bonus-card, .reveal-card")].filter(vis).find((e, _, a) => e.matches(".cox-bonus-card") || !a.some((x) => x.matches(".cox-bonus-card"))); if (!root) return { none: true } as any;
+  const b = root.getBoundingClientRect(), ts: { t: string; q: DOMRect; e: HTMLElement }[] = [], head = layer.querySelector<HTMLElement>(".cox-head")!;
+  for (const top of [root, head]) { const w = document.createTreeWalker(top, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentElement!; if (!n.textContent!.trim() || !vis(e)) continue; const g = document.createRange(); g.selectNodeContents(n); for (const q of g.getClientRects()) if (q.width > 1) ts.push({ t: n.textContent!.trim().slice(0, 34), q, e }); } }
+  for (const { t, q, e } of ts) { const c = root.contains(e) ? b : L; if (q.left < c.left + 1 || q.right > c.right - 1 || q.top < c.top - 1 || q.bottom > c.bottom + 1) bad.push(`outside: ${t}`); if (q.bottom > innerHeight || q.top < 0) bad.push(`off the window: ${t}`); const p = e.closest("button"); if (p) { const o = p.getBoundingClientRect(); if (q.left < o.left + 1 || q.right > o.right - 1 || q.top < o.top || q.bottom > o.bottom) bad.push(`past its button: ${t} ${Math.round(q.right - o.right)},${Math.round(q.bottom - o.bottom)}`); const a = p.querySelector(".item-art")?.getBoundingClientRect(); if (a && Math.min(a.right, q.right) - Math.max(a.left, q.left) > 1 && Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top) > 3) bad.push(`on its picture: ${t}`); } }
+  for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) { if (ts[i]!.e === ts[j]!.e) continue; const [p, q] = [ts[i]!.q, ts[j]!.q], W = Math.min(p.right, q.right) - Math.max(p.left, q.left), H = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (W > 2 && H > 4) bad.push(`on each other: ${ts[i]!.t} + ${ts[j]!.t}`); }
+  for (const e of root.querySelectorAll<HTMLElement>("*")) if (vis(e) && e.clientWidth && getComputedStyle(e).overflowX !== "visible" && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)) bad.push(`cut: ${e.innerText.slice(0, 30)}`);
+  const btn = [...root.querySelectorAll("button")].filter(vis).map((x) => { const q = x.getBoundingClientRect(), h = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return `${x.innerText.replace(/\s+/g, " ")} ${Math.round(q.width)}x${Math.round(q.height)}${q.bottom > innerHeight ? " OFF" : x.contains(h) || x.disabled ? "" : ` UNDER ${(h as HTMLElement)?.className}`}`; });
+  const S = [...document.querySelectorAll(".crate-opening, .crate-opening *")].filter((e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)).map((e) => `${(e as HTMLElement).className} ${e.scrollHeight - e.clientHeight}`);
+  const item = layer.querySelector(".cox-stage:not(.cox-bonus) .cox-item")?.getBoundingClientRect(), art = root.querySelector(".reveal-art")?.getBoundingClientRect(), H = head.getBoundingClientRect();
+  return { box: [b.left, b.top, b.right, b.bottom].map(Math.round), headBottom: Math.round(H.bottom), overHead: ts.some(({ e, q }) => head.contains(e) && q.bottom > b.top + 1 && q.top < b.bottom && q.right > b.left && q.left < b.right), spare: Math.round(innerHeight - b.bottom), layer: [L.left, L.top, L.right, L.bottom].map(Math.round), pic: art && Math.round(art.width), itemOff: item && art && item.width ? Math.round(Math.max(Math.abs(item.left + item.width / 2 - art.left - art.width / 2), Math.abs(item.top + item.height / 2 - art.top - art.height / 2))) : null, scrolls: S, btn, bad: [...new Set(bad)], says: root.innerText.replace(/\s+/g, " ").slice(0, 200) };
+});
+for (const v of SIX.filter((s) => !process.env.STILLS_SIZES || process.env.STILLS_SIZES.split(",").includes(s.id))) for (const c of CASES)
+  test(`a bonus opening, ${c}, on ${v.label} (${THEME})`, async ({ browser }) => {
+    test.setTimeout(4 * 60_000); const page = await account(browser, v), out: any = { errors: [], at: {} }; page.on("pageerror", (e) => out.errors.push(e.message)); await page.addInitScript(recorder);
+    await giveCrates(page, "beta-001", 2, 2); await page.route("**/api/locker/open", async (r) => { const res = await r.fetch(), body = (await res.json()) as any; await r.fulfill({ response: res, json: { ...body, etching: undefined, ...ANSWER[c]!() } }); });
+    const stop = async (n: string, wait = 450) => { await page.waitForTimeout(wait); out.at[n] = await facts(page); await page.screenshot({ path: `${OUT}/b-${c}-${n}--${v.id}.png`, scale: "css" }); writeFileSync(`${OUT}/bonus--${c}--${v.id}.json`, JSON.stringify(out, null, 1)); };
+    await page.goto("/shop?crates&bonus=winter-1"); await page.locator('.crate-row[data-crate="beta-001"]').click(); await page.getByRole("button", { name: /Open · 1 key/ }).click();
+    const layer = page.getByTestId("crate-opening"), card = layer.locator(".reveal-card:not(.cox-bonus-card)"), bonus = page.getByTestId("crate-bonus"), pair = layer.getByTestId("reveal-pair");
+    await expect(card).toBeVisible({ timeout: 60_000 }); await stop("first", 500); await expect(bonus.locator(".cox-bonus-card")).toBeVisible({ timeout: 10_000 }); await stop("bonus", 700);
+    await expect(bonus).toHaveCount(0, { timeout: 20_000 }); await page.waitForTimeout(900); await page.screenshot({ path: `${OUT}/b-${c}-strip--${v.id}.png`, scale: "css" });
+    if (c.startsWith("ride")) { await layer.locator(".fischer-stage").waitFor({ timeout: 30_000 }).catch(() => undefined); await page.waitForTimeout(900); await page.screenshot({ path: `${OUT}/b-${c}-banner--${v.id}.png`, scale: "css" }); }
+    await expect(pair).toBeVisible({ timeout: 60_000 }); await stop("end", 1500); await pair.getByRole("button").first().click(); await stop("end-first", 700); await pair.getByRole("button").last().click(); await stop("end-back", 700);
+    out.frames = await page.evaluate(() => (window as any).__b); writeFileSync(`${OUT}/bonus--${c}--${v.id}.json`, JSON.stringify(out, null, 1));
+    await card.getByRole("button", { name: "▶ Done" }).click(); await expect(layer).toHaveCount(0); await page.context().close();
+  });
