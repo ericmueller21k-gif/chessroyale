@@ -16,8 +16,8 @@ import { boardSquares } from "../board/dom.ts";
 /**
  * Hollow's Lights out on the board, from the shared state (the server's test and timing, solo's alike): the game paused,
  * nobody's clock running. His banner; he leaves his corner for his spot above the board (on a computer he plays it all where he stands,
- * beside the board, as every boss casts there: PowerParts.tsx Cast; Dec 23) and smashes his strand in three strikes, a section at a time, the board dimming a step at each, night at the last. Then each round: he names his
- * pieces ("Find my queen."), a bar counts your seconds down (each tap, right or wrong, gives you a second more: the bar
+ * beside the board, as every boss casts there: PowerParts.tsx Cast; Dec 23) and smashes his strand in three strikes, a section at a time, the board dimming a step at each, night at the last. Then each round: he taunts
+ * you ("Do you remember?"), the row under the board names his pieces ("Find my queen."), a bar counts your seconds down (each tap, right or wrong, gives you a second more: the bar
  * bumps back up with a "+1s"), and every square takes a tap: a piece found flashes back into view; a wrong square gets
  * his red-violet slash. The round is over once everyone has used their tries or run out of time. At the round's end the answers show (gold), the pieces not found cost lightsOutMiss each, and the
  * night closes over them again. Then a fresh strand spills from the void, the light spreads out from him across the
@@ -114,9 +114,10 @@ export function lightsStatus(lights: LightsView, graceMs: number, now: number): 
 }
 
 /**
- * The dock through Lights out: the round's prompt, whole (his sentence, in smaller letters if it would take more
- * than the dock's two lines, measured in its own font and box; past that the compact list), your count or the round's result, and the crowd's meter: its
- * find rate so far against lightsOutHold (the line), from the server's count, moving as anyone taps.
+ * The dock through Lights out, the one place his pieces are named: the round's prompt, whole (in smaller letters if it
+ * would take more than the dock's two lines, measured in its own font and box; past that the compact list), your count
+ * or the round's result, and the crowd's meter: its find rate so far against lightsOutHold (the line), from the
+ * server's count, moving as anyone taps.
  */
 export function LightsDock({ lights, graceMs, now }: { lights: LightsView; graceMs: number; now: number }) {
   const st = lightsStatus(lights, graceMs, now);

@@ -1294,8 +1294,8 @@ export function findLine(targets: readonly (string | LightsOutTarget)[]): string
 }
 
 /**
- * The prompt for the dock's one line: findLine when it's short enough, else a compact list ("Find: a rook, a knight,
- * e-pawn"), since his own words show in full in his text box over the board.
+ * The dock's last resort, when findLine doesn't fit its two lines even in small letters: a compact list ("Find: a rook,
+ * a knight, e-pawn").
  */
 export function findShort(targets: readonly (string | LightsOutTarget)[], max = 30): string {
   const full = findLine(targets);
