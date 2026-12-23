@@ -566,6 +566,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Chest** c1efc3bf45b9663fa535d0d312562b59be28fd98: ready; merges main once #1697 is in, then its PR. **kit-2** a640cd773, not ready.
 - **Easy stand-in**: 1000 end and Moo measured first, then takeover + slow-line, then online Santa. Floor 1 sweep (Maia, 600 player): Boingo 10, Grex 10, Alfil 9, Hollow 9, Folio 8, Ginger 8, Big Boy 6 of 10, Puddles 4 of 7; aim 8 of 10; the helper tells what beats the player for each under it, tunes nothing before that.
 
+## 2026-12-23 06:14 (by the clock): #1693 green; floor 1's table
+
+- **#1693** a7f657c74: 1,790/0/0, fits main; waits only for the layout watch's short look. **Main 6bdeaf865's full run: 1,782/0/0.**
+- **#1699's run** at d1e30dbea: 1,790 passed, the 2 known home-ranked ones failed.
+- **Floor 1, 600 player (Maia playing him):** Boingo, Grex, Chub & Chirp 10 of 10; Alfil, Hollow, Sawyer 9; Babur 17 of 20; Big Boy 16 of 20; Ginger, Folio, Smudgy, Wrangler 8; Puddles 14 of 20 (never mates; long games and stalemates); Moo 7 before his change, about 75% at 1400, now trying 1200. **17 of the 19 other games not won were the player's own stalemates**: the numbers for Eric's stalemate question.
+- Later: the town's bots without Maia still play at Stockfish's 1320 or more (duel.ts).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
