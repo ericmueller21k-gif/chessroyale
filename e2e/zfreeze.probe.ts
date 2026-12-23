@@ -1,11 +1,12 @@
 import { mkdirSync, openSync, writeFileSync, writeSync } from "node:fs";
 import type { CDPSession } from "@playwright/test";
-import { test } from "../helpers.ts";
-import { boxRule } from "../tutorial-box.ts";
+import { test } from "./helpers.ts";
+import { boxRule } from "./tutorial-box.ts";
 
 /** A throwaway probe (never merged): what holds the page for 2 s about 62 s after it loads, in CI's own Chromium. */
 const OUT = "probe-out";
-const PLAIN = Number(process.env.PROBE_PLAIN ?? 2);
+const PLAIN = [0, 3];
+const walk = (path: string[]) => Number(/walk (\d+)/.exec(path.join(" "))![1]);
 const FROM = 50_000, TO = 75_000;
 const CATS = ["toplevel", "sequence_manager", "ipc", "mojom", "blink", "cc", "viz", "gpu", "base", "v8", "devtools.timeline", "blink.user_timing", "loading", "latencyInfo", "disabled-by-default-devtools.timeline", "disabled-by-default-v8.gc", "disabled-by-default-gpu.service", "disabled-by-default-gpu.dawn"];
 let page_: CDPSession, browser_: CDPSession | null, started: Promise<void> | null, stopped = false;
@@ -33,7 +34,7 @@ test.beforeEach(async ({ page, browser }, info) => {
     const gc = HTMLCanvasElement.prototype.getContext as any;
     w.__gl = []; HTMLCanvasElement.prototype.getContext = function (this: any, k: any, o: any) { const t = performance.now(), had = this.__p; this.__p = 1; const r = gc.call(this, k, o); if (/webgl/.test(k) && !had) { w.__gl.push([Math.round(t), k, this.width, this.height]); this.addEventListener("webglcontextlost", () => w.__gl.push([Math.round(performance.now()), "lost"])); } return r; } as any;
   });
-  if (info.repeatEachIndex < PLAIN) return;
+  if (PLAIN.includes(walk(info.titlePath))) return;
   page_ = await page.context().newCDPSession(page);
   browser_ = await browser.newBrowserCDPSession();
   setTimeout(() => {
@@ -47,7 +48,7 @@ test.beforeEach(async ({ page, browser }, info) => {
 });
 
 test.afterEach(async ({ page, browser }, info) => {
-  const name = `${process.env.PROBE_NAME ?? "local"}-${info.repeatEachIndex}`;
+  const name = `${process.env.PROBE_NAME ?? "local"}-${walk(info.titlePath)}`;
   const now = await page.evaluate(() => performance.now());
   if (now < TO) await page.waitForTimeout(TO - now);
   stopped = true;
@@ -66,4 +67,4 @@ test.afterEach(async ({ page, browser }, info) => {
   for (;;) { const c = await browser_.send("IO.read", { handle: stream, size: 4_000_000 }); writeSync(fd, c.base64Encoded ? Buffer.from(c.data, "base64") : c.data); if (c.eof) break; }
 });
 
-boxRule("tower");
+for (let i = 0; i < 5; i++) test.describe(`walk ${i}`, () => boxRule("tower"));

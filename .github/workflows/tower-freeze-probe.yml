@@ -24,8 +24,8 @@ jobs:
       E2E_PREBUILT: "1"
       TOWN_DOUBLED: "1"
       PROBE_NAME: m${{ matrix.n }}
-      # (Even machines change the window's size at every step, as the box rule does; odd ones walk by the same clock with no change.)
-      PROBE_RESIZE: ${{ contains(fromJSON('[0,2,4,6,8]'), matrix.n) && '1' || '0' }}
+      # (Round 2: every machine changes the window's size at every step, kept to the clock of the run that froze.)
+      PROBE_PACED: "1"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,8 +36,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build -w maia-worker && (cd packages/app && npx vite build --sourcemap hidden)
-      - name: The walk, 8 times, 2 at once (the first 2 with no profiler)
-        run: timeout 600 npx playwright test -c e2e/probe/probe.config.ts --project desktop --retries 0 --repeat-each 8 --workers 2 || true
+      - run: lscpu | grep -E "Model name|^CPU\(s\)"; free -m
+      - name: The tests that ran before it on that machine, then the walk, 5 times
+        run: timeout 840 npx playwright test -c e2e/probe/probe.config.ts --project desktop --retries 0 --workers 2 || true
       - name: What held the page
         if: ${{ !cancelled() }}
         run: node --max-old-space-size=12000 e2e/probe/read.mjs

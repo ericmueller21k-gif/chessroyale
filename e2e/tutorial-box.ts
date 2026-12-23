@@ -36,6 +36,7 @@ export function boxRule(part: string, { from, until }: { from?: string; until?: 
           await page.setViewportSize({ width, height });
           await expect.poll(() => boxFault(page), { timeout: 1500, intervals: [60, 60, 120] }).toBeNull().catch(async () => void faults.push(`${at} at ${width} x ${height}: ${await boxFault(page)}`));
         }
+        if (process.env.PROBE_PACED === "1" && part === "tower") await page.waitForFunction((t) => performance.now() >= t, 1000 * (PACE[at] ?? 0), { polling: 50 });
       }
       const g = (await glow.count()) ? await glow.boundingBox() : null;
       if (g) await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
