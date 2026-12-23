@@ -94,7 +94,8 @@ import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
 import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
-import { t } from "../i18n/index.ts";
+import { num, t } from "../i18n/index.ts";
+import { Fit } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
 import { bonusOddsWords, colorWord, crateBlurb, etchingOdds, everyLevelWords, listed, ownColorsWords, percent, purityOdds, slotWord, tierWord, tradeWords, whose, wordsOf } from "../i18n/shop-parts.tsx";
 import { TokenArt } from "../components/TokenArt.tsx";
@@ -997,7 +998,7 @@ export function ColorsAndPurity({ crate, admin }: { crate: CrateDef; admin: bool
         {ITEM_COLORS.map((c) => (
           <span key={c.id} class="color-chip">
             <i style={{ background: c.hex2 ? `linear-gradient(135deg, ${c.hex}, ${c.hex2}, ${c.hex})` : c.hex }} />
-            {colorWord(c.id)} {percent(c.weight)}
+            <Fit k="crates.colorChance" vars={{ color: colorWord(c.id), odds: percent(c.weight) }} en={`${c.name} ${c.weight}%`} />
           </span>
         ))}
       </div>
@@ -1007,7 +1008,7 @@ export function ColorsAndPurity({ crate, admin }: { crate: CrateDef; admin: bool
             {rich(
               "crates.purityBand",
               { star: b.low >= 90 ? <Glyph id="sparkle" label={t("locker.shinyMark")} class="glyph-after" /> : "" },
-              { range: `${b.low === b.high ? "" : `${b.low}-`}${percent(b.high)}`, odds: purityOdds(b.weight) },
+              { range: `${b.low === b.high ? "" : `${num(b.low)}-`}${percent(b.high)}`, odds: purityOdds(b.weight) },
             )}
           </span>
         ))}

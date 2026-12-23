@@ -133,5 +133,6 @@
   "crates.boostLeft": "Your boost has {n} {n|minutes|minutes} left.",
   "crates.notNowGo": "▶ Not now",
   "crates.gambling": "Crates are chance, like gambling. Only spend money you're okay losing.",
-  "crates.gamblingLabel": "Gambling warning"
+  "crates.gamblingLabel": "Gambling warning",
+  "crates.colorChance": "{color} {odds}"
 }

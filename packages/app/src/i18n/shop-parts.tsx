@@ -15,11 +15,14 @@ export function usd(cents: number, bare = false): string {
   return (cents / 100).toLocaleString(locale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-/** A percentage from its number as English shows it ("47.5", 5), with as many decimals in the language shown: "47.5%", "47,5 %". */
+/**
+ * A percentage from its number as English shows it ("47.5", 5), with as many decimals in the language shown: "47.5%", "47,5%". No space
+ * before the sign, which French, German and Russian write in a text: it made every odds chip bigger than its English (docs/rules/eric.md).
+ */
 export function percent(x: string | number): string {
   if (lang() === "en") return `${x}%`;
   const digits = String(x).split(".")[1]?.length ?? 0;
-  return (Number(x) / 100).toLocaleString(locale(), { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${num(Number(x), { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 }
 
 /** "a, b and c" (or "or"), joined as the language shown does; English has no comma before the "and", as the game writes it. */

@@ -34,8 +34,23 @@ const locker = async (page: Page) => {
   await tab(page, "locker");
   await page.locator(".locker-item").first().waitFor();
 };
-/** The coin pop-up. (The page's own account, its heads-up closed.) */
+/** The coin pop-up as an account that can buy sees it (the page's own is a guest's), with a purchase and an item bought with coins. */
 const coins = async (page: Page) => {
+  await page.route("**/api/buy", async (route) => {
+    const res = await route.fetch();
+    const buy = (await res.json()) as { packs: object[] };
+    await route.fulfill({ response: res, json: { ...buy, line: null, askBand: true, headsUp: true, packs: buy.packs.map((p) => ({ ...p, line: null })) } });
+  });
+  await page.route("**/api/buy/purchases", (route) =>
+    route.fulfill({
+      json: {
+        coins: 1234,
+        refundable: 200,
+        purchases: [{ order: "0000-0000-0000-0000-0000-0000", pack: "coins-200", coins: 200, cents: 199, status: "paid", paidAt: Date.UTC(2026, 11, 23), refund: { coins: 200, cents: 199 }, refundLine: null }],
+        returns: { left: 2, items: [{ item: "king-holy", coins: 50, boughtAt: Date.UTC(2026, 11, 23) }] },
+      },
+    }),
+  );
   await page.locator(".shop-coins-buy").click();
   await page.locator(".coin-heads-up .primary").click();
   await page.locator(".coins-pack:not(.greyed)").first().waitFor();
@@ -75,7 +90,7 @@ export const SHOP_SCREENS: readonly Screen[] = [
     await page.locator(".show-unowned input").check();
     await page.locator(".welcome-crate-row").first().click();
   }),
-  scene("welcome-chest", "the Welcome Chest", ".tier-row", ["crates", "locker", "tutorials"]),
+  scene("welcome-chest", "the Welcome Chest", ".crate-page", ["crates", "locker", "tutorials"]),
   scene("welcome-chest-reveal", "a crate's item revealed", ".reveal-card", ["crates", "locker"]),
   shop("the Locker, empty", ["locker"], async (page) => {
     await tab(page, "locker");
@@ -99,7 +114,13 @@ export const SHOP_SCREENS: readonly Screen[] = [
   shop("Purchases", ["coins"], async (page) => {
     await coins(page);
     await page.locator(".coins-purchases-link").click();
-    await page.locator(".purchases-empty").first().waitFor();
+    await page.locator(".return-row").waitFor();
+  }),
+  shop("a refund to confirm", ["coins"], async (page) => {
+    await coins(page);
+    await page.locator(".coins-purchases-link").click();
+    await page.locator(".purchase-refund").click();
+    await page.locator(".purchase-refund-ask").waitFor();
   }),
   scene("trade", "a trade", ".trade-page", ["trades", "locker"]),
   scene("trade-final", "Check your trade", ".trade-final", ["trades", "locker"]),
