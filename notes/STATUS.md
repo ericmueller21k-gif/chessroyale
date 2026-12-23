@@ -281,6 +281,21 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - My calls, told to Eric: Squads added as a part (he didn't name it), all five needed for the crate, skipped parts don't count, existing accounts can earn it, the crate opens at level 5 like the others.
 - Scripts come to notes/tutorial/<part>.md: read each, then show Eric.
 
+## 2026-12-23 01:55Z by the clock (the tutorials' helpers are running)
+| Piece | Branch | Session |
+|---|---|---|
+| Kit | claude/tutorial-kit | session_01JuCWRsMkcSDU1yceabb2Kz |
+| 50 v 50 | claude/tutorial-crowd | session_01JuCWRw5JWcru8vrB6HVrph |
+| 1 v 1 | claude/tutorial-duel | session_01JuCWRsL2gXAHrjzLqpVcvi |
+| Hollow | claude/tutorial-boss | session_01JuCWRte6uHxydhAJbtqJa9 |
+| Empty town | claude/tutorial-town | session_01JuCWRtbnjtVZHx4wauToUc |
+| Squads | claude/tutorial-squads | session_01JuCWRv3SsFCddJCML6xUGF |
+| Battle Tower | claude/tutorial-tower | session_01JuCWRtzE7VGMLJiMss3Unh |
+| Auto Chess, two people | claude/autochess-pvp | session_01JuCWRrnmF6AK6nqM9BoaP7 |
+- Eric (≈01:54Z): "Fire up as many helpers as we need concurrently have them or you decide the sequence, also make it clear that it's available again anytime from the settings at the bottom to play it again" (in tutorial-common.md).
+- Order: kit's first push, then the others merge it in; scripts and mockups to Eric as they come; kit merges to main first, then each part; `TUTORIAL.live` on only when Eric has played them.
+- When the kit is up: tell crowd, duel, boss, town, squads, tower.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
