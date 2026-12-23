@@ -1,4 +1,4 @@
-Title: Auto chess between two people: the start screen and the game
+# Auto chess between two people: the start screen and the game
 
 Admins can now play Auto chess against another person. Players see no change: `AUTOCHESS_PVP.live` is false.
 It builds on #1692, which is on main.
@@ -19,7 +19,7 @@ It builds on #1692, which is on main.
 
 **Also changed:** 1 v 1's Cancel now names the test queue it was in. This only matters in tests.
 
-**Lane:** full. Please add `full-e2e`, and have it reviewed before it merges.
+**Lane:** full. Label `full-e2e`, with its own review.
 Good places to look: `AutoChessPeople` (`AutoChess.tsx`: search, found, leaving), `AcOnline` (`autochess/online.ts`) and `DuelQueue`'s new `game`.
 
 **Not in it:** inviting a friend, and the beta testers' check.
