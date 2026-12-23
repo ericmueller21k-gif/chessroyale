@@ -204,33 +204,47 @@ export function offerLine(offer: CrateOffer, admin = false): string {
 
 /**
  * What a crate offer can turn out to be, each crate with its share (they add up to 1): a card's own crate, the Boss Crate's bosses (a
- * player's own pool, as offerLine), and one of the bundle's crates. The key's are the series crates the cards sell, evenly.
+ * player's own pool, as offerLine), and one of the bundle's crates.
  */
-export function offerCrates(offer: ShopOffer, admin = false): { crate: CrateDef; share: number }[] {
+export function offerCrates(offer: CrateOffer, admin = false): { crate: CrateDef; share: number }[] {
   const evenly = (list: readonly CrateDef[], of = 1) => list.map((crate) => ({ crate, share: of / list.length }));
   const cards = bundleCrates().map((id) => crateDef(id)!);
   if (offer === "boss") return evenly(shopBossCrates(admin));
   if (offer === "bundle") return [{ crate: MYTHIC_CRATE, share: SHOP.bundleMythicChance }, ...evenly(cards, 1 - SHOP.bundleMythicChance)];
-  return evenly(offer === "key" ? cards : cards.filter((c) => c.id === cardCrate(offer)));
+  return evenly(cards.filter((c) => c.id === cardCrate(offer)));
 }
 
-/**
- * The odds a crate offer's buy pop-up shows (Dec 23), out of 1, for each crate you open: every tier's chance (a strip's tile: "common" …
- * "fischer", "rider"), and the chance of the rarest item with how many items are that rare.
- */
-export function offerOdds(offer: ShopOffer, admin = false): { tiers: { tier: string; chance: number }[]; rarest: { chance: number; items: number } } {
+/** A buy's odds, out of 1: every tier's chance (a strip's tile: "common" … "fischer", "rider"), and the rarest item's, with how many are that rare. */
+export interface OfferOdds {
+  tiers: { tier: string; chance: number }[];
+  rarest: { chance: number; items: number };
+}
+
+/** The odds of each crate you open from an offer (Dec 23): its buy pop-up shows them, and the Handbook has the same crates' tables. */
+export function offerOdds(offer: CrateOffer, admin = false): OfferOdds {
   const crates = offerCrates(offer, admin);
   const over = (f: (c: CrateDef) => number) => crates.reduce((sum, { crate, share }) => sum + share * f(crate), 0);
-  const tiers = [...new Set(crates.filter((c) => c.share > 0).flatMap(({ crate }) => liveStrip(crate).map((x) => x.tier as string)))];
-  // (In the strips' own order, commonest first, whichever crate comes first in the list.)
+  // (Commonest box first, as the strips have them, whichever crate comes first in the list.)
   const order = [...new Set([...CRATES, ...BOSS_CRATES].flatMap((c) => c.strip.map((x) => x.tier as string)))];
   const items = [...new Set(crates.flatMap(({ crate }) => [...crate.items, ...(crate.riders ?? [])]))].map((id) => over((c) => itemChance(c, id))).filter((x) => x > 0);
   const least = Math.min(...items);
   return {
-    tiers: tiers.sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((tier) => ({ tier, chance: over((c) => presentChance(c, tier)) })),
+    tiers: order.map((tier) => ({ tier, chance: over((c) => presentChance(c, tier)) })).filter((t) => t.chance > 0),
     rarest: { chance: least, items: items.filter((x) => x - least < 1e-9).length },
   };
 }
+
+/** The odds of each crate a crate key can open, as they're sold: the Crate Key's pop-up shows them (the player picks the crate). */
+export const keyOdds = (): OfferOdds[] => (Object.keys(SHOP.prices) as ShopOffer[]).filter((o): o is CrateOffer => !!cardCrate(o)).map((o) => offerOdds(o));
+
+/** What opening a crate costs in all, its key included: the least and the most of the series crates on sale (one card's with `offer`). */
+export function crateAndKey(offer?: CrateOffer, priceOf: (o: ShopOffer) => number = offerPrice): { low: number; high: number } {
+  const all = (offer ? [offer] : (Object.keys(SHOP.prices) as ShopOffer[]).filter((o) => cardCrate(o))).map((o) => priceOf(o) + priceOf("key"));
+  return { low: Math.min(...all), high: Math.max(...all) };
+}
+
+/** How many crates a number of coins opens, each bought with its key, at the lowest price on sale (the coin packs say it, Dec 23). */
+export const cratesFor = (coins: number): number => Math.floor(coins / crateAndKey().low);
 
 /** What a price in coins comes to in cents, by the coin packs: at the pack with the most coins per dollar, and at the one with the fewest. */
 export function coinsInCents(coins: number, packs: readonly { coins: number; cents: number }[] = PAYMENTS.packs): { low: number; high: number } {

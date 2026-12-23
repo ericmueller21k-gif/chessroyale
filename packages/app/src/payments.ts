@@ -1,4 +1,4 @@
-import { BUY_LINES, PAYMENTS, buyBandOf, type BuyPack, type BuyStatus } from "@chessroyale/core";
+import { BUY_LINES, PAYMENTS, buyBandOf, cratesFor, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { api, newRequestId, refreshProfile } from "./account.ts";
 
 /**
@@ -35,6 +35,8 @@ export const COIN_WORDS = {
   stripe: "You'll pay on Stripe's secure page, and then you'll come back here with your coins.",
   /** Under Pay, live and test mode alike (Eric, Dec 13). */
   redirect: "You'll be redirected to Stripe for payment.",
+  /** Over Pay (Dec 23), with a link to the terms after it. */
+  license: "You get a license to use what you buy in the game.",
   /** Stripe's test key (admins only while packs aren't on sale): the coin pop-up's line and the checkout's. */
   testMode: "Test mode: no real money.",
   testCard: "Test mode: no real money. Pay with Stripe's test card, 4242 4242 4242 4242, with any future date and any security code.",
@@ -79,6 +81,12 @@ export const gamesOfPlay = (coins: number): number => Math.max(1, Math.round(coi
 export const playLine = (coins: number): string => {
   const n = gamesOfPlay(coins);
   return `or about ${n} ${n === 1 ? "game" : "games"} of play`;
+};
+
+/** How many crates a pack opens, each bought with its key (Dec 23): "opens 2 crates with keys". */
+export const cratesLine = (coins: number): string => {
+  const n = cratesFor(coins);
+  return n === 1 ? "opens 1 crate with its key" : `opens ${count(n)} crates with keys`;
 };
 
 /** Play to earn's one line (Eric, Dec 2, of the coin pop-up: "keep it clean"): about 140 coins an hour. */

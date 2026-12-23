@@ -3,14 +3,16 @@ import { PageLoading } from "../components/PageLoading.tsx";
 import { lazyGroup } from "../lazy.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, SHOP_TAB_COLORS, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
+import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, SHOP_TAB_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
 import { account, buyCrateKey, buyShopCrate, buyShopItem, priceNow, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
 import { play, warmCrateSounds } from "../sound.ts";
 import { BundleDrop } from "../components/BundleDrop.tsx";
-import { BuyOdds, mock } from "../components/BuyOdds.tsx";
+import { BuyOdds } from "../components/BuyOdds.tsx";
+import { crateFacts } from "../components/buy-odds.ts";
+import { coinSalesAsked } from "../test-switches.ts";
 import { useAccount } from "./Profile.tsx";
 import { CratesPanel, LockerPanel, type LockerDemo } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
@@ -450,8 +452,8 @@ export function CoinRows({ had, price, after, bought }: { had: number; price: nu
  * since Dec 13, docs/decisions/2026-12-13-crates-for-coins.md), in the blue window since Dec 13 (Eric: "a blue box pops up and… show the
  * gift crate and… your coins, how many it'll take… then like your new balance, and then just like hit OK";
  * docs/decisions/2026-12-13-blue-buy-pop.md). Top to bottom: the item's name, its card's art, a line ("Buy a Winter Crate for 75
- * coins?"), your coins, its price and your coins after, what it gives (a crate's or the bundle's odds: core's offerLine; the key's card
- * line), then Buy and Cancel. Short of coins: "You need 60 more coins.", the after row a dash and Buy grayed. Buy sends one request
+ * coins?"), your coins, its price and your coins after, its odds by rarity with the rarest item's and the full cost (BuyOdds.tsx, Dec 23), what the
+ * Boss Crate or the bundle gives (core's offerLine; the key's card line), then Buy and Cancel. On a computer the odds are beside the buy. Short of coins: "You need 60 more coins.", the after row a dash and Buy grayed. Buy sends one request
  * (buyCrateKey, buyShopCrate: the server buys once per tap, a retry included); while it's out both buttons are grayed, a second tap does
  * nothing, and a close asked for (Escape, a tap outside) waits for the answer. Bought: the coin count at the top drops, the line says
  * "Added to your crates." (the key: "Added to your keys.") and what you got (the bundle's roll), the rows keep the buy's numbers (your
@@ -510,9 +512,11 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
   const after = step.at === "done" ? coins : had - price;
   const card = CARDS.find((c) => c.id === offer);
   const Art = card?.Art ?? BundleArt;
-  const note = offer === "key" ? (card?.line ?? "") : offerLine(offer as CrateOffer, !!profile?.admin);
+  // (A series crate's key is in its odds' "Crate and its key" row, so it needs no line of its own.)
+  const note = offer === "key" ? (card?.line ?? "") : cardCrate(offer) ? null : offerLine(offer as CrateOffer, !!profile?.admin);
+  const facts = crateFacts(offer, priceNow, PAYMENTS.live || coinSalesAsked(), !!profile?.admin);
   return (
-    <ShopPop label={offerName(offer)} onClose={close} class={`shop-pop-buy mock-${mock()}${offer === "bundle" ? " shop-pop-bundle" : ""}`}>
+    <ShopPop label={offerName(offer)} onClose={close} class={`shop-pop-buy${offer === "bundle" ? " shop-pop-bundle" : ""}`}>
       <h2 class="ff-title shop-pop-title">{offerName(offer)}</h2>
       <span class="shop-pop-art">{offer === "bundle" && step.at === "done" && step.bought ? <BundleDrop crates={step.bought.crates} keys={step.bought.keys} words={words} /> : <Art />}</span>
       <p ref={words} class="shop-pop-say" role="status">
@@ -530,8 +534,8 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
         )}
       </p>
       <CoinRows had={had} price={price} after={step.at !== "done" && had < price ? null : after} bought={step.at === "done"} />
-      <BuyOdds of={offer} />
-      {offer !== "gift" && <span class="shop-pop-note">{note}</span>}
+      <BuyOdds {...facts} />
+      {note && <span class="shop-pop-note">{note}</span>}
       <div class="locker-dialog-actions">
         {step.at === "done" ? (
           <>

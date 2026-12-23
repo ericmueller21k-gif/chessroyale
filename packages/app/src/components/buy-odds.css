@@ -1,44 +1,158 @@
-/* A buy pop-up's odds and full cost (BuyOdds.tsx): small text in the coin rows' own box. */
-.buy-odds { box-sizing: border-box; width: 100%; color: #c7d2fe; font-size: 11px; line-height: 1.35; font-weight: 600; font-variant-numeric: tabular-nums; }
-.buy-odds ul { list-style: none; margin: 0; padding: 0; }
-.buy-odds b { color: #fff; }
-.buy-odds i { display: block; }
-.buy-odds.a { display: grid; gap: 6px; padding: 8px 10px; border: 2px solid rgba(255, 255, 255, 0.35); border-radius: 6px; background: rgba(5, 8, 30, 0.45); }
-.buy-odds.a .bo-bar { display: flex; gap: 1px; height: 8px; border-radius: 4px; overflow: hidden; }
-.buy-odds.a .bo-bar i { flex: 1 1 0; min-width: 2px; }
-.buy-odds.a ul { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 2px 8px; }
-.buy-odds.a.champ ul { font-size: 10px; gap: 2px 5px; }
-.buy-odds.a.champ li { gap: 3px; }
-.buy-odds.a li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.buy-odds.a li i { width: 8px; height: 8px; border-radius: 2px; }
-.locker-dialog.shop-pop .buy-odds p { margin: 0; font-size: 11px; font-weight: 600; line-height: 1.35; }
-.buy-odds.b { display: grid; gap: 7px; padding-top: 4px; }
-.buy-odds.b ul { display: flex; justify-content: space-between; gap: 2px; }
-.buy-odds.b.champ ul { display: grid; grid-template-columns: repeat(6, auto); row-gap: 5px; }
-.buy-odds.b li { display: grid; justify-items: center; gap: 1px; white-space: nowrap; }
-.buy-odds.b li i { width: 13px; height: 13px; transform: rotate(45deg) scale(0.8); border-radius: 2px; border: 1px solid rgba(255, 255, 255, 0.6); }
-.buy-odds.b li b { font-size: 12px; }
-.buy-odds.b li span { font-size: 9.5px; }
-.buy-odds.b dl { display: grid; gap: 2px; margin: 0; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.3); }
-.buy-odds.b dl > div { display: flex; justify-content: space-between; gap: 8px; }
-.buy-odds.b dd { display: flex; align-items: center; gap: 4px; margin: 0; color: #fff; }
-.buy-odds.b small { font-size: 11px; color: #c7d2fe; margin-left: 4px; }
-/* B on a computer: the odds beside the buy. */
-@media (min-width: 1024px) {
-  .locker-dialog.mock-b { width: 620px; grid-template-columns: 1fr 1fr; column-gap: 22px; align-items: center; }
-  .mock-b > .shop-pop-title { grid-column: 1 / -1; }
-  .mock-b > .shop-pop-art { grid-column: 1; grid-row: 2; width: 120px; height: 120px; }
-  .mock-b > .buy-odds { grid-column: 1; grid-row: 3 / span 2; align-self: start; }
-  .mock-b > .shop-pop-note { grid-column: 1; grid-row: 5; align-self: end; }
-  .mock-b > .shop-pop-say { grid-column: 2; grid-row: 2; }
-  .mock-b > .shop-pop-rows { grid-column: 2; grid-row: 3; }
-  .mock-b > .locker-dialog-actions { grid-column: 2; grid-row: 4 / span 2; align-self: end; }
+/*
+ * A buy pop-up's odds and full cost (BuyOdds.tsx; Dec 23, the director's pick of two layouts): a row of gems, then small rows. The names
+ * are 11 px on a phone and 12 on a computer. The room comes from the question's box (3 lines, not 4), so the pop-up hardly grows.
+ */
+.buy-odds {
+  display: grid;
+  gap: 7px;
+  box-sizing: border-box;
+  width: 100%;
+  padding-top: 4px;
 }
-/* A short screen (the 360 x 640 phone): a smaller picture and question, so the window still fits. */
+.bo-gems {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #c7d2fe;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.bo-gems li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1px;
+}
+.bo-gems i {
+  width: 11px;
+  height: 11px;
+  margin: 1px 0 2px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 2px;
+}
+.bo-gems b {
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* (A champion's twelve colors: two rows of six, "Stained Glass" on two lines.) */
+.bo-gems.many {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  row-gap: 5px;
+}
+.bo-gems.many li:last-child span {
+  width: min-content;
+}
+.bo-rows {
+  display: grid;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.buy-odds .bo-rows {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  color: #c7d2fe;
+}
+.bo-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bo-rows dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.buy-odds dd {
+  color: #fff;
+}
+.bo-rows small {
+  margin-left: 4px;
+  font-size: inherit;
+  opacity: 0.8;
+}
+.shop-pop-buy .shop-pop-say {
+  height: calc(3 * 1.35em);
+  font-size: 14px;
+}
+/* (The bundle's bought line names every crate it gave: up to three lines under its head.) */
+.shop-pop-bundle .shop-pop-say {
+  height: calc(4 * 1.35em + 2px);
+}
+/* A short screen (the 360 × 640 phone, the 900 × 700 window): a smaller picture, so the window still fits. */
 @media (max-height: 700px) and (max-width: 1023px) {
-  .shop-pop-buy { gap: 6px; }
-  .shop-pop-buy .shop-pop-art { width: 60px; height: 60px; }
-  .shop-pop-bundle .shop-pop-art { width: 126px; height: 80px; }
-  .shop-pop-buy .shop-pop-say { font-size: 13px; }
-  .shop-pop-buy .shop-pop-note { font-size: 11px; }
+  .shop-pop-buy {
+    gap: 6px;
+  }
+  .shop-pop-buy .shop-pop-art {
+    zoom: 0.68;
+  }
+  .shop-pop-bundle .shop-pop-art {
+    zoom: 0.56;
+  }
+}
+/* The narrowest phones: the gems' room. */
+@media (max-width: 340px) {
+  .locker-dialog.shop-pop-buy {
+    padding-inline: 6px;
+  }
+}
+/* A computer (and a tablet across): the picture and the odds on the left, the buy on the right. */
+@media (min-width: 1024px) {
+  .locker-dialog.shop-pop-buy {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    align-items: center;
+    width: 660px;
+    padding: 16px 18px;
+  }
+  .shop-pop-buy > .shop-pop-title {
+    grid-column: 1 / -1;
+  }
+  .shop-pop-buy > .shop-pop-art {
+    grid-area: 2 / 1;
+  }
+  .shop-pop-buy:not(.shop-pop-bundle) > .shop-pop-art {
+    width: 124px;
+    height: 124px;
+  }
+  .shop-pop-buy > .buy-odds {
+    grid-area: 3 / 1 / span 2;
+    align-self: start;
+  }
+  .shop-pop-buy > .shop-pop-note {
+    grid-area: 5 / 1;
+  }
+  .shop-pop-buy > .shop-pop-say {
+    grid-area: 2 / 2;
+    font-size: 15px;
+  }
+  .shop-pop-buy > .shop-pop-rows {
+    grid-area: 3 / 2;
+    max-width: none;
+  }
+  .shop-pop-buy > .locker-dialog-actions {
+    grid-area: 4 / 2 / span 2;
+    align-self: end;
+  }
+  .shop-pop-buy .bo-gems {
+    font-size: 12px;
+  }
+  .shop-pop-buy .bo-gems b,
+  .shop-pop-buy .bo-rows {
+    font-size: 13px;
+  }
 }

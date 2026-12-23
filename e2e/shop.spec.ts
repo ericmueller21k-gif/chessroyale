@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, offerLine, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
+import { CLAUS_CRATE, CRATES, CRATE_BONUS, CRATE_OPEN, MYTHIC_CRATE, PURITY_BANDS, SHOP, bossCrateOf, crateDef, discountLabel, itemDef, keyPrice, crateAndKey, offerLine, offerOdds, offerPrice, presentItems, shopBossCrates } from "@chessroyale/core";
 import { asAdmin, asServerAdmin, asSignedIn, backdateSoloBattle, bossAloneFromHome, expectOpeningStart, giveCrates, giveItems, localSql, setCoins, tapInTown, test, townTapPoint, watchOpening, wearItem, townReady, expectSameBoxes, readsProfile } from "./helpers.ts";
 
 /**
@@ -2160,7 +2160,10 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   // The Winter Crate: asked, bought, the coins down by its price; its row in Crates says you have one, and nothing was opened.
   await page.locator('.shop-card[data-offer="gift"] .shop-price').click();
   await expect(pop).toContainText(`Buy a Winter Crate for ${offerPrice("gift")} coins?`);
-  await expect(pop.locator(".shop-pop-note")).toHaveText(offerLine("gift"));
+  // (Its odds and full cost, Dec 23: a gem for each tier, and the crate with its key; no dollars while no coins are sold.)
+  await expect(pop.locator(".bo-gems li")).toHaveCount(offerOdds("gift").tiers.length);
+  await expect(pop.locator(".bo-rows")).toContainText(`Crate and its key ${crateAndKey("gift").low}`);
+  await expect(pop.locator(".bo-rows")).not.toContainText("$");
   // (The rows, Dec 13: your coins, the price and your coins after.)
   const rows = [total, offerPrice("gift"), total - offerPrice("gift")].map((n) => n.toLocaleString("en-US"));
   await expect(pop.locator(".shop-pop-rows dd")).toHaveText(rows);
@@ -2174,6 +2177,21 @@ test("crates and the bundle for coins (Dec 13): a Winter Crate bought waits unop
   await expect(pop).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Ready to open" }).locator('.series-crate-row[data-crate="winter-1"]')).toContainText("You have 1");
   expect(await locker()).toMatchObject({ items: [], seriesCrates: { "winter-1": 1 }, keys: 0 });
+  // Every buy window whole on the smallest phone, the dollars shown (`?coinsales`), so nothing in it is under a scroll (Dec 23).
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/shop?coinsales");
+  for (const id of ["gift", "boss", "bundle", "key"]) {
+    await page.locator(`[data-offer="${id}"] .shop-price`).click();
+    await expect(pop.locator(".bo-rows")).toContainText("$");
+    const box = (await pop.boundingBox())!;
+    expect(box.y, `${id}'s top`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `${id}'s bottom`).toBeLessThanOrEqual(640);
+    await page.keyboard.press("Escape");
+    await expect(pop).toHaveCount(0);
+  }
+  await page.setViewportSize(size);
+  await page.goto("/shop");
   // The bundle: 3 keys and 3 crates, each a Winter, Beta, Spring (Dec 17) or Mythic Crate, said in its bought line.
   await page.getByRole("tab", { name: "Shop", exact: true }).click();
   await page.locator(".shop-offer .shop-price").click();
