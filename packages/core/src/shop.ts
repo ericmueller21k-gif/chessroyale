@@ -206,6 +206,12 @@ export function offerLine(offer: CrateOffer, admin = false): string {
 export const shortOfCoins = (price: number, have: number): string =>
   `You need ${price.toLocaleString("en-US")} coins. You have ${have.toLocaleString("en-US")}.`;
 
+/**
+ * The refusal of a buy whose page showed another price than the server's (Dec 22): a page left open over a price change is never charged a
+ * price it didn't show. It names the price now, and the app shows that one from then on (account.ts priceNow).
+ */
+export const priceMoved = (price: number): string => `The price is ${price.toLocaleString("en-US")} coins now. You weren't charged.`;
+
 /** The discount's ribbon ("50% OFF"), or null with no discount (no ribbons then). */
 export const discountLabel = (discount: number = SHOP.discount): string | null =>
   discount > 0 ? `${Math.round(Math.min(1, discount) * 100)}% OFF` : null;

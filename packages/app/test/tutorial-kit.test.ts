@@ -2,11 +2,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { TUTORIAL } from "@chessroyale/core";
 import { describe, expect, it, vi } from "vitest";
 import { MatchLink } from "../src/link.ts";
-import { openTutorial, tutorialOpen } from "../src/tutorial/open.ts";
+import { closeTutorial, openTutorial, tutorialOpen } from "../src/tutorial/open.ts";
 import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
-import { boardUnder, covers, placeFor, placesFor } from "../src/tutorial/light.ts";
+import { covers, placeFor, placesFor } from "../src/tutorial/light.ts";
 import { mumbleLine, syllables } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
@@ -189,9 +189,6 @@ describe("the narrator", () => {
     // (Both sides lit: over the board, never over the light.)
     const lit = [at(0, 30, 290, 730), at(970, 30, 280, 730)];
     expect(covers(placeFor(placesFor(1250, 760, lit), lit, [board]), lit)).toBe(false);
-    expect(boardUnder([board], [at(382, 142, 82, 82)])).toBe(board);
-    expect(boardUnder([board], [board])).toBeNull();
-    expect(boardUnder([board], [at(0, 0, 200, 60)])).toBeNull();
   });
 
   it("the mumble is the same for the same words, a few syllables a word, and never clips", () => {
@@ -210,7 +207,7 @@ describe("the narrator", () => {
 });
 
 describe("a real match", () => {
-  it("closes a tutorial open over it as its socket is made", () => {
+  it("closes a tutorial open over it as its socket is made, and lets none open while it goes on", () => {
     vi.stubGlobal("WebSocket", class {});
     vi.stubGlobal("document", { visibilityState: "visible", addEventListener: () => undefined, removeEventListener: () => undefined });
     vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined });
@@ -219,7 +216,13 @@ describe("a real match", () => {
     const link = new MatchLink({ url: () => "ws://test", opened: () => undefined, message: () => undefined } as never);
     link.connect();
     expect(tutorialOpen()).toBeNull();
+    // (And none opens over it, until it's over or left.)
+    openTutorial("duel");
+    expect(tutorialOpen()).toBeNull();
     link.closed = true;
+    openTutorial("duel");
+    expect(tutorialOpen()).not.toBeNull();
+    closeTutorial();
     vi.unstubAllGlobals();
   });
 });

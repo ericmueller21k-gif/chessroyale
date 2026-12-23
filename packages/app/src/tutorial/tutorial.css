@@ -204,6 +204,29 @@ html.tut-on clipPath * {
   font-size: 15px;
   line-height: 1.4;
 }
+.tut-card .tut-of {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tut-pips {
+  display: flex;
+  gap: 5px;
+}
+.tut-pips i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #b9b09a;
+}
+.tut-pips i.on {
+  background: #2e9e5b;
+  box-shadow: none;
+}
 .tut-buttons {
   display: grid;
   gap: 10px;

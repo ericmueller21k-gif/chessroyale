@@ -28,10 +28,13 @@ let { finishedTutorials, sendFinished, tutorialFinished, tutorialStarted } = awa
 const offline = () => {
   throw new Error("offline");
 };
-beforeEach(async () => {
-  // (A page of its own each time: what it keeps in memory is new.)
+/** A page loaded afresh: what it kept in memory is gone. */
+const reload = async () => {
   vi.resetModules();
   ({ finishedTutorials, sendFinished, tutorialFinished, tutorialStarted } = await import("../src/tutorial/progress.ts"));
+};
+beforeEach(async () => {
+  await reload();
   vi.useFakeTimers();
   kept.clear();
   calls = [];
@@ -83,6 +86,7 @@ describe("a finished tutorial", () => {
     expect(finishedTutorials()).toEqual(["duel"]);
     answer = () => ({ finished: ["duel"] });
     await sendFinished();
+    await reload();
     profile = { user: { id: "ann", signedIn: true }, tutorials: [] };
     expect(finishedTutorials()).toEqual(["boss"]);
     answer = () => ({ finished: ["boss"] });
@@ -113,6 +117,21 @@ describe("a finished tutorial", () => {
     await tutorialFinished("tower");
     expect(calls).toEqual(["finish tower", "finish tower"]);
     expect(refreshed).toHaveBeenCalledTimes(1);
+  });
+
+  it("two tabs on one account: what one kept is still there after the other keeps its own", async () => {
+    answer = offline;
+    tutorialFinished("crowd");
+    await settle();
+    const first = tutorialFinished;
+    // (The second tab, its own page over the same storage; then it's closed.)
+    await reload();
+    tutorialFinished("duel");
+    await settle();
+    first("boss");
+    await settle();
+    await reload();
+    expect([...finishedTutorials()].sort()).toEqual(["boss", "crowd", "duel"]);
   });
 
   it("on a device that keeps nothing (storage full or off) it's still sent, and sent once", async () => {
