@@ -3,7 +3,7 @@ import { DUEL_LINK, RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/co
 import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
 import { DUEL_PONG } from "@chessroyale/chess/duel";
 import PUZZLES from "../packages/app/src/search-puzzles.json" with { type: "json" };
-import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
+import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, pickMode, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Ranked 1 v 1 through the real server (docs/areas/ranked.md), two players on emulated phones (and computers): both
@@ -799,6 +799,62 @@ test("a computer's side menu on the versus screen asks first, as on the board (D
   await ask.getByRole("button", { name: "Leave" }).click();
   await expect(a.locator(".fd-root.fd-on-settings"), "the page it asked for").toBeVisible({ timeout: 15_000 });
   await expect(b.locator(".dv-result-why")).toHaveText("Ann versus left before the first moves. No rank change.");
+  for (const p of [a, b]) await p.context().close();
+});
+
+test("the versus screen's side menu (Dec 23): every entry asks, the browser's Back moves nothing, and the question left open goes on through the vote into play", async ({ browser }) => {
+  test.skip(!isComputer(), "a computer's side menu");
+  test.setTimeout(120_000);
+  const a = await player(browser, "Ann menu");
+  const b = await player(browser, "Bo menu");
+  const pool = poolName();
+  // (By way of the Handbook, so Back has a page of ours to go to.)
+  await a.goto(`/?nolanding&debug&pool=${pool}`);
+  const menu = a.getByRole("navigation", { name: "Menu" });
+  await menu.getByRole("button", { name: "Handbook" }).click();
+  await menu.getByRole("button", { name: "HunChess home" }).click();
+  await pickMode(a, "1 v 1");
+  await a.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
+  await b.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect.poll(() => a.evaluate(() => (window as any).duel?.snapshot().phase ?? null), { intervals: [20], timeout: 15_000 }).toBe("versus");
+  // (All in the page: the versus moment lasts 2.5 seconds.)
+  const seen = await a.evaluate(async () => {
+    const till = async (is: () => boolean) => {
+      for (let i = 0; i < 40 && !is(); i++) await new Promise((r) => setTimeout(r, 10));
+      return is();
+    };
+    const phase = () => (window as any).duel?.snapshot().phase ?? null;
+    const question = () => document.querySelector('[role="alertdialog"]');
+    const entries = () => [...document.querySelectorAll<HTMLButtonElement>("nav.fd-side button")];
+    const silent: string[] = [];
+    const names = entries().map((e) => e.getAttribute("aria-label") ?? e.textContent!.trim());
+    for (const [i, name] of names.entries()) {
+      entries()[i]!.click();
+      if (!(await till(() => !!question()))) silent.push(name);
+      [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((x) => /Cancel|Stay|Keep/.test(x.textContent!))?.click();
+      await till(() => !question());
+    }
+    history.back();
+    await new Promise((r) => setTimeout(r, 120));
+    const afterBack = { game: phase(), page: !!document.querySelector(".fd-root.fd-on-handbook") };
+    entries().at(-1)!.click();
+    await till(() => !!question());
+    return { names, silent, afterBack, left: phase() };
+  });
+  expect(seen.names.length, seen.names.join(", ")).toBeGreaterThan(9);
+  expect(seen).toMatchObject({ silent: [], afterBack: { game: "versus", page: false }, left: "versus" });
+  // Left open: the vote comes, then play, with that moment's words.
+  const ask = a.getByRole("alertdialog");
+  await expect.poll(() => a.evaluate(() => (window as any).duel.snapshot().phase)).toBe("vote");
+  await expect(ask).toContainText("Leave the match? The game is called off. Leaving before it starts goes on your record.");
+  const { white, black } = await bySide(a, b);
+  await waitForPlay(white, black);
+  for (const [p, move, n] of [[white, "e2e4", 1], [black, "e7e5", 2]] as const) {
+    await p.evaluate((m) => (window as any).duel.move(m), move);
+    for (const q of [white, black]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
+  }
+  await expect(ask).toContainText("Resign? It counts as a loss, and resigning this early goes on your record.");
   for (const p of [a, b]) await p.context().close();
 });
 
