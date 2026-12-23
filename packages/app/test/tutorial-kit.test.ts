@@ -6,7 +6,7 @@ import { closeTutorial, openTutorial, tutorialOpen } from "../src/tutorial/open.
 import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
-import { covers, inside, placeFor, placesFor, type Area } from "../src/tutorial/light.ts";
+import { aboutOf, covers, farFrom, inside, placeFor, standBy, type Area } from "../src/tutorial/light.ts";
 import { mumbleLine, syllables } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
@@ -179,24 +179,53 @@ describe("the narrator", () => {
     expect(placeFor([foot, top], spot(680))).toBe(top);
   });
 
-  it("his box keeps clear of what a step says it must, over a board if need be, but never by covering what's lit", () => {
+  it("his box keeps clear of what a step says it must, but never by covering what's lit", () => {
     const [foot, top, over] = [700, 52, 400].map((y) => ({ left: 0, top: y, right: 390, bottom: y + 122 })) as [Area, Area, Area];
     const at = (y: number, height = 40) => [{ left: 20, top: y, width: 100, height, radius: 0, scale: 1 }];
-    const board = at(200, 390);
-    expect(placeFor([foot, top, over], at(680), board, at(100))).toBe(over);
-    expect(placeFor([foot, top], at(680), board, at(100))).toBe(top);
+    expect(placeFor([foot, top, over], at(680), at(100))).toBe(over);
+    expect(placeFor([foot, top], at(680), at(100))).toBe(top);
   });
 
-  it("on a computer the box stands off what's lit and, where there's room, off the board", () => {
+  describe("on a computer", () => {
     const at = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, radius: 0, scale: 1 });
-    // (A board that leaves 290 px at its right: the narrowest shape fits there.)
-    const board = at(300, 60, 660, 660);
-    const own = placeFor(placesFor(1250, 760, []), [], [board]);
-    expect(own).toMatchObject({ right: 1234, bottom: 744 });
-    expect(own.right - own.left).toBe(260);
-    // (Both sides lit: over the board, never over the light.)
-    const lit = [at(0, 30, 290, 730), at(970, 30, 280, 730)];
-    expect(covers(placeFor(placesFor(1250, 760, lit), lit, [board]), lit)).toBe(false);
+    const square = (col: number, row: number) => at(300 + col * 82, 60 + row * 82, 82, 82);
+    const board = at(300, 60, 656, 656);
+    const [W, H] = [1536, 760];
+    const stand = (lit: ReturnType<typeof at>[], more: { was?: Area; clear?: ReturnType<typeof at>[]; W?: number } = {}) =>
+      standBy(more.W ?? W, H, { lit, about: aboutOf(more.W ?? W, H, lit, null, [board]), boards: [board], clear: more.clear ?? [], was: more.was ?? null });
+
+    it("his box stands right beside what's lit, off the board when that's close, else over it", () => {
+      // (The h file: off the board, beside it.)
+      expect(stand([square(7, 5)])).toMatchObject({ left: 972, right: 1312 });
+      // (The middle: over the board, 16 px from the square.)
+      const mid = stand([square(3, 4)]);
+      expect(mid).toMatchObject({ left: 300 + 4 * 82 + 16 });
+      expect(covers(mid, [square(3, 4)])).toBe(false);
+    });
+
+    it("nothing lit or the whole board: at the board's top right, narrower before he'd go to its left; no room there, off the board all the same", () => {
+      expect(stand([])).toMatchObject({ left: 972, top: 60, right: 1312 });
+      expect(stand([board])).toEqual(stand([]));
+      expect(stand([], { W: 1250 })).toMatchObject({ left: 972, right: 972 + 260 });
+      expect(covers(stand([], { W: 980 }), [board])).toBe(false);
+    });
+
+    it("he stays where he was while that's beside the next lit thing and covers nothing", () => {
+      const was = stand([square(3, 6)]);
+      expect(stand([square(3, 5)], { was })).toBe(was);
+      expect(stand([square(4, 6)], { was })).not.toBe(was);
+      expect(farFrom(was, square(0, 0))).toBe(true);
+      expect(stand([square(0, 0)], { was })).not.toBe(was);
+    });
+
+    it("he keeps off what a step names and the bubbles, and never covers what's lit even so", () => {
+      const choices = [square(1, 3), square(3, 3), square(5, 3)];
+      const under = stand([choices[1]!], { clear: choices });
+      expect(covers(under, choices)).toBe(false);
+      expect(under.top).toBe(60 + 4 * 82 + 16);
+      const lit = [at(0, 30, 290, 730), at(970, 30, 566, 730)];
+      expect(covers(stand(lit, { clear: [board] }), lit)).toBe(false);
+    });
   });
 
   it("a lit thing that runs off the screen is lit up to its edge, the glow's line whole", () => {

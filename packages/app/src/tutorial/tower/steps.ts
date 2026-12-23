@@ -124,7 +124,7 @@ const LIST: readonly TowerStep[] = [
   { id: "leave", say: k("leave"), only: "shop-back", after: (d) => d.lobby.close(), end: lobby(true) },
   { id: "stop", before: (d) => d.lobby.callOn("talk"), say: k("stop"), light: "tower-go", end: lobby(true, "talk") },
   { id: "lose", say: k("lose"), light: "tower-lives", end: lobby(true, "talk") },
-  { id: "over", say: k("over"), end: lobby(true, "talk") },
+  { id: "over", say: k("over"), clear: ["tower-ways", "tower-lives", "tower-go"], end: lobby(true, "talk") },
   { id: "tenth", before: (d) => d.lobby.close(), say: k("tenth"), vars: () => ({ every: Math.min(...Object.keys(BATTLE_TOWER.bossFloors).map(Number)) }), end: lobby(true) },
   { id: "end", say: k("end"), end: lobby(true) },
 ];

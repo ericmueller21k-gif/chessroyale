@@ -13,8 +13,8 @@ const zone = (index: number) => {
   const v = squadsVotes()[index]!;
   return `vote-zone-${v.options[v.defaultOption]!.id}`;
 };
-/** All of a vote's: his box keeps off them. */
-const zones = (index: number) => squadsVotes()[index]!.options.map((o) => `vote-zone-${o.id}`);
+/** All of a vote's, and the squads' list beside them: his box keeps off them, so it's under the choices. */
+const zones = (index: number) => [...squadsVotes()[index]!.options.map((o) => `vote-zone-${o.id}`), "sq-standings"];
 /** A teammate's name (the unit test checks each one did what its line says). */
 const mate = (d: SquadsDemo, seat: number) => d.client.nameOf(seatId(0, seat));
 
@@ -70,12 +70,12 @@ export const SQUADS_STEPS: readonly Step<SquadsDemo>[] = [
       await d.half();
       await d.end(SQUADS.moveShowSeconds * 1000);
     },
-    say: k("boards"),
+    say: [k("boards"), k("boardsWatch")],
     light: "sq-boards",
   },
   { id: "order", say: k("order"), light: "sq-turns" },
   ...move("g1f3", { id: "next-board", before: (d) => d.half(), say: k("nextBoard"), vars: (d) => ({ mate: mate(d, 1) }) }),
-  { id: "clock", say: k("clock"), vars: () => ({ free: clock.delaySeconds }), light: "sq-clock" },
+  { id: "clock", say: [k("clock"), k("clockFree")], vars: () => ({ free: clock.delaySeconds }), light: "sq-clock" },
   { id: "clock-quick", say: k("clockQuick"), vars: () => ({ add: clock.incrementSeconds }), light: "sq-clock" },
   { id: "standings", before: (d) => listFrom(d, "all"), say: k("standings"), light: "sq-standings", after: (d) => listFrom(d, "top") },
   ...move("c3d5", { id: "relay-mate", skipAhead: true, before: (d) => d.ahead(8, "w"), say: k("relayMate"), after: async (d) => (await d.move(), d.end(900)) }),

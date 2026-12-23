@@ -999,8 +999,8 @@ export function CrowdCut({
       onClick={() => !match.serverPaced && !augments && !why && match.continueFromBreak()}
     >
       <div class="cut-head">
-        <span class="cut-badge">CUT</span>
-        <span>
+        <span class="cut-badge" data-tut="cut">CUT</span>
+        <span data-tut="cut">
           {/* (Real numbers: ties at the line go through, so a cut can take fewer than usual, or nobody.) */}
           {knockedOut.length ? `${knockedOut.length} out` : "Nobody out"} ·{" "}
           {keep !== null ? `${final ? "1 v 1" : stillIn} next` : `${aliveAfter} left${final ? ` · the ${next.toLowerCase()} is next` : ""}`}
@@ -1009,7 +1009,7 @@ export function CrowdCut({
       <div class="judge-stage">
         <GavelPiece slam={slammed} />
       </div>
-      <div class="pawn-grid" role="img" aria-label={`${aliveAfter} players through, ${knockedOut.length} cut`}>
+      <div class="pawn-grid" data-tut="cut" role="img" aria-label={`${aliveAfter} players through, ${knockedOut.length} cut`}>
         {seats.map((p) => {
           const side = p.team === "b" ? "b" : "w";
           const { look } = pawnLook(p);

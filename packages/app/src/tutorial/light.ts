@@ -115,11 +115,14 @@ export function openBoards(boards: readonly SpotBox[], root: HTMLElement): SpotB
 
 /** The skip's strip at the top (tutorial.css). */
 const STRIP_H = 28;
-/** The box's shapes on a computer, his own first: the narrower ones fit beside a board, the wide one under or over a sheet, the last beside a board in a small window. */
-const SHAPES = [[340, 168], [300, 186], [260, 216], [520, 122], [164, 300]] as const;
+/**
+ * The box's shapes on a computer, his own first: the narrower ones fit beside a board, the wide one under or over a sheet, the last beside a board
+ * in a small window. Each is as low as it can be with every English line in it at the letters' full size: three rows in his own (Dec 23).
+ */
+const SHAPES = [[340, 122], [300, 136], [260, 158], [520, 96], [164, 250]] as const;
 /** How far he stands from what he's talking about, and how far still counts as beside it. */
 const GAP = 16;
-const NEAR = 170;
+const NEAR = 120;
 
 const boxAt = (left: number, top: number, w: number, h: number): Area => ({ left, top, right: left + w, bottom: top + h });
 
@@ -150,8 +153,9 @@ export function aboutOf(W: number, H: number, lit: readonly SpotBox[], glow: Spo
 
 /**
  * Where the narrator's box stands on a computer (Eric, Dec 23): right beside what the step is about, off the board when that's close, else over
- * the dimmed board. About nothing, or all of a board: at the board's top right, else the screen's. Never over what's lit, nor `clear` (a step's
- * own, and the bubbles) where there's another place. `was`: his place on the step before, kept while it's still beside what this one is about.
+ * the dimmed board. About nothing, or all of a board: at the board's top right, else the first corner of the screen that's off the board, the top
+ * right first. Never over what's lit, nor `clear` (a step's own, and the bubbles) where there's another place. `was`: his place on the step before,
+ * kept while it's still beside what this one is about.
  */
 export function standBy(W: number, H: number, at: { lit: readonly SpotBox[]; about: SpotBox | null; boards: readonly SpotBox[]; clear: readonly SpotBox[]; was: Area | null }): Area {
   const { lit, about, boards, clear, was } = at;
@@ -159,25 +163,35 @@ export function standBy(W: number, H: number, at: { lit: readonly SpotBox[]; abo
   const ok = (p: Area, off: readonly SpotBox[]) => p.left >= 8 && p.right <= W - 8 && p.top >= top && p.bottom <= H - 8 && covered(p, lit, 4) < 1 && covered(p, off) < 1;
   const y = (s: SpotBox, h: number) => Math.round(Math.max(top, Math.min(H - h - 16, s.top + s.height / 2 - h / 2)));
   const x = (s: SpotBox, w: number) => Math.round(Math.max(16, Math.min(W - w - 16, s.left + s.width / 2 - w / 2)));
-  const sides = (s: SpotBox, by: SpotBox, w: number, h: number) => [boxAt(s.left + s.width + GAP, y(by, h), w, h), boxAt(s.left - w - GAP, y(by, h), w, h)];
-  const all = SHAPES.flatMap(([w, h]) => {
-    const own = about ? [...sides(about, about, w, h), boxAt(x(about, w), about.top + about.height + GAP, w, h), boxAt(x(about, w), about.top - h - GAP, w, h)] : [];
-    return { own, byBoard: about ? boards.flatMap((b) => sides(b, about, w, h)) : [], up: [...boards.map((b) => boxAt(b.left + b.width + GAP, Math.max(top, Math.round(b.top)), w, h)), ...boards.map((b) => boxAt(b.left - w - GAP, Math.max(top, Math.round(b.top)), w, h))], corners: [boxAt(W - w - 16, top, w, h), boxAt(16, top, w, h), boxAt(W - w - 16, H - h - 16, w, h), boxAt(16, H - h - 16, w, h)] };
-  });
-  // (His narrowest shape only when nothing else fits.)
-  const usual = all.slice(0, -1);
-  const near = about ? usual.flatMap((s) => [...s.own, ...s.byBoard.filter((p) => !farFrom(p, about))]) : [];
+  const right = (s: SpotBox, at: number, w: number, h: number) => boxAt(s.left + s.width + GAP, at, w, h);
+  const left = (s: SpotBox, at: number, w: number, h: number) => boxAt(s.left - w - GAP, at, w, h);
+  const up = (s: SpotBox) => Math.max(top, Math.round(s.top));
+  // (In every shape but the narrowest, which is only for where nothing else fits.)
+  const all = (shapes: readonly (readonly [number, number])[]) => {
+    const each = (f: (w: number, h: number) => Area[]) => shapes.flatMap(([w, h]) => f(w, h));
+    const own = about ? each((w, h) => [right(about, y(about, h), w, h), left(about, y(about, h), w, h), boxAt(x(about, w), about.top + about.height + GAP, w, h), boxAt(x(about, w), about.top - h - GAP, w, h)]) : [];
+    // (Beside a board: its right side in any shape before its left, where a team's list may be.)
+    const beside = [right, left].flatMap((side) => [
+      ...(about ? each((w, h) => boards.map((b) => side(b, y(about, h), w, h))) : []),
+      ...each((w, h) => boards.map((b) => side(b, up(b), w, h))),
+    ]);
+    const corners = each((w, h) => [boxAt(W - w - 16, top, w, h), boxAt(16, top, w, h), boxAt(W - w - 16, H - h - 16, w, h), boxAt(16, H - h - 16, w, h)]);
+    return { near: [...own, ...beside.filter((p) => about && !farFrom(p, about))], beside, corners };
+  };
+  const usual = all(SHAPES.slice(0, -1));
+  const narrow = all(SHAPES.slice(-1));
   for (const off of [clear, []]) {
     if (about && was && ok(was, off) && !farFrom(was, about)) return was;
+    const [free, offBoard] = [(p: Area) => ok(p, off), (p: Area) => ok(p, [...off, ...boards])];
     const found =
-      near.find((p) => ok(p, [...off, ...boards])) ??
-      near.find((p) => ok(p, off)) ??
-      usual.flatMap((s) => [...s.byBoard, ...s.up]).find((p) => ok(p, [...off, ...boards])) ??
-      usual.flatMap((s) => s.corners).find((p) => ok(p, off)) ??
-      all.at(-1)!.own.concat(all.at(-1)!.byBoard, all.at(-1)!.up, all.at(-1)!.corners).find((p) => ok(p, off));
+      usual.near.find(offBoard) ??
+      usual.near.find(free) ??
+      [...usual.beside, ...usual.corners].find(offBoard) ??
+      usual.corners.find(free) ??
+      [...narrow.near, ...narrow.beside, ...narrow.corners].find(free);
     if (found) return found;
   }
-  return all.flatMap((s) => s.corners).reduce((a, b) => (covered(b, lit) < covered(a, lit) - 1 ? b : a));
+  return [...usual.corners, ...narrow.corners].reduce((a, b) => (covered(b, lit) < covered(a, lit) - 1 ? b : a));
 }
 
 /** A phone's: the first place that covers nothing lit and none of `clear` (a step's own); else nothing lit; else the least of it. */

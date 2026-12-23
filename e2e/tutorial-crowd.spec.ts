@@ -47,3 +47,25 @@ test("skipping the 50 v 50 tutorial goes to its end card", async ({ page }) => {
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.getByTestId("tut-end")).toBeVisible();
 });
+
+test("at each vote his box stands by the glow, off every choice", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "a computer's box");
+  // (The window Eric played it in, Dec 23, and the smallest one.)
+  for (const size of [{ width: 1886, height: 959 }, { width: 900, height: 700 }]) {
+    await page.setViewportSize(size);
+    for (const at of ["vote-pick", "vote-start", "vote-speed"]) {
+      await page.goto(`/?nolanding&quick&tutorial=crowd&at=${at}`);
+      await expect(page.locator(`.tut-root[data-step="${at}"][data-state="line"]`)).toBeVisible({ timeout: 60_000 });
+      const box = page.locator(".tut-box.on");
+      await expect(box).toBeVisible();
+      await page.waitForTimeout(400);
+      const [b, glow] = [(await box.boundingBox())!, (await page.getByTestId("tut-glow").boundingBox())!];
+      const apart = Math.hypot(Math.max(0, b.x - glow.x - glow.width, glow.x - b.x - b.width), Math.max(0, b.y - glow.y - glow.height, glow.y - b.y - b.height));
+      expect(apart, `${at} at ${size.width}`).toBeLessThan(b.width);
+      for (const zone of await page.locator('.tut-stage [data-tut^="vote-zone-"]').all()) {
+        const z = (await zone.boundingBox())!;
+        expect(z.x + z.width <= b.x || b.x + b.width <= z.x || z.y + z.height <= b.y || b.y + b.height <= z.y, `${at} at ${size.width}: ${await zone.getAttribute("data-tut")}`).toBe(true);
+      }
+    }
+  }
+});

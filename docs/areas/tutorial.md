@@ -8,8 +8,12 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **A part** is a folder in `packages/app/src/tutorial/`: its `index.tsx` exports `part` (`types.ts` says what a part may set), and its lines are in
   `words/<language>.json`. The kit has everything else: the box, his mumble, the light, the glow, the skip, the opening beam, the end card.
 - **Steps** run in order (`runner.ts`). A line waits for a tap; a step with `only` waits for that one thing. Nothing times out.
-- **The light** (`light.ts`) reads the thing's box as drawn, so a part names it (`data-tut`, `square:e4`) and never gives a position. His box goes
-  where it covers nothing lit, and off the board on a computer. A step's `clear` names more for it to keep off, before the board.
+- **The light** (`light.ts`) reads the thing's box as drawn, so a part names it (`data-tut`, `square:e4`) and never gives a position. His box never
+  covers what's lit. On a computer (`standBy`) it stands right beside the glow, else the last thing lit: off the board when that's close, else over the
+  dimmed board. With nothing lit, or a whole board, it's at the board's top right, else in a corner off the board, the screen's top right first. It stays
+  where it was while that's still beside the next thing, and keeps off every speech bubble. A step's `clear` names more for it to keep off, on a phone too.
+- **His box's size:** 340 x 122 on a computer, three rows at the letters' full size. A narrower or wider shape is used only where that one doesn't
+  fit. Every English line fits; a longer one gets smaller letters, so split it in two boxes instead.
 - **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time
   reads `deviceNow()` (`device-time.ts`). The two are equal when no tutorial is open.
 - **Room round a lit thing** is 6 x 4 px, and none for a button, a board or a card with its own padding. `data-tut-room="4 6"` on the thing says

@@ -83,11 +83,11 @@ const steps: Step<CrowdDemo>[] = [
     },
   },
   // (The cut's page stays bright through all its lines: he talks about all of it, the pawns and your line too.)
-  { id: "cut", before: (d) => d.showCut(), say: say("cut", "cutCarry"), vars: (d) => ({ out: d.cut.out }) },
-  { id: "cut-out", say: say("cutOut") },
-  { id: "cuts", say: say("cuts", "cutsVotes"), vars: (d) => ({ cuts: d.settings.crowdCuts!.length }) },
+  { id: "cut", before: (d) => d.showCut(), say: say("cut", "cutCarry"), clear: ["cut"], vars: (d) => ({ out: d.cut.out }) },
+  { id: "cut-out", say: say("cutOut"), clear: ["cut"] },
+  { id: "cuts", say: say("cuts", "cutsVotes"), clear: ["cut"], vars: (d) => ({ cuts: d.settings.crowdCuts!.length }) },
 
-  { id: "ahead-end", say: say("aheadEnd") },
+  { id: "ahead-end", say: say("aheadEnd"), clear: ["cut"] },
   { id: "final", skipAhead: true, before: (d) => d.lastTurn(), say: say("final"), light: "board", vars: (d) => ({ rival: d.rival }) },
   ...yourMove("mate", "mate", whiteMove(LAST_MOVE), async (d) => {
     await d.pick();
