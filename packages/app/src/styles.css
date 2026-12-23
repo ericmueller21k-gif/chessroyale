@@ -25055,27 +25055,18 @@ button.sq-tiny {
 .fd-root.framed .dv-puzzling .dv-st-pair {
   --dv-sw: calc(clamp(var(--dv-pw) * 0.66, var(--dv-pw) - (820px - var(--app-h)), var(--dv-pw)) + 2 * var(--dv-over));
 }
-/* (Each emblem and its corner shrink with its pawn, so it's as clear of the pawn's head as on a 390 px phone, whose box is 189 px.
-   `tan(atan2(a, b))` is a / b as a number. Dec 23.) */
-.dv-puzzling .dv-st-emblem.re-box {
-  --dv-em: min(1, tan(atan2(var(--dv-sw), 189px)));
-  scale: var(--dv-em);
-  transform-origin: right top;
-}
-.dv-puzzling .dv-st-them .dv-st-emblem.re-box {
-  transform-origin: left top;
-}
-.dv-puzzling .dv-st-you .dv-st-emblem {
-  right: calc(var(--dv-over) * var(--dv-em));
+/* (Beside a small pawn, each emblem keeps its full size and moves inward, toward "VS", until it's as clear of the pawn's head as on a
+   390 px phone: 0.1825 of the pawn's box from its middle. `100%` is the emblem's own width. Dec 23.) */
+.dv-puzzling .dv-st-emblem {
+  --dv-in: max(0px, 100% + var(--dv-over) - 0.3175 * var(--dv-sw));
+  translate: var(--dv-in);
 }
 .dv-puzzling .dv-st-them .dv-st-emblem {
-  left: calc(var(--dv-over) * var(--dv-em));
+  translate: calc(-1 * var(--dv-in));
 }
-/* (Drawn between whole steps there, so its pixels are averaged, not dropped.) */
-@media (max-height: 819px) {
-  .dv-puzzling .dv-st-emblem .re-art {
-    image-rendering: auto;
-  }
+/* (Between small pawns "VS" sits 4 px under the emblems, 48 px tall, which would reach into it.) */
+.dv-puzzling .dv-st-vs {
+  top: max(var(--dv-sw) * 0.5, 52px + 0.5em);
 }
 .dv-puzzling .dv-st-id {
   min-height: calc(2.4 * min(var(--dv-name), var(--dv-pw) / 10) + 3 * var(--dv-pill) + 8px);

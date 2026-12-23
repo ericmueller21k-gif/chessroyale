@@ -6,4 +6,4 @@
 - **Tower names (80):** smaller text before a bigger box (Eric), 11 px at the least. Boingo's name on a small phone doesn't fit even
   there, so only his "60 moves left" takes two rows.
 - **1 v 1's end page (81):** "Item scoresheets" sits on a cream box in both themes, so its ink is dark in both.
-- **1 v 1's rank emblem (82):** it keeps its 48 px beside a pawn of 189 px or more and gets smaller with a smaller one.
+- **1 v 1's rank emblem (82):** it keeps its 48 px and sharp pixels, and beside a small pawn it moves inward, off the crown.
