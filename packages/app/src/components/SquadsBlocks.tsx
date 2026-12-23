@@ -1,6 +1,7 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { blockCost, blockTargets, piecesOf, type BlockPiece, type Colour, type SquadsBlock, type TokenUse } from "@chessroyale/chess/squads";
-import { blockName, coinText, placePickTags, tokenWords, squadName } from "../squads-view.ts";
+import { NameTags, type NameTag } from "./NameTags.tsx";
+import { blockName, coinText, tokenWords, squadName } from "../squads-view.ts";
 
 /**
  * Squads v2 on the board (docs/areas/squads.md, "The screens"): move blocks drawn as soft arrows that keep drawing
@@ -155,45 +156,9 @@ export function BlockPicker({ fen, them, bank, taken, orientation, onBlock }: { 
   );
 }
 
-/**
- * The final: teammates' picks named where they land (their arrows are the board's), one tag a square with every name on it, yours green.
- * The tags are measured and set apart (`placePickTags`) only when a pick or the board's size changes; those already up go first, so a
- * new pick doesn't move them.
- */
-export function PickTags({ picks, orientation }: { picks: readonly { square: string; names: readonly { name: string; you: boolean }[] }[]; orientation: "white" | "black" }) {
-  const root = useRef<HTMLDivElement>(null);
-  const order = useRef<string[]>([]);
-  const on = picks.map((p) => p.square);
-  order.current = [...order.current.filter((sq) => on.includes(sq)), ...on.filter((sq) => !order.current.includes(sq))];
-  const key = JSON.stringify(picks);
-  useLayoutEffect(() => {
-    const el = root.current!;
-    const place = () => {
-      const tags = order.current.map((sq) => el.querySelector<HTMLElement>(`[data-square="${sq}"]`)!);
-      const at = placePickTags(tags.map((t, i) => ({ ...squareAt(order.current[i]!, orientation), w: t.offsetWidth, h: t.offsetHeight })), el.clientWidth);
-      tags.forEach((t, i) => {
-        t.style.left = `${at[i]!.left}px`;
-        t.style.top = `${at[i]!.top}px`;
-      });
-    };
-    place();
-    const watch = new ResizeObserver(place);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [key, orientation]);
-  return (
-    <div class="sq-pick-tags" aria-hidden="true" ref={root}>
-      {picks.map((p) => (
-        <div key={p.square} class="sq-pick-tag" data-square={p.square}>
-          {p.names.map((n, i) => (
-            <span key={i} class={n.you ? "you" : undefined}>
-              {n.name}
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
+/** The final: teammates' picks named where they land (their arrows are the board's), one tag a square with every name on it, yours green. */
+export function PickTags({ picks, orientation }: { picks: readonly { square: string; names: NameTag["names"] }[]; orientation: "white" | "black" }) {
+  return <NameTags tags={picks.map((p) => ({ ...p, id: p.square, class: "sq-pick-tag" }))} orientation={orientation} />;
 }
 
 /** A coin (Mercenary), for prices and wallets. */

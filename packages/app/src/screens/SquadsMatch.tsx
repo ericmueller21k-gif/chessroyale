@@ -10,6 +10,7 @@ import { COMPUTER_LAYOUT, CROWD_FRAME, MatchMenu, SwitchRow, type MatchExit } fr
 import { SlotIdle } from "../components/SlotIdle.tsx";
 import { RECONNECTING } from "../game.ts";
 import { useMedia } from "../components/QuickChat.tsx";
+import { NAME_LETTERS } from "../components/NameTags.tsx";
 import { ShadeMoves, type ShadeMove } from "../components/ShadeMoves.tsx";
 import { ClockText, Member, SquadTag, SquadsBoards, StandingsStrip, Watchers, shownTurn, useNow } from "../components/SquadsParts.tsx";
 import { testParams } from "../test-switches.ts";
@@ -137,12 +138,15 @@ function Reveal({ client, e, fen, orientation, at, until }: { client: SquadsClie
   const t = now - at;
   const total = Math.max(1500, until - at);
   const times = revealTimes(e, total);
-  const name = (id: string | undefined) => (!id ? "?" : id === client.myId ? "You" : short(client.nameOf(id)));
+  const name = (id: string | undefined, missed = false) => {
+    const n = !id ? "?" : id === client.myId ? "You" : short(client.nameOf(id), NAME_LETTERS);
+    return { name: missed ? `${n} (missed)` : n, you: !!id && id === client.myId };
+  };
   const shades: ShadeMove[] =
     e.kind === "pair"
       ? e.same
         ? [{ move: e.move, names: e.players.map((p) => name(p)), you: e.players.includes(client.myId ?? "") }]
-        : e.picks.map((mv, i) => ({ move: mv, names: [e.missed[i] ? `${name(e.players[i])} (missed)` : name(e.players[i])], you: e.players[i] === client.myId }))
+        : e.picks.map((mv, i) => ({ move: mv, names: [name(e.players[i], !!e.missed[i])], you: e.players[i] === client.myId }))
       : e.tally.map((x) => {
           const who = e.players.filter((_, i) => e.picks[i] === x.move);
           return { move: x.move, names: who.map((p) => name(p)), you: who.includes(client.myId ?? "") };
@@ -193,9 +197,6 @@ export function revealCaption(client: SquadsClient, e: RevealEvent, fen: string,
   if (e.tied.length > 1) return landed ? `A tie: the coin plays ${san(e.move)}` : `A tie, ${e.tied.length} moves on ${most} ${most === 1 ? "vote" : "votes"}: the coin…`;
   return `${san(e.move)} plays · ${most} of ${counted} ${counted === 1 ? "vote" : "votes"}`;
 }
-
-/** The longest name an account can have (server accounts.ts, `cut16`): the final's name tags show it whole. */
-const NAME_LETTERS = 16;
 
 /** A name short enough for a tag on the board: its last word ("Gambit Gwen" → "Gwen"), cut past `most` letters. */
 export function short(name: string, most = 10): string {

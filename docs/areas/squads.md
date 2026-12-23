@@ -671,8 +671,8 @@ door's look; every class is `sq-`.
     between them and lands on the coin's, then the move plays; the same move: one ghost with both names, no coin
     ("Same move: Qxd4 plays · a token used"). A refund a few seconds later: "Token refunded: only move".
   - **The final:** "Vote with your squad"; teammates' picks live as blue arrows with their names where they land
-    (`PickTags`: one tag a square with a pill a name, whole up to 16 letters, yours green; `placePickTags` keeps them on the board and
-    apart, and a new pick never moves those already up. Dec 23), each with Copy in the panel; lock in.
+    (`PickTags`: one tag a square with a pill a name, whole up to 16 letters, yours green; `components/NameTags.tsx` keeps them on the
+    board and apart, and a new pick never moves those already up; the reveals' names too, a tag a move. Dec 23), each with Copy in the panel; lock in.
     The pick list, then Lock in under it, in Pairs too (beside it only where the panel is 480 px or wider, a tablet upright: a
     container query); a phone's duty card is the panel's first. The final's card holds its height: each teammate's row is a Copy's height
     before their pick, so Lock in never moves (Dec 18). The final's board on a phone or tablet is `--app-h` − 372 px, − 396 with a one-column
