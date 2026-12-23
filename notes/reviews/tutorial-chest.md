@@ -38,3 +38,33 @@ No bug found in the grant, the roll, the odds or the trade locks. What's left be
 
 **Run:** typecheck; the chest's 12 unit tests, 21 guards broken one at a time; 12 neighboring core and server files; 218 app test files (one failure, item 3); `welcome-chest.spec.ts` on the phone
 project (4 of 4). Not run: the desktop project, the rest of the e2e, WebKit.
+
+## The delta, 61cee2d0a to 5ef330b9e and 6051fb4ba (Dec 23): MERGE, once the kit is in and CI is green
+
+Nothing left to fix in the chest's own code. No CI run exists for this branch yet. The coming merge of main and its four conflict files isn't read here.
+
+**The five points, each guard broken once: every one now fails a test**
+- The locker's filter (every tile "not tradeable"): `welcome-chest.spec.ts` "opens once" fails.
+- `earned` read on the live site: "once live, a player's own word…" fails.
+- The lost answer (the mark never set): "waits in the Crates tab until its cards have shown" fails.
+- `seen` ignored, the locker's `chest` sent to every player or to admins only, a Mythic that never comes: a unit test fails for each.
+- The kit's `Stage.tsx:81`: `keydown-layout-effect.test.ts` passes.
+
+**The roll and the shown odds agree both ways** (150,000 openings each)
+- `leaveOut` as set: 41 items, six Epic skins at 16.67% shown, 16.55 to 16.78% rolled. The largest gap, 3.2 standard deviations, moved to other items on three more seeds.
+- `leaveOut` empty: 42 items, the Tee 74.07% shown and 74.16% rolled. The chest's unit tests pass with it empty too. With the setting ignored in the code, one fails.
+
+**The mark on the device never gives anything** (in Chromium)
+- Set by hand, on an unearned admin and on a plain player: the row shows, Open answers "Finish all five tutorials…", no items.
+- Opened elsewhere, the mark left behind: the row shows, the same four items come up once more, then the row goes. Four items in all.
+- Another account's mark on the same device: no row. Deleting an account clears its mark (`account.ts:1652`, by reading).
+- Left during "Opening…": the row stays, and the same four items show the next time.
+
+**Notes, none needed before merging**
+1. Storage full or blocked: the row is gone at once after leaving mid-open, as before the fix. The items are in the locker and nothing breaks. A copy in memory, as the kit's
+   `here` keeps, would hold it until the page is reloaded.
+2. Opened elsewhere with all four items deleted since: Open closes at once and the greyed button says "Finish all five tutorials…" to a player who has. Rare.
+3. A refusal doesn't clear the mark, so a hand-set row stays. Only the person who set it sees it.
+
+**Run:** typecheck; the chest's unit tests as written and with six guards broken; 18 files of handbook, key listener, CI map and tutorial tests; `welcome-chest.spec.ts` on phone and
+desktop (9 passed, 1 skipped by design), and on phone with two guards broken; six probes of the mark. Not run: the rest of the e2e, WebKit.
