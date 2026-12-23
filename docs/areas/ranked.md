@@ -259,7 +259,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     delayed queue gives the ticket `notBefore`, which `PAIR_BY_RATING` won't pair before (the ticket keeps its place), and
     the "still looking" answers carry `delayMs`. Every later ask (with its ticket) reads the standing again (`QueueCore.restrict`):
     a lockout takes the ticket out of line (the same 403), the delayed queue sets `notBefore` once. An ask answered with the
-    game's code tells the game (`Matchmaker.told` → `DuelGame.delivered`), once per player;
+    game's code tells the game (`Matchmaker.told` → `DuelGame.delivered`), once per player. An overloaded database answers either ask
+    "busy" (no ticket, `reads.ts` `overloadAnswer`): the app keeps searching;
   - **On screen:** home's line above PLAY with 1 v 1 picked: "You left early: 1 v 1 opens in 4:32" (or "Too many leaves: …")
     with PLAY greyed until it's over (drawn again as it ends), or "3 leaves in your last 20: +2 min queue" with PLAY on (the
     wait starts with the search); the stage's line: "Delayed queue · 1:42" in place of "Finding opponent…" while it counts
