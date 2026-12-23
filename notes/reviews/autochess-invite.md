@@ -90,3 +90,16 @@ Read: `git diff 7fd09b865 c733b2fae` without what is already on main, so 542eef1
 **Guards:** I broke 19, one at a time; the unit tests caught 18. The other is B.
 
 **Run:** 293 unit tests in 13 files and `tsc` for app and server, clean. Phone project, one run, this machine's own Chromium: `autochess-online.spec.ts` and `friends.spec.ts`, 18 passed and 1 skipped. Not run: the desktop project, and the 1 v 1, Squads, boss party and Battle Tower browser specs.
+
+# Last look: the question once the game is over (Dec 23)
+
+Read: 60258db6a, only its own commit (`AutoChess.tsx`, one line in `App.tsx`, the two new checks). The decision note's trim after it (82c35becb) is docs only.
+
+**Verdict: MERGE 60258db6a, once CI is green.** GitHub showed no check runs for it yet. A and B of the second read are fixed. Nothing new found.
+
+- **The new line is true after a game against a person too.** The server writes no result, stats, coins, rank or fair play record. It keeps the game itself for 5 minutes after the end (`keepMinutes`), so both can still see how it ended, then deletes all of it.
+- **The redraw** happens once as a game ends, the bot's too, and can't loop: it runs only when `on` changes. The side menu's question, over a game against a person, now changes to "You go home." as well (by reading).
+- **The box stays the same size** with the old line, the bot game's and the new one: 320 × 160 at all eight key sizes, 288 × 160 at 320 px wide.
+- **Both new checks fail without what they guard:** the browser test without the redraw, and without the new line; the replay test without the account check.
+
+**Run:** the new browser test passes on the phone project (one run, this machine's own Chromium), the 32 unit tests in `autochess-do` and `autochess-route` pass, and `tsc` for app and server is clean. Nothing else was run again: the PR's whole suite covers it.
