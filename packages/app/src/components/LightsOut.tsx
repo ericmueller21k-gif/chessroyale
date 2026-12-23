@@ -134,12 +134,13 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
   const pct = rate === null ? null : Math.round(rate * 100);
   return (
     <div class="lo-dock" data-step={st.key}>
-      <span ref={box} class={`lo-prompt${level === 2 ? " small" : ""}`} data-fit={level}>
+      <span ref={box} data-tut="lights-prompt" class={`lo-prompt${level === 2 ? " small" : ""}`} data-fit={level}>
         {/* (A hyphenated word, "c-pawn" or "c-file", never splits over two rows.) */}
         <strong>{(level ? st.short : st.prompt).split(/(\S+-\S+)/).map((w, i) => (i % 2 ? <span class="lo-word">{w}</span> : w))}</strong> <span class="muted">{level === 2 ? st.note.replace(" for the others", "") : st.note}</span>
       </span>
       {st.meter && c ? (
         <span
+          data-tut="lights-meter"
           class={`lo-meter${rate !== null && rate >= hold ? " ok" : ""}`}
           role="meter"
           aria-valuemin={0}
@@ -291,7 +292,7 @@ export function LightsOutLayer({ boss, lights, now, orientation, graceMs, onTap 
       {back && now >= backAt && (
         <Say voice={bossVoice} text={(pickLine(kit, verdictBeat, `${lights.key}:back`) ?? kit.lines[verdictBeat]?.[0] ?? kit.lines.lightsBack?.[0]) || "Remember that."} sayKey={`${said}:back`} priority={NORMAL} />
       )}
-      {prompt && now >= prompt.at && <SpeechBox key={prompt.text} class="pm-line lo-line" text={prompt.text} at={prompt.at} until={Infinity} now={now} fits={LINE_FITS} />}
+      {prompt && now >= prompt.at && <SpeechBox key={prompt.text} data-tut="lights-line" class="pm-line lo-line" text={prompt.text} at={prompt.at} until={Infinity} now={now} fits={LINE_FITS} />}
       {tr && open && <TimerBar startsAt={at + tr.at} deadline={at + deadline} total={tr.until - tr.at} />}
       {bumpAt > 0 && now < bumpAt + 800 && (
         <span key={`bump-${round}-${used}`} class="lo-plus" aria-hidden="true">

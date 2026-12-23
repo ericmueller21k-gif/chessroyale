@@ -121,7 +121,7 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
     // (A phone's name column starts this far right of its usual place, for a figure that reaches past it: kits.ts barName.)
     // (`mc-room`: a battle with match challenges keeps their tab's room at the bar's bottom right, so his prop sits left of it.)
     // (A long name's column may be wider on a phone, where the bar has room: kits.ts barNameRoom.)
-    <div class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px`, ...(bossKit(boss.name)?.barNameRoom ? { "--bc-name-room": `${bossKit(boss.name)!.barNameRoom}px` } : {}) }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
+    <div data-tut="boss-bar" class={`boss-bar${char ? " has-char" : ""}${slot ? " barslot" : ""}${match?.challenges ? " mc-room" : ""}`} style={{ "--bc-name": `${bossKit(boss.name)?.barName ?? 0}px`, ...(bossKit(boss.name)?.barNameRoom ? { "--bc-name-room": `${bossKit(boss.name)!.barNameRoom}px` } : {}) }} role="status" aria-label={`${boss.name}, threat ${boss.threat} of 5`}>
       {char && !computer && <BossCharacter match={match!} place="bar" />}
       <span class={`boss-icon${char ? " boss-icon-face" : ""}`} aria-hidden="true">
         <BossFace boss={boss} live />
@@ -351,7 +351,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   // A new boss battle: the God King starts afresh (he'll introduce himself on your first move). This device remembers
   // the boss, so the next random one is another.
   useState(() => intro && !loading && (resetKingSpeech(), bossVoice.reset(), resetBeats(), resetBattleBanners()));
-  useState(() => intro && !loading && rememberBoss(boss.id, `${boss.id}:${history.join("")}`));
+  useState(() => intro && !loading && !match.scripted && rememberBoss(boss.id, `${boss.id}:${history.join("")}`));
   // The boss's mate: its attack on the crowd's king (its kit has one), from KING_ATTACK.mateAt into the screen's last
   // KING_ATTACK.mateHoldMs; the result waits for it (bossTurnShowMs). No power's moment comes with a mate, but Chub &
   // Chirp's fifth carrot's (mateMoments): the pull and his win play first, ending as that last stretch begins.

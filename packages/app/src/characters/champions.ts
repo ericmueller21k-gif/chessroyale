@@ -42,15 +42,20 @@ export interface Champion {
   portrait: { x: number; y: number; w: number; h: number };
   /** His own effects on the board (champion-fx.tsx); one left out is the God King's. */
   fx?: Partial<ChampionFx>;
+  /** The room a tutorial's light leaves left of him and over him, in hundredths of his square (champions.test.ts: his idle fits). Left out, LIT_ROOM's. */
+  lit?: { left: number; over: number };
 }
+
+/** The light round a champion standing by: its room on each side of his square, in hundredths; the crowns fit in what's under him. */
+export const LIT_ROOM = { left: 8, over: 5, right: 10, under: 30 } as const;
 
 export const CHAMPIONS: Readonly<Record<ChampionId, Champion>> = {
   "god-king": { id: "god-king", ch: GOD_KING, tip: KING_TIP, portrait: GOD_KING_PORTRAIT },
   "storm-wizard": { id: "storm-wizard", ch: STORM_WIZARD, tip: STORM_WIZARD_TIP, portrait: STORM_WIZARD_PORTRAIT, fx: STORM_WIZARD_FX },
-  ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT, fx: NINJA_FX },
-  reina: { id: "reina", ch: REINA, tip: REINA_TIP, portrait: REINA_PORTRAIT, fx: REINA_FX },
+  ninja: { id: "ninja", ch: NINJA, tip: NINJA_TIP, portrait: NINJA_PORTRAIT, fx: NINJA_FX, lit: { left: 15, over: 22 } },
+  reina: { id: "reina", ch: REINA, tip: REINA_TIP, portrait: REINA_PORTRAIT, fx: REINA_FX, lit: { left: 16, over: 15 } },
   "god-queen": { id: "god-queen", ch: GOD_QUEEN, tip: GOD_QUEEN_TIP, portrait: GOD_QUEEN_PORTRAIT, fx: GOD_QUEEN_FX },
-  goose: { id: "goose", ch: GOOSE, tip: GOOSE_TIP, portrait: GOOSE_PORTRAIT, fx: GOOSE_FX },
+  goose: { id: "goose", ch: GOOSE, tip: GOOSE_TIP, portrait: GOOSE_PORTRAIT, fx: GOOSE_FX, lit: { left: 15, over: 8 } },
   bunny: { id: "bunny", ch: BUNNY, tip: BUNNY_TIP, portrait: BUNNY_PORTRAIT, fx: BUNNY_FX },
   baboon: { id: "baboon", ch: BABOON, tip: BABOON_TIP, portrait: BABOON_PORTRAIT, fx: BABOON_FX },
 };
@@ -115,3 +120,10 @@ export const championFx = <K extends keyof ChampionFx>(what: K, side: "w" | "b",
 
 /** Whether he has an animation of his own for a tap with no charges left (`cant`). */
 export const championCant = (): boolean => withChampion((c) => !!c.ch.anims.cant);
+
+/** Where that light's box goes in his button, whose height is his square's, with his square in the middle of its foot. */
+export function litBox(): Record<string, string> {
+  const { left, over } = championOn().lit ?? LIT_ROOM;
+  const [w, h] = [left + 100 + LIT_ROOM.right, over + 100 + LIT_ROOM.under];
+  return { left: "50%", bottom: `-${LIT_ROOM.under}%`, height: `${h}%`, aspectRatio: `${w} / ${h}`, translate: `${(-100 * (left + 50)) / w}% 0` };
+}

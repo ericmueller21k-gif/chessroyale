@@ -153,7 +153,7 @@ function lifeStrip({ boss }: { boss: BossView }) {
   else if (seen.lit !== lit) lifeSeen.set(key, (seen = { lit, from: seen.lit, at: now }));
   const going = seen.at && lit < seen.from;
   return (
-    <span class="life-strip" role="img" aria-label={`Your bulbs: ${lit} of ${s.of} lit`} data-lit={lit} data-of={s.of}>
+    <span data-tut="bulbs" class="life-strip" role="img" aria-label={`Your bulbs: ${lit} of ${s.of} lit`} data-lit={lit} data-of={s.of}>
       <BossEffect name="lifeStrand" anim={going ? `out${seen.from}` : `lit${lit}`} then={going ? `lit${lit}` : undefined} since={going ? seen.at : 0} id={`life-${key}-${lit}-${seen.at}`} />
     </span>
   );
