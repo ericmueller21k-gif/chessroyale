@@ -844,6 +844,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **claude/autochess-invite**: MERGE AFTER FIXES at 698f80549 (notes/reviews/autochess-invite.md). Its author (session_01JuCWRrnmF6AK6nqM9BoaP7) fixes the three must-fixes and four small ones in one push and sends the sha → the delta to session_01JuCWRvXLQkGDrVdtqaTPqQ → PR (full lane).
 
+## 2026-12-23 10:33 (by the clock): MAIN IS RED (one flaky test): only its fix merges
+
+- **Main b90f8fb7e**: 1,843 passed, 0 failed, 1 flaky: alfil.spec.ts:32 at :97, phone. The same test flaked on #1704. Nothing else merges until the fix is in, #1707 included.
+- **Cause so far** (session_01JuCWRuHmJdwVRQ2Mk8r19W, still measuring): not the pass guard. On Very easy (#1694) his bad opening moves fill his rage meter by turn 3, and the quiet around his ultimate holds the fusion back. The helper is comparing real battles before and after #1694, then fixes it on claude/alfil-tusks-flake.
+- **Order after that:** the Alfil fix, #1709, #1707 (tell Eric), santa-server-draw's PR, #1708, #1702, #1705, #1704.
+- #1707 is at 1,408/0/0 with 3 shards to go; #1708 at 872/0/0.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
