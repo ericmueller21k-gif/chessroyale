@@ -20482,8 +20482,12 @@ img.qicon {
 .lo-meter-pct {
   font-weight: 700;
 }
-/* (The smallest phones: his sentence needs the room, so the meter is as narrow as its two numbers.) */
-@media (max-width: 374px) {
+/* (A narrow row, on a small phone or a short one, whose board is smaller: his sentence needs the room, so the meter is as
+   narrow as its two numbers.) */
+.boss-dock-main.wide .dk-text {
+  container-type: inline-size;
+}
+@container (max-width: 330px) {
   .lo-dock {
     column-gap: 6px;
   }

@@ -565,7 +565,8 @@ for (const touch of [true, false])
   test(`Lights out: his words cover no word of the bar, the top line or the row under the board, nor a square to tap, at every key size (Dec 23, finding 96): ${touch ? "phones and tablets" : "computers"}`, async ({ browser }) => {
     test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own screens");
     test.setTimeout(6 * 60_000);
-    for (const { name, width, height } of KEY_SIZES.filter((s) => s.mobile === touch)) {
+    // (A short phone too: its board is smaller, and the row under it is as wide as the board.)
+    for (const { name, width, height } of [...KEY_SIZES, { name: "short phone", width: 390, height: 664, mobile: true }].filter((s) => s.mobile === touch)) {
       const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
       const page = await context.newPage();
       await asAdmin(page);
@@ -578,7 +579,7 @@ for (const touch of [true, false])
       // Every 50 ms of the three rounds: his box against each word, and the squares; the rounds it showed in; the row's sentence whole.
       const seen = await page.evaluate(
         (squares) =>
-          new Promise<{ over: string[]; rounds: string[]; short: string[]; gap: number; past: number }>((done) => {
+          new Promise<{ over: string[]; rounds: string[]; short: string[]; long: number[]; gap: number; past: number }>((done) => {
             const out = { over: new Set<string>(), rounds: new Set<string>(), short: new Set<string>() };
             // (The meter at 100%, finding 97: how far its number stands from the words beside it, and how far they run out of it.)
             const [pct, of, meter] = [".lo-meter-pct", ".lo-meter-of", ".lo-meter"].map((s) => document.querySelector<HTMLElement>(s)!) as [HTMLElement, HTMLElement, HTMLElement];
@@ -587,9 +588,21 @@ for (const touch of [true, false])
             const gap = of.getBoundingClientRect().left - pct.getBoundingClientRect().right;
             const past = meter.scrollWidth - meter.clientWidth;
             number.data = was;
+            // (The longest lists he can name, in the row's own box, with the points beside them as a round ends: their heights.)
+            const dock = document.querySelector<HTMLElement>(".lo-dock")!;
+            const row = dock.cloneNode(true) as HTMLElement;
+            row.style.cssText = `position:absolute;visibility:hidden;width:${dock.getBoundingClientRect().width}px`;
+            dock.after(row);
+            const list = row.querySelector<HTMLElement>(".lo-prompt")!;
+            list.className = "lo-prompt small";
+            const long = ["one of my bishops, one of my knights and my pawn on the", "one of my knights, my pawn on the <span class=lo-word>g-file</span> and my pawn on the"].map((names) => {
+              list.innerHTML = `<strong>Find ${names} <span class=lo-word>h-file.</span></strong> <span>−30</span>`;
+              return list.scrollHeight;
+            });
+            row.remove();
             const look = () => {
               const round = document.querySelector<HTMLElement>(".lo-marks")?.dataset.round ?? "-1";
-              if (round === "-1") return clearInterval(timer), done({ over: [...out.over], rounds: [...out.rounds], short: [...out.short], gap, past });
+              if (round === "-1") return clearInterval(timer), done({ over: [...out.over], rounds: [...out.rounds], short: [...out.short], long, gap, past });
               const box = [...document.querySelectorAll(".bc-bubble, .lo-line")].find((e) => e.getClientRects().length)?.getBoundingClientRect();
               if (document.querySelector('.lo-prompt[data-fit="3"]')) out.short.add(round);
               if (!box) return;
@@ -613,6 +626,7 @@ for (const touch of [true, false])
       expect.soft(seen.over, `${name}: under his box`).toEqual([]);
       expect.soft(seen.rounds, `${name}: he spoke in each round`).toEqual(["0", "1", "2"]);
       expect.soft(seen.short, `${name}: rounds with the short list in place of his sentence`).toEqual([]);
+      expect.soft(Math.max(...seen.long), `${name}: his longest lists in the row's two lines (px)`).toBeLessThanOrEqual(32);
       expect.soft(seen.gap, `${name}: "100%" clear of the words beside it (px)`).toBeGreaterThanOrEqual(5);
       expect.soft(seen.past, `${name}: the meter's words inside it`).toBeLessThanOrEqual(0);
       await context.close();

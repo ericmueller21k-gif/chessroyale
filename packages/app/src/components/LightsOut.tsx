@@ -123,7 +123,7 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
   const st = lightsStatus(lights, graceMs, now);
   const box = useRef<HTMLSpanElement>(null);
   // 0: his sentence; 1: smaller, and "waiting" alone for the wait; 2: as small, and only the count or the points beside it; 3: the compact
-  // list (several pawns to name on a phone).
+  // list (only on a phone narrower than 360 px).
   const [fit, setFit] = useState({ key: "", level: 0 });
   const level = fit.key === st.key + st.prompt ? fit.level : 0;
   useLayoutEffect(() => {
