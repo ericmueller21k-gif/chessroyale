@@ -835,6 +835,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **claude/santa-server-draw** 9cf11afc2b9df67df3f7a202f76f282f385cb4b4 (on top of #1707's 7dad640f9; read by me, right; targeted): open its PR when #1707 is in main: `sh notes/tools/open-pr.sh claude/santa-server-draw <abs>/notes/pr-body-santa-server-draw.md "<title>"`. About 1 win in 6 for 1200 and 1600 players, still none at 600.
 
+## 2026-12-23 10:21 (by the clock): the reveal check's flake is fixed
+
+- **#1709** 4015e525a8bf13a231d158c2b17df9bea4e0462c (claude/reveal-names-flake; the test read one frame of the old board; no app change; session_01JuCWRsBTUxJ7Smdi7VUfAx drives it): merge on green, first if another run flakes on it.
+- **claude/autochess-invite** is at 7fd09b865 (the dots gone; one line on top of the reviewed 698f80549).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
