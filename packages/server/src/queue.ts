@@ -93,6 +93,25 @@ export function duelTicketComplete(t: Ticket): boolean {
   return typeof t.info?.uid === "string" && !!t.info.uid && !!p && p.uid === t.info.uid;
 }
 
+/**
+ * Casual Auto Chess (docs/areas/autochess.md, "Two players"): the two who have waited longest play each other, whatever their skill. Never
+ * one account against itself, nor two where one has blocked the other (`info.blocks`: the accounts on either side of a block with this one).
+ */
+export const PAIR_OLDEST: MatchRules = {
+  group(tickets) {
+    const left = tickets.filter(duelTicketComplete);
+    const uid = (t: Ticket) => t.info!.uid as string;
+    const blocks = (t: Ticket) => (Array.isArray(t.info!.blocks) ? (t.info!.blocks as unknown[]) : []);
+    const pairs: TicketGroup[] = [];
+    while (left.length > 1) {
+      const a = left.shift()!;
+      const i = left.findIndex((b) => uid(b) !== uid(a) && !blocks(a).includes(uid(b)) && !blocks(b).includes(uid(a)));
+      if (i >= 0) pairs.push({ key: `autochess:${a.id}`, tickets: [a, left.splice(i, 1)[0]!] });
+    }
+    return pairs;
+  },
+};
+
 export interface QueueConfig {
   admitPerSecond: number;
   admitBurst: number;
@@ -370,9 +389,10 @@ export class QueueCore {
  * Default and Bots off never share a lobby; a test's own pool (?pool=NAME); the engine pool's own (`engine`: an account fair play
  * pooled, set by the server from the account, never the browser: "crowd-default.engine", a name no test's pool can make); and, with
  * CAPACITY.queue.byRegion on, one per continent ("crowd-default@EU"), created near its players. Squads has its own ("squads-default":
- * parties and solo players, squads-lobby.ts), and so does ranked 1 v 1 ("ranked1v1-default": PAIR_BY_RATING, duel-room.ts).
+ * parties and solo players, squads-lobby.ts), and so do ranked 1 v 1 ("ranked1v1-default": PAIR_BY_RATING, duel-room.ts) and casual Auto
+ * Chess ("autochess-default": PAIR_OLDEST, autochess-room.ts).
  */
-export function queueName(mode: "crowd" | "raid" | "squads" | "ranked1v1", type: "default" | "botsoff", pool?: string | null, region?: string | null, engine = false): string {
+export function queueName(mode: "crowd" | "raid" | "squads" | "ranked1v1" | "autochess", type: "default" | "botsoff", pool?: string | null, region?: string | null, engine = false): string {
   const base = `${mode}-${type}${pool && /^[a-z0-9-]{1,24}$/.test(pool) ? `-${pool}` : ""}${engine ? ".engine" : ""}`;
   return region ? `${base}@${region}` : base;
 }

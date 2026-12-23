@@ -33,6 +33,7 @@ and `docs/history/`.
 | Scoresheets: etchings on items, the Forge, counting at a match's end (part 1: no screens yet) | [scoresheets.md](scoresheets.md) | the director |
 | The engine and the judge (scoring, many judges, the engine server) | [engine.md](engine.md) | `engine` |
 | Fair play | [fairplay.md](fairplay.md) | `fairplay` |
+| The tutorials: five parts, their narrator, light, clock, checklist and progress (admins only until `TUTORIAL.live`) | [tutorial.md](tutorial.md) | the director |
 | Ops: hosting, deploy, capacity, limits | [ops.md](ops.md) | `ops` |
 | The holiday dungeon's minions: bosses with no powers, met only in the dungeon (their roster entries, art, lines and kits; the Abominable Snowman's art and kit, his powers on his own page) | [dungeon-minions.md](dungeon-minions.md) | the director |
 | Santa, the holiday dungeon's boss: his roster entry, art, lines, kit and attack, and his missing piece (no roster powers yet) | [dungeon-santa.md](dungeon-santa.md) | the director |

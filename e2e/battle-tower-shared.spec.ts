@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { BATTLE_TOWER } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ROSTER, isPlayable } from "@chessroyale/core";
 import { test, tapInTown, localSql, expectSameBoxes, watchFor, BOARD_SEL, matchScreens } from "./helpers.ts";
 import { SAWYER_LINES } from "../packages/app/src/characters/sawyer.ts";
 import { TOWER_BANTER } from "../packages/app/src/characters/tower-banter.ts";
@@ -101,6 +101,51 @@ async function floorThenMatch(page: Page, n: number, bosses: number) {
     )
     .toBe(true);
   await expect(page.locator(".tw-strip, .tw-col-title").first()).toContainText(`Floor ${n}`);
+}
+
+/**
+ * On a phone (Dec 23, the layout audit's finding 80): every boss's name whole beside "60 moves left" in the open part, at the three phone
+ * key sizes: never under 11 px, clear of the status, his level where it was. Each name goes into the open card's own text and back.
+ */
+async function namesWhole(page: Page) {
+  const size = page.viewportSize()!;
+  const names = BOSS_ROSTER.filter(isPlayable).map((b) => b.name);
+  for (const [width, height] of [[360, 640], [390, 844], [430, 932]] as const) {
+    await page.setViewportSize({ width, height });
+    const bad = await page.evaluate(async (names) => {
+      const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const card = document.querySelector(".tw-part-open .tw-bcard")!;
+      const [name, status, level] = [".boss-name strong", ".boss-next", ".boss-level"].map((s) => card.querySelector<HTMLElement>(s)!) as [HTMLElement, HTMLElement, HTMLElement];
+      const [text, words] = [name.firstChild as Text, status.firstChild as Text];
+      const [was, said] = [text.data, words.data];
+      const out: string[] = [];
+      words.data = "60 moves left";
+      await drawn();
+      const top = level.getBoundingClientRect().top;
+      for (const n of names) {
+        text.data = n;
+        // (The name is fitted again as its row or the status changes size: a new name in the same row is told by the status.)
+        words.data = "Defeated!";
+        await drawn();
+        words.data = "60 moves left";
+        await drawn();
+        const px = parseFloat(getComputedStyle(name).fontSize);
+        // (In fractions: a name 0.2 px too wide already ends in "…", and scrollWidth rounds that away.)
+        const whole = document.createRange();
+        whole.selectNodeContents(name);
+        const cut = whole.getBoundingClientRect().width - name.getBoundingClientRect().width;
+        const rows = Math.round(status.getBoundingClientRect().height / parseFloat(getComputedStyle(status).lineHeight));
+        const gap = status.getBoundingClientRect().left - name.getBoundingClientRect().right;
+        const moved = level.getBoundingClientRect().top - top;
+        if (cut > 0.05 || px < 11 || gap < 2.5 || rows > 2 || Math.abs(moved) > 0.5) out.push(`${n}: ${px} px, cut by ${cut}, ${gap} px from the status (${rows} rows), his level moved ${moved}`);
+      }
+      text.data = was;
+      words.data = said;
+      return out;
+    }, names);
+    expect(bad, `names at ${width} × ${height}`).toEqual([]);
+  }
+  await page.setViewportSize(size);
 }
 
 test("a shared floor (audit 2, finding 1): every boss drawn from his own part: Sawyer's cut on Ginger's turn, its banner and words Sawyer's, the move list naming each boss", { tag: "@phone-only" }, async ({ page }) => {
@@ -311,6 +356,7 @@ test("a shared floor of Babur and Wrangler (Eric, Nov 20): Babur's pump in his p
   expect(balloon, "a balloon on Babur's pump").not.toBe("");
   expect(await inside()).toBe(true);
   await still(page, "shared-floor-babur-wrangler");
+  if (!desk) await namesWhole(page);
 });
 
 test("a floor of three (Eric, Nov 22: \"they only ult once each at most\"): Big Boy's one Big Bounce, then his meter stays empty and dimmed, saying so", { tag: "@phone-only" }, async ({ page }) => {
@@ -726,6 +772,7 @@ test("the split bar as an accordion (Eric, Nov 21): the boss to move 75%, the ot
   }).toPass({ timeout: 5000 });
   expect((await parts()).parts.find((p) => p.id === quiet)!.open).toBe(false);
   await still(page, "accordion");
+  await namesWhole(page);
 });
 
 test("the split bar's slide on a slow phone (Eric, Nov 21's accordion): a part tapped open and folded back, its windows sliding 300 ms, stays within budget", { tag: ["@perf", "@phone-only"] }, async ({ page }) => {

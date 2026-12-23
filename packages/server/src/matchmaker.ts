@@ -5,7 +5,8 @@ import { openLobbyCode } from "./codes.ts";
 import type { Env } from "./index.ts";
 import { countCall } from "./ops.ts";
 import { serverError } from "./problems.ts";
-import { FILL_IN_ORDER, PAIR_BY_RATING, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, type MatchRules, type Ticket } from "./queue.ts";
+import { FILL_IN_ORDER, PAIR_BY_RATING, PAIR_OLDEST, PLAYING_KEEP_MS, QueueCore, duelTicketComplete, type MatchRules, type Ticket } from "./queue.ts";
+import type { AcPlayer } from "@chessroyale/chess/autochess";
 import type { DuelPlayerView } from "@chessroyale/chess/duel";
 import type { TableSeat } from "./town-tables.ts";
 
@@ -54,6 +55,11 @@ export interface PlayOptions {
    */
   duel?: boolean;
   /**
+   * Casual Auto Chess: tickets are single players, `info` { uid, player, blocks, quick }, the two who waited longest paired (PAIR_OLDEST);
+   * each pair gets a game of its own (an AutoChessGame object).
+   */
+  autochess?: boolean;
+  /**
    * The engine pool's queue (an account fair play pooled: set by the Worker from the account, never the browser): its lobbies say so, and
    * seat no one else who has their code (lobby-do.ts, squads-do.ts). The #618 review, m4.
    */
@@ -80,13 +86,14 @@ export class Matchmaker extends DurableObject<Env> {
   private current = new Map<string, string>();
   private forming: Promise<void> | null = null;
   private again: ReturnType<typeof setTimeout> | null = null;
-  private lobbyOptions: { overrides: LobbyRecord["overrides"]; fillMs: number; botsOff: boolean; crowdWaitsForFull: boolean; squads: boolean; duel: boolean; engine: boolean } = {
+  private lobbyOptions: { overrides: LobbyRecord["overrides"]; fillMs: number; botsOff: boolean; crowdWaitsForFull: boolean; squads: boolean; duel: boolean; autochess: boolean; engine: boolean } = {
     overrides: {},
     fillMs: 60_000,
     botsOff: false,
     crowdWaitsForFull: false,
     squads: false,
     duel: false,
+    autochess: false,
     engine: false,
   };
   private players: { at: number; n: number } = { at: 0, n: 0 };
@@ -113,7 +120,7 @@ export class Matchmaker extends DurableObject<Env> {
 
   /** PLAY (or a player in line asking again with their ticket). `info`: for matching rules (ranked). */
   async next(overrides: LobbyRecord["overrides"], fillMs: number, opts: PlayOptions = {}, ticketId?: string | null, info?: Record<string, unknown>): Promise<PlayAnswer> {
-    return (await this.ask(overrides, fillMs, { ...opts, duel: false }, ticketId, info)) as PlayAnswer;
+    return (await this.ask(overrides, fillMs, { ...opts, duel: false, autochess: false }, ticketId, info)) as PlayAnswer;
   }
 
   /**
@@ -136,13 +143,30 @@ export class Matchmaker extends DurableObject<Env> {
   }
 
   /**
+   * Casual Auto Chess's search (or a player still looking asking again with their ticket), answered as 1 v 1's: `expired` for a ticket
+   * this queue doesn't know, and `playing` (its code) for an account whose last game is still open, so the app goes back to it.
+   */
+  async autochessNext(ticketId: string | null, info?: Record<string, unknown>): Promise<DuelPlayAnswer> {
+    if (ticketId ? !this.q.known(ticketId) : !info || !duelTicketComplete({ id: "", at: 0, seenAt: 0, info })) return { expired: true };
+    const uid = ticketId ? null : (info!.uid as string);
+    const open = uid && this.q.playingOf(uid) ? await this.openGame(uid, this.env.AUTOCHESS!) : null;
+    if (open) return { playing: open };
+    return this.ask({}, 0, { autochess: true }, ticketId, ticketId ? undefined : info);
+  }
+
+  /**
    * The account's ranked 1 v 1 game here that's still open (its code), or null: duelNext's one game at a time, and the test ladder's
    * (test-ladder.ts seatTestLadder). The game says whether it's over; one that can't be asked counts as over.
    */
-  async duelOpenGame(uid: string): Promise<string | null> {
+  duelOpenGame(uid: string): Promise<string | null> {
+    return this.openGame(uid, this.env.DUELS);
+  }
+
+  private async openGame(uid: string, games: Env["DUELS"] | NonNullable<Env["AUTOCHESS"]>): Promise<string | null> {
     const open = this.q.playingOf(uid);
     if (!open) return null;
-    const status = await this.env.DUELS.get(this.env.DUELS.idFromName(open))
+    const status = await (games as Env["DUELS"])
+      .get(games.idFromName(open))
       .status()
       .catch(() => null);
     if (status && status.phase !== "over") return open;
@@ -175,7 +199,7 @@ export class Matchmaker extends DurableObject<Env> {
 
   private async ask(overrides: LobbyRecord["overrides"], fillMs: number, opts: PlayOptions, ticketId?: string | null, info?: Record<string, unknown>): Promise<DuelPlayAnswer> {
     countCall("mm.next");
-    this.lobbyOptions = { overrides, fillMs, botsOff: !!opts.botsOff, crowdWaitsForFull: !!opts.crowdWaitsForFull, squads: !!opts.squads, duel: !!opts.duel, engine: !!opts.engine };
+    this.lobbyOptions = { overrides, fillMs, botsOff: !!opts.botsOff, crowdWaitsForFull: !!opts.crowdWaitsForFull, squads: !!opts.squads, duel: !!opts.duel, autochess: !!opts.autochess, engine: !!opts.engine };
     const now = Date.now();
     const t = this.q.enqueue(ticketId, now, opts.since !== undefined ? { ...info, since: opts.since } : info);
     const done = this.q.placedIn(t.id);
@@ -189,7 +213,7 @@ export class Matchmaker extends DurableObject<Env> {
     const late = this.q.placedIn(t.id);
     if (late) return { code: await this.told(t.id, late, opts), ticket: t.id };
     // Ranked 1 v 1: no opponent yet (unless the servers are full: then busy, as every queue).
-    if (opts.duel && this.players.n < this.q.cfg.maxPlayers && this.q.position(t.id) > 0) {
+    if ((opts.duel || opts.autochess) && this.players.n < this.q.cfg.maxPlayers && this.q.position(t.id) > 0) {
       const delayMs = Math.max(0, Number(t.info?.notBefore ?? 0) - Date.now());
       return { searching: true, ticket: t.id, waitedMs: Math.max(0, Date.now() - t.at), ...(delayMs > 0 ? { delayMs } : {}) };
     }
@@ -270,7 +294,7 @@ export class Matchmaker extends DurableObject<Env> {
   private async form(): Promise<boolean> {
     for (;;) {
       const now = Date.now();
-      const groups = this.q.admit(now, await this.playersNow(now), this.lobbyOptions.duel ? PAIR_BY_RATING : this.rules);
+      const groups = this.q.admit(now, await this.playersNow(now), this.lobbyOptions.duel ? PAIR_BY_RATING : this.lobbyOptions.autochess ? PAIR_OLDEST : this.rules);
       if (!groups.length) return this.q.waiting > 0;
       countCall("mm.batch");
       // (One deadline for the whole batch's town seating (#1027's review, S2): a slow hub holds it up at most seatWaitMs, never that for
@@ -301,6 +325,7 @@ export class Matchmaker extends DurableObject<Env> {
   private async seat(key: string, tickets: Ticket[], townBy: number): Promise<boolean> {
     if (this.lobbyOptions.squads) return this.seatSquads(key, tickets);
     if (this.lobbyOptions.duel) return this.seatDuel(tickets, townBy);
+    if (this.lobbyOptions.autochess) return this.seatAutoChess(tickets);
     // A 50 v 50 party's ticket is seated whole (seatParty); the players between parties as before, in the order they pressed.
     if (!tickets.some(crowdParty)) return this.seatSingles(key, tickets);
     let run: Ticket[] = [];
@@ -497,13 +522,35 @@ export class Matchmaker extends DurableObject<Env> {
       const left = townBy - Date.now();
       if (left > 0) await Promise.race([told, sleep(left)]);
     }
-    // (Stored before anyone hears the code, so a second device's first ask finds it even after an eviction: S1. A failed write leaves the
-    // queue's memory alone to refuse it, as before.)
+    await this.placePair(tickets, code);
+    return true;
+  }
+
+  /**
+   * A pair's game is made: kept as each account's latest game, then told to both. Stored before anyone hears the code, so a second device's
+   * first ask finds it even after an eviction (#1195's review, S1). A failed write leaves the queue's memory alone to refuse it.
+   */
+  private async placePair(tickets: Ticket[], code: string): Promise<void> {
     // (First the keys of games seated PLAYING_KEEP_MS ago, which the queue's memory has let go of, so a key written now is never deleted.)
     for (const uid of this.q.takeForgottenPlaying()) if (!this.q.playingOf(uid)) await this.ctx.storage.delete(playingKey(uid)).catch(() => undefined);
     const at = Date.now();
-    for (const t of tickets) await this.ctx.storage.put(playingKey(view(t).uid), { code, at }).catch(() => countCall("mm.playingNotStored"));
+    for (const t of tickets) await this.ctx.storage.put(playingKey(t.info!.uid as string), { code, at }).catch(() => countCall("mm.playingNotStored"));
     this.placeAll(tickets, code);
+  }
+
+  /** Casual Auto Chess: a pair gets a game of its own, White in round 1 by a coin flip (the colors turn every round). */
+  private async seatAutoChess(tickets: Ticket[]): Promise<boolean> {
+    if (tickets.length !== 2) return false;
+    const [a, b] = (crypto.getRandomValues(new Uint8Array(1))[0]! & 1) === 1 ? [tickets[0]!, tickets[1]!] : [tickets[1]!, tickets[0]!];
+    const player = (t: Ticket) => t.info!.player as AcPlayer;
+    const games = this.env.AUTOCHESS!;
+    countCall("mm.autochess");
+    const code = await openLobbyCode(async (c) => games.get(games.idFromName(c)).create(c, { a: player(a), b: player(b) }, tickets.some((t) => t.info?.quick === true)));
+    if (!code) {
+      countCall("mm.createFailed");
+      return false;
+    }
+    await this.placePair(tickets, code);
     return true;
   }
 

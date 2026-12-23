@@ -20302,8 +20302,17 @@ img.qicon {
 .pm-line.lo-line.fit2 {
   font-size: min(3cqw, max(1.9cqw, 8px));
 }
-.pm-line.lo-line.fit3 {
+.pm-line.lo-line.fit3,
+.pm-line.lo-line.fit4 {
   font-size: min(3cqw, max(1.6cqw, 8px));
+}
+/* (Then wider, in fewer rows, before it would come down over the squares to tap.) */
+.pm-line.lo-line.fit4,
+.pm-line.lo-line.fit5 {
+  max-width: 50%;
+}
+.pm-line.lo-line.fit5 {
+  font-size: min(3cqw, max(1.2cqw, 8px));
 }
 /* Lights out: each tap gives you a second more; "+1s" pops up by the bar as it bumps back up. */
 .lo-plus {
@@ -20342,13 +20351,12 @@ img.qicon {
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
-/* Lights out in the dock (Eric, Oct 10): the round's prompt, whole, for the whole round (his sentence, or the compact
-   list when that would take more than two lines here), your count, and the crowd's meter against the line it must
-   hold. The dock keeps its height (the board never moves); the « » give their room to it meanwhile. */
+/* Lights out in the dock (Eric, Oct 10): the round's prompt, whole, for the whole round (his sentence, or the compact list when that
+   would take more than two lines here), your count, and the crowd's meter against the line it must hold, at the box's right. The dock
+   keeps a turn's 34 px (Dec 23: 62 px ran out of a computer's window and moved your pawn and the boss down on a phone), so nothing on
+   the screen moves as it starts or ends; the « » give their room to it meanwhile. */
 .boss-dock-main.wide {
   grid-template-columns: minmax(0, 1fr);
-  /* (Lights out's rounds keep the room their prompt and meter need: the board above never moves.) */
-  height: 62px;
 }
 .boss-dock-main.wide .dk-text,
 .boss-dock-main.wide .dk-text > * {
@@ -20357,39 +20365,43 @@ img.qicon {
 .boss-dock-main.wide .dk-text > .lo-dock {
   flex: 1 1 auto;
 }
-/* (Two lines for the prompt and one for the meter, always: nothing in the dock moves as the rounds change.) */
 .lo-dock {
   display: grid;
-  grid-template-rows: 34px 14px;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  height: 32px;
   min-width: 0;
 }
 .lo-prompt {
-  display: block;
-  height: 34px;
+  max-height: 32px;
   overflow: hidden;
   font-size: 13px;
-  line-height: 17px;
+  line-height: 16px;
   overflow-wrap: anywhere;
 }
-.lo-prompt.small {
-  font-size: 12px;
-  line-height: 16px;
+.lo-word {
+  white-space: nowrap;
 }
+.lo-prompt.small {
+  font-size: 11px;
+  line-height: 15px;
+}
+/* (The bar over its numbers, always as wide, so the prompt beside it never wraps anew as the numbers change.) */
 .lo-meter {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 14px;
+  row-gap: 3px;
+  width: 98px;
   font-size: 12px;
   line-height: 14px;
   white-space: nowrap;
 }
 .lo-meter-bar {
   position: relative;
-  flex: 1 1 auto;
-  max-width: 160px;
+  grid-column: 1 / -1;
   height: 8px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--text) 14%, transparent);
@@ -20415,22 +20427,12 @@ img.qicon {
   background: var(--text);
 }
 .lo-meter-pct {
-  min-width: 3ch;
   font-weight: 700;
 }
-/* Computers: the dock is wider and the prompt a size up (still two lines and the meter in its 62 px). */
+/* Computers: the dock is wider, so its meter is too. */
 @media (min-width: 900px) and (min-height: 600px) {
-  .lo-dock {
-    grid-template-rows: 40px 14px;
-  }
-  .lo-prompt {
-    height: 40px;
-    font-size: 15px;
-    line-height: 20px;
-  }
-  .lo-prompt.small {
-    font-size: 14px;
-    line-height: 20px;
+  .lo-meter {
+    width: 150px;
   }
 }
 
@@ -22011,6 +22013,16 @@ button.sq-tiny {
 .sq-status {
   line-height: 1.2;
 }
+.sq-status-pick {
+  display: flex;
+  justify-content: center;
+  white-space: pre;
+}
+.sq-status-pick > .sq-status-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* The line above the board: what's happening and, right after it, who else is watching this board (an eye and their
    pawns; Oct 14). The pawns stand a little taller than the line and spill into the gaps around it, so the line keeps
    its height and the board never moves as people come and go. */
@@ -22641,6 +22653,7 @@ button.sq-tiny {
   top: 50%;
   z-index: 7;
   width: min(92%, 380px);
+  container-type: inline-size;
   transform: translate(-50%, -50%);
   display: grid;
   justify-items: center;
@@ -22687,6 +22700,14 @@ button.sq-tiny {
 .sq-banner-team {
   display: grid;
   gap: 2px;
+}
+/* (The small phone's board leaves the card 196 px for both squads: smaller names and thinner sides, so 16 letters are whole.) */
+@container (max-width: 240px) {
+  .sq-banner-teams {
+    gap: 6px;
+    width: calc(100% + 16px);
+    font-size: 11px;
+  }
 }
 .sq-banner-rules {
   font-size: 12px;
@@ -25067,6 +25088,19 @@ button.sq-tiny {
 .dv-puzzling .dv-st-pair,
 .fd-root.framed .dv-puzzling .dv-st-pair {
   --dv-sw: calc(clamp(var(--dv-pw) * 0.66, var(--dv-pw) - (820px - var(--app-h)), var(--dv-pw)) + 2 * var(--dv-over));
+}
+/* (Beside a small pawn, each emblem keeps its full size and moves inward, toward "VS", until it's as clear of the pawn's head as on a
+   390 px phone: 0.1825 of the pawn's box from its middle. `100%` is the emblem's own width. Dec 23.) */
+.dv-puzzling .dv-st-emblem {
+  --dv-in: max(0px, 100% + var(--dv-over) - 0.3175 * var(--dv-sw));
+  translate: var(--dv-in);
+}
+.dv-puzzling .dv-st-them .dv-st-emblem {
+  translate: calc(-1 * var(--dv-in));
+}
+/* (Between small pawns "VS" sits 4 px under the emblems, 48 px tall, which would reach into it.) */
+.dv-puzzling .dv-st-vs {
+  top: max(var(--dv-sw) * 0.5, 52px + 0.5em);
 }
 .dv-puzzling .dv-st-id {
   min-height: calc(2.4 * min(var(--dv-name), var(--dv-pw) / 10) + 3 * var(--dv-pill) + 8px);
@@ -28888,6 +28922,11 @@ body.mo-on .mm-scrim {
   color: #8a93a3;
   font-size: 12px;
 }
+/* (An admin's phone: the testing buttons lie over the panel's top 32 px (.gk-tool), so with no tabs above them the words start under
+   the buttons, Dec 23.) */
+.boss-dock:has(> .gk-tool):not(.dk-beside) .bp:not(:has(> .bp-tabs)) .mv-empty {
+  padding-top: 34px;
+}
 
 /* The panel (a phone, left of the God King): a small switch on top when there are players to show, then the scoreboard or
    the moves in the same box. */
@@ -30785,27 +30824,118 @@ body.mo-on .mm-scrim {
   background: var(--surface);
   box-sizing: border-box;
 }
-/* A phone (Relay): the screen exactly the visible height (--app-h: dvh, less a maintenance banner), the board area taking
-   what's left under the tiny boards, and the turn order the rest of it under the arrows. */
-@media (max-width: 899px), (max-height: 599px) {
-  .screen.game.sq-game.sq-relay {
-    height: var(--app-h);
+/* The panel has its own room, wherever it has no frame (a phone, an upright tablet, a small window): the board and its clocks keep their size,
+   and what doesn't fit the panel scrolls in there, never the page, and never lies over the board. (Dec 23, the layout audit's 83: it had no
+   height of its own, so after a round its card and the bracket were drawn over a Relay's board on a phone, ran off the screen under a Pairs'
+   one, and made a 900 × 700 window's page 853 px tall.) */
+@media (max-width: 899px) and (min-height: 520px), (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game.sq-game > .sq-panel {
+    display: flex;
+    flex-direction: column;
     min-height: 0;
-    box-sizing: border-box;
-    overflow: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* (A card that comes in over the bracket is seen, not scrolled past.) */
+    overflow-anchor: none;
   }
-  .sq-game.sq-relay > .board-area {
+  .sq-game > .sq-panel > * {
+    flex: none;
+  }
+  /* After a round (through and waiting, or out and watching): the card first, its buttons in sight (76 px tall: a short phone has 87 under the
+     board), then the bracket, then the lines about the board on screen, the turn order whole: the panel is what scrolls. */
+  .sq-game > .sq-panel > .sq-card {
+    order: -2;
+    gap: 4px;
+    padding: 6px 10px;
+  }
+  .sq-game > .sq-panel > .sq-card > .sq-card-title {
+    font-size: 14px;
+    line-height: 16px;
+  }
+  .sq-game > .sq-panel > .sq-card .fd-btn {
+    min-height: 44px;
+  }
+  .sq-game > .sq-panel:has(> .sq-bracket) > :is(.sq-explain, .sq-island-slot) {
+    order: 1;
+  }
+}
+/* A small window: the panel is as tall as its row, from the strip to the board's column's foot or the window's, and never makes it taller. */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game.sq-game > .sq-panel {
+    height: 0;
+    min-height: 100%;
+  }
+}
+/* A phone or an upright tablet, where a game's screen is exactly the visible height (`.screen.game`, "Phones: one locked screen"): the panel
+   is the rest of the screen under the clocks, down to its foot. */
+@media (max-width: 899px) and (min-height: 520px) {
+  .screen.game.sq-game {
+    padding-bottom: 0;
+  }
+  .screen.game.sq-game > .sq-panel {
     flex: 1 1 0;
-    min-height: 0;
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
   }
-  .sq-game.sq-relay > .board-area > .sq-island-slot,
-  .sq-game.sq-relay .sq-island,
-  .sq-game.sq-relay .sq-to {
+  /* The card after a round stays at the panel's top while the bracket scrolls under it: 50 px, its words beside its 44 px buttons, so a whole
+     box of the bracket (52 px) fits under it in the smallest key size's room (Pairs at 360 × 640: 115 px). A box scrolled to (`showOwnBox`,
+     the tutorial's light) stops 4 px below it. The shadow is the screen's color, over what passes its corners. */
+  .sq-game > .sq-panel > .sq-after {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    height: 50px;
+    padding: 3px 3px 3px 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    align-content: center;
+    align-items: center;
+    box-shadow: 0 0 0 4px var(--bg);
+  }
+  /* (3 lines at 320 px wide.) */
+  .sq-game > .sq-panel > .sq-after > .sq-card-title {
+    font-size: 13px;
+    line-height: 14px;
+  }
+  .sq-game > .sq-panel > .sq-after > p {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    line-height: 14px;
+  }
+  .sq-game > .sq-panel > .sq-after > .sq-card-actions {
+    grid-template-columns: auto auto;
+    gap: 6px;
+  }
+  .sq-game > .sq-panel > .sq-after .fd-btn {
+    max-width: 124px;
+    padding: 0 8px;
+    font-size: 14px;
+    line-height: 16px;
+  }
+  /* (A 320 px phone: "Queue again" on two lines, so the title has room for its three.) */
+  @container (max-width: 310px) {
+    .sq-game > .sq-panel > .sq-after .fd-btn {
+      max-width: 100px;
+    }
+  }
+  .sq-game > .sq-panel:has(> .sq-after) .sq-bcard {
+    scroll-margin-top: 54px;
+  }
+  /* The turn order (Relay) fills the room the panel's other lines leave, at least 2 of its rows (a Mercenary Relay's Block button is whole
+     under it at 390 × 664), and scrolls inside itself; whole once the bracket is there. */
+  .sq-game > .sq-panel:not(:has(> .sq-bracket)) > .sq-island-slot {
+    flex: 1 1 0;
+    min-height: 41px;
+    order: -1;
+  }
+  .sq-game > .sq-panel:not(:has(> .sq-bracket)) :is(.sq-island, .sq-to) {
     display: grid;
     height: 100%;
   }
-  .sq-game.sq-relay .sq-to-list {
+  .sq-game > .sq-panel .sq-to-list {
+    grid-auto-rows: 26px;
+  }
+  .sq-game > .sq-panel:not(:has(> .sq-bracket)) .sq-to-list {
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -30813,12 +30943,8 @@ body.mo-on .mm-scrim {
        scrolls, as before) and never over a computer's 26 px.) */
     grid-auto-rows: clamp(var(--sq-row), calc((100% - 7px) / 8), 26px);
   }
-  .sq-game.sq-relay .sq-to-list > .sq-to-row {
+  .sq-game > .sq-panel .sq-to-list > .sq-to-row {
     height: auto;
-  }
-  /* (Its panel holds nothing in Relay on a phone: no gap for it under the turn order.) */
-  .sq-game.sq-relay > .sq-panel:empty {
-    display: none;
   }
 }
 .sq-to-row {

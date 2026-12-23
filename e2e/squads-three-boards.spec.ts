@@ -2,7 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { relaySeat } from "@chessroyale/chess/squads";
 import { SQUADS_LOBBY } from "@chessroyale/core";
-import { BOARD_SEL, named, pickMove, test } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
+import { BOARD_SEL, expectSameBoxes, named, pickMove, settled, test } from "./helpers.ts";
 
 /**
  * Squads Relay on 3 boards and the cleaner match screen (Eric, Nov 5; docs/decisions/2026-11-05-squads-three-boards.md),
@@ -69,9 +70,9 @@ const quiet = (fen: string) => {
 };
 
 /** A Relay test lobby (Classic, White on your first board), past the votes. */
-async function relayLobby(page: Page, extra = "") {
+async function relayLobby(page: Page, extra = "", format = "relay") {
   await named(page, "Tess");
-  await page.goto(`/squads/test/relay?nolanding&debug&clock=120,0,3,0,60&seat=white&mode=classic${extra}`);
+  await page.goto(`/squads/test/${format}?nolanding&debug&clock=120,0,3,0,60&seat=white&mode=classic${extra}`);
   await expect(page.getByRole("button", { name: "Skip votes" })).toBeVisible({ timeout: 40_000 });
   await page.getByRole("button", { name: "Skip votes" }).click();
 }
@@ -373,6 +374,145 @@ test("nothing below the screen's bottom edge at the phone sizes with their brows
   }
 });
 
+const PHONES: [number, number][] = [...KEY_SIZES.filter((s) => s.mobile && s.width < s.height).map((s): [number, number] => [s.width, s.height]), [390, 664], [360, 560], [320, 568]];
+const WINDOWS: [number, number][] = [[900, 700], [1099, 700], [900, 600]];
+for (const [where, sizes] of [["on a phone", PHONES], ["in a small window", WINDOWS]] as const)
+for (const format of ["relay", "pairs", "final"] as const)
+test(`after a round ${where} (${format}): the panel has its own room, the board and the clocks keep their place, and Queue again and Home are in reach`, { tag: "@phone-only" }, async ({ browser }) => {
+  const touch = where === "on a phone";
+  const page = await (await browser.newContext({ viewport: { width: sizes[0]![0], height: sizes[0]![1] }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 })).newPage();
+  await relayLobby(page, "", format);
+  await expect.poll(() => page.evaluate(() => [...(window as any).squads.matches.values()].some((m: any) => m.state === "half")), { timeout: 40_000 }).toBe(true);
+  // (Your squad's match over, set in the page, its link closed so the server's next half doesn't undo it. The final: a squad already out.)
+  await page.evaluate((format) => {
+    const s = (window as any).squads;
+    s.link.dispose();
+    // (Short names: a long partner's wraps the line above the board at 320 px, "Pick with …", and that moves the board 8 px.)
+    for (const p of s.lobby.players) p.name = p.name.slice(0, 5);
+    s.emit();
+    if (format !== "final") return;
+    const playing = new Set([...s.matches.values()].filter((m: any) => m.state !== "over").flatMap((m: any) => m.sides.map((x: any) => x.squadId)));
+    s.myId = s.lobby.squads.find((q: any) => !playing.has(q.id)).seats[0];
+    s.emit();
+  }, format);
+  const read = () =>
+    page.evaluate(() => {
+      const rect = (el: Element) => el.getBoundingClientRect();
+      const box = (sel: string) => {
+        const { x, y, width, height } = rect(document.querySelector(sel)!);
+        return { x, y, width, height };
+      };
+      const board = [".board-area .board-wrap", ".history-nav"].map((sel) => rect(document.querySelector(sel)!));
+      const panel = document.querySelector<HTMLElement>(".sq-panel")!;
+      const wrong: string[] = [];
+      if (document.scrollingElement!.scrollHeight > innerHeight) wrong.push(`the page is ${document.scrollingElement!.scrollHeight} px tall`);
+      if (rect(panel).bottom > innerHeight + 0.5) wrong.push(`the panel ends ${Math.round(rect(panel).bottom - innerHeight)} px below the screen`);
+      for (const k of panel.children) if (board.some((b) => rect(k).left < b.right && rect(k).right > b.left && rect(k).top < b.bottom)) wrong.push(`${k.className} over the board`);
+      const bracket = panel.querySelector(".sq-bracket");
+      const bracketFoot = bracket ? rect(bracket).bottom : null;
+      // (The last line in the panel comes into sight as it's scrolled.)
+      panel.scrollTop = 1e6;
+      const last = Math.max(...[...panel.children].map((k) => rect(k).bottom));
+      if (last > innerHeight + 0.5) wrong.push(`the last line ends ${Math.round(last - innerHeight)} px below the screen`);
+      panel.scrollTop = 0;
+      return { wrong, bracketFoot, boxes: { board: box(".board-area .board-wrap"), clocks: box(".history-nav") } };
+    });
+  const before = new Map<string, Awaited<ReturnType<typeof read>>["boxes"]>();
+  const at = async (state: string, buttons: boolean) => {
+    for (const [width, height] of sizes) {
+      const size = `${state}, ${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await settled(page, async () => (await read()).boxes, 150);
+      const now = await read();
+      expect.soft(now.wrong, size).toEqual([]);
+      const was = before.get(`${width} × ${height}`);
+      if (was) expectSameBoxes(now.boxes, was, size);
+      else before.set(`${width} × ${height}`, now.boxes);
+      if (buttons) expect.soft(await page.locator(".sq-after .fd-nowrap").evaluateAll((all) => all.map((e) => `${e.textContent} on ${e.getClientRects().length} line`)), size).toEqual(["5th–8th on 1 line"]);
+      // (A window: the whole bracket, your next match in it, in sight without scrolling.)
+      if (!touch && now.bracketFoot !== null) expect.soft(now.bracketFoot, `the bracket's foot, ${size}`).toBeLessThanOrEqual(height);
+      // (A trial click: the button is in sight and nothing lies over it.)
+      if (buttons) for (const name of ["Queue again", "Home"]) await page.locator(".sq-panel").getByRole("button", { name }).click({ trial: true, timeout: 3_000 });
+    }
+  };
+  await at("playing on", false);
+  if (format !== "final") {
+    await page.evaluate(() => {
+      const s = (window as any).squads;
+      [...s.matches.values()].find((m: any) => m.sides.some((x: any) => x.squadId === s.mySquad.id)).state = "over";
+      s.emit();
+    });
+    await expect(page.locator(".sq-panel .sq-card-title")).toContainText("Through!");
+    await at("through", false);
+  }
+  await page.evaluate(() => {
+    const s = (window as any).squads;
+    s.placed = { squadId: s.mySquad.id, placement: 5, coins: 0, crates: 0, recorded: false };
+    s.emit();
+  });
+  await page.getByRole("button", { name: "Watch the bracket" }).click();
+  await expect(page.locator(".sq-panel .sq-card-title")).toContainText("Spectating");
+  await at("watching", true);
+  // A phone: the card stays whole at the panel's top, and your squad's newest box is brought under it once, by the panel's own scroll.
+  if (touch)
+    for (const state of ["through", "watching"] as const)
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const seen = await page.evaluate(async (state) => {
+          const s = (window as any).squads;
+          const drawn = async () => {
+            s.emit();
+            for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+          };
+          // (Through: your next match is known, in the last round left to play. The state begins anew at each size.)
+          const next = s.lobby.bracket.filter((b: any) => b.round === (s.lobby.bracket.some((x: any) => x.round === 1 && x.state !== "over") ? 1 : 2)).pop();
+          const mine = s.mySquad.id;
+          const was = { placed: (s.__out ??= s.placed), squads: (s.__next ??= [...next.squads]) };
+          s.placed = null;
+          next.squads = was.squads.map((x: any) => (x === mine ? null : x));
+          await drawn();
+          if (state === "through") next.squads = [mine, null];
+          else s.placed = was.placed;
+          await drawn();
+          const panel = document.querySelector<HTMLElement>(".sq-panel")!;
+          const room = panel.getBoundingClientRect();
+          const whole = (el: Element) => el.getBoundingClientRect().top >= room.top - 0.5 && el.getBoundingClientRect().bottom <= Math.min(room.bottom, innerHeight) + 0.5;
+          const own = [...panel.querySelectorAll(".sq-bcard.ours")].pop()!;
+          const card = panel.querySelector(".sq-after")!;
+          const foot = parseFloat(getComputedStyle(panel).paddingBottom);
+          const over = card.getBoundingClientRect().bottom > own.getBoundingClientRect().top;
+          // (Whole with every squad's name in it.)
+          let cut = false;
+          for (const q of s.lobby.squads) {
+            if (s.placed) s.placed = { ...was.placed, squadId: q.id };
+            await drawn();
+            const top = card.getBoundingClientRect();
+            // ("5th–8th" never breaks inside.)
+            cut ||= [...card.querySelectorAll(".fd-nowrap")].some((e) => e.getClientRects().length > 1);
+            cut ||= [...card.querySelectorAll("*")].some((e) => e.getBoundingClientRect().top < top.top || e.getBoundingClientRect().bottom > top.bottom || e.scrollWidth > e.clientWidth + 1);
+          }
+          const fits = card.getBoundingClientRect().height + 4 + own.getBoundingClientRect().height + foot <= room.height;
+          const out = { own: whole(own) && !over, fits, room: room.height, top: panel.scrollTop, card: whole(card) && !cut, page: scrollY, stays: true };
+          // (A player's own scroll stays, whatever is drawn after it.)
+          panel.scrollTop = 7;
+          await drawn();
+          out.stays = panel.scrollTop === 7;
+          // (Scrolled to its end, the card is still there.)
+          panel.scrollTop = 1e6;
+          out.card &&= whole(card);
+          return out;
+        }, state);
+        const size = `${state}, ${width} × ${height}`;
+        test.info().annotations.push({ type: "own box", description: `${size}: ${JSON.stringify(seen)}` });
+        expect.soft([seen.card, seen.page, seen.stays], size).toEqual([true, 0, true]);
+        expect.soft(seen.own, `your newest box whole under the card wherever both fit, ${size}`).toBe(seen.fits);
+        if (KEY_SIZES.some((k) => k.width === width && k.height === height)) expect.soft(seen.own, `your newest box in sight, ${size}`).toBe(true);
+      }
+  await page.locator(".sq-panel").getByRole("button", { name: format === "relay" ? "Home" : "Queue again" }).click();
+  await expect(page.locator(".sq-game")).toHaveCount(0);
+  await page.context().close();
+});
+
 test("your turn snaps you live (Eric, Nov 9): stepped back with « while waiting, your turn comes on that board: it's live, \"back to live\" is gone, and your move plays", async ({ page }) => {
   test.setTimeout(240_000);
   await relayLobby(page);
@@ -438,6 +578,12 @@ test("a computer window from 1099 to 1452 px (Dec 17, Dec 18): the board never s
   await page.getByRole("button", { name: "Skip votes" }).click();
   await nextDuty(page);
   await realNames(page);
+  const nextClear = () =>
+    page.evaluate(() => {
+      const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      const n = r(".sq-game > .hud-row > .sq-next");
+      return n.width > 0 && n.left >= r(".board-area .sq-status-row").right && n.right <= r(".sq-hud").left && n.left >= r(".sq-board-no").right;
+    });
   // (Wider at one height, the board never smaller: 1452 × 768 is where the standings' column starts at that height, SQ_SIDE.)
   let last = { h: 0, board: 0 };
   for (const [w, h] of [[1099, 700], [1100, 700], [1200, 700], [1280, 800], [1366, 768], [1451, 768], [1452, 768]] as [number, number][]) {
@@ -446,10 +592,65 @@ test("a computer window from 1099 to 1452 px (Dec 17, Dec 18): the board never s
     const at = await look();
     expect(at.over, `${w} × ${h}: « » over the clocks`).toBe(false);
     expect(at.youCut, `${w} × ${h}: "You" cut`).toBe(false);
+    if (w >= 1100) expect(await nextClear(), `${w} × ${h}: the test lobby's "Next round" between the board and the column (Dec 23; it lay on the board's number)`).toBe(true);
     if (last.h === h) expect(at.board, `${w} × ${h}: the board ${at.board} px, ${last.board} px a step narrower`).toBeGreaterThanOrEqual(last.board);
     if (w === 1100) expect(at.board).toBeGreaterThanOrEqual(608);
     if (w === 1366) expect(at.top).toBe(voteTop);
     if (w >= 1100) await ruled(`${w} × ${h}`);
     last = { h, board: at.board };
   }
+});
+
+test("long names (Dec 23, the layout audit's 87 and 88): \"Pick with …\" stays on one line, so the board keeps its place, and the final's card shows a name of 16 letters whole", { tag: "@phone-only" }, async ({ browser }) => {
+  const sizes: [number, number][] = [[320, 568], ...KEY_SIZES.map((s): [number, number] => [s.width, s.height])];
+  const open = async (format: string) => {
+    const page = await (await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })).newPage();
+    await relayLobby(page, "", format);
+    await expect(page.locator(".sq-status")).toContainText(/^(Pick with|Vote with)/, { timeout: 40_000 });
+    await page.evaluate(() => (window as any).squads.link.dispose());
+    return page;
+  };
+  /** Everyone else gets this name; the final goes back to its opening card. */
+  const names = (page: Page, name: string, card: boolean) =>
+    page.evaluate(([name, card]) => {
+      const s = (window as any).squads;
+      for (const p of s.lobby.players) if (p.id !== s.myId) p.name = name;
+      if (card) for (const m of s.matches.values()) Object.assign(m, { state: "break", startsAt: Date.now() + 600_000 });
+      s.emit();
+    }, [name, card] as const);
+  await Promise.all([
+    (async () => {
+      const page = await open("pairs");
+      for (const [width, height] of sizes.slice(0, 4)) {
+        await page.setViewportSize({ width, height });
+        await names(page, "Ann", false);
+        const board = () => settled(page, () => page.evaluate(() => { const { x, y, width, height } = document.querySelector(".board-area .board-wrap")!.getBoundingClientRect(); return { board: { x, y, width, height } }; }), 150);
+        const was = await board();
+        await names(page, "Commander Wombat", false);
+        expectSameBoxes(await board(), was, `${width} × ${height}`);
+        // (The name gives way, never the words after it.)
+        await expect(page.locator(".sq-status")).toHaveText(/^Pick with Commander Wombat (\(bot\) )?· you're (White|Black)$/);
+        const cut = await page.locator(".sq-status").evaluate((el) => [el, ...el.querySelectorAll("*:not(.sq-status-name)")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").length);
+        expect.soft(cut, `the words, ${width} × ${height}`).toBe(0);
+      }
+      await page.context().close();
+    })(),
+    (async () => {
+      const page = await open("final");
+      for (const name of ["Greek Gift Greta", "Halloween Holly"]) {
+        await names(page, name, true);
+        await expect(page.locator(".sq-banner-teams .player-name").first()).toBeVisible();
+        for (const [width, height] of sizes.slice(1)) {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(150);
+          const seen = await page.evaluate(() => {
+            const all = [...document.querySelectorAll<HTMLElement>(".sq-banner-teams .player-name")];
+            return { cut: all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => `${e.textContent}: ${e.clientWidth} of ${e.scrollWidth} px`), small: all.some((e) => parseFloat(getComputedStyle(e).fontSize) < 11), n: all.length };
+          });
+          expect.soft(seen, `${name}, ${width} × ${height}`).toEqual({ cut: [], small: false, n: 8 });
+        }
+      }
+      await page.context().close();
+    })(),
+  ]);
 });

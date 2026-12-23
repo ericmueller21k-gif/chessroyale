@@ -9,7 +9,7 @@ import { BossBarExtra, RageMeter } from "../components/BossPowers.tsx";
 import { BossFace, BossSide, SIDES, WIDE_SIDES, bossStage, fitSides, inPlaceRun, sidesOn, watchSides } from "../components/BossCharacter.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { VoiceBubble, bossVoice } from "../speech.tsx";
-import { BossLevel, BossNext } from "./Boss.tsx";
+import { BarName, BossLevel, BossNext } from "./Boss.tsx";
 import { BossPortrait } from "../components/BossPortrait.tsx";
 import { portraitName } from "../characters/portraits.ts";
 import { livesOf, towerBoss } from "../tower.ts";
@@ -269,7 +269,7 @@ export function TowerBar({ boss, match, caster = null }: { boss: BossView; match
                 )}
                 <span class="boss-main">
                   <span class="boss-name">
-                    <strong>{b.name}</strong>
+                    <BarName name={b.name} />
                     <BossLevel boss={b} />
                     <span class="boss-ult">
                       <RageMeter boss={b} floor />

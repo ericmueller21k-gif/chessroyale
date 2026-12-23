@@ -102,7 +102,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   like waiting, and then when your opponent joins, like their pawn loads up next to you"; `components/DuelStage.tsx`,
   styles `dv-st-`; why: [docs/decisions/2026-10-16-ranked-1v1-versus-screen.md](../decisions/2026-10-16-ranked-1v1-versus-screen.md)).
   The search and the versus moment are one screen, in the home screen's frame (the side menu stays on a computer; its
-  pages browse with the search going, below; during the versus moment they leave the game):
+  pages browse with the search going, below; during the versus moment they ask first, as on the board, [2026-12-23-versus-menu-asks.md](../decisions/2026-12-23-versus-menu-asks.md)):
   - **searching** (PLAY's; Eric, Dec 17: [2026-12-17-duel-search-puzzles.md](../decisions/2026-12-17-duel-search-puzzles.md)): "1 v 1 /
     Classic chess" at the top; your dressed pawn drops onto a platform on the left (gold rim), your name and rank under it; on the right
     an empty platform, a faint pawn's outline breathing and rings rising off it, "Finding opponent…" and the time waited under it
@@ -125,7 +125,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     (the bot game: the same, with the bot's pawn);
   - **sizes on PLAY's search:** the stage is the window's height: the pawns at most 22% of it (300 px), the board right under them at
     most 76% of the width, the room's height and 440 px (Eric, Dec 17: smaller), with a buffer of 36 to 40 px over the row, the row the same four on every device; its versus moment keeps that frame (the line in the
-    puzzle's place, the row greyed), so the pawns never move. A town table's stage keeps the sizes below;
+    puzzle's place, the row greyed), so the pawns never move. Beside a pawn under 189 px the rank emblem keeps its 48 px and moves inward (`--dv-in`, styles.css, Dec 23), so it
+    never covers a crown, and "VS" sits under it. A town table's stage keeps the sizes below;
   - **sizes:** each side half the width (the pawn's box a little wider, into the gutter and the gap), never so tall
     that the stage with "Expanding search" and Cancel leaves the screen, at most 320 px (a computer). The space under
     the stage is always as tall as "Expanding search" and Cancel together, and the names' space as tall as the
