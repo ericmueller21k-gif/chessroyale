@@ -6,7 +6,6 @@
 import type { LoadedIntro } from "../../town/shops/intro.ts";
 import type { LoadedRoom, ShopRoom } from "../../town/shops/ShopRoom.tsx";
 import { play, warmSounds } from "../../sound.ts";
-import { NoContext } from "../../town/engine3d.ts";
 import type { Step, TutorialContext } from "../types.ts";
 import type { Spot } from "./place.ts";
 import { TownScene } from "./scene.ts";
@@ -56,8 +55,13 @@ const KEY = (name: string) => `tutorial.boss.town-${name}`;
 const SHORT = 2;
 
 let ready: TownScene | null = null;
-/** This device has no WebGL: no town. */
-let none = false;
+/** The device can draw the town. Without WebGL there's no town: the piece then has no steps and the part begins at the fight. */
+const canDraw = ((): boolean => {
+  if (typeof document === "undefined") return true;
+  const gl = document.createElement("canvas").getContext("webgl2");
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return !!gl;
+})();
 let hollowRoom: Promise<HollowRoom | null> | null = null;
 /** Hollow's cave and his challenge, as the town loads them: fetched while you walk. Null: it didn't load, and the part goes on without it. */
 const loadHollow = (): Promise<HollowRoom | null> =>
@@ -69,22 +73,12 @@ const loadHollow = (): Promise<HollowRoom | null> =>
     .catch(() => null)
     .then((got) => (got || (hollowRoom = null), got)));
 
-/**
- * The part's `load`: the town with everything it draws ready. Fails if its pictures don't load (the kit offers to try again). A device with
- * no WebGL has no town: `townSteps()` is then empty and the part begins at the fight.
- */
+/** The town with everything it draws ready. Fails if its pictures don't load (the kit offers to try again). */
 export async function loadTown(): Promise<void> {
-  if (ready && !ready.gone) return;
-  try {
-    ready = await TownScene.start(document.createElement("canvas"));
-  } catch (e) {
-    if (!(e instanceof NoContext)) throw e;
-    none = true;
-    console.warn(e);
-  }
+  if (canDraw && (!ready || ready.gone)) ready = await TownScene.start(document.createElement("canvas"));
 }
 
-/** The town as it opens (the part's `open`). */
+/** The town as it opens (the piece's `open`). */
 export function openTown(ctx: TutorialContext): TownDemo {
   const scene = ready;
   ready = null;
@@ -162,72 +156,66 @@ async function goIn(d: TownDemo): Promise<void> {
   to("black");
 }
 
-/** The town's steps, for any part whose demo has the town's in it as `town`. None on a device that can't draw it. */
-export function townSteps(): Step<{ town: TownDemo }>[] {
-  if (none) return [];
-  const step = (id: string, s: Omit<Step<{ town: TownDemo }>, "id" | "before" | "after"> & { before?: (d: TownDemo) => void | Promise<void>; after?: (d: TownDemo) => void | Promise<void> }): Step<{ town: TownDemo }> => {
-    const { before, after, ...rest } = s;
-    return { id: `town-${id}`, ...rest, ...(before ? { before: (d) => before(d.town) } : {}), ...(after ? { after: (d) => after(d.town) } : {}) };
-  };
-  const stops = (d: TownDemo) => d.scene!.place.stops;
-  const lead = (d: TownDemo, to: { shadow: Spot; you: Spot }) => {
-    // (The lit square comes up as he stops: you're a couple of squares short of it.)
-    return walk(d, to.shadow, { x: to.you.x - SHORT, y: to.you.y }, { x: to.you.x + 0.4, y: to.you.y }).then(() => {
-      d.scene!.turn("side", true);
-      d.scene!.lit = to.you;
-    });
-  };
-  return [
-    {
-      ...step("welcome", { say: [KEY("welcome-1"), KEY("welcome-2"), KEY("welcome-3")] }),
-      before: async ({ town: d }) => {
-        await d.ctx.pawn.flyTo("town-you");
-        d.scene!.youOn = true;
-      },
+const step = (id: string, s: Omit<Step<TownDemo>, "id">): Step<TownDemo> => ({ id: `town-${id}`, ...s });
+const stops = (d: TownDemo) => d.scene!.place.stops;
+/** He walks on and you follow. The square beside him lights as he stops, with you a couple of squares short of it. */
+const lead = async (d: TownDemo, to: { shadow: Spot; you: Spot }) => {
+  await walk(d, to.shadow, { x: to.you.x - SHORT, y: to.you.y }, { x: to.you.x + 0.4, y: to.you.y });
+  d.scene!.turn("side", true);
+  d.scene!.lit = to.you;
+};
+
+const STEPS: readonly Step<TownDemo>[] = [
+  step("welcome", {
+    say: [KEY("welcome-1"), KEY("welcome-2"), KEY("welcome-3")],
+    before: async (d) => {
+      await d.ctx.pawn.flyTo("town-you");
+      d.scene!.youOn = true;
     },
-    step("shadow", {
-      say: [KEY("shadow-1"), KEY("shadow-2")],
-      light: "town-shadow",
-      before: async (d) => {
-        d.scene!.show(true, d.ctx.reduced);
-        await walk(d, stops(d).meet, null, { x: stops(d).you.x + 1, y: stops(d).you.y });
-        d.scene!.turn("front");
-      },
-    }),
-    step("walk-1", { say: KEY("walk"), only: "town-square", before: (d) => lead(d, stops(d).moo), after: (d) => onto(d, { x: stops(d).moo.you.x + 1, y: stops(d).moo.you.y }) }),
-    step("moo", { say: KEY("moo"), light: "town-moo" }),
-    step("walk-2", {
-      say: KEY("stay"),
-      only: "town-square",
-      before: (d) => lead(d, stops(d).hollow),
-      after: async (d) => {
-        d.scene!.hollowOut(true, d.ctx.reduced);
-        await onto(d, { x: (stops(d).hollow.you.x + stops(d).hollow.boss.x) / 2 + 0.4, y: stops(d).hollow.you.y });
-      },
-    }),
-    step("hollow", { say: [KEY("hollow-1"), KEY("hollow-2")], light: "town-hollow", before: (d) => d.scene!.turn("side") }),
-    step("talk", {
-      say: KEY("talk"),
-      before: async (d) => {
-        await say(d, "shadow", null, T.dots);
-        await say(d, "hollow", KEY("hollow-says-1"), T.says);
-        await say(d, "shadow", null, T.dots);
-        await say(d, "hollow", KEY("hollow-says-2"), T.says);
-      },
-    }),
-    step("goodbye", {
-      say: [KEY("goodbye-1"), KEY("goodbye-2")],
-      before: async (d) => {
-        d.bubble = null;
-        d.scene!.turn("front");
-        d.scene!.show(false);
-        d.ctx.redraw();
-        await d.ctx.wait(T.fade);
-        d.scene!.show(false, true);
-      },
-    }),
-    step("in", { before: goIn }),
-  ];
-}
+  }),
+  step("shadow", {
+    say: [KEY("shadow-1"), KEY("shadow-2")],
+    light: "town-shadow",
+    before: async (d) => {
+      d.scene!.show(true, d.ctx.reduced);
+      await walk(d, stops(d).meet, null, { x: stops(d).you.x + 1, y: stops(d).you.y });
+      d.scene!.turn("front");
+    },
+  }),
+  step("walk-1", { say: KEY("walk"), only: "town-square", before: (d) => lead(d, stops(d).moo), after: (d) => onto(d, { x: stops(d).moo.you.x + 1, y: stops(d).moo.you.y }) }),
+  step("moo", { say: KEY("moo"), light: "town-moo" }),
+  step("walk-2", {
+    say: KEY("stay"),
+    only: "town-square",
+    before: (d) => lead(d, stops(d).hollow),
+    after: async (d) => {
+      d.scene!.hollowOut(true, d.ctx.reduced);
+      await onto(d, { x: (stops(d).hollow.you.x + stops(d).hollow.boss.x) / 2 + 0.4, y: stops(d).hollow.you.y });
+    },
+  }),
+  step("hollow", { say: [KEY("hollow-1"), KEY("hollow-2")], light: "town-hollow", before: (d) => d.scene!.turn("side") }),
+  step("talk", {
+    say: KEY("talk"),
+    before: async (d) => {
+      await say(d, "shadow", null, T.dots);
+      await say(d, "hollow", KEY("hollow-says-1"), T.says);
+      await say(d, "shadow", null, T.dots);
+      await say(d, "hollow", KEY("hollow-says-2"), T.says);
+    },
+  }),
+  step("goodbye", {
+    say: [KEY("goodbye-1"), KEY("goodbye-2")],
+    before: async (d) => {
+      d.bubble = null;
+      d.scene!.turn("front");
+      d.scene!.show(false);
+      d.ctx.redraw();
+      await d.ctx.wait(T.fade);
+      d.scene!.show(false, true);
+    },
+  }),
+  step("in", { before: goIn }),
+];
+export const townSteps = canDraw ? STEPS : [];
 /** What he says in the beam of light before the town comes up (the part's `opening`). */
 export const TOWN_OPENING = [KEY("hello")] as const;

@@ -7,7 +7,7 @@ const words = JSON.parse(read("words/en.json")) as Record<string, string>;
 const list = (v: string | readonly string[] | undefined): readonly string[] => (v === undefined ? [] : typeof v === "string" ? [v] : v);
 
 describe("the tutorial's small town", () => {
-  const steps = townSteps();
+  const steps = townSteps;
 
   it("every line a step says is written, and every line written is said", () => {
     const said = [...TOWN_OPENING, ...steps.flatMap((s) => list(s.say)), ...["1", "2"].map((n) => `tutorial.boss.town-hollow-says-${n}`)];
