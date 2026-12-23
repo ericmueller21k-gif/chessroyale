@@ -51,8 +51,6 @@
     "hubsAbout": "A traced change that reaches a hub runs everything: App.tsx makes the matches and the account and hands them to every screen, so what it imports reaches every area, not only home's (a change to App.tsx's own code still runs home's specs, as before)."
   },
   "full": [
-    "packages/app/game-clock.ts",
-    "packages/app/src/game-now.ts",
     "package.json",
     "package-lock.json",
     "packages/server/src/e2e-sql.ts", "packages/server/src/security-headers.ts", "packages/server/src/purchases.ts", "packages/server/src/identity.ts",
@@ -214,7 +212,7 @@
   ],
   "areas": {
     "The tutorials (Dec 23, admins only until TUTORIAL.live): the kit every part shares, and each part": {
-      "paths": ["packages/app/src/tutorial/**"],
+      "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts"],
       "specs": ["e2e/tutorial-kit.spec.ts"]
     },
     "The tutorials: part 3's small town (Dec 23)": {
