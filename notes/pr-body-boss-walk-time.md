@@ -13,7 +13,7 @@ happened on the biggest canvas, about 2 s a call on CI: 285 of the 427 s.
 - The run page's notice about a page that stood still has no comma in its title, which GitHub cut there.
 - The time limit is the same, and so is the rule: the same 1,854 steps and sizes are measured before and after.
 
-**Goes in after #1724** (merged in here): walking on at a phone's size turned up the XP row under the screen in the 50 v 50, which #1724 fixes.
+**Goes in after #1724** (merged in here at 6e6a6fd6a): walking on at a phone's size turned up the XP row under the screen in the 50 v 50, which #1724 fixes.
 
 **Times on one machine, 2 walks at once, no trace (before → after):**
 
