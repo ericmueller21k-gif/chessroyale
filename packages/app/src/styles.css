@@ -4409,8 +4409,12 @@ button.history-label {
 .crowd-mark.top > .crowd-count {
   align-self: flex-end;
 }
-/* A phone's square has no room for two names of two lines and a "+N": there, one line each. */
-@media (max-width: 599px), (max-height: 599px) {
+/* A square under about 58 px (a phone's board, a raid's in a small window) has no room for two names of two lines and a "+N": there,
+   one line each. By the board's own size, which the layer has. */
+.crowd-layer {
+  container: crowd-layer / inline-size;
+}
+@container crowd-layer (max-width: 479px) {
   .crowd-mark.tight .crowd-tag span {
     -webkit-line-clamp: 1;
   }

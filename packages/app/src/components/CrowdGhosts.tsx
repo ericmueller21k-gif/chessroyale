@@ -193,7 +193,7 @@ export function CrowdGhosts({
         const more = ps.length - 1;
         const you = ps.some((p) => p.you);
         // On the board's top row the name stands inside its square, not above the board over the clock, and "+N" right under it (Dec 23).
-        // `tight`: this square and the one under it (or over it) both have a name in the top square, one line each on a phone.
+        // `tight`: this square and the one under it (or over it) both have a name in the top square, one line each on a small board.
         const row = to.top / 12.5;
         const tight = row < 2 && [...bySquare.keys()].some((sq) => {
           const o = at(sq, orientation, turn);
