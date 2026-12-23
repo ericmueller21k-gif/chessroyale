@@ -1,29 +1,29 @@
-# Try again keeps the battle you asked for
+# A battle whose files won't load is never lost
 
-**What was wrong.** `install.spec.ts:61` failed once on #1719 and passed on the retry. When the match's file fails to load, an older browser (CI's, and Safari) can't fetch it again, so Try again loads the whole page again. The player landed on home with nothing picked, and the battle they had asked for was gone. The test only checked that the match's code turned up, which home fetches about 2 seconds later by itself, and it stopped waiting too soon.
-
-**What changed**
-- A solo battle whose screens aren't in yet is kept through that reload and starts by itself on the new page (`stale.ts` `setStart`, `App.tsx` `startSolo`). Chess Town and the Boss Battle screen already come back this way.
-- When the page reloads is unchanged.
-- Not kept: a fight during a 1 v 1 search and a dungeon minion's fight. They belong to the search and the maze.
+**What was wrong.** `install.spec.ts:61` failed once on #1719. An older browser (CI's, and Safari) keeps a failed file until the page loads again, and that led to four bugs:
+- Try again loaded the page again onto home, and the battle the player had asked for was gone.
+- When solo's own code failed, every PLAY said "Couldn't load the game" until a reload by hand.
+- A Battle Tower floor stayed on a black screen with nothing to tap (any browser).
+- A dungeon maze fight left the player on home with the fight still marked as on (any browser). Their next battle counted as that fight, so losing it cost the maze's extra life.
 
 **Player-visible changes**
-- After "This screen didn't load", Try again opens the battle you asked for, at the same Bot level or against the same boss setting. The Bot level isn't asked again.
-- The same goes for a page that reloads for a new version while your battle is loading.
-- A battle you started from the town starts again too, but leaving it then goes home, not back to the town.
+- Try again, or a second PLAY, opens the battle you asked for. The Bot level isn't asked again.
+- A floor that won't load takes you down to the tower's lobby, which says so. The same floor waits, and no life is spent.
+- A maze fight that won't load puts you back in the maze with your move back and nothing lost, and the maze says so. Meeting the minion again loads the page again if the file still fails, and the fight opens.
+- A battle you started from the town starts again too, but leaving it goes home. A fight during a 1 v 1 search isn't kept.
 
 **Changed checks (old → new)**
-- `e2e/install.spec.ts`, "the match's screens that won't load say so…": the match's code is in, within the default wait → the battle's board shows, within 40 s, and the Bot level box isn't open.
-- The same test: ran once, whichever way the browser took → runs twice, once with the file fetched again and once with the page loaded again, in every browser.
-- `packages/app/test/stale.test.ts`: 2 new checks (a start comes back before the screen's place; a start alone never makes the page reload).
-- Neither file is named in `docs/rules/eric.md`.
+- `e2e/install.spec.ts`, "the match's screens that won't load say so…": the match's code is in, within the default wait → the battle's board shows, within 40 s, and the Bot level box isn't open. It ran once → it runs twice, with the file fetched again and with the page loaded again.
+- New: `install.spec.ts`, solo's code won't load. `dungeon-save.spec.ts`, a maze fight that won't load (a win and a loss after it, and the pair's fight failing twice). `battle-tower-shared.spec.ts`, a floor that won't load. `stale.test.ts`, 2 checks.
+- None of these files is named in `docs/rules/eric.md`.
 
-**Proof** (phone, the page's reload forced, the match's file 8 s late)
-- Old check on the new app: fails with CI's error at the same line. New check on the old app: fails, on home with PLAY greyed. New check on the new app: passes each time.
-- A boss battle caught the same way comes back with the same settings.
-- install.spec's other load checks and xp.spec's reload and Resume checks pass, and so does the typecheck.
+**Proof** (phone, the file refused)
+- Each new browser check fails without its fix and passes with it.
+- The nearby maze, tower, Resume and load tests pass, and so does the typecheck.
+- A party's floor was tried by hand with its files refused: it says so, and Try again goes into the battle.
+- The maze's line keeps its box's size at 360 px and on a computer. Pictures: branch `stills/install-try-again`.
 
-**Lane:** targeted. No stills: no screen's look changes.
+**Lane:** targeted.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
