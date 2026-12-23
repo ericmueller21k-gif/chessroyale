@@ -128,6 +128,16 @@ describe("the Maia box's UCI-style protocol", () => {
     expect([...best].sort()).toEqual(["bestmove d2d4", "bestmove e2e4"]);
   });
 
+  it("a draw from past the listed moves says its place (a loose draw: Very easy)", async () => {
+    const { say } = engine(async () => fakeModel({ e2e4: 0, d2d4: 0, g1f3: 0, c2c4: 0 }).predict);
+    const lines = await say("setoption name Temperature value 1", "setoption name TopP value 1", "setoption name MultiPV value 1", "setoption name Seed value 7", "position startpos", ...Array(20).fill("go"));
+    const listed = lines.filter((l) => l.startsWith("info")).map((l) => l.split(" pv ")[1]);
+    const best = lines.filter((l) => l.startsWith("bestmove"));
+    expect(best.some((l) => / rank [234]$/.test(l))).toBe(true);
+    // (Among the listed: no place, it's in the list.)
+    best.forEach((l, i) => expect(/ rank /.test(l)).toBe(l.split(" ")[1] !== listed[i]));
+  });
+
   it("no legal move (mate, or nothing among searchmoves): bestmove (none)", async () => {
     const { say } = engine(async () => fakeModel({}).predict);
     expect(await say("position fen rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", "go")).toEqual(["bestmove (none)"]);
