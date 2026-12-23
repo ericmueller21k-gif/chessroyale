@@ -116,7 +116,8 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     const wordless: string[] = [];
     page.on("console", (m) => m.text().startsWith("i18n:") && wordless.push(m.text()));
     await page.goto(`${path}${path.includes("?") ? "&" : "?"}lang=${lang}`);
-    await expect(page.locator(ready)).toBeVisible();
+    // (As long as town.spec.ts gives it: Chess Town's map takes more than 5 s to be drawn on a busy machine.)
+    await expect(page.locator(ready)).toBeVisible({ timeout: 40_000 });
     await page.evaluate(() => document.fonts.ready);
     // The screen's late parts are in before measuring (Dec 18: Settings' account and email sections wait on the server's answers, and a
     // capture taken before them failed "the same elements as English" now and then). Where the screen marks them in (`settled`, Dec 19),
