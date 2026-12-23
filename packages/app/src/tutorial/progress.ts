@@ -8,25 +8,28 @@ import type { TutorialId } from "./open.ts";
  */
 
 const KEY = "brc.tutorialsPlayed";
-/** The finishes to send, for one account. */
-interface Unsent {
-  user: string;
-  parts: TutorialPartId[];
-}
+/** The finishes to send, by account: two may share this device. */
+type Unsent = Record<string, TutorialPartId[]>;
 const isPart = (p: unknown): p is TutorialPartId => (TUTORIAL.parts as readonly unknown[]).includes(p);
 const me = () => (account().profile?.user.signedIn ? account().profile!.user.id : null);
 
-function unsent(user: string): TutorialPartId[] {
+function kept(): Unsent {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Unsent | null;
-    return v?.user === user && Array.isArray(v.parts) ? v.parts.filter(isPart) : [];
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Unsent) : {};
   } catch {
-    return [];
+    return {};
   }
 }
+const unsent = (user: string): TutorialPartId[] => {
+  const parts: unknown = kept()[user];
+  return Array.isArray(parts) ? parts.filter(isPart) : [];
+};
 function keep(user: string, parts: TutorialPartId[]): void {
   try {
-    if (parts.length) localStorage.setItem(KEY, JSON.stringify({ user, parts } satisfies Unsent));
+    const { [user]: _was, ...others } = kept();
+    const all = parts.length ? { ...others, [user]: parts } : others;
+    if (Object.keys(all).length) localStorage.setItem(KEY, JSON.stringify(all));
     else localStorage.removeItem(KEY);
   } catch {
     // (No storage: it's still sent below, once.)
