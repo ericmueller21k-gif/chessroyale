@@ -1062,6 +1062,10 @@
       ],
       "specs": ["e2e/champion-capsule.spec.ts", "e2e/welcome-crate.spec.ts"]
     },
+    "The Welcome Chest (Dec 23): its page and opening, and the locker walk after it": {
+      "paths": ["packages/app/src/welcome-chest/**", "packages/app/src/tutorial/**", "packages/server/src/welcome-chest.ts"],
+      "specs": ["e2e/welcome-chest.spec.ts"]
+    },
     "the shop, crates and icons": {
       "paths": [
         "packages/app/src/screens/Shop.tsx",

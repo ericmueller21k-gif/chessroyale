@@ -9689,7 +9689,7 @@ body:has(.gk-command) > .dk-plus {
   min-height: 100%;
 }
 @media (min-width: 1024px) {
-  .page-layer > .fd-root.framed > .fd-center {
+  :is(.page-layer, .tut-stage) > .fd-root.framed > .fd-center {
     grid-column: 2;
   }
 }
@@ -10528,6 +10528,22 @@ body:has(.gk-command) > .dk-plus {
   gap: 8px;
   margin-top: 6px;
 }
+/* (Cards one after another, the Welcome Chest's: every card as tall as the tallest, a shiny item with the longest words, and its button
+   at the bottom, so "Next" stays under your finger.) */
+.reveal-card.steady {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 388px;
+}
+.reveal-card.steady > .reveal-actions {
+  margin-top: auto;
+}
+@media (max-width: 343px) {
+  .reveal-card.steady {
+    min-height: 408px;
+  }
+}
 /* A shiny item: its shine rolls across the drawing itself (Items.tsx). */
 /* The locker. The preview is one pawn in a box twice its old height (Eric, Nov 7: 126 px with its frame before, measured;
    252 px now, border-box). The W and B picker sits in its bottom-right corner. */
@@ -10742,6 +10758,20 @@ body:has(.gk-command) > .dk-plus {
 @media (min-width: 600px) and (max-width: 1023px), (min-width: 1240px) {
   .locker-tabs {
     grid-template-columns: repeat(7, 1fr) 1.45fr 1fr;
+  }
+}
+/* What you can trade and what you can't (Dec 23): one short row over the items, on every tab that lists items. */
+.locker-trade button {
+  padding: 6px 4px;
+  font-size: 12px;
+}
+/* (On a phone the rows between your pawn and your items are as close as the tabs' own three, so the first items are whole on a 664 px tall screen.) */
+@media (max-width: 599px) {
+  .locker-tabs {
+    margin-top: -6px;
+  }
+  .locker-trade {
+    margin: -6px 0;
   }
 }
 /* The locker's Boards tab (Dec 19, BoardsTab; Settings' board list before): its boards in rows of three on a phone, more where there's

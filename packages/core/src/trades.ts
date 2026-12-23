@@ -1,5 +1,5 @@
 import { TRACKERS, TRADES } from "./settings.ts";
-import { WELCOME_CRATE_ID, WELCOME_TEXT, tradeable } from "./welcome.ts";
+import { WELCOME_CHEST_ID, WELCOME_CRATE_ID, WELCOME_TEXT, tradeable } from "./welcome.ts";
 import { isAdminCopy } from "./admin-copies.ts";
 import { itemDef, type ItemInstance } from "./crates.ts";
 
@@ -12,8 +12,8 @@ import { itemDef, type ItemInstance } from "./crates.ts";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-/** Crates whose items never trade, whatever the settings: the Welcome Crate's ride is everyone's starter (core welcome.ts `tradeable` too). */
-export const NEVER_CRATES: readonly string[] = [WELCOME_CRATE_ID];
+/** Crates whose items never trade, whatever the settings: the Welcome Crate's ride and the Welcome Chest's items are everyone's starters (core welcome.ts `tradeable` too). */
+export const NEVER_CRATES: readonly string[] = [WELCOME_CRATE_ID, WELCOME_CHEST_ID];
 
 /**
  * Whether a crate's items never trade: NEVER_CRATES, or a crate in TRADES.lockedCrates (the Claus Crate's, Dec 17). The trade rules ask it

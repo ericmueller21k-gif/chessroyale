@@ -8,6 +8,7 @@ import { showChest } from "./ChestButton.tsx";
 import { ChestPicture } from "./ChestPicture.tsx";
 import { openTutorial, showTutorials } from "./open.ts";
 import { finishedTutorials } from "./progress.ts";
+import { chestOpened, chestWaits } from "../welcome-chest/unseen.ts";
 
 const Check = () => (
   <span class="qo-check" aria-hidden="true">
@@ -36,7 +37,7 @@ function Picture({ part }: { part: TutorialPartId }) {
  * how many are done, and the Welcome Chest, greyed until all five are. It wears the Daily Quests pop-up's look (`qo-`, styles.css).
  */
 export function Checklist() {
-  const { profile } = useAccount();
+  useAccount();
   const first = useRef<HTMLButtonElement>(null);
   const close = () => showTutorials(false);
   useLayoutEffect(() => {
@@ -48,9 +49,8 @@ export function Checklist() {
   const done = finishedTutorials();
   const all = TUTORIAL.parts.length;
   const next = TUTORIAL.parts.find((p) => !done.includes(p));
-  const ready = profile?.locker?.chest === "ready";
-  // (By the server's word: five kept on this device with no connection aren't a chest yet.)
-  const opened = !ready && TUTORIAL.parts.every((p) => profile?.tutorials?.includes(p));
+  const ready = chestWaits();
+  const opened = chestOpened();
   const play = (part: TutorialPartId) => {
     close();
     openTutorial(part);
@@ -94,7 +94,7 @@ export function Checklist() {
           <ChestPicture />
           <span class="tl-text">
             <strong class="tl-name">{t("tutorials.chest")}</strong>
-            <span class="tl-about">{t(opened ? "tutorials.chestOpened" : "tutorials.chestAbout")}</span>
+            <span class="tl-about">{t(ready ? "tutorials.chestReady" : opened ? "tutorials.chestOpened" : "tutorials.chestAbout")}</span>
           </span>
           <button
             type="button"
