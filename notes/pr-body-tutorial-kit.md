@@ -14,6 +14,8 @@
 - The walkthrough's light moved to `components/SpotLight.tsx`, shared with the kit.
 - The Privacy page has a sentence on tutorials that shows only once they're live.
 
+**Also fixes a bug on main (1 v 1, for players on a computer):** the side menu on the versus screen left the game with no question, and the opponent played on alone. It now asks "Leave the match?", as on the board. It made `ranked-1v1.spec.ts` flaky in this PR's run; the new test fails without the fix.
+
 **Changed checks.** None removed, and no guard of `docs/rules/eric.md` touched.
 - `front-door.spec.ts`, an admin's Settings in order: "…HELP, EMAIL, TESTING" → "…HELP, EMAIL, TUTORIALS, TESTING". A player's list is unchanged.
 - `squads-mercenary.spec.ts`, "who each squad plays…": same checks, but the page stops listening to the server once the test has set its scene. A message could put the real clocks back over "SD" (3 of 8 failed under load before, 0 of 8 after). Not this PR's doing, but it failed its CI run.
