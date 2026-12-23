@@ -1,6 +1,6 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
-import { account, api, noteTutorials, refreshProfile } from "../account.ts";
-import type { TutorialId } from "./open.ts";
+import { account, api, noteTutorials, noteTutorialTaken, refreshProfile } from "../account.ts";
+import { hasTutorials, openTutorial, tutorialAsked, tutorialOpen, type TutorialId } from "./open.ts";
 
 /**
  * Which tutorials you've finished: the account's, on the server (server tutorial.ts). This tells it when a part starts and when it's been played
@@ -48,6 +48,34 @@ export function finishedTutorials(): TutorialPartId[] {
   if (!user) return [];
   const done = [...(account().profile?.tutorials ?? []), ...unsent(user)];
   return TUTORIAL.parts.filter((p) => done.includes(p));
+}
+
+const TAKEN_KEY = "hunchess.tutorials.taken";
+/** The parts this device has taken an account into (`<account>:<part>`), so a start the server never heard of doesn't open one twice. (`all`: the e2e tests'.) */
+function taken(): string[] {
+  try {
+    return (localStorage.getItem(TAKEN_KEY) ?? "").split(" ").filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+/** Whether a new account is still to be taken into `part` by itself. */
+export function tutorialWaits(part: TutorialPartId): boolean {
+  const user = me();
+  if (!user || !hasTutorials() || !account().profile?.tutorialsWaiting?.includes(part)) return false;
+  const done = taken();
+  return !done.includes("all") && !done.includes(`${user}:${part}`);
+}
+/** Takes a new account into `part`, once ever: from home, after the walkthrough (the first part), or as it walks into the tower (the tower's). */
+export function takeIn(part: TutorialPartId): void {
+  // (Not over one already open, or asked for by the address.)
+  if (!tutorialWaits(part) || tutorialOpen() || tutorialAsked() || !openTutorial(part)) return;
+  noteTutorialTaken(part);
+  try {
+    localStorage.setItem(TAKEN_KEY, [...taken(), `${me()}:${part}`].join(" "));
+  } catch {
+    // (No storage: the server's own note of its start has it.)
+  }
 }
 
 /** A part begins, from its opening (a test's jump into its middle isn't one). */

@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { TUTORIAL } from "@chessroyale/core";
-import { asSignedIn, test } from "./helpers.ts";
+import { asSignedIn, tapInTown, test } from "./helpers.ts";
 
 /**
  * The tutorials' kit (docs/areas/tutorial.md), played on its own sample by tapping only what glows. The admins' switch (`/?tutorial=<part>`) is on
@@ -198,6 +198,15 @@ test("the light is as big as what it lights where the page is zoomed, words get 
       return [r.left - Number(h.getAttribute("x")), r.top - Number(h.getAttribute("y"))].map(Math.round);
     });
     expect(room).toEqual([6, 4]);
+    // (Its own room, said on it: top, right, bottom, left.)
+    await page.locator('.tut-stage [data-tut="sample-words"]').evaluate((e) => e.setAttribute("data-tut-room", "1 -2 5 3"));
+    const sides = () =>
+      page.evaluate(() => {
+        const r = document.querySelector('.tut-stage [data-tut="sample-words"]')!.getBoundingClientRect();
+        const [x, y, w, h] = ["x", "y", "width", "height"].map((k) => Number(document.querySelector(".tut-dim .wt-hole")!.getAttribute(k))) as [number, number, number, number];
+        return [r.top - y, x + w - r.right, y + h - r.bottom, r.left - x].map(Math.round);
+      });
+    await expect.poll(sides).toEqual([1, -2, 5, 3]);
   }
 });
 
@@ -240,4 +249,72 @@ test("a part played to its end is ticked by the server and stays so; a skipped o
   await page.getByTestId("home-tutorials").click();
   await expect(page.locator("li.done[data-part]")).toHaveCount(1);
   await expect(page.locator('li.done[data-part="duel"]')).toBeVisible();
+});
+
+test("a match that starts closes a tutorial and takes over its step in the history: one Back leaves the match's page @phone-only", async ({ browser }) => {
+  const pool = `t${Math.random().toString(36).slice(2, 9)}`;
+  const [a, b] = await Promise.all([0, 1].map(async () => (await browser.newContext({ ...test.info().project.use })).newPage()));
+  await a!.goto("/handbook?nolanding");
+  await expect(a!.getByRole("heading").first()).toBeVisible({ timeout: 30_000 });
+  await a!.goto(`/1v1?nolanding&debug&pool=${pool}&tutorial=sample`);
+  await expect(a!.locator(".tut-root")).toBeVisible({ timeout: 30_000 });
+  await b!.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(a!.locator(".tut-root")).toHaveCount(0, { timeout: 40_000 });
+  await expect(a!).toHaveURL(/\/1v1\/\w+/);
+  // (The step's move is a moment's work: the address is the match's before and after it.)
+  await a!.waitForTimeout(500);
+  await expect(a!).toHaveURL(/\/1v1\/\w+/);
+  await a!.goBack();
+  await expect(a!).toHaveURL(/\/handbook/);
+});
+
+test.describe("a new account", () => {
+  test.use({ tutorialsTaken: false, tutorialSeen: false });
+  const root = (page: Page) => page.locator(".tut-root");
+  const skip = async (page: Page) => {
+    await page.getByTestId("tut-skip").click({ timeout: 30_000 });
+    await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByRole("button", { name: "Finish later" }).click();
+    await expect(root(page)).toHaveCount(0);
+  };
+
+  test("is taken into the first tutorial as home's walkthrough closes, once ever; a guest isn't", async ({ page }) => {
+    await page.goto("/?nolanding");
+    await page.locator(".wt-skip").click({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await expect(root(page)).toHaveCount(0);
+    await page.evaluate(() => localStorage.removeItem("hunchess.tutorial.dismissed"));
+    await asSignedIn(page, "taken-in");
+    await page.goto("/?nolanding");
+    await expect(page.locator(".wt-skip")).toBeVisible({ timeout: 30_000 });
+    await expect(root(page)).toHaveCount(0);
+    await page.locator(".wt-skip").click();
+    await expect(page.locator('.tut-root[data-tutorial="crowd"]')).toBeVisible({ timeout: 30_000 });
+    await skip(page);
+    // (By the server's word on any device: this one's own note is cleared.)
+    await page.evaluate(() => localStorage.removeItem("hunchess.tutorials.taken"));
+    await page.goto("/?nolanding");
+    await expect(page.getByTestId("home-tutorials")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await expect(root(page)).toHaveCount(0);
+  });
+
+  test("meets the tower's tutorial the first time it walks into the tower @phone-only", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.goto("/?nolanding");
+    await asSignedIn(page, "tower-in");
+    await page.goto("/town?debug&pace=quick&sky=day");
+    await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
+    const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));
+    await card.getByRole("button", { name: "Go in" }).click();
+    await expect(page.locator('.tut-root[data-tutorial="tower"]')).toBeVisible({ timeout: 30_000 });
+    await skip(page);
+    await expect(page.locator("[data-room='tower']")).toBeVisible({ timeout: 20_000 });
+    await page.evaluate(() => localStorage.removeItem("hunchess.tutorials.taken"));
+    // (The town opens again where you were, in the tower.)
+    await page.goto("/town?debug&pace=quick&sky=day");
+    await expect(page.locator("[data-room='tower']")).toHaveAttribute("data-ready", "1", { timeout: 20_000 });
+    await page.waitForTimeout(1500);
+    await expect(root(page)).toHaveCount(0);
+  });
 });

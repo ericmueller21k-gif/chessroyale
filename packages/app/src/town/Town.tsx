@@ -78,6 +78,7 @@ import { Renderer, pawnImage, pawnSvg, type Hit, type PlainPawn, type YouArt } f
 import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
+import { takeIn, tutorialWaits } from "../tutorial/progress.ts";
 import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
@@ -1059,7 +1060,10 @@ export function TownScreen({
     // (Back from a climb's last floor, in front of the clerk: he starts on his lines as the lobby shows, Dec 20.)
     // (Or, Dec 21, down from a floor with the climb still on, or your first time here: his line for that.)
     if (at?.room.def.home === "tower" && !at.room.def.part) {
-      const first = clerkFirstVisit();
+      // (A new account's first time in: the tower's tutorial, once ever. His first line is for the next time.)
+      const taught = tutorialWaits("tower");
+      takeIn("tower");
+      const first = !taught && clerkFirstVisit();
       const moment = floorEnd.current ?? (first ? "firstVisit" : null);
       floorEnd.current = null;
       if (clerkS.current?.t0 !== null) clerkS.current = moment && { lines: [clerkLine(moment)], t0: null };

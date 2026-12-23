@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
-import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
+import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
 import { warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
@@ -34,6 +34,8 @@ import { friendsBadge, useFriends } from "../friends.ts";
 import { FriendsBadge } from "../components/Friends.tsx";
 import { noteLinkCopied } from "./Lobby.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
+import { useTutorialOpen } from "../tutorial/open.ts";
+import { takeIn, tutorialWaits } from "../tutorial/progress.ts";
 import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
@@ -946,7 +948,13 @@ export function HomeScreen({
   useState(startHomeVisit);
   // (The walkthrough is open: home's pop-ups that open by themselves wait until it closes (the Welcome Crate's notice, review of #1012,
   // S4; Daily Quests and the Weekly Cup, Eric, Dec 8: "it just should take priority"). Known from the first draw, so none opens first.)
-  const [tourUp, setTourUp] = useState(walkthroughDue);
+  const [touring, setTourUp] = useState(walkthroughDue);
+  // (A new account goes on into its first tutorial as the walkthrough closes, and home's pop-ups wait for that too: docs/areas/tutorial.md.)
+  const taking = tutorialWaits(TUTORIAL.parts[0]);
+  const tourUp = !!useTutorialOpen() || touring || taking;
+  useEffect(() => {
+    if (taking && !touring && !queueing) takeIn(TUTORIAL.parts[0]);
+  }, [taking, touring, queueing]);
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
   const quests = useQuests(questsOn === true, queueing, false, tourUp);

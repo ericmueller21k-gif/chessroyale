@@ -422,7 +422,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const admins: AdminCheck = (u) => isAdmin(env as AdminEnv, u);
   // (Ranked's leave rules on the profile, L1: none while PAUSE_LEAVE_PENALTIES is on.)
   // (And 50 v 50's and Squads' ranks and leave rules on your own profile, R2: each only while that mode's rank is recorded.)
-  const leaves = { leaves: !isPaused(env, "leave-penalties"), modes: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) } };
+  const leaves = { leaves: !isPaused(env, "leave-penalties"), modes: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) }, newFrom: TUTORIAL.newFrom ?? ((env as AdminEnv).TEST_SWITCHES === "1" ? 0 : null) };
 
   // GET /api/live: the live line (online, matches running, in queue, the playing-now list, typical waits). Polled by
   // the front door every few seconds and by matches every 30 s, so it also marks you as online.

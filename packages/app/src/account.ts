@@ -76,6 +76,8 @@ export interface Profile {
   beatSanta?: boolean;
   /** The tutorials finished, of the five (Dec 23; tutorial/progress.ts). Missing from an older server. */
   tutorials?: TutorialPartId[];
+  /** A new account's: the tutorials it's still to be taken into by itself (tutorial/progress.ts takeIn). */
+  tutorialsWaiting?: TutorialPartId[];
 }
 
 /** Your 1 v 1 flag's settings (users.country, flag_off). */
@@ -1916,6 +1918,11 @@ export async function setTestXp(xp: number): Promise<void> {
   set({ profile: await api<Profile>(meUrl()) });
 }
 
+/** A tutorial a new account has been taken into: none of it waits any more. */
+export function noteTutorialTaken(part: TutorialPartId): void {
+  const p = state.profile;
+  if (p) set({ profile: { ...p, tutorialsWaiting: p.tutorialsWaiting?.filter((w) => w !== part) } });
+}
 /** The tutorials the server says you've finished (tutorial/progress.ts). */
 export function noteTutorials(tutorials: TutorialPartId[]): void {
   if (state.profile) set({ profile: { ...state.profile, tutorials } });

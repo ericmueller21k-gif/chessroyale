@@ -7,7 +7,7 @@ const kept = new Map<string, string>();
 const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
 vi.stubGlobal("localStorage", storage);
 
-let profile: { user: { id: string; signedIn: boolean }; admin?: boolean; tutorials?: string[] } | null;
+let profile: { user: { id: string; signedIn: boolean }; admin?: boolean; tutorials?: string[]; tutorialsWaiting?: string[] } | null;
 let calls: string[];
 let answer: (what: string, part: string) => unknown;
 const refreshed = vi.fn(async () => undefined);
@@ -21,6 +21,7 @@ vi.mock("../src/account.ts", () => ({
     return answer(what, part);
   },
   noteTutorials: (t: string[]) => void (profile = { ...profile!, tutorials: t }),
+  noteTutorialTaken: (part: string) => void (profile = { ...profile!, tutorialsWaiting: profile!.tutorialsWaiting?.filter((p) => p !== part) }),
   refreshProfile: () => refreshed(),
 }));
 let { finishedTutorials, sendFinished, tutorialFinished, tutorialStarted } = await import("../src/tutorial/progress.ts");
@@ -62,6 +63,31 @@ describe("who has tutorials", () => {
     expect([hasTutorials(), tutorialAsked()]).toEqual([false, null]);
     profile = { user: { id: "ann", signedIn: true }, admin: true };
     expect([hasTutorials(), tutorialAsked()]).toEqual([true, { part: "crowd", at: null }]);
+  });
+});
+
+describe("a new account", () => {
+  it("is taken into a part once: not over an open one, not while a match is on, and not again though the server never heard of it", async () => {
+    const { closeTutorial, openTutorial, realMatches, tutorialOpen } = await import("../src/tutorial/open.ts");
+    const { takeIn, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    const waiting = () => (profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] });
+    waiting();
+    openTutorial("duel");
+    takeIn("crowd");
+    expect(tutorialOpen()?.part).toBe("duel");
+    closeTutorial();
+    const match = { closed: false };
+    realMatches.add(match);
+    takeIn("crowd");
+    expect([tutorialOpen(), tutorialWaits("crowd")]).toEqual([null, true]);
+    match.closed = true;
+    takeIn("crowd");
+    expect(tutorialOpen()?.part).toBe("crowd");
+    closeTutorial();
+    waiting();
+    expect([tutorialWaits("crowd"), tutorialWaits("tower")]).toEqual([false, true]);
+    profile = { ...waiting(), user: { id: "bo", signedIn: true } };
+    expect(tutorialWaits("crowd")).toBe(true);
   });
 });
 

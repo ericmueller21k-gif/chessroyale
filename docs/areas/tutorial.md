@@ -12,7 +12,12 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   where it covers nothing lit, and off the board on a computer.
 - **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time
   reads `deviceNow()` (`device-time.ts`). The two are equal when no tutorial is open.
-- **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`).
+- **Room round a lit thing** is 6 x 4 px, and none for a button, a board or a card with its own padding. `data-tut-room="4 6"` on the thing says
+  otherwise, in the order of a CSS padding. Nothing lit, nor the glow's line, goes off the screen.
+- **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
+- **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
+  waiting, and into the tower's as they first walk in (`takeIn`, `progress.ts`). A part started once, played or skipped, never opens by itself again.
+  On a test server every account is new; e2e contexts start past it (`tutorialsTaken`).
 - **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none.
 - **Progress** is one row a part in the `tutorials` table (server `tutorial.ts`), by the server's clock, never finished sooner after its start than
   `minPlaySec`. A finish the server hasn't answered for stays on the device, under its account, and is sent again. A skipped part isn't ticked.
@@ -27,8 +32,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 
 1. Eric has played all five and the chest.
 2. The lines are in every language, checked at 360 px.
-3. New accounts are taken in by themselves (not built yet).
-4. `TUTORIAL.live` is true, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
+3. `TUTORIAL.live` is true, `TUTORIAL.newFrom` is that moment, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
 
 ## Settings and tests
 

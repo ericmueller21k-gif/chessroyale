@@ -3983,6 +3983,11 @@ export const SPEECH = {
  */
 export const TUTORIAL = {
   live: false,
+  /**
+   * Accounts made from this moment on (ms) are taken in by themselves, once: into the first part on home, once the walkthrough closes, and into the
+   * tower's as they first walk into it. Null: none are, except on test servers. Set to the go-live time on the day `live` turns true.
+   */
+  newFrom: null as number | null,
   /** The parts in their order: 1 to 4 follow on from each other, the last starts the first time an account walks into the Battle Tower. */
   parts: ["crowd", "duel", "boss", "squads", "tower"],
   /** The least time a part takes to play (s): the server never counts one as finished sooner after its start (server tutorial.ts). */
