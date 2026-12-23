@@ -212,6 +212,9 @@ export const shortOfCoins = (price: number, have: number): string =>
  */
 export const priceMoved = (price: number): string => `The price is ${price.toLocaleString("en-US")} coins now. You weren't charged.`;
 
+/** The refusal of a buy that says no price at all (Dec 23): from a page opened before every buy sent the one it shows. */
+export const PAGE_TOO_OLD = "This page is out of date, so you weren't charged. Reload it, then buy again.";
+
 /** The discount's ribbon ("50% OFF"), or null with no discount (no ribbons then). */
 export const discountLabel = (discount: number = SHOP.discount): string | null =>
   discount > 0 ? `${Math.round(Math.min(1, discount) * 100)}% OFF` : null;

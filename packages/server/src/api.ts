@@ -74,6 +74,7 @@ import {
   setFlag,
   setChatPicks,
   shopState,
+  shownPrice,
   signInIfAnswered,
   signInWithIdentity,
   spendEmailCode,
@@ -970,15 +971,15 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     isPaused(env, "shop")
   )
     return pausedResponse("shop");
-  // POST /api/shop/forge {request}: buys a Forge from the walrus (Dec 17, scoresheets.ts buyForge): TRACKERS.forgePrice coins, earned first,
+  // POST /api/shop/forge {request, price}: buys a Forge from the walrus (Dec 17, scoresheets.ts buyForge): TRACKERS.forgePrice coins, earned first,
   // its tier rolled and stored with the buy, once per request id. Answers {forge, forges, coins}; short of coins, a 402 with the line; no
   // copy a forge can go on, a 409. Behind TRACKERS.enabled (off: admins only). Not where crates can't be bought with coins (Belgium:
   // a paid random reward, as crates are).
   if (path === "/api/shop/forge" && request.method === "POST") {
     if (!crateBuyingHere(countryOf(request))) return json({ message: FORGE_LINES.noCrateBuying }, 403);
-    const b = (await jsonBody(request)) as { request?: unknown } | null;
-    const r = await buyForge(sql, current, requestId(b?.request), now, admin);
-    return r.ok ? json({ forge: r.forge, forges: r.forges, coins: r.coins }) : json({ message: r.message }, r.status);
+    const b = (await jsonBody(request)) as { request?: unknown; price?: unknown } | null;
+    const r = await buyForge(sql, current, requestId(b?.request), now, admin, undefined, shownPrice(b));
+    return r.ok ? json({ forge: r.forge, forges: r.forges, coins: r.coins }) : json({ message: r.message, ...(r.price === undefined ? {} : { price: r.price }) }, r.status);
   }
   // POST /api/locker/forge {forge, item, replace}: uses a forge of yours on a copy of yours (Dec 17, scoresheets.ts useForge), once per forge.
   // `replace`: the etchings on it you agreed to lose ([] for none). Answers {etching, item, etchings, forges}; refused, its line.
@@ -1011,12 +1012,12 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const buyRefused = (r: BuyRefused) => json({ message: r.message, ...(r.price === undefined ? {} : { price: r.price }) }, r.short ? 402 : r.price === undefined ? 400 : 409);
   // POST /api/shop/key {request, price}: buys a crate key for coins (Dec 3; accounts.ts buyKey): one transaction, once per request id. Answers
   // {shop, locker}; short of coins, a 402 with the line ("You need 100 coins. You have 40."), so the app can gray its Buy.
-  // `price`: the one the page showed, here and in the two buys below (accounts.ts otherPrice).
+  // `price`: the one the page showed, in every buy for coins (accounts.ts otherPrice, shownPrice): another one, or none, is refused.
   if (path === "/api/shop/key" && request.method === "POST") {
     // (Not in a country of TRADES.noCrateBuying: Belgium, Dec 16, friend trades' legal call. Its line answers at once, nothing spent.)
     if (!crateBuyingHere(countryOf(request))) return json({ message: TRADE_LINES.noCrateBuying }, 403);
     const b = (await jsonBody(request)) as { request?: unknown; price?: unknown };
-    const r = await buyKey(sql, current.id, requestId(b?.request), now, admin, b?.price);
+    const r = await buyKey(sql, current.id, requestId(b?.request), now, admin, shownPrice(b));
     return r.ok ? json({ shop: r.shop, locker: r.locker }) : buyRefused(r);
   }
   // POST /api/shop/crate {offer, request, price}: buys a crate card's crate ("boss", "gift", "beta") or the Crate + Key Bundle ("bundle") for
@@ -1026,7 +1027,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (Not in a country of TRADES.noCrateBuying, as a key's above.)
     if (!crateBuyingHere(countryOf(request))) return json({ message: TRADE_LINES.noCrateBuying }, 403);
     const b = (await jsonBody(request)) as { offer?: unknown; request?: unknown; price?: unknown };
-    const r = await buyShopCrates(sql, current.id, b?.offer, requestId(b?.request), now, admin, undefined, b?.price);
+    const r = await buyShopCrates(sql, current.id, b?.offer, requestId(b?.request), now, admin, undefined, shownPrice(b));
     return r.ok ? json({ shop: r.shop, locker: r.locker, bought: r.bought }) : buyRefused(r);
   }
   const testRollOf = (roll: unknown) =>
@@ -1038,7 +1039,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!crateBuyingHere(countryOf(request))) return json({ message: CHAMPION_LINES.noBuying }, 403);
     const b = (await jsonBody(request)) as { request?: unknown; roll?: unknown; price?: unknown };
     const testRoll = testRollOf(b?.roll);
-    const r = await buyChampion(sql, current.id, requestId(b?.request), now, { admin, shown: b?.price, ...(testRoll ? { roll: testRoll } : {}) });
+    const r = await buyChampion(sql, current.id, requestId(b?.request), now, { admin, shown: shownPrice(b), ...(testRoll ? { roll: testRoll } : {}) });
     return r.ok ? json({ shop: r.shop, bought: r.bought }) : buyRefused(r);
   }
   // POST /api/shop/capsule: opens your Welcome Champion Capsule (Dec 21; champion-capsule.ts openCapsule), once ever, from level 5; free, so
@@ -1062,9 +1063,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
   // (A board, Dec 12: short of coins is a 402 with its line, as a crate key's; a rank board not reached, a 400 with "Reach … to buy.".)
   if ((path === "/api/shop/buy" || path === "/api/shop/equip") && request.method === "POST") {
-    const { item } = (await jsonBody(request)) as { item?: unknown };
-    const r = path === "/api/shop/buy" ? await buyItem(sql, current.id, item, now, admin) : await equipItem(sql, current.id, item, admin);
-    return r.ok ? json(r.shop) : json({ message: r.message }, "short" in r && r.short ? 402 : 400);
+    const b = (await jsonBody(request)) as { item?: unknown; price?: unknown };
+    if (path === "/api/shop/buy") {
+      const r = await buyItem(sql, current.id, b?.item, now, admin, shownPrice(b));
+      return r.ok ? json(r.shop) : buyRefused(r);
+    }
+    const r = await equipItem(sql, current.id, b?.item, admin);
+    return r.ok ? json(r.shop) : json({ message: r.message }, 400);
   }
   // POST /api/shop/board-off: the board keeper's board off your boards (Dec 12), back to your device's free colors; you keep it.
   if (path === "/api/shop/board-off" && request.method === "POST") return json(await takeOffBoard(sql, current.id, admin));

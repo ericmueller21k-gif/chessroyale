@@ -827,6 +827,32 @@ describe("a debt follows the person, as the counts do (Dec 23)", () => {
     expect([(await countsOf(sql, byEmail.id))?.chargebacks, (await countsOf(sql, byGoogle.id))?.chargebacks]).toEqual([1, 1]);
   });
 
+  it("its email and its Google id signing in to two accounts at the same moment: one of the two takes it, the whole of it, once", async () => {
+    const { sql } = await world();
+    const { ann, owed } = await owing(sql, "ann@example.com", true);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    const at = T0 + 3 * HOUR;
+    const [g, h] = [await guest(sql, at), await guest(sql, at)];
+    // (Each step of one waits for the other's, so both have read the debt before either takes it.)
+    let waiting: (() => void)[] = [];
+    const together: Sql = {
+      ...sql,
+      async all<T>(...a: Parameters<Sql["all"]>) {
+        const rows = await sql.all<T>(...a);
+        if (String(a[0]).includes("FROM payment_counts"))
+          await new Promise<void>((go) => (waiting.push(go), waiting.length === 2 && (waiting.forEach((w) => w()), (waiting = []))));
+        return rows;
+      },
+    };
+    const [byEmail, byGoogle] = await Promise.all([signInWithIdentity(together, g, "email", "ann@example.com", {}, at), signInWithIdentity(together, h, "google", "g-ann", {}, at)]);
+    expect(byEmail.id).not.toBe(byGoogle.id);
+    const both = [await coinsOf(sql, byEmail.id), await coinsOf(sql, byGoogle.id)];
+    expect(both.sort((a, b) => a - b)).toEqual([-owed, 0]);
+    expect(await sql.first("SELECT COUNT(*) AS n FROM ledger WHERE reason = 'debt'")).toEqual({ n: 1 });
+    expect(await sql.first("SELECT COUNT(*) AS n FROM payment_counts")).toEqual({ n: 0 });
+    for (const id of [byEmail.id, byGoogle.id]) expect(await ledgerMismatches(sql, id)).toEqual([]);
+  });
+
   it("a balance of zero or more is never kept; a debt goes with the kept row after PAYMENTS.closed.barYears", async () => {
     const { sql } = await world();
     const bo = await signedIn(sql, "bo@example.com");

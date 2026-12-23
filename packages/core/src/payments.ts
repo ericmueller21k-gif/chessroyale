@@ -163,9 +163,10 @@ export const BUY_LINES = {
   country: "Coin packs aren't sold in your country yet. You can still earn coins by playing.",
   /**
    * The wallet below zero (Dec 3, the money review's issue 3: a chargeback took back coins already spent): a pack bought now would
-   * first pay that back, so Buy is greyed until coins earned by playing have.
+   * first pay that back, so Buy is greyed until coins earned by playing have. It says why the count is below zero, on whichever account of
+   * the player's that is (a debt follows them past a deleted account, Dec 23).
    */
-  belowZero: "Your coin balance is below zero. The coins you earn pay that back, and then you can buy again.",
+  belowZero: "Your balance is below zero because you spent coins from a purchase that was refunded or charged back. Coins you earn pay it back, and then you can buy again.",
   /** A hold's: no reason, no date (the design's section 3). */
   held: "Purchasing isn't available on this account.",
   /** The design's line for a closed account's sign-in (section 4); until PR 9 refuses that sign-in, its Buy says it too. */
