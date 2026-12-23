@@ -23,6 +23,8 @@ export function WelcomeChestArt() {
             <stop offset="1" stop-color="#a87a14" />
           </linearGradient>
         </defs>
+        {/* (A gold edge all the way round: its black wood would vanish on a dark row.) */}
+        <path d="M8 46 C8 20 24 12 50 12 C76 12 92 20 92 46 L90 50 V88 H10 V50 Z" fill="none" stroke="#c9942a" stroke-width="6.4" stroke-linejoin="round" />
         <path d="M8 46 C8 20 24 12 50 12 C76 12 92 20 92 46 Z" fill="url(#wchest-lid)" {...line} />
         <rect x="10" y="50" width="80" height="38" rx="3" fill="url(#wchest-body)" {...line} />
         <g fill="url(#wchest-gold)" {...line} stroke-width="1.8">

@@ -118,10 +118,9 @@ test("the walk skipped: it asks, then closes with no end card", async ({ page })
 });
 
 test("a chest earned by the five finished parts waits in the Crates tab until its cards have shown: an answer lost on the way shows the same items the next time", async ({ page }) => {
-  // (An admin, as the tutorials are theirs alone until TUTORIAL.live. The account may be one an earlier try opened the chest on.)
+  // (An admin, as the tutorials are theirs alone until TUTORIAL.live.)
   await page.goto("/?nolanding");
   const id = await asServerAdmin(page);
-  await localSql(page, "DELETE FROM ledger WHERE op_id = 'welcome-chest:' || (SELECT account FROM ledger_accounts WHERE user_id = ?)", id);
   const finish = (part: string) => localSql(page, "INSERT OR REPLACE INTO tutorials (user_id, part, started_at, finished_at) VALUES (?, ?, 1, 2)", id, part);
   for (const part of TUTORIAL.parts.slice(1)) await finish(part);
   const row = page.locator('[data-crate="welcome-chest"]');
@@ -154,4 +153,10 @@ test("a chest earned by the five finished parts waits in the Crates tab until it
   expect(((await (await again).json()) as { items: unknown[] }).items).toEqual(lost);
   await crates();
   await expect(row).toHaveCount(0);
+  // (Opened, the tutorials' list plays its walk again.)
+  await page.goto("/settings");
+  await page.getByTestId("settings-tutorials").click();
+  await page.getByTestId("tutorials-chest").click();
+  await expect(page.locator('.tut-root[data-tutorial="chest"]')).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.getByText("Let me show you around your locker.").first()).toBeVisible({ timeout: 15_000 });
 });
