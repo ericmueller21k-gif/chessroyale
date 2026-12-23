@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { mulberry32 } from "@chessroyale/core";
 import { MatchRunner, applyMove, fenAtPly, legalMoves, maskedFen, pieceAt, type Base, type CamoView } from "@chessroyale/chess";
-import { KIT_OPENING, crowdPick, fakeEngine, kitSettings, runBattle } from "../../chess/test/boss-kit-lib.ts";
+import { KIT_OPENING, crowdPick, fakeEngine, kitSettings, recordedGames, runBattle } from "../../chess/test/boss-kit-lib.ts";
 import { camoHidden, camoOf, hiddenTrail, seenFen, seenSan, seenSanOrNull, trackCamo, type CamoBoss } from "../src/camo.ts";
 import { hintsFrom } from "../src/hints.ts";
 import { REFUSED, refusedLine } from "../src/refused.ts";
@@ -163,6 +163,7 @@ describe("the board the crowd sees (a real battle, every step)", () => {
 });
 
 describe("a shared floor (the Battle Tower; Eric, Nov 21: \"it shows the rook when it's the giraffe's turn or your turn, not his turn\")", () => {
+  recordedGames();
   // (The view's top level is the boss in focus: Smudgy's Camouflage is read from his own part whoever that is. Smudgy first and not
   // first, floors of two and three; the view as solo's screens get it and as it reaches a device online, through JSON.)
   const floors: { bosses: string[]; seed: number }[] = [

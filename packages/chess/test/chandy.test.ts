@@ -57,7 +57,7 @@ import {
   type MoveScore,
   type EngineLike,
 } from "../src/index.ts";
-import { KIT_OPENING, KIT_STRESS, crowdPick, fakeEngine, kitSettings, withUltQuiet } from "./boss-kit-lib.ts";
+import { KIT_OPENING, KIT_STRESS, crowdPick, fakeEngine, kitSettings, withUltQuiet, recordedGame } from "./boss-kit-lib.ts";
 import { dueKind, landDue, playDue } from "./steps-lib.ts";
 
 /**
@@ -187,7 +187,7 @@ describe("the locks (L1-L6)", () => {
     expect(order.indexOf("c2")).toBeLessThan(order.indexOf("a2"));
   });
 
-  it("no lock before his first two captures (Eric, Nov 16 and 18): his moves lock nothing, never steered; each capture is locked and upgrades", async () => {
+  it("no lock before his first two captures (Eric, Nov 16 and 18): his moves lock nothing, never steered; each capture is locked and upgrades", recordedGame(async () => {
     const r = battle(11);
     let caught = 0;
     for (let i = 0; i < 120 && caught < S.teachCaptures; i++) {
@@ -233,7 +233,7 @@ describe("the locks (L1-L6)", () => {
       expect([cOf(r).upgrades - up0, cOf(r).marked ?? 0, cOf(r).taught]).toEqual([took ? 1 : 0, caught, caught >= S.teachCaptures ? true : undefined]);
     }
     expect(caught).toBe(S.teachCaptures);
-  });
+  }));
 
   it("the queen lock is his first unlock while it could come then (a queen of yours with a save); else as before (Eric, Nov 18: make that upgrade happen earlier; the review of #797)", async () => {
     for (let seed = 0; seed < 20; seed++) {

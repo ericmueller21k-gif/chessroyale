@@ -1,5 +1,6 @@
 import { BOSS_BRAIN, BOSS_BRAINS, BOSS_POWERS, type BossBrain } from "@chessroyale/core";
 import { account } from "./account.ts";
+import { prefetchMaia } from "./maia.ts";
 
 /**
  * Testing, admins only: the boss's brain in Boss alone (?brain=<id>), "" for each boss's own (BOSS_BRAIN: every boss
@@ -33,6 +34,16 @@ export function pickedBrain(): BossBrain | "" {
  * Maia brain is on for players (BOSS_BRAIN.forPlayers). A player's device never downloads it before that.
  */
 export const maiaAllowed = () => BOSS_BRAIN.forPlayers || isAdmin();
+
+/**
+ * Maia's files fetched as a screen that leads to a boss battle opens (Boss Battle, the tower's clerk, the dungeon; Dec 23), so it's
+ * there for the first moves on a slow line. Only where Maia may play, and not for a guest or on a data-saver line: theirs come with the
+ * battle, as before. Once a page, and nothing when they're saved already (prefetchMaia).
+ */
+export function maiaEarly(): void {
+  const saver = typeof navigator !== "undefined" && (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+  if (maiaAllowed() && account().profile?.user.signedIn && !saver) prefetchMaia();
+}
 
 /**
  * The brain a solo boss battle asks for: an admin's pick in Boss alone (`bossAlone`; elsewhere each boss's own), and
