@@ -17,9 +17,14 @@ Job 4 of Languages, part 2. Every button, label, banner and line of these places
 - Same English, read from its new place: `claw`, `colosseum`, `alfil`, `hopper`, `smudgy-wired`, `tower-floor`, `town-bots`, `town-load-steps`, `town-shop`, `shop-room`, and `tower-party.spec.ts`. `town-looks.spec.ts` writes the sidekick's line itself.
 - Checks that read source code follow the new code: `dungeon-gate`, `dungeon-santa-fight`. `dungeon-snowman`: the constant is now the sentence itself, and one check is added.
 - `tower.test.ts`: `livesWords` and `ordinal` are gone with their two checks. New: the climb's lines for 1 and 3 lives, now written "You have 3 lives, and loss 4 ends it." Today's 2 lives read as before. Core's `tower-shop.test.ts` checks the wait as data; its sentences are checked in the new `tower-words.test.ts`.
-- New: `boss-told.test.ts` and `town-told.test.ts` hold the texts kept in English in the code to their keys. `vitest.config.ts` loads the boss words for every test.
+- New: a check in `hopper.test.ts` of the holds' tap text; `boss-told.test.ts` and `town-told.test.ts` hold the texts kept in English in the code to their keys. `vitest.config.ts` loads the boss words for every test.
 
-**Tested here:** typecheck (app, core, server, e2e); all unit tests with the base merged in (11,283 passed, 6 skipped); phone browser tests on the town commit 014ef2ca, before the boss battles moved (town, tower party, dungeon, Colosseum, claw: 133 passed, 15 skipped). The languages guard passed on the five new screens; Settings and the Handbook passed in an earlier run that then stopped at the town, whose wait was too short. The boss battles' browser tests (phone) are still running: 124 of 216, no failure so far. Desktop is left to CI. The five screens add up to about 10 minutes to the guard (measured on a busy machine); Chess Town is the slowest to load, so it's the one to drop if that's too much. Targeted lane.
+**Tested here:** typecheck; all unit tests on dd841807 (11,283 passed, 6 skipped), and the 116 around the last fixes on 98e4d78f. On the phone: the languages guard (all nine screens), hopper and boss-smoke on 98e4d78f; the town, tower party, dungeon, Colosseum and claw on 014ef2ca (133 passed, 15 skipped); the boss battles' specs on 0003893a (195 passed, 18 skipped, 3 failed). Desktop is left to CI. The five new screens made the guard take 15 minutes on a busy machine; Chess Town is the slowest to load, so drop it first if that's too long. Targeted lane.
+
+**The three failures**
+- `hopper.spec.ts`: a real mistake here, fixed. Two texts shared one key, so the tap text of Chub & Chirp's holds said "Hold on!". It has its own key and a unit check now, and a comparison of all the old English with the new found no other lost text.
+- `languages.spec.ts`: the dungeon was measured while still loading. It now waits until it's drawn.
+- `boss-smoke.spec.ts`, The Stranger: his ultimate didn't come in one run. **Cause not found.** 19 later runs here, 14 on main and 4 on the old base passed. Nothing in `packages/chess` or `solo.ts` changes in this branch.
 
 Stills: branch `stills/languages-2-places`, one sheet of all eight sizes for each of five screens.
 
