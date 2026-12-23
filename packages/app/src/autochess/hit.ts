@@ -1,5 +1,5 @@
 import { AUTOCHESS, type AutoChessSettings, type Rng } from "@chessroyale/core";
-import type { Color } from "./types.ts";
+import type { Color } from "@chessroyale/chess/autochess";
 
 /**
  * The round's damage flying at the loser's pawn (Eric, Dec 5; `AUTOCHESS.hit`; docs/decisions/2026-12-05-autochess-hit-particles.md): which

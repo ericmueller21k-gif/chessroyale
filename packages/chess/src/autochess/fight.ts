@@ -1,5 +1,5 @@
 import { AUTOCHESS, type AutoChessSettings, type Rng } from "@chessroyale/core";
-import { F_CASHIN, fightRules, gainScore, judgedResult, moveFlags, moveUci, parseSquare, Position, startScore, winMoves, type HunEnd } from "@chessroyale/chess/hunchess";
+import { F_CASHIN, fightRules, gainScore, judgedResult, moveFlags, moveUci, parseSquare, Position, startScore, winMoves, type HunEnd } from "../hunchess/index.ts";
 import { piecesOn } from "./position.ts";
 import type { Color, StarCount } from "./types.ts";
 

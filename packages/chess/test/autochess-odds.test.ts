@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AUTOCHESS } from "@chessroyale/core";
-import { emptyArmy } from "../src/autochess/army.ts";
-import { newMatch, roundSeed } from "../src/autochess/economy.ts";
-import { newShop, oddsFor, refillSlot, rerollShop, shopSeed } from "../src/autochess/shop.ts";
-import { KINDS, type Kind } from "../src/autochess/types.ts";
+import { emptyArmy, KINDS, newMatch, newShop, oddsFor, refillSlot, rerollShop, roundSeed, shopSeed, type Kind } from "@chessroyale/chess/autochess";
 
 /**
  * The shop's odds by level (v7, Eric Oct 21: "when you level you have slightly higher chances for better pieces and pawn odds
