@@ -361,13 +361,16 @@ async function ledgerIds(sql: Sql, userIds: readonly string[]): Promise<string[]
 
 /** The win op's cap: its leg's source and its guard (the day's count, in the same statement as the leg goes in). */
 async function winCap(sql: Sql, account: string, game: XpGame, day: number): Promise<{ source: string; when?: Cond }> {
+  // (The day's own wins: one written late, after the day turned, isn't held to the next day's.)
+  const end = day + 86_400_000;
   if (game.cap === "solo") {
     return {
       source: SOLO,
       when: cond(
-        `(SELECT COUNT(*) FROM ledger WHERE account = ? AND asset_kind = 'xp' AND reason = 'xp-win' AND source_id = '${SOLO}' AND created_at >= ?) < ?`,
+        `(SELECT COUNT(*) FROM ledger WHERE account = ? AND asset_kind = 'xp' AND reason = 'xp-win' AND source_id = '${SOLO}' AND created_at >= ? AND created_at < ?) < ?`,
         account,
         day,
+        end,
         XP.soloWinsPerDay,
       ),
     };
@@ -382,10 +385,11 @@ async function winCap(sql: Sql, account: string, game: XpGame, day: number): Pro
         source: `vs:${ids.join(",")}`,
         when: cond(
           // (The ids as one JSON parameter, so the statement's parameters don't grow with the opponents: D1 allows 100; delta review D2.)
-          `NOT EXISTS (SELECT 1 FROM ledger, json_each(?) j WHERE account = ? AND asset_kind = 'xp' AND reason = 'xp-win' AND source_id LIKE 'vs:%' AND created_at >= ? AND (',' || substr(source_id, 4) || ',') LIKE '%,' || j.value || ',%')`,
+          `NOT EXISTS (SELECT 1 FROM ledger, json_each(?) j WHERE account = ? AND asset_kind = 'xp' AND reason = 'xp-win' AND source_id LIKE 'vs:%' AND created_at >= ? AND created_at < ? AND (',' || substr(source_id, 4) || ',') LIKE '%,' || j.value || ',%')`,
           JSON.stringify(ids),
           account,
           day,
+          end,
         ),
       };
     }
