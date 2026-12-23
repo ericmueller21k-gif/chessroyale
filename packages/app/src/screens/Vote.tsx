@@ -192,6 +192,7 @@ export function VoteScreen({
   frame,
   chime = true,
   menu,
+  firstHint = true,
 }: {
   match: VoteHost;
   vote: VoteView;
@@ -215,6 +216,8 @@ export function VoteScreen({
   chime?: boolean;
   /** At the top line's end: the match's control (Sound, and Leave: MatchMenu); without one, the sound button. */
   menu?: ComponentChildren;
+  /** The device's one first-vote hint (VoteHint): off in the tutorial's match, which must not use it up. */
+  firstHint?: boolean;
 }) {
   // The Crowd's boss final while its boss is resting (a kill switch, status.ts): another boss stands in, so the card
   // names none (bossFinalOption without him).
@@ -498,6 +501,7 @@ export function VoteScreen({
                 <MyPop key={vote.key} popAt={popFrom}>
                   {(delay) => (
                     <span
+                      data-tut="your-pawn"
                       class={`vote-pawn vote-me${dragAt ? " lifted" : ""}${selected ? " selected" : ""}${canAct ? " can" : ""}${mine ? " in" : ""}${popClass(delay)}`}
                       style={{ left: `${onScreen(myAt, orientation).left}%`, top: `${onScreen(myAt, orientation).top}%`, ...popStyle(delay) }}
                       role="button"
@@ -514,7 +518,7 @@ export function VoteScreen({
                 </MyPop>
               )}
             </div>
-            {counting && <FirstVoteHint key={vote.key} open={open} done={!!mine} />}
+            {counting && firstHint && <FirstVoteHint key={vote.key} open={open} done={!!mine} />}
             {winner && now >= walkedAt && (
               <div class={`vote-banner${winner.detail ? " with-detail" : ""}${resetting || leaving ? " leaving" : ""}`} role="status">
                 <strong>{winner.label}</strong>
