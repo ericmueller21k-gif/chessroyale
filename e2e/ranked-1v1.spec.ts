@@ -1189,6 +1189,14 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
                 if (r.top < -0.5 || r.bottom > vh + 0.5) bad.push(`${name}: below ${Math.round(r.bottom)} of ${vh}`);
                 if (e.scrollWidth > e.clientWidth + 1 && !e.classList.contains("dv-st-spot") && !e.classList.contains("re-box")) bad.push(`${name}: cut ${e.scrollWidth} > ${e.clientWidth}`);
               }
+              // (Dec 23) Each emblem clear of its pawn's head, as on a 390 px phone: at least 0.18 of the pawn's box from its middle.
+              for (const e of document.querySelectorAll(".dv-st-emblem")) {
+                const r = e.getBoundingClientRect();
+                const box = e.closest(".dv-st-spot")!.getBoundingClientRect();
+                const mid = (box.left + box.right) / 2;
+                const off = (e.closest(".dv-st-you") ? r.left - mid : mid - r.right) / box.width;
+                if (off < 0.18) bad.push(`the emblem over the pawn's head: ${off.toFixed(3)} of its box from its middle`);
+              }
               // The names, ranks and emblems never under "VS".
               const vs = document.querySelector(".dv-st-vs")?.getBoundingClientRect();
               if (vs)

@@ -155,7 +155,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **Beside the board on a computer (from 900 px with a mouse: the boss's column there too, Dec 8) and a tablet held across (Dec 8, Eric's design; [2026-12-08-tower-side-panel.md](../decisions/2026-12-08-tower-side-panel.md)):**
   the column's title is three rows (`TowerColTitle`, `.tw-col-title`): "Battle Tower" (21 px), "Floor N", the hearts; the gear at the top
   right, the admins' test tools beside it, the item you carry under them, all inside the bar's 89 px (900 to 1099 px: the column is 190 px,
-  "Battle Tower" a size down on the first row by itself, the tools and the item on the right of rows 2 and 3; a boss's name a size down). The Moves box is as tall as its room:
+  "Battle Tower" a size down on the first row by itself, the tools on the right of row 3; with an item, Dec 23, "Floor N", the hearts and the tools share row 2 and the item has row 3; a boss's name a size down). The Moves box is as tall as its room:
   from the board's top line down to 12 px over your pawn's box and the God King's head (`--mv-h`, tower.css; in a party the chat keeps 150 px
   over the team, the moves 120 px at least). Your pawn, the God King and a party's teammates draw over it, his raised sword too (Eric, Dec 8:
   "The move list should be behind the pawn and the king"; [2026-12-08-tower-side-r2.md](../decisions/2026-12-08-tower-side-r2.md)). A floor of several stands on **the turntable** (`TowerSide`): an unseen ring as wide as the space left of the board (no disc, no
@@ -722,6 +722,8 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   keep 61 px. Eric's named exception to "nothing shifts": this bar's parts. Checks: `e2e/battle-tower-shared.spec.ts` ("the split
   bar as an accordion", on a computer also the floor's title over the Moves box, nothing between the bar and the board, both bars 89 px and the board in one
   place; "a shared floor's moments": the board main's size and place and no scroll at 1280 × 800, 1366 × 768, 1440 × 900, 1600 × 900, 1880 × 1025; `@perf` "the split bar's slide on a slow phone"). [2026-11-21-tower-accordion-bar.md](../decisions/2026-11-21-tower-accordion-bar.md).
+  On phones every boss's name is whole beside "60 moves left" (Dec 23): `BarName` makes it smaller, down to 11 px, and a name still cut
+  there (Boingo's on a small phone, `name-long`) puts "left" on a second row. Check: `namesWhole` in the same spec.
 - **One primary for the powers that add pieces (Eric, Nov 20: "Only one is active during the battle tower").** `BATTLE_TOWER.addsPieces`:
   Babur's balloons, Puddles' grown pieces, Timber's workshop drops, Don Dough's rising dough, Sawyer's split pawn. On a floor of several,
   only the first of them in turn order keeps it; the runner marks the others' powers `noAdd` as the floor starts (`towerNoAdd`, beside

@@ -20336,13 +20336,12 @@ img.qicon {
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
-/* Lights out in the dock (Eric, Oct 10): the round's prompt, whole, for the whole round (his sentence, or the compact
-   list when that would take more than two lines here), your count, and the crowd's meter against the line it must
-   hold. The dock keeps its height (the board never moves); the « » give their room to it meanwhile. */
+/* Lights out in the dock (Eric, Oct 10): the round's prompt, whole, for the whole round (his sentence, or the compact list when that
+   would take more than two lines here), your count, and the crowd's meter against the line it must hold, at the box's right. The dock
+   keeps a turn's 34 px (Dec 23: 62 px ran out of a computer's window and moved your pawn and the boss down on a phone), so nothing on
+   the screen moves as it starts or ends; the « » give their room to it meanwhile. */
 .boss-dock-main.wide {
   grid-template-columns: minmax(0, 1fr);
-  /* (Lights out's rounds keep the room their prompt and meter need: the board above never moves.) */
-  height: 62px;
 }
 .boss-dock-main.wide .dk-text,
 .boss-dock-main.wide .dk-text > * {
@@ -20351,39 +20350,43 @@ img.qicon {
 .boss-dock-main.wide .dk-text > .lo-dock {
   flex: 1 1 auto;
 }
-/* (Two lines for the prompt and one for the meter, always: nothing in the dock moves as the rounds change.) */
 .lo-dock {
   display: grid;
-  grid-template-rows: 34px 14px;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  height: 32px;
   min-width: 0;
 }
 .lo-prompt {
-  display: block;
-  height: 34px;
+  max-height: 32px;
   overflow: hidden;
   font-size: 13px;
-  line-height: 17px;
+  line-height: 16px;
   overflow-wrap: anywhere;
 }
-.lo-prompt.small {
-  font-size: 12px;
-  line-height: 16px;
+.lo-word {
+  white-space: nowrap;
 }
+.lo-prompt.small {
+  font-size: 11px;
+  line-height: 15px;
+}
+/* (The bar over its numbers, always as wide, so the prompt beside it never wraps anew as the numbers change.) */
 .lo-meter {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 14px;
+  row-gap: 3px;
+  width: 98px;
   font-size: 12px;
   line-height: 14px;
   white-space: nowrap;
 }
 .lo-meter-bar {
   position: relative;
-  flex: 1 1 auto;
-  max-width: 160px;
+  grid-column: 1 / -1;
   height: 8px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--text) 14%, transparent);
@@ -20409,22 +20412,12 @@ img.qicon {
   background: var(--text);
 }
 .lo-meter-pct {
-  min-width: 3ch;
   font-weight: 700;
 }
-/* Computers: the dock is wider and the prompt a size up (still two lines and the meter in its 62 px). */
+/* Computers: the dock is wider, so its meter is too. */
 @media (min-width: 900px) and (min-height: 600px) {
-  .lo-dock {
-    grid-template-rows: 40px 14px;
-  }
-  .lo-prompt {
-    height: 40px;
-    font-size: 15px;
-    line-height: 20px;
-  }
-  .lo-prompt.small {
-    font-size: 14px;
-    line-height: 20px;
+  .lo-meter {
+    width: 150px;
   }
 }
 
@@ -25081,6 +25074,19 @@ button.sq-tiny {
 .fd-root.framed .dv-puzzling .dv-st-pair {
   --dv-sw: calc(clamp(var(--dv-pw) * 0.66, var(--dv-pw) - (820px - var(--app-h)), var(--dv-pw)) + 2 * var(--dv-over));
 }
+/* (Beside a small pawn, each emblem keeps its full size and moves inward, toward "VS", until it's as clear of the pawn's head as on a
+   390 px phone: 0.1825 of the pawn's box from its middle. `100%` is the emblem's own width. Dec 23.) */
+.dv-puzzling .dv-st-emblem {
+  --dv-in: max(0px, 100% + var(--dv-over) - 0.3175 * var(--dv-sw));
+  translate: var(--dv-in);
+}
+.dv-puzzling .dv-st-them .dv-st-emblem {
+  translate: calc(-1 * var(--dv-in));
+}
+/* (Between small pawns "VS" sits 4 px under the emblems, 48 px tall, which would reach into it.) */
+.dv-puzzling .dv-st-vs {
+  top: max(var(--dv-sw) * 0.5, 52px + 0.5em);
+}
 .dv-puzzling .dv-st-id {
   min-height: calc(2.4 * min(var(--dv-name), var(--dv-pw) / 10) + 3 * var(--dv-pill) + 8px);
 }
@@ -28900,6 +28906,11 @@ body.mo-on .mm-scrim {
   padding: 8px;
   color: #8a93a3;
   font-size: 12px;
+}
+/* (An admin's phone: the testing buttons lie over the panel's top 32 px (.gk-tool), so with no tabs above them the words start under
+   the buttons, Dec 23.) */
+.boss-dock:has(> .gk-tool):not(.dk-beside) .bp:not(:has(> .bp-tabs)) .mv-empty {
+  padding-top: 34px;
 }
 
 /* The panel (a phone, left of the God King): a small switch on top when there are players to show, then the scoreboard or
