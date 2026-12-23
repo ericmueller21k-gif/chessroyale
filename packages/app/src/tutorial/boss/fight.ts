@@ -48,13 +48,17 @@ export class HollowFight {
   ahead: Scene | null = null;
   /** Lights Out waits for you: each round stays open until its pieces are found. */
   private slow = false;
+  private left = false;
 
   constructor(
     readonly ctx: TutorialContext,
     private readonly make: Make,
   ) {
     this.match = this.fresh();
-    ctx.onLeave(() => this.match.dispose());
+    ctx.onLeave(() => {
+      this.left = true;
+      this.match.dispose();
+    });
   }
 
   private fresh(): SoloMatch {
@@ -107,12 +111,15 @@ export class HollowFight {
 
   /** Straight to your turn `ply` half moves in, back or ahead: the same battle from its start, played there unseen. */
   async jump(ply: number): Promise<void> {
+    if (this.left) return;
     this.match.dispose();
     this.slow = false;
     const m = this.fresh();
     this.match = m;
     this.black = false;
     await m.skipTo(ply);
+    // (Left meanwhile: it never starts.)
+    if (this.left) return;
     // (The board opens as it stands, with no replay of the moves you didn't see.)
     const board = m.runner.boardOf("you");
     if (board) m.seen.set(seenKey(board), board.history.length);

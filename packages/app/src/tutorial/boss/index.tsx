@@ -1,6 +1,7 @@
 import type { SoloMatch } from "../../solo.ts";
 import { BattleView, loadBattle } from "../BattleView.tsx";
 import { inARow, type TutorialPiece } from "../in-a-row.tsx";
+import { TOWN_OPENING, town } from "../town/index.ts";
 import { HollowFight, SETTINGS } from "./fight.ts";
 import { steps } from "./steps.ts";
 
@@ -21,5 +22,5 @@ const fight: TutorialPiece<HollowFight> = {
   View: ({ demo }) => (demo.black ? <div style={{ height: "100%", background: "#000" }} /> : <BattleView match={demo.match} />),
 };
 
-/** The Boss Battle tutorial. (The walk through the town that leads to him goes first here.) */
-export const part = inARow("boss", [fight]);
+/** The Boss Battle tutorial: the walk through the town to his home (town/), then the battle. With no WebGL there's no town: just the battle. */
+export const part = inARow("boss", [town, fight], { opening: TOWN_OPENING, keepPawn: true });

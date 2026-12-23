@@ -83,6 +83,24 @@ describe("the Boss Battle tutorial", () => {
     expect(asked).toEqual([]);
   }, 60_000);
 
+  it("left in the middle of a skip or of his move, nothing of the battle goes on", async () => {
+    for (const id of ["late", "e4-to"]) {
+      const { run, leave } = open();
+      void run.start(id);
+      if (id === "e4-to") {
+        await upTo(() => run.state.kind === "line");
+        run.tap(true);
+      }
+      await vi.advanceTimersByTimeAsync(1);
+      leave();
+      // (A stopped match has no phase of its own to come: only the script's own 50 ms look is left, and it ends.)
+      await vi.advanceTimersByTimeAsync(200);
+      const at = [fight.match.phase, stands()];
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect([fight.match.phase, stands()]).toEqual(at);
+    }
+  });
+
   it("in the slow Lights Out, each square to tap holds the piece he asks for", async () => {
     const { run, leave } = open();
     void run.start("king");

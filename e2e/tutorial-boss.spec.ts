@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 
-/** The Boss Battle tutorial (docs/areas/bosses.md): the scripted fight with Hollow, played by tapping only what glows. */
+/** The Boss Battle tutorial (docs/areas/bosses.md): the scripted fight with Hollow, played by tapping only what glows. (The walk to him: tutorial-town.spec.ts.) */
 const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step");
 
 test("the fight with Hollow plays from the dark to checkmate by tapping only what glows, and nothing of it is kept", async ({ page }) => {
@@ -14,7 +14,7 @@ test("the fight with Hollow plays from the dark to checkmate by tapping only wha
   const kept = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /boss|tip|solo|resume|quest/i.test(k) && k !== "hunchess.quests.shown").sort()));
   const before = await kept();
   page.on("request", (r) => r.method() === "POST" && posts.push(new URL(r.url()).pathname));
-  await page.goto("/?nolanding&tutorial=boss");
+  await page.goto("/?nolanding&tutorial=boss&at=hollow");
   const [end, glow, box] = [page.getByTestId("tut-end"), page.getByTestId("tut-glow"), page.locator(".tut-box.on")];
   const seen: string[] = [];
   await expect(async () => {
