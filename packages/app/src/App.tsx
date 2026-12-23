@@ -2838,6 +2838,7 @@ export function App() {
   );
   // (What leaving would lose is the page's to say: a bot game, a game against a person, or nothing before one: AutoChess.tsx.)
   const autoExit: AcExit = useRef<MatchExit | null>(null);
+  autoExit.redraw = () => rerender(null);
   const autoNav = sideNav("auto", () => autoExit.current, autoBack);
   // (Once the game is out, the page the side menu asked for: a match gone or at its results, a duel over, a squad out, auto chess left.)
   useEffect(() => {

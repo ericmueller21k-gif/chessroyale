@@ -505,7 +505,7 @@ type AcWith = { friend: string; name: string } | AcAccept;
 const invitedAt = new Map<string, number>();
 
 /** What leaving the page now would lose (null: nothing), for the app's side menu. */
-export type AcExit = { current: MatchExit | null; /** In a game against a person that isn't over, or may be: nothing may start another game over it, and joining one asks first. */ playing?: boolean; /** In a game that isn't over, a bot's too: joining a friend's asks first. */ on?: boolean };
+export type AcExit = { current: MatchExit | null; /** In a game against a person that isn't over, or may be: nothing may start another game over it, and joining one asks first. */ playing?: boolean; /** In a game that isn't over, a bot's too: joining a friend's asks first. */ on?: boolean; /** The app's: draws its question again, as the game ends under it. */ redraw?: () => void };
 
 /**
  * The choice, the search and a game against a person, by its code (`/autochess?game=CODE`, so a reload comes back to it). The start's
@@ -797,7 +797,10 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
   const latest = useRef({ endPress: (_e: PointerEvent, _cancel?: boolean) => {}, cancelGesture: () => {} });
 
   const g = game;
-  exit.on = g.phase !== "over" && !online?.view?.end;
+  const on = (exit.on = g.phase !== "over" && !online?.view?.end);
+  // (As long as the lines it takes the place of, so the box and its buttons stay where they are.)
+  if (!on) leave.joinNote = "This game is over, and nothing from it is recorded.";
+  useEffect(() => (on ? undefined : exit.redraw?.()), [on]);
   // The two avatars (v6): your pawn as home and your profile dress it (your name and items), and the bot's own, a plain look seeded by the match.
   const profile = account().profile;
   const myName = profile?.user.name || "You";

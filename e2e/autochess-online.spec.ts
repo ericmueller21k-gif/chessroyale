@@ -522,3 +522,31 @@ test("inviting a friend with both first answers lost on the way: each app asks a
   expect(new URL(bob.url()).searchParams.get("game")).toBe(new URL(page.url()).searchParams.get("game"));
   await bob.context().close();
 });
+
+test("the question over a game, still open when the other player leaves: it no longer says you lose, and Leave joins the friend @phone-only", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const [bob, cy] = [await (await browser.newContext()).newPage(), await (await browser.newContext()).newPage()];
+  for (const [p, name] of [[page, "ann"], [bob, "bob"], [cy, "cy"]] as const) await comeIn(p, name);
+  const ann = await pageAccountId(page);
+  const start = `/autochess?start&quick=1&pool=ac-${Date.now().toString(36)}`;
+  await Promise.all([page.goto(start), bob.goto(start)]);
+  for (const p of [page, bob]) await startButton(p, "Find a player").click();
+  await Promise.all([page, bob].map((p) => expect(p.locator(".ac-root")).toHaveAttribute("data-phase", /meet|buy/, { timeout: 20_000 })));
+  await cy.goto(`/profile/${ann}?nolanding`);
+  await cy.getByRole("button", { name: "Challenge" }).click();
+  await expect(cy.getByRole("heading", { name: /^Lobby / })).toBeVisible({ timeout: 15_000 });
+  await page.reload();
+  await page.locator(".fr-toast").getByRole("button", { name: "Accept" }).click({ timeout: 15_000 });
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("You lose this game.");
+  const box = await ask.boundingBox();
+  await bob.locator(".ac-head button").first().click();
+  await bob.getByRole("button", { name: "Leave", exact: true }).first().click();
+  await bob.getByRole("button", { name: "Leave", exact: true }).last().click();
+  await expect(page.locator(".ac-card")).toContainText("You win the match!", { timeout: 15_000 });
+  await expect(ask).toContainText("Leave this game? This game is over, and nothing from it is recorded.");
+  expect(await ask.boundingBox()).toEqual(box);
+  await ask.getByRole("button", { name: "Leave", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /^Lobby / })).toBeVisible({ timeout: 15_000 });
+  await Promise.all([bob, cy].map((p) => p.context().close()));
+});

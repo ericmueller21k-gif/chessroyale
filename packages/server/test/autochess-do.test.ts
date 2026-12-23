@@ -389,6 +389,8 @@ describe("the queue", () => {
     const again = (tab: string, n: number, friend: string) => w.mm.autochessOpen("ann", { tab, n }, friend);
     expect(await again("ann", 2, "bob")).toMatchObject({ searching: true, ticket: ann });
     for (const [tab, n, friend] of [["ann", 1, "bob"], ["ann", 3, "bob"], ["laptop", 2, "bob"], ["ann", 2, "cy"]] as const) expect(await again(tab, n, friend)).toBeNull();
+    // (Nor is another account, whatever it sends.)
+    expect(await w.mm.autochessOpen("cy", { tab: "ann", n: 2 }, "bob")).toBeNull();
     const { code } = (await w.accept("bob", "ann", "AAAAA")) as { code: string };
     expect(await again("ann", 2, "bob")).toEqual({ playing: code });
     expect(await w.mm.autochessOpen("bob", { tab: "bob", n: 1 })).toEqual({ playing: code });
