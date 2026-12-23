@@ -1875,3 +1875,12 @@ Cancel and PLAY again within a second, and the 1 v 1 just found was called off a
 still out. The queue keeps one ticket for each account, so both searches got the same one, and the first search's late cancel canceled it. Each
 half had its own test (a late ticket is canceled; an account is in line once), and none played the two together. The first tries to repeat it
 in the browser looked fine, because the late cancel lacked the test's queue name and went to another queue. It showed at once in the queue players use.
+
+## The Storm threw your king, and the screen went with it (Dec 23, 2026)
+
+A browser test failed once with "parameter 1 is not of type 'Element'", which reads like a test looking a moment too soon. Its saved page
+showed "Something went wrong": the match's whole screen had crashed. The Stranger's Storm throws the middle's pieces off the drawn board, and
+with your king among them the eval bar asked the chess rules about a board without a king. Eric had met the same crash on Nov 28, and that fix
+taught one reader of the drawn board to cope while the others stayed as they were. Seventy replays under load showed nothing, because it depends on where
+the king stands and not on speed. Walking the king into the middle showed it at once. The sweep that plays every boss's moments had drawn that very
+board all along and never asked whether the eval bar could read it. docs/decisions/2026-12-23-eval-bar-real-position.md.

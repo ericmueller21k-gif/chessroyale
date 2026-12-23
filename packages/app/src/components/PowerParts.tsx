@@ -236,7 +236,10 @@ export interface ShownProps {
 /** What the board shows meanwhile (BossUi.shownBoard). */
 export interface ShownBoard {
   fen: string;
-  /** The eval bar's position meanwhile (the one before his moment). Left out: the board's. */
+  /**
+   * The eval bar's position meanwhile, one the rules can read (the one before his moment, or `fen` where no piece is in the air). Left
+   * out: the game's. The bar asks the rules about it, and a board drawn without its king took the screen down (the Storm, Dec 23).
+   */
   evalFen?: string;
   /** The board's last-move mark meanwhile (null: none). Left out: the board's own. */
   lastMove?: string | null;

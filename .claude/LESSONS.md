@@ -271,8 +271,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     through (`camo.ts`'s `seenFen`, called by `Board.tsx`), with the names of moves through the same (`seenSan`); fixing
     screens one by one leaks from the one forgotten. The e2e reads the board from the page and compares it with the game,
     every frame and every ply of the history.
-  - Code that reads a drawn position with chess.js catches the throw: it refuses a pawn on rank 1 or 8, which a piece drawn
-    as a pawn can stand on.
+  - Code that asks chess.js about the board as drawn (a check to ring, a knock) catches the throw: it refuses a pawn on rank 1 or 8, which a
+    piece drawn as a pawn can stand on. Code that asks about the game gets the game's position (Dec 23).
   - A power's moves that can't be forced by the engine in a test get a scripted test switch (`?paint=1`), not a retry loop.
 - **A Dice Block rolled with every power off** (Dec 6, [story](../docs/history/lessons.md#a-dice-block-rolled-with-every-power-off-dec-6-2026)):
   - Anything that changes the board outside a move (an item, a roll, a power) reads what the side's powers hold now: the squares they
@@ -784,3 +784,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A late cancel says what it cancels** (Dec 23, [story](../docs/history/lessons.md#a-canceled-search-that-ended-the-next-ones-game-dec-23-2026)):
   an ask that can be answered after a newer one has begun carries its own id, and so does its cancel. Test the two overlapping. A bug
   that won't repeat isn't disproved until you've seen the request reach the right place.
+- **A drawn board isn't a position** (Dec 23, [story](../docs/history/lessons.md#the-storm-threw-your-king-and-the-screen-went-with-it-dec-23-2026)):
+  a piece in the air is off it, a king too. Whatever asks the chess rules (check, the game's end, moves) gets the game's position. When one reader
+  of something shared breaks, check every other reader in the same fix. A test that fails on a missing element: look at its saved page for "Something went
+  wrong" before blaming the reading, and when load doesn't bring a failure back, vary the position.

@@ -171,6 +171,8 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
   // The warning as turn 2 begins, the storm as turn 3 does (the test switch): your moves until its turns have both kinds.
   const kinds = new Set<string>();
   let burnt = false;
+  // (Your king walked to e2 first, where his landing throws it: the board without your king took the screen down, Dec 23.)
+  const walk = ["e2e4", "e1e2"];
   // (The storm's shade, Eric, Nov 27: "everything should get a little dulled, so it's more of a focus on the board": the move list's
   // brightest pixel before the storm and in it.)
   const rowBox = async () => (await page.locator(".boss-dock .mv-row").last().boundingBox())!;
@@ -178,7 +180,10 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
   let shaded = false;
   for (let i = 0; i < 8 && kinds.size < 2; i++) {
     const t = await turnIn(page, 90_000);
+    // (An error on the page takes the match's screen with it: said here, not as whatever is missing next.)
+    expect(errors).toEqual([]);
     const pick = await pickNow();
+    if (pick && !shaded) expect(new Chess(t.fen).get("e2")?.type, "your king where the scene throws it").toBe("k");
     if (!pick && !litBefore && (await page.locator(".boss-dock .mv-row").count())) litBefore = await brightest(page, await rowBox());
     if (pick && !shaded) {
       shaded = true;
@@ -232,7 +237,7 @@ test("his Storm of Two Worlds on a phone: the opening scene (10 to 12 s, his fig
         expect(new Chess(after.fen).get(target as any)?.color ?? null).not.toBe("w");
         burnt = true;
       }
-    } else await submitMove(page, moveBut(t, null), t.fen);
+    } else await submitMove(page, walk[i] ?? moveBut(t, null), t.fen);
   }
   expect([...kinds].sort()).toEqual(["fire", "ice"]);
   expect(burnt, "a marked piece of yours burnt").toBe(true);

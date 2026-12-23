@@ -2,7 +2,7 @@ import { MatchChallenges } from "../components/MatchChallenges.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { hapticOnce } from "../haptics.ts";
 import { KING_ATTACK, MOO_BEATS, SNACK, SNOWMAN_BEATS, bossIntroTimeline, openingSceneMs, bossRules, fenAtPly, inCheck, legalMoves, pieceAt, shotSaves, withPiece } from "@chessroyale/chess";
-import { BLIZZARD, BURN, BossBarExtra, bossUi, CANDLE, battleDecor, casterOf, FUNHOUSE, FireBurn, HOLLOW_CASTER, THAW, angleView, dockLine, noMoveLine, ItemBoard, PowerBoard, PowerMoment, RageMeter, funhouseView, joltOf, mateMomentsOf, momentAt, momentsOf, shownBoardOf, thawOver, turnMomentsOf, useMomentSpeech } from "../components/BossPowers.tsx";
+import { BLIZZARD, BURN, BossBarExtra, bossUi, CANDLE, battleDecor, casterOf, FUNHOUSE, FireBurn, HOLLOW_CASTER, THAW, angleView, dockLine, noMoveLine, ItemBoard, PowerBoard, PowerMoment, RageMeter, funhouseView, joltOf, mateMomentsOf, momentAt, momentsOf, shownBoardOf, evalFenOf, thawOver, turnMomentsOf, useMomentSpeech } from "../components/BossPowers.tsx";
 import { CHANDY_FIRE_AT, DashHangOn, DodgeLayer, LightsDock, LightsOutLayer, RushLayer, SHOWDOWN_KING_AT, SnackTime, ZEBRA_BEATS, dodgeDock, dodgeFen, fireLine, hangOnAt, kingBlocked, lightsStatus, noteMooMoments, rushBoard, rushDock, snackPawnShown, zebraGold } from "../components/BossPowers.tsx";
 import { BossMoment } from "../components/BossEffect.tsx";
 import { pickLine } from "../characters/boss-beats.ts";
@@ -505,7 +505,7 @@ export function BossScreen({ match, boss, until, thinking: thinkingNow, intro, l
   const timeUpAt = timeUp ? until - SNOWMAN_BEATS.timeUp.total : 0;
   const boardFen = timeUp ? timeUpFen(fenShown, boss.crowdSide, now - timeUpAt) : dodge ? dodgeFen(boss, fenShown, dodge, now) : rush ? rushBoard(boss, rush, now) : (top?.fen ?? fenShown);
   const rushLines = rush ? rushDock(boss, rush, now) : dodge ? dodgeDock(boss, dodge, now) : stack ? stackDock(own("clown"), stack, now) : null;
-  const evalFen = top?.evalFen ?? fenShown;
+  const evalFen = evalFenOf(shown, fenBurnt);
   // (The board jolts: Big Boy's landings and crash, Sawyer's board saw, Alfil's Slam; BossUi.jolt.)
   const jolt = joltOf(boss, moments, moment, now);
   // (Burnt, charred by the Roman candle, or the king fireproof: one line, fireLine.)

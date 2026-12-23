@@ -1,5 +1,6 @@
 import { BOSS_POWERS } from "@chessroyale/core";
-import { inCheck, pieceAt, sideToMove } from "@chessroyale/chess";
+import { pieceAt, sideToMove } from "@chessroyale/chess";
+import { inCheckDrawn } from "../board/logic.ts";
 import type { BossKit } from "../characters/kits.ts";
 import { EFFECTS, animLength, cueAt, darkItem } from "../characters/power-art.ts";
 import { HOLLOW_CAST_FROM } from "../characters/hollow.ts";
@@ -296,7 +297,7 @@ export const HOLLOW_UI = {
         return now < since + CLEAR_MS() ? [{ square: sq, state: "clear" as const, since }] : [];
       }),
     ];
-    const checked = darkNow.length && inCheck(board) ? kingOn(board, sideToMove(board)) : null;
+    const checked = darkNow.length && inCheckDrawn(board) ? kingOn(board, sideToMove(board)) : null;
     return {
       over: (
         <>
