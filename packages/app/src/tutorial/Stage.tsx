@@ -2,11 +2,12 @@ import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import { account } from "../account.ts";
-import { BackStep } from "../back-steps.ts";
+import { BackHeld } from "../back-steps.ts";
 import { Dim, holeOf, type SpotBox } from "../components/SpotLight.tsx";
 import { holdOpening } from "../crate-open/cover.ts";
+import { setGameNow } from "../game-now.ts";
 import { LoadFailed } from "../lazy.tsx";
-import { TutorialClock } from "./clock.ts";
+import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
 import { boxesOf, placeFor, sameBoxes, type Area } from "./light.ts";
 import { warmMumble } from "./mumble-sound.ts";
@@ -17,7 +18,7 @@ import { PARTS } from "./parts.ts";
 import { Runner, litNames } from "./runner.ts";
 import { SkipAsk } from "./SkipAsk.tsx";
 import type { Step, TutorialContext, TutorialPart } from "./types.ts";
-import { loadWords, tt } from "./words.ts";
+import { lineText, loadWords, tt } from "./words.ts";
 import "./tutorial.css";
 
 /**
@@ -33,7 +34,8 @@ export function TutorialStage({ part, at }: Opened) {
   const [failed, setFailed] = useState(false);
   const load = async () => {
     try {
-      const [p] = await Promise.all([PARTS[part](), loadWords(part), document.fonts?.ready]);
+      const [p] = await Promise.all([PARTS[part](), document.fonts?.ready]);
+      await loadWords(p.words ?? [part]);
       await p.load?.();
       return p as AnyPart;
     } catch {
@@ -73,13 +75,13 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
   const pawnUp = useRef(true);
   const [skipped, setSkipped] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [backs, addBack] = useReducer((n: number, _: void) => n + 1, 0);
 
   const run = useMemo(() => {
     const reduced = reducedMotion();
     let gone = false;
     const leaving: (() => void)[] = [];
-    const clock = new TutorialClock();
+    const clock = new TutorialClock(() => gone || redraw());
+    setGameNow(() => clock.screen());
     const wait = (ms: number) => (runner.fast ? Promise.resolve() : new Promise<void>((r) => setTimeout(() => gone || r(), ms)));
     const ctx: TutorialContext = {
       you: { name: account().profile?.user.name ?? tt("tutorial.kit.you") },
@@ -135,7 +137,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...opening, ...part.steps] }, part.open(ctx), {
       changed: () => redraw(),
       now: Date.now,
-      typeMs: (key) => lineMs(key, runner.step?.vars?.(runner.demo)),
+      typeMs: lineMs,
       dark: async (on) => {
         darkEl.current?.classList.toggle("on", on);
         await wait(TUTORIAL.skipAheadMs);
@@ -145,23 +147,28 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
       gone = true;
       runner.leave();
       for (const f of leaving) f();
+      setGameNow(null);
     };
-    return { ctx, runner, leave };
+    return { ctx, runner, leave, bars: new BarsOnClock(clock) };
   }, []);
   const { ctx, runner } = run;
 
   useEffect(() => {
     warmMumble();
     void runner.start(at);
-    // (A held clock: the screens' countdowns stand still.)
-    const tick = setInterval(() => {
-      if (!ctx.clock.held || !ctx.clock.standing) return;
-      ctx.clock.standing = false;
-      redraw();
-    }, 200);
+    return run.leave;
+  }, []);
+  // (A pop-up the script opens is drawn on the page's body, outside the inert stage: it's made inert too, so nothing in it takes the focus.)
+  useLayoutEffect(() => {
+    const quiet = () => {
+      for (const el of document.body.children) if (el instanceof HTMLElement && el.id !== "app" && el !== over.current) el.inert = true;
+    };
+    quiet();
+    const seen = new MutationObserver(quiet);
+    seen.observe(document.body, { childList: true });
     return () => {
-      clearInterval(tick);
-      run.leave();
+      seen.disconnect();
+      for (const el of document.body.children) if (el instanceof HTMLElement) el.inert = false;
     };
   }, []);
 
@@ -180,7 +187,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
   const cur = scene && state.kind !== "line" ? null : shown.current;
   const glows = !done && state.kind === "line" && state.last && !!step?.only;
 
-  const { lit, target, place, gliding } = useLight(over, cur?.step ?? null, done);
+  const { lit, target, place, gliding, of } = useLight(over, cur?.step ?? null, done, () => stage.current && run.bars.sync(stage.current));
 
   const ask = () => {
     if (done) return;
@@ -198,8 +205,18 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     return !!r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
   };
   // A drag that ends on the glow counts as its tap (a finger's drag makes no click).
-  const down = useRef<{ x: number; y: number } | null>(null);
+  const down = useRef<{ x: number; y: number; onGlow: boolean } | null>(null);
   const dragged = useRef(false);
+  // A piece dragged to its square: let go there, the drop is the next step's tap, as soon as that step's glow is up.
+  const dropped = useRef<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const d = dropped.current;
+    const root = over.current?.getBoundingClientRect();
+    if (!d || !root || !glows || !target || of !== step) return;
+    dropped.current = null;
+    const [x, y] = [d.x - root.left - target.left, d.y - root.top - target.top];
+    if (x >= 0 && y >= 0 && x <= target.width && y <= target.height) tap(true);
+  });
 
   // (Every key is the tutorial's: the app under it hears none.)
   useLayoutEffect(() => {
@@ -221,7 +238,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
 
   const View = part.View;
   const line = cur?.line ?? null;
-  const text = line?.key ? tt(line.key, cur!.step.vars?.(runner.demo)) : "";
+  const text = line?.line ? lineText(line.line) : "";
   const boxStyle = place && { left: `${place.left}px`, top: `${place.top}px`, width: `${place.right - place.left}px`, height: `${place.bottom - place.top}px` };
   return (
     <div class="tut-root" data-tutorial={part.id} data-step={step?.id ?? ""} data-state={state.kind}>
@@ -236,14 +253,16 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
           aria-modal="true"
           aria-label={tt(`tutorial.kit.${part.id}`)}
           onPointerDown={(e) => {
-            down.current = { x: e.clientX, y: e.clientY };
+            down.current = { x: e.clientX, y: e.clientY, onGlow: inGlow(e) };
             dragged.current = false;
+            dropped.current = null;
           }}
           onPointerUp={(e) => {
             const d = down.current;
             down.current = null;
-            if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12 || asking || done || !inGlow(e)) return;
+            if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12 || asking || done || !(d.onGlow || inGlow(e))) return;
             dragged.current = true;
+            if (!inGlow(e)) dropped.current = { x: e.clientX, y: e.clientY };
             tap(true);
           }}
           onClick={(e) => {
@@ -263,8 +282,8 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
               style={{ left: `${target.left}px`, top: `${target.top}px`, width: `${target.width}px`, height: `${target.height}px`, borderRadius: `${Math.max(target.radius, 4)}px` }}
             />
           )}
-          <div class={`tut-box${line?.key && !done ? " on" : ""}`} data-testid="tut-box" style={boxStyle ?? undefined}>
-            <Narrator text={text} at={line?.at ?? 0} whole={!!line?.whole} hint={tt(line?.last && cur?.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.key || done} />
+          <div class={`tut-box${line?.line && !done ? " on" : ""}`} data-testid="tut-box" style={boxStyle ?? undefined}>
+            <Narrator text={text} at={line?.at ?? 0} whole={!!line?.whole} hint={tt(line?.last && cur?.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
           </div>
           <div ref={darkEl} class="tut-dark" aria-hidden="true" />
           {!done && (
@@ -274,8 +293,8 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
           )}
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { runner.leave(); setAsking(false); setSkipped(true); }} />}
           {done && <EndCard part={part.id} skipped={skipped} onNext={(p: TutorialPartId) => openTutorial(p)} onClose={closeTutorial} />}
-          {/* (The back gesture asks too: its step is put back for the next one. On the end card it closes, as "Finish later".) */}
-          <BackStep key={backs} onClose={() => { if (done) return closeTutorial(); if (asking) setAsking(false); else ask(); addBack(); }} />
+          {/* (The back gesture asks too. On the end card it closes, as "Finish later".) */}
+          <BackHeld onBack={() => { if (done) closeTutorial(); else if (asking) setAsking(false); else ask(); }} />
         </div>,
         document.body,
       )}
@@ -287,12 +306,14 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
  * What a step lights, followed on every frame it's up (a pawn walks, a board resizes), the glow's box, and where the narrator's box
  * stands: its one place for this screen's size, or its other one while the first would cover what's lit.
  */
-function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> | null, done: boolean) {
-  const [s, set] = useState<{ lit: SpotBox[]; target: SpotBox | null; place: Area | null; gliding: boolean }>({ lit: [], target: null, place: null, gliding: false });
+function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> | null, done: boolean, onFrame: () => void) {
+  const [s, set] = useState<{ lit: SpotBox[]; target: SpotBox | null; place: Area | null; gliding: boolean; /** The step they're for. */ of: Step<unknown> | null }>({ lit: [], target: null, place: null, gliding: false, of: null });
   const last = useRef(s);
   const lastStep = useRef<Step<unknown> | null>(null);
   const glideUntil = useRef(0);
   const at = useRef(0);
+  const frame = useRef(onFrame);
+  frame.current = onFrame;
   const measure = () => {
     const root = over.current;
     if (!root) return;
@@ -313,14 +334,15 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const gliding = performance.now() < glideUntil.current;
     const was = last.current;
     const samePlace = was.place && (["left", "top", "right", "bottom"] as const).every((k) => was.place![k] === place[k]);
-    if (samePlace && gliding === was.gliding && sameBoxes(lit, was.lit) && sameBoxes(target ? [target] : [], was.target ? [was.target] : [])) return;
-    last.current = { lit, target, place, gliding };
+    if (samePlace && step === was.of && gliding === was.gliding && sameBoxes(lit, was.lit) && sameBoxes(target ? [target] : [], was.target ? [was.target] : [])) return;
+    last.current = { lit, target, place, gliding, of: step };
     set(last.current);
   };
   useLayoutEffect(measure);
   useEffect(() => {
     if (done) return;
     let raf = requestAnimationFrame(function tick() {
+      frame.current();
       measure();
       raf = requestAnimationFrame(tick);
     });
