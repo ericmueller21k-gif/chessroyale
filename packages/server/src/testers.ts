@@ -11,7 +11,8 @@ import { TESTER_REASON, applyOp, cond, leg, ledgerAccount, type Cond } from "./l
  * it is follows the accounts' own rule). `ref`: random, the coins' ledger op, so the ledger never holds the hash. `user_id`: the account
  * marked (NULL: waiting). `paid`: its coins were given (`coins` is what was given then; before, what will be). Removed by an admin, or its
  * account deleted (forgetTester): a paid row keeps `hash` and `paid` alone, so no address is ever paid twice, and an unpaid one goes whole.
- * The mark is read nowhere else: never an answer to a player (nor their download: account-data.ts), no test tools, nothing of fair play's.
+ * The mark opens modes that aren't live yet (isTester: Auto chess against people), and is read nowhere else: never told to a player (nor in
+ * their download: account-data.ts), no test tools, nothing of fair play's.
  */
 export const TESTERS_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS testers (
@@ -69,6 +70,9 @@ export async function joinTester(sql: Sql, user: Pick<User, "id" | "email">, now
     also: (ours) => [{ sql: `UPDATE testers SET paid = 1, coins = ? WHERE ref = ? AND ${ours.sql}`, params: [t.coins, t.ref, ...ours.params] }],
   });
 }
+
+/** Whether this account is a beta tester's, as the table has it now: one an admin removed isn't. */
+export const isTester = async (sql: Sql, uid: string): Promise<boolean> => !!(await sql.first("SELECT 1 AS yes FROM testers WHERE user_id = ? LIMIT 1", uid));
 
 /** The rows `which` picks forgotten: the mark, the address and the note go, the coins stay, and a paid one keeps only its hash. */
 export const forgetTester = (which: Cond): Stmt[] => [

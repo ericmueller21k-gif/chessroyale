@@ -67,6 +67,7 @@ import { counted } from "./query-count.ts";
 import { codeInPath, guardEntries, handleProblems, pruneProblems, serverError } from "./problems.ts";
 import { handleOpsAdmin } from "./ops-admin.ts";
 import { handlePaymentsAdmin } from "./payments-admin.ts";
+import { isTester } from "./testers.ts";
 import { handleTestersAdmin } from "./testers-admin.ts";
 import { checkAlerts, type AlertEnv } from "./alerts.ts";
 import { pruneChatMod } from "./chat-mod.ts";
@@ -941,11 +942,15 @@ const AUTOCHESS_CLOSED = "Auto chess against people isn't open yet.";
  *   POST /api/autochess/cancel?ticket= → {}: Cancel (a game made for that ticket already ends for its player as if they left).
  *   GET /api/autochess/open → { open }: whether this account may play it now.
  *   GET /api/autochess/game/CODE → { open, phase } | 403 (not one of its two players) | 404; /api/autochess/game/CODE/ws: its WebSocket, for them.
- * While AUTOCHESS_PVP.live is false: admins, or anyone on a server with test switches on.
+ * While AUTOCHESS_PVP.live is false: admins and beta testers (testers.ts), or anyone on a server with test switches on.
  */
 async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: WaitUntil): Promise<Response | null> {
   if (!url.pathname.startsWith("/api/autochess/")) return null;
-  const mayOpen = async () => AUTOCHESS_PVP.live || (await testSwitches(request, env, waitUntil));
+  const mayOpen = async () => {
+    if (AUTOCHESS_PVP.live || (await testSwitches(request, env, waitUntil))) return true;
+    const me = await accountOf(request, env, waitUntil);
+    return !!me && isTester(d1Sql(env.DB!), me.id);
+  };
   if (url.pathname === "/api/autochess/open" && request.method === "GET") return json({ open: !!env.AUTOCHESS && !!env.DB && (await mayOpen()) });
   const games = env.AUTOCHESS;
   if (!games || !env.DB) return json({ message: "Auto chess against people isn't available here." }, 503);

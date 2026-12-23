@@ -3,6 +3,8 @@ import { pausedLine } from "@chessroyale/core";
 import { createSession, ensureSchema, markAgeOk, signInWithIdentity } from "../src/accounts.ts";
 import { forgetSecrets } from "../src/api.ts";
 import { setCase } from "../src/fairplay.ts";
+import { cond } from "../src/ledger.ts";
+import { addTester, forgetTester } from "../src/testers.ts";
 import { memoryDb } from "./memory-db.ts";
 
 // (The engine server's container needs the Workers runtime; nothing here reaches it.)
@@ -11,7 +13,7 @@ const { default: worker } = await import("../src/index.ts");
 
 /**
  * Who gets into Auto chess against people while AUTOCHESS_PVP.live is false (index.ts autochessRoute), through the whole Worker with the
- * test switches off: admins only, and an admin is still held to a ban, the pause and the blocks. Each of these fails without its guard.
+ * test switches off: admins and beta testers only, and an admin is still held to a ban, the pause and the blocks. Each of these fails without its guard.
  */
 
 const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined), passThroughOnException() {} } as unknown as ExecutionContext;
@@ -43,7 +45,11 @@ async function world() {
     const res = await worker.fetch(new Request("https://hunchess.com/api/autochess/game/ABCDE", { headers: token ? { cookie: `hc_session=${token}` } : {} }), env as never, ctx);
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
-  return { sql, asked, account, play, yours, status };
+  const open = async (token: string | null) => {
+    const get = async (path: string) => (await (await worker.fetch(new Request(`https://hunchess.com${path}`, { headers: token ? { cookie: `hc_session=${token}` } : {} }), env as never, ctx)).json()) as Record<string, unknown>;
+    return [(await get("/api/autochess/open")).open, (await get("/api/me")).autochessOpen];
+  };
+  return { sql, asked, account, play, yours, status, open };
 }
 
 it("a game's address says it is open to its own players only, so anyone else's app stops trying", async () => {
@@ -73,6 +79,22 @@ describe("who may search", () => {
     expect([...w.asked[0]!.info!.blocks].sort()).toEqual([ann.id, bob.id].sort());
     expect((await w.play(boss.token, { ticket: "ticket-0001" })).status).toBe(200);
     expect(w.asked[1]!.ticket).toBe("ticket-0001");
+  });
+
+  it("a beta tester, whose app is told so, until an admin removes them; an address waiting for its account lets nobody in", async () => {
+    const w = await world();
+    const [ann, bob] = [await w.account("ann@example.com"), await w.account("bob@example.com")];
+    await addTester(w.sql, "ann@example.com", 100, "", now);
+    await addTester(w.sql, "not-here-yet@example.com", 100, "", now);
+    expect(await w.open(ann.token)).toEqual([true, true]);
+    for (const token of [bob.token, null]) expect(await w.open(token)).not.toContain(true);
+    expect((await w.play(ann.token)).status).toBe(200);
+    expect((await w.play(bob.token)).status).toBe(403);
+    expect(w.asked.map((a) => a.info!.uid)).toEqual([ann.id]);
+    for (const s of forgetTester(cond("email = ?", "ann@example.com"))) await w.sql.run(s.sql, ...s.params);
+    expect(await w.open(ann.token)).not.toContain(true);
+    expect((await w.play(ann.token)).status).toBe(403);
+    expect(w.asked).toHaveLength(1);
   });
 
   it("not a banned person on another account of theirs, even an admin's", async () => {

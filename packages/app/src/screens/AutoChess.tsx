@@ -489,7 +489,7 @@ export function AutoChessScreen({ onBack, exit, leavingSearch }: { onBack: () =>
   // (Settled once: an account that loads again never swaps the game being played for the choice.)
   if (people.current === null) {
     const asked = testParams();
-    people.current = !!code || ((AUTOCHESS_PVP.live || testSwitchesAllowed()) && (asked.size === 0 || asked.has("start")));
+    people.current = !!code || ((AUTOCHESS_PVP.live || !!profile?.autochessOpen || testSwitchesAllowed()) && (asked.size === 0 || asked.has("start")));
   }
   return people.current ? <AutoChessPeople code={code && /^[A-Z2-9]{5}$/.test(code) ? code : null} onBack={onBack} exit={exit} leavingSearch={leavingSearch} /> : <AutoChessGame onBack={onBack} exit={exit} />;
 }
