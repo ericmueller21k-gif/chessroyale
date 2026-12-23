@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { TUTORIAL } from "@chessroyale/core";
+import { FRIENDS, TUTORIAL } from "@chessroyale/core";
 import { asSignedIn, localSql, tapInTown, test } from "./helpers.ts";
 
 /**
@@ -271,10 +271,13 @@ test("a match that starts closes a tutorial and takes over its step in the histo
 test.describe("a new account", () => {
   test.use({ tutorialsTaken: false, tutorialSeen: false });
   const root = (page: Page) => page.locator(".tut-root");
-  const skip = async (page: Page) => {
+  const skipTo = async (page: Page) => {
     await page.getByTestId("tut-skip").click({ timeout: 30_000 });
     await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
     await page.getByRole("button", { name: "Finish later" }).click();
+  };
+  const skip = async (page: Page) => {
+    await skipTo(page);
     await expect(root(page)).toHaveCount(0);
   };
 
@@ -374,6 +377,17 @@ test.describe("a new account", () => {
     await opens(page, "crowd");
   });
 
+  /** The tower's clerk tapped, until his card shows. */
+  const clerkCard = async (page: Page) => {
+    const clerk = page.getByRole("dialog", { name: "Clerk", exact: true });
+    await expect(async () => {
+      const at = await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null);
+      const room = (await page.locator("canvas.town-shop-canvas").boundingBox())!;
+      if (!(await clerk.isVisible())) await page.mouse.click(room.x + at.x, room.y + at.y);
+      await expect(clerk).toBeVisible({ timeout: 8000 });
+    }).toPass({ timeout: 40_000 });
+    return clerk;
+  };
   /** A friend's invite to their Battle Tower party or their lobby, sent while you were away from home; home opened with it waiting. */
   const invited = async (page: Page, browser: Browser, name: string, kind: "tower" | "crowd") => {
     await signedIn(page, name);
@@ -408,13 +422,7 @@ test.describe("a new account", () => {
     await waits(page);
     await expect(page.locator("[data-room='tower']")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
     await waits(page);
-    const clerk = page.getByRole("dialog", { name: "Clerk", exact: true });
-    await expect(async () => {
-      const at = await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null);
-      const room = (await page.locator("canvas.town-shop-canvas").boundingBox())!;
-      if (!(await clerk.isVisible())) await page.mouse.click(room.x + at.x, room.y + at.y);
-      await expect(clerk).toBeVisible({ timeout: 8000 });
-    }).toPass({ timeout: 40_000 });
+    const clerk = await clerkCard(page);
     await clerk.getByRole("button", { name: "Leave party" }).click();
     await waits(page);
     await page.keyboard.press("Escape");
@@ -444,6 +452,19 @@ test.describe("a new account", () => {
     await signedIn(page, "no-list");
     await page.route("**/api/friends", () => undefined);
     await page.goto("/?nolanding");
+    await opens(page, "crowd");
+  });
+
+  test("another tutorial open as the wait ends: the first one opens once that's over @phone-only", async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    // (An invite's pop-up holds it, and goes by itself after FRIENDS.toastMs, under the tutorial picked from the list.)
+    await invited(page, browser, "from-list", "tower");
+    // (On a phone the pop-up lies over the list's button.)
+    await page.getByTestId("home-tutorials").evaluate((b) => (b as HTMLElement).click());
+    await page.locator('li[data-part="duel"] .tl-play').click();
+    await opens(page, "duel");
+    await page.waitForTimeout(FRIENDS.toastMs + 1000);
+    await skipTo(page);
     await opens(page, "crowd");
   });
 });

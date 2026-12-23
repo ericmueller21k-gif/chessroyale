@@ -114,6 +114,17 @@ describe("a new account that's busy", () => {
     expect(tutorialOpen()?.part).toBe("tower");
   });
 
+  it("a part begun from the list never opens by itself after", async () => {
+    const { takeIn, tutorialStarted, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    const { tutorialOpen } = await import("../src/tutorial/open.ts");
+    profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] };
+    tutorialStarted("crowd");
+    // (The account read again before the server has the start: this device's own note holds.)
+    profile = { ...profile, tutorialsWaiting: ["crowd", "tower"] };
+    takeIn("crowd");
+    expect([tutorialWaits("crowd"), tutorialWaits("tower"), tutorialOpen()]).toEqual([false, true, null]);
+  });
+
   it("each hold is let go once, and it's free when the last one is", async () => {
     const { holdTutorials, tutorialsHeld } = await import("../src/tutorial/open.ts");
     const [a, b] = [holdTutorials(), holdTutorials()];

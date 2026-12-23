@@ -710,6 +710,13 @@ export function TownScreen({
    * it: shops/recluse-scene.ts, on the clock, so the game is where it is whenever you come up.)
    */
   const goThrough = async (to: RoomPart) => {
+    setLobbyUp(null);
+    await throughDoor(to);
+    // (Still in the tower's lobby: the way up was called off, so its tutorial may open again. Waiting to go through, not yet.)
+    const at = insideNow.current;
+    if (at?.room.def.home === "tower" && !at.room.def.part && !doorBusy.current && !passNext.current) setLobbyUp(at.room);
+  };
+  const throughDoor = async (to: RoomPart) => {
     const at = insideNow.current;
     // (Tapped as the room fades in: it waits for the room, then goes through. Not while going out.)
     if (doorBusy.current && at && !leaving.current && !outNext.current) passNext.current = to;
@@ -819,6 +826,7 @@ export function TownScreen({
     // (A solo boss battle kept on this device (step 2): a floor is another solo game, so "Forfeit your game in progress?" first.)
     if (!(await askForfeitFirst(account().profile?.user.id))) return;
     towerKind.current = kind;
+    setLobbyUp(null);
     shopCtl.current?.close?.();
     // (The clerk wishes you luck first, his line's first wait skipped, then you walk: the elevator's own Go up never stands waiting; Dec 21.)
     clerkS.current = { lines: [clerkLine("goingUp")], t0: performance.now() - SHOP_FEEL.clerkEnd.firstMs };
@@ -1016,6 +1024,7 @@ export function TownScreen({
         const at = insideNow.current;
         if (at?.room.def.home === "tower" && flow.current === "town") {
           partyNext.current = f;
+          setLobbyUp(null);
           if (at.room.def.part === "top") return void goThrough("top");
           shopCtl.current?.close?.();
           const steps = shopCtl.current?.walkTo?.({ c: 4, r: 1 }) ?? -1;
@@ -1045,7 +1054,8 @@ export function TownScreen({
     // Back after a reload, his room opens: his Challenge is a tap away there again.)
     await enterRoom(at.room.def.home, "front", { by: "challenge" });
   };
-  // (The tower's tutorial, for a new account in its lobby: as the lobby shows, or, busy then, as that ends (tutorial/progress.ts).)
+  // (The tower's tutorial, for a new account in its lobby: as the lobby shows, or, busy then, as that ends (tutorial/take-in.ts). `lobbyUp`:
+  // the lobby you're in, null from a START on (its walk to the elevator, then goThrough), so none opens over the way up to a floor.)
   const [lobbyUp, setLobbyUp] = useState<LoadedRoom | null>(null);
   useTakeIn("tower", !!lobbyUp && lobbyUp === inside?.room);
   /** The room drew its first frame: the black lifts. */
@@ -1065,7 +1075,7 @@ export function TownScreen({
     // (Or, Dec 21, down from a floor with the climb still on, or your first time here: his line for that.)
     if (at?.room.def.home === "tower" && !at.room.def.part) {
       // (A new account's first time in: the tower's tutorial, once ever. His first line is for the next time.)
-      setLobbyUp(at.room);
+      if (!passNext.current && !partyNext.current) setLobbyUp(at.room);
       const first = !tutorialWaits("tower") && clerkFirstVisit();
       const moment = floorEnd.current ?? (first ? "firstVisit" : null);
       floorEnd.current = null;

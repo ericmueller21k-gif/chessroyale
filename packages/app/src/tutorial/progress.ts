@@ -68,7 +68,11 @@ export function tutorialWaits(part: TutorialPartId): boolean {
 }
 /** Takes a new account into `part`, once ever: from home, after the walkthrough (the first part), or as it walks into the tower (the tower's). */
 export function takeIn(part: TutorialPartId): void {
-  if (!tutorialWaits(part) || tutorialOpen() || !openTutorial(part)) return;
+  if (tutorialWaits(part) && !tutorialOpen() && openTutorial(part)) markTaken(part);
+}
+/** Never opened by itself again: taken in, or begun from the list. (One that isn't still to come needs no note.) */
+function markTaken(part: TutorialPartId): void {
+  if (!account().profile?.tutorialsWaiting?.includes(part)) return;
   noteTutorialTaken(part);
   try {
     localStorage.setItem(TAKEN_KEY, [...taken(), `${me()}:${part}`].join(" "));
@@ -80,7 +84,9 @@ export function takeIn(part: TutorialPartId): void {
 /** A part begins, from its opening (a test's jump into its middle isn't one). */
 export function tutorialStarted(part: TutorialId): void {
   const user = me();
-  if (isPart(part) && user) void post("start", part, user).catch(() => undefined);
+  if (!isPart(part) || !user) return;
+  markTaken(part);
+  void post("start", part, user).catch(() => undefined);
 }
 
 /** A part was played to its end. The answer waits only on the last of the five: until the server has it and the account is read again. */

@@ -8,6 +8,7 @@ import { showChest } from "./ChestButton.tsx";
 import { ChestPicture } from "./ChestPicture.tsx";
 import { openTutorial, showTutorials } from "./open.ts";
 import { finishedTutorials } from "./progress.ts";
+import { useHoldTutorials } from "./take-in.ts";
 
 const Check = () => (
   <span class="qo-check" aria-hidden="true">
@@ -36,6 +37,7 @@ function Picture({ part }: { part: TutorialPartId }) {
  * how many are done, and the Welcome Chest, greyed until all five are. It wears the Daily Quests pop-up's look (`qo-`, styles.css).
  */
 export function Checklist() {
+  useHoldTutorials();
   const { profile } = useAccount();
   const first = useRef<HTMLButtonElement>(null);
   const close = () => showTutorials(false);

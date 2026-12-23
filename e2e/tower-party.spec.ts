@@ -454,3 +454,28 @@ test("the clerk's card: its three ways and the open parties always there; Open y
   await ann.page.waitForTimeout(400);
   await still(ann.page, "friends-popup");
 });
+
+for (const way of ["Start", "START"] as const)
+  test(`a new account's tutorial of the tower doesn't open over the walk up to a floor (Dec 23): ${way === "Start" ? "your own climb's Start" : "a party's START"} @phone-only`, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const ann = await player(browser, "Ann Walks");
+    await admin(ann);
+    await intoTower(ann.page);
+    const clerk = await tapRoom(ann.page, "keeper", "Clerk");
+    if (way === "START")
+      for (const n of [2, 3]) {
+        await clerk.getByRole("button", { name: "Add a bot" }).click();
+        await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(n, { timeout: 20_000 });
+      }
+    // (New to the tutorials from here on: the card, or the party, has held the tower's so far.)
+    await ann.page.evaluate(() => {
+      localStorage.removeItem("hunchess.tutorials.taken");
+      new MutationObserver(() => document.querySelector(".tut-root") && ((window as any).__tutSeen = true)).observe(document.body, { childList: true, subtree: true });
+    });
+    expect(await ann.page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.tutorialsWaiting))).toContain("tower");
+    const start = clerk.getByRole("button", { name: way, exact: true });
+    await expect(start).toBeEnabled({ timeout: 20_000 });
+    await start.click();
+    await expect.poll(() => phase(ann.page), { timeout: 90_000 }).not.toBeNull();
+    expect(await ann.page.evaluate(() => [(window as any).__tutSeen ?? false, localStorage.getItem("hunchess.tutorials.taken")])).toEqual([false, null]);
+  });

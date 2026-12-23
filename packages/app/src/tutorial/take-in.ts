@@ -2,7 +2,7 @@ import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { onAccountChange } from "../account.ts";
 import { friendsLoad, onFriendsChange } from "../friends.ts";
-import { holdTutorials, watchTutorials } from "./open.ts";
+import { holdTutorials, tutorialOpen, watchTutorials } from "./open.ts";
 import { takeIn, tutorialWaits } from "./progress.ts";
 
 /**
@@ -10,10 +10,12 @@ import { takeIn, tutorialWaits } from "./progress.ts";
  * hears whether a friend's invite is waiting, for `inviteWaitMs` at most. Answers whether the part is still to come, for what waits for it.
  */
 export function useTakeIn(part: TutorialPartId, here: boolean): boolean {
-  const [, draw] = useState(() => tutorialWaits(part));
+  // (Not while another tutorial is open: it starts as that one ends.)
+  const free = () => tutorialWaits(part) && !tutorialOpen();
+  const [, draw] = useState("");
   const [heard, setHeard] = useState(() => friendsLoad() !== "waiting");
   useEffect(() => {
-    const look = () => draw(tutorialWaits(part));
+    const look = () => draw(`${tutorialWaits(part)} ${free()}`);
     const listen = () => friendsLoad() !== "waiting" && setHeard(true);
     const off = [watchTutorials(look), onAccountChange(look), onFriendsChange(listen)];
     look();
@@ -21,7 +23,7 @@ export function useTakeIn(part: TutorialPartId, here: boolean): boolean {
     return () => off.forEach((f) => f());
   }, [part]);
   const waits = tutorialWaits(part);
-  const go = waits && here;
+  const go = free() && here;
   useEffect(() => {
     if (!go) return;
     if (heard) return takeIn(part);
