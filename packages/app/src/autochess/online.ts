@@ -153,7 +153,7 @@ export class AcOnline {
     const v = this.view;
     if (!v || v.end) return "";
     if (this.link.down) return "Reconnecting…";
-    if (v.themGoneUntil !== null) return `${name} is away. They lose in ${Math.max(0, Math.ceil((v.themGoneUntil - this.serverNow()) / 1000))} s if they don't come back.`;
+    if (v.themGoneUntil !== null) return `${name} is away and loses in ${Math.max(0, Math.ceil((v.themGoneUntil - this.serverNow()) / 1000))} s.`;
     return (v.you?.idle ?? 0) >= AUTOCHESS_PVP.idleRounds - 1 ? "Tap anything to stay in the game." : "";
   }
 

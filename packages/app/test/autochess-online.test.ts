@@ -68,7 +68,7 @@ describe("a game against a person, on this device", () => {
     inner.view = view({ you: { idle: AUTOCHESS_PVP.idleRounds - 1 } });
     expect(g.notice("Bob")).toBe("Tap anything to stay in the game.");
     inner.view = view({ themGoneUntil: Date.now() + 41_500 });
-    expect(g.notice("Bob")).toMatch(/^Bob is away\. They lose in 4[12] s if they don't come back\.$/);
+    expect(g.notice("Bob")).toMatch(/^Bob is away and loses in 4[12] s\.$/);
     inner.link.down = true;
     expect(g.notice("Bob")).toBe("Reconnecting…");
     inner.view = view({ end: { winner: "you", why: "left" } });

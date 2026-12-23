@@ -1600,7 +1600,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
               <HopPawn look={theirLook} side={theirs} cfg={cfg} kick={botKick} />
             </div>
             <div ref={theirInfo} class="ac-info ac-who" title={them ? theirName : undefined}>
-              {them ? <PlayerName name={theirName} uid={them.uid} class="ac-name" fit /> : <strong class="ac-name">{BOT_NAME}</strong>}
+              {them ? <PlayerName name={theirName} uid={them.uid} class="ac-name" fit="two" /> : <strong class="ac-name">{BOT_NAME}</strong>}
               <span class="ac-lvrow">
                 <span class="ac-lv" data-level={botLevelNow.level} aria-label={`${theirName}'s level ${botLevelNow.level}`}>
                   Lv <b>{botLevelNow.level}</b>
@@ -1757,7 +1757,7 @@ export function AutoChessGame({ onBack, exit, online, onAgain }: { onBack: () =>
           </div>
           {/* A short message, for a moment, over the board's foot (the box under it never grows for one). */}
           {(msg || linkLine) && (
-            <span class="ac-msg" role="status" aria-live="polite">
+            <span class={`ac-msg${msg ? "" : " stays"}`} role="status" aria-live="polite">
               {msg || linkLine}
             </span>
           )}

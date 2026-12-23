@@ -113,12 +113,18 @@ test("the screen: both see the same fight and result, each their own side at the
   const bob = await other.newPage();
   await comeIn(page, "ann");
   await comeIn(bob, "bob");
+  expect((await bob.request.patch("/api/me", { data: { name: "QueensideCastler" } })).status()).toBe(200);
   const pool = `ac-${Date.now().toString(36)}`;
   const [code] = await Promise.all([search(page, pool), search(bob, pool)]);
   await Promise.all([page.goto(`/autochess?game=${code}`), bob.goto(`/autochess?game=${code}`)]);
   const roots = [page.locator(".ac-root"), bob.locator(".ac-root")] as const;
   await Promise.all(roots.map((r) => expect(r).toHaveAttribute("data-phase", "buy", { timeout: 25_000 })));
   expect((await Promise.all(roots.map((r) => r.getAttribute("data-you")))).sort()).toEqual(["b", "w"]);
+
+  // A name of 16 letters shows whole.
+  const name = page.locator(".ac-opp .ac-name");
+  await expect(name).toHaveText("QueensideCastler");
+  expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 
   // Ann buys a piece: it is hers from the server's answer, and Bob sees a circle there, or the piece once it is revealed.
   const card = page.locator(".ac-buy:not(.off)").first();
