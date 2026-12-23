@@ -818,23 +818,23 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       const me = may.me;
       if (!me) return json({ message: SIGN_IN_TO_PLAY }, 401);
       const sql = d1Sql(env.DB);
-      // (Two trips to the database: whether they may search, then who they are.)
+      // (What's asked in the same moment is one trip to the database.)
       const reads = readTogether(sql);
       const now = Date.now();
       // Ranked's leave rules (L1): a lockout refuses the search (until when, and why); the delayed queue holds the ticket from
       // pairing for its wait. The server's own record, never the app's word; none while PAUSE_LEAVE_PENALTIES is on.
       // (A Weekly Cup entrant playing in a running event: no ranked search, so neither game ever ends the other. The audit's issue 2.)
-      // (The test ladder, an admin's own switch: the server's bot sits down after a short wait, and the game is a test's. test-ladder.ts.
-      // Asked before the entrant is read: a former admin's switch is turned off here, its rank back to the start, before it's read.)
-      const [leaves, cup, testing] = await Promise.all([
+      const [leaves, cup] = await Promise.all([
         isPaused(env, "leave-penalties") ? null : rankedLeaves(reads, me.id, now),
         inCupPlay(reads, me.id, now).catch(() => false),
-        testLadderOn(reads, env, me),
       ]);
       if (leaves?.lockedUntil) return lockedAnswer(leaves, "1v1");
       if (cup) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
       if (leaves?.delaySec) countCall("ranked.delayed");
       const delay = leaves?.delaySec ? { notBefore: now + leaves.delaySec * 1000 } : {};
+      // (The test ladder, an admin's own switch: the server's bot sits down after a short wait, and the game is a test's. test-ladder.ts.
+      // Asked before the entrant is read: a former admin's switch is turned off here, its rank back to the start, before it's read.)
+      const testing = await testLadderOn(reads, env, me);
       const { player, rating, rd, games, colors } = await duelEntrant(reads, me, now, isAdmin(env, me));
       if (testing) {
         // (One game at a time, as the queue's: the account's open game, a test's or a real one, is in the same queue's memory.)

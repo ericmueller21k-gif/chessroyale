@@ -71,9 +71,9 @@ export function everything(db: Db, id: string): void {
 /** The clock held at NOW (Date only: timers run). */
 export const holdClock = () => vi.useFakeTimers({ toFake: ["Date"], now: NOW });
 
-/** D1 over the test's database, each statement and round trip (a statement alone, or a batch) counted; `fail` may refuse a trip. */
+/** D1 over the test's database, each statement and round trip (a statement alone, or a batch) counted; `fail` may refuse a trip, `hold` keep a write waiting. */
 export function counting(d1: D1Database) {
-  const n = { statements: 0, trips: 0, fail: null as ((trip: number, sqls: string[]) => string | null) | null };
+  const n = { statements: 0, trips: 0, fail: null as ((trip: number, sqls: string[]) => string | null) | null, hold: null as ((sql: string) => Promise<unknown> | null) | null };
   type S = { sql: string; bind(...p: unknown[]): S; run(): Promise<unknown>; first(): Promise<unknown>; all(): Promise<unknown> };
   const ask = (sqls: string[]) => {
     n.trips++;
@@ -83,7 +83,7 @@ export function counting(d1: D1Database) {
   };
   const inner = new WeakMap<S, S>();
   const wrap = (s: S): S => {
-    const out: S = { sql: s.sql, bind: (...p) => wrap(s.bind(...p)), run: async () => (ask([s.sql]), s.run()), first: async () => (ask([s.sql]), s.first()), all: async () => (ask([s.sql]), s.all()) };
+    const out: S = { sql: s.sql, bind: (...p) => wrap(s.bind(...p)), run: async () => (ask([s.sql]), await n.hold?.(s.sql), s.run()), first: async () => (ask([s.sql]), s.first()), all: async () => (ask([s.sql]), s.all()) };
     inner.set(out, s);
     return out;
   };

@@ -6,7 +6,7 @@ import { forgetSecrets } from "../src/api.ts";
 import { forgetBanChecks } from "../src/ban-cache.ts";
 import { banAnswer, banGate } from "../src/ban-gate.ts";
 import { setCase } from "../src/fairplay.ts";
-import { forgetToken } from "../src/presence.ts";
+import { cachedUserId, forgetToken } from "../src/presence.ts";
 import { forgetKept } from "../src/events-api.ts";
 import { ADMIN, NOW, counting, everything, holdClock, put, signedIn } from "./arrival-fixture.ts";
 import { readTogether } from "../src/reads.ts";
@@ -136,6 +136,19 @@ describe("what an arrival asks of D1", () => {
       expect((await call("GET", path, who)).status).toBe(200);
       expect([path, n.trips]).toEqual([path, 2]);
     }
+  });
+  it("1 v 1 PLAY refused for a lockout leaves a former admin's test ladder and rank as they are; the next search let in puts them back to the start", async () => {
+    const { db, call } = await world();
+    const who = await signedIn(db, "x", "Ann", "x@example.com");
+    db.db.exec("UPDATE users SET test_ladder = 1 WHERE id = 'x'");
+    put(db, "ranked_1v1", { user_id: "x", rating: 2900, rd: 40, games: 40, wins: 40, losses: 0, draws: 0, ladder: 2900, last_at: NOW - 9e6, peak: 2900, streak: 4 });
+    for (let i = 0; i < 12; i++) put(db, "ranked_conduct", { user_id: "x", match_id: `m${i}`, at: NOW - i * 60_000, mode: "1v1", kind: "dodge", games: 5, rp: 0, nonce: "n" });
+    const now = () => [db.db.prepare("SELECT test_ladder FROM users WHERE id = 'x'").get()!.test_ladder, db.db.prepare("SELECT COUNT(*) AS n FROM ranked_1v1 WHERE user_id = 'x'").get()!.n];
+    expect((await call("POST", "/api/1v1/play", who, {})).status).toBe(403);
+    expect(now()).toEqual([1, 1]);
+    db.db.exec("DELETE FROM ranked_conduct WHERE user_id = 'x'");
+    expect((await call("POST", "/api/1v1/play", who, {})).status).toBe(200);
+    expect(now()).toEqual([null, 0]);
   });
   it("a guest where sign-in is set up: none", async () => {
     const { call, n } = await world();
@@ -304,6 +317,49 @@ describe("the session read once a request (Dec 22)", () => {
         // (The ban's answer above ended the session too: a guest from here, without the browser's mark, which this test doesn't carry.)
         expect(JSON.parse((await call("GET", "/api/me", who)).body), how).toMatchObject({ user: { id: "guest", signedIn: false } });
       }
+  });
+  it("a call read while its session is ending: once it has ended, the old cookie is refused at once, on a call that keeps the account too", async () => {
+    const ONLINE = "/api/friends/online";
+    const { db, call, n } = await world();
+    await signedIn(db, "barred", "Cy", "c@example.com");
+    await setCase(db.sql, "barred", "banned", "admin", "engine moves", NOW);
+    const ends = {
+      "sign-out": (who: string) => call("POST", "/api/auth/logout", who, {}),
+      "sign out everywhere": (who: string) => call("POST", "/api/auth/logout/everywhere", who, {}),
+      "a new sign-in": (who: string, id: string) => {
+        put(db, "email_codes", { email: `${id}@example.com`, code_hash: "", code_seed: "s", code_long: 0, expires_at: NOW + 600_000, attempts: 0, sent_at: NOW, hour_start: NOW, sends_this_hour: 1 });
+        return codeHash("k", `${id}@example.com`, "123456").then((hash) => {
+          db.db.prepare("UPDATE email_codes SET code_hash = ? WHERE email = ?").run(hash, `${id}@example.com`);
+          return call("POST", "/api/auth/email/verify", who, { email: `${id}@example.com`, code: "123456" });
+        });
+      },
+      "the ban's answer": (who: string) => call("GET", "/api/friends", `${who}; hc_banned=barred`),
+    };
+    const after: string[] = [];
+    for (const [how, end] of Object.entries(ends)) {
+      const id = how.replace(/\W/g, "");
+      const who = await signedIn(db, id, "Ann", `${id}@example.com`);
+      let during = 0;
+      n.hold = (sql) => {
+        if (!/^DELETE FROM sessions/.test(sql) || during) return null;
+        during = 1;
+        newInstance(id, who);
+        return call("GET", ONLINE, who).then((r) => void (during = r.status));
+      };
+      expect((await end(who, id)).status, how).toBe(how === "the ban's answer" ? 403 : 200);
+      n.hold = null;
+      expect([how, during]).toEqual([how, 200]);
+      after.push(`${how}: ${(await call("GET", ONLINE, who)).status}`);
+    }
+    // (403: the guest gate's, as the ban's answer forgets that this session was signed in.)
+    expect(after).toEqual(["sign-out: 401", "sign out everywhere: 401", "a new sign-in: 401", "the ban's answer: 403"]);
+  });
+  it("the live line's own read of a session, back after that session ended: not kept", async () => {
+    const { db } = await world();
+    const token = (await signedIn(db, "a", "Ann", "a@example.com")).split("=")[1]!;
+    const late: Sql = { ...db.sql, first: async (q, ...p) => { const row = await db.sql.first(q, ...p); await endSession(db.sql, token); forgetToken(token); return row as never; } };
+    expect(await cachedUserId(late, token, NOW)).toBe("a");
+    expect(await cachedUserId(db.sql, token, NOW)).toBeNull();
   });
   it("a sign-in in a request that carried another account's session: the new account's answer, the old session ended", async () => {
     const { db, call } = await world();

@@ -20,7 +20,7 @@
 import { BANNED_LINE, FAIRPLAY } from "@chessroyale/core";
 import { SESSION_ACCOUNT, ensureSchema, keepGateRead, sessionEnded, sessionsEndedSoFar, sha256, type Sql, type User } from "./accounts.ts";
 import { cachedBanCheck, forgetBanCheck, keepBanCheck } from "./ban-cache.ts";
-import { forgetToken, keepToken } from "./presence.ts";
+import { endForgotten, forgetToken, keepToken } from "./presence.ts";
 
 /** The browser's mark (the banned account's id), set with every ban answer. */
 export const BAN_COOKIE = "hc_banned";
@@ -56,10 +56,13 @@ function banHeaders(userId: string): Headers {
 /** Ends this browser's session (its row, and this instance's cached answers for it). */
 async function endSession(sql: Sql, token: string | null): Promise<void> {
   if (!token) return;
-  forgetToken(token);
-  forgetBanCheck(`s:${token}`);
-  await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token)).catch(() => undefined);
-  sessionEnded();
+  await endForgotten(
+    () => (forgetToken(token), forgetBanCheck(`s:${token}`)),
+    async () => {
+      await sql.run("DELETE FROM sessions WHERE token_hash = ?", await sha256(token)).catch(() => undefined);
+      sessionEnded();
+    },
+  );
 }
 
 /**

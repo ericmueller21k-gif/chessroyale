@@ -1,5 +1,5 @@
 import { CAPACITY, FRONT_DOOR, type Activity } from "@chessroyale/core";
-import { sha256, type Sql } from "./accounts.ts";
+import { sessionsEndedSoFar, sha256, type Sql } from "./accounts.ts";
 import { liveHub } from "./live-hub.ts";
 import type { Env } from "./index.ts";
 
@@ -74,6 +74,7 @@ export async function cachedUserId(sql: Sql, token: string | null | undefined, n
   if (!token) return null;
   const hit = tokens.get(token);
   if (hit && hit.until > now) return hit.userId;
+  const ended = sessionsEndedSoFar();
   const s = await sql.first<{ user_id: string; expires_at: number }>(
     "SELECT s.user_id, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.closed_at IS NULL",
     await sha256(token),
@@ -82,7 +83,8 @@ export async function cachedUserId(sql: Sql, token: string | null | undefined, n
     tokens.delete(token);
     return null;
   }
-  keepToken(token, s.user_id, s.expires_at, now);
+  // (Not kept if a session ended while this was on its way back: it may be this one.)
+  if (ended === sessionsEndedSoFar()) keepToken(token, s.user_id, s.expires_at, now);
   return s.user_id;
 }
 
@@ -114,6 +116,19 @@ export function forgetToken(token: string) {
 /** Sign out everywhere, or a deleted account (Dec 3): this instance forgets every session of the account it holds, at once. */
 export function forgetUser(userId: string) {
   for (const [token, hit] of tokens) if (hit.userId === userId) tokens.delete(token);
+}
+
+/**
+ * Ends sessions (`end`), this instance forgetting them (`forget`) before and again once it's done: a request read while they were ending
+ * may have kept one meanwhile (Dec 23).
+ */
+export async function endForgotten(forget: () => void, end: () => Promise<unknown>): Promise<void> {
+  forget();
+  try {
+    await end();
+  } finally {
+    forget();
+  }
 }
 
 const inbox = new Map<string, number>();
