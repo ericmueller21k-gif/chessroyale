@@ -419,6 +419,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **83** bb1ac9070: phones and the upright tablet read and right; still coming: 900 x 700, and the bracket scrolling its own panel to your next match. Tell the Squads tutorial's helper its sha and what is in sight at 360 x 640.
 - **86** (layout fixes 10): on a computer, Hollow's Lights Out dock runs 14 to 20 px below the window, a real bug in the live game.
 
+## 2026-12-23 03:16Z by the clock (#1690 in and live; the champion's save under review)
+- **Merged and live:** #1690 (83/0/0; main da34de13f, live 03:14Z). Its full run on main and 9c3ee47d8's are being watched.
+- **Champion's save in the tower:** claude/tower-save 2c2787975 (main in), PR opened with full-e2e; independent review running in session_01JuCWRtXajjPz3oZd7uzdxQ (brief `review-tower-save.md`; it reads 74629d71e, the same changes). Merge only after both. **For Eric after the review:** he sits out while a boss's power has changed the board (Eric's Oct 24 rule), so he's ready on about 29% of turns with two bosses, 22% with three, 0% against Hollow; could every boss use Big Boy's narrower test?
+- **Auto chess PR 2:** second read MERGE AFTER FIXES: a test that fails by luck, and nobody who is there may lose as "gone" (any action counts; a warning line and a tap). With its helper; then the reviewer reads the difference since e1b9f8d51.
+- **Layout fixes 10:** 79 to 82 done, 86 being fixed, then the hand-in; 84 if small, 85 next batch.
+- Archived: the friends page's helper.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
