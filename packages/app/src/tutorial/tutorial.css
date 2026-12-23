@@ -1,4 +1,10 @@
 /* The tutorials' kit (docs/areas/tutorial.md). The part's screen is under one layer that takes every tap. */
+/* "Skip tutorial" has a strip of its own at the top, the same in every part: the real screen starts under it, by the same measure as under
+   the maintenance banner (styles.css, --banner-h), so it never covers a button or a word. */
+html.tut-on {
+  --maint-h: 28px !important;
+  --qbar-h: 0px !important;
+}
 html.tut-on #app > :not(.tut-root) {
   visibility: hidden !important;
 }
@@ -9,7 +15,7 @@ html.tut-on #app > :not(.tut-root) {
 }
 .tut-stage {
   position: absolute;
-  inset: 0;
+  inset: var(--banner-h) 0 0;
   overflow: hidden;
   background: var(--bg, #0e1116);
   color: var(--text);
@@ -116,22 +122,23 @@ html.tut-on #app > :not(.tut-root) {
   opacity: 1;
 }
 
-/* The skip: one corner, the same over every part. A finger's size, a small word in it. */
+/* The skip: one corner of its strip, the same over every part. */
 .tut-skip {
   position: absolute;
   top: env(safe-area-inset-top);
-  left: 0;
-  padding: 8px 10px;
+  left: env(safe-area-inset-left);
+  /* (A finger's height; only the strip shows it.) */
+  height: 44px;
+  padding: 0 14px;
   border: 0;
   background: none;
   font: inherit;
   cursor: pointer;
+  display: flex;
+  align-items: flex-start;
 }
 .tut-skip span {
-  display: block;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: rgba(12, 14, 20, 0.82);
+  padding: 5px 0;
   color: #fff;
   font-size: 13px;
   line-height: 18px;
@@ -228,7 +235,7 @@ html.tut-on #app > :not(.tut-root) {
 .tut-opening.up .tut-black {
   -webkit-mask-image: radial-gradient(circle farthest-corner at 50% 50%, transparent var(--tut-open), #000 calc(var(--tut-open) + 18%));
   mask-image: radial-gradient(circle farthest-corner at 50% 50%, transparent var(--tut-open), #000 calc(var(--tut-open) + 18%));
-  animation: tut-open 1200ms cubic-bezier(0.5, 0, 0.6, 1) forwards;
+  animation: tut-open var(--tut-up) cubic-bezier(0.5, 0, 0.6, 1) forwards;
 }
 @keyframes tut-open {
   from {
@@ -247,8 +254,8 @@ html.tut-on #app > :not(.tut-root) {
   height: calc(50% + var(--you) * 0.46);
   transform: translateX(-50%);
   clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%);
-  background: linear-gradient(to bottom, rgba(255, 244, 208, 0.62), rgba(255, 240, 196, 0.2) 70%, rgba(255, 240, 196, 0.1));
-  filter: blur(5px);
+  background: linear-gradient(to bottom, rgba(255, 241, 196, 0.82), rgba(255, 236, 178, 0.3) 65%, rgba(255, 236, 178, 0.12));
+  filter: blur(7px);
   opacity: 0;
 }
 .tut-pool {
@@ -351,6 +358,7 @@ html.tut-on #app > :not(.tut-root) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tut-skip span,
   .tut-glow::after,
   .tut-opening.beam .tut-beam,
   .tut-opening.beam .tut-pool {
