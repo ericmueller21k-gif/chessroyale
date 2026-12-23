@@ -26,10 +26,12 @@ Then: "**No not a real voice just mumbling style text on the screen like pikmin 
 - **Nothing shifts, nothing hidden** (`docs/rules/eric.md`). The narrator's box never covers what it explains. Everything works at every key size and at 1536 x 730, light and dark, reduced motion too. Load first, then show.
 
 ## The skip, the same everywhere
-Only the kit draws it: a small "Skip tutorial" in one fixed corner, fading gently in and out (still under reduced motion). A tap asks "Skip this tutorial?" with "Keep going" and "Skip", and says it can be played again from Settings. Skipping goes on to where the part would have ended. A skipped part isn't ticked and gives nothing. Back and Escape ask the same question.
+Only the kit draws it: a small "Skip tutorial" in one fixed corner, fading gently in and out (still under reduced motion). A tap asks "Skip this tutorial?" with "Keep going" and "Skip", and says "You can play it any time from the bottom of Settings." Skipping goes on to where the part would have ended. A skipped part isn't ticked and gives nothing. Back and Escape ask the same question.
 
 ## The checklist and the prize
 "Tutorial: 2 of 5" with the five parts, each played or not, each tappable to play or play again. All five finished gives one more Welcome Crate, once per account, not tradeable, by the server's word. Leaving in the middle keeps finished parts; a part begins again from its start. Accounts that exist already see the checklist and can earn it too; only new accounts are taken in by themselves, after the home walkthrough. Guests have no tutorials.
+
+**Always there to play again (Eric, Dec 23: "make it clear that it's available again anytime from the settings at the bottom to play it again"):** a "Tutorials" row at the bottom of Settings opens the checklist, for every account, finished or not. The player is told so in three places: the skip's question, "Finish later", and the last end card. Playing one again gives nothing new and takes nothing away.
 
 ## The kit (built by the kit helper; everyone else only uses it)
 `packages/app/src/tutorial/`: the kit at the top, each part in its own folder (`crowd/`, `duel/`, `boss/`, `squads/`, `tower/`). Its shape, so you can write against it before it's pushed (the kit helper may refine it and tells you):
