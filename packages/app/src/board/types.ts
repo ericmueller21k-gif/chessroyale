@@ -49,6 +49,8 @@ export interface BoardProps {
   stopped?: (uci: string) => boolean;
   arrows?: Arrow[];
   small?: boolean;
+  /** The board's `data-tut` name, for a tutorial to light the board alone (its row can be wider). */
+  tut?: string;
   /** No move or capture sound, whatever the sound setting (the home's live window). Small boards are silent too. */
   silent?: boolean;
   /** Animate changes (off for instant jumps). */

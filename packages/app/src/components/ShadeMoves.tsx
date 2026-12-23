@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from "preact/hooks";
 import { pieceAt } from "@chessroyale/chess";
+import { NameTags } from "./NameTags.tsx";
 import { BoardTurn, viewSquare, type QuarterTurn } from "../board-view.ts";
 import { useBoardAnimations, useMotionTrail } from "../hooks.ts";
 
@@ -7,7 +8,7 @@ const NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: 
 
 export interface ShadeMove {
   move: string;
-  names: string[];
+  names: { name: string; you: boolean }[];
   you: boolean;
 }
 
@@ -23,7 +24,7 @@ function at(real: string, orientation: "white" | "black", turn: QuarterTurn = 0)
 
 /**
  * Everyone's pick at once: a see-through copy of each moved piece slides to its
- * square, with the players' names stacked above where it lands. Sits over the
+ * square, with the players' names where it lands (`NameTags`). Sits over the
  * board (inside its wrapper) and lets taps through. Settings → Board: without the
  * motion trail the copies appear on their squares; without animations, just the names.
  */
@@ -52,7 +53,8 @@ export function ShadeMoves({
     return () => clearTimeout(t);
   }, [fen]);
   return (
-    <div class="hb-pieces shade-layer" aria-hidden="true">
+    <>
+      <div class="hb-pieces shade-layer" aria-hidden="true">
       {animate &&
         moves.map((m) => {
         const piece = pieceAt(fen, m.move.slice(0, 2));
@@ -70,22 +72,19 @@ export function ShadeMoves({
           />
         );
       })}
-      {landed &&
-        moves.map((m) => {
-          const to = at(m.move.slice(2, 4), orientation, turn);
-          return (
-            <div
-              key={`tag${m.move}`}
-              class={`shade-tag${m.you ? " you" : ""}${!animate && highlight === m.move ? " reel-on" : ""}${chosen && chosen !== m.move ? " not-chosen" : ""}`}
-              style={{ left: `${to.left + 6.25}%`, top: `${to.top}%` }}
-            >
-              {m.names.map((n) => (
-                <span key={n}>{n}</span>
-              ))}
-            </div>
-          );
-        })}
-    </div>
+      </div>
+      {landed && (
+        <NameTags
+          orientation={orientation}
+          tags={moves.map((m) => ({
+            id: m.move,
+            square: m.move.slice(2, 4),
+            names: m.names,
+            class: `reveal-tag${!animate && highlight === m.move ? " reel-on" : ""}${chosen && chosen !== m.move ? " not-chosen" : ""}`,
+          }))}
+        />
+      )}
+    </>
   );
 }
 
