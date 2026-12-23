@@ -66,5 +66,8 @@
   "common.rankTop": "Top {n} · {rp}",
   "common.rankFrom": "{n} RP",
   "common.rankFirstGames": "First {n} games",
-  "common.newRank": "New rank: {rank}"
+  "common.newRank": "New rank: {rank}",
+  "common.daysShort": "{n}d",
+  "common.hoursShort": "{n}h",
+  "common.minutesShort": "{n}m"
 }

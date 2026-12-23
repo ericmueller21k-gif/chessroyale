@@ -186,7 +186,7 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(t).not.toContain("within a day");
     const ui = readFileSync(fileURLToPath(new URL("../src/events/EventsUI.tsx", import.meta.url)), "utf8");
     const app = readFileSync(fileURLToPath(new URL("../src/App.tsx", import.meta.url)), "utf8");
-    expect(ui).toContain("Read the full Weekly Cup rules");
+    expect(ui).toContain('t("events.readRules")');
     expect(app).toContain('onRules={() => nav.handbook("weekly-cup-rules")}');
   });
 

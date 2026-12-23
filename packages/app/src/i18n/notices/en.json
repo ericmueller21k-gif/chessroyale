@@ -94,5 +94,6 @@
   "notices.notTradeable": "Not tradeable",
   "notices.bothWaiting": "A Welcome Crate and a Champion Capsule are waiting for you",
   "notices.bothLocked": "The crate is under Crates and the capsule is under Champions. Both open at level {n}, and neither can be traded.",
-  "notices.bothWhere": "The crate is under Crates and the capsule is under Champions. Neither can be traded."
+  "notices.bothWhere": "The crate is under Crates and the capsule is under Champions. Neither can be traded.",
+  "notices.noLobbyCode": "We couldn't find a lobby with that code."
 }

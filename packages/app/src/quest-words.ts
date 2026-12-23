@@ -15,7 +15,7 @@ export function questGoal(q: Pick<QuestView, "name" | "goal">): string {
 /** A countdown in a word, as core's `questCountdown`: "4d", "12h", "35m" (at least "1m"). */
 export function timeLeft(ms: number): string {
   const m = Math.max(1, Math.ceil(ms / 60_000));
-  if (m >= 48 * 60) return t("quests.days", { n: Math.floor(m / (24 * 60)) });
-  if (m >= 60) return t("quests.hours", { n: Math.floor(m / 60) });
-  return t("quests.minutes", { n: m });
+  if (m >= 48 * 60) return t("common.daysShort", { n: Math.floor(m / (24 * 60)) });
+  if (m >= 60) return t("common.hoursShort", { n: Math.floor(m / 60) });
+  return t("common.minutesShort", { n: m });
 }
