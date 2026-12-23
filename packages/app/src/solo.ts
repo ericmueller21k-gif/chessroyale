@@ -2173,7 +2173,7 @@ export class SoloMatch implements GameView {
   /**
    * A demo played on to `ply` half moves at once, nothing shown: before `start` (it then begins there, with no intro), or from its `wait`
    * (the battle goes on from there once it settles). To go back, start a new match at the earlier ply: it's the same battle. Each move of
-   * yours takes the time its increment gives back, so your clock reads what it did.
+   * yours takes the time its increment gives back, so your clock reads what it did, and a memory test of his (Lights Out) is passed.
    */
   async skipTo(ply: number): Promise<void> {
     if (!this.demo) return;
@@ -2181,7 +2181,12 @@ export class SoloMatch implements GameView {
     const r = this.runner;
     this.bossIntroDone = true;
     while (!this.stopped && !r.stageComplete() && r.boards.get(r.state.boards[0]!)!.history.length < ply) {
-      if (r.nextStep()) await r.playStep(this.engines);
+      const due = r.nextStep();
+      // (Lights Out: every piece found, so the scripted moves stay in step, with no extra move of his.)
+      if (due?.step.timed?.inputs === "misses") {
+        r.startStep();
+        r.applyStep({ [HUMAN]: 0 }, due.kind, undefined, HUMAN);
+      } else if (due) await r.playStep(this.engines);
       else if (r.bossToMove()) await r.playBoss(this.engines[0]);
       else {
         r.deal();
