@@ -27,7 +27,12 @@ const CLOCK_MS = 20_000;
 
 const first: TutorialPiece<Demo> = {
   words: "sample",
-  open: (ctx) => ({ ctx, fen: START_FEN, last: null, clock: null, zone: false, sheet: false }),
+  open: (ctx) => {
+    // (Counted for the test: a part is left once, as its end card comes up.)
+    const seen = globalThis as { tutorialLeft?: number };
+    ctx.onLeave(() => (seen.tutorialLeft = (seen.tutorialLeft ?? 0) + 1));
+    return { ctx, fen: START_FEN, last: null, clock: null, zone: false, sheet: false };
+  },
   steps: [
     { id: "board", say: { k: "tutorial.sample.board", vars: { squares: 64 } }, light: "board" },
     {

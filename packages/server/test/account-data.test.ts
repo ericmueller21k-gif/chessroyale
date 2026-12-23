@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { finishTutorial, startTutorial } from "../src/tutorial.ts";
 import { CRATES, GLOBAL_CHAT, SHOP_ITEMS, championPrice, floorTickets } from "@chessroyale/core";
 import {
   DELETED_ID,
@@ -103,6 +104,11 @@ async function world() {
   await grantTestItems(sql, a.id, { keys: 1, boss: "tiger", tokens: 2 });
   await countBossBattle(sql, a.id, T0 + 4, { battle: "ABCDE", rng: () => 0 });
   await startSoloBattle(sql, a.id, T0 + 4, true);
+  // A tutorial finished and one left halfway; one of Bo's too.
+  await startTutorial(sql, a.id, "crowd", T0 - 40_000);
+  await finishTutorial(sql, a.id, "crowd", T0);
+  await startTutorial(sql, a.id, "duel", T0);
+  await startTutorial(sql, bo.user.id, "crowd", T0);
   // Reports both ways, and a device she played online from.
   await reportPlayer(sql, a, bo.user.id, "Cheating", "ABCDE", T0 + 5);
   await reportPlayer(sql, bo.user, a.id, "Offensive name or icon", null, T0 + 6);
@@ -247,6 +253,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   tower_shop: "user_id roll at hinted_run refreshed floor shelf",
   trade_items: "trade_id item_id from_user def color",
   trades: "id a b status version a_ready b_ready a_ok b_ok nonce created_at updated_at ended_at ended_by",
+  tutorials: "user_id part started_at finished_at",
   users:
     "id name icon email google_sub created_at last_seen rating allow_invites hide_online dnd pawn_color age_ok_at chat_on test resident test_ladder email_updates email_offers name_held country flag_off buy_band buy_band_at refund_count hold_until chargebacks closed_at closed_reason held_taps buy_notice_off chargeback_seen tower_notice_off way_in_at",
   wallets: "user_id coins crates crate_keys xp boss_picks boost_crates boost_minutes crate_bonus tickets",
@@ -309,6 +316,8 @@ describe("download my data", () => {
     expect(d.bossTokens.soloBattle).toEqual({ started_at: new Date(T0 + 4).toISOString() });
     expect(d.shop.items.map((i: { item_id: string }) => i.item_id)).toContain(SHOP_ITEMS.find((i) => i.slot === "chat" && !i.starter)!.id);
     expect(d.locker.items).toHaveLength(1);
+    const at = (t: number) => new Date(t).toISOString();
+    expect(d.tutorials).toEqual({ parts: [{ part: "crowd", started_at: at(T0 - 40_000), finished_at: at(T0) }, { part: "duel", started_at: at(T0), finished_at: null }] });
     expect(d.reports).toEqual({ made: [{ target: bo.user.id, reason: "Cheating", match: "ABCDE", at: new Date(T0 + 5).toISOString() }] });
     expect(d.fairPlay).toEqual({ banned: false, appeals: [] });
     expect(d.friends.friends.map((f: { id: string; name: string }) => [f.id, f.name])).toEqual([[bo.user.id, "Bo"]]);
@@ -398,6 +407,7 @@ describe("delete my account", () => {
     expect(await count(sql, "friends WHERE user_id = ?", bo.user.id)).toBe(0);
     expect(await count(sql, "friend_requests WHERE from_id = ?", cy.user.id)).toBe(0);
     expect(await count(sql, "items WHERE user_id = ?", bo.user.id)).toBe(1);
+    expect(await sql.all("SELECT user_id, part FROM tutorials")).toEqual([{ user_id: bo.user.id, part: "crowd" }]);
     // Her error record stays counted, without her; the anonymous idea stays.
     expect(await sql.all("SELECT fingerprint, count FROM ops_errors ORDER BY fingerprint")).toEqual([
       { fingerprint: "fp1", count: 3 },
