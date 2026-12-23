@@ -71,9 +71,33 @@ export function warmEngine(): Promise<UciEngine> {
   return first;
 }
 
+const wait = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
+
+/**
+ * Settles once this device's engine is taken as never starting (`on`: still none): giveUpMs, then its whole file here (each piece of a slow
+ * download is a sign of life; the browser gives the file it has, or is fetching), then startLateMs more (a page asleep wakes with its time up).
+ */
+async function noEngine(on: () => boolean): Promise<void> {
+  const { giveUpMs, startLateMs } = DEVICE_ENGINES;
+  await wait(giveUpMs);
+  if (!on()) return;
+  try {
+    const file = (await Promise.race([fetch(ENGINE_WASM), wait(giveUpMs)]))?.body?.getReader();
+    while (file && on()) {
+      const piece = await Promise.race([file.read(), wait(giveUpMs)]);
+      if (!piece || piece.done) break;
+    }
+  } catch {
+    // (Offline: nothing more is coming.)
+  }
+  await wait(startLateMs);
+}
+
 /**
  * Several engines in separate workers so boards are scored in parallel (the first is `warmEngine`'s): all of them, or, startLateMs after one
  * has started, those that have. One that never starts (a phone short of memory) is ended, its memory freed, and no match waits for it.
+ * None at all (noEngine): refused, as every caller expects of a device with no engine (a battle's start says "Couldn't load the game"), and
+ * the next ask starts them afresh.
  */
 export function enginePool(): Promise<UciEngine[]> {
   pool ??= (async () => {
@@ -81,7 +105,14 @@ export function enginePool(): Promise<UciEngine[]> {
     const ends: (() => void)[] = [];
     const all = [warmEngine(), ...Array.from({ length: n - 1 }, (_, i) => makeEngine((end) => (ends[i + 1] = end)))];
     ends[0] = endFirst;
-    await Promise.any(all);
+    let waiting = true;
+    const one = await Promise.race([Promise.any(all).catch(() => null), noEngine(() => waiting)]);
+    waiting = false;
+    if (!one) {
+      for (const end of ends) end();
+      first = pool = speedCheck = null;
+      throw new Error("no engine started");
+    }
     const got = await Promise.all(all.map(startedSoon));
     got.forEach((e, i) => e ?? ends[i]!());
     return got.filter((e): e is UciEngine => !!e);

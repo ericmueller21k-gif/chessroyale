@@ -1148,7 +1148,7 @@ export class SoloMatch implements GameView {
   kingCan(strike = false, now = Date.now()): boolean {
     const p = this.phase;
     const b = this.runner?.boss;
-    if (p.kind !== "play" || !b?.kingCharges || this.kingCalled || kingHelpBlocked(b) || bossRules(b)?.blocksKing) return false;
+    if (p.kind !== "play" || !b?.kingCharges || this.kingCalled || this.darkPlays || kingHelpBlocked(b) || bossRules(b)?.blocksKing) return false;
     if (!strike) return !this.stallHolding(now);
     return !p.strike?.mine && !b.staggerNext && now >= this.playStartedAt - 300 && !this.stallBeatOn(now);
   }
@@ -1157,7 +1157,7 @@ export class SoloMatch implements GameView {
       if (this.phase.kind === "play" && this.runner.kingTried()) this.emit();
       return;
     }
-    if (this.phase.kind !== "play" || !this.runner.boss?.kingCharges || this.kingCalled) return;
+    if (this.phase.kind !== "play" || !this.runner.boss?.kingCharges || this.kingCalled || this.darkPlays) return;
     // (Not while Dash's fake move is on the board: the board takes no move then, the King's neither.)
     if (this.stallHolding(Date.now())) return;
     if (strike) return this.callStrike();
@@ -1222,7 +1222,7 @@ export class SoloMatch implements GameView {
   /** Your turn on its clock, with nothing holding it (the King's strike, Dash's beats): an item can be used or rolled now. */
   private itemNow(): boolean {
     const now = Date.now();
-    if (this.phase.kind !== "play" || !this.runner?.boss || this.kingCalled || this.stopped || now < this.playStartedAt - 300) return false;
+    if (this.phase.kind !== "play" || !this.runner?.boss || this.kingCalled || this.darkPlays || this.stopped || now < this.playStartedAt - 300) return false;
     return !((this.frozen && now < this.frozen.until) || this.stallHolding(now) || this.stallBeatOn(now));
   }
   /**
@@ -1269,6 +1269,10 @@ export class SoloMatch implements GameView {
   }
   /** Hollow's dark: how your last attempt into the dark went this turn. */
   darkNote: DarkNote | null = null;
+  /** The dark is playing your move (pickTurn), or your last bulb is out: nothing of yours is taken, or its move would come a turn late. */
+  private get darkPlays(): boolean {
+    return !!this.darkNote?.forced || !!this.darkNote?.blackout;
+  }
   /**
    * Hollow's dark: a move attempt touching a dark square, judged here as the server would: a legal move is your pick;
    * an illegal one costs points and you pick again, until your last try ends the turn as a miss.
@@ -1277,7 +1281,7 @@ export class SoloMatch implements GameView {
     if (this.phase.kind !== "play" || !this.runner.boss || Date.now() < this.playStartedAt - 300) return;
     if (this.frozen && Date.now() < this.frozen.until) return; // While the King strikes.
     if (this.stallHolding(Date.now())) return; // While Dash's fake move is on the board.
-    if (this.darkNote?.forced || this.darkNote?.blackout) return;
+    if (this.darkPlays) return;
     if (this.offScript(move) && !this.demo?.tries?.includes(move)) return;
     const out = this.runner.darkTry(HUMAN, move);
     if (out.kind === "move") {
@@ -2442,6 +2446,7 @@ export class SoloMatch implements GameView {
 
   /** The human's pick; final once made. */
   submit(move: string | null) {
+    if (this.darkPlays) return;
     void this.score(move);
   }
 

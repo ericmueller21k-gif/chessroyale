@@ -2567,7 +2567,7 @@ export function App() {
   const playNear = !!match || !!inLine || raidOpen || !!squads || !!duelQueue || !!duel || !!awayMatch || !!awaySquads;
   useEffect(() => {
     if (!playNear) return;
-    void enginePool();
+    void enginePool().catch(() => {});
     void game.preload();
     void solo.preload().then((m) => m?.loadOpenings().catch(() => {}));
   }, [playNear]);

@@ -94,6 +94,8 @@ export async function matchHunt(n: number): Promise<MatchRun> {
   store.clear();
   listeners.clear();
   doc.visibilityState = "visible";
+  // (The last match's own timers with it, or they'd draw from this one's numbers.)
+  vi.clearAllTimers();
   vi.setSystemTime(T0);
   const random = vi.spyOn(Math, "random").mockImplementation(mulberry32(n * 7919 + 1));
 

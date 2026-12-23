@@ -59,6 +59,45 @@ describe("the engine pool", () => {
   });
 });
 
+describe("no engine at all", () => {
+  const { giveUpMs, startLateMs } = DEVICE_ENGINES;
+  /** The engine's file, its pieces `everyMs` apart. */
+  const file = (pieces: number, everyMs: number) =>
+    vi.stubGlobal("fetch", async () => ({ body: { getReader: () => ({ read: () => new Promise((r) => setTimeout(() => r({ done: pieces-- <= 0 }), everyMs)) }) } }));
+  const refused = async (p: Promise<unknown>, ms: number) => within(p.then(() => "started", () => "refused"), ms);
+
+  it("the pool is refused, never waited for without end, every worker ended; the next ask starts fresh ones", async () => {
+    const { enginePool } = await engines([0, 1, 2]);
+    file(0, 0);
+    const pool = enginePool();
+    expect(await refused(pool, giveUpMs + startLateMs - 100)).toBe("waiting");
+    expect(await refused(pool, 300)).toBe("refused");
+    expect(FakeWorker.made.every((w) => w.ended)).toBe(true);
+    expect(await within(enginePool(), 100)).toHaveLength(3);
+  });
+
+  it("not while its file is still coming down", async () => {
+    const { enginePool } = await engines([0, 1, 2]);
+    file(10, 20_000);
+    expect(await refused(enginePool(), giveUpMs + 200_000)).toBe("waiting");
+    expect(await refused(enginePool(), 20_000 + startLateMs + 100)).toBe("refused");
+  });
+
+  it("offline: refused", async () => {
+    const { enginePool } = await engines([0, 1, 2]);
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    expect(await refused(enginePool(), giveUpMs + startLateMs + 100)).toBe("refused");
+  });
+
+  it("started in time: its file is never asked for again", async () => {
+    const { enginePool } = await engines([]);
+    const asked = vi.fn();
+    vi.stubGlobal("fetch", asked);
+    await within(enginePool(), giveUpMs + 1000);
+    expect(asked).not.toHaveBeenCalled();
+  });
+});
+
 describe("a battle's loading step beside an engine of its own that never started (Wrangler's scout's)", () => {
   it("pauses the others once startLateMs is up, never waiting for it forever", async () => {
     const { enginePool, ownEngine, pauseEngines } = await engines([3]);
