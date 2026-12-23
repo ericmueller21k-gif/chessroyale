@@ -48,21 +48,24 @@ export function tutorialStarted(part: TutorialId): void {
   if (isPart(part) && me()) void post("start", part).catch(() => undefined);
 }
 
-/** A part was played to its end. */
-export function tutorialFinished(part: TutorialId): void {
+/** A part was played to its end. The answer waits only on the last of the five: until the server has it and the account is read again. */
+export function tutorialFinished(part: TutorialId): Promise<void> {
   const user = me();
-  if (!isPart(part) || !user || finishedTutorials().includes(part)) return;
+  if (!isPart(part) || !user || finishedTutorials().includes(part)) return Promise.resolve();
   keep(user, [...unsent(user), part]);
-  void sendFinished();
+  const sent = sendFinished();
+  return finishedTutorials().length === TUTORIAL.parts.length ? sent : Promise.resolve();
 }
 
-let sending = false;
+let sending: Promise<void> | null = null;
 let again: ReturnType<typeof setTimeout> | undefined;
 /** Sends the finishes this device still has: as a part ends, and at each load (Layer.tsx). */
-export async function sendFinished(): Promise<void> {
+export function sendFinished(): Promise<void> {
   const user = me();
-  if (sending || !user || !unsent(user).length) return;
-  sending = true;
+  if (!sending && user && unsent(user).length) sending = send(user).finally(() => (sending = null));
+  return sending ?? Promise.resolve();
+}
+async function send(user: string): Promise<void> {
   clearTimeout(again);
   let waitMs = 0;
   const tried = new Set<TutorialPartId>();
@@ -83,8 +86,6 @@ export async function sendFinished(): Promise<void> {
     }
   } catch {
     // (Not reached, or refused: it stays, for the next load.)
-  } finally {
-    sending = false;
   }
   if (waitMs) again = setTimeout(() => void sendFinished(), waitMs + 250);
 }

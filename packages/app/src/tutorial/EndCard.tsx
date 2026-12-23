@@ -1,10 +1,11 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
+import { WelcomeChestButton } from "./ChestButton.tsx";
 import type { TutorialId } from "./open.ts";
 import { tt } from "./words.ts";
 
 /** The part after this one: 1 to 4 follow on from each other. The Battle Tower's is started by its own door. */
 export function nextPart(part: TutorialId): TutorialPartId | null {
-  if (part === "sample") return null;
+  if (part === "sample" || part === "chest") return null;
   const next = TUTORIAL.parts[TUTORIAL.parts.indexOf(part) + 1];
   return next && next !== "tower" ? next : null;
 }
@@ -19,6 +20,7 @@ export function EndCard({ part, skipped, onNext, onClose }: { part: TutorialId; 
         <h2 id="tut-end">{tt(skipped ? "tutorial.kit.skippedTitle" : "tutorial.kit.ended", { part: name })}</h2>
         <p>{tt("tutorial.kit.again")}</p>
         <div class="tut-buttons">
+          <WelcomeChestButton />
           {next && (
             <button type="button" class="tut-btn main" onClick={() => onNext(next)}>
               {tt("tutorial.kit.next", { part: tt(`tutorial.kit.${next}`) })}

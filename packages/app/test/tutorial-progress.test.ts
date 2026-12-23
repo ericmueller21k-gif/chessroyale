@@ -84,9 +84,15 @@ describe("a finished tutorial", () => {
 
   it("two finished one after the other both arrive, and the fifth asks for the account again (its chest)", async () => {
     profile!.tutorials = TUTORIAL.parts.slice(0, 3);
-    tutorialFinished("squads");
-    tutorialFinished("tower");
-    await settle();
+    // (Its end card waits for the answer; the ones before don't.)
+    let up = "";
+    void tutorialFinished("squads").then(() => (up += "squads "));
+    const five = tutorialFinished("tower").then(() => (up += `tower, asked ${refreshed.mock.calls.length} `));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(up).toBe("squads ");
+    await five;
+    expect(up).toBe("squads tower, asked 1 ");
     expect(profile!.tutorials).toEqual(TUTORIAL.parts);
     expect(kept.size).toBe(0);
     expect(refreshed).toHaveBeenCalledTimes(1);
