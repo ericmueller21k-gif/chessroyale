@@ -3978,6 +3978,25 @@ export const SPEECH = {
 } as const;
 
 /**
+ * The tutorials (Eric, Dec 23; docs/areas/tutorial.md; packages/app/src/tutorial/): five parts, one narrator, one light, one skip. While
+ * `live` is false only admins see them (`/?tutorial=<part>`), until Eric has played them all.
+ */
+export const TUTORIAL = {
+  live: false,
+  /** The parts in their order: 1 to 4 follow on from each other, the last starts the first time an account walks into the Battle Tower. */
+  parts: ["crowd", "duel", "boss", "squads", "tower"],
+  /** The least time a part takes to play (s): the server never counts one as finished sooner after its start (server tutorial.ts). */
+  minPlaySec: 20,
+  /** The narrator's one type speed (ms a letter). */
+  typeMs: 26,
+  /** The skip-ahead transition: the dark comes in, holds while the scene is set, and goes (ms each way). */
+  skipAheadMs: 420,
+  /** The light's glide from one thing to the next (ms). */
+  glideMs: 280,
+} as const;
+export type TutorialPartId = (typeof TUTORIAL)["parts"][number];
+
+/**
  * Power tips (packages/app/src/power-tips.ts): the first time you see a boss's power, he and the God King trade a line or two
  * explaining it. Eric, Nov 24: "it says it once always the first time, but then maybe it comes up again in a game or two, and then
  * maybe in like 5 or 6 games, and then after that just every like 5 games against that boss, so you don't really see it too often.

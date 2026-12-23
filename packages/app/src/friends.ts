@@ -1,3 +1,4 @@
+import { deviceNow } from "./device-time.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
 import { account, api, failureOf, isBusy, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
@@ -150,7 +151,7 @@ function nextNotice(): FriendNotice | null {
 function apply(next: FriendsState) {
   // (A request you'd sent that's now a friend: they accepted it. Only from a list this app already had, for this account.)
   if (state) {
-    const now = Date.now();
+    const now = deviceNow();
     for (const r of state.sent) {
       const f = next.friends.find((x) => x.id === r.id);
       if (f && !accepted.some((a) => a.id === f.id && !toasted.has(acceptedKey(a)))) accepted.push({ id: f.id, name: f.name, at: now });
@@ -221,7 +222,7 @@ export async function loadFriends(): Promise<void> {
       load = "done";
       trouble = null;
       takeAnswer(answer);
-      loadedAt = Date.now();
+      loadedAt = deviceNow();
     }
   } catch (e) {
     // Offline, no server (local dev), or the server's error: the list stays as it was.
@@ -260,7 +261,7 @@ async function refreshOnline(): Promise<void> {
     const body = res.ok ? ((await res.json()) as { online?: Record<string, { online: boolean; busy: boolean; doing?: Activity }> }) : null;
     if (!body?.online || !state) return;
     const live = body.online;
-    const now = Date.now();
+    const now = deviceNow();
     const friends = state.friends.map(({ doing: _was, ...f }) => {
       // (What they're doing is the latest answer's alone: none in it, none now.)
       const next = { ...f, ...(live[f.id] ?? { online: false, busy: false }) };
@@ -272,7 +273,7 @@ async function refreshOnline(): Promise<void> {
     // (The server's order: online, then in a match, then the rest, each by name.)
     friends.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
     state = { ...state, friends };
-    loadedAt = Date.now();
+    loadedAt = deviceNow();
     emit();
   } catch {
     // Offline: as it was.
@@ -429,7 +430,7 @@ export function useFriends(watch = false): { state: FriendsState | null; status:
     if (watch) {
       watchers++;
       // (The computer's live panel mounts with every front-door page: a list fresher than 15 s will do.)
-      if (Date.now() - loadedAt > 15_000) refresh();
+      if (deviceNow() - loadedAt > 15_000) refresh();
       refreshTimer ??= setInterval(() => {
         if (watchers > 0 && document.visibilityState !== "hidden") refresh();
       }, FRIENDS.refreshMs);

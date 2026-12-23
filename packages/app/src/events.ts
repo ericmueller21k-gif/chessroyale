@@ -1,3 +1,4 @@
+import { deviceNow } from "./device-time.ts";
 import { useEffect, useState } from "preact/hooks";
 import {
   WEEKLY_CUP,
@@ -28,7 +29,7 @@ let asking = false;
 const listeners = new Set<Listener>();
 
 /** The server's time now (countdowns and windows read this, never the device's own clock alone). */
-export const serverNow = () => Date.now() + skew;
+export const serverNow = () => deviceNow() + skew;
 
 /** The event the card and the pop-up are about: the live one, else the next that isn't cancelled (a cancelled week's next). */
 export function currentEvent(l: CupList | null = list): CupSummary | null {
@@ -86,9 +87,9 @@ export async function refreshEvents(): Promise<void> {
   if (asking) return;
   asking = true;
   try {
-    const before = Date.now();
+    const before = deviceNow();
     const a = await api<CupList>("/api/events");
-    skew = a.now - Math.round((before + Date.now()) / 2);
+    skew = a.now - Math.round((before + deviceNow()) / 2);
     list = a;
     for (const f of listeners) f();
   } catch {
@@ -245,9 +246,9 @@ export function popDue(l: CupList | null, now = serverNow()): string | null {
 // ---------------- The page and its actions ----------------
 
 export async function fetchEventPage(id: string): Promise<CupPage> {
-  const before = Date.now();
+  const before = deviceNow();
   const p = await api<CupPage>(`/api/events/${id}`);
-  skew = p.now - Math.round((before + Date.now()) / 2);
+  skew = p.now - Math.round((before + deviceNow()) / 2);
   return p;
 }
 

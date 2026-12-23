@@ -1,3 +1,4 @@
+import { deviceNow } from "./device-time.ts";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { QUESTS, questCountdown, type QuestsAnswer } from "@chessroyale/core";
 import { account, fetchQuests, mustSignInToPlayOnline, rerollQuestNow, setTestQuests } from "./account.ts";
@@ -191,7 +192,7 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
     void (asked ? setTestQuests(asked) : fetchQuests())
       .then((a) => {
         if (!live.current) return;
-        setAnswer({ a, at: Date.now() });
+        setAnswer({ a, at: deviceNow() });
         noteQuestCounts(account().profile?.user.id ?? "", a);
       })
       .catch(() => undefined);
@@ -232,7 +233,7 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
   const reroll = useCallback((id: string) => {
     const got = (a: QuestsAnswer) => {
       if (!live.current) return;
-      setAnswer({ a, at: Date.now() });
+      setAnswer({ a, at: deviceNow() });
       rememberShown(account().profile?.user.id ?? "", a);
       noteQuestCounts(account().profile?.user.id ?? "", a);
     };

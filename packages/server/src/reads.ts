@@ -132,12 +132,16 @@ export interface AccountRow {
   peak: number | null;
   streak: number | null;
   last_at: number | null;
+  /** The tutorials finished, joined by commas (tutorial.ts finishedParts). */
+  tutorials: string | null;
 }
 export const accountRow = async (sql: Sql, userId: string): Promise<AccountRow> =>
   (await sql.first<AccountRow>(
     `SELECT u.id IS NOT NULL AS known, (u.email IS NOT NULL OR u.google_sub IS NOT NULL) AS signed_in, u.chat_on, u.email_updates, u.email_offers, u.chargebacks, u.chargeback_seen, u.country, u.flag_off,
        w.coins, w.xp, w.crates, w.crate_keys, w.boss_picks, w.boost_crates, w.boost_minutes, w.crate_bonus, c.lines, c.emoji,
-       r.games, r.wins, r.losses, r.draws, r.ladder, r.peak, r.streak, r.last_at, EXISTS (SELECT 1 FROM testers t WHERE t.user_id = me.id) AS tester
+       r.games, r.wins, r.losses, r.draws, r.ladder, r.peak, r.streak, r.last_at,
+       (SELECT group_concat(t.part) FROM tutorials t WHERE t.user_id = me.id AND t.finished_at IS NOT NULL) AS tutorials,
+       EXISTS (SELECT 1 FROM testers t WHERE t.user_id = me.id) AS tester
      FROM (SELECT ? AS id) me LEFT JOIN users u ON u.id = me.id LEFT JOIN wallets w ON w.user_id = me.id LEFT JOIN chat_picks c ON c.user_id = me.id LEFT JOIN ranked_1v1 r ON r.user_id = me.id`,
     userId,
     // (The guest profile's empty database answers nothing: guest-profile.ts.)

@@ -138,7 +138,8 @@ test("settings: the sections in order, the board's choices stick, and Testing (p
   await asAdmin(page);
   await page.reload();
   // (EMAIL, Dec 2: the two email choices, before Testing.)
-  await expect.poll(labels).toEqual(["THE APP", "LANGUAGE", "THEME", "SOUND", "BOARD", "1 V 1", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "EMAIL", "TESTING"]);
+  // (TUTORIALS, Dec 23: at the bottom for good, an admin's alone until TUTORIAL.live; the player above has none.)
+  await expect.poll(labels).toEqual(["THE APP", "LANGUAGE", "THEME", "SOUND", "BOARD", "1 V 1", "SQUADS", "CHAT", "QUICK CHAT", "HOW TO PLAY", "HELP", "EMAIL", "TUTORIALS", "TESTING"]);
   const practice = page.getByRole("switch", { name: /Practice mode/ });
   await expect(practice).not.toBeChecked();
   await expect(page.getByRole("switch", { name: /Eval bar/ })).not.toBeChecked();
