@@ -254,8 +254,8 @@ html.tut-on #app > :not(.tut-root) {
   height: calc(50% + var(--you) * 0.46);
   transform: translateX(-50%);
   clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%);
-  background: linear-gradient(to bottom, rgba(255, 244, 208, 0.62), rgba(255, 240, 196, 0.2) 70%, rgba(255, 240, 196, 0.1));
-  filter: blur(5px);
+  background: linear-gradient(to bottom, rgba(255, 241, 196, 0.82), rgba(255, 236, 178, 0.3) 65%, rgba(255, 236, 178, 0.12));
+  filter: blur(7px);
   opacity: 0;
 }
 .tut-pool {
@@ -358,6 +358,7 @@ html.tut-on #app > :not(.tut-root) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tut-skip span,
   .tut-glow::after,
   .tut-opening.beam .tut-beam,
   .tut-opening.beam .tut-pool {

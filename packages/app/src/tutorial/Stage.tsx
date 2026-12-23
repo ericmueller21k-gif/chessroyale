@@ -1,12 +1,13 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
+import { useEffect, useErrorBoundary, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import { account } from "../account.ts";
 import { BackHeld } from "../back-steps.ts";
 import { Dim, holeOf, type SpotBox } from "../components/SpotLight.tsx";
 import { holdOpening } from "../crate-open/cover.ts";
-import { setGameNow } from "../game-now.ts";
+import { deviceNow, wearClock } from "../device-time.ts";
 import { LoadFailed } from "../lazy.tsx";
+import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
 import { boxesOf, placeFor, sameBoxes, type Area } from "./light.ts";
@@ -32,6 +33,10 @@ type AnyPart = TutorialPart<unknown>;
 export function TutorialStage({ part, at }: Opened) {
   const [ready, setReady] = useState<AnyPart | null>(null);
   const [failed, setFailed] = useState(false);
+  const [broken] = useErrorBoundary((e) => {
+    captureError("render", e);
+    closeOn(e);
+  });
   const load = async () => {
     try {
       const [p] = await Promise.all([PARTS[part](), document.fonts?.ready]);
@@ -55,8 +60,17 @@ export function TutorialStage({ part, at }: Opened) {
       release();
     };
   }, []);
+  if (broken) return null;
   if (ready) return <Running part={ready} at={at} />;
   return <div class="tut-root">{failed && <LoadFailed load={async () => { const p = await load(); if (p) setReady(p); return p; }} onLoad={() => setFailed(false)} />}</div>;
+}
+
+/** Something in a part broke: the tutorial closes, and the app under it is as it was. (Still the page's error too, so the tests see it.) */
+function closeOn(error: unknown): void {
+  closeTutorial();
+  queueMicrotask(() => {
+    throw error;
+  });
 }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -83,7 +97,6 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     let gone = false;
     const leaving: (() => void)[] = [];
     const clock = new TutorialClock(() => gone || redraw());
-    setGameNow(() => clock.screen());
     const wait = (ms: number) => (runner.fast ? Promise.resolve() : new Promise<void>((r) => setTimeout(() => gone || r(), ms)));
     const ctx: TutorialContext = {
       you: { name: account().profile?.user.name ?? tt("tutorial.kit.you") },
@@ -139,7 +152,8 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
     ];
     const runner: Runner<unknown> = new Runner<unknown>({ ...part, steps: [...opening, ...part.steps] }, part.open(ctx), {
       changed: () => redraw(),
-      now: Date.now,
+      now: deviceNow,
+      failed: closeOn,
       typeMs: lineMs,
       dark: async (on) => {
         darkEl.current?.classList.toggle("on", on);
@@ -150,7 +164,6 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
       gone = true;
       runner.leave();
       for (const f of leaving) f();
-      setGameNow(null);
     };
     return { ctx, runner, leave, bars: new BarsOnClock(clock) };
   }, []);
@@ -178,6 +191,8 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
   const state = runner.state;
   const done = state.kind === "done" || skipped;
   const step = runner.step;
+  // From here to the end card (or any other way out: this effect's own end), the time on every screen is the match's.
+  useLayoutEffect(() => (done ? undefined : wearClock(() => ctx.clock.screen())), [done]);
   // What's on the layer: the line up, or the last one for a moment after it (LINGER_MS).
   const shown = useRef<{ step: Step<unknown>; line: Extract<typeof state, { kind: "line" }> } | null>(null);
   if (state.kind === "line" && step) shown.current = { step, line: state };

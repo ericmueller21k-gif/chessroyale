@@ -44,27 +44,34 @@ const first: TutorialPiece<Demo> = {
     { id: "zone", before: (d) => show(d, { zone: true }), say: "tutorial.sample.zone", only: "vote-zone-one", after: (d) => show(d, { zone: false }) },
     { id: "sheet", before: (d) => show(d, { sheet: true }), say: "tutorial.sample.sheet", only: "sample-button", after: (d) => show(d, { sheet: false }) },
   ],
-  View: ({ demo: d }) => (
-    <div class="screen tut-placeholder">
-      <div class="tut-placeholder-board" data-tut="board">
-        <Board fen={d.fen} orientation="white" lastMove={d.last} interactive={false}>
-          {d.clock && <TimerBar startsAt={d.clock.startsAt} deadline={d.clock.deadline} total={CLOCK_MS} quiet />}
-          {d.zone && <div data-tut="vote-zone-one" style={{ position: "absolute", left: 0, top: "50%", width: "50%", height: "25%" }} />}
-        </Board>
-      </div>
-      {d.sheet &&
-        createPortal(
-          <div class="tut-sample-sheet" data-testid="sample-sheet">
-            <BackStep onClose={() => show(d, { sheet: false })} />
-            <button type="button" data-tut="sample-button" onClick={() => show(d, { sheet: false })}>
-              Button
-            </button>
-          </div>,
-          document.body,
-        )}
-    </div>
-  ),
+  // (`tutorialBreaks`, set by the test: a screen that throws.)
+  View: ({ demo: d }) => ("tutorialBreaks" in globalThis ? broken() : sample(d)),
 };
+
+const broken = (): never => {
+  throw new Error("The tutorial sample breaks, as asked");
+};
+
+const sample = (d: Demo) => (
+  <div class="screen tut-placeholder">
+    <div class="tut-placeholder-board" data-tut="board">
+      <Board fen={d.fen} orientation="white" lastMove={d.last} interactive={false}>
+        {d.clock && <TimerBar startsAt={d.clock.startsAt} deadline={d.clock.deadline} total={CLOCK_MS} quiet />}
+        {d.zone && <div data-tut="vote-zone-one" style={{ position: "absolute", left: 0, top: "50%", width: "50%", height: "25%" }} />}
+      </Board>
+    </div>
+    {d.sheet &&
+      createPortal(
+        <div class="tut-sample-sheet" data-testid="sample-sheet">
+          <BackStep onClose={() => show(d, { sheet: false })} />
+          <button type="button" data-tut="sample-button" onClick={() => show(d, { sheet: false })}>
+            Button
+          </button>
+        </div>,
+        document.body,
+      )}
+  </div>
+);
 
 const second: TutorialPiece<TutorialContext> = {
   words: "sample",

@@ -117,3 +117,34 @@ test("a pop-up over the page stays through Back and Escape, and its button glows
   await expect(sheet).toHaveCount(0);
   await expect.poll(() => step(page)).toBe("second");
 });
+
+test("the device's own time is back after every way out: skipped, played to the end, and broken", async ({ page }) => {
+  const own = () => page.evaluate(() => /native code/.test(Function.prototype.toString.call(Date.now)));
+  const open = async (at: string) => {
+    await page.goto(`/?nolanding&tutorial=sample&at=${at}`);
+    await expect(page.locator(".tut-box.on")).toBeVisible({ timeout: 30_000 });
+    expect(await own()).toBe(false);
+  };
+  await open("board");
+  await page.getByTestId("tut-skip").click();
+  await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("tut-end")).toBeVisible();
+  expect(await own()).toBe(true);
+  await page.goBack();
+  await expect(page.locator(".tut-root")).toHaveCount(0);
+  expect(await own()).toBe(true);
+
+  await open("second");
+  await playThrough(page);
+  expect(await own()).toBe(true);
+
+  await open("clock");
+  await page.evaluate(() => void ((globalThis as Record<string, unknown>).tutorialBreaks = true));
+  await page.mouse.click(12, 300);
+  await page.mouse.click(12, 300);
+  await expect(page.locator(".tut-root")).toHaveCount(0);
+  await expect(page.locator(".tut-over")).toHaveCount(0);
+  expect(await own()).toBe(true);
+  // (The app under it carries on.)
+  await expect(page.locator(".crash")).toHaveCount(0);
+});

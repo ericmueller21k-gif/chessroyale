@@ -1,3 +1,4 @@
+import { deviceNow } from "../device-time.ts";
 import { TOWN_AFK, cleanLook, type ItemLook, type PawnColor } from "@chessroyale/core";
 import { lookKey } from "./you-look.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
@@ -247,7 +248,7 @@ export function watchAway(o: {
   floor?: boolean;
 }): () => void {
   const limits = awayLimits();
-  const clock = new AwayClock(Date.now(), limits);
+  const clock = new AwayClock(deviceNow(), limits);
   const extras = testExtras(limits);
   const online = mayTownChat();
   // (A guest, Eric on #542: sees everyone, dressed, with no names; sends no beat of their own, so nobody sees them.)
@@ -262,7 +263,7 @@ export function watchAway(o: {
   const self = (): HereSelf => {
     const h = o.town.you.walker.here();
     const seat = o.shop() ? null : seatNow(o.town);
-    return { c: h.c, r: h.r, idleMs: clock.idleMs(Date.now()), hidden: document.hidden, shop: o.shop(), ...(floor ? { floor: true } : {}), ...(seat ? { seat } : {}) };
+    return { c: h.c, r: h.r, idleMs: clock.idleMs(deviceNow()), hidden: document.hidden, shop: o.shop(), ...(floor ? { floor: true } : {}), ...(seat ? { seat } : {}) };
   };
   const post = (body: Record<string, unknown>, keepalive: boolean) =>
     fetch("/api/town/here", { method: "POST", credentials: "same-origin", keepalive, headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, ...extras }) });
@@ -271,7 +272,7 @@ export function watchAway(o: {
     if (inFlight) return void (again = true);
     inFlight = true;
     const me = self();
-    beatAt = Date.now();
+    beatAt = deviceNow();
     sent = `${me.c},${me.r},${state},${me.shop},${me.seat ?? ""}`;
     void post(online ? { ...me } : { watch: true }, false)
       .then((res) => {
@@ -309,7 +310,7 @@ export function watchAway(o: {
   /** Every second (and on any change): the clock, your "zzz", and a beat when it's due or something changed. */
   const check = () => {
     if (done) return;
-    const now = Date.now();
+    const now = deviceNow();
     clock.setBusy(o.busy(), now);
     clock.setLoading(o.loading?.() ?? false, now);
     if (o.town.you.walker.moving()) clock.act(now);
@@ -325,11 +326,11 @@ export function watchAway(o: {
     if ((online && key !== sent) || now - beatAt >= TOWN_AFK.beatSec * 1000) beat();
   };
   const onInput = () => {
-    clock.act(Date.now());
+    clock.act(deviceNow());
     if (state === "zzz") check();
   };
   const onVisibility = () => {
-    const now = Date.now();
+    const now = deviceNow();
     if (document.hidden) {
       clock.hidden(true, now);
       // (One beat as the page goes: the server counts you away from now, whether or not this phone runs another timer.)
@@ -350,7 +351,7 @@ export function watchAway(o: {
   // (The page closing: gone for everyone at once. Kept in the back-forward cache and shown again, the next beat brings you back.)
   const onPageHide = () => void (online && !done && post({ leave: true }, true).catch(() => undefined));
   addEventListener("pagehide", onPageHide);
-  if (document.hidden) clock.hidden(true, Date.now());
+  if (document.hidden) clock.hidden(true, deviceNow());
   beat();
   return () => {
     clearInterval(timer);
@@ -381,22 +382,22 @@ export function watchGuest(limitMs: number, onOut: () => void): () => void {
   const t = new GuestTime(guestUsed);
   let done = false;
   const check = () => {
-    if (done || t.usedMs(Date.now()) < limitMs) return;
+    if (done || t.usedMs(deviceNow()) < limitMs) return;
     done = true;
     onOut();
   };
   const onVisibility = () => {
-    t.visible(!document.hidden, Date.now());
+    t.visible(!document.hidden, deviceNow());
     check();
   };
-  t.visible(!document.hidden, Date.now());
+  t.visible(!document.hidden, deviceNow());
   const timer = setInterval(check, 250);
   document.addEventListener("visibilitychange", onVisibility);
   check();
   return () => {
     clearInterval(timer);
     document.removeEventListener("visibilitychange", onVisibility);
-    t.visible(false, Date.now());
-    guestUsed = t.usedMs(Date.now());
+    t.visible(false, deviceNow());
+    guestUsed = t.usedMs(deviceNow());
   };
 }

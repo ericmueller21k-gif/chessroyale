@@ -59,7 +59,10 @@ export interface TutorialContext {
   you: { name: string };
   /** The device asks for less motion: a part's own movement is kept short. */
   reduced: boolean;
-  /** The match's time, which the game's screens read too: `hold()`, `run()`, `skip(ms)` (clock.ts). */
+  /**
+   * The match's time, which every screen reads as `Date.now()` until the end card: `hold()`, `run()`, `skip(ms)` (clock.ts). In a battle played by
+   * `SoloMatch`'s `demo` (solo-demo.ts) your move's clock stands still by itself: there, leave this one running and never hold it on your turn.
+   */
   clock: TutorialClock;
   pawn: StagePawn;
   /** Time in a `before` or an `after`. Over at once when the runner is going ahead to `&at=<step>`; never over once the part is left. */
