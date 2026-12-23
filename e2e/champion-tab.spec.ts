@@ -84,15 +84,24 @@ test("the Champions tab: loading, the display, the odds, a champion's preview, h
   const figure = preview.locator("canvas");
   await preview.getByRole("button", { name: "Last Stand" }).click();
   await expect(figure).toHaveAttribute("data-move", "lastStand");
+  // (His own effect with it: the boss's king on a square, and his cuts over it. Watched from before the tap, every change: his cuts are up
+  // for a few frames, which a slow machine's looks fell between, Dec 23.)
+  const effect = preview.locator(".ct-fx");
+  await effect.evaluate((svg) => {
+    const seen = ((window as unknown as { __fx: { king: number; cuts: number } }).__fx = { king: 0, cuts: 0 });
+    new MutationObserver(() => {
+      seen.king = Math.max(seen.king, svg.querySelectorAll("image").length);
+      seen.cuts = Math.max(seen.cuts, svg.querySelectorAll("path, polygon").length);
+    }).observe(svg, { childList: true, subtree: true });
+  });
   await preview.getByRole("button", { name: "Strike" }).click();
   await expect(figure).toHaveAttribute("data-move", "strike");
-  // (His own effect with it: the boss's king on a square, and his cuts over it.)
-  const effect = preview.locator(".ct-fx");
-  await expect(effect.locator("image")).toHaveCount(1);
-  await expect(effect.locator("path, polygon").first()).toBeAttached();
   await expect(preview.getByRole("button", { name: "Strike" })).toHaveAttribute("aria-pressed", "true");
   await expect(preview.getByRole("button", { name: "Strike" })).toHaveAttribute("aria-pressed", "false", { timeout: 10_000 });
   await expect(effect.locator("*")).toHaveCount(0);
+  const fx = await page.evaluate(() => (window as unknown as { __fx: { king: number; cuts: number } }).__fx);
+  expect(fx.king, "the boss's king").toBe(1);
+  expect(fx.cuts, "his cuts").toBeGreaterThan(0);
   const heard = await page.evaluate(() => (window as unknown as { __soundLog: string[] }).__soundLog.map((s) => s.split(":")[0]));
   expect(heard.filter((s) => s === "gkSlash").length).toBeGreaterThanOrEqual(1);
 

@@ -233,13 +233,13 @@ describe("a Boss Battle party (PartyCore, kind \"boss\")", () => {
     const v = P.view("m1");
     expect(v.max).toBe(3);
     expect(v.members.map((m) => [m.name, m.seat, m.ready])).toEqual([["Eric", 0, false], ["Sam", 1, false], ["Maya", 2, false]]);
-    expect(v.boss).toEqual({ id: "", difficulty: "normal" });
+    expect(v.boss).toEqual({ id: "", difficulty: "very-easy" });
     P.core.message("m2", { t: "ready", on: true });
     P.core.message("m1", { t: "start" });
     expect(P.core.takeStart()).toBeNull();
     // A member can't choose; the leader's choice un-readies everyone.
     P.core.message("m2", { t: "choose", boss: "tiger", difficulty: "hard" });
-    expect(P.view("m1").boss).toEqual({ id: "", difficulty: "normal" });
+    expect(P.view("m1").boss).toEqual({ id: "", difficulty: "very-easy" });
     P.core.message("m1", { t: "choose", boss: "tiger", difficulty: "hard" });
     expect(P.view("m3").boss).toEqual({ id: "tiger", difficulty: "hard" });
     expect(P.view("m3").members.map((m) => m.ready)).toEqual([false, false, false]);

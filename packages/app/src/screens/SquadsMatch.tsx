@@ -286,7 +286,7 @@ function ClockLine({ client, m, board }: { client: SquadsClient; m: LocalMatch; 
             </span>
           )}
           <span key={side} class={`sq-clockline-side${side === mine ? " you" : ""}`}>
-            <span class="sq-clockline-top">
+            <span class="sq-clockline-top" data-tut={side === mine ? "sq-clock" : undefined}>
               <SquadTag id={m.sides[side].squadId} you={side === mine} />
               <span class={`mc-chip-clock${clockOf(side).chip ? " on" : ""}`}>
                 <ClockText clock={clockOf(side)} delayMs={m.delayMs} short />
@@ -316,7 +316,7 @@ function Banner({ title, sub, until, children }: { title: string; sub?: Componen
   const now = useNow(200);
   const secs = until ? Math.max(0, Math.ceil((until - now) / 1000)) : null;
   return (
-    <div class="sq-banner" role="status">
+    <div class="sq-banner" role="status" data-tut="sq-card">
       <div class="sq-banner-title">{title}</div>
       {sub && <div class="sq-banner-sub">{sub}</div>}
       {children}
@@ -725,7 +725,7 @@ function MatchView({
         {/* (During a move replay, a tap on the board skips it; the tap goes on to the board under it, so a move can start with it.) */}
         {/* (data-arrived: the board's move count when it came on screen, which decides a replay; tests read it.) */}
         <div class="board-row" data-arrived={replay.arrivedAt} onPointerDownCapture={replay.frame ? replay.skip : undefined}>
-          <Board fen={fen} orientation={orientation} lastMove={lastMove} interactive={choosing && !blocking} moves={allowed} onMove={(mv) => client.choose(m.key, mv)} arrows={boardArrows}>
+          <Board tut="sq-board" fen={fen} orientation={orientation} lastMove={lastMove} interactive={choosing && !blocking} moves={allowed} onMove={(mv) => client.choose(m.key, mv)} arrows={boardArrows}>
             {replay.frame && <ReplayLayer client={client} m={m} frame={replay.frame} orientation={orientation} />}
             {(choosing || canBlock) && myDeadline && m.current && <TimerBar startsAt={m.current.startedAt} deadline={myDeadline} total={Math.max(1, myDeadline - m.current.startedAt)} quiet />}
             {revealing && reveal && <Reveal client={client} e={reveal} fen={before} orientation={orientation} at={m.last!.at} until={m.last!.until} />}
@@ -959,7 +959,7 @@ function TurnOrderBox({ client, m, board, computer, onRow, shownPly }: { client:
   // (Whole names, cut with an ellipsis by the row's width, never wrapped: the badge and the move's column keep their places.)
   const nameOf = (r: TurnRow) => (r.you ? "You" : client.nameOf(r.id));
   return (
-    <div class={`sq-to${computer ? " computer" : ""}`} role="group" aria-label="Turn order">
+    <div class={`sq-to${computer ? " computer" : ""}`} data-tut="sq-turns" role="group" aria-label="Turn order">
       <div class="sq-to-list" ref={listRef} role="list" aria-label={`Turn order on board ${board + 1}`}>
         {queue.map((r, i) => {
           const shown = !!r.last && shownPly !== null && r.last.board === board && r.last.ply + 1 === shownPly;
@@ -1325,7 +1325,7 @@ function DutyPanel({
             );
           })}
         </div>
-        <button type="button" class="fd-btn primary sq-lockin" disabled={!mine || locked} onClick={() => client.lock(m.key)}>
+        <button type="button" class="fd-btn primary sq-lockin" data-tut="sq-lock" disabled={!mine || locked} onClick={() => client.lock(m.key)}>
           {locked ? "Locked in" : "Lock in my vote"}
         </button>
         {blockBar}
@@ -1351,7 +1351,7 @@ function DutyPanel({
           </span>
         )}
       </div>
-      <button type="button" class="fd-btn primary sq-lockin" disabled={!mine || locked} onClick={() => client.lock(m.key)}>
+      <button type="button" class="fd-btn primary sq-lockin" data-tut="sq-lock" disabled={!mine || locked} onClick={() => client.lock(m.key)}>
         {locked ? "Locked in" : "Lock in my pick"}
       </button>
       {same && <span class="sq-same">Same move: it plays for sure, and uses a token.</span>}

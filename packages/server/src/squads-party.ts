@@ -1,4 +1,4 @@
-import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
+import { BOSS_DIFFICULTY, BOSS_PARTY, CROWD_PARTY, CROWD_PARTY_MAX, FIRST_DIFFICULTY, SQUADS, SQUADS_LOBBY, TOWER_PARTY, TOWN_CHAT, botLook, cleanLook, idHash, type BossDifficultyId, type ItemLook } from "@chessroyale/core";
 import { BOT_NAMES, type LobbyCloseReason } from "@chessroyale/chess";
 import { seatName } from "./text-filter.ts";
 import { SQUADS_PROTOCOL, type NetParty, type NetTowerFloorAt, type NetTowerPlan, type PartyClientMessage, type PartyServerMessage } from "@chessroyale/chess/squads";
@@ -173,7 +173,7 @@ export function newPartyRecord(code: string, now: number, kind?: "boss" | "crowd
     counter: 0,
     state: "open",
     activeAt: now,
-    ...(kind === "boss" ? { kind, boss: { id: "", difficulty: "normal" as const } } : kind === "crowd" ? { kind, invited: [], ...(owner ? { owner } : {}) } : kind === "tower" ? { kind, tower: { plan: null } } : {}),
+    ...(kind === "boss" ? { kind, boss: { id: "", difficulty: FIRST_DIFFICULTY } } : kind === "crowd" ? { kind, invited: [], ...(owner ? { owner } : {}) } : kind === "tower" ? { kind, tower: { plan: null } } : {}),
   };
 }
 
@@ -603,7 +603,7 @@ export class PartyCore {
       ...(this.r.kind === "tower" && bots.length ? { botNames: bots.map((m) => m.name) } : {}),
       leaderSeat: lead.seat ?? 0,
       boss: this.r.boss?.id ?? "",
-      difficulty: this.r.boss?.difficulty ?? "normal",
+      difficulty: this.r.boss?.difficulty ?? FIRST_DIFFICULTY,
     };
   }
 

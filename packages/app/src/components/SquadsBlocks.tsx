@@ -208,7 +208,7 @@ export function SquadResources({ bank, tokens, chips = null, you }: { bank: numb
         </span>
       )}
       {tokens !== null && (
-        <span class={`sq-res-tokens${tokens ? "" : " none"}`} title={`Same-move tokens left: ${tokens}`} aria-label={`${tokens} same-move tokens`}>
+        <span class={`sq-res-tokens${tokens ? "" : " none"}`} data-tut={you ? "sq-tokens" : undefined} title={`Same-move tokens left: ${tokens}`} aria-label={`${tokens} same-move tokens`}>
           <TokenIcon />×{tokens}
         </span>
       )}

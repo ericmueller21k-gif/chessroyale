@@ -100,6 +100,8 @@ export interface HumanCandidate {
 export interface HumanAnswer {
   /** Its own choice, drawn from its probabilities (as asked: temperature, top-p). */
   best: string | null;
+  /** Its choice's place among all its moves, when that's past `moves` (a loose draw: Very easy, the tower's first floors). */
+  bestRank?: number;
   /** Its likeliest moves, most likely first. */
   moves: HumanCandidate[];
   /** How long it took, request to answer. */
@@ -176,7 +178,7 @@ export function humanBrainMove(
   const ok = (m: string | null): m is string => !!m && (!allowed || allowed.includes(m));
   const rankOf = (m: string) => {
     const i = answer.moves.findIndex((c) => c.move === m);
-    return i >= 0 ? { rank: i + 1 } : {};
+    return i >= 0 ? { rank: i + 1 } : m === answer.best && answer.bestRank ? { rank: answer.bestRank } : {};
   };
   if (brain === "stockfish") return { move: null, vetoed: 0, why: "none allowed" };
   if (brain === "maia-raw") {
