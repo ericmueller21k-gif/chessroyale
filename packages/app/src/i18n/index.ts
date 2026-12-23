@@ -35,8 +35,8 @@ export const LANG_KEY = "brc.lang";
 let first: Record<string, { default: Words }> = {};
 let files: Record<string, () => Promise<{ default: Words }>> = {};
 try {
-  first = import.meta.glob<{ default: Words }>("./{common,menu,home,queue,party,friends,signin,landing,notices,tutorials}/en.json", { eager: true });
-  files = import.meta.glob<{ default: Words }>(["./*/*.json", "!./{common,menu,home,queue,party,friends,signin,landing,notices,tutorials}/en.json", "../tutorial/words/*.json", "../tutorial/*/words/*.json"]);
+  first = import.meta.glob<{ default: Words }>("./{common,menu,home,queue,party,friends,signin,landing,notices,tutorials,chat}/en.json", { eager: true });
+  files = import.meta.glob<{ default: Words }>(["./*/*.json", "!./{common,menu,home,queue,party,friends,signin,landing,notices,tutorials,chat}/en.json", "../tutorial/words/*.json", "../tutorial/*/words/*.json"]);
 } catch {
   // (tsx: see above.)
 }

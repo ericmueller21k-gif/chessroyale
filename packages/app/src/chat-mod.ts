@@ -1,3 +1,4 @@
+import { locale, t } from "./i18n/index.ts";
 import type { ChatBlock } from "@chessroyale/chess";
 import { account, onAccountChange } from "./account.ts";
 
@@ -103,9 +104,9 @@ export function chatBlockNow(now = Date.now()): ChatBlock | null {
   return b && (b.until === null || b.until > now) ? b : null;
 }
 
-const day = (t: number) => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const day = (t: number) => new Date(t).toLocaleString(locale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** What the chat panels say while your chat is banned. */
 export function chatBlockText(b: ChatBlock): string {
-  return b.until ? `Your chat is off until ${day(b.until)}: a moderator's decision.` : "Your chat is off: a moderator's decision.";
+  return b.until ? t("chat.bannedUntil", { date: day(b.until) }) : t("chat.banned");
 }

@@ -10,7 +10,7 @@ import { FINAL_FORM } from "../characters/portraits.ts";
 import { reportPlayer, tooYoung, type PublicProfile } from "../account.ts";
 import { EtchPlate } from "../scoresheets/etchings.tsx";
 import { globalTestRoom } from "../global-chat.ts";
-import { REPORT_CHAT_YOUNG, chatTestRoom, mayTownChat } from "../town/chat-net.ts";
+import { chatTestRoom, mayTownChat, reportChatYoung } from "../town/chat-net.ts";
 import { nth, recluseFormsShown, towerBestsLine, towerBestsParts } from "../public-profile.ts";
 
 /**
@@ -197,7 +197,7 @@ export function ReportSheet({ p, match, onClose, demo = false }: { p: Pick<Publi
   const typed = FAIRPLAY.reports.typedReason;
   const mayTyped = mayTownChat();
   // (A device answered too young, signed in or not: words that never ask a child to sign in or to change their age. The review of #1228, S3.)
-  const typedWhy = mayTyped ? null : tooYoung() ? REPORT_CHAT_YOUNG : t("profile.reportSignIn");
+  const typedWhy = mayTyped ? null : tooYoung() ? reportChatYoung() : t("profile.reportSignIn");
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="report-title" data-tut="report-sheet">

@@ -1,3 +1,6 @@
+import type { ChatSay } from "@chessroyale/core";
+import { emojiWords, sayWords } from "./say-words.ts";
+import { t } from "./i18n/index.ts";
 import type { ComponentChildren } from "preact";
 
 /**
@@ -207,7 +210,7 @@ export function pixelPaths(key: string, rows: readonly string[], ink: Readonly<R
 export function ChatEmoji({ e, size }: { e: ChatEmojiDef; size?: number }) {
   return (
     <svg class="chat-emo" viewBox="0 0 12 12" width={size} height={size} shape-rendering="crispEdges" role="img" aria-label={`:${e.name}:`} data-emoji={e.name}>
-      <title>{e.label}</title>
+      <title>{emojiWords(e.name)}</title>
       {pixelPaths(`chat:${e.name}`, e.rows).map(([fill, d]) => (
         <path key={fill} fill={fill} d={d} />
       ))}
@@ -236,14 +239,14 @@ export function ChatText({ text }: { text: string }): ComponentChildren {
 }
 
 /** What a quick line is called aloud and in labels: an emoji by its name (its text is a `:name:` code), a phrase by its words. */
-export const sayLabel = (s: { text: string; name?: string; kind?: string }): string => (s.kind === "emoji" && s.name ? s.name : s.text);
+export const sayLabel = (s: Pick<ChatSay, "id" | "text" | "kind">): string => (s.kind === "emoji" ? emojiWords(s.text.replaceAll(":", "")) : sayWords(s));
 
 /** The picker (the field's emoji button): every emoji, a tap puts its code in. */
 export function EmojiPicker({ onPick }: { onPick: (code: string) => void }) {
   return (
-    <div class="chat-emo-picker" role="group" aria-label="Emoji">
+    <div class="chat-emo-picker" role="group" aria-label={t("chat.emojiTitle")}>
       {CHAT_EMOJI.map((e) => (
-        <button key={e.name} type="button" class="chat-emo-pick" title={`${e.label} :${e.name}:`} aria-label={`${e.label} :${e.name}:`} onClick={() => onPick(`:${e.name}:`)}>
+        <button key={e.name} type="button" class="chat-emo-pick" title={`${emojiWords(e.name)} :${e.name}:`} aria-label={`${emojiWords(e.name)} :${e.name}:`} onClick={() => onPick(`:${e.name}:`)}>
           <ChatEmoji e={e} size={24} />
         </button>
       ))}

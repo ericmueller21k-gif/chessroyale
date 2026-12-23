@@ -16,6 +16,7 @@ interface Files {
   profile: typeof import("./profile/en.json");
   ladder: typeof import("./ladder/en.json");
   notices: typeof import("./notices/en.json");
+  chat: typeof import("./chat/en.json");
   quests: typeof import("./quests/en.json");
   events: typeof import("./events/en.json");
   landing: typeof import("./landing/en.json");

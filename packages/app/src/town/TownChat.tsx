@@ -52,7 +52,7 @@ import { useServerStatus } from "../status.ts";
 import { testSwitchesAllowed } from "../test-switches.ts";
 import { CHAT, CHAT_BOX, ChatLog, Stick, chatBlurs, chatHint, chatShows, clampBox, loadChatPos, onTownChatLineTap, saveChatPos, say, setTownChatLineTap, startChatter, tooSoonText, townTone, type ChatKind, type ChatLine, type Rect } from "./chat.ts";
 import type { SkyTone } from "./sky.ts";
-import { GUEST_CHAT, chatReportOff, cutTownText, mayHearTown, mayReadTownChat, openTownFeed, removeTownLine, reportTownLine, sendTownChat, townChars, townChatOff } from "./chat-net.ts";
+import { guestChat, chatReportOff, cutTownText, mayHearTown, mayReadTownChat, openTownFeed, removeTownLine, reportTownLine, sendTownChat, townChars, townChatOff } from "./chat-net.ts";
 import { NAME_COLORS, nameColorIndex } from "./names.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { useChatBackground, useChatMode } from "./TownChatTools.tsx";
@@ -500,7 +500,7 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
         />
         {left <= CHAT.nearEnd && !off && <span class="tc-left">{left} left</span>}
         {/* A guest (Eric, on #542): the greyed line says "Make a free account to chat." and a tap on it is the app's sign-in. */}
-        {off === GUEST_CHAT && onSignIn && <button type="button" class="tc-signup" aria-label={GUEST_CHAT} onClick={onSignIn} />}
+        {off === guestChat() && onSignIn && <button type="button" class="tc-signup" aria-label={guestChat()} onClick={onSignIn} />}
         {/* Chat's opt-in off (Dec 3): a tap on the greyed line turns chat on, the notice first once, as in every chat. */}
         {(off === TYPE_LOCK_TEXT.off || off === TYPE_LOCK_TEXT.guestOff) && <button type="button" class="tc-signup" aria-label={off} onClick={turnOn.ask} />}
       </form>
