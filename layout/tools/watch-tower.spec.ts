@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { localSql, tapInTown, test } from "../../e2e/helpers.ts";
 import { playQuiet } from "../../e2e/boss-battle.ts";
 import { TOWER_BANTER } from "../../packages/app/src/characters/tower-banter.ts";
+import { tail } from "./watch-tail.ts";
 import { SIX, THEME, viewportContext } from "./nine.ts";
 
 /**
@@ -186,6 +187,12 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
       const inPlay = (count = 0) => expect.poll(() => page.evaluate((k) => { const m = (window as any).match; return m?.phase?.kind === "play" && (m.boss?.side?.bosses?.length ?? 0) === k[0] && m.boss.crowdMoves >= k[1]!; }, [bosses.length, count]), { timeout: 60_000 }).toBe(true);
       await inPlay();
       if (v.id.startsWith("small-window")) await shrink();
+      // (WATCH_TAIL=1: a one-row and a two-row line in the open card, and whether the box's tail stays inside its height.)
+      if (process.env.WATCH_TAIL) {
+        const out: unknown[] = [];
+        for (const [i, line] of ["Check!", "Mind the flower beds.", "Check! Bussin. Is that the word? Yes it is."].entries()) { await page.waitForTimeout(2500); await page.evaluate((t) => (window as any).sayBoss?.(t), line); await page.waitForTimeout(1600); out.push(await tail(page)); await page.screenshot({ path: `${OUT}/${name}-tail${i}--${v.id}.png`, scale: "device" }); }
+        writeFileSync(`${OUT}/tail--${name}--${v.id}.json`, JSON.stringify(out, null, 1)); await page.context().close(); return;
+      }
       // (WATCH_NAMES="Boingo the Clown|Puddles": each name put into the open card, and how many px of it are cut.)
       if (process.env.WATCH_NAMES) {
         const cut = await page.evaluate((names) => { const e = [...document.querySelectorAll<HTMLElement>(".tw-bcard:not([aria-hidden=true]) .boss-name strong")].find((x) => x.getClientRects().length); if (!e) return null; const was = e.textContent, o: Record<string, number[]> = {}; for (const n of [was!, ...names]) { e.textContent = n; o[n] = [e.scrollWidth - e.clientWidth, e.clientWidth]; } e.textContent = was; return { was, next: document.querySelector<HTMLElement>(".tw-bcard:not([aria-hidden=true]) .boss-next")?.innerText, o }; }, process.env.WATCH_NAMES.split("|"));

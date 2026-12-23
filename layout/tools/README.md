@@ -116,6 +116,11 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Auto Chess against a person: the start page's states and a whole two-player game | `watch-acstart` |
 | The tutorials: a part from its first step to its last card; the list and its links; home's link beside wide rides | `watch-tutorial` (`TUT_PART=crowd`, `TUT_SIZES`, `TUT_AT`, `TUT_SLOW=1` for real speed), `watch-tutlist`, `watch-tuthome` |
 | What a boss's words cover in his own bar | `watch-sayover` (`SO_BOSSES="gardener,hollow"`) |
+| Hollow's line beside "Your move." after a wrong move into the dark | `watch-darknote` (`DN_PARTS=solo,raid`; `WATCH_BANNER=1` for the maintenance banner) |
+| A boss's one-row words and their tail in a bar with a count; the 50 v 50 list's points | `watch-tail` (`TL_PARTS=bar,list`, `TL_BOSSES`); in the tower's shared bar, `WATCH_TAIL=1` on `watch-tower.spec` |
+| Squads' final: the name tags with picks put in one at a time | `watch-sqtagset` |
+| The names on Squads' reveal, every frame; the 50 v 50's names with several moves to one square | `watch-revealtags` (`RT_PARTS=reveal,ghosts`) |
+| A won tower floor's result page, with the tickets' wider box and without | `watch-towerwon` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
