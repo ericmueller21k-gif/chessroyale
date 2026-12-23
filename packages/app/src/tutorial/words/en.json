@@ -1,0 +1,21 @@
+{
+  "tutorial.kit.you": "You",
+  "tutorial.kit.crowd": "50 v 50",
+  "tutorial.kit.duel": "1 v 1",
+  "tutorial.kit.boss": "Boss Battle",
+  "tutorial.kit.squads": "Squads",
+  "tutorial.kit.tower": "Battle Tower",
+  "tutorial.kit.tap": "Tap to continue",
+  "tutorial.kit.tapGlow": "Tap the glowing spot",
+  "tutorial.kit.skip": "Skip tutorial",
+  "tutorial.kit.skipAsk": "Skip this tutorial?",
+  "tutorial.kit.skipNote": "You can play it any time from the bottom of Settings.",
+  "tutorial.kit.keepGoing": "Keep going",
+  "tutorial.kit.skipIt": "Skip",
+  "tutorial.kit.next": "Next: {part}",
+  "tutorial.kit.finishLater": "Finish later",
+  "tutorial.kit.loading": "Loading…",
+  "tutorial.kit.ended": "That's {part}.",
+  "tutorial.kit.skippedTitle": "{part} skipped",
+  "tutorial.kit.again": "You can play any of these again from the bottom of Settings."
+}
