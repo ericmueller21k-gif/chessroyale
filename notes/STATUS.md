@@ -1108,6 +1108,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Main is 5899b3458e041f98fbd0f7ad7ae341c647a932ad**: #1716 and #1714 merged (their specs passed together on it first: 28 phone). Deploying.
 - **Open now:** claude/tutorial-kit-2 (last merge under way; next: reviewer's delta, layout shift 8, PR), claude/stand-in-captures (coming), #1679 (Eric's yes).
 
+## 2026-12-23 14:20 (by the clock): Dash's fix is PR 1719
+
+- **5899b3458 is live** (14:06Z: Auto Chess invites, online Santa).
+- **#1719** claude/stand-in-captures bbf67b6b50bb9b1a7ab8bce6e28b91f697e85616: read, right; session_01JuCWRuHmJdwVRQ2Mk8r19W drives it. Merges on its own green.
+- Passives, all checked: Moonbeam 35/36, 35/36, 35/40 and the leapfrog 16/36, 12/36, 9/40 (before #1694 / Maia / stand-in): nothing to change. Chandy's lock-on 22/40 against Maia's 27/36: known, left.
+- Main 78966f586: 852/0/0 at 8 shards. 5899b3458 waits behind it.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
