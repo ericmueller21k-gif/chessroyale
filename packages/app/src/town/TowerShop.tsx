@@ -1,5 +1,6 @@
+import { restLine } from "../rest-words.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { TOWER_ITEM_IDS, TOWER_SHOP, pausedLine, sellPrice, towerItem, type ShopItemView, type TowerItemId } from "@chessroyale/core";
+import { TOWER_ITEM_IDS, TOWER_SHOP, sellPrice, towerItem, type ShopItemView, type TowerItemId } from "@chessroyale/core";
 import { TicketIcon } from "../components/Ticket.tsx";
 import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
 import { newRequestId } from "../account.ts";
@@ -152,7 +153,7 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
   // (While the shop rests, one you could buy otherwise says so.)
   const why = own ? (paused ? t(SHOP_RESTING) : shop?.busy ? t(SELL_BUSY) : tierWords(own)) : it ? (note ?? (paused ? t(SHOP_RESTING) : tierWords(it.id))) : null;
   const tier = own ? ownDef!.tier : (it?.tier ?? null);
-  const foot = msg ?? (paused ? pausedLine("shop") : t(SHOP_FOOT));
+  const foot = msg ?? (paused ? restLine("shop") : t(SHOP_FOOT));
   return (
     <div class="tws" data-testid="tower-shop" data-ready={shop ? "" : undefined} data-closed={closed ? "" : undefined}>
       <div class="tws-top">

@@ -7,7 +7,6 @@ import { chatBlockNow, chatBlockText, mutes, setChatBlock } from "../chat-mod.ts
 import { isBlocked, onFriendsChange } from "../friends.ts";
 import { rideLive, watchLive } from "../live.ts";
 import { TYPE_LOCK_TEXT, chatOn } from "../chat-on.ts";
-import { t } from "../i18n/index.ts";
 import { isPaused } from "../status.ts";
 import { pickNameColor } from "./names.ts";
 

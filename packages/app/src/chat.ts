@@ -28,7 +28,6 @@ import { account, tooYoung } from "./account.ts";
 import { chatOn, chatOnSaved, onChatOn } from "./chat-on.ts";
 import { chatOff, onPrefsChange, setChatOff } from "./prefs.ts";
 import { play } from "./sound.ts";
-import { t } from "./i18n/index.ts";
 
 /** A chat line as this device keeps it: `at` is local time (when it shows). */
 export type ChatLine = NetChatLine;

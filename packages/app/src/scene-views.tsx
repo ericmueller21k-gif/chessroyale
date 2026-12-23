@@ -1,3 +1,4 @@
+import { restLine } from "./rest-words.ts";
 /**
  * The scenes' drawings (scenes.ts, `view`): each screen behind a game drawn by its own components with made-up props, as the game would
  * leave it. Nothing here talks to the server: the 1 v 1's session is a stand-in that answers its snapshot, a match's view is an object
@@ -19,7 +20,6 @@ import {
   RAID_SETTINGS,
   RANKED_1V1,
   mulberry32,
-  pausedLine,
   rankView,
   xpGrant,
   type ItemLook,
@@ -553,7 +553,7 @@ export const VIEWS: Record<string, () => VNode> = {
   autochessWaiting: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000, with: { words: t("autochess.waitingFor"), name: "QueensideCastler" } }} />,
   autochessDeclined: () => <AutoChessStartScene step={{ kind: "choose", note: t("autochess.unanswered", { name: "QueensideCastler" }) }} />,
   autochessFound: () => <AutoChessStartScene step={{ kind: "found" }} />,
-  autochessRefused: () => <AutoChessStartScene step={{ kind: "choose", note: pausedLine("autochess") }} />,
+  autochessRefused: () => <AutoChessStartScene step={{ kind: "choose", note: restLine("autochess") }} />,
   duelVote: () => <DuelScene step="vote" />,
   duelCountdown: () => <DuelScene step="countdown" />,
   duelReconnecting: () => <DuelScene step="reconnect" />,

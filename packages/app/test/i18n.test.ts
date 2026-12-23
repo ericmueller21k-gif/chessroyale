@@ -6,7 +6,7 @@ import { cupLine } from "../src/events.ts";
 import { CHAT_EMOJI, sayLabel } from "../src/chat-emoji.tsx";
 import { emojiTitle, groupWords, packWords, sayWords } from "../src/say-words.ts";
 import { questGoal, questName, timeLeft } from "../src/quest-words.ts";
-import { restLine } from "../src/rest-words.ts";
+import { RESTING, restLine } from "../src/rest-words.ts";
 import { CHESS_FIRST } from "../src/handbook/chess-first.ts";
 import { ACTIVITIES, ACTIVITY_LINES, AGE_GATE, ASK_AGE_LINE, CAPSULE_TEXT, CHAT_GROUPS, CHAT_PACKS, HOME_CHAT_PACK, QUESTS, WEEKLY_CUP, WEEKLY_CUP_TEXT, WELCOME_GIFT, WELCOME_TEXT, chatSays, pausedLine, questCountdown, AGE_STEP_LINE, GUEST, GUEST_LINES, RANKED_1V1, RANK_PROTECTION_LINE, SIGN_UP_PROMPT, TOO_YOUNG_LINE, TRIAL_ENDED, rankSteps, rankView } from "@chessroyale/core";
 import { rankShown, divisionShown } from "../src/rank-words.ts";
@@ -87,7 +87,7 @@ describe("i18n", () => {
     for (const e of CHAT_EMOJI) expect(emojiTitle(e.name)).toBe(e.label);
     for (const q of [...QUESTS.daily, ...QUESTS.weekly, QUESTS.forger]) expect([questName(q), questGoal(q), t(`quests.name.${q.id}` as Key)]).toEqual([q.name, q.goal, q.name]);
     for (const ms of [0, 59 * 60_000, 60 * 60_000, 47 * 3_600_000, 49 * 3_600_000]) expect(timeLeft(ms)).toBe(questCountdown(ms));
-    for (const what of ["solo", "ranked1v1", "trades", "signin"] as const) expect(restLine(what)).toBe(pausedLine(what));
+    for (const what of RESTING) expect(restLine(what)).toBe(pausedLine(what));
     const { young, games, ...cup } = WEEKLY_CUP_TEXT;
     for (const [k, text] of Object.entries(cup)) expect([t(`events.why.${k}` as Key), cupLine(text)]).toEqual([text, text]);
     expect([t("events.why.young", { n: 7 }), t("events.why.games", { need: 5, have: 2 }), t("events.name")]).toEqual([young(7), games(2, 5), WEEKLY_CUP.name]);

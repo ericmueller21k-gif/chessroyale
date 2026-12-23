@@ -1,6 +1,7 @@
+import { restLine } from "../rest-words.ts";
 import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { SQUADS, pausedLine } from "@chessroyale/core";
+import { SQUADS } from "@chessroyale/core";
 import { FdButton } from "../components/FrontDoor.tsx";
 import type { PartyClient } from "../squads.ts";
 import { InviteFriends } from "../components/Friends.tsx";
@@ -41,7 +42,7 @@ export function PartySheet({
 }) {
   const [code, setCode] = useState(joinCode ?? "");
   useServerStatus();
-  const resting = isPaused("squads") ? pausedLine("squads") : null;
+  const resting = isPaused("squads") ? restLine("squads") : null;
   const [copied, setCopied] = useState(false);
   const [, redraw] = useState(0);
   useEffect(() => party?.subscribe(() => redraw((n) => n + 1)), [party]);

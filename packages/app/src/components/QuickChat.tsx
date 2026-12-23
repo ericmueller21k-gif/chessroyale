@@ -17,7 +17,6 @@ import { useTurnChatOn } from "./ChatOptIn.tsx";
 import { UserIcon } from "./PixelIcon.tsx";
 import { DEFAULT_ICON } from "../glyph-art.ts";
 import { media } from "../media";
-import { t } from "../i18n/index.ts";
 
 /**
  * Quick chat in a match: preset lines and emoji only (see DECISIONS.md, "Quick chat in matches"). It never covers

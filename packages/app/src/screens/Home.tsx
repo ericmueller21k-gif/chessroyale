@@ -1,9 +1,10 @@
+import { restLine } from "../rest-words.ts";
 import { Fit } from "../components/Fit.tsx";
 import { t, type Key } from "../i18n/index.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
-import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, pausedLine, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
+import { CROWD_PARTY_MAX, BOSS_TIERS, type SoloBot, FRONT_DOOR, adminPlayable, bossDef, bossIdFromLink, bossThreat, canPick, dungeonOnly, menuBosses, unlockBosses, CROWD_SETTINGS, DEFAULT_SETTINGS as S, MATCHMAKING, MATCHMAKING_TYPES, PRIOR_RATING, RAID_SETTINGS, SQUADS, TUTORIAL, type BossDifficultyId, type MatchmakingType, type ModeChoiceId, type Pausable, type RankMode } from "@chessroyale/core";
 import { useAccount } from "./Profile.tsx";
 import { warmLocker } from "./Crates.tsx";
 import { bossAloneElo, chosenDifficulty, rememberDifficulty } from "../boss-difficulty.ts";
@@ -390,7 +391,7 @@ export function FriendsLayer({ loading, onlineLocked, leave, onCreateLobby, onJo
       mode={mode}
       loading={loading}
       onlineLocked={onlineLocked}
-      resting={isPaused(mode) ? pausedLine(mode) : null}
+      resting={isPaused(mode) ? restLine(mode) : null}
       onCreate={() => leave(() => makeAndCopy(mode, onCreateLobby))}
       onJoin={(code) => leave(() => onJoinLobby(code))}
       onSignIn={onSignIn}
@@ -712,7 +713,7 @@ export function HomeScreen({
   const live = useLive();
   // A part resting (a kill switch, status.ts): its way in is disabled, with its line.
   useServerStatus();
-  const rest = (what: Pausable) => (isPaused(what) ? pausedLine(what) : null);
+  const rest = (what: Pausable) => (isPaused(what) ? restLine(what) : null);
   // (From 1280 px the play column sits beside your card, with room at its top for the live window: a computer's only,
   // never a phone's or a tablet's, LIVE_WINDOW_MEDIA.)
   const wide = useMedia(LIVE_WINDOW_MEDIA);

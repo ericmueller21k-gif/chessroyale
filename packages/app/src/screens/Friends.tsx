@@ -1,8 +1,9 @@
+import { restLine } from "../rest-words.ts";
 import { t } from "../i18n/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { AccountTrouble, FRIENDS_TROUBLE } from "../components/AccountTrouble.tsx";
-import { FRIENDS, pausedLine, type FriendEntry, type PlayerSearchEntry } from "@chessroyale/core";
+import { FRIENDS, type FriendEntry, type PlayerSearchEntry } from "@chessroyale/core";
 import { FdButton, BackButton } from "../components/FrontDoor.tsx";
 import { FriendRow, InviteButton, InviteRow, friendStatus } from "../components/Friends.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
@@ -89,7 +90,7 @@ export function FriendsScreen({
           </FdButton>
         </div>
       )}
-      {status === "off" && <p class="fd-note fp-empty">{pausedLine("friends")}</p>}
+      {status === "off" && <p class="fd-note fp-empty">{restLine("friends")}</p>}
       {/* (Your account or the list didn't load: why, with Try again, never "Loading…" for good. Dec 21.) */}
       {status === "unknown" && (accountFailed || trouble ? (
         <div class="fp-trouble">{accountFailed ? <AccountTrouble failed={accountFailed} /> : <AccountTrouble failed={trouble!} onRetry={loadFriends} lines={FRIENDS_TROUBLE} />}</div>
