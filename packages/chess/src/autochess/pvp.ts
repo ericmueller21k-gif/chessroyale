@@ -30,10 +30,11 @@ export interface AcPlayer {
 export type AcPhase = "waiting" | "meet" | "buy" | "move" | "fight" | "result" | "over";
 
 /**
- * Why a game ended: a side ran out of HP, pressed Leave, or stayed away past `goneSeconds`; or, with no winner, both stayed away, or one
- * never opened it (or left before both had).
+ * Why a game ended: a side ran out of HP, pressed Leave, or stayed away past `goneSeconds` (or did nothing for `idleRounds`); the last
+ * round was played (`maxRounds`: more HP wins, the same is a tie); or, with no winner, both stayed away, or one never opened it (or left
+ * before both had).
  */
-export type AcEndWhy = "hp" | "left" | "gone" | "both_gone" | "noshow";
+export type AcEndWhy = "hp" | "rounds" | "left" | "gone" | "both_gone" | "noshow";
 
 export interface AcEnd {
   winner: "you" | "them" | null;
@@ -130,7 +131,8 @@ export type AcAction =
   | { t: "sellHeld"; index: number; kind: Kind; square: string }
   /** `done`: the rerolls this round so far, as the app shows them. */
   | { t: "reroll"; done: number }
-  | { t: "xp" }
+  /** `level`, `xp`: yours before it, as the app shows them. */
+  | { t: "xp"; level: number; xp: number }
   | { t: "move"; from: string; to: string }
   | { t: "undo"; at: string }
   | { t: "next" };

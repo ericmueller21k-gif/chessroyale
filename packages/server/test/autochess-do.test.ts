@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTOCHESS, AUTOCHESS_PVP } from "@chessroyale/core";
 import { AC_PROTOCOL, AC_UPDATE, type AcPlayer, type AcServerMessage, type AcView } from "@chessroyale/chess/autochess";
+import { ensureSchema } from "../src/accounts.ts";
 import { AutoChessGame } from "../src/autochess-do.ts";
 import { Matchmaker, type DuelPlayAnswer } from "../src/matchmaker.ts";
 import { PAIR_OLDEST, type Ticket } from "../src/queue.ts";
+import { memoryDb } from "./memory-db.ts";
 
 /**
  * Auto Chess between two people: the game's object (autochess-do.ts) on a fake runtime, and its queue (queue.ts PAIR_OLDEST, matchmaker.ts
@@ -52,8 +54,8 @@ function runtime() {
     blockConcurrencyWhile: (fn: () => Promise<unknown>) => fn(),
   };
   /** The object as Cloudflare starts it (again): the storage and sockets stay, everything in memory is new. */
-  const wake = async () => {
-    const g = new AutoChessGame(ctx as unknown as DurableObjectState, {} as never);
+  const wake = async (env: object = {}) => {
+    const g = new AutoChessGame(ctx as unknown as DurableObjectState, env as never);
     await new Promise((res) => setImmediate(res));
     return g;
   };
@@ -72,9 +74,9 @@ function runtime() {
 
 const hello = { t: "hello", v: AC_PROTOCOL };
 
-async function playing() {
+async function playing(env: object = {}) {
   const rt = runtime();
-  const g = await rt.wake();
+  const g = await rt.wake(env);
   expect(await g.create("ABCDE", { a: player("ann"), b: player("bob") })).toBe(true);
   const [a, b] = [rt.socket("a"), rt.socket("b")];
   await rt.say(g, a, hello);
@@ -160,6 +162,39 @@ describe("the game's object", () => {
     await rt.say(rt.g, rt.a, { t: "say", line: 1 });
     expect(rt.b.sent.at(-1)).toMatchObject({ t: "said", from: "them", line: 1 });
   });
+
+  it("a player with a chat ban sends no line, and is told until when", async () => {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql);
+    await sql.run("INSERT INTO chat_mod_log (at, user_id, action, by, reason, until) VALUES (?, 'ann', 'ban', 'admin:e', 'slurs', ?)", T0, T0 + 86_400_000);
+    const rt = await playing({ DB: d1 });
+    for (const ws of [rt.a, rt.b]) await rt.say(rt.g, ws, { t: "say", line: 1 });
+    expect(rt.a.sent.filter((m) => m.t === "sayNo")).toMatchObject([{ reason: "mod", block: { until: T0 + 86_400_000 } }]);
+    expect(rt.a.sent.filter((m) => m.t === "said")).toMatchObject([{ from: "them" }]);
+  });
+
+  it("Cancel just after pairing calls the game off at once, so the other player isn't left waiting", async () => {
+    const rt = runtime();
+    const g = await rt.wake();
+    await g.create("ABCDE", { a: player("ann"), b: player("bob") });
+    const b = rt.socket("b");
+    await rt.say(g, b, hello);
+    await g.abandon("someone-else");
+    expect(b.game.phase).toBe("waiting");
+    await g.abandon("ann");
+    expect(b.game.end).toEqual({ winner: null, why: "noshow" });
+  });
+
+  it("two open tabs nobody touches: the game ends by itself, closes, and sets no alarm again", async () => {
+    const rt = await playing();
+    for (let i = 0; rt.r.alarm !== null; i++) {
+      expect(i).toBeLessThan(200);
+      await rt.at(rt.g, rt.r.alarm);
+      await rt.settled();
+    }
+    expect(rt.a.game).toMatchObject({ round: AUTOCHESS_PVP.idleRounds, end: { winner: null, why: "both_gone" } });
+    expect([rt.store.size, rt.r.alarm, await rt.g.status()]).toEqual([0, null, null]);
+  }, 30_000);
 
   it("a finished game refuses its code to another until it closes, then deletes everything", async () => {
     const rt = await playing();
