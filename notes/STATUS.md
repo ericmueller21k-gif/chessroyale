@@ -413,6 +413,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Tutorial kit:** review findings 1 and 2 fixed at 452ecd7fc. Not sent to the parts: they merge once, from its next push (3 to 8, 11, hum only, the policy sentence, centering, the light fixes). Then the delta read since 5035bfacf, the parts' last sizes. The checklist is a push of its own after that.
 - **Tower tutorial:** 538cef0e6 (30 tickets on the won page). It widens the real result page's ticket box, nothing moved: the layout watch checks that page too. Its save line was checked against claude/tower-save 6e67e0ed9; tell it if that branch changes.
 
+## 2026-12-23 03:07Z by the clock (all five tutorials play start to finish)
+- **Boss Battle tutorial** 1ccf578d3 (town 99f94190f and kit 452ecd7fc in; 12 of 12 of its browser tests, CI not run). Decided: cut `danger` and `strike`, first line "Here he is. This is where you fight him.", one lit box on `yours`; done together with the kit's next sha. Pictures with Eric.
+- **Kit** 21962a9e2 (3 to 8, 11, hum, policy, centering) is NOT the one for the parts; the lights, his box and the lighter board come next, then its full sha goes to: boss, tower, crowd, duel, squads, chest. The 50 v 50 then drops its `.tut-stage .gm-main > .screen` rule.
+- **83** bb1ac9070: phones and the upright tablet read and right; still coming: 900 x 700, and the bracket scrolling its own panel to your next match. Tell the Squads tutorial's helper its sha and what is in sight at 360 x 640.
+- **86** (layout fixes 10): on a computer, Hollow's Lights Out dock runs 14 to 20 px below the window, a real bug in the live game.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
