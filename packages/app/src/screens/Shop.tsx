@@ -1,9 +1,12 @@
 import type { ComponentChildren, JSX } from "preact";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { lazyGroup, worded } from "../lazy.tsx";
+import { num, t, type Key } from "../i18n/index.ts";
+import { Rich, aCrate, listed, offerWords, percent, wordsOf } from "../i18n/shop-parts.tsx";
+import { Fit } from "../components/Fit.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, SHOP_TAB_COLORS, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
+import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, SHOP_TAB_COLORS, chatPack, chatPickCap, chatSays, crateName, offerOnSale, shopItem, shopOffersPack, shopPrice, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
 import { account, buyCrateKey, buyShopCrate, buyShopItem, priceNow, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
@@ -19,11 +22,15 @@ import { CoinsPopup } from "./Coins.tsx";
 import { checkoutReturn } from "../payments.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 
+/** (A component, so its words are read as it's drawn.) */
+function ChampionsLoading() {
+  return <PageLoading line={t("champions.loading")} />;
+}
 /** The Champions tab (champion-tab/ChampionsTab.tsx): its own chunk, with the champions' drawings, loaded as the tab opens. */
-const ChampionsTab = lazyGroup(() => import("../champion-tab/ChampionsTab.tsx")).screen("ChampionsTab", <PageLoading line="Loading champions" />);
+const ChampionsTab = lazyGroup(() => import("../champion-tab/ChampionsTab.tsx")).screen("ChampionsTab", <ChampionsLoading />);
 
 /** The shop's tabs, in their order. */
-const AREAS = [["shop", "Shop"], ["crates", "Crates"], ["champions", "Champions"], ["locker", "Locker"]] as const;
+const AREAS = [["shop", "shop.tabShop"], ["crates", "shop.tabCrates"], ["champions", "shop.tabChampions"], ["locker", "shop.tabLocker"]] as const;
 type Area = (typeof AREAS)[number][0];
 
 /**
@@ -82,7 +89,7 @@ function ShopTabs({ onBack, initial, onHandbook, demo }: { onBack: () => void; i
       <div class="shop-head">
         <BackButton onClick={onBack} />
         {/* (The coin count opens the coin pop-up over the shop: Eric, Dec 2, "it should be like a pop-up, big pop-up".) */}
-        <button type="button" class="shop-coins shop-coins-buy" aria-label={`${shop?.coins ?? 0} coins. Get coins`} onClick={() => (play("menuSelect"), setCoins(true))}>
+        <button type="button" class="shop-coins shop-coins-buy" aria-label={t("shop.coinsButton", { n: shop?.coins ?? 0 })} onClick={() => (play("menuSelect"), setCoins(true))}>
           <Coin size={30} /> {shop?.coins ?? 0}
           <span class="shop-coins-plus" aria-hidden="true">
             +
@@ -94,7 +101,7 @@ function ShopTabs({ onBack, initial, onHandbook, demo }: { onBack: () => void; i
       <div class="area-tabs" role="tablist">
         {AREAS.map(([a, name]) => (
           <button type="button" role="tab" key={a} aria-selected={area === a} class={area === a ? "on" : ""} data-tut={a === "locker" ? "shop-locker" : undefined} onClick={() => setArea(a)}>
-            {name}
+            <Fit k={name} />
           </button>
         ))}
       </div>
@@ -104,7 +111,7 @@ function ShopTabs({ onBack, initial, onHandbook, demo }: { onBack: () => void; i
       {area !== "crates" && <div class={`area-backdrop crates-backdrop crates-bg-${!SHOP_TAB_COLORS ? "plain" : area === "shop" ? "mint" : area === "champions" ? "rose" : "gold"}`} aria-hidden="true" />}
       {/* (The shop resting, a kill switch: the shop and crates say so; your locker stays.) */}
       {area !== "locker" && isPaused("shop") ? (
-        <p class="shop-note">{pausedLine("shop")}</p>
+        <p class="shop-note">{t("shop.resting")}</p>
       ) : area === "champions" ? (
         <ChampionsTab />
       ) : config?.accounts && profile && area === "crates" ? (
@@ -115,7 +122,7 @@ function ShopTabs({ onBack, initial, onHandbook, demo }: { onBack: () => void; i
         <>
       {!shop ? (
         // (Still loading on a first visit: the guest account is being made. Unavailable only once that's known.)
-        config && (!config.accounts || profile) ? <p class="muted">The shop needs your account, which isn't available here.</p> : <PageLoading />
+        config && (!config.accounts || profile) ? <p class="muted">{t("shop.noAccount")}</p> : <PageLoading />
       ) : (
         <>
           <ShopPage onCrates={() => setArea("crates")} />
@@ -252,18 +259,18 @@ type Offer = ShopOffer;
  * since Dec 3). The Gift and Beta crates' lines said "limited-time" until Dec 3, as their clocks did: nothing in the shop rotates yet.
  * The card the mockup called "Gift Crate" sells the Winter Crate, so since Dec 13 it says so (docs/decisions/2026-12-13-crates-for-coins.md).
  */
-const CARDS: readonly { id: Exclude<Offer, "bundle">; name: string; line: string; Art: () => JSX.Element }[] = [
-  { id: "boss", name: "Boss Crate", line: "A random boss's crate. Opens without a key.", Art: () => <BossCrateArt /> },
-  { id: "hunchess", name: "HunChess Crate", line: "A classic crate with a variety of rewards.", Art: HunchessCrateArt },
-  { id: "gift", name: "Winter Crate", line: "A crate with special rewards.", Art: WinterCrateArt },
-  { id: "beta", name: "Beta Crate", line: "A crate for early supporters.", Art: BetaCrateArt },
+const CARDS: readonly { id: Exclude<Offer, "bundle">; name: () => string; line: Key; Art: () => JSX.Element }[] = [
+  { id: "boss", name: () => "Boss Crate", line: "shop.lineBoss", Art: () => <BossCrateArt /> },
+  { id: "hunchess", name: () => "HunChess Crate", line: "shop.lineHunchess", Art: HunchessCrateArt },
+  { id: "gift", name: () => "Winter Crate", line: "shop.lineGift", Art: WinterCrateArt },
+  { id: "beta", name: () => "Beta Crate", line: "shop.lineBeta", Art: BetaCrateArt },
   // (Dec 17, Eric's Spring Crate #1: the sixth card, before the key.)
-  { id: "spring", name: "Spring Crate", line: "A crate of Easter, magic and garden items.", Art: SpringCrateArt },
-  { id: "key", name: "Crate Key", line: "Opens one crate.", Art: KeyArt },
+  { id: "spring", name: () => "Spring Crate", line: "shop.lineSpring", Art: SpringCrateArt },
+  { id: "key", name: () => t("shop.key"), line: "shop.lineKey", Art: KeyArt },
 ];
 const POP = {
-  limited: "Limited: a rotating shop item. It leaves the shop when its time is up.",
-  soon: "Buying opens soon.",
+  limited: "shop.limited",
+  soon: "shop.soon",
 } as const;
 
 /**
@@ -275,33 +282,40 @@ const POP = {
  */
 function ShopPage({ onCrates }: { onCrates: () => void }) {
   const [pop, setPop] = useState<keyof typeof POP | Offer | null>(null);
-  const ribbon = discountLabel();
+  // (core's discountLabel, "50% OFF", in the language shown.)
+  const off = SHOP.discount > 0 ? percent(Math.round(Math.min(1, SHOP.discount) * 100)) : null;
+  const ribbon = off && t("shop.percentOff", { percent: off });
   const tap = (id: Offer) => (offerOnSale(id) ? () => (play("menuSelect"), setPop(id)) : () => setPop("soon"));
   return (
     <>
       <p class="muted shop-line">
-        {ribbon ? `Everything in the shop is ${ribbon.replace(" OFF", " off")} during beta.` : "You can buy crates and crate keys with coins."}
+        {off ? t("shop.introDiscount", { percent: off }) : t("shop.intro")}
       </p>
-      <section class="shop-offer" data-offer="bundle" aria-label="Special offer: Crate + Key Bundle">
+      <section class="shop-offer" data-offer="bundle" aria-label={t("shop.offerLabel")}>
         <span class="shop-offer-tab">
           <svg viewBox="0 0 20 14" aria-hidden="true">
             <path d="M2 12 L1 3 L6 7 L10 1 L14 7 L19 3 L18 12 Z" fill="currentColor" />
           </svg>
-          SPECIAL OFFER
+          {t("shop.specialOffer")}
         </span>
         {ribbon && <span class="shop-ribbon">{ribbon}</span>}
         <span class="shop-offer-art">
           <BundleArt />
         </span>
         <div class="shop-offer-text">
-          <h2>Crate + Key Bundle</h2>
-          <strong>3 Keys + 3 Random Crates</strong>
+          <h2>{t("shop.bundle")}</h2>
+          <strong>{t("shop.bundleHas")}</strong>
           <em>
-            Includes a chance at a{" "}
-            <span class="shop-mythic-icon">
-              <MythicCrateArt />
-            </span>{" "}
-            Mythic Crate.
+            <Rich
+              k="shop.bundleMythic"
+              parts={{
+                crate: (
+                  <span class="shop-mythic-icon">
+                    <MythicCrateArt />
+                  </span>
+                ),
+              }}
+            />
           </em>
           <Price id="bundle" onTap={tap("bundle")} />
         </div>
@@ -312,7 +326,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
         {CARDS.map(({ id, name, line, Art }) => (
           <div key={id} class="shop-card" data-offer={id}>
             {SHOP.limited.includes(id) && (
-              <button type="button" class="shop-clock" aria-label={`${name} is limited`} onClick={() => setPop("limited")}>
+              <button type="button" class="shop-clock" aria-label={t("shop.isLimited", { name: name() })} onClick={() => setPop("limited")}>
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <circle cx="10" cy="10" r="7.5" fill="#fffaf0" stroke="#1d1d1f" stroke-width="2" />
                   <path d="M10 5.5 V10 H13.5" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -323,14 +337,14 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
             <span class="shop-card-art">
               <Art />
             </span>
-            <strong>{name}</strong>
-            <span class="shop-card-line">{line}</span>
+            <strong>{name()}</strong>
+            <span class="shop-card-line">{t(line)}</span>
             <Price id={id} onTap={tap(id)} />
           </div>
         ))}
       </div>
       </div>
-      {pop === "soon" || pop === "limited" ? <ShopPop text={POP[pop]} onClose={() => setPop(null)} /> : pop && <BuyPop offer={pop} onClose={() => setPop(null)} onCrates={onCrates} />}
+      {pop === "soon" || pop === "limited" ? <ShopPop text={t(POP[pop])} onClose={() => setPop(null)} /> : pop && <BuyPop offer={pop} onClose={() => setPop(null)} onCrates={onCrates} />}
     </>
   );
 }
@@ -342,7 +356,7 @@ function Price({ id, onTap }: { id: Offer; onTap: () => void }) {
   // (Struck through only while our own discount is on, never for a price that changed since this page was opened.)
   const was = now < full && now === shopPrice(full);
   return (
-    <button type="button" class="shop-price" aria-label={was ? `${now} coins, was ${full}` : `${now} coins`} onClick={onTap}>
+    <button type="button" class="shop-price" aria-label={was ? t("shop.priceWas", { n: now, full }) : t("shop.price", { n: now })} onClick={onTap}>
       <Coin />
       {was && <s>{full}</s>}
       <b>{now}</b>
@@ -355,7 +369,7 @@ function Price({ id, onTap }: { id: Offer; onTap: () => void }) {
  * locker's dialog over its dimmed back, as the reward card and the token box; Eric, Dec 13: "same kind of blue visual style"). Its words
  * and ▶ OK, or `children` (a buy's own contents). Escape or a tap outside closes it.
  */
-export function ShopPop({ text, label = "Shop", onClose, children, class: cls }: { text?: string; label?: string; onClose: () => void; children?: ComponentChildren; class?: string }) {
+export function ShopPop({ text, label = t("shop.tabShop"), onClose, children, class: cls }: { text?: string; label?: string; onClose: () => void; children?: ComponentChildren; class?: string }) {
   // (The latest onClose, so the listener below stays the one added as it opened.)
   const close = useRef(onClose);
   close.current = onClose;
@@ -378,7 +392,7 @@ export function ShopPop({ text, label = "Shop", onClose, children, class: cls }:
             <div class="locker-dialog-actions">
               <button type="button" class="ff-button small" autoFocus onClick={onClose}>
                 <Go />
-                OK
+                <Fit k="common.ok" />
               </button>
             </div>
           </>
@@ -394,50 +408,46 @@ export const Go = () => <span aria-hidden="true">▶ </span>;
 type BuyStep = { at: "ask" } | { at: "busy"; had: number } | { at: "done"; had: number; head: string; text: string; bought?: CratesBought } | { at: "refused"; text: string; short: boolean; /** The price changed: its line stays, even short of the new one. */ moved?: boolean };
 
 /** A buy's name, its title in the pop-up: "Winter Crate", "Crate Key", "Crate + Key Bundle". */
-const offerName = (offer: Offer): string => (offer === "bundle" ? "Crate + Key Bundle" : (CARDS.find((c) => c.id === offer)?.name ?? "Crate"));
+const offerName = (offer: Offer): string => (offer === "bundle" ? t("shop.bundle") : (CARDS.find((c) => c.id === offer)?.name() ?? "Crate"));
 
 /** What a buy is called in its pop-up's question: "a Crate Key", "a Winter Crate", "the Crate + Key Bundle". */
-const buyName = (offer: Offer): string => (offer === "bundle" ? `the ${offerName(offer)}` : `a ${offerName(offer)}`);
-
-/** A crate's name with its article: "a Winter Crate", or a boss's crate as it's named ("Babur's Boss Crate"). */
-const aCrate = (id: string): string => (id.startsWith("boss-") ? crateName(id) : `a ${crateName(id)}`);
+const buyName = (offer: Offer): string => (offer === "bundle" ? t("shop.theBundle") : offer === "key" ? t("shop.aKey") : t("shop.aCrate", { crate: offerName(offer) }));
 
 /**
  * A crate buy's "bought" line (Dec 13), from what the server stored: "You bought a Winter Crate." The bundle's says each crate it gave, a
  * Mythic Crate first: "You got 3 crate keys, a Mythic Crate and 2 Winter Crates."
  */
 function boughtLine(offer: Offer, b: CratesBought): string {
-  if (offer !== "bundle") return `You bought ${b.crates[0] ? aCrate(b.crates[0]) : buyName(offer)}.`;
+  if (offer !== "bundle") return t("shop.bought", { what: b.crates[0] ? aCrate(b.crates[0]) : buyName(offer) });
   const counts = new Map<string, number>();
   for (const id of [...b.crates].sort((x, y) => Number(y === MYTHIC_CRATE.id) - Number(x === MYTHIC_CRATE.id))) counts.set(id, (counts.get(id) ?? 0) + 1);
-  const parts = [`${b.keys} crate ${b.keys === 1 ? "key" : "keys"}`, ...[...counts].map(([id, n]) => (n === 1 ? aCrate(id) : `${n} ${crateName(id)}s`))];
-  return `You got ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]}.`;
+  const parts = [t("shop.nKeys", { n: b.keys }), ...[...counts].map(([id, n]) => (n === 1 ? aCrate(id) : t("shop.nCrates", { n, crate: crateName(id) })))];
+  return t("shop.got", { what: listed(parts) });
 }
 
-/** A number of coins as the pop-up writes it: "1,250". */
-const count = (n: number): string => n.toLocaleString("en-US");
-export const moreCoins = (n: number): string => `You need ${count(Math.max(1, n))} more coins.`;
+/** What a buy is short of, in coins as the pop-up writes them: "You need 1,250 more coins." */
+export const moreCoins = (n: number): string => t("shop.moreCoins", { n: Math.max(1, n), shown: num(Math.max(1, n)) });
 
 /** A buy's coins: what you have, its price, and what's left (`after` null: a dash). `bought`: it's done, and `after` is what you have now. */
 export function CoinRows({ had, price, after, bought }: { had: number; price: number; after: number | null; bought?: boolean }) {
   return (
     <dl class="shop-pop-rows">
       <div>
-        <dt>Your coins</dt>
+        <dt>{t("shop.yourCoins")}</dt>
         <dd>
-          <Coin size={16} /> {count(had)}
+          <Coin size={16} /> {num(had)}
         </dd>
       </div>
       <div>
-        <dt>Price</dt>
+        <dt>{t("shop.priceRow")}</dt>
         <dd>
-          <Coin size={16} /> {count(price)}
+          <Coin size={16} /> {num(price)}
         </dd>
       </div>
       <div class="shop-pop-after">
-        <dt>{bought ? "Your coins now" : "After"}</dt>
+        <dt>{bought ? t("shop.coinsNow") : t("shop.after")}</dt>
         <dd>
-          <Coin size={16} /> {after === null ? "–" : count(after)}
+          <Coin size={16} /> {after === null ? "–" : num(after)}
         </dd>
       </div>
     </dl>
@@ -466,7 +476,7 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
   const coins = profile?.shop?.coins ?? 0;
   const price = priceNow(offer);
   const [step, setStep] = useState<BuyStep>(() =>
-    scene ? { at: "done", had: coins + price, head: "Added to your crates and keys.", text: boughtLine(offer, scene), bought: scene } : { at: "ask" },
+    scene ? { at: "done", had: coins + price, head: t("shop.addedBoth"), text: boughtLine(offer, scene), bought: scene } : { at: "ask" },
   );
   const words = useRef<HTMLParagraphElement>(null);
   // (The bundle's drop plays its crates' landing sounds: made ahead in the sound worker as its pop-up opens, so none is made on its frames.)
@@ -488,15 +498,15 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
         await buyCrateKey();
         const keys = account().profile?.locker?.keys ?? 0;
         play("sell");
-        setStep({ at: "done", had, head: "Added to your keys.", text: `You have ${keys} crate ${keys === 1 ? "key" : "keys"} now.` });
+        setStep({ at: "done", had, head: t("shop.addedKeys"), text: t("shop.keysNow", { n: keys }) });
       } else {
         const bought = await buyShopCrate(offer);
         play("sell");
-        setStep({ at: "done", had, head: offer === "bundle" ? "Added to your crates and keys." : "Added to your crates.", text: boughtLine(offer, bought), bought });
+        setStep({ at: "done", had, head: offer === "bundle" ? t("shop.addedBoth") : t("shop.addedCrates"), text: boughtLine(offer, bought), bought });
       }
     } catch (e) {
       const { status, price: now } = e as { status?: number; price?: number };
-      setStep({ at: "refused", text: e instanceof Error ? e.message : "Something went wrong.", short: status === 402, moved: now !== undefined });
+      setStep({ at: "refused", text: wordsOf(e), short: status === 402, moved: now !== undefined });
     } finally {
       sending.current = false;
       if (closeAfter.current) onClose();
@@ -509,7 +519,7 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
   const after = step.at === "done" ? coins : had - price;
   const card = CARDS.find((c) => c.id === offer);
   const Art = card?.Art ?? BundleArt;
-  const note = offer === "key" ? (card?.line ?? "") : offerLine(offer as CrateOffer, !!profile?.admin);
+  const note = offer === "key" ? t("shop.lineKey") : offerWords(offer as CrateOffer, !!profile?.admin);
   return (
     <ShopPop label={offerName(offer)} onClose={close} class={`shop-pop-buy${offer === "bundle" ? " shop-pop-bundle" : ""}`}>
       <h2 class="ff-title shop-pop-title">{offerName(offer)}</h2>
@@ -525,7 +535,7 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
         ) : step.at === "refused" ? (
           step.text
         ) : (
-          `Buy ${buyName(offer)} for ${count(price)} coins?`
+          t("shop.buyAsk", { what: buyName(offer), n: price, shown: num(price) })
         )}
       </p>
       <CoinRows had={had} price={price} after={step.at !== "done" && had < price ? null : after} bought={step.at === "done"} />
@@ -535,22 +545,22 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
           <>
             <button type="button" class="ff-button small" onClick={() => (play("menuSelect"), onCrates())}>
               <Go />
-              Go to Crates
+              <Fit k="shop.goToCrates" />
             </button>
             <button type="button" class="ff-button small" autoFocus onClick={onClose}>
               <Go />
-              Done
+              <Fit k="common.done" />
             </button>
           </>
         ) : (
           <>
             <button type="button" class="ff-button small" autoFocus={!short} disabled={busy || short} onClick={() => void buy()}>
               <Go />
-              Buy
+              <Fit k="shop.buy" />
             </button>
             <button type="button" class="ff-button small" autoFocus={short} disabled={busy} onClick={onClose}>
               <Go />
-              Cancel
+              <Fit k="common.cancel" />
             </button>
           </>
         )}
@@ -560,4 +570,4 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
 }
 
 /** (The settings' words too: the locker's boards are named as Settings names them.) */
-export const ShopScreen = worded(ShopTabs, ["settings"], <div class="screen"><PageLoading /></div>);
+export const ShopScreen = worded(ShopTabs, ["settings", "shop", "crates", "locker", "champions", "coins", "scoresheets"], <div class="screen"><PageLoading /></div>);

@@ -146,7 +146,7 @@ function ThemeChoice() {
   );
 }
 
-const ChampionOpen = lazyGroup(() => import("../champion-open/ChampionOpen.tsx")).screen("ChampionOpen", null);
+const ChampionOpen = lazyGroup(() => import("../champion-open/ChampionOpen.tsx"), ["champions", "locker"]).screen("ChampionOpen", null);
 /** Opening a champion (admins; Eric, Dec 21; champion-open/): the one picked above in his chroma, whatever isn't picked at random. */
 function ChampionOpening() {
   const [one, setOne] = useState<{ champion: ChampionId; chroma: ChromaId } | null>(null);

@@ -16,5 +16,7 @@
   "common.signUp": "Sign up",
   "common.code": "CODE",
   "common.you": "You",
-  "common.player": "Player"
+  "common.player": "Player",
+  "common.done": "Done",
+  "common.wrong": "Something went wrong."
 }

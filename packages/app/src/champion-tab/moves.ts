@@ -3,19 +3,20 @@
  * together into short moves with their sounds, without the battle's waits for its banners and effects. Pure: the frames and the times.
  */
 import { LAST_STAND } from "@chessroyale/chess";
+import type { Key } from "../i18n/index.ts";
 import type { ChampionFx } from "../characters/champion-fx.tsx";
 import type { Anim, Character, Frame } from "../characters/sprite.ts";
 import type { SoundName } from "../sound.ts";
 
 export type MoveId = "strike" | "play" | "lastStand" | "blows" | "fall" | "rise";
-/** The preview's buttons, in their order, in the players' words. */
-export const MOVES: readonly { id: MoveId; name: string }[] = [
-  { id: "strike", name: "Strike" },
-  { id: "play", name: "Play a move" },
-  { id: "lastStand", name: "Last Stand" },
-  { id: "blows", name: "Take the blows" },
-  { id: "fall", name: "Fall" },
-  { id: "rise", name: "Get up" },
+/** The preview's buttons, in their order, each with its words' key. */
+export const MOVES: readonly { id: MoveId; name: Key }[] = [
+  { id: "strike", name: "champions.moveStrike" },
+  { id: "play", name: "champions.movePlay" },
+  { id: "lastStand", name: "champions.moveLastStand" },
+  { id: "blows", name: "champions.moveBlows" },
+  { id: "fall", name: "champions.moveFall" },
+  { id: "rise", name: "champions.moveRise" },
 ];
 
 export interface Beat {
