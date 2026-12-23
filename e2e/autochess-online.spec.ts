@@ -417,7 +417,7 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
 
   // Invited: the wait says who, their name whole at any width, and nothing has moved.
   await invite(page);
-  await expect(them(page)).toContainText("Waiting for QueensideCastler…");
+  await expect(them(page)).toHaveText(/Waiting for\s*QueensideCastler(?!…)/);
   expect(await placesOf(page)).toEqual(chosen);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.waitForTimeout(300);
@@ -451,7 +451,7 @@ test("inviting a friend: the empty platform, their box, Decline, Accept and Play
   await bob.getByRole("button", { name: "Leave", exact: true }).first().click();
   await bob.getByRole("button", { name: "Leave", exact: true }).last().click();
   await page.getByRole("button", { name: "Play again" }).click({ timeout: 15_000 });
-  await expect(them(page)).toContainText("Waiting for QueensideCastler…");
+  await expect(them(page)).toHaveText(/Waiting for\s*QueensideCastler(?!…)/);
   await expect(box(bob)).toBeVisible({ timeout: 15_000 });
   await answer(bob, "Accept");
   await inGame();

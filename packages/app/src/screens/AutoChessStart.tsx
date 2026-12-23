@@ -41,7 +41,7 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
               {friend ? (
                 <span key="friend" class="dv-st-finding ac-start-with" ref={them}>
                   <span>{friend.words} </span>
-                  <span data-fit>{friend.name}…</span>
+                  <span data-fit>{friend.name}</span>
                 </span>
               ) : (
                 <span class="dv-st-finding">{line}</span>
