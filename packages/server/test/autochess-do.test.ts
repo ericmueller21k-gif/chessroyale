@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AUTOCHESS, AUTOCHESS_PVP, mulberry32 } from "@chessroyale/core";
+import { AUTOCHESS, AUTOCHESS_PVP, CAPACITY, FRIENDS, mulberry32 } from "@chessroyale/core";
 import { AC_PROTOCOL, AC_UPDATE, type AcPlayer, type AcServerMessage, type AcView } from "@chessroyale/chess/autochess";
 import { ensureSchema } from "../src/accounts.ts";
 import { AutoChessGame } from "../src/autochess-do.ts";
+import { dismissInvite } from "../src/friends.ts";
 import { Matchmaker, type DuelPlayAnswer } from "../src/matchmaker.ts";
 import { PAIR_OLDEST, type Ticket } from "../src/queue.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -231,6 +232,13 @@ describe("the queue", () => {
     expect(pairs(ticket("ann", ["bob"]), ticket("bob"), ticket("cy"), ticket("di"))).toEqual(["ann+cy", "bob+di"]);
     expect(pairs(ticket("bob"), ticket("ann", ["bob"]))).toEqual([]);
     expect(pairs({ id: "x", at: 0, seenAt: 0 }, ticket("ann"))).toEqual([]);
+    // (A friend's invite: those two alone, each named on the other's ticket.)
+    const to = (uid: string, friend: string, code = "AAAAA"): Ticket => ({ ...ticket(uid), info: { ...ticket(uid).info, invite: { code, friend } } });
+    expect(pairs(to("ann", "bob"), ticket("bob"), ticket("cy"), to("bob", "ann"))).toEqual(["ann+bob", "bob+cy"]);
+    const took = to("bob", "ann", "BBBBB");
+    for (const other of [to("cy", "ann"), to("bob", "cy"), { ...took, info: { ...took.info, invite: { code: "BBBBB", friend: "ann", accepts: true } } }]) expect(pairs(to("ann", "bob"), other)).toEqual([]);
+    // (Two who invited each other, each by a code of their own.)
+    expect(pairs(to("ann", "bob"), took)).toEqual(["ann+bob"]);
   });
 
   class Queue extends Matchmaker {
@@ -267,5 +275,124 @@ describe("the queue", () => {
     over.add(code);
     expect(await ask("ann")).toMatchObject({ searching: true });
     expect(await mm.autochessNext("unknown-ticket")).toEqual({ expired: true });
+  });
+
+  /** A queue on a real invites table: `invite` stores one and searches as its sender, `accept` as the friend it's to. */
+  async function invites() {
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const made: { players: Record<string, AcPlayer>; invited: boolean }[] = [];
+    const games = { idFromName: (n: string) => n, get: () => ({ create: async (_c: string, players: Record<string, AcPlayer>, _quick: boolean, invited: boolean) => !!made.push({ players, invited }), status: async () => ({ phase: "buy" }) }) };
+    const ctx = { storage: { get: async () => undefined, put: async () => undefined, delete: async () => true, list: async () => new Map() }, blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn(), waitUntil: () => undefined };
+    const mm = new Queue(ctx as unknown as DurableObjectState, { AUTOCHESS: games, DB: d1 } as never);
+    const search = (uid: string, n: number, invite?: object, tab = uid): Promise<DuelPlayAnswer> => mm.autochessNext(null, { ...ticket(uid).info, search: { tab, n }, ...(invite ? { invite } : {}) });
+    const invite = async (from: string, to: string, code: string, n = 1) => {
+      await sql.run("INSERT OR REPLACE INTO invites (from_id, to_id, kind, code, at, expires_at) VALUES (?, ?, 'autochess', ?, ?, ?)", from, to, code, Date.now(), Date.now() + FRIENDS.inviteMinutes * 60_000);
+      return ((await search(from, n, { code, friend: to })) as { ticket: string }).ticket;
+    };
+    const accept = (uid: string, from: string, code: string) => search(uid, 1, { code, friend: from, accepts: true });
+    const open = async () => (await sql.all<{ code: string }>("SELECT code FROM invites WHERE expires_at > ?", Date.now())).map((r) => r.code);
+    return { sql, mm, made, search, invite, accept, open };
+  }
+  const asks = (w: Awaited<ReturnType<typeof invites>>, t: string) => w.mm.autochessNext(t);
+
+  it("a friend's invite is for those two alone: strangers pair with each other, and the one who accepts gets the one who asked", async () => {
+    const w = await invites();
+    const ann = await w.invite("ann", "bob", "AAAAA");
+    expect(await w.search("cy", 1)).toMatchObject({ searching: true });
+    // (Someone else with the code, or its friend with another's: not let in.)
+    expect(await w.accept("di", "ann", "AAAAA")).toEqual({ ended: "ended" });
+    expect(await w.accept("bob", "ann", "BBBBB")).toEqual({ ended: "ended" });
+    const { code } = (await w.accept("bob", "ann", "AAAAA")) as { code: string };
+    expect(await asks(w, ann)).toMatchObject({ code });
+    expect(w.made.map((m) => [Object.values(m.players).map((p) => p.uid).sort(), m.invited])).toEqual([[["ann", "bob"], true]]);
+    expect(await w.sql.all("SELECT 1 FROM invites")).toEqual([]);
+    expect(await w.search("di", 1)).toHaveProperty("code");
+    expect(w.made[1]!.invited).toBe(false);
+  });
+
+  it("every way out drops the invite, and an Accept after it opens nothing: Cancel, another search in this tab or another, no more asking", async () => {
+    const w = await invites();
+    const gone = async (code: string) => {
+      expect(await w.accept("bob", "ann", code)).toEqual({ ended: "ended" });
+      expect(await w.open()).toEqual([]);
+    };
+    await w.mm.cancel(await w.invite("ann", "bob", "AAAAA", 1), { tab: "ann", n: 1 });
+    await gone("AAAAA");
+    await w.invite("ann", "bob", "BBBBB", 2);
+    await w.search("ann", 3);
+    await gone("BBBBB");
+    // (An invite ends a search the same way, and its other tab, asking again, joins it rather than ending it.)
+    await w.search("ann", 1, undefined, "laptop");
+    const c = await w.invite("ann", "bob", "CCCCC", 4);
+    expect(await w.search("ann", 1, undefined, "laptop")).toMatchObject({ ticket: c });
+    expect(await w.search("ann", 3)).toMatchObject({ ticket: c });
+    await w.search("ann", 1, undefined, "phone");
+    await gone("CCCCC");
+    await w.invite("ann", "bob", "DDDDD", 5);
+    vi.useFakeTimers({ now: Date.now() + CAPACITY.queue.ticketTtlMs + 1, toFake: ["Date"] });
+    await gone("DDDDD");
+    vi.useRealTimers();
+    expect(w.made).toEqual([]);
+  });
+
+  it("the one who asked hears what became of it: declined, unanswered, or still open; a read that fails ends nothing", async () => {
+    const w = await invites();
+    const first = await w.invite("ann", "bob", "AAAAA", 1);
+    expect(await asks(w, first)).toMatchObject({ searching: true });
+    await w.sql.run("DELETE FROM invites");
+    expect(await asks(w, first)).toEqual({ ended: "declined" });
+    expect(await asks(w, first)).toEqual({ expired: true });
+    const second = await w.invite("ann", "bob", "BBBBB", 2);
+    await w.sql.run("UPDATE invites SET at = 1, expires_at = ?", 1 + FRIENDS.inviteMinutes * 60_000);
+    expect(await asks(w, second)).toEqual({ ended: "unanswered" });
+    const closed = await w.invite("ann", "bob", "DDDDD", 3);
+    await dismissInvite(w.sql, "bob", "ann", Date.now());
+    expect(await asks(w, closed)).toEqual({ ended: "declined" });
+    const third = await w.invite("ann", "bob", "CCCCC", 4);
+    await w.sql.run("ALTER TABLE invites RENAME TO away");
+    expect(await asks(w, third)).toMatchObject({ searching: true });
+  });
+
+  it("the one who accepted stops waiting once the one who asked has left", async () => {
+    const w = await invites();
+    const ann = await w.invite("ann", "bob", "AAAAA");
+    // (Kept apart by a block made meanwhile, so the two wait in line together.)
+    const bob = (await w.mm.autochessNext(null, { ...ticket("bob", ["ann"]).info, search: { tab: "bob", n: 1 }, invite: { code: "AAAAA", friend: "ann", accepts: true } })) as { ticket: string };
+    expect(await asks(w, bob.ticket)).toMatchObject({ searching: true });
+    await w.mm.cancel(ann, { tab: "ann", n: 1 });
+    expect(await asks(w, bob.ticket)).toEqual({ ended: "ended" });
+    expect(await asks(w, bob.ticket)).toEqual({ expired: true });
+  });
+
+  it("both invite each other at the same moment: one game, and neither invite is left", async () => {
+    const w = await invites();
+    const [ann, bob] = [await w.invite("ann", "bob", "AAAAA"), await w.invite("bob", "ann", "BBBBB")];
+    const [a, b] = [await asks(w, ann), await asks(w, bob)] as { code: string }[];
+    expect(a!.code).toBeTruthy();
+    expect(b!.code).toBe(a!.code);
+    expect(w.made.map((m) => m.invited)).toEqual([true]);
+    await vi.waitFor(async () => expect(await w.sql.all("SELECT 1 FROM invites")).toEqual([]));
+  });
+
+  it("an app that goes without a word: its invite closes by itself, though nobody asks the queue anything", async () => {
+    const w = await invites();
+    await w.invite("ann", "bob", "AAAAA");
+    expect(await w.open()).toEqual(["AAAAA"]);
+    vi.useFakeTimers({ now: Date.now() + CAPACITY.queue.ticketTtlMs + 1, toFake: ["Date"] });
+    await vi.waitFor(async () => expect(await w.open()).toEqual([]), { timeout: CAPACITY.queue.formEveryMs * 3 });
+  });
+
+  it("a search asked again is given its own ticket for that friend, or the game it found; another search, tab or friend isn't", async () => {
+    const w = await invites();
+    const ann = await w.invite("ann", "bob", "AAAAA", 2);
+    const again = (tab: string, n: number, friend: string) => w.mm.autochessOpen("ann", { tab, n }, friend);
+    expect(await again("ann", 2, "bob")).toMatchObject({ searching: true, ticket: ann });
+    for (const [tab, n, friend] of [["ann", 1, "bob"], ["ann", 3, "bob"], ["laptop", 2, "bob"], ["ann", 2, "cy"]] as const) expect(await again(tab, n, friend)).toBeNull();
+    // (Nor is another account, whatever it sends.)
+    expect(await w.mm.autochessOpen("cy", { tab: "ann", n: 2 }, "bob")).toBeNull();
+    const { code } = (await w.accept("bob", "ann", "AAAAA")) as { code: string };
+    expect(await again("ann", 2, "bob")).toEqual({ playing: code });
+    expect(await w.mm.autochessOpen("bob", { tab: "bob", n: 1 })).toEqual({ playing: code });
   });
 });

@@ -1,4 +1,4 @@
-import { BOSS_BRAIN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelZone, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
+import { BOSS_BRAIN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, rankView, votedControl, type ChatSay, type ChatSent, type DuelZone, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
 import {
   DUEL_PING,
@@ -930,8 +930,8 @@ export interface TownBotGame {
 export type DuelQueueState =
   /** `delayUntil`: ranked's delayed queue (L1): the server pairs this search from then on (missing: now). */
   | { kind: "searching"; since: number; delayUntil?: number }
-  /** Refused: resting (the kill switch), signing in needed, banned, or an error; `message` says so. */
-  | { kind: "refused"; message: string; banned?: boolean; signIn?: boolean }
+  /** Refused: resting (the kill switch), signing in needed, banned, or an error; `message` says so. `ended`: a friend's invite came to nothing. */
+  | { kind: "refused"; message: string; ended?: InviteEnd; banned?: boolean; signIn?: boolean }
   /** `back`: Auto chess's game you were already in. */
   | { kind: "found"; code: string; back?: boolean }
   | { kind: "cancelled" };
@@ -1000,11 +1000,14 @@ export class DuelQueue {
    * `resume`: carry on with a search saved before a reload (its ticket, its wait). `town`: begun at a town's park table (Nov 27): the
    * first ask says so (`town=1`), and once paired the town seats the pair at that table (server live-hub.ts townMatch).
    * `game`: Auto chess's queue is asked the same way (`/api/autochess/`); its search is its start screen's, and a reload ends it.
+   * `invite`: a friend invited to Auto chess, by account, or the code of the invite accepted: a search for those two alone, which ends
+   * with the invite (`refused`, `ended`).
    */
   constructor(
     resume?: SavedQueue | null,
     private readonly town = false,
     private readonly game: "1v1" | "autochess" = "1v1",
+    private readonly invite?: { friend: string } | { invite: string },
   ) {
     const t = testParams();
     // (A resumed search keeps its own, where the test switches are allowed: the address may have lost them.)
@@ -1045,6 +1048,7 @@ export class DuelQueue {
     else {
       q.set("search", this.search);
       if (this.town) q.set("town", "1");
+      for (const [k, v] of Object.entries(this.invite ?? {})) q.set(k, v);
     }
     const s = q.toString();
     return s ? `?${s}` : "";
@@ -1078,6 +1082,7 @@ export class DuelQueue {
         expired?: boolean;
         delayMs?: number;
         back?: boolean;
+        ended?: InviteEnd;
       };
       if (this.stopped) {
         // Cancelled while this ask was out, before any ticket was known (the first ask): the server made one, so it's
@@ -1088,6 +1093,8 @@ export class DuelQueue {
       if (typeof body.botRating === "number") this.botRating = body.botRating;
       // The server doesn't know this ticket any more (it went while this device slept): ask afresh, still searching.
       // (Expired with no ticket sent can't be: refused, rather than asking again and again.)
+      // (A friend's invite is over with its ticket: asking afresh would invite them again.)
+      if (body.ended || (body.expired && this.invite)) return this.set({ kind: "refused", message: "That invite has ended.", ended: body.ended ?? "ended" });
       if (body.expired) {
         if (!this.ticket) return this.set({ kind: "refused", message: "Couldn't find a match. Try again." });
         this.ticket = null;

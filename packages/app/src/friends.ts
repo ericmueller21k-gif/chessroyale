@@ -332,10 +332,10 @@ export const removeFriend = (id: string) => act("remove", { id });
 export const blockPlayer = (id: string) => act("block", { id });
 export const unblockPlayer = (id: string) => act("unblock", { id });
 export const saveFriendSettings = (patch: { invites?: FriendsState["settings"]["invites"]; showOnline?: boolean; dnd?: boolean }) => act("settings", patch);
-/** Declines an invite to you: off your list (and the toast). */
-export function dismissInvite(inv: InviteEntry) {
+/** Declines an invite to you, or takes one you `joined` off your list (and the toast). */
+export function dismissInvite(inv: InviteEntry, joined = false) {
   if (toast?.kind === "invite" && inviteKey(toast.inv) === inviteKey(inv)) hideToast();
-  return act("dismiss", { id: inv.from });
+  return act("dismiss", { id: inv.from, ...(joined ? { joined } : {}) });
 }
 
 // ---------------- Finding players by name ----------------
@@ -372,8 +372,8 @@ export interface InviteHost {
   /** Makes one in the home screen's mode (a private lobby, or with Squads picked a party) and goes there. "stayed": you were in
    * Chess Town and chose Stay at "Leave Chess Town?", so nothing is made. */
   create(): Promise<InviteTarget | null | "stayed">;
-  /** Joins an invite's lobby or party; `taken` once it goes (in Chess Town only after "Leave": Stay keeps the invite). */
-  join(kind: InviteKind, code: string, taken: () => void): void;
+  /** Joins an invite's lobby, party or game (`from`: who sent it); `taken` once it goes (in Chess Town only after "Leave": Stay keeps the invite). */
+  join(kind: InviteKind, code: string, taken: () => void, from: string): void;
 }
 let host: InviteHost | null = null;
 export function setInviteHost(h: InviteHost | null) {
@@ -405,10 +405,18 @@ export async function invitePlayer(uid: string): Promise<InviteTarget | null> {
 
 /** Joins an invite (its lobby or party), and takes it off your list. */
 export function joinInvite(inv: InviteEntry) {
-  host?.join(inv.kind, inv.code, () => {
-    hideToast();
-    void dismissInvite(inv).catch(() => undefined);
-  });
+  host?.join(
+    inv.kind,
+    inv.code,
+    () => {
+      hideToast();
+      // (An Auto chess game's queue takes the invite itself, once the two are in: dismissing it here would decline it.)
+      if (inv.kind !== "autochess") return void dismissInvite(inv, true).catch(() => undefined);
+      if (state) state = { ...state, invites: state.invites.filter((i) => i !== inv) };
+      emit();
+    },
+    inv.name,
+  );
 }
 
 // ---------------- For screens ----------------

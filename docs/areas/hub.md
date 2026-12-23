@@ -421,7 +421,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     of your friends) under their link.
   - **A new invite or friend request** shows in one small box at the top right of a front-door page (never over a match or the queue;
     Eric, Nov 16; requests too since Dec 17, [decision](../decisions/2026-12-17-friend-notices.md)), on top, pushing nothing, for
-    `FRIENDS.toastMs`: "<Name> invited you" over "to a Crowd lobby", or "<Name> wants to be friends" over "Friend request"; Decline and
+    `FRIENDS.toastMs`: "<Name> invited you" over "to a Crowd lobby" (or "to play Auto chess": [autochess.md](autochess.md)), or "<Name> wants to be friends" over "Friend request"; Decline and
     Accept (into the lobby or party, off your list; or friends). A phone's is under its top bar, the town's included; a computer's is in
     the right column under FRIENDS › and the live line. One at a time, invites first; a new invite takes a request's place at once. None
     shows on the friends page: its list has them with their buttons, so they count as seen there (`noticesSeen`).

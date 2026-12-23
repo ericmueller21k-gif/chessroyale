@@ -9040,6 +9040,8 @@ export const AUTOCHESS_PVP = {
   idleRounds: 3,
   /** A found game that hasn't opened after this long (s): Back works, so nobody is stuck on "Opponent found…". */
   backAfterSeconds: 4,
+  /** A friend's invite refused is answered no sooner than this (ms), whatever the reason, so its speed says nothing either. */
+  inviteRefuseMs: 700,
   fightRetrySeconds: 15,
 } as const;
 

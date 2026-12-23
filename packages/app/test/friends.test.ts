@@ -207,7 +207,7 @@ describe("friends in the app", () => {
     posted.length = 0;
     joinInvite(friends.invites[0]!);
     expect(joined).toEqual(["crowd:ABCDE"]);
-    await vi.waitFor(() => expect(posted).toEqual([{ path: "/api/friends/dismiss", body: { id: "f1" } }]));
+    await vi.waitFor(() => expect(posted).toEqual([{ path: "/api/friends/dismiss", body: { id: "f1", joined: true } }]));
     expect(inviteToast()).toBeNull();
   });
 

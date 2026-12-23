@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CROWD_PARTY, CROWD_PARTY_MAX, modeSettings, type Settings } from "@chessroyale/core";
+import { CROWD_PARTY, CROWD_PARTY_MAX, FRIENDS, modeSettings, type Settings } from "@chessroyale/core";
 import { SQUADS_PROTOCOL, type PartyServerMessage } from "@chessroyale/chess/squads";
 import { CROWD_PARTY_LINES, PartyCore, newPartyRecord } from "../src/squads-party.ts";
 import { Matchmaker, type PlayAnswer } from "../src/matchmaker.ts";
@@ -517,8 +517,8 @@ describe("Do Not Disturb (Eric, Nov 16)", () => {
   it("dismissing a 50 v 50 party's invite says what it was for (its seat is a + again)", async () => {
     const { sql, now, a, b } = await db();
     expect(await sendInvite(sql, a, b, "crowdparty", "PRTY2", false, now)).toMatchObject({ ok: true });
-    expect(await dismissInvite(sql, b, a)).toEqual({ ok: true, was: { kind: "crowdparty", code: "PRTY2" } });
-    expect(await dismissInvite(sql, b, a)).toEqual({ ok: true });
+    expect(await dismissInvite(sql, b, a, now)).toEqual({ ok: true, was: { kind: "crowdparty", code: "PRTY2" } });
+    expect(await dismissInvite(sql, b, a, now)).toEqual({ ok: true });
   });
 });
 
@@ -578,8 +578,19 @@ describe("50 v 50 party invites through the friends API", () => {
     expect(await crowdInviteOpen(W.sql, bo, "PRTY2", W.now)).toBe(true);
     expect((await W.call(1, "dismiss", { id: cy })).status).toBe(200);
     expect(W.uninvited).toEqual([["PRTY2", bo]]);
+    // (One used by joining doesn't count for the wait: Ann may ask him back at once.)
+    await W.sql.run("UPDATE invites SET at = at - ?", FRIENDS.reinviteMs);
+    for (let i = 0; i < 2; i++) {
+      expect((await W.call(0, "invite", { id: bo, kind: "crowdparty", code: "PRTY2" })).status).toBe(200);
+      expect((await W.call(1, "dismiss", { id: ann, joined: true })).status).toBe(200);
+    }
+    expect((await W.call(0, "invite", { id: bo, kind: "crowdparty", code: "PRTY2" })).status).toBe(200);
+    expect((await W.call(1, "dismiss", { id: ann })).status).toBe(200);
     // A block takes the invite between them back, and the seat with it.
     W.uninvited.length = 0;
+    // (The one he declined counts for the 30-second wait.)
+    expect((await W.call(0, "invite", { id: bo, kind: "crowdparty", code: "PRTY3" })).status).toBe(429);
+    await W.sql.run("UPDATE invites SET at = at - ?", FRIENDS.reinviteMs);
     expect((await W.call(0, "invite", { id: bo, kind: "crowdparty", code: "PRTY3" })).status).toBe(200);
     expect((await W.call(1, "block", { id: ann })).status).toBe(200);
     expect(W.uninvited).toEqual([["PRTY3", bo]]);

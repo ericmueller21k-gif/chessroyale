@@ -24,6 +24,8 @@ export interface MatchExit {
   kind: "resign" | "leave";
   /** The confirm's line: what happens. */
   note: string;
+  /** The same line when you leave to join a friend instead of going home. */
+  joinNote?: string;
   /** Leaves (after the confirm). */
   go: () => void;
   /** Where a screen words its leave its own way (Auto chess: the row "Leave", the question "Leave this game?"). */

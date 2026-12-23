@@ -96,6 +96,8 @@ export interface AcRecord {
   code: string;
   createdAt: number;
   quick?: true;
+  /** One of the two invited the other, so Play again invites them again. */
+  invited?: true;
   players: Record<Seat, AcPlayer>;
   phase: AcPhase;
   phaseAt: number;
@@ -115,11 +117,12 @@ export interface AcRecord {
   end: { winner: Seat | null; why: AcEndWhy; at: number } | null;
 }
 
-export function newAcRecord(code: string, now: number, players: Record<Seat, AcPlayer>, quick = false): AcRecord {
+export function newAcRecord(code: string, now: number, players: Record<Seat, AcPlayer>, quick = false, invited = false): AcRecord {
   return {
     code,
     createdAt: now,
     ...(quick ? { quick: true as const } : {}),
+    ...(invited ? { invited: true as const } : {}),
     players,
     phase: "waiting",
     phaseAt: now,
@@ -501,6 +504,7 @@ export class AcRoom {
       themGoneUntil: gone === undefined ? null : gone + AUTOCHESS_PVP.goneSeconds * 1000,
       end: r.end ? { winner: r.end.winner === null ? null : r.end.winner === s ? "you" : "them", why: r.end.why } : null,
       ...(r.quick ? { quick: true as const } : {}),
+      ...(r.invited ? { invited: true as const } : {}),
     };
   }
 
