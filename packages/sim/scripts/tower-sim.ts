@@ -25,15 +25,16 @@
  *   a floor ("1"), a floor with a boss ("1:bigboy"), or a boss at a difficulty ("very-easy:clown"); a line a game to stdout.
  *   `SIM_SET=before`: the numbers of before Dec 23. `SIM_BRAIN=stockfish`: the bosses on the stand-in of a device that can't run Maia.
  *   "santa": the dungeon's refereed match against Santa. `SIM_SERVER=<level>`: his moves as the engine server plays them (every move
- *   scored, drawn at that Stockfish level: the lobby's hisSearched), not Maia's.
+ *   scored, then drawn as the lobby's hisSearched does by SANTA_MATCH.serverDraw), not Maia's. `<level>` is `draw` for that draw, or a
+ *   Stockfish level behind the blunder guard, as he played before Dec 23. `SIM_LOOSE=<n>`: another draw to try.
  *   `SIM_NODES`: the boss's own search (250,000), which picks no move of a boss on Maia, so a small one is only quicker.
  *   npx tsx packages/sim/scripts/tower-sim.ts summary                        prints the tables for reports/tower-sim.md
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BATTLE_TOWER, BOSS_ALONE_SCORING, BOSS_BRAIN, BOSS_DIFFICULTY, DEFAULT_SETTINGS, RAID_SETTINGS, finishFloor, floorSettings, floorStrength, mulberry32, newRun, raidBossElo, santaMatchSettings, startFloor, towerPool, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ALONE_SCORING, BOSS_BRAIN, BOSS_DIFFICULTY, DEFAULT_SETTINGS, RAID_SETTINGS, finishFloor, floorSettings, floorStrength, levelForMaia, mulberry32, newRun, SANTA_MATCH, raidBossElo, santaMatchSettings, startFloor, towerPool, type Settings } from "@chessroyale/core";
 import { Chess } from "chess.js";
-import { HumanUciEngine, KIT_TURN_STEPS, MatchRunner, applyMove, bossGuardFrom, bossMoveFromScores, gameEnd, hatSteer, legalMoves, type Opening } from "@chessroyale/chess";
+import { HumanUciEngine, KIT_TURN_STEPS, MatchRunner, applyMove, bossGuardFrom, bossMoveFromScores, gameEnd, hatSteer, legalMoves, looseDraw, type Opening } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../src/maia-process.ts";
 
@@ -137,7 +138,7 @@ async function battle(floorSettings: Partial<Settings>, seed: number, rating: nu
     // begins one at a time; on these engines, a timed one with nobody at the screen.)
     if (r.bossToMove()) {
       for (let s = 0; s < KIT_TURN_STEPS && r.nextStep("hisTurn"); s++) await r.playStep(engines, "hisTurn");
-      if (r.bossToMove() && process.env.SIM_SERVER) await serverMove(r, engine, Number(process.env.SIM_SERVER));
+      if (r.bossToMove() && process.env.SIM_SERVER) await serverMove(r, engine, process.env.SIM_SERVER);
       else if (r.bossToMove()) await r.playBoss(engines[0]);
       continue;
     }
@@ -229,13 +230,15 @@ function before() {
 }
 
 /** Santa's move as his refereed match plays it (server lobby.ts askHis, hisSearched): every move he may play scored, one drawn at `elo`. */
-async function serverMove(r: MatchRunner, engine: Awaited<ReturnType<typeof createNodeEngine>>, elo: number) {
+async function serverMove(r: MatchRunner, engine: Awaited<ReturnType<typeof createNodeEngine>>, level: string) {
   const at = r.boards.get(r.state.boards[0]!)!.fen;
   const kind = r.bossMoveKind();
   const allowed = r.bossAllowed();
   const ok = await engine.scoreMoves(at, legalMoves(at));
   const mate = ok.find((m) => (!allowed || allowed.includes(m.move)) && gameEnd(applyMove(at, m.move), []) === "checkmate")?.move;
-  let move = mate ?? bossMoveFromScores(ok, kind, elo, simRng, DEFAULT_SETTINGS.kingStrikeLoss, bossGuardFrom(DEFAULT_SETTINGS), allowed);
+  const mine = ok.filter((m) => !allowed || allowed.includes(m.move));
+  const loose = level === "draw" && kind === "elo" && mine.length > 0;
+  let move = mate ?? (loose ? looseDraw(at, mine, Number(process.env.SIM_LOOSE ?? SANTA_MATCH.serverDraw), simRng) : bossMoveFromScores(ok, kind, level === "draw" ? levelForMaia(SANTA_MATCH.maia) : Number(level), simRng, DEFAULT_SETTINGS.kingStrikeLoss, bossGuardFrom(DEFAULT_SETTINGS), allowed));
   if (move && !mate && kind === "elo") move = hatSteer(at, move, ok, r.bossHats(), allowed);
   r.applyBossMove(move ?? (allowed ?? legalMoves(at))[0]!);
 }

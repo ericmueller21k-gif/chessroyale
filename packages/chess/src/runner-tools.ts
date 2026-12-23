@@ -713,8 +713,16 @@ export function easyDraw(fen: string, top: readonly MoveScore[], rating: number,
   const i1 = Math.max(1, s.draw.findIndex(([x], i) => rating <= x || i === s.draw.length - 1));
   const [[xa, ta], [xb, tb]] = [s.draw[i1 - 1]!, s.draw[i1]!];
   const t = ta + ((Math.min(xb, Math.max(xa, rating)) - xa) * (tb - ta)) / (xb - xa);
+  return looseDraw(fen, top, t, rng, s.maxLoss);
+}
+
+/**
+ * One of the scored moves, each weighed exp(−loss ÷ `t`), never one past `maxLoss` points nor a queen or rook for nothing (isGift; the
+ * best move is never that). The easy stand-in's draw, and Santa's on the server (SANTA_MATCH.serverDraw).
+ */
+export function looseDraw(fen: string, top: readonly MoveScore[], t: number, rng: Rng, maxLoss: number = BOSS_STAND_IN.maxLoss): string {
   const best = Math.max(...top.map((m) => m.expected));
-  const left = top.map((m) => ({ move: m.move, points: moveLoss(best, m.expected).points })).filter((m) => m.points <= s.maxLoss);
+  const left = top.map((m) => ({ move: m.move, points: moveLoss(best, m.expected).points })).filter((m) => m.points <= maxLoss);
   const weights = left.map((m) => Math.exp(-m.points / t));
   // (Drawn, and drawn again without it if it's a gift: the check is only made on moves drawn.)
   for (;;) {
@@ -723,7 +731,7 @@ export function easyDraw(fen: string, top: readonly MoveScore[], rating: number,
     let r = rng() * total;
     let i = weights.findIndex((w) => (r -= w) < 0);
     if (i < 0) i = weights.reduce((last, w, j) => (w > 0 ? j : last), 0);
-    if (!isGift(fen, left[i]!.move)) return left[i]!.move;
+    if (!left[i]!.points || !isGift(fen, left[i]!.move)) return left[i]!.move;
     weights[i] = 0;
   }
 }
