@@ -260,6 +260,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Container restarted 01:03Z; nothing lost.
 - Layout watch shift 5 done (audit 045e64f80). **Shift 6** and **layout-fixes-9** (73, 74, 75) start now: briefs layout-watch-shift-6.md, layout-fixes-9.md. Ids in the next entry.
 
+## 2026-12-23 01:05Z by the clock (two new helpers)
+- **Layout watch shift 6**: session_01JuCWRtE52Vnnk3ytdMbDvY. **Layout fixes 9**: session_01JuCWRsUcrfs5jhoZMGuP83, claude/layout-fixes-9. Shift 5 (session_01JuCWRufEPHP1Uf7ioihR4v) archived.
+- Testers page: **#1686** b2b647745, helper session_01JuCWRsVEKBPU2Ec4fRkL5e subscribed.
+- Merge order: claude/dungeon-back-race, #1681, then two-boards/town-tags fixes, #1684, #1686. #1679 on Eric's yes.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
