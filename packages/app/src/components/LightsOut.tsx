@@ -138,6 +138,7 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
       </span>
       {st.meter && c ? (
         <span
+          data-tut="lights-meter"
           class={`lo-meter${rate !== null && rate >= hold ? " ok" : ""}`}
           role="meter"
           aria-valuemin={0}

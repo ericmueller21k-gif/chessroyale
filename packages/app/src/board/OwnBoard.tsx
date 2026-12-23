@@ -711,7 +711,7 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
   const white = orientation === "white";
 
   return (
-    <div ref={rootRef} class={`board hb orientation-${orientation}${small ? "" : " hb-manipulable"}${jump ? " hb-jump" : ""}`} data-board="own">
+    <div ref={rootRef} data-tut="board" class={`board hb orientation-${orientation}${small ? "" : " hb-manipulable"}${jump ? " hb-jump" : ""}`} data-board="own">
       <div ref={containerRef} class="hb-container">
         <div ref={boardRef} class="hb-board" onPointerDown={onDown} onPointerMove={onMovePointer} onPointerUp={onUp} onPointerCancel={onUp}>
           {Object.entries(own.squares).map(([sq, color]) => (
