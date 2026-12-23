@@ -89,3 +89,20 @@ Read: only `e5aa97b94..e1b9f8d51` on `claude/autochess-pvp`.
 I broke 12 guards one at a time: the admin gate, pause, blocks, ban, Cancel, chat ban, late reveals, move-step moves, Buy XP, the idle count, the last round and the cash-in pause. The new tests caught all 12.
 
 Typecheck passes for core, chess, server and app, the packages with changed code. The Auto Chess and kill switch tests pass but for A. I did not run the e2e.
+
+# Third read: A and B (Dec 23)
+
+Read: only `e1b9f8d51..28d30fd5d` on `claude/autochess-pvp`.
+
+**Verdict: MERGE**, once CI is green. Nothing to fix.
+
+- **A, the test that failed by chance:** the object's tests now roll the same every run. Its file passed all 6 runs in a row, and the same rolls mean the same result each time. The browser spec now also reads a fight from the result, which covers a round that is a draw at once.
+- **B, the idle count:** any message for the current round counts, refused or not.
+- **Can `here` be sent without limit?** The socket's own limit applies (20 a second). 500 in one round stored the game once, moved no alarm and sent neither player anything.
+- **Can it hurt the other player?** No. It never moves a step's clock. With one side sending only `here` and the other playing, rounds were no longer than with a silent player (67 s against 71 s), and the one playing won on HP in round 7. The one cost is that the game runs to 0 HP instead of ending after round 3. Without the other's Next round, a result shows for its full 12 s.
+- **Does `you.idle` leak?** No. It is only in that player's own view, and the other player is sent no message when it changes.
+- **Past and future rounds:** still ignored. Rounds 0, 2, -1, 1.5, "1", null, missing and NaN in round 1 counted for nothing. After the game is over nothing counts.
+
+I broke four things one at a time (the round check, refused taps counting, `here` being accepted, `idle` staying private) and the new tests caught all four. The Auto Chess and kill switch tests pass (52), and typecheck passes for core, chess, server, app and the e2e. I did not run the e2e.
+
+**For the screens' PR:** a `here` that arrives just after a round turns is answered with `no: true` and doesn't count for the new round. So the app should show nothing for that answer, and send `here` again on the next tap in the new round.
