@@ -174,7 +174,7 @@ export const REINA_LINES: ChampionLines = {
     "One last step. I know this part!",
     "Don't rush it. You've got it.",
     "Get the confetti ready. Not yet, though!",
-    "I'm about to get my chair back. Finish it!",
+    "Save me a dance. Now finish it!",
     "I'm already proud of you. Now go finish it!",
   ],
 };

@@ -149,7 +149,7 @@ export const NINJA_LINES: ChampionLines = {
   ahead: [
     "We are winning. Whisper it.",
     "That was clean. Do it again.",
-    "You took that one like a shadow.",
+    "That was quiet and perfect.",
     "I nodded. Did you see?",
     "The boss is counting its pieces again.",
     "You would make a fine ninja.",
@@ -162,7 +162,7 @@ export const NINJA_LINES: ChampionLines = {
     "My foot is tapping. That is rare.",
   ],
   thin: [
-    "There are few guards left on its walls.",
+    "Its walls have few guards left.",
     "I can hear how empty it is there.",
     "Soon there will be nobody left to hide from.",
     "They keep leaving. Show them out.",
