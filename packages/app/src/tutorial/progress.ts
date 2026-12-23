@@ -1,0 +1,90 @@
+import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
+import { account, api, noteTutorials, refreshProfile } from "../account.ts";
+import type { TutorialId } from "./open.ts";
+
+/**
+ * Which tutorials you've finished: the account's, on the server (server tutorial.ts). This tells it when a part starts and when it's been played
+ * to its end. A finish the server hasn't taken yet (no connection, or sooner than a part can be played) stays on this device and is sent again.
+ */
+
+const KEY = "brc.tutorialsPlayed";
+/** The finishes to send, for one account. */
+interface Unsent {
+  user: string;
+  parts: TutorialPartId[];
+}
+const isPart = (p: unknown): p is TutorialPartId => (TUTORIAL.parts as readonly unknown[]).includes(p);
+const me = () => (account().profile?.user.signedIn ? account().profile!.user.id : null);
+
+function unsent(user: string): TutorialPartId[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Unsent | null;
+    return v?.user === user && Array.isArray(v.parts) ? v.parts.filter(isPart) : [];
+  } catch {
+    return [];
+  }
+}
+function keep(user: string, parts: TutorialPartId[]): void {
+  try {
+    if (parts.length) localStorage.setItem(KEY, JSON.stringify({ user, parts } satisfies Unsent));
+    else localStorage.removeItem(KEY);
+  } catch {
+    // (No storage: it's still sent below, once.)
+  }
+}
+
+const post = <T>(what: "start" | "finish", part: TutorialPartId) => api<T>(`/api/tutorial/${what}`, { method: "POST", body: JSON.stringify({ part }) });
+
+/** The parts you've finished, in their order: the server's, and those played here it hasn't answered for yet. */
+export function finishedTutorials(): TutorialPartId[] {
+  const user = me();
+  if (!user) return [];
+  const done = [...(account().profile?.tutorials ?? []), ...unsent(user)];
+  return TUTORIAL.parts.filter((p) => done.includes(p));
+}
+
+/** A part begins, from its opening (a test's jump into its middle isn't one). */
+export function tutorialStarted(part: TutorialId): void {
+  if (isPart(part) && me()) void post("start", part).catch(() => undefined);
+}
+
+/** A part was played to its end. */
+export function tutorialFinished(part: TutorialId): void {
+  const user = me();
+  if (!isPart(part) || !user || finishedTutorials().includes(part)) return;
+  keep(user, [...unsent(user), part]);
+  void sendFinished();
+}
+
+let sending = false;
+let again: ReturnType<typeof setTimeout> | undefined;
+/** Sends the finishes this device still has: as a part ends, and at each load (Layer.tsx). */
+export async function sendFinished(): Promise<void> {
+  const user = me();
+  if (sending || !user || !unsent(user).length) return;
+  sending = true;
+  clearTimeout(again);
+  let waitMs = 0;
+  const tried = new Set<TutorialPartId>();
+  try {
+    // (Read afresh each time: another may finish while one is on its way.)
+    for (let part; (part = unsent(user).find((p) => !tried.has(p))); ) {
+      tried.add(part);
+      const a = await post<{ finished: TutorialPartId[]; waitMs?: number }>("finish", part);
+      if (me() !== user) return;
+      if (a.waitMs) {
+        waitMs = Math.max(waitMs, a.waitMs);
+        continue;
+      }
+      noteTutorials(a.finished);
+      keep(user, unsent(user).filter((p) => p !== part));
+      // (The Welcome Chest waits in the locker from the fifth on.)
+      if (a.finished.length === TUTORIAL.parts.length) await refreshProfile();
+    }
+  } catch {
+    // (Not reached, or refused: it stays, for the next load.)
+  } finally {
+    sending = false;
+  }
+  if (waitMs) again = setTimeout(() => void sendFinished(), waitMs + 250);
+}

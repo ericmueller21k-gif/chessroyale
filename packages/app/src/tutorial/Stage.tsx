@@ -16,6 +16,7 @@ import { Narrator, lineMs } from "./Narrator.tsx";
 import { closeTutorial, openTutorial, type Opened } from "./open.ts";
 import { Opening, type OpeningLook } from "./Opening.tsx";
 import { PARTS } from "./parts.ts";
+import { tutorialFinished, tutorialStarted } from "./progress.ts";
 import { Runner, litNames } from "./runner.ts";
 import { SkipAsk } from "./SkipAsk.tsx";
 import type { Step, TutorialContext, TutorialPart } from "./types.ts";
@@ -171,6 +172,7 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
 
   useEffect(() => {
     warmMumble();
+    if (!at) tutorialStarted(part.id);
     void runner.start(at);
     return run.leave;
   }, []);
@@ -193,6 +195,8 @@ function Running({ part, at }: { part: AnyPart; at: string | null }) {
   const step = runner.step;
   // From here to the end card (or any other way out: this effect's own end), the time on every screen is the match's.
   useLayoutEffect(() => (done ? undefined : wearClock(() => ctx.clock.screen())), [done]);
+  // (Played to its last step from its first: neither a skip nor a test's jump into the middle counts.)
+  useEffect(() => void (state.kind === "done" && !at && tutorialFinished(part.id)), [state.kind]);
   // What's on the layer: the line up, or the last one for a moment after it (LINGER_MS).
   const shown = useRef<{ step: Step<unknown>; line: Extract<typeof state, { kind: "line" }> } | null>(null);
   if (state.kind === "line" && step) shown.current = { step, line: state };

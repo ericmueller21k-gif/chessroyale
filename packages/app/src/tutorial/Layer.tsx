@@ -1,6 +1,7 @@
 import { useEffect } from "preact/hooks";
 import { onAccountChange } from "../account.ts";
 import { lazyGroup } from "../lazy.tsx";
+import { sendFinished } from "./progress.ts";
 import { hasTutorials, openTutorial, tutorialAsked, useTutorialOpen } from "./open.ts";
 
 const kit = lazyGroup(() => import("./Stage.tsx"));
@@ -20,7 +21,13 @@ export function TutorialLayer() {
     };
     const off = onAccountChange(look);
     look();
-    return off;
+    const send = () => hasTutorials() && void sendFinished();
+    const offSend = onAccountChange(send);
+    send();
+    return () => {
+      off();
+      offSend();
+    };
   }, []);
   return open && <Stage key={`${open.part}:${open.at}`} {...open} />;
 }
