@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BOSS_POWERS, TOWER_SHOP, mulberry32, type BossPowerState, type Settings } from "@chessroyale/core";
 import { ITEM_STEP, MatchRunner, USE_STEP, bossRules, diceMarks, hisTurnFen, holdTargets, layerMoves, legalMoves, mergeLayers, rageOf, roadblockSquare, NO_MARKS, type BossRules, type TurnContext } from "../src/index.ts";
-import { KIT_OPENING, fakeEngine, kitBattles, kitBosses, kitSettings, runBattle, towerBosses, type KitBattle } from "./boss-kit-lib.ts";
+import { KIT_OPENING, fakeEngine, kitBattles, kitBosses, kitSettings, runBattle, towerBosses, type KitBattle, recordedGame } from "./boss-kit-lib.ts";
 
 /**
  * The Battle Tower's items used from the God King's menu and as the floor begins (v2, Dec 7, phase B; chess tower-uses.ts, the runner's
@@ -112,7 +112,7 @@ describe("tower items v2 (Dec 7): the God King's menu's and the floor's start it
   });
   afterAll(() => w.restore());
 
-  it("each is used and does what it says, through the kit's checks on every position, his powers live", async () => {
+  it("each is used and does what it says, through the kit's checks on every position, his powers live", recordedGame(async () => {
     const ids = towerBosses();
     const tally: Record<string, number> = {};
     const add = (k: string) => (tally[k] = (tally[k] ?? 0) + 1);
@@ -173,7 +173,7 @@ describe("tower items v2 (Dec 7): the God King's menu's and the floor's start it
     expect(tally["freeze:held"] ?? 0).toBeGreaterThanOrEqual(Math.floor(ids.length * 0.5));
     expect(tally["roadblock:held"] ?? 0).toBeGreaterThanOrEqual(Math.floor(ids.length * 0.5));
     expect(tally["hush:quiet"] ?? 0).toBeGreaterThanOrEqual(3);
-  }, 300_000);
+  }), 300_000);
 
   it("Slow Start: no ultimate or its warning before the first power's turn plus 5, each turn change still showing his move; Sleepy Bosses: every other of their first 10 moves is the Strike's weaker one", async () => {
     const quietUntil = BOSS_POWERS.firstPassive + TOWER_SHOP.slowTurns;

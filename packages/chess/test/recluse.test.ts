@@ -22,6 +22,7 @@ import {
   type Settings,
 } from "@chessroyale/core";
 import { MatchRunner, RECLUSE_FX, WIN_TEST_MOVES, bossTurnShowMs, bulletClock, bulletIncrement, bulletIncrementAt, bulletMeter, kingHelpBlocked, legalMoves, powerMomentMs, rageOf, sanLineToUci, type EngineLike, type Opening } from "../src/index.ts";
+import { recordedGame } from "./boss-kit-lib.ts";
 
 /**
  * The Hidden Boss, phase 1 (Eric, Oct 14): hidden from players (an admin's Boss alone only), Maia at its strongest as
@@ -473,7 +474,7 @@ describe("he never strikes the crowd (Oct 14: his fight is a squad's, who must a
     expect(strikeIn).toEqual(Array(9).fill(null));
   });
 
-  it("other bosses still strike every bossKillEvery moves, the card counting down to it", async () => {
+  it("other bosses still strike every bossKillEvery moves, the card counting down to it", recordedGame(async () => {
     const { r, due, strikeIn } = await crowdOf5("clown", 9);
     expect(r.boss!.id).toBe("clown");
     expect(RAID_SETTINGS.bossKillEvery ?? DEFAULT_SETTINGS.bossKillEvery).toBe(3);
@@ -482,7 +483,7 @@ describe("he never strikes the crowd (Oct 14: his fight is a squad's, who must a
     expect(r.alive()).toHaveLength(3);
     expect(strikeIn.slice(0, 6)).toEqual([3, 2, 1, 3, 2, 1]);
     expect(strikeIn.slice(6)).toEqual([null, null, null]);
-  });
+  }));
 });
 
 describe("beaten (?win=1, Boss alone): a crowd win, then his fall", () => {

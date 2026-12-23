@@ -92,7 +92,7 @@ import { pickOpenings, startsInCheck, type Opening } from "./openings.ts";
 import { START_FEN, applyMove, baseAt, fenAtPly, gameEnd, legalMoves, materialSlips, moveNumber, sideToMove, toSan, type GameEnd } from "./rules.ts";
 import { timeoutChoices, timeoutMove, type ScoredMove } from "./timeout-move.ts";
 import type { MoveScore } from "./uci.ts";
-import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, ENGINE_MAX_ELO, RECLUSE_CHILD, TOWER_SHOP, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, difficultyDraw, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, BOSS_STAND_IN, ENGINE_MAX_ELO, RECLUSE_CHILD, TOWER_SHOP, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, difficultyDraw, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
 import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
 import {
   allowedSearch,
@@ -390,6 +390,8 @@ export class MatchRunner {
       entrants: readonly Entrant[];
       /** Boss raid: the side the crowd plays (White unless "b": a test switch, so the God King can be seen in black). */
       raidSide?: Side;
+      /** A scripted battle (the tutorials' demos): the engine given plays the script, so the easy stand-in never draws his moves. */
+      scripted?: boolean;
       /**
        * The clock for powers that run in real time (the hippo gardener's seeds), in ms: the lobby's (the server's time)
        * online, the page's visible time solo. Without one, a stand-in (Battle.now).
@@ -1940,10 +1942,20 @@ export class MatchRunner {
     return rules?.bestReply && this.bossToMove() && rules.bestReply(b, this.boards.get(this.state.boards[0]!)!) ? "full" : "usual";
   }
 
+  /**
+   * The Maia rating a full-strength stretch (BossRules.fullStretch: Moo's Full Moon) plays at instead of the engine's best, on Very easy
+   * and the tower's first floors (BOSS_POWERS.fullMoonEasy). Null: none on, or the engine's best as ever.
+   */
+  private easyFull(b: BossState): number | null {
+    if (!bossRules(b)?.fullStretch?.(b)) return null;
+    const floor = this.settings.towerFloor;
+    return (floor ? floor <= BOSS_POWERS.fullMoonEasy.floors : difficultyDraw(this.settings)) ? BOSS_POWERS.fullMoonEasy.maia : null;
+  }
+
   /** The boss's move now is a power's follow-up its engine search scored (BossRules.bestReply): the engine's best. */
   bossBestReply(): boolean {
     const b = this.state.boss;
-    if (!b?.powers || !this.bossToMove()) return false;
+    if (!b?.powers || !this.bossToMove() || this.easyFull(b) !== null) return false;
     return bossRules(b)?.bestReply?.(b, this.boards.get(this.state.boards[0]!)!) ?? false;
   }
 
@@ -1963,7 +1975,7 @@ export class MatchRunner {
     const grab = chandyBattle.testMove(this.battle, this.bossAllowed()) ?? strangerBattle.testMove(this.battle, this.bossAllowed()) ?? undefined;
     // (His brain for this move (brainNow): the Hidden Boss's child's rating now, Armored Birdie's stronger one, or Stockfish.)
     const now = this.brainNow(this.humanBrain?.rating ?? null);
-    const brain = this.humanBrain && now.rating !== null ? { ...this.humanBrain, rating: now.rating } : null;
+    const brain = this.humanBrain && now.rating !== null ? { ...this.humanBrain, rating: now.rating, ...(now.steady ? { draw: undefined } : {}) } : null;
     const elo = now.elo;
     // (Alfil's Slam's pieces land as the crowd's turn after this move begins: his move is judged with them down.)
     const look = this.bossAhead();
@@ -1979,7 +1991,7 @@ export class MatchRunner {
       mate ??
       paint ??
       grab ??
-      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks(), this.bossHeldPawns(), this.bossHats()));
+      (await bossMoveFrom(engine, fen, elo, this.settings.bossNodes, kind, this.opts.rng, this.settings.kingStrikeLoss, bossGuardFrom(this.settings, this.standInRating()), allowed, brain ? { ...brain, onNote: (n) => (this.brainNote = n) } : undefined, ahead, race, false, this.bossLocks(), this.bossHeldPawns(), this.bossHats()));
     const asks = this.bossAsks();
     if (asks) {
       // (His long pull, drag or showdown on every engine of this device; his ordinary move on `engine`, as ever.)
@@ -2071,6 +2083,16 @@ export class MatchRunner {
     // (Very easy draws looser, alone or a party alike; never the Hidden Boss, whose brain is fixed.)
     const draw = plan.brain === "stockfish" || BOSS_BRAIN.fixed[b.id ?? ""] ? undefined : difficultyDraw(this.settings);
     return draw ? { ...plan, draw } : plan;
+  }
+
+  /**
+   * The Maia rating his move now is meant for, when it's low enough that Stockfish at its weakest is no stand-in (BOSS_STAND_IN.upTo): if
+   * Maia isn't there, the easy stand-in plays (easyDraw). Null: Stockfish at the boss's strength, as ever.
+   */
+  standInRating(): number | null {
+    if (this.opts.scripted) return null;
+    const rating = this.brainNow(this.humanBrain?.rating ?? this.bossBrainPlan("", true)?.rating ?? null).rating;
+    return rating !== null && (rating <= BOSS_STAND_IN.upTo || this.easyFull(this.state.boss!) !== null) ? rating : null;
   }
 
   /** The moves the boss may play now (a pie stops it too), or null: any legal move. */
@@ -2680,6 +2702,8 @@ export class MatchRunner {
   brainNow(rating: number | null): BrainNow {
     const b = this.state.boss;
     if (!b) return { rating, elo: 0 };
+    const full = this.easyFull(b);
+    if (full !== null) return { rating: rating !== null ? full : null, elo: levelForMaia(full), steady: true };
     const child = this.childRatingNow(b);
     const plan: BrainNow = { rating: rating !== null && child !== null ? child : rating, elo: this.bossEloNow() };
     return bossRules(b)?.brainNow?.(b, plan, BOSS_POWERS) ?? plan;
@@ -2780,7 +2804,7 @@ export class MatchRunner {
     const levelBase = def.levelUnknown && child === null ? null : bossLevelBase(rating, b.powers?.seed ?? 0);
     const strength = this.bossStrengthNow(b);
     const nowRating = child ?? rating;
-    const levelNow = levelBase === null ? null : bossLevelNow(levelBase, rating, strength === "full" ? ENGINE_MAX_ELO : strength === "weak" ? nowRating - BOSS_LEVEL.weakDrop : nowRating);
+    const levelNow = levelBase === null ? null : bossLevelNow(levelBase, rating, strength === "full" ? (this.easyFull(b) ?? ENGINE_MAX_ELO) : strength === "weak" ? nowRating - BOSS_LEVEL.weakDrop : nowRating);
     const fen = this.boards.get(this.state.boards[0]!)!.fen;
     const powers = bossPowers(b);
     const p = b.powers;
