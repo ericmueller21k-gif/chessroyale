@@ -15,7 +15,8 @@ Includes the tutorials' kit (`claude/tutorial-kit`, merged at 556d7cf).
 - New: `test/tutorial-crowd.test.ts` (5) and `e2e/tutorial-crowd.spec.ts` (2, phone and desktop), all passing. The e2e checks that no match, XP, coin or quest request is sent and that no first-game hint is used up.
 - Changed or removed checks: none. The type check passes.
 - Looked at in all 8 key sizes in light, and at 1536 x 730 in dark, before the kit's second version; phone and 1536 x 730 in light after it.
-- Not run: the rest of the e2e suite, the `@perf` specs. Not looked at: reduced motion.
+- Played through once with reduced motion in dark, phone and computer (a throwaway copy of the spec): passes, and its stills look right.
+- Not run: the rest of the e2e suite, the `@perf` specs.
 
 **Repeats from `crowd-coach.ts`** (left as it is): how to pick, what the score means, when the first cut comes.
 
