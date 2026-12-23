@@ -1059,6 +1059,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1715** now ef9b5728ca8939389ffd7bfd0000e50e210cd930; **#1716** now 0abcd09683a18699c6a8cb25e95c9298bd398e78 (both: #1718 + #1717 merged in, no game code of theirs changed; new runs started). #1714's new sha is still to come.
 - **#1717** 80/0/0 with one of six shards left; merges as soon as it's done.
 
+## 2026-12-23 12:55 (by the clock): the name tag flake is the test, not the game
+
+- `e2e/town-tags.spec.ts:86`: a bot already walking when the test calls everyone to hold still walks on; Bishop Bo reached a stool past the phone's edge between the two readings (reproduced 5/5 with CI's exact error; the exact failing try has no trace). On 116 squares his tag never went missing in Everyone. So **#1711 may merge** once its one re-run is clean.
+- **Asks Eric** (guard): may that test wait until everyone has stopped walking before its first reading? 12 lines, no expectation changed; 24/24. Patch text in session_01JuCWRsBTUxJ7Smdi7VUfAx's message of 12:55Z: before `const youTag`, poll `read(page)` until two readings 600 ms apart show the same tags at the same places (30 s at most).
+- **Three guard-test asks now open with Eric, one kind:** squads-replay (same start position), town-chat (random tag), town-tags (wait for the walkers).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
