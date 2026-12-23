@@ -6,9 +6,9 @@ import { KING_LINES, kingLines } from "../src/godKing.ts";
 import { championChroma, championId, championText, championWords, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
 import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
 import { BUNNY_BLACK, BUNNY_PALETTE } from "../src/characters/bunny.ts";
-import { CHAMPIONS, championLook, championOn, withChampion } from "../src/characters/champions.ts";
+import { CHAMPIONS, LIT_ROOM, championLook, championOn, withChampion } from "../src/characters/champions.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, KING_FILE_S, championSound, isChampion, type ChampionCue, type ChampionId } from "../src/characters/champion-voices.ts";
-import { GOD_KING, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
+import { GOD_KING, GOD_KING_BOX, GOD_KING_PORTRAIT, KING_TIP, type GodKingAnim } from "../src/characters/god-king.ts";
 import { GOD_KING_SOUNDS, godKingSound } from "../src/characters/god-king-sounds.ts";
 import { KING_REACH } from "../src/characters/side-size.ts";
 import { frameKeys, renderFrame, type Anim, type Frame } from "../src/characters/sprite.ts";
@@ -403,5 +403,19 @@ describe("the Shop's roll (SHOP.champions.roll) and the Welcome Champion Capsule
   it("have only champions this app can draw, each once, and never the God King, who is everyone's", () => {
     expect(new Set(WELCOME_GIFT.championCapsule).size).toBe(WELCOME_GIFT.championCapsule.length);
     for (const id of [...SHOP.champions.roll, ...WELCOME_GIFT.championCapsule]) expect(id !== DEFAULT_CHAMPION && isChampion(id), id).toBe(true);
+  });
+});
+
+describe("a tutorial's light round your champion", () => {
+  it.each(Object.values(CHAMPIONS))("holds all of $id as drawn, in every frame of the idle", ({ ch, lit }) => {
+    const { left, over } = lit ?? LIT_ROOM;
+    const { x, y, size } = GOD_KING_BOX;
+    const [x0, y0, x1, y1] = [x - (left * size) / 100, y - (over * size) / 100, x + size * (1 + LIT_ROOM.right / 100), y + size * (1 + LIT_ROOM.under / 100)];
+    const out = ch.anims.idle!.frames.flatMap((f, i) => {
+      const { w, h, data } = renderFrame(ch, f);
+      for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) if (data[(py * w + px) * 4 + 3]! > 20 && (px < x0 || px + 1 > x1 || py < y0 || py + 1 > y1)) return [`frame ${i} at ${px},${py}`];
+      return [];
+    });
+    expect(out).toEqual([]);
   });
 });

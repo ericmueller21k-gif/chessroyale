@@ -4,6 +4,7 @@ import { FREEZE_LINES } from "./components/dice-lines.ts";
 import { KING_LINES, TEACHES, holdKing, kingBattle, kingFallen, kingVoice } from "./godKing.ts";
 import { CRITICAL, bossVoice, holdMs, typeMs, type Voice } from "./speech.tsx";
 import { testParams, testSwitchesAllowed } from "./test-switches.ts";
+import { tutorialOpen } from "./tutorial/open.ts";
 
 /**
  * Power tips (Eric, Nov 24; docs/decisions/2026-11-24-power-tips.md): the first time you see a boss's power, he says something to the
@@ -137,7 +138,8 @@ let decidedIn = -1;
  * the same moment asked again (another screen) gets the same answer, any later one in the battle none.
  */
 export function tipNow(bossId: string, m: { kind: PowerEventKind; key: string; first?: true; empty?: true }): PowerTip | null {
-  const tip = tipFor(bossId, m);
+  // (A tutorial's battle: its narrator explains, and nothing it shows counts.)
+  const tip = tutorialOpen() ? null : tipFor(bossId, m);
   if (!tip) return null;
   if (decidedIn !== kingBattle()) {
     decided.clear();

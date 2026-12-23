@@ -224,6 +224,14 @@
       "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
       "specs": ["e2e/match-challenges.spec.ts"]
     },
+    "The Boss Battle tutorial (Dec 23): the scripted fight with Hollow": {
+      "paths": ["packages/app/src/tutorial/boss/**", "packages/app/src/tutorial/BattleView.tsx"],
+      "specs": ["e2e/tutorial-boss.spec.ts"]
+    },
+    "The tutorials: part 3's small town (Dec 23)": {
+      "paths": ["packages/app/src/tutorial/town/**", "packages/app/src/tutorial/boss/**"],
+      "specs": ["e2e/tutorial-town.spec.ts"]
+    },
     "The token dungeon (Dec 18, admins only): /dungeon-tokens, its tray of piece tokens, the moves, a minion's stop and its fight": {
       "paths": ["packages/app/src/dungeon-tokens/**"],
       "specs": ["e2e/dungeon-tokens.spec.ts", "e2e/dungeon-last-stretch.spec.ts", "e2e/dungeon-santa-arrival.spec.ts", "e2e/dungeon-save.spec.ts"]
