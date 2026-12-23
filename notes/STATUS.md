@@ -1005,6 +1005,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **#1716** claude/autochess-invite 82c35bec117d24a1a0ac28f4fcdcd1acef690667 (full-e2e; both last fixes read by me; pictures right). session_01JuCWRrnmF6AK6nqM9BoaP7 drives it; the reviewer's last short look is running. Goes in before kit-2.
 
+## 2026-12-23 12:09 (by the clock): the chat tests' fix is PR 1717
+
+- **#1717** claude/chat-test-tags 0e54fdcef93fd15b4d8e7e8f7a08252db219d6d1 (tests only; e2e/plain-tag.ts; 12 specs on 5 shards; read, right). Main is red until this is in or bb8cc94ea's run ends clean. session_01JuCWRsBTUxJ7Smdi7VUfAx drives it.
+- **Asked Eric:** may town-chat.spec.ts (a guard: typing works wherever the chat box shows) take its random tag from the same maker? One line, no check changed. The patch is ready with the same helper; no push without his yes.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
