@@ -18,6 +18,7 @@ import { useTurnChatOn } from "../components/ChatOptIn.tsx";
 import { championChroma, championColors, championId, setChampion, setChampionChroma, setChampionColors } from "../champion-on.ts";
 import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId } from "../characters/champion-voices.ts";
 import { boardMarksOn, chatOff, crowdAnimations, crowdTrail, onPrefsChange, practiceOn, premovesOn, setBoardMarksOn, setChatOff, setCrowdAnimations, setCrowdTrail, setPracticeOn, setPremovesOn, setSquadsJumpNext, setVibrationOn, squadsJumpNext, vibrationOn } from "../prefs.ts";
+import { TutorialsSection } from "../tutorial/TutorialsLink.tsx";
 import { LANGUAGES, lang, pickLang, t, type Key, type Lang } from "../i18n/index.ts";
 import { Fit } from "../components/Fit.tsx";
 import { clearAllPremoves } from "../board/yours.ts";
@@ -741,6 +742,9 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
           <p class="fd-note">{t("settings.emailNote")}</p>
         </section>
       )}
+
+      {/* (The tutorials, at the bottom for good: Eric, Dec 23. Only an admin's testing comes after.) */}
+      <TutorialsSection />
 
       {profile?.admin && (
         <section class="fd-section">

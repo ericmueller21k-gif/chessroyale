@@ -3,8 +3,8 @@ import { PageLoading } from "../components/PageLoading.tsx";
 import { lazyGroup } from "../lazy.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, SHOP_TAB_COLORS, chatPack, chatPickCap, chatSays, crateName, keyPrice, offerLine, offerOnSale, offerPrice, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
-import { account, buyCrateKey, buyShopCrate, buyShopItem, type CratesBought } from "../account.ts";
+import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, SHOP, SHOP_CATEGORIES, SHOP_FREE, SHOP_ITEMS, SHOP_TAB_COLORS, chatPack, chatPickCap, chatSays, crateName, offerLine, offerOnSale, pausedLine, shopItem, shopOffersPack, shopPrice, discountLabel, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
+import { account, buyCrateKey, buyShopCrate, buyShopItem, priceNow, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
@@ -338,11 +338,13 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
 /** A price pill (a button): the coin, the full price struck through while the discount is on, the price to pay. */
 function Price({ id, onTap }: { id: Offer; onTap: () => void }) {
   const full = SHOP.prices[id];
-  const now = shopPrice(full);
+  const now = priceNow(id);
+  // (Struck through only while our own discount is on, never for a price that changed since this page was opened.)
+  const was = now < full && now === shopPrice(full);
   return (
-    <button type="button" class="shop-price" aria-label={now === full ? `${now} coins` : `${now} coins, was ${full}`} onClick={onTap}>
+    <button type="button" class="shop-price" aria-label={was ? `${now} coins, was ${full}` : `${now} coins`} onClick={onTap}>
       <Coin />
-      {now !== full && <s>{full}</s>}
+      {was && <s>{full}</s>}
       <b>{now}</b>
     </button>
   );
@@ -389,7 +391,7 @@ export function ShopPop({ text, label = "Shop", onClose, children, class: cls }:
 /** The window's ▶ before a button's word, kept out of its name ("Buy", not "▶ Buy"). */
 export const Go = () => <span aria-hidden="true">▶ </span>;
 
-type BuyStep = { at: "ask" } | { at: "busy"; had: number } | { at: "done"; had: number; head: string; text: string; bought?: CratesBought } | { at: "refused"; text: string; short: boolean };
+type BuyStep = { at: "ask" } | { at: "busy"; had: number } | { at: "done"; had: number; head: string; text: string; bought?: CratesBought } | { at: "refused"; text: string; short: boolean; /** The price changed: its line stays, even short of the new one. */ moved?: boolean };
 
 /** A buy's name, its title in the pop-up: "Winter Crate", "Crate Key", "Crate + Key Bundle". */
 const offerName = (offer: Offer): string => (offer === "bundle" ? "Crate + Key Bundle" : (CARDS.find((c) => c.id === offer)?.name ?? "Crate"));
@@ -455,13 +457,14 @@ export function CoinRows({ had, price, after, bought }: { had: number; price: nu
  * coins before, its price, your coins now), and the buttons are Go to Crates and Done. Refused: the server's line and nothing moved. An
  * answer that never came: "We couldn't reach the server. Tap Buy to try again.", the coins read again, and Buy asks about the same buy
  * (account.ts keeps each offer's request id until the server answers, in this pop-up or a later one), so the server answers the first buy
- * and never charges a second (PR #1218's reviews, M1 and D1). No animation but the bundle's drop (Dec 21: its crates stacking and keys fanning in, BundleDrop.tsx). The pop-up keeps its size through every step: its line sits
+ * and never charges a second (PR #1218's reviews, M1 and D1). Its price changed since the page was opened: nothing charged, "The price is 120
+ * coins now. You weren't charged.", and the rows, Buy and the cards take the new price (account.ts priceNow, Dec 22). No animation but the bundle's drop (Dec 21: its crates stacking and keys fanning in, BundleDrop.tsx). The pop-up keeps its size through every step: its line sits
  * in a box of fixed lines, its rows and note never change, and its two buttons change their words in place.
  */
 export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onClose: () => void; onCrates: () => void; /** A scene's (scenes.ts `bundle-bought`): bought already, with these crates, no server. */ scene?: CratesBought }) {
   const { profile } = useAccount();
   const coins = profile?.shop?.coins ?? 0;
-  const price = offer === "key" ? keyPrice() : offerPrice(offer);
+  const price = priceNow(offer);
   const [step, setStep] = useState<BuyStep>(() =>
     scene ? { at: "done", had: coins + price, head: "Added to your crates and keys.", text: boughtLine(offer, scene), bought: scene } : { at: "ask" },
   );
@@ -474,7 +477,7 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
   const closeAfter = useRef(false);
   const busy = step.at === "busy";
   // (Short as the pop-up asks: once Buy is out, the coins the answer brings back don't change its words before they say it's bought.)
-  const short = step.at === "refused" ? step.short : step.at === "ask" && coins < price;
+  const short = step.at === "refused" ? step.short || (!!step.moved && coins < price) : step.at === "ask" && coins < price;
   const buy = async () => {
     if (sending.current || short) return;
     sending.current = true;
@@ -492,7 +495,8 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
         setStep({ at: "done", had, head: offer === "bundle" ? "Added to your crates and keys." : "Added to your crates.", text: boughtLine(offer, bought), bought });
       }
     } catch (e) {
-      setStep({ at: "refused", text: e instanceof Error ? e.message : "Something went wrong.", short: (e as { status?: number }).status === 402 });
+      const { status, price: now } = e as { status?: number; price?: number };
+      setStep({ at: "refused", text: e instanceof Error ? e.message : "Something went wrong.", short: status === 402, moved: now !== undefined });
     } finally {
       sending.current = false;
       if (closeAfter.current) onClose();
@@ -516,7 +520,7 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
             <strong>{step.head}</strong>
             <span>{step.text}</span>
           </>
-        ) : short ? (
+        ) : short && !(step.at === "refused" && step.moved) ? (
           moreCoins(price - coins)
         ) : step.at === "refused" ? (
           step.text

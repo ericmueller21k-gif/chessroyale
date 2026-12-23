@@ -21,6 +21,7 @@ import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcom
 import { openWelcomeChest } from "./welcome-chest.ts";
 import { requestId } from "./ledger.ts";
 import { THROWAWAY_LINE, newThrowaway } from "./throwaway-emails.ts";
+import { joinTester } from "./testers.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
 import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
@@ -87,6 +88,7 @@ import {
   type MatchResult,
   type Sql,
   type User,
+  type BuyRefused,
 } from "./accounts.ts";
 
 /** What the account endpoints need from the Worker's environment (secrets are optional until set). */
@@ -559,6 +561,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       await endSession(sql, token);
     }
     headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
+    // (A beta tester's mark and starting coins, before the profile is read: testers.ts. Whatever fails there never stops a sign-in: the
+    // next one tries again.)
+    await joinTester(sql, user, now).catch((e: unknown) => console.error(`beta tester's coins not given at sign-in: ${String(e)}`));
     // (The guest mark has done its job once the browser signs in, whatever account it lands on. Cleared in every country: one a browser
     // brought into the EU goes too.)
     if (readCookie(request, GUEST_COOKIE) !== null) headers.append("set-cookie", cookie(GUEST_COOKIE, "", 0));
@@ -999,36 +1004,39 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const r = await buyBossCrate(sql, current.id, b?.crate, b?.way, now, admin, requestId(b?.request));
     return r.ok ? json(r) : json({ message: r.message }, 400);
   }
-  // POST /api/shop/key {request}: buys a crate key for coins (Dec 3; accounts.ts buyKey): one transaction, once per request id. Answers
+  // (A refused coin buy: short of coins a 402, another price than the page showed a 409 with the price now, anything else a 400.)
+  const buyRefused = (r: BuyRefused) => json({ message: r.message, ...(r.price === undefined ? {} : { price: r.price }) }, r.short ? 402 : r.price === undefined ? 400 : 409);
+  // POST /api/shop/key {request, price}: buys a crate key for coins (Dec 3; accounts.ts buyKey): one transaction, once per request id. Answers
   // {shop, locker}; short of coins, a 402 with the line ("You need 100 coins. You have 40."), so the app can gray its Buy.
+  // `price`: the one the page showed, here and in the two buys below (accounts.ts otherPrice).
   if (path === "/api/shop/key" && request.method === "POST") {
     // (Not in a country of TRADES.noCrateBuying: Belgium, Dec 16, friend trades' legal call. Its line answers at once, nothing spent.)
     if (!crateBuyingHere(countryOf(request))) return json({ message: TRADE_LINES.noCrateBuying }, 403);
-    const b = (await jsonBody(request)) as { request?: unknown };
-    const r = await buyKey(sql, current.id, requestId(b?.request), now, admin);
-    return r.ok ? json({ shop: r.shop, locker: r.locker }) : json({ message: r.message }, r.short ? 402 : 400);
+    const b = (await jsonBody(request)) as { request?: unknown; price?: unknown };
+    const r = await buyKey(sql, current.id, requestId(b?.request), now, admin, b?.price);
+    return r.ok ? json({ shop: r.shop, locker: r.locker }) : buyRefused(r);
   }
-  // POST /api/shop/crate {offer, request}: buys a crate card's crate ("boss", "gift", "beta") or the Crate + Key Bundle ("bundle") for
+  // POST /api/shop/crate {offer, request, price}: buys a crate card's crate ("boss", "gift", "beta") or the Crate + Key Bundle ("bundle") for
   // coins (Dec 13; accounts.ts buyShopCrates): one transaction, once per request id, anything random rolled once and stored with the buy.
   // Answers {shop, locker, bought: {crates, keys}}; short of coins, a 402 with the line, as a key's; a card with nothing to sell, a 400.
   if (path === "/api/shop/crate" && request.method === "POST") {
     // (Not in a country of TRADES.noCrateBuying, as a key's above.)
     if (!crateBuyingHere(countryOf(request))) return json({ message: TRADE_LINES.noCrateBuying }, 403);
-    const b = (await jsonBody(request)) as { offer?: unknown; request?: unknown };
-    const r = await buyShopCrates(sql, current.id, b?.offer, requestId(b?.request), now, admin);
-    return r.ok ? json({ shop: r.shop, locker: r.locker, bought: r.bought }) : json({ message: r.message }, r.short ? 402 : 400);
+    const b = (await jsonBody(request)) as { offer?: unknown; request?: unknown; price?: unknown };
+    const r = await buyShopCrates(sql, current.id, b?.offer, requestId(b?.request), now, admin, undefined, b?.price);
+    return r.ok ? json({ shop: r.shop, locker: r.locker, bought: r.bought }) : buyRefused(r);
   }
   const testRollOf = (roll: unknown) =>
     (env as AdminEnv).TEST_SWITCHES === "1" && Array.isArray(roll) ? roll.filter((id): id is string => typeof id === "string" && /^[a-z-]{1,32}$/.test(id)) : undefined;
-  // POST /api/shop/champion {request}: buys a random champion in a random color for coins (Dec 21; champions.ts buyChampion): one
+  // POST /api/shop/champion {request, price}: buys a random champion in a random color for coins (Dec 21; champions.ts buyChampion): one
   // transaction, once per request id, rolled by the server and stored with the buy. Answers {shop, bought: {champion, chroma}}; short of
   // coins, a 402 with the line. Refused where a crate's buy is. (`roll`: the e2e's own champions, only where TEST_SWITCHES is "1".)
   if (path === "/api/shop/champion" && request.method === "POST") {
     if (!crateBuyingHere(countryOf(request))) return json({ message: CHAMPION_LINES.noBuying }, 403);
-    const b = (await jsonBody(request)) as { request?: unknown; roll?: unknown };
+    const b = (await jsonBody(request)) as { request?: unknown; roll?: unknown; price?: unknown };
     const testRoll = testRollOf(b?.roll);
-    const r = await buyChampion(sql, current.id, requestId(b?.request), now, { admin, ...(testRoll ? { roll: testRoll } : {}) });
-    return r.ok ? json({ shop: r.shop, bought: r.bought }) : json({ message: r.message }, r.short ? 402 : 400);
+    const r = await buyChampion(sql, current.id, requestId(b?.request), now, { admin, shown: b?.price, ...(testRoll ? { roll: testRoll } : {}) });
+    return r.ok ? json({ shop: r.shop, bought: r.bought }) : buyRefused(r);
   }
   // POST /api/shop/capsule: opens your Welcome Champion Capsule (Dec 21; champion-capsule.ts openCapsule), once ever, from level 5; free, so
   // in every country, as the Welcome Crate. Answers {got, shop, locker}; again, the same champion. (`roll`: as a buy's above.)

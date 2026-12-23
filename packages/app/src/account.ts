@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, crateBoardOf, guestMayCall, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
+import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, championPrice, crateBoardOf, guestMayCall, offerPrice, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type CrateOffer, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -278,6 +278,8 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
       // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
+      // (`price`: what the thing costs now, where this page showed another: priceNow below.)
+      ...(typeof (body as { price?: unknown }).price === "number" ? { price: (body as { price: number }).price } : {}),
       // (`signUp`: a guest's refusal, the guest gate's or guardGuestRequests' below: the caller may open the sign-up prompt.)
       ...((body as { signUp?: boolean }).signUp === true ? { signUp: true } : {}),
       // (`limit`: which of an account's limits refused it, where a route has more than one behind a status: Santa's match, whose 429
@@ -1266,10 +1268,15 @@ export async function playClawOnServer(boss: string, request: string, seed?: num
  * A buy whose answer never came (the delta review of #1218, D1), by what it buys ("key", or a crate offer: "boss", "gift", "beta",
  * "bundle"): its request id, kept here rather than in the pop-up, so the next buy of the same thing asks about the same one after a
  * close, a reopen or leaving the Shop, and the server answers it without buying another. Cleared once the server answers, bought or
- * refused. Each thing keeps its own, so a lost Winter Crate buy is never answered as a Beta Crate tap. The ops are `key:<ledger id>:
+ * refused; a refusal for another price keeps it (sendBuy). Each thing keeps its own, so a lost Winter Crate buy is never answered as a Beta Crate tap. The ops are `key:<ledger id>:
  * <request>`, `crate:…` and `bundle:…`, so a kept id can't touch another account after a sign-out.
  */
 const asked = new Map<string, string>();
+
+/** What the server charges now, by what's bought (as `asked`), where it told this page its own price is out of date. */
+const told = new Map<string, number>();
+/** The price the Shop shows and sends with a buy: this page's own, or the newer one the server refused a buy with (Dec 22). */
+export const priceNow = (what: ShopOffer | "champion"): number => told.get(what) ?? (what === "champion" ? championPrice() : offerPrice(what));
 
 /**
  * One coin buy in the Shop, once per request id (postOnce: a retry after a failure on the way sends the same id, and the server buys it
@@ -1278,9 +1285,13 @@ const asked = new Map<string, string>();
  * need 100 coins. You have 40.", and your coins are read again so the count matches it), the shop resting, or "That didn't go through.
  * Try again.". An answer that never came (no answer, the site's gate, the server's own error, or an answer cut off on the way; it may
  * have bought it) throws with `lost` and reads your coins again; its line is KEY_LOST_LINE, in place of the browser's or a bare error's
- * words, except the gate's and the resting shop's own (the review's N1).
+ * words, except the gate's and the resting shop's own (the review's N1). It sends the price shown (priceNow); where the server's is another,
+ * nothing is charged, the error has that `price`, and priceNow gives it from then on.
  */
-const buyInShop = <T extends { shop: ShopState; locker?: Locker }>(what: string, path: string, body: object): Promise<T> => inTurn((by) => sendBuy<T>(by, what, path, body));
+const buyInShop = <T extends { shop: ShopState; locker?: Locker }>(what: ShopOffer | "champion", path: string, body: object): Promise<T> => {
+  const price = priceNow(what);
+  return inTurn((by) => sendBuy<T>(by, what, path, { ...body, price }));
+};
 async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: string | undefined, what: string, path: string, body: object): Promise<T> {
   const request = asked.get(what) ?? newRequestId();
   asked.set(what, request);
@@ -1294,9 +1305,12 @@ async function sendBuy<T extends { shop: ShopState; locker?: Locker }>(by: strin
     const status = (e as { status?: number }).status;
     // (Only a refusal from our server, a 4xx, says nothing was bought: nothing is recorded under its id, so the next buy is a new id.
     // The shop resting (503, pausedLine) counts as lost, so its id is kept: nothing is recorded under it either, and the next tap buys
-    // once. Keep it that way: a new id there gains nothing.)
+    // once. Keep it that way: a new id there gains nothing. So does another price: this buy's first try may still be running on the version
+    // before, at the price shown, and the next Buy is then answered as that one, never charged again.)
     const lost = status === undefined || status < 400 || status >= 500;
-    if (!lost) asked.delete(what);
+    const { price } = e as { price?: number };
+    if (!lost && price === undefined) asked.delete(what);
+    if (price !== undefined) (told.set(what, price), set({}));
     if (lost || status === 402) void readAfterBuy().catch(() => undefined);
     if (!lost) throw e;
     const own = status === 0 || status === 503;
@@ -1320,7 +1334,7 @@ export interface CratesBought {
  * buyShopCrates), as buyInShop says: once per request id, each offer keeping its own after a lost answer. Answers what it gave, as the
  * server stored it (a retry answers the first buy's crates).
  */
-export async function buyShopCrate(offer: string): Promise<CratesBought> {
+export async function buyShopCrate(offer: CrateOffer): Promise<CratesBought> {
   const r = await buyInShop<{ shop: ShopState; locker: Locker; bought: CratesBought }>(offer, "/api/shop/crate", { offer });
   return { crates: Array.isArray(r.bought?.crates) ? r.bought.crates : [], keys: typeof r.bought?.keys === "number" ? r.bought.keys : 0 };
 }
