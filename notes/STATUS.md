@@ -1014,6 +1014,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - **#1716** 82c35bec1: MERGE from the reviewer (at 60258db6a; the commit after is a docs trim). Needs only its run and a green main. Then archive session_01JuCWRvXLQkGDrVdtqaTPqQ and session_01JuCWRrnmF6AK6nqM9BoaP7.
 
+## 2026-12-23 12:18 (by the clock): one flaky town test on Hollow's PR
+
+- **#1711** 862faa9be: 1,767/0/1 with shard 2 still going. Flaky: `e2e/town-tags.spec.ts:86` phone (:155, "Bishop Bo (bot) keeps its tag in Everyone"), nothing Hollow's change touches. session_01JuCWRsBTUxJ7Smdi7VUfAx finds the cause from the trace (artifact 17661665125). The spec is a guard (name tags near you): an edit needs Eric's OK. Once the trace is saved and the run is complete, I re-run shard 14 once (job 158544162919); its helper knows not to.
+- #1708 1,646/0/0 so far, #1712 760/0/0 so far. Main bb8cc94ea, #1713, #1715, #1716, #1717 wait for machines.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
