@@ -16,6 +16,9 @@
  * - Something built but not yet on for players is marked "Being tested"; something only planned, "Planned".
  */
 import {
+  CHEST_SLOTS,
+  TUTORIAL,
+  WELCOME_CHEST,
   ownColorsLine,
   TRACKERS,
   ETCH_TIERS,
@@ -1341,8 +1344,9 @@ function crates(src: FaqSources): FaqSection {
   // (Crates whose items are their own, Dec 17: the Spring Crate; and its Carrot Sword's color odds, from SPRING_CRATE.carrot.)
   const onlyCrates = src.crates
     .filter((c) => c.only)
-    .map((c) => `\n**The ${c.name.split(" · ")[0]}.** Its items come from no other crate: the Mythic Crate, the Forge Crate and the Welcome Crate leave them out.${ownColorsLine(c) ? ` ${ownColorsLine(c)}` : ""}\n`)
+    .map((c) => `\n**The ${c.name.split(" · ")[0]}.** Its items come from no other crate: the Mythic Crate, the Forge Crate, the Welcome Crate and the Welcome Chest leave them out.${ownColorsLine(c) ? ` ${ownColorsLine(c)}` : ""}\n`)
     .join("");
+  const chestSlots = listOf(CHEST_SLOTS.map((c) => `${c.slot} (${n(c.items.length, "item")})`), "and");
   return {
     id: "crates",
     title: "Crates and items",
@@ -1378,6 +1382,8 @@ ${purity}
 **The Mythic Crate.** The rarest crate opens with a crate key like the others, and every one is a Transcendent spin: ${my.tiers}${my.prize ? `; and its own prize, a Mythic item in no other crate, ${pct(my.prize, 1)}` : ""}. It's never a bonus crate, a daily reward or a level-up crate.
 ${onlyCrates}
 **The Claus Crate.** It's Santa's prize, and each account can get it once, ever. Our server grants it keyed by the account, so a retry or a second win gives nothing more. The Holiday Dungeon's Santa win will call that grant once the dungeon is built, so no player can win one yet. It opens with no crate key, and every one is a Transcendent spin: ${claus.tiers}${claus.prizes.length ? `; and its own prizes, Mythic and in no other crate: ${clausPrizes}` : ""}. Its other items are ${clausItems}, in the ordinary colors. Beating Santa also lets the board keeper sell you his three winter boards (Peppermint, Snow and Cranberry, at a basic board's price; core \`WINTER_BOARDS\`, Dec 19): until then they show greyed in his list with "Complete the Holiday Dungeon to unlock", and the server refuses them (\`clausCrateWon\`). An opening still rolls a bonus crate, as every opening does. The Crates tab lists it only while you hold it (never under "Show unowned"), it's never sold, and its items never trade (\`TRADES.lockedCrates\`) but Santa's Board (\`TRADES.lockedCratesExcept\`, Eric, Dec 19), which trades like any crate item. Its row and page say "Only Santa's Board can be traded" (\`crateTradeLine\`), and the reveal of any other item says "Not tradeable".
+
+**The Welcome Chest.** It's the prize for finishing all five tutorials${TUTORIAL.live ? "" : " (being tested)"}, once per account, ever. It opens right away with no key and gives one item for each of ${n(CHEST_SLOTS.length, "place")}: ${chestSlots}. Each is rolled as the ${CRATES.find((c) => c.id === "beta-001")!.name.split(" · ")[0]} rolls, over that place's items from every series crate whose items aren't its own${WELCOME_CHEST.leaveOut.length ? `, less the ${listOf(WELCOME_CHEST.leaveOut.map((id) => itemDef(id)?.name ?? id), "and")}` : ""}. A place joins once it has ${WELCOME_CHEST.minItems} items to draw from, and never holds a ride. None of its items can be traded or forged.
 
 **Bonus crates.** ${bonusOddsLine(src.crateBonus.chance)} The crates it can be: every series crate, retired ones too, and the crate of every boss out for everyone, each as likely. It goes into your inventory unopened, with a crate key when it opens with one (a boss crate doesn't). Our server rolls it with the item. A bonus crate opens like any crate, after your other crates of that kind, so you never lose a chance at one.
 
@@ -1469,7 +1475,7 @@ ${T.enabled ? "" : "> Being tested: not open to players yet.\n"}
 - **The Forge:** the walrus blacksmith in the town shop sells one for ${T.forgePrice} coins (earned coins first). Its tier is rolled when you buy it; the etching itself is rolled when you use it on a copy, evenly from that tier's pool, never one the copy already has. A forge you don't use waits in your inventory ("Gold Forge") and is never tradeable. Not sold for coins where crates can't be (Belgium): a paid random reward.
 - **The tiers and every etching:**
 ${tiers}
-- **Which copies:** ${FORGE_LINES.block.tier} Never the Welcome Crate's items or any HunChess ride, the Weekly Cup chest's item, or a copy one of our resident players holds.
+- **Which copies:** ${FORGE_LINES.block.tier} Never the Welcome Crate's items, the Welcome Chest's or any HunChess ride, the Weekly Cup chest's item, or a copy one of our resident players holds.
 - **Slots:** ${T.slots} a copy. Forged singles take one each, up to two beside the crate's; a forged Transcendent takes all ${T.slots} and replaces every forged etching; a single over a forged Transcendent replaces it; on two forged singles you pick which to replace. A replaced etching's counts are gone. The crate's own etching is never replaced, so a copy can show 4/3.
 - **A crate's etching:** a forgeable item from a crate has a ${p(T.crateChance)} chance of its own, its tier by the Forge's odds. It's the one shown in games: in a 1 v 1 (queue games and the Weekly Cup's, never the test ladder's), when a move adds to it, a small pop by its player's clock shows its name and new count to both players for ${T.popMs / 1000} s (only the mark and the count where the strip is narrow; a Transcendent pops for its piece's captures and checks, never a plain move; a win counts at the end and doesn't pop), and a tap on that player's pawn opens a card with each worn item's crate etching and its count. The count is the server's total at the start plus this game's moves read on the device; the server's write at the end is the truth. Focus mode (Settings → 1 V 1, per device) turns the pops off. No other mode has either.
 - **What counts:** only games our server recorded, against other people, outside private lobbies, not resting on one device's word: ranked 1 v 1 and Weekly Cup games (each move of yours and a win), 50 v 50, online raids and Classic (your picks the crowd played, a win, a boss beaten), and Squads (your own moves, a win). Never solo, bots, the Battle Tower, Boss Battle parties or the test ladder. Only the copies worn when the result is written count.

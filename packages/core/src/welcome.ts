@@ -23,6 +23,9 @@ import { levelOf } from "./xp.ts";
 /** Its id (the opening's `{crate}`, and `items.crate` on its prize). */
 export const WELCOME_CRATE_ID = "welcome-hunchess";
 
+/** The Welcome Chest's id (Dec 23; welcome-chest.ts), here for `tradeable`: `items.crate` on everything it gives. */
+export const WELCOME_CHEST_ID = "welcome-chest";
+
 /** Player-visible text (Eric's words where he gave them). */
 export const WELCOME_TEXT = {
   name: "HunChess Welcome Crate",
@@ -108,7 +111,7 @@ export const isWelcomeCrate = (id: unknown) => id === WELCOME_CRATE_ID;
  * may (Eric, Nov 6: "Never tradeable"). Every path that moves an item between accounts or lists one for others asks this on the
  * server first, and refuses with `NOT_TRADEABLE` (there is no trading or listing yet, Nov 6: whatever comes must).
  */
-export const tradeable = (defOrCrate: string | null | undefined): boolean => !!defOrCrate && !isHunchess(defOrCrate) && !isWelcomeCrate(defOrCrate) && defOrCrate !== WEEKLY_CUP.chestCrate;
+export const tradeable = (defOrCrate: string | null | undefined): boolean => !!defOrCrate && !isHunchess(defOrCrate) && !isWelcomeCrate(defOrCrate) && defOrCrate !== WELCOME_CHEST_ID && defOrCrate !== WEEKLY_CUP.chestCrate;
 
 /** The refusal a trade or listing of one gets. */
 export const NOT_TRADEABLE = "The Welcome Crate and its HunChess rides are not tradeable.";

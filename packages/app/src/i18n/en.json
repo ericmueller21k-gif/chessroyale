@@ -166,5 +166,6 @@
   "tutorials.towerAbout": "Climb it floor by floor.",
   "tutorials.chest": "Welcome Chest",
   "tutorials.chestAbout": "Yours when all five are played.",
+  "tutorials.chestReady": "Yours to open.",
   "tutorials.chestOpened": "You've opened it."
 }
