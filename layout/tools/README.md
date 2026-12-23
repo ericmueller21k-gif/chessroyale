@@ -91,7 +91,12 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The review's line under a result, with long lines put in | `watch-reviewline` (`RL_SCENES=raid` has one; not every result does. `RL_LINES`) |
 | A held item's card in a trade's locker, with every name | `watch-held` |
 | The question to leave a ranked 1 v 1, left open from the vote on, between two players | `watch-duelleave` (`DL_FROM=side,gear`). `side` skips the sizes with no side menu in a match |
-| The line beside the clocks in a 1 v 1, and how much of it is cut | `watch-duelpill` |
+| The line beside the clocks in a 1 v 1, the names and ranks in the two strips, and what of them is cut | `watch-duelpill` (`PL_LADDER=500,5000` gives the two a rank with points; `WATCH_SIZES="1280x600"` for other windows) |
+| A price that changed while the shop was open, in every buy window | `watch-price` |
+| Names in Auto Chess, from 2 letters to 16 wide ones | `watch-acname` |
+| A black pawn everywhere it's drawn, and its light edge in dark | `watch-darkpawn` (`DP_PARTS=pages,auto,moves,cut,ride`). On a ride the pawn isn't measured, only pictured |
+| A 50 v 50 lost for real: the cut, why, and watching after it | `watch-cut`, then `shots-report.py` |
+| A tower party's first floor in windows near 1100 px, with whichever boss is drawn (Babur is `tiger`) | `watch-babur` with `--repeat-each 40` |
 | Boss battles round the width where two columns become three | `watch-columns` (`CO_WAYS=alone,bots,online,party,hidden`, `CO_WINDOWS="1100x700,1312x800"`, `CO_BOSS`), then `columns-report.py <folder>`. An online raid knocks you out if you never move, so give it few windows at a time |
 | Every line a champion and a boss can say, and some typed out for real | `watch-steady` (`ST_PAIRS=bunny:sawyer`, `ST_TYPE="one\|two"`), then `steady-report.py <folder> [<main's folder>]`. On phones the champion's box lies over "No moves yet." on main too |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |

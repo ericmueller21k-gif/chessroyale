@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026, fifth shift. Four new things checked before they go live, four new findings (69 to 72), and six more findings seen fixed on main. Newest main checked: `4fa4c119`.
+**Last update:** December 22, 2026 (01:03 UTC on the 23rd), end of the fifth shift. Every new thing that waited was checked: #1679, #1681 and #1685 may go live. Three new findings (73 to 75), and 68 and 69 seen fixed on main. Newest main checked: `617550fe`.
 
 ## 1. The sizes
 
@@ -27,12 +27,13 @@ A finding is listed here once it has been seen twice, the second time on the new
 
 | No. | Screen | Size | What's wrong | Picture |
 | --- | --- | --- | --- | --- |
-| 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Being fixed:** the board and the crowd are right on `claude/wide-columns`, the chat isn't yet (see "New things checked"). | [1100 × 800](found/24-computer-1100x800.webp) |
-| 70 | 1 v 1: the line beside your clock | small window, both laptops, desktop and tablet across (measured in light); phones and the upright tablet show it whole | The line ends with the seconds left for the first move, so they're the first thing cut. In the small window even your own is cut: "Your first move: …". With a long name, the other side's is cut at all five sizes: "Maximilian Wolfe's fir…". After that, "Maximilian Wolfe is thinking" is cut too, and in the small window so is "Drag your pawn to vote". | [small window](found/70-small-window-900x700.webp) |
-| 68 | The game review under a result, "Your game, move by move" | tablet; all three phones in a match with other people | The line about a move is cut before its end, the points it won or lost: "Move 1 of 2 · no move · best e4 · +…". The tablet has the least room of all and cuts everyday lines. The phones cut everyday lines that also say how many found the move. The numbers are under "The causes". **Fixed in #1682,** not on main yet. | [tablet](found/68-tablet-768x1024.webp) |
-| 69 | A trade, "Your locker": an item you can't trade yet | the three phones, light and dark | "Tradeable Dec 30" takes two lines and covers the item's name. At 390 and 430 px, "30" is alone on its line. From the tablet up it's one line, and the name shows. **Fixed in #1682,** not on main yet. | [phone](found/69-phone-390x844.webp) |
-| 71 | Auto Chess: the other side's pawn beside its name | seen on phone, tablet and Eric's laptop; dark only | A black pawn on a page that's almost black. Only its hat and a line at its foot show. The 1 v 1's black pawn had this too (50) and got a light edge. | [phone, dark](found/71-phone-390x844-dark.webp) |
-| 72 | Auto Chess: your name | phone and tablet in dark, both laptops and desktop in light | A name of 16 letters is cut, "Maximilian …", with empty space beside it. The name's room is fixed at 96 px. | [the same picture](found/71-phone-390x844-dark.webp) |
+| 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Fixed in #1679,** not on main yet. | [1100 × 800](found/24-computer-1100x800.webp) |
+| 70 | 1 v 1: the line beside your clock | small window, both laptops, desktop and tablet across (measured in light); phones and the upright tablet show it whole | The line ends with the seconds left for the first move, so they're the first thing cut. In the small window even your own is cut: "Your first move: …". With a long name, the other side's is cut at all five sizes: "Maximilian Wolfe's fir…". After that, "Maximilian Wolfe is thinking" is cut too, and in the small window so is "Drag your pawn to vote". **Fixed in #1685,** not on main yet. | [small window](found/70-small-window-900x700.webp) |
+| 71 | Auto Chess: the other side's pawn beside its name | seen on phone, tablet and Eric's laptop; dark only | A black pawn on a page that's almost black. Only its hat and a line at its foot show. The 1 v 1's black pawn had this too (50) and got a light edge. **Fixed in #1685,** not on main yet. | [phone, dark](found/71-phone-390x844-dark.webp) |
+| 72 | Auto Chess: your name | phone and tablet in dark, both laptops and desktop in light | A name of 16 letters is cut, "Maximilian …", with empty space beside it. The name's room is fixed at 96 px. **Fixed in #1685,** not on main yet. | [the same picture](found/71-phone-390x844-dark.webp) |
+| 73 | Battle Tower with a party, when the boss is Babur | none of the nine; a window about 1100 × 800 (1098 × 800 on main, 1100 × 800 too once #1679 is in) | His board is 536 px where every other boss's is 496. The crowd's list below it shows one player of four, and the chat no whole line. | [1098 × 800](found/73-computer-1098x800.webp) |
+| 74 | 1 v 1: the names beside the board | the three phones | A name of 16 letters is cut once ranks and points show. At 390 px, "Maximilian Wolfe" beside "Transcendent – 2200" is "Maximi…". The computer windows are fixed in #1685, and phones come later. | [phone](found/74-phone-390x844.webp) |
+| 75 | Boss battle against Puddles the Gardener | the three phones | The box with his words covers the bottom half of "Seeds 6" in his bar. It comes back when he's done talking. | [phone](found/75-phone-390x844.webp) |
 
 ### The causes, for the helper who fixes them
 
@@ -52,33 +53,15 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
   The board is as big again as at 1099 px from about 1320 px in a raid or a party, and from 1280 px alone. Smallest fix: start the three columns there, and keep the layout
   for 1024 to 1099 px below it (the many `min-width: 1100px` rules in `styles.css`, with `WIDE_SIDES` in `components/BossCharacter.tsx:825`,
   `WIDE` in `components/QuickChat.tsx:25` and `CROWD_FRAME` in `components/MatchMenu.tsx:44`).
-- **68, the review's line** (lines at `388d4411`). `components/Breakdown.tsx:191-196`, `.bm-step-text` is one line, and the points come last, so they're the first to go. Smaller
-  letters where the line is long, or the points kept outside the part that can be cut, would do it.
-  Measured at `99c0b8f5` with long lines put in the end pages of a raid and Boss Battle, 12 px letters:
-
-  | Room for the line | px |
-  | --- | --- |
-  | Tablet | 220 |
-  | Small phone, phone, big phone | 228, 258, 298 |
-  | Small window | 377 |
-  | Tablet across and the three computer sizes | at least 394 |
-
-  | What a line needs | px |
-  | --- | --- |
-  | "Move 12 of 38 · Nf3 · best Bxe5 · +8.42" (Boss Battle, everyday) | 231 |
-  | "Move 38 of 40 · Nbxd2+ · best exd8=Q+ · -40.25" (Boss Battle, long) | 288 |
-  | "Move 12 of 38 · Nf3 · best Bxe5 · 7/50 found · +8.42" (with people, everyday) | 307 |
-  | "Move 38 of 40 · Nbxd2+ · best exd8=Q+ · 50/50 found · -40.25" (with people, long) | 371, or 394 with "!!" and the power-up sign |
-
-  The long lines are made up from the code's format, not seen in a real game.
-- **69, the trade's date.** `trade.css`, `.trade-held-line` starts at 34% of the card's height, whatever the name under it needs. Smaller letters that keep it on one line on phones, or its own row above the name, would do it.
 - **70, the 1 v 1's line** (lines at `4fa4c119`). `styles.css:25925`, `.dv-status.dv-chip` is at most 180 px wide, 160 px of it for words, and 125 px in the small window. "Your first move: 28 s" needs 133 px, "Maximilian Wolfe is thinking" 181 and "Maximilian Wolfe's first move: 28 s" 226. On Eric's laptop there's about 55 px free to its left. A shorter line for the other side ("Their first move: 28 s"), or the seconds first, would keep them. Numbers from `watch-duelpill`.
 - **72, the name in Auto Chess.** `styles.css:27409`, `.ac-name` has `max-width: 96px`.
+- **73, Babur's tall board** (lines at `617550fe`). `board-size.css`, `.screen.game:has(> .boss-dock):has(.tg-pump-slot.tg-tall)` sets his board's height and wins over the `.under-board` rule, which leaves 147 px for the row below. Every other boss keeps that room. Numbers from `watch-babur`; bosses are drawn by chance, so it takes about 40 runs to meet him.
 
 ### Seen once, waiting for a second look
 
 These may turn out to be nothing. The next look decides.
 
+- The 50 v 50's cut, small phone and small window: the "Still in" box is half behind Spectate and Leave the match, with empty room above it. It may scroll clear.
 - The Battle Tower's "Climb over" page in dark: Hollow is a dark figure on a dark page, so only his purple outline shows.
 - Babur's Circus room, phones: the bottom quarter is blank.
 - Battle Tower, small phone: as Babur the tiger acts in the boss's bar, the hoops cover part of "59 moves left".
@@ -131,6 +114,9 @@ These may turn out to be nothing. The next look decides.
 | Auto Chess, the Weekly Cup, the claw machine, the boss page, the Welcome Crate, a watched table, the Hidden Boss's rooms and Santa's match | both laptops and desktop in light; phone, tablet and Eric's laptop in dark | light, dark | Dec 22 | `4fa4c119` | findings 71 and 72 |
 | The line beside the clocks in a 1 v 1, from the vote to the third move | all nine | light | Dec 22 | `4fa4c119` | finding 70 |
 | The players' names in a raid with bots and a tower party | 900 × 700 and 1099 × 700 | light | Dec 22 | `4fa4c119` | finding 66 is gone |
+| The page where you start Squads, and its party window | all nine | dark | Dec 22 | `4fa4c119` | nothing wrong |
+| A 50 v 50's last duel: choosing, watching, the answer and the end page | phone, tablet and small window in light; phone, small window and Eric's laptop in dark | light, dark | Dec 22 | `4fa4c119` | nothing wrong |
+| A 50 v 50 lost for real: the cut, "Why was I cut?", watching both teams, and the next cut | all nine | light | Dec 22 | `4fa4c119` | nothing certain; one under "Seen once" |
 
 ### The known-good pictures
 
@@ -152,20 +138,20 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 ## 4. What's next
 
 1. Every new thing before it goes live. Waiting now, in this order:
-   - `claude/champion-lines-steady` (#1681), its next version. `5b9480b3` was stopped because words still changed rows in the older browser our checks use. Look at every speech box and every line typed out (`watch-steady`, `steady-report.py`), the three lines that are a row taller, Sawyer's "Watch the sawdust!", and the shop's preview (`watch-champfx`).
-   - `claude/wide-columns`, its next version (finding 24): the chat at 700 px tall where three columns start, the champion's longest lines over the crowd's list, and the side menu's labels (`watch-columns`, `columns-report.py`).
-   - Findings 68 and 69 on main, once #1682 is in (`watch-reviewline`, `watch-held`).
+   - Nothing is waiting. Once #1685, #1679 and #1681 are on main, look at findings 24, 70, 71 and 72 there (`watch-columns`, `watch-duelpill`, `watch-darkpawn`, `watch-acname`).
 2. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
-3. A 50 v 50 watched after you're cut, the side menu's windows, and the page where you start Squads in dark.
+3. The side menu's windows in a match, and the 50 v 50's cut in dark.
 4. Five random spots, different ones than last time (section 3 lists the ten already seen).
 
 ## New things checked before they went live
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
+| The 1 v 1's line, names in Auto Chess, and a light edge on black pawns in dark (findings 70 to 72) | PR #1685 (`claude/layout-fixes-8`). At `1293955d`: the line from the vote to the third move, players with and without ranks and points: nine sizes, light and dark, and three more windows; six names in Auto Chess, nine sizes, light and dark; a black pawn on home, the side menu, Boss Battle, profiles, Auto Chess, the Moves list, the 50 v 50's cut and a ride, nine sizes in dark, three in light. At `985391b0`: the pawns again, nine sizes in dark; long names beside top ranks, six windows in light, three in dark; the podium with a short and two long names, six sizes in light, beside main | Dec 22 | Fine to go live. 70, 71 and 72 are fixed, and on computers a 16-letter name is whole beside a top rank with points. The version before it wasn't: in the 50 v 50's cut in dark the edge covered pawns 12 or 13 px wide, so the black team looked cream. Phones still cut a long name (74). |
+| "The price is 800 coins now. You weren't charged." | PR #1684 (`claude/champion-price-shown`) at `6f9b261a`. The buy windows of the champion, the key, the bundle and the Boss, Winter, Beta and Spring Crates, the price up, down and five digits long, with coins enough and short: all nine sizes, light and dark | Dec 22 | Fine to go live. The window keeps its size and place, and the line is two whole rows. The HunChess Crate isn't sold yet, so it has no buy window. |
 | The review's line, a held item's card in a trade, and the question to leave a 1 v 1 | PR #1682 (`claude/leave-questions-2`) at `5f13c203`. The line with six real texts and the card with all 90 names, two colors and each reason: all nine sizes, light and dark. The trade page: nine sizes in light, three in dark. A ranked 1 v 1 between two signed-in players, the question left open from the vote to the 24th move: the gear at all nine sizes and three in dark, the side menu at the four that have one and two in dark | Dec 22 | Fine to go live. Findings 68 and 69 are fixed. On a phone, the longest names leave little or none of the picture showing. Not tried: the side menu's question in Squads, the Weekly Cup and a maze fight. |
-| Three columns only where there's room (finding 24) | `claude/wide-columns` at `4d82ccee`, signed in with friends and chat showing: Boss alone, a raid with bots, an online raid, a tower party of four and the Hidden Boss's phase 2, 1099 to 1320 px wide, 700 and 800 px tall. Light at 24 windows, dark at nine | Dec 22 | Not yet. The board no longer shrinks, and the boss and the crowd's list are whole. Left: at 700 px tall the chat shows no whole line where three columns start (1216 to 1240 px in a raid, 1180 to 1200 px in a party), though the bottom of the window is empty; the champion's longest lines cover the third row of the crowd's list in a raid with bots; the side menu's labels come and go as the window widens. A new version is coming. |
-| Words that stay on their row as a line types, and the shop's preview | PR #1681 (`claude/champion-lines-steady`) at `5b9480b3`, light, all nine sizes, stopped partway | Dec 22 | A new version is coming: words still changed rows in the older browser our checks use. In our newer one no word moved, no box was cut or past the window, and Reina's, the Goose's, the Baboon's and the Ninja's effects stayed whole in the preview. |
+| Three columns only where there's room (finding 24) | PR #1679 (`claude/wide-columns`) at `4d82ccee` and `93dbc87a`, signed in with friends and chat showing: Boss alone, a raid with bots, an online raid, a tower party of four and the Hidden Boss's phase 2, 1099 to 1366 px wide, 700 and 800 px tall. Light at 21 windows (the online raid at six), dark at seven without the online raid. Five of the nine sizes beside main | Dec 22 | Fine to go live. The board never gets smaller as the window gets wider, the chat shows two whole lines or all there are, the champion's words clear the crowd's list, and the side menu stays icons until the three columns. Babur's floor (73) is the same as on main. |
+| Words that stay on their row as a line types, and the shop's preview | PR #1681 (`claude/champion-lines-steady`) at `5b9480b3`, `0811c1ab` and `5df8ae9e`, light. Every line of four champions and four bosses in a battle alone, and the Goose's and the Baboon's subtitles in the Battle Tower: all nine sizes, beside main. The preview: Reina, the Goose and the Ninja at three sizes | Dec 22 | Fine to go live. No word moved, nothing is cut, and no box is taller than main's tallest. The older browser our checks use isn't here, and that's where the first two versions still moved words, so that part rests on the PR's own checks. |
 | Leaving the maze's fight on two boards, the pair picked up again, and "resting for a bit" | PR #1675 (`claude/two-boards-xp`) at `53f2a5e0`, signed in with friends and chat showing. "Leave the match?" before your turn and "Resign?" once it's your move, each tapped, all nine sizes, light and dark; held open until the fight began on two sizes. The pair after a reload, with its options, question and result: all nine in light, four in dark. The line in the maze while solo games are paused: all nine, light, at `d8a0e227` | Dec 22 | Fine to go live. The version before it (`d8a0e227`) wasn't: "Leave the match?" said "Nothing goes on your record." and then counted a loss. Now the words say what happens, and they change to "Resign?" by themselves. Not tried: the same question from a computer's side menu, and a reload during Santa's or the Snowman's match. |
 | The names in a trade, leaving a minion's fight, and going back in the tower's lobby | PR #1676 (`claude/leaving-fixes`) at `0495b943`: the trade page with the longest names, all nine sizes, light and dark; "Leave the match?" with all 35 bosses' names and back over "Forfeit your game in progress?", all nine, light. At `2fb5c576`, the trade page at four sizes, light | Dec 22 | Fine to go live. 67 is fixed and no card grew. One back closes only the question on top. In today's game too: 69. |
 | The shop's four tabs with no color behind them | PR #1674 at `89ca67ba`, all nine sizes, light and dark, against main | Dec 22 | Fine to go live. Nothing moved. In light, the words on a locked Welcome Crate are slightly paler ("Reach level 5 to open" 3.95 to 1, it was 4.26). |
@@ -216,6 +202,10 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 - **The mirrored copy of the page behind the options window, tablet across: not our game.** An empty test page with only a blur on it does the same in our test browser when the page is
   drawn wider than the screen and scaled down, which is how the tablet across works. The same window without the scaling is fine. We can't try a real tablet here.
+
+**Fixed, and seen right on main at `617550fe` (December 22):**
+- 68, the review's line under a result. In a raid at 390 px and on the tablet, all six test lines are whole, the long ones on two rows.
+- 69, the trade card's "Tradeable Dec 30" over the item's name. At 360 and 390 px, all 90 names are whole under it.
 
 **Fixed, and seen right on main at `4fa4c119` (December 22):**
 - 66, the pale names in the players' list. In a raid with bots and a tower party at 900 and 1099 px wide, every name reads at 6.3 to 1 or better (1.6 to 1.9 before). The 50 v 50 was right at `99c0b8f5`.

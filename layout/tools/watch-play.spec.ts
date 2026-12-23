@@ -95,7 +95,7 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id))) {
     // One a side left, as the page's own standings would say it (e2e/crowd-scoring.spec.ts does the same).
     await page.evaluate(() => {
       const m = (window as any).match, real = m.standings.bind(m);
-      m.standings = () => { const all = real(), you = all.find((s: any) => s.isYou), them = all.find((s: any) => s.team !== you.team); return all.map((s: any) => (s === you || s === them ? s : { ...s, out: true })); };
+      m.standings = () => { const all = real(), you = all.find((s: any) => s.isYou), them = all.find((s: any) => s.team !== you.team); const left = all.filter((s: any) => s === you || s === them); /* (Ranked anew, those left first, as the game does: a list drawn by rank is empty otherwise.) */ return [...left.map((s: any, i: number) => ({ ...s, rank: i + 1 })), ...all.filter((s: any) => !left.includes(s)).map((s: any, i: number) => ({ ...s, out: true, rank: i + 3 }))]; };
       m.emit();
     });
     await go("duel");

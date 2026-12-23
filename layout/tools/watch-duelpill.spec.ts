@@ -1,23 +1,27 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { test } from "../../e2e/helpers.ts";
+import { localSql, pageAccountId, test } from "../../e2e/helpers.ts";
 import { SIX, THEME } from "./nine.ts";
 import { account } from "./watch-account.ts";
 /**
  * The line beside the clocks in a ranked 1 v 1 between two signed-in players with long names, from the vote to the second move: every text it shows to each side, and how many px of it are cut. duelpill--<size>.json,
- * a picture at each side's first cut line and a crop of it. The first side to move waits 6 s, so both see the countdown.
+ * and every name and rank in the two strips that's cut or lies on another; a picture at each side's first cut line and of each new text. PL_LADDER=500,5000 gives the two a rank with points; WATCH_SIZES="1280x600" for other windows. The first side to move waits 6 s, so both see the countdown.
  */
 const OUT = process.env.STILLS_OUT!; mkdirSync(OUT, { recursive: true }); test.describe.configure({ mode: "parallel" });
 const state = (p: Page) => p.evaluate(() => { const s = (window as any).duel?.snapshot?.(); return s ? { phase: s.phase, moves: s.moves.length, you: s.you, end: s.end } : null; }).catch(() => null);
 const read = (p: Page) => p.evaluate(() => [...document.querySelectorAll<HTMLElement>(".dv-status")].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((e) => { const b = e.getBoundingClientRect(); const c = document.createElement("canvas").getContext("2d")!, g = getComputedStyle(e); c.font = `${g.fontWeight} ${g.fontSize} ${g.fontFamily}`; const full = e.innerText; return { full, room: e.clientWidth, needs: e.scrollWidth, wide: Math.round(c.measureText(full).width), box: [b.left, b.top, b.width, b.height].map(Math.round) }; }));
-for (const v of SIX.filter((s) => !process.env.STILLS_SIZES || process.env.STILLS_SIZES.split(",").includes(s.id)))
+const PC = SIX.find((s) => s.width === 1366)!, SIZES = process.env.WATCH_SIZES ? process.env.WATCH_SIZES.split(",").map((w) => { const [width, height] = w.split("x").map(Number) as [number, number]; return { ...PC, id: w, label: w, width, height }; }) : SIX;
+/** What of a strip is cut, or on top of its neighbor. */
+const strips = (p: Page) => p.evaluate(() => { const out: string[] = []; for (const s of document.querySelectorAll<HTMLElement>(".dv-strip, .dv-you, .dv-them, .dv-player")) { if (!s.getClientRects().length) continue; const kids = [...s.querySelectorAll<HTMLElement>("*")].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && e.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((e) => { const g = document.createRange(); g.selectNodeContents(e); return { t: e.innerText.slice(0, 26), over: getComputedStyle(e).overflowX === "visible" ? 0 : e.scrollWidth - e.clientWidth, size: parseFloat(getComputedStyle(e).fontSize), q: g.getBoundingClientRect(), b: e.getBoundingClientRect() }; }); for (const k of kids) { if (k.over > 1) out.push(`cut ${k.over}: ${k.t}`); if (k.size < 11) out.push(`small ${k.size}: ${k.t}`); } for (let i = 1; i < kids.length; i++) { const [x, y] = [kids[i - 1]!, kids[i]!]; if (Math.min(x.b.right, y.b.right) - Math.max(x.b.left, y.b.left) > 2 && Math.min(x.b.bottom, y.b.bottom) - Math.max(x.b.top, y.b.top) > 4 && !x.t.includes(y.t)) out.push(`on: ${x.t} + ${y.t}`); } } return [...new Set(out)]; });
+for (const v of SIZES.filter((s) => !process.env.STILLS_SIZES || process.env.STILLS_SIZES.split(",").includes(s.id)))
   test(`the line by the clock on ${v.label} (${THEME})`, async ({ browser }) => {
-    test.setTimeout(240_000); const a = await account(browser, v), b = await account(browser, v), pool = `p${Math.random().toString(36).slice(2, 9)}`, seen: Record<string, any> = {}, shot = new Set<string>();
-    const look = async () => { for (const [side, p] of [["a", a], ["b", b]] as const) { const st = await state(p); for (const r of await read(p)) { const key = `${st?.phase}${st?.moves} ${r.full.replace(/\d+ s/, "N s")}`, over = r.needs - r.room; if (!seen[key] || seen[key].over < over) seen[key] = { over, ...r }; const tag = key.replace(/\W+/g, "-").slice(0, 40); if (over > 1 && !shot.has(tag)) { shot.add(tag); await p.screenshot({ path: `${OUT}/pill-${tag}--${v.id}.png`, scale: "css" }); } } } };
+    test.setTimeout(240_000); const a = await account(browser, v), b = await account(browser, v), pool = `p${Math.random().toString(36).slice(2, 9)}`, seen: Record<string, any> = {}, shot = new Set<string>(), strip: Record<string, string[]> = {};
+    if (process.env.PL_LADDER) for (const [i, p] of [a, b].entries()) await localSql(p, `INSERT OR REPLACE INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES ('${await pageAccountId(p)}', 1500, 60, 12, 6, 6, 0, ${process.env.PL_LADDER.split(",")[i]}, ${Date.now()})`);
+    const look = async () => { for (const [side, p] of [["a", a], ["b", b]] as const) { const st = await state(p); for (const r of await read(p)) { const key = `${st?.phase}${st?.moves} ${r.full.replace(/\d+ s/, "N s")}`, over = r.needs - r.room; if (!seen[key] || seen[key].over < over) seen[key] = { over, ...r }; const tag = key.replace(/\W+/g, "-").slice(0, 40); strip[key] ??= await strips(p); if (!shot.has(tag)) { shot.add(tag); await p.screenshot({ path: `${OUT}/pill-${tag}--${v.id}.png`, scale: "css" }); } } } };
     for (const p of [a, b]) await p.goto(`/1v1?nolanding&debug&pool=${pool}`);
     for (const p of [a, b]) await expect.poll(async () => { const s = await state(p); return s && !s.end ? s.phase : null; }, { timeout: 60_000 }).toMatch(/^(vote|overlay|play)$/);
     for (let i = 0; i < 200 && (await state(a))?.phase !== "play"; i++) { await look(); await a.waitForTimeout(200); }
     const [w, k] = (await state(a))!.you === "w" ? [a, b] : [b, a];
     for (const [p, m, n] of [[w, "e2e4", 1], [k, "e7e5", 2], [w, "g1f3", 3]] as const) { for (let i = 0; i < 20; i++) { await look(); await a.waitForTimeout(250); } await expect(async () => { if ((await state(p))!.moves < n) await p.evaluate((x) => (window as any).duel.move(x), m); await expect.poll(async () => (await state(p))?.moves, { timeout: 1500 }).toBe(n); }).toPass({ timeout: 20_000 }); }
-    await look(); writeFileSync(`${OUT}/duelpill--${v.id}.json`, JSON.stringify(seen, null, 1)); for (const p of [a, b]) await p.context().close();
+    await look(); writeFileSync(`${OUT}/duelpill--${v.id}.json`, JSON.stringify({ seen, strip }, null, 1)); for (const p of [a, b]) await p.context().close();
   });

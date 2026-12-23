@@ -51,7 +51,7 @@ for (const [who, boss] of PAIRS)
       await page.goto(`/?nolanding&debug&laststand=0&pace=quick&clock=600&boss=${boss}${who === "god-king" ? "" : `&champion=${who}`}`); await bossAloneFromHome(page);
       await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind), { timeout: 60_000 }).toBe("play"); await page.waitForTimeout(5000);
       const still = await page.addStyleTag({ content: ".gk-bubble, .bc-bubble, .bc-bar-bubble { animation: none !important; transition: none !important; }" });
-      const king = uniq([...all(who === "god-king" ? KING_LINES : (CHAMPION_VOICES as any)[who]?.lines), ...all(TEACHING_LINES)]), his = uniq(all((BOSS_KITS as any)[await page.evaluate(() => (window as any).match.boss.name)]?.lines));
+      const king = uniq([...all(who === "god-king" ? KING_LINES : (CHAMPION_VOICES as any)[who]?.lines), ...all(TEACHING_LINES)]), his = uniq(all((({ kits, name }) => (kits[name] ?? kits[boss[0]!.toUpperCase() + boss.slice(1)] ?? kits[Object.keys(kits).find((k) => k.toLowerCase().startsWith(boss))!])?.lines)({ kits: BOSS_KITS as any, name: await page.evaluate(() => (window as any).match.boss.name as string) })));
       for (const l of king) out.king[l] = await measure(page, "sayKing", l);
       for (const l of his) out.boss[l] = await measure(page, "sayBoss", l);
       await still.evaluate((e) => (e as HTMLElement).remove());
