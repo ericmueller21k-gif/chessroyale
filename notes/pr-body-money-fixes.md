@@ -20,6 +20,7 @@
 - `champion-shop.spec.ts`, `shop.spec.ts`: posts send `price`; coin counts have commas.
 - `stripe.test.ts`: "a retried Buy is the same session" → each press closes the open checkout and gets its own page; one found paid, a new checkout → the line and no page. The Stripe key: the same on a retry → a new one each second. The tests' Stripe now refuses a repeated key with other parameters, as Stripe's docs say it does.
 - `scheduled-run.test.ts`: the refund made to fail is picked by its purchase, not its op id.
+- `profile.spec.ts`, "the coin heads-up": opened as a guest → as an account that can buy, since a guest now reads why not first.
 - No guard test of `docs/rules/eric.md` changed.
 
 **New tests:** the hold and trades (5), the price on all seven coin buys, a pending refund and a deleted account (4), the balance that follows (7, with two sign-ins at the same moment), a paid checkout met by a new Buy (4), the same Buy twice within a second, lost answers (4), `paid-watch.test.ts` (4), and e2e: "buying coins when something goes wrong", and a changed price at the board keeper and the Forge.
