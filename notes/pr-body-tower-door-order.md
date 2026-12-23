@@ -10,7 +10,7 @@ The tower's door asks afresh, and Back wins over its tutorial
 **Proof**
 - One new check for each in `tutorial-tower.spec.ts`. Both fail without the fix, as the review described, and pass with it.
 - `packages/app` unit suite: 4,690 passed.
-- `tutorial-tower`, `tower-party` and `battle-tower` specs, phone and computer: 43 passed. A frame-budget test (`@perf`, the Dice Block's roll) missed its limit once beside the others; alone, old and new code are both within budget 9 times of 9. It plays inside a match, where this code isn't running.
+- `tutorial-tower`, `tower-party` and `battle-tower` specs, phone and computer: 43 passed. A frame-budget test (`@perf`, the Dice Block's roll) missed its limit once beside the others. Alone, the new code met it 11 times of 12 and the old 12 of 12. That roll plays inside a match, with the town closed, so this code isn't running there: noise on this machine.
 
 **Lane:** targeted (the town's screen).
 
