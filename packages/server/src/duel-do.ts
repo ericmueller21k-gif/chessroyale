@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { answerPings } from "./heartbeat.ts";
-import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid } from "@chessroyale/core";
+import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid, pairWinShare } from "@chessroyale/core";
 import { DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
 import { DuelCore, RECORD_RETRY_MS, newDuelRecord, type DuelRecord } from "./duel-room.ts";
 import { accountOr503, ageAnswer, isSignedIn, signInRequired, withSecrets } from "./api.ts";
@@ -631,22 +631,26 @@ const XP_TRIES = 3;
  * a grant that fails is tried again at once, XP_TRIES times in all (it's keyed by the game, so it pays once); still failing, this
  * throws, and the room tries the recording again from its kept ranks (recordFinished; the review's M1).
  */
-async function withXp(sql: ReturnType<typeof d1Sql>, f: FinishedDuel, outcomes: Record<Color, DuelOutcome>, signedInOnly: boolean, paused = false, sides: readonly Color[] = ["w", "b"]): Promise<Record<Color, DuelOutcome>> {
+export async function withXp(sql: ReturnType<typeof d1Sql>, f: FinishedDuel, outcomes: Record<Color, DuelOutcome>, signedInOnly: boolean, paused = false, sides: readonly Color[] = ["w", "b"]): Promise<Record<Color, DuelOutcome>> {
   const out = { ...outcomes };
+  const ms = f.endedAt - f.startedAt;
   // (`sides`: whose XP; a test-ladder game's tester alone, the bot's seat having no account.)
   for (const c of sides) {
     const won = f.result === (c === "w" ? "1-0" : "0-1");
     const lost = f.result === (c === "w" ? "0-1" : "1-0");
+    // (Past the pair's ranked games of the day (recordDuel's `unranked`; never a Weekly Cup game, which is unranked by its kind), the win
+    // bonus grows with the game's length: RANKED_1V1.pair.fullWinMinutes, Dec 23.)
+    const share = outcomes[c].unranked && !f.event ? { winShare: pairWinShare(ms) } : {};
     const grant = () =>
       grantXp(sql, f.players[c], {
         key: `duel:${f.id}`,
-        facts: { ms: f.endedAt - f.startedAt, moves: c === "w" ? Math.ceil(f.moves.length / 2) : Math.floor(f.moves.length / 2), won, resigned: f.reason === "resign" && lost, test: !!f.testSeconds },
+        facts: { ms, ...share, moves: c === "w" ? Math.ceil(f.moves.length / 2) : Math.floor(f.moves.length / 2), won, resigned: f.reason === "resign" && lost, test: !!f.testSeconds },
         signedInOnly,
         now: Date.now(),
         paused,
         quest: "duel",
         // (Play coins, Nov 25: a draw's bonus; a win's comes from XP's own win.)
-        coin: { draw: f.result === "1/2-1/2" },
+        coin: { draw: f.result === "1/2-1/2", ...share },
       });
     let xp: Awaited<ReturnType<typeof grantXp>> = null;
     for (let i = 1; ; i++) {

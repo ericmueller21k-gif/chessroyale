@@ -49,6 +49,32 @@ describe("several bosses: Chub & Chirp's Pawn Bounce (review of #883)", () => {
   });
 });
 
+describe("several bosses: the Stranger's Gravity Well (the crash hunt, Dec 23, battle 530)", () => {
+  it("a pawn Alfil's Tusks marked, pulled off its square by the Well: his cast is let go at once, never drawn on an empty square", async () => {
+    const r = runner(["stranger", "alfil"], "gravity");
+    for (let i = 0; i < 40 && dueKind(r) !== "gravity"; i++) {
+      if (r.bossToMove()) {
+        if (r.nextStep("hisTurn")) await r.playStep();
+        else await r.playBoss();
+        continue;
+      }
+      r.deal();
+      const board = r.boards.get(0)!;
+      await r.score(new Map([["h0", { move: [...(r.crowdAllowed() ?? legalMoves(board.fen))].sort()[0]!, thinkMs: 1000 }]]));
+    }
+    expect(dueKind(r)).toBe("gravity");
+    const fen = r.boards.get(0)!.fen;
+    const pawns = (f: string) => ["a", "b", "c", "d", "e", "f", "g", "h"].flatMap((file) => [2, 3, 4, 5, 6, 7].map((rank) => `${file}${rank}`)).filter((sq) => pieceAt(f, sq)?.color === "b" && pieceAt(f, sq)?.type === "p");
+    const ask = r.stepAsk() as { candidates: string[] };
+    const pulled = ask.candidates.map((to) => ({ to, gone: pawns(fen).filter((sq) => !pawns(to).includes(sq)) })).find((c) => c.gone.length)!;
+    const cast = [pulled.gone[0]!, pawns(fen).find((sq) => sq !== pulled.gone[0])!];
+    r.state = { ...r.state, bosses: r.state.bosses!.map((o) => (o.id === "alfil" ? { ...o, powers: { ...o.powers!, tusks: { turn: 1, at: r.boss!.crowdMoves, pawns: cast } } } : o)) };
+    expect(r.applyStep(pulled.to, "gravity")?.kind).toBe("gravity");
+    expect(r.boards.get(0)!.fen).toBe(pulled.to);
+    expect(sideBoss(r, "alfil").powers!.tusks ?? null).toBeNull();
+  });
+});
+
 describe("several bosses: Chub & Chirp's Carrot Patch (audit pass 3, item 22)", () => {
   /** A floor of Chub & Chirp and Ginger from a position of our own (you, White, to move), the race on with these carrots. */
   const racing = (fen: string, squares: string[]) => {

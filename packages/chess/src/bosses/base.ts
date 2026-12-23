@@ -693,8 +693,9 @@ export interface BossStep {
   /** The timed ones (Lights out, the Rush, the Dodge, Boingo's tower): people answer them on a clock; `apply` is their verdict on everyone's inputs. */
   timed?: TimedStep;
   /**
-   * What came of it can change the board outside a move (Boingo's tower takes a piece off): on a floor of several, every boss then lets
-   * go of a tracked piece no longer where he tracks it (BossRules.followBoard), as after a Dice Block's roll.
+   * What came of it can change the board outside a move (Boingo's tower takes a piece off, the Big Bounce moves some, a Dice Block's roll):
+   * on a floor of several, every boss then lets go of a tracked piece no longer where he tracks it (BossRules.followBoard). The kit fails
+   * a step that does and isn't marked (its invariant 11).
    */
   edits?: boolean;
   /**
