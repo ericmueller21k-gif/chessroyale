@@ -17,6 +17,7 @@
 "piece.white.pawn": [354, 147, 192, 192],
 "p.locker-saving.small": [197, 338, 432, 18],
 "div.shop-tabs.locker-tabs": [184, 381, 532, 34],
+"button (4)": [580, 381, 83, 34],
 "div.locker-grid": [184, 427, 532, 444],
 "div.locker-cell": [184, 427, 100, 149],
 "button.locker-item.frame-diamond": [184, 427, 100, 149],

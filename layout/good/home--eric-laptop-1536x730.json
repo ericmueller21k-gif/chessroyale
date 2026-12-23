@@ -31,6 +31,7 @@
 "button.fd-hero-namebtn": [450, 108, 220, 44],
 "span.fd-hero-name": [450, 108, 220, 28],
 "button.fd-hero-profile": [684, 646, 106, 44],
+"button.fd-hero-profile.tl-home": [274, 646, 103, 44],
 "div.fd-play-col": [826, 24, 360, 678],
 "div.board-wrap.board-small": [902, 63, 207, 207],
 "div.board.hb.orientation-white": [902, 63, 207, 207],

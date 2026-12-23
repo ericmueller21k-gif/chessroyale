@@ -126,6 +126,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The names on the board's top row in the 50 v 50 and in raids, every frame | `watch-toprow` (`TR_PARTS=fifty,raid`, `TR_WINDOW=1023x790`), with `--repeat-each 2` |
 | Babur's bar in a raid with people or with bots, window by window | `watch-baburbar` (`BB_MODE=bots`, `BB_BOSS`, `BB_SIZES`) |
 | Squads' three first-time tips as the big board jumps | `watch-tips` |
+| Inviting a friend to Auto Chess, both sides, every step and answer | `watch-acinvite` |
 | Which words Hollow's asking box covers in Lights Out, and the meter's gap at 100% | `watch-askline`, with `--repeat-each 3` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 

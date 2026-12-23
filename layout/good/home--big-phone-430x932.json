@@ -30,6 +30,7 @@
 "span.fd-hero-name": [155, 112, 170, 22],
 "span.fd-hero-sub": [155, 134, 170, 32],
 "button.fd-hero-profile": [294, 361, 106, 44],
+"button.fd-hero-profile.tl-home": [30, 361, 103, 44],
 "div.fd-play-col": [18, 425, 394, 497],
 "div.fd-ranked": [18, 425, 394, 82],
 "h2#fd-ranked-label.fd-label": [18, 425, 394, 14],

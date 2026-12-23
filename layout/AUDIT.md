@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 23, 2026 (10:20 UTC), seventh shift. Six new things looked at before they went live. Two new findings, 96 and 97. Newest main checked: `8621ef2b`.
+**Last update:** December 23, 2026 (11:55 UTC), seventh shift. Seven new things looked at before they went live. 73 to 78, 93 and 94 are fixed on main (section 5 says what was seen). Two new findings, 96 and 97. Newest main checked: `23741769`.
 
 ## 1. The sizes
 
@@ -28,16 +28,8 @@ A finding is listed here once it has been seen twice, the second time on the new
 | No. | Screen | Size | What's wrong | Picture |
 | --- | --- | --- | --- | --- |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Fixed in #1679,** not on main yet. | [1100 × 800](found/24-computer-1100x800.webp) |
-| 73 | Battle Tower with a party, when the boss is Babur | none of the nine; a window about 1100 × 800 (1098 × 800 on main, 1100 × 800 too once #1679 is in) | His board is 536 px where every other boss's is 496. The crowd's list below it shows one player of four, and the chat no whole line. **Fixed in #1689,** on main since `23741769`, not seen again there yet. | [1098 × 800](found/73-computer-1098x800.webp) |
-| 74 | 1 v 1: the names beside the board | the three phones | A name of 16 letters is cut once ranks and points show. At 390 px, "Maximilian Wolfe" beside "Transcendent – 2200" is "Maximi…". The computer windows are fixed in #1685, and phones come later. **Fixed in #1689,** on main since `23741769`, not seen again there yet. | [phone](found/74-phone-390x844.webp) |
-| 75 | Boss battle against Puddles the Gardener | the three phones | The box with his words covers the bottom half of "Seeds 6" in his bar. It comes back when he's done talking. **Fixed in #1689,** on main since `23741769`, not seen again there yet. | [phone](found/75-phone-390x844.webp) |
 | 96 | Boss battle against Hollow, alone: Lights Out, the box with what he asks for | his name and level: all nine. The page's top line: the three phones and the upright tablet | The box covers other words for as long as a round is open, 4 to 6 seconds. "Hollow" and "LVL 27" in his bar are mostly or fully covered in the rounds with two and three pieces. On phones they're clear or nearly clear in the round with one. "BOSS · move 2" is covered by the longest lines on phones (on the small phone in three of six runs, on the phone in one of four, in light), and in nearly every round on the upright tablet. "59 moves left" and his bulbs stay clear. Light and dark. A raid and the tower weren't looked at. | [small phone](found/96-small-phone-360x640.webp), [big phone](found/96-big-phone-430x932.webp), [tablet](found/96-tablet-768x1024.webp) |
 | 95 | The 50 v 50: the names over the squares the picks land on, when a square is in the board's top row | seen on small phone, phone, small window, laptop and Eric's laptop | The name stands above the board, over what's written there. On the laptop, names on the g and h squares cover the "CUT LINE" number and the clock. On phones a name in the left corner covers the first word of "Black team is choosing", and one in the right corner the clock's seconds. It lasts as long as the picks show. The picks in the pictures are ones we put in. Light. **Fixed in #1708,** not on main yet. | [laptop](found/95-laptop-1366x768.webp), [phone](found/95-phone-390x844.webp) |
-| 93 | Squads' final: your teammates' name tags over the board, showing who voted for which move | first seen on the phone and the small phone; two moves to the same square do it at any size | When two teammates pick different moves to the same square, both tags are put in the same spot, so one covers the other: "You" lies in the middle of "Coffeehou…", and "Dee" on "Opal". On phones a long tag also reaches over the tag of a square nearby: "Pawnstar" covers the start of "You · Ray · Bea". While you vote, the list under the board names everyone too. Seen in light. **Fixed in #1700,** on main since `7776ae05`, not seen again there yet. | [phone](found/93-phone-390x844.webp) |
-| 76 | The players' list in a 50 v 50, a raid and a tower party, once a player has picked | tablet across, both laptops and desktop in all three; small phone in all three; small window in the 50 v 50; big phone in the party | The green check after the name takes the name's room. On those computer sizes every name is whole before the pick, and names of about 13 letters or more are cut after it: "Halloween H…", "Caro-Kann K…". Your own too: "Maximilian Wolfe" becomes "Maximilian W…". Light and dark. **Fixed in #1689,** on main since `23741769`, not seen again there yet. | [Eric's laptop, before and after](found/76-eric-laptop-1536x730.webp) |
-| 77 | Tower party and raid on phones: the players' list beside your champion | small phone in both, phone in the party; big phone is right | Names of 10 letters or more are cut before anyone has picked: "Nimzo N…", "Bongclou…", "Tromp Tri…". With the check (76) they lose 15 px more. **Fixed in #1689,** on main since `23741769`, not seen again there yet. | [phone](found/77-phone-390x844.webp) |
-| 94 | Boss battle against Hollow, alone, while the maintenance banner is up: the line beside "Your move." after a wrong move into the dark | small phone; whole on the phone, and on all nine without the banner | "Bulb out · 9 left" is cut to "Bulb o…", so you don't see how many bulbs are left. The banner makes the board narrower, and the line has only the board's width. The bulbs in his bar still show it. Light. **Fixed in #1689,** on main since `23741769`, not seen again there yet. | [small phone](found/94-small-phone-360x640.webp) |
-| 78 | The 50 v 50's cut, after you're out, when nobody else is cut | every size where it came up: the three phones, small window, tablet across and laptop in dark; Eric's laptop in light | "Everyone at the cut line was tied, and ties go through." starts at the left edge of the column. Every line above it is centered. Plainest on a computer. **Fixed in #1689,** on main since `23741769`, not seen again there yet. | [Eric's laptop](found/78-eric-laptop-1536x730.webp) |
 | 97 | Lights Out's meter under the board, at 100% | small phone, upright tablet | "100%" touches "needs 70%" beside it. On main they're 0.3 px apart with "100%" put in, and about 2 px in the tutorial, where the meter really got there. The phone and the big phone have 8.5 px, the other sizes 52 or more. Light. | [small phone, in the tutorial](found/97-small-phone-tutorial.webp) |
 
 ### The causes, for the helper who fixes them
@@ -60,13 +52,7 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
   The board is as big again as at 1099 px from about 1320 px in a raid or a party, and from 1280 px alone. Smallest fix: start the three columns there, and keep the layout
   for 1024 to 1099 px below it (the many `min-width: 1100px` rules in `styles.css`, with `WIDE_SIDES` in `components/BossCharacter.tsx:825`,
   `WIDE` in `components/QuickChat.tsx:25` and `CROWD_FRAME` in `components/MatchMenu.tsx:44`).
-- **76, the check** (lines at `6b1dd7c0`). `components/RaceTower.tsx`, `.t-check` stands after the name inside `.t-name`, and the name gives way (`styles.css:1669`). The check and its gap take 10 to 15 px. The name's room, before and after the pick: 101 and 91 px in the 50 v 50, 109 and 94 in a raid and a party on a computer. "Maximilian Wolfe" needs 101 and 109. The sizes with no cut have room to spare. Numbers from `watch-picked`.
-- **77, phones beside the champion.** The list there is the small one (`.tower-mini`). The name's room is 75 px on the phone in a party, 70 on the small phone in a party and 74 in a raid. "Bongcloud Bea" misses by 21 px, "Gambit Gwen" by 11, "Nimzo Nina" by 3, "Maximilian Wolfe" by 34 to 39.
-- **78, the line about ties.** `styles.css:8475`, `.cut-tied` has no `text-align`, and `.cut-outview` around it says left.
 - **95, names over the top row** (lines at `d9ba24f2`). `components/CrowdGhosts.tsx:197`, `.crowd-tag` stands on its square's top edge (`top: to.top%`), so in the top row it's all above the board, 12 px for one row of text and 22 to 25 for two. #1700 keeps Squads' tags inside the board; the same limit would do here. To see it again: `watch-revealtags` with `RT_PARTS=ghosts`.
-- **94, "Bulb out"** (lines at `d9ba24f2`). `screens/Play.tsx:463`. At 360 px with the banner the line is already at 11 px and still 32 px too wide. Without the banner it's 12 px and whole. Fewer words would fit. To see it again: `WATCH_BANNER=1` with `watch-darknote`.
-- **93, the name tags** (lines at `13aaf403`). `components/SquadsBlocks.tsx`, `PickTags`: each move gets its own tag, placed only by the square it lands on, so two moves to one square share a place. Nothing keeps two tags apart. One tag for each square, with the moves' names one under the other, would do it for the first case.
-- **73, Babur's tall board** (lines at `617550fe`). `board-size.css`, `.screen.game:has(> .boss-dock):has(.tg-pump-slot.tg-tall)` sets his board's height and wins over the `.under-board` rule, which leaves 147 px for the row below. Every other boss keeps that room. Numbers from `watch-babur`; bosses are drawn by chance, so it takes about 40 runs to meet him.
 
 ### Seen once, waiting for a second look
 
@@ -137,6 +123,10 @@ Nothing is waiting. The last ones were settled on December 23 at `6b1dd7c0`. All
 | Bosses' names in the tower's shared bar, 16 names | the three phones and the tablet | light | Dec 23 | `6b1dd7c0` | finding 80 |
 | Five scenes picked at random: the 1 v 1's search, its scoresheet pops, its end page into a top tier, the end page's scoresheets line, and a tower floor lost to Don Dough | all nine | light, dark | Dec 23 | `6b1dd7c0` | findings 81 and 82. A scoresheet pop over the rank is how Eric approved it |
 | Five more scenes picked at random: a friend request accepted, a gift, "Check your trade", the bundle after you buy it, and an item's card with four scoresheet counts | all nine | light by eye, dark by its measurements and two of them by eye | Dec 23 | `da34de13` | nothing wrong. The friend note over the chat's title is a written choice |
+| The main pages against their known-good pictures | all nine | light | Dec 23 | `23741769` | only what changed on purpose: home's "Tutorial 0/5", the same link in two queues on computers, the locker's third row of buttons, and "Tutorials" at the bottom of Settings. New pictures saved for those. Friends differs only in who is online |
+| Auto Chess against a person: the start, a whole game, leaving, "Reconnecting…", the other player away, both ends | all nine | light | Dec 23 | `23741769` | nothing on the start moves, and no words run past their box |
+| The Squads tutorial and the 50 v 50 tutorial, to the end card | all nine | light | Dec 23 | `23741769` | every step comes, no page errors, no words cut |
+| Five scenes picked at random: Daily Quests, the Item Forger's "Quest complete!", a 50 v 50's end page with moves not checked, a 1 v 1 reconnecting, a guest's trial ended | all nine | light by eye, dark by its measurements | Dec 23 | `23741769` | nothing wrong |
 | A boss battle against its known-good pictures | all nine | light | Dec 23 | `6b1dd7c0` | the board and what is beside it haven't moved |
 
 ### The known-good pictures
@@ -161,16 +151,16 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 1. Every new thing before it goes live. Waiting now, in this order:
    - The Battle Tower tutorial (`claude/tutorial-tower`), once it has main and the boss part in it: a short look that nothing moved, and is "Moo & Moon" whole in the open card on the small phone?
    - `claude/tutorial-kit-2`: your side's light no longer runs off the window, and the tutorials start by themselves on home and in the tower.
-2. Findings to see again on main: 73 to 78 and 94 (#1689) and 93 (#1700) now, 95 once #1708 is in, 24 (#1679, `watch-columns`) once it's in.
-3. The screens changed on main on December 23 (#1693, #1694, #1697, #1698, #1689) against their known-good pictures.
-4. Finding 96 in a raid and in the tower.
-5. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
-6. Five random spots, different ones than last time (section 3 lists the twenty already seen).
+2. Findings to see again on main: 95 once #1708 is in, 96 once `claude/hollow-short-box` is in, 24 (#1679, `watch-columns`) once it's in.
+3. Finding 96 in a raid and in the tower.
+4. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
+5. Five random spots, different ones than last time (section 3 lists the ones already seen).
 
 ## New things checked before they went live
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
+| Inviting a friend to Auto Chess | `claude/autochess-invite` at `7fd09b86`. Two real players with 16-letter names: the start, the friends sheet, waiting, each answer, the friend's box at home, on the start and over a bot game, the question on Accept, "Joining" and Play again, at all nine sizes, light and dark | Dec 23 | Fine to go live. Nothing on the start moves from one step to the next, and every name is whole. "Didn't answer" and "can't take this invite right now" were put in by the test. The question over a bot game says "You go home", but accepting takes you into your friend's game: a point about the words. |
 | The Welcome Chest: its page, opening, the locker and its tutorial | PR #1705. At `ebffe1cf`: the walk, the page and the opening at all nine sizes, light and dark, the walk at real speed on the phone, a tablet and the laptop, and with an outfit on at all nine in light. At `34a0a9eb`: the walk, the page, the opening and the outfit at all nine in light, the opening and the locker on the three phones in dark | Dec 23 | Fine to go live. "Next" moved up to 32 px between the cards in the first version, and now keeps its place. Only a color line long enough to wrap on the small phone moves it, by 4 px. Not tried: turning or resizing while it's open. |
 | Names on the top row of the board in the 50 v 50 and in raids (finding 95) | PR #1708 (`claude/crowd-top-names`). At `57bd3478`: the live picks and the reveal, with our own names on all eight top squares and on two rows at once, at all nine sizes, light and dark. At `22ea409c`: raids at 900 × 700 and on the three phones, light and dark, and in three windows about 1023 × 800 | Dec 23 | Fine to go live. In the first version, in a raid at 900 × 700, a "+N" covered 8 px of the name under it, because one line or two went by the window's width. Now it goes by the board's. Long names end in "…" on small boards. The 50 v 50 wasn't looked at again after the fix. |
 | Babur's bar in a raid with people, "Bulb out · 9 left" under a bar, and the Relay's tips when the board jumps (finding 94 and two others) | PR #1689 at `80db3206`. Babur in eleven windows from 939 × 720 to 1099 × 732, light. "Bulb out" on the three phones under a 48 px bar, light and dark, and without it at all nine in light. The three tips at all nine, light and dark | Dec 23 | Fine to go live, and live now. "Move 100" goes under the status where the two don't fit on a line. "Your move." steps aside for "Bulb out · 9 left" on the small phone. The last tip stays, still ticked, when the board changes under it. |
@@ -244,6 +234,16 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 - **The mirrored copy of the page behind the options window, tablet across: not our game.** An empty test page with only a blur on it does the same in our test browser when the page is
   drawn wider than the screen and scaled down, which is how the tablet across works. The same window without the scaling is fine. We can't try a real tablet here.
+
+**Fixed, and seen right on main at `23741769` (December 23), light:**
+- 73, Babur's floor in the tower with a party. At 1098 × 800 his board is 496 px, as every other boss's. The list below shows all four players, and the chat two lines.
+- 74, long names in the 1 v 1. Two names of 16 letters with a rank each are whole beside the board at all nine sizes.
+- 75, Puddles' words. On the three phones and the upright tablet his box covers no words in his bar.
+- 76, the check after a pick. No name is cut before or after it, at all nine sizes in the 50 v 50 and a raid, and at seven in a tower party.
+- 77, the list beside your champion on phones. Every bot's name is whole. "Maximilian Wolfe" still misses by 6 px on the small phone in a tower party, at 11 px, the smallest we allow.
+- 78, the line about ties at the cut. It's in the middle.
+- 93, the name tags in Squads' final. 32 sets at all nine sizes: none lies on another, and none is cut. The reveal and the 50 v 50 were seen on #1700's branch.
+- 94, "Bulb out · 9 left" with the maintenance banner. Whole on the small phone and the phone.
 
 **Fixed, and seen right on main at `d9ba24f2` (December 23):**
 - 80, bosses' names in the tower's shared bar. On the small phone and the phone, on floors of two bosses, "Moo & Moon", "Ginger", "Chub & Chirp" and "Don Dough" are whole in the open card. "Boingo the Clown" itself was whole on the three phones at `13aaf403`. Light.

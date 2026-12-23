@@ -1,8 +1,8 @@
 {
-"div#app": [0, 0, 900, 2958],
-"div.fd-root.framed.fd-on-settings": [0, 0, 900, 2958],
-"main.fd-center": [170, 0, 560, 2958],
-"div.fd-page.fd-settings": [170, 0, 560, 2958],
+"div#app": [0, 0, 900, 3044],
+"div.fd-root.framed.fd-on-settings": [0, 0, 900, 3044],
+"main.fd-center": [170, 0, 560, 3044],
+"div.fd-page.fd-settings": [170, 0, 560, 3044],
 "header.fd-page-head": [188, 20, 524, 44],
 "h2.fd-label": [188, 80, 524, 14],
 "button.btn.btn-primary.btn-wide": [188, 102, 524, 50],
