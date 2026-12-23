@@ -18,9 +18,11 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **The music** under a tutorial plays on at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
 - **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
-  waiting, and into the tower's as they first walk in (`takeIn`, `progress.ts`). A part started once, played or skipped, never opens by itself again.
-  It waits while you're busy (`tutorialsHeld`, `open.ts`): a match, a search or lobby (stepped out of too), a party or its sheet, an invite. App.tsx
-  says so with `setBusy`; nothing is marked taken and home's pop-ups don't wait for it. It opens as that ends. A new way to be busy goes in `setBusy`.
+  waiting, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`). A part started once, played or skipped, never opens by itself again.
+  It waits while you're busy (`tutorialsHeld`, `open.ts`): a match, a search or lobby (stepped out of too), a party or its sheet, an invite, or
+  joining one. App.tsx says so with `setBusy`. A pop-up or a card that one mustn't cover holds them with `useHoldTutorials` (home's own, the tower's
+  clerk). Nothing is marked taken, home's pop-ups don't wait for it, and it opens as that ends. A new way to search or play goes in `setBusy`.
+  It first hears whether a friend's invite is waiting, for `TUTORIAL.inviteWaitMs` at most.
   On a test server every account is new; e2e contexts start past it (`tutorialsTaken`).
 - **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none.
 - **Progress** is one row a part in the `tutorials` table (server `tutorial.ts`), by the server's clock, never finished sooner after its start than

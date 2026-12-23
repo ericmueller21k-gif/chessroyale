@@ -568,22 +568,22 @@ const level = () => musicLevel(on, isMuted(), isPageHidden());
 
 /**
  * The music's own gain (`musicOut`, sound.ts) dipped for a moment that needs to be heard over it (Eric, Dec 13: Gravity Well, "we want it
- * to be heard more"): to `level` times its normal level over `ms`, and back by `undipMusic`. A second dip while dipped keeps it dipped.
+ * to be heard more"): to `level` times its normal level over `ms`, and back by `undipMusic`. A second dip while dipped keeps it dipped,
+ * and it comes back as the last of them ends (Gravity Well's in a tutorial, itself dipped).
  * The normal level is read once from each gain: a dip begun while the last one was still coming back would take a low one for normal.
  */
-let dipped = false;
+let dips = 0;
 let normal: { out: GainNode; level: number } | null = null;
 const normalOf = (out: GainNode) => (normal?.out === out ? normal : (normal = { out, level: out.gain.value })).level;
 export function dipMusic(level: number, ms = 300) {
   const bus = musicBus();
-  if (!bus || dipped) return;
-  dipped = true;
+  if (dips++ || !bus) return;
   fadeTo(bus.out.gain, normalOf(bus.out) * level, bus.ctx.currentTime, ms);
 }
 export function undipMusic(ms = 600) {
   const bus = musicBus();
-  if (dipped && bus) fadeTo(bus.out.gain, normalOf(bus.out), bus.ctx.currentTime, ms);
-  dipped = false;
+  if (dips === 1 && bus && normal?.out === bus.out) fadeTo(bus.out.gain, normal.level, bus.ctx.currentTime, ms);
+  dips = Math.max(0, dips - 1);
 }
 
 /**

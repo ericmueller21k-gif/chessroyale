@@ -78,7 +78,8 @@ import { Renderer, pawnImage, pawnSvg, type Hit, type PlainPawn, type YouArt } f
 import { dropRiders, leaveRider, ridersHeld, shareRider, watchRiderDrops, type Rider } from "./rides.ts";
 import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
-import { takeIn, tutorialWaits, useTutorialWaits } from "../tutorial/progress.ts";
+import { tutorialWaits } from "../tutorial/progress.ts";
+import { useTakeIn } from "../tutorial/take-in.ts";
 import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
@@ -1046,10 +1047,7 @@ export function TownScreen({
   };
   // (The tower's tutorial, for a new account in its lobby: as the lobby shows, or, busy then, as that ends (tutorial/progress.ts).)
   const [lobbyUp, setLobbyUp] = useState<LoadedRoom | null>(null);
-  const towerTeaches = useTutorialWaits("tower") && !!lobbyUp && lobbyUp === inside?.room;
-  useEffect(() => {
-    if (towerTeaches) takeIn("tower");
-  }, [towerTeaches]);
+  useTakeIn("tower", !!lobbyUp && lobbyUp === inside?.room);
   /** The room drew its first frame: the black lifts. */
   const shopReady = () => {
     const at = insideNow.current;

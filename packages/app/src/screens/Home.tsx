@@ -35,7 +35,7 @@ import { FriendsBadge } from "../components/Friends.tsx";
 import { noteLinkCopied } from "./Lobby.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { useTutorialOpen } from "../tutorial/open.ts";
-import { takeIn, useTutorialWaits } from "../tutorial/progress.ts";
+import { useHoldTutorials, useTakeIn } from "../tutorial/take-in.ts";
 import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
@@ -951,11 +951,8 @@ export function HomeScreen({
   const [touring, setTourUp] = useState(walkthroughDue);
   // (A new account goes on into its first tutorial as the walkthrough closes, and home's pop-ups wait for that too: docs/areas/tutorial.md. Not
   // over something you've opened here, nor while you're busy elsewhere (tutorial/open.ts): it waits, and nothing here waits for it.)
-  const taking = useTutorialWaits(TUTORIAL.parts[0]) && !queueing && !raid && !friends && !party && !bossMenu && !chatSheet;
+  const taking = useTakeIn(TUTORIAL.parts[0], !touring);
   const tourUp = !!useTutorialOpen() || touring || taking;
-  useEffect(() => {
-    if (taking && !touring) takeIn(TUTORIAL.parts[0]);
-  }, [taking, touring]);
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
   const quests = useQuests(questsOn === true, queueing, false, tourUp);
@@ -977,6 +974,7 @@ export function HomeScreen({
   // walkthrough, a search or another notice. `?events=open` opens it (a test switch and a link).
   const events = useEvents();
   const [eventsOpen, setEventsOpen] = useState(() => new URLSearchParams(location.search).get("events") === "open");
+  useHoldTutorials(queueing || !!raid || friends || party || !!bossMenu || chatSheet || quests.open || eventsOpen);
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
   const finished = hasFinishedGame();

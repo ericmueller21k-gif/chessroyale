@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { TUTORIAL } from "@chessroyale/core";
 import { asSignedIn, localSql, tapInTown, test } from "./helpers.ts";
 
@@ -374,26 +374,40 @@ test.describe("a new account", () => {
     await opens(page, "crowd");
   });
 
-  test("a friend's invite into the tower: the tower's tutorial waits for the party, and opens as it's left @phone-only", async ({ page, browser }) => {
-    test.setTimeout(240_000);
-    await signedIn(page, "invited");
-    // (Its first tutorial behind it: home would open that.)
-    const me = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+  /** A friend's invite to their Battle Tower party or their lobby, sent while you were away from home; home opened with it waiting. */
+  const invited = async (page: Page, browser: Browser, name: string, kind: "tower" | "crowd") => {
+    await signedIn(page, name);
+    const id = (p: Page) => p.evaluate(() => fetch("/api/me").then((r) => r.json()).then((x) => x.user.id as string));
     const post = (p: Page, path: string, body: object) =>
       p.evaluate(([path, body]) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json()), [path, body] as const);
-    await post(page, "/api/tutorial/start", { part: "crowd", user: me });
     const friend = await (await browser.newContext({ ...test.info().project.use })).newPage();
     await friend.goto("/?nolanding");
-    const them = await friend.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+    const [me, them] = [await id(page), await id(friend)];
     await post(friend, "/api/friends/request", { id: me });
     await post(page, "/api/friends/answer", { id: them, accept: true });
+    const { code } = (await post(friend, kind === "tower" ? "/api/tower/party" : "/api/lobby", {})) as { code: string };
+    await post(friend, "/api/friends/invite", { id: me, kind, code });
     await page.goto("/?nolanding&debug");
-    const { code } = (await post(friend, "/api/tower/party", {})) as { code: string };
-    await post(friend, "/api/friends/invite", { id: me, kind: "tower", code });
-    await page.locator(".fr-toast").getByRole("button", { name: "Accept" }).click({ timeout: 40_000 });
+    const accept = page.locator(".fr-toast").getByRole("button", { name: "Accept" });
+    await expect(accept).toBeVisible({ timeout: 20_000 });
+    await waits(page);
+    return { accept, asked: `**/api/${kind === "tower" ? "tower/party" : "lobby"}/${code}` };
+  };
+  /** The server's answer to the join, `ms` late. */
+  const late = (page: Page, asked: string, ms: number) =>
+    page.route(asked, async (r) => {
+      await new Promise((ok) => setTimeout(ok, ms));
+      await r.continue();
+    });
+
+  test("a friend's invite into the tower, the server slow to answer: nothing opens on the way in, and the tower's opens once the party's left and the clerk's card closed @phone-only", async ({ page, browser }) => {
+    test.setTimeout(240_000);
+    const { accept, asked } = await invited(page, browser, "invited", "tower");
+    await late(page, asked, 4000);
+    await accept.click();
+    await waits(page);
     await expect(page.locator("[data-room='tower']")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
     await waits(page);
-    // (Leave party, on the clerk's card.)
     const clerk = page.getByRole("dialog", { name: "Clerk", exact: true });
     await expect(async () => {
       const at = await page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null);
@@ -402,6 +416,34 @@ test.describe("a new account", () => {
       await expect(clerk).toBeVisible({ timeout: 8000 });
     }).toPass({ timeout: 40_000 });
     await clerk.getByRole("button", { name: "Leave party" }).click();
+    await waits(page);
+    await page.keyboard.press("Escape");
     await opens(page, "tower");
+  });
+
+  test("a friend's invite to their lobby, the server slow to answer: nothing opens on the way in or there; and to a party that has closed: it opens @phone-only", async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    const { accept, asked } = await invited(page, browser, "lobby-invited", "crowd");
+    await late(page, asked, 4000);
+    await accept.click();
+    await waits(page);
+    await expect.poll(() => page.evaluate(() => (window as any).match?.phase?.kind ?? null), { timeout: 20_000 }).toBe("lobby");
+    await waits(page);
+    const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
+    const closed = await invited(other, browser, "closed-invited", "tower");
+    await other.route(closed.asked, async (r) => {
+      await new Promise((ok) => setTimeout(ok, 4000));
+      await r.fulfill({ status: 404, json: { open: false } });
+    });
+    await closed.accept.click();
+    await waits(other);
+    await opens(other, "crowd");
+  });
+
+  test("the friends list never comes: the first tutorial doesn't wait on it for long @phone-only", async ({ page }) => {
+    await signedIn(page, "no-list");
+    await page.route("**/api/friends", () => undefined);
+    await page.goto("/?nolanding");
+    await opens(page, "crowd");
   });
 });

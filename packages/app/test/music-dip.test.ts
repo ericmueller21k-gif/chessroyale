@@ -47,10 +47,11 @@ describe("the music dip for Gravity Well (Eric, Dec 13)", () => {
     expect(gain.calls.at(-1)).toEqual(["ramp", 0.4, 10.6]);
   });
 
-  it("a second dip while dipped keeps it dipped, and one undip brings it back", () => {
+  it("a second dip while dipped keeps it dipped, and it comes back as the last of them ends (Gravity Well's, in a tutorial)", () => {
     dipMusic(0.5);
     const after = gain.calls.length;
     dipMusic(0.25);
+    undipMusic();
     expect(gain.calls.length).toBe(after);
     undipMusic();
     expect(gain.value).toBeCloseTo(0.4);

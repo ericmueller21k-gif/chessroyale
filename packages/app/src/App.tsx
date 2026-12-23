@@ -38,7 +38,7 @@ import { isAdmin } from "./boss-brain.ts";
 import { difficultyElo, difficultyMaia } from "./boss-difficulty.ts";
 import { setLiveBusy, setLiveDoing, startLive } from "./live.ts";
 import { inviteToast, onFriendsChange, setInviteHost } from "./friends.ts";
-import { busyChanged, setBusy } from "./tutorial/open.ts";
+import { busyChanged, holdTutorials, setBusy } from "./tutorial/open.ts";
 import { FriendsScreen } from "./screens/Friends.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
 import { COMPUTER as TOWN_FRAMED, TownPage, WorldFrame, type BotGameAsk, type Stand } from "./town/TownPage.tsx";
@@ -2916,23 +2916,28 @@ export function App() {
         if (kind === "crowdparty") {
           goHome();
           if (party) closeParty();
-          return void joinCrowdParty(code, () => taken());
+          return joining(joinCrowdParty(code, () => taken()));
         }
+        joining(joinNow(kind, code));
         taken();
-        joinNow(kind, code);
       };
       // (A Battle Tower party's: into it, and into the tower's lobby, to its clerk; in the town already, you stay where you are.)
       if (kind === "tower" && !showingMaze) {
-        taken();
-        return void joinTowerFromInvite(code, inTown);
+        joining(joinTowerFromInvite(code, inTown));
+        return taken();
       }
       if (inTown) askLeave("their game", go);
       else go();
     },
   });
+  /** An invite accepted: no tutorial opens by itself until you're in, or it failed (let go once the app has drawn what came of it). */
+  function joining(join: Promise<void>) {
+    const release = holdTutorials();
+    void join.catch(() => undefined).then(() => setTimeout(release));
+  }
   /** A friend's Battle Tower party (their invite, Nov 20): into it, then the town's tower lobby, its clerk the party's card. */
-  function joinTowerFromInvite(code: string, inTown: boolean) {
-    void joinTowerParty(code).then((ok) => {
+  function joinTowerFromInvite(code: string, inTown: boolean): Promise<void> {
+    return joinTowerParty(code).then((ok) => {
       if (!ok) return setSquadsNote("That party has closed.");
       if (inTown) return;
       goHome();
@@ -2941,13 +2946,13 @@ export function App() {
       history.replaceState(null, "", `/town${location.search}`);
     });
   }
-  function joinNow(kind: InviteKind, code: string) {
+  function joinNow(kind: InviteKind, code: string): Promise<void> {
     if (kind === "tower") return joinTowerFromInvite(code, false);
     goHome();
-    if (kind === "squads") return void joinParty(code);
-    if (kind === "crowdparty") return void joinCrowdParty(code);
+    if (kind === "squads") return joinParty(code);
+    if (kind === "crowdparty") return joinCrowdParty(code);
     // (An invite can outlive its lobby's start: ask first, so a stale one never costs you your party.)
-    void lobbyStatus(code).then((s) => {
+    return lobbyStatus(code).then((s) => {
       // (No answer, offline: carry on as if it's open, as lobbyStatus's other callers do.)
       if (s && (!s.open || s.phase !== "waiting")) return setSquadsNote("That lobby has started or closed.");
       if (party) closeParty();

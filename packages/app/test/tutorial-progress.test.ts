@@ -114,6 +114,16 @@ describe("a new account that's busy", () => {
     expect(tutorialOpen()?.part).toBe("tower");
   });
 
+  it("each hold is let go once, and it's free when the last one is", async () => {
+    const { holdTutorials, tutorialsHeld } = await import("../src/tutorial/open.ts");
+    const [a, b] = [holdTutorials(), holdTutorials()];
+    a();
+    a();
+    expect(tutorialsHeld()).toBe(true);
+    b();
+    expect(tutorialsHeld()).toBe(false);
+  });
+
   it("isn't taken in where tutorials aren't live, whatever the server says", async () => {
     vi.stubEnv("DEV", false);
     vi.stubGlobal("location", { search: "" });

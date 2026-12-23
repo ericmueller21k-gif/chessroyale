@@ -10,6 +10,7 @@ import { TowerHearts } from "../components/TowerHearts.tsx";
 import { addTowerBot, joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
 import { chatTestRoom } from "./chat-net.ts";
 import "../tower.css";
+import { useHoldTutorials } from "../tutorial/take-in.ts";
 
 /** The clerk's card's lives line, capitalized ("2 lives left", "No lives left", Eric, Nov 21). */
 const capitalLine = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -34,6 +35,8 @@ const capitalLine = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * `onGo`: a floor of yours is ready, you walk into the elevator (Town.tsx).
  */
 export function TowerDesk({ onGo, onBest }: { onGo: (kind: RunKind) => void; onBest: (best: number) => void }) {
+  // (The tower's tutorial doesn't open over the card.)
+  useHoldTutorials();
   const [st, setSt] = useState<TowerState | null>(null);
   const [busy, setBusy] = useState(true);
   const [note, setNote] = useState<string | null>(null);

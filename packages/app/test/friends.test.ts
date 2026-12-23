@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CAPACITY, ACTIVITIES, ACTIVITY_LINES, FRIENDS, type Activity, type FriendsState } from "@chessroyale/core";
 import type { NetChatLine } from "@chessroyale/chess";
 import { loadAccount } from "../src/account.ts";
-import { friendToast, friendsTrouble, friendsBadge, friendsState, friendsStatus, saveFriendSettings, hideToast, inviteMode, invitePlayer, inviteToast, isBlocked, joinInvite, loadFriends, openInvites, relationTo, setInviteHost, toastOnScreen } from "../src/friends.ts";
+import { friendToast, onFriendsChange, friendsTrouble, friendsBadge, friendsState, friendsStatus, saveFriendSettings, hideToast, inviteMode, invitePlayer, inviteToast, isBlocked, joinInvite, loadFriends, openInvites, relationTo, setInviteHost, toastOnScreen } from "../src/friends.ts";
 import { GlobalChatStore } from "../src/global-chat.ts";
 import { MatchChat } from "../src/chat.ts";
 
@@ -95,6 +95,26 @@ describe("friends in the app", () => {
     toastOnScreen(friendToast()!);
     vi.advanceTimersByTime(FRIENDS.toastMs);
     expect(friendToast()).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("an invite that runs out before any page could show it goes by itself, and whoever listens is told (Dec 23)", async () => {
+    await vi.waitFor(() => expect(friendsStatus()).toBe("on"));
+    vi.useFakeTimers();
+    const was = friends.invites;
+    const inv = { ...was[0]!, at: Date.now() + 2, expiresAt: Date.now() + 60_000 };
+    friends = { ...friends, invites: [inv] };
+    await loadFriends();
+    expect(inviteToast()?.at).toBe(inv.at);
+    const told = vi.fn(() => inviteToast());
+    const off = onFriendsChange(told);
+    vi.advanceTimersByTime(59_000);
+    expect(told).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1100);
+    expect(told).toHaveLastReturnedWith(null);
+    expect(friendToast()).toBeNull();
+    off();
+    friends = { ...friends, invites: was };
     vi.useRealTimers();
   });
 

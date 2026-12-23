@@ -49,7 +49,20 @@ export function closeTutorial(): void {
 let busyNow = () => false;
 let wasBusy = false;
 export const setBusy = (f: () => boolean): void => void (busyNow = f);
-export const tutorialsHeld = (): boolean => matchOn() || busyNow();
+let holds = 0;
+export const tutorialsHeld = (): boolean => matchOn() || holds > 0 || busyNow();
+/** Holds them until the answer is called: a join under way, a card or pop-up open (`useHoldTutorials`, take-in.ts). */
+export function holdTutorials(): () => void {
+  let on = true;
+  holds++;
+  busyChanged();
+  return () => {
+    if (!on) return;
+    on = false;
+    holds--;
+    busyChanged();
+  };
+}
 export function busyChanged(): void {
   if (wasBusy === (wasBusy = tutorialsHeld())) return;
   for (const f of [...subs]) f();
