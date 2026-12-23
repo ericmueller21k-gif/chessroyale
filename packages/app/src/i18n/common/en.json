@@ -18,6 +18,8 @@
   "common.you": "You",
   "common.player": "Player",
   "common.season": "Season {n}",
+  "common.unranked": "Unranked",
+  "common.casual": "Casual",
   "common.ranked": "Ranked",
   "common.retry": "Retry",
   "common.invite": "Invite",
