@@ -24,7 +24,8 @@ import { Fit } from "../components/Fit.tsx";
 import { clearAllPremoves } from "../board/yours.ts";
 import { hapticWay, vibrationGreyed } from "../haptics.ts";
 import { REEL_VOICES, getReelVoice, isMuted, onMuteChange, previewPieceSound, previewReel, setMuted, setReelVoice, soundReport, unlockAudio, type ReelVoice } from "../sound.ts";
-import { lazyGroup } from "../lazy.tsx";
+import { PageLoading } from "../components/PageLoading.tsx";
+import { lazyGroup, worded } from "../lazy.tsx";
 import { PIECE_SOUNDS, pieceSound, setPieceSound } from "../piece-sounds.ts";
 import { musicOn, onMusicChange, setMusicOn } from "../music.ts";
 import { useAccount } from "./Profile.tsx";
@@ -472,7 +473,7 @@ function FlagChoice({ flag }: { flag: Flag | undefined }) {
  * friends, how to play (the HunChess Handbook, with the privacy policy and terms in it: Eric, Dec 1), help (the feedback sheet:
  * bugs, feedback, ideas), installing and your sign-in; and for admins, testing (practice mode, the eval bar, and the shelved Auto chess demo).
  */
-export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: () => void; onHandbook?: () => void; onAutoChess?: () => void }) {
+function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void; onHandbook?: () => void; onAutoChess?: () => void }) {
   const { config, profile, failed } = useAccount();
   const [, rerender] = useState(0);
   useEffect(() => onMuteChange(() => rerender((n) => n + 1)), []);
@@ -778,3 +779,5 @@ export function SettingsScreen({ onBack, onHandbook, onAutoChess }: { onBack: ()
     </div>
   );
 }
+
+export const SettingsScreen = worded(SettingsPage, ["settings"], <div class="screen"><PageLoading /></div>);

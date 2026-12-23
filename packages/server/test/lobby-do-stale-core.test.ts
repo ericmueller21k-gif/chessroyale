@@ -154,6 +154,11 @@ describe("a lobby's core is never held across a wait that isn't storage (the out
       },
     },
     // (The joining profile, the mode rank's record: read before the seat is taken. The match has begun, so the seat is refused.)
+    // (A player with a seat coming back: this one is stored, so a core held across the read shows. The refused seat below never is.)
+    {
+      path: "hello again (a seated player, back)",
+      msg: async (t) => ({ ws: t.ann, msg: { t: "hello", name: "Ann", device: "computer", token: (t.ann.sent.find((m) => m.t === "welcome") as unknown as { token: string }).token } }),
+    },
     { path: "hello (who's joining)", msg: async (t) => ({ ws: await t.socket("Bo"), msg: { t: "hello", name: "Bo", device: "computer" } }) },
   ];
 

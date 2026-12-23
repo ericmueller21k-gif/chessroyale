@@ -1,0 +1,15 @@
+{
+  "menu.label": "Меню",
+  "menu.home": "Главная",
+  "menu.handbook": "Справка",
+  "menu.chessTown": "Шахград",
+  "menu.bossBattle": "Боссы",
+  "menu.friends": "С друзьями",
+  "menu.ladder": "Лига",
+  "menu.events": "События",
+  "menu.quests": "Задания",
+  "menu.questsSignIn": "Вход для заданий",
+  "menu.shop": "Лавка, кейсы",
+  "menu.profile": "Профиль",
+  "menu.settings": "Настройки"
+}

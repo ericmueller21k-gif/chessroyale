@@ -1,0 +1,15 @@
+{
+  "menu.label": "Menu",
+  "menu.home": "Accueil",
+  "menu.handbook": "Manuel",
+  "menu.chessTown": "Échecville",
+  "menu.bossBattle": "Défi boss",
+  "menu.friends": "Entre amis",
+  "menu.ladder": "Ligue",
+  "menu.events": "Coupe",
+  "menu.quests": "Quêtes",
+  "menu.questsSignIn": "Quêtes : connexion",
+  "menu.shop": "Boutique",
+  "menu.profile": "Profil",
+  "menu.settings": "Options"
+}
