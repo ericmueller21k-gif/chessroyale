@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 22, 2026 (01:03 UTC on the 23rd), end of the fifth shift. Every new thing that waited was checked: #1679, #1681 and #1685 may go live. Three new findings (73 to 75), and 68 and 69 seen fixed on main. Newest main checked: `617550fe`.
+**Last update:** December 23, 2026 (01:50 UTC), sixth shift. 70, 71 and 72 seen fixed on main. Three new findings (76 to 78), all in the players' lists and the 50 v 50's cut. Newest main checked: `6b1dd7c0`.
 
 ## 1. The sizes
 
@@ -28,12 +28,12 @@ A finding is listed here once it has been seen twice, the second time on the new
 | No. | Screen | Size | What's wrong | Picture |
 | --- | --- | --- | --- | --- |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Fixed in #1679,** not on main yet. | [1100 × 800](found/24-computer-1100x800.webp) |
-| 70 | 1 v 1: the line beside your clock | small window, both laptops, desktop and tablet across (measured in light); phones and the upright tablet show it whole | The line ends with the seconds left for the first move, so they're the first thing cut. In the small window even your own is cut: "Your first move: …". With a long name, the other side's is cut at all five sizes: "Maximilian Wolfe's fir…". After that, "Maximilian Wolfe is thinking" is cut too, and in the small window so is "Drag your pawn to vote". **Fixed in #1685,** not on main yet. | [small window](found/70-small-window-900x700.webp) |
-| 71 | Auto Chess: the other side's pawn beside its name | seen on phone, tablet and Eric's laptop; dark only | A black pawn on a page that's almost black. Only its hat and a line at its foot show. The 1 v 1's black pawn had this too (50) and got a light edge. **Fixed in #1685,** not on main yet. | [phone, dark](found/71-phone-390x844-dark.webp) |
-| 72 | Auto Chess: your name | phone and tablet in dark, both laptops and desktop in light | A name of 16 letters is cut, "Maximilian …", with empty space beside it. The name's room is fixed at 96 px. **Fixed in #1685,** not on main yet. | [the same picture](found/71-phone-390x844-dark.webp) |
 | 73 | Battle Tower with a party, when the boss is Babur | none of the nine; a window about 1100 × 800 (1098 × 800 on main, 1100 × 800 too once #1679 is in) | His board is 536 px where every other boss's is 496. The crowd's list below it shows one player of four, and the chat no whole line. | [1098 × 800](found/73-computer-1098x800.webp) |
 | 74 | 1 v 1: the names beside the board | the three phones | A name of 16 letters is cut once ranks and points show. At 390 px, "Maximilian Wolfe" beside "Transcendent – 2200" is "Maximi…". The computer windows are fixed in #1685, and phones come later. | [phone](found/74-phone-390x844.webp) |
 | 75 | Boss battle against Puddles the Gardener | the three phones | The box with his words covers the bottom half of "Seeds 6" in his bar. It comes back when he's done talking. | [phone](found/75-phone-390x844.webp) |
+| 76 | The players' list in a 50 v 50, a raid and a tower party, once a player has picked | tablet across, both laptops and desktop in all three; small phone in all three; small window in the 50 v 50; big phone in the party | The green check after the name takes the name's room. On those computer sizes every name is whole before the pick, and names of about 13 letters or more are cut after it: "Halloween H…", "Caro-Kann K…". Your own too: "Maximilian Wolfe" becomes "Maximilian W…". Light and dark. **Being fixed** (`claude/layout-fixes-9`). | [Eric's laptop, before and after](found/76-eric-laptop-1536x730.webp) |
+| 77 | Tower party and raid on phones: the players' list beside your champion | small phone in both, phone in the party; big phone is right | Names of 10 letters or more are cut before anyone has picked: "Nimzo N…", "Bongclou…", "Tromp Tri…". With the check (76) they lose 15 px more. | [phone](found/77-phone-390x844.webp) |
+| 78 | The 50 v 50's cut, after you're out, when nobody else is cut | every size where it came up: the three phones, small window, tablet across in dark; Eric's laptop in light | "Everyone at the cut line was tied, and ties go through." starts at the left edge of the column. Every line above it is centered. Plainest on a computer. | [Eric's laptop](found/78-eric-laptop-1536x730.webp) |
 
 ### The causes, for the helper who fixes them
 
@@ -53,15 +53,15 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
   The board is as big again as at 1099 px from about 1320 px in a raid or a party, and from 1280 px alone. Smallest fix: start the three columns there, and keep the layout
   for 1024 to 1099 px below it (the many `min-width: 1100px` rules in `styles.css`, with `WIDE_SIDES` in `components/BossCharacter.tsx:825`,
   `WIDE` in `components/QuickChat.tsx:25` and `CROWD_FRAME` in `components/MatchMenu.tsx:44`).
-- **70, the 1 v 1's line** (lines at `4fa4c119`). `styles.css:25925`, `.dv-status.dv-chip` is at most 180 px wide, 160 px of it for words, and 125 px in the small window. "Your first move: 28 s" needs 133 px, "Maximilian Wolfe is thinking" 181 and "Maximilian Wolfe's first move: 28 s" 226. On Eric's laptop there's about 55 px free to its left. A shorter line for the other side ("Their first move: 28 s"), or the seconds first, would keep them. Numbers from `watch-duelpill`.
-- **72, the name in Auto Chess.** `styles.css:27409`, `.ac-name` has `max-width: 96px`.
+- **76, the check** (lines at `6b1dd7c0`). `components/RaceTower.tsx`, `.t-check` stands after the name inside `.t-name`, and the name gives way (`styles.css:1669`). The check and its gap take 10 to 15 px. The name's room, before and after the pick: 101 and 91 px in the 50 v 50, 109 and 94 in a raid and a party on a computer. "Maximilian Wolfe" needs 101 and 109. The sizes with no cut have room to spare. Numbers from `watch-picked`.
+- **77, phones beside the champion.** The list there is the small one (`.tower-mini`). The name's room is 75 px on the phone in a party, 70 on the small phone in a party and 74 in a raid. "Bongcloud Bea" misses by 21 px, "Gambit Gwen" by 11, "Nimzo Nina" by 3, "Maximilian Wolfe" by 34 to 39.
+- **78, the line about ties.** `styles.css:8475`, `.cut-tied` has no `text-align`, and `.cut-outview` around it says left.
 - **73, Babur's tall board** (lines at `617550fe`). `board-size.css`, `.screen.game:has(> .boss-dock):has(.tg-pump-slot.tg-tall)` sets his board's height and wins over the `.under-board` rule, which leaves 147 px for the row below. Every other boss keeps that room. Numbers from `watch-babur`; bosses are drawn by chance, so it takes about 40 runs to meet him.
 
 ### Seen once, waiting for a second look
 
 These may turn out to be nothing. The next look decides.
 
-- The 50 v 50's cut, small phone and small window: the "Still in" box is half behind Spectate and Leave the match, with empty room above it. It may scroll clear.
 - The Battle Tower's "Climb over" page in dark: Hollow is a dark figure on a dark page, so only his purple outline shows.
 - Babur's Circus room, phones: the bottom quarter is blank.
 - Battle Tower, small phone: as Babur the tiger acts in the boss's bar, the hoops cover part of "59 moves left".
@@ -117,6 +117,10 @@ These may turn out to be nothing. The next look decides.
 | The page where you start Squads, and its party window | all nine | dark | Dec 22 | `4fa4c119` | nothing wrong |
 | A 50 v 50's last duel: choosing, watching, the answer and the end page | phone, tablet and small window in light; phone, small window and Eric's laptop in dark | light, dark | Dec 22 | `4fa4c119` | nothing wrong |
 | A 50 v 50 lost for real: the cut, "Why was I cut?", watching both teams, and the next cut | all nine | light | Dec 22 | `4fa4c119` | nothing certain; one under "Seen once" |
+| The line beside the clocks in a 1 v 1; six names in Auto Chess; the black pawn in Auto Chess | all nine | the line in light, the other two in dark | Dec 23 | `6b1dd7c0` | 70, 71 and 72 are fixed |
+| The side menu during a boss battle and a 50 v 50: each of its 12 items tapped, the question it opens, and Cancel | tablet across, both laptops, desktop (the others have no menu in a match) | dark | Dec 23 | `6b1dd7c0` | nothing wrong: whole, nothing over it, and the match goes on |
+| The players' list before and after a pick, in a raid with bots, a tower party and a 50 v 50 | all nine | light | Dec 23 | `6b1dd7c0` | findings 76 and 77 |
+| A 50 v 50 lost for real: the cut, watching, and the next cut, scrolled to its end where it scrolls | all nine in dark; small phone, small window and Eric's laptop in light | light, dark | Dec 23 | `6b1dd7c0` | finding 78. "Still in" half behind the buttons is nothing: it scrolls clear |
 
 ### The known-good pictures
 
@@ -138,9 +142,9 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 ## 4. What's next
 
 1. Every new thing before it goes live. Waiting now, in this order:
-   - Nothing is waiting. Once #1685, #1679 and #1681 are on main, look at findings 24, 70, 71 and 72 there (`watch-columns`, `watch-duelpill`, `watch-darkpawn`, `watch-acname`).
+   - Nothing is waiting. Next is `claude/layout-fixes-9` (73 to 76). Once #1679 is on main, look at finding 24 there (`watch-columns`).
 2. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
-3. The side menu's windows in a match, and the 50 v 50's cut in dark.
+3. The list "Seen once, waiting for a second look": settle each one.
 4. Five random spots, different ones than last time (section 3 lists the ten already seen).
 
 ## New things checked before they went live
@@ -202,6 +206,11 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 - **The mirrored copy of the page behind the options window, tablet across: not our game.** An empty test page with only a blur on it does the same in our test browser when the page is
   drawn wider than the screen and scaled down, which is how the tablet across works. The same window without the scaling is fine. We can't try a real tablet here.
+
+**Fixed, and seen right on main at `6b1dd7c0` (December 23):**
+- 70, the line beside your clock in a 1 v 1. Between two 16-letter names, all ten lines from the vote to the third move are whole for both sides, at all nine sizes in light.
+- 71, the other side's black pawn in Auto Chess in dark. It has a light edge beside the name while you buy and while the pieces fight, at all nine sizes.
+- 72, your name in Auto Chess. Six names, from 2 letters to 16 of the widest, are whole at all nine sizes in dark. The widest take two rows.
 
 **Fixed, and seen right on main at `617550fe` (December 22):**
 - 68, the review's line under a result. In a raid at 390 px and on the tablet, all six test lines are whole, the long ones on two rows.

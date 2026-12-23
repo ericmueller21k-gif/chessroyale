@@ -3,7 +3,7 @@ import { createLobbyFromHome, test } from "../../e2e/helpers.ts";
 import { SIX, THEME } from "./nine.ts";
 import { account } from "./watch-account.ts";
 import { only, shooter } from "./shots.ts";
-/** A 50 v 50 lost for real (a lobby of you and 99 bots where you never pick): the cut screen, "Why was I cut?", the options, then watching: the other side and yours choosing, a reveal, and the next cut. Signed in, friends and chat showing. Read it with shots-report.py. */
+/** A 50 v 50 lost for real (a lobby of you and 99 bots where you never pick): the cut screen, "Why was I cut?", the options, then watching: the other side and yours choosing, a reveal, and the next cut (scrolled to its end too, where it scrolls). Signed in, friends and chat showing. Read it with shots-report.py. */
 test.describe.configure({ mode: "parallel" });
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase?.kind ?? "none").catch(() => "none");
 for (const v of only(SIX))
@@ -19,7 +19,7 @@ for (const v of only(SIX))
       const k = await phase(page); if (k === "results" || k === "none") { await page.waitForTimeout(1500); await shoot("end"); break; }
       if (k === "stageBreak" && (await page.evaluate(() => (window as any).match.phase.stage)) === first) { await page.waitForTimeout(150); continue; }
       const st = k === "stageBreak" ? "later-cut" : k === "watching" ? `watching-${await page.evaluate(() => (window as any).match.phase.side ?? (window as any).match.phase.team ?? "")}` : k;
-      if (!seen.has(st)) { seen.add(st); await page.waitForTimeout(st === "later-cut" ? 2200 : 500); await shoot(`after-${st}`); }
+      if (!seen.has(st)) { seen.add(st); await page.waitForTimeout(st === "later-cut" ? 2200 : 500); await shoot(`after-${st}`); if (st === "later-cut" && (await page.evaluate(() => { scrollTo(0, 9999); return scrollY; })) > 1) { await page.waitForTimeout(300); await shoot("later-cut-scrolled"); await page.evaluate(() => scrollTo(0, 0)); } }
       await page.waitForTimeout(120);
     }
     save(); await page.context().close();

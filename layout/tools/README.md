@@ -99,6 +99,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | A tower party's first floor in windows near 1100 px, with whichever boss is drawn (Babur is `tiger`) | `watch-babur` with `--repeat-each 40` |
 | Boss battles round the width where two columns become three | `watch-columns` (`CO_WAYS=alone,bots,online,party,hidden`, `CO_WINDOWS="1100x700,1312x800"`, `CO_BOSS`), then `columns-report.py <folder>`. An online raid knocks you out if you never move, so give it few windows at a time |
 | Every line a champion and a boss can say, and some typed out for real | `watch-steady` (`ST_PAIRS=bunny:sawyer`, `ST_TYPE="one\|two"`), then `steady-report.py <folder> [<main's folder>]`. On phones the champion's box lies over "No moves yet." on main too |
+| A computer's side menu during a match: each item's question | `watch-sidematch` (`SM_IN=boss,crowd`), then `shots-report.py` |
+| Which names in the players' list are cut before and after a pick | `watch-picked` (`PN_PARTS=raid,party,fifty`) |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
