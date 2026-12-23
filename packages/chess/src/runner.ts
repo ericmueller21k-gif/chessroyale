@@ -390,6 +390,8 @@ export class MatchRunner {
       entrants: readonly Entrant[];
       /** Boss raid: the side the crowd plays (White unless "b": a test switch, so the God King can be seen in black). */
       raidSide?: Side;
+      /** A scripted battle (the tutorials' demos): the engine given plays the script, so the easy stand-in never draws his moves. */
+      scripted?: boolean;
       /**
        * The clock for powers that run in real time (the hippo gardener's seeds), in ms: the lobby's (the server's time)
        * online, the page's visible time solo. Without one, a stand-in (Battle.now).
@@ -2088,6 +2090,7 @@ export class MatchRunner {
    * Maia isn't there, the easy stand-in plays (easyDraw). Null: Stockfish at the boss's strength, as ever.
    */
   standInRating(): number | null {
+    if (this.opts.scripted) return null;
     const rating = this.brainNow(this.humanBrain?.rating ?? this.bossBrainPlan("", true)?.rating ?? null).rating;
     return rating !== null && (rating <= BOSS_STAND_IN.upTo || this.easyFull(this.state.boss!) !== null) ? rating : null;
   }

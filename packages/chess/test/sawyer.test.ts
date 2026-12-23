@@ -61,6 +61,7 @@ import {
   type JudgeJob,
   type Opening,
 } from "../src/index.ts";
+import { recordedGame } from "./boss-kit-lib.ts";
 
 /**
  * Sawyer, the raccoon with a saw: his split pawn (his first move a pawn move, then that pawn sawn in two, a second pawn
@@ -616,7 +617,7 @@ describe("Sawyer's board saw", () => {
     expect(powerMomentMs([{ kind: "boardsaw" }])).toBe(BOARD_SAW.total + bannerWaitMs("boardsaw"));
   });
 
-  it("the test switch: warned as turn 2 begins and sawn on turn 3, whatever the board; the trigger: as the next turn begins", async () => {
+  it("the test switch: warned as turn 2 begins and sawn on turn 3, whatever the board; the trigger: as the next turn begins", recordedGame(async () => {
     const r = raid({ patch: { bossPowerTest: "boardsaw" } });
     await turn(r);
     expect(r.boss!.powers!.warnAt).toBe(2);
@@ -642,7 +643,7 @@ describe("Sawyer's board saw", () => {
     expect(t.boss!.powers!.warnAt).toBeUndefined();
     expect(t.boss!.powers!.boardSaw).toEqual({ at: 3, until: 7 });
     expect(t.triggerUltimate()).toBe(false);
-  });
+  }));
 });
 
 describe("Sawyer's split test switch (?power=split)", () => {
@@ -848,7 +849,7 @@ describe("Sawyer's Saw Swap (Eric, Nov 20: once a battle, in check with his king
     for (const h of r.boss!.powers!.split!.halves) expect(pieceAt(fenOf(r), h.square)).toEqual({ color: "b", type: "p" });
   });
 
-  it("a snapshot keeps it used: restored, the board is the swapped one and it never comes again", async () => {
+  it("a snapshot keeps it used: restored, the board is the swapped one and it never comes again", recordedGame(async () => {
     const r = swapRaid("b");
     await crowdPlays(r, SAW_SWAP_TEST_CHECK.b);
     const restored = MatchRunner.restore(structuredClone(r.snapshot()), { settings: r.settings, rng: mulberry32(5), engines: [fakeEngine()], library: [opening(LINE)] });
@@ -861,7 +862,7 @@ describe("Sawyer's Saw Swap (Eric, Nov 20: once a battle, in check with his king
     const move = await r.playBoss();
     restored.boards.set(0, board);
     expect(await restored.playBoss()).toBe(move);
-  });
+  }));
 
   it("its moment's length: its beats and its banner (POWER_FX, the same solo and online)", () => {
     expect(powerMomentMs([{ kind: "sawSwap" }])).toBe(SAW_SWAP.total + bannerWaitMs("sawSwap"));

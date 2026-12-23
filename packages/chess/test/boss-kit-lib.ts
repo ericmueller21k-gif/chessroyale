@@ -36,8 +36,8 @@
  *     (`kitKept`: every held mark on the board on a crowd piece with no move the turn allowed), are the ones the battle keeps safe
  *     (BossState.heldSafe), and his move takes none of them (a pawn only with check) unless every move he was allowed does.
  */
-import { vi } from "vitest";
-import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings, type UltQuietSettings } from "@chessroyale/core";
+import { afterAll, beforeAll, vi } from "vitest";
+import { BATTLE_TOWER, BOSS_POWERS, BOSS_ROSTER, BOSS_STAND_IN, DEFAULT_SETTINGS, RAID_SETTINGS, mulberry32, type BossDef, type BossState, type Settings, type UltQuietSettings } from "@chessroyale/core";
 import {
   ITEM_STEP,
   KIT_TURN_STEPS,
@@ -98,6 +98,27 @@ export function unknownSteps(): string[] {
 
 /** A device's search budget in the kit (ms of the kit's clock): a power that searches against the clock gets this. */
 export const KIT_SEARCH_MS = 200;
+
+/**
+ * A recorded game, by its seed or by the very move its stand-in engine hands him: the easy stand-in (BOSS_STAND_IN, Dec 23) off, since its
+ * looser draw plays another game. Around one test (`recordedGame`) or called in a describe for all of it (`recordedGames`). The
+ * stand-in's own tests: easy-stand-in.test.ts.
+ */
+const standIn = BOSS_STAND_IN as { upTo: number };
+export const recordedGame = (fn: () => unknown) => async () => {
+  const { upTo } = standIn;
+  standIn.upTo = 0;
+  try {
+    await fn();
+  } finally {
+    standIn.upTo = upTo;
+  }
+};
+export function recordedGames(): void {
+  const { upTo } = standIn;
+  beforeAll(() => void (standIn.upTo = 0));
+  afterAll(() => void (standIn.upTo = upTo));
+}
 
 /**
  * `fn` with the quiet around an ultimate set as `patch` says (BOSS_POWERS.ultQuiet: `on: false`, as before Dec 13; `floorWide: false`),
