@@ -12,6 +12,7 @@ or an engine.
 - `SoloDemo.tried` (new, optional) and `skipTo` past Lights Out: a skip ahead keeps the bulb you lost and the script in step.
 - `champion-whole`: an empty box over a champion's whole figure and crowns (`litBox`, `champions.ts`), sized per champion, with its test. Your
   pawn and he are lit as one box, drawn by this part for that step (`SideFrame`, `index.tsx`).
+- A step's `clear` (new in the kit): what the narrator's box keeps off besides what's lit. Lights Out's steps name Hollow's box, prompt and meter.
 - In a scripted battle, a Dice Block roll charges no reading time to the clock, and the move list shows no move times.
 - Skipped part way, the screen goes black under the end card, so no scene or sound of his runs on.
 - With no WebGL there's no town, and the part starts at the fight.
@@ -26,7 +27,7 @@ after home has loaded; the frame rate on a real phone is not measured.
 first step, as the fight now follows. No check on `main` is changed or removed.
 **New checks:** `tutorial-boss.test.ts` (the whole script without a screen, and from every step; the names it lights and its lines exist;
 left part way, nothing goes on; `&at=` a late step plays none before it on a busy device, which fails without its fix), `e2e/tutorial-boss.spec.ts` (phone and computer: start to end by the glow, nothing kept; the box covers
-nothing lit; a skip in his power and in a move), two more in
+nothing lit, nor Hollow's box, prompt and meter; a skip in his power and in a move), two more in
 `solo-demo.test.ts` (the skip past Lights Out; the Dice Block's roll, which fails without the fix).
 
 **Not in it:** the other languages, held until the English is settled.
