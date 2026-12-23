@@ -341,5 +341,8 @@
   "match.todaysOpenings": "Today's openings",
   "match.playingOut": "Playing out the match…",
   "match.stageRound": "Stage {n}, round {round}",
-  "match.skipToResult": "Skip to your result"
+  "match.skipToResult": "Skip to your result",
+  "match.coachSettings": "Tap here for settings, like Quick board jump.",
+  "match.coachReplay": "Tap to replay moves: the last 2, all of them, or off.",
+  "match.coachBoards": "Tap a board to watch it. Tap yours to come back."
 }

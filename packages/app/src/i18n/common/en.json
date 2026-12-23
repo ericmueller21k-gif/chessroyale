@@ -8,5 +8,10 @@
   "common.offline": "You're offline.",
   "common.noMatch": "Couldn't find a match.",
   "common.partyFailed": "Couldn't make a party.",
-  "common.leftMatch": "You left that match."
+  "common.leftMatch": "You left that match.",
+  "common.promoteTo": "Promote to",
+  "common.promoteQueen": "Queen",
+  "common.promoteRook": "Rook",
+  "common.promoteBishop": "Bishop",
+  "common.promoteKnight": "Knight"
 }

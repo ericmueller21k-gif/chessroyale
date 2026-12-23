@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { squareAt } from "./SquadsBlocks.tsx";
 import { COACH_MARKS, coachDone, coachDue, nextCoachMark, nextReplayMode, onReplayChange, replayMode, setReplayMode, tagText, type ReplayMode } from "../move-replay.ts";
-import { t, type Key } from "../i18n/index.ts";
+import { t, told, type Key } from "../i18n/index.ts";
 
 /**
  * Move replay on screen (Eric, Nov 5; move-replay.ts): the replay button by the gear, its icon, the name tag over a
@@ -167,7 +167,7 @@ export function CoachMarks({ code, at = 0, paused = false }: { code: string | nu
       </svg>
       <div class="cm-box" style={{ left: `${left}px`, width: `${boxW}px`, ...(top !== undefined ? { top: `${top}px` } : { bottom: `${bottom}px` }) }}>
         <p class="cm-text" id="cm-text">
-          {mark.text}
+          {told("match", mark.text)}
         </p>
         <div class="cm-foot">
           {nextCoachMark(i!) === null ? (

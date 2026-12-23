@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { COACH_MARKS } from "../src/move-replay.ts";
 import {
   AUTOCHESS,
   BOOST_CRATE_NAME,
@@ -58,6 +59,8 @@ describe("texts from outside the app's words", () => {
     known(["vote", "squads"], [squadsVotes(), squadsVotes(SQUADS, true)].flat().flatMap((v) => [...wordsOf(v), ...v.options.flatMap((o) => (o.detail ? [o.detail] : []))]));
     known(["squads"], SQUADS.clocks.map(matchClockLine));
   });
+
+  it("the first Relay's tips", () => known(["match"], COACH_MARKS.map((c) => c.text)));
 
   it("Auto chess's refused taps and its meeting's lines", () => {
     const place = ["half", "king", "taken", "limit", "backrank", "file"] as const;
