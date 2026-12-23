@@ -2693,11 +2693,11 @@ export const BOSS_POWERS = {
   // (Eric, Nov 20: "If it's only 5, it should be like 10 moves probably.")
   fullMoonMoves: 10,
   /**
-   * On Very easy and the Battle Tower's floors up to `floors`, the Full Moon plays at this Maia rating instead (Dec 23): clearly over his
-   * own 600 to 730, but a new player can still win. At the engine's best he beat a 600 player half the time, where the others lost nine in
-   * ten (Eric: "it's got to be like stupid easy"). reports/easy-stand-in.md.
+   * On Very easy and the Battle Tower's floors up to `floors`, the Full Moon plays at this Maia rating instead (Dec 23): over his
+   * own 600 to 730, but a new player can still win. At the engine's best a 600 player won about 6 in 10, where he wins 8 or 9 in 10 against
+   * most (Eric: "it's got to be like stupid easy"). reports/easy-stand-in.md.
    */
-  fullMoonEasy: { floors: 10, maia: 1400 },
+  fullMoonEasy: { floors: 10, maia: 1000 },
   flurryBeams: 5,
   /**
    * The hippo gardener's Seeds (his passive; Eric, Oct 20: "a second meter on a real timer... every 30 seconds it fills and

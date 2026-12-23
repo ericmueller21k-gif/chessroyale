@@ -290,7 +290,9 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
     weighed with them down too: `landingAhead`); the cast searches the position before and after the pass at
     `passGuardNodes` (30,000) each (`castAnswer`). `packages/chess/test/pass-guard.test.ts`.
   - **Never waited on, move by move:** not ready, failed, or no answer in 1.5 s (`timeoutMs`): today's move. A slow
-    or old device falls back to Stockfish this way. Only a solo battle's start waits for it (the loading step, below).
+    or old device falls back to Stockfish this way, and a boss meant for Maia `BOSS_STAND_IN.upTo` (1000) or under to the **easy
+    stand-in** (Dec 23): `easyDraw` over 30 scored moves, blunders too, never past `maxLoss` nor a queen or rook given away. The runner's
+    `standInRating` names the rating; online the request carries it (`easy`), so host and checker draw alike. Only a solo battle's start waits for it (the loading step, below).
   - **Where:** every boss battle, solo (`startBrain` in `solo.ts`, the runner's `humanBrain`) and online (the lobby
     decides the battle's plan once, `bossBrainNow`; the host is told as the intro starts, `bossBrain`, and each boss
     request carries it; the host's device plays Maia's move and the server sends that one move to everyone).
@@ -301,7 +303,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
     (`maiaAllowed`, `soloBrain`; online `bossBrainNow`), with no admin's pick and no debug line.
   - **Loading:** the files are fetched ahead when a battle on Maia may come (the boss menu, a Solo raid's queue, a raid
     lobby on a device that may run it, the Crowd's vote for a boss battle; files the service worker already keeps
-    aren't read again); the worker ends with the battle.
+    aren't read again), and since Dec 23 as Boss Battle, the tower's clerk or the dungeon opens (`maiaEarly`: an account's, never on a
+    data-saver line); the worker ends with the battle.
   - **The loading step, solo** (DECISIONS.md, "Maia's loading step", Oct 14; Eric's iPhone failed to load Maia beside
     the battle's Stockfish): before the intro of a solo battle on Maia (Boss alone, a Solo raid, the Crowd's boss
     battle), the boss screen holds the intro's first frame under a card, "Loading the boss…", with the download's bar

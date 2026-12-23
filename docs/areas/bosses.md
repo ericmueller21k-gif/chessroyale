@@ -918,7 +918,7 @@ below):
   `boss.ts`), computed in the runner's `bossView` (`level`, `levelBase`; the same on every screen and after a reload), "LVL ???"
   for the Hidden Boss (`BossDef.levelUnknown`, in both phases). Its rating is Boss alone's Maia rating (what Boss alone's
   menu shows, `bossRatingShown`; the Boss raid stage shows no number since Oct 25), else his strength in the battle. **It follows his strength**
-  (`runner.bossStrengthNow`): up to the engine's top (`ENGINE_MAX_ELO`) for the Full Moon's whole stretch (`BossRules.fullStretch`,
+  (`runner.bossStrengthNow`): up to the engine's top (`ENGINE_MAX_ELO`; `fullMoonEasy`'s Maia 1000 on Very easy and floors 1 to 10) for the Full Moon's whole stretch (`BossRules.fullStretch`,
   the crowd's turns between his moves too) and for a power's engine-best reply when he's to move (`bestReply`: Wrangler's reply
   to the showdown), `weakDrop` (700 Elo, 25 levels) lower for the move the King's strike weakens (`staggerNext`); gold with a small
   arrow while up, red with a quick slash while down (color only under reduced motion), the pop or slash played once as it begins:
