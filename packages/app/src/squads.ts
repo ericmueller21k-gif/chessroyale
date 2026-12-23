@@ -369,7 +369,8 @@ export class SquadsClient {
     this.ticker = null;
   }
 
-  private send(msg: SquadsClientMessage) {
+  /** (Protected, with `onMessage`: the tutorial's stand-in answers on the device, tutorial/squads/client.ts.) */
+  protected send(msg: SquadsClientMessage) {
     this.link.send(msg);
   }
 
@@ -613,7 +614,7 @@ export class SquadsClient {
     return { ...c, since: c.since === null ? null : this.local(c.since) };
   }
 
-  private onMessage(msg: SquadsServerMessage) {
+  protected onMessage(msg: SquadsServerMessage) {
     this.offset = msg.now - Date.now();
     switch (msg.t) {
       case "welcome":
