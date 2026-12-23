@@ -1387,12 +1387,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return xp === null ? json({ message: "Bad XP" }, 400) : json({ xp });
   }
 
-  // The tutorials (Dec 23; tutorial.ts). POST /api/tutorial/start {part}: a part starts, by the server's clock. POST /api/tutorial/finish {part}: it
+  // The tutorials (Dec 23; tutorial.ts). POST /api/tutorial/start {part, user}: a part starts, by the server's clock. POST /api/tutorial/finish {part, user}: it
   // was played to its end ({finished, waitMs?}). Admins and test servers only until TUTORIAL.live; a guest has none.
   if ((path === "/api/tutorial/start" || path === "/api/tutorial/finish") && request.method === "POST") {
     if (!isSignedIn(current)) return json({ message: "Sign in for tutorials." }, 403);
     if (!TUTORIAL.live && !admin && (env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not found" }, 404);
-    const { part } = ((await jsonBody(request)) ?? {}) as { part?: unknown };
+    const { part, user } = ((await jsonBody(request)) ?? {}) as { part?: unknown; user?: unknown };
+    // (Said for another account, signed in on this device as the part was played: never counted for this one.)
+    if (user !== current.id) return json({ message: "Another account is signed in." }, 409);
     if (!isTutorialPart(part)) return json({ message: "Bad part" }, 400);
     if (path === "/api/tutorial/finish") return json(await finishTutorial(sql, current.id, part, now));
     await startTutorial(sql, current.id, part, now);

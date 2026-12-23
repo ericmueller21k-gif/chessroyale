@@ -138,6 +138,15 @@ test("the part is left and the device's own time is back after every way out: sk
   expect(await own()).toBe(true);
   expect(await left()).toBe(1);
 
+  // (A cleanup of the part's that throws: the next one still runs, and the end card comes up.)
+  await open("board");
+  await page.evaluate(() => void ((globalThis as Record<string, unknown>).tutorialLeaveBreaks = true));
+  await page.getByTestId("tut-skip").click();
+  await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("tut-end")).toBeVisible();
+  expect(await left()).toBe(1);
+  expect(await own()).toBe(true);
+
   await open("second");
   await playThrough(page);
   expect(await own()).toBe(true);
@@ -151,4 +160,15 @@ test("the part is left and the device's own time is back after every way out: sk
   expect(await own()).toBe(true);
   // (The app under it carries on.)
   await expect(page.locator(".crash")).toHaveCount(0);
+});
+
+test("a part that doesn't load says so, and there's a way out: its button, Escape or Back", async ({ page }) => {
+  await page.route(/\/assets\/en-[^/]*\.js$/, (r) => r.abort());
+  for (const leave of [() => page.getByRole("button", { name: "Go back" }).click(), () => page.keyboard.press("Escape"), () => page.goBack()]) {
+    await page.goto("/?nolanding&tutorial=sample");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 30_000 });
+    await leave();
+    await expect(page.locator(".tut-root")).toHaveCount(0);
+    await expect(page.locator(".fd-play")).toBeVisible();
+  }
 });

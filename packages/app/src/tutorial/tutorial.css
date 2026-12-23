@@ -24,6 +24,10 @@ html.tut-on clipPath * {
   background: var(--bg, #0e1116);
   color: var(--text);
 }
+/* (A page narrower than the window stands in its middle, as `#app` centers it in the app. Any rule of the page's own goes first.) */
+:where(.tut-stage) .screen {
+  margin-inline: auto;
+}
 /* (Over any sheet a real screen puts on the body.) */
 .tut-over {
   position: fixed;
@@ -381,4 +385,15 @@ html.tut-on clipPath * {
     mask-image: none;
     animation-duration: 300ms;
   }
+}
+/* The part's code didn't load: the way out, under "Try again". */
+.tut-loading .load-failed {
+  padding-bottom: 80px;
+}
+.tut-leave {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  color: var(--fd-text, #20242e);
 }

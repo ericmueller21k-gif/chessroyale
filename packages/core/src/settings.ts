@@ -3989,8 +3989,6 @@ export const TUTORIAL = {
   minPlaySec: 20,
   /** The narrator's one type speed (ms a letter). */
   typeMs: 26,
-  /** His mumble (tutorial/mumble.ts): Eric picks one of the three. */
-  mumble: "hum",
   /** The skip-ahead transition: the dark comes in, holds while the scene is set, and goes (ms each way). */
   skipAheadMs: 420,
   /** The light's glide from one thing to the next (ms). */

@@ -1912,12 +1912,12 @@ export async function setTestXp(xp: number): Promise<void> {
   set({ profile: await api<Profile>(meUrl()) });
 }
 
-/** Your quests (Nov 9, phase 3; the server deals the day's on the day's first read: server/quests.ts). */
 /** The tutorials the server says you've finished (tutorial/progress.ts). */
 export function noteTutorials(tutorials: TutorialPartId[]): void {
   if (state.profile) set({ profile: { ...state.profile, tutorials } });
 }
 
+/** Your quests (Nov 9, phase 3; the server deals the day's on the day's first read: server/quests.ts). */
 export async function fetchQuests(): Promise<QuestsAnswer> {
   return api<QuestsAnswer>("/api/quests");
 }

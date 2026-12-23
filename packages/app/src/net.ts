@@ -1,3 +1,4 @@
+import { deviceNow } from "./device-time.ts";
 import type { TowerStripInfo } from "./tower.ts";
 import { LookAways } from "./lookaway.ts";
 import { engineSpeed, ownEngine } from "./engine.ts";
@@ -710,7 +711,7 @@ export class NetMatch implements GameView {
   }
 
   private onMessage(m: ServerMessage) {
-    this.offset = m.now - Date.now();
+    this.offset = m.now - deviceNow();
     if ("slots" in m && m.slots) this.slotList = m.slots;
     switch (m.t) {
       case "welcome":

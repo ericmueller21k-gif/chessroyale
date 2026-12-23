@@ -1,44 +1,35 @@
 /**
  * The narrator's mumble (Eric, Dec 23: "just mumbling style text on the screen", in the spirit of small creatures that babble): short made-up
  * syllables, our own, made here in code, while his words type out. Pure: `syllables` makes a small bank once, `mumbleLine` says when each is
- * heard for a line, always the same for the same words; `mumbleSound` plays them and `renderMumble` writes a line out whole (the clips for Eric).
+ * heard for a line, always the same for the same words; mumble-sound.ts plays them. Eric picked this one of three on Dec 23, warm and low, its mouth
+ * half closed (recordings: the branch stills/tutorial-kit).
  */
-export const MUMBLES = ["hum", "pip", "burr"] as const;
-export type MumbleId = (typeof MUMBLES)[number];
 
 /** A vowel's two resonances (Hz) and how open it is. */
 const VOWELS = { u: [340, 820], o: [460, 940], a: [720, 1240], e: [480, 1850], i: [310, 2250], m: [260, 1000] } as const;
 type Vowel = keyof typeof VOWELS;
 
-interface Voice {
+const v = {
   /** The pitch it sits at (Hz), and how far a syllable moves from it (semitones). */
-  hz: number;
-  spread: number;
+  hz: 176,
+  spread: 3,
   /** A syllable's length (s) and its glide over that length (semitones). */
-  len: number;
-  glide: readonly number[];
+  len: 0.15,
+  glide: [1.5, -2, 2.5, -1],
   /** Vowels it moves between, and how high its resonances sit (a smaller head: higher). */
-  vowels: readonly (readonly [Vowel, Vowel])[];
-  head: number;
-  harmonics: number;
+  vowels: [["m", "o"], ["m", "a"], ["o", "u"], ["u", "e"], ["m", "u"], ["a", "o"]] as [Vowel, Vowel][],
+  head: 1.05,
+  harmonics: 16,
   /** A flutter (Hz, depth in semitones) and a soft knock at the start (0 to 1). */
-  flutter: readonly [number, number];
-  knock: number;
+  flutter: [6, 0.15],
+  knock: 0.05,
   /** A syllable about every this many letters. */
-  every: number;
-  level: number;
-}
-const VOICES: Record<MumbleId, Voice> = {
-  // Warm and low, mouth half closed: someone humming words to a friend.
-  hum: { hz: 176, spread: 3, len: 0.15, glide: [1.5, -2, 2.5, -1], vowels: [["m", "o"], ["m", "a"], ["o", "u"], ["u", "e"], ["m", "u"], ["a", "o"]], head: 1.05, harmonics: 16, flutter: [6, 0.15], knock: 0.05, every: 3.4, level: 0.35 },
-  // Small and bright, quick little upward calls.
-  pip: { hz: 432, spread: 5, len: 0.092, glide: [5, 3, -3, 6], vowels: [["u", "i"], ["o", "a"], ["i", "a"], ["e", "i"], ["u", "e"], ["a", "i"]], head: 1.5, harmonics: 9, flutter: [0, 0], knock: 0.12, every: 2.7, level: 0.56 },
-  // Round and bubbly, a flutter in it and a soft wooden knock on each syllable.
-  burr: { hz: 262, spread: 4, len: 0.12, glide: [-3, 4, -2, 3], vowels: [["o", "u"], ["u", "o"], ["a", "u"], ["o", "e"], ["m", "o"], ["u", "a"]], head: 1.2, harmonics: 12, flutter: [27, 1.1], knock: 0.4, every: 3, level: 0.42 },
-};
+  every: 3.4,
+  level: 0.35,
+} as const;
 
 /** One syllable: a voiced tone whose harmonics are weighed by a mouth moving from one vowel to another. */
-function syllable(v: Voice, [from, to]: readonly [Vowel, Vowel], glide: number, rate: number): Float32Array {
+function syllable([from, to]: readonly [Vowel, Vowel], glide: number, rate: number): Float32Array {
   const n = Math.round(v.len * rate);
   const out = new Float32Array(n);
   let phase = 0;
@@ -76,9 +67,8 @@ function syllable(v: Voice, [from, to]: readonly [Vowel, Vowel], glide: number, 
 }
 
 /** The voice's bank: every vowel pair with every glide (24 short sounds, made once). */
-export function syllables(id: MumbleId, rate: number): Float32Array[] {
-  const v = VOICES[id];
-  return v.vowels.flatMap((p) => v.glide.map((g) => syllable(v, p, g, rate)));
+export function syllables(rate: number): Float32Array[] {
+  return v.vowels.flatMap((p) => v.glide.map((g) => syllable(p, g, rate)));
 }
 
 export interface Mumbled {
@@ -90,8 +80,7 @@ export interface Mumbled {
 }
 
 /** The syllables of a line typed at `typeMs` a letter: a few to each word, none in a space or a pause, the last word of a question rising. */
-export function mumbleLine(id: MumbleId, text: string, typeMs: number): Mumbled[] {
-  const v = VOICES[id];
+export function mumbleLine(text: string, typeMs: number): Mumbled[] {
   const out: Mumbled[] = [];
   let seed = 2166136261;
   const rand = (c: string) => {
@@ -110,22 +99,5 @@ export function mumbleLine(id: MumbleId, text: string, typeMs: number): Mumbled[
       out.push({ at: (w.index + (i * w[0].length) / count) * typeMs, n: Math.floor(rand(`${i}`) * v.vowels.length * v.glide.length), rate: 2 ** (lift / 12), level: v.level * (i === 0 ? 1 : 0.8) });
     }
   });
-  return out;
-}
-
-/** A line's mumble written out whole. */
-export function renderMumble(id: MumbleId, text: string, typeMs: number, rate: number): Float32Array {
-  const bank = syllables(id, rate);
-  const notes = mumbleLine(id, text, typeMs);
-  const out = new Float32Array(Math.ceil((((notes.at(-1)?.at ?? 0) + 600) / 1000) * rate));
-  for (const m of notes) {
-    const s = bank[m.n]!;
-    const start = Math.round((m.at / 1000) * rate);
-    for (let i = 0; i * m.rate < s.length - 1; i++) {
-      const x = i * m.rate;
-      const a = Math.floor(x);
-      out[start + i]! += (s[a]! + (s[a + 1]! - s[a]!) * (x - a)) * m.level;
-    }
-  }
   return out;
 }
