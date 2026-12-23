@@ -80,12 +80,12 @@ test("the board stays where it is when he's beaten", async ({ page }, info) => {
 });
 
 // (Where there's least room: the small phone and the small window.)
-test("in Lights Out the narrator's box leaves what Hollow asks for, the prompt and the meter to be read", async ({ page }, info) => {
+test("in Lights Out the narrator's box leaves the prompt and the meter to be read", async ({ page }, info) => {
   await page.setViewportSize(info.project.name === "phone" ? { width: 360, height: 640 } : { width: 900, height: 700 });
   await page.goto("/?nolanding&quick&tutorial=boss&at=two");
   const box = page.locator(".tut-box.on");
   await expect(box).toBeVisible({ timeout: 30_000 });
-  for (const name of ["lights-line", "lights-prompt", "lights-meter"]) {
+  for (const name of ["lights-prompt", "lights-meter"]) {
     const over = async () => {
       const [b, g] = [(await box.boundingBox())!, (await page.locator(`.tut-stage [data-tut="${name}"]`).boundingBox())!];
       return Math.min(b.x + b.width, g.x + g.width) > Math.max(b.x, g.x) && Math.min(b.y + b.height, g.y + g.height) > Math.max(b.y, g.y);

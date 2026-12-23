@@ -867,7 +867,8 @@ below):
   hoops' line cut in); the rest wait their turn, highest first, and lapse after 5 s of waiting,
   but for a line kept until it's said (`sayKept`: a Freeze item's line, critical, while the ice is on; Dec 11).
   A move that brings a power's moment says nothing of its own (the moment's line is the boss's word that turn). Lights
-  out's round prompt keeps its own box above the board for the whole round (and the dock). (Hollow himself plays Lights out where he
+  out's list of pieces stands in the row under the board, whole, all round; Hollow says a short taunt by his head as each round opens
+  (`lightsFind`; on a phone in the corner he left: `.lights-find`; Dec 23, finding 96), and his box covers no word and no square. (Hollow himself plays Lights out where he
   stands beside a computer's board, and on a phone or an upright tablet above the board, never bigger than in his bar:
   `lightsOutSpot`, Dec 23.) No box leaves the page (`pageEdges`): it starts under a sideways tablet's black bar and any strip across the top (`--banner-h`). Each speaker's box keeps
   itself current (`VoiceBubble`: it listens to its voice and draws every frame while a line types and fades), so
@@ -1887,7 +1888,7 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   `wakeFigure` (`boss-figure.ts`); a render looks again by itself. Only the figure that shows is mounted: the bar's or the side's, by
   `COMPUTER_LAYOUT`, as the CSS shows them (not `SIDES`). `docs/decisions/2026-12-22-boss-figure-sleeps.md`.
 - Tables keyed by a closed set (powers, events) are typed by it (`Record<PowerId, …>`).
-- Text a player must read to play (Lights out's prompt) stays on screen as long as it applies, outside the speech box.
+- Text a player must read to play (Lights out's prompt) stays on screen as long as it applies, in the row under the board and never in a speech box.
 - A boss's words go into its voice (`speech.tsx`), never into a box a screen or a moment owns: a line lives as long as
   the rule says, not as long as the screen that said it. Nothing hides a speech box to make it fit: it shrinks, then
   moves into view, by whole pixels rounded away from the edge (rounded to the nearest, Lights out's four-row prompt

@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { Chess } from "chess.js";
 import { BOARD_SEL, createLobbyFromHome, test, watchFor, bossAloneFromHome , readsProfile } from "./helpers.ts";
+import { HOLLOW_LINES } from "../packages/app/src/characters/hollow.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { phase, play, playQuiet, powers, squareAt, tap, yourMove } from "./boss-battle.ts";
 
 /**
@@ -355,14 +357,13 @@ test("Hollow's bulbs, Nov 12: his six under his bar count every move, yours and 
 });
 
 /**
- * Watches his speech box through Lights out, every frame, round by round (Eric, Oct 10: on a computer it showed for a
- * moment and was gone). Every frame of a round, from its first to the end of its answers, must show the box on screen
- * with that round's line (the dock's sentence, when the dock shows it whole), and its last frame the whole line typed.
+ * Watches the row under the board through Lights out, every frame, round by round (Eric, Oct 10: what to find whole, on screen, for the
+ * whole round): one prompt from the round's first frame to the end of its answers, inside the screen; and the taunts he says meanwhile.
  */
-async function watchLine(page: Page) {
+async function watchPrompt(page: Page) {
   await page.evaluate(() => {
-    type Seen = { frames: number; bad: string | null; text: string | null; lastTyped: boolean; lastBox: number[] | null };
-    const rounds: Record<number, Seen> = ((window as any).__loLine = {});
+    type Seen = { frames: number; bad: string | null; text: string | null };
+    const out = ((window as any).__loPrompt = { rounds: {} as Record<number, Seen>, taunts: [] as string[] });
     let began = false;
     const loop = () => {
       const marks = document.querySelector(".lo-marks");
@@ -370,29 +371,28 @@ async function watchLine(page: Page) {
       began ||= !!marks;
       const round = Number(marks?.getAttribute("data-round") ?? -1);
       if (round >= 0) {
-        const r = (rounds[round] ??= { frames: 0, bad: null, text: null, lastTyped: false, lastBox: null });
+        const r = (out.rounds[round] ??= { frames: 0, bad: null, text: null });
         r.frames++;
-        const el = document.querySelector<HTMLElement>(".lo-line");
+        const el = document.querySelector<HTMLElement>(".lo-dock .lo-prompt");
         const b = el?.getBoundingClientRect();
-        const text = el?.getAttribute("aria-label") ?? null;
-        const dock = document.querySelector('.lo-dock .lo-prompt[data-fit="0"] strong')?.textContent ?? null;
+        const text = el?.querySelector("strong")?.textContent ?? null;
         const why =
-          !el || !b ? "no box"
+          !el || !b ? "no prompt"
           : getComputedStyle(el).visibility !== "visible" ? "hidden"
           : b.height === 0 || b.top < 0 || b.left < 0 || b.right > innerWidth || b.bottom > innerHeight ? `off screen ${[b.left, b.top, b.right, b.bottom].map(Math.round)}`
+          : el.scrollHeight > el.clientHeight + 1 ? `cut: ${el.scrollHeight} px in ${el.clientHeight}`
           : r.text !== null && text !== r.text ? `"${r.text}" became "${text}"`
-          : dock !== null && dock !== text ? `"${text}", the dock "${dock}"`
           : null;
         if (why && !r.bad) r.bad = `frame ${r.frames}: ${why}`;
         r.text ??= text;
-        r.lastTyped = !!el && el.querySelector(".speech-rest")?.textContent === "";
-        r.lastBox = b ? [b.left, b.top, b.width, b.height].map(Math.round) : null;
       }
+      const taunt = document.querySelector(".bc-bubble.lights-find")?.getAttribute("aria-label");
+      if (taunt && !out.taunts.includes(taunt)) out.taunts.push(taunt);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   });
-  return () => page.evaluate(() => (window as any).__loLine as Record<number, { frames: number; bad: string | null; text: string | null; lastTyped: boolean; lastBox: number[] | null }>);
+  return () => page.evaluate(() => (window as any).__loPrompt as { rounds: Record<number, { frames: number; bad: string | null; text: string | null }>; taunts: string[] });
 }
 
 /** Your profile says you're an admin (as /api/me does for an email in ADMIN_EMAILS). */
@@ -422,7 +422,7 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   const banner = await watchFor(page, { lights: { selector: ".fight-banner.power-cut", text: /LIGHTS OUT!/ } });
   await play(page, "e2e4", { timeout: 60_000 });
   await expect.poll(() => page.evaluate(() => !!(window as any).match.phase.lights), { timeout: 20_000 }).toBe(true);
-  const line = await watchLine(page);
+  const prompts = await watchPrompt(page);
   const lights = await page.evaluate(() => (window as any).match.phase.lights);
   expect(lights.rounds.map((r: { pieces: string[] }) => r.pieces.length)).toEqual([1, 2, 3]);
   // The clocks stopped: he hasn't moved yet.
@@ -481,16 +481,15 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   await expect.poll(() => page.evaluate(() => (window as any).match.phase.lights?.rounds[1].answers?.length ?? 0), { timeout: 15_000 }).toBeGreaterThan(0);
   await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
   expect((await failed.seen()).twice).toBe(true);
-  // His speech box: up with each round's line, on screen, every frame of the round, and the whole line still there as
-  // the round ends (its answers' last frame); each round's line replaced the one before.
-  const said = await line();
+  // The row under the board: each round's sentence whole and on screen, every frame of the round; and a taunt of his a round, all different.
+  const said = await prompts();
   for (const i of [0, 1, 2]) {
-    expect(said[i]?.frames ?? 0, `round ${i + 1}: frames watched`).toBeGreaterThan(30);
-    expect(said[i]!.bad, `round ${i + 1}: his box`).toBeNull();
-    expect(said[i]!.text, `round ${i + 1}: his line`).toMatch(/^Find /);
-    expect(said[i]!.lastTyped, `round ${i + 1}: the whole line at its end (box ${said[i]!.lastBox})`).toBe(true);
+    expect(said.rounds[i]?.frames ?? 0, `round ${i + 1}: frames watched`).toBeGreaterThan(30);
+    expect(said.rounds[i]!.bad, `round ${i + 1}: the prompt`).toBeNull();
+    expect(said.rounds[i]!.text, `round ${i + 1}: his sentence`).toMatch(/^Find .+\.$/);
   }
-  expect(new Set([0, 1, 2].map((i) => said[i]!.text)).size).toBe(3);
+  expect(new Set([0, 1, 2].map((i) => said.rounds[i]!.text)).size).toBe(3);
+  expect([...said.taunts].sort()).toEqual([...HOLLOW_LINES.lightsFind!].sort());
   const end = await page.evaluate(() => (window as any).match.boss);
   expect(end.board.history.length).toBe(3);
   expect(end.powers.lightsExtra).toBe("played");
@@ -536,7 +535,7 @@ test("Lights out: Hollow whole on the screen and his words inside the page, on b
             const round = document.querySelector<HTMLElement>(".lo-marks")?.dataset.round;
             if (!round || (round !== "0" && !strip)) return done(out);
             const cv = [...document.querySelectorAll<HTMLCanvasElement>("canvas.boss-moment, .boss-char-sprite")].find((c) => c.getClientRects().length && getComputedStyle(c).visibility !== "hidden");
-            const box = document.querySelector(".lo-line")?.getBoundingClientRect();
+            const box = [...document.querySelectorAll(".bc-bubble")].find((e) => e.getClientRects().length)?.getBoundingClientRect();
             if (cv && box) {
               const r = cv.getBoundingClientRect();
               const { data, width: w, height: h } = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height);
@@ -561,6 +560,78 @@ test("Lights out: Hollow whole on the screen and his words inside the page, on b
     await context.close();
   }
 });
+
+for (const touch of [true, false])
+  test(`Lights out: his words cover no word of the bar, the top line or the row under the board, nor a square to tap, at every key size (Dec 23, finding 96): ${touch ? "phones and tablets" : "computers"}`, async ({ browser }) => {
+    test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own screens");
+    test.setTimeout(6 * 60_000);
+    // (A short phone too: its board is smaller, and the row under it is as wide as the board.)
+    for (const { name, width, height } of [...KEY_SIZES, { name: "short phone", width: 390, height: 664, mobile: true }].filter((s) => s.mobile === touch)) {
+      const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
+      const page = await context.newPage();
+      await asAdmin(page);
+      await page.goto("/?debug&clock=60&boss=hollow&laststand=0");
+      await bossAloneFromHome(page);
+      await yourMove(page, { timeout: 60_000 });
+      await page.locator(".ult-test").click();
+      await play(page, "e2e4", { timeout: 60_000 });
+      await expect(page.locator('.lo-marks[data-round="0"]')).toHaveCount(1, { timeout: 30_000 });
+      // Every 50 ms of the three rounds: his box against each word, and the squares; the rounds it showed in; the row's sentence whole.
+      const seen = await page.evaluate(
+        (squares) =>
+          new Promise<{ over: string[]; rounds: string[]; short: string[]; long: number[]; gap: number; past: number }>((done) => {
+            const out = { over: new Set<string>(), rounds: new Set<string>(), short: new Set<string>() };
+            // (The meter at 100%, finding 97: how far its number stands from the words beside it, and how far they run out of it.)
+            const [pct, of, meter] = [".lo-meter-pct", ".lo-meter-of", ".lo-meter"].map((s) => document.querySelector<HTMLElement>(s)!) as [HTMLElement, HTMLElement, HTMLElement];
+            const [number, was] = [pct.firstChild as Text, pct.textContent!];
+            number.data = "100%";
+            const gap = of.getBoundingClientRect().left - pct.getBoundingClientRect().right;
+            const past = meter.scrollWidth - meter.clientWidth;
+            number.data = was;
+            // (The longest lists he can name, in the row's own box, with the points beside them as a round ends: their heights.)
+            const dock = document.querySelector<HTMLElement>(".lo-dock")!;
+            const row = dock.cloneNode(true) as HTMLElement;
+            row.style.cssText = `position:absolute;visibility:hidden;width:${dock.getBoundingClientRect().width}px`;
+            dock.after(row);
+            const list = row.querySelector<HTMLElement>(".lo-prompt")!;
+            list.className = "lo-prompt small";
+            const long = ["one of my bishops, one of my knights and my pawn on the", "one of my knights, my pawn on the <span class=lo-word>g-file</span> and my pawn on the"].map((names) => {
+              list.innerHTML = `<strong>Find ${names} <span class=lo-word>h-file.</span></strong> <span>−30</span>`;
+              return list.scrollHeight;
+            });
+            row.remove();
+            const look = () => {
+              const round = document.querySelector<HTMLElement>(".lo-marks")?.dataset.round ?? "-1";
+              if (round === "-1") return clearInterval(timer), done({ over: [...out.over], rounds: [...out.rounds], short: [...out.short], long, gap, past });
+              const box = [...document.querySelectorAll(".bc-bubble, .lo-line")].find((e) => e.getClientRects().length)?.getBoundingClientRect();
+              if (document.querySelector('.lo-prompt[data-fit="3"]')) out.short.add(round);
+              if (!box) return;
+              out.rounds.add(round);
+              const hits = (r: DOMRect) => Math.min(r.right, box.right) - Math.max(r.left, box.left) > 0.5 && Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top) > 0.5;
+              if (hits(document.querySelector(squares)!.getBoundingClientRect())) out.over.add(`round ${round}: the squares`);
+              for (const part of document.querySelectorAll(".hud, .hud-row, .boss-bar, .boss-dock")) {
+                const words = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+                while (words.nextNode()) {
+                  const at = document.createRange();
+                  at.selectNodeContents(words.currentNode);
+                  const word = words.currentNode.nodeValue!.trim();
+                  if (word && !words.currentNode.parentElement!.closest(".bc-bubble") && [...at.getClientRects()].some((r) => r.width > 1 && hits(r))) out.over.add(`round ${round}: "${word}"`);
+                }
+              }
+            };
+            const timer = setInterval(look, 50);
+          }),
+        BOARD_SEL.squares,
+      );
+      expect.soft(seen.over, `${name}: under his box`).toEqual([]);
+      expect.soft(seen.rounds, `${name}: he spoke in each round`).toEqual(["0", "1", "2"]);
+      expect.soft(seen.short, `${name}: rounds with the short list in place of his sentence`).toEqual([]);
+      expect.soft(Math.max(...seen.long), `${name}: his longest lists in the row's two lines (px)`).toBeLessThanOrEqual(32);
+      expect.soft(seen.gap, `${name}: "100%" clear of the words beside it (px)`).toBeGreaterThanOrEqual(5);
+      expect.soft(seen.past, `${name}: the meter's words inside it`).toBeLessThanOrEqual(0);
+      await context.close();
+    }
+  });
 
 test("Hollow online: the server judges an attempt into the dark (-5, only for you) and runs Lights out", async ({ page }) => {
   test.setTimeout(6 * 60_000);
