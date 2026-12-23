@@ -50,7 +50,7 @@ function board(id: string) {
       view.moves = [...g.moves];
       if (g.pending) b.mate(g.pending.move);
     },
-    /** Your mating move as SoloMatch plays it: kept while it's scored, then added to the same list, and nothing kept once it has won. */
+    /** Your mating move as SoloMatch plays it: kept while it's scored, then added to the same list. (Not kept as won, as a match kept before Dec 23 is: solo-resume.test.ts has it kept.) */
     mate(move: string) {
       keep({ settings: {}, game: { moves: view.moves, pending: { move } } });
       view.moves.push({ move });
