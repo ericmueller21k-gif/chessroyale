@@ -686,6 +686,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1699** conflicts with main in e2e/ranked-1v1.spec.ts; its helper merges bb0f65277 with the third read's fixes. **#1704** likewise merges it.
 - Main's run on ffbcbf371: 1,146/0/0 with 9 of 15 shards.
 
+## 2026-12-23 08:12 (by the clock): easier bosses live; the stand-in splits from Santa
+
+- **Main bb0f65277 (#1694) is live** (08:06Z). Eric told; his tester still waits for claude/easy-stand-in.
+- **claude/easy-stand-in** (6ce921e3b): Moo stays at 1000 (22 of 30 with Maia, 600 player). Online Santa: 1200 and 1600 won 0 of 64 against the server's Stockfish at any level (the blunder guard overrides the level); his own looser draw moves to **claude/santa-server-draw**, its own PR. Then the stand-in is handed in.
+- **kit-2** 5ad55e822 pushed: last round's fixes hold; three more (tower START, a part from the list opening again, a hold ending under another tutorial): with the last merge, one more delta. notes/reviews/tutorial-kit.md.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.

@@ -55,3 +55,16 @@ lobby, the clerk's card. 5. Gravity Well's `undipMusic()` ends a tutorial's dip.
 The music comes back however a tutorial goes, and the player's own volume isn't touched. Last round's points are closed; es, de and pt-BR still to come before live.
 **Director's addition:** Auto Chess for two (#1699) wasn't in this branch: its search and its running game must count as busy when it lands.
 **Run:** 96 tests in 7 files, app and server typechecks; no Playwright specs.
+
+# kit-2, the second fixes (Dec 23), filed by the director from the reviewer's message
+
+Read as 8b5717566..5ad55e822. **MERGE AFTER fixes 1 and 2.** Last round's two hold (rerun in Chromium). These were there before this commit; no player can reach either today.
+
+1. **A tower party's START opens the tower's tutorial over the walk up.** PartyClient closes itself first (squads.ts, onMessage "party"), and `onPartyFloor` closes the clerk's card, so nothing is busy until the
+   match is joined: open 0.4 s after START, still at 3 s. Fix: hold from `onPartyFloor` until the match is on or the walk is called off; the same for the clerk's own START.
+2. **A part started from the list can open by itself again:** only `takeIn()` marks a part taken. Seen: 50 v 50 opened from the list in a hold, skipped, opened again as the hold ended. Fix: mark it in `tutorialStarted()`.
+3. Smaller: a hold that ends while another tutorial is open loses the start for that visit, and home's pop-ups stay held. Fix: "no tutorial open" as part of `go` in `useTakeIn`.
+
+**Right:** every hold ends (joins give up after 5 s, letting go twice counts once), the 3 s wait for the friends list, the music's count.
+**Changed check:** music-dip.test.ts, "one undip brings it back" → "it comes back as the last of them ends".
+**Run:** 68 tests in 5 files, app typecheck; four breaks on purpose each caught; no Playwright specs. Next: one last delta with Auto Chess's search and the last merge.
