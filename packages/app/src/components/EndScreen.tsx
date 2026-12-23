@@ -832,7 +832,7 @@ export function EndRewards({ xp, none = "No XP for this game.", rp, middle, day 
   return (
     <div class="es-rewards" ref={root} data-es="wait" data-testid="es-rewards">
       {/* (One spot: RP's number, then XP's in its place, the two drawn in one cell so it keeps one size: the sequence sets which shows.) */}
-      <div class="es-spot" ref={spot} data-show={rpP && rpSlot ? "rp" : "xp"} data-testid="es-spot">
+      <div class="es-spot" ref={spot} data-show={rpP && rpSlot ? "rp" : "xp"} data-testid="es-spot" data-tut="end-earned">
         {rpP && rpSlot && <EarnedSlot kind="rp" slot={rpSlotRef} down={rpP.earned < 0} why={rpWhy} parts={rp!.change === undefined ? "Updating your rank…" : (rpP.note ?? "")} games={!!rpP.games} unranked={!!rpP.note} />}
         <EarnedSlot kind="xp" slot={xpSlot} down={false} why={why} parts={parts} over={xpOver} />
       </div>

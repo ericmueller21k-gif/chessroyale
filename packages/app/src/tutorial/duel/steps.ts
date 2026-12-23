@@ -49,7 +49,7 @@ const STEPS: readonly DuelStep[] = [
   { id: "decline", say: say("offer", "decline"), only: "duel-decline", before: at("bc5"), after: at("declined") },
   ...yourMove("mate", "mate", "f3f7", "declined", async (d) => (d.show("mate"), d.pause(300))),
   { id: "won", say: say("won"), light: "end-head", before: at("mate") },
-  { id: "points", say: say("points", "stronger"), light: "end-plate", before: at("mate") },
+  { id: "points", say: say("points", "stronger"), light: ["end-earned", "end-plate"], before: at("mate") },
   { id: "placements", say: say("placements", "practice"), light: "end-plate", before: at("mate") },
   { id: "leave", say: say("leave", "done"), before: at("mate") },
 ];

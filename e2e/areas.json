@@ -214,6 +214,10 @@
       "paths": ["packages/app/src/tutorial/**"],
       "specs": ["e2e/tutorial-kit.spec.ts"]
     },
+    "The 1 v 1 tutorial (Dec 23)": {
+      "paths": ["packages/app/src/tutorial/duel/**"],
+      "specs": ["e2e/tutorial-duel.spec.ts"]
+    },
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
       "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
       "specs": ["e2e/match-challenges.spec.ts"]
@@ -1141,7 +1145,6 @@
         "packages/app/src/ranked.ts",
         "packages/app/src/pgn-download.ts",
         "packages/app/src/screens/Duel.tsx",
-        "packages/app/src/tutorial/duel/**",
         "packages/app/src/components/SearchBar.tsx",
         "packages/app/src/search.ts",
         "packages/app/src/components/DuelRankPill.tsx",
@@ -1161,7 +1164,7 @@
         "packages/server/src/duel-room.ts",
         "packages/server/src/test-ladder.ts"
       ],
-      "specs": ["e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts"]
+      "specs": ["e2e/board-tools.spec.ts", "e2e/desktop-board.spec.ts", "e2e/home-ranked.spec.ts", "e2e/ranked-1v1.spec.ts", "e2e/ranked-1v1-browse.spec.ts", "e2e/ranked-tiers.spec.ts", "e2e/town.spec.ts", "e2e/town-looks.spec.ts", "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts", "e2e/town-ranked.spec.ts", "e2e/tutorial-duel.spec.ts"]
     },
     "errors, reports, kill switches and capacity": {
       "paths": [
