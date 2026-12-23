@@ -40,8 +40,7 @@ import { mooIconSprite, type MooIconId } from "./characters/moo-icons.ts";
 import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
-import { awayFigure, coversMore, overHard, placeBubble, stillFits, wordsHead, type Box, type Place } from "./speech-place.ts";
-import { pageEdges } from "./tablet-across.ts";
+import { awayFigure, coversMore, overHard, pageEdges, placeBubble, stillFits, wordsHead, type Box, type Place } from "./speech-place.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;

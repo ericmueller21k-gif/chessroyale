@@ -20,7 +20,7 @@
  * `choosePlace` is pure (unit-tested); `placeBubble` reads the page and calls it.
  */
 
-import { ACROSS_CLASS, pageEdges } from "./tablet-across.ts";
+import { ACROSS_CLASS } from "./tablet-across.ts";
 
 export interface Box {
   left: number;
@@ -261,6 +261,12 @@ const visibleBoxes = (sel: string, not: Element): Box[] =>
     .map((e) => e.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0)
     .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
+
+/** The page's top and bottom edges in the window (px): the window's own, or a sideways tablet's frame, inside its black bars. */
+export function pageEdges(): { top: number; bottom: number } {
+  const root = document.documentElement;
+  return root.classList.contains(ACROSS_CLASS) ? root.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+}
 
 /** The room a bubble may use: the page (a sideways tablet's black bars are off it), less a computer's side menu at its left and past the game screen's right edge. */
 export function bubbleBounds(e: Element, margin = 4): Box {
