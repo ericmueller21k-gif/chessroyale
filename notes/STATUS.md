@@ -819,6 +819,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1705** 985fa678722bb80a2f611a8726415f7d17a320df: layout MERGE, watcher by26vqbzu, merge on green.
 - **Finding 96 (live):** Hollow's "Find my…" box covers his name and, on phones, "BOSS · move 2" during Lights Out → notes/briefs/hollow-short-box.md, a new helper. Eric told.
 
+## 2026-12-23 10:13 (by the clock): #1704 is red; #1702 has a new sha
+
+- **#1704** e3fcf5903: 1,847 passed, 1 failed, 3 flaky. NOT to merge. tutorial-town.spec.ts:7 ran out of its 130 s (phone twice, desktop once): session_01JuCWRte6uHxydhAJbtqJa9 finds the cause, merges main, pushes once, sends the sha.
+- **Flakes, each with an owner:** squads-play.spec.ts:365 (session_01JuCWRsBTUxJ7Smdi7VUfAx, claude/reveal-names-flake); alfil.spec.ts:32 at :97 (session_01JuCWRuHmJdwVRQ2Mk8r19W, claude/alfil-tusks-flake, before santa-server-draw; cause not known, maybe #1694).
+- **#1702** is at 3aa13db5b2c64f2bd63e3561e23da7b76071a4bc (main 237417693 in, same files as b78ed9eb0); watcher bl2r67bj3. A branch that carries another PR's sha can show a false conflict for a while when that PR merges.
+- **#1689** live. **Hollow's short box** (findings 96, 97): session_01JuCWRtQv9NPfDKFm9A7xMt, claude/hollow-short-box.
+- Watchers: #1707 bb1dt7p2s, #1708 b4gqam8r9, #1705 by26vqbzu, main b210i263n. Safety net trig_014x2oDANpYBUPvSVTkdAeB5 at 10:58Z.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
