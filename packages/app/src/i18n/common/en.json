@@ -70,8 +70,6 @@
   "common.rankFrom": "{n} RP",
   "common.rankFirstGames": "First {n} games",
   "common.newRank": "New rank: {rank}",
-  "common.unranked": "Unranked",
-  "common.casual": "Casual",
   "common.dontShowAgain": "Don't show this again",
   "common.offline": "You're offline.",
   "common.partyFailed": "Couldn't make a party.",

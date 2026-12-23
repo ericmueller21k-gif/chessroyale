@@ -131,6 +131,10 @@ describe("i18n", () => {
         const code = f.replace(/\.json$/, "");
         expect(LANGUAGES.map((l) => l.code as string), `${at}${f} is a language's file`).toContain(code);
         const theirs = read(at + f);
+        // (Two texts under one key: the file is still good JSON, and the first one is lost without a word.)
+        const keys = [...readFileSync(SRC + at + f, "utf8").matchAll(/^\s*"([^"]+)":/gm)].map((m) => m[1]!);
+        expect(keys.filter((k, i) => keys.indexOf(k) !== i), `${f}: a key written twice`).toEqual([]);
+        expect(keys.length, `${f}: a key a line`).toBe(Object.keys(theirs).length);
         expect(Object.keys(theirs).filter((k) => !(k in en)), `${f}: keys English doesn't have`).toEqual([]);
         for (const [k, v] of Object.entries(theirs)) {
           expect(v.replace(/\{\w+(\|[^{}|]+)*\}/g, ""), `${f} ${k}: a brace that isn't a placeholder's`).not.toMatch(/[{}]/);
