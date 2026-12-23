@@ -1868,3 +1868,10 @@ won board upside down, since that screen turns the board to whoever is to move; 
 `e2e/town-tags.spec.ts:86` found almost no white in a sidekick's blue tag (0.5% where it wants 3%). On a 1x screen the tag's picture was made at
 a whole size but drawn at the exact one, so a tag of 8.5 px was a 9 px picture shrunk, and its thin letters blurred into the blue. The
 sidekick usually stops right beside you, at 11 px, where the two agree. Drawn at the size it was made at, the same tag has 3.8%.
+
+## A canceled search that ended the next one's game (Dec 23, 2026)
+
+Cancel and PLAY again within a second, and the 1 v 1 just found was called off as "You left before the first moves". The first search's ask was
+still out. The queue keeps one ticket for each account, so both searches got the same one, and the first search's late cancel canceled it. Each
+half had its own test (a late ticket is canceled; an account is in line once), and none played the two together. The first tries to repeat it
+in the browser looked fine, because the late cancel lacked the test's queue name and went to another queue. It showed at once in the queue players use.

@@ -18,8 +18,8 @@ export interface BossMark {
   difficulty: BossDifficultyId | null;
 }
 
-/** Boss alone's difficulty from its level (its Maia rating), or null for any other level (a test switch's strength). */
-export const difficultyOfLevel = (level: number | null): BossDifficultyId | null => BOSS_DIFFICULTY.find((d) => d.maia === level)?.id ?? null;
+/** Boss alone's difficulty from its level (its Maia rating, now or before: BOSS_DIFFICULTY's `was`), or null for any other level (a test switch's strength). */
+export const difficultyOfLevel = (level: number | null): BossDifficultyId | null => BOSS_DIFFICULTY.find((d) => d.maia === level || ("was" in d && (d.was as readonly (number | null)[]).includes(level)))?.id ?? null;
 
 const rankOf = (d: BossDifficultyId | null) => (d === null ? -1 : BOSS_DIFFICULTY.findIndex((x) => x.id === d));
 

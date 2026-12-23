@@ -643,7 +643,7 @@ function ClockPlus({ inc, since, anchor }: { inc: number; since: number; anchor:
  * BOSS_POWERS.ultimateTestButton false removes it. A phone: a tiny ⚡ beside the God King; a computer: in the title line (Hud.tsx).
  */
 export function UltimateTest({ match, icon = false }: { match: GameView; icon?: boolean }) {
-  const boss = match.boss;
+  const boss = match.scripted ? null : match.boss;
   const p = boss?.powers;
   // (A press is for the next ultimate only: once it has come, the button is ready again.)
   const key = boss ? `${boss.id}:${boss.startMove}:${boss.board.generation}:${p?.ults ?? 0}` : "";

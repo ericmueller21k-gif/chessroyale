@@ -3,7 +3,7 @@ import { DUEL_LINK, RANKED_1V1, SEARCH_PUZZLES, rankView } from "@chessroyale/co
 import { applyMove, inCheck, legalMoves } from "@chessroyale/chess";
 import { DUEL_PONG } from "@chessroyale/chess/duel";
 import PUZZLES from "../packages/app/src/search-puzzles.json" with { type: "json" };
-import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
+import { BOARD_SEL, REAL_SCREENS, asServerAdmin, asSignedIn, chatTyper, endGaps, localSql, named, pickMode, realLayout, realScreenContext, test, watchFor, watchSpans, expectSameBoxes } from "./helpers.ts";
 
 /**
  * Ranked 1 v 1 through the real server (docs/areas/ranked.md), two players on emulated phones (and computers): both
@@ -632,6 +632,71 @@ test("the line beside your clock is whole in every computer window, from the vot
   await Promise.all([whole(/^Your move$/, white), whole(/^Their move$/, black)]);
 });
 
+/** A phone's strips (Dec 23, the layout audit's 74): once ranks and points showed, a 16-letter name was cut ("Maximi…" at 390 px). */
+test("on a phone a 16-letter name beside a rank and a flag is whole in both strips, for both players, before the game and in it: the rank gives up its room first, then the name gets smaller words", { tag: "@phone-only" }, async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Maximilian Wolfe");
+  const b = await player(browser, "Bartholomew Fox1");
+  await meet(a, b, poolName());
+  // Every strip's rank drawn as a given one, a flag after each name (new players are in their placements, and a test has no country).
+  const ranked = (p: Page, tier: string) =>
+    p.evaluate((tier) => {
+      for (const strip of document.querySelectorAll(".dv-strip")) {
+        const pill = strip.querySelector(".dv-rank")!;
+        if (!pill.querySelector(".dv-rank-pts")) {
+          pill.querySelector(".dv-rank-word")!.textContent = "";
+          pill.insertAdjacentHTML("beforeend", '<span class="dv-rank-pts"> – 2200</span>');
+        }
+        pill.querySelector(".dv-rank-pts")!.previousSibling!.textContent = tier;
+        if (!strip.querySelector(".dv-flag")) strip.querySelector(".dv-name")!.insertAdjacentHTML("afterend", '<span class="cf-flag dv-flag">🇺🇸</span>');
+      }
+    }, tier);
+  // (The longest rank. A 360 px strip has 62 px for a name beside it, too few at 11 px: there its emblem stands alone.)
+  const sizes = [[430, 932], [390, 844], [360, 640]] as const;
+  const whole = async (when: string) => {
+    for (const [width, height] of sizes)
+      await Promise.all(
+        [a, b].map(async (p) => {
+          await ranked(p, "Transcendent");
+          await p.setViewportSize({ width, height });
+          await expect(async () => {
+            const strips = await p.evaluate(() =>
+              [...document.querySelectorAll<HTMLElement>(".dv-strip")].map((strip) => {
+                const name = strip.querySelector<HTMLElement>(".dv-name")!;
+                const clock = strip.querySelector<HTMLElement>(".dv-clock")!;
+                const words = document.createRange();
+                words.selectNodeContents(name);
+                const end = strip.getBoundingClientRect().right;
+                return {
+                  name: name.textContent,
+                  over: words.getBoundingClientRect().width - name.getBoundingClientRect().width,
+                  px: parseFloat(getComputedStyle(name).fontSize),
+                  tall: strip.getBoundingClientRect().height,
+                  clock: Math.max(clock.scrollWidth - clock.clientWidth, clock.getBoundingClientRect().right - end),
+                  rank: getComputedStyle(strip.querySelector(".dv-rank")!).display === "none" ? "" : strip.querySelector<HTMLElement>(".dv-rank")!.innerText.trim(),
+                };
+              }),
+            );
+            expect(strips.length, `${width} px, ${when}: both strips`).toBe(2);
+            for (const s of strips) {
+              const at = `${width} px, ${when}, "${s.name}" beside "${s.rank}"`;
+              expect(s.over, `${at}: cut`).toBeLessThan(0.02);
+              expect(s.px, `${at}: its size`).toBeGreaterThanOrEqual(11);
+              expect(s.rank, `${at}: the rank's words`).toBe(width < 390 ? "" : "Transcendent");
+              expect(s.tall, `${at}: the strip's height`).toBe(34);
+              expect(s.clock, `${at}: the clock cut`).toBeLessThanOrEqual(0.5);
+            }
+          }).toPass({ timeout: 3_000 });
+        }),
+      );
+  };
+  await expect(a.locator(".dv-you .dv-rank")).toBeVisible();
+  await expect(b.locator(".dv-you .dv-rank")).toBeVisible();
+  await whole("the vote");
+  await waitForPlay(a, b);
+  await whole("the game");
+});
+
 /**
  * A dropped game socket (the Dec 17 playtest's F04: nothing said so, and a move made meanwhile looked played, its clock stopped and "… is
  * thinking", while the server still had that player to move, their clock running). Cut, the status line says "Reconnecting…" in its own
@@ -782,6 +847,138 @@ test("the question to leave a 1 v 1 follows the game (Dec 22): opened in the vot
     await expect.poll(async () => { const r = await record(b); return [r.games, r.wins]; }).toEqual([1, 1]);
     for (const p of [a, b]) await p.context().close();
   }
+});
+
+test("Challenge on the opponent's profile is greyed while the 1 v 1 is on, and works once it's over (Dec 23: it put you in a new lobby, your clock running)", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Busy");
+  const b = await player(browser, "Bo Busy");
+  await meet(a, b, poolName());
+  const code = new URL(a.url()).pathname;
+  const profile = a.locator(".fd-overlay");
+  const challenge = profile.getByRole("button", { name: "Challenge" });
+  const open = async () => {
+    await a.locator(".dv-name.player-name", { hasText: "Bo Busy" }).first().click();
+    await expect(profile.getByRole("button", { name: "Add Friend" })).toBeEnabled();
+  };
+  await open();
+  await expect(challenge).toBeDisabled();
+  await profile.getByRole("button", { name: "Back" }).first().click();
+  await expect(profile).toHaveCount(0);
+  await inGame([a, b]);
+  expect(new URL(a.url()).pathname).toBe(code);
+  await b.evaluate(() => (window as any).duel.resign());
+  await expect(a.locator(".dv-result")).toBeVisible({ timeout: 15_000 });
+  await open();
+  await expect(challenge).toBeEnabled();
+});
+
+test("Cancel, then PLAY again at once (Dec 23): the canceled search's late answer never ends the new one's game", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Again");
+  const b = await player(browser, "Bo Again");
+  const pool = poolName();
+  for (const p of [a, b]) await p.goto(`/?nolanding&debug&pool=${pool}`);
+  // The first search's answer comes only once the second has its game.
+  let late = () => {};
+  const held = new Promise<void>((r) => (late = r));
+  let asks = 0;
+  await a.route("**/api/1v1/play*", async (route) => {
+    const first = asks++ === 0;
+    const res = await route.fetch();
+    if (first) await held;
+    await route.fulfill({ response: res }).catch(() => undefined);
+  });
+  // (PLAY is the picked mode's; the pick stays after Cancel.)
+  for (const p of [a, b]) await p.getByRole("radio", { name: /^1 v 1/ }).click();
+  const play = (p: Page) => p.getByRole("button", { name: "PLAY", exact: true }).click({ timeout: 10_000 });
+  await play(a);
+  await expect.poll(() => asks).toBe(1);
+  await a.getByRole("button", { name: "Cancel" }).click();
+  await play(a);
+  await expect.poll(() => asks).toBeGreaterThan(1);
+  await play(b);
+  await inGame([a, b]);
+  const canceled = a.waitForResponse("**/api/1v1/cancel*");
+  late();
+  await canceled;
+  // (The server ends a game its player canceled at once: a second is plenty for both to hear it.)
+  await a.waitForTimeout(1500);
+  await inGame([a, b], 1000);
+});
+
+test("a computer's side menu on the versus screen asks first, as on the board (Dec 23)", async ({ browser }) => {
+  test.skip(!isComputer(), "a computer's side menu");
+  const a = await player(browser, "Ann versus");
+  const b = await player(browser, "Bo versus");
+  const pool = poolName();
+  await a.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
+  await b.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect.poll(() => a.evaluate(() => (window as any).duel?.snapshot().phase ?? null), { intervals: [20], timeout: 15_000 }).toBe("versus");
+  await a.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings" }).click();
+  const ask = a.getByRole("alertdialog");
+  await expect(ask).toContainText("Leave the match? The game is called off. Leaving before it starts goes on your record.");
+  await ask.getByRole("button", { name: "Leave" }).click();
+  await expect(a.locator(".fd-root.fd-on-settings"), "the page it asked for").toBeVisible({ timeout: 15_000 });
+  await expect(b.locator(".dv-result-why")).toHaveText("Ann versus left before the first moves. No rank change.");
+  for (const p of [a, b]) await p.context().close();
+});
+
+test("the versus screen's side menu (Dec 23): every entry asks, the browser's Back moves nothing, and the question left open goes on through the vote into play", async ({ browser }) => {
+  test.skip(!isComputer(), "a computer's side menu");
+  test.setTimeout(120_000);
+  const a = await player(browser, "Ann menu");
+  const b = await player(browser, "Bo menu");
+  const pool = poolName();
+  // (By way of the Handbook, so Back has a page of ours to go to.)
+  await a.goto(`/?nolanding&debug&pool=${pool}`);
+  const menu = a.getByRole("navigation", { name: "Menu" });
+  await menu.getByRole("button", { name: "Handbook" }).click();
+  await menu.getByRole("button", { name: "HunChess home" }).click();
+  await pickMode(a, "1 v 1");
+  await a.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect(a.locator(".dv-search")).toContainText("Finding opponent…");
+  await b.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  await expect.poll(() => a.evaluate(() => (window as any).duel?.snapshot().phase ?? null), { intervals: [20], timeout: 15_000 }).toBe("versus");
+  // (All in the page: the versus moment lasts 2.5 seconds.)
+  const seen = await a.evaluate(async () => {
+    const till = async (is: () => boolean) => {
+      for (let i = 0; i < 40 && !is(); i++) await new Promise((r) => setTimeout(r, 10));
+      return is();
+    };
+    const phase = () => (window as any).duel?.snapshot().phase ?? null;
+    const question = () => document.querySelector('[role="alertdialog"]');
+    const entries = () => [...document.querySelectorAll<HTMLButtonElement>("nav.fd-side button")];
+    const silent: string[] = [];
+    const names = entries().map((e) => e.getAttribute("aria-label") ?? e.textContent!.trim());
+    for (const [i, name] of names.entries()) {
+      entries()[i]!.click();
+      if (!(await till(() => !!question()))) silent.push(name);
+      [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((x) => /Cancel|Stay|Keep/.test(x.textContent!))?.click();
+      await till(() => !question());
+    }
+    history.back();
+    await new Promise((r) => setTimeout(r, 120));
+    const afterBack = { game: phase(), page: !!document.querySelector(".fd-root.fd-on-handbook") };
+    entries().at(-1)!.click();
+    await till(() => !!question());
+    return { names, silent, afterBack, left: phase() };
+  });
+  expect(seen.names.length, seen.names.join(", ")).toBeGreaterThan(9);
+  expect(seen).toMatchObject({ silent: [], afterBack: { game: "versus", page: false }, left: "versus" });
+  // Left open: the vote comes, then play, with that moment's words.
+  const ask = a.getByRole("alertdialog");
+  await expect.poll(() => a.evaluate(() => (window as any).duel.snapshot().phase)).toBe("vote");
+  await expect(ask).toContainText("Leave the match? The game is called off. Leaving before it starts goes on your record.");
+  const { white, black } = await bySide(a, b);
+  await waitForPlay(white, black);
+  for (const [p, move, n] of [[white, "e2e4", 1], [black, "e7e5", 2]] as const) {
+    await p.evaluate((m) => (window as any).duel.move(m), move);
+    for (const q of [white, black]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
+  }
+  await expect(ask).toContainText("Resign? It counts as a loss, and resigning this early goes on your record.");
+  for (const p of [a, b]) await p.context().close();
 });
 
 /** A move by two taps on the search's puzzle board, from the side the puzzle gives you (a promotion: a queen). */

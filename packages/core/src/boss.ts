@@ -1,7 +1,7 @@
 import type { DiceRoll } from "./match.ts";
 import { PRIOR_RATING } from "./rating.ts";
 import { mulberry32, randomInt } from "./rng.ts";
-import { BOSS_ADMIN_FIRST, BOSS_BRAIN, BOSS_LEVEL, RECLUSE_CHILD, type BossBrain, type BossBrainSettings, type Settings } from "./settings.ts";
+import { BOSS_ADMIN_FIRST, BOSS_BRAIN, BOSS_DIFFICULTY, BOSS_LEVEL, RECLUSE_CHILD, type BossBrain, type BossBrainSettings, type Settings } from "./settings.ts";
 
 /**
  * Boss battle: the Crowd's finalists team up against a boss. Its strength comes
@@ -561,13 +561,19 @@ export interface MaiaDraw {
   noGift?: true;
 }
 
+/** How Maia's move is drawn at a battle's difficulty (BOSS_DIFFICULTY's `draw`: Very easy's), or undefined: as BOSS_BRAIN draws it. */
+export const difficultyDraw = (s: Pick<Settings, "bossDifficulty" | "bossAloneMaia">): MaiaDraw | undefined => {
+  const d = BOSS_DIFFICULTY.find((x) => x.elo === s.bossDifficulty && x.maia === s.bossAloneMaia);
+  return d && "draw" in d ? d.draw : undefined;
+};
+
 /** How a boss plays a battle: its brain, the rating Maia plays at (null: Stockfish), and the bridge's share of Stockfish's moves. */
 export interface BossBrainPlan {
   brain: BossBrain;
   rating: number | null;
   /** The share of its moves that are today's Stockfish move instead (the bridge band; 0 elsewhere). */
   stockfishShare: number;
-  /** Maia's draw, when not BOSS_BRAIN's own (a Battle Tower floor: floorDraw). */
+  /** Maia's draw, when not BOSS_BRAIN's own (a Battle Tower floor: floorDraw; Very easy: difficultyDraw). */
   draw?: MaiaDraw;
 }
 

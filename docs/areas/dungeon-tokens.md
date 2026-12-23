@@ -55,7 +55,7 @@ result (App.tsx `keptLost`). A game kept as a fight is about to start is answere
 (`beforeFight`): this very fight by home's card (it waits, `hold`), another game by the question, whose Cancel gives your move back. Under 10 moves the fight waits and starts again. A pair's kept match has no card on home; another game's question can forfeit it, under the same rule (two-boards.md).
 
 A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `little-snowman`, `little-reindeer`,
-`abominable-snowman`; `docs/areas/dungeon-minions.md`). The maze decides which kind stands where (Maia 600 to 1200, the snowman 1800).
+`abominable-snowman`; `docs/areas/dungeon-minions.md`). The maze decides which kind stands where (Maia 600 to 1000, the snowman 1800).
 
 - **Its art** is that kind's sheet in `world.ts` `MINION_SHEETS`: one small picture a kind, baked from the minion's own drawing
   (`scripts/bake-dungeon-minions.ts`), rows idle, walk and "it saw you", a frame a column, each frame's time beside it
@@ -73,7 +73,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   way to Santa (Dec 21: four moved from the ends of long pockets). A present that moves is listed in `moved`, old tile to new, so a run that
   opened it finds it opened (state.ts `mended`). The way to the goal passes all four minions and the
   pair, and the golden present sits behind the Abominable Snowman (`A`, a side boss at 1800): a unit test walks the maze to check both.
-  Holly stays at Maia 1200 (Eric, Dec 19). The Snowman waits behind his wall of ice (`=`, `MazeData.wall`, Dec 21), at the mouth of a
+  Their Maia ratings (Dec 23, all but Jingle's lowered): Jingle and Tinsel 600, Sprout and the pair 750, Holly 1000. The Snowman waits behind his wall of ice (`=`, `MazeData.wall`, Dec 21), at the mouth of a
   dead end north of the corridor past Tinsel (moved there from the west pocket so the camera sees the wall in front of him): while it
   stands it blocks every move and his sight (`Board.wall`, `wallOn`), and next to it he goes wild and its card offers to break it with
   5 boss tokens from your account, picked at random (`byWall`, stage "wall"). The knight to pick up and a present that stood there went to the
@@ -121,7 +121,7 @@ A minion's kind: `MinionDef.sheet` is its kind's roster id (`gingerbread-man`, `
   place without its stretch has no blizzard, no veil and the old 500 flakes. Numbers: `DUNGEON_TOKENS.storm`. Santa's arrival ends it.
 - **Santa's arrival** (Eric, Dec 19: "all of a sudden like a little exclamation point ... two different kind of streams of snow
   getting sucked in ... into both ... of his hands", then "something sort of like dark ... something about chess ... a dark line after
-  that"). Santa (`C` in `maze.ts`) is the maze's boss (`MinionDef.boss`): he stands in front of the workshop's door, at Maia 1800, and
+  that"). Santa (`C` in `maze.ts`) is the maze's boss (`MinionDef.boss`): he stands in front of the workshop's door, at Maia 1600, and
   sees two tiles down the path, so the stop rule ends your walk two tiles from him, where the blizzard is full. He never walks up.
   His arrival plays where he stands (`DungeonTokens.tsx`, the `boss` animation in `sceneAt`): the minions' "!" over him in the
   whiteout, his as an element of the page over the blizzard's veil (`.dt-bang`, `placeBang`, `TokenWorld.bossBangZ`), because a
@@ -321,7 +321,7 @@ two extra lives (Dec 21) they cap it at 70% ([2026-12-21-dungeon-easier.md](../d
   every bot on today's real maze from the start to Santa (every fight won, under 100 moves, 250 for the careless one), so a map change that
   breaks the sim fails here; the wall of ice keeps them from the Snowman while it stands; Santa's sight counts as reaching him; and the
   fights' exact cap matches a hand count and the runs.
-- `packages/app/test/dungeon-tokens.test.ts`, the pair: side by side between Sprout and Holly at Maia 900, every way to the goal through
+- `packages/app/test/dungeon-tokens.test.ts`, the pair: side by side between Sprout and Holly at Maia 750, every way to the goal through
   their sight (with none of Holly's or Sprout's), either one stopping a walk, a win beating both and a loss neither, and their walk-up
   (each to its own tile beside you, never through you). The "no way around a minion" check blocks a pair's two tiles and sights together.
 - `e2e/dungeon-tokens.spec.ts`, the pair: Cocoa stops the rook, the line names both, the minions' wipe opens a two-board match, each

@@ -574,6 +574,7 @@ export function ChatPanel({ people, chat, variant, head, fold, back, post = fals
     <section
       ref={box}
       style={hold}
+      data-tut="chat"
       class={`qchat qchat-${variant}${chat.off ? " off" : ""}`}
       aria-label={lobby ? "Lobby chat" : "Quick chat"}
       onClick={(e) => e.stopPropagation()}

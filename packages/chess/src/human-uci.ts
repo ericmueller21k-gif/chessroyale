@@ -148,7 +148,8 @@ export class HumanUciEngine implements HumanEngineLike {
         if (c) moves[c.rank - 1] = { move: c.move, p: c.p };
       }
       const best = lines[lines.length - 1]!.split(/\s+/)[1] ?? null;
-      return { best: best && best !== "(none)" && best !== "0000" ? best : null, moves: moves.filter(Boolean), ms: this.now() - t0 };
+      const rank = Number(lines[lines.length - 1]!.match(/ rank (\d+)/)?.[1]);
+      return { best: best && best !== "(none)" && best !== "0000" ? best : null, ...(rank ? { bestRank: rank } : {}), moves: moves.filter(Boolean), ms: this.now() - t0 };
     });
   }
 

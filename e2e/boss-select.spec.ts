@@ -60,7 +60,7 @@ test("the tiles and the stage: a tap drops the boss on, plays its sound once and
   await expect(tile(page, "Boingo the Clown")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".bs-stage .bs-sprite")).toHaveAttribute("data-fx", "clown");
   await expect(page.locator(".bs-name")).toHaveText("Boingo the Clown");
-  await expect(page.locator(".bs-level")).toHaveText("Medium");
+  await expect(page.locator(".bs-level")).toHaveText("Very easy");
   await expect(page.locator(".bs-level")).not.toContainText(/Rating|💀|\d/u);
   await expect(page.locator(".bs-level [data-glyph]")).toHaveCount(0);
   await expect(bubble(page)).toBeVisible();
@@ -104,7 +104,7 @@ test("the tiles and the stage: a tap drops the boss on, plays its sound once and
   await tile(page, "Puddles").click();
   await expect(page.locator(".bs-stage .bs-sprite")).toHaveAttribute("data-fx", "gardener");
   await expect(page.locator(".bs-name")).toHaveText("Puddles");
-  await expect(page.locator(".bs-level")).toHaveText("Medium");
+  await expect(page.locator(".bs-level")).toHaveText("Very easy");
   await expect(page.locator(".bs-level")).not.toContainText(/Rating|💀|\d/u);
   await expect.poll(async () => (await sounds(page)).filter((s) => s.startsWith("gardenerHello")).length).toBe(1);
   await expect.poll(async () => PUDDLES.includes((await bubble(page).getAttribute("aria-label")) ?? "")).toBe(true);
@@ -113,7 +113,7 @@ test("the tiles and the stage: a tap drops the boss on, plays its sound once and
   await tile(page, "Babur").click();
   await expect(page.locator(".bs-stage .bs-sprite")).toHaveAttribute("data-fx", "tiger");
   await expect(page.locator(".bs-name")).toHaveText("Babur");
-  await expect(page.locator(".bs-level")).toHaveText("Medium");
+  await expect(page.locator(".bs-level")).toHaveText("Very easy");
   await expect(page.locator(".bs-level")).not.toContainText(/Rating|💀|\d/u);
   await expect.poll(async () => (await sounds(page)).filter((s) => s.startsWith("tigerHello")).length).toBe(1);
   await expect.poll(async () => BABUR.includes((await bubble(page).getAttribute("aria-label")) ?? "")).toBe(true);
@@ -122,7 +122,7 @@ test("the tiles and the stage: a tap drops the boss on, plays its sound once and
   await tile(page, "Folio").click();
   await expect(page.locator(".bs-stage .bs-sprite")).toHaveAttribute("data-fx", "folio");
   await expect(page.locator(".bs-name")).toHaveText("Folio");
-  await expect(page.locator(".bs-level")).toHaveText("Medium");
+  await expect(page.locator(".bs-level")).toHaveText("Very easy");
   await expect.poll(async () => (await sounds(page)).filter((s) => s.startsWith("folioHello")).length).toBe(1);
   await expect.poll(async () => SELECT_LINES.folio!.includes((await bubble(page).getAttribute("aria-label")) ?? "")).toBe(true);
   // (Its select line is said in the select's own voice: its whisper is the battle's, never heard here.)
@@ -231,9 +231,9 @@ test("the pick reaches Boss alone, a Solo raid and a raid you make; the public q
   await openBossRaid(page);
   await expect(tile(page, "Grex")).toHaveAttribute("aria-checked", "true");
   await tile(page, "Sawyer").click();
-  // (The stage shows no number (Eric, Oct 25), and the difficulty's name under the boss (Medium). A Solo raid's strength is the usual one, a
+  // (The stage shows no number (Eric, Oct 25), and the difficulty's name under the boss (Very easy, the first, Dec 23). A Solo raid's strength is the usual one, a
   // step above your rating plus Sawyer's offset: 1350 unrated, as it was; its brain plays it with the bots as a crowd.)
-  await expect(page.locator(".bs-level")).toHaveText("Medium");
+  await expect(page.locator(".bs-level")).toHaveText("Very easy");
   await main.getByRole("button", { name: /^Play with bots/ }).click();
   await expect.poll(() => page.evaluate(() => (window as any).match?.boss?.id ?? null), { timeout: 60_000 }).toBe("sawyer");
   expect(await page.evaluate(() => (window as any).match.runner.state.boss.elo)).toBe(1350);
@@ -786,11 +786,11 @@ test("Boss alone's menu and the /bosses picker fit any window: whole, or their r
   }
 });
 
-test("the stage shows no number (Eric, Oct 25), the difficulty's name (Medium by default); Boss alone's menu shows the boss's strength at your difficulty and follows it as it changes", async ({ page }) => {
+test("the stage shows no number (Eric, Oct 25), the difficulty's name (Very easy until you pick, Eric, Dec 23); Boss alone's menu shows the boss's strength at your difficulty and follows it as it changes", async ({ page }) => {
   test.skip(desktop(), "one run is enough: a phone");
   await named(page, "Counter");
   // (1580: the tier a step above is 1600; Sawyer and Big Boy are 250 under it, Ginger 100: BOSS_DIFFICULTY's
-  // Very easy −500, Easy −300, Medium 0, Hard +250, Very hard +500 on top.)
+  // Very easy −800, Easy −300, Medium 0, Hard +250, Very hard +500 on top.)
   await rated(page, 1580);
   await page.goto("/?mode=raid");
   const main = page.getByRole("main");
@@ -802,6 +802,7 @@ test("the stage shows no number (Eric, Oct 25), the difficulty's name (Medium by
     ["Sawyer", "Medium", 1600],
     ["Ginger", "Easy", 1150],
     ["Ginger", "Very hard", 2500],
+    ["Ginger", "Very easy", 600],
     ["Big Boy", "Hard", 2050],
   ];
   for (const [boss, level, elo] of cases) {
@@ -868,8 +869,8 @@ test("a boss you've beaten wears a green ribbon on his platform (Eric, Dec 4): a
   await clown.click();
   await expect(clown).toHaveAttribute("title", "Beaten on Hard");
   await expect(page.locator(".bs-tile .boss-mark")).toHaveCount(0);
-  // Beaten on Hard: the ribbon on Medium (the default) and on Hard, none on Very hard; nothing moves as it comes and goes.
-  await expect(page.locator(".bs-level")).toHaveText("Medium");
+  // Beaten on Hard: the ribbon on Very easy (the first) up to Hard, none on Very hard; nothing moves as it comes and goes.
+  await expect(page.locator(".bs-level")).toHaveText("Very easy");
   await expect(ribbon).toBeVisible();
   expect(await frame(), "the ribbon on: nothing moved").toEqual(before);
   // (In the platform's own box, its band inside the platform's left half, in our green: the dark theme's or the light theme's.)
@@ -884,9 +885,11 @@ test("a boss you've beaten wears a green ribbon on his platform (Eric, Dec 4): a
   expect(boxes.band.y).toBeGreaterThanOrEqual(boxes.plat.y - 0.5);
   expect(boxes.band.y + boxes.band.height).toBeLessThanOrEqual(boxes.plat.y + boxes.plat.height + 0.5);
   await expect(ribbon.locator(".rb")).toHaveCSS("fill", /^rgb\((34, 197, 94|31, 170, 79)\)$/);
-  await harder.click();
-  await expect(page.locator(".bs-level")).toHaveText("Hard");
-  await expect(ribbon).toBeVisible();
+  for (const name of ["Easy", "Medium", "Hard"]) {
+    await harder.click();
+    await expect(page.locator(".bs-level")).toHaveText(name);
+    await expect(ribbon).toBeVisible();
+  }
   await harder.click();
   await expect(page.locator(".bs-level")).toHaveText("Very hard");
   await expect(ribbon).toHaveCount(0);
@@ -920,8 +923,8 @@ test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; fi
   await expect(page.locator(".bs-dot")).toHaveCount(5);
   await expect(page.getByRole("button", { name: "Add a bot", exact: true })).toHaveCount(2);
   await expect(page.locator(".bs-back")).toHaveCount(2);
-  // Medium is the default (id normal); step down to the end, then up to the other end, then each stop holds.
-  await expect(level).toHaveText("Medium");
+  // Very easy until you pick (Eric, Dec 23): the arrows stop there; then up to the other end, back down, and each stop holds.
+  await expect(level).toHaveText("Very easy");
   const still = await frame();
   const colors = new Set<string>();
   let arrowsMid: number | undefined;
@@ -942,7 +945,8 @@ test("Boss Battle (Eric, Oct 29): home's card and the screen's header say so; fi
     expect(Math.abs(mid.text - mid.arrows), `${name}: centered between the arrows`).toBeLessThanOrEqual(1);
     expect(mid.arrows, `${name}: the arrows stay in place`).toBe((arrowsMid ??= mid.arrows));
   };
-  await easier.click();
+  await seen("Very easy", 0);
+  await harder.click();
   await seen("Easy", 1);
   await easier.click();
   await seen("Very easy", 0);

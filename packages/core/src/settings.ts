@@ -1540,7 +1540,7 @@ export function hiddenRoomSettings(): Partial<Settings> {
  * `dungeon` and `way`: the maze he waits in (one of DUNGEON_TOKENS.saved) and the minions nobody gets past on the way to him, by id. A saved
  * run has got to him once it has beaten them all (Dec 21; server santa-run.ts); a test holds the list to the app's maze.
  */
-export const SANTA_MATCH = { boss: "santa", maia: 1800, joinWaitSec: 60, atOnce: 1, perDay: 20, dungeon: "holiday", way: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"] } as const;
+export const SANTA_MATCH = { boss: "santa", maia: 1600, joinWaitSec: 60, atOnce: 1, perDay: 20, dungeon: "holiday", way: ["jingle", "tinsel", "sprout", "cocoa", "nutmeg", "holly"] } as const;
 
 /**
  * The settings of Santa's refereed match (SANTA_MATCH): Boss Battle's party battle for one (the team's one clock, the God King's
@@ -1682,14 +1682,16 @@ export const BATTLE_TOWER = {
    * (held at Maia's top, 2500). Eric, Nov 20 (the climb sim: +100 a floor ended every run by floor 8): "for the first 10 levels, it
    * should probably just climb like 20 per ... go up like 20 points for the first 5 levels, and then go up like 30 points, and then like
    * maybe 40 points ... players feel pretty comfortable getting, you know, 10 levels in ... Getting to 20 levels should be doable ...
-   * around the 30 mark ... keep it clamped in like the 15 to 1700 range for a bit." Before bossesBonus: 600, 680 (floor 5), 830 (10),
-   * 1630 (30), 1710 (50); bossesBonus moves it by the floor's boss count. The sims' tries: reports/tower-sim.md.
+   * around the 30 mark ... keep it clamped in like the 15 to 1700 range for a bit." Gentler to floor 10 since Dec 23 (Eric, a new player
+   * lost floor 1: "that's supposed to be like a free as hell match"), then catching up by floor 20. Before bossesBonus: 600, 640 (floor
+   * 5), 730 (10), 1230 (20), 1630 (30), 1710 (50). docs/decisions/2026-12-23-easier-bosses.md, reports/easy-bosses.md.
    */
   maiaStart: 600,
   maiaSteps: [
-    [2, 20],
-    [6, 30],
-    [11, 40],
+    [2, 10],
+    [6, 18],
+    [11, 50],
+    [21, 40],
     [31, 4],
   ] as readonly (readonly [number, number])[],
   /**
@@ -1701,6 +1703,8 @@ export const BATTLE_TOWER = {
    * with three. (Until Dec 10 two and three bosses were both +0.) docs/decisions/2026-12-10-tower-more-bosses-weaker.md.
    */
   bossesBonus: [100, -100, -200] as readonly number[],
+  /** A lone boss has his bonus from this floor on (Dec 23); before it he plays at the floor's own rating. */
+  loneBonusFrom: 11,
   /**
    * The first floors play like bad players (Eric, Nov 26: "everybody should be getting through the first like 6, 7, 8 without like any
    * issue, unless you're like a terrible, terrible chess player ... I want these guys to play like bad players for the first 8 to 10
@@ -1711,7 +1715,7 @@ export const BATTLE_TOWER = {
    * alike: the battle's brain plan carries it (BossBrainPlan.draw, NetBossBrain.draw). The sims' tries: reports/tower-sim.md.
    */
   carelessDraw: [
-    [1, 1.6, 1],
+    [1, 2.5, 1],
     [10, 0.8, 0.9],
   ] as readonly (readonly [number, number, number])[],
   /**
@@ -3978,6 +3982,25 @@ export const SPEECH = {
 } as const;
 
 /**
+ * The tutorials (Eric, Dec 23; docs/areas/tutorial.md; packages/app/src/tutorial/): five parts, one narrator, one light, one skip. While
+ * `live` is false only admins see them (`/?tutorial=<part>`), until Eric has played them all.
+ */
+export const TUTORIAL = {
+  live: false,
+  /** The parts in their order: 1 to 4 follow on from each other, the last starts the first time an account walks into the Battle Tower. */
+  parts: ["crowd", "duel", "boss", "squads", "tower"],
+  /** The least time a part takes to play (s): the server never counts one as finished sooner after its start (server tutorial.ts). */
+  minPlaySec: 20,
+  /** The narrator's one type speed (ms a letter). */
+  typeMs: 26,
+  /** The skip-ahead transition: the dark comes in, holds while the scene is set, and goes (ms each way). */
+  skipAheadMs: 420,
+  /** The light's glide from one thing to the next (ms). */
+  glideMs: 280,
+} as const;
+export type TutorialPartId = (typeof TUTORIAL)["parts"][number];
+
+/**
  * Power tips (packages/app/src/power-tips.ts): the first time you see a boss's power, he and the God King trade a line or two
  * explaining it. Eric, Nov 24: "it says it once always the first time, but then maybe it comes up again in a game or two, and then
  * maybe in like 5 or 6 games, and then after that just every like 5 games against that boss, so you don't really see it too often.
@@ -4063,15 +4086,21 @@ export const KING_SPEECH = {
  *   scale). Eric, Oct 18: Hardest was "way too easy"; the strength's Maia curve, tuned against bots, put every
  *   difficulty at or near Maia's floor (600) for a 1580 player, and it gave up its queen. The harder of two ladders
  *   offered ("better they are a bit harder rn"); a too easy / too hard button on the results screen will tune it.
+ * - `draw`: Very easy draws Maia's moves looser, as the tower's first floor does (BATTLE_TOWER.carelessDraw), and never gives its queen
+ *   or rook for nothing (difficultyDraw). Eric, Dec 23: "it's got to be like stupid easy".
+ * - `was`: the Maia ratings a difficulty had before. A stored win names its difficulty only by that rating (server boss-marks.ts), so a
+ *   rating that changes goes on this list, or the old wins lose their difficulty.
  */
 export const BOSS_DIFFICULTY = [
-  { id: "very-easy", label: "Very easy", elo: -500, maia: 700 },
+  { id: "very-easy", label: "Very easy", elo: -800, maia: 600, was: [700], draw: { temperature: 2.5, topP: 1, noGift: true } },
   { id: "easy", label: "Easy", elo: -300, maia: 1150 },
   { id: "normal", label: "Medium", elo: 0, maia: 1600 },
   { id: "hard", label: "Hard", elo: 250, maia: 2050 },
   { id: "hardest", label: "Very hard", elo: 500, maia: 2500 },
 ] as const;
 export type BossDifficultyId = (typeof BOSS_DIFFICULTY)[number]["id"];
+/** The difficulty of whoever has never picked one (Eric, Dec 23; Medium before). */
+export const FIRST_DIFFICULTY: BossDifficultyId = "very-easy";
 
 /**
  * The level a boss's bar shows, "LVL 50" (Eric, Oct 23: "really just the Maia or Stockfish level converted to a range up to
@@ -8968,6 +8997,8 @@ export const AUTOCHESS_PVP = {
   keepMinutes: 5,
   maxRounds: 25,
   idleRounds: 3,
+  /** A found game that hasn't opened after this long (s): Back works, so nobody is stuck on "Opponent found…". */
+  backAfterSeconds: 4,
   fightRetrySeconds: 15,
 } as const;
 

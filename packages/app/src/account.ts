@@ -1,4 +1,4 @@
-import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, championPrice, crateBoardOf, guestMayCall, offerPrice, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type CrateOffer, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState } from "@chessroyale/core";
+import { ASK_AGE_LINE, CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SOLO_ABANDON, boardOfItem, championPrice, crateBoardOf, guestMayCall, offerPrice, oldEnough, pawnColorOf, shopItem, type ChampionCopy, type CrateOffer, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -51,6 +51,8 @@ export interface Profile {
   recent: { mode: string; online: boolean; placement: number; players: number; teamWon: boolean | null; playedAt: number }[];
   /** An admin (ADMIN_EMAILS, as for the fair-play review): sees the boss battle's test trigger, may use the test switches. */
   admin?: boolean;
+  /** Auto chess against people is open to this account before it is to everyone (the server decides, and again at each search). */
+  autochessOpen?: boolean;
   /** Your chat ban in force, and a moderator's warning or chat ban you haven't seen yet (chat-mod.ts). */
   chatMod?: { block?: ChatBlock; notice?: ChatNotice };
   /** Rank Protection (the server's rank-protection.ts): rank points given back since you last looked, by mode; shown once (PointsBackNotice). */
@@ -74,6 +76,8 @@ export interface Profile {
   flag?: Flag;
   /** You've beaten Santa in the Holiday Dungeon (Dec 19: your Claus Crate granted): the board keeper sells you his winter boards. Missing from an older server. */
   beatSanta?: boolean;
+  /** The tutorials finished, of the five (Dec 23; tutorial/progress.ts). Missing from an older server. */
+  tutorials?: TutorialPartId[];
 }
 
 /** Your 1 v 1 flag's settings (users.country, flag_off). */
@@ -1073,6 +1077,8 @@ export interface Locker {
    * earned yet), whether a one-time notice is due, and the latest one's ride. Missing from an older server.
    */
   welcome?: { games: number; next?: number | null; unopened?: number; status: "locked" | "ready" | "opened"; notice: boolean; item?: string; /** The Welcome Champion Capsule (Dec 21), while there's one to show. */ capsule?: CapsuleState };
+  /** The Welcome Chest (Dec 23; server welcome-chest.ts), only while it waits to be opened. */
+  chest?: "ready";
   /**
    * Scoresheets (Dec 17; server locker.ts), only where they're open to you (TRACKERS.enabled, or an admin while it's off): the etchings on
    * your copies by copy (only copies with one), your unused forges, and why each of your stored copies can't take a forge (only those that
@@ -1910,6 +1916,11 @@ export async function onlineGameXp(code: string): Promise<{ xp: XpGrant | null; 
 export async function setTestXp(xp: number): Promise<void> {
   await api("/api/xp/test", { method: "POST", body: JSON.stringify({ xp }) });
   set({ profile: await api<Profile>(meUrl()) });
+}
+
+/** The tutorials the server says you've finished (tutorial/progress.ts). */
+export function noteTutorials(tutorials: TutorialPartId[]): void {
+  if (state.profile) set({ profile: { ...state.profile, tutorials } });
 }
 
 /** Your quests (Nov 9, phase 3; the server deals the day's on the day's first read: server/quests.ts). */

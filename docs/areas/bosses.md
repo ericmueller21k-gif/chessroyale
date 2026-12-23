@@ -201,8 +201,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
     the START form only) instead of `100dvh - 547px` / `625px`; where that leaves a platform under `STAGE_MIN_SW` (110) and the tiles are
     bigger than a phone's (`STAGE_TILE_MIN`, 60), the tiles give up just that height (`--bs-cap`). START can't sit over the stage.
   - *His words follow him:* while a moment draws a boss on the board (`.boss-moment`, his spot's figure hidden), his bubble is placed by
-    that figure's head (speech-place.ts `awayFigure`, over the squares allowed then); with no room by him it waits hidden. A phone's bar keeps
-    his words.
+    that figure's head (speech-place.ts `awayFigure`, over the squares allowed then); with no room by him (a leap past the screen's top) it's at
+    his own spot, never hidden while its time runs (Dec 23). A phone's bar keeps his words.
   - Guards: `e2e/boss-select.spec.ts` ("every boss stands on his platform's middle by his body…": every tile at 360x640, 390x844, 428x746,
     1024x768, 1280x800, 1366x768, 1536x864, 1920x1080, 1100x720 and 900x700); `packages/app/test/stand-on-page.test.ts`.
 - **The roster is a template** (`BOSS_ROSTER` in `packages/core/src/boss.ts`): each boss has an id, a name, an icon,
@@ -232,8 +232,9 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   step above the people's ratings as the server stores them, never the app's word: [matchmaking.md](matchmaking.md)) or
   solo's difficulty, plus the boss's offset. Stockfish plays it at that UCI_Elo with the blunder guard (see
   [engine.md](engine.md)). **Boss alone** picks the boss's moves at its difficulty's Maia rating, whatever your
-  rating: Very easy 700, Easy 1150, Medium 1600, Hard 2050, Very hard 2500 (even steps up to Maia's ceiling, the same for every boss; the stored ids are very-easy, easy, normal, hard, hardest, so a saved choice still works; `BOSS_DIFFICULTY`'s `maia`, settings.bossAloneMaia,
+  rating: Very easy 600 with a loose draw (`draw`, `difficultyDraw`: Maia's slips likelier, never its queen or rook for nothing; 700 until Dec 23, `was`), Easy 1150, Medium 1600, Hard 2050, Very hard 2500 (even steps up to Maia's ceiling, the same for every boss; the stored ids are very-easy, easy, normal, hard, hardest, so a saved choice still works; `BOSS_DIFFICULTY`'s `maia`, settings.bossAloneMaia,
   `bossBrainFor`'s `alone`; Eric, Oct 18: Hardest was way too easy; docs/decisions/2026-10-18-boss-alone-difficulty.md).
+  Whoever has never picked a difficulty gets Very easy (`FIRST_DIFFICULTY`; Eric, Dec 23), here and in the town's challenges.
   Before a battle a boss has one number on screen: Boss alone's level at your difficulty, in Boss alone's menu (`bossAloneElo` in `boss-difficulty.ts`; the raids show none:
   docs/decisions/2026-10-17-boss-sheet-fit.md). The Boss Battle screen's stage shows only the difficulty's name and five dots. **START there skips the old Boss alone confirm menu** (Oct 29), which showed your rating, the boss's level with "+N vs you", its skulls and its powers line; those are gone from that path (the full `?mode=raid` screen and `/bosses` still open the menu). START fetches Maia's files ahead as that menu did when it opened.
 - **Who plays the boss online** (Nov 10; `BOSS_CHECK`): his own move and the funhouse's are played by the host's device and a
@@ -866,7 +867,9 @@ below):
   hoops' line cut in); the rest wait their turn, highest first, and lapse after 5 s of waiting,
   but for a line kept until it's said (`sayKept`: a Freeze item's line, critical, while the ice is on; Dec 11).
   A move that brings a power's moment says nothing of its own (the moment's line is the boss's word that turn). Lights
-  out's round prompt keeps its own box above the board for the whole round (and the dock). Each speaker's box keeps
+  out's round prompt keeps its own box above the board for the whole round (and the dock). (Hollow himself plays Lights out where he
+  stands beside a computer's board, and on a phone or an upright tablet above the board, never bigger than in his bar:
+  `lightsOutSpot`, Dec 23.) No box leaves the page (`pageEdges`): it starts under a sideways tablet's black bar and any strip across the top (`--banner-h`). Each speaker's box keeps
   itself current (`VoiceBubble`: it listens to its voice and draws every frame while a line types and fades), so
   nothing around it has to be drawn again for it. **Where a figure's words stand** (Eric, Dec 2; `speech-place.ts`, one placement for
   the boss beside the board and the God King in the dock, phone and computer; docs/decisions/2026-12-02-bubbles-above-heads.md): his
@@ -886,8 +889,9 @@ below):
   `.bc-bar-bubble`; Oct 24, docs/decisions/2026-10-24-boss-bar-same.md): from the name column's left edge to the bar's right
   padding, under the status (its grid row 2, so never over the status), one row when short, else two balanced rows when two
   hold it at the room's width, else three, never more (`SpeechBox`'s `balanced`, `bubbleFit` in `speech.tsx`); its speech font,
-  9 px (8 px at 320). It may cover the name's lower bars and his
-  prop for its moment. Never over the line and board under the bar.
+  9 px (8 px at 320). It may cover his
+  prop for its moment, never a count or a meter under his name: a bar with one has a shorter box (styles.css, `.bc-bar-bubble`; a split bar's in tower.css; Dec 23,
+  guard: `e2e/boss-bubble-header.spec.ts`). A new boss's count goes in that rule. Timber's strip, two rows tall, is still covered. Never over the line and board under the bar.
 - **The boss bar and the level in it** (Eric, Oct 23; docs/decisions/2026-10-23-boss-bar.md): `BossBar` (`screens/Boss.tsx`) is a
   figure (a phone) and a grid. **On a phone, every boss has the same bar and the same figure box** (Oct 24;
   docs/decisions/2026-10-24-boss-bar-same.md): one bar, 99 px tall, and one figure box (58 px wide, the bar's content tall) for

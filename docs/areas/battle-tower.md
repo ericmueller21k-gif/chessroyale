@@ -13,9 +13,9 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 
 - A climb of up to 99 floors (a skyscraper), alone or as a party of up to 4, opened from the town's clerk only (Eric, Nov 19: no home card). Each floor is
   one game from the starting position against 1, 2 or 3 bosses at once on one board (the pattern 1, 2, 2, 3 looping), taking turns
-  to move, each with its own powers and meter, stronger every floor: Maia from 600, +20 a floor to floor 5, +30 to 10, +40 to 30,
-  then +4 a floor (held about 1630 to 1710 to floor 50); a lone boss +100, two bosses -100, three -200 (Eric, Dec 10: more bosses
-  play weaker; never under Maia's 600); from floor 51 Stockfish from 1750, +31 a floor, its best
+  to move, each with its own powers and meter, stronger every floor: Maia from 600, +10 a floor to floor 5, +18 to 10 (Eric, Dec 23: gentler), +50 to 20, +40 to 30,
+  then +4 a floor (held about 1630 to 1710 to floor 50); a lone boss +100 from floor 11, two bosses -100, three -200 (Eric, Dec 10: more
+  bosses play weaker; never under Maia's 600); from floor 51 Stockfish from 1750, +31 a floor, its best
   on floor 99 (Eric, Nov 20).
 - **A boss's own floors** (`BATTLE_TOWER.bossFloors`, Nov 27): every tenth floor, 10 to 90, is the Stranger's alone (Eric, Dec 10: "every 10 levels he'll be back"; 10, 30 and 50 until then; a lone boss's strength), never dealt from a deck. His ultimates go by floor (`BATTLE_TOWER.bossFloorUltimates`, core `floorUltimates`: one list per floor of his, the last repeating; the runner hands the floor to his set-up through `settings.towerFloor`, the same solo and online): his storm alone on 10; from 20 two a battle, each once in order (Gravity Well then Soul Blade on 20; Soul Blade then the storm on 30, 50, 70, 90, or then Gravity Well on 40, 60, 80), the list's count his `ultMax` (Dec 14, docs/decisions/2026-12-14-stranger-floor-ults.md; Gravity Well's first floors, Dec 10: docs/decisions/2026-12-10-stranger-gravity-well.md). His passive goes by meeting (`BATTLE_TOWER.bossFloorPowers`, core `floorPower`: his floors take its entries one by one, the last repeating): Frostfire on 10, the Cyclone on 20 to 90 (Dec 13, docs/decisions/2026-12-13-stranger-cyclone.md; a move Eric adds for floor 30 goes in as a third entry); his floors deal as any other while he isn't ready (admins first: any climb but an admin's solo one; a test server's deals him to all) or rests. Beating him on one of them unlocks him in the Boss Battle picker: the win writes `boss_unlocks` (core `floorUnlocks`; a life spent on his floor never does), which `GET /api/tower` (`unlocked`) and the raid's and party's pick checks (`towerUnlocks`) read. Your best floor won also sets which of his ultimates he brings to Boss Battle on your device: one for each floor of his at or under it, 10, 20 and 30, each once a battle (`BATTLE_TOWER.soloUltimates`, core `ultimatesWon`; Dec 17, docs/decisions/2026-12-17-stranger-solo-ults.md; bosses.md).
 - Every boss's moves are in, a few with a one-line rule; Hollow and Smudgy never share a floor, and for now neither do Smudgy + Alfil, Alfil + Grex and Dash + Smudgy (Nov 19); the Hidden Boss isn't in the tower.
@@ -88,7 +88,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 ## The climb (built, PR 8)
 
 - **Core `tower.ts`**, plain data and pure functions for the server to save (PR 9): `floorBossCount` (`BATTLE_TOWER.pattern` looping),
-  `floorStrength(floor, bosses)` (Maia `maiaStart`, then each floor its `maiaSteps` row's step, `maiaFloorRating`, held at Maia's top; `bossesBonus` by its boss count (+100, -100, -200; never under Maia's lowest), within
+  `floorStrength(floor, bosses)` (Maia `maiaStart`, then each floor its `maiaSteps` row's step, `maiaFloorRating`, held at Maia's top; `bossesBonus` by its boss count (+100, -100, -200; never under Maia's lowest; a lone boss's only from `loneBonusFrom`, floor 11), within
   the caps; Stockfish from `stockfishFrom` at `stockfishStart` + `stockfishStep`, held at `ENGINE_MAX_ELO` on floor 98, its best on
   99), `towerPool(off)` (every playable boss: never the hidden one or one in the game for admins first; minus the kill switches).
 - **A run** (`TowerRun`: `seed`, `floors` dealt so far, the last the floor to fight, `deck`, `decks`, `status` open, top or out):
@@ -101,7 +101,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **In the runner** (`settings.towerFloor`, set by `startFloor`): every boss at the floor's strength (`elo` the floor's rating, no
   offset or difficulty; the brain Maia at that rating for one player or a party alike, Stockfish from floor 51; "best" from 80).
   **Bad players first** (Eric, Nov 26; docs/decisions/2026-11-26-tower-easy-floors.md): Maia's draw is the floor's (`floorDraw`,
-  `carelessDraw`: temperature 1.6 and top-p 1 on floor 1, BOSS_BRAIN's 0.8 and 0.9 from floor 10), and on every Maia floor a drawn
+  `carelessDraw`: temperature 2.5 and top-p 1 on floor 1, 1.6 until Dec 23, BOSS_BRAIN's 0.8 and 0.9 from floor 10), and on every Maia floor a drawn
   queen or rook move that's simply lost (`giftPieces`, `giftLoss`: boss-brain.ts `isGift`, a chess.js static exchange) is drawn again
   from Maia's other listed moves; a piece already hanging may stay so. The plan carries it (`BossBrainPlan.draw`, `NetBossBrain.draw`). A side
   core's `sideRefusal` refuses still throws in `startSide` (test switch, tests); a room never gets there (finding 7).

@@ -65,7 +65,7 @@ export function BoardClock({ match, you, turn, extra }: { match: GameView; you: 
     .filter(Boolean)
     .join(", ");
   return (
-    <div class={`board-clock${urgent ? " urgent" : ""}${onExtra ? " extra" : ""}${turn && !runs ? " theirs" : ""}${turn?.done ? " done" : ""}`} title={label} aria-label={label}>
+    <div data-tut="clock" class={`board-clock${urgent ? " urgent" : ""}${onExtra ? " extra" : ""}${turn && !runs ? " theirs" : ""}${turn?.done ? " done" : ""}`} title={label} aria-label={label}>
       {/* (Its place kept with a dash when no move clock runs (the reveal), so the pill keeps its width: Eric's "nothing shifts".) */}
       {secs !== null ? (
         <span class="bc-turn">

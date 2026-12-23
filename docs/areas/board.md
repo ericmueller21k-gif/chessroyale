@@ -119,7 +119,7 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     Nov 14, round 2: the moves panel's top is the board's top (flush; no 36 px gap), and the ⚡ / fish / gear row moved up into the
     boss bar's row, level with the banner, above the board's top line (`.gm-tools` in game-frame.css; the bar is in the board's
     column, so the row never shares its width). Guard: the "the moves' top = the board's top" check in `e2e/desktop-board.spec.ts`.
-    without the eval bar (room for the boss and his words; Babur's is 153 px + his share of the height, for his pump). A computer is a window
+    without the eval bar (room for the boss and his words; Babur's is 153 px + his share of the height, for his pump, and the row under a raid's or a tower party's board keeps its 135 px: Dec 23). A computer is a window
     900 × 600 and up **with a mouse** (`pointer: fine`; the side menu beside the screen, from Nov 1, `game-frame.css`, takes its width
     (`--win-w`): none under 1024 px (Dec 17), 60 px beside two columns, 80 with icons only, 232 with labels, wherever the board keeps its size: [hub.md](hub.md)): phones and tablets, a tablet on its side included, keep their
     sizes to the pixel. Auto chess has its own board and frame: not changed. Tests: `e2e/desktop-board.spec.ts`.
