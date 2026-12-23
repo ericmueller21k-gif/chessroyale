@@ -352,7 +352,7 @@ export const YourPawn = memo(function YourPawn({ look, side, hopAt, seat, childr
   // (Its hop from when the move went in, kept from the pawn's first drawing of it: a delay set anew at each drawing would retime it.)
   const hopDelay = useStartDelay(hopAt);
   return (
-    <div class="you-pawn" aria-hidden={children ? undefined : "true"} style={seat !== undefined ? { "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] } : undefined}>
+    <div data-tut="you-pawn" class="you-pawn" aria-hidden={children ? undefined : "true"} style={seat !== undefined ? { "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] } : undefined}>
       {seat !== undefined && <span class="pt-disc" aria-hidden="true" />}
       <span class="you-pawn-bob" aria-hidden="true" style={{ animationDelay: `-${phase}ms` }}>
         <span key={hop ? hopAt : 0} class={`you-pawn-hop${hop ? " hop" : ""}`} style={hop ? { animationDelay: `${hopDelay}ms` } : undefined}>
@@ -587,7 +587,7 @@ export function DockClock({ match, boss, run, gagAt }: { match: GameView; boss: 
   // (His gag's clock looks as if it runs, until it's given back.)
   const ticking = !!run || (gag !== null && gag < hangOnTimeline().upAt);
   return (
-    <span class={`dk-clock${ticking ? " running" : " held"}${low ? " low" : ""}${plus ? " plus" : ""}`} role="timer" aria-label={`Your clock: ${clockShown(ms)}`} data-gag={gag !== null ? "" : undefined}>
+    <span data-tut="clock" class={`dk-clock${ticking ? " running" : " held"}${low ? " low" : ""}${plus ? " plus" : ""}`} role="timer" aria-label={`Your clock: ${clockShown(ms)}`} data-gag={gag !== null ? "" : undefined}>
       <span ref={timeRef} class="dk-time" aria-hidden="true">
         {clockShown(ms)}
       </span>
@@ -870,7 +870,7 @@ const GodKingUnit = memo(function GodKingUnit({
       </div>
     );
   return (
-    <div class={`gk-unit${ready ? " ready" : ""}${away ? " away" : ""}${leaping ? " leaping" : ""}${act ? " acting" : ""}${charges <= 0 ? " spent" : ""}${menu ? " open" : ""}${nope && !cant ? " nope" : ""}`}>
+    <div data-tut="champion" class={`gk-unit${ready ? " ready" : ""}${away ? " away" : ""}${leaping ? " leaping" : ""}${act ? " acting" : ""}${charges <= 0 ? " spent" : ""}${menu ? " open" : ""}${nope && !cant ? " nope" : ""}`}>
       {menu}
       <VoiceBubble voice={kingVoice} class="gk-bubble" speaker={speaker} longest={LONGEST_LINE} hidden={!!menu || away || leaping} />
       <button
@@ -931,6 +931,7 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
             role="menuitem"
             class={`gk-command-item${at === i ? " at" : ""}`}
             disabled={it.off}
+            data-tut={it.item || it.dice ? undefined : it.pick ? "cmd-strike" : "cmd-move"}
             data-command={it.dice ? "dice" : it.item ? "item" : it.pick ? "strike" : "move"}
             data-item={it.item}
             onPointerEnter={() => !it.off && at !== i && (play("menuOpen"), setAt(i))}
