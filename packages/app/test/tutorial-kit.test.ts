@@ -1,11 +1,13 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { TUTORIAL } from "@chessroyale/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { MatchLink } from "../src/link.ts";
+import { openTutorial, tutorialOpen } from "../src/tutorial/open.ts";
 import { deviceNow, wearClock } from "../src/device-time.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { inARow, type TutorialPiece } from "../src/tutorial/in-a-row.tsx";
 import { placeFor } from "../src/tutorial/light.ts";
-import { MUMBLES, mumbleLine, renderMumble } from "../src/tutorial/mumble.ts";
+import { mumbleLine, syllables } from "../src/tutorial/mumble.ts";
 import { Runner, type RunnerHost } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext, TutorialPart } from "../src/tutorial/types.ts";
 
@@ -177,18 +179,33 @@ describe("the narrator", () => {
     expect(placeFor([foot, top], spot(680))).toBe(1);
   });
 
-  it("each mumble is the same for the same words, a few syllables a word, and never clips", () => {
+  it("the mumble is the same for the same words, a few syllables a word, and never clips", () => {
     const text = "This mode is 50 v 50. Shall we have a look?";
-    for (const id of MUMBLES) {
-      const notes = mumbleLine(id, text, TUTORIAL.typeMs);
-      expect(notes).toEqual(mumbleLine(id, text, TUTORIAL.typeMs));
-      expect(notes.length).toBeGreaterThanOrEqual(11);
-      expect(notes.at(-1)!.at).toBeLessThan(text.length * TUTORIAL.typeMs);
-      const sound = renderMumble(id, text, TUTORIAL.typeMs, 22_050);
-      const peak = sound.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
-      expect(peak).toBeGreaterThan(0.1);
+    const notes = mumbleLine(text, TUTORIAL.typeMs);
+    expect(notes).toEqual(mumbleLine(text, TUTORIAL.typeMs));
+    expect(notes.length).toBeGreaterThanOrEqual(11);
+    expect(notes.at(-1)!.at).toBeLessThan(text.length * TUTORIAL.typeMs);
+    const loud = Math.max(...notes.map((n) => n.level));
+    for (const sound of syllables(22_050)) {
+      const peak = loud * sound.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+      expect(peak).toBeGreaterThan(0.05);
       expect(peak).toBeLessThan(0.95);
     }
+  });
+});
+
+describe("a real match", () => {
+  it("closes a tutorial open over it as its socket is made", () => {
+    vi.stubGlobal("WebSocket", class {});
+    vi.stubGlobal("document", { visibilityState: "visible", addEventListener: () => undefined, removeEventListener: () => undefined });
+    vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined });
+    openTutorial("duel");
+    expect(tutorialOpen()).toEqual({ part: "duel", at: null });
+    const link = new MatchLink({ url: () => "ws://test", opened: () => undefined, message: () => undefined } as never);
+    link.connect();
+    expect(tutorialOpen()).toBeNull();
+    link.closed = true;
+    vi.unstubAllGlobals();
   });
 });
 
