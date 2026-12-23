@@ -4222,10 +4222,10 @@ export const BOSS_STAND_IN = {
   upTo: 1000,
   looks: 30,
   draw: [
-    [600, 25],
-    [1000, 8],
+    [600, 60],
+    [1000, 12],
   ] as readonly (readonly [number, number])[],
-  maxLoss: 60,
+  maxLoss: 75,
 } as const;
 
 /**
