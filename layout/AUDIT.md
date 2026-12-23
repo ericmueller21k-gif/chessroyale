@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 23, 2026 (11:55 UTC), seventh shift. Seven new things looked at before they went live. 73 to 78, 93 and 94 are fixed on main (section 5 says what was seen). Two new findings, 96 and 97. Newest main checked: `23741769`.
+**Last update:** December 23, 2026 (12:35 UTC), seventh shift. Hollow's box (#1711) and the Battle Tower tutorial (#1713) looked at before they go live, both fine. One new small finding, 98. Newest main checked: `bb8cc94e`, not finished yet.
 
 ## 1. The sizes
 
@@ -31,6 +31,7 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 96 | Boss battle against Hollow, alone: Lights Out, the box with what he asks for | his name and level: all nine. The page's top line: the three phones and the upright tablet | The box covers other words for as long as a round is open, 4 to 6 seconds. "Hollow" and "LVL 27" in his bar are mostly or fully covered in the rounds with two and three pieces. On phones they're clear or nearly clear in the round with one. "BOSS · move 2" is covered by the longest lines on phones (on the small phone in three of six runs, on the phone in one of four, in light), and in nearly every round on the upright tablet. "59 moves left" and his bulbs stay clear. Light and dark. A raid and the tower weren't looked at. **Fixed in #1711,** not on main yet. | [small phone](found/96-small-phone-360x640.webp), [big phone](found/96-big-phone-430x932.webp), [tablet](found/96-tablet-768x1024.webp) |
 | 95 | The 50 v 50: the names over the squares the picks land on, when a square is in the board's top row | seen on small phone, phone, small window, laptop and Eric's laptop | The name stands above the board, over what's written there. On the laptop, names on the g and h squares cover the "CUT LINE" number and the clock. On phones a name in the left corner covers the first word of "Black team is choosing", and one in the right corner the clock's seconds. It lasts as long as the picks show. The picks in the pictures are ones we put in. Light. **Fixed in #1708,** not on main yet. | [laptop](found/95-laptop-1366x768.webp), [phone](found/95-phone-390x844.webp) |
 | 97 | Lights Out's meter under the board, at 100% | small phone, upright tablet | "100%" touches "needs 70%" beside it. On main they're 0.3 px apart with "100%" put in, and about 2 px in the tutorial, where the meter really got there. The phone and the big phone have 8.5 px, the other sizes 52 or more. Light. **Fixed in #1711,** not on main yet. | [small phone, in the tutorial](found/97-small-phone-tutorial.webp) |
+| 98 | The tutorials, while they light the whole board: seen in Lights Out in the Boss Battle one | the three phones and the upright tablet, in light | A bright line 2 px wide runs down the board's right edge. The rest of the page is dimmed there. | [phone](found/98-phone-390x844.webp) |
 
 ### The causes, for the helper who fixes them
 
@@ -38,6 +39,7 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 
 - **96, what he asks for** (lines at `8621ef2b`). `components/WipPreview.tsx:71`, `.pm-line` stands on the board's top edge at the left and grows upward. It's 34% of the board wide, so long lines get tall. It has stood there since #1698, which moved it off the board. The same words are in the row under the board, whole at every size. To see it again: `watch-askline` with `--repeat-each 3`.
 - **97, the meter's numbers.** `components/LightsOut.tsx:157`, `.lo-meter-pct` and `.lo-meter-of`. The same tool measures the gap.
+- **98, the bright line** (lines at `bb8cc94e`). `tutorial/light.ts`, `drawnBox`: the light takes the box of `.board.hb`, which is 362 px wide on the phone, while its squares come to 360 (a whole number of px each). In a real battle nothing is dimmed, so the 2 px don't show. To see it again: `watch-tutorial` with `TUT_PART=boss TUT_AT=smashed TUT_LINES=4`.
 - **24, the small board from 1100 px.** From 1100 px the page has three columns: the players' list, the board, and the moves with the chat. The two side columns keep
   their width, so the board only gets what is left. The height makes no difference: we measured 640 to 1080 px. These are the sizes in px:
 
@@ -149,7 +151,6 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 ## 4. What's next
 
 1. Every new thing before it goes live. Waiting now, in this order:
-   - The Battle Tower tutorial (`claude/tutorial-tower`), once it has main and the boss part in it: a short look that nothing moved, and is "Moo & Moon" whole in the open card on the small phone?
    - `claude/tutorial-kit-2`: your side's light no longer runs off the window, and the tutorials start by themselves on home and in the tower.
 2. Findings to see again on main: 95 once #1708 is in, 96 and 97 once #1711 is in, 24 (#1679, `watch-columns`) once it's in.
 3. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
@@ -159,6 +160,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
+| The Battle Tower tutorial, second look | PR #1713 at `4919c4a7`. Every step at all nine sizes in light. A real won floor's result page at all nine in light, with "TICKETS EARNED"'s wider box and without it | Dec 23 | Fine to go live. "Moo & Moon" and "LVL 28" are whole in the open card on the small phone, 4 px from "60 moves left". On the real result page only the tickets' own box changes. The light around the champion still runs 2 to 12 px off the window at four sizes; `claude/tutorial-kit-2` fixes it. |
 | Hollow's box in Lights Out, and the meter under the board (findings 96 and 97) | PR #1711. At `8c7eebd1`: Boss Battle, a raid with a second player, a tower floor of Hollow and one of Hollow and Babur, every frame of the three rounds, at all nine sizes, 390 × 664 and 320 × 568, light and dark. At `862faa9b`: Lights Out in the Boss Battle tutorial at the same sizes, in light | Dec 23 | Fine to go live. His box covers no word anywhere, and the row with what to find is whole. "100%" keeps 6.4 px or more. In the tutorial the row uses the short list at 360 × 640, and the narrator's box covers Hollow's name for one step on the two short phones and the upright tablet. |
 | Inviting a friend to Auto Chess | `claude/autochess-invite` at `7fd09b86`. Two real players with 16-letter names: the start, the friends sheet, waiting, each answer, the friend's box at home, on the start and over a bot game, the question on Accept, "Joining" and Play again, at all nine sizes, light and dark | Dec 23 | Fine to go live. Nothing on the start moves from one step to the next, and every name is whole. "Didn't answer" and "can't take this invite right now" were put in by the test. The question over a bot game says "You go home", but accepting takes you into your friend's game: a point about the words. |
 | The Welcome Chest: its page, opening, the locker and its tutorial | PR #1705. At `ebffe1cf`: the walk, the page and the opening at all nine sizes, light and dark, the walk at real speed on the phone, a tablet and the laptop, and with an outfit on at all nine in light. At `34a0a9eb`: the walk, the page, the opening and the outfit at all nine in light, the opening and the locker on the three phones in dark | Dec 23 | Fine to go live. "Next" moved up to 32 px between the cards in the first version, and now keeps its place. Only a color line long enough to wrap on the small phone moves it, by 4 px. Not tried: turning or resizing while it's open. |

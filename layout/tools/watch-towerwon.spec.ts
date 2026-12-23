@@ -35,8 +35,8 @@ for (const v of SIX.filter((s) => !process.env.STILLS_SIZES || process.env.STILL
     await playQuiet(page, { wait: { settle: false }, from: "runner", want: ["e2e4", "d2d4", "g1f3"] } as any);
     const both = () => page.evaluate(() => {
       const all = [...document.querySelectorAll<HTMLElement>("body *")].filter((e) => !e.closest(".tk-fly, .tk-pile, canvas, svg") && e.getClientRects().length), at = () => all.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(); }), size = () => [document.documentElement.scrollWidth, document.documentElement.scrollHeight].join();
-      for (const a of document.getAnimations()) a.pause();
-      const withIt = at(), s1 = size(), off = document.createElement("style"); off.textContent = ".tk-over:has(> .tk-label){inset:0 !important;padding:0 !important}"; document.head.append(off); const without = at(), s0 = size(); off.remove(); for (const a of document.getAnimations()) a.play();
+      const going = document.getAnimations().filter((a) => a.playState === "running"); for (const a of going) a.pause(); // (Only those: play() starts a finished one over.)
+      const withIt = at(), s1 = size(), off = document.createElement("style"); off.textContent = ".tk-over:has(> .tk-label){inset:0 !important;padding:0 !important}"; document.head.append(off); const without = at(), s0 = size(); off.remove(); for (const a of going) a.play();
       const box = document.querySelector(".tk-over")!.getBoundingClientRect(), on = [...document.querySelectorAll<HTMLElement>("button, a, [role=button]")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && Math.min(r.right, box.right) - Math.max(r.left, box.left) > 0.5 && Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top) > 0.5; }).map((e) => e.getAttribute("aria-label") ?? e.innerText);
       return { elements: all.length, page: [s1, s0], differ: all.map((e, i) => [String(e.className).slice(0, 40), withIt[i], without[i]]).filter(([, a, b]) => a !== b), box: [box.left, box.top, box.right, box.bottom].map(Math.round), window: innerWidth, on };
     });
