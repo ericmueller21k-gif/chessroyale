@@ -405,6 +405,7 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
       glideUntil.current = last.current.lit.length && !reducedMotion() ? performance.now() + TUTORIAL.glideMs + 50 : 0;
     }
     const [W, H] = [root.clientWidth, root.clientHeight];
+    const wide = W >= 900;
     const moved = screen.current !== (screen.current = `${W} ${H}`);
     const names = step ? litNames(step as Step<never>) : [];
     // (A phone turned: what the part had scrolled to comes back on the screen, once the page is drawn at its new size. What it never scrolled to
@@ -419,12 +420,11 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
     const glow = step?.only ? boxesOf(step.only, root)[0] : undefined;
     const target = glow ? inside(glow, W, H, GLOW_LINE) : null;
     const all = target ? [...lit, target] : lit;
-    const clear = [...(step?.clear ?? []).flatMap((n) => boxesOf(n, root)), ...(W >= 900 ? bubblesIn(root) : [])];
+    const clear = [...(step?.clear ?? []), ...((wide && step?.clearWide) || [])].flatMap((n) => boxesOf(n, root)).concat(wide ? bubblesIn(root) : []);
     const boards = boardsIn(root);
     const half = lit.length ? openBoards(boards, root) : [];
     // (A computer's: what he stands by, and the boards, can still move once his place is chosen: the town's camera glides to its next square, and
     // a board gets its new size a frame or more after the screen does. Once they're at rest he moves after them, if he's far off now.)
-    const wide = W >= 900;
     const about = wide ? aboutOf(W, H, lit, target, boards) : null;
     const by = wide ? [...(about ? [about] : []), ...boards] : [];
     if (moved) laid.current.until = performance.now() + 3000;

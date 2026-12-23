@@ -11,7 +11,8 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **The light** (`light.ts`) reads the thing's box as drawn, so a part names it (`data-tut`, `square:e4`) and never gives a position. His box never
   covers what's lit. On a computer (`standBy`) it stands right beside the glow, else the last thing lit: off the board when that's close, else over the
   dimmed board. With nothing lit, or a whole board, it's at the board's top right, else in a corner off the board, the screen's top right first. It stays
-  where it was while that's still beside the next thing, and keeps off every speech bubble. A step's `clear` names more for it to keep off, on a phone too.
+  where it was while that's still beside the next thing, and keeps off every speech bubble. A step's `clear` names more for it to keep off,
+  and `clearWide` more on a computer only.
 - **His box's size:** 340 x 122 on a computer, three rows at the letters' full size. A narrower or wider shape is used only where that one doesn't
   fit. Every English line fits; a longer one gets smaller letters, so split it in two boxes instead.
 - **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time

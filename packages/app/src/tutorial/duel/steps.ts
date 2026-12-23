@@ -23,10 +23,10 @@ export const DUEL_OPENING = say("intro");
 
 const STEPS: readonly DuelStep[] = [
   { id: "versus", say: say("versus", "match"), light: "duel-pair", before: at("versus") },
-  { id: "vote", say: say("vote"), only: "vote-zone-blitz", clear: DUEL_ZONES.map((z) => `vote-zone-${z}`), before: at("vote"), after: (d) => d.exchange("mine", "both") },
+  { id: "vote", say: say("vote"), only: "vote-zone-blitz", clearWide: DUEL_ZONES.map((z) => `vote-zone-${z}`), before: at("vote"), after: (d) => d.exchange("mine", "both") },
   { id: "meet", say: say("meet"), light: ["vote-zone-blitz", "vote-zone-rapid"], before: at("both") },
-  { id: "control", say: say("control"), light: "vote-zone-blitz", clear: ["duel-lines"], before: at("result") },
-  { id: "line", say: say("line"), only: "duel-line-good-luck", clear: ["duel-lines"], before: at("count"), after: (d) => d.countdown() },
+  { id: "control", say: say("control"), light: "vote-zone-blitz", clearWide: ["duel-lines"], before: at("result") },
+  { id: "line", say: say("line"), only: "duel-line-good-luck", clearWide: ["duel-lines"], before: at("count"), after: (d) => d.countdown() },
   { id: "you", say: say("you"), light: ["duel-you", "duel-them"], before: at("play") },
   { id: "first", say: say("first"), light: "duel-status", before: at("play") },
   ...yourMove("e4", "e4", "e2e4", "play", (d) => d.exchange("e4", "e5")),

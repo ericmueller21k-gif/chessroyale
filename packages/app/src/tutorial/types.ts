@@ -40,6 +40,8 @@ export interface Step<D> {
   light?: string | readonly string[];
   /** What his box keeps clear of besides what's lit, wherever there's room (the same names): something to read. */
   clear?: readonly string[];
+  /** The same on a computer only, where he stands beside what's lit: the choices next to it. */
+  clearWide?: readonly string[];
   /** The one thing that answers a tap (the same names, in a pop-up too): it glows, and the step ends on it.
    * A move on the board is two steps, its piece then its square: tapped one after the other, or dragged from one to the other. */
   only?: string;
