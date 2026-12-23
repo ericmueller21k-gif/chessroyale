@@ -24,14 +24,16 @@
  *   npx tsx packages/sim/scripts/tower-sim.ts win <rating> <case> <games> <seed>   one case's win rate (Dec 23, reports/easy-bosses.md):
  *   a floor ("1"), a floor with a boss ("1:bigboy"), or a boss at a difficulty ("very-easy:clown"); a line a game to stdout.
  *   `SIM_SET=before`: the numbers of before Dec 23. `SIM_BRAIN=stockfish`: the bosses on the stand-in of a device that can't run Maia.
+ *   "santa": the dungeon's refereed match against Santa. `SIM_SERVER=<level>`: his moves as the engine server plays them (every move
+ *   scored, drawn at that Stockfish level: the lobby's hisSearched), not Maia's.
  *   `SIM_NODES`: the boss's own search (250,000), which picks no move of a boss on Maia, so a small one is only quicker.
  *   npx tsx packages/sim/scripts/tower-sim.ts summary                        prints the tables for reports/tower-sim.md
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BATTLE_TOWER, BOSS_ALONE_SCORING, BOSS_BRAIN, BOSS_DIFFICULTY, DEFAULT_SETTINGS, RAID_SETTINGS, finishFloor, floorSettings, floorStrength, mulberry32, newRun, raidBossElo, startFloor, towerPool, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ALONE_SCORING, BOSS_BRAIN, BOSS_DIFFICULTY, DEFAULT_SETTINGS, RAID_SETTINGS, finishFloor, floorSettings, floorStrength, mulberry32, newRun, raidBossElo, santaMatchSettings, startFloor, towerPool, type Settings } from "@chessroyale/core";
 import { Chess } from "chess.js";
-import { HumanUciEngine, KIT_TURN_STEPS, MatchRunner, legalMoves, type Opening } from "@chessroyale/chess";
+import { HumanUciEngine, KIT_TURN_STEPS, MatchRunner, applyMove, bossGuardFrom, bossMoveFromScores, gameEnd, hatSteer, legalMoves, type Opening } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../src/maia-process.ts";
 
@@ -135,7 +137,8 @@ async function battle(floorSettings: Partial<Settings>, seed: number, rating: nu
     // begins one at a time; on these engines, a timed one with nobody at the screen.)
     if (r.bossToMove()) {
       for (let s = 0; s < KIT_TURN_STEPS && r.nextStep("hisTurn"); s++) await r.playStep(engines, "hisTurn");
-      if (r.bossToMove()) await r.playBoss(engines[0]);
+      if (r.bossToMove() && process.env.SIM_SERVER) await serverMove(r, engine, Number(process.env.SIM_SERVER));
+      else if (r.bossToMove()) await r.playBoss(engines[0]);
       continue;
     }
     if (r.nextStep()) {
@@ -225,6 +228,19 @@ function before() {
   delete very.draw;
 }
 
+/** Santa's move as his refereed match plays it (server lobby.ts askHis, hisSearched): every move he may play scored, one drawn at `elo`. */
+async function serverMove(r: MatchRunner, engine: Awaited<ReturnType<typeof createNodeEngine>>, elo: number) {
+  const at = r.boards.get(r.state.boards[0]!)!.fen;
+  const kind = r.bossMoveKind();
+  const allowed = r.bossAllowed();
+  const ok = await engine.scoreMoves(at, legalMoves(at));
+  const mate = ok.find((m) => (!allowed || allowed.includes(m.move)) && gameEnd(applyMove(at, m.move), []) === "checkmate")?.move;
+  let move = mate ?? bossMoveFromScores(ok, kind, elo, simRng, DEFAULT_SETTINGS.kingStrikeLoss, bossGuardFrom(DEFAULT_SETTINGS), allowed);
+  if (move && !mate && kind === "elo") move = hatSteer(at, move, ok, r.bossHats(), allowed);
+  r.applyBossMove(move ?? (allowed ?? legalMoves(at))[0]!);
+}
+let simRng = mulberry32(1);
+
 /** One case's games: each its own deal (a floor) or battle, a line a game. */
 async function win(rating: number, what: string, games: number, seed: number) {
   if (process.env.SIM_SET === "before") before();
@@ -237,7 +253,8 @@ async function win(rating: number, what: string, games: number, seed: number) {
   for (let k = 0; k < games; k++) {
     const s = seed * 1000 + k;
     let settings: Partial<Settings>;
-    if (level) settings = { bossId: boss!, bossFixedElo: raidBossElo([rating]), bossDifficulty: level.elo, bossAloneMaia: level.maia };
+    if (at === "santa") settings = santaMatchSettings();
+    else if (level) settings = { bossId: boss!, bossFixedElo: raidBossElo([rating]), bossDifficulty: level.elo, bossAloneMaia: level.maia };
     else {
       // (The floor's bosses as a climb deals them: every floor before it won.)
       let run = startFloor(newRun(s, pool), pool)!.run;
@@ -245,6 +262,7 @@ async function win(rating: number, what: string, games: number, seed: number) {
       settings = floorSettings(boss ? { floors: [...run.floors.slice(0, -1), boss.split("+")] } : run);
     }
     const t0 = Date.now();
+    simRng = mulberry32(s);
     const row = await battle(settings, s * 100 + 7, rating, engine, maia);
     console.log(JSON.stringify({ set: process.env.SIM_SET ?? "now", brain: process.env.SIM_BRAIN ?? "maia", rating, what, bosses: settings.bossIds ?? [settings.bossId], result: row.result, how: row.how, moves: row.moves, sec: Math.round((Date.now() - t0) / 1000) }));
   }
