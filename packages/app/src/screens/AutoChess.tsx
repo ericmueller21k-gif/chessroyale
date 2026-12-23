@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren } from "preact";
-import { AUTOCHESS, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
+import { AUTOCHESS, AUTOCHESS_QUICK, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { account } from "../account.ts";
 import { useAccount } from "./Profile.tsx";
 import { Board } from "../components/Board.tsx";
@@ -322,8 +322,7 @@ function newGame(seed: number, cfg: AutoChessSettings, presets?: Presets): Game 
  * `?quick=1` makes the meeting 2 s, and the bot answers in 0.3 to 0.6 s so it still answers within it.
  */
 function settingsFor(quick: boolean, gold: number, adjust: boolean, lockIn: boolean, mode: AutoChessSettings["adjustMode"] | null, level: number, fightGlow: boolean, introOff: boolean): AutoChessSettings {
-  // (Two seconds locked, so a test has time to try buying in the lock before the reveal.)
-  const base = quick ? { ...AUTOCHESS, buySeconds: 7, lockSeconds: 2, revealSeconds: 1.5, fightMoveMs: 60, fightFastMoveMs: 30, introSeconds: 2, introReplyMs: [300, 600] as const } : AUTOCHESS;
+  const base = quick ? AUTOCHESS_QUICK : AUTOCHESS;
   let out = gold > 0 ? { ...base, startGold: base.startGold + gold } : base;
   if (!adjust) out = { ...out, adjustStep: false };
   if (lockIn) out = { ...out, lockIn: true };

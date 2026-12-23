@@ -1,9 +1,14 @@
 import { stockfishRefuses } from "@chessroyale/chess";
-import { LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
+import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH_GUEST, WATCH_REFUSED, WEEKLY_CUP_TEXT, bossDef, bossIdFromLink, lockedLine, modeSettings, pawnColorOf, type LeaveMode, type RankedLeaves } from "@chessroyale/core";
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
 import { ALREADY_PLAYING, Matchmaker } from "./matchmaker.ts";
+import type { AcPlayer } from "@chessroyale/chess/autochess";
+import { AutoChessGame } from "./autochess-do.ts";
+import { blocksOf } from "./friends.ts";
+import { lockerState } from "./locker.ts";
+import { seatName } from "./text-filter.ts";
 import { DuelGame, refusedSocket } from "./duel-do.ts";
 import { EventRoom } from "./event-do.ts";
 import { forgetKept, handleEventsApi } from "./events-api.ts";
@@ -19,7 +24,7 @@ import { askedRun } from "./santa-run.ts";
 import { SNOWMAN, breakWallResponse, snowmanQuestResponse, startSnowmanMatch } from "./snowman-quest.ts";
 import { MATCH_ENDED } from "./lobby.ts";
 import { towerUnlocks } from "./tower.ts";
-import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User } from "./accounts.ts";
+import { d1Sql, ensureSchema, lobbyResult, purgeEmailCodes, purgeSessions, sha256, type Sql, type User, flagsOf } from "./accounts.ts";
 import { guestGate } from "./guest-gate.ts";
 import { purgeTokenDrops } from "./boss-tokens.ts";
 import { eraseClosed, purgeIdleGuests } from "./account-data.ts";
@@ -73,7 +78,7 @@ import { isPaused, pausedResponse, switchStatus, type KillSwitchEnv } from "./ki
 /** The most POST /api/engine/score reads (bytes): a position and up to 8 moves fit in far less; the container itself takes at most 4,096. */
 const ENGINE_SCORE_BODY_MAX = 4_096;
 
-export { Lobby, SquadsLobby, SquadsParty, Matchmaker, LiveHub, DuelGame };
+export { Lobby, SquadsLobby, SquadsParty, Matchmaker, LiveHub, DuelGame, AutoChessGame };
 export { EventRoom };
 export { EngineServer } from "./engine.ts";
 export { ResidentsHost } from "./residents-host.ts";
@@ -83,8 +88,9 @@ export { ResidentsHost } from "./residents-host.ts";
 guardEntries(Lobby, "Lobby", ["fetch", "webSocketMessage", "webSocketClose", "alarm", "exists", "status", "create", "joinable", "reserve", "reserveParty", "release", "hurry", "reportLines"]);
 guardEntries(SquadsLobby, "SquadsLobby", ["fetch", "webSocketMessage", "webSocketClose", "alarm", "exists", "status", "create", "reserve"]);
 guardEntries(SquadsParty, "SquadsParty", ["fetch", "webSocketMessage", "webSocketClose", "alarm", "create", "status", "crowdMayInvite", "crowdInvited", "crowdUninvited"]);
-guardEntries(Matchmaker, "Matchmaker", ["next", "duelNext", "cancel"]);
+guardEntries(Matchmaker, "Matchmaker", ["next", "duelNext", "autochessNext", "cancel"]);
 guardEntries(DuelGame, "DuelGame", ["fetch", "webSocketMessage", "webSocketClose", "alarm", "exists", "status", "create", "abandon", "reportLines"]);
+guardEntries(AutoChessGame, "AutoChessGame", ["fetch", "webSocketMessage", "webSocketClose", "alarm", "status", "create", "abandon"]);
 guardEntries(LiveHub, "LiveHub", ["seen", "arrive", "report", "forget", "liveCounts", "players", "health", "presence", "chatRead", "chatPost", "chatIcon", "chatRemove", "reportLines", "alarm"]);
 
 export interface Env extends AccountEnv, EngineEnv, AdminEnv, AccessEnv, KillSwitchEnv, E2eSqlEnv, AlertEnv, ResidentsHostEnv {
@@ -94,6 +100,8 @@ export interface Env extends AccountEnv, EngineEnv, AdminEnv, AccessEnv, KillSwi
   PARTIES: DurableObjectNamespace<SquadsParty>;
   /** Ranked 1 v 1: one object per game (duel-do.ts). */
   DUELS: DurableObjectNamespace<DuelGame>;
+  /** Casual Auto Chess between two people: one object per game (autochess-do.ts). Optional: a server without it has none. */
+  AUTOCHESS?: DurableObjectNamespace<AutoChessGame>;
   /** The Weekly Cup: one object per week's event, its clock (event-do.ts). Optional: a server without it has no events. */
   EVENTS?: DurableObjectNamespace<EventRoom>;
   /** "1" (local and e2e only, never production): anyone may use Squads' test controls (else admins only). */
@@ -317,7 +325,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
     {
       ip: request.headers.get("cf-connecting-ip"),
       session: readCookie(request, SESSION_COOKIE),
-      play: request.method === "POST" && (url.pathname === "/api/play" || url.pathname === "/api/lobby" || url.pathname === "/api/1v1/play" || /^\/api\/squads\/(play|party|lobby)$/.test(url.pathname) || url.pathname === "/api/boss/party" || url.pathname === "/api/crowd/party" || url.pathname === "/api/tower/party" || url.pathname === "/api/dungeon/santa" || url.pathname === "/api/dungeon/snowman"),
+      play: request.method === "POST" && (url.pathname === "/api/play" || url.pathname === "/api/lobby" || url.pathname === "/api/1v1/play" || url.pathname === "/api/autochess/play" || /^\/api\/squads\/(play|party|lobby)$/.test(url.pathname) || url.pathname === "/api/boss/party" || url.pathname === "/api/crowd/party" || url.pathname === "/api/tower/party" || url.pathname === "/api/dungeon/santa" || url.pathname === "/api/dungeon/snowman"),
       friends: request.method === "POST" && url.pathname.startsWith("/api/friends/"),
       search: request.method === "GET" && url.pathname === "/api/friends/search",
       trades: request.method !== "GET" && (url.pathname === "/api/trades" || url.pathname.startsWith("/api/trades/")),
@@ -657,6 +665,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // Ranked 1 v 1 (docs/areas/ranked.md): its queue and its games.
     const duel = await duelRoute(request, env, url, waitUntil);
     if (duel) return duel;
+    // Casual Auto Chess between two people (docs/areas/autochess.md, "Two players"): its queue and its games.
+    const autochess = await autochessRoute(request, env, url, waitUntil);
+    if (autochess) return autochess;
     // GET /api/lobby/CODE → { open: true, phase } | 404 { open: false, message }: whether a lobby (an invite link, a
     // stale tab) is still open. Once its match is over, also your result in it, for "See your result".
     const st = url.pathname.match(/^\/api\/lobby\/([A-Z2-9]{5})$/i);
@@ -913,6 +924,67 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
   const stub = env.DUELS.get(env.DUELS.idFromName(m[1]!.toUpperCase()));
   if (m[2]) return (await stub.exists()) ? stub.fetch(request) : json({ message: "That game has ended." }, 404);
   const status = request.method === "GET" ? await stub.status() : null;
+  return status ? json({ open: true, phase: status.phase }) : json({ open: false, message: "That game has ended." }, 404);
+}
+
+/** Auto Chess against people isn't open to this account (AUTOCHESS_PVP.live). */
+const AUTOCHESS_CLOSED = "Auto Chess against people isn't open yet.";
+
+/**
+ * Casual Auto Chess between two people (autochess-room.ts, autochess-do.ts):
+ *   POST /api/autochess/play[?ticket=&pool=&quick=1] → { code } | { searching, ticket, waitedMs } | { expired } | busy, as 1 v 1's: the
+ *     two who have waited longest play each other. An account whose last game is still open gets that game's code (`back`).
+ *   POST /api/autochess/cancel?ticket= → {}: Cancel (a game made for that ticket already ends for its player as if they left).
+ *   GET /api/autochess/open → { open }: whether this account may play it now.
+ *   GET /api/autochess/game/CODE → { open, phase } | 404; /api/autochess/game/CODE/ws: its WebSocket, for its two players.
+ * While AUTOCHESS_PVP.live is false: admins, or anyone on a server with test switches on.
+ */
+async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: WaitUntil): Promise<Response | null> {
+  if (!url.pathname.startsWith("/api/autochess/")) return null;
+  const mayOpen = async () => AUTOCHESS_PVP.live || (await testSwitches(request, env, waitUntil));
+  if (url.pathname === "/api/autochess/open" && request.method === "GET") return json({ open: !!env.AUTOCHESS && !!env.DB && (await mayOpen()) });
+  const games = env.AUTOCHESS;
+  if (!games || !env.DB) return json({ message: "Auto Chess against people isn't available here." }, 503);
+  const ticket = ((t) => (t && /^[\w-]{8,64}$/.test(t) ? t : null))(url.searchParams.get("ticket"));
+  const region = regionOf(request.cf as { continent?: unknown } | undefined);
+  const queue = async () => env.MATCHMAKER.get(env.MATCHMAKER.idFromName(queueName("autochess", "default", await testPool(request, env, url, waitUntil), region)), region ? { locationHint: REGION_HINT[region] } : undefined);
+  if (url.pathname === "/api/autochess/play" && request.method === "POST") {
+    if (isPaused(env, "autochess")) return pausedResponse("autochess");
+    const may = await mayPlay(request, env, waitUntil);
+    if (may instanceof Response) return may;
+    if (!(await mayOpen())) return json({ message: AUTOCHESS_CLOSED }, 403);
+    try {
+      if (ticket) return json(await (await queue()).autochessNext(ticket));
+      const me = await accountOf(request, env, waitUntil);
+      if (!me) return json({ message: SIGN_IN_TO_PLAY }, 401);
+      const sql = d1Sql(env.DB);
+      await ensureSchema(sql, env.DB);
+      const [look, flag, blocks] = await Promise.all([
+        lockerState(sql, me.id, isAdmin(env, me)).then((l) => l.look).catch(() => null),
+        flagsOf(sql, [me.id]).then((f) => f.get(me.id) ?? null).catch(() => null),
+        // (Not caught: a search that can't read its blocks isn't made, so nobody meets someone they blocked.)
+        blocksOf(sql, me.id),
+      ]);
+      const player: AcPlayer = { uid: me.id, name: seatName(me.name, "Player"), look, ...(flag ? { flag } : {}) };
+      const quick = url.searchParams.get("quick") === "1" && (await testSwitches(request, env, waitUntil));
+      const first = await (await queue()).autochessNext(null, { uid: me.id, player, blocks, ...(quick ? { quick } : {}) });
+      return json("playing" in first ? { code: first.playing, back: true } : first);
+    } catch {
+      return json({ message: "Couldn't find a match. Try again." }, 500);
+    }
+  }
+  if (url.pathname === "/api/autochess/cancel" && request.method === "POST") {
+    if (!ticket) return json({});
+    const placed: { code?: string } = await (await queue()).cancel(ticket).catch(() => ({}));
+    const me = placed.code ? await accountOf(request, env, waitUntil).catch(() => null) : null;
+    if (me) await games.get(games.idFromName(placed.code!)).abandon(me.id).catch(() => undefined);
+    return json({});
+  }
+  const m = url.pathname.match(/^\/api\/autochess\/game\/([A-Z2-9]{5})(\/ws)?$/i);
+  if (!m) return json({ message: "Not found" }, 404);
+  const game = games.get(games.idFromName(m[1]!.toUpperCase()));
+  if (m[2]) return game.fetch(request);
+  const status = request.method === "GET" ? await game.status() : null;
   return status ? json({ open: true, phase: status.phase }) : json({ open: false, message: "That game has ended." }, 404);
 }
 

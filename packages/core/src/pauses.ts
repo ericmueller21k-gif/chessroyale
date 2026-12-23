@@ -7,6 +7,7 @@ import { BOSS_ROSTER, bossDef, bossInText } from "./boss.ts";
  * it; matches already running finish normally.
  *   - "classic", "crowd", "raid", "squads": that mode online (its queue, new lobbies and parties);
  *   - "ranked1v1": 1 v 1 (PAUSE_RANKED1V1): its queue and new games (the bot game is reached only from the queue);
+ *   - "autochess": casual Auto Chess between two people (PAUSE_AUTOCHESS): its queue and new games; the bot game goes on;
  *   - "solo": Solo and Boss alone (played in the browser: only the app can stop them);
  *   - "shop": the shop and crates (getting items, opening crates; your locker stays);
  *   - "friends": friends;
@@ -30,7 +31,7 @@ import { BOSS_ROSTER, bossDef, bossInText } from "./boss.ts";
  *     open trades stay as they were and can be looked at; the trade page says so.
  *   - "boss:<id>": one boss (PAUSE_BOSS_<ID>): never met, at random or picked.
  */
-export const PAUSABLE = ["classic", "crowd", "raid", "squads", "ranked1v1", "solo", "shop", "friends", "town-chat", "rewards", "leave-penalties", "mode-ranks", "points-back", "payments", "signin", "events", "trades"] as const;
+export const PAUSABLE = ["classic", "crowd", "raid", "squads", "ranked1v1", "autochess", "solo", "shop", "friends", "town-chat", "rewards", "leave-penalties", "mode-ranks", "points-back", "payments", "signin", "events", "trades"] as const;
 export type Pausable = (typeof PAUSABLE)[number] | `boss:${string}`;
 
 /** Every switch there is: the parts above, then one per boss in the roster. */
@@ -46,6 +47,7 @@ const NAMES: Record<(typeof PAUSABLE)[number], string> = {
   raid: "Online Boss Battles are",
   squads: "Squads is",
   ranked1v1: "1 v 1 is",
+  autochess: "Auto Chess against people is",
   solo: "Solo and Boss alone are",
   shop: "The shop is",
   friends: "Friends are",

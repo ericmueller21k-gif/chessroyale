@@ -929,9 +929,10 @@
         "packages/app/src/components/AcStarArt.tsx",
         "packages/app/src/components/FloatGold.tsx",
         "packages/app/src/components/AcHits.tsx",
-        "packages/chess/src/hunchess/**"
+        "packages/chess/src/hunchess/**",
+        "packages/server/src/autochess-*.ts"
       ],
-      "specs": ["e2e/autochess.spec.ts", "e2e/autochess-board.spec.ts", "e2e/home-layout.spec.ts"]
+      "specs": ["e2e/autochess.spec.ts", "e2e/autochess-board.spec.ts", "e2e/autochess-online.spec.ts", "e2e/home-layout.spec.ts"]
     },
     "Settings, light and dark, install": {
       "paths": [

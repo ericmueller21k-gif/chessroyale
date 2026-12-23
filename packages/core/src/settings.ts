@@ -8931,6 +8931,31 @@ export const AUTOCHESS: AutoChessSettings = {
 };
 
 /**
+ * Casual Auto Chess between two people online (Dec 23; docs/areas/autochess.md, "Two players"). The rules are AUTOCHESS's; these are the
+ * online game's own numbers. No rank, coins, XP or crates.
+ *
+ * - `live`: open to everyone. While it's false only admins and beta testers can search (and a server with test switches on).
+ * - `joinSeconds`: once paired, both must open the game within this, or it is called off.
+ * - `goneSeconds`: a player whose connection drops can come back for this long, while the game goes on; after it they lose.
+ * - `resultSeconds`: how long a round's result shows before the next round starts (sooner when both press Next round).
+ * - `graceMs`: a tap made in a step's last moment still counts if it reaches the server this late.
+ * - `keepMinutes`: a finished game stays open this long, so a reload still shows how it ended.
+ * - `fightRetrySeconds`: a fight the server was stopped in the middle of working out (a deploy) starts again after this.
+ */
+export const AUTOCHESS_PVP = {
+  live: false,
+  joinSeconds: 20,
+  goneSeconds: 60,
+  resultSeconds: 12,
+  graceMs: 400,
+  keepMinutes: 5,
+  fightRetrySeconds: 15,
+} as const;
+
+/** Auto Chess with short steps, for tests (`?quick=1`, a test switch): the bot game's and the online game's. Two seconds locked, so a test has time to try buying in the lock. */
+export const AUTOCHESS_QUICK: AutoChessSettings = { ...AUTOCHESS, buySeconds: 7, lockSeconds: 2, revealSeconds: 1.5, fightMoveMs: 60, fightFastMoveMs: 30, introSeconds: 2, introReplyMs: [300, 600] };
+
+/**
  * Residents (Eric, Nov 25: "have 200 bots made which just sit on the server and play ranked ... so like any time of day I can login
  * and see games played"; the design: notes/residents-design.md on claude/director-notes; docs/decisions/2026-11-25-residents-program.md).
  * Real accounts (`users.resident`) played by a headless program outside the game's servers (`scripts/residents/run.ts`), through the
