@@ -184,6 +184,7 @@ export function RaceTower({
 
   return (
     <div
+      data-tut="scoreboard"
       class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${avg ? "" : " tower-noavg"}${pin ? " tower-pinned" : ""}${room ? " tower-room" : ""}`}
       style={{ "--row": `${ROW}px` }}
     >

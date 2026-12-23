@@ -39,7 +39,7 @@ export const UNAUDITED_LINE = "Our server couldn't check your part of this match
 /** A 50 v 50 you played in a party of friends (CROWD_PARTY.ranked off): why yours didn't count, in place of the unranked line. */
 export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't change.";
 
-export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home", pair }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string; /** A two-board match: its own line in place of the boss's, and both bosses (TwoBoards.tsx). */ pair?: { line: string; names: readonly string[] } }) {
+export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home", pair, practice = false }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string; /** A two-board match: its own line in place of the boss's, and both bosses (TwoBoards.tsx). */ pair?: { line: string; names: readonly string[] }; /** The tutorial's made-up match (sceneGame): its whole page for a guest too, its rank's row whatever your account has. */ practice?: boolean }) {
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
   // XP (Nov 9): an online game's by its lobby code, as its room writes it; a solo game's with its result (App.tsx).
@@ -49,7 +49,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const rank = useGameRank(match, xpAsk);
   // (The 50 v 50's rank row on the end page (Eric, Dec 13: mockup B on every end page): decided as the page first draws, so the plate keeps
   // its size: an online 50 v 50 that can move your rank, signed in. A match that moved nothing shows your rank still.)
-  const [rankRow] = useState(() => isCrowdFifty(match) && !!match.serverPaced && match.ranked !== false && !match.partied && !!yourModeRank("crowd"));
+  const [rankRow] = useState(() => practice || (isCrowdFifty(match) && !!match.serverPaced && match.ranked !== false && !match.partied && !!yourModeRank("crowd")));
   // A computer has the side bar (its Settings); a boss battle's gear is left out there (Eric, round 2).
   const sidebar = useMedia(GAME_MENU);
   // Out at a cut (Crowd): the breakdown measures you against the line you missed.
@@ -203,7 +203,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   // A guest where sign-in is set up (Eric, Dec 14: "the end game screen should just be completely wiped and just be like nothing here,
   // sign in to view"): none of the result, standings, rewards or review, one line and the ways in where they were, and the screen's own
   // buttons where they always are. Signing up or in leaves the match first.
-  if (limitedGuest())
+  if (limitedGuest() && !practice)
     return (
       <div class="screen results mm-screen es-no-review es-screen results-wiped">
         <div class="results-top">
@@ -317,7 +317,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         {bossResult && match.challenges?.result && <ChallengeResultCard list={match.challenges.list} result={match.challenges.result} />}
         {/* You resigned: a loss on your record (a boss battle says nothing of the record: its counts just move, Eric, Nov 7). */}
         {resigned && !bossResult && <p class="team-result bad">It counts as a loss.</p>}
-        {team && !bossResult && !left && (
+        {team && !bossResult && !left && !practice && (
           <p class={`team-result ${gameWinner === team ? "good" : gameWinner ? "bad" : ""}`}>
             {gameWinner === team
               ? `Your team (${team === "w" ? "White" : "Black"}) won the game: a win on your record.`
