@@ -18,7 +18,7 @@ Lane: `item-builder` (crate items and shop cosmetics; its checklist for adding a
   is kept for God King packs and, later, things like boss and attack animations.
 - **The Welcome Chest** (Dec 23, behind `TUTORIAL.live`; [2026-12-23-welcome-chest.md](../decisions/2026-12-23-welcome-chest.md)): for finishing all five tutorials, once an account ever:
   a random item a slot, never a ride, never tradeable or forged. No table: its one op, `welcome-chest:<ledger id>`, is its state. `/?chest=earned` opens it on a test server.
-- **The locker's All / Tradeable / Not tradeable row** (Dec 23): under the slot tabs, always there, greyed on Boards and Champions, not remembered.
+- **The locker's All / Tradeable / Not tradeable row** (Dec 23): over the items, on every tab that lists items (Boards and Champions have their own choices there); not remembered.
 - **Friend trades** (Dec 16, built with `TRADES.enabled` off: only admins trade, both sides; [2026-12-16-friend-trades.md](../decisions/2026-12-16-friend-trades.md);
   core `trades.ts`, server `trades.ts` and `trades-api.ts`; the screens: Eric's pick, option A of the mockups on branch `stills/friend-trades`, built Dec 16,
   [2026-12-16-friend-trades-screens.md](../decisions/2026-12-16-friend-trades-screens.md)):

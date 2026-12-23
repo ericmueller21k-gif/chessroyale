@@ -68,7 +68,7 @@ test("the chest opens once with an item a slot, then the walk puts the first one
   await filter.getByRole("button", { name: "Not tradeable" }).click();
   await expect(items).toHaveCount(slots);
   await page.getByRole("tab", { name: "Boards" }).click();
-  await expect(filter.getByRole("button", { name: "Tradeable", exact: true })).toBeDisabled();
+  await expect(filter).toHaveCount(0);
 });
 
 test("the walk's pawn wears the item in the light, though home's hidden pawn has the same clip shape", async ({ page }) => {

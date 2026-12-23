@@ -10672,14 +10672,10 @@ body:has(.gk-command) > .dk-plus {
     grid-template-columns: repeat(7, 1fr) 1.45fr 1fr;
   }
 }
-/* What you can trade and what you can't (Dec 23): one short row under the tabs, always there; greyed where a tab shows no items. */
+/* What you can trade and what you can't (Dec 23): one short row over the items, on every tab that lists items. */
 .locker-trade button {
   padding: 6px 4px;
   font-size: 12px;
-}
-.locker-trade button:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 /* The locker's Boards tab (Dec 19, BoardsTab; Settings' board list before): its boards in rows of three on a phone, more where there's
    room, each with its "Not tradeable" line's place kept so every box is the same height. */

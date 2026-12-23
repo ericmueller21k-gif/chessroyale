@@ -1978,14 +1978,16 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
           </button>
         ))}
       </div>
-      {/* (Always there, so nothing shifts: greyed on Boards and Champions, which show choices of their own.) */}
-      <div class="shop-tabs locker-trade" role="group" aria-label="Show" data-testid="locker-trade">
-        {TRADE_FILTERS.map(([f, name]) => (
-          <button type="button" key={f} aria-pressed={trade === f} disabled={ownTab} class={trade === f ? "on" : ""} data-tut={f === "no" ? "locker-never" : undefined} onClick={() => setTrade(f)}>
-            {name}
-          </button>
-        ))}
-      </div>
+      {/* (Part of the items' list: Boards and Champions put their own choices in its place, and the tabs above never move.) */}
+      {!ownTab && (
+        <div class="shop-tabs locker-trade" role="group" aria-label="Show" data-testid="locker-trade">
+          {TRADE_FILTERS.map(([f, name]) => (
+            <button type="button" key={f} aria-pressed={trade === f} class={trade === f ? "on" : ""} data-tut={f === "no" ? "locker-never" : undefined} onClick={() => setTrade(f)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
       {tab === "boards" && <BoardsTab />}
       {tab === "champions" && <LockerChampions onShop={onChampions} />}
       {!ownTab && !stacks.length && <p class="muted">{inTab.length ? (trade === "no" ? "Everything here can be traded." : "Nothing here can be traded.") : "No crate items here yet. Open a crate!"}</p>}
