@@ -92,7 +92,7 @@ import { pickOpenings, startsInCheck, type Opening } from "./openings.ts";
 import { START_FEN, applyMove, baseAt, fenAtPly, gameEnd, legalMoves, materialSlips, moveNumber, sideToMove, toSan, type GameEnd } from "./rules.ts";
 import { timeoutChoices, timeoutMove, type ScoredMove } from "./timeout-move.ts";
 import type { MoveScore } from "./uci.ts";
-import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, ENGINE_MAX_ELO, RECLUSE_CHILD, TOWER_SHOP, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_BRAIN, BOSS_LEVEL, ENGINE_MAX_ELO, RECLUSE_CHILD, TOWER_SHOP, bossBrainFor, bossLevelBase, bossLevelNow, bossRatingShown, childRating, childStep, difficultyDraw, floorDraw, floorStrength, levelForMaia, sideRefusal, type BossBrain, type BossBrainPlan, type BossForm, type FloorStrength, type MaiaDraw } from "@chessroyale/core";
 import { humanBrainMove, within, type BrainNote, type HumanEngineLike } from "./boss-brain.ts";
 import {
   allowedSearch,
@@ -2062,7 +2062,10 @@ export class MatchRunner {
       const plan = bossBrainFor(b.id ?? "", b.elo, picked, maia, { alone: floor.rating });
       return plan.brain === "stockfish" ? plan : { ...plan, draw: floorDraw(this.settings.towerFloor!) };
     }
-    return bossBrainFor(b.id ?? "", b.elo, picked, maia, { crowd: this.alive().length > 1, alone: this.settings.bossAloneMaia || undefined });
+    const plan = bossBrainFor(b.id ?? "", b.elo, picked, maia, { crowd: this.alive().length > 1, alone: this.settings.bossAloneMaia || undefined });
+    // (Very easy draws looser, alone or a party alike; never the Hidden Boss, whose brain is fixed.)
+    const draw = plan.brain === "stockfish" || BOSS_BRAIN.fixed[b.id ?? ""] ? undefined : difficultyDraw(this.settings);
+    return draw ? { ...plan, draw } : plan;
   }
 
   /** The moves the boss may play now (a pie stops it too), or null: any legal move. */

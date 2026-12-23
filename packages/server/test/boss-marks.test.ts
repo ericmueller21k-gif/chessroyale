@@ -26,6 +26,8 @@ async function world() {
 describe("boss marks", () => {
   it("a level is a difficulty only when it's one of Boss alone's Maia ratings", () => {
     expect(BOSS_DIFFICULTY.map((d) => difficultyOfLevel(d.maia))).toEqual(BOSS_DIFFICULTY.map((d) => d.id));
+    // (Very easy was 700 until Dec 23: a win stored then keeps its mark.)
+    expect(difficultyOfLevel(700)).toBe("very-easy");
     expect([difficultyOfLevel(1601), difficultyOfLevel(null)]).toEqual([null, null]);
   });
 
