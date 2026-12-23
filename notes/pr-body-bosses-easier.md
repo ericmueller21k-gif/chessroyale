@@ -11,10 +11,7 @@ Eric, Dec 23: "very easy for like bosses is like 600 or whatever. Like it's got 
 **Wins, before → after** (`reports/easy-bosses.md`): floor 1, 600 player 50/60 → 51/60 (85%), 800 player 56/60 → 57/60 (95%): on the aim, but within chance of before. Very easy, three bosses: 600 player 21/60 → 47/60, 800 player 42/60 → 59/60. Floor 5: 7/20 → 14/20 and 11/20 → 18/20. Floor 2 at 600: 17/20 → 13/20, within chance.
 Dungeon fights alone, reaching Santa: 800 player 1% → 14%, 1200 player 70% → 93%. The 1200 careful and typical bots reach him 94% and 87% of the time, above that report's targets.
 
-**Fixed after the first CI run (3 flaky tests, each a cause found; each passed 20 of 20 here):**
-- **A boss's words are never hidden while he leaps.** A real bug, on `main` too: Sawyer's "Measure once, cut twice!" went after 1 of its 4.2 seconds when his leap home left no room by his head. It now stands at his own spot.
-- **The admins' debug line** left out the number when Very easy's loose draw picked a move past Maia's eight listed ones. The draw was right; Maia now says the move's place ("Maia's #13").
-- **The Ninja's preview:** the test looked for cuts that show for a few frames. It now watches from before the tap.
+**Fixed after the first CI run (3 flaky tests, each a cause found; each passed 20 of 20 here):** **a boss's words are never hidden while he leaps.** A real bug, on `main` too: Sawyer's "Measure once, cut twice!" went after 1 of its 4.2 seconds when his leap home left no room by his head. It now stands at his own spot. **The admins' debug line** left out the number when Very easy's loose draw picked a move past Maia's eight listed ones. The draw was right; Maia now says the move's place ("Maia's #13"). **The Ninja's preview:** the test looked for cuts that show for a few frames. It now watches from before the tap.
 
 **Not fixed:** a device where Maia fails or isn't loaded in 20 s gets Stockfish, which won all 40 floor 1 games against the 600 and 800 players. That gets its own PR next (claude/easy-stand-in).
 
