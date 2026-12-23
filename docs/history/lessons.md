@@ -1852,3 +1852,9 @@ board had one move where it had two. A battle stops being kept once it has a res
 move still waiting for its score. Every reload loaded the boss again and scored that move again. The test allowed 5 seconds for it, and with
 four browsers at once it failed 6 times in 8. Now the board is kept as it ended. The first version of the fix passed 28 repeats with the
 won board upside down, since that screen turns the board to whoever is to move; only the stills showed it. The test now compares the board too.
+
+## Name tags dimmed between two sizes (Dec 23, 2026)
+
+`e2e/town-tags.spec.ts:86` found almost no white in a sidekick's blue tag (0.5% where it wants 3%). On a 1x screen the tag's picture was made at
+a whole size but drawn at the exact one, so a tag of 8.5 px was a 9 px picture shrunk, and its thin letters blurred into the blue. The
+sidekick usually stops right beside you, at 11 px, where the two agree. Drawn at the size it was made at, the same tag has 3.8%.
