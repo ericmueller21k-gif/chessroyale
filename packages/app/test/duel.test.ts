@@ -132,6 +132,29 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(q.state).toEqual({ kind: "cancelled" });
   });
 
+  it("Auto chess's queue is asked at its own address, its Cancel too, and is never the 1 v 1 search a reload carries on with", async () => {
+    vi.stubGlobal("location", { search: "" });
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(url);
+      return asked.length === 1 ? new Response(JSON.stringify({ searching: true, ticket: "t-auto" })) : url.includes("/play") ? new Promise<Response>(() => undefined) : new Response("{}");
+    });
+    vi.resetModules();
+    const { DuelQueue, savedDuelQueue } = await import("../src/duel.ts");
+    const mine = new DuelQueue();
+    void (mine as unknown as { save(): void }).save();
+    const saved = savedDuelQueue();
+    expect(saved).toBeTruthy();
+    const q = new DuelQueue(null, false, "autochess");
+    void q.start();
+    await vi.waitFor(() => expect(asked).toEqual(["/api/autochess/play", "/api/autochess/play?ticket=t-auto"]));
+    q.cancel();
+    expect(asked.at(-1)).toBe("/api/autochess/cancel?ticket=t-auto");
+    expect(savedDuelQueue()).toEqual(saved);
+  });
+
   it("the server's clock: the quickest message's sample is kept, not the latest", async () => {
     const { NetDuel } = await import("../src/duel.ts");
     const d = new NetDuel("ABCDE") as unknown as { onMessage(m: unknown): void; offset: number };

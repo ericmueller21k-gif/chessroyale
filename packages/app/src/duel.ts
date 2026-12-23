@@ -579,10 +579,10 @@ export class NetDuel implements DuelSession {
 const seatOf = (p: DuelSide): DuelSide => (p.uid === TEST_LADDER.botId ? { ...p, uid: null } : { ...p });
 
 /** A kept clock sample is replaced by a slower one after this long (the two clocks drift a little). */
-const OFFSET_KEEP_MS = 5 * 60_000;
+export const OFFSET_KEEP_MS = 5 * 60_000;
 
 /** Reloads the page for a new app, unless it did so in the last minute (then false: a loop helps nobody). */
-function reloadOnce(): boolean {
+export function reloadOnce(): boolean {
   const key = "brc.duelReloadAt";
   try {
     const at = Number(sessionStorage.getItem(key));
@@ -992,16 +992,18 @@ export class DuelQueue {
   /**
    * `resume`: carry on with a search saved before a reload (its ticket, its wait). `town`: begun at a town's park table (Nov 27): the
    * first ask says so (`town=1`), and once paired the town seats the pair at that table (server live-hub.ts townMatch).
+   * `game`: Auto chess's queue is asked the same way (`/api/autochess/`); its search is its start screen's, and a reload ends it.
    */
   constructor(
     resume?: SavedQueue | null,
     private readonly town = false,
+    private readonly game: "1v1" | "autochess" = "1v1",
   ) {
     const t = testParams();
     // (A resumed search keeps its own, where the test switches are allowed: the address may have lost them.)
     this.test = resume && testSwitchesAllowed() ? { ...resume.test } : {};
     if (!resume)
-      for (const k of ["pool", "clock", "fewAfter"]) {
+      for (const k of ["pool", "clock", "fewAfter", "quick"]) {
         // (The pool as App's and Squads' queues read it: kept after a mode switch or a left queue drops it from the address.)
         const v = k === "pool" ? queuePool() : t.get(k);
         if (v) this.test[k] = v;
@@ -1024,14 +1026,14 @@ export class DuelQueue {
 
   private set(s: DuelQueueState) {
     this.state = s;
-    if (s.kind !== "searching") saveQueue(null);
+    if (s.kind !== "searching" && this.game === "1v1") saveQueue(null);
     this.emit();
   }
 
-  /** The test switches the server reads (`pool`, `clock`), and the ticket. */
+  /** The test switches the server reads (`pool`, `clock`, Auto chess's `quick`), and the ticket. */
   private params(): string {
     const q = new URLSearchParams();
-    for (const k of ["pool", "clock"]) if (this.test[k]) q.set(k, this.test[k]!);
+    for (const k of ["pool", "clock", "quick"]) if (this.test[k]) q.set(k, this.test[k]!);
     if (this.ticket) q.set("ticket", this.ticket);
     else if (this.town) q.set("town", "1");
     const s = q.toString();
@@ -1040,7 +1042,7 @@ export class DuelQueue {
 
   /** Saved for a reload, after every ask. */
   private save() {
-    if (this.stopped || this.state.kind !== "searching") return;
+    if (this.stopped || this.state.kind !== "searching" || this.game !== "1v1") return;
     saveQueue({ ticket: this.ticket, since: this.state.since, at: Date.now(), test: this.test });
   }
 
@@ -1049,7 +1051,7 @@ export class DuelQueue {
     while (!this.stopped) {
       let res: Response;
       try {
-        res = await fetch(`/api/1v1/play${this.params()}`, { method: "POST" });
+        res = await fetch(`/api/${this.game}/play${this.params()}`, { method: "POST" });
       } catch {
         await new Promise((r) => setTimeout(r, 2000));
         continue;
@@ -1110,7 +1112,9 @@ export class DuelQueue {
   }
 
   private tellCancel(ticket: string) {
-    void fetch(`/api/1v1/cancel?ticket=${encodeURIComponent(ticket)}`, { method: "POST" }).catch(() => undefined);
+    // (A test's own pool is a queue of its own: told there.)
+    const pool = this.test.pool ? `&pool=${encodeURIComponent(this.test.pool)}` : "";
+    void fetch(`/api/${this.game}/cancel?ticket=${encodeURIComponent(ticket)}${pool}`, { method: "POST", keepalive: true }).catch(() => undefined);
   }
 }
 

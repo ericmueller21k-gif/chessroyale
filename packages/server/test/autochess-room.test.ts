@@ -57,9 +57,9 @@ function buying(seed = 1) {
 /** Buys the first offer this player can, or null. */
 function buyOne(t: ReturnType<typeof table>, s: Seat) {
   const { you, round } = t.view(s);
-  const slot = you!.shop!.slots.findIndex((o) => !buyBlock(you!.army, you!.gold, o, AUTOCHESS, you!.level));
+  const slot = you!.shop.slots.findIndex((o) => !buyBlock(you!.army, you!.gold, o, AUTOCHESS, you!.level));
   if (slot < 0) return null;
-  const offer = you!.shop!.slots[slot]!;
+  const offer = you!.shop.slots[slot]!;
   t.send(s, { t: "buy", round, slot, ...offer });
   return offer;
 }
@@ -105,6 +105,39 @@ describe("the steps", () => {
     expect(t.last("a")).toMatchObject({ phase: "buy", round: 3, color: "w" });
   });
 
+  it("nothing can be bought in the meeting, though round 1 is dealt; and its reveals count from the buying's start", () => {
+    const t = table(3);
+    t.come("a");
+    t.come("b");
+    expect(t.view("a")).toMatchObject({ phase: "meet", round: 1 });
+    const before = JSON.stringify([t.room.r.match, t.room.r.round]);
+    const { slots } = t.view("a").you!.shop;
+    slots.forEach((o, slot) => (["buy", "hold"] as const).forEach((what) => t.send("a", { t: what, round: 1, slot, ...o })));
+    t.send("a", { t: "reroll", round: 1, done: 0 });
+    t.send("a", { t: "xp", round: 1, level: t.view("a").you!.level, xp: t.view("a").you!.xp });
+    t.send("a", { t: "next", round: 1 });
+    expect(JSON.stringify([t.room.r.match, t.room.r.round])).toBe(before);
+
+    t.pass(AUTOCHESS.introSeconds * 1000);
+    const start = t.now();
+    for (const s of ["a", "b"] as const) while (buyOne(t, s));
+    const first = revealTimes()[0]! * 1000;
+    t.pass(start + first - 1 - t.now());
+    expect([...t.last("a").them!.revealed!, ...t.last("b").them!.revealed!]).toEqual([]);
+    t.pass(1);
+    expect([...t.last("a").them!.revealed!, ...t.last("b").them!.revealed!].map((r) => r.at)).toContain(first / 1000);
+  });
+
+  it("a game stored in its meeting with no round dealt (the version before) deals it when the meeting ends", () => {
+    const t = table();
+    t.come("a");
+    t.come("b");
+    Object.assign(t.room.r, { round: null, match: newAcRecord("ABCDE", T0, { a: player("ann"), b: player("bob") }).match });
+    t.pass(AUTOCHESS.introSeconds * 1000);
+    expect(t.last("a")).toMatchObject({ phase: "buy", round: 1, endsAt: t.now() + BUY });
+    expect(buyOne(t, "a")).not.toBeNull();
+  });
+
   it("goes on until a side has no HP left, then keeps the result and closes keepMinutes later", () => {
     const t = buying(4);
     for (let round = 1; !t.room.r.end; round++) {
@@ -137,7 +170,7 @@ describe("buying", () => {
   it("a bought piece lands on its square for its price; the same tap sent twice buys once", () => {
     const t = buying();
     const before = t.view("a");
-    const offer = before.you!.shop!.slots[0]!;
+    const offer = before.you!.shop.slots[0]!;
     const tap: AcClientMessage = { t: "buy", round: 1, slot: 0, ...offer };
     t.send("a", tap);
     expect(t.last("a").you).toMatchObject({ gold: before.you!.gold - AUTOCHESS.prices[offer.kind], army: { board: { [offer.square]: offer.kind } } });
@@ -167,7 +200,7 @@ describe("buying", () => {
     const t = buying(2);
     t.room.r.match.you.gold = 50;
     const at = () => t.view("a").you!;
-    const [first] = at().shop!.slots;
+    const [first] = at().shop.slots;
     t.send("a", { t: "hold", round: 1, slot: 0, ...first! });
     expect(at().army.bench).toEqual([first]);
     expect(t.view("b").them!.bench).toEqual([first]);
@@ -180,14 +213,14 @@ describe("buying", () => {
     const sold = at().gold;
     t.send("a", { t: "reroll", round: 1, done: 0 });
     t.send("a", { t: "reroll", round: 1, done: 0 });
-    expect(at().shop!.rerolls).toBe(1);
+    expect(at().shop.rerolls).toBe(1);
     t.send("a", { t: "reroll", round: 1, done: 1 });
     expect(at().gold).toBe(sold - 1);
     // (Buy XP sent twice buys once.)
     const { level, xp } = at();
     for (let i = 0; i < 2; i++) t.send("a", { t: "xp", round: 1, level, xp });
     expect(at()).toMatchObject({ gold: sold - 1 - AUTOCHESS.levels.buyXpCost, level: 5 });
-    const next = at().shop!.slots[1]!;
+    const next = at().shop.slots[1]!;
     t.send("a", { t: "hold", round: 1, slot: 1, ...next });
     t.send("a", { t: "sellHeld", round: 1, index: 0, ...next });
     expect(at().army.bench).toEqual([]);
@@ -221,7 +254,7 @@ describe("buying", () => {
     let same = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const t = buying(seed);
-      const kinds = (s: Seat) => t.view(s).you!.shop!.slots.map((o) => o.kind + o.square[0]).join();
+      const kinds = (s: Seat) => t.view(s).you!.shop.slots.map((o) => o.kind + o.square[0]).join();
       if (kinds("a") === kinds("b")) same++;
       expect(JSON.stringify(t.inbox)).not.toMatch(/seed/i);
     }
@@ -254,6 +287,25 @@ describe("what the other side sees", () => {
     const [n, m] = [t.last("a").them!.revealed!.length, t.last("b").them!.revealed!.length];
     expect(n + m).toBeGreaterThan(0);
     expect(Math.abs(n - m)).toBeLessThanOrEqual(1);
+  });
+
+  it("each is sent their own streak and shop, in every step", () => {
+    const t = buying(3);
+    toFight(t);
+    fightOver(t, "w");
+    const check = () => {
+      for (const [s, key] of [["a", "you"], ["b", "bot"]] as const) {
+        const { wins, losses } = t.room.r.match[key];
+        expect(t.view(s).you, `${s}, ${t.view(s).phase}`).toMatchObject({ wins, losses, shop: { slots: t.room.r.round![s].shop.slots } });
+      }
+    };
+    expect([t.view("a").you!.wins, t.view("b").you!.wins, t.view("b").you!.losses]).toEqual([1, 0, 1]);
+    check();
+    t.pass(AUTOCHESS_PVP.resultSeconds * 1000);
+    check();
+    t.pass(BUY);
+    expect(t.view("a").phase).toBe("move");
+    check();
   });
 
   it("an unseen action of theirs (a reroll) sends the other nothing at all", () => {

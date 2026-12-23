@@ -8968,6 +8968,8 @@ export const AUTOCHESS_PVP = {
   keepMinutes: 5,
   maxRounds: 25,
   idleRounds: 3,
+  /** A found game that hasn't opened after this long (s): Back works, so nobody is stuck on "Opponent found…". */
+  backAfterSeconds: 4,
   fightRetrySeconds: 15,
 } as const;
 

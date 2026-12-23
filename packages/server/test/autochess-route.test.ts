@@ -26,7 +26,9 @@ async function world() {
   /** Every search that reached the queue: its ticket, and who. */
   const asked: { ticket: string | null; info?: { uid: string; blocks: string[] } }[] = [];
   const queue = { autochessNext: async (ticket: string | null, info?: { uid: string; blocks: string[] }) => (asked.push({ ticket, info }), { searching: true, ticket: "ticket-0001", waitedMs: 0 }) };
-  const games = { idFromName: (n: string) => n, get: () => ({}) };
+  const games = { idFromName: (n: string) => n, get: () => ({ status: async (uid?: string) => ({ phase: "buy", yours: uid === yours.id }) }) };
+  /** Whose game it is, as the object would say. */
+  const yours = { id: "" };
   const env = { DB: d1, LOAD_TEST: "1", RESEND_API_KEY: "re_test", ADMIN_EMAILS: "boss@example.com, cheat+alt@example.com", MATCHMAKER: { idFromName: (n: string) => n, get: () => queue }, AUTOCHESS: games };
   const account = async (email: string) => {
     const user = await signInWithIdentity(sql, null, "email", email, {}, now);
@@ -37,8 +39,21 @@ async function world() {
     const res = await worker.fetch(new Request(`https://hunchess.com/api/autochess/play${ticket && `?ticket=${ticket}`}`, { method: "POST", headers: token ? { cookie: `hc_session=${token}` } : {} }), { ...env, ...more } as never, ctx);
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
-  return { sql, asked, account, play };
+  const status = async (token: string | null) => {
+    const res = await worker.fetch(new Request("https://hunchess.com/api/autochess/game/ABCDE", { headers: token ? { cookie: `hc_session=${token}` } : {} }), env as never, ctx);
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+  return { sql, asked, account, play, yours, status };
 }
+
+it("a game's address says it is open to its own players only, so anyone else's app stops trying", async () => {
+  const w = await world();
+  const [ann, cy] = [await w.account("ann@example.com"), await w.account("cy@example.com")];
+  w.yours.id = ann.id;
+  expect(await w.status(ann.token)).toEqual({ status: 200, body: { open: true, phase: "buy" } });
+  expect(await w.status(cy.token)).toEqual({ status: 403, body: { open: false, message: "That game is between two other players." } });
+  expect((await w.status(null)).status).toBe(403);
+});
 
 describe("who may search", () => {
   it("not someone signed out, nor a player: with a ticket or without, the queue is never asked", async () => {

@@ -14,6 +14,7 @@ import { NetMatch, forgetSeat, hasSeat, lobbyStatus, type LobbyGone, type LobbyR
 import { exitFor, exitMatch, exitNote, leftMazeFight, onExitMatch, setExitTo } from "./match-exit.ts";
 import { useRecluseTalk } from "./recluse-talk.ts";
 import { ConfirmExit, MatchMenu, type MatchExit } from "./components/MatchMenu.tsx";
+import type { AcExit } from "./screens/AutoChess.tsx";
 import type { LeftHow } from "@chessroyale/chess";
 import type { ChallengeResult, MatchChallengesOption } from "@chessroyale/core";
 import type { Results, SoloMatch } from "./solo.ts";
@@ -2830,7 +2831,9 @@ export function App() {
     twoBoardsExit,
     () => leaveTwoBoards(true),
   );
-  const autoNav = sideNav("auto", () => ({ kind: "leave", note: "You go home, and this game ends. Nothing is recorded.", go: autoBack, row: "Leave", ask: "Leave this game?" }), () => {});
+  // (What leaving would lose is the page's to say: a bot game, a game against a person, or nothing before one: AutoChess.tsx.)
+  const autoExit: AcExit = useRef<MatchExit | null>(null);
+  const autoNav = sideNav("auto", () => autoExit.current, autoBack);
   // (Once the game is out, the page the side menu asked for: a match gone or at its results, a duel over, a squad out, auto chess left.)
   useEffect(() => {
     const s = sideNext;
@@ -2881,8 +2884,9 @@ export function App() {
       if (!match && tp) return { kind: "tower", code: tp.code };
       return party ? { kind: "squads", code: party.code } : null;
     },
-    // (Nor over a 1 v 1 still on: a profile's Challenge made a lobby over it, its clock running. Dec 23.)
-    canCreate: () => !match && !squads && !(duel && duelExit(duel)),
+    // (Nor over a 1 v 1 or an Auto chess game against a person that's still on: a profile's Challenge made a lobby over the 1 v 1, its clock
+    // running. Dec 23.)
+    canCreate: () => !match && !squads && !(duel && duelExit(duel)) && !(showAutoChess && autoExit.playing),
     create: async () => {
       // (In Chess Town it asks first, as every way out does: Eric, Nov 13. A profile's Challenge over the town makes a game.)
       if (inTown && !(await new Promise<boolean>((ok) => setTownAsk({ dest: "your game", go: () => { if (showingMaze) leaveDungeon(false, true); ok(true); }, stay: () => ok(false) })))) return "stayed";
@@ -3117,8 +3121,16 @@ export function App() {
       <>
         {/* The front door's frame (Nov 8): the same side menu and right column as home, so neither moves on the way in. */}
         <FrontFrame page="autochess" nav={autoNav}>
-          <AutoChessScreen onBack={autoBack} />
+          <AutoChessScreen onBack={autoBack} exit={autoExit} leavingSearch={leavingSearchFirst} />
         </FrontFrame>
+        {/* (A name tapped in a game against a person: their profile over it, as 1 v 1's.) */}
+        {profileOpen && (
+          <div class="fd-overlay">
+            <FrontFrame>
+              <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
+            </FrontFrame>
+          </div>
+        )}
         {sideConfirm}
       </>
     );
@@ -3461,6 +3473,7 @@ export function App() {
           onBack={() => pageBack(() => setShowSettings(false))}
           onHandbook={() => openHandbook("settings")}
           onAutoChess={() => {
+            closeProfile();
             setShowSettings(false);
             setShowAutoChess(true);
             history.replaceState(null, "", "/autochess");

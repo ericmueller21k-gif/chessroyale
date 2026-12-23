@@ -940,7 +940,7 @@ const AUTOCHESS_CLOSED = "Auto chess against people isn't open yet.";
  *     two who have waited longest play each other. An account whose last game is still open gets that game's code (`back`).
  *   POST /api/autochess/cancel?ticket= → {}: Cancel (a game made for that ticket already ends for its player as if they left).
  *   GET /api/autochess/open → { open }: whether this account may play it now.
- *   GET /api/autochess/game/CODE → { open, phase } | 404; /api/autochess/game/CODE/ws: its WebSocket, for its two players.
+ *   GET /api/autochess/game/CODE → { open, phase } | 403 (not one of its two players) | 404; /api/autochess/game/CODE/ws: its WebSocket, for them.
  * While AUTOCHESS_PVP.live is false: admins, or anyone on a server with test switches on.
  */
 async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: WaitUntil): Promise<Response | null> {
@@ -988,8 +988,9 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
   if (!m) return json({ message: "Not found" }, 404);
   const game = games.get(games.idFromName(m[1]!.toUpperCase()));
   if (m[2]) return game.fetch(request);
-  const status = request.method === "GET" ? await game.status() : null;
-  return status ? json({ open: true, phase: status.phase }) : json({ open: false, message: "That game has ended." }, 404);
+  const status = request.method === "GET" ? await game.status((await accountOf(request, env, waitUntil))?.id) : null;
+  if (!status) return json({ open: false, message: "That game has ended." }, 404);
+  return status.yours ? json({ open: true, phase: status.phase }) : json({ open: false, message: "That game is between two other players." }, 403);
 }
 
 /** A queue's refusal while ranked's leave rules lock a mode (403 { message, lockedUntil, lock }, as 1 v 1's; the app shows the message). Counted per mode (1 v 1's keeps its name). */

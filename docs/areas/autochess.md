@@ -13,12 +13,14 @@ chess (shelved demo) ›"). Why it is the way it is: [docs/decisions/2026-10-19-
 [a TFT-style economy: whole-number gold, Eric's prices](../decisions/2026-11-01-autochess-tft-economy.md), Nov 1, after that;
 [the reveal: live circles, piece for piece by kind every 3 s](../decisions/2026-11-02-autochess-reveal.md), Nov 2, last).
 
-## Two players (Dec 23; the server's half, not on a screen yet)
+## Two players (Dec 23)
 
 - Casual: no rank, coins, XP or crates, and nothing kept. While `AUTOCHESS_PVP.live` is false, only admins get in (and a server with test switches on). Kill switch: `PAUSE_AUTOCHESS`. Why: [the decision](../decisions/2026-12-23-autochess-two-players.md).
 - **The queue** pairs the two who waited longest (`queue.ts` `PAIR_OLDEST`), never two with a block between them; one open game per account, and a new search answers its code. Routes: `index.ts` `autochessRoute`.
 - **The game:** `autochess-room.ts` is the logic (pure), `autochess-do.ts` the object, `autochess-fight.ts` the fight, `packages/chess/src/autochess/pvp.ts` the messages. The server decides everything; each player is sent only their own view (`AcRoom.view`), and every roll is drawn fresh, so there is no seed to work out.
-- Away for `goneSeconds` (60) or doing nothing for `idleRounds` (3; any tap counts, and `you.idle` warns that player) loses, Leave loses at once, both away means no winner. After `maxRounds` (25) more HP wins, or it's a tie. Tests: `packages/server/test/autochess-{room,do,route}.test.ts`, `e2e/autochess-online.spec.ts`.
+- **The start** (`screens/AutoChessStart.tsx`, on 1 v 1's search stage): Play a bot or Find a player, with the puzzle from the start, so nothing moves when a search begins. Only those who may play people see it; anyone else goes straight to the bot. Play a bot also works during a search: `AutoChessPeople` (`AutoChess.tsx`) leaves the queue first, and a match found at that moment sends the other player back to searching. A found game that hasn't opened after `backAfterSeconds` (4) lets you go Back, which tells the server; one that closed or isn't yours comes back here with the reason.
+- **The screen** is the bot game's own: `autochess/online.ts` (`AcOnline`, `gameOf`) turns the server's view into its state, with you at the bottom, and `film.ts` plays the server's fight back. A new connection takes the clock and the step's start afresh (a phone's clock can stop while it sleeps), and a Leave pressed with no connection goes once there is one.
+- Away for `goneSeconds` (60) or doing nothing for `idleRounds` (3; any tap counts, and "Tap anything to stay in the game." shows in the last round before it, `AcOnline.notice`) loses, Leave loses at once, both away means no winner. After `maxRounds` (25) more HP wins, or it's a tie. Tests: `packages/server/test/autochess-{room,do,route}.test.ts`, `e2e/autochess-online.spec.ts`.
 
 ## How it works today (v9)
 

@@ -7,6 +7,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { useMedia } from "./components/QuickChat.tsx";
 import { SearchPuzzle } from "./components/SearchPuzzle.tsx";
+import { AutoChessStart, type AcStartStep } from "./screens/AutoChessStart.tsx";
 import { autoMove, puzzleStars, startPuzzle, tryMove, type Puzzle } from "./search-puzzles.ts";
 import PUZZLE_LIST from "./search-puzzles.json" with { type: "json" };
 const PUZZLES: readonly Puzzle[] = PUZZLE_LIST;
@@ -17,6 +18,7 @@ import {
   RAID_SETTINGS,
   RANKED_1V1,
   mulberry32,
+  pausedLine,
   rankView,
   xpGrant,
   type ItemLook,
@@ -251,6 +253,17 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
       <div class="fd-home queueing">
         <div class="fd-home-main">{stage}</div>
       </div>
+    </FrontFrame>
+  );
+}
+
+/** Auto chess's start (Dec 23), in the front door's frame as /autochess draws it: choosing, searching, found, and its longest line. */
+function AutoChessStartScene({ step }: { step: AcStartStep }) {
+  const computer = useMedia("(min-width: 1024px)");
+  const [puzzle] = useState(() => autoMove(startPuzzle(PUZZLES.find((x) => puzzleStars(x.rating) === 2)!)));
+  return (
+    <FrontFrame page="autochess" nav={computer ? NO_NAV : undefined}>
+      <AutoChessStart step={step} you={{ name: youName(), look: ETCH_LOOK.w, rank: null }} puzzle={<SearchPuzzle initial={puzzle} />} onBack={noop} onBot={noop} onFind={noop} onCancel={noop} />
     </FrontFrame>
   );
 }
@@ -532,6 +545,10 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchPuzzle: () => <DuelSearchScene step="mid" />,
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
+  autochessStart: () => <AutoChessStartScene step={{ kind: "choose" }} />,
+  autochessSearch: () => <AutoChessStartScene step={{ kind: "searching", waitedMs: 65_000 }} />,
+  autochessFound: () => <AutoChessStartScene step={{ kind: "found" }} />,
+  autochessRefused: () => <AutoChessStartScene step={{ kind: "choose", note: pausedLine("autochess") }} />,
   duelVote: () => <DuelScene step="vote" />,
   duelCountdown: () => <DuelScene step="countdown" />,
   duelReconnecting: () => <DuelScene step="reconnect" />,
