@@ -44,7 +44,7 @@ const bringUp = (name: string, block: ScrollLogicalPosition = "center") => docum
 const bringPodium = () => {
   document.querySelector(".tut-stage .results")?.scrollIntoView({ block: "start" });
   const podium = document.querySelector(`.tut-stage [data-tut~="podium"]`);
-  if (podium && podium.getBoundingClientRect().bottom > innerHeight * 0.78) bringUp("podium", "start");
+  if (podium && podium.getBoundingClientRect().bottom > innerHeight * 0.74) bringUp("podium", "start");
 };
 
 const steps: Step<CrowdDemo>[] = [
