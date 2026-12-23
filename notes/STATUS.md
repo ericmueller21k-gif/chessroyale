@@ -391,6 +391,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 2026-12-23 02:46Z by the clock (the mumble: 1)
 - **Eric: "1 for mumble"** (hum, low and warm). Told the kit's helper; pip and burr leave the code.
 
+## 2026-12-23 02:50Z by the clock (the kit's review: MERGE AFTER FIXES)
+- notes/reviews/tutorial-progress.md: all eleven go to the kit's helper, 1 to 8 with its next push; then a delta read by session_01JuCWRrtLr9EzWvpeD8e8ui (waiting), the layout watch's look, and the kit's PR.
+- 83's cause and pictures are with claude/squads-after-relay. The layout watch is finishing layout-fixes-9.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
