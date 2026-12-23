@@ -642,6 +642,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **kit-2** 780ec067c4eeb9efc4140692a8d558ad87b83d5a: fixes in, the kit's reviewer (session_01JuCWRrtLr9EzWvpeD8e8ui) reads the delta.
 - **#1699**: third read MERGE AFTER two fixes (a tower invite leaves a running Auto Chess game without asking; a late cancel after a reload or with two tabs) and three tests; its helper pushes once with main in; then the same reviewer (session_01JuCWRvmZRQYQoEBXkXVxu1) reads the delta. notes/reviews/autochess-screen.md, "Third read".
 
+## 2026-12-23 07:36 (by the clock): d9ba24f23 live; #1700 has the layout watch's MERGE
+
+- **Main d9ba24f23 is live** (07:33Z). GitHub's line: #1694, #1689, main ffbcbf371, main d9ba24f23, then #1701 to #1704.
+- **#1699 at 79e87446c:** full run green (0 failed, 0 flaky); waits for the third read's fixes, one more push.
+- **#1700:** layout watch MERGE at 01278bc4; waits for squads-replay:135's cause and one push. It and #1703 fit together (the Squads helper tried both).
+- **When Auto Chess against people opens to everyone (AUTOCHESS_PVP.live):** the Squads tutorial's line about Auto Chess must change, in every language.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
