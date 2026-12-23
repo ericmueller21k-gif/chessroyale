@@ -784,7 +784,7 @@ test("the question to leave a 1 v 1 follows the game (Dec 22): opened in the vot
   }
 });
 
-test("a computer's side menu on the versus screen asks first, as on the board (Dec 23: it left the game with no question, the opponent still in it)", async ({ browser }) => {
+test("a computer's side menu on the versus screen asks first, as on the board (Dec 23)", async ({ browser }) => {
   test.skip(!isComputer(), "a computer's side menu");
   const a = await player(browser, "Ann versus");
   const b = await player(browser, "Bo versus");
