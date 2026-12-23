@@ -743,7 +743,7 @@ test("a tablet held sideways (Dec 8, Eric: \"reuse the same dimensions that we d
   await ctx.close();
 });
 
-test("a touch laptop's small window (Dec 23): its browser ignores the tablet's viewport, so the page keeps the window's own height, nothing cut off", async ({ browser }) => {
+test("a small window on a computer with touch and no mouse (a Windows tablet without its keyboard, Dec 23): its browser ignores the tablet's viewport, so the page keeps the window's own height, nothing cut off", async ({ browser }) => {
   test.skip(!desktop(), "opens its own touch window");
   const ctx = await browser.newContext({ viewport: { width: 900, height: 700 }, hasTouch: true, deviceScaleFactor: 1 });
   const page = await ctx.newPage();

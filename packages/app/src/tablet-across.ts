@@ -28,7 +28,7 @@ export function acrossWidth(d: { touchNoHover: boolean; landscape: boolean; scre
 
 const TOUCH = "(pointer: coarse) and (hover: none)";
 const LANDSCAPE = "(orientation: landscape)";
-/** The page really is laid out that wide: a computer's browser (a touch laptop's) ignores the viewport tag, and keeps its window's own. */
+/** The page really is laid out that wide: a computer's browser ignores the viewport tag, and keeps its window's own. */
 const LAID_OUT = `(min-width: ${TABLET_ACROSS.width}px)`;
 
 /** This window's viewport, now (the meta tag's content). */
@@ -50,7 +50,8 @@ export const ACROSS_CLASS = "tablet-across";
  * turning (a foldable opened; a test's window made another device's): the class goes with the viewport, so a window that stops being a
  * sideways tablet never keeps the laptop's frame (Dec 13: a 2000 px window kept it, and its full-window panels were held to the frame).
  * Changing the viewport fires a resize too, which finds the same viewport: nothing loops. The class waits for the page to be that wide
- * (LAID_OUT, asked again as it changes): a touch laptop's window keeps its own width, so the 768 px frame cut its page (Dec 23).
+ * (LAID_OUT, asked again as it changes): a computer with touch and no mouse (a Windows tablet without its keyboard)
+ * keeps its window's width, so the 768 px frame cut its page (Dec 23). A touch laptop's trackpad is a mouse: it never gets here.
  */
 export function watchTabletAcross(): void {
   const meta = document.querySelector('meta[name="viewport"]');
