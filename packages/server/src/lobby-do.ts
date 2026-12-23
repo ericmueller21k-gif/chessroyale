@@ -4,7 +4,7 @@ import type { ClientMessage, LobbyCloseReason, Opening, ServerMessage } from "@c
 import openings from "@chessroyale/chess/data/openings.json";
 import { LobbyCore, MATCH_STARTED, atTheDoor, crowdEntrantsOf, crowdRankedLobby, etchLobby, hostBoardOk, lobbyClosing, messageTexts, newLobbyRecord, residentsOnly, unauditedFor, type LobbyRecord, type PartyLobby, type PendingResult, type ServerScoreRequest } from "./lobby.ts";
 import { DEVICE_COOKIE, SIGN_IN_TO_PLAY, accountOr503, ageAnswer, isSignedIn, readCookie, signInRequired, withSecrets } from "./api.ts";
-import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, recordResult, shopState, type ResultEtch } from "./accounts.ts";
+import { ICONS, d1Sql, ensureSchema, grantReward, isPixelIcon, ownedItems, recordResult, type ResultEtch } from "./accounts.ts";
 import { partyFloorWrite, towerCrateKey } from "./tower.ts";
 import { payTickets, useTowerItem } from "./tower-shop.ts";
 import { bossBattleStmt, outcomeOf, type BossRecord } from "./fairplay-bosses.ts";
@@ -34,6 +34,7 @@ import { hisTryOut, phase2Unvouched, type Phase2SearchRequest } from "./bosses/r
 import { writeFight } from "./recluse-stats.ts";
 import { serverError } from "./problems.ts";
 import type { Sql } from "./accounts.ts";
+import { readTogether } from "./reads.ts";
 import { socketAllows } from "./socket-limits.ts";
 import { wornLook } from "./locker.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
@@ -156,23 +157,23 @@ export class Lobby extends DurableObject<Env> {
   /**
    * Someone joining, from their account: their icon and the shop items they own (quick chat's packs, null: unread), and
    * the rating stored on it (`users.rating`, a raid boss's strength; null: none yet). Read once, on joining, never per
-   * move. The two reads fail apart, so a failed shop read never costs the rating (the raid's boss would meet the prior).
+   * move, in one trip (Dec 23). The reads fail apart (but on an overload), so a failed shop read never costs the rating (the raid's boss would meet the prior).
    * Also their name (the seat's, so a name a moderator reset stays reset whatever the device sends; null: unread), any
    * chat ban (chat moderation; undefined: unread) and what they wear (their locker's, never the device's: wornLook; undefined: unread).
    */
   private async joiningProfileOf(userId: string, admin: boolean): Promise<{ name: string | null; icon: string | null; owned: string[] | null; rating: number | null; block: ChatBlock | null | undefined; chatOn: boolean; look: ItemLook | undefined }> {
-    const sql = d1Sql(this.env.DB!);
+    const sql = readTogether(d1Sql(this.env.DB!));
     const now = Date.now();
-    const [row, shop, block, look] = await Promise.all([
+    const [row, owned, block, look] = await Promise.all([
       sql.first<{ name: string; icon: string; rating: number | null; chat_on: number | null }>("SELECT name, icon, rating, chat_on FROM users WHERE id = ?", userId).catch(() => null),
-      shopState(sql, userId).catch(() => null),
+      ownedItems(sql, userId).catch(() => null),
       chatBlock(sql, userId, now).catch(() => undefined),
       wornLook(sql, userId, admin),
     ]);
     if (block !== undefined) this.chatChecked.set(userId, now);
     const icon = row && (isPixelIcon(row.icon) || (ICONS as readonly string[]).includes(row.icon)) ? row.icon : null;
     const rating = typeof row?.rating === "number" && Number.isFinite(row.rating) ? row.rating : null;
-    return { name: typeof row?.name === "string" ? row.name : null, icon, owned: shop?.owned ?? null, rating, block, chatOn: row?.chat_on === 1, look };
+    return { name: typeof row?.name === "string" ? row.name : null, icon, owned, rating, block, chatOn: row?.chat_on === 1, look };
   }
 
   /**
