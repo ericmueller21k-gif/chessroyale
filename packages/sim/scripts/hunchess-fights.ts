@@ -9,7 +9,7 @@
 import { writeFileSync } from "node:fs";
 import { AUTOCHESS, mulberry32 } from "@chessroyale/core";
 import { HunchessEngine } from "@chessroyale/chess/hunchess";
-import { playFight, rulesFor } from "../../app/src/autochess/fight.ts";
+import { playFight, rulesFor } from "@chessroyale/chess/autochess";
 import { sparseStarts } from "../src/hunchess-starts.ts";
 
 const arg = (k: string, d: string) => process.argv.find((a) => a.startsWith(k + "="))?.slice(k.length + 1) ?? d;

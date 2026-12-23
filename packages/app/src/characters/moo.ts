@@ -1577,6 +1577,7 @@ export const MOO_LINES: Partial<Record<import("./boss-beats.ts").Beat, readonly 
   flurry: ["Moonbeams! (MOO MOO MOO!)", "Lights out, little pieces!", "Moo, go! (MOO! {sparkle})"],
   dazed: ["Oh dear. Too much moon. (…moo. {zzz})", "Easy, buddy. Easy. (Moo… {zzz})", "Moo… so sleepy… (Moo. {zzz})"],
   kingAttack: ["Shine, shine, shine! (MOO! {sparkle})", "Sorry, King. Moo wants to win! (Moo!)", "Moonbeam, moonbeam, moonbeam! (MOO!)"],
+  championAttack: ["Big moonbeam, coming up! (MOO!)", "Moo says hold still! (Moo! {moon})", "The moon picked you! (MOO!)"],
 };
 /** How often each moment speaks (Smudgy's, plus his wax, flurry and dazed always; his powers' moments always say theirs). */
 export const MOO_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {

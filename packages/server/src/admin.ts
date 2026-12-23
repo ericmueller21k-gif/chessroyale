@@ -901,7 +901,7 @@ export function policy() {
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export const when = (t: number | null | undefined) => (t ? new Date(t).toISOString().slice(0, 16).replace("T", " ") : "");
 /** The admin pages with a tab in the bar on top (PR 10): fair play's review and payments, side by side. */
-export const ADMIN_TABS = { fairplay: ["Fair play", "/admin/fairplay"], payments: ["Payments", "/admin/payments"], events: ["Events", "/admin/events"] } as const;
+export const ADMIN_TABS = { fairplay: ["Fair play", "/admin/fairplay"], payments: ["Payments", "/admin/payments"], events: ["Events", "/admin/events"], testers: ["Testers", "/admin/testers"] } as const;
 /** The bar of admin tabs, `tab` the one open (bold, not a link). */
 const adminTabs = (tab: keyof typeof ADMIN_TABS) =>
   `<nav class="tabs">${Object.entries(ADMIN_TABS)
@@ -931,6 +931,7 @@ form.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}input[type=text]
 button{font:inherit;min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}button.ban{border-color:var(--bad);color:var(--bad)}button.clear{border-color:var(--ok);color:var(--ok)}
 nav a{margin-right:12px}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin:6px 0 0}details summary{cursor:pointer}
 nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px}nav.tabs a,nav.tabs b{padding:8px 14px;margin:0;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0}nav.tabs b{border-color:var(--line);background:var(--card)}
+@media (max-width:480px){nav.tabs a,nav.tabs b{padding:8px}}.card>b{overflow-wrap:anywhere}
 button:disabled{opacity:.45;cursor:default}form.inline{display:inline}form.inline button{min-height:28px;padding:2px 10px}
 </style></head><body><main>${tab ? adminTabs(tab) : ""}${body}</main><script nonce="${nonce}">document.addEventListener("submit",function(e){var m=e.target.getAttribute("data-confirm");if(m&&!confirm(m))e.preventDefault()})</script></body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "content-security-policy": adminCsp(nonce) } },

@@ -340,6 +340,7 @@
         "e2e/boss-select.spec.ts",
         "e2e/boss-side.spec.ts",
         "e2e/side-same-size.spec.ts",
+        "e2e/speech-steady.spec.ts",
         "e2e/boss-speech.spec.ts",
         "e2e/king-attack.spec.ts",
         "e2e/silly-fit.spec.ts",
@@ -923,14 +924,16 @@
     "Auto chess, the demo": {
       "paths": [
         "packages/app/src/autochess/**",
+        "packages/chess/src/autochess/**",
         "e2e/autochess-helpers.ts",
         "packages/app/src/screens/AutoChess.tsx",
         "packages/app/src/components/AcStarArt.tsx",
         "packages/app/src/components/FloatGold.tsx",
         "packages/app/src/components/AcHits.tsx",
-        "packages/chess/src/hunchess/**"
+        "packages/chess/src/hunchess/**",
+        "packages/server/src/autochess-*.ts"
       ],
-      "specs": ["e2e/autochess.spec.ts", "e2e/autochess-board.spec.ts", "e2e/home-layout.spec.ts"]
+      "specs": ["e2e/autochess.spec.ts", "e2e/autochess-board.spec.ts", "e2e/autochess-online.spec.ts", "e2e/home-layout.spec.ts"]
     },
     "Settings, light and dark, install": {
       "paths": [
@@ -1185,6 +1188,10 @@
     "the admins' Payments tab (Dec 2, payments PR 10: refunds, chargebacks, holds, closures, Find, Refund everything, Lift hold, Reopen)": {
       "paths": ["packages/server/src/payments-admin.ts"],
       "specs": ["e2e/fairplay.spec.ts"]
+    },
+    "the admins' Testers tab (Dec 23: beta testers added by email, their starting coins at sign-in)": {
+      "paths": ["e2e/testers.spec.ts", "packages/server/src/testers.ts", "packages/server/src/testers-admin.ts"],
+      "specs": ["e2e/testers.spec.ts"]
     },
     "Stripe (Dec 13, payments PR 8: the checkout, the webhook, the return check, refunds' money; the e2e keeps the stand-in checkout)": {
       "paths": ["packages/server/src/stripe.ts", "packages/server/src/checkout.ts"],

@@ -1,9 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { AUTOCHESS, mulberry32, type AutoChessSettings } from "@chessroyale/core";
-import { buyOffer, emptyArmy, halfSquares, heldBlock, kindBlock, placeBlock, placeHeld, squareBlock, starUpTarget, usableSquares } from "../src/autochess/army.ts";
-import { beginRound, newMatch, roundSeed } from "../src/autochess/economy.ts";
-import { buyFromSlot, holdFromSlot, newShop, oddsFor, refillSlot, replaceTaken, rerollBlock, rerollFor, rerollPrice, rerollShop, rerollWords, rollOffer, shopSeed, type Shop } from "../src/autochess/shop.ts";
-import { KINDS, type Army, type Kind, type Offer } from "../src/autochess/types.ts";
+import {
+  beginRound,
+  buyFromSlot,
+  buyOffer,
+  emptyArmy,
+  halfSquares,
+  heldBlock,
+  holdFromSlot,
+  kindBlock,
+  KINDS,
+  newMatch,
+  newShop,
+  oddsFor,
+  placeBlock,
+  placeHeld,
+  refillSlot,
+  replaceTaken,
+  rerollBlock,
+  rerollFor,
+  rerollPrice,
+  rerollShop,
+  rerollWords,
+  rollOffer,
+  roundSeed,
+  shopSeed,
+  squareBlock,
+  starUpTarget,
+  usableSquares,
+  type Army,
+  type Kind,
+  type Offer,
+  type Shop,
+} from "@chessroyale/chess/autochess";
 
 const share = (kinds: readonly Kind[]) => Object.fromEntries(KINDS.map((k) => [k, (100 * kinds.filter((x) => x === k).length) / kinds.length])) as Record<Kind, number>;
 const king = (color: "w" | "b" = "w") => emptyArmy(color, color === "w" ? "e1" : "e8");

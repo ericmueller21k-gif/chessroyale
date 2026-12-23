@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { BOARD_SEL, named, test, expectSameBoxes } from "./helpers.ts";
-import { QUICK_CHAT } from "../packages/app/src/autochess/chat.ts";
-import { sellValue } from "../packages/app/src/autochess/army.ts";
-import type { Kind } from "../packages/app/src/autochess/types.ts";
+import { QUICK_CHAT } from "../packages/chess/src/autochess/chat.ts";
+import { sellValue } from "../packages/chess/src/autochess/army.ts";
+import type { Kind } from "../packages/chess/src/autochess/types.ts";
 import {
   phone, PLAIN, NEVER, FIGHT, TWOQ, MOVE, HELD, PRICES, NAMES, watchErrors, root, openAutoChess, goldOf, soundCount, clockOf, stepLabel, say, center, tap,
   tapGreyed, tapSquare, dragMouse, middle, offers, card, silhouette, piece, lockButton, xpButton, youBench, theirBench, held, benchMiddle,

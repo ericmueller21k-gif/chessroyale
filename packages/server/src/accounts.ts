@@ -65,6 +65,7 @@ import {
   type XpGrant,
   cleanCountry,
   shownFlag,
+  priceMoved,
 } from "@chessroyale/core";
 import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, openingRng, wearCopy, type AdminCheck, type LockerState } from "./locker.ts";
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
@@ -80,6 +81,7 @@ import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
 import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
+import { TESTERS_SCHEMA } from "./testers.ts";
 import { CAPSULE_SCHEMA, grantCapsule } from "./champion-capsule.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView } from "@chessroyale/core";
@@ -315,6 +317,8 @@ const SCHEMA = [
   ...CHAMPIONS_SCHEMA,
   // The Welcome Champion Capsule: one row per account that got one (Dec 21; champion-capsule.ts).
   ...CAPSULE_SCHEMA,
+  // Beta testers an admin added by email, and whose starting coins were given (Dec 23; testers.ts).
+  ...TESTERS_SCHEMA,
 ];
 
 /**
@@ -2090,6 +2094,14 @@ export async function setChatPicks(sql: Sql, userId: string, body: { lines?: unk
 /** A coin spend that didn't go through (a change meanwhile, twice; no request id): nothing was charged. */
 export const SPEND_RETRY = "That didn't go through. Try again.";
 
+/** A refused coin buy: `short` of coins, or `price`, the server's own, which isn't the one the page showed. */
+export type BuyRefused = { ok: false; short?: true; price?: number; message: string };
+/**
+ * Refuses a buy whose page showed another price (`shown`, as its request says) than the one charged now (Dec 22). Asked after a retry is
+ * answered and before anything is spent. The server only ever charges its own price. No `shown`: a page from before Dec 22, sold as before.
+ */
+export const otherPrice = (shown: unknown, price: number): BuyRefused | null => (shown === undefined || shown === price ? null : { ok: false, price, message: priceMoved(price) });
+
 /**
  * Gets an item (free while SHOP_FREE is on, otherwise paid in coins). What you really own decides (an admin copy is
  * never one: it neither stops nor pays for a real one); `admin` only shapes the shop it answers with, as shopState's.
@@ -2152,6 +2164,7 @@ export async function buyItem(sql: Sql, userId: string, itemId: unknown, now: nu
  * coins never go below zero. Its key is the app's request id for the tap (`key:<ledger id>:<request>`): a retry buys nothing more and
  * answers the first buy, even once the coins for another are gone; two taps are two requests, two buys, each paid in full or refused.
  * No request id (not our app): refused, nothing charged. `short`: refused for want of coins ("You need 100 coins. You have 40.").
+ * `shown`: the price the page showed (otherPrice).
  */
 export async function buyKey(
   sql: Sql,
@@ -2159,7 +2172,8 @@ export async function buyKey(
   request: string | null,
   now: number,
   admin = false,
-): Promise<{ ok: true; shop: ShopState; locker: LockerState } | { ok: false; short?: true; message: string }> {
+  shown?: unknown,
+): Promise<{ ok: true; shop: ShopState; locker: LockerState } | BuyRefused> {
   const me = request ? await ledgerAccount(sql, userId) : null;
   if (!request || !me) return { ok: false, message: SPEND_RETRY };
   const op = keyFor(opKeys.request("key", request), me);
@@ -2167,6 +2181,8 @@ export async function buyKey(
   // (A retry of a buy made already: answered as it is, never planned again, so a retry after the last coins went is no refusal.)
   if (await firstLeg(sql, op)) return bought();
   const price = keyPrice();
+  const moved = otherPrice(shown, price);
+  if (moved) return moved;
   const done = await applySpend(sql, me, price, (spend) => ({ id: op, reason: "key", now, when: spend.when, legs: [leg.keys(userId, 1), ...spend.legs] }));
   // (Not applied by this attempt: another attempt of the same request may have, meanwhile.)
   if (done === "applied" || done === "replay" || (await firstLeg(sql, op))) return bought();
@@ -2206,7 +2222,7 @@ export const NOT_ON_SALE = "That isn't on sale yet.";
  * legs, so every attempt of this call writes the same roll and a retry reads what was stored: it never rolls again. The op's key is the
  * app's request id for the tap (`crate:<ledger id>:<request>`, the bundle's `bundle:…`): a retry buys nothing more and answers the first
  * buy, even once the coins for another are gone; two taps are two requests, two buys, each paid in full or refused. No request id (not
- * our app): refused, nothing charged. `short`: refused for want of coins ("You need 200 coins. You have 40.").
+ * our app): refused, nothing charged. `short`: refused for want of coins ("You need 200 coins. You have 40."). `shown`: as buyKey's.
  */
 export async function buyShopCrates(
   sql: Sql,
@@ -2216,7 +2232,8 @@ export async function buyShopCrates(
   now: number,
   admin = false,
   rng?: Rng,
-): Promise<{ ok: true; shop: ShopState; locker: LockerState; bought: CratesBought } | { ok: false; short?: true; message: string }> {
+  shown?: unknown,
+): Promise<{ ok: true; shop: ShopState; locker: LockerState; bought: CratesBought } | BuyRefused> {
   if (!isCrateOffer(offer) || !offerOnSale(offer)) return { ok: false, message: NOT_ON_SALE };
   const me = request ? await ledgerAccount(sql, userId) : null;
   if (!request || !me) return { ok: false, message: SPEND_RETRY };
@@ -2226,6 +2243,8 @@ export async function buyShopCrates(
   const first = await cratesBought(sql, op);
   if (first) return answer(first);
   const price = offerPrice(offer);
+  const moved = otherPrice(shown, price);
+  if (moved) return moved;
   const legs = crateLegs(offer, rng ?? openingRng());
   const done = await applySpend(sql, me, price, (spend) => ({ id: op, reason: offer === "bundle" ? "bundle" : "crate", now, when: spend.when, legs: [...legs, ...spend.legs] }));
   // (Not applied by this attempt: another attempt of the same request may have, meanwhile. Either way the answer is what's stored.)

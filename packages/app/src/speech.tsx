@@ -335,9 +335,15 @@ export function VoiceBubble({
  * most 60% of `inner`: the box as wide as its line. Else two balanced rows when two rows hold the line at the room's width (measured:
  * the box laid out at the room's width, counted by its height): the text `w1`/2 plus the longest word, so the words break without a
  * third row, and never as wide as the line (so it breaks), at most the room. Else three rows: the box as wide as the room, the text
- * wrapped to fill it (`wide3`).
+ * wrapped to fill it (`wide3`). `rows`: the width two balanced rows wrap at, the least that still takes two. Measured once: the browser's own
+ * `text-wrap: balance` broke a line anew as it typed, each browser its own way (Dec 22).
  */
-function bubbleFit(e: HTMLElement): { width: number; three: boolean } | null {
+interface Fitted {
+  width: number;
+  three: boolean;
+  rows?: number;
+}
+function bubbleFit(e: HTMLElement): Fitted | null {
   const room = e.parentElement?.clientWidth ?? 0;
   // (Not laid out just now (it or a parent `display: none`: his place's box while he's on the board, `.rc-away`): nothing to measure.
   // A width taken then is the frame's alone, 0 + padding, and kept: a phone's empty 26 px sliver at the countdown, Nov 14.)
@@ -352,8 +358,15 @@ function bubbleFit(e: HTMLElement): { width: number; three: boolean } | null {
   const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
   const inner = room - padX;
   // (The box's width is set for each measure, then put back. offsetWidth and offsetHeight, not its box: the entrance scales it.)
-  const was = e.style.width;
-  const wasMax = e.style.maxWidth;
+  const { width: was, maxWidth: wasMax } = e.style;
+  const wasRows = e.style.getPropertyValue("--rows");
+  const putBack = () => {
+    e.style.width = was;
+    e.style.maxWidth = wasMax;
+    if (wasRows) e.style.setProperty("--rows", wasRows);
+    else e.style.removeProperty("--rows");
+  };
+  e.style.removeProperty("--rows");
   e.style.maxWidth = "none";
   e.style.width = "max-content";
   const one = e.offsetWidth;
@@ -374,15 +387,30 @@ function bubbleFit(e: HTMLElement): { width: number; three: boolean } | null {
   const roomRows = Math.round((e.offsetHeight - padY) / line);
   if (clip) clip.style.webkitLineClamp = "";
   if (three) e.classList.add("wide3");
-  e.style.width = was;
-  e.style.maxWidth = wasMax;
+  putBack();
   const w1 = one - padX;
   // (A pixel to spare: offsetWidth rounds, and a current Chrome's letters are a hair over 9 px, so while it typed "My scarf!" broke in two rows
   // and its box shrank once it was whole. Dec 22.)
   if (w1 <= 0.6 * inner) return { width: one + 1, three: false };
   if (roomRows > 2) return { width: room, three: true };
   const text = Math.max(longest, Math.min(inner, w1 / 2 + longest, w1 - 1));
-  return { width: Math.min(room, Math.ceil(text + padX)), three: false };
+  const width = Math.min(room, Math.ceil(text + padX));
+  // Its two rows: the narrowest they can be, found by halves.
+  const words = e.querySelector<HTMLElement>(".speech-clip")!;
+  const clamp = words.style.webkitLineClamp;
+  words.style.webkitLineClamp = "none";
+  e.style.width = `${width}px`;
+  let [least, most] = [Math.ceil(longest), Math.floor(width - padX)];
+  while (least < most) {
+    const mid = (least + most) >> 1;
+    e.style.setProperty("--rows", `${mid}px`);
+    if (words.offsetHeight > 2.5 * line) least = mid + 1;
+    else most = mid;
+  }
+  words.style.webkitLineClamp = clamp;
+  putBack();
+  // (Half a pixel to spare, as every box's rows have: styles.css `.speech-clip`.)
+  return { width, three: false, rows: most + 0.5 };
 }
 
 /** Says a line into a voice once, as it's first drawn (a moment's line from inside its screen); draws nothing. */
@@ -391,14 +419,23 @@ export function Say({ voice, text, sayKey, priority = NORMAL, paced }: { voice: 
   return null;
 }
 
-/** Where `line` stands in the box `e` by a speaker whose head is `head` (`placed`: by his head): a copy of it, laid out unseen, then taken out. */
-function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box & { placed: boolean } {
+/** The box `e` with `line` in it, unseen, laid out as a line is drawn: in its `.speech-clip`, whose half pixel of room can save a row. */
+function copyOf(e: HTMLElement, line: string): HTMLElement {
   const c = e.cloneNode(false) as HTMLElement;
   c.classList.remove("fit1");
   c.removeAttribute("role");
   c.style.cssText = "visibility:hidden;animation:none";
-  c.textContent = line;
+  const clip = document.createElement("span");
+  clip.className = "speech-clip";
+  clip.textContent = line;
+  c.append(clip);
   e.after(c);
+  return c;
+}
+
+/** Where `line` stands in the box `e` by a speaker whose head is `head` (`placed`: by his head): a copy of it, laid out unseen, then taken out. */
+function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box & { placed: boolean } {
+  const c = copyOf(e, line);
   const p = placeBubble(c, head, false, away)?.place;
   if (p?.width) c.style.width = `${p.width}px`;
   if (p?.small) c.classList.add("fit1");
@@ -412,12 +449,7 @@ function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box 
 
 /** The size of `line` in a box `e` that keeps one place: a copy of it, laid out unseen, in the plain font where the pixel one would lie over a board. */
 function sizeOfLine(e: HTMLElement, line: string): { w: number; h: number } {
-  const c = e.cloneNode(false) as HTMLElement;
-  c.classList.remove("fit1");
-  c.removeAttribute("role");
-  c.style.cssText = "visibility:hidden;animation:none";
-  c.textContent = line;
-  e.after(c);
+  const c = copyOf(e, line);
   if (overHard(c)) c.classList.add("fit1");
   const size = { w: c.offsetWidth, h: c.offsetHeight };
   c.remove();
@@ -617,7 +649,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
   useLayoutEffect(() => {
     if (plain && el.current) el.current.style.visibility = "";
   }, [plain]);
-  const [fitted, setFitted] = useState<{ width: number; three: boolean } | null>(null);
+  const [fitted, setFitted] = useState<Fitted | null>(null);
   useLayoutEffect(() => {
     const e = el.current;
     if (!balanced || !e) return;
@@ -682,7 +714,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
   // for its first moments a box stayed under the menu or off the edge (Hollow's words, Nov 11: 21 px under a computer's side menu).)
   const move = fit.dx || fit.dy ? `${fit.dx > 0 ? Math.ceil(fit.dx) : Math.floor(fit.dx)}px ${Math.ceil(fit.dy)}px` : null;
   const at_ = placed ? placedStyle(placed) : {};
-  const style = fitted || (move && !placed) || placed ? { ...(fitted ? { width: `${fitted.width}px` } : {}), ...(move && !placed ? { translate: move } : {}), ...at_ } : undefined;
+  const style = fitted || (move && !placed) || placed ? { ...(fitted ? { width: `${fitted.width}px`, ...(fitted.rows ? { "--rows": `${fitted.rows}px` } : {}) } : {}), ...(move && !placed ? { translate: move } : {}), ...at_ } : undefined;
   return (
     <div ref={el} class={`${cls}${now - at < 200 ? " fresh" : ""}${leaving ? " leaving" : ""}${fit.step ? ` fit${fit.step}` : placed?.small ? " fit1" : ""}${fitted?.three ? " wide3" : ""}`} style={style} role="status" aria-label={words || plainLine(text)} data-fit={fit.step} data-tail={placed?.tail} {...props}>
       {/* (One block inside the box, the line's words in it: a bar's bubble clamps it to three rows, styles.css.) */}

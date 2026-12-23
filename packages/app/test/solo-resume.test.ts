@@ -3,6 +3,7 @@ import { BOSS_ADMIN_FIRST, BOSS_POWERS, DEFAULT_SETTINGS, DUNGEON_TOKENS, stackB
 import { BIRDIE_BEATS, MatchRunner, birdieTurnLayout, START_FEN, chooseRush, dodgeArena, dodgeTimeline, legalMoves, lightsOutTimeline, lineSquares, powerWinShowMs, rushBeats, rushTimeline, type UciEngine } from "@chessroyale/chess";
 import { KEPT_ENDED, KEPT_NOT_LOADED, account, askForfeitFirst, forfeitKeptSolo, keptSoloOpen, loadAccount, offerKeptSolo, reofferKeptSolo, takeKeptSolo } from "../src/account.ts";
 import { HUMAN, loadOpenings, SoloMatch } from "../src/solo.ts";
+import { TwoBoardMatch, soloBoard } from "../src/two-boards.ts";
 import { SoloKeep, forfeitAsk, keptMoves, keptSoloFor, loadKeptSolo, type KeptSolo } from "../src/solo-kept.ts";
 import { HOLIDAY_MAZE } from "../src/dungeon-tokens/maze.ts";
 import { placeOf } from "../src/dungeon-tokens/rules.ts";
@@ -219,6 +220,43 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
   }, 120_000);
 
   // (The review of #885, I3: Dodge's rounds weren't kept, so a reload replayed it from round 1, the answers known, a hit taken back.)
+  it("a two-board match, one board won: a reload has it won and whole at once, its last move never scored again (Dec 23)", async () => {
+    slow = 1500;
+    const pair = () => {
+      const tb = new TwoBoardMatch({ opponents: [{ bossId: "gingerbread", maia: 900 }, { bossId: "grex", maia: 900 }], keep: "u:7:cocoa" }, (o, _i, k) =>
+        soloBoard(new SoloMatch([slowEngine], "Ann", { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: o.bossId, bossFixedElo: 900, bossNoUltTest: true, ...k?.settings }, false, false)));
+      tb.start();
+      return { tb, on: (i: number) => tb.boards[i]!.view as SoloMatch };
+    };
+    let p = pair();
+    const bothWait = () => p.tb.waiting(0) && p.tb.waiting(1);
+    await until(p.on(0), bothWait, "both boards on your first move");
+    pick(p.on(0));
+    await until(p.on(0), () => p.on(0).moves.length === 1 && bothWait(), "your second move there");
+    // (The admins' 🏆: your next move ends the board as a mate does.)
+    p.on(0).runner.bossForceWin = true;
+    pick(p.on(0));
+    await until(p.on(0), () => p.tb.outcomes[0] === "won", "the first board won");
+    // (What its screen shows as it's won: the board you moved on, your move on it.)
+    const drawn = (m: SoloMatch) => (({ kind, board: b, move }) => ({ kind, move, fen: b.fen, last: b.lastMove, history: b.history }))(m.phase as Extract<SoloMatch["phase"], { kind: "scoring" }>);
+    const [moves, fen] = [structuredClone(p.on(0).moves), board(p.on(0)).fen];
+    const shown = { kind: "scoring", move: moves[1]!.move, fen: moves[1]!.fen, last: board(p.on(0)).history.at(-2), history: board(p.on(0)).history.slice(0, -1) };
+    expect(moves).toHaveLength(2);
+    for (let i = 1; i <= 2; i++) {
+      p.tb.dispose();
+      p = pair();
+      const won = p.on(0);
+      expect([p.tb.outcomes, won.decided?.bossResult], `reload ${i}`).toEqual([["won", null], "crowd"]);
+      // (Before any engine has answered: the match's record can't be a move short, nor the board drawn a move back.)
+      expect(won.moves, `reload ${i}`).toEqual(moves);
+      expect(drawn(won), `reload ${i}`).toEqual(shown);
+      await until(won, () => p.tb.waiting(1), "the other board on your move");
+      await step(10_000);
+      expect([won.moves, board(won).fen, p.tb.outcomes], `reload ${i}, later`).toEqual([moves, fen, ["won", null]]);
+    }
+    p.tb.dispose();
+  });
+
   it("Chandy's Dodge: each round kept as it closes; resumed, it goes on from the round due, never from round 1 again", async () => {
     // (Chandy is admins-first: met here as an admin's ?boss=chandy&power=dodge meets him.)
     const admins = BOSS_ADMIN_FIRST as string[];

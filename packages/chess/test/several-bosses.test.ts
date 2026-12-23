@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_BRAIN, BOSS_POWERS, BOSS_STAND_IN, floorDraw, hiddenBosses, mulberry32, newRun, startFloor, towerPool } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_BRAIN, BOSS_POWERS, BOSS_STAND_IN, DEFAULT_SETTINGS, floorDraw, hiddenBosses, lastStandDue, mulberry32, newRun, startFloor, towerPool } from "@chessroyale/core";
 import type { BossState, Settings } from "@chessroyale/core";
-import { MatchRunner, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
+import { MatchRunner, boardAltered, bossRules, crowdAllowed, legalMoves, pieceAt, rageNow, rageOf, rageSpeedOf, rageTick, sideRates, triggerUltimate } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitBosses, kitSettings, runBattle, sideTracked, withUltQuiet, type KitBattle } from "./boss-kit-lib.ts";
 import { grows } from "../src/bosses/gardener.ts";
 import { dueKind, landDue, playDue } from "./steps-lib.ts";
@@ -265,7 +265,7 @@ describe("several bosses: the Battle Tower's screens (PR 10)", () => {
     expect(runner(["gingerbread"]).bossView()!.powers!.events.every((e) => !("boss" in e))).toBe(true);
   }, 60_000);
 
-  it("no Last Stand on a tower floor, the test switch's included (Eric, Nov 19: \"no save in tower\")", () => {
+  it("the Last Stand comes on a tower floor of several too, the test switch's included (Eric, Dec 23, in place of Nov 19's \"no save in tower\")", () => {
     const stand = (patch: Partial<Settings>) => {
       const r = runner(["gingerbread", "clown"], "", 5, patch);
       r.forceLastStand = true;
@@ -274,8 +274,31 @@ describe("several bosses: the Battle Tower's screens (PR 10)", () => {
       return (r as unknown as { lastStandFor: (...a: unknown[]) => unknown }).lastStandFor(fen, "g2g4", 0.6, scored, { replies: {} });
     };
     expect(stand({})).toBeDefined();
-    expect(stand({ towerFloor: 2 })).toBeUndefined();
+    expect(stand({ towerFloor: 2 })).toBeDefined();
   });
+
+  it.each([[["gingerbread", "hollow"]], [["gingerbread", "clown"]], [["moo", "sawyer"]]])("the Last Stand sits out on a tower floor while any boss of the side has changed the board, not only the next to move (Eric, Oct 24): %j", async (ids) => {
+    const seen = { waiting: 0, sitsOut: 0 };
+    // (The kit's battles have the save off: lastStandFrom.)
+    await runBattle({ ...battle(ids), patch: { towerFloor: 4, lastStandFromMove: 0, lastStandFrom: DEFAULT_SETTINGS.lastStandFrom } }, null, (r, fen, who) => {
+      if (who !== "crowd") return;
+      const next = r.boss!;
+      if (boardAltered(next, fen) || !r.sideBosses().some((b) => b.id !== next.id && boardAltered(b, fen))) return;
+      const open = r.crowdAllowed() ?? legalMoves(fen);
+      if (open.length < 2 || next.lastStand || next.barred) return;
+      // (A blunder far past the bar: only the board the waiting boss changed can keep him out, as the forced save shows.)
+      const [best, played] = [open[0]!, open.at(-1)!];
+      const stand = () => (r as unknown as { lastStandFor: (...a: unknown[]) => unknown }).lastStandFor(fen, played, 0.55, [{ move: best, expected: 0.55, loss: 0 }, { move: played, expected: 0.05, loss: 50 }], { replies: {} });
+      expect(lastStandDue(50, 0.55, next.crowdMoves, next.kingCharges ?? 0, r.settings)).toBe(true);
+      seen.waiting++;
+      if (stand() === undefined) seen.sitsOut++;
+      r.forceLastStand = true;
+      expect(stand()).toBeDefined();
+      r.forceLastStand = false;
+    });
+    expect(seen.waiting).toBeGreaterThan(0);
+    expect(seen.sitsOut).toBe(seen.waiting);
+  }, 60_000);
 });
 
 describe("several bosses: the turn order and the merged layer", () => {

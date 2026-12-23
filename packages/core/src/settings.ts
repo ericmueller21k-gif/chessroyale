@@ -5601,7 +5601,7 @@ export const SHOP = {
    */
   boards: { basic: 150, rank: 400 },
   /**
-   * A random champion in a random color (Dec 21; core champions.ts): its price in coins, a placeholder, and the champions in the roll, each
+   * A random champion in a random color (Dec 21; core champions.ts): its price in coins (Eric, Dec 22) and the champions in the roll, each
    * as likely. A champion is sold only once he's listed, so one still for testers stays out. Empty: nothing is on sale and the button says so.
    */
   champions: { price: 500, roll: READY_CHAMPIONS },
@@ -6229,6 +6229,16 @@ export const AGE_GATE = {
  */
 export const ADMIN = {
   sessionHours: 12,
+} as const;
+
+/**
+ * Beta testers (Eric, Dec 23: "50,000 tokens to start marked internally as a beta play tester"; server testers.ts, the admins' Testers
+ * tab): the starting `coins` its form is filled in with and the most it takes (`coinsMax`), and the note's length.
+ */
+export const TESTERS = {
+  coins: 50_000,
+  coinsMax: 100_000,
+  noteMax: 200,
 } as const;
 
 /**
@@ -8714,6 +8724,8 @@ export interface AutoChessSettings {
    * `cashInValue` centipawns (a small nudge for the gold), so it cashes in when the pawn is lost anyway, not as a goal.
    */
   readonly cashInGold: number;
+  /** How long (ms) a pawn that cashes in stands on the last rank before it leaves the board. */
+  readonly cashInMs: number;
   readonly cashInValue: number;
   /**
    * Moves play at `fightFastMoveMs` (twice as fast) after this many moves a side (v5, Eric Oct 20), and also once either side is
@@ -8913,6 +8925,7 @@ export const AUTOCHESS: AutoChessSettings = {
   fightMoveMs: 600,
   fightNodes: 30000,
   cashInGold: 2,
+  cashInMs: 220,
   cashInValue: 20,
   fightFastAfter: 30,
   fightFastMoveMs: 300,
@@ -8967,6 +8980,37 @@ export const AUTOCHESS: AutoChessSettings = {
   pawnsPerFile: 3,
   bot: { lockFrom: 0.3, lockTo: 0.95, neverLockChance: 0.15, maxRerolls: 3, rerollGold: 7, rerollChance: 0.06, rerollChanceBare: 0.2, maxHolds: 2, holdChance: 0.5, placeBy: 0.7, maxXpBuys: 3, xpGold: 6, xpRichGold: 14, xpChance: 0.3, xpChanceFull: 0.7, saveChance: 0.3, saveKeep: 8, follow: { banked: 10, gold: 30, chance: 0.85, lateRound: 7, lowHp: 8 }, queenChange: 4, starUpChance: 0.95, adjustTries: 16, adjustDestinations: 3, adjustNodes: 8000, adjustMargin: 0.02 },
 };
+
+/**
+ * Casual Auto Chess between two people online (Dec 23; docs/areas/autochess.md, "Two players"). The rules are AUTOCHESS's; these are the
+ * online game's own numbers. No rank, coins, XP or crates.
+ *
+ * - `live`: open to everyone. While it's false only admins can search (and a server with test switches on).
+ * - `joinSeconds`: once paired, both must open the game within this, or it is called off.
+ * - `goneSeconds`: a player whose connection drops can come back for this long, while the game goes on; after it they lose.
+ * - `resultSeconds`: how long a round's result shows before the next round starts (sooner when both press Next round).
+ * - `graceMs`: a tap made in a step's last moment still counts if it reaches the server this late.
+ * - `keepMinutes`: a finished game stays open this long, so a reload still shows how it ended.
+ * - `maxRounds`: the last round. After it the side with more HP wins, and the same HP is a tie, so every game ends (within an hour). 137 whole
+ *   games between bots took 6 to 11 rounds (Dec 23), so a real game never gets here.
+ * - `idleRounds`: a player who does nothing at all for this many rounds in a row counts as gone, and loses. Any tap on the game counts as
+ *   doing something, and the round before it would happen, their screen says so.
+ * - `fightRetrySeconds`: a fight the server was stopped in the middle of working out (a deploy) starts again after this.
+ */
+export const AUTOCHESS_PVP = {
+  live: false,
+  joinSeconds: 20,
+  goneSeconds: 60,
+  resultSeconds: 12,
+  graceMs: 400,
+  keepMinutes: 5,
+  maxRounds: 25,
+  idleRounds: 3,
+  fightRetrySeconds: 15,
+} as const;
+
+/** Auto Chess with short steps, for tests (`?quick=1`, a test switch): the bot game's and the online game's. Two seconds locked, so a test has time to try buying in the lock. */
+export const AUTOCHESS_QUICK: AutoChessSettings = { ...AUTOCHESS, buySeconds: 7, lockSeconds: 2, revealSeconds: 1.5, fightMoveMs: 60, fightFastMoveMs: 30, introSeconds: 2, introReplyMs: [300, 600] };
 
 /**
  * Residents (Eric, Nov 25: "have 200 bots made which just sit on the server and play ranked ... so like any time of day I can login

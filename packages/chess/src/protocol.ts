@@ -319,6 +319,8 @@ export interface NetBoss {
     after?: number;
     reply?: string;
     mateIn?: number;
+    /** A Battle Tower floor: he got up again, his charges his own (core championDown). */
+    back?: true;
   } | null;
   /** The re-pick after his Last Stand: the move he took back can't be picked. */
   barred?: string | null;
