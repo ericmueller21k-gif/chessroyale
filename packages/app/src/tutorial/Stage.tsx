@@ -11,7 +11,7 @@ import { LoadFailed } from "../lazy.tsx";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
-import { boardsIn, boxesOf, covers, inside, openBoards, placeFor, placesFor, sameBoxes, type Area } from "./light.ts";
+import { boardsIn, boxesOf, bringUp, covers, inside, openBoards, placeFor, placesFor, sameBoxes, whole, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
@@ -386,6 +386,7 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
   const lastStep = useRef<Step<unknown> | null>(null);
   const glideUntil = useRef(0);
   const screen = useRef("");
+  const brought = useRef<{ names: string[]; until: number }>({ names: [], until: 0 });
   const frame = useRef(onFrame);
   frame.current = onFrame;
   const measure = () => {
@@ -397,13 +398,22 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
       glideUntil.current = last.current.lit.length && !reducedMotion() ? performance.now() + TUTORIAL.glideMs + 50 : 0;
     }
     const [W, H] = [root.clientWidth, root.clientHeight];
-    const lit = step ? litNames(step as Step<never>).flatMap((n) => boxesOf(n, root)).map((b) => inside(b, W, H)) : [];
+    const moved = screen.current !== (screen.current = `${W} ${H}`);
+    const names = step ? litNames(step as Step<never>) : [];
+    // (A phone turned: what the part had scrolled to comes back on the screen, once the page is drawn at its new size. What it never scrolled to
+    // stays where the game puts it, so a thing the game draws off the screen is still found by the test, e2e/tutorial-box.ts.)
+    const b = brought.current;
+    if (fresh) Object.assign(b, { names: [], until: 0 });
+    if (moved && b.names.length) b.until = performance.now() + 3000;
+    if (performance.now() < b.until) for (const n of b.names) if (boxesOf(n, root).some((x) => !whole(x, W, H))) bringUp(n);
+    const boxes = names.map((n) => boxesOf(n, root));
+    if (performance.now() >= b.until && document.querySelector(".tut-stage")!.scrollTop > 0) b.names = names.filter((_, k) => boxes[k]!.length > 0 && boxes[k]!.every((x) => whole(x, W, H)));
+    const lit = boxes.flat().map((x) => inside(x, W, H));
     const glow = step?.only ? boxesOf(step.only, root)[0] : undefined;
     const target = glow ? inside(glow, W, H, GLOW_LINE) : null;
     const all = target ? [...lit, target] : lit;
     const boards = boardsIn(root);
     const half = lit.length ? openBoards(boards, root) : [];
-    const moved = screen.current !== (screen.current = `${W} ${H}`);
     let place = last.current.place;
     if (!place || fresh || moved || covers(place, all)) {
       const css = getComputedStyle(root);

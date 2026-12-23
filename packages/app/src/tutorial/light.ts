@@ -57,6 +57,12 @@ export function boxesOf(name: string, root: HTMLElement): SpotBox[] {
   return [{ top: b.top + row * s, left: b.left + col * s, width: s, height: s, radius: 0, scale: 1 }];
 }
 
+/** Brings what `name` lights to the middle of the page it's on (a phone's page is longer than its screen). */
+export const bringUp = (name: string): void => (named(SQUARE.exec(name)?.[2] ?? name)[0] ?? document.querySelector(".tut-stage .board.hb"))?.scrollIntoView({ block: "center" });
+
+/** Whether all of a box is on a screen of W x H (to the px). */
+export const whole = (s: SpotBox, W: number, H: number): boolean => s.left > -1 && s.top > -1 && s.left + s.width < W + 1 && s.top + s.height < H + 1;
+
 /** What of a box is on a screen of W x H, `edge` px in from its sides (the glow's line is drawn outside its box, so it needs a little). */
 export function inside(s: SpotBox, W: number, H: number, edge = 0): SpotBox {
   const [left, top] = [Math.max(edge, s.left), Math.max(edge, s.top)];

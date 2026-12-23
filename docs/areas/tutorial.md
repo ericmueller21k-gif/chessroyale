@@ -13,7 +13,8 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **The clock** (`clock.ts`): screens in a tutorial read the tutorial's time as `Date.now()`. Anything that talks to the server or keeps real time
   reads `deviceNow()` (`device-time.ts`). The two are equal when no tutorial is open.
 - **Room round a lit thing** is 6 x 4 px, and none for a button, a board or a card with its own padding. `data-tut-room="4 6"` on the thing says
-  otherwise, in the order of a CSS padding. Nothing lit, nor the glow's line, goes off the screen.
+  otherwise, in the order of a CSS padding. Nothing lit, nor the glow's line, goes off the screen. What a part scrolled to comes back on the
+  screen when the screen changes size; a thing the game itself draws off the screen fails the box rule instead.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
 - **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
   waiting, and into the tower's as they first walk in (`takeIn`, `progress.ts`). A part started once, played or skipped, never opens by itself again.
@@ -38,5 +39,4 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 
 `TUTORIAL` in `packages/core/src/settings.ts`. `packages/app/test/tutorial-kit.test.ts` and `tutorial-progress.test.ts`,
 `packages/server/test/tutorial.test.ts`, `e2e/tutorial-kit.spec.ts`. `e2e/tutorial-box.spec.ts` walks each part at every key size and fails where
-his box covers what it explains; a part in
-`TUTORIAL.parts` is in it by itself.
+his box covers what it explains, or that is off the screen; a part in `TUTORIAL.parts` is in it by itself.
