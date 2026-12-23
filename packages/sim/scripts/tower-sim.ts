@@ -28,11 +28,15 @@
  *   scored, then drawn as the lobby's hisSearched does by SANTA_MATCH.serverDraw), not Maia's. `<level>` is `draw` for that draw, or a
  *   Stockfish level behind the blunder guard, as he played before Dec 23. `SIM_LOOSE=<n>`: another draw to try.
  *   `SIM_NODES`: the boss's own search (250,000), which picks no move of a boss on Maia, so a small one is only quicker.
+ *   npx tsx packages/sim/scripts/tower-sim.ts levels <ratings> <cases> <brains> <games> <seed>   every boss at each level, or a floor as
+ *   dealt, with and without Maia (Dec 23, reports/easy-stand-in.md): lists with commas, `<games>` a boss (a floor: 14 times that). A brain:
+ *   `maia`; `none` (no Maia, the settings' stand-in); `t<n>` (no Maia, a draw of `<n>`: a try); `hard=t2`, for that case alone. SHARD=i/N plays every N-th.
+ *   npx tsx packages/sim/scripts/tower-sim.ts scores <dir>                   the score tables from those runs' logs, all under <dir>
  *   npx tsx packages/sim/scripts/tower-sim.ts summary                        prints the tables for reports/tower-sim.md
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BATTLE_TOWER, BOSS_ALONE_SCORING, BOSS_BRAIN, BOSS_DIFFICULTY, DEFAULT_SETTINGS, RAID_SETTINGS, finishFloor, floorSettings, floorStrength, levelForMaia, mulberry32, newRun, SANTA_MATCH, raidBossElo, santaMatchSettings, startFloor, towerPool, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_ALONE_SCORING, BOSS_BRAIN, BOSS_DIFFICULTY, BOSS_STAND_IN, DEFAULT_SETTINGS, RAID_SETTINGS, finishFloor, floorSettings, floorStrength, levelForMaia, mulberry32, newRun, playableBosses, SANTA_MATCH, raidBossElo, santaMatchSettings, startFloor, towerPool, type Settings } from "@chessroyale/core";
 import { Chess } from "chess.js";
 import { HumanUciEngine, KIT_TURN_STEPS, MatchRunner, applyMove, bossGuardFrom, bossMoveFromScores, gameEnd, hatSteer, legalMoves, looseDraw, type Opening } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
@@ -53,6 +57,8 @@ const CURVE = process.env.TOWER_CURVE ?? (STEPS ? "try" : "");
  * number (0: out at the first loss, the rule before Nov 20). The first loss is in the rows either way.
  */
 const LIVES = process.env.TOWER_LIVES !== undefined ? Number(process.env.TOWER_LIVES) : BATTLE_TOWER.lives;
+/** Whether the bosses' device runs Maia (SIM_BRAIN=stockfish: it can't); `levels` sets it for each game. */
+let withMaia = process.env.SIM_BRAIN !== "stockfish";
 type Climber = "maia" | "maia-best" | "stockfish";
 const CLIMBER = (process.env.CLIMBER ?? "maia") as Climber;
 const CLIMBER_NODES = Number(process.env.TOWER_NODES ?? 200_000);
@@ -120,7 +126,7 @@ async function battle(floorSettings: Partial<Settings>, seed: number, rating: nu
   } as Settings;
   const engines = [engine];
   const r = new MatchRunner({ settings, rng: mulberry32(seed), engines, library, entrants: [{ id: "h0", name: "H", isBot: false }], raidSide: "w" });
-  const plan = r.bossBrainPlan("", process.env.SIM_BRAIN !== "stockfish")!;
+  const plan = r.bossBrainPlan("", withMaia)!;
   // (The floor's own draw (floorDraw: looser on the first floors, never a gift), unless TOWER_DRAW=off runs the draw before Nov 26.)
   const draw = process.env.TOWER_DRAW === "off" ? {} : plan.draw ? { draw: plan.draw } : {};
   if (plan.brain !== "stockfish" && plan.rating !== null) r.humanBrain = { brain: plan.brain, rating: plan.rating, engine: maia, ...draw };
@@ -244,6 +250,81 @@ async function serverMove(r: MatchRunner, engine: Awaited<ReturnType<typeof crea
 }
 let simRng = mulberry32(1);
 
+/** A case's battle (`win`, `levels`): a boss at a difficulty, Santa's match, or a floor as a climb deals it. */
+function caseSettings(at: string, boss: string | undefined, rating: number, seed: number, pool: string[]): Partial<Settings> {
+  if (at === "santa") return santaMatchSettings();
+  const level = BOSS_DIFFICULTY.find((d) => d.id === at);
+  if (level) return { bossId: boss!, bossFixedElo: raidBossElo([rating]), bossDifficulty: level.elo, bossAloneMaia: level.maia };
+  // (The floor's bosses as a climb deals them: every floor before it won.)
+  let run = startFloor(newRun(seed, pool), pool)!.run;
+  while (run.floors.length < Number(at)) run = startFloor(finishFloor(run, "won", pool), pool)!.run;
+  return floorSettings(boss ? { floors: [...run.floors.slice(0, -1), boss.split("+")] } : run);
+}
+
+interface LevelRow {
+  rating: number;
+  at: string;
+  brain: string;
+  bosses: (string | undefined)[];
+  result: FloorRow["result"];
+  how?: string;
+  moves: number;
+  sec: number;
+}
+
+/** Every boss at each level, or a floor as dealt, on each brain: the same seeds for every brain, a line a game. */
+async function levels(ratings: number[], ats: string[], brains: string[], games: number, seed: number) {
+  const engine = await createNodeEngine({ nodes: DEFAULT_SETTINGS.bossNodes, hashMb: 16 });
+  const maia = new HumanUciEngine(maiaProcess());
+  if (!(await maia.init())) throw new Error(`Maia didn't load: ${maia.error}`);
+  const pool = towerPool();
+  const bosses = playableBosses().map((b) => b.id);
+  const jobs = Array.from({ length: games }, (_, g) => bosses.flatMap((boss, b) => ats.flatMap((at) => ratings.flatMap((rating) => brains.map((brain) => ({ at, rating, brain, boss, s: seed * 1000 + g * bosses.length + b })))))).flat();
+  // (`hard=t2`: that brain for that case alone.)
+  const wanted = jobs.flatMap((j) => (j.brain.includes("=") ? (j.brain.split("=")[0] === j.at ? [{ ...j, brain: j.brain.split("=")[1]! }] : []) : [j]));
+  const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
+  const own = { upTo: BOSS_STAND_IN.upTo as number, draw: BOSS_STAND_IN.draw };
+  for (const j of wanted.filter((_, n) => n % shards === shard)) {
+    const level = BOSS_DIFFICULTY.find((d) => d.id === j.at);
+    const settings = caseSettings(j.at, level && j.boss, j.rating, j.s, pool);
+    withMaia = j.brain === "maia";
+    const t = j.brain.startsWith("t") ? Number(j.brain.slice(1)) : null;
+    Object.assign(BOSS_STAND_IN, t === null ? own : { upTo: level!.maia, draw: [[0, t], [1, t]] });
+    const t0 = Date.now();
+    const row = await battle(settings, j.s * 100 + 7, j.rating, engine, maia);
+    const line: LevelRow = { rating: j.rating, at: j.at, brain: j.brain, bosses: settings.bossIds?.length ? [...settings.bossIds] : [settings.bossId], result: row.result, how: row.how, moves: row.moves, sec: Math.round((Date.now() - t0) / 1000) };
+    console.log(JSON.stringify(line));
+  }
+  engine.close?.();
+  process.exit(0);
+}
+
+/** The player's score (a win 1, a draw a half) by case and brain, from every `levels` line in the logs under `dir`; ± is one standard error. */
+function scores(dir: string) {
+  const files = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith(".log"));
+  const rows = files.flatMap((f) => readFileSync(`${dir}/${f}`, "utf8").split("\n").filter((l) => l.startsWith('{"rating"')).map((l) => JSON.parse(l) as LevelRow));
+  const points = (r: LevelRow) => (r.result === "crowd" ? 1 : r.result === "draw" ? 0.5 : 0);
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const cell = (rs: LevelRow[]) => {
+    if (!rs.length) return "–";
+    const xs = rs.map(points);
+    const m = mean(xs);
+    return `${(100 * m).toFixed(0)}% ±${(100 * Math.sqrt(mean(xs.map((x) => (x - m) ** 2)) / xs.length)).toFixed(0)} (${rs.length})`;
+  };
+  const ats = [...new Set(rows.map((r) => r.at))].sort((a, b) => order(a) - order(b));
+  for (const rating of [...new Set(rows.map((r) => r.rating))].sort((a, b) => a - b)) {
+    const mine = rows.filter((r) => r.rating === rating);
+    const brains = [...new Set(mine.map((r) => r.brain))].sort();
+    console.log(`\n| ${rating} player | ${brains.join(" | ")} |\n| --- |${" ---: |".repeat(brains.length)}`);
+    for (const at of ats) console.log(`| ${at} | ${brains.map((b) => cell(mine.filter((r) => r.at === at && r.brain === b))).join(" | ")} |`);
+  }
+  console.log(`\n${rows.length} games, ${rows.filter((r) => r.result === "stuck").length} stuck, ${mean(rows.map((r) => r.sec)).toFixed(0)} s a game`);
+}
+const order = (at: string) => {
+  const level = BOSS_DIFFICULTY.findIndex((d) => d.id === at);
+  return level < 0 ? 10 + Number(at) : level;
+};
+
 /** One case's games: each its own deal (a floor) or battle, a line a game. */
 async function win(rating: number, what: string, games: number, seed: number) {
   if (process.env.SIM_SET === "before") before();
@@ -252,18 +333,9 @@ async function win(rating: number, what: string, games: number, seed: number) {
   const maia = new HumanUciEngine(maiaProcess());
   if (!(await maia.init())) throw new Error(`Maia didn't load: ${maia.error}`);
   const pool = towerPool();
-  const level = BOSS_DIFFICULTY.find((d) => d.id === at);
   for (let k = 0; k < games; k++) {
     const s = seed * 1000 + k;
-    let settings: Partial<Settings>;
-    if (at === "santa") settings = santaMatchSettings();
-    else if (level) settings = { bossId: boss!, bossFixedElo: raidBossElo([rating]), bossDifficulty: level.elo, bossAloneMaia: level.maia };
-    else {
-      // (The floor's bosses as a climb deals them: every floor before it won.)
-      let run = startFloor(newRun(s, pool), pool)!.run;
-      while (run.floors.length < Number(at)) run = startFloor(finishFloor(run, "won", pool), pool)!.run;
-      settings = floorSettings(boss ? { floors: [...run.floors.slice(0, -1), boss.split("+")] } : run);
-    }
+    const settings = caseSettings(at, boss, rating, s, pool);
     const t0 = Date.now();
     simRng = mulberry32(s);
     const row = await battle(settings, s * 100 + 7, rating, engine, maia);
@@ -276,5 +348,7 @@ async function win(rating: number, what: string, games: number, seed: number) {
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === "run") await climb(Number(args[0]), Number(args[1] ?? 10), Number(args[2] ?? 1));
 else if (cmd === "win") await win(Number(args[0]), args[1]!, Number(args[2] ?? 10), Number(args[3] ?? 1));
+else if (cmd === "levels") await levels(args[0]!.split(",").map(Number), args[1]!.split(","), args[2]!.split(","), Number(args[3] ?? 1), Number(args[4] ?? 1));
+else if (cmd === "scores") scores(args[0]!);
 else if (cmd === "summary") summary();
-else console.log("usage: tower-sim.ts run <rating> <runs> <seed> | summary");
+else console.log("usage: tower-sim.ts run <rating> <runs> <seed> | win <rating> <case> <games> <seed> | levels <ratings> <cases> <brains> <games> <seed> | scores <dir> | summary");
