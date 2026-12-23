@@ -548,6 +548,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Its helper next: testers let in (own PR); then the leave question when joining an invite or challenging during a game against a person, 1 v 1 too (own PR, reviewed).
 - Layout watch's order now: kit, #1698, #1699, crowd, squads, duel, boss (a85f354b7), then tower, chest, #1693's new push.
 
+## 2026-12-23 05:34 (by the clock): #1693's new push; a live 1 v 1 bug
+
+- **#1693** a7f657c74a03e48a7e3eb6e98b9ed6589a7d5109 (79 to 82, 84 to 86, 89, 91; main 56920106d in): code and sheets looked at; watcher b2unaiqpt; needs green + the layout watch's short look at 82, 84, 85, 89, 91.
+- **#1699**: the delta review says MERGE on green (reviewer archived); layout watch looks at it now; watcher biqfqx7xu.
+- **#1698** gets one more commit (speech boxes stay clear of `--banner-h` too: the maintenance banner, 1 v 1's search bar, the tutorials' skip bar). New sha coming; then the layout watch.
+- **Live bug, 1 v 1:** opponent's name, then Challenge, puts you in a 50 v 50 lobby with no question while the 1 v 1 goes on. session_01JuCWRrnmF6AK6nqM9BoaP7 fixes it first, from main, its own PR (Challenge greyed; Join on an invite asks). Then the Auto chess half (also: Back right after a reload mid-game leaves without asking), then testers let in (claude/autochess-testers, WIP).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
