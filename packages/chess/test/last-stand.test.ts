@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, RAID_SETTINGS, bannerPlusMs, countedOf, lastStandBar, lastStandDue, mulberry32, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, RAID_SETTINGS, bannerPlusMs, championDown, countedOf, lastStandBar, lastStandDue, mulberry32, type DiceMoveId, type Settings, type TowerItemPlay } from "@chessroyale/core";
 import { LAST_STAND, lastStandMs, MatchRunner, blunderCost, fenAfter, lastStandHits, legalMoves, sanLineToUci, toSan, type EngineLike, type Opening, type UciEngine } from "../src/index.ts";
 import { createNodeEngine } from "../src/node.ts";
 
@@ -47,7 +47,7 @@ function judge(script: { best?: string; bestExpected: number; blunder: string; b
  * itself, from the battle's first move: the first-five-moves rule (lastStandFromMove) is off here unless patched in, and
  * has its own tests below ("not on the crowd's first five moves").
  */
-function raid(engine: EngineLike, patch: Partial<Settings> = {}, players = 1) {
+function raid(engine: EngineLike, patch: Partial<Settings> = {}, players = 1, side?: "w") {
   // (Grex: the boss this seed met before Big Boy joined the draw.)
   const settings = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, raidOpening: true, bossFixedElo: 2000, bossId: "grex", lastStandFromMove: 0, ...patch } as Settings;
   return new MatchRunner({
@@ -55,6 +55,7 @@ function raid(engine: EngineLike, patch: Partial<Settings> = {}, players = 1) {
     rng: mulberry32(5),
     engines: [engine],
     library: [opening(RUY)],
+    ...(side ? { raidSide: side } : {}),
     entrants: Array.from({ length: players }, (_, i) => ({ id: `h${i}`, name: `H${i}`, isBot: false })),
   });
 }
@@ -497,4 +498,95 @@ describe("the God King's Last Stand: real blunders, the real judge", () => {
     expect(b.lastStand).toBeUndefined();
     expect(runner.boards.get(0)!.fen).not.toBe(fen);
   }, 60_000);
+});
+
+describe("the champion's Last Stand on a Battle Tower floor (Eric, Dec 23: \"We need to turn back on the God King saving in Battle Tower\")", () => {
+  const disaster = (blunder = BLUNDER) => judge({ bestExpected: 0.55, blunder, blunderExpected: 0.08 });
+  const all = (players: number, move: string) => new Map(Array.from({ length: players }, (_, i) => [`h${i}`, { move, thinkMs: 1000 }]));
+
+  it.each([
+    ["alone, one boss", 1, ["gingerbread"]],
+    ["alone, two bosses", 1, ["gingerbread", "clown"]],
+    ["alone, three bosses", 1, ["gingerbread", "clown", "hollow"]],
+    ["a party, one boss", 3, ["gingerbread"]],
+    ["a party, three bosses", 3, ["gingerbread", "clown", "hollow"]],
+  ] as const)("%s: he saves once a floor and gets up again, his charges and your items still his to use", async (_, players, bosses) => {
+    // (Several bosses always start from the first position: g4 there.)
+    const blunder = bosses.length > 1 ? "g2g4" : BLUNDER;
+    const holder = players > 1 ? "ann" : "you";
+    const r = raid(disaster(blunder), { towerFloor: 4, bossId: bosses[0], ...(bosses.length > 1 ? { bossIds: [...bosses], bossAvoid: "" } : {}), towerItems: [{ item: "extra-time", holder }, { item: "extra-strike", holder }] }, players, "w");
+    const before = r.boards.get(0)!.fen;
+    const powerUps = r.alive().map((p) => p.powerUps);
+    r.deal();
+    const saved = await r.score(all(players, blunder));
+    expect(saved.boards[0]!.lastStand).toMatchObject({ move: blunder, loss: 47 });
+    expect(r.boards.get(0)!.fen).toBe(before);
+    expect(r.boss!).toMatchObject({ crowdMoves: 0, barred: blunder, kingCharges: 3, lastStand: { atMove: 1, move: blunder, back: true } });
+    expect(championDown(r.bossView())).toBe(false);
+    // (His charges stayed his: none became power-ups.)
+    expect(r.alive().map((p) => p.powerUps)).toEqual(powerUps);
+    // Eric, Dec 7: "he dies and then he can't use any of his moves". Now your items and his own strike work on the very next move.
+    r.deal();
+    expect(r.useTowerItem(holder, "extra-time", "h0")).toBe(true);
+    expect(r.useTowerItem(holder, "extra-strike", "h0")).toBe(true);
+    expect((await r.score(all(players, "d2d3"))).boards[0]!.result.playedMove).toBe("d2d3");
+    expect(r.boss!.barred).toBeUndefined();
+    await r.playBoss();
+    r.deal();
+    // (Whoever of the bosses is in focus now, the save is the floor's: spent.)
+    expect(r.boss!.lastStand).toMatchObject({ atMove: 1, back: true });
+    const calls = r.alive().map((p) => r.callStrike(p.id));
+    expect(calls.some((c) => c.struck)).toBe(true);
+    expect(r.boss!.kingCharges).toBe(2);
+    if (legalMoves(r.boards.get(0)!.fen).includes(blunder)) expect((await r.score(all(players, blunder))).boards[0]!.lastStand).toBeUndefined();
+  });
+
+  it("the same rules as in Boss Battle: not on your first five moves, not for a slip under the bar, not from a lost position", async () => {
+    const on = { towerFloor: 4, bossId: "gingerbread" };
+    const first = raid(disaster(), { ...on, lastStandFromMove: DEFAULT_SETTINGS.lastStandFromMove });
+    first.deal();
+    expect((await first.score(pick(BLUNDER))).boards[0]!.lastStand).toBeUndefined();
+    for (const script of [{ bestExpected: 0.55, blunderExpected: 0.23 }, { bestExpected: 0.19, blunderExpected: 0 }]) {
+      const r = raid(judge({ ...script, blunder: BLUNDER }), on);
+      r.deal();
+      expect((await r.score(pick(BLUNDER))).boards[0]!.lastStand).toBeUndefined();
+    }
+  });
+
+  it.each(["freeze", "roadblock"] as const)("a %s of yours holding something as the bosses answer: he sits out and stays ready, as when a boss's power has changed the board", async (item) => {
+    const r = raid(disaster(), { towerFloor: 4, bossId: "gingerbread", towerItems: [{ item, holder: "you" }] });
+    const hold = item === "freeze" ? { squares: ["d8"], pieces: ["bq"] } : { squares: ["g5"] };
+    r.state = { ...r.state, towerItems: [{ item, holder: "you", used: { at: 0 }, hold: { ...hold, ply: r.boards.get(0)!.history.length } }] };
+    r.deal();
+    expect((await r.score(pick(BLUNDER))).boards[0]!.lastStand).toBeUndefined();
+    expect(r.boss!.lastStand).toBeUndefined();
+    expect(r.boss!.kingCharges).toBe(3);
+  });
+
+  // (Each used on your first turn. A piece caught is safe from your captures for one turn after his last held move; a pawn never is. A
+  // Roadblock's square, and a pawn caught, bind nobody once his last held move is made.)
+  const roll = (move: DiceMoveId, square: string, piece: string) => ({ item: "dice-block", holder: "you", roll: { at: 0, can: { faces: [], moves: [] }, face: "boss", move, done: { squares: [square], pieces: [piece] } } }) as const;
+  const freeze = { item: "freeze", holder: "you", used: { at: 0 }, hold: { squares: ["d8"], pieces: ["bq"] } } as const;
+  const roadblock = { item: "roadblock", holder: "you", used: { at: 0 }, hold: { squares: ["g5"] } } as const;
+  it.each([
+    ["a Freeze's last turn, his queen only safe from you", freeze, 2, false],
+    ["the turn after it", freeze, 3, true],
+    ["a Dice Block's Moonbeam as he answers, a pawn held", roll("moonbeam", "a6", "bp"), 0, false],
+    ["the turn after it, the pawn free", roll("moonbeam", "a6", "bp"), 1, true],
+    ["a Dice Block's Moonbeam's last turn, his queen only safe from you", roll("moonbeam", "d8", "bq"), 1, false],
+    ["the turn after a Roadblock's one move", roadblock, 1, true],
+  ] as const)("your items' holds, turn by turn: %s", async (_, item, crowdMoves, saves) => {
+    const r = raid(disaster(), { towerFloor: 4, bossId: "gingerbread", towerItems: [{ item: item.item, holder: "you" }] });
+    r.state = { ...r.state, boss: { ...r.state.boss!, crowdMoves }, towerItems: [structuredClone(item) as unknown as TowerItemPlay] };
+    r.deal();
+    expect(!!(await r.score(pick(BLUNDER))).boards[0]!.lastStand).toBe(saves);
+  });
+
+  it("off the tower he still falls for the rest of the battle", async () => {
+    const r = raid(disaster());
+    r.deal();
+    await r.score(pick(BLUNDER));
+    expect(r.boss!.lastStand!.back).toBeUndefined();
+    expect(championDown(r.bossView())).toBe(true);
+  });
 });

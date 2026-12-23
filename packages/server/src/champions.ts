@@ -1,11 +1,11 @@
 import { CHAMPION_LINES, SHOP, championOfAsset, championPrice, isChroma, rollChampion, shortOfCoins, type ChampionCopy, type Rng, type ShopState } from "@chessroyale/core";
-import { SPEND_RETRY, shopState, type Sql } from "./accounts.ts";
+import { SPEND_RETRY, otherPrice, shopState, type BuyRefused, type Sql } from "./accounts.ts";
 import { championsOf } from "./champions-schema.ts";
 import { cond, firstLeg, keyFor, leg, ledgerAccount, opKeys } from "./ledger.ts";
 import { openingRng } from "./locker.ts";
 import { applySpend, coinState } from "./purchases.ts";
 
-type Refused = { ok: false; short?: true; message: string };
+type Refused = { ok: false; message: string };
 
 /** What the buy `op` gave, as stored (null: no such buy). */
 const boughtBy = async (sql: Sql, op: string): Promise<ChampionCopy | null> => {
@@ -21,15 +21,15 @@ const ROLLS = 5;
  * and one ledger op in one transaction puts the champion in and takes the coins, earned first. The op's key is the app's request id for the
  * tap (`champion:<ledger id>:<request>`): a retry answers the first buy's champion and is never charged or rolled again. It applies only
  * while that champion and color aren't yours, so of two buys that rolled the same at once, one lands and the other, uncharged, rolls again.
- * `roll`: the champions on sale (SHOP.champions.roll; a test server's own list).
+ * `roll`: the champions on sale (SHOP.champions.roll; a test server's own list). `shown`: the price the page showed (accounts.ts otherPrice).
  */
 export async function buyChampion(
   sql: Sql,
   userId: string,
   request: string | null,
   now: number,
-  opts: { admin?: boolean; rng?: Rng; roll?: readonly string[] } = {},
-): Promise<{ ok: true; shop: ShopState; bought: ChampionCopy } | Refused> {
+  opts: { admin?: boolean; rng?: Rng; roll?: readonly string[]; shown?: unknown } = {},
+): Promise<{ ok: true; shop: ShopState; bought: ChampionCopy } | BuyRefused> {
   const me = request ? await ledgerAccount(sql, userId) : null;
   if (!request || !me) return { ok: false, message: SPEND_RETRY };
   const op = keyFor(opKeys.request("champion", request), me);
@@ -41,9 +41,15 @@ export async function buyChampion(
   if (!roll.length) return { ok: false, message: CHAMPION_LINES.soon };
   const rng = opts.rng ?? openingRng();
   const price = championPrice();
+  const moved = otherPrice(opts.shown, price);
+  if (moved) return moved;
   for (let i = 0; i < ROLLS; i++) {
     const got = rollChampion(rng, (await championsOf(sql, userId)).owned, roll);
-    if (!got) return { ok: false, message: CHAMPION_LINES.all };
+    if (!got) {
+      // (None left: this same tap's other attempt may have just bought the last one.)
+      const late = await boughtBy(sql, op);
+      return late ? answer(late) : { ok: false, message: CHAMPION_LINES.all };
+    }
     const done = await applySpend(sql, me, price, (spend) => ({
       id: op,
       reason: "champion",
