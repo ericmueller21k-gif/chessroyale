@@ -2140,7 +2140,8 @@ export function App() {
     if (!startAgain || !config || startedAgain.current) return;
     startedAgain.current = true;
     const { mode, ...opts } = startAgain;
-    void startSolo(mode, opts);
+    // (Held until it's in, or it failed: no tutorial opens in between.)
+    joining(startSolo(mode, opts));
   }, [config]);
 
   /**
@@ -3010,8 +3011,8 @@ export function App() {
       else go();
     },
   });
-  /** An invite accepted: no tutorial opens by itself until you're in, or it failed (let go once the app has drawn what came of it). */
-  function joining(join: Promise<void>) {
+  /** An invite accepted, or a reload's battle: no tutorial opens by itself until you're in, or it failed (let go once the app has drawn what came of it). */
+  function joining(join: Promise<unknown>) {
     const release = holdTutorials();
     void join.catch(() => undefined).then(() => setTimeout(release));
   }
@@ -3041,11 +3042,11 @@ export function App() {
   }
   // In a match (not its lobby or results): the live line says so, for friends' lists.
   setLiveBusy((!!match && !["loading", "lobby", "results"].includes(match.phase.kind)) || (!!squads && !squadsWaiting(squads.lobby)) || (!!duel && !duel.snapshot().end));
-  // (What a new account's tutorials wait for, tutorial/open.ts. `duelLinkUsed`: /1v1 or a reload's search starts once the account is known.)
+  // (What a new account's tutorials wait for, tutorial/open.ts. `duelLinkUsed`, `startedAgain`: /1v1, a reload's search or its battle starts once the account is known.)
   setBusy(
     () =>
       !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty) ||
-      loading || rejoining || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
+      loading || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
   );
   // What you're doing, for friends' lists (the friends page's "In Chess Town", Eric, Nov 11): a match's mode, a queue or lobby
   // waiting, the town, auto chess, else the front door's pages ("On the home screen").
