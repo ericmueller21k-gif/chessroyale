@@ -6,8 +6,6 @@
 - **Wins written late:** solo's 5 paid wins a day and a friends' lobby's one paid win a day per opponent count only their own day's wins
   (`winCap`). A win written after the day turned lost its 50 XP to the next day's wins.
 
-Merges cleanly with #1734, which changes other parts of `xp.ts`; the two together pass.
-
 ## Player-visible changes
 
 None on screen: the page is for admins. A player's win written late now pays its bonus.
@@ -20,7 +18,7 @@ the change).
 ## Tests
 
 Lane: the impact map says full (`admin.ts`, XP); the director decides. Run here: typecheck; the XP, coins, quests, rewards and fair-play
-page tests (194); the ranked 1 v 1 e2e that reads this card, on a computer.
+page tests, with #1734 in; the ranked 1 v 1 e2e that reads this card, on a computer.
 
 Stills (phone, phone with the fold open, computer): `stills/case-page`, `case-level-*.png`
 (https://github.com/ericmueller21k-gif/chessroyale/tree/379997a3028300d6d449de2c4058003bc11f1b8e)
