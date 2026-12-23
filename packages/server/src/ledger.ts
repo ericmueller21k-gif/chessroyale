@@ -162,6 +162,8 @@ export const opKeys = {
   /** The Welcome Champion Capsule given, and opened (Dec 21; champion-capsule.ts): each once per account ever. */
   capsule: ((a) => `capsule:${a}`) as OpKey,
   capsuleOpen: ((a) => `capsule-open:${a}`) as OpKey,
+  /** The Welcome Chest opened (Dec 23; welcome-chest.ts), once per account ever. The op itself is the chest's state: opened once it's in. */
+  welcomeChest: ((a) => `welcome-chest:${a}`) as OpKey,
 };
 
 /** One leg of an op: its ledger row, and the balance write that goes with it (written only if the op applies: `ours`). */

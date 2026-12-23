@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { CHEST_SLOTS, CHEST_TEXT, WELCOME_CHEST_ID, itemDef, mulberry32 } from "@chessroyale/core";
+import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
+import { accountDownload, deleteAccount } from "../src/account-data.ts";
+import { handleAccountApi } from "../src/api.ts";
+import { cond, ledgerMismatches } from "../src/ledger.ts";
+import { deleteLockerItems, lockerState } from "../src/locker.ts";
+import { chestReady, openWelcomeChest } from "../src/welcome-chest.ts";
+import { memoryDb } from "./memory-db.ts";
+
+/** The Welcome Chest (Eric, Dec 23; welcome-chest.ts): once per account ever, on the server's word, a random item a slot, never tradeable. */
+const T0 = Date.UTC(2026, 11, 23, 12, 0);
+const EARNED = { earned: true };
+const YES = cond("1");
+
+async function account() {
+  const { sql, db, d1 } = memoryDb();
+  await ensureSchema(sql);
+  const g = await createGuest(sql, T0, "Player");
+  const user = await signInWithIdentity(sql, g.user, "email", "tester@example.com", {}, T0);
+  return { sql, db, d1, id: user.id, user };
+}
+
+describe("opening it", () => {
+  it("is refused until every part is finished, and gives nothing", async () => {
+    const { sql, id } = await account();
+    expect(await chestReady(sql, id)).toBe(false);
+    expect(await openWelcomeChest(sql, id, T0)).toEqual({ ok: false, message: CHEST_TEXT.locked });
+    expect((await lockerState(sql, id)).items).toEqual([]);
+  });
+
+  it("gives an item a slot, none of them tradeable, and the ledger agrees", async () => {
+    const { sql, id } = await account();
+    expect(await chestReady(sql, id, YES)).toBe(true);
+    const r = await openWelcomeChest(sql, id, T0, { ...EARNED, rng: mulberry32(3) });
+    expect(r.ok && !r.again && r.items.map((i) => itemDef(i.def)!.slot)).toEqual(CHEST_SLOTS.map((s) => s.slot));
+    const { items } = await lockerState(sql, id);
+    expect(items).toHaveLength(CHEST_SLOTS.length);
+    expect(items.every((i) => i.noTrade)).toBe(true);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
+    expect(await chestReady(sql, id, YES)).toBe(false);
+  });
+
+  it("opens once ever, under three tabs at once and after its items are deleted", async () => {
+    const { sql, id } = await account();
+    const all = await Promise.all([1, 2, 3].map(() => openWelcomeChest(sql, id, T0, EARNED)));
+    const ids = all.map((r) => r.ok && r.items.map((i) => i.id));
+    expect(all.filter((r) => r.ok && !r.again)).toHaveLength(1);
+    expect(ids[1]).toEqual(ids[0]);
+    expect(ids[2]).toEqual(ids[0]);
+    expect((await lockerState(sql, id)).items).toHaveLength(CHEST_SLOTS.length);
+    await deleteLockerItems(sql, id, ids[0], false, T0);
+    expect(await openWelcomeChest(sql, id, T0 + 1, EARNED)).toEqual({ ok: true, items: [], again: true });
+    expect((await lockerState(sql, id)).items).toEqual([]);
+    expect(await chestReady(sql, id, YES)).toBe(false);
+  });
+
+  it("is in the account's download, and goes with the account", async () => {
+    const { sql, db, id, user } = await account();
+    await openWelcomeChest(sql, id, T0, EARNED);
+    expect(JSON.stringify(await accountDownload(sql, user, T0))).toContain("welcome chest");
+    await deleteAccount(sql, user, T0);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM items").get()).toEqual({ n: 0 });
+  });
+});
+
+describe("POST /api/locker/open", () => {
+  it("isn't there while the tutorials are off, and a test's word counts only on a test server", async () => {
+    const { sql, d1, id } = await account();
+    const session = await createSession(sql, id, Date.now());
+    const open = (env: object, body: object) =>
+      handleAccountApi(
+        new Request("https://x/api/locker/open", { method: "POST", headers: { cookie: `hc_session=${session}`, "content-type": "application/json" }, body: JSON.stringify({ crate: WELCOME_CHEST_ID, ...body }) }),
+        { DB: d1, ...env } as never,
+      );
+    expect((await open({}, EARNED))!.status).toBe(404);
+    expect((await open({ TEST_SWITCHES: "1" }, {}))!.status).toBe(400);
+    expect((await open({ TEST_SWITCHES: "1" }, EARNED))!.status).toBe(200);
+  });
+});
