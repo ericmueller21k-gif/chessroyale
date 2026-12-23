@@ -189,6 +189,9 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
       // (WATCH_NAMES="Boingo the Clown|Puddles": each name put into the open card, and how many px of it are cut.)
       if (process.env.WATCH_NAMES) {
         const cut = await page.evaluate((names) => { const e = [...document.querySelectorAll<HTMLElement>(".tw-bcard:not([aria-hidden=true]) .boss-name strong")].find((x) => x.getClientRects().length); if (!e) return null; const was = e.textContent, o: Record<string, number[]> = {}; for (const n of [was!, ...names]) { e.textContent = n; o[n] = [e.scrollWidth - e.clientWidth, e.clientWidth]; } e.textContent = was; return { was, next: document.querySelector<HTMLElement>(".tw-bcard:not([aria-hidden=true]) .boss-next")?.innerText, o }; }, process.env.WATCH_NAMES.split("|"));
+        // (The names really there, each with its own fit: how much is cut, in parts of a pixel, and its text's size.)
+        const real = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".tw-bcard .boss-name strong")].filter((x) => x.getClientRects().length).map((e) => { const r = document.createRange(); r.selectNodeContents(e); return { name: e.textContent, open: !e.closest("[aria-hidden=true]"), cut: Math.round((r.getBoundingClientRect().width - e.getBoundingClientRect().width) * 10) / 10, font: getComputedStyle(e).fontSize, next: Math.round(e.closest(".boss-main")?.querySelector(".boss-next")?.getBoundingClientRect().height ?? 0) }; }));
+        writeFileSync(`${OUT}/real-${name}--${v.id}.json`, JSON.stringify(real));
         await page.screenshot({ path: `${OUT}/${name}-names--${v.id}.png` }); writeFileSync(`${OUT}/names-${name}--${v.id}.json`, JSON.stringify(cut, null, 1)); await page.context().close(); return;
       }
       const said: unknown[] = [];
