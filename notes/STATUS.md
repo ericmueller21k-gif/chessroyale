@@ -1218,6 +1218,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1723** claude/install-try-again c68a36d67: one of its own new checks failed twice on CI (the tower floor's second Start stays at "none"); its helper has it.
 - **claude/tutorial-box-near** (session_01JuCWRsMkcSDU1yceabb2Kz): pictures of 50 v 50's three votes to come, then to Eric.
 
+## 2026-12-23 18:32 (by the clock): Eric has the first pictures of the narrator's box by the action
+
+- **Sent him** his own 50 v 50 vote and ten steps of the other parts (stills/tutorial-kit 9b747e6d6). Told him: not live yet; a lower box is asked for; the other sizes and dark come next; say which step if he wants it elsewhere.
+- **#1724** now at 6e6a6fd6a8ca5a29ba8ba8b1cf9f1e0abb600257: 334c73df1's run was 1,934 / 1 / 0, a weak test (tutorial-town.spec.ts waited for the half-second step "table"); I pushed that one test line. Review MERGE, layout watch MERGE: merges on green.
+- **claude/boss-walk-time** 4cf2a7406 (+ 6e6a6fd6a to be merged in): open its PR when its sha comes; goes in AFTER #1724. PR text: notes/pr-body-boss-walk-time.md.
+- **#1723**: the tower's second Start left the player in the lobby on browsers that keep a failed file (a real fault, being fixed: the page comes back into that floor by itself); the maze's two were the test only (`?debug` lost on the reload). One push to come after 5 runs each on CI's Chromium.
+- **claude/tower-door-order**: with the tower tutorial's helper.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
