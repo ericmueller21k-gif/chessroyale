@@ -407,6 +407,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Squads tutorial** be39e00290 (kit 5035bfacf in): the laptop video is with Eric; the phone video waits for `bracket`, which waits for claude/squads-after-relay (asked to check 900 x 700 too: the next match is cut at the window's foot). Its Auto chess line gets another look when the version for two is live.
 - **#1686** at 3ab2f5f5f (main merged in): full run being watched; merge on green, then tell Eric how to add his tester.
 
+## 2026-12-23 03:03Z by the clock (five PRs in CI; Auto chess fixes back with the reviewer)
+- **In CI:** #1684 at 910d0fc84, #1686 at 3ab2f5f5f, #1687 at 548321189, #1689 at 06f8858c6 (needs the layout watch's MERGE too), #1690 at 84d4fdb06.
+- **Auto chess PR 2:** fixed at e1b9f8d51 on claude/autochess-pvp; the reviewer reads e5aa97b94..e1b9f8d51. After #1687 merges: its helper merges main once, then open the PR with full-e2e (v9 is free). The start screen is being built on claude/autochess-pvp-screen, as drawn (Eric: fine).
+- **Tutorial kit:** review findings 1 and 2 fixed at 452ecd7fc. Not sent to the parts: they merge once, from its next push (3 to 8, 11, hum only, the policy sentence, centering, the light fixes). Then the delta read since 5035bfacf, the parts' last sizes. The checklist is a push of its own after that.
+- **Tower tutorial:** 538cef0e6 (30 tickets on the won page). It widens the real result page's ticket box, nothing moved: the layout watch checks that page too. Its save line was checked against claude/tower-save 6e67e0ed9; tell it if that branch changes.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
