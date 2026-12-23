@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 23, 2026 (01:50 UTC), sixth shift. 70, 71 and 72 seen fixed on main. Three new findings (76 to 78), all in the players' lists and the 50 v 50's cut. Newest main checked: `6b1dd7c0`.
+**Last update:** December 23, 2026 (01:50 UTC), sixth shift. 70, 71 and 72 seen fixed on main. Five new findings (76 to 80). Nothing is waiting for a second look. Newest main checked: `6b1dd7c0`.
 
 ## 1. The sizes
 
@@ -31,9 +31,11 @@ A finding is listed here once it has been seen twice, the second time on the new
 | 73 | Battle Tower with a party, when the boss is Babur | none of the nine; a window about 1100 × 800 (1098 × 800 on main, 1100 × 800 too once #1679 is in) | His board is 536 px where every other boss's is 496. The crowd's list below it shows one player of four, and the chat no whole line. | [1098 × 800](found/73-computer-1098x800.webp) |
 | 74 | 1 v 1: the names beside the board | the three phones | A name of 16 letters is cut once ranks and points show. At 390 px, "Maximilian Wolfe" beside "Transcendent – 2200" is "Maximi…". The computer windows are fixed in #1685, and phones come later. | [phone](found/74-phone-390x844.webp) |
 | 75 | Boss battle against Puddles the Gardener | the three phones | The box with his words covers the bottom half of "Seeds 6" in his bar. It comes back when he's done talking. | [phone](found/75-phone-390x844.webp) |
+| 79 | Seven bosses' houses in Chess Town, as you come in: Big Boy's Crib, Alfil's Pyramid, Smudgy's Art Gallery, Puddles' Botanical Garden, Wrangler's Stall, Folio's Folded House, Babur's Circus | all seven on phone and Eric's laptop; Babur's also on small phone, big phone, tablet and small window | Your pawn arrives behind the door. All you see is its name, or the tip of its head, until you walk away. It's fine at Ginger's, Grex's, Hollow's, Moo & Moon's, Chub & Chirp's, Sawyer's and Boingo's. The other houses weren't looked at. | [Eric's laptop, all seven](found/79-eric-laptop-1536x730.webp) |
 | 76 | The players' list in a 50 v 50, a raid and a tower party, once a player has picked | tablet across, both laptops and desktop in all three; small phone in all three; small window in the 50 v 50; big phone in the party | The green check after the name takes the name's room. On those computer sizes every name is whole before the pick, and names of about 13 letters or more are cut after it: "Halloween H…", "Caro-Kann K…". Your own too: "Maximilian Wolfe" becomes "Maximilian W…". Light and dark. **Being fixed** (`claude/layout-fixes-9`). | [Eric's laptop, before and after](found/76-eric-laptop-1536x730.webp) |
 | 77 | Tower party and raid on phones: the players' list beside your champion | small phone in both, phone in the party; big phone is right | Names of 10 letters or more are cut before anyone has picked: "Nimzo N…", "Bongclou…", "Tromp Tri…". With the check (76) they lose 15 px more. | [phone](found/77-phone-390x844.webp) |
-| 78 | The 50 v 50's cut, after you're out, when nobody else is cut | every size where it came up: the three phones, small window, tablet across in dark; Eric's laptop in light | "Everyone at the cut line was tied, and ties go through." starts at the left edge of the column. Every line above it is centered. Plainest on a computer. | [Eric's laptop](found/78-eric-laptop-1536x730.webp) |
+| 80 | Battle Tower on a floor of two or three bosses: the name of the boss to move | the three phones | "Boingo the Clown" is cut beside "60 moves left": "Boingo …" on the small phone, "Boingo the…" on the phone. On those two "Chub & Chirp" is cut too, and on the small phone "Moo & Moon" and "Don Dough". | [phone](found/80-phone-390x844.webp) |
+| 78 | The 50 v 50's cut, after you're out, when nobody else is cut | every size where it came up: the three phones, small window, tablet across and laptop in dark; Eric's laptop in light | "Everyone at the cut line was tied, and ties go through." starts at the left edge of the column. Every line above it is centered. Plainest on a computer. | [Eric's laptop](found/78-eric-laptop-1536x730.webp) |
 
 ### The causes, for the helper who fixes them
 
@@ -56,18 +58,21 @@ Code lines are main's at `0af32cb7`, under `packages/app/src/`. The fixes are su
 - **76, the check** (lines at `6b1dd7c0`). `components/RaceTower.tsx`, `.t-check` stands after the name inside `.t-name`, and the name gives way (`styles.css:1669`). The check and its gap take 10 to 15 px. The name's room, before and after the pick: 101 and 91 px in the 50 v 50, 109 and 94 in a raid and a party on a computer. "Maximilian Wolfe" needs 101 and 109. The sizes with no cut have room to spare. Numbers from `watch-picked`.
 - **77, phones beside the champion.** The list there is the small one (`.tower-mini`). The name's room is 75 px on the phone in a party, 70 on the small phone in a party and 74 in a raid. "Bongcloud Bea" misses by 21 px, "Gambit Gwen" by 11, "Nimzo Nina" by 3, "Maximilian Wolfe" by 34 to 39.
 - **78, the line about ties.** `styles.css:8475`, `.cut-tied` has no `text-align`, and `.cut-outview` around it says left.
+- **79, the pawn behind the door.** `town/feel.ts`, `seeThrough` (0.35) makes whatever stands between you and the camera see-through, but only in a cave-shaped room, because "a box room's walls stand at its edges, so this never comes up there". The door's picture is taller than the wall and does come up there. Jefferson's roll-up door already goes see-through for this reason (`docs/decisions/2026-11-04-jefferson-home.md`).
+- **80, the names in the shared bar.** `tower.css:668`, `.tw-bcard .boss-name strong` is 14 px. The name's room with two bosses is 68, 88 and 118 px on the three phones, and 8 px less with three. "Boingo the Clown" needs 120, "Chub & Chirp" 90, "Moo & Moon" 85 and "Don Dough" 76. A lone boss's bar was fixed as 28. Numbers from `watch-tower` with `WATCH_NAMES`.
 - **73, Babur's tall board** (lines at `617550fe`). `board-size.css`, `.screen.game:has(> .boss-dock):has(.tg-pump-slot.tg-tall)` sets his board's height and wins over the `.under-board` rule, which leaves 147 px for the row below. Every other boss keeps that room. Numbers from `watch-babur`; bosses are drawn by chance, so it takes about 40 runs to meet him.
 
 ### Seen once, waiting for a second look
 
-These may turn out to be nothing. The next look decides.
+Nothing is waiting. The last ones were settled on December 23 at `6b1dd7c0`. All of these are nothing:
 
-- The Battle Tower's "Climb over" page in dark: Hollow is a dark figure on a dark page, so only his purple outline shows.
-- Babur's Circus room, phones: the bottom quarter is blank.
-- Battle Tower, small phone: as Babur the tiger acts in the boss's bar, the hoops cover part of "59 moves left".
-- Battle Tower with Boingo and two other bosses, computers: the box with Boingo's words bobs up and down with the pogo stick as you read it.
-- Two boards at once, big phone: the God King's longest line ends 2 px below the screen.
-- Two boards side by side, small phone: "Your move on the bottom board" is cut. Someone else saw this one and it is already being fixed.
+- The 50 v 50's cut, small phone and small window: "Still in" half behind the buttons scrolls clear.
+- "Climb over" in dark: Hollow's purple outline, eyes and lights can be made out.
+- The empty strip under Babur's Circus on phones: every boss's house has it, and the walking buttons stand on it.
+- Babur in his bar on the small phone: his balloons pass behind "59 moves left" for about a second. The words stay on top.
+- Boingo's bobbing box in the tower on computers: on the three floors looked at, each box kept its place for its whole line.
+- Two boards, the God King's longest line: whole on all three phones.
+- Two boards, small phone, "Your move on the bottom board": someone else's, already being fixed. Not looked at again.
 
 ## 3. What has been checked
 
@@ -121,6 +126,10 @@ These may turn out to be nothing. The next look decides.
 | The side menu during a boss battle and a 50 v 50: each of its 12 items tapped, the question it opens, and Cancel | tablet across, both laptops, desktop (the others have no menu in a match) | dark | Dec 23 | `6b1dd7c0` | nothing wrong: whole, nothing over it, and the match goes on |
 | The players' list before and after a pick, in a raid with bots, a tower party and a 50 v 50 | all nine | light | Dec 23 | `6b1dd7c0` | findings 76 and 77 |
 | A 50 v 50 lost for real: the cut, watching, and the next cut, scrolled to its end where it scrolls | all nine in dark; small phone, small window and Eric's laptop in light | light, dark | Dec 23 | `6b1dd7c0` | finding 78. "Still in" half behind the buttons is nothing: it scrolls clear |
+| A boss battle, a raid, a Last Stand, the 50 v 50, its vote, the 1 v 1 and Squads in play | all nine | dark | Dec 23 | `6b1dd7c0` | only 74 to 77 again. By eye: a raid, a Last Stand and Squads; the rest by its measurements |
+| Inside 14 of the bosses' houses, as you come in | phone; seven of them on Eric's laptop; Babur's on four more sizes | light | Dec 23 | `6b1dd7c0` | finding 79 |
+| Bosses' names in the tower's shared bar, 16 names | the three phones and the tablet | light | Dec 23 | `6b1dd7c0` | finding 80 |
+| A boss battle against its known-good pictures | all nine | light | Dec 23 | `6b1dd7c0` | the board and what is beside it haven't moved |
 
 ### The known-good pictures
 
@@ -132,7 +141,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 | Home, the locker | all nine | |
 | The shop | all but tablet across and laptop | those two, until the rest of finding 38 is fixed |
 | The queues, while you wait | all nine | in the 1 v 1's, the puzzle and which side it shows change from run to run |
-| A boss battle, as the boss thinks | all but the tablet and the small window | the tablet until finding 8 is fixed; the small window's empty bottom third is still waiting for a decision |
+| A boss battle, as the boss thinks | all nine | |
 | The 50 v 50, as you pick | phones, tablet, small window | the wide sizes, until finding 13's names are fixed |
 | The 1 v 1, as you pick the speed | all but the small phone and the phone | finding 12: a 16-letter name is cut on the phone too |
 | Squads, the tower | none | Squads' test page shows two buttons players never see, so its picture has to come from a real match |
@@ -144,7 +153,7 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 1. Every new thing before it goes live. Waiting now, in this order:
    - Nothing is waiting. Next is `claude/layout-fixes-9` (73 to 76). Once #1679 is on main, look at finding 24 there (`watch-columns`).
 2. New known-good pictures of the matches, now that the battle screens' fixes are live (section 3 lists what's missing).
-3. The list "Seen once, waiting for a second look": settle each one.
+3. The houses finding 79 didn't reach: Timber's, Dash's, Chandy's, Birdie's, Jefferson's, Don Dough's.
 4. Five random spots, different ones than last time (section 3 lists the ten already seen).
 
 ## New things checked before they went live

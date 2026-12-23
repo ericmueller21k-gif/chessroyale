@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { CHAMPION_VOICES } from "../../packages/app/src/characters/champion-voices.ts";
-import { sillyNoises, shortestNoise, TEACHES } from "../../packages/app/src/godKing.ts";
+import { KING_LINES, sillyNoises, shortestNoise, TEACHES } from "../../packages/app/src/godKing.ts";
 import { TEACHING_LINES } from "../../packages/app/src/power-tips.ts";
 import { asAdmin, asSignedIn, keepMazeRun, pickMove, test } from "../../e2e/helpers.ts";
 import { SIX, THEME, viewportContext } from "./nine.ts";
@@ -33,7 +33,7 @@ const over = () => {
   const figures = [...document.querySelectorAll(".tb-pane")].map((p) => vis(".boss-char-sprite").some((e) => p.contains(e))), attack = !!document.querySelector(".king-attack.on");
   return { bad: [...new Set(bad)], figures: { attack, shown: figures }, boxes: Object.fromEntries([".you-pawn", ".tb-screen > .boss-dock .gk-canvas", ".tb-screen > .boss-dock .gk-unit"].map((s) => [s, vis(s).map(box)[0] ?? null]).concat([["panes", vis(".tb-pane .board-wrap").map(box)]] as any)) };
 };
-for (const v of SIX)
+for (const v of SIX.filter((s) => !process.env.STILLS_SIZES || process.env.STILLS_SIZES.split(",").includes(s.id)))
   for (const part of PARTS) {
     if (part === "resize" && !["laptop-1366x768", "tablet-768x1024"].includes(v.id)) continue;
     test(`two boards, ${part} on ${v.label} (${THEME})`, async ({ browser }) => {
@@ -55,7 +55,7 @@ for (const v of SIX)
       const url = (stand: boolean) => `/?nolanding&debug&twoboards=1&brain=stockfish&champion=${who}${stand ? "&laststand=1" : ""}`;
       const shoot = async (n: string) => { out[n] = await page.evaluate(over); await page.screenshot({ path: `${OUT}/${n}--${v.id}.png`, scale: "css" }); };
       const say = async () => {
-        const lines = CHAMPION_VOICES[who].lines!, noise = [...TEACHES].flatMap((c) => sillyNoises(lines, c)).reduce((a, b) => (b.length > a.length ? b : a)), tip = [...TEACHING_LINES].sort((a, b) => b.length - a.length)[0]!;
+        const lines = (CHAMPION_VOICES[who].lines ?? KING_LINES), noise = [...TEACHES].flatMap((c) => sillyNoises(lines, c)).reduce((a, b) => (b.length > a.length ? b : a)), tip = [...TEACHING_LINES].sort((a, b) => b.length - a.length)[0]!;
         await g(page, ([n, w, s]) => (window as any).sayKing(n, undefined, w, s), [noise, tip, shortestNoise(lines)]);
         await page.waitForTimeout(3500);
       };

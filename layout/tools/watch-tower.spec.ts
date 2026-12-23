@@ -9,6 +9,7 @@ import { SIX, THEME, viewportContext } from "./nine.ts";
  * Battle Tower floors of two and three at every size: where each figure's drawing stands against the board, the side menu and the window,
  * with each boss in front in turn; and, where the bosses talk to each other (PR #1618), their longest lines, whole in their bubbles.
  * STILLS_OUT, STILLS_SIZES, STILLS_THEME; WATCH_FLOORS="clown+tiger,alfil+hopper+pig" picks the floors.
+ * WATCH_NAMES="Boingo the Clown|Puddles" measures those names in the bar instead.
  */
 const OUT = process.env.STILLS_OUT!;
 mkdirSync(OUT, { recursive: true });
@@ -184,6 +185,11 @@ for (const v of SIX.filter((s) => !ONLY || ONLY.includes(s.id)))
       const inPlay = (count = 0) => expect.poll(() => page.evaluate((k) => { const m = (window as any).match; return m?.phase?.kind === "play" && (m.boss?.side?.bosses?.length ?? 0) === k[0] && m.boss.crowdMoves >= k[1]!; }, [bosses.length, count]), { timeout: 60_000 }).toBe(true);
       await inPlay();
       if (v.id.startsWith("small-window")) await shrink();
+      // (WATCH_NAMES="Boingo the Clown|Puddles": each name put into the open card, and how many px of it are cut.)
+      if (process.env.WATCH_NAMES) {
+        const cut = await page.evaluate((names) => { const e = [...document.querySelectorAll<HTMLElement>(".tw-bcard:not([aria-hidden=true]) .boss-name strong")].find((x) => x.getClientRects().length); if (!e) return null; const was = e.textContent, o: Record<string, number[]> = {}; for (const n of [was!, ...names]) { e.textContent = n; o[n] = [e.scrollWidth - e.clientWidth, e.clientWidth]; } e.textContent = was; return { was, next: document.querySelector<HTMLElement>(".tw-bcard:not([aria-hidden=true]) .boss-next")?.innerText, o }; }, process.env.WATCH_NAMES.split("|"));
+        await page.screenshot({ path: `${OUT}/${name}-names--${v.id}.png` }); writeFileSync(`${OUT}/names-${name}--${v.id}.json`, JSON.stringify(cut, null, 1)); await page.context().close(); return;
+      }
       const said: unknown[] = [];
       const hear = async (tag: string, want: number, ms: number) => {
         const end = Date.now() + ms;

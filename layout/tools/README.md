@@ -101,6 +101,9 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Every line a champion and a boss can say, and some typed out for real | `watch-steady` (`ST_PAIRS=bunny:sawyer`, `ST_TYPE="one\|two"`), then `steady-report.py <folder> [<main's folder>]`. On phones the champion's box lies over "No moves yet." on main too |
 | A computer's side menu during a match: each item's question | `watch-sidematch` (`SM_IN=boss,crowd`), then `shots-report.py` |
 | Which names in the players' list are cut before and after a pick | `watch-picked` (`PN_PARTS=raid,party,fifty`) |
+| Inside a boss's house in the town, as you come in and five seconds later | `watch-house` (`HO_IDS="tiger=Babur's Circus"`) |
+| What a boss's figure draws over the words in his bar as he acts | `watch-acts` (`AC_BOSS`, `AC_MOVES`) |
+| Bosses' names in the tower's shared bar | `watch-tower` with `WATCH_NAMES="Boingo the Clown\|Big Boy"` |
 | Everything else in a match (menus, votes, reveals) | `watch-matches` |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
