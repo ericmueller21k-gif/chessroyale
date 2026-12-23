@@ -5,3 +5,9 @@
 .locker-walk [data-tut] {
   scroll-margin: 44px 0 208px;
 }
+/* (From here up the narrator's box is beside the column, so the page stays at its top while everything lit fits in the window.) */
+@media (min-width: 1240px) {
+  .locker-walk [data-tut] {
+    scroll-margin-bottom: 12px;
+  }
+}

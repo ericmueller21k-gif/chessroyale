@@ -10,6 +10,6 @@ walk shows where it went. "I don't want to make it like a really complicated bui
 - Once per account ever, held by the ledger's op, with no new table.
 - The cards come one after another with no spin, and one button each.
 - What you put on in the walk stays on. An outfit hides everything else, so with one on the item is only tried on and nothing is saved.
-- The locker had no filter for what can be traded, so it has a row of three buttons over the items. Boards
-  and Champions show their own choices there: on a small phone the row left no room for the first champions.
+- The locker had no filter for what can be traded, so three buttons sit over the items.
+- That row is part of the items' list, so Boards and Champions don't show it. The tabs above it never move.
 - The chest has a drawing of its own, so it isn't taken for the Welcome Crate or the Weekly Cup's secret chest.

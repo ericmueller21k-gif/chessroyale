@@ -85,6 +85,22 @@ test("the walk's pawn wears the item in the light, though home's hidden pawn has
   expect(hidden).toEqual(["hidden", "visible"]);
 });
 
+test("on a wide window the walk starts at the top of the page: the shop's tabs under the skip, the pawn and the items whole", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "a computer's window");
+  for (const [width, height] of [[1240, 730], [1536, 730]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?nolanding&tutorial=chest&at=locker");
+    await expect(page.locator(".tut-box.on")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(700); // (A smooth scroll, if there were one, is over.)
+    const at = await page.evaluate(() => {
+      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const items = box(".tut-stage .locker-grid");
+      return { tabs: box(".tut-stage .area-tabs").top >= box('[data-testid="tut-skip"]').bottom, items: items.bottom <= innerHeight, clear: items.right <= box(".tut-box").left };
+    });
+    expect(at, `${width}`).toEqual({ tabs: true, items: true, clear: true });
+  }
+});
+
 test("the walk skipped: it asks, then closes with no end card", async ({ page }) => {
   await page.goto("/?nolanding&tutorial=chest&at=slots");
   await page.getByTestId("tut-skip").click({ timeout: 30_000 });
