@@ -201,8 +201,8 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
     the START form only) instead of `100dvh - 547px` / `625px`; where that leaves a platform under `STAGE_MIN_SW` (110) and the tiles are
     bigger than a phone's (`STAGE_TILE_MIN`, 60), the tiles give up just that height (`--bs-cap`). START can't sit over the stage.
   - *His words follow him:* while a moment draws a boss on the board (`.boss-moment`, his spot's figure hidden), his bubble is placed by
-    that figure's head (speech-place.ts `awayFigure`, over the squares allowed then); with no room by him it waits hidden. A phone's bar keeps
-    his words.
+    that figure's head (speech-place.ts `awayFigure`, over the squares allowed then); with no room by him (a leap past the screen's top) it's at
+    his own spot, never hidden while its time runs (Dec 23). A phone's bar keeps his words.
   - Guards: `e2e/boss-select.spec.ts` ("every boss stands on his platform's middle by his body…": every tile at 360x640, 390x844, 428x746,
     1024x768, 1280x800, 1366x768, 1536x864, 1920x1080, 1100x720 and 900x700); `packages/app/test/stand-on-page.test.ts`.
 - **The roster is a template** (`BOSS_ROSTER` in `packages/core/src/boss.ts`): each boss has an id, a name, an icon,
@@ -232,8 +232,9 @@ moments, lines and sounds), `engine` (the boss's chess strength). The God King h
   step above the people's ratings as the server stores them, never the app's word: [matchmaking.md](matchmaking.md)) or
   solo's difficulty, plus the boss's offset. Stockfish plays it at that UCI_Elo with the blunder guard (see
   [engine.md](engine.md)). **Boss alone** picks the boss's moves at its difficulty's Maia rating, whatever your
-  rating: Very easy 700, Easy 1150, Medium 1600, Hard 2050, Very hard 2500 (even steps up to Maia's ceiling, the same for every boss; the stored ids are very-easy, easy, normal, hard, hardest, so a saved choice still works; `BOSS_DIFFICULTY`'s `maia`, settings.bossAloneMaia,
+  rating: Very easy 600 with a loose draw (`draw`, `difficultyDraw`: Maia's slips likelier, never its queen or rook for nothing; 700 until Dec 23, `was`), Easy 1150, Medium 1600, Hard 2050, Very hard 2500 (even steps up to Maia's ceiling, the same for every boss; the stored ids are very-easy, easy, normal, hard, hardest, so a saved choice still works; `BOSS_DIFFICULTY`'s `maia`, settings.bossAloneMaia,
   `bossBrainFor`'s `alone`; Eric, Oct 18: Hardest was way too easy; docs/decisions/2026-10-18-boss-alone-difficulty.md).
+  Whoever has never picked a difficulty gets Very easy (`FIRST_DIFFICULTY`; Eric, Dec 23), here and in the town's challenges.
   Before a battle a boss has one number on screen: Boss alone's level at your difficulty, in Boss alone's menu (`bossAloneElo` in `boss-difficulty.ts`; the raids show none:
   docs/decisions/2026-10-17-boss-sheet-fit.md). The Boss Battle screen's stage shows only the difficulty's name and five dots. **START there skips the old Boss alone confirm menu** (Oct 29), which showed your rating, the boss's level with "+N vs you", its skulls and its powers line; those are gone from that path (the full `?mode=raid` screen and `/bosses` still open the menu). START fetches Maia's files ahead as that menu did when it opened.
 - **Who plays the boss online** (Nov 10; `BOSS_CHECK`): his own move and the funhouse's are played by the host's device and a
