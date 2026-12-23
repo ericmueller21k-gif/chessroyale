@@ -1171,6 +1171,25 @@ describe("the hold covers trades (Eric, Nov 18: \"a 90-day hold on trading and p
     expect(await statusOf(sql, u.ok ? u.trade.id : "")).toEqual({ status: "canceled", ended_by: null });
   });
 
+  it("a hold landing as Ready is written: not Ready, and the line says the trade has ended", async () => {
+    const { sql, ids } = await world();
+    const [ann, bo] = ids as [string, string];
+    await befriend(sql, ann, bo);
+    const t = await openTrade(sql, ann, bo, ctx());
+    if (!t.ok) throw new Error("no trade");
+    const offer = await setOffer(sql, ann, t.trade.id, { version: 1, give: [await copy(sql, ann)], get: [] }, ctx());
+    if (!offer.ok) throw new Error("no offer");
+    const { heldTradesOff } = await import("../src/trades.ts");
+    const racing: Sql = {
+      ...sql,
+      async run(q, ...p) {
+        if (q.includes("_ready = ?")) await held(sql, bo, T0 + DAY), await sql.batch([heldTradesOff(bo, T0)]);
+        return sql.run(q, ...p);
+      },
+    };
+    expect(await setReady(racing, ann, t.trade.id, { version: offer.trade.version, ready: true }, ctx())).toMatchObject({ ok: false, message: TRADE_LINES.gone, trade: { status: "canceled" } });
+  });
+
   it("a hold landing between the last confirmation's checks and the move: nothing moves, and the line says the trade has ended", async () => {
     const { sql, ids } = await world();
     const [ann, bo] = ids as [string, string];

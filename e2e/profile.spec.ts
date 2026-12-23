@@ -882,13 +882,16 @@ test("buying coins when something goes wrong (Dec 23): a dropped connection, the
     const res = await route.fetch();
     await route.fulfill({ response: res, json: { ...(await res.json()), headsUp: false, askBand: false, line: null, checkout: "stripe", testMode: true } });
   });
-  const requests: string[] = [];
-  let down = true;
+  const requests: { request: string; after?: string }[] = [];
+  let answer: "down" | "page" | "paid" = "down";
   await page.route("**/api/buy/checkout", async (route) => {
-    requests.push((route.request().postDataJSON() as { request: string }).request);
-    // (Up: an answer that never leaves the card, so Pay stays busy as it does while the browser goes to Stripe's page.)
-    if (down) await route.abort();
+    requests.push(route.request().postDataJSON() as { request: string });
+    if (answer === "down") return route.abort();
+    if (answer === "paid") return route.fulfill({ status: 409, json: { message: BUY_LINES.wentThrough, ended: true } });
+    await route.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/cs_test_back0001", session: "cs_test_back0001" } });
   });
+  // (Stripe's page never answers, so the card stays as it was left, busy.)
+  await page.route("https://checkout.stripe.com/**", (route) => route.fulfill({ status: 204 }));
   await page.goto("/shop");
   await page.locator(".shop-coins-buy").click();
   await page.locator(".coins-pack[data-pack='coins-200'] .coins-buy").click();
@@ -897,16 +900,26 @@ test("buying coins when something goes wrong (Dec 23): a dropped connection, the
   await pay.click();
   await expect(msg).toHaveText("HunChess didn't answer. Check your connection and try again.");
   await expect(pay).toBeEnabled();
-  down = false;
+  answer = "page";
   await pay.click();
+  await expect.poll(() => requests.length).toBe(2);
   await expect(pay).toBeDisabled();
   await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
   await expect(pay).toBeEnabled();
   await expect(cancel).toBeEnabled();
+  // (That payment had gone through: Pay says so, on the card. Then Pay again is a new Buy.)
+  answer = "paid";
+  const tall = (await card.boundingBox())!.height;
   await pay.click();
-  // (The same Buy tried again keeps its id; after the way back it's a new one.)
-  await expect.poll(() => requests.length).toBe(3);
-  expect([requests[1] === requests[0], requests[2] === requests[0]]).toEqual([true, false]);
+  await expect(msg).toHaveText(BUY_LINES.wentThrough);
+  await expect(pay).toBeEnabled();
+  expect((await card.boundingBox())!.height).toBe(tall);
+  // (No answer to that one, so no page is on its way when the test goes on.)
+  answer = "down";
+  await pay.click();
+  await expect(msg).toHaveText("HunChess didn't answer. Check your connection and try again.");
+  const id = requests[0]!.request;
+  expect(requests.map((r) => [r.request === id, r.after])).toEqual([[true, undefined], [true, undefined], [true, "cs_test_back0001"], [false, undefined]]);
 
   // Back from paying, with no answer, then still being confirmed: looked at again, the coins are in.
   let paid: "down" | "pending" | "paid" = "down";

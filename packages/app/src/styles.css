@@ -35592,6 +35592,15 @@ html:has(.coins-scrim) {
 .refund-card .coin-dialog-msg {
   color: var(--fd-sub);
 }
+/* (The checkout's: as many lines as the longest it says, so Pay never moves under a finger. Dec 23.) */
+.coin-checkout .coin-dialog-msg {
+  min-height: 2.9em;
+}
+@media (max-width: 380px) {
+  .coin-checkout .coin-dialog-msg {
+    min-height: 4.35em;
+  }
+}
 .refund-card-actions {
   display: grid;
   gap: 8px;

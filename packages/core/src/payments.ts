@@ -182,6 +182,8 @@ export const BUY_LINES = {
   noPack: "That coin pack isn't sold.",
   /** A checkout recorded before that's no longer pending (paid or expired): PR 8 makes a new one, never sends the player to it. */
   ended: "That checkout has ended. Try again.",
+  /** A Buy that finds the last checkout paid (Dec 23: the browser's back from Stripe's page after paying): no other page opens; Pay again does. */
+  wentThrough: "Your last payment went through and your coins were added. To buy another pack, press Pay again.",
   /** A checkout its statement refused with nothing else to say why (the account changed between the reads). */
   retry: "That didn't go through. Try again.",
   // ---- Stripe's checkout and the way back (PR 8, Dec 13; the server's checkout.ts) ----

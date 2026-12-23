@@ -829,6 +829,33 @@ describe("a debt follows the person, as the counts do (Dec 23)", () => {
     expect([(await countsOf(sql, byEmail.id))?.chargebacks, (await countsOf(sql, byGoogle.id))?.chargebacks]).toEqual([1, 1]);
   });
 
+  it("another account of the same mailbox deleted while its debt is coming back: that one's is kept for the next sign-in", async () => {
+    const { sql } = await world();
+    const { ann, owed } = await owing(sql);
+    // (A second account by a Google id, its email the same mailbox under another spelling.)
+    const two = await guest(sql, T0);
+    await deleteAccount(sql, ann, T0 + 2 * HOUR);
+    await sql.run("UPDATE users SET email = 'ann+two@example.com', google_sub = 'g-two' WHERE id = ?", two.id);
+    await sql.run("INSERT INTO wallets (user_id, coins) VALUES (?1, ?2) ON CONFLICT (user_id) DO UPDATE SET coins = ?2", two.id, -owed - 500);
+    let once = true;
+    const between: Sql = {
+      ...sql,
+      async all<T>(...a: Parameters<Sql["all"]>) {
+        const rows = await sql.all<T>(...a);
+        if (once && String(a[0]).includes("FROM payment_counts")) {
+          once = false;
+          await deleteAccount(sql, (await sql.first<User>("SELECT * FROM users WHERE id = ?", two.id))!, T0 + 3 * HOUR);
+        }
+        return rows;
+      },
+    };
+    const again = await signInWithIdentity(between, await guest(sql, T0 + 3 * HOUR), "email", "ann@example.com", {}, T0 + 3 * HOUR);
+    expect(once).toBe(false);
+    expect(await coinsOf(sql, again.id)).toBe(0);
+    await signInWithIdentity(sql, null, "email", "ann@example.com", {}, T0 + 4 * HOUR);
+    expect(await coinsOf(sql, again.id)).toBe(-owed - 500);
+  });
+
   it("its email and its Google id signing in to two accounts at the same moment: one of the two takes it, the whole of it, once", async () => {
     const { sql } = await world();
     const { ann, owed } = await owing(sql, "ann@example.com", true);

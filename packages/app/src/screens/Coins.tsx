@@ -205,9 +205,9 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
 
 /**
  * Stripe's checkout (PR 8, Dec 13; the server's answer says `checkout: "stripe"`): the pack, its coins and the server's price, and Pay,
- * which asks the server for Stripe's page and goes there (the player comes back to `/shop?paid=<session>`). One request id per card, so
- * a second Pay after a lost answer makes the same session; the browser's back from Stripe's page to this card as it was left (a page kept
- * whole) frees its buttons, with a new id (Dec 23). With Stripe's test key (admins only while packs aren't on sale), it says so and
+ * which asks the server for Stripe's page and goes there (the player comes back to `/shop?paid=<session>`). One request id per card. The
+ * browser's back from Stripe's page to this card as it was left (a page kept whole) frees its buttons (Dec 23): Pay then opens a new page,
+ * or, had that payment gone through, says so, and only the next press is a new Buy, with a new id. With Stripe's test key (admins only while packs aren't on sale), it says so and
  * gives the test card. A refusal shows its line; `reload` (the price changed) reads the packs again.
  */
 function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; test: boolean; onCancel: () => void; onReload: (line: string) => void }) {
@@ -215,7 +215,7 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
   const [msg, setMsg] = useState<string | null>(null);
   const [request, setRequest] = useState(checkoutRequest);
   useEffect(() => {
-    const back = (e: PageTransitionEvent) => e.persisted && (setRequest(checkoutRequest()), setBusy(false));
+    const back = (e: PageTransitionEvent) => e.persisted && setBusy(false);
     addEventListener("pageshow", back);
     return () => removeEventListener("pageshow", back);
   }, []);
@@ -226,6 +226,7 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
       .then((url) => location.assign(url))
       .catch((e: unknown) => {
         if ((e as { reload?: boolean }).reload) return onReload((e as Error).message);
+        if ((e as { ended?: boolean }).ended) setRequest(checkoutRequest());
         setMsg((e as Error).message);
         setBusy(false);
       });

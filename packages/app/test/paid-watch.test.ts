@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PAYMENTS } from "@chessroyale/core";
+import { BUY_LINES, PAYMENTS } from "@chessroyale/core";
 import type { PaidAnswer } from "../src/payments.ts";
 
 /**
@@ -82,6 +82,18 @@ describe("back from Stripe's page", () => {
     expect([sent.length, heard.length]).toEqual([3, 2]);
     await vi.advanceTimersByTimeAsync(W.laterMs * 3);
     expect(sent).toHaveLength(3);
+  });
+
+  it("asked too often (429): still being confirmed, and asked again until the coins are in", async () => {
+    const { watchPaid } = await import("../src/payments.ts");
+    const heard: PaidAnswer[] = [];
+    answers = [429, { status: "paid", coins: 200, first: false }];
+    watchPaid("cs_1", (r) => heard.push(r));
+    await vi.advanceTimersByTimeAsync(W.soonMs);
+    expect(heard).toEqual([
+      { status: "pending", message: BUY_LINES.paidPending },
+      { status: "paid", coins: 200, first: false },
+    ]);
   });
 });
 

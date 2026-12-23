@@ -477,7 +477,7 @@ export async function setReady(sql: Sql, userId: string, id: string, body: unkno
     t.version,
   );
   const now = (await tradeRow(sql, t.id))!;
-  if (now.version !== t.version) return { ok: false, message: TRADE_LINES.changed, status: 409, trade: await view(sql, now, userId, ctx.now) };
+  if (now.status !== "open" || now.version !== t.version) return { ok: false, message: changedOrGone(now), status: 409, trade: await view(sql, now, userId, ctx.now) };
   return { ok: true, trade: await view(sql, now, userId, ctx.now) };
 }
 

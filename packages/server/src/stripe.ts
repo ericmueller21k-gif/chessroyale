@@ -135,10 +135,12 @@ async function sha256(s: string): Promise<string> {
 }
 
 /**
- * A checkout's idempotency key: the account and the app's request id for this Buy, hashed (so a retried request makes the same session
- * and never names the account or the ledger at Stripe; two accounts never share one).
+ * A checkout's idempotency key: the account, the app's request id for this Buy and the second, hashed (so it never names the account or
+ * the ledger at Stripe, and two accounts never share one). The second, as `expires_at` moves with it: Stripe refuses a key sent again with
+ * other parameters, so a Pay pressed again would never get a page (Dec 23). That one closes the checkout before it (checkout.ts).
  */
-export const checkoutKey = async (userId: string, request: string): Promise<string> => `checkout:${(await sha256(`${userId}:${request}`)).slice(0, 40)}`;
+export const checkoutKey = async (userId: string, request: string, now: number): Promise<string> =>
+  `checkout:${(await sha256(`${userId}:${request}:${Math.floor(now / 1000)}`)).slice(0, 40)}`;
 
 /**
  * A Checkout Session for one coin pack (the design's section 1): `mode=payment`, the pack's price inline (`price_data`, before tax:

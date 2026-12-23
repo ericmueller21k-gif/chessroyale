@@ -284,6 +284,8 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
       // (`reload`: a coin pack's price changed while the coin pop-up was open, so it reads the packs again: payments PR 8.)
       ...((body as { reload?: boolean }).reload === true ? { reload: true } : {}),
+      // (`ended`: the checkout before this Buy was paid, so the next press is a new Buy: payments.ts startStripeCheckout, Dec 23.)
+      ...((body as { ended?: boolean }).ended === true ? { ended: true } : {}),
       // (`price`: what the thing costs now, where this page showed another: priceNow below.)
       ...(typeof (body as { price?: unknown }).price === "number" ? { price: (body as { price: number }).price } : {}),
       // (`signUp`: a guest's refusal, the guest gate's or guardGuestRequests' below: the caller may open the sign-up prompt.)

@@ -1121,10 +1121,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const stripe = stripeOf(env, fetcher);
     if (!stripe) return json({ message: BUY_LINES.noCheckout }, 503);
-    const b = (await jsonBody(request)) as { pack?: unknown; cents?: unknown; request?: unknown };
+    const b = (await jsonBody(request)) as { pack?: unknown; cents?: unknown; request?: unknown; after?: unknown };
     try {
       const r = await startCheckout(sql, stripe, current, b ?? {}, { country: countryOf(request), paused: isPaused(env, "payments", now), onSale, origin: url.origin, now });
-      return r.ok ? json({ url: r.url }) : json({ message: r.message, ...(r.reload ? { reload: true } : {}) }, r.status);
+      return r.ok ? json({ url: r.url, session: r.session }) : json({ message: r.message, ...(r.reload ? { reload: true } : {}), ...(r.ended ? { ended: true } : {}) }, r.status);
     } catch (e) {
       if (!(e instanceof StripeError)) throw e;
       console.error(`checkout: ${e.message}`);

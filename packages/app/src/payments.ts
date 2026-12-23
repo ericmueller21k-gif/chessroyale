@@ -284,17 +284,27 @@ export async function checkout(pack: string): Promise<{ coins: number; first: bo
   return r;
 }
 
-/** A Buy's request id, one per checkout card: a retried Pay makes the same Stripe session (the server's idempotency key). */
+/** A Buy's request id, one per checkout card, until the server says that Buy is done (`ended`). */
 export const checkoutRequest = () => newRequestId();
 
+/** The Stripe session this page last sent the player to: the browser's back can bring them here with it paid (Dec 23). */
+let last: string | undefined;
 /**
  * Stripe's payment page for a pack (POST /api/buy/checkout, PR 8): the pack and the price on screen (the server refuses one that changed,
  * with `reload`), and this Buy's request id. Answers the page's address; the caller goes there. Throws the server's line (`reload` on it
- * when the packs should be read again).
+ * when the packs should be read again). It names the page the player was last sent to (`after`): paid, the server says so instead of opening
+ * another (`ended` on the error, the coins read again), and the next press is a new Buy.
  */
 export async function startStripeCheckout(pack: { id: string; cents: number }, request: string): Promise<string> {
-  const r = await api<{ url: string }>("/api/buy/checkout", { method: "POST", body: JSON.stringify({ pack: pack.id, cents: pack.cents, request }) });
+  const r = await api<{ url: string; session?: string }>("/api/buy/checkout", { method: "POST", body: JSON.stringify({ pack: pack.id, cents: pack.cents, request, after: last }) }).catch(async (e: unknown) => {
+    if ((e as { ended?: boolean }).ended) {
+      last = undefined;
+      await refreshProfile().catch(() => undefined);
+    }
+    throw e;
+  });
   if (typeof r.url !== "string" || !/^https:\/\/checkout\.stripe\.com\//.test(r.url)) throw new Error(BUY_LINES.retry);
+  last = r.session;
   return r.url;
 }
 
@@ -332,7 +342,11 @@ export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { sto
     asking = true;
     clearTimeout(timer);
     void confirmPaid(session)
-      .catch((e: unknown): PaidAnswer => (noAnswer(e) ? { status: "pending", message: COIN_WORDS.paidNoAnswer } : { status: "ended", message: (e as Error).message }))
+      .catch((e: unknown): PaidAnswer => {
+        // (Asked too often, 429: the payment is still on its way, and it's asked again.)
+        if ((e as { status?: number }).status === 429) return { status: "pending", message: BUY_LINES.paidPending };
+        return noAnswer(e) ? { status: "pending", message: COIN_WORDS.paidNoAnswer } : { status: "ended", message: (e as Error).message };
+      })
       .then((r) => {
         asking = false;
         if (over) return;

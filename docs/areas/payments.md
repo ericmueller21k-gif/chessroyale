@@ -159,7 +159,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   item returns, chargebacks, closing and the email path (PR 9, above). The admins' Payments tab (PR 10, above). Stripe (PR 8, Dec 13: below).
 - **Stripe** (PR 8; `stripe.ts`: form-encoded `fetch` with `STRIPE_SECRET_KEY`, no SDK, `Stripe-Version` pinned; `checkout.ts`). The
   session: `mode=payment`, the pack's price inline before tax, cards (and wallets) only, Stripe Tax only while the account's tax settings
-  are active, `expires_at` 31 minutes, its Idempotency-Key a hash of the account and the request id, no `client_reference_id`, email or
+  are active, `expires_at` 31 minutes, its Idempotency-Key a hash of the account, the request id and the second, no `client_reference_id`, email or
   metadata. **`POST /api/stripe/webhook`** (`STRIPE_WEBHOOK_SECRET`; missing: 503): the signature checked first (HMAC-SHA256, every
   `v1`, constant time, 300 s), then `checkout.session.completed` (the session read from Stripe and credited), `.expired`, `charge.refunded`
   (a **Dashboard refund**, ours carrying metadata `key` skipped: `dashboardRefund`, once by Stripe's id, the coins back in proportion, all
@@ -227,7 +227,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   replaces it).
 - **One open checkout at a time** (every account): open = pending and made less than `checkoutMinutes` (30) ago. A new Buy replaces
   it: a Buy closes each pending one at Stripe first (`pendingCheckouts`; one paid meanwhile is credited), then here (`expireCheckout`: pending → `expired`), then makes the new
-  one. Two Buys at once: the second is refused ("Another checkout is open. Finish it, or try again in a moment.").
+  one. One that was paid (closing finds it, or the app's `after` names it): "Your last payment went through…", no other page, and the next Pay is a new Buy (Dec 23). Two Buys at once: the second is refused ("Another checkout is open. Finish it, or try again in a moment.").
 - **A checkout** (`recordCheckout(sql, user, pack, session, now, country)`, PR 8 calls it once Stripe has made the session, with the
   request's country): a pending row with the pack's coins and price as they are then, and its ledger reference; only by the rule
   (`checkoutLine`: the pack's line, or "Before you buy coins: when were you born?" while the band question is due) and with no other
