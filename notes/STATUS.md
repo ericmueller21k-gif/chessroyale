@@ -795,6 +795,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Auto Chess invites**: plan (notes/tutorial/autochess-invite-plan.md) and mockup OK'd by me, mockup sent to Eric; being built on claude/autochess-invite. Then an independent review, a layout look, its PR.
 - I canceled the runs of #1702 (b581e80c2) and #1705 (34a0a9eba): both get a new push with main in, which frees machines for #1707.
 
+## 2026-12-23 09:41 (by the clock): the order of the next merges
+
+1. **#1689** 80db3206e: layout MERGE; merge on green FIRST (watcher bqq7gjgqs). #1708 and #1702 carry its commits.
+2. **#1707** 7dad640f9 (easy stand-in): merge on green any time; then tell Eric his tester can play.
+3. **#1708** 6eaf89fe519424d33f378eef6c50ee4152fa9452 (has #1689 and main 8621ef2bc in): after #1689 and the layout watch's word on the raid at 900 x 700.
+4. **#1702** 531783935 → one more sha coming with #1689 in (Duel.tsx clash). After #1689.
+5. **#1704** e3fcf5903: after the layout watch's look at `won`; then the Battle Tower part.
+6. **#1705**: new sha coming with main in (server api.ts).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
