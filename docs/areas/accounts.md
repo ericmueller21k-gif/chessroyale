@@ -130,6 +130,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   fair play's "guest …" and chat's "merged" log lines). Tests: `accounts.test.ts`, "signing in: attaches to the guest, or switches to the
   existing account as if signed out…"; `sign-in-races.test.ts`, "signed up by email, then Google…"; `rewards.test.ts`, "level rewards after
   a guest's merge from before Dec 14…".
+- **Beta testers** (Dec 23, [note](../decisions/2026-12-23-beta-testers.md)): an admin adds an email on `/admin/testers` with its coins
+  (`TESTERS`) and a note; the account with exactly that address is marked and paid once ever, at once or as it signs in (`joinTester` in
+  `signInAs`; a failure never stops the sign-in, and the next one tries again). The mark is in `testers` alone, never in a player's answers
+  or download. Remove or deleting the account leaves a paid row's hash only. Tests: `testers.test.ts`, `e2e/testers.spec.ts`.
 - **Sign-in buttons appear only once their secrets are set** (`/api/auth/config`): `GOOGLE_CLIENT_ID` /
   `GOOGLE_CLIENT_SECRET` for Google, `RESEND_API_KEY` for email. They live in the account's Secrets Store (bound in
   `wrangler.jsonc`, `secrets_store_secrets`); `withSecrets()` reads them from the store or as Worker secrets.
@@ -438,6 +442,7 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 | The session's read: the ban gate's brings the account for its own request, once (`userOfRequest`, Dec 22, [note](../decisions/2026-12-22-session-read-once.md)); else `userFromToken`'s own. Tests: `arrival.test.ts` | `accounts.ts`, `ban-gate.ts` |
 | The account API (`/api/me`, `/api/auth/*`, `/api/profile/*`, `/api/results`, …) | `packages/server/src/api.ts`, routed from `index.ts` |
 | Throwaway email addresses: the bundled list and its refresh, the check (`throwawayAddress`, `newThrowaway`, `THROWAWAY_LINE`), the relays never refused (`PRIVACY_RELAYS`) | `packages/server/src/throwaway-domains.ts` (`scripts/throwaway-domains.mjs`), `throwaway-emails.ts`; used by `api.ts`'s email start and check |
+| Beta testers: the mark and the coins; the admins' tab | `packages/server/src/testers.ts`, `testers-admin.ts` |
 | App side: your account, signing in | `packages/app/src/account.ts`, `components/SignIn.tsx` |
 | App side: the account not loading (why, Try again), signed out of the site's gate | `account.ts` (`failed`, `retryAccount`; `inLine`: a sign-in waiting on busy servers, said in the sign-in box), `site-gate.ts`, `components/AccountTrouble.tsx`, `components/SiteGateNotice.tsx` |
 | The age gate: its rule and lines (core), the answer's route and checks (`ageAnswer`, `ageRefusal`, POST `/api/auth/age`), the app's question and flag (`answerAge`, `tooYoung`) | `packages/core/src/age-gate.ts`, `packages/server/src/api.ts`, `packages/app/src/account.ts`, `components/SignIn.tsx` |
