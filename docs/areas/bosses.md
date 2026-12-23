@@ -886,8 +886,9 @@ below):
   `.bc-bar-bubble`; Oct 24, docs/decisions/2026-10-24-boss-bar-same.md): from the name column's left edge to the bar's right
   padding, under the status (its grid row 2, so never over the status), one row when short, else two balanced rows when two
   hold it at the room's width, else three, never more (`SpeechBox`'s `balanced`, `bubbleFit` in `speech.tsx`); its speech font,
-  9 px (8 px at 320). It may cover the name's lower bars and his
-  prop for its moment. Never over the line and board under the bar.
+  9 px (8 px at 320). It may cover his
+  prop for its moment, never a count or a meter under his name: a bar with one has a shorter box (styles.css, `.bc-bar-bubble`; a split bar's in tower.css; Dec 23,
+  guard: `e2e/boss-bubble-header.spec.ts`). A new boss's count goes in that rule. Timber's strip, two rows tall, is still covered. Never over the line and board under the bar.
 - **The boss bar and the level in it** (Eric, Oct 23; docs/decisions/2026-10-23-boss-bar.md): `BossBar` (`screens/Boss.tsx`) is a
   figure (a phone) and a grid. **On a phone, every boss has the same bar and the same figure box** (Oct 24;
   docs/decisions/2026-10-24-boss-bar-same.md): one bar, 99 px tall, and one figure box (58 px wide, the bar's content tall) for
