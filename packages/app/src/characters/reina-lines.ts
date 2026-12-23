@@ -3,7 +3,7 @@
  * about as long as his, since the bubbles and the banners are sized for his. She is warm, bold and a little playful, and proud of
  * having been a pawn.
  */
-import type { ChampionLines } from "./champion-voices.ts";
+import type { ChampionLines, PowerLines } from "./champion-voices.ts";
 
 export const REINA_LINES: ChampionLines = {
   intro: [
@@ -83,3 +83,6 @@ export const REINA_LINES: ChampionLines = {
   rushWell: ["What a memory!", "All home again. Great job!", "Smart crowd! The board is ours again."],
   ballNo: ["The Crystal Ball can't be used now.", "The Crystal Ball is resting now.", "No ball now. Trust your own eyes."],
 };
+
+/** For one power of one boss, by its moment (king-power-lines.ts has the God King's): at least one for every boss once there are any. */
+export const REINA_POWER_LINES: PowerLines = {};

@@ -3,7 +3,7 @@
  * same order, each about as long as his, since the bubbles and the banners are sized for his. He is an old American battle mage: dry and
  * a bit grumpy, fond of his hat, and never surprised by the weather. A line that teaches says what to do first; the joke comes second.
  */
-import type { ChampionLines } from "./champion-voices.ts";
+import type { ChampionLines, PowerLines } from "./champion-voices.ts";
 
 export const STORM_WIZARD_LINES: ChampionLines = {
   intro: [
@@ -83,3 +83,6 @@ export const STORM_WIZARD_LINES: ChampionLines = {
   rushWell: ["What a memory!", "Every piece is home. Nice work!", "Sharp eyes! I lose my hat daily."],
   ballNo: ["The Crystal Ball can't be used now.", "The Crystal Ball won't work now.", "No ball today. Trust your eyes."],
 };
+
+/** For one power of one boss, by its moment (king-power-lines.ts has the God King's): at least one for every boss once there are any. */
+export const STORM_WIZARD_POWER_LINES: PowerLines = {};

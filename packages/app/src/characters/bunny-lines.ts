@@ -2,7 +2,7 @@
  * What the Bunny says (bunny.ts), for each of the God King's cues (godKing.ts KING_LINES): as many lines for each, in the same order,
  * each about as long as his, since the bubbles and the banners are sized for his. He is cheerful and polite, also while he throws eggs.
  */
-import type { ChampionLines } from "./champion-voices.ts";
+import type { ChampionLines, PowerLines } from "./champion-voices.ts";
 
 export const BUNNY_LINES: ChampionLines = {
   intro: [
@@ -82,3 +82,6 @@ export const BUNNY_LINES: ChampionLines = {
   rushWell: ["What a good memory!", "Every piece is home. Great job!", "Sharp eyes! The board looks neat again."],
   ballNo: ["The Crystal Ball can't be used now.", "The Crystal Ball is napping now.", "No ball now. Let's use our eyes."],
 };
+
+/** For one power of one boss, by its moment (king-power-lines.ts has the God King's): at least one for every boss once there are any. */
+export const BUNNY_POWER_LINES: PowerLines = {};

@@ -231,7 +231,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
     "Blocked? Then we go around.",
     "I was going to stand there!",
     "Fewer squares, so choose well.",
-    "A wall is only a slow door.",
+    "A wall can't stop a good plan.",
     "Whose board is this? Ours!",
     "There is always another road.",
   ],
@@ -266,14 +266,14 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
     "You fight like a king today.",
     "The scales tip our way.",
     "Good. Now press, and do not rush.",
-    "One more like that, champion.",
+    "One more like that!",
   ],
   streak: [
     "Move after move, you've got this.",
     "You're in fine form. Keep going!",
     "I could watch this all day.",
     "Steady hands. Keep them steady.",
-    "Not one foot wrong. Keep it up!",
+    "Not one bad move. Keep it up!",
   ],
   thin: [
     "Look how few are left. Keep going!",
@@ -286,9 +286,9 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
     "So close now. Finish it well.",
     "I can see the crown from here!",
     "One last push. Stay calm.",
-    "The end is near, and it is ours.",
+    "The win is near. Stay sharp.",
     "Do not blink now. It's almost won.",
-    "Clear a spot on the wall for this one.",
+    "I can almost hear the crowd.",
   ],
 };
 
@@ -460,17 +460,18 @@ const spoken = new Set<string>();
 /** The reactions said this battle: none comes twice. */
 const reacted = new Set<string>();
 
-/** What the champion can still say for a reaction this battle: the God King's own line for the `power`, else the kind's; none: a gesture. */
+/** What the champion can still say for a reaction this battle: his own line for the `power`, if he has one, else the kind's; none: a gesture. */
 export function reactLines(cue: KingCue, power?: PowerEventKind): string[] {
   const fresh = (all: readonly string[] = []) => all.filter((l) => !reacted.has(l));
-  const own = power && kingLines() === KING_LINES ? fresh(KING_POWER_LINES[power]) : [];
-  return own.length ? own : fresh(kingLines()[cue]);
+  const lines = kingLines();
+  const own = power ? fresh((lines === KING_LINES ? KING_POWER_LINES : championVoice().powers)?.[power]) : [];
+  return own.length ? own : fresh(lines[cue]);
 }
 
 /**
  * Says a line for `cue` (unless the dice, a recent line or a repeat of `key`
  * say otherwise). `key` names the moment, so a screen drawn twice speaks once.
- * `power`: the power a reaction answers; the God King's own line for it comes before his kind's.
+ * `power`: the power a reaction answers; the champion's own line for it comes before the kind's.
  */
 export function kingSay(cue: KingCue, key: string, now = Date.now(), rng: () => number = Math.random, power?: PowerEventKind): string | null {
   // Fallen, he stays silent (Eric, Oct 9: the blizzard's word too), but for his last words and his return.

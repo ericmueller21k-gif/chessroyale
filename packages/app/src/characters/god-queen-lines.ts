@@ -3,7 +3,7 @@
  * order, each about as long as his, since the bubbles and the banners are sized for his. She is as royal as he is, in her own words.
  * She never sounds like the queen on the board: that one is always "the queen piece", or plainly the boss's.
  */
-import type { ChampionLines } from "./champion-voices.ts";
+import type { ChampionLines, PowerLines } from "./champion-voices.ts";
 
 export const GOD_QUEEN_LINES: ChampionLines = {
   intro: [
@@ -83,3 +83,6 @@ export const GOD_QUEEN_LINES: ChampionLines = {
   rushWell: ["What a memory!", "They're all home. Well done!", "Good eyes! The board is back in order."],
   ballNo: ["The Crystal Ball won't work right now.", "The Crystal Ball is dark for now.", "The ball is blank. Trust yourself."],
 };
+
+/** For one power of one boss, by its moment (king-power-lines.ts has the God King's): at least one for every boss once there are any. */
+export const GOD_QUEEN_POWER_LINES: PowerLines = {};

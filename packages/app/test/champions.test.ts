@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAST_STAND } from "@chessroyale/chess";
 import { CHROMAS, ITEM_COLORS, SHOP, WELCOME_GIFT, bossDef, towerItem, type ChromaId } from "@chessroyale/core";
-import { KING_LINES, REACT_CUES, kingLines, type ReactCue } from "../src/godKing.ts";
+import { KING_LINES, REACT_CUES, kingLines } from "../src/godKing.ts";
 import { championChroma, championId, championText, championWords, setChampion, setChampionChroma, setChampionColors } from "../src/champion-on.ts";
 import { chromaLook, chromaLooks, oklab } from "../src/characters/champion-chromas.ts";
 import { BUNNY_BLACK, BUNNY_PALETTE } from "../src/characters/bunny.ts";
@@ -165,11 +165,11 @@ for (const { id, ch, tip, portrait } of Object.values(CHAMPIONS)) {
     });
     const { lines, sounds } = CHAMPION_VOICES[id];
     it.runIf(lines)("says the God King's cues, as many lines each, each within a quarter of his line's length", () => {
-      // (A reaction, REACT_CUES, may still wait for lines of the champion's own: a gesture answers it until then.)
-      const waits = (REACT_CUES as readonly string[]).filter((c) => !lines![c as ReactCue]);
-      expect([...Object.keys(lines!), ...waits].sort()).toEqual(Object.keys(KING_LINES).sort());
+      // (Its reactions, REACT_CUES, have rules of their own: champion-reacts.test.ts, "their lines".)
+      const reacts: readonly string[] = REACT_CUES;
+      expect(Object.keys(lines!).filter((c) => !reacts.includes(c)).sort()).toEqual(Object.keys(KING_LINES).filter((c) => !reacts.includes(c)).sort());
       for (const [cue, his] of Object.entries(KING_LINES)) {
-        if (waits.includes(cue)) continue;
+        if (reacts.includes(cue)) continue;
         const mine = lines![cue as keyof typeof KING_LINES]!;
         expect(mine.length, cue).toBe(his.length);
         mine.forEach((line, i) => expect(Math.abs(line.length - his[i]!.length), `${cue} ${i + 1}: "${line}"`).toBeLessThanOrEqual(his[i]!.length * 0.25));

@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BOSS_ROSTER, KING_SPEECH, type PowerEventKind } from "@chessroyale/core";
 import { setChampion } from "../src/champion-on.ts";
 import { POWER_REACTS, doReact, mayReact, noteMove, notePowers, planReact, reactTo } from "../src/champion-reacts.ts";
-import { DEFAULT_CHAMPION } from "../src/characters/champion-voices.ts";
+import { CHAMPION_VOICES, DEFAULT_CHAMPION, type ChampionId } from "../src/characters/champion-voices.ts";
 import { KING_POWER_LINES } from "../src/characters/king-power-lines.ts";
 import { bossMomentKinds } from "../src/components/BossPowers.tsx";
 import type { Moment } from "../src/components/PowerParts.tsx";
 import type { BossView } from "../src/game.ts";
-import { KING_LINES, REACT_CUES, kingLine, kingMoves, kingSay, resetKingSpeech, setKingFallen, turnCues } from "../src/godKing.ts";
+import { KING_LINES, REACT_CUES, kingLine, kingMoves, kingSay, resetKingSpeech, setKingFallen, turnCues, type KingCue } from "../src/godKing.ts";
 import { LONGEST_LINE } from "../src/power-tips.ts";
 import { CRITICAL, bossVoice, holdMs } from "../src/speech.tsx";
 
@@ -61,17 +61,33 @@ describe("what each power is to him", () => {
   });
 });
 
-describe("his lines", () => {
-  const lines = [...REACT_CUES.flatMap((c) => KING_LINES[c]), ...Object.values(KING_POWER_LINES).flat()];
-  it("has at least five for every kind, and none of them twice", () => {
-    for (const c of REACT_CUES) expect(KING_LINES[c].length, c).toBeGreaterThanOrEqual(5);
-    expect(new Set([...Object.values(KING_LINES).flat(), ...Object.values(KING_POWER_LINES).flat()]).size).toBe(Object.values(KING_LINES).flat().length + Object.values(KING_POWER_LINES).flat().length);
+describe("their lines", () => {
+  /** The longest a reaction may be: the God King's longest (well inside the box, which fits LONGEST_LINE), so it's read in a moment. */
+  const MAX = 44;
+  /** Every champion's cues and lines for single powers, but a champion's still waiting for lines (a gesture answers until then). */
+  const written = (Object.keys(CHAMPION_VOICES) as ChampionId[])
+    .map((id) => {
+      const { lines, powers = {} } = CHAMPION_VOICES[id];
+      return { id, cues: (lines ?? KING_LINES) as Partial<Record<KingCue, readonly string[]>>, powers: lines ? powers : KING_POWER_LINES };
+    })
+    .filter((c) => Object.keys(c.powers).length || REACT_CUES.some((k) => c.cues[k]));
+  it.each(written)("$id: at least five for every kind and cheer, and no line twice", ({ cues, powers }) => {
+    for (const c of REACT_CUES) expect(cues[c]?.length ?? 0, c).toBeGreaterThanOrEqual(5);
+    const reacts = [...REACT_CUES.flatMap((c) => cues[c] ?? []), ...Object.values(powers).flat()];
+    const others = (Object.keys(cues) as KingCue[]).filter((c) => !(REACT_CUES as readonly string[]).includes(c)).flatMap((c) => cues[c]!);
+    expect(reacts.filter((l, i) => reacts.indexOf(l) !== i || others.includes(l))).toEqual([]);
   });
-  it("fits the box he has: no line longer than his longest there, no word over 10 characters", () => {
-    for (const l of lines) {
-      expect(l.length, l).toBeLessThanOrEqual(LONGEST_LINE.length);
-      for (const w of l.split(" ")) expect(w.replace(/[^\w']/g, "").length, l).toBeLessThanOrEqual(10);
+  it("the God King's fit the box they are said in", () => expect(MAX).toBeLessThanOrEqual(LONGEST_LINE.length));
+  it.each(written)("$id: fits the box: no line over 44 characters, no word over 10", ({ cues, powers }) => {
+    for (const l of [...REACT_CUES.flatMap((c) => cues[c] ?? []), ...Object.values(powers).flat()]) {
+      expect(l.length, l).toBeLessThanOrEqual(MAX);
+      for (const w of l.split(/[ -]/)) expect(w.replace(/[^\w']/g, "").length, l).toBeLessThanOrEqual(10);
     }
+  });
+  it.each(written.filter((c) => Object.keys(c.powers).length))("$id: a line of his own for every boss's tricks, each for a power he answers", ({ powers }) => {
+    const has = Object.keys(powers) as PowerEventKind[];
+    for (const b of BOSS_ROSTER.filter((x) => x.powers && x.kit)) expect(bossMomentKinds(b.id).filter((k) => has.includes(k)).length, b.name).toBeGreaterThan(0);
+    expect(has.filter((k) => !POWER_REACTS[k] || POWER_REACTS[k] === "own")).toEqual([]);
   });
 });
 

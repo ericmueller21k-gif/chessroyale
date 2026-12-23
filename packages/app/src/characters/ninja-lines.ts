@@ -2,7 +2,7 @@
  * What the Ninja says (ninja.ts), for each of the God King's cues (godKing.ts KING_LINES): as many lines for each, in the same order,
  * each about as long as his, since the bubbles and the banners are sized for his. He is quiet and speaks in short, plain sentences.
  */
-import type { ChampionLines } from "./champion-voices.ts";
+import type { ChampionLines, PowerLines } from "./champion-voices.ts";
 
 export const NINJA_LINES: ChampionLines = {
   intro: [
@@ -82,3 +82,6 @@ export const NINJA_LINES: ChampionLines = {
   rushWell: ["You remember well.", "Every piece is home. Good work.", "You have sharp eyes. The board is ours again."],
   ballNo: ["The Crystal Ball cannot be used now.", "The Crystal Ball is dark for now.", "No ball now. Watch the board."],
 };
+
+/** For one power of one boss, by its moment (king-power-lines.ts has the God King's): at least one for every boss once there are any. */
+export const NINJA_POWER_LINES: PowerLines = {};

@@ -1,11 +1,12 @@
 /**
  * The God King's own line for one power, said before his kind's lines (godKing.ts `tricked`, `stuck`…) the first time he answers that power
- * in a battle (Eric, Dec 23, champion-reacts.ts). Only his: another champion answers with the kind's. Each fits the box of his longest
+ * in a battle (Eric, Dec 23, champion-reacts.ts). Another champion's are
+ * in `<id>-lines.ts` (champion-voices.ts, `powers`). Each fits the box of his longest
  * line, with no word over 10 characters.
  */
-import type { PowerEventKind } from "@chessroyale/core";
+import type { PowerLines } from "./champion-voices.ts";
 
-export const KING_POWER_LINES: Readonly<Partial<Record<PowerEventKind, readonly string[]>>> = {
+export const KING_POWER_LINES: PowerLines = {
   // Ginger
   freeze: ["Frozen by a cookie. We tell no one."],
   superFreeze: ["That cookie has gone too far!"],
