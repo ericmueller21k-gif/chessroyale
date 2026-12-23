@@ -1,6 +1,6 @@
-import type { TutorialPartId } from "@chessroyale/core";
 import { START_FEN, applyMove } from "@chessroyale/chess";
 import { Board } from "../components/Board.tsx";
+import type { TutorialId } from "./open.ts";
 import type { TutorialContext, TutorialPart } from "./types.ts";
 
 /**
@@ -18,7 +18,7 @@ const played = (d: PlaceholderDemo, uci: string) => {
   d.ctx.redraw();
 };
 
-export function placeholder(id: TutorialPartId): TutorialPart<PlaceholderDemo> {
+export function placeholder(id: TutorialId): TutorialPart<PlaceholderDemo> {
   return {
     id,
     opening: [`tutorial.${id}.hello`],

@@ -7,6 +7,7 @@ export const PARTS: Record<TutorialId, () => Promise<TutorialPart<any>>> = {
   duel: () => import("./duel/index.tsx").then((m) => m.part),
   boss: () => import("./boss/index.tsx").then((m) => m.part),
   squads: () => import("./squads/index.tsx").then((m) => m.part),
+  chest: () => import("./chest/index.tsx").then((m) => m.part),
   sample: () => import("./sample/index.tsx").then((m) => m.part),
   tower: () => import("./tower/index.tsx").then((m) => m.part),
 };
