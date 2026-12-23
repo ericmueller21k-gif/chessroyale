@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./helpers.ts";
 
-/** Part 3's way in (docs/areas/tutorial.md): the small empty town, from the beam of light to the black after Hollow's challenge. */
+/** Part 3's way in (docs/areas/tutorial-town.md): the small empty town, from the beam of light to the black after Hollow's challenge. */
 const root = (page: Page) => page.locator(".tut-root[data-step]");
 
 test("the shadow walks you to Hollow by tapping only what glows, his challenge plays, and it ends on black; the live town's server is never asked", async ({ page }) => {

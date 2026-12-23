@@ -1,5 +1,5 @@
 /**
- * Part 3's way in (docs/areas/tutorial.md): the small empty town, where a shadow figure walks you to Hollow and his own challenge plays, down
+ * Part 3's way in (docs/areas/tutorial-town.md): the small empty town, where a shadow figure walks you to Hollow and his own challenge plays, down
  * to black. The part (tutorial/boss/) runs these steps before its own, which begin on that black. The figure's drawing and the town are
  * scene.ts and place.ts; the screen is TownView.tsx. Nothing here talks to a server.
  */

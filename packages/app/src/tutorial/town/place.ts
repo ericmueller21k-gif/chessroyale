@@ -1,5 +1,5 @@
 /**
- * The tutorial's small town (docs/areas/tutorial.md): a paved square round a fountain and one short street of the town's own buildings,
+ * The tutorial's small town (docs/areas/tutorial-town.md): a paved square round a fountain and one short street of the town's own buildings,
  * with Moo & Moon Meadow on the way and Hollow Peak at its end. It's data for the world engine (world/types.ts), made from the street
  * town's boxes and the build's baked pictures, so nothing here is drawn anew: only the pages that hold its pictures are fetched.
  * Nobody lives in it: no players, bots, chat or server.
