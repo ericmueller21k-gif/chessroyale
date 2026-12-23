@@ -1039,6 +1039,15 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1714** now 6cb4c47f9be754f85237b50b91e18643685e6437 (main bb8cc94ea merged; 11,193 unit tests).
 - **Passives at Very easy, stand-in vs Maia**, 12 battles each vs an 800 player: Ginger, Boingo, Grex, Hollow, Big Boy, Sawyer, Smudgy in every battle on both; Alfil 11/12 vs 12/12. Still running: Chub & Chirp, Timber, Dash, Don Dough, Chandy, Birdie, Moo & Moon (9/12 with the stand-in, Maia's number not in yet), Puddles, Babur, Santa.
 
+## 2026-12-23 12:50 (by the clock): main is red on a test (two merges met); the fix is PR 1718
+
+- **Main bb8cc94ea** fails `e2e/maia.spec.ts:348` phone every run (600 expected, 1600 got): #1710 (suite starts at Medium) met #1707 (that test counts on Very easy). The game is right. Fix: **#1718** claude/gallant-hamilton-laoi45 145accb523f0a943c6032a3bcb2afb59e478f5e2, one test.use; old 0/1, new 5/5; the online twin passes unchanged.
+- **Merge first, while main is red: #1718 and #1717** (0e54fdcef, chat tags), whichever is green first.
+- Canceled the runs of #1715, #1716, #1714 (could only end red); their helpers merge both fixes in, push once, send shas. New watchers then. The crash fix had 931 passed and only that failure at 7 shards.
+- **#1712** (Alfil Slam test) 34b34263d: GREEN 1,872/0/0. **#1702**, **#1708** green too. All wait for main.
+- Layout watch: round on main bb8cc94ea nothing new; #1716's MERGE stands at 82c35bec1; #1713 in dark fine. Its shift is over: start shift 8 when kit-2 is ready.
+- **Rule from this:** when a merge changes what every test starts from (helpers.ts), merge it into each waiting PR before that PR merges, however green it was.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.

@@ -412,3 +412,4 @@ Paste into every helper brief, under "Before you start":
   GitHub gives a public repo its test time free: about $3,000 a month on his billing page (Eric, Dec 21), which he can't pay. **Going private is
   settled for now: don't research it, price it or raise it** ("don't mess with anything ... we've already looked at the numbers in a previous chat"). When he
   does go private we'll need "a different unique solution for running tests". *(mine: at each merge or report, count the busy machines; idle ones with work waiting is a mistake to fix.)*
+- **A merge that changes what every browser test starts from (`e2e/helpers.ts`) goes into each waiting PR, with a new run, before that PR merges** (Dec 23: #1710 and #1707 were each green, and main went red on their meeting).
