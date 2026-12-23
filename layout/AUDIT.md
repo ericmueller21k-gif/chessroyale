@@ -3,7 +3,7 @@
 A helper goes through the game's screens at every size we use and writes down anything that is cut off, covered, squeezed or in the wrong
 place. It only looks. Fixes are made separately. This page is updated as it works.
 
-**Last update:** December 23, 2026 (17:45 UTC), eighth shift. The tutorials' lights and automatic start (#1720) looked at before they went live. Three new findings, 99 to 101, all in the tutorials, which are still off for players. Findings 95 to 98 are fixed on main. Newest main checked: `f3fe4535`.
+**Last update:** December 23, 2026 (22:25 UTC), end of the eighth shift. The tutorials' narrator beside what he talks about (`claude/tutorial-box-near`) isn't ready to go live. No new findings on main. Findings 95 to 98 are fixed on main, and 99 to 101 on the branch that is now in main, still to be seen there. Newest main checked: `f3fe4535`, and the tutorials at `62d6b402`.
 
 ## 1. The sizes
 
@@ -159,17 +159,22 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 
 ## 4. What's next
 
-1. Every new thing before it goes live. Waiting now:
-   - `claude/tutorial-box-near`, when the director sends it: the narrator's box stands beside what glows on a computer. Every size, light and dark.
-2. Findings to see again on main: 99 to 101 once `claude/tutorial-kit-3` is in, 24 once #1679 is in (`watch-columns`).
-3. Known-good pictures of Squads and the tower, the two still missing (section 3). `watch-tower` takes good pictures of a floor, but `good.py` can't compare them yet, because they're saved without their measurements.
-4. Five random spots, different ones than last time (section 3 lists the ones already seen).
+1. Every new thing before it goes live, in the director's order:
+   - `claude/shop-odds`: the chances shown at every random buy.
+   - `claude/bonus-crate-opens`: the bonus crate opens by itself.
+   - `claude/tutorial-small-fixes`: nothing covers a tutorial's Victory screen or its question to skip.
+   - The champions' reactions.
+   - `claude/tutorial-box-near` again, once it's fixed. The steps to look at first are in its row below. `box-newcover.py` against a walk of main shows what the box newly covers.
+2. Findings to see again on main: 99 to 101 (their fix is in main now), and 24 once #1679 is in (`watch-columns`).
+3. A small one to look at, on main too: on the small phone and the upright tablet, the narrator's box lies on the champion's speech bubble for 1 to 4 seconds at about ten steps of the Boss Battle and four of the tower.
+4. Known-good pictures of Squads and the tower, the two still missing (section 3). `watch-tower` takes good pictures of a floor, but `good.py` can't compare them yet, because they're saved without their measurements.
+5. Five random spots, different ones than last time (section 3 lists the ones already seen).
 
 ## New things checked before they went live
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
-| The tutorials' narrator standing near what he talks about, on a computer | `claude/tutorial-box-near` at `3396a41d`. Every step of all five tutorials and the Welcome Chest's walk, at 1366 × 768, 1536 × 730, 1886 × 959, 1920 × 1080, 900 × 700 and on the tablet across, light and dark. Main at `62d6b402` at three of these sizes, light. The phones and the upright tablet are still running | Dec 23 | Not yet. He never leaves the page, his words always fit, and he never rests on the lit square. But his box jumps 4 to 6 times while the town's camera moves ([picture](found/box-near-1-town-walk.webp)), flashes empty in the corner after many taps ([picture](found/box-near-2-flash.webp)), and covers clocks, buttons and numbers that main leaves clear: in the [1 v 1](found/box-near-3-duel.webp), in [Squads](found/box-near-4-squads.webp), and in the [tower, the Boss Battle and the 50 v 50](found/box-near-5-tower-boss-crowd.webp). |
+| The tutorials' narrator standing near what he talks about, on a computer | `claude/tutorial-box-near` at `3396a41d`. Every step of all five tutorials and the Welcome Chest's walk, at 1366 × 768, 1536 × 730, 1886 × 959, 1920 × 1080, 900 × 700 and on the tablet across, light and dark. The three phones and the upright tablet, light and dark. Main at `62d6b402` for comparison, light: three computer sizes, and on the phones and the upright tablet the Boss Battle, the chest and part of the tower (the rest against an older walk) | Dec 23 | Not yet. On the phones and the upright tablet his box is where it was. On the tablet across it takes the computer's place. He never leaves the page, his words always fit, and he never rests on the lit square. But his box jumps 4 to 6 times while the town's camera moves ([picture](found/box-near-1-town-walk.webp)), flashes empty in the corner after many taps ([picture](found/box-near-2-flash.webp)), and he covers clocks, buttons and numbers that main leaves clear: in the [1 v 1](found/box-near-3-duel.webp), in [Squads](found/box-near-4-squads.webp), and in the [tower, the Boss Battle and the 50 v 50](found/box-near-5-tower-boss-crowd.webp). |
 | Findings 99 to 101, and the part's name that moved 8 px | `claude/tutorial-kit-3` at `334c73df`, light and dark: the tower's automatic start at all nine sizes; the XP step at nine moments of resizing; the Boss Battle with the window changing between 900 × 700 and 1920 × 1080 at every step; the list with a match on, on the three phones | Dec 23 | Fine to go live. All four are fixed. |
 | The tutorials' lights, their automatic start, and "Finish your match first." | PR #1720 at `1bc0f68d`. All five tutorials to the end card at all nine sizes, light and dark. The automatic start on home and in the tower at all nine, light and dark. The list with a match on: all nine in light from home's link, four in dark from Settings. All five with the window changing size at every step, three pairs of sizes, light | Dec 23 | Fine to go live while the tutorials are off for players. Every light and glow stays on the screen, the narrator's box covers nothing that's lit, and finding 98 is gone. Findings 99 to 101 came with it, and are to be fixed in `claude/tutorial-kit-3` before players see the tutorials. On the three phones a part's name moves 8 px down when "Finish your match first." shows. A phone held sideways shows "Turn your phone upright to play" over everything. |
 | The Battle Tower tutorial, second look | PR #1713 at `4919c4a7`. Every step at all nine sizes in light and three in dark. A real won floor's result page at all nine, light and dark, with "TICKETS EARNED"'s wider box and without it | Dec 23 | Fine to go live. "Moo & Moon" and "LVL 28" are whole in the open card on the small phone, 4 px from "60 moves left". On the real result page only the tickets' own box changes. The light around the champion still runs 2 to 12 px off the window at four sizes; `claude/tutorial-kit-2` fixes it. |
