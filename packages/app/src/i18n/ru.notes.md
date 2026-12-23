@@ -10,6 +10,8 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | HunChess, Classic Gold, boss and character names, the God King | unchanged | the README's rule |
 | Chess Town | Шахград | a short, city-like name; "Шахматный город" is too long |
 | Boss Battle | Босс-битва | "Битва с боссом" is too long; in a sentence "бой с боссом" is fine; the side menu says "Боссы" to fit |
+| Battle Tower | Башня битв | |
+| Welcome Chest | Сундук новичка | |
 | boss | босс | |
 | Ladder | Лига | "Ладдер" is wider than "Ladder" in pixels and "Лестница" reads as stairs; the game has no leagues, so the word is free |
 | Squads | Отряды | |

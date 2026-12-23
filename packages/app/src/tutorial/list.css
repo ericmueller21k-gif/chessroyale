@@ -1,0 +1,140 @@
+/* The tutorials' list, its link on home and its row in Settings (Checklist.tsx, TutorialsLink.tsx). The pop-up's frame is Daily Quests' (`qo-`). */
+.fd-hero-profile.tl-home {
+  right: auto;
+  left: 12px;
+}
+/* (A very short card, a 360 x 640 phone: your pawn stands in that corner, so the link is on the line over the card, at its right.) */
+@container fd-hero (max-height: 110px) {
+  .fd-hero-profile.tl-home {
+    left: auto;
+    right: 0;
+    top: -38px;
+    bottom: auto;
+    font-size: 13px;
+  }
+}
+.fd-row-link.tl-settings {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* (One width in every language.) */
+.tl-count {
+  flex: none;
+  width: 130px;
+  margin-left: auto;
+  text-align: right;
+  color: var(--fd-sub);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.qo-back.tl-back {
+  z-index: 90;
+  padding-top: 30px;
+}
+.tl-card {
+  padding-top: 18px;
+}
+.tl-card .qo-rows {
+  gap: 7px;
+}
+.tl-row,
+.tl-chest {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 104px;
+  align-items: center;
+  gap: 10px;
+  min-height: 70px;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  background: var(--qo-row);
+  border: 1.5px solid var(--fd-line);
+  border-radius: 16px;
+}
+.tl-row.done {
+  border-color: var(--fd-green);
+}
+.tl-chest {
+  background: var(--fd-gold-soft);
+  border-color: var(--fd-gold);
+}
+.tl-chest > svg,
+.tl-chest > :first-child {
+  justify-self: center;
+}
+.tl-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.tl-name {
+  font: 800 16px/1.25 Archivo, system-ui, sans-serif;
+}
+.tl-about {
+  color: var(--fd-sub);
+  font-size: 13px;
+  line-height: 1.25;
+}
+.tl-play {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1.5px solid var(--fd-line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--fd-text);
+  font: 700 14px/1.1 Archivo, system-ui, sans-serif;
+  cursor: pointer;
+}
+.tl-play.next {
+  border-color: var(--fd-gold);
+  background: var(--fd-gold);
+  color: var(--fd-gold-ink);
+}
+.tl-play:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tl-play:focus-visible {
+  outline: 2px solid var(--fd-gold);
+  outline-offset: 2px;
+}
+@container qo-card (max-width: 345px) {
+  .tl-row,
+  .tl-chest {
+    grid-template-columns: 44px minmax(0, 1fr) 84px;
+    gap: 8px;
+    padding-inline: 7px;
+  }
+  .tl-row .qo-pic {
+    width: 44px;
+    height: 44px;
+  }
+  .tl-row .hb-pieces.qo-board {
+    width: 36px;
+    height: 36px;
+  }
+  .tl-row .hb-pieces.qo-squad {
+    width: 40px;
+    height: 35px;
+  }
+  .tl-row .qo-pic .qo-boss {
+    width: 40px;
+    height: 38px;
+  }
+}
+@container qo-back (max-height: 640px) {
+  .tl-card {
+    gap: 7px;
+    padding-top: 14px;
+    padding-bottom: 10px;
+  }
+  .tl-card .qo-rows {
+    gap: 5px;
+  }
+  .tl-card .tl-row,
+  .tl-card .tl-chest {
+    min-height: 64px;
+    padding-block: 4px;
+  }
+}

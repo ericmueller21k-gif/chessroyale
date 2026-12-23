@@ -2,14 +2,18 @@ import { useEffect } from "preact/hooks";
 import { onAccountChange } from "../account.ts";
 import { lazyGroup } from "../lazy.tsx";
 import { sendFinished } from "./progress.ts";
-import { hasTutorials, openTutorial, tutorialAsked, useTutorialOpen } from "./open.ts";
+import { hasTutorials, openTutorial, tutorialAsked, useTutorialOpen, useTutorialsListed } from "./open.ts";
 
 const kit = lazyGroup(() => import("./Stage.tsx"));
 const Stage = kit.screen("TutorialStage", <div style={{ position: "fixed", inset: 0, zIndex: 2147482000, background: "#000" }} />);
 
+const list = lazyGroup(() => import("./Checklist.tsx"));
+const Checklist = list.screen("Checklist", null);
+
 /** The tutorial open over the app, if one is (main.tsx). `/?tutorial=<part>&at=<step>` opens one as the page loads, where it may. */
 export function TutorialLayer() {
   const open = useTutorialOpen();
+  const listed = useTutorialsListed();
   useEffect(() => {
     let used = false;
     const look = () => {
@@ -31,5 +35,6 @@ export function TutorialLayer() {
       offSend();
     };
   }, []);
-  return open && <Stage key={`${open.part}:${open.at}`} {...open} />;
+  if (open) return <Stage key={`${open.part}:${open.at}`} {...open} />;
+  return listed ? <Checklist /> : null;
 }

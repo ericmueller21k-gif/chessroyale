@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Fragment, createPortal, memo } from "preact/compat";
-import { BOSS_PARTY, BOSS_POWERS, isTowerItem, type ItemLook } from "@chessroyale/core";
+import { BOSS_PARTY, BOSS_POWERS, championDown, isTowerItem, type ItemLook } from "@chessroyale/core";
 import { PARTY_COLORS } from "../board/logic.ts";
 import { bossRules, hangOnClock, hangOnTimeline } from "@chessroyale/chess";
 import { account } from "../account.ts";
@@ -13,7 +13,7 @@ import { championCant, litBox } from "../characters/champions.ts";
 import { GOD_KING_MADE, play, playKing, warmChampion, warmSounds } from "../sound.ts";
 import { TICK_FROM_SECONDS, useFrameNow } from "./Countdown.tsx";
 import { bigScale, stackScale } from "../characters/side-size.ts";
-import { GodKingFallen, GodKingSprite, kingCommandAct } from "./GodKing.tsx";
+import { GodKingFallen, GodKingSprite, kingCommandAct, kingRiseAct } from "./GodKing.tsx";
 import { clipEdges } from "./BossCharacter.tsx";
 import { Avatar } from "./Items.tsx";
 import { Chevrons, type useHistoryView } from "./HistoryNav.tsx";
@@ -55,6 +55,8 @@ export interface BossDockProps {
   command?: { mode: "move" | "strike"; startAt: number };
   /** He has fallen (after his Last Stand); by default, once it has happened. The reveal where it happens times it. */
   fallen?: boolean;
+  /** He gets up again, from this time (a Date.now() value): a Battle Tower floor's Last Stand (championDown). */
+  risesAt?: number;
   /** The crowns to show, if not the battle's (the reveal of his Last Stand shows the ones he had until he leaps). */
   charges?: number;
   /**
@@ -133,6 +135,7 @@ export function BossDock(props: BossDockProps) {
     leaping = false,
     command,
     fallen: fallenNow,
+    risesAt,
     charges: chargesShown,
     powerUp,
     king,
@@ -145,7 +148,7 @@ export function BossDock(props: BossDockProps) {
   // (One board of a two-board match: its row alone, and what it asks of the God King goes to the match's one dock.)
   const pane = usePane();
   useLayoutEffect(() => pane?.dock(props));
-  const fallen = fallenNow ?? !!boss?.lastStand;
+  const fallen = fallenNow ?? championDown(boss);
   const charges = fallen ? 0 : (chargesShown ?? boss?.kingCharges ?? 0);
   // His leftover charges, as your power-ups (one in use this move already counts as spent).
   const held = match.practice ? Infinity : (match.standings().find((s) => s.isYou)?.powerUps ?? 0);
@@ -276,6 +279,7 @@ export function BossDock(props: BossDockProps) {
         leaping={leaping}
         command={command}
         fallen={fallen}
+        risesAt={risesAt}
         power={power}
         onPower={onPower}
         menu={
@@ -790,6 +794,7 @@ const GodKingUnit = memo(function GodKingUnit({
   leaping,
   command,
   fallen,
+  risesAt,
   power,
   onPower,
   menu,
@@ -805,6 +810,7 @@ const GodKingUnit = memo(function GodKingUnit({
   leaping: boolean;
   command?: { mode: "move" | "strike"; startAt: number };
   fallen: boolean;
+  risesAt?: number;
   power: { left: number; inUse: boolean; enabled: boolean } | null;
   onPower: () => void;
   menu: ComponentChildren;
@@ -817,9 +823,9 @@ const GodKingUnit = memo(function GodKingUnit({
   const nope = nopeAt > 0 && now - nopeAt < NOPE_MS;
   // (Another champion's own animation for it, in the shake's place and time.)
   const cant = nope && championCant();
-  useFrameNow(!!command || nope);
+  useFrameNow(!!command || nope || risesAt !== undefined);
   // Commanding from his spot: his sword raised, then his bolt or his slashes (in step with KingCommand on the board).
-  const act = command ? kingCommandAct(command.mode, command.startAt, now) : undefined;
+  const act = command ? kingCommandAct(command.mode, command.startAt, now) : risesAt !== undefined ? kingRiseAct(risesAt, now) : undefined;
   // His leap (his Last Stand) plays from when it starts.
   const leapAt = useMemo(() => (leaping ? Date.now() : 0), [leaping]);
   if (fallen) {
