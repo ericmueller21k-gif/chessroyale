@@ -13,7 +13,7 @@
  *
  * Santa (C, the maze's `boss`) stands in front of the door, looking down the path. He sees two tiles, so your walk north stops 17 tiles
  * past Holly with him two tiles ahead, where the blizzard is at its thickest; his arrival plays there, he says his lines and his fight
- * starts (DungeonTokens.tsx). Beating him ends the run. He plays at Maia 1800, as his refereed match does (core's `SANTA_MATCH`).
+ * starts (DungeonTokens.tsx). Beating him ends the run. He plays at Maia 1600, as his refereed match does (core's `SANTA_MATCH`).
  *
  * Four presents stood at the ends of long pockets, a walk that cost far more than a present gives. Since Dec 21 they stand at the pockets'
  * mouths, a step or two off the way to Santa and out of every minion's sight (`moved`: a run that opened one before finds it opened).
@@ -21,7 +21,7 @@
  * The way to the goal passes all four minions and the pair (J, T, P, then K and M, then H): nothing walks around them (test:
  * dungeon-tokens.test.ts). The pair (Eric, Dec 17 and Dec 20: "a pair of guys that appear and you play 2"), Cocoa and Nutmeg, stand side by
  * side in the corridor north of Sprout, out of Holly's sight; either one seeing you stops you, and their fight is a two-board match at
- * Maia 900 each (Eric's Dec 17 table: "two minions, 900 each"). The golden present
+ * Maia 750 each (900 until Dec 23, Eric: "nerf the dungeon a little bit too"). The golden present
  * sits at the end of a dead end north of the corridor past Tinsel, behind the Abominable Snowman (A), a side boss at 1800 (Eric: "this
  * boss always run 1800 or higher"), and he waits behind a wall of ice (`=`, Eric, Dec 19) at its mouth, off the way to Santa: breaking it
  * spends 5 boss tokens from your account, picked at random, once (docs/areas/snowman-quest.md). The dead end looks north, as the camera does, so
@@ -90,12 +90,12 @@ export const HOLIDAY_MAZE: MazeData = {
   ],
   minions: {
     J: { id: "jingle", name: "Jingle", facing: "S", sight: 3, across: [0, 1], maia: 600, sheet: "gingerbread-man" },
-    T: { id: "tinsel", name: "Tinsel", facing: "S", sight: 3, across: [0], maia: 700, sheet: "little-snowman" },
-    P: { id: "sprout", name: "Sprout", facing: "W", sight: 3, across: [0, -1], maia: 900, sheet: "little-reindeer" },
-    K: { id: "cocoa", name: "Cocoa", facing: "S", sight: 2, across: [0], maia: 900, sheet: "little-snowman", pair: "nutmeg" },
-    M: { id: "nutmeg", name: "Nutmeg", facing: "S", sight: 2, across: [0], maia: 900, sheet: "little-reindeer", pair: "cocoa" },
-    H: { id: "holly", name: "Holly", facing: "S", sight: 3, across: [0], maia: 1200, sheet: "gingerbread-man", gives: { pawn: 25 } },
-    C: { id: "santa", name: "Santa Claus", facing: "S", sight: 2, across: [0], maia: 1800, sheet: "santa", theme: "santa", boss: true, intro: SANTA_ARRIVAL, notes: SANTA_ARRIVAL_NOTES },
+    T: { id: "tinsel", name: "Tinsel", facing: "S", sight: 3, across: [0], maia: 600, sheet: "little-snowman" },
+    P: { id: "sprout", name: "Sprout", facing: "W", sight: 3, across: [0, -1], maia: 750, sheet: "little-reindeer" },
+    K: { id: "cocoa", name: "Cocoa", facing: "S", sight: 2, across: [0], maia: 750, sheet: "little-snowman", pair: "nutmeg" },
+    M: { id: "nutmeg", name: "Nutmeg", facing: "S", sight: 2, across: [0], maia: 750, sheet: "little-reindeer", pair: "cocoa" },
+    H: { id: "holly", name: "Holly", facing: "S", sight: 3, across: [0], maia: 1000, sheet: "gingerbread-man", gives: { pawn: 25 } },
+    C: { id: "santa", name: "Santa Claus", facing: "S", sight: 2, across: [0], maia: 1600, sheet: "santa", theme: "santa", boss: true, intro: SANTA_ARRIVAL, notes: SANTA_ARRIVAL_NOTES },
     A: { id: "abominable-snowman", name: "The Abominable Snowman", facing: "S", sight: 1, across: [0], maia: 1800, sheet: "abominable-snowman", side: true },
   },
 };

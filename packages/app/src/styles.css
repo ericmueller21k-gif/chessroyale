@@ -18594,10 +18594,6 @@ img.qicon {
   border-bottom: 3px solid #1a1406;
   transform: rotate(45deg);
 }
-/* (Its speaker away on the board with no room by him there: the line waits, hidden, never shown where he isn't. speech.tsx, Dec 4.) */
-.bc-bubble.speech-wait {
-  visibility: hidden;
-}
 .bc-bubble.fresh {
   animation: gk-bubble-in 160ms steps(3, end) both;
 }
