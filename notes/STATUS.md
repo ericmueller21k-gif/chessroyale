@@ -1253,7 +1253,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 2026-12-23 20:36 (by the clock): Eric picked voice 1, and wants more work started: the second wave
 
 - Eric: "I think just voice 1 for right now … keep our usage cranking because we have to reset it. What else can we start?" (engine, anti-cheat, payments, build, audit, refine); "fire all those back up again" (languages); champions that react in boss battles. "The tutorial so far so good".
-- **#1727** has voice 1: 67199a13b3bb6fafa8c038d9b58f78a8264ff1a9 (440 Hz, the first spacing). Merge on green, tell him.
+- **#1727** (voice 1) merged, 62d6b402067fe827204af8bcc9f22b223f9d7d4d = main (125/0/0). Tell Eric when it's live. Main 97ad1c53b was green, 1,944/0/0; 18911aa3a's run is going.
 - **The wave** (all from notes/briefs/wave2-common.md; each its own brief; Opus at high; started 20:36Z):
   - Champions react, core: session_01JuCWRtW9v6kv1qu23AaKjP, claude/champions-react. Table of powers and the God King's lines come to me first; **then I start two line writers** (Storm Wizard, Ninja, Reina; God Queen, Bunny, Goose, Baboon).
   - Languages 2, base: session_01JuCWRsLyUaDAsumS4WHQGV, claude/languages-2-base. **When its base sha comes I start three more** (matches; shop; boss battles and places), then a translator a language.
@@ -1262,7 +1262,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   - Crash hunt: session_01JuCWRvBADPK2PcQoFAQEn9, claude/crash-hunt.
   - Fresh eyes: session_01JuCWRvJr4ocugi4hsYpr5q, review/fresh-eyes.
 - Champions react: the table came 20:38Z and is approved (seven kinds; the first use of a power is always answered, later about half, more without words); next from it: the God King's lines.
-- The anti-cheat audit has a first real finding (by message only, in its session and mine): never write it here. Its fixes: one job after the ranked list, full lane.
+- The anti-cheat audit is done (the list by message only, in its session and mine; never write it here). Its helper builds two: `claude/case-page` (the admin's case page: a question before every action on an account, the evidence first), then `claude/pvp-pay` (what 1 v 1 and private rooms pay; full lane, needs a reviewer).
+- Crash hunt: two real finds, both small (another boss still tracks pieces a power moved; the Mammoth Slam can free his own pawn to promote). Fixes in one PR from claude/crash-hunt; the hunt goes on.
 - Engine audit: compares 17.1 with 19 from npm's builds only (no other GitHub repository attached).
 - Waiting on Eric: the staging load test and the restore drill (about 12 cents).
 
