@@ -24,6 +24,7 @@ import { partsOf } from "../boss-side.ts";
 import { NO_RESULT_LINE } from "./Recluse2.tsx";
 import { CrowdPodium } from "../components/Podium.tsx";
 import { phase2Headline } from "../recluse-phase2.ts";
+import { useTutorialOpen } from "../tutorial/open.ts";
 import { TowerResult, TowerTickets, useTowerEnd } from "./TowerResult.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 
@@ -42,6 +43,8 @@ export const PARTIED_LINE = "Party matches aren't ranked, so your ranking didn't
 export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeText = "Home", pair, practice = false }: { match: GameView; placement: number; winner: string; /** None: no Play again, its leaving button alone (a dungeon fight, Eric, Dec 19). */ onAgain?: () => void; onHome: () => void; /** Its leaving button's words: "Back to town" after a boss challenged in the town. */ homeText?: string; /** A two-board match: its own line in place of the boss's, and both bosses (TwoBoards.tsx). */ pair?: { line: string; names: readonly string[] }; /** The tutorial's made-up match (sceneGame): its whole page for a guest too, its rank's row whatever your account has. */ practice?: boolean }) {
   const played = match.moves.filter((m) => m.move !== null);
   const [review, setReview] = useState(false);
+  // (A tutorial's made-up match: your account's own boxes wait until it's over.)
+  const tutorial = !!useTutorialOpen();
   // XP (Nov 9): an online game's by its lobby code, as its room writes it; a solo game's with its result (App.tsx).
   const xpAsk = match.serverPaced ? { code: (match as { code?: string }).code ?? null } : { solo: true };
   const xp = useGameXp(match, xpAsk);
@@ -423,9 +426,9 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
         </div>
       )}
       {/* A boss battle that dropped you a token: its box, over the screen (Eric, Nov 2). */}
-      {match.settings.raid && <TokenBox match={match} />}
-      {/* (A finished game may have earned the Welcome Crate, Nov 6: its one-time notice, asked for again as the result is saved.) */}
-      <WelcomeNotice refresh />
+      {match.settings.raid && !tutorial && <TokenBox match={match} />}
+      {/* (A finished game may have earned the Welcome Crate, Nov 6: its one-time notice, asked for again as the result is saved. Never in a tutorial: home shows it after.) */}
+      {!tutorial && <WelcomeNotice refresh />}
     </div>
   );
 }

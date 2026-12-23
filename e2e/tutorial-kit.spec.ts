@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FRIENDS, TUTORIAL } from "@chessroyale/core";
-import { asSignedIn, localSql, pickMode, tapInTown, test } from "./helpers.ts";
+import { asSignedIn, localSql, named, pickMode, tapInTown, test } from "./helpers.ts";
 import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /**
@@ -520,4 +520,44 @@ test.describe("a new account", () => {
     await skipTo(page);
     await opens(page, "crowd");
   });
+});
+
+test("the question to skip, and the card after it, are on top of the opening's pawn, in every part", async ({ page }) => {
+  /** Inside the card's round corners: the same picture with the opening there as without it. */
+  const onTop = async (card: string, what: string) => {
+    const b = (await page.getByTestId(card).boundingBox())!;
+    const shot = () => page.screenshot({ clip: { x: b.x + 20, y: b.y + 20, width: b.width - 40, height: b.height - 40 } });
+    const seen = await shot();
+    const hide = await page.addStyleTag({ content: ".tut-opening { visibility: hidden; } .tut-opening * { visibility: hidden !important; }" });
+    expect(seen.equals(await shot()), what).toBe(true);
+    await hide.evaluate((e) => (e as HTMLElement).remove());
+  };
+  for (const part of TUTORIAL.parts) {
+    await page.goto(`/?nolanding&tutorial=${part}`);
+    await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId("tut-skip").click();
+    await onTop("tut-skip-ask", `${part}: the question`);
+    await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(page.getByTestId("tut-end")).toBeVisible();
+    await onTop("tut-end", `${part}: its card`);
+  }
+});
+
+test("the Welcome Crate's notice waits for the end of a part: never over its Victory screen, then on home", async ({ page }) => {
+  await named(page, "Tess");
+  await page.goto("/");
+  await asSignedIn(page, "welcome", { welcomeNotice: true });
+  const notice = page.locator(".welcome-notice");
+  for (const [part, at] of [["tower", "won"], ["crowd", "podium"]] as const) {
+    await page.goto(`/?nolanding&quick&tutorial=${part}&at=${at}`);
+    await expect(page.locator(`.tut-root[data-step="${at}"][data-state="line"]`)).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator(".tut-stage .results").first()).toBeVisible();
+    // (It would show as soon as the page is there: a second is long enough to see that it doesn't.)
+    await page.waitForTimeout(1000);
+    await expect(notice, part).toHaveCount(0);
+  }
+  await page.getByTestId("tut-skip").click();
+  await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+  await page.getByTestId("tut-end").getByRole("button", { name: "Finish later" }).click();
+  await expect(notice).toBeVisible();
 });
