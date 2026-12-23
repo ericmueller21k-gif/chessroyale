@@ -485,6 +485,60 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
   expect(errors).toEqual([]);
 });
 
+test("Lights out: Hollow whole on the screen and his words inside the page, on both tablets and Eric's laptop (Dec 23: his head was past the window's top, his words under a sideways tablet's black bar)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own screens");
+  test.setTimeout(6 * 60_000);
+  // (`strip`: a bar across the page's top (`--banner-h`: the maintenance banner's, a tutorial's Skip bar), watched to the last round's longer line.)
+  for (const [width, height, touch, strip] of [[768, 1024, true, 0], [1024, 768, true, 0], [1536, 730, false, 0], [1920, 1080, false, 28]] as const) {
+    const at = `${width} x ${height}${strip ? `, ${strip} px strip` : ""}`;
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
+    const page = await context.newPage();
+    await page.goto("/?debug&clock=60&boss=hollow&laststand=0&power=lightsout");
+    if (strip) await page.addStyleTag({ content: `html { --maint-h: ${strip}px !important; }` });
+    await bossAloneFromHome(page);
+    // (Lights out comes on turn 2.)
+    await playQuiet(page, { timeout: 60_000 });
+    await playQuiet(page, { timeout: 60_000 });
+    await expect(page.locator('.lo-marks[data-round="0"][data-open="1"]')).toHaveCount(1, { timeout: 30_000 });
+    // Every frame of the first round (or of all three): how far his drawing and his box are inside the page (a sideways tablet's lies between its black bars).
+    const seen = await page.evaluate(
+      (strip) =>
+        new Promise<{ frames: number; figure: number; words: number; anims: string[] }>((done) => {
+          const out = { frames: 0, figure: Infinity, words: Infinity, anims: [] as string[] };
+          const inside = (top: number, bottom: number) => {
+            const page = document.querySelector("html.tablet-across")?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
+            return Math.min(top - page.top - strip, page.bottom - bottom);
+          };
+          const look = () => {
+            const round = document.querySelector<HTMLElement>(".lo-marks")?.dataset.round;
+            if (!round || (round !== "0" && !strip)) return done(out);
+            const cv = [...document.querySelectorAll<HTMLCanvasElement>("canvas.boss-moment, .boss-char-sprite")].find((c) => c.getClientRects().length && getComputedStyle(c).visibility !== "hidden");
+            const box = document.querySelector(".lo-line")?.getBoundingClientRect();
+            if (cv && box) {
+              const r = cv.getBoundingClientRect();
+              const { data, width: w, height: h } = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height);
+              const rows = Array.from({ length: h }, (_, y) => y).filter((y) => data.subarray(y * w * 4, (y + 1) * w * 4).some((v, i) => i % 4 === 3 && v > 40));
+              out.frames++;
+              out.figure = Math.min(out.figure, inside(r.top + (rows[0]! * r.height) / h, r.top + ((rows.at(-1)! + 1) * r.height) / h));
+              out.words = Math.min(out.words, inside(box.top, box.bottom));
+              const anim = cv.closest<HTMLElement>("[data-anim]")?.dataset.anim;
+              if (anim && !out.anims.includes(anim)) out.anims.push(anim);
+            }
+            requestAnimationFrame(look);
+          };
+          look();
+        }),
+      strip,
+    );
+    expect(seen.frames, `${at}: frames watched`).toBeGreaterThan(20);
+    expect.soft(seen.figure, `${at}: his drawing inside the page (px)`).toBeGreaterThanOrEqual(0);
+    expect.soft(seen.words, `${at}: his words inside the page (px)`).toBeGreaterThanOrEqual(0);
+    // (Beside a computer's board he plays the test's own countdown where he stands.)
+    if (width > 768) expect(seen.anims.some((a) => /^test\d$/.test(a)), `${at}: his countdown, ${seen.anims}`).toBe(true);
+    await context.close();
+  }
+});
+
 test("Hollow online: the server judges an attempt into the dark (-5, only for you) and runs Lights out", async ({ page }) => {
   test.setTimeout(6 * 60_000);
   test.skip(test.info().project.name !== "desktop", "one run is enough");
