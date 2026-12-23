@@ -236,6 +236,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - Open: #1684 da922c97 (tests running, full), #1681 5df8ae9e (tests + layout watch), #1679 93dbc87a (Eric's yes). None conflicts with main.
 - Next layout batch: 73 (Babur's board), phones' 1 v 1 names, hunt 13 + 14; after #1679 and #1681 (all in the styles).
 
+## 2026-12-23 00:46Z by the clock (#1684 red on two of main's tests)
+- #1685 live 00:29Z. **#1684 da922c97: 1,644/1 failed/1 flaky so far, neither its own**: two-boards.spec.ts:431 (desktop, both tries) and town-tags.spec.ts:86 (desktop).
+  Brief two-tests-dec23.md, branch claude/two-tests-dec23. After that merges: main into #1684, a new run, merge on green.
+- #1681 5df8ae9e: 772/0/0, body updated; only the layout watch's MERGE is missing. #1679: only Eric's yes.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
