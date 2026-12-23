@@ -3,7 +3,6 @@ import { CHAT, tooSoonText } from "../packages/app/src/town/chat.ts";
 import { NAME_COLORS } from "../packages/app/src/town/names.ts";
 import { CHAT_MOD, TOWN_CHAT } from "@chessroyale/core";
 import { asServerAdmin, asSignedIn, chatOnFor, test, anotherPlayer, enterTown, readsProfile, expectSameBoxes } from "./helpers.ts";
-import { plainTag } from "./plain-tag.ts";
 
 /**
  * This file: the modes, typing and players' messages. The box itself (its place, look, stream and moving it): town-chat-box.spec.ts
@@ -37,9 +36,7 @@ import { plainTag } from "./plain-tag.ts";
 test.use({ actionTimeout: 15_000 });
 
 /** This run's mark in the messages it sends (players in other tests share the room). */
-const run = plainTag(5, {
-  chat: ["typed with a tap ", "from new messages ", "hello town ", "too soon ", "hello from Ann ", "hi back from Bo ", "chat off test ", "all good ", "Bo says something rude ", "Cy says hello ", "Cy again "],
-});
+const run = Date.now().toString(36).slice(-5);
 /**
  * Each test's own town and chat (`?townroom=`, the test switch: the server keeps its chat room apart from the others', and no other
  * test's players or lines reach it). Set before every test; a worker runs one test at a time, so this one is the running test's.

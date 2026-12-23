@@ -1110,7 +1110,7 @@
     },
     "the tests' own random tags in chat lines and names (the specs that use them)": {
       "paths": ["e2e/plain-tag.ts"],
-      "specs": ["e2e/town-chat.spec.ts", "e2e/town-chat-history.spec.ts", "e2e/town-afk.spec.ts", "e2e/global-chat.spec.ts", "e2e/chat-mod.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/friends.spec.ts"]
+      "specs": ["e2e/town-chat-history.spec.ts", "e2e/town-afk.spec.ts", "e2e/global-chat.spec.ts", "e2e/chat-mod.spec.ts", "e2e/boss-challenge.spec.ts", "e2e/friends.spec.ts"]
     },
     "chat": {
       "paths": [
