@@ -1,0 +1,31 @@
+Title: Boss Battle tutorial: the walk through town to Hollow, then a scripted fight with him
+
+**What it is.** Part 3 of the tutorials (admins only while `TUTORIAL.live` is false): the small empty town (`claude/tutorial-town`, merged
+in), then a real battle with Hollow. His bar, your bulbs, your champion and the clock; a dark square and a wrong move into it; Lights Out
+at its real speed, then slowly with you finding the pieces; the checkmate from your champion's "Play move"; how a battle is won, lost and
+paid. Open it at `/?tutorial=boss`, or at the fight with `&at=hollow`. Pictures: branch `stills/tutorial-boss`.
+
+**How.** Hollow's own rules, screens and animations on `SoloMatch`'s `demo` (one fixed script and seed). Nothing asks the server's match
+or an engine.
+- `tutorial/boss/`: `fight.ts` (the battle), `steps.ts` (the lesson), `words/en.json`. `tutorial/BattleView.tsx` draws any scripted battle.
+- `SoloDemo.tried` (new, optional) and `skipTo` past Lights Out: a skip ahead keeps the bulb you lost and the script in step.
+- Skipped part way, the screen goes black under the end card, so no scene or sound of his runs on.
+- With no WebGL there's no town, and the part starts at the fight.
+
+**What players see change outside the tutorial:** nothing. Real screens get `data-tut` names. In a scripted battle only, the boss isn't
+marked as met and no power tip shows or counts.
+
+**Changed checks (old → new):** `e2e/tutorial-town.spec.ts` (new on its own branch): the walk ends on black → on black or on the fight's
+first step, as the fight now follows. No check on `main` is changed or removed.
+**New checks:** `tutorial-boss.test.ts` (the whole script without a screen, and from every step; the names it lights and its lines exist;
+left part way, nothing goes on), `e2e/tutorial-boss.spec.ts` (phone and computer: start to end by the glow, nothing kept; the box covers
+nothing lit; a skip in his power and in a move), one more in `solo-demo.test.ts`.
+
+**Not in it:** the other languages, held until the English is settled.
+
+**Found on the way, not fixed here:** in the real game on a computer, the Lights Out dock is 62 px where a turn's is 34, so its "needs
+70%" meter runs 14 to 20 px below the window (measured 730 to 900 px high). The tutorial's line about that meter points at it.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRte6uHxydhAJbtqJa9
