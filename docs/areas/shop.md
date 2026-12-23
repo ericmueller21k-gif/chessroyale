@@ -44,7 +44,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   layer over the profile, in the shop's frame and the Locker's gold: on a computer the middle column (the side menu and the right column
   stay), on a phone the whole screen. YOU GIVE and <NAME> GIVES side by side, each with its Ready, in fixed slots; your locker under them,
   where a tap puts a copy in or takes it out (each side adds only its own); a copy that can't go in stays in place, greyed, with "Tradeable
-  <day>" or "Can't be traded" (admin copies too). Both Ready: "Check your trade" lists what each gets, "Trades are final.", Back (un-Ready)
+  <day>" or "Can't be traded" over its picture's foot, never its name (admin copies too). Both Ready: "Check your trade" lists what each gets, "Trades are final.", Back (un-Ready)
   or Confirm; a gift reads "Gift to <name>" / "Ready to send" / "Send gift", and the receiver's "A gift from <name>" / "Accept gift". The page
   asks `GET /api/trades/ID/pulse` every `TRADES.pollMs` and reads the trade again only when it moved; each change tells the other's app at
   once (the live line's inbox). The Handbook's **Trades** section and the terms' lines show once `TRADES.enabled` is on (only what's live).
