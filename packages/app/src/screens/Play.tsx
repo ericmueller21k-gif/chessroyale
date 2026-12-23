@@ -104,6 +104,7 @@ export function PlayScreen({
   strike,
   stall,
   extras,
+  still,
 }: {
   match: GameView;
   board: BoardView;
@@ -119,6 +120,8 @@ export function PlayScreen({
   stall?: StallState;
   /** Crowd 50 v 50's Extra time: your extra 30 s left as the move began (CROWD_MIDGAME). */
   extras?: number;
+  /** Your clock stands still (a scripted battle, solo-demo.ts). */
+  still?: { at: number; until: number };
 }) {
   const side = sideToMove(board.fen);
   const waiting = picked !== undefined;
@@ -220,7 +223,7 @@ export function PlayScreen({
   const fen = history.fen ?? faked?.fen ?? moved?.fen ?? shown.fen;
   const lastMove = history.browsing ? history.lastMove : (faked?.lastMove ?? moved?.lastMove ?? shown.lastMove);
   // (The move's clock stands still through the King's strike and Dash's stall beats: the window it's in, or was last.)
-  const frozen = frozenWindow(strike, stall);
+  const frozen = still ?? frozenWindow(strike, stall);
   const stalling = stallOn(stall, now);
   // Boss battle: the God King striking the boss. The clock stands still and nobody moves until he's gone.
   const striking = !!strike?.at && now < strike.until!;
