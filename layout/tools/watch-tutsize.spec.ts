@@ -5,12 +5,13 @@ import { SIX, THEME } from "./nine.ts";
 import { account } from "./watch-account.ts";
 import { OUT, shooter } from "./shots.ts";
 /**
- * A tutorial played with the window changing size at every step: right as a step begins on one, in the middle of its line on the next. TUT_PART=crowd,duel,...; TS_PAIRS=tablet,small (names below), TS_SHOTS=all for a picture of every step.
+ * A tutorial played with the window changing size at every step: right as a step begins on one, in the middle of its line on the next. TUT_PART=crowd,duel,...; TS_PAIRS=tablet,small,phone (names below; phone is one turned), TS_SHOTS=all for a picture of every step.
  * Every frame is measured for what may never be: his box over something lit, or it, a light or the glow off the screen, or his words cut. `faults` says for how long (ms) after the change, and whether it was still so once settled.
  * `boxes` has his box, lights and glow per step and size, to compare with a watch-tutorial run of that size (tutsize-report.py). tutsize-<part>--<pair>.json.
  */
-const AT = (n: string) => SIX.find((s) => s.id.startsWith(n))!;
-const PAIRS: Record<string, [string, string]> = { tablet: ["tablet-768", "tablet-across"], small: ["desktop", "small-window"], laptop: ["eric-laptop", "laptop-1366"], window: ["small-window", "laptop-1366"] };
+const PHONE = SIX.find((s) => s.id.startsWith("phone-390"))!, TURNED = { ...PHONE, id: "phone-turned-844x390", label: "phone turned", width: PHONE.height, height: PHONE.width };
+const AT = (n: string) => [...SIX, TURNED].find((s) => s.id.startsWith(n))!;
+const PAIRS: Record<string, [string, string]> = { tablet: ["tablet-768", "tablet-across"], small: ["desktop", "small-window"], laptop: ["eric-laptop", "laptop-1366"], window: ["small-window", "laptop-1366"], phone: ["phone-390", "phone-turned"] };
 const WANT = (process.env.TS_PAIRS ?? "tablet,small,laptop").split(",");
 for (const part of (process.env.TUT_PART ?? "sample").split(",")) for (const pair of WANT)
   test(`tutorial ${part} resized: ${pair} (${THEME})`, async ({ browser }) => {
@@ -40,6 +41,8 @@ for (const part of (process.env.TUT_PART ?? "sample").split(",")) for (const pai
         await page.waitForFunction(() => document.querySelector(".tut-hint.on") || document.querySelector<HTMLElement>(".tut-root")?.dataset.state !== "line", undefined, { timeout: 15_000 }).catch(() => {}); await page.waitForTimeout(700);
         const r = await page.evaluate(() => (window as any).__read()); rows.push({ n: ++n, to: to.id, mid, ...r }); if (r?.f.length || n % 6 === 0 || process.env.TS_SHOTS === "all") await page.screenshot({ path: `${OUT}/ts-${part}-${pair}-${String(n).padStart(2, "0")}-${r?.step}.png`, scale: "css" });
       }
+      // (A phone on its side shows only "Turn your phone upright to play", and takes no taps: it's turned back first, and what's lit is measured again.)
+      if (page.viewportSize()!.width === TURNED.width && page.viewportSize()!.height === TURNED.height) { await page.setViewportSize({ width: PHONE.width, height: PHONE.height }); await page.waitForTimeout(600); const r = await page.evaluate(() => (window as any).__read()); if (r) rows.push({ n, to: PHONE.id, mid: false, ...r }); if (r?.f.length) await page.screenshot({ path: `${OUT}/ts-${part}-${pair}-${String(n).padStart(2, "0")}-${r.step}-back.png`, scale: "css" }); }
       const v = page.viewportSize()!, g = (await glow.count()) ? await glow.boundingBox().catch(() => null) : null; if (g) await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2); else await page.mouse.click(v.width / 2, v.width === 1024 ? 130 : 34);
     }
     writeFileSync(`${OUT}/tutsize-${part}--${pair}--${THEME}.json`, JSON.stringify({ rows, faults: await page.evaluate(() => (window as any).__log), ended: await end.count(), errors }, null, 1)); expect(await end.count()).toBe(1); await page.context().close();
