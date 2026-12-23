@@ -1250,6 +1250,19 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 
 - Eric: "just try a couple different variations? Make one slightly less higher pitch … different like cadence, like different rhythm … one that is a little more sped up … it just sounds like it's a half-assed thing … throw it like the same sentence … it's close." I make them (my own job, no helper); he picks a number. **Don't merge #1727 before he has picked**; his pick goes on that branch.
 
+## 2026-12-23 20:36 (by the clock): Eric picked voice 1, and wants more work started: the second wave
+
+- Eric: "I think just voice 1 for right now … keep our usage cranking because we have to reset it. What else can we start?" (engine, anti-cheat, payments, build, audit, refine); "fire all those back up again" (languages); champions that react in boss battles. "The tutorial so far so good".
+- **#1727** has voice 1: 67199a13b3bb6fafa8c038d9b58f78a8264ff1a9 (440 Hz, the first spacing). Merge on green, tell him.
+- **The wave** (all from notes/briefs/wave2-common.md; each its own brief; Opus at high; started 20:36Z):
+  - Champions react, core: session_01JuCWRtW9v6kv1qu23AaKjP, claude/champions-react. Table of powers and the God King's lines come to me first; **then I start two line writers** (Storm Wizard, Ninja, Reina; God Queen, Bunny, Goose, Baboon).
+  - Languages 2, base: session_01JuCWRsLyUaDAsumS4WHQGV, claude/languages-2-base. **When its base sha comes I start three more** (matches; shop; boss battles and places), then a translator a language.
+  - Audits (no game code): engine session_01JuCWRtGJizxSgyPvsyjz2j; anti-cheat session_01JuCWRvUdBb7SMsZaWC57eX; payments and coins session_01JuCWRuH2tydZ1RzoVoSpAN. Weaknesses that work today by message only.
+  - Load 2: session_01JuCWRuix7qdEpYKVnDp31v, claude/load-2 (local only; full lane).
+  - Crash hunt: session_01JuCWRvBADPK2PcQoFAQEn9, claude/crash-hunt.
+  - Fresh eyes: session_01JuCWRvJr4ocugi4hsYpr5q, review/fresh-eyes.
+- Waiting on Eric: the staging load test and the restore drill (about 12 cents).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
