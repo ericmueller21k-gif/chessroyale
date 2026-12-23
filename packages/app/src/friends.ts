@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
 import { account, api, failureOf, isBusy, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
 import { liveNow, onLive } from "./live.ts";
@@ -421,7 +421,9 @@ let refreshTimer: ReturnType<typeof setInterval> | null = null;
  */
 export function useFriends(watch = false): { state: FriendsState | null; status: FriendsStatus } {
   const [, set] = useState(0);
-  useEffect(() => {
+  // (A layout effect, so it listens from the moment the screen is drawn. `useEffect` runs after the paint, and a list that came in between
+  // was never drawn: the friends page stayed on "Loading…" with the list here, Dec 23.)
+  useLayoutEffect(() => {
     const fn = () => set((n) => n + 1);
     listeners.add(fn);
     if (watch) {

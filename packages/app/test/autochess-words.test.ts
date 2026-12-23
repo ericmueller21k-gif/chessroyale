@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AUTOCHESS } from "@chessroyale/core";
-import { beginRound, goldBreakdown, newMatch, refundFor, settleRound } from "../src/autochess/economy.ts";
-import { piecesOn } from "../src/autochess/position.ts";
+import { beginRound, goldBreakdown, newMatch, piecesOn, refundFor, settleRound } from "@chessroyale/chess/autochess";
 import { clockWords, damageWords, endWords, fightRulesWords, goldWords, incomeLines, headline, matchWords, moveCount, moveWords } from "../src/autochess/words.ts";
 
 describe("auto chess: what the result says", () => {

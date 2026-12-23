@@ -158,25 +158,34 @@ export function BossBar({ boss, match, move }: { boss: BossView; match?: GameVie
  * The boss's name in his bar, on one line, whole: a name longer than its column's room (the Abominable Snowman's on a phone, Boingo's beside
  * "Strikes after this move") gets a smaller font, half a pixel at a time, only until it fits, never under 11 px. Measured before the paint, as
  * it shows and whenever its row or the status beside it changes size (Dec 22: it was cut when the status grew). Its line stays as tall, so
- * nothing under it moves; a name that fits is never touched.
+ * nothing under it moves; a name that fits is never touched. Still cut at 11 px (Boingo's on a small phone's shared floor, Dec 23), its row
+ * is marked `name-long`: a tower card's status then takes two rows (tower.css), and the name is fitted to the room that leaves.
  */
-function BarName({ name }: { name: string }) {
+export function BarName({ name }: { name: string }) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof window === "undefined") return;
+    const row = el.closest(".boss-main") ?? el.parentElement!;
+    // (In fractions of a pixel: scrollWidth rounds, and a name 0.2 px too wide already ends in "…".)
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    const cut = () => text.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.05;
     const fit = () => {
-      el.style.fontSize = el.style.lineHeight = "";
-      const { fontSize, lineHeight } = getComputedStyle(el);
-      for (let size = parseFloat(fontSize); el.scrollWidth > el.clientWidth && size > 11; ) {
-        size = Math.max(11, size - 0.5);
-        el.style.fontSize = `${size}px`;
-        el.style.lineHeight = lineHeight;
+      for (const long of [false, true]) {
+        row.classList.toggle("name-long", long);
+        el.style.fontSize = el.style.lineHeight = "";
+        const { fontSize, lineHeight } = getComputedStyle(el);
+        for (let size = parseFloat(fontSize); cut() && size > 11; ) {
+          size = Math.max(11, size - 0.5);
+          el.style.fontSize = `${size}px`;
+          el.style.lineHeight = lineHeight;
+        }
+        if (!cut()) return;
       }
     };
     fit();
     const seen = new ResizeObserver(fit);
-    const row = el.closest(".boss-main") ?? el.parentElement!;
     for (const e of [row, row.querySelector(".boss-next")]) if (e) seen.observe(e);
     return () => seen.disconnect();
   }, [name]);

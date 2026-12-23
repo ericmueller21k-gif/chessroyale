@@ -248,7 +248,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     still shrink). The frame tries them and keeps them where the board is the same size inside its column (`useMenuLabels`), at every width;
     a page without a board, from 1800 px. Eric's laptop, 1536 × 730: labels on every game screen. The chat beside the board keeps its emoji
     in one row at any width (`game-frame.css`), so the narrower column costs it no row. Elsewhere icons only (labels as tooltips). An item leaves the match through the gear's own Resign or Leave confirm,
-    then goes to its page. A phone and a touch tablet have none. The frame is always the window's width (Dec 21), so the menu
+    then goes to its page. The confirm's words and what it does are worked out together at each draw (App.tsx `sideExits`), so it follows a game that begins, moves on or ends while it's open. A phone and a touch tablet have none. The frame is always the window's width (Dec 21), so the menu
     stays put through cuts and end pages, and a narrower page is centered beside it. Not the 1 v 1's: its frame is as wide as its
     screen, so the board's two gaps are equal (Eric's column rule).
 - **The screen stays awake** (Eric, Dec 4; [decision](../decisions/2026-12-11-screen-wake-lock.md)) in any queue (its screen or stepped
@@ -319,7 +319,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     no live window and nothing fetched. The key-sizes sheet's "tablet across" cell gets it from its touch emulation.
     Since Dec 13 the page is also the laptop's 768 px tall (Eric: "the laptop's screen exactly, with bars above and below"): `<html
     class="tablet-across">`, `--app-h` 768 px, the page 768 px tall, centered by a transform on `<html>` (the containing block of everything fixed; the body scrolls inside it, so a window opened down a page stays on the screen, Dec 22),
-    black bars above and below ([2026-12-13-tablet-across-bars.md](../decisions/2026-12-13-tablet-across-bars.md)).
+    black bars above and below ([2026-12-13-tablet-across-bars.md](../decisions/2026-12-13-tablet-across-bars.md)). The class waits until the page really is
+    1366 px wide: the browser of a computer with touch and no mouse (a Windows tablet without its keyboard) ignores the viewport tag, so its window keeps its own size (Dec 23).
     Home fits that frame with no scrolling (Dec 18): in the 1024 to 1279 px home everything but your pawn takes 609 px of height, so under
     879 px the pawn gives back what's missing (down to 120 px wide), read from `--app-h` (the tablet's media queries see 1025 px). A
     1024 to 1279 px window under 879 px tall fits the same way. [2026-12-18-tablet-across-home-fits.md](../decisions/2026-12-18-tablet-across-home-fits.md).

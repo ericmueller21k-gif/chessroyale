@@ -45,7 +45,7 @@ describe("Folio: playable", () => {
     for (const beat of ["power", "fold", "ultimateWarn", "revision"] as const) expect(FOLIO_LINES[beat]!.length, beat).toBeGreaterThanOrEqual(3);
     // (The director's first lines, Oct 26 and Nov 8, kept.)
     expect(FOLIO_LINES.entrance![0]).toBe("Every game's a draft. Write one?");
-    expect([FOLIO_LINES.power![0], FOLIO_LINES.fold![0], FOLIO_LINES.ultimateWarn![0], FOLIO_LINES.revision![0]]).toEqual(["I'll be honest: that piece is next.", "Folded. It'll keep.", "Mind the crease.", "Let me write that again."]);
+    expect([FOLIO_LINES.power![0], FOLIO_LINES.fold![0], FOLIO_LINES.ultimateWarn![0], FOLIO_LINES.revision![0]]).toEqual(["I'll be honest: that piece is next.", "Folded. It'll keep.", "Watch the fold.", "Let me write that again."]);
     expect(FOLIO_LINES.victory!.slice(0, 2)).toEqual(["Well played. Keep the crane.", "Every fold landed just right."]);
     expect(FOLIO_LINES.defeat!.slice(0, 2)).toEqual(["Lovely prose. I'll fold this away.", "Crumpled. Smooth it out and try again."]);
     expect(kit.lines).toBe(FOLIO_LINES);

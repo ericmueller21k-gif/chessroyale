@@ -47,7 +47,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   panel beside it whose top and foot are the board's (to the pixel at 100%, 125%, 150% and 200%: at 125% and 150% the box is rounded to the
   board's step too), the gaps either side of the board equal (Eric's column rule, Nov 25 round 2: the gap to the panel is the screen's left
   padding; 62 px both sides at 1536 × 730, 47 at 1920 × 960 and 1858 × 1040): the chat over one row (Offer a draw | Resign, greyed until they apply; a draw
-  offer's words, Accept and Decline take the row); "Your move" a chip by your clock. The end page is the same frame. A phone and a touch
+  offer's words, Accept and Decline take the row); "Your move" a chip by your clock, never narrower than its longest line and never with their name in it ("Their first move: 28 s", Dec 22); a long name beside a long rank shrinks, to 11 px at the least (`useFitLines`). The end page is the same frame. A phone and a touch
   tablet keep their layouts (the title line, the panel under the board). There the panel keeps its room from the vote to the end (Dec 11,
   nothing shifts): the status line (blank under the Timer) and the draw row (Offer a draw greyed until play), so the chat never moves.
 - **The mode** (Eric, Oct 16): "1 v 1 · Classic chess". Normal chess between two signed-in players: checkmate wins, real
@@ -125,7 +125,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     (the bot game: the same, with the bot's pawn);
   - **sizes on PLAY's search:** the stage is the window's height: the pawns at most 22% of it (300 px), the board right under them at
     most 76% of the width, the room's height and 440 px (Eric, Dec 17: smaller), with a buffer of 36 to 40 px over the row, the row the same four on every device; its versus moment keeps that frame (the line in the
-    puzzle's place, the row greyed), so the pawns never move. A town table's stage keeps the sizes below;
+    puzzle's place, the row greyed), so the pawns never move. Beside a pawn under 189 px the rank emblem keeps its 48 px and moves inward (`--dv-in`, styles.css, Dec 23), so it
+    never covers a crown, and "VS" sits under it. A town table's stage keeps the sizes below;
   - **sizes:** each side half the width (the pawn's box a little wider, into the gutter and the gap), never so tall
     that the stage with "Expanding search" and Cancel leaves the screen, at most 320 px (a computer). The space under
     the stage is always as tall as "Expanding search" and Cancel together, and the names' space as tall as the
@@ -261,7 +262,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
     with PLAY greyed until it's over (drawn again as it ends), or "3 leaves in your last 20: +2 min queue" with PLAY on (the
     wait starts with the search); the stage's line: "Delayed queue · 1:42" in place of "Finding opponent…" while it counts
     down; home's note (its note slot, dismissable for the tab): "You left before the game started: −5 RP" for
-    `noteMinutes` (30) unless a game comes after it, or from 5 marks "Finish ranked games to clear your leaves." (the count is in the line); the match menu's confirms (the words only, the same box): Abort "The game is called off. Leaving
+    `noteMinutes` (30) unless a game comes after it, or from 5 marks "Finish ranked games to clear your leaves." (the count is in the line); the confirms of the match menu and a computer's side menu (`ranked.ts` `duelExit`, one for both): Abort "The game is called off. Leaving
     before it starts costs 5 RP." (with the lockout it would bring: "10 RP and a 30-minute wait before your next 1 v 1"),
     Resign before your 3rd move "It counts as a loss, and resigning this early costs 10 RP more." (in placements: "…goes on
     your record"); the result card's line after your own dodge: "Left before it started: −5 RP" ("Updating your rank…" until

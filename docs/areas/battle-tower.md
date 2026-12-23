@@ -155,7 +155,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
 - **Beside the board on a computer (from 900 px with a mouse: the boss's column there too, Dec 8) and a tablet held across (Dec 8, Eric's design; [2026-12-08-tower-side-panel.md](../decisions/2026-12-08-tower-side-panel.md)):**
   the column's title is three rows (`TowerColTitle`, `.tw-col-title`): "Battle Tower" (21 px), "Floor N", the hearts; the gear at the top
   right, the admins' test tools beside it, the item you carry under them, all inside the bar's 89 px (two columns: the column is 190 px,
-  "Battle Tower" a size down on the first row by itself, the tools and the item on the right of rows 2 and 3; a boss's name a size down). The Moves box is as tall as its room:
+  "Battle Tower" a size down on the first row by itself, the tools on the right of row 3; with an item, Dec 23, "Floor N", the hearts and the tools share row 2 and the item has row 3; a boss's name a size down). The Moves box is as tall as its room:
   from the board's top line down to 12 px over your pawn's box and the God King's head (`--mv-h`, tower.css; in a party the chat keeps 150 px
   over the team, the moves 120 px at least). Your pawn, the God King and a party's teammates draw over it, his raised sword too (Eric, Dec 8:
   "The move list should be behind the pawn and the king"; [2026-12-08-tower-side-r2.md](../decisions/2026-12-08-tower-side-r2.md)). A floor of several stands on **the turntable** (`TowerSide`): an unseen ring as wide as the space left of the board (no disc, no
@@ -497,8 +497,11 @@ Calls: [2026-12-07-tower-shop-v2-items.md](../decisions/2026-12-07-tower-shop-v2
   their free end as the floor ends (`takeTowerEnds`; phase B's leftover, fixed in phase C: before, the kick deleted it, so their used start
   item never came back and their copy's fight stayed set).
 - **Waiting:** Spyglass and Cleanse need each boss's kit to say when his powers come and what Cleanse clears (the design's boss-lane step
-  3f). **Second Stand stays off** (Eric, Dec 7): the Last Stand never comes on a tower floor, because the God King dies saving you and
-  then can't use any of his moves; `ready: false`, so it never shows ([2026-12-07-second-stand-off.md](../decisions/2026-12-07-second-stand-off.md)).
+  3f). **Second Stand stays off** (Eric, Dec 7): `ready: false`, so it never shows ([2026-12-07-second-stand-off.md](../decisions/2026-12-07-second-stand-off.md)).
+- **The champion's save** (Eric, Dec 23: "We need to turn back on the God King saving in Battle Tower"): his Last Stand comes on every floor, once a
+  floor, solo and party, by Boss Battle's rules ([god-king.md](god-king.md)). Here he gets up again (`lastStand.back`): his charges and
+  your items keep working, and nothing turns into power-ups. He sits out while an item's hold is on the board (Freeze, Roadblock, the
+  Dice Block's: `itemsAlter`), as for a boss's power. [2026-12-23-tower-save.md](../decisions/2026-12-23-tower-save.md).
 - Checks: chess `tower-items.test.ts` (the new pieces' squares and rules, and every tower boss with powers), `tower-uses.test.ts` (every
   menu and start item against every tower boss with powers through the kit, every turn change's everyTurn shown and the Hush spent only on
   a power; Dash's Rush and Folio's line called off; Freeze refused with nothing to hold; one start item copy; an `off` item never lands),
@@ -610,7 +613,7 @@ Calls: [2026-12-07-tower-shop-v2-crystal.md](../decisions/2026-12-07-tower-shop-
   End run that asks (Dec 11: it ends your solo run and starts none, `POST /api/tower/end`, server `endTowerRun`; until then "Start over",
   which started a new run and sent you up) → you walk into the elevator → the floor room (`shops/tower-floor*.ts`: N on its walls, you to your mark, its bosses out
   of the elevator one by one, the pieces up, the zoom; a floor that is the Stranger's alone plays his own entrance, about 10 s: out of the
-  elevator slower, his two lines in the town's bubble, his blades drawn as the pieces come up: `tower-floor.ts` `STRANGER_ENTRANCE`, `ownEntrance`, the scene's `entrance`, `bubble.ts`; Nov 27) His lines change each meeting (Dec 13, Eric: "new lines for his greeting and his exit … different things for the first 5 times you see him"): `strangerMeeting(floor)` in `characters/stranger-lines.ts` picks the set by floor (`floor / 10`, so 10 is the 1st meeting and 50 the 5th; from floor 60 on he keeps the 5th's). `STRANGER_FLOOR_LINES` (entrance) and `STRANGER_FAREWELL_LINES` (farewell) hold one pair per meeting; the first pair of each is the Nov 27 line. Test: `test/stranger-meetings.test.ts`. [2026-12-13-stranger-meetings.md](../decisions/2026-12-13-stranger-meetings.md)) → `enterTowerFloor()` → Boss alone's battle (no Last Stand; `TowerBar.tsx`) → the
+  elevator slower, his two lines in the town's bubble, his blades drawn as the pieces come up: `tower-floor.ts` `STRANGER_ENTRANCE`, `ownEntrance`, the scene's `entrance`, `bubble.ts`; Nov 27) His lines change each meeting (Dec 13, Eric: "new lines for his greeting and his exit … different things for the first 5 times you see him"): `strangerMeeting(floor)` in `characters/stranger-lines.ts` picks the set by floor (`floor / 10`, so 10 is the 1st meeting and 50 the 5th; from floor 60 on he keeps the 5th's). `STRANGER_FLOOR_LINES` (entrance) and `STRANGER_FAREWELL_LINES` (farewell) hold one pair per meeting; the first pair of each is the Nov 27 line. Test: `test/stranger-meetings.test.ts`. [2026-12-13-stranger-meetings.md](../decisions/2026-12-13-stranger-meetings.md)) → `enterTowerFloor()` → Boss alone's battle (`TowerBar.tsx`) → the
   end screen ([2026-11-20-end-screen.md](../decisions/2026-11-20-end-screen.md): `useTowerEnd` in `TowerResult.tsx` puts "Floor 3 cleared!" / "Floor 4 lost · 1 life left" in the headline, the floor's bosses 1-2-1, the next floor's line and one button, Back to the Battle Tower (Eric, Nov 22), live once the server has the result) → the floor room on your mark, straight in (Nov 27: the street not loaded again; Dec 9: loaded quietly as the result shows, so no card, else under the town's loading card, the room shown once its frames settle; town-square.md, "Straight into a building"): won (or a life spent), the elevator open
   (Up to floor N+1), a blinking arrow on the floor before it. The climb over: the lobby instead, facing the clerk (below, "The climb's end"). The room's table is solid: held keys
   walk you round it (Nov 21: [2026-11-21-tower-room-arrow.md](../decisions/2026-11-21-tower-room-arrow.md); town-square.md, "Floor room"). Bests on the lobby's board. Between floors leave by the way down or Back. A match's address is `/tower`: a reload rejoins it
@@ -719,6 +722,8 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   keep 61 px. Eric's named exception to "nothing shifts": this bar's parts. Checks: `e2e/battle-tower-shared.spec.ts` ("the split
   bar as an accordion", on a computer also the floor's title over the Moves box, nothing between the bar and the board, both bars 89 px and the board in one
   place; "a shared floor's moments": the board main's size and place and no scroll at 1280 × 800, 1366 × 768, 1440 × 900, 1600 × 900, 1880 × 1025; `@perf` "the split bar's slide on a slow phone"). [2026-11-21-tower-accordion-bar.md](../decisions/2026-11-21-tower-accordion-bar.md).
+  On phones every boss's name is whole beside "60 moves left" (Dec 23): `BarName` makes it smaller, down to 11 px, and a name still cut
+  there (Boingo's on a small phone, `name-long`) puts "left" on a second row. Check: `namesWhole` in the same spec.
 - **One primary for the powers that add pieces (Eric, Nov 20: "Only one is active during the battle tower").** `BATTLE_TOWER.addsPieces`:
   Babur's balloons, Puddles' grown pieces, Timber's workshop drops, Don Dough's rising dough, Sawyer's split pawn. On a floor of several,
   only the first of them in turn order keeps it; the runner marks the others' powers `noAdd` as the floor starts (`towerNoAdd`, beside
@@ -875,7 +880,7 @@ on, the third loss out, a run saved before lives, floor 99 lost, a counted leave
 `account-data.test.ts` (Ann's climb in every store's world); `e2e/account-delete.spec.ts` (a climb on the local D1: its `e2e/areas.json`
 entry, "The Battle Tower's saving"); `e2e/battle-tower.spec.ts` (the clerk, the elevator, floor 1 won, back in the room, up to floor 2's bar, a reload rejoining, a loss costing a
 life (a heart greyed in the room and the strip) and the climb going on, the third loss ending the run with its floors lost,
-a free leave down to the lobby, Continue after a reload, no Last Stand, an admin's 🏆 winning floor 1 and riding up); the party: server `tower-party.test.ts` (copies to every member,
+a free leave down to the lobby, Continue after a reload, the champion's save, an admin's 🏆 winning floor 1 and riding up); the party: server `tower-party.test.ts` (copies to every member,
 climbing on together only with the run's own members, someone new a new run once each agreed, a leave, the room's ends, a crate floor,
 alone, deleting, the party's plan, START and open line; lives (Nov 20): a loss a life on every copy alike, a counted leave
 on the leaver's alone, the fewest lives climbing on together, the third loss out, a life spent in the room never given back by going back

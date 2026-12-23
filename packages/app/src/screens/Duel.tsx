@@ -14,6 +14,7 @@ import { Avatar } from "../components/Items.tsx";
 import { BrainLoadingCard } from "../components/BrainLoading.tsx";
 import { ActionRow, MatchMenu, MOUSE_LAYOUT, openExitConfirm, type MatchExit } from "../components/MatchMenu.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
+import { useFitLines } from "../components/Fit.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/QuickChat.tsx";
@@ -23,7 +24,7 @@ import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
 import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
 import { clockAt, linkShown, type DuelQueue, type DuelSession, type DuelSide, type DuelSnapshot } from "../duel.ts";
 import { account, fetchProfile } from "../account.ts";
-import { abortNote, ranked1v1Rank, resignNote, yourLeaves, yourRankShown } from "../ranked.ts";
+import { duelExit, ranked1v1Rank, yourRankShown } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { clockShown } from "../clock-text.ts";
 import { clockTime } from "../events.ts";
@@ -322,8 +323,12 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
   // (`outlined`: a black pawn's outline is light, so it shows on the dark page.)
   const pawn = p.face ? <img class="dv-face" src={p.face} alt="" /> : <Avatar look={p.look ?? undefined} side={c} outlined />;
   const onPawn = etch?.onPawn;
+  // (On a computer a long name beside a long rank gets smaller words, down to 11 px, as Auto Chess's does. Dec 22.)
+  const strip = useRef<HTMLDivElement>(null);
+  const wide = useMedia(MOUSE_LAYOUT);
+  useFitLines(strip, `${wide} ${p.name} ${p.rank.label}`);
   return (
-    <div class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c}>
+    <div ref={strip} class={`dv-strip${you ? " dv-you" : " dv-them"}`} data-side={c}>
       {/* (Scoresheets, part 3: a player who wears a crate etching has their pawn as a button, the same figure in the same box, that opens
           their card. Everyone else's pawn is a picture, as before.) */}
       {onPawn ? (
@@ -336,7 +341,7 @@ function DuelStrip({ p, c, you, ms, running, clockShownNow, away, lead, tail, ra
         </span>
       )}
       <span class="dv-strip-who">
-        <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" />
+        <PlayerName name={p.name} uid={p.uid ?? undefined} you={you} bot={p.bot} class="dv-name" fit={wide} />
         {/* (Their country's flag, Dec 6: right after the name and always whole; a long name is cut before it.) */}
         {p.flag && <CountryFlag code={p.flag} class="dv-flag" />}
         {/* (A ranked game's rank: the emblem and the Ranks pop-up. A town or bot game has no rank to show or open: its pill alone, as
@@ -508,13 +513,6 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   const clockLine = control && snap.clock ? controlLabel({ ...control, ...snap.clock }) : null;
   const set = snap.clock !== null;
   const first = snap.firstMoveBy !== null && !over ? Math.max(0, Math.ceil((snap.firstMoveBy - now) / 1000)) : null;
-  // Abort before both first moves (nothing recorded); after, resign (a loss). Nothing once it's over.
-  // (A Weekly Cup game has no Abort: resigning before both first moves is a loss too.)
-  const abortable = !over && snap.moves.length < 2 && !snap.event;
-  // In a ranked game the confirm says what leaving costs (ranked's leave rules, L1: the words only, the same box); a bot's or the
-  // town's game costs nothing.
-  const leaves = !snap.town && !snap.bot ? yourLeaves() : null;
-  const placed = (account().profile?.ranked1v1?.rank.ladder ?? null) !== null;
   const mine = you === "w" ? Math.ceil(snap.moves.length / 2) : Math.floor(snap.moves.length / 2);
   const declined = useDeclined(snap.drawOffer === you, over, mine);
   // Scoresheets (part 3, Dec 17): each player's crate etchings pop by their clock as a move adds to them (both players see them; Focus mode
@@ -526,11 +524,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
     return { pop: pop && <EtchPopTag key={pop.key} pop={pop} onDone={() => etch.done(c, pop.key)} />, ...(etch.has(c) ? { onPawn: (from: DOMRect) => setTap({ c, from }) } : {}) };
   };
   const card = tap && <EtchTapCard name={snap.players[tap.c].name} look={snap.players[tap.c].look} list={etch.now(tap.c)} from={tap.from} onClose={() => setTap(null)} />;
-  const exit: MatchExit | null = over
-    ? null
-    : abortable
-      ? { kind: "leave", note: abortNote(leaves), go: () => session.resign() }
-      : { kind: "resign", note: resignNote(leaves, mine, placed), go: () => session.resign() };
+  const exit = duelExit(session);
   // The test ladder (an admin's own, server test-ladder.ts): Win and Lose in the match menu, beside Resign, greyed until both first moves
   // are made. Win: the bot resigns; Lose: you resign, with no leave fee.
   const testRows = snap.testLadder === you && session.testEnd && (
@@ -549,6 +543,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
   // move shows in the premove color, and the board takes no other until the server answers.)
   const link = linkShown(snap, now);
   const waitMarks = link.waiting && snap.pending ? { [snap.pending.move.slice(0, 2)]: "premove", [snap.pending.move.slice(2, 4)]: "premove" } : undefined;
+  // (`wide`: the line is the chip in your strip, one size whatever it says, so it never has their name in it: Dec 22.)
   const status = over || snap.loading
     ? null
     : link.line
@@ -561,10 +556,12 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home }: { session: Due
         : first !== null
           ? myTurn
             ? `Your first move: ${first} s`
-            : `${theirName}'s first move: ${first} s`
+            : `${wide ? "Their" : `${theirName}'s`} first move: ${first} s`
           : myTurn
             ? "Your move"
-            : `${theirName} is thinking`;
+            : wide
+              ? "Their move"
+              : `${theirName} is thinking`;
   // Your move shown at once on the board; a move the board can't make (not your turn) is never sent. Premoves (chess.com's)
   // while it's the other side's move in play: the first plays the moment your turn comes (docs/areas/board.md). Nothing
   // marks them for the server: 1 v 1 has no timing signal, and its clock charges what it measures (a round trip).

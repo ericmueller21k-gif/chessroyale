@@ -109,7 +109,8 @@ export function DressedPawn({
   const live = own ? size !== "ring" : size === "profile" || size === "avatar";
   const box = (
     <span class="fd-pawn-box">
-      <Avatar look={look} side={pawnSide} ride={ride} live={live} />
+      {/* (`outlined`: a black pawn gets a thin light edge on the dark page. Dec 22.) */}
+      <Avatar look={look} side={pawnSide} ride={ride} live={live} outlined="dark" />
     </span>
   );
   const cls = `fd-pawn fd-pawn-${size}${shadow ? " shadow" : ""}${onTap ? " fd-tap" : ""}`;

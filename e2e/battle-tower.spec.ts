@@ -21,7 +21,7 @@ import { memProbe } from "./mem-probe.js";
  * usual result, back in the room with the elevator open, up to floor 2 and its two bosses, a reload mid-floor rejoining; a loss costing a
  * life and the climb going on (Nov 20: a heart greyed in the room and the strip, the clerk's card listing the floors lost), the third loss
  * ending the run with its floors lost listed;
- * a free leave before your 2nd move, and Continue after a reload; no Last Stand on a floor. `STILLS=<dir>` writes the stills.
+ * a free leave before your 2nd move, and Continue after a reload; the champion's Last Stand on a floor. `STILLS=<dir>` writes the stills.
  */
 
 const STILLS = process.env.STILLS;
@@ -443,10 +443,11 @@ test("the clerk's Start, the elevator, floor 1 won, back in the room (loaded as 
   await expect(again.getByRole("button", { name: "Start", exact: true })).toBeEnabled({ timeout: 20_000 });
 });
 
-test("a small computer window (900 × 700, Dec 22): the town's chat box ends above the clerk, his name and his speech bubble, and a click on him opens his card; Start, then the window made wider, and the climb goes on", async ({ page }) => {
+test("a small computer window (900 × 700, Dec 22): the town's chat box ends above the clerk, his name and his speech bubble, and a click on him opens his card; Start, then the window made wider, and the climb goes on; on the floor, small again, the title and the item you carry are clear of each other", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a computer's small window");
   await page.setViewportSize({ width: 900, height: 700 });
   await intoTower(page);
+  await localSql(page, "INSERT INTO tower_items (user_id, item, n) VALUES (?, 'freeze', 1) ON CONFLICT (user_id, item) DO UPDATE SET n = 1", await pageAccountId(page));
   // (`__shopAt` gives a point of him nothing lies over, or none: until Dec 22 the box, 340 px tall, covered him whole.)
   await expect.poll(() => page.evaluate(() => (window as any).__shopAt?.("keeper") ?? null), { timeout: 10_000, message: "a point of the clerk with nothing over him" }).not.toBeNull();
   const chat = (await page.locator(".town-chat").boundingBox())!;
@@ -458,7 +459,21 @@ test("a small computer window (900 × 700, Dec 22): the town's chat box ends abo
   await page.setViewportSize({ width: 1366, height: 768 });
   await expect(page.locator(".town-screen.in-frame")).toBeVisible();
   await expect(room(page), "you ride up").toHaveAttribute("data-part", "top", { timeout: 20_000 });
-  await expect.poll(() => page.evaluate(() => (window as any).match?.phase.kind ?? "none"), { timeout: 60_000 }).toBe("play");
+  // (On the floor, small again, Dec 23: "Floor N", the hearts, the items you carry and the gear each clear of the others.)
+  await floorThenMatch(page, 1, 1);
+  await page.setViewportSize({ width: 900, height: 700 });
+  const title = () =>
+    page.evaluate(() => {
+      const boxes = [".tw-col-name", ".tw-col-floor", ".tw-col-lives", ".ti-chip", ".mm"].flatMap((s) => {
+        const e = document.querySelector(`.gm-tools ${s}`);
+        if (!e) return [];
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        return [{ s, b: r.getBoundingClientRect() }];
+      });
+      return { parts: boxes.length, over: boxes.flatMap((x, i) => boxes.slice(i + 1).filter((y) => x.b.left < y.b.right - 1 && x.b.right > y.b.left + 1 && x.b.top < y.b.bottom - 2 && x.b.bottom > y.b.top + 2).map((y) => `${x.s} ${y.s}`)) };
+    });
+  await expect.poll(title, { timeout: 10_000, message: "the column's title at 900 x 700" }).toEqual({ parts: 5, over: [] });
   await boardNeverShrinks(page, "a tower floor");
 });
 
@@ -914,7 +929,7 @@ test("an admin's Battle Tower floor in Settings (Eric, Nov 28: \"I want to go ba
   await floorThenMatch(page, 9, floorBossCount(9));
 });
 
-test("no Last Stand on a floor; a free leave before your 2nd move goes down to the lobby, and the clerk says Continue after a reload; out of the door, the town's loading card", { tag: "@phone-only" }, async ({ page }) => {
+test("the champion saves you on a floor (Eric, Dec 23) and gets up again, his menu still yours; a free leave before your 2nd move goes down to the lobby, and the clerk says Continue after a reload; out of the door, the town's loading card", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(4 * 60_000);
   await page.addInitScript(cardProbe);
   await page.addInitScript(() => {
@@ -930,11 +945,26 @@ test("no Last Stand on a floor; a free leave before your 2nd move goes down to t
   await clerk.getByRole("button", { name: "Start", exact: true }).click();
   await floorThenMatch(page, 1, 1);
   await playQuiet(page, A_MOVE);
+  // (?laststand=1: this move calls him, whatever it is.) He takes the blow, then gets up in the dock: never lying fallen there.
+  await expect(page.getByRole("alert", { name: /The God King's Last Stand/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.boss-dock .god-king[data-anim="rise"]')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".boss-dock-status")).toContainText("is back up");
+  // Your turn again without that move: his 3 charges still his, his menu open to you, no power-ups in their place.
+  await expect.poll(() => phase(page), { timeout: 20_000 }).toBe("play");
+  const saved = await page.evaluate(() => {
+    const b = (window as any).match.boss;
+    return { moves: b.crowdMoves, charges: b.kingCharges, back: b.lastStand?.back, barred: b.barred === b.lastStand?.move };
+  });
+  expect(saved).toEqual({ moves: 0, charges: 3, back: true, barred: true });
+  await expect(page.locator(".boss-dock .gk-unit.fallen, .boss-dock .gk-power")).toHaveCount(0);
+  await page.getByRole("button", { name: /God King: tap to summon/ }).click();
+  await expect(page.getByRole("menuitem", { name: /Strike/ })).toBeEnabled();
+  await page.locator(".gk-unit .gk-unit-btn").click();
+  await playQuiet(page, A_MOVE);
   await expect.poll(async () => (await phase(page)) === "play" && (await moves(page)) === 1, { timeout: 90_000 }).toBe(true);
-  // (Alone, a Last Stand is the one reveal: none came.)
+  // (Alone, a Last Stand is the one reveal: once a floor.)
   const kinds: string[] = await page.evaluate(() => (window as any).__kinds);
-  expect(kinds).not.toContain("reveal");
-  expect(await page.evaluate(() => (window as any).match.boss.lastStand)).toBeNull();
+  expect(kinds.filter((k) => k === "reveal")).toHaveLength(1);
   // One move made: Leave is free (the confirm says so), down to the lobby, the same floor waiting.
   await page.getByRole("button", { name: "Match options" }).click();
   await page.getByRole("button", { name: "Leave the match" }).click();

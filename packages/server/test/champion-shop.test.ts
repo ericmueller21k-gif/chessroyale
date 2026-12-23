@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, mulberry32 } from "@chessroyale/core";
+import { CHAMPION_LINES, CHROMAS, SHOP, SHOP_FREE, championAsset, championPrice, keyPrice, mulberry32, offerPrice, priceMoved } from "@chessroyale/core";
 import { SPEND_RETRY, createGuest, ensureSchema, grantReward, shopState, type Sql } from "../src/accounts.ts";
 import { deleteAccount, accountDownload } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -50,11 +50,27 @@ describe("buying a random champion", () => {
     expect(await ledgerMismatches(sql, id)).toEqual([]);
   });
 
-  it("nothing is on sale until a champion is in SHOP.champions.roll", async () => {
+  it("sells SHOP.champions.roll, and nothing while that's empty", async () => {
     const { sql, db, id } = await player(price);
-    if (!SHOP.champions.roll.length) expect(await buyChampion(sql, id, tap(1), T0)).toEqual({ ok: false, message: CHAMPION_LINES.soon });
     expect(await buyChampion(sql, id, tap(2), T0, { roll: [] })).toEqual({ ok: false, message: CHAMPION_LINES.soon });
     expect(opsOf(db)).toEqual([]);
+    const got = await buyChampion(sql, id, tap(3), T0);
+    expect(SHOP.champions.roll).toContain(got.ok && got.bought.champion);
+    expect((await shopState(sql, id)).coins).toBe(0);
+  });
+
+  it("every champion on sale in every color, bought one after another: a new one each time and one charge each, then refused", async () => {
+    const all = SHOP.champions.roll.length * CHROMAS.length;
+    const { sql, db, id } = await player(price * (all + 1));
+    const rng = mulberry32(22);
+    for (let i = 1; i <= all; i++) {
+      expect((await buyChampion(sql, id, tap(i), T0 + i, { rng })).ok).toBe(true);
+      expect(new Set(rowsOf(db, id)).size).toBe(i);
+    }
+    expect(await buyChampion(sql, id, tap(all + 1), T0 + 999, { rng })).toEqual({ ok: false, message: CHAMPION_LINES.all });
+    expect(rowsOf(db, id).sort()).toEqual(SHOP.champions.roll.flatMap((c) => CHROMAS.map((x) => `${c}:${x.id}`)).sort());
+    expect((await shopState(sql, id)).coins).toBe(price);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
   });
 
   it("a retry answers the first buy, with another roll ready and no coins left; two attempts of one tap at once charge once", async () => {
@@ -109,6 +125,28 @@ describe("buying a random champion", () => {
     expect(new Set(rowsOf(db, id)).size).toBe(all);
     expect(await buyChampion(sql, id, tap(3), T0 + 100, { roll: ROLL })).toEqual({ ok: false, message: CHAMPION_LINES.all });
     expect((await shopState(sql, id)).coins).toBe(price * 2);
+    expect(await ledgerMismatches(sql, id)).toEqual([]);
+  });
+
+  it("the last one, bought by this tap's other try after this one's first look: answered as that buy, never \"all yours\"", async () => {
+    const { sql, db, id } = await player(price * (ROLL.length * CHROMAS.length));
+    await collect(sql, id, 1);
+    let other = false;
+    const late: Sql = {
+      ...sql,
+      // (Runs as this try reads what you own: after its look for a buy made already, before its roll.)
+      async all<T>(q: string, ...params: unknown[]): Promise<T[]> {
+        if (!other && q.includes("FROM champion_on")) {
+          other = true;
+          expect((await buyChampion(sql, id, tap(1), T0 + 99, { roll: ROLL })).ok).toBe(true);
+        }
+        return sql.all<T>(q, ...params);
+      },
+    };
+    const got = await buyChampion(late, id, tap(1), T0 + 99, { roll: ROLL });
+    expect(other).toBe(true);
+    expect(got).toMatchObject({ ok: true, shop: { coins: 0 } });
+    expect(rowsOf(db, id)).toContain(got.ok && championAsset(got.bought));
     expect(await ledgerMismatches(sql, id)).toEqual([]);
   });
 
@@ -193,7 +231,36 @@ describe("wearing a champion", () => {
 });
 
 describe("the routes", () => {
-  it("buy and wear; short is a 402; refused in Belgium; the app can't name its own roll outside a test server; the shop resting", async () => {
+  it("a champion, a crate and a key: a buy that says another price than the server's is refused with the price now, nothing charged; at that price it's bought; a retry is answered whatever price it says", async () => {
+    for (const [path, body, now] of [
+      ["/api/shop/champion", {}, price],
+      ["/api/shop/crate", { offer: "gift" }, offerPrice("gift")],
+      ["/api/shop/crate", { offer: "bundle" }, offerPrice("bundle")],
+      ["/api/shop/key", {}, keyPrice()],
+    ] as const) {
+      const { sql, db, d1, id, token } = await player(now * 3);
+      const origin = "http://localhost";
+      const call = async (n: number, shown?: unknown) => {
+        const req = new Request(origin + path, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify({ ...body, request: tap(n), price: shown }) });
+        const res = (await handleAccountApi(req, { DB: d1 } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
+        return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+      };
+      const coins = async () => (await shopState(sql, id)).coins;
+      const ops = () => (db.prepare("SELECT COUNT(DISTINCT op_id) AS n FROM ledger WHERE op_id LIKE '%:tap-%'").get() as { n: number }).n;
+      // (Higher, lower or not a price: never charged, whichever way it changed.)
+      for (const shown of [now - 1, now + 1, 0, String(now), null]) expect(await call(1, shown), `${path} ${shown}`).toEqual({ status: 409, body: { message: priceMoved(now), price: now } });
+      expect([await coins(), ops()]).toEqual([now * 3, 0]);
+      expect((await call(1, now)).status, path).toBe(200);
+      expect((await call(1, now - 1)).status, path).toBe(200);
+      expect([await coins(), ops()]).toEqual([now * 2, 1]);
+      // (A page from before prices were sent.)
+      expect((await call(2)).status, path).toBe(200);
+      expect(await coins()).toBe(now);
+      expect(await ledgerMismatches(sql, id)).toEqual([]);
+    }
+  });
+
+  it("buy and wear; short is a 402; refused in Belgium; the shop resting", async () => {
     const { d1, token } = await player(price);
     const origin = "http://localhost";
     const call = async (path: string, body: object, env: object = {}, country?: string) => {
@@ -205,7 +272,6 @@ describe("the routes", () => {
     const buy = { request: tap(1), roll: ["ninja"] };
     expect(await call("/api/shop/champion", buy, { TEST_SWITCHES: "1" }, "BE")).toEqual({ status: 403, body: { message: CHAMPION_LINES.noBuying } });
     expect((await call("/api/shop/champion", buy, { TEST_SWITCHES: "1", PAUSE_SHOP: "1" })).status).toBe(503);
-    if (!SHOP.champions.roll.length) expect(await call("/api/shop/champion", buy)).toEqual({ status: 400, body: { message: CHAMPION_LINES.soon } });
     const got = await call("/api/shop/champion", buy, { TEST_SWITCHES: "1" });
     expect(got).toMatchObject({ status: 200, body: { bought: { champion: "ninja" }, shop: { coins: 0 } } });
     const { chroma } = got.body.bought as { chroma: string };
@@ -213,5 +279,14 @@ describe("the routes", () => {
     // (Wearing still works while the shop rests.)
     expect(await call("/api/shop/champion-on", { champion: "ninja", chroma, colors: "secondary" }, { PAUSE_SHOP: "1" })).toMatchObject({ status: 200, body: { champions: { on: { champion: "ninja", chroma, colors: "secondary" } } } });
     expect(await call("/api/shop/champion-on", { champion: "storm-wizard", chroma })).toEqual({ status: 400, body: { message: CHAMPION_LINES.notYours } });
+  });
+
+  it("outside a test server the app's own roll is ignored: the buy draws from the champions on sale", async () => {
+    const { d1, token } = await player(price);
+    const origin = "http://localhost";
+    const req = new Request(`${origin}/api/shop/champion`, { method: "POST", headers: { origin, "content-type": "application/json", cookie: `hc_session=${token}` }, body: JSON.stringify({ request: tap(1), roll: ["not-on-sale"] }) });
+    const res = (await handleAccountApi(req, { DB: d1 } as never, (async () => new Response("{}")) as unknown as typeof fetch))!;
+    expect(res.status).toBe(200);
+    expect(SHOP.champions.roll).toContain(((await res.json()) as { bought: { champion: string } }).bought.champion);
   });
 });

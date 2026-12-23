@@ -256,7 +256,7 @@ export const FALLBACK = [
   [/^packages\/app\/src\/world\//, "docs/areas/world-engine.md", "the world engine's folder"],
   [/^packages\/app\/src\/town\//, "docs/areas/town-square.md", "the town's folder"],
   [/^packages\/app\/src\/colosseum\//, "docs/areas/colosseum.md", "the Colosseum's folder"],
-  [/^packages\/app\/src\/autochess\//, "docs/areas/autochess.md", "auto chess's folder"],
+  [/^packages\/(?:app|chess)\/src\/autochess\//, "docs/areas/autochess.md", "auto chess's folders"],
   [/^packages\/app\/src\/(?:characters|board\/pieces)\//, "docs/areas/bosses.md", "the bosses' art"],
   [/^packages\/(?:chess|server)\/src\/bosses\//, "docs/areas/bosses.md", "the bosses' rules"],
   [/^packages\/app\/src\/board\//, "docs/areas/board.md", "the board's folder"],

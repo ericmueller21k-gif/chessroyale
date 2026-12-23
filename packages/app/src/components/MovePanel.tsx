@@ -117,7 +117,7 @@ function Who({ mover, boss: inView, by, alone, face: live }: { mover: Mover; bos
   if (mover === "crowd" && alone) {
     return (
       <span class="mv-who mv-you">
-        <Avatar look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={inView.crowdSide} />
+        <Avatar look={pawnLook({ id: "", isYou: true, isBot: false }).look} side={inView.crowdSide} outlined="dark" />
       </span>
     );
   }

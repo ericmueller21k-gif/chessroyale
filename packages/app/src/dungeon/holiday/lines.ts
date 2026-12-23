@@ -25,15 +25,16 @@ export const GINGERBREAD_MAN_LINES: Lines = {
   rattled: ["You're catching up!", "My legs feel soft!", "Please don't eat me!"],
   defeat: ["You caught me.", "I ran out of road.", "Caught, fair and square."],
   victory: ["Nobody catches me!", "I ran rings around you!", "Still free! Ha!"],
-  strike: ["Tag! You're it!", "I caught your king!", "I got there first!"],
+  strike: ["Tag! You're it!", "I caught your king!", "I was first!"],
   kingAttack: ["Tag! Tag! Tag!", "I'm too quick for a king!", "You can't tag me back!"],
+  championAttack: ["You're it! Now chase me!", "Blink and I'm gone!", "Too slow! Try again!"],
 };
 
 export const LITTLE_SNOWMAN_LINES: Lines = {
   entrance: ["Play me before I melt!", "I've been standing here all day.", "Brr! A visitor!"],
   move: ["I'll roll this way.", "Nice and slow.", "There. That's settled."],
   capture: ["That one's snowed in!", "I'll keep it cold.", "I packed it away!"],
-  check: ["Check! Mind the frost!", "Check! Don't slip!", "Your king looks cold!"],
+  check: ["Check! Watch for ice!", "Check! Don't slip!", "Your king looks cold!"],
   hurt: ["Ow, my carrot!", "You knocked my hat!", "That left a dent!"],
   thinking: ["I have all winter.", "Let me stand on it.", "There's no hurry."],
   smug: ["Cool as can be.", "I won't melt today!", "This is snow much fun!"],
@@ -42,6 +43,7 @@ export const LITTLE_SNOWMAN_LINES: Lines = {
   victory: ["I'm still standing!", "Not a drop melted!", "Winter wins!"],
   strike: ["You're snowed under!", "A snowball for the king!", "Stay right there!"],
   kingAttack: ["Snowball fight, your majesty!", "Here comes a cold one!", "I packed these myself!"],
+  championAttack: ["Duck! Here comes another!", "Brr! That one had to sting!", "Snow day! All over you!"],
 };
 
 export const LITTLE_REINDEER_LINES: Lines = {
@@ -57,6 +59,7 @@ export const LITTLE_REINDEER_LINES: Lines = {
   victory: ["I won a game! Me!", "Wait till Santa hears!", "Ring the bell! I won!"],
   strike: ["I got the king!", "I did it by myself!", "That was my best move!"],
   kingAttack: ["Excuse me, your majesty!", "Look, I'm charging!", "Sorry! I have to do this!"],
+  championAttack: ["Watch out! Here I come!", "Was that too hard? Sorry!", "My hooves are so fast!"],
 };
 
 /**
@@ -81,6 +84,6 @@ export const MINION_CHANCE: Partial<Record<Beat, number>> = {
 /** What each says as you walk on after its match, by its roster id (boss-select.ts GOODBYE_LINES keeps the same rule: under 60 characters). */
 export const MINION_GOODBYES: Readonly<Record<string, readonly string[]>> = {
   "gingerbread-man": ["Catch me again sometime!", "You ran a good race.", "I'll be faster next time!"],
-  "little-snowman": ["Come back before spring.", "I'll be standing right here.", "Mind the ice on your way."],
+  "little-snowman": ["Come back before spring.", "I'll be standing right here.", "Careful on the ice."],
   "little-reindeer": ["Thanks for playing with me!", "Will you come back and play?", "I'll practice for next time!"],
 };

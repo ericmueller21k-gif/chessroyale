@@ -86,7 +86,7 @@ test("Chub & Chirp's burrow: in by Go in, its banner, Bun & Bug's Talk says a li
   await expect(keeper).toBeVisible({ timeout: 30_000 });
   await keeper.getByRole("button", { name: "Talk" }).click();
   await expect(keeper).toBeHidden();
-  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopKeeperSay?.() ?? null)).toMatch(/^(Mind the carrots|Chirp sorted these|Chub and Chirp are out hopping)/);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__shopKeeperSay?.() ?? null)).toMatch(/^(I counted the carrots|Chirp sorted these|Chub and Chirp are out hopping)/);
 });
 
 test("their challenge: the line with a chirp, the carrot kicked across and stuck, the table's pop, their rising wipe @phone-only", async ({ page }) => {

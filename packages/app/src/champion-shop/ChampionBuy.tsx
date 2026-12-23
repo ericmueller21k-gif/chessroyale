@@ -2,9 +2,11 @@
  * Buying one random champion (Eric, Dec 21; docs/areas/shop.md, "Champions"): the Shop's blue window, as every price in it opens. Buy sends
  * one request (wear.ts buyChampion: the server buys once, a retry included), and only once the opening's file is here; bought, the window
  * gives way to it. Refused, or no answer: its line says so, and Buy asks about the same buy.
+ * A price that changed since the page was opened: nothing charged, and the window has the new one (account.ts priceNow).
  */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { CHAMPION_LINES, SHOP, type ChampionCopy } from "@chessroyale/core";
+import { CHAMPION_LINES, type ChampionCopy } from "@chessroyale/core";
+import { priceNow } from "../account.ts";
 import { BackStep } from "../back-steps.ts";
 import { CoinRows, Go, ShopPop, moreCoins } from "../screens/Shop.tsx";
 import { useAccount } from "../screens/Profile.tsx";
@@ -15,10 +17,12 @@ import { buyChampion, reloadLine } from "./wear.ts";
 
 export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot: (got: ChampionCopy) => void }) {
   const coins = useAccount().profile?.shop?.coins ?? 0;
-  const { price } = SHOP.champions;
+  const price = priceNow("champion");
   /** Buy's tap: waiting for the opening's file (Cancel still closes: nothing is sent yet), then for the server. */
   const [busy, setBusy] = useState<"file" | "buy" | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  /** The price changed since the page was opened: the refusal says so and stays, even short of the new one. */
+  const [moved, setMoved] = useState(false);
   const sending = useRef<"file" | "buy" | null>(null);
   const closeAfter = useRef(false);
   const file = useRef<Promise<boolean> | null>(null);
@@ -34,6 +38,7 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
     if (sending.current) return;
     setBusy((sending.current = "file"));
     setRefused(null);
+    setMoved(false);
     // (The load asked for as the window opened; one that failed is asked for again by the next tap: a newer browser then gets it, an older one only once the page is loaded again.)
     const here = await (file.current ?? loadOpening());
     file.current = null;
@@ -46,6 +51,7 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
       onGot(got);
     } catch (e) {
       setRefused(e instanceof Error ? e.message : "Something went wrong.");
+      setMoved((e as { price?: number }).price !== undefined);
       setBusy((sending.current = null));
       if (closeAfter.current && !reloadLine()) onClose();
     }
@@ -62,10 +68,10 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
         </svg>
       </span>
       <p class="shop-pop-say" role="status">
-        {reload ?? (short ? moreCoins(price - coins) : (refused ?? `Buy a random champion in a random color for ${price} coins?`))}
+        {reload ?? (short && !moved ? moreCoins(price - coins) : (refused ?? `Buy a random champion in a random color for ${price} coins?`))}
       </p>
       <CoinRows had={coins} price={price} after={!reload && coins >= price ? coins - price : null} />
-      <span class="shop-pop-note">Random champions can't be returned.</span>
+      <span class="shop-pop-note">Random champions can't be returned or traded.</span>
       <div class="locker-dialog-actions">
         <button type="button" class="ff-button small" autoFocus={!short && !reload} disabled={!!busy || short || !!reload} onClick={() => void buy()}>
           <Go />

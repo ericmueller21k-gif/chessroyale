@@ -6554,6 +6554,8 @@ body:has(.gk-command) > .dk-plus {
   font-family: "Press Start 2P", ui-monospace, monospace;
   /* (Never under 8 px as drawn: a sideways tablet's page is drawn smaller, tablet-across.ts.) */
   font-size: max(9px, calc(8px * var(--across, 1)));
+  /* ("fi" stays two letters: joined, it took one letter's width once typed. Dec 22.) */
+  font-variant-ligatures: none;
   line-height: 1.6;
   color: #1a1406;
   background: #fffbea;
@@ -6594,6 +6596,7 @@ body:has(.gk-command) > .dk-plus {
   padding: 5px 7px 6px;
   /* (12 px as drawn, 11 where that doesn't fit (SpeechBox's `tight`): a sideways tablet's page is drawn smaller, tablet-across.ts.) */
   font: italic 600 calc(12px * var(--across, 1)) / 1.25 system-ui, sans-serif;
+  font-variant-ligatures: normal;
   color: #fff;
   background: #1a1406;
   text-align: center;
@@ -6605,6 +6608,12 @@ body:has(.gk-command) > .dk-plus {
 /* A speech box at its full size from its first frame: the words not typed yet hold their place, unseen (speech.tsx). */
 .speech-rest {
   visibility: hidden;
+}
+/* (So no word changes rows as its line types (Dec 22, e2e/speech-steady.spec.ts): a browser rounds the typed and the untyped letters' widths
+   apart, so a row that just fits has half a pixel to spare, unseen. Half: letters and boxes are whole pixels, so no row just fits that.) */
+.speech-clip {
+  display: block;
+  margin-right: -0.5px;
 }
 /* (A noise over its subtitle stays on one row, or it goes: SpeechBox.) */
 .speech-clip:has(+ .speech-sub) {
@@ -8912,6 +8921,22 @@ body:has(.gk-command) > .dk-plus {
 }
 .avatar > .avatar-items.front {
   z-index: 4;
+}
+/* A black pawn's thin light edge, on the dark page only (Dec 22): 1.5 px whatever the figure's size. The light page keeps the piece. */
+:root:not([data-theme="dark"]) .dark-edged,
+:root[data-theme="dark"] .avatar > piece:has(+ .dark-edged) {
+  display: none;
+}
+:root[data-theme="dark"] .dark-edge {
+  stroke: #f5efe0; /* PAWN_OUTLINE_ON_BLACK */
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+/* Small pawns (the 50 v 50's cut, the side menu's icon, the Moves list): the edge shrinks with the pawn (1.2 of its 45 units, about
+   0.55 px on a 13 px pawn), or it's nearly all you see and the black team looks cream. */
+:root[data-theme="dark"] :is(.grid-pawn, .fd-pawn-ring, .mv-you) .dark-edge {
+  stroke-width: 1.2px;
+  vector-effect: none;
 }
 
 /* ---- Crates and the locker: Final Fantasy-style windows, like the God King's commands ---- */
@@ -15337,8 +15362,8 @@ a.fd-row-link {
   width: min(calc(100vw - 32px), 100%);
   margin: 0 auto;
 }
-/* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): one line at a fixed height, as wide as the board,
-   the text ellipsed if it is too long, so the board under it never moves. */
+/* The review's stepper (one move at a time, ◀ ▶ as the game's replay buttons): a fixed height, as wide as the board, so the board under it
+   never moves. A line too long for its width takes two in the same height, whole to its last word, the points (finding 68, Dec 22). */
 /* An upright tablet (the phone's layout at its full width): a review on an end page other than a boss battle's no wider than the result's
    column (380 px). A boss battle's sizes its board from the room it has: end-screen.css, the end of the file. */
 @media (orientation: portrait) and (pointer: coarse) and (min-width: 700px) {
@@ -15355,13 +15380,17 @@ a.fd-row-link {
 }
 .bm-step-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
+  text-wrap: balance;
   font-size: 12px;
+  line-height: 1.2;
   font-weight: 700;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+/* (Broken only between its parts: never inside a move or a count.) */
+.bm-step-text > span {
+  white-space: nowrap;
 }
 .breakdown.inline .breakdown-head {
   justify-content: center;
@@ -18589,6 +18618,7 @@ img.qicon {
   font-family: "Press Start 2P", ui-monospace, monospace;
   /* (Never under 8 px as drawn: a sideways tablet's page is drawn smaller, tablet-across.ts.) */
   font-size: max(9px, calc(8px * var(--across, 1)));
+  font-variant-ligatures: none;
   line-height: 1.6;
   color: #1a1406;
   background: #fffbea;
@@ -18625,7 +18655,7 @@ img.qicon {
 }
 /* A phone's boss bar (Eric, Oct 24): his words inside the bar, from the name column's left edge to the bar's right padding, under
    the status (the grid's second row, so never over the status; it may cover the name's lower bars and the boss's prop for its
-   moment). One row when the line is short, else two balanced rows (`text-wrap: balance`; SpeechBox sets its width to half the
+   moment). One row when the line is short, else two balanced rows (speech.tsx's bubbleFit; SpeechBox sets its width to half the
    line, `balanced`), at most three. Its font is the speech font: 9 px, 8 px on a 320 px screen, so the longest line (64 characters)
    still takes three rows. Its bottom sits 4 px into the bar's bottom padding; the row's height (72 px under the status in the bar) holds
    three rows. */
@@ -18639,7 +18669,6 @@ img.qicon {
   /* (Two rows under the name, LVL and meter, in the God King's font size: the line's pitch is 1.4, so two rows and the box's frame fit the
      bar's 99 px under the meter, 5 px clear: e2e/boss-bubble-header.spec.ts. A line too long for two rows is shortened: lines.test.ts.) */
   line-height: 1.4;
-  text-wrap: balance;
   /* (Its shadow drops 2 px, not 4: its bottom sits 2 px over the bar's, so the shadow ends on the bar's edge, never on the board's line
      under it. Nov 14's visual check of the Hidden Boss's fight.) */
   box-shadow: 4px 2px 0 rgba(26, 20, 6, 0.85);
@@ -18661,9 +18690,9 @@ img.qicon {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-/* Three rows (a line too long for two at the room's width): the text wraps to fill the box, not balanced into narrow rows. */
-.bc-bar-bubble.wide3 {
-  text-wrap: wrap;
+/* (Two balanced rows: the width they wrap at, speech.tsx's bubbleFit. Three fill the box.) */
+.bc-bar-bubble > .speech-clip {
+  max-width: var(--rows, none);
 }
 /* (The Hidden Boss's keep every word, his real quotes first: three smaller rows in the height of two, 3 x 8.4 px for 2 x 12.6. Dec 22.) */
 .boss-bar:has([class*="ch-recluse"]) .bc-bar-bubble.wide3 {
@@ -20356,13 +20385,12 @@ img.qicon {
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
-/* Lights out in the dock (Eric, Oct 10): the round's prompt, whole, for the whole round (his sentence, or the compact
-   list when that would take more than two lines here), your count, and the crowd's meter against the line it must
-   hold. The dock keeps its height (the board never moves); the « » give their room to it meanwhile. */
+/* Lights out in the dock (Eric, Oct 10): the round's prompt, whole, for the whole round (his sentence, or the compact list when that
+   would take more than two lines here), your count, and the crowd's meter against the line it must hold, at the box's right. The dock
+   keeps a turn's 34 px (Dec 23: 62 px ran out of a computer's window and moved your pawn and the boss down on a phone), so nothing on
+   the screen moves as it starts or ends; the « » give their room to it meanwhile. */
 .boss-dock-main.wide {
   grid-template-columns: minmax(0, 1fr);
-  /* (Lights out's rounds keep the room their prompt and meter need: the board above never moves.) */
-  height: 62px;
 }
 .boss-dock-main.wide .dk-text,
 .boss-dock-main.wide .dk-text > * {
@@ -20371,39 +20399,43 @@ img.qicon {
 .boss-dock-main.wide .dk-text > .lo-dock {
   flex: 1 1 auto;
 }
-/* (Two lines for the prompt and one for the meter, always: nothing in the dock moves as the rounds change.) */
 .lo-dock {
   display: grid;
-  grid-template-rows: 34px 14px;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  height: 32px;
   min-width: 0;
 }
 .lo-prompt {
-  display: block;
-  height: 34px;
+  max-height: 32px;
   overflow: hidden;
   font-size: 13px;
-  line-height: 17px;
+  line-height: 16px;
   overflow-wrap: anywhere;
 }
-.lo-prompt.small {
-  font-size: 12px;
-  line-height: 16px;
+.lo-word {
+  white-space: nowrap;
 }
+.lo-prompt.small {
+  font-size: 11px;
+  line-height: 15px;
+}
+/* (The bar over its numbers, always as wide, so the prompt beside it never wraps anew as the numbers change.) */
 .lo-meter {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 14px;
+  row-gap: 3px;
+  width: 98px;
   font-size: 12px;
   line-height: 14px;
   white-space: nowrap;
 }
 .lo-meter-bar {
   position: relative;
-  flex: 1 1 auto;
-  max-width: 160px;
+  grid-column: 1 / -1;
   height: 8px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--text) 14%, transparent);
@@ -20429,22 +20461,12 @@ img.qicon {
   background: var(--text);
 }
 .lo-meter-pct {
-  min-width: 3ch;
   font-weight: 700;
 }
-/* Computers: the dock is wider and the prompt a size up (still two lines and the meter in its 62 px). */
+/* Computers: the dock is wider, so its meter is too. */
 @media (min-width: 900px) and (min-height: 600px) {
-  .lo-dock {
-    grid-template-rows: 40px 14px;
-  }
-  .lo-prompt {
-    height: 40px;
-    font-size: 15px;
-    line-height: 20px;
-  }
-  .lo-prompt.small {
-    font-size: 14px;
-    line-height: 20px;
+  .lo-meter {
+    width: 150px;
   }
 }
 
@@ -22025,6 +22047,16 @@ button.sq-tiny {
 .sq-status {
   line-height: 1.2;
 }
+.sq-status-pick {
+  display: flex;
+  justify-content: center;
+  white-space: pre;
+}
+.sq-status-pick > .sq-status-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* The line above the board: what's happening and, right after it, who else is watching this board (an eye and their
    pawns; Oct 14). The pawns stand a little taller than the line and spill into the gaps around it, so the line keeps
    its height and the board never moves as people come and go. */
@@ -22655,6 +22687,7 @@ button.sq-tiny {
   top: 50%;
   z-index: 7;
   width: min(92%, 380px);
+  container-type: inline-size;
   transform: translate(-50%, -50%);
   display: grid;
   justify-items: center;
@@ -22701,6 +22734,14 @@ button.sq-tiny {
 .sq-banner-team {
   display: grid;
   gap: 2px;
+}
+/* (The small phone's board leaves the card 196 px for both squads: smaller names and thinner sides, so 16 letters are whole.) */
+@container (max-width: 240px) {
+  .sq-banner-teams {
+    gap: 6px;
+    width: calc(100% + 16px);
+    font-size: 11px;
+  }
 }
 .sq-banner-rules {
   font-size: 12px;
@@ -25082,6 +25123,19 @@ button.sq-tiny {
 .fd-root.framed .dv-puzzling .dv-st-pair {
   --dv-sw: calc(clamp(var(--dv-pw) * 0.66, var(--dv-pw) - (820px - var(--app-h)), var(--dv-pw)) + 2 * var(--dv-over));
 }
+/* (Beside a small pawn, each emblem keeps its full size and moves inward, toward "VS", until it's as clear of the pawn's head as on a
+   390 px phone: 0.1825 of the pawn's box from its middle. `100%` is the emblem's own width. Dec 23.) */
+.dv-puzzling .dv-st-emblem {
+  --dv-in: max(0px, 100% + var(--dv-over) - 0.3175 * var(--dv-sw));
+  translate: var(--dv-in);
+}
+.dv-puzzling .dv-st-them .dv-st-emblem {
+  translate: calc(-1 * var(--dv-in));
+}
+/* (Between small pawns "VS" sits 4 px under the emblems, 48 px tall, which would reach into it.) */
+.dv-puzzling .dv-st-vs {
+  top: max(var(--dv-sw) * 0.5, 52px + 0.5em);
+}
 .dv-puzzling .dv-st-id {
   min-height: calc(2.4 * min(var(--dv-name), var(--dv-pw) / 10) + 3 * var(--dv-pill) + 8px);
 }
@@ -25967,13 +26021,12 @@ button.sq-tiny {
   .dv-mode .dv-control {
     overflow: visible;
   }
-  /* (It gives way first, Dec 6: a long opponent's "…'s first move" is cut before your name. At 900 × 700 it cut "Ann" to "A…", flag or no
-     flag; the name area shrinks only once the chip has no more to give.) */
-  /* (One width whatever it says, Dec 11: it was 88 px for "Your move" and 172 for "<name> is thinking", so your name's room changed each move.) */
-  /* (Never shorter than "Your move", Dec 17: at 900 × 700 it read "Your …"; the name gives way past that. Longer lines are cut.) */
+  /* (One width whatever it says (Dec 11) and never less than its longest line, "Drag your pawn to vote" (Dec 22): the seconds left for the
+     first move are at a line's end, so they were cut first. A long name gives way past that, and not a fraction of a pixel before it: that
+     alone put an ellipsis on a name that fit, so the chip's share of the shrinking is this big.) */
   .dv-status.dv-chip {
-    flex: 0 1000 180px;
-    min-width: 92px;
+    flex: 0 100000 180px;
+    min-width: 170px;
     height: 26px;
     text-align: center;
     padding: 4px 10px;
@@ -25986,6 +26039,25 @@ button.sq-tiny {
     text-overflow: ellipsis;
     background: var(--surface-2);
     color: var(--muted);
+  }
+  /* (A strip with less room, 900 × 700's: smaller words, "Placement 0/5" is "0/5" and a rank drops its points, as on a narrow phone, so a 16-letter name
+     has room beside it.) */
+  @container (max-width: 590px) {
+    .dv-status.dv-chip {
+      min-width: 140px;
+      padding: 4px 6px;
+      font-size: 11px;
+    }
+    .dv-strip :is(.dv-rank-pts, .dv-rank-word) {
+      display: none;
+    }
+  }
+  /* (1280 × 600's: a little more for a name beside "Transcendent", whose words are down to 11 px there.) */
+  @container (max-width: 500px) {
+    .dv-status.dv-chip {
+      min-width: 136px;
+      padding: 4px;
+    }
   }
   .dv-status.dv-chip.mine {
     background: color-mix(in srgb, var(--good) 18%, var(--surface));
@@ -28132,6 +28204,24 @@ button.sq-tiny {
   justify-self: center;
   margin-top: var(--rgap);
 }
+/* (Your name has the room up to your bench, past its bars (96 px), the block staying where it is: half of what's left of the half column
+   beside the block (its pawn, 6 px and the bars), less 4 px. A name too long for that at 11 px takes two rows, the block's words 8 px
+   lower, over the free gap under them: AutoChess.tsx, useFitLines. Dec 22.) */
+.ac-me .ac-info {
+  width: 96px;
+}
+.ac-me .ac-name {
+  width: calc(96px + (min(var(--colw), var(--fw) + 48px) / 2 - var(--pawn-c) * 1.107 - 102px) / 2 - 4px);
+  max-width: none;
+}
+.ac-me .ac-name.fit-two {
+  line-height: 11.5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ac-me .ac-info:has(> .fit-two) {
+  margin-bottom: -8px;
+}
 .ac-bench {
   flex-direction: row;
   gap: 0;
@@ -28865,6 +28955,11 @@ body.mo-on .mm-scrim {
   padding: 8px;
   color: #8a93a3;
   font-size: 12px;
+}
+/* (An admin's phone: the testing buttons lie over the panel's top 32 px (.gk-tool), so with no tabs above them the words start under
+   the buttons, Dec 23.) */
+.boss-dock:has(> .gk-tool):not(.dk-beside) .bp:not(:has(> .bp-tabs)) .mv-empty {
+  padding-top: 34px;
 }
 
 /* The panel (a phone, left of the God King): a small switch on top when there are players to show, then the scoreboard or
@@ -30763,27 +30858,118 @@ body.mo-on .mm-scrim {
   background: var(--surface);
   box-sizing: border-box;
 }
-/* A phone (Relay): the screen exactly the visible height (--app-h: dvh, less a maintenance banner), the board area taking
-   what's left under the tiny boards, and the turn order the rest of it under the arrows. */
-@media (max-width: 899px), (max-height: 599px) {
-  .screen.game.sq-game.sq-relay {
-    height: var(--app-h);
+/* The panel has its own room, wherever it has no frame (a phone, an upright tablet, a small window): the board and its clocks keep their size,
+   and what doesn't fit the panel scrolls in there, never the page, and never lies over the board. (Dec 23, the layout audit's 83: it had no
+   height of its own, so after a round its card and the bracket were drawn over a Relay's board on a phone, ran off the screen under a Pairs'
+   one, and made a 900 × 700 window's page 853 px tall.) */
+@media (max-width: 899px) and (min-height: 520px), (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game.sq-game > .sq-panel {
+    display: flex;
+    flex-direction: column;
     min-height: 0;
-    box-sizing: border-box;
-    overflow: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* (A card that comes in over the bracket is seen, not scrolled past.) */
+    overflow-anchor: none;
   }
-  .sq-game.sq-relay > .board-area {
+  .sq-game > .sq-panel > * {
+    flex: none;
+  }
+  /* After a round (through and waiting, or out and watching): the card first, its buttons in sight (76 px tall: a short phone has 87 under the
+     board), then the bracket, then the lines about the board on screen, the turn order whole: the panel is what scrolls. */
+  .sq-game > .sq-panel > .sq-card {
+    order: -2;
+    gap: 4px;
+    padding: 6px 10px;
+  }
+  .sq-game > .sq-panel > .sq-card > .sq-card-title {
+    font-size: 14px;
+    line-height: 16px;
+  }
+  .sq-game > .sq-panel > .sq-card .fd-btn {
+    min-height: 44px;
+  }
+  .sq-game > .sq-panel:has(> .sq-bracket) > :is(.sq-explain, .sq-island-slot) {
+    order: 1;
+  }
+}
+/* A small window: the panel is as tall as its row, from the strip to the board's column's foot or the window's, and never makes it taller. */
+@media (min-width: 900px) and (max-width: 1099px) and (min-height: 600px) {
+  .screen.game.sq-game > .sq-panel {
+    height: 0;
+    min-height: 100%;
+  }
+}
+/* A phone or an upright tablet, where a game's screen is exactly the visible height (`.screen.game`, "Phones: one locked screen"): the panel
+   is the rest of the screen under the clocks, down to its foot. */
+@media (max-width: 899px) and (min-height: 520px) {
+  .screen.game.sq-game {
+    padding-bottom: 0;
+  }
+  .screen.game.sq-game > .sq-panel {
     flex: 1 1 0;
-    min-height: 0;
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
   }
-  .sq-game.sq-relay > .board-area > .sq-island-slot,
-  .sq-game.sq-relay .sq-island,
-  .sq-game.sq-relay .sq-to {
+  /* The card after a round stays at the panel's top while the bracket scrolls under it: 50 px, its words beside its 44 px buttons, so a whole
+     box of the bracket (52 px) fits under it in the smallest key size's room (Pairs at 360 × 640: 115 px). A box scrolled to (`showOwnBox`,
+     the tutorial's light) stops 4 px below it. The shadow is the screen's color, over what passes its corners. */
+  .sq-game > .sq-panel > .sq-after {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    height: 50px;
+    padding: 3px 3px 3px 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    align-content: center;
+    align-items: center;
+    box-shadow: 0 0 0 4px var(--bg);
+  }
+  /* (3 lines at 320 px wide.) */
+  .sq-game > .sq-panel > .sq-after > .sq-card-title {
+    font-size: 13px;
+    line-height: 14px;
+  }
+  .sq-game > .sq-panel > .sq-after > p {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    line-height: 14px;
+  }
+  .sq-game > .sq-panel > .sq-after > .sq-card-actions {
+    grid-template-columns: auto auto;
+    gap: 6px;
+  }
+  .sq-game > .sq-panel > .sq-after .fd-btn {
+    max-width: 124px;
+    padding: 0 8px;
+    font-size: 14px;
+    line-height: 16px;
+  }
+  /* (A 320 px phone: "Queue again" on two lines, so the title has room for its three.) */
+  @container (max-width: 310px) {
+    .sq-game > .sq-panel > .sq-after .fd-btn {
+      max-width: 100px;
+    }
+  }
+  .sq-game > .sq-panel:has(> .sq-after) .sq-bcard {
+    scroll-margin-top: 54px;
+  }
+  /* The turn order (Relay) fills the room the panel's other lines leave, at least 2 of its rows (a Mercenary Relay's Block button is whole
+     under it at 390 × 664), and scrolls inside itself; whole once the bracket is there. */
+  .sq-game > .sq-panel:not(:has(> .sq-bracket)) > .sq-island-slot {
+    flex: 1 1 0;
+    min-height: 41px;
+    order: -1;
+  }
+  .sq-game > .sq-panel:not(:has(> .sq-bracket)) :is(.sq-island, .sq-to) {
     display: grid;
     height: 100%;
   }
-  .sq-game.sq-relay .sq-to-list {
+  .sq-game > .sq-panel .sq-to-list {
+    grid-auto-rows: 26px;
+  }
+  .sq-game > .sq-panel:not(:has(> .sq-bracket)) .sq-to-list {
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -30791,12 +30977,8 @@ body.mo-on .mm-scrim {
        scrolls, as before) and never over a computer's 26 px.) */
     grid-auto-rows: clamp(var(--sq-row), calc((100% - 7px) / 8), 26px);
   }
-  .sq-game.sq-relay .sq-to-list > .sq-to-row {
+  .sq-game > .sq-panel .sq-to-list > .sq-to-row {
     height: auto;
-  }
-  /* (Its panel holds nothing in Relay on a phone: no gap for it under the turn order.) */
-  .sq-game.sq-relay > .sq-panel:empty {
-    display: none;
   }
 }
 .sq-to-row {

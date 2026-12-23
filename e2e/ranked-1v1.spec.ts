@@ -580,6 +580,58 @@ test("a reload mid-game comes back to the same game, its clocks running; a decli
   expect(await record(white)).toMatchObject({ games: 1, draws: 1 });
 });
 
+/** The line in your strip on a computer (Dec 22, the layout audit's 70): its seconds were cut first, and with a long name so was the vote's line. */
+test("the line beside your clock is whole in every computer window, from the vote to the second move, for both players, 16-letter names beside it whole too", async ({ browser }) => {
+  test.skip(!isComputer(), "a computer only: a phone has its own row for it");
+  test.setTimeout(3 * 60_000);
+  const windows = [[900, 700], [1280, 600], [1366, 768], [1536, 730], [1920, 1080]] as const;
+  const a = await player(browser, "Maximilian Wolfe");
+  const b = await player(browser, "Bartholomew Fox1");
+  await meet(a, b, poolName());
+  const whole = async (says: RegExp, ...pages: Page[]) => {
+    for (const [width, height] of windows)
+      await Promise.all(
+        pages.map(async (p) => {
+          await p.setViewportSize({ width, height });
+          await expect(p.locator(".dv-chip")).toHaveText(says);
+          // (A name's size is fitted again once a resize settles, 200 ms: Fit.tsx.)
+          await expect(async () => {
+            const g = await p.evaluate(() => {
+              const chip = document.querySelector<HTMLElement>(".dv-chip")!;
+              const name = document.querySelector<HTMLElement>(".dv-you .dv-name")!;
+              const over = (e: HTMLElement) => e.scrollWidth - e.clientWidth;
+              const px = (e: HTMLElement) => parseFloat(getComputedStyle(e).fontSize);
+              // (To the fraction of a pixel: a name that little too wide already ends in "…".)
+              const words = document.createRange();
+              words.selectNodeContents(name);
+              return { words: chip.textContent, over: over(chip), px: px(chip), name: words.getBoundingClientRect().width - name.getBoundingClientRect().width, namePx: px(name) };
+            });
+            expect(g.over, `${width} × ${height}: "${g.words}" cut`).toBeLessThanOrEqual(0);
+            expect(g.px, `${width} × ${height}: its size`).toBeGreaterThanOrEqual(11);
+            expect(g.name, `${width} × ${height}: the name beside "${g.words}" cut`).toBeLessThan(0.02);
+            expect(g.namePx, `${width} × ${height}: the name's size`).toBeGreaterThanOrEqual(11);
+          }).toPass({ timeout: 3_000 });
+        }),
+      );
+  };
+  // b's rank drawn as the longest one (new players are in their placements): the name beside it gets smaller words where it must.
+  await expect(b.locator(".dv-you .dv-rank")).toBeVisible();
+  await b.evaluate(() => {
+    const pill = document.querySelector(".dv-you .dv-rank")!;
+    pill.querySelector(".dv-rank-word")!.textContent = "";
+    pill.lastChild!.textContent = "Transcendent";
+    pill.insertAdjacentHTML("beforeend", '<span class="dv-rank-pts"> – 2200</span>');
+  });
+  await whole(/^Drag your pawn to vote$/, a, b);
+  await waitForPlay(a, b);
+  const { white, black } = await bySide(a, b);
+  await Promise.all([whole(/^Your first move: \d+ s$/, white), whole(/^Their first move: \d+ s$/, black)]);
+  await tapMove(white, "e2e4");
+  await expect(black.locator(".dv-status")).toContainText("Your first move", { timeout: 10_000 });
+  await tapMove(black, "e7e5");
+  await Promise.all([whole(/^Your move$/, white), whole(/^Their move$/, black)]);
+});
+
 /**
  * A dropped game socket (the Dec 17 playtest's F04: nothing said so, and a move made meanwhile looked played, its clock stopped and "… is
  * thinking", while the server still had that player to move, their clock running). Cut, the status line says "Reconnecting…" in its own
@@ -699,6 +751,37 @@ test("Leave during the time-control vote: a dodge (L1): the confirm says so, the
   await b.locator(".dv-result").getByRole("button", { name: "Home", exact: true }).click();
   await expect(b.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await expect(b.locator(".fd-notice")).toHaveCount(0);
+});
+
+test("the question to leave a 1 v 1 follows the game (Dec 22): opened in the vote and left open past both first moves, it says Resign and what that costs, from the gear and a computer's side menu", async ({ browser }) => {
+  test.setTimeout(4 * 60_000);
+  for (const from of isComputer() ? (["side", "gear"] as const) : (["gear"] as const)) {
+    const a = await player(browser, `Ann ${from}`);
+    const b = await player(browser, `Bo ${from}`);
+    await meet(a, b, poolName());
+    if (from === "side") await a.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Settings" }).click();
+    else {
+      await a.getByRole("button", { name: "Match options" }).click();
+      await a.getByRole("dialog", { name: "Match options" }).getByRole("button", { name: /Leave/ }).click();
+    }
+    const ask = a.getByRole("alertdialog");
+    await expect(ask, from).toContainText("Leave the match? The game is called off. Leaving before it starts goes on your record.");
+    // Both first moves, the question still open.
+    const { white, black } = await bySide(a, b);
+    await waitForPlay(white, black);
+    for (const [p, move, n] of [[white, "e2e4", 1], [black, "e7e5", 2]] as const) {
+      await p.evaluate((m) => (window as any).duel.move(m), move);
+      for (const q of [white, black]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
+    }
+    await expect(ask, from).toContainText("Resign? It counts as a loss, and resigning this early goes on your record.");
+    await ask.getByRole("button", { name: "Resign" }).click();
+    if (from === "side") await expect(a.locator(".fd-root.fd-on-settings"), "the page it asked for").toBeVisible({ timeout: 15_000 });
+    await expect(b.getByText(`Ann ${from} resigned.`)).toBeVisible({ timeout: 15_000 });
+    // What it records is a resign's: a loss for one, a win for the other.
+    await expect.poll(async () => { const r = await record(a); return [r.games, r.losses]; }).toEqual([1, 1]);
+    await expect.poll(async () => { const r = await record(b); return [r.games, r.wins]; }).toEqual([1, 1]);
+    for (const p of [a, b]) await p.context().close();
+  }
 });
 
 /** A move by two taps on the search's puzzle board, from the side the puzzle gives you (a promotion: a queen). */
@@ -1087,6 +1170,14 @@ test("the stage fits: 320, 360 and 390 px phones (a computer at 1280), the longe
                 if (r.left < -0.5 || r.right > vw + 0.5) bad.push(`${name}: sideways ${Math.round(r.left)}-${Math.round(r.right)} of ${vw}`);
                 if (r.top < -0.5 || r.bottom > vh + 0.5) bad.push(`${name}: below ${Math.round(r.bottom)} of ${vh}`);
                 if (e.scrollWidth > e.clientWidth + 1 && !e.classList.contains("dv-st-spot") && !e.classList.contains("re-box")) bad.push(`${name}: cut ${e.scrollWidth} > ${e.clientWidth}`);
+              }
+              // (Dec 23) Each emblem clear of its pawn's head, as on a 390 px phone: at least 0.18 of the pawn's box from its middle.
+              for (const e of document.querySelectorAll(".dv-st-emblem")) {
+                const r = e.getBoundingClientRect();
+                const box = e.closest(".dv-st-spot")!.getBoundingClientRect();
+                const mid = (box.left + box.right) / 2;
+                const off = (e.closest(".dv-st-you") ? r.left - mid : mid - r.right) / box.width;
+                if (off < 0.18) bad.push(`the emblem over the pawn's head: ${off.toFixed(3)} of its box from its middle`);
               }
               // The names, ranks and emblems never under "VS".
               const vs = document.querySelector(".dv-st-vs")?.getBoundingClientRect();

@@ -12,7 +12,7 @@
 import type { Beat } from "./boss-beats.ts";
 
 export const GARDENER_LINES: Partial<Record<Beat, readonly string[]>> = {
-  entrance: ["Mind the flower beds.", "Big feet, gentle hands. Wipe yours.", "Welcome! Stay as long as you like."],
+  entrance: ["Watch the flowers.", "Big feet, gentle hands. Wipe yours.", "Welcome! Stay as long as you like."],
   plantMany: ["A few seeds to start…", "Good soil here. Very good soil.", "Let's fill the whole row with them."],
   plant: ["Another one.", "Take your time. They grow either way.", "Plop."],
   move: ["Slow and steady.", "One step at a time.", "Easy does it.", "Patience."],
@@ -29,9 +29,10 @@ export const GARDENER_LINES: Partial<Record<Beat, readonly string[]>> = {
   bigCheer: ["A queen! Prize of the county fair!", "Now that's what I call a harvest!", "Oh, a flower worthy of a crown!"],
   shrug: ["Hm. Dry year.", "Next season.", "Some seasons are like that."],
   ownEaten: ["Not that one! Bad plant!", "Well… it was hungry.", "Oops. Which one ate my lettuce?"],
-  victory: ["Another fine harvest.", "Everything in its season.", "Harvest is in. Good year."],
+  victory: ["A fine harvest.", "Everything in its season.", "Harvest is in. Good year."],
   defeat: ["Trampled… my whole garden…", "I'll replant. I always do.", "Next spring, I'll plant twice as many."],
   kingAttack: ["Hold still, majesty. Looking thirsty.", "Spritz! Spritz! Spritz!", "A royal soaking!"],
+  championAttack: ["Don't worry, it's only water.", "You'll grow two inches after this.", "Time to trim the hedges."],
 };
 
 /** How often each moment speaks: Moo's, plus the opening five seeds, the watering, its reactions and a killer plant's meal always, and the 30 s seed rarely (Moo's moon, flurry and daze have no counterpart here). */

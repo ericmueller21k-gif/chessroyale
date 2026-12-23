@@ -463,11 +463,16 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
     await expect.poll(() => waiting(page, 1), { timeout: 60_000 }).toBe(true);
     const movesOnWon = () => page.evaluate(() => (window as any).twoBoards.boards[0].view.moves.length as number);
     const moved = await movesOnWon();
+    // (Drawn the same too: your side at its foot, every piece in its place.)
+    const wonBoard = () =>
+      page.locator(".tb-pane .board").first().evaluate((b) => [b.className.match(/orientation-\w+/)![0], ...[...b.querySelectorAll<HTMLElement>("piece[data-square]")].map((e) => `${e.dataset.square} ${e.className.replace(" anim", "")}`).sort()]);
+    const stood = await wonBoard();
     for (let i = 0; i < 2; i++) {
       await again();
       await expect.poll(() => waiting(page, 1), { timeout: 90_000 }).toBe(true);
       expect(await page.evaluate(() => (window as any).twoBoards.outcomes)).toEqual(["won", null]);
       await expect.poll(movesOnWon, { message: "the won board's moves, none played twice" }).toBe(moved);
+      await expect.poll(wonBoard, { message: "the won board as it stood" }).toEqual(stood);
     }
     await endBoard(page, 1, "crowd");
     await expect(page.locator(".es-screen")).toContainText(L.resultWon, { timeout: 60_000 });
@@ -659,6 +664,30 @@ test.describe("the maze's pair, as a normal minion's fight (Eric, Dec 22: \"The 
         expect(sent[0], at).toMatchObject({ resigned: true, won: false, moves: 0 });
         await page.context().close();
       }
+  });
+
+  test("a page picked in a computer's side menu during a maze fight opens once the maze has the result, as the maze's own menu opens it: a minion's fight and a pair's", async ({ browser }) => {
+    test.skip(test.info().project.name !== "desktop", "a computer's side menu: the desktop project");
+    test.setTimeout(5 * 60_000);
+    for (const minion of ["tinsel", "cocoa"] as const) {
+      const page = await (await browser.newContext()).newPage();
+      await asAdmin(page);
+      await mazeFight(page, minion);
+      const menu = page.getByRole("navigation", { name: "Menu" });
+      // A minion's: the shop, over the maze. A pair's: Settings, which leaves the maze, so it asks.
+      await menu.getByRole("button", { name: minion === "tinsel" ? "Shop & crates" : "Settings", exact: true }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Resign" }).click();
+      await expect(page.locator(".dt-root")).toHaveAttribute("data-ready", "1", { timeout: 30_000 });
+      if (minion === "tinsel") await expect(page.locator(".page-layer")).toBeVisible({ timeout: 15_000 });
+      else await expect(page.getByRole("alertdialog", { name: "Leave the dungeon?" })).toBeVisible({ timeout: 15_000 });
+      // The fight is lost there, once: the one life spent.
+      expect(await page.evaluate(() => { const d = (window as any).__dungeonTokens(); return [d.fight, d.lives]; }), minion).toEqual([null, 0]);
+      if (minion === "cocoa") {
+        await page.getByRole("alertdialog", { name: "Leave the dungeon?" }).getByRole("button", { name: "Leave", exact: true }).click();
+        await expect(menu.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page", { timeout: 10_000 });
+      }
+      await page.context().close();
+    }
   });
 
   test("solo resting, a kill switch: no fight, no life lost, and a match begun before stays kept", async ({ page }) => {

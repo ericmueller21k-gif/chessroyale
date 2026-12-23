@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
 import type { ComponentChildren } from "preact";
-import { AUTOCHESS, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
+import { AUTOCHESS, AUTOCHESS_QUICK, bannerPlusMs, botLook, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { account } from "../account.ts";
 import { useAccount } from "./Profile.tsx";
 import { Board } from "../components/Board.tsx";
@@ -11,6 +11,7 @@ import { COUNT_FROM_SECONDS } from "../components/Countdown.tsx";
 import { RIGHT_SLOT_TOOLS } from "../components/FrontMenu.tsx";
 import { MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { useBoardAnimations } from "../hooks.ts";
+import { useFitLines } from "../components/Fit.tsx";
 import { Avatar } from "../components/Items.tsx";
 import { StarArt } from "../components/AcStarArt.tsx";
 import { cellOf, dragStarted, squareAtPoint } from "../board/logic.ts";
@@ -19,74 +20,116 @@ import { FLOAT_MS, FloatGold, type FloatAt } from "../components/FloatGold.tsx";
 import { AcHits } from "../components/AcHits.tsx";
 import { testParams } from "../test-switches.ts";
 import {
+  addXp,
   adjustBlock,
   adjustMarks,
   adjustMove,
   adjustSecondsFor,
   adjustTargets,
   adjustWords,
+  armiesFen,
+  armyPieces,
+  beginRound,
+  boardChanges,
+  bonusFor,
+  BOT_OPENER,
+  botAdjust,
+  botBenchAt,
+  bothLocked,
+  botLocked,
+  botMove,
   botMoveSeed,
-  movedSquares,
-  movesUsed,
-  pickTargets,
-  starTargets,
-  startAdjust,
-  startMove,
-  startStars,
-  stepAfterBuy,
-  undoAction,
-  undoBlock,
-  undoWords,
-  youMoveSeed,
-  type Adjusted,
-} from "../autochess/adjust.ts";
-import { botAdjust, botBenchAt, botMove, botPlan, botStarMoves } from "../autochess/bot.ts";
-import {
+  botPlan,
+  botSeen,
+  botStarMoves,
   buyBlock,
+  buyFreeze,
+  buyFromSlot,
   buyOffer,
   buyWords,
+  buyXp,
   carryBench,
+  chatLine,
   emptyArmy,
+  fenFrom,
+  fightStart,
+  freezeWords,
+  goldBreakdown,
   heldBlock,
   heldStars,
   heldWords,
   holdBlock,
+  holdFromSlot,
+  incomeFor,
   inHalf,
+  KIND_NAME,
+  KINDS,
   kingSquares,
+  matchWinner,
+  movedSquares,
+  moveStars,
+  movesUsed,
+  newMatch,
+  newShop,
+  noLocks,
+  oddsFor,
   offerPrice,
+  other,
+  pickTargets,
+  piecesOn,
   placeHeld,
+  playFight,
   priceOf,
+  QUICK_CHAT,
+  replaceTaken,
+  replyMs,
+  rerollFor,
+  rerollPrice,
+  rerollWords,
+  roundSeed,
   sellHeld,
   sellPiece,
   sellValue,
-  starUpTarget,
-  starsAt,
-  withStars,
-  type StarTarget,
-} from "../autochess/army.ts";
-import {
-  beginRound,
-  goldBreakdown,
-  incomeFor,
-  matchWinner,
-  newMatch,
-  roundSeed,
   settleRound,
+  shopSeed,
+  starsAt,
+  startAdjust,
+  starTargets,
+  startMove,
+  startStars,
+  starUpsByColor,
+  starUpTarget,
+  stepAfterBuy,
+  thinFight,
+  tickLocks,
+  undoAction,
+  undoBlock,
+  undoWords,
+  withPiece,
+  withStars,
+  xpBlock,
+  xpToNext,
+  xpWords,
   youColor,
+  youLock,
+  youMoveSeed,
+  type Adjusted,
+  type Army,
+  type BoardChange,
+  type Color,
   type GoldBreakdown,
+  type Held,
+  type Kind,
+  type Locks,
   type MatchState,
+  type Offer,
   type RoundResult,
-} from "../autochess/economy.ts";
+  type Shop,
+  type StarCount,
+  type StarTarget,
+} from "@chessroyale/chess/autochess";
 import { botEvaluator, enginePick, newFight, stallEngine, warmEngine } from "../autochess/engine.ts";
-import { addXp, buyXp, xpBlock, xpToNext, xpWords } from "../autochess/level.ts";
-import { bonusFor, botLocked, bothLocked, buyFreeze, freezeWords, noLocks, tickLocks, youLock, type Locks } from "../autochess/lockin.ts";
 import { firstHopMs, hopWaitMs } from "../autochess/hop.ts";
-import { BOT_OPENER, QUICK_CHAT, chatLine, replyMs } from "../autochess/chat.ts";
-import { boardChanges, botSeen, type BoardChange } from "../autochess/reveal.ts";
-import { buyFromSlot, holdFromSlot, newShop, oddsFor, replaceTaken, rerollFor, rerollPrice, rerollWords, shopSeed, type Shop } from "../autochess/shop.ts";
-import { moveStars, playFight, thinFight, withPiece } from "../autochess/fight.ts";
-import { armiesFen, armyPieces, fenFrom, fightStart, piecesOn, starUpsByColor } from "../autochess/position.ts";
-import { KIND_NAME, KINDS, other, type Army, type Color, type Held, type Kind, type Offer, type StarCount } from "../autochess/types.ts";
 import { clockWords, damageWords, endWords, fightRulesWords, goldWords, headline, incomeLines, matchWords, moveCount, moveWords, type EndDetail, type EndKind } from "../autochess/words.ts";
 
 /**
@@ -119,7 +162,7 @@ const SAY_MS = 4200;
 /** At the end of the adjust step the fight waits at most this long for the bot's last look. */
 const BOT_WAIT_MS = 2500;
 /** A pawn that cashes in stands on the last rank this long from the first frame that draws it there (its move's slide), then leaves the board. */
-const CASH_LEAVE_MS = 220;
+const CASH_LEAVE_MS = AUTOCHESS.cashInMs;
 /** The fight waits at most this long for a frame that draws a cashing-in pawn on its square (a hidden tab draws none). */
 const CASH_FRAME_WAIT_MS = 1500;
 /** A press on a silhouette on the board is a tap while the pointer stays this close to where it went down (a finger always wobbles); farther, it is neither a tap nor a drag, and does nothing. */
@@ -279,8 +322,7 @@ function newGame(seed: number, cfg: AutoChessSettings, presets?: Presets): Game 
  * `?quick=1` makes the meeting 2 s, and the bot answers in 0.3 to 0.6 s so it still answers within it.
  */
 function settingsFor(quick: boolean, gold: number, adjust: boolean, lockIn: boolean, mode: AutoChessSettings["adjustMode"] | null, level: number, fightGlow: boolean, introOff: boolean): AutoChessSettings {
-  // (Two seconds locked, so a test has time to try buying in the lock before the reveal.)
-  const base = quick ? { ...AUTOCHESS, buySeconds: 7, lockSeconds: 2, revealSeconds: 1.5, fightMoveMs: 60, fightFastMoveMs: 30, introSeconds: 2, introReplyMs: [300, 600] as const } : AUTOCHESS;
+  const base = quick ? AUTOCHESS_QUICK : AUTOCHESS;
   let out = gold > 0 ? { ...base, startGold: base.startGold + gold } : base;
   if (!adjust) out = { ...out, adjustStep: false };
   if (lockIn) out = { ...out, lockIn: true };
@@ -359,7 +401,7 @@ function HopPawn({ look, side, cfg, badge, live, kick }: { look?: Parameters<typ
       <span class="ac-shadow" aria-hidden="true" />
       <span class="ac-hop">
         <span class="fd-pawn-box">
-          <Avatar look={look} side={side} live={live} />
+          <Avatar look={look} side={side} live={live} outlined="dark" />
         </span>
       </span>
       {badge}
@@ -539,6 +581,9 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
   // The two avatars (v6): your pawn as home and your profile dress it (your name and items), and the bot's own, a plain look seeded by the match.
   const profile = account().profile;
   const myName = profile?.user.name || "You";
+  // (A long name gets a smaller font, then a second row, never a cut: Dec 22.)
+  const myInfo = useRef<HTMLDivElement>(null);
+  useFitLines(myInfo, myName);
   const myLook = profile?.locker?.look;
   const theirLook = useMemo(() => botLook(`autochess:${game.match.seed}`).look, [game.match.seed]);
   const mine = youColor(g.match.round);
@@ -1376,8 +1421,8 @@ function AutoChessGame({ onBack }: { onBack: () => void }) {
             <div class="ac-stage">
               <HopPawn look={myLook} side={mine} cfg={cfg} live kick={myKick} />
             </div>
-            <div class="ac-info" title={myName}>
-              <strong class="ac-name">{myName}</strong>
+            <div ref={myInfo} class="ac-info" title={myName}>
+              <strong class="ac-name" data-fit="two">{myName}</strong>
               <span class="ac-lvrow">
                 <span class="ac-lv">
                   Lv <LevelBadge level={g.match.you.level} xp={g.match.you.xp} cfg={cfg} />

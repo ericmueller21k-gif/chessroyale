@@ -33,7 +33,8 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
     other. Resigning is the gear's Resign with its confirm (or a computer's side menu with the same confirm): a loss, `end: "left"`. With
     `again: false` the page has no Play again, and its button is worded by `backText`. A board has no way out of its own (its `exit` is null).
   - **Kept on the device** (`keep`, a name for the fight; `two-boards-kept.ts`): each board's game, your clock, the charges and the won
-    boards, written before each update shows, as a boss battle's (`solo-kept.ts`). The same fight started again goes on from there. The
+    boards, written before each update shows, as a boss battle's (`solo-kept.ts`). A won board is kept as it ended (`soloBoard`, Dec 23), so a
+    reload shows it at once and never scores its last move again. The same fight started again goes on from there. The
     maze passes its account, run and minion, and the match runs at the maze's address, so a reload or a deploy comes back through the maze
     into the same match. Its result is kept for the maze from the moment it ends. While the page is hidden your clock stands still.
   - **Match challenges** (as `startSolo`'s; `match-challenges.md`): one tracker a round (`challenges`), counted over both boards, ended by
@@ -65,7 +66,7 @@ section 4 (PR #1494); the calls made building it: [2026-12-17-two-boards.md](../
 - **On the server it's one solo boss battle** (Dec 22, Eric: "same xp"; `two-boards-xp.ts`, `notePair`), sent as a minion's fight is (`xp.ts`, App.tsx
   `soloResult`; [accounts.md](accounts.md)): one start, the 10-move mark, one result, so its XP, coins, limits, quests and stats are one fight's. Its record is one
   board's, never both added up: the board you've made the most moves on (of the won ones, for a win; else of the ones you haven't won, once it has the daily reward's 15 moves), its moves, accuracy, boss and game. The mark comes at one board's 10th move.
-- **Kept with that game's id** (`KeptPair.server`): a reload goes on with it, never a new start; ended there meanwhile, or 24 hours old (`readKeptPair`, the one place that decides), the match starts again. Left before the first move (`begun`): no result, nothing kept, a loss in the maze, as in a fight of one board. The gear's and side menu's question is worked out as it's shown (App.tsx `twoBoardsExit`), so it turns to Resign with the first move. Another solo game's start asks
+- **Kept with that game's id** (`KeptPair.server`): a reload goes on with it, never a new start; ended there meanwhile, or 24 hours old (`readKeptPair`, the one place that decides), the match starts again. Left before the first move (`begun`): no result, nothing kept, a loss in the maze, as in a fight of one board. The gear's and side menu's question is worked out as it's shown (App.tsx `twoBoardsExit`), so it turns to Resign with the first move, as every game's does ([hub.md](hub.md), "On a game's screen"). Another solo game's start asks
   "Forfeit your game in progress?" first (`account.ts` `keptAny`), and its Forfeit is one loss, a life in the maze too. The test address pays nothing ("No XP: test game.").
   It sends no boss token calls (`/api/boss/solo/*`): solo pays 0 tokens a day (`SOLO_PAY.tokensPerDay`); raise that and the pair needs them. Solo resting (`PAUSE_SOLO`): called off as a normal minion's is ([dungeon-tokens.md](dungeon-tokens.md)). Not as a fight of one board: two tabs on one kept match both play on, and the first result counts.
 - **The God King's Last Stand** plays on its own board, as in a fight of one board, and he's down for the match. Its line under the

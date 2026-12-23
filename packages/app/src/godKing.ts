@@ -90,7 +90,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
     "Every crowd needs a champion. Today, I'm yours.",
     "Think twice, move once. I'll guard the rest.",
     "Light the torches. We march.",
-    "Mind your queen. She's worth more than my crown.",
+    "Watch your queen. She's worth more than a crown.",
     "The board is set. Let the reckoning begin.",
     "A good opening is half a crown.",
     "I've waited all day for a worthy fight.",
@@ -115,7 +115,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   kingPlays: ["Watch and learn.", "Leave this one to me.", "My turn. Watch the board.", "Let me steady this one."],
   winning: ["The tide is ours.", "Victory is close. Don't get careless.", "We have the upper hand. Hold it.", "Every square we take is a step closer."],
   losing: ["Dark days. I'm here if you need me.", "We're behind. A charge might turn it.", "We've taken a hit. Stand firm.", "This stretch is hard. We'll get through it."],
-  spent: ["My strength is spent. The rest is yours.", "No charges left. I believe in you.", "Every charge is gone. Keep fighting.", "The tank is empty. Your moves now."],
+  spent: ["My strength is spent. The rest is yours.", "No charges left. I believe in you.", "Every charge is gone. Battle on.", "The tank is empty. Your moves now."],
   // His Last Stand: one of these in its banner (lastStandLine), his last words as he falls, and his return.
   lastStand: ["Fall back! This blow is mine.", "Not while I stand!", "Retreat — I'll hold the line!", "Go! I'll take it from here."],
   lastWords: ["Finish… it… for me.", "Tell the crown I held the line.", "Go on. The throne is yours to win."],
@@ -130,7 +130,7 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   ],
   blizzardKing: ["Frozen solid! Only our king can move, for now.", "The storm spared the king alone. Steady, Majesty.", "Locked in ice. Only the king stirs.", "The king alone is free. Steady now."],
   blizzardOne: ["The storm left us one piece. Make it count!", "All frozen but one, for now. Use it well.", "One of ours broke free of the ice!", "Only one piece moves. The cracked ice goes next."],
-  thaw: ["The ice is cracking! More of ours can move.", "A thaw! Our pieces stir again.", "Some of ours are free. The rest soon.", "The ice breaks! Back into the fight.", "A thaw! Our ranks return."],
+  thaw: ["The ice is cracking! More of ours can move.", "A thaw! Our pieces stir again.", "Some of ours are free. The rest soon.", "The ice breaks! Back into battle.", "A thaw! Our ranks return."],
   thawed: ["The ice is gone. To arms, all of you!", "Thawed out! Every piece is ours again.", "The storm has passed. Full strength!"],
   funhouse: ["Upside down? Shake it off!", "That clown played our move! We'll fix it.", "He moved for us? Fine. We'll take it from here.", "Lights and tricks! Hold your ground."],
   // Wrangler's showdown, at its "DRAW!": the crowd must take one of his two or three, and at least one is a trap (the best one only keeps the game about level).
@@ -151,16 +151,16 @@ export const KING_LINES: Record<KingCue, readonly string[]> = {
   fireTile: [
     "Careful on that tile, don't stand there too long!",
     "That square's burning! Don't linger.",
-    "Hot ground! Step off before it flares up.",
-    "Mind the fire underfoot. Move on soon!",
+    "Hot ground! Step off before it flares.",
+    "There's fire underfoot. Move soon!",
   ],
   // Don Dough's lump landing on the board (Nov 11): once a drop.
   dough: ["Squash it before it rises!", "Squash it before it grows!", "Press it flat before it rises."],
   // Chandy's Lock-on Shot, as its aim shows (Eric, Nov 24: "the god king should say something about like, you know, move your queen
   // behind safety"). The round follows its target down whatever file it ends on, so the way out is a piece in front of it (his words
   // say so: never "out of the line"). Quiet when no move of yours can put one there.
-  shotQueen: ["He's aiming down our queen's file. Put a piece in front of her!", "That rifle's on our queen. Get her behind a pawn!", "Lock-on! Block the line to our queen!"],
-  shotRook: ["He's aiming down our rook's file. Put a piece in front of it!", "That rifle's on our rook. Get it behind a pawn!", "Lock-on! Block the line to our rook!"],
+  shotQueen: ["He's aiming down our queen's file. Put a piece in front!", "That rifle's on our queen. Get her behind a pawn!", "Lock-on! Block the line to our queen!"],
+  shotRook: ["He's aiming down our rook's file. Put a piece in front!", "That rifle's on our rook. Get it behind a pawn!", "Lock-on! Block the line to our rook!"],
   // Dash's Scramble Rush (Eric, Nov 6): after his sweep, and the crowd putting enough of the pieces back. Said whether he has
   // fallen or not (his Last Stand spent): the test needs his word.
   rushAsk: ["Put the pieces back where they came from. Hurry!", "Every piece to its own square. Quickly now!", "You saw the board. Set it right, fast!"],

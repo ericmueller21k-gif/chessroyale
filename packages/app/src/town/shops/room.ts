@@ -278,13 +278,21 @@ export function youBox(x: number, y: number, k: number, sq: number, out: { x0: n
   out.y1 = y;
 }
 /**
- * How opaque an upright piece is drawn: faded out near the camera (`nearFull` to `nearGone` deep, as before); in a cave, at most
- * `seeThrough` where it stands nearer the camera than you and its picture's box is over yours (`over`), so the rock never hides you.
+ * How opaque an upright piece is drawn: faded out near the camera (`nearFull` to `nearGone` deep, as before); a piece that goes
+ * see-through (`goesThru`: a cave's rock, any door), at most `seeThrough` where it stands nearer the camera than you and its picture's
+ * box is over yours (`over`), so it never hides you.
  */
 export function upAlpha(depth: number, over: boolean, cave: boolean): number {
   const near = Math.min(1, (depth - SHOP_FEEL.nearGone) / (SHOP_FEEL.nearFull - SHOP_FEEL.nearGone));
   return cave && over ? Math.min(near, SHOP_FEEL.seeThrough) : near;
 }
+/**
+ * Whether an upright piece goes see-through where it stands over you (`upAlpha`'s `cave`). A door always does, in every room (Dec 23:
+ * you come in just behind it). So does everything in a cave, and in a room with a floor's shape or a list of its own (`seeThru`), only
+ * the listed pieces where it lists them.
+ */
+export const goesThru = (name: string, door: boolean, cave: boolean, shaped: boolean, listed?: readonly string[]): boolean =>
+  door || cave || (listed ? listed.includes(name) : shaped);
 /** Two boxes overlap. */
 export const overlaps = (a: { x0: number; y0: number; x1: number; y1: number }, x0: number, y0: number, x1: number, y1: number): boolean =>
   a.x0 < x1 && x0 < a.x1 && a.y0 < y1 && y0 < a.y1;

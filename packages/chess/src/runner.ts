@@ -210,7 +210,7 @@ import {
 } from "./boss-powers.ts";
 import { POWER_FX, bossTurnShowMs, powerMomentMs } from "./boss-timing.ts";
 import { dropItems, itemStep, itemsOf, type ItemEnv } from "./tower-items.ts";
-import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, rollDice, type DiceRefusal } from "./tower-dice.ts";
+import { DICE_STEP, diceMarks, diceRefusal, diceRollable, diceStep, diceTurn, itemsAlter, rollDice, type DiceRefusal } from "./tower-dice.ts";
 import { carries, helpedTurn, markUsed, startItems, usable, useRefusal, usedOn, useStep, type UseRefusal } from "./tower-uses.ts";
 import { bestMoveFound } from "./tower-best.ts";
 import { layerStop, mergeLayers } from "./board-layer.ts";
@@ -1585,9 +1585,9 @@ export class MatchRunner {
   ): LastStandRound | undefined {
     const b = this.state.boss;
     // (Never when only one move was open: his re-pick has to leave the crowd another, a power's limits included. Never
-    // against a boss his help doesn't work against: the Hidden Boss. Never on a Battle Tower floor, the test switch's included: Eric,
-    // Nov 19, "no save in tower".)
-    if (!b || this.settings.towerFloor || b.lastStand || b.barred || bossRules(b)?.blocksKing || ((this.several() ? sideCrowdAllowed(this.sideBosses(), fen) : crowdAllowed(b, fen)) ?? legalMoves(fen)).length < 2) return undefined;
+    // against a boss his help doesn't work against: the Hidden Boss. On a Battle Tower floor too since Dec 23, once a floor: Eric, "We
+    // need to turn back on the God King saving in Battle Tower".)
+    if (!b || b.lastStand || b.barred || bossRules(b)?.blocksKing || ((this.several() ? sideCrowdAllowed(this.sideBosses(), fen) : crowdAllowed(b, fen)) ?? legalMoves(fen)).length < 2) return undefined;
     const mine = scored.find((m) => m.move === played);
     const loss = mine?.loss ?? 0;
     const charges = b.kingCharges ?? 0;
@@ -1600,6 +1600,8 @@ export class MatchRunner {
     // blocks count only where they take that reply away (Eric's (b), Nov 18: `stand`). The test switch, ?laststand=1,
     // still calls him on any board.)
     if (!this.forceLastStand && (this.several() ? sideBoardAltered(this.sideBosses(), fen, { played, reply }) : boardAltered(b, fen, bossRules(b), { played, reply }))) return undefined;
+    // (The same for a tower item's hold: a Freeze, a Roadblock or the Dice Block's.)
+    if (!this.forceLastStand && itemsAlter(this.state.towerItems, b.crowdMoves, fen, this.boards.get(this.state.boards[0]!)!.history)) return undefined;
     const mate = evaluation.mates?.[played];
     const legalReply = !!reply && legalMoves(applyMove(fen, played)).includes(reply);
     const round3 = (x: number) => Math.round(x * 1000) / 1000;
@@ -1723,14 +1725,17 @@ export class MatchRunner {
       // the move count goes back one, and so does the count to the boss's next strike, which waits for the re-pick). He falls, and leaves his charges to
       // the crowd: every player still in gets lastStandPowerUps power-ups for each (the engine's top 3 moves, as in
       // Crowd). Otherwise a re-pick that's been played clears the bar on the move he took back.
+      // On a Battle Tower floor he gets up again (`back`; Eric, Dec 7: "he dies and then he can't use any of his moves"): his charges stay
+      // his, nothing goes to the crowd, and your items keep working from his menu. Only the save is spent.
+      const back = !!this.settings.towerFloor;
       const r = stand ? results.find((x) => x.lastStand)! : null;
       const charges = b.kingCharges ?? 0;
-      const gift = charges * this.settings.lastStandPowerUps;
+      const gift = back ? 0 : charges * this.settings.lastStandPowerUps;
       this.state = {
         ...this.state,
         ...(stand && gift > 0 ? { players: this.state.players.map((p) => (p.alive ? { ...p, powerUps: p.powerUps + gift } : p)) } : {}),
         boss: stand
-          ? { ...b, crowdMoves: b.crowdMoves - 1, sinceKill: Math.max(0, b.sinceKill - 1), kingCharges: 0, lastStand: { atMove: b.crowdMoves, charges, ...stand, fen: r!.fenBefore, bestMove: r!.bestMove }, barred: stand.move }
+          ? { ...b, crowdMoves: b.crowdMoves - 1, sinceKill: Math.max(0, b.sinceKill - 1), kingCharges: back ? charges : 0, lastStand: { atMove: b.crowdMoves, charges, ...stand, fen: r!.fenBefore, bestMove: r!.bestMove, ...(back ? { back } : {}) }, barred: stand.move }
           : b,
       };
       if (stand) this.forceLastStand = false;

@@ -19,6 +19,7 @@
  *     ledger with every balance), without a refund's comment;
  *   - a closed account's hashed email and Google id (closed_identities, Dec 2; written at its closing), with no account, so a new account made with either
  *     can't buy again: PAYMENTS.closed.barYears years;
+ *   - a paid beta tester's hashed email (testers, Dec 23), with no account, so its starting coins are given once ever;
  *   - fair play's file on an account that's banned, in review or in the engine pool: the case, its log, the hashed email and Google
  *     id (fairplay_identities) and the device markers, under the deleted account's random id, so deleting never gets
  *     around fair play (a new account with the same identity is banned again, or goes back to review or the pool). In review or
@@ -44,6 +45,7 @@ import { towerShopDeletes, towerShopDownload } from "./tower-shop.ts";
 import { dungeonDeletes, dungeonDownload } from "./dungeon.ts";
 import { pointsBackDownload, pointsBackErase } from "./rank-protection.ts";
 import { fightsDownload, fightsErase } from "./recluse-stats.ts";
+import { forgetTester } from "./testers.ts";
 import { tradeErase, tradesDownload } from "./trades.ts";
 import { counted } from "./query-count.ts";
 
@@ -319,6 +321,15 @@ export const ACCOUNT_STORES: AccountStore[] = [
     },
   },
   {
+    // Beta testers (testers.ts, Dec 23): the address an admin added, their note and the account it marks. Internal, so the download only says
+    // that such records are left out (DOWNLOAD_ABOUT, the same words for everyone). Deleting: all of it goes but the address's hash once its
+    // starting coins were given, so they're given once ever.
+    name: "testing",
+    tables: ["testers"],
+    export: async () => ({}),
+    erase: (u) => forgetTester(cond("user_id = ? OR email = ?", u.id, u.email)),
+  },
+  {
     // The ledger (ledger.ts, Nov 6): every change to the player's coins, crates, crate keys, tokens, shop items, crate items, boss
     // crates and Welcome Crates (what, how many, why, from which game, battle or crate, and when). Deleting: every balance above is
     // closed in it and goes (wallets, inventory, items, boss_tokens, boss_crates, welcome_crates), then the account's ledger id; the
@@ -524,7 +535,7 @@ const readable = (v: unknown): unknown => {
 };
 
 export const DOWNLOAD_ABOUT =
-  "Everything HunChess keeps about your account, as of exportedAt. Times are UTC. Fair play's detection records (judged moves, match scores, case notes, reports about you, device markers) and chat moderators' reasons and names aren't included: email support@hunchess.com for them, and a person will answer.";
+  "Everything HunChess keeps about your account, as of exportedAt. Times are UTC. Fair play's detection records (judged moves, match scores, case notes, reports about you, device markers), chat moderators' reasons and names, and our team's own notes on testing the game aren't included: email support@hunchess.com for them, and a person will answer.";
 
 /** "Download my data": everything kept about the account, readable. `extra`: what Durable Objects hold (the live hub's). */
 export async function accountDownload(sql: Sql, user: User, now: number, extra: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
