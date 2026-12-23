@@ -4654,6 +4654,12 @@ export interface JudgeConfig {
   refereeWaitMs: number;
 }
 
+/**
+ * This device's Stockfish workers (app engine.ts). `startLateMs`: once one has started, another is waited for this long at most (a phone
+ * short of memory may never start it): a match begins on those that did, and nothing waits forever on one that didn't. Dec 23.
+ */
+export const DEVICE_ENGINES = { startLateMs: 8_000 };
+
 export const JUDGES: JudgeConfig = {
   /** The switch: off, the lobby's host scores every round as before (one device, the engine server re-checking close calls). */
   on: true,
