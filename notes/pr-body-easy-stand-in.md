@@ -18,13 +18,13 @@ Eric, Dec 23: the easiest levels have "got to be like stupid easy". They were, o
 
 Very easy on the stand-in, 20 games each: the 600 player beat Big Boy 19 times, Boingo 19 and Ginger 14; the 800 player 17, 20 and 20. **Moo is still short of 8 in 10.** A guess, not tested: his beams, which are unchanged. Every boss alone on floor 1 with Maia is in `reports/easy-bosses.md`: Puddles (14 of 20) is the other one under 8 in 10.
 
-**A slow line** (10 Mbit/s, first visit, emulated phone, from START; iOS Safari not checked): Maia is ready at 30.7 s, or at 22.9 s after 8 s on the boss screen. The battle shows at about 20 s, so the stand-in plays the first move, or none.
-
-**Not done:** above Maia 1000 nothing changes, so floor 14 (1030) without Maia is still much harder than floor 13. The town's bots without Maia still play Stockfish at 1320 or more. Online Santa has his own branch, `claude/santa-server-draw`.
-
-**Lane:** targeted (solo, the lobby, one optional field on `bossRequest`). CI runs every spec, because `settings.ts` changes. Nothing on screen moves or changes size, so there's no key-sizes sheet. **Run here, after merging main:** the full typecheck; 17 unit test files (683 tests), not the whole suite; `e2e/maia.spec.ts` (9 passed, 9 skipped on this machine's Chromium: the phone and computer versions of the takeover both passed).
-
-**Changed checks:** one. chess `several-bosses.test.ts`: two describes that replay recorded games by seed now run with the stand-in off, since its draw plays other games; their checks are the same. **New:** `easy-stand-in.test.ts`, `maia-early.test.ts`, one test in `boss-check.test.ts`, one check in `internal-handbook.test.ts`, two in `e2e/maia.spec.ts` (the model comes late, on a phone and online).
-
+- **A slow line** (10 Mbit/s, first visit, emulated phone, from START; iOS Safari not checked): Maia is ready at 30.7 s, or at 22.9 s after 8 s on the boss screen. The battle shows at about 20 s, so the stand-in plays the first move, or none.
+- **Not done:** above Maia 1000 nothing changes, so floor 14 (1030) without Maia is still much harder than floor 13. The town's bots without Maia still play Stockfish at 1320 or more. Online Santa has his own branch, `claude/santa-server-draw`.
+- **Lane:** targeted (solo, the lobby, one optional field on `bossRequest`). CI runs every spec, because `settings.ts` changes. Nothing on screen moves or changes size, so there's no key-sizes sheet.
+- **Run here, after merging main:** the full typecheck, the whole unit suite (11,115 passed, 6 skipped, 0 failed), and `e2e/maia.spec.ts` before the fixes below (9 passed, 9 skipped on this machine's Chromium).
+- **Fixed after the first CI run (13 unit tests):** three were a real bug. The stand-in played over the tutorials' scripted battles, so a lesson went off its script. A scripted battle never gets the stand-in now, and those tests are unchanged. The other ten replay a recorded game, and the stand-in's looser draw played a different one. Each was traced: the bosses' rules held in the new game too.
+**Changed checks, old → new** (none removed, none in a file `docs/rules/eric.md` names): these run with the stand-in off, through one helper in `boss-kit-lib.ts`, with their checks the same.
+- chess: `alfil-landing`, `chandy`, `king-attack`, `recluse` and `tower-uses` (one test each), `pig` and `sawyer` (two each), `several-bosses` (two describes). app: `camo` (one describe).
+- **New:** `easy-stand-in.test.ts` and `maia-early.test.ts`; with the stand-in on, Wrangler's host and solo agree on 8 seeds (`pig`) and Alfil's landing guard replaces its bad pick (`alfil-landing`); one test in `boss-check`, one check in `internal-handbook`, two tests in `e2e/maia.spec.ts` (the model comes late, on a phone and online).
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 https://claude.ai/code/session_01JuCWRuHmJdwVRQ2Mk8r19W
