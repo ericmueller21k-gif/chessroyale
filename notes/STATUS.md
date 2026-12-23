@@ -1170,6 +1170,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **install-try-again** (session_01JuCWRsBTUxJ7Smdi7VUfAx) now also takes, all in one push after #1720: a tower floor whose code fails left the town black for good (nothing lost); a maze fight whose code fails left `dungeonReturn` true, so the next ordinary battle counted as that fight and could cost a life. Resume is fine.
 - #1720 still waits for layout watch shift 8.
 
+## 2026-12-23 16:22 (by the clock): the freeze wasn't found; everything waits on the layout watch
+
+- **The 2-second freeze**: 130 walks on 20 of GitHub's machines, none froze (notes/tower-freeze.md). Stopped. claude/tower-box-flake will list any hold over 1 s under the run's Annotations without failing (notes/tower-box-flake.patch, on top of kit-2).
+- The branch claude/tower-freeze-probe can't be deleted from a session (403, the proxy's rule): harmless, left there; Eric can delete it on GitHub's branches page any time.
+- #1720: layout watch shift 8 is on the resizing checks. Safety net trig_012uvzyUUb6VuMFvr3a6tXXp (17:37Z).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
