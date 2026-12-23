@@ -227,7 +227,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   replaces it).
 - **One open checkout at a time** (every account): open = pending and made less than `checkoutMinutes` (30) ago. A new Buy replaces
   it: a Buy closes each pending one at Stripe first (`pendingCheckouts`; one paid meanwhile is credited), then here (`expireCheckout`: pending → `expired`), then makes the new
-  one. One that was paid (closing finds it, or the app's `after` names it): "Your last payment went through…", no other page, and the next Pay is a new Buy (Dec 23). Two Buys at once: the second is refused ("Another checkout is open. Finish it, or try again in a moment.").
+  one. One that was paid (closing finds it, or the app's `after` names it): "Your last payment went through…", no other page, and the next Pay is a new Buy (Dec 23). `after` is kept in the page's memory, so a page loaded afresh doesn't send it: a payment credited by then shows in the coin count alone. Two Buys at once: the second is refused ("Another checkout is open. Finish it, or try again in a moment.").
 - **A checkout** (`recordCheckout(sql, user, pack, session, now, country)`, PR 8 calls it once Stripe has made the session, with the
   request's country): a pending row with the pack's coins and price as they are then, and its ledger reference; only by the rule
   (`checkoutLine`: the pack's line, or "Before you buy coins: when were you born?" while the band question is due) and with no other

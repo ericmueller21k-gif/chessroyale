@@ -1112,9 +1112,10 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     return r.ok ? json(r.status) : json({ message: r.message }, 409);
   }
   // ---- Stripe (payments PR 8, Dec 13; checkout.ts, stripe.ts). From this site's own page, as JSON. ----
-  // POST /api/buy/checkout {pack, cents, request}: Stripe's payment page for one pack (`cents`: the price on screen, which must be the
-  // server's; `request`: the app's id for this Buy, so a retry makes the same session). Answers {url}; refused, 409 with its line (and
-  // `reload` when the price changed); no Stripe here, 503; Stripe not answering, 502. PAUSE_PAYMENTS: refused before Stripe is asked.
+  // POST /api/buy/checkout {pack, cents, request, after}: Stripe's payment page for one pack (`cents`: the price on screen, which must be the
+  // server's; `request`: the app's id for this Buy; `after`: the session it last sent the player to). Each press closes the checkout before
+  // it and gets a page of its own. Answers {url, session}; refused, 409 with its line (`reload` when the price changed; `ended` when this Buy
+  // is over, as when the checkout before it was paid); no Stripe here, 503; Stripe not answering, 502. PAUSE_PAYMENTS: refused before Stripe is asked.
   if (path === "/api/buy/checkout" && request.method === "POST") {
     if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON." }, 415);
     const stripe = stripeOf(env, fetcher);

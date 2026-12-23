@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BUY_LINES, MONTHS, PAYMENTS, birthYears, capLine, returnsLeftLine, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { account, limitedGuest } from "../account.ts";
 import { PageLayer } from "../components/PageLayer.tsx";
@@ -207,23 +207,28 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
  * Stripe's checkout (PR 8, Dec 13; the server's answer says `checkout: "stripe"`): the pack, its coins and the server's price, and Pay,
  * which asks the server for Stripe's page and goes there (the player comes back to `/shop?paid=<session>`). One request id per card. The
  * browser's back from Stripe's page to this card as it was left (a page kept whole) frees its buttons (Dec 23): Pay then opens a new page,
- * or, had that payment gone through, says so, and only the next press is a new Buy, with a new id. With Stripe's test key (admins only while packs aren't on sale), it says so and
- * gives the test card. A refusal shows its line; `reload` (the price changed) reads the packs again.
+ * or, had that payment gone through, says so, and only the next press is a new Buy, with a new id. With Stripe's test key (admins only
+ * while packs aren't on sale), it says so and gives the test card. A refusal shows its line; `reload` (the price changed) reads the packs again.
  */
 function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; test: boolean; onCancel: () => void; onReload: (line: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [request, setRequest] = useState(checkoutRequest);
+  const closed = useRef(false);
   useEffect(() => {
     const back = (e: PageTransitionEvent) => e.persisted && setBusy(false);
     addEventListener("pageshow", back);
-    return () => removeEventListener("pageshow", back);
+    return () => {
+      closed.current = true;
+      removeEventListener("pageshow", back);
+    };
   }, []);
   const pay = () => {
     setBusy(true);
     setMsg(null);
     startStripeCheckout(pack, request)
-      .then((url) => location.assign(url))
+      // (Closed before the answer came: the player stays here.)
+      .then((url) => void (closed.current || location.assign(url)))
       .catch((e: unknown) => {
         if ((e as { reload?: boolean }).reload) return onReload((e as Error).message);
         if ((e as { ended?: boolean }).ended) setRequest(checkoutRequest());

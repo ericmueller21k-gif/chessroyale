@@ -111,7 +111,7 @@ async function paidWord(sql: Sql, stripe: Stripe, userId: string, id: unknown, n
 
 /**
  * What the checkout answers: Stripe's page and its session, or why not (its HTTP status; `reload`: the price shown is no longer the price;
- * `ended`: an earlier checkout was paid, said this once, so the next press is a new Buy).
+ * `ended`: this Buy is over, as when an earlier checkout was paid, so the next press is a new one).
  */
 export type CheckoutStart = { ok: true; url: string; session: string } | { ok: false; status: number; message: string; reload?: true; ended?: true };
 
@@ -149,13 +149,16 @@ export async function startCheckout(
     await closeCheckout(sql, stripe, id, c.now);
     word = (await paidWord(sql, stripe, user.id, id, c.now)) ?? word;
   }
+  // (Credited by the webhook since `after` was looked at, so no longer pending.)
+  if (!word && body.after !== undefined) word = await paidWord(sql, stripe, user.id, body.after, c.now);
   if (word) return { ok: false, status: 409, message: word, ended: true };
   const made = await createCheckout(stripe, pack, c.origin, c.now, await checkoutKey(user.id, request, c.now));
   const rec = await recordCheckout(sql, user, pack.id, made.id, c.now, c.country, c.paused, c.onSale);
   if (!rec.ok || !made.url) {
     // (Refused (or Stripe gave no page): this session is closed, so it can never be paid.)
     await expireSession(stripe, made.id).catch(() => undefined);
-    return { ok: false, status: 409, message: rec.ok ? BUY_LINES.retry : rec.message };
+    // (`ended`: pressed twice within a second, this page is the first press's, closed above, so the next press starts again.)
+    return { ok: false, status: 409, message: rec.ok ? BUY_LINES.retry : rec.message, ...(!rec.ok && rec.message === BUY_LINES.ended ? { ended: true as const } : {}) };
   }
   return { ok: true, url: made.url, session: made.id };
 }

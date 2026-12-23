@@ -918,6 +918,23 @@ test("buying coins when something goes wrong (Dec 23): a dropped connection, the
   answer = "down";
   await pay.click();
   await expect(msg).toHaveText("HunChess didn't answer. Check your connection and try again.");
+  // (Closed before the answer came: the page stays where it is.)
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  let sent = 0;
+  await page.route("https://checkout.stripe.com/**", (route) => (sent++, route.fulfill({ status: 204 })));
+  await page.route("**/api/buy/checkout", async (route) => {
+    await held;
+    await route.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/cs_test_back0002", session: "cs_test_back0002" } });
+  });
+  await pay.click();
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  const answered = page.waitForResponse("**/api/buy/checkout");
+  release();
+  await answered;
+  await page.waitForTimeout(300);
+  expect(sent).toBe(0);
   const id = requests[0]!.request;
   expect(requests.map((r) => [r.request === id, r.after])).toEqual([[true, undefined], [true, undefined], [true, "cs_test_back0001"], [false, undefined]]);
 

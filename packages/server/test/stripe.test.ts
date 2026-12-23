@@ -320,6 +320,37 @@ describe("the checkout: what goes to Stripe, and what doesn't", () => {
     expect(await startCheckout(sql, s, bo, { pack: "coins-200", cents: 199, request: "req-bo-000001", after: session }, ctx(T0 + 2 * MIN))).toMatchObject({ ok: true });
   });
 
+  it("the webhook landing while a Buy is being checked: still said, and no other page", async () => {
+    const { sql, stripe, s, ann, session } = await paidUnseen();
+    // (Not paid yet as `after` is looked at; paid and credited as the rule is read, before the pending checkouts are.)
+    Object.assign(stripe.sessions.get(session)!, { status: "open" });
+    let once = true;
+    const racing: Sql = {
+      ...sql,
+      async first<T>(...a: Parameters<Sql["first"]>) {
+        if (once && String(a[0]).includes("buy_band")) {
+          once = false;
+          Object.assign(stripe.sessions.get(session)!, { status: "complete" });
+          await applySession(sql, s, await readSession(s, session), T0 + MIN);
+        }
+        return sql.first<T>(...a);
+      },
+    };
+    expect(await startCheckout(racing, s, ann, { pack: "coins-520", cents: 499, request: "req-first-001", after: session }, ctx(T0 + MIN))).toEqual(WENT);
+    expect(once).toBe(false);
+    expect([stripe.sessions.size, await coinsOf(sql, ann.id)]).toEqual([1, 520]);
+  });
+
+  it("the same Buy twice within a second: the second's page is the first's, closed by then, so it's told to start again, and does", async () => {
+    const { sql } = await world();
+    const s = stripeClient(KEY, fakeStripe().fetcher);
+    const ann = await buyer(sql, "ann@example.com");
+    const buy = (request: string) => startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request }, ctx());
+    expect(await buy("req-first-001")).toMatchObject({ ok: true });
+    expect(await buy("req-first-001")).toEqual({ ok: false, status: 409, message: BUY_LINES.ended, ended: true });
+    expect(await buy("req-second-01")).toMatchObject({ ok: true });
+  });
+
   it("left unpaid, then Pay again: a new page, the one before closed; a payment we refunded at once says that, and opens no other", async () => {
     const { sql, stripe, session, buy } = await paidUnseen({ country: "FR" });
     expect(await buy({ after: session }, T0 + MIN)).toEqual({ ok: false, status: 409, message: BUY_LINES.paidRefunded, ended: true });
