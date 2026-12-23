@@ -369,11 +369,6 @@ export class SquadsClient {
     this.ticker = null;
   }
 
-  /** The device's time. (The tutorial's stand-in puts its script's clock here.) */
-  protected now(): number {
-    return Date.now();
-  }
-
   /** (Protected, with `onMessage`: the tutorial's stand-in answers on the device, tutorial/squads/client.ts.) */
   protected send(msg: SquadsClientMessage) {
     this.link.send(msg);
@@ -384,7 +379,7 @@ export class SquadsClient {
   castVote(option: number) {
     if (!this.vote || !this.myId) return;
     // (Yours shows at once; the server's voteCast confirms it.)
-    const at = this.now();
+    const at = Date.now();
     const mine = { playerId: this.myId, option, at, squad: this.mySquad?.id ?? 0 };
     this.vote = { ...this.vote, votes: [...this.vote.votes.filter((v) => v.playerId !== this.myId), mine] };
     this.send({ t: "vote", key: this.vote.key, option });
@@ -401,7 +396,7 @@ export class SquadsClient {
     // (A Relay move is made once.)
     if (d.duty.role === "move" && m.visible[this.myId]) return;
     this.mine = { key, seq, move, lock: d.duty.role === "move" };
-    m.choiceAt = { ...m.choiceAt, [this.myId]: this.now() };
+    m.choiceAt = { ...m.choiceAt, [this.myId]: Date.now() };
     this.send({ t: "choose", key, seq, move });
     crumb(`move ${move}`);
     this.showChoices(m);
@@ -543,7 +538,7 @@ export class SquadsClient {
         else locked.delete(this.myId);
       }
     }
-    const now = this.now();
+    const now = Date.now();
     for (const [id, mv] of Object.entries(visible)) if (m.visible[id] !== mv && id !== this.myId) m.choiceAt = { ...m.choiceAt, [id]: now };
     for (const id of locked) if (m.lockedAt[id] === undefined) m.lockedAt = { ...m.lockedAt, [id]: now };
     m.visible = visible;
@@ -620,7 +615,7 @@ export class SquadsClient {
   }
 
   protected onMessage(msg: SquadsServerMessage) {
-    this.offset = msg.now - this.now();
+    this.offset = msg.now - Date.now();
     switch (msg.t) {
       case "welcome":
         this.link.welcomed();
@@ -677,8 +672,8 @@ export class SquadsClient {
         m.placed = msg.placed ?? [];
         m.assisting = msg.assisting ?? [];
         // (Blocks in effect keep their first moment on screen: their arrows keep drawing on the same beat.)
-        if (had) for (const b of m.blocks) m.blockAt[blockKey(b)] ??= had.blockAt[blockKey(b)] ?? this.now();
-        for (const b of m.placed) m.blockAt[blockKey(b)] ??= this.now();
+        if (had) for (const b of m.blocks) m.blockAt[blockKey(b)] ??= had.blockAt[blockKey(b)] ?? Date.now();
+        for (const b of m.placed) m.blockAt[blockKey(b)] ??= Date.now();
         this.serverChoices(m, msg.visible, msg.locked);
         this.matches.set(m.key, m);
         // (Back after a drop with a choice the server doesn't have: again, as `mine` still says.)
@@ -695,13 +690,13 @@ export class SquadsClient {
       case "block": {
         const had = this.matches.get(msg.key);
         if (!had?.current || had.current.seq !== msg.seq || had.placed.some((b) => b.board === msg.block.board && b.move === msg.block.move)) break;
-        const m: LocalMatch = { ...had, placed: [...had.placed, msg.block], blockAt: { ...had.blockAt, [blockKey(msg.block)]: this.now() } };
+        const m: LocalMatch = { ...had, placed: [...had.placed, msg.block], blockAt: { ...had.blockAt, [blockKey(msg.block)]: Date.now() } };
         this.matches.set(m.key, m);
         // Both squads hear of it: a short banner.
         const by = msg.block.by === this.myId ? "You" : this.nameOf(msg.block.by);
         const squad = squadName(m.sides[msg.block.side].squadId);
         const mine = sideIn(m, this.myId) === msg.block.side;
-        this.setBanner({ key: m.key, board: msg.block.board, at: this.now(), text: mine ? `${by} blocked ${blockName(msg.block)} (−${msg.block.cost})` : `${squad} blocked your ${blockName(msg.block)}` });
+        this.setBanner({ key: m.key, board: msg.block.board, at: Date.now(), text: mine ? `${by} blocked ${blockName(msg.block)} (−${msg.block.cost})` : `${squad} blocked your ${blockName(msg.block)}` });
         break;
       }
       case "assist": {
@@ -710,11 +705,11 @@ export class SquadsClient {
         // (Who used one is public: everyone's count goes down. The lines show only on `shownTo`'s screens.)
         const m: LocalMatch = { ...had, assisting: [...had.assisting.filter((a) => !(a.board === msg.use.board && a.by === msg.use.by)), msg.use] };
         this.matches.set(m.key, m);
-        if (this.myId && msg.use.shownTo.includes(this.myId) && msg.use.by !== this.myId) this.note = { text: `${this.nameOf(msg.use.by)} used a Stockfish token: your squad's top moves are on the board`, at: this.now(), kind: "news" };
+        if (this.myId && msg.use.shownTo.includes(this.myId) && msg.use.by !== this.myId) this.note = { text: `${this.nameOf(msg.use.by)} used a Stockfish token: your squad's top moves are on the board`, at: Date.now(), kind: "news" };
         break;
       }
       case "assistNo":
-        if (msg.reason !== "stale") this.note = { text: ASSIST_REFUSED[msg.reason] ?? "That token wasn't used.", at: this.now(), kind: "no" };
+        if (msg.reason !== "stale") this.note = { text: ASSIST_REFUSED[msg.reason] ?? "That token wasn't used.", at: Date.now(), kind: "no" };
         break;
       case "chip": {
         const had = this.matches.get(msg.key);
@@ -724,39 +719,39 @@ export class SquadsClient {
         const deadline = this.local(msg.deadline);
         const current = { ...had.current, chips, duties: had.current.duties.map((d) => (d.board === chip.board ? { ...d, deadline } : d)) };
         this.matches.set(had.key, { ...had, current });
-        this.chipFlash = { key: had.key, board: chip.board, side: msg.chip.side, by: chip.by, at: this.now() };
+        this.chipFlash = { key: had.key, board: chip.board, side: msg.chip.side, by: chip.by, at: Date.now() };
         if (this.myId && chip.by !== this.myId && current.duties.some((d) => d.board === chip.board && d.players.includes(this.myId!))) {
-          this.note = { text: `${this.nameOf(chip.by)} tapped a Time chip: +${SQUADS.mercenary.chipSeconds} s on your move`, at: this.now(), kind: "news" };
+          this.note = { text: `${this.nameOf(chip.by)} tapped a Time chip: +${SQUADS.mercenary.chipSeconds} s on your move`, at: Date.now(), kind: "news" };
         }
         play("select");
         break;
       }
       case "chipNo":
-        this.note = { text: CHIP_REFUSED[msg.reason] ?? "That chip wasn't tapped.", at: this.now(), kind: "no" };
+        this.note = { text: CHIP_REFUSED[msg.reason] ?? "That chip wasn't tapped.", at: Date.now(), kind: "no" };
         break;
       case "wallets":
         this.wallets = this.localWallets(msg.wallets);
         break;
       case "bought":
-        this.shopLog = [...this.shopLog.slice(-11), { by: msg.by, item: msg.item, price: msg.price, undo: msg.undo, at: this.now() }];
+        this.shopLog = [...this.shopLog.slice(-11), { by: msg.by, item: msg.item, price: msg.price, undo: msg.undo, at: Date.now() }];
         break;
       case "shopNo":
-        this.note = { text: SHOP_REFUSED[msg.reason] ?? "That wasn't bought.", at: this.now(), kind: "no" };
+        this.note = { text: SHOP_REFUSED[msg.reason] ?? "That wasn't bought.", at: Date.now(), kind: "no" };
         break;
       case "coins": {
-        if (msg.why === "catch_up" && msg.squadId === this.mySquad?.id) this.catchUp = { coins: msg.coins, against: msg.against ?? -1, at: this.now() };
+        if (msg.why === "catch_up" && msg.squadId === this.mySquad?.id) this.catchUp = { coins: msg.coins, against: msg.against ?? -1, at: Date.now() };
         if (msg.why === "brilliant" && msg.key && msg.board !== undefined) {
           const m = this.matches.get(msg.key);
           const who = (msg.by ?? []).map((id) => (id === this.myId ? "you" : this.nameOf(id))).join(" and ");
           const san = m && msg.move ? sanBefore(m, msg.board, msg.move) : (msg.move ?? "");
           // (Past the squad's cap for the match: still a brilliant move, but no coins.)
           const pay = msg.capped ? `no coins (cap of ${SQUADS.mercenary.brilliant.capPerMatch} a match reached)` : `+${coinText(msg.coins)} coins for ${squadName(msg.squadId)}`;
-          this.setBanner({ key: msg.key, board: msg.board, at: this.now(), kind: "brilliant", text: `Brilliant! ${san}${who ? ` by ${who}` : ""}: ${pay}` });
+          this.setBanner({ key: msg.key, board: msg.board, at: Date.now(), kind: "brilliant", text: `Brilliant! ${san}${who ? ` by ${who}` : ""}: ${pay}` });
         }
         break;
       }
       case "blockNo": {
-        if (msg.reason !== "stale") this.note = { text: BLOCK_REFUSED[msg.reason] ?? "That block was refused.", at: this.now(), kind: "no" };
+        if (msg.reason !== "stale") this.note = { text: BLOCK_REFUSED[msg.reason] ?? "That block was refused.", at: Date.now(), kind: "no" };
         break;
       }
       case "token": {
@@ -766,7 +761,7 @@ export class SquadsClient {
         if (msg.index >= tokenLog.length) tokenLog[msg.index] = msg.use;
         this.matches.set(msg.key, { ...had, tokenLog, tokens: msg.tokens });
         // The squad that used it hears of a refund (a small note); everyone sees its tokens back.
-        if (msg.use.verdict?.refunded && sideIn(had, this.myId) === msg.use.side) this.note = { text: "Token refunded: only move", at: this.now(), kind: "news" };
+        if (msg.use.verdict?.refunded && sideIn(had, this.myId) === msg.use.side) this.note = { text: "Token refunded: only move", at: Date.now(), kind: "news" };
         break;
       }
       case "turn": {
@@ -775,7 +770,7 @@ export class SquadsClient {
         const m: LocalMatch = { ...had, state: "half", startsAt: null, current: this.localHalf(msg.current), banks: msg.banks };
         this.freshHalf(m);
         // (The blocks placed last half are in effect now: their arrows carry on from when they were placed.)
-        m.blockAt = Object.fromEntries(m.blocks.map((b) => [blockKey(b), had.blockAt[blockKey(b)] ?? this.now()]));
+        m.blockAt = Object.fromEntries(m.blocks.map((b) => [blockKey(b), had.blockAt[blockKey(b)] ?? Date.now()]));
         this.matches.set(m.key, m);
         break;
       }
@@ -803,7 +798,7 @@ export class SquadsClient {
             this.matches.set(m.key, m);
           }
         }
-        if (msg.reason !== "stale") this.note = { text: REFUSED[msg.reason] ?? "That choice was refused.", at: this.now(), kind: "no" };
+        if (msg.reason !== "stale") this.note = { text: REFUSED[msg.reason] ?? "That choice was refused.", at: Date.now(), kind: "no" };
         break;
       }
       case "placed":
@@ -883,10 +878,10 @@ export class SquadsClient {
         return mv.map((_, k) => by[k] ?? []);
       },
     );
-    m.last = { seq: msg.seq, events: msg.events, before, at: this.now(), until: m.startsAt ?? this.now(), missed: msg.missed };
+    m.last = { seq: msg.seq, events: msg.events, before, at: Date.now(), until: m.startsAt ?? Date.now(), missed: msg.missed };
     this.freshHalf(m);
     // Blocks just placed carry on (in effect now) from when they were placed.
-    m.blockAt = Object.fromEntries(m.blocks.map((b) => [blockKey(b), had?.blockAt[blockKey(b)] ?? this.now()]));
+    m.blockAt = Object.fromEntries(m.blocks.map((b) => [blockKey(b), had?.blockAt[blockKey(b)] ?? Date.now()]));
     this.matches.set(m.key, m);
     // A block lifted (a mercy rule, or your move made it impossible): announced, refunded. One a shield canceled:
     // announced to both squads (its points stay spent).
@@ -905,13 +900,13 @@ export class SquadsClient {
           : me !== null
             ? `Your shield canceled ${possessive(squadName(m.sides[shielded.side].squadId))} block on your ${blockName(shielded)}`
             : `A shield canceled ${possessive(squadName(m.sides[shielded.side].squadId))} block on ${blockName(shielded)}`;
-        this.setBanner({ key: m.key, board, at: this.now(), kind: "shield", text });
+        this.setBanner({ key: m.key, board, at: Date.now(), kind: "shield", text });
         // (The line above the board is that board's; the squads in the match hear of it wherever they're looking.)
         if (me !== null && !told) {
-          this.note = { text, at: this.now(), kind: "news" };
+          this.note = { text, at: Date.now(), kind: "news" };
           told = true;
         }
-      } else if (lifted && lifted.outcome !== "on" && lifted.outcome !== "shielded") this.setBanner({ key: m.key, board, at: this.now(), text: `Block lifted: ${LIFTED[lifted.outcome]} (refunded)` });
+      } else if (lifted && lifted.outcome !== "on" && lifted.outcome !== "shielded") this.setBanner({ key: m.key, board, at: Date.now(), text: `Block lifted: ${LIFTED[lifted.outcome]} (refunded)` });
     }
     if (off) this.sync();
     // Decided (a winner): over once its last half has been shown (the server says so only in the lobby's bracket). A
@@ -924,7 +919,7 @@ export class SquadsClient {
         if (!now || now.last?.seq !== seq || now.state === "over" || now.state === "armageddon") return;
         this.matches.set(key, { ...now, state: "over", startsAt: null });
         this.emit();
-      }, Math.max(0, m.last.until - this.now()));
+      }, Math.max(0, m.last.until - Date.now()));
     }
     // The sudden-death sting: the squads on the big board (yours, by default), as the server says it began. (The
     // screen's clock already showed it, and the sting played then, when it ran out mid-half: once per squad.)
@@ -964,7 +959,7 @@ export class SquadsClient {
    * to make), and the sting the moment a squad on the big board runs out of bank.
    */
   private tick() {
-    const now = this.now();
+    const now = Date.now();
     const key = this.focus ?? this.myMatchKey();
     const m = key ? this.matches.get(key) : undefined;
     if (!m || m.state !== "half" || !m.current) return;

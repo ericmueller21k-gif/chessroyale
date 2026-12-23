@@ -166,7 +166,7 @@ describe("the Squads tutorial's steps", () => {
     const ctx = { you: { name: "You" }, reduced: false, clock: new TutorialClock(() => {}, () => now), pawn: { flyTo: async () => {}, off() {} }, wait: async () => {}, redraw() {}, onLeave() {} } satisfies TutorialContext;
     const d = new SquadsDemo(ctx);
     const part = { id: "squads", open: () => d, steps: SQUADS_STEPS, View: () => null as never } satisfies TutorialPart<SquadsDemo>;
-    const runner = new Runner(part, d, { changed() {}, now: () => now, typeMs: () => 0, dark: async () => {} });
+    const runner = new Runner(part, d, { changed() {}, now: () => now, typeMs: () => 0, failed: (e) => { throw e; }, dark: async () => {} });
     await runner.start(id);
     expect(runner.step?.id).toBe(id);
     expect(ctx.clock.held).toBe(true);
