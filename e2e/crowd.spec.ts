@@ -1,5 +1,6 @@
 import { devices, expect } from "@playwright/test";
 import { BOT_NAMES } from "@chessroyale/chess";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { createLobbyFromHome, engineTop, named, soloFromHome, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /** (Crowd's specs: this file and crowd-play.spec.ts, split Nov 10 so neither runs over about 6 minutes a project.) */
@@ -541,4 +542,37 @@ test("50 v 50's vote box is a standing skeleton (Eric, Nov 25): its cap's rows w
   expect(after.rows.map((r) => r.slice(1))).toEqual(before.rows.map((r) => r.slice(1)));
   expect(after.nav, computer ? "a computer: the power-ups row atop the column" : "a phone").toBe(before.nav);
   expect(after.nav).not.toBe("");
+});
+
+test("the 50 v 50's ghosts (Dec 23): different moves to one square share one name and one +N, so no name or count lies on another, at every key size", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  test.skip(test.info().project.name !== "phone", "one run is enough");
+  await page.goto("/?debug&pace=quick&mode=crowd&augments=0");
+  await soloFromHome(page);
+  await expect.poll(() => page.evaluate(() => !!(window as any).match?.standings?.().length), { timeout: 60_000 }).toBe(true);
+  // The live picks from here on: two moves to d4 by five players, and one each to the squares beside and above it.
+  await page.evaluate(() => {
+    const m = (window as any).match;
+    const ids = m.standings().filter((s: any) => !s.isYou).slice(0, 9).map((s: any) => s.id);
+    const moves = ["d2d4", "d2d4", "e2d4", "e2d4", "e2d4", "c2c4", "c2c4", "e2d5", "e2d5"];
+    m.livePicks = () => (m.phase.kind === "play" ? null : ids.map((playerId: string, i: number) => ({ playerId, move: moves[i], at: 0 })));
+    m.emit();
+  });
+  for (const { name, width, height } of KEY_SIZES) {
+    await page.setViewportSize({ width, height });
+    // (The ghosts show while the other team chooses, or once your own move is in.)
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const box = (e: Element) => ({ text: e.textContent, r: e.getBoundingClientRect() });
+            const tags = [...document.querySelectorAll(".crowd-layer.faint .crowd-tag")].map(box);
+            const all = [...tags, ...[...document.querySelectorAll(".crowd-layer.faint .crowd-count")].map(box)];
+            const over = all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 0.5 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 0.5).map((b) => `${a.text} over ${b.text}`));
+            return { names: tags.length, counts: all.slice(tags.length).map((c) => c.text).sort(), over };
+          }),
+        { timeout: 40_000, intervals: [100], message: name },
+      )
+      .toEqual({ names: 3, counts: ["+1", "+1", "+4"], over: [] });
+  }
 });
