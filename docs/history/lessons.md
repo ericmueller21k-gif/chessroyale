@@ -1854,3 +1854,17 @@ effect was in the app and never drawn, until the next refresh a minute later (wi
 record of its requests, so this is the cause that fits, not one seen in that run. The Dec 21 failure had the same picture and may have been
 this too. Nov 14 had fixed the same gap in `useServerStatus` and `useAccount` and left the other hooks. The new test gives the answer in that gap
 every time and fails on the old build on both projects (`docs/decisions/2026-12-23-friends-list-heard-at-once.md`).
+
+## A won board that was scored again on every reload (Dec 23, 2026)
+
+`e2e/two-boards.spec.ts:431` failed on both tries on a slow runner (run 51205239600): after one board was won and the page loaded again, that
+board had one move where it had two. A battle stops being kept once it has a result, so what stayed kept for the won board was your winning
+move still waiting for its score. Every reload loaded the boss again and scored that move again. The test allowed 5 seconds for it, and with
+four browsers at once it failed 6 times in 8. Now the board is kept as it ended. The first version of the fix passed 28 repeats with the
+won board upside down, since that screen turns the board to whoever is to move; only the stills showed it. The test now compares the board too.
+
+## Name tags dimmed between two sizes (Dec 23, 2026)
+
+`e2e/town-tags.spec.ts:86` found almost no white in a sidekick's blue tag (0.5% where it wants 3%). On a 1x screen the tag's picture was made at
+a whole size but drawn at the exact one, so a tag of 8.5 px was a 9 px picture shrunk, and its thin letters blurred into the blue. The
+sidekick usually stops right beside you, at 11 px, where the two agree. Drawn at the size it was made at, the same tag has 3.8%.

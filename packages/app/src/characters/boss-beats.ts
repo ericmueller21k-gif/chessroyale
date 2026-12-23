@@ -111,7 +111,7 @@ export type Beat =
   | "clink"
   // A boss's attack on a king (its kit's `kingAttack`): the God King in his Last Stand, the crowd's king at its mate.
   | "kingAttack"
-  // The same, said to a champion who is no king, where fewer than two of its own lines fit (`toChampion`).
+  // The same, said to a champion who is no king, where fewer than three of its own lines fit (`toChampion`).
   | "championAttack";
 /** The loops it rests in between moments (`ready`: Wrangler's, his meter full). */
 export type Loop = "idle" | "thinking" | "smug" | "rattled" | "defeat" | "victory" | "ready";
@@ -202,7 +202,7 @@ export function hash(s: string): number {
 const toOthers = new WeakMap<readonly string[], Partial<Record<"majesty" | "other", readonly string[]>>>();
 /**
  * What a boss says as it attacks the champion in play in the Last Stand: only the God King is called king, and only he and the God Queen
- * majesty (called.ts). For another, its lines without those words, and its `championAttack` where that leaves fewer than two.
+ * majesty (called.ts). For another, its lines without those words, and its `championAttack` where that leaves fewer than three.
  * The same list each time (said.ts `notTwice` remembers by it).
  */
 function toChampion(cfg: BeatLines): readonly string[] | undefined {
@@ -212,7 +212,7 @@ function toChampion(cfg: BeatLines): readonly string[] | undefined {
   let made = toOthers.get(all);
   if (!made) toOthers.set(all, (made = {}));
   const fit = all.filter((l) => !(who === "majesty" ? /\bking\b/i : /\b(king|majesty)\b/i).test(l));
-  return (made[who] ??= fit.length < 2 ? [...fit, ...(cfg.lines.championAttack ?? [])] : fit);
+  return (made[who] ??= fit.length < 3 ? [...fit, ...(cfg.lines.championAttack ?? [])] : fit);
 }
 
 /** The line for a moment, or none: the key decides both whether it speaks and which line, the same everywhere (its entrance: of the lines not yet said this visit, characters/said.ts). */
