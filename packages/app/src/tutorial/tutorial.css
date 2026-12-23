@@ -2,6 +2,10 @@
 html.tut-on #app > :not(.tut-root) {
   visibility: hidden !important;
 }
+/* (Its clip shapes still count: a pawn's in the part has the same id as one in the app, and a hidden shape clips everything away.) */
+html.tut-on clipPath * {
+  visibility: visible;
+}
 .tut-root {
   position: fixed;
   inset: 0;
