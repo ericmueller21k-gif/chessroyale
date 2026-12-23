@@ -30,6 +30,7 @@
       "packages/app/src/net.ts",
       "packages/app/src/device-class.ts",
       "packages/app/src/solo.ts",
+      "packages/app/src/solo-demo.ts",
       "packages/app/src/boss-side.ts",
       "packages/app/src/main.tsx",
       "packages/app/src/board/OwnBoard.tsx",
