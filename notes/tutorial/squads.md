@@ -1,4 +1,4 @@
-# Part 4: Squads, the script (draft 1, Dec 23)
+# Part 4: Squads, the script (draft 2, Dec 23: as built)
 
 Branch `claude/tutorial-squads`. Read against `docs/areas/squads.md`, the rules (`packages/chess/src/squads`) and the Handbook.
 Words in `{braces}` come from settings or from the demo; today's value is beside each one below.
@@ -27,21 +27,24 @@ are played out from the first move and end in a real checkmate. You're seat 1 of
 | `clock-quick` | same | your squad's clock | "Every move made in time adds {2} seconds back, so quick moves give your teammates more time to think." | tap |
 | `standings` | same | the standings (a strip on a phone, the side column on a computer) | "Here you can see every squad, who is still in and how much time they have left." | tap |
 | `relay-mate` *(skip ahead)* | Board 3, turn 9, the match 1–1 | the knight's move, Nd5 mate | "Let's skip ahead a little. It's 1–1, and you can win the last board right now." | play Nd5# |
-| `relay-won` | the match won 2–1 | the score | "Checkmate! That's {2} boards out of {3}, so your squad goes through." | tap |
+| `relay-won` | the match won 2–1 | the board and the tiny boards (the skip button covers the score on a phone) | "Checkmate! That's {2} boards out of {3}, so your squad goes through." | tap |
 | `bracket` | the bracket, round 1 done | round 2's card with your squad | "The {Knights} are out. They can stay and watch, or go and play another game. You meet the {Bishops} next." | tap |
 | `pairs` | round 2's opening card | the card | "Round 2 is Pairs, on {2} boards. Now you share every move with a partner." | tap |
-| `pick` | Board 1, your partner's e4 already showing in blue | your move, d4, then Lock in | "You both pick a move, and a coin decides which one is played. Choose the lit move, then lock it in." | play d4, tap Lock in |
+| `pick` | Board 1, your partner's e4 already showing in blue | your move, d4, then Lock in | "You both pick a move, and a coin decides which one is played. Choose the lit move." | play d4 |
+| `pick-lock` | same | Lock in | "Now lock it in." | tap Lock in |
 | `coin` | the coin's reveal, e4 lands | the board | "The coin went with {mate1} this time." | tap |
-| `same` | Board 2, a new partner has picked Qxd5 | the same move, then Lock in | "You can also pick the same move as your partner. Then it's played for sure, and there's no coin." | play Qxd5, tap Lock in |
+| `same` | Board 2, a new partner has picked Qxd5 | the same move, then Lock in | "You can also pick the same move as your partner. Then it's played for sure, and there's no coin." | play Qxd5 |
+| `same-lock` | same | Lock in | "Lock it in again." | tap Lock in |
 | `token` | "Same move: Qxd5 plays · a token used" | your squad's tokens | "That uses one of your squad's {5} tokens. If it was the only good move, you get the token back." | tap |
 | `final` *(skip ahead)* | "SQUAD FINAL" card, both squads | the card | "Let's skip ahead again to the final. It's one board, and your whole squad votes on every move." | tap |
-| `final-vote` | your teammates' picks on the board with their names | Qxh7 mate, then Lock in | "Your teammates have picked. Choose the lit move with them, then lock it in." | play Qxh7#, tap Lock in |
+| `final-vote` | your teammates' picks on the board with their names | Qxh7 mate, then Lock in | "Your teammates have picked. Choose the lit move with them." | play Qxh7# |
+| `final-lock` | same | Lock in | "Now lock in your vote." | tap Lock in |
 | `final-won` | "Qxh7# plays · 3 of 4 votes", then the bracket with the Rooks as champions | the board, then the bracket | "The most-picked move is played, and a coin settles a tie. Checkmate, your squad won the whole thing!" | tap |
 | `rank` | same | your squad in the standings | "Squads has its own rank, and your squad's place is what moves it. You also get XP and coins." | tap |
 | `autochess` | same, nothing lit | none | "You may have seen Auto chess on the home screen. It's an experiment and isn't fully built yet." | tap |
 | the kit's end card | | | | Next or Finish later |
 
-**Length:** 28 steps, about 465 words. That's about 2 minutes 20 seconds of reading at 200 words a minute, and about 3 minutes 50 seconds in
+**Length:** 31 steps with Lock in on its own, about 470 words. That's about 2 minutes 20 seconds of reading at 200 words a minute, and about 3 minutes 50 seconds in
 all, counting a second a tap and an estimated 3 to 5 seconds for each move, vote and reveal. To get nearer 3 minutes, the first cuts
 would be `lobby`, `clock-quick` and `rank`.
 
