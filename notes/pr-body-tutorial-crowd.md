@@ -1,5 +1,7 @@
+# The 50 v 50 tutorial: a scripted match on the real screens (admins only)
+
 The 50 v 50 tutorial: play the mode once, with a match that never leaves the device. Admins only (`/?tutorial=crowd`) until `TUTORIAL.live`.
-Built on the tutorials' kit (`claude/tutorial-kit` at 651b2f590), whose PR goes first.
+Built on the tutorials' kit (`claude/tutorial-kit` at 651b2f590), in main since Dec 23.
 
 **What a player sees**
 - Your pawn shrinks from the beam onto the vote board and the other 99 come in. Three votes, each with only the middle to pick.
