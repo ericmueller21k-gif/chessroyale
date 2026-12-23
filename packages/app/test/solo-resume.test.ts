@@ -864,6 +864,26 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
     r.dispose();
   }, 120_000);
 
+  // (The crash hunt, Dec 23: Hollow's late move, kept as it was scored, threw there on every reload, and nobody heard.)
+  it("kept with a move that can't be played: the resume fails, never a match stopped for good", async () => {
+    const m = battle(ALONE);
+    m.start();
+    await until(m, () => yourTurn(m), "your first turn");
+    pick(m);
+    await until(m, () => yourTurn(m) && m.moves.length === 1, "your second turn");
+    const k = loadKeptSolo()!;
+    m.dispose();
+    const r = new SoloMatch([engine], "Ann", { ...DEFAULT_SETTINGS, ...k.settings }, false, false);
+    let outcome: string | null = null;
+    void r.resume({ ...k.kept, pending: { move: "a1a8", thinkMs: 1_000 } }).then(
+      () => void (outcome = "resumed"),
+      () => void (outcome = "failed"),
+    );
+    for (let i = 0; i < 300 && outcome === null; i++) await step();
+    expect(outcome).toBe("failed");
+    r.dispose();
+  }, 120_000);
+
   it("a Solo raid (bots in the crowd): kept with the crowd's move in from its reveal; resumed the same, its bots back in their seats (its Again is a Solo raid's)", async () => {
     const raid = { ...DEFAULT_SETTINGS, ...RAID_SETTINGS, bossId: "gingerbread", bossFixedElo: 1600 } as Settings;
     const m = battle(raid, true);

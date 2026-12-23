@@ -2264,7 +2264,13 @@ export function App() {
     setTowerBack(null);
     history.replaceState(null, "", `/tower${location.search}`);
     use(m);
-    if (e.game) void m.resume(e.game);
+    // (A kept game that can't be played on: dropped, and the same floor from its start, no life spent. Dec 23.)
+    if (e.game)
+      void m.resume(e.game).catch(() => {
+        m.dispose();
+        const { game: _game, ...kept } = m.tower!.floorKept;
+        void startTowerFloor({ ...e, kept, game: null });
+      });
     else m.start();
     return true;
   };

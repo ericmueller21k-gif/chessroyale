@@ -680,8 +680,9 @@ export class SoloMatch implements GameView {
   /**
    * A tower floor rejoined after a reload (or a reopened app): the match as it was kept at its last step, played on from there (the
    * boss's brain loaded again; his entrance not played again once it has). The position is the same, so a reload can't dodge a loss.
-   * Settles once its first round has begun: it rejects if the game can't be played on from what was kept, its brain's load and first
-   * round included (the review of #885, N3: App.tsx's Resume then drops it with a plain line, never a stuck screen).
+   * Settles once its first round is through (his turn, or your kept move scored; at once if it's yours to play): it rejects if the game
+   * can't be played on from what was kept, its brain's load included (the review of #885, N3: each caller then drops what was kept, never
+   * a screen stuck on every reload; Dec 23: the round's own work too, which had failed unheard). Never once the match is closed.
    */
   async resume(game: KeptGame): Promise<void> {
     warmEngineServer();
@@ -713,8 +714,7 @@ export class SoloMatch implements GameView {
     await new Promise<void>((done, fail) => {
       const go = () => {
         try {
-          this.nextRound();
-          done();
+          Promise.resolve(this.nextRound()).then(done, (e) => !this.stopped && fail(e));
         } catch (e) {
           fail(e);
         }
@@ -2212,22 +2212,23 @@ export class SoloMatch implements GameView {
     }
   }
 
-  private nextRound() {
+  /** The next round begun; what it returns is its work under way (his turn, a kept move's scoring), which a rejoin's `resume` waits for. */
+  private nextRound(): void | Promise<void> {
     // (A demo's script lets each thing begin when it's ready for it.)
     const hold = this.demo?.wait && !this.stopped ? this.demo.wait(this.demoNext()) : undefined;
     if (hold) return void hold.then(() => this.goOn());
-    this.goOn();
+    return this.goOn();
   }
-  private goOn() {
+  private goOn(): void | Promise<void> {
     try {
-      this.playRound(this.resumed);
+      return this.playRound(this.resumed);
     } finally {
       this.resumed = null;
     }
   }
 
   /** The next round, from the game as it stands. `r`: a rejoin's first, with what it was kept with (only that turn's, as kept). */
-  private playRound(r: Extras | null) {
+  private playRound(r: Extras | null): void | Promise<void> {
     if (this.stopped) return;
     const pending = r?.pending ?? null;
     if (this.runner.isOver()) return this.finish();
@@ -2312,8 +2313,8 @@ export class SoloMatch implements GameView {
       const begun = this.runner.begunStep();
       const due = begun ?? this.runner.nextStep();
       if (due?.step.timed) return this.timedTurn(due, begun ? (r?.moment ?? { ms: 0 }) : due.step.timed.start ? undefined : r?.moment);
-      if (due) return void this.stepTurn(due, r?.moment);
-      if (this.runner.bossToMove()) return void this.bossTurn(r?.moment);
+      if (due) return this.stepTurn(due, r?.moment);
+      if (this.runner.bossToMove()) return this.bossTurn(r?.moment);
     } else if (this.runner.isFinal()) return void this.finalTurn();
     this.begun = true;
     this.runner.deal();
@@ -2353,11 +2354,11 @@ export class SoloMatch implements GameView {
     if (pending) {
       this.phase = play;
       if (pending.powerUp) this.hint = [];
-      return void this.score(pending.move, pending.darkOut);
+      return this.score(pending.move, pending.darkOut);
     }
     this.set(play);
     // (Rejoined as a step was to pick your move (BossRules.steps, as the crowd picks: kept as it flashed): it picks it now, as it would have.)
-    if (r && this.runner.nextStep("crowdPick")) return void this.pickTurn(true);
+    if (r && this.runner.nextStep("crowdPick")) return this.pickTurn(true);
     if (!still) this.timer = setTimeout(() => this.timeUp(), intro + allowed - used + this.settings.lateGraceMs);
     // (Rejoined on a turn whose power-up was used (D4): spent, as it was, its hints fetched again. A Crystal Ball's, kept only once the
     // server spent it (useCrystalBall), the same.)

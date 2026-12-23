@@ -40,6 +40,13 @@ function speedUp(k: number) {
   w.requestAnimationFrame = (f: any) => raf(() => f(performance.now()));
 }
 
+/** A position's pieces, counted as `look` counts the drawn ones. */
+const piecesOf = (fen: string) => {
+  const n: Record<string, number> = {};
+  for (const c of fen.split(" ")[0]!.replace(/[^a-z]/gi, "")) n[c] = (n[c] ?? 0) + 1;
+  return Object.entries(n).sort().map(([k, v]) => k + v).join("");
+};
+
 /** What the page's battle is at, and what its screen holds (each element's tag and classes, the pieces' and squares' own left out). */
 const look = (page: Page) =>
   page.evaluate(() => {
@@ -47,7 +54,16 @@ const look = (page: Page) =>
     const p = m?.phase;
     const root = document.querySelector("#app") ?? document.body;
     const screen = document.querySelector(".screen.game, .boss-screen");
-    const parts = [...(screen?.querySelectorAll("*") ?? [])].map((e) => `${e.tagName.toLowerCase()}.${(e.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).sort().join(".")}`);
+    // (Speech comes and goes on its own; the board's pieces are counted against its position below.)
+    const own = [...(screen?.querySelectorAll("*") ?? [])].filter((e) => !e.closest(".gk-bubble, .bc-bubble, .hb-board piece, .hb-board square"));
+    const drawn: Record<string, number> = {};
+    for (const e of screen?.querySelectorAll(".hb-board piece:not(.fading):not(.ghost)") ?? []) {
+      const c = ["pawn", "knight", "bishop", "rook", "queen", "king"].findIndex((x) => e.classList.contains(x));
+      const k = "pnbrqk"[c]!;
+      const x = e.classList.contains("white") ? k.toUpperCase() : k;
+      drawn[x] = (drawn[x] ?? 0) + 1;
+    }
+    const parts = own.map((e) => `${e.tagName.toLowerCase()}.${(e.getAttribute("class") ?? "").split(/\s+/).filter((c) => c && c !== "hb-jump").sort().join(".")}`);
     return {
       kind: (p?.kind ?? "none") as string,
       fen: (p?.board?.fen ?? null) as string | null,
@@ -55,8 +71,11 @@ const look = (page: Page) =>
       ply: (m?.moves?.length ?? 0) as number,
       events: ((m?.boss?.powers?.events ?? []) as { kind: string }[]).map((e) => e.kind),
       drawn: root.querySelectorAll("*").length,
+      pieces: Object.entries(drawn).sort().map(([k, v]) => k + v).join(""),
       screen: !!screen,
       parts,
+      // (A board new to this page plays its moves through first: the dock says so.)
+      replaying: /[Rr]eplaying/.test(screen?.textContent ?? ""),
     };
   });
 
@@ -91,9 +110,10 @@ for (let n = FROM; n < TO; n++) {
       await animations();
       await page.getByTestId("game-in-progress").getByRole("button", { name: "Resume" }).click({ timeout: 60_000 });
       if (!before) return void (await expect.poll(async () => (await look(page)).kind, { timeout: 60_000 }).not.toBe("none"));
-      await expect.poll(async () => ((s) => s.kind === "play" && s.into > 2500)(await look(page)), { timeout: 60_000 }).toBe(true);
+      await expect.poll(async () => ((s) => s.kind === "play" && s.into > 2500 && !s.replaying)(await look(page)), { timeout: 60_000 }).toBe(true);
       const after = await look(page);
       if (after.fen !== before.fen) return void bad.push(`the reload's board differs: ${before.fen} then ${after.fen}`);
+      if (after.pieces !== piecesOf(after.fen!)) extra[`after a reload: drawn ${after.pieces} for ${piecesOf(after.fen!)} (${after.events.join(",")})`] = 1;
       const count = (xs: string[]) => xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>());
       const [a, b] = [count(before.parts), count(after.parts)];
       for (const k of new Set([...a.keys(), ...b.keys()])) {
@@ -140,8 +160,9 @@ for (let n = FROM; n < TO; n++) {
           await page.waitForTimeout(3000 / FAST);
           if (process.env.HUNT_PLANT) await page.evaluate(() => document.querySelector(".hb-container")!.append(Object.assign(document.createElement("i"), { className: "planted" })));
           const before = await look(page);
-          if (before.kind === "play" && before.fen === s.fen) {
+          if (before.kind === "play" && before.fen === s.fen && !before.replaying) {
             expect(before.parts.length, "the screen's parts are read").toBeGreaterThan(20);
+            if (before.pieces !== piecesOf(before.fen!)) extra[`drawn ${before.pieces} for ${piecesOf(before.fen!)} (${before.events.join(",")})`] = 1;
             await reload("on your move", before);
           }
         }
