@@ -26,6 +26,7 @@ import type { Sql, Stmt, User } from "./accounts.ts";
 import { SIGNED_IN } from "./friends.ts";
 import { identityHashes } from "./identity.ts";
 import { RateLimiter } from "./limits.ts";
+import { heldTradesOff } from "./trades.ts";
 import { applyOp, cond, firstLeg, leg, ledgerAccount, newId, opStatements, spendLegs, takeBackLegs, type Cond, type Leg, type LedgerAccount, type Op, type Outcome } from "./ledger.ts";
 
 /**
@@ -51,7 +52,8 @@ import { applyOp, cond, firstLeg, leg, ledgerAccount, newId, opStatements, spend
  *     sees the hold's line (core's BuyFacts `barred`). It plays as any other.
  *   - **Deleting an account** keeps its purchase and refund rows as the shared "deleted" account's (sales records, for tax): ledger.ts
  *     eraseMoves closes their unspent coins with every balance and drops each purchase's `ref`; refundsErase drops the comments and
- *     each refund's op id (a new random one), so no kept row leads to the ledger. "Download my data" has them all.
+ *     each refund's op id (a new random one) and time of day (one still on its way: once it's settled, SETTLED_DAY), so no kept row leads
+ *     to the ledger. "Download my data" has them all.
  * (Only types come from accounts.ts: it imports this file's schema while it loads.)
  */
 
@@ -145,6 +147,9 @@ export const PURCHASES_SCHEMA = [
   // them, and the next sign-in with either identity takes them back onto its account, so deleting and signing in again doesn't start
   // the hold or the two chargebacks over. No account and no address; `at`: the delete's time. Kept PAYMENTS.closed.barYears years, as
   // the sales records that hold those refunds and chargebacks (the schedule's eraseClosed deletes older rows; restoreCounts ignores them).
+  // `debt` (Dec 23, PURCHASES_COLUMNS): the coins the account was below zero as it was deleted (0: it wasn't), which the next account
+  // starts at. `debt_id`: the debt's own random id, the same on the email's row and the Google id's, so it's taken once, by whichever
+  // comes back first; NULL with no debt, or once it's taken.
   `CREATE TABLE IF NOT EXISTS payment_counts (
     kind TEXT NOT NULL,
     hash TEXT NOT NULL,
@@ -179,6 +184,9 @@ export const PURCHASES_COLUMNS: { table: string; column: string; type: string }[
   { table: "users", column: "chargeback_seen", type: "INTEGER NOT NULL DEFAULT 0" },
   // An admin's own words for why (Dec 17: a trade's reversal), read by admins alone: see payments_log above.
   { table: "payments_log", column: "reason", type: "TEXT" },
+  // A deleted account's balance below zero (Dec 23): see payment_counts above. Every row from before: none.
+  { table: "payment_counts", column: "debt", type: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "payment_counts", column: "debt_id", type: "TEXT" },
 ];
 
 /** Why this account can't buy coins, as a guest: "Sign in to buy coins." (the rest of the rule: core's buyAnswer, from buyFacts). */
@@ -239,52 +247,79 @@ export const closedIdentityRows = (signIn: [string, string][], userId: string, n
   );
 
 /**
- * A deleted account's refund and chargeback counts and its hold kept by its sign-in identities (`signIn`, identityHashes) in
- * payment_counts, written `at` now, in Delete account's batch (account-data.ts, the purchases store's erase) while its users row is
- * still there: only when there's something to keep (a refund or a chargeback counted, or a hold). Two deleted accounts with one identity
- * keep the larger of each (Dec 3, the money review's issue 4).
+ * A deleted account's refund and chargeback counts, its hold and its debt (a balance below zero, Dec 23) kept by its sign-in identities
+ * (`signIn`, identityHashes) in payment_counts, written `at` now, in Delete account's batch (account-data.ts, the purchases store's
+ * erase) while its users row and its wallet are still there (so that store's erase comes before the ledger's): only when there's
+ * something to keep. Two deleted accounts with one identity keep the larger of each (Dec 3, the money review's issue 4).
  */
-export const countRows = (signIn: [string, string][], userId: string, now: number): Stmt[] =>
-  signIn.map(([kind, hash]) =>
+export const countRows = (signIn: [string, string][], userId: string, now: number): Stmt[] => {
+  const debtId = newId(12);
+  return signIn.map(([kind, hash]) =>
     stmt(
-      `INSERT INTO payment_counts (kind, hash, refund_count, chargebacks, hold_until, at)
-       SELECT ?, ?, refund_count, chargebacks, hold_until, ? FROM users WHERE id = ? AND (refund_count > 0 OR chargebacks > 0 OR hold_until IS NOT NULL)
+      `INSERT INTO payment_counts (kind, hash, refund_count, chargebacks, hold_until, at, debt, debt_id)
+       SELECT ?, ?, refund_count, chargebacks, hold_until, ?, owed, CASE WHEN owed > 0 THEN ? END
+       FROM (SELECT refund_count, chargebacks, hold_until, MAX(0, -COALESCE((SELECT coins FROM wallets WHERE user_id = users.id), 0)) AS owed FROM users WHERE id = ?)
+       WHERE refund_count > 0 OR chargebacks > 0 OR hold_until IS NOT NULL OR owed > 0
        ON CONFLICT (kind, hash) DO UPDATE SET refund_count = MAX(refund_count, excluded.refund_count), chargebacks = MAX(chargebacks, excluded.chargebacks),
-         hold_until = CASE WHEN excluded.hold_until IS NULL THEN hold_until ELSE MAX(COALESCE(hold_until, 0), excluded.hold_until) END, at = excluded.at`,
+         hold_until = CASE WHEN excluded.hold_until IS NULL THEN hold_until ELSE MAX(COALESCE(hold_until, 0), excluded.hold_until) END, at = excluded.at,
+         debt = MAX(debt, excluded.debt), debt_id = CASE WHEN excluded.debt > debt THEN excluded.debt_id ELSE debt_id END`,
       kind,
       hash,
       now,
+      debtId,
       userId,
     ),
   );
+};
 
 /**
  * A sign-in (accounts.ts signIn, every way): a deleted account's counts kept by this account's email or Google id (payment_counts, countRows)
  * come back onto it, each the larger of the two, the hold's end the later; its chargeback message counts as seen (it was shown on the
  * account that had it). Then they're taken off: the account holds them now. One read when there's nothing (almost every sign-in).
+ *
+ * Its debt too (Dec 23): the coins come off this account's wallet, below zero if they must, in one ledger op, `debt:<debt_id>`, once ever
+ * whichever identity comes back first and however many sign-ins run at once; the same batch clears it from both identities' rows. A row
+ * whose debt isn't taken yet is never deleted here, so a sign-in cut off between the two leaves it for the next one. A hold that comes
+ * back ends the account's open trades (heldTradesOff).
  */
 export async function restoreCounts(sql: Sql, u: Pick<User, "id" | "email" | "google_sub">, now: number): Promise<void> {
   const hashes = await identityHashes(u);
   if (!hashes.length) return;
   const each = hashes.map(() => "(kind = ? AND hash = ?)").join(" OR ");
-  const kept = await sql.first<{ refunds: number | null; chargebacks: number | null; hold: number | null; n: number }>(
-    `SELECT MAX(refund_count) AS refunds, MAX(chargebacks) AS chargebacks, MAX(hold_until) AS hold, COUNT(*) AS n FROM payment_counts WHERE at > ? AND (${each})`,
+  const rows = await sql.all<{ refund_count: number; chargebacks: number; hold_until: number | null; debt: number; debt_id: string | null }>(
+    `SELECT refund_count, chargebacks, hold_until, debt, debt_id FROM payment_counts WHERE at > ? AND (${each})`,
     barCutoff(now),
     ...hashes.flat(),
   );
-  if (!kept?.n) return;
+  if (!rows.length) return;
+  for (const [id, debt] of new Map(rows.flatMap((r) => (r.debt_id && r.debt > 0 ? [[r.debt_id, r.debt] as const] : [])))) {
+    const me = await ledgerAccount(sql, u.id);
+    if (!me) return;
+    await applyOp(sql, me, {
+      id: `debt:${id}`,
+      reason: "debt",
+      now,
+      when: cond("EXISTS (SELECT 1 FROM payment_counts WHERE debt_id = ? AND debt = ?)", id, debt),
+      legs: [leg.debt(u.id, debt)],
+      also: (ours) => [stmt(`UPDATE payment_counts SET debt = 0, debt_id = NULL WHERE debt_id = ? AND ${ours.sql}`, id, ...ours.params)],
+    });
+  }
+  const refunds = Math.max(...rows.map((r) => r.refund_count));
+  const chargebacks = Math.max(...rows.map((r) => r.chargebacks));
+  const hold = rows.reduce<number | null>((h, r) => (r.hold_until === null ? h : Math.max(h ?? 0, r.hold_until)), null);
   await sql.batch([
     stmt(
       `UPDATE users SET refund_count = MAX(refund_count, ?), chargebacks = MAX(chargebacks, ?), chargeback_seen = MAX(chargeback_seen, ?),
          hold_until = CASE WHEN ? IS NULL THEN hold_until ELSE MAX(COALESCE(hold_until, 0), ?) END WHERE id = ?`,
-      kept.refunds ?? 0,
-      kept.chargebacks ?? 0,
-      kept.chargebacks ?? 0,
-      kept.hold,
-      kept.hold,
+      refunds,
+      chargebacks,
+      chargebacks,
+      hold,
+      hold,
       u.id,
     ),
-    stmt(`DELETE FROM payment_counts WHERE ${each}`, ...hashes.flat()),
+    heldTradesOff(u.id, now),
+    stmt(`DELETE FROM payment_counts WHERE debt_id IS NULL AND (${each})`, ...hashes.flat()),
   ]);
 }
 
@@ -423,6 +458,9 @@ export const holdCount = (userId: string, now: number, guard: Cond = cond("1")):
     userId,
     ...guard.params,
   );
+
+/** The count, for a batch (holdCount), and the hold's other half (Dec 23): once held, the account's open trades end (trades.ts). */
+const countToHold = (userId: string, now: number, guard: Cond): Stmt[] => [holdCount(userId, now, guard), heldTradesOff(userId, now)];
 
 /**
  * The account's open checkouts (normally one at most), oldest first: PR 8 expires each at Stripe, then here (expireCheckout), before
@@ -783,13 +821,16 @@ export const purchasesDownload = async (sql: Sql, userId: string) => ({
 /**
  * Deleting an account (account-data.ts): its refunds stay as `keptAs`'s (the shared "deleted" account), for tax, without the comment
  * (the player's own words), and each under a new random op id (`deleted:<hex>`): the old one is its ledger op's, which would lead back
- * to the account's ledger rows (review M1); only its day kept, as its exact time is its op's (delta D1). Stripe's refund id (`stripe_ref`) and the session stay, to match its later events. Its
+ * to the account's ledger rows (review M1); only its day kept, as its exact time is its op's (delta D1). One whose money is still on its
+ * way (`pending`) keeps its time until it's settled (SETTLED_DAY), as the retry's hours and Stripe's check for a refund made by hand since
+ * count from it (Dec 23). Stripe's refund id (`stripe_ref`) and the session stay, to match its later events. Its
  * purchases are kept by the ledger's part (ledger.ts eraseMoves: their unspent coins closed first, their `ref` dropped). The admins' log of
  * its payments (payments_log) is kept the same way, without the account and with only the day.
  */
 export const refundsErase = (userId: string, keptAs: string): Stmt[] => [
   stmt(
-    "UPDATE refunds SET op_id = 'deleted:' || lower(hex(randomblob(12))), user_id = ?, comment = NULL, created_at = created_at - created_at % 86400000 WHERE user_id = ?",
+    `UPDATE refunds SET op_id = 'deleted:' || lower(hex(randomblob(12))), user_id = ?, comment = NULL,
+       created_at = CASE WHEN status = 'pending' THEN created_at ELSE created_at - created_at % 86400000 END WHERE user_id = ?`,
     keptAs,
     userId,
   ),
@@ -801,6 +842,11 @@ export const refundsErase = (userId: string, keptAs: string): Stmt[] => [
 
 /** The shared deleted account (accounts.ts DELETED_ID; written here so this file needs nothing of accounts.ts at run time). */
 const DELETED = "deleted";
+/**
+ * In the SET of every statement that settles a pending refund (sent, settled by hand, or void): a deleted account's then keeps only its
+ * day, as refundsErase leaves the rest (Dec 23). A live account's keeps its time.
+ */
+const SETTLED_DAY = `created_at = CASE WHEN user_id = '${DELETED}' THEN created_at - created_at % 86400000 ELSE created_at END`;
 
 /**
  * A deleted account's sales records erased once they're PAYMENTS.salesKeepYears old (Dec 3, the money review: the privacy policy says
@@ -1099,9 +1145,11 @@ export const chargebackOpId = (ref: string) => `chargeback:${ref}`;
  * The money of a refund row just written, sent (`send`); or of a pending one, retried (`retried`: when it was pressed, so a refund support
  * made by hand since is taken as its money: RefundMoney `since`, `known`). Sent: marked so, with Stripe's refund id, unless another of our
  * rows holds that id already (a refund made by hand settles one of ours, once). Answers whether the row is sent now. Failed: it stays
- * pending. An `unclaimed` payment's goes back whole (`whole`: every cent Stripe took, whatever the amount).
+ * pending. An `unclaimed` payment's goes back whole (`whole`: every cent Stripe took, whatever the amount). The row is found by its purchase
+ * and kind, one each as Stripe's key is, never by its op id: deleting the account replaces that, and may land while the money is sent
+ * (Dec 23).
  */
-async function sendMoney(sql: Sql, opId: string, p: Own, kind: string, cents: number, send: SendRefund, retried?: { since: number }): Promise<boolean> {
+async function sendMoney(sql: Sql, p: Own, kind: string, cents: number, send: SendRefund, retried?: { since: number }): Promise<boolean> {
   const money = cents + taxBack(p.tax_cents, cents, p.cents);
   const known = retried
     ? (await sql.all<{ stripe_ref: string }>("SELECT stripe_ref FROM refunds WHERE session_id = ? AND stripe_ref IS NOT NULL", p.session_id)).map((r) => r.stripe_ref)
@@ -1113,8 +1161,14 @@ async function sendMoney(sql: Sql, opId: string, p: Own, kind: string, cents: nu
   if (!sent.ok) return false;
   // (A retry's answer may be a refund made by hand that the webhook settled another row of this purchase with meanwhile: never both.)
   const once = retried ? " AND NOT EXISTS (SELECT 1 FROM refunds WHERE session_id = ? AND stripe_ref = ?)" : "";
-  await sql.run(`UPDATE refunds SET status = 'sent', stripe_ref = ? WHERE op_id = ? AND status = 'pending'${once}`, sent.ref, opId, ...(retried ? [p.session_id, sent.ref] : []));
-  return (await sql.first<{ status: string }>("SELECT status FROM refunds WHERE op_id = ?", opId))?.status === "sent";
+  await sql.run(
+    `UPDATE refunds SET status = 'sent', stripe_ref = ?, ${SETTLED_DAY} WHERE session_id = ? AND kind = ? AND status = 'pending'${once}`,
+    sent.ref,
+    p.session_id,
+    kind,
+    ...(retried ? [p.session_id, sent.ref] : []),
+  );
+  return !!(await sql.first("SELECT 1 AS ok FROM refunds WHERE session_id = ? AND kind = ? AND status = 'sent'", p.session_id, kind));
 }
 
 /**
@@ -1139,7 +1193,7 @@ export async function retryRefunds(sql: Sql, now: number, send: SendRefund = sta
   for (const r of rows) {
     // (One that throws stays pending for the next run, and the rest are still sent.)
     try {
-      if (await sendMoney(sql, r.op_id, r, r.kind, r.refund_cents, send, { since: r.pressed })) sent++;
+      if (await sendMoney(sql, r, r.kind, r.refund_cents, send, { since: r.pressed })) sent++;
     } catch (e) {
       failed?.(e);
     }
@@ -1165,24 +1219,22 @@ export async function stuckRefunds(sql: Sql, now: number): Promise<number> {
  * whatever they were), retried by the schedule if it fails. Answers whether it refunded now.
  */
 export async function refundUnclaimed(sql: Sql, sessionId: string, now: number, send: SendRefund = standInRefund): Promise<{ ok: true; sent: boolean } | { ok: false }> {
-  const p = await sql.first<Own & { user_id: string }>(`SELECT ${OWN_COLS}, user_id FROM purchases WHERE session_id = ?`, sessionId);
+  // (Its account is the row's own in the statement below: a delete since this read has made it the shared deleted one's.)
+  const p = await sql.first<Own>(`SELECT ${OWN_COLS} FROM purchases WHERE session_id = ?`, sessionId);
   if (!p || p.status !== "unclaimed") return { ok: false };
   const opId = `unclaimed:${newId()}`;
   await sql.batch([
     stmt(
       `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, status, created_at)
-       SELECT ?, ?, ?, 'unclaimed', ?, 0, 'pending', ? WHERE EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status = 'unclaimed')`,
+       SELECT ?, session_id, user_id, 'unclaimed', cents, 0, 'pending', ? FROM purchases WHERE session_id = ? AND status = 'unclaimed'`,
       opId,
-      p.session_id,
-      p.user_id,
-      p.cents,
       now,
       p.session_id,
     ),
     stmt("UPDATE purchases SET status = 'refunded', refunded_cents = cents WHERE session_id = ? AND status = 'unclaimed' AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", p.session_id, opId),
   ]);
   if (!(await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId))) return { ok: false };
-  return { ok: true, sent: await sendMoney(sql, opId, p, "unclaimed", p.cents, send) };
+  return { ok: true, sent: await sendMoney(sql, p, "unclaimed", p.cents, send) };
 }
 
 /**
@@ -1238,7 +1290,7 @@ export async function dashboardRefund(
     );
     if (unsent) {
       const settled = await sql.first(
-        "UPDATE refunds SET status = 'sent', stripe_ref = ? WHERE op_id = ? AND status = ? AND stripe_ref IS ? AND NOT EXISTS (SELECT 1 FROM refunds WHERE stripe_ref = ?) RETURNING 1 AS ok",
+        `UPDATE refunds SET status = 'sent', stripe_ref = ?, ${SETTLED_DAY} WHERE op_id = ? AND status = ? AND stripe_ref IS ? AND NOT EXISTS (SELECT 1 FROM refunds WHERE stripe_ref = ?) RETURNING 1 AS ok`,
         refund.id,
         unsent.op_id,
         unsent.status,
@@ -1294,12 +1346,12 @@ export async function dashboardRefund(
         now,
         when: asRead,
         legs,
-        also: (ours) => [...rows(ours, ours), ...(cents > 0 ? [holdCount(me.user, now, ours)] : [])],
+        also: (ours) => [...rows(ours, ours), ...(cents > 0 ? countToHold(me.user, now, ours) : [])],
       });
       if (done === "applied") return { ok: true, coins: take, cents };
     } else {
       const mine = cond("EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", opId);
-      await sql.batch([...rows(asRead, mine), ...(me && cents > 0 ? [holdCount(me.user, now, mine)] : [])]);
+      await sql.batch([...rows(asRead, mine), ...(me && cents > 0 ? countToHold(me.user, now, mine) : [])]);
       if (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId)) return { ok: true, coins: 0, cents };
     }
     // (Not written: recorded meanwhile by another delivery of the event, or the purchase changed since the read: read again once.)
@@ -1365,10 +1417,10 @@ export async function refundCoins(
           now,
           ...ours.params,
         ),
-        holdCount(userId, now, ours),
+        ...countToHold(userId, now, ours),
       ],
     });
-    if (done === "applied") return { ok: true, coins: offer.coins, cents: offer.cents, sent: await sendMoney(sql, opId, p, "coins", offer.cents, send) };
+    if (done === "applied") return { ok: true, coins: offer.coins, cents: offer.cents, sent: await sendMoney(sql, p, "coins", offer.cents, send) };
     if (done === "replay") return { ok: false, message: REFUND_LINES.refunded };
   }
   return { ok: false, message: REFUND_LINES.retry };
@@ -1554,7 +1606,7 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
         ),
         disputed(p.session_id, cond(`${as} AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)`, opId)),
         // (Its refund's money still pending (a failed send): void, as below.)
-        stmt("UPDATE refunds SET status = 'void' WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", p.session_id, opId),
+        stmt(`UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)`, p.session_id, opId),
       ]);
       if (await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId)) return { ok: true, taken: 0, closed: false };
       continue;
@@ -1578,6 +1630,8 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
           p.session_id,
         ),
         disputed(p.session_id, cond("1")),
+        // (A refund still pending is void, as below: the bank has given the money back.)
+        stmt(`UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending'`, p.session_id),
       ]);
       return { ok: true, taken: 0, closed: false };
     }
@@ -1616,11 +1670,11 @@ export async function chargeback(sql: Sql, by: { session: string } | { paymentIn
       ...(legs.length ? opStatements(me, { id: opId, reason: "chargeback", now, when: mine, legs }, nonce) : []),
       disputed(p.session_id, mine),
       // (A refund still pending is void: the bank has given the money back, and Stripe refuses a refund on a disputed charge.)
-      stmt(`UPDATE refunds SET status = 'void' WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND ${mine.sql}`, p.session_id, ...mine.params),
+      stmt(`UPDATE refunds SET status = 'void', ${SETTLED_DAY} WHERE session_id = ? AND kind != 'chargeback' AND status = 'pending' AND ${mine.sql}`, p.session_id, ...mine.params),
       ...(counts
         ? [
             stmt(`UPDATE users SET chargebacks = chargebacks + 1 WHERE id = ? AND ${mine.sql}`, me.user, ...mine.params),
-            holdCount(me.user, now, mine),
+            ...countToHold(me.user, now, mine),
             stmt(`UPDATE users SET closed_at = ?, closed_reason = 'chargebacks' WHERE id = ? AND chargebacks >= 2 AND closed_at IS NULL AND ${mine.sql}`, now, me.user, ...mine.params),
             stmt(`DELETE FROM sessions WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND closed_at IS NOT NULL) AND ${mine.sql}`, me.user, me.user, ...mine.params),
             // (Closed now or before: its email and Google id can't buy from now on, not only after the erase (the review of #1159, should 1).)
@@ -1709,19 +1763,18 @@ async function claimSession(sql: Sql, sessionId: string, now: number, send: Send
       const opId = `deleted:${newId()}`;
       await sql.batch([
         stmt(
-          `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, status, created_at) SELECT ?, ?, ?, 'claim', ?, 0, 'pending', ? WHERE ${asRead.sql}`,
+          `INSERT INTO refunds (op_id, session_id, user_id, kind, cents, coins, status, created_at) SELECT ?, session_id, user_id, 'claim', ?, 0, 'pending', ? FROM purchases WHERE session_id = ? AND ${asRead.sql}`,
           opId,
-          p.session_id,
-          p.user_id,
           cents,
           now,
+          p.session_id,
           ...asRead.params,
         ),
         marked(cond("EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", opId)),
         ...(also?.(cond("EXISTS (SELECT 1 FROM refunds WHERE op_id = ?)", opId), { coins: 0, cents }) ?? []),
       ]);
       if (!(await sql.first("SELECT 1 AS ok FROM refunds WHERE op_id = ?", opId))) continue;
-      return { ok: true, coins: 0, cents, sent: await sendMoney(sql, opId, p, "claim", cents, send) };
+      return { ok: true, coins: 0, cents, sent: await sendMoney(sql, p, "claim", cents, send) };
     }
     const ref = p.ref;
     const opId = claimOpId(ref);
@@ -1745,12 +1798,12 @@ async function claimSession(sql: Sql, sessionId: string, now: number, send: Send
               now,
               ...ours.params,
             ),
-            ...(count ? [holdCount(me.user, now, ours)] : []),
+            ...(count ? countToHold(me.user, now, ours) : []),
             ...(also?.(ours, { coins: take, cents }) ?? []),
           ],
         })
       : "refused";
-    if (done === "applied") return { ok: true, coins: take, cents, sent: await sendMoney(sql, opId, p, "claim", cents, send) };
+    if (done === "applied") return { ok: true, coins: take, cents, sent: await sendMoney(sql, p, "claim", cents, send) };
     if (done === "replay") return { ok: false, message: REFUND_LINES.refunded };
     // (No coins left to take, and part refunded already: there's nothing for the ledger; the earlier refund took them. Or refused: read again.)
     if (!legs.length) return { ok: false, message: REFUND_LINES.refunded };
@@ -1825,7 +1878,7 @@ export async function refundEverything(sql: Sql, userId: string, by: string, now
   // (This press's log row, in its first refund's batch: its own op_id when covered, else the key; the count only when it took the key.)
   const logged: ClaimAlso = (ours) => [
     adminLogRow(by, userId, "refund everything", started, now, ours, cond(`CASE WHEN ${covered.sql} THEN ? ELSE ? END`, ...covered.params, mine, key)),
-    holdCount(userId, now, cond(`${ours.sql} AND EXISTS (SELECT 1 FROM payments_log WHERE op_id = ?) AND NOT EXISTS (SELECT 1 FROM payments_log WHERE op_id = ?)`, ...ours.params, key, mine)),
+    ...countToHold(userId, now, cond(`${ours.sql} AND EXISTS (SELECT 1 FROM payments_log WHERE op_id = ?) AND NOT EXISTS (SELECT 1 FROM payments_log WHERE op_id = ?)`, ...ours.params, key, mine)),
   ];
   const done: ClaimAll = { purchases: 0, coins: 0, cents: 0, sent: 0, missed: [], counted: false, gone: false, logId: null };
   let logging = true;
