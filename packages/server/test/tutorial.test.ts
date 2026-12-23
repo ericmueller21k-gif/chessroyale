@@ -55,6 +55,13 @@ describe("a part's finish", () => {
     expect(await finishTutorial(sql, a.user.id, "boss", T0)).toEqual({ finished: [], waitMs: LEAST });
   });
 
+  it("counts for the account that played it alone", async () => {
+    const { sql, a, b } = await world();
+    for (const w of [a, b]) await startTutorial(sql, w.user.id, "duel", T0);
+    await finishTutorial(sql, a.user.id, "duel", T0 + LEAST);
+    expect(await sql.all("SELECT user_id FROM tutorials WHERE finished_at IS NOT NULL")).toEqual([{ user_id: a.user.id }]);
+  });
+
   it("an account that's gone, or a guest's, writes nothing", async () => {
     const { sql } = await world();
     const guest = (await createGuest(sql, T0, "Guest")).user.id;
@@ -92,10 +99,10 @@ describe("all five", () => {
 
 describe("the routes", () => {
   afterEach(() => forgetSecrets());
-  const post = async (w: Awaited<ReturnType<typeof world>>, path: string, body: unknown, over: { token?: string; env?: object; method?: string } = {}) => {
+  const post = async (w: Awaited<ReturnType<typeof world>>, path: string, body: object, over: { user?: string; token?: string; env?: object; method?: string } = {}) => {
     const headers = { "content-type": "application/json", cookie: `hc_session=${over.token ?? w.a.token}` };
     const method = over.method ?? "POST";
-    const req = new Request(`https://hunchess.com${path}`, { method, headers, ...(method === "POST" ? { body: JSON.stringify(body) } : {}) });
+    const req = new Request(`https://hunchess.com${path}`, { method, headers, ...(method === "POST" ? { body: JSON.stringify({ user: over.user ?? w.a.user.id, ...body }) } : {}) });
     const res = await handleAccountApi(req, { DB: w.d1, RESEND_API_KEY: "k", ADMIN_EMAILS: "ann@example.com", ...over.env } as never);
     return { status: res!.status, body: (await res!.json()) as Record<string, unknown> };
   };
@@ -115,7 +122,10 @@ describe("the routes", () => {
     const w = await world(Date.now());
     expect(TUTORIAL.live).toBe(false);
     expect((await post(w, "/api/tutorial/start", { part: "crowd" }, { token: w.b.token })).status).toBe(404);
-    expect((await post(w, "/api/tutorial/start", { part: "crowd" }, { token: w.b.token, env: { TEST_SWITCHES: "1" } })).status).toBe(200);
+    expect((await post(w, "/api/tutorial/start", { part: "crowd" }, { token: w.b.token, user: w.b.user.id, env: { TEST_SWITCHES: "1" } })).status).toBe(200);
+    // (Said for Ann as Bo is signed in, another tab's: refused, and nothing is written.)
+    expect((await post(w, "/api/tutorial/start", { part: "duel" }, { token: w.b.token, env: { TEST_SWITCHES: "1" } })).status).toBe(409);
+    expect(await w.sql.all("SELECT part FROM tutorials")).toEqual([{ part: "crowd" }]);
     const guest = await createGuest(w.sql, Date.now(), "Guest");
     expect((await post(w, "/api/tutorial/start", { part: "crowd" }, { token: guest.token, env: { TEST_SWITCHES: "1" } })).status).toBe(403);
   });

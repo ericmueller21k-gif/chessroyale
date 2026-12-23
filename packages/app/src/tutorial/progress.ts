@@ -8,32 +8,39 @@ import type { TutorialId } from "./open.ts";
  */
 
 const KEY = "brc.tutorialsPlayed";
-/** The finishes to send, for one account. */
-interface Unsent {
-  user: string;
-  parts: TutorialPartId[];
-}
+/** The finishes to send, by account: two may share this device. */
+type Unsent = Record<string, TutorialPartId[]>;
+/** The same as this page last kept them, for a device whose storage is full or off. */
+const here: Unsent = {};
 const isPart = (p: unknown): p is TutorialPartId => (TUTORIAL.parts as readonly unknown[]).includes(p);
 const me = () => (account().profile?.user.signedIn ? account().profile!.user.id : null);
 
-function unsent(user: string): TutorialPartId[] {
+function kept(): Unsent {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Unsent | null;
-    return v?.user === user && Array.isArray(v.parts) ? v.parts.filter(isPart) : [];
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Unsent) : {};
   } catch {
-    return [];
+    return {};
   }
 }
+const unsent = (user: string): TutorialPartId[] => {
+  const parts: unknown = here[user] ?? kept()[user];
+  return Array.isArray(parts) ? parts.filter(isPart) : [];
+};
 function keep(user: string, parts: TutorialPartId[]): void {
+  here[user] = parts;
   try {
-    if (parts.length) localStorage.setItem(KEY, JSON.stringify({ user, parts } satisfies Unsent));
+    const { [user]: _was, ...others } = kept();
+    const all = parts.length ? { ...others, [user]: parts } : others;
+    if (Object.keys(all).length) localStorage.setItem(KEY, JSON.stringify(all));
     else localStorage.removeItem(KEY);
   } catch {
-    // (No storage: it's still sent below, once.)
+    // (No storage: `here` has it until the page goes.)
   }
 }
 
-const post = <T>(what: "start" | "finish", part: TutorialPartId) => api<T>(`/api/tutorial/${what}`, { method: "POST", body: JSON.stringify({ part }) });
+/** (`user`: whose it is. Another account signed in meanwhile, in another tab, is refused: the finish stays kept for its own.) */
+const post = <T>(what: "start" | "finish", part: TutorialPartId, user: string) => api<T>(`/api/tutorial/${what}`, { method: "POST", body: JSON.stringify({ part, user }) });
 
 /** The parts you've finished, in their order: the server's, and those played here it hasn't answered for yet. */
 export function finishedTutorials(): TutorialPartId[] {
@@ -45,21 +52,23 @@ export function finishedTutorials(): TutorialPartId[] {
 
 /** A part begins, from its opening (a test's jump into its middle isn't one). */
 export function tutorialStarted(part: TutorialId): void {
-  if (isPart(part) && me()) void post("start", part).catch(() => undefined);
+  const user = me();
+  if (isPart(part) && user) void post("start", part, user).catch(() => undefined);
 }
 
 /** A part was played to its end. The answer waits only on the last of the five: until the server has it and the account is read again. */
 export function tutorialFinished(part: TutorialId): Promise<void> {
   const user = me();
-  if (!isPart(part) || !user || finishedTutorials().includes(part)) return Promise.resolve();
-  keep(user, [...unsent(user), part]);
+  // (Only what the server has is done with: one still kept here is sent again.)
+  if (!isPart(part) || !user || account().profile?.tutorials?.includes(part)) return Promise.resolve();
+  keep(user, [...new Set([...unsent(user), part])]);
   const sent = sendFinished();
   return finishedTutorials().length === TUTORIAL.parts.length ? sent : Promise.resolve();
 }
 
 let sending: Promise<void> | null = null;
 let again: ReturnType<typeof setTimeout> | undefined;
-/** Sends the finishes this device still has: as a part ends, and at each load (Layer.tsx). */
+/** Sends the finishes this device still has: as a part ends, at each load, and as the connection comes back (Layer.tsx). */
 export function sendFinished(): Promise<void> {
   const user = me();
   if (!sending && user && unsent(user).length) sending = send(user).finally(() => (sending = null));
@@ -73,7 +82,7 @@ async function send(user: string): Promise<void> {
     // (Read afresh each time: another may finish while one is on its way.)
     for (let part; (part = unsent(user).find((p) => !tried.has(p))); ) {
       tried.add(part);
-      const a = await post<{ finished: TutorialPartId[]; waitMs?: number }>("finish", part);
+      const a = await post<{ finished: TutorialPartId[]; waitMs?: number }>("finish", part, user);
       if (me() !== user) return;
       if (a.waitMs) {
         waitMs = Math.max(waitMs, a.waitMs);

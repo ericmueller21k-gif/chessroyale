@@ -254,7 +254,8 @@ describe("Santa's lines", () => {
     }
     expect(kit.lines).toBe(SANTA_LINES);
     // (His Ultimate Sleigh Ride's two came with it; his missing piece and his hats have no moment of their own, so no line.)
-    expect(Object.keys(SANTA_LINES).sort()).toEqual([...beats].sort());
+    // (His `championAttack` is said in his king attack's moment, at its chance: champion-boss-words.test.ts.)
+    expect(Object.keys(SANTA_LINES).sort()).toEqual([...beats, "championAttack"].sort());
     expect(SANTA_CHANCE.entrance).toBe(1);
     expect(SANTA_CHANCE.defeat).toBe(1);
     expect(SANTA_CHANCE.kingAttack).toBe(1);

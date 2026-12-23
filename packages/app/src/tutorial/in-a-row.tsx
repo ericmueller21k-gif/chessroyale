@@ -1,3 +1,4 @@
+import { leaveAll } from "./leave.ts";
 import type { TutorialId } from "./open.ts";
 import type { Step, TutorialContext, TutorialPart } from "./types.ts";
 
@@ -25,10 +26,8 @@ export function inARow(id: TutorialId, pieces: readonly TutorialPiece<any>[], mo
     words: pieces.map((p) => p.words),
     load: () => Promise.all(pieces.map((p) => p.load?.())),
     open(ctx) {
-      let closing: (() => void)[] = [];
-      const close = () => {
-        for (const f of closing.splice(0)) f();
-      };
+      const closing: (() => void)[] = [];
+      const close = () => leaveAll(closing);
       const row: Row = {
         at: -1,
         demos: [],

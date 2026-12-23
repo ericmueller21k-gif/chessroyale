@@ -349,6 +349,7 @@
         "e2e/boss-select.spec.ts",
         "e2e/boss-side.spec.ts",
         "e2e/side-same-size.spec.ts",
+        "e2e/speech-steady.spec.ts",
         "e2e/boss-speech.spec.ts",
         "e2e/king-attack.spec.ts",
         "e2e/silly-fit.spec.ts",
@@ -933,6 +934,7 @@
     "Auto chess, the demo": {
       "paths": [
         "packages/app/src/autochess/**",
+        "packages/chess/src/autochess/**",
         "e2e/autochess-helpers.ts",
         "packages/app/src/screens/AutoChess.tsx",
         "packages/app/src/components/AcStarArt.tsx",
