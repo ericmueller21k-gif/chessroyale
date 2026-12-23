@@ -32,6 +32,14 @@ function set(o: Opened | null): void {
   for (const f of [...subs]) f();
 }
 
+/** The tutorials' list (Checklist.tsx), over whatever you're on. */
+let listed = false;
+export function showTutorials(on: boolean): void {
+  listed = on;
+  for (const f of [...subs]) f();
+}
+export const useTutorialsListed = (): boolean => useStore(() => listed);
+
 /** The address's `?tutorial=<part>&at=<step>`, once the account says it may. */
 export function tutorialAsked(): Opened | null {
   const q = testParams();
@@ -39,13 +47,15 @@ export function tutorialAsked(): Opened | null {
   return isPart(part) ? { part, at: q.get("at") } : null;
 }
 
-export function useTutorialOpen(): Opened | null {
-  const [seen, draw] = useState(opened);
+export const useTutorialOpen = (): Opened | null => useStore(() => opened);
+
+function useStore<T>(read: () => T): T {
+  const [seen, draw] = useState(read);
   useEffect(() => {
-    const f = () => draw(opened);
+    const f = () => draw(read);
     subs.add(f);
-    // (Opened between this drawing and its effect.)
-    if (opened !== seen) f();
+    // (Changed between this drawing and its effect.)
+    f();
     return () => void subs.delete(f);
   }, []);
   return seen;

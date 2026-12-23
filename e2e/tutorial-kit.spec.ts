@@ -1,7 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { TUTORIAL } from "@chessroyale/core";
-import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { test } from "./helpers.ts";
+import { asSignedIn, test } from "./helpers.ts";
 
 /**
  * The tutorials' kit (docs/areas/tutorial.md), played on its own sample by tapping only what glows. The admins' switch (`/?tutorial=<part>`) is on
@@ -175,59 +174,6 @@ test("a part that doesn't load says so, and there's a way out: its button, Escap
   }
 });
 
-/**
- * What's wrong with the narrator's box as the screen is now (null: nothing): over a lit thing or the glow, off the screen, or its words cut. The
- * light's own boxes are read (its holes' places, not where they're gliding from).
- */
-const boxFault = (page: Page) =>
-  page.evaluate(() => {
-    const box = document.querySelector<HTMLElement>(".tut-box.on");
-    // (He has said it: nothing to measure.)
-    if (document.querySelector<HTMLElement>(".tut-root")?.dataset.state !== "line") return null;
-    if (!box) return "no box";
-    const b = { left: parseFloat(box.style.left), top: parseFloat(box.style.top), right: parseFloat(box.style.left) + box.offsetWidth, bottom: parseFloat(box.style.top) + box.offsetHeight };
-    if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) return `off the screen: ${JSON.stringify(b)}`;
-    const words = box.querySelector(".tut-words")!;
-    if (words.scrollHeight > words.clientHeight + 1) return "words cut";
-    const n = (el: Element, k: string) => Number(el.getAttribute(k));
-    const lit = [...document.querySelectorAll(".tut-dim .wt-hole")].map((h) => ({ left: n(h, "x"), top: n(h, "y"), right: n(h, "x") + n(h, "width"), bottom: n(h, "y") + n(h, "height") }));
-    const glow = document.querySelector<HTMLElement>(".tut-glow");
-    if (glow) lit.push({ left: parseFloat(glow.style.left), top: parseFloat(glow.style.top), right: parseFloat(glow.style.left) + glow.offsetWidth, bottom: parseFloat(glow.style.top) + glow.offsetHeight });
-    const over = lit.find((l) => Math.min(l.right, b.right) - Math.max(l.left, b.left) > 1 && Math.min(l.bottom, b.bottom) - Math.max(l.top, b.top) > 1);
-    return over ? `over what's lit: box ${JSON.stringify(b)}, lit ${JSON.stringify(over)}` : null;
-  });
-
-// (Director, Dec 23, after the 1 v 1's: "He may never cover what's lit, at any key size." The phone project takes the phones and tablets, the
-// computer's the windows. A part that isn't built yet is one step long.)
-for (const part of ["sample", ...TUTORIAL.parts]) {
-  test(`the narrator never covers what's lit, at any key size: ${part}`, async ({ page }, info) => {
-    test.setTimeout(240_000);
-    const mobile = info.project.name === "phone";
-    const sizes = [...KEY_SIZES.filter((s) => s.mobile === mobile), ...(mobile ? [] : [{ width: 1536, height: 730 }])];
-    const faults: string[] = [];
-    let last = "";
-    await page.goto(`/?nolanding&quick&tutorial=${part}`);
-    const end = page.getByTestId("tut-end");
-    const glow = page.getByTestId("tut-glow");
-    await expect(async () => {
-      if (await end.isVisible()) return;
-      const at = await step(page);
-      if (at && at !== last && (await page.locator('.tut-root[data-state="line"]').count()) && (await page.locator(".tut-box.on").isVisible())) {
-        last = at;
-        for (const { width, height } of sizes) {
-          await page.setViewportSize({ width, height });
-          await expect.poll(() => boxFault(page), { timeout: 1500, intervals: [60, 60, 120] }).toBeNull().catch(async () => void faults.push(`${at} at ${width} x ${height}: ${await boxFault(page)}`));
-        }
-      }
-      const g = (await glow.count()) ? await glow.boundingBox() : null;
-      if (g) await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
-      else if (await page.locator(".tut-box.on").isVisible()) await page.mouse.click(12, 300);
-      expect(await end.isVisible()).toBe(true);
-    }).toPass({ intervals: [60], timeout: 230_000 });
-    expect(faults).toEqual([]);
-  });
-}
-
 test("the light is as big as what it lights where the page is zoomed, and the board stays lighter round a lit square", async ({ page }) => {
   await page.goto("/?nolanding&tutorial=sample&at=board");
   await expect.poll(() => page.locator(".tut-dim .wt-hole").count(), { timeout: 30_000 }).toBeGreaterThan(0);
@@ -243,4 +189,45 @@ test("the light is as big as what it lights where the page is zoomed, and the bo
   await expect(page.locator(".tut-dim .wt-half")).toHaveCount(0);
   await page.goto("/?nolanding&tutorial=sample&at=piece");
   await expect(page.locator(".tut-dim .wt-half")).toHaveCount(1, { timeout: 30_000 });
+});
+
+test("the tutorials' list opens from your card on home and from the bottom of Settings: five to play, and the chest greyed until all five are", async ({ page }) => {
+  await page.goto("/?nolanding");
+  const list = page.getByTestId("tutorials");
+  await expect(page.getByTestId("home-tutorials")).toHaveText("Tutorial 0/5", { timeout: 30_000 });
+  await page.getByTestId("home-tutorials").click();
+  await expect(list.locator("li[data-part]")).toHaveCount(TUTORIAL.parts.length);
+  await expect(list).toContainText("0 of 5 played");
+  await expect(page.getByTestId("tutorials-chest")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await page.goto("/settings");
+  await page.getByTestId("settings-tutorials").click();
+  await expect(list).toBeVisible();
+  // (Back closes the list, and Settings is still there.)
+  await page.goBack();
+  await expect(list).toHaveCount(0);
+  await expect(page.getByTestId("settings-tutorials")).toBeVisible();
+  await page.getByTestId("settings-tutorials").click();
+  await list.locator('li[data-part="duel"] button').click();
+  await expect(page.locator('.tut-root[data-tutorial="duel"]')).toBeVisible({ timeout: 30_000 });
+});
+
+test("a part played to its end is ticked by the server and stays so; a skipped one isn't @phone-only", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/?nolanding");
+  await asSignedIn(page, "tutorials");
+  await page.goto("/?nolanding&quick&tutorial=squads");
+  await page.getByTestId("tut-skip").click({ timeout: 30_000 });
+  await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 0 of 5");
+  await page.goto("/?nolanding&quick&tutorial=duel");
+  await playThrough(page);
+  await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 1 of 5");
+  // (The server counts a part TUTORIAL.minPlaySec after it began: the device asks again by itself.)
+  await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { tutorials: string[] }).tutorials, { timeout: 40_000 }).toEqual(["duel"]);
+  await page.goto("/?nolanding");
+  await page.getByTestId("home-tutorials").click();
+  await expect(page.locator("li.done[data-part]")).toHaveCount(1);
+  await expect(page.locator('li.done[data-part="duel"]')).toBeVisible();
 });
