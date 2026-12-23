@@ -139,6 +139,8 @@ export async function matchHunt(n: number): Promise<MatchRun> {
   const trigger = of([0, 0.2, 1]);
   const king = of([0, 0.1, 0.4]);
   const hides = of([0, 0, 0.005]);
+  // (From match 20000 on, so the numbers before keep their matches.)
+  const mashes = n >= 20_000 ? of([0.02, 0.1]) : 0;
   const what = `match ${n}: ${kind} ${ids.join(" + ")}${kind === "tower" ? ` floor ${floor}` : ""}, ?power=${test || "none"}, items ${items?.map((i) => i.item).join(", ") ?? "none"}, reload ${reloads}, trigger ${trigger}, king ${king}`;
   const run: MatchRun = { n, what, result: null, moves: 0, did: {}, kinds: {}, failures: [], log: [] };
   const did = (k: string) => (run.did[k] = (run.did[k] ?? 0) + 1);
@@ -147,6 +149,34 @@ export async function matchHunt(n: number): Promise<MatchRun> {
   const loose = (e: unknown) => fail(`an error nobody caught: ${(e as Error)?.stack?.split("\n").slice(0, 5).join(" < ") ?? String(e)}`);
   process.on("unhandledRejection", loose);
 
+  /**
+   * Every command there is, in any phase (a flash, his thinking, a cutscene, the result), as a tap on a button left live there would be:
+   * the match takes it or not, and nothing of it is played later.
+   */
+  const mash = (s: SoloMatch) => {
+    const fen = s.runner?.boards.get(s.runner.state.boards[0]!)?.fen;
+    if (!fen || s.phase.kind === "play") return;
+    did(`mashed in ${s.phase.kind}`);
+    const act = int(0, 5);
+    if (act === 0) s.callKing(chance(0.5));
+    else if (act === 1) s.submit(of(legalMoves(fen)) ?? null);
+    else if (act === 2) s.useItem(of(things));
+    else if (act === 3) s.rollDice();
+    else if (act === 4) s.darkTry(of(legalMoves(fen)) ?? "a1a2");
+    else s.runner.triggerUltimate();
+  };
+  /** Hollow's dark plays your move on the turn it flashed, never a later one. */
+  const watched = (m: SoloMatch) => {
+    const ply = () => m.runner?.boards.get(m.runner.state.boards[0]!)?.history.length ?? 0;
+    const pick = (m as unknown as { pickTurn: (r?: boolean) => Promise<void> }).pickTurn.bind(m);
+    (m as unknown as { pickTurn: unknown }).pickTurn = async (r?: boolean) => {
+      const at = ply();
+      await pick(r);
+      if (!(m as unknown as { stopped: boolean }).stopped && (m.phase.kind === "play" ? ply() : at) !== at) fail(`the dark's move for ply ${at} came at ply ${ply()}`);
+    };
+    return m;
+  };
+
   /** One person at one board: what they do each tick. */
   const player = (m: () => SoloMatch) => {
     let acted = "";
@@ -154,6 +184,7 @@ export async function matchHunt(n: number): Promise<MatchRun> {
     let vote = "";
     return () => {
       const s = m();
+      if (mashes && chance(mashes)) mash(s);
       const p = s.phase as Record<string, unknown> & { kind: string };
       run.kinds[p.kind] = (run.kinds[p.kind] ?? 0) + 1;
       if (p.kind === "play") {
@@ -239,7 +270,7 @@ export async function matchHunt(n: number): Promise<MatchRun> {
           { opponents: names.map((bossId) => ({ bossId, maia: 900, powers: powered && chance(0.8) })), clock: { bankSeconds: bank, incrementSeconds: 10 }, keep: "k", onResult: (r) => (results++, (result = r)) },
           (opp, i, kept) => {
             const m = new SoloMatch(engines, "Ann", { ...base, bossId: opp.bossId, bossPowerTest: i === 0 && opp.powers ? test : "", bossUnfinished: !!powered, ...(opp.powers ? {} : { bossNoUltTest: true }), bossAloneClock: false, bossClock: false, timeBankSeconds: 24 * 3600, timeIncrementSeconds: 0, moveClockSeconds: 24 * 3600, moveClockSteps: [], ...kept?.settings }, false, false);
-            made[i] = m;
+            made[i] = watched(m);
             return soloBoard(m);
           },
         );
@@ -314,6 +345,7 @@ export async function matchHunt(n: number): Promise<MatchRun> {
           m.kept = new SoloKeep({ at: T0, bots: kind === "raid", settings: () => m.settings, facts: () => ({ mode: "boss" as const, players: 1, team: null, bossId: ids[0]!, bossElo: 1600 }), boss: () => m.runner?.boss?.id ?? null });
           m.kept.ready("u", "0123456789abcdef01", "battle1");
         }
+        watched(m);
         m.subscribe(() => {
           const p = m.phase as { kind: string; thinking?: boolean };
           say(`${p.kind}${p.thinking ? " thinking" : ""}`);
