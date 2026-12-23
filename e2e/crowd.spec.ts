@@ -1,6 +1,6 @@
 import { devices, expect } from "@playwright/test";
 import { BOT_NAMES } from "@chessroyale/chess";
-import { createLobbyFromHome, engineTop, named, soloFromHome, pickMove, submitMove, test, expectSameBoxes } from "./helpers.ts";
+import { createLobbyFromHome, engineTop, named, openBossRaid, soloFromHome, pickMove, submitMove, test, expectSameBoxes } from "./helpers.ts";
 
 /** (Crowd's specs: this file and crowd-play.spec.ts, split Nov 10 so neither runs over about 6 minutes a project.) */
 const phase = (p: any) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
@@ -83,6 +83,17 @@ test("narrow phones: the top bar's numbers stay clear of the options button, and
         }),
       );
     const first = await boxes();
+    // The line when everyone at the cut was tied (once you're out) is centered under the lines above it (Dec 23, the layout audit's 78).
+    const off = await page.locator(".crowd-cut").evaluate((cut) => {
+      cut.insertAdjacentHTML("beforeend", '<div class="cut-outview on" style="position:absolute;left:0;right:0"><div class="cut-pile"><p class="muted small cut-tied">Tied.</p></div></div>');
+      const view = cut.lastElementChild!;
+      const words = document.createRange();
+      words.selectNodeContents(view.querySelector(".cut-tied")!);
+      const [a, b] = [words.getBoundingClientRect(), view.querySelector(".cut-pile")!.getBoundingClientRect()];
+      view.remove();
+      return Math.abs(a.left + a.right - b.left - b.right) / 2;
+    });
+    expect(off, `${device}: the tied line off center (px)`).toBeLessThanOrEqual(1);
     // In dark mode a black pawn's light edge is a sliver of its width, so the black team still looks black (Dec 22: at 1.5 px it looked cream).
     if (colorScheme === "dark") {
       const edge = await page.locator(".crowd-cut .grid-pawn .dark-edge").first().evaluate((e) => {
@@ -212,6 +223,56 @@ test("the players' list keeps the ✓'s room: as you pick, your 16-letter name s
     expect(new Set(rows.map(({ picked: _, ...r }) => JSON.stringify(r))).size, `the same before and after your pick: ${at}`).toBe(1);
     expect(rows[0].over, `whole: ${at}`).toBe(0);
     expect(rows[0].px, `its size: ${at}`).toBeGreaterThanOrEqual(11);
+  }
+});
+
+/** The layout audit's 77 (Dec 23): beside the champion, "Nimzo Nina" and "Bongcloud Bea" were cut before anyone had picked. */
+test("a raid's players' list on a phone, as narrow as a tower party's: the bots' names whole beside their ✓, 11 px or more, and the widest numbers clear of it", { tag: "@phone-only" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/?debug&clock=60");
+  await openBossRaid(page);
+  await page.getByRole("main").getByRole("button", { name: /^Join a Boss Battle/ }).click();
+  await expect.poll(() => phase(page), { timeout: 90_000 }).toBe("play");
+  await expect(page.locator(".bp-tower .tower-row.you")).toBeVisible();
+  // (Its box: a raid's at 360 px; a tower party's, narrower for your friends' pawns, at 390 and at 360, where a name of 13 letters or more can
+  // still be cut.)
+  for (const wide of [null, 244, 193]) {
+    const seen = await page.locator(".bp-tower").evaluate((box, { names, wide }) => {
+      (box as HTMLElement).style.width = wide ? `${wide}px` : "";
+      const row = box.querySelector<HTMLElement>(".tower-row.you")!;
+      const cell = row.querySelector<HTMLElement>(".t-name")!;
+      const name = cell.querySelector<HTMLElement>(".t-name-text")!;
+      const [pts, elo] = [row.querySelector<HTMLElement>(".t-pts")!, row.querySelector<HTMLElement>(".t-elo")!];
+      const was = [name.textContent, cell.style.getPropertyValue("--ems"), pts.innerHTML, elo.innerHTML];
+      const pen = document.createElement("canvas").getContext("2d")!;
+      pen.font = `700 100px ${getComputedStyle(name).fontFamily}`;
+      const words = (e: Element) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        return r.getBoundingClientRect();
+      };
+      let px = 99;
+      const cut = names.filter((n) => {
+        cell.style.setProperty("--ems", String(pen.measureText(n).width / 100));
+        name.textContent = n;
+        px = Math.min(px, parseFloat(getComputedStyle(name).fontSize));
+        return words(name).width > name.getBoundingClientRect().width + 0.05;
+      });
+      pts.textContent = "−88.88";
+      elo.textContent = "2888";
+      const clear = { pts: words(pts).left - cell.getBoundingClientRect().right, elo: elo.getClientRects().length ? words(elo).left - words(pts).right : 99 };
+      name.textContent = was[0]!;
+      cell.style.setProperty("--ems", was[1]!);
+      pts.innerHTML = was[2]!;
+      elo.innerHTML = was[3]!;
+      return { cut, px, clear };
+    }, { names: BOT_NAMES.filter((n) => wide !== 193 || n.length <= 12), wide });
+    const at = `${wide ?? "a raid's"} px: ${JSON.stringify(seen)}`;
+    expect(seen.cut, `names cut, ${at}`).toEqual([]);
+    expect(seen.px, at).toBeGreaterThanOrEqual(11);
+    expect(seen.clear.pts, `the points clear of the name's cell, ${at}`).toBeGreaterThanOrEqual(0);
+    expect(seen.clear.elo, `the rating clear of the points, ${at}`).toBeGreaterThanOrEqual(3);
   }
 });
 

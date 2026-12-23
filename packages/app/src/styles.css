@@ -8486,6 +8486,7 @@ body:has(.gk-command) > .dk-plus {
 }
 .cut-tied {
   margin: 0;
+  text-align: center;
 }
 /* A name's slab: a small block in the game's own surfaces, a lit top edge and a darker foot for its depth, a dot for its side.
    It drops onto the pile at --drop. */
@@ -29481,10 +29482,12 @@ body.mo-on .mm-scrim {
   }
 }
 /* (The panel beside the God King is narrower than the old table: the average goes, so the names keep their room; the
-   sheet has every column.) */
+   sheet has every column. Its columns and gaps are as tight as their numbers allow, for the names: Dec 23, the layout audit's 77.) */
 .bp-tower .tower-mini .tower-head,
 .bp-tower .tower-mini .tower-row {
-  grid-template-columns: 26px minmax(0, 1fr) 50px 42px 18px;
+  grid-template-columns: 22px minmax(0, 1fr) 46px 40px 13px;
+  column-gap: 3px;
+  padding-right: 2px;
 }
 .bp-tower .tower-mini .tower-head span:nth-child(4),
 .bp-tower .tower-mini .t-avg {
@@ -29494,7 +29497,7 @@ body.mo-on .mm-scrim {
 @container bp-tower (max-width: 205px) {
   .bp-tower .tower-mini:not(.tower-room) .tower-head,
   .bp-tower .tower-mini:not(.tower-room) .tower-row {
-    grid-template-columns: 26px minmax(0, 1fr) 50px 18px;
+    grid-template-columns: 22px minmax(0, 1fr) 46px 13px;
   }
   .bp-tower .tower-mini:not(.tower-room) .tower-head span:nth-child(5),
   .bp-tower .tower-mini:not(.tower-room) .t-elo {
