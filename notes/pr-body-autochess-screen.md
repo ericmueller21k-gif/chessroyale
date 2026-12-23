@@ -27,7 +27,7 @@
 - `autochess.spec.ts`, the admin's Settings row: opens the bot game → opens the start screen, and Play a bot opens the bot game.
 - `autochess-room.test.ts`: reads the shop's offers from `shop.slots`. **Checks removed:** none.
 
-**Tested:** typecheck, and the app's unit tests and the new browser tests, with main 13aaf403d merged in. Before that merge: all the server's unit tests; the online, home, testers and friends specs on a phone and a computer; `ranked-1v1.spec.ts` and `autochess.spec.ts` on a phone. Bug 1 was repeated in the browser on main. With each new fix taken out, a test fails. **Stills:** `stills/autochess-start` (`sizes-leave-asks.png` is new) and `stills/challenge-in-1v1`.
+**Tested:** typecheck, and the app's unit tests and the new browser tests, with main 13aaf403d merged in. Before that merge: all the server's unit tests; the online, home, testers and friends specs on a phone and a computer; `ranked-1v1.spec.ts` and `autochess.spec.ts` on a phone. Bug 1 was repeated in the browser on main. With each new fix taken out, a test fails, except the side menu's half of 4: that was tried once on a computer and has no test of its own. **Stills:** `stills/autochess-start` (`sizes-leave-asks.png` is new) and `stills/challenge-in-1v1`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
