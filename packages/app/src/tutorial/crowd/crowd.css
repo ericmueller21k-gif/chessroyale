@@ -1,0 +1,9 @@
+/* The 50 v 50's tutorial. Its first vote opens with nobody on the board: your pawn is still coming down from the beam. */
+.crowd-tut .vote-layer .vote-pawns {
+  transition: opacity 600ms ease;
+}
+.crowd-tut.arriving .vote-layer .vote-pawns,
+.crowd-tut.arriving .vote-layer .vote-pawn.vote-me {
+  opacity: 0;
+  transition: none;
+}

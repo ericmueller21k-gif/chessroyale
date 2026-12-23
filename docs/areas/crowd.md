@@ -410,6 +410,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
 | Stages, grouping, the cut, retirement, bot picks (pure) | `packages/core/src/match.ts` |
 | Scoring, the opening allowance, brilliant moves, 50 v 50's scoring (`scoreGroup`'s context, `crowdBrilliant`) | `packages/core/src/scoring.ts`; streaks in `applyRound` (`match.ts`); the fire `components/StreakFire.tsx`; the exchange check `packages/chess/src/rules.ts` (`exchangeNet`, `materialSlips`) |
 | The cut: ties, what's owed, the last cut's tie-break | `packages/core/src/match.ts` (`cutPlan`, `standings`, `endStage`) |
+| The tutorial | `packages/app/src/tutorial/crowd/`: `index.tsx` (steps and screens), `demo.ts` (the fixed match), `game.json`, `words/`. A change to the 50 v 50's rules, scoring or bots can move its places and cuts: `test/tutorial-crowd.test.ts` says so (a new `SEED`), and `e2e/tutorial-crowd.spec.ts` plays it. |
 | Pre-game votes | `packages/core/src/votes.ts`; screen `packages/app/src/screens/Vote.tsx` |
 | The start vote's boards (Normal, Random opening, Freestyle) | `MatchRunner.setUpStart` / `freshStart` (`runner.ts`), `freestyleBoard` (`boards.ts`), `freestyleStart` (`chess960.ts`) |
 | The match runner (rounds, judging, the boss battle) | `packages/chess/src/runner.ts` |
