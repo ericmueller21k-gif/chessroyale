@@ -4,7 +4,7 @@ Run at `18911aa3` with the stand-in checkout, on the local server only. No Strip
 
 ## What held (run)
 
-- **Two tabs, double taps and lost answers:** key, crate, bundle, champion, claw, boss crate, crate open, boost crate and admin grant were each sent six times at once with two request ids, then once more with the first answer cut off. Each id counted once. The forge was refused every time in this run, because the account had nothing to forge.
+- **Two tabs, double taps and lost answers:** key, crate, bundle, champion, claw, boss crate, crate open, boost crate and admin grant were each sent six times at once with two request ids, then once more with the first answer cut off. No id counted twice. The boss crate's and the boost crate's last try was refused because the account had run out, so their cut-off answer wasn't tested. The forge was refused every time, because the account had nothing to forge.
 - **Pay and Refund pressed four times at once:** two purchases went through and two were refused with "Another checkout is open." One refund went through and three were refused.
 - **Delete account during six other requests:** no row was left in the 14 tables I checked.
 - **The shop paused (`PAUSE_SHOP`):** all nine buying and opening routes I tried answered 503 with the shop's line. Buying coins and refunding them still worked, as designed.
@@ -21,7 +21,7 @@ Run at `18911aa3` with the stand-in checkout, on the local server only. No Strip
 5. **A refund whose answer was lost, pressed again, says "This purchase has been refunded." and still offers Refund (run).** The money is right, but the player never sees the amount or the thank-you. *Small.*
 6. **An account that can't buy still gets the "Heads up" card about buying first (run: balance below zero, and on hold).** *Small: skip it when the account has a line of its own.*
 7. **A balance below zero reads "-1050" in the shop, without the comma (run).** *Tiny.*
-8. **The Weekly Cup rules say "cancelled" (read, `content.ts:377` and nearby).** *Words only.*
+8. **The Weekly Cup rules say "cancelled" (read, `content.ts:377`).** *Words only.*
 
 Not run: Stripe's own page, so no declined card. A decline happens there, and our side only sees the player come back unpaid. I also didn't run `PAUSE_PAYMENTS`, and I didn't look at every key size.
 
@@ -29,7 +29,7 @@ Not run: Stripe's own page, so no declined card. A decline happens there, and ou
 
 ### Ours
 
-- [ ] The fixes the director has by message, then findings 1 to 3 above.
+- [ ] The fixes already with the director, then findings 1 to 3 above.
 - [ ] **Payments without a card.** Checkout asks for `card` only (`stripe.ts:168`), but the director's note of December 13 says Stripe's page also offered Bank and Klarna through Link. Those have no card country, and the credit refuses an unknown country and refunds it (`purchases.ts:621`). Turn Link off (Eric's step 3) or handle it in code.
 - [ ] **Two things support does by hand:** a dispute closed as won, and a refund that failed at Stripe. Both only send an alert (`checkout.ts`, the webhook). *Medium to build, or write the steps in `RUNBOOK.md`.*
 - [ ] **Settle the test sales while the test key is still in:** refund every `cs_test_` purchase and leave none pending.
