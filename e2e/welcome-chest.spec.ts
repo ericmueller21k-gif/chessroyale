@@ -1,8 +1,9 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./helpers.ts";
+import { TUTORIAL } from "@chessroyale/core";
+import { asServerAdmin, localSql, test } from "./helpers.ts";
 
 /**
- * The Welcome Chest and the locker walk after it (docs/areas/tutorial.md): opened with `?chest=earned`, the test servers' word that every
+ * The Welcome Chest and the locker walk after it (docs/areas/shop.md): opened with `?chest=earned`, the test servers' word that every
  * tutorial is finished, then the walk played by tapping only what glows.
  */
 const step = (page: Page) => page.locator(".tut-root[data-step]").getAttribute("data-step", { timeout: 500 });
@@ -90,4 +91,28 @@ test("the walk skipped: it asks, then closes with no end card", async ({ page })
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.locator(".tut-root")).toHaveCount(0);
   await expect(page.getByTestId("tut-end")).toHaveCount(0);
+});
+
+test("a chest earned by the five finished parts waits in the Crates tab, and is gone from it once opened", async ({ page }) => {
+  // (An admin, as the tutorials are theirs alone until TUTORIAL.live. The account may be one an earlier try opened the chest on.)
+  await page.goto("/?nolanding");
+  const id = await asServerAdmin(page);
+  await localSql(page, "DELETE FROM ledger WHERE op_id = 'welcome-chest:' || (SELECT account FROM ledger_accounts WHERE user_id = ?)", id);
+  const finish = (part: string) => localSql(page, "INSERT OR REPLACE INTO tutorials (user_id, part, started_at, finished_at) VALUES (?, ?, 1, 2)", id, part);
+  for (const part of TUTORIAL.parts.slice(1)) await finish(part);
+  const row = page.locator('[data-crate="welcome-chest"]');
+  const crates = async () => {
+    await page.goto("/shop");
+    await page.getByRole("tab", { name: "Crates", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Ready to open" })).toBeVisible();
+  };
+  await crates();
+  await expect(row).toHaveCount(0);
+  await finish(TUTORIAL.parts[0]!);
+  await crates();
+  await row.click();
+  await page.getByTestId("chest-page").getByRole("button", { name: "▶ Open" }).click();
+  await expect(page.locator(".cox-status")).toHaveText(/^1 of /);
+  await crates();
+  await expect(row).toHaveCount(0);
 });
