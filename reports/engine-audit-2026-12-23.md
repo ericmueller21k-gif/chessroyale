@@ -3,12 +3,14 @@
 An audit of Stockfish everywhere in the game, on main `18911aa3`. No game code changed on this branch. Each finding says whether it was
 **run** (with its numbers) or **only read**. Fixes marked "tried" were built and measured in a throwaway copy that isn't on any branch.
 
+**Calls made (Dec 23, 2026, the director):** findings 1, 2 and 4 are being built. Finding 3 stays as it is: fairness before cost. Finding 5
+waits for the next browser engine upgrade, and finding 6 for the next image. The server stays on Stockfish 17.1.
+
 ## Short answers
 
 1. **Move the server to Stockfish 19? No, not now.** Most of the gap in the old reports came from using Stockfish 19 as its own referee.
    With 17.1 as the referee, 17.1 comes out ahead. Taking both together, 19 is at most a little better.
-2. **Is the judging fair today?** Yes in every bad-device match simulated here. One rare gap, when a host drops, went to the director by
-   message.
+2. **Is the judging fair today?** Yes in every bad-device match simulated here.
 3. **Is it as cheap as it can be?** No. Every device runs about twice the big searches it needs, and in small matches about 70% of the engine
    server's audits are made after every person is out.
 4. **Are the boss levels in order?** With Maia, yes. Without Maia, Very easy is right and everything from Easy up is far too hard.
@@ -20,10 +22,9 @@ An audit of Stockfish everywhere in the game, on main `18911aa3`. No game code c
 | 1 | Without Maia, Easy is about as hard as Hard is with Maia | Run | One number, then a sim |
 | 2 | The hidden eval bar still searches, and most big searches run twice on every device | Run | About 10 lines |
 | 3 | In small matches, about 70% of the server's audits come after every person is out | Run | About 10 lines, full lane |
-| 4 | A gap when the host drops during scoring (sent by message) | Run | About 3 lines and a test |
-| 5 | Solo's re-checks ask the server first, for no measured gain on a computer | Read, with the repo's numbers | About 15 lines |
-| 6 | The next browser engine upgrade would set honest old tabs against new ones | Part run, part read | About 30 lines, before any upgrade |
-| 7 | The engine image's Stockfish download has no checksum | Read | One line, with the next image |
+| 4 | Solo's re-checks ask the server first, for no measured gain on a computer | Read, with the repo's numbers | About 15 lines |
+| 5 | The next browser engine upgrade would set honest old tabs against new ones | Part run, part read | About 30 lines, before any upgrade |
+| 6 | The engine image's Stockfish download has no checksum | Read | One line, with the next image |
 
 ### 1. Without Maia, Easy is far too hard
 
@@ -84,22 +85,16 @@ The simulated people pick at random among good and bad moves and are knocked out
 **These audits can't simply be dropped.** A person who is out still gets the win's XP and coins if their team wins, so the bots' rounds
 still decide pay. The safe saving is to make them after the match, on the path that already exists for a spent day (`verifyAfter`). A failed
 one still puts a strike on the account, the live server is free for close calls, and those rounds stop waiting about 3 seconds each. It has a
-trade-off for fair play, sent to the director by message. It would go in the full lane.
+trade-off for fair play, and it would go in the full lane.
 
-### 4. When the host drops
-
-This is on the one-host path, used when fewer than two devices can judge. The details, the runs and a tried fix went to the director by
-message, since the repo is public. The boss's turn was fine: a dropped host's replacement got its full window and played the boss's best
-move in all 16 runs.
-
-### 5. Solo's re-checks go to the server first
+### 4. Solo's re-checks go to the server first
 
 `withServerRecheck` asks the engine server for every solo close call and uses the device only when refused, up to 1,000 searches a day.
 Eric's order is devices first. The repo's own cut replays put a player really in the top quarter out 0.64% of the time with the deployed
 server, 0.63% with a computer's re-check and 0.70% with a phone's in the mix. Each solo game also wakes the server, whose memory is the
 larger part of its bill. A computer could re-check itself and leave the server for matches. Phones could keep asking.
 
-### 6. Before any browser engine upgrade
+### 5. Before any browser engine upgrade
 
 Two judges must match exactly. After a deploy with a new browser engine, an old tab and a new tab would differ on honest work. In a run with
 some honest devices 0.2 points off, 8 of 9 matches had disagreements (up to 17 in 23 jobs). In the full simulation a device that
@@ -107,7 +102,7 @@ differed by 0.1 points from two others took a strike, since that rule doesn't lo
 record. Nothing is wrong today, because everyone runs one build. The fix is to send the engine's build with the speed check and pair only
 devices on the same build. Moving only the server's engine doesn't cause this.
 
-### 7. The image's download has no checksum
+### 6. The image's download has no checksum
 
 `scripts/residents/replay.ts` checks its Stockfish file by SHA-256. `engine/Dockerfile` fetches the same file and doesn't. Docker's
 `ADD --checksum=sha256:…` does it in one line. It needs a new image, so it can wait for the next one.
