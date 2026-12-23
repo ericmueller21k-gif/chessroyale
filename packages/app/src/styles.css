@@ -12268,6 +12268,8 @@ button.fd-logo {
   display: inline-block;
   vertical-align: top;
   white-space: nowrap;
+  /* (An inline block doesn't draw its button's underline by itself.) */
+  text-decoration: inherit;
 }
 .fd-btn {
   min-height: 52px;
