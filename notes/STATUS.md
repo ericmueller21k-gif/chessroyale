@@ -851,6 +851,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Order after that:** the Alfil fix, #1709, #1707 (tell Eric), santa-server-draw's PR, #1708, #1702, #1705, #1704.
 - #1707 is at 1,408/0/0 with 3 shards to go; #1708 at 872/0/0.
 
+## 2026-12-23 10:37 (by the clock): a second Alfil test is red; one PR fixes both
+
+- **alfil.spec.ts:215** failed on both tries on #1708's run (51300424290). session_01JuCWRsBTUxJ7Smdi7VUfAx fixes it on claude/alfil-slam-queens; :32 stays with session_01JuCWRuHmJdwVRQ2Mk8r19W (claude/alfil-tusks-flake). They agree on one answer, one PR, and send the combined sha. Probably one cause: Very easy's loose play (#1694) in specs that count on a boss playing well.
+- **#1708**: when its run ends, its helper re-runs the failed shard once.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
