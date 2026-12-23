@@ -5,5 +5,4 @@
 - **85, a touch laptop's window:** computers ignore the viewport tag that makes a sideways tablet's page 1366 px wide, but took the
   tablet's 768 px frame, which cut the page's top and bottom. The frame now waits until the page is that wide.
 - **89, an admin's phone:** in solo and the tower, the panel's words start under the testing buttons.
-- **Squads' "Next round" (test lobbies):** on a computer it covered the board's number. It now sits in the gap between the board and the
-  column.
+- **Squads' "Next round" (test lobbies):** on a computer it covered the board's number. It now sits between the board and the column.
