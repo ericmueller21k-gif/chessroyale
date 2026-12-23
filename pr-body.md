@@ -13,7 +13,7 @@ No new text.
 
 **What's left**
 - The players' list at 360 px: a raid still cuts the longest names ("Maximilian Wolfe"), and a tower party cuts names of about 13 letters or more. A party at 390 px cuts "Maximilian Wolfe" by 1 px.
-- Sixteen wide letters (all M's) are still cut in the 50 v 50 list at 360, 390, 900, 1024, 1366, 1536 and 1920 px, in a raid's at 360, 390, 430, 1366, 1536 and 1920, and in a 1 v 1 at 360 (all W's).
+- Sixteen wide letters (all M's) are still cut in the 50 v 50 list at 360, 390, 900, 1024, 1366, 1536 and 1920 px, in a raid's at 360, 390, 1024, 1366, 1536 and 1920, and in a 1 v 1 at 360 (all W's).
 - Timber's strip is two rows tall, so his words still cover part of it. A long line can cover Babur's pump, which has no number.
 - In a raid Babur's board can be up to 32 px smaller than other bosses' (his bar is taller). That is worked out from the CSS; a raid with him wasn't played.
 
