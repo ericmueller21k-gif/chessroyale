@@ -737,7 +737,8 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   past the 20 × 20 squares the rock goes on (one fill in the flat rock tile's own tone, under the horizon), and past the mouth the
   snowy night (`CAVE_SNOW`) where a box room has the bright day; a piece nearer the camera than you and drawn over you is see-through
   (`SHOP_FEEL.seeThrough`, 0.35: the passage's walls south of you, the mouth's arch as you come in; any room with a floor's shape,
-  only its `seeThru` pieces where it lists them: Rolling Dough's doors and near walls, never its table, Nov 11). Its roof: dark stone
+  only its `seeThru` pieces where it lists them: Rolling Dough's doors and near walls, never its table, Nov 11; **every room's doors**,
+  whatever its shape, since Dec 23: room.ts `goesThru`, so a new house has it from the start). Its roof: dark stone
   and stalactites (`roof: "cave"`, the mockup's). **The Shopkeeper:** Hollow's dog (`characters/sidekicks/hollowdog.ts`, baked as
   the others; not a town bot: Glim stays Hollow's kid in the town) on (5, 2) and (6, 2) behind the 30 px counter, drawn at (5.5, 2.4);
   "Shopkeeper", no name; his tag drawn with him, so nearer rock covers it. "Hollow's Boss Crate" with Hollow's Smog (his ride, once Hollow's Bulb); the chat's

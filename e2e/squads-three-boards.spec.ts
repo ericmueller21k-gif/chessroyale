@@ -578,6 +578,12 @@ test("a computer window from 1099 to 1452 px (Dec 17, Dec 18): the board never s
   await page.getByRole("button", { name: "Skip votes" }).click();
   await nextDuty(page);
   await realNames(page);
+  const nextClear = () =>
+    page.evaluate(() => {
+      const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      const n = r(".sq-game > .hud-row > .sq-next");
+      return n.width > 0 && n.left >= r(".board-area .sq-status-row").right && n.right <= r(".sq-hud").left && n.left >= r(".sq-board-no").right;
+    });
   // (Wider at one height, the board never smaller: 1452 × 768 is where the standings' column starts at that height, SQ_SIDE.)
   let last = { h: 0, board: 0 };
   for (const [w, h] of [[1099, 700], [1100, 700], [1200, 700], [1280, 800], [1366, 768], [1451, 768], [1452, 768]] as [number, number][]) {
@@ -586,6 +592,7 @@ test("a computer window from 1099 to 1452 px (Dec 17, Dec 18): the board never s
     const at = await look();
     expect(at.over, `${w} × ${h}: « » over the clocks`).toBe(false);
     expect(at.youCut, `${w} × ${h}: "You" cut`).toBe(false);
+    if (w >= 1100) expect(await nextClear(), `${w} × ${h}: the test lobby's "Next round" between the board and the column (Dec 23; it lay on the board's number)`).toBe(true);
     if (last.h === h) expect(at.board, `${w} × ${h}: the board ${at.board} px, ${last.board} px a step narrower`).toBeGreaterThanOrEqual(last.board);
     if (w === 1100) expect(at.board).toBeGreaterThanOrEqual(608);
     if (w === 1366) expect(at.top).toBe(voteTop);
