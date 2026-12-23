@@ -1,0 +1,26 @@
+import { useEffect } from "preact/hooks";
+import { onAccountChange } from "../account.ts";
+import { lazyGroup } from "../lazy.tsx";
+import { hasTutorials, openTutorial, tutorialAsked, useTutorialOpen } from "./open.ts";
+
+const kit = lazyGroup(() => import("./Stage.tsx"));
+const Stage = kit.screen("TutorialStage", <div style={{ position: "fixed", inset: 0, zIndex: 2147482000, background: "#000" }} />);
+
+/** The tutorial open over the app, if one is (main.tsx). `/?tutorial=<part>&at=<step>` opens one as the page loads, where it may. */
+export function TutorialLayer() {
+  const open = useTutorialOpen();
+  useEffect(() => {
+    let used = false;
+    const look = () => {
+      const asked = used || !hasTutorials() ? null : tutorialAsked();
+      if (!asked) return;
+      used = true;
+      off();
+      openTutorial(asked.part, asked.at);
+    };
+    const off = onAccountChange(look);
+    look();
+    return off;
+  }, []);
+  return open && <Stage key={`${open.part}:${open.at}`} {...open} />;
+}
