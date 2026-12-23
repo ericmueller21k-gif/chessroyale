@@ -1,11 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { AUTOCHESS, mulberry32 } from "@chessroyale/core";
-import { addXp, buyXp, levelWords, startLevel, xpBlock, xpToNext, xpWords } from "../src/autochess/level.ts";
-import { beginRound, newMatch, settleRound, type MatchState } from "../src/autochess/economy.ts";
-import { buyBlock, buyOffer, emptyArmy, heldBlock, holdOffer, placeBlock, placeWords } from "../src/autochess/army.ts";
-import { botBuys, botPlan } from "../src/autochess/bot.ts";
-import { buyFromSlot, newShop, shopSeed } from "../src/autochess/shop.ts";
-import type { Offer } from "../src/autochess/types.ts";
+import {
+  addXp,
+  beginRound,
+  botBuys,
+  botPlan,
+  buyBlock,
+  buyFromSlot,
+  buyOffer,
+  buyXp,
+  emptyArmy,
+  heldBlock,
+  holdOffer,
+  levelWords,
+  newMatch,
+  newShop,
+  placeBlock,
+  placeWords,
+  settleRound,
+  shopSeed,
+  startLevel,
+  xpBlock,
+  xpToNext,
+  xpWords,
+  type MatchState,
+  type Offer,
+} from "@chessroyale/chess/autochess";
 
 const offer = (kind: Offer["kind"], square: string): Offer => ({ kind, square });
 const L = (level: number, xp = 0) => ({ level, xp });

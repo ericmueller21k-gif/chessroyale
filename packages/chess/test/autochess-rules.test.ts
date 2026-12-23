@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { AUTOCHESS, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { stockfishRefuses } from "@chessroyale/chess";
 import {
+  adjustBlock,
+  adjustMarks,
+  adjustMove,
+  adjustTargets,
+  adjustWords,
+  armiesFen,
   boardCount,
   boardPieces,
   buyBlock,
@@ -10,6 +16,7 @@ import {
   carryBench,
   emptyArmy,
   extras,
+  fightStart,
   halfSquares,
   heldBlock,
   heldWords,
@@ -19,8 +26,11 @@ import {
   kindBlock,
   kingSquares,
   legalCounts,
+  material,
+  movesUsed,
   offerLabel,
   owned,
+  piecesOn,
   placeBlock,
   placeHeld,
   placeWords,
@@ -28,11 +38,16 @@ import {
   sellPiece,
   sellValue,
   squareBlock,
+  startAdjust,
+  stepAfterBuy,
+  undoAction,
+  undoBlock,
+  undoWords,
   usableSquares,
-} from "../src/autochess/army.ts";
-import { adjustBlock, adjustMarks, adjustMove, adjustTargets, adjustWords, movesUsed, startAdjust, stepAfterBuy, undoAction, undoBlock, undoWords } from "../src/autochess/adjust.ts";
-import { armiesFen, fightStart, material, piecesOn } from "../src/autochess/position.ts";
-import type { Army, Kind, Offer } from "../src/autochess/types.ts";
+  type Army,
+  type Kind,
+  type Offer,
+} from "@chessroyale/chess/autochess";
 
 const army = (color: "w" | "b", king: string, board: Record<string, Kind> = {}, bench: Offer[] = []): Army => ({ color, king, board, bench });
 const offer = (kind: Kind, square: string): Offer => ({ kind, square });

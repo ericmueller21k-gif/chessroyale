@@ -27,11 +27,11 @@ describe("a boss attacking the champion in the Last Stand", () => {
       expect([...said(DEFAULT_CHAMPION, kit, "laststand")].sort()).toEqual([...all].sort());
       for (const id of IDS) expect([...said(id, kit, "mate")].sort(), id).toEqual([...all].sort());
     });
-    it(`${name}: no other champion is called king or majesty (the God Queen may be majesty), and there are two lines at least, none longer`, () => {
+    it(`${name}: no other champion is called king or majesty (the God Queen may be majesty), and there are three different lines at least, none longer`, () => {
       const longest = Math.max(...all.map((l) => l.length));
       for (const id of IDS.filter((i) => i !== DEFAULT_CHAMPION)) {
         const lines = said(id, kit, "laststand");
-        expect(lines.size, id).toBeGreaterThanOrEqual(2);
+        expect(lines.size, id).toBeGreaterThanOrEqual(3);
         for (const l of lines) {
           expect(l, id).not.toMatch(id === "god-queen" ? /\bking\b/i : /\b(king|majesty)\b/i);
           expect(l.length, l).toBeLessThanOrEqual(longest);

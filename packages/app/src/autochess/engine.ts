@@ -1,9 +1,6 @@
 import { AUTOCHESS, type AutoChessSettings } from "@chessroyale/core";
-import type { FightSoFar, PickAnswer } from "./fight.ts";
-import { rulesFor } from "./fight.ts";
+import { fightStart, rulesFor, type Army, type Color, type FightSoFar, type PickAnswer } from "@chessroyale/chess/autochess";
 import type { HunReply, HunRequest } from "./hunchess-worker.ts";
-import { fightStart } from "./position.ts";
-import type { Army, Color } from "./types.ts";
 
 /**
  * The HunChess engine for Auto chess (docs/decisions/2026-10-21-hunchess-engine.md), in a Web Worker of its own: the fight's moves

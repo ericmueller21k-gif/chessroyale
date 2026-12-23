@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { AUTOCHESS, mulberry32 } from "@chessroyale/core";
-import { botPlan, type BotEvent } from "../src/autochess/bot.ts";
-import { boardChanges, botChanges, botSeen, revealGroup, revealsAt, revealTimes, type BoardChange, type Side } from "../src/autochess/reveal.ts";
-import type { Kind } from "../src/autochess/types.ts";
+import {
+  boardChanges,
+  botChanges,
+  botPlan,
+  botSeen,
+  revealGroup,
+  revealsAt,
+  revealTimes,
+  type BoardChange,
+  type BotEvent,
+  type Kind,
+  type RevealSide as Side,
+} from "@chessroyale/chess/autochess";
 
 const put = (side: Side, at: number, kind: Kind, square: string): BoardChange => ({ side, at, type: "add", square, kind });
 const you = (at: number, kind: Kind, square: string) => put("you", at, kind, square);

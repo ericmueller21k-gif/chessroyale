@@ -8,6 +8,10 @@ html.tut-on {
 html.tut-on #app > :not(.tut-root) {
   visibility: hidden !important;
 }
+/* (Its clip shapes still count: a pawn's in the part has the same id as one in the app, and a hidden shape clips everything away.) */
+html.tut-on clipPath * {
+  visibility: visible;
+}
 .tut-root {
   position: fixed;
   inset: 0;
@@ -19,6 +23,10 @@ html.tut-on #app > :not(.tut-root) {
   overflow: hidden;
   background: var(--bg, #0e1116);
   color: var(--text);
+}
+/* (A page narrower than the window stands in its middle, as `#app` centers it in the app. Any rule of the page's own goes first.) */
+:where(.tut-stage) .screen {
+  margin-inline: auto;
 }
 /* (Over any sheet a real screen puts on the body.) */
 .tut-over {
@@ -37,6 +45,9 @@ html.tut-on #app > :not(.tut-root) {
 }
 .tut-dim {
   pointer-events: none;
+}
+.tut-dim .wt-half {
+  animation: wt-fade-in 250ms ease;
 }
 
 /* The one thing that answers a tap. */
@@ -377,4 +388,15 @@ html.tut-on #app > :not(.tut-root) {
     mask-image: none;
     animation-duration: 300ms;
   }
+}
+/* The part's code didn't load: the way out, under "Try again". */
+.tut-loading .load-failed {
+  padding-bottom: 80px;
+}
+.tut-leave {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  color: var(--fd-text, #20242e);
 }
