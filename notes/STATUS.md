@@ -456,6 +456,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Tutorial kit 0c334ac42:** reviewer says MERGE; A, B, C (reviews/tutorial-progress.md) come with the checklist's push. All five parts and the chest have the sha. Squads' part at c8fb45e93, waits for squads-after-relay.
 - **Welcome Chest:** reviewer running; its next push merges the kit, simpler CSS, fixes.
 
+## 2026-12-23 04:12Z by the clock (the save and the price fix in)
+- **Merged:** #1691 the champion's save in the tower (1,776/0/0), #1684 champion price shown (1,776/0/0): main f1c3ac552.
+- **New: `tools/fits.sh <branch>:<sha> ...`** before every merge: it fetches, then checks for conflicts, and says MISSING for a sha not here. (#1684's local check had read an unfetched sha as "0 conflicts"; GitHub's own had said mergeable, and what went in was read afterwards: right.)
+- Guards PR (claude/tower-save-guards 8422d1200) opened now: tests only.
+- **Welcome Chest reviewed:** MERGE AFTER FIXES (reviews/tutorial-chest.md); five fixes with its helper. **Asked Eric:** every chest an Epic skin (the Christmas Tree Tee left out, the only Common), or keep the Tee (74%)?
+- **Kit 0c334ac42** conflicts with main now in account.ts and Legal.tsx: told, main goes in with its checklist push.
+- **Boss tutorial's helper** also fixes the demo clock on a Dice Block roll (solo.ts dealAgain) and the move's time in the list.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
