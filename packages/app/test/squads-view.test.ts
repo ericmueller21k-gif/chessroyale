@@ -42,10 +42,9 @@ import {
   studyBoard,
   notWatchers,
   myRelayMoves,
-  placePickTags,
-  type PickTagBox,
   type LocalMatch,
 } from "../src/squads-view.ts";
+import { placeNameTags, type NameTagBox } from "../src/components/NameTags.tsx";
 import { SQUADS } from "@chessroyale/core";
 import { SquadsClient } from "../src/squads.ts";
 
@@ -617,13 +616,13 @@ describe("The turn order under the board (Relay on 3 boards; Eric, Nov 5: one qu
   });
 });
 
-describe("the final's name tags (Dec 23)", () => {
+describe("name tags on the board: the final's and the reveal's (Dec 23)", () => {
   /** The smallest board (a 320 x 568 phone's), a small phone's, and a computer's. */
   const BOARDS = [180, 244, 640];
   const ROW = 14;
-  const name = (x: number, y: number, w = 118, rows = 1): PickTagBox => ({ x, y, w, h: rows * ROW + rows - 1 });
-  const apart = (tags: PickTagBox[], board: number) => {
-    const at = placePickTags(tags, board);
+  const name = (x: number, y: number, w = 118, rows = 1): NameTagBox => ({ x, y, w, h: rows * ROW + rows - 1 });
+  const apart = (tags: NameTagBox[], board: number) => {
+    const at = placeNameTags(tags, board);
     at.forEach((a, i) => {
       const t = tags[i]!;
       expect(a.left >= 0 && a.left + t.w <= board && a.top >= 0 && a.top + t.h <= board, `tag ${i} on a ${board} px board`).toBe(true);
@@ -636,9 +635,9 @@ describe("the final's name tags (Dec 23)", () => {
   };
 
   it("alone, a tag is centered over its square's top edge, 7 px into it, and held inside the board at its edges", () => {
-    expect(placePickTags([name(3, 4, 40)], 240)).toEqual([{ left: 85, top: 113 }]);
-    expect(placePickTags([name(0, 0)], 240)).toEqual([{ left: 0, top: 0 }]);
-    expect(placePickTags([name(7, 7)], 240)).toEqual([{ left: 122, top: 203 }]);
+    expect(placeNameTags([name(3, 4, 40)], 240)).toEqual([{ left: 85, top: 113 }]);
+    expect(placeNameTags([name(0, 0)], 240)).toEqual([{ left: 0, top: 0 }]);
+    expect(placeNameTags([name(7, 7)], 240)).toEqual([{ left: 122, top: 203 }]);
   });
 
   it("no two overlap and all are on the board, for up to five 16-letter names wherever they land", () => {
@@ -656,13 +655,13 @@ describe("the final's name tags (Dec 23)", () => {
 
   it("a tag in the way sends the next one up, not down over its square, and a new pick never moves those before it", () => {
     const [first, second] = [name(3, 4), name(4, 4)];
-    const at = placePickTags([first, second], 244);
+    const at = placeNameTags([first, second], 244);
     expect(at[1]!.top).toBe(at[0]!.top - ROW - 1);
-    expect(placePickTags([first, second, name(3, 3), name(4, 4, 60, 2)], 244).slice(0, 2)).toEqual(at);
+    expect(placeNameTags([first, second, name(3, 3), name(4, 4, 60, 2)], 244).slice(0, 2)).toEqual(at);
   });
 
   it("a tag a little in the way of the next one's end slides it sideways, on the same row", () => {
-    const at = placePickTags([name(2, 4, 70), name(4, 4, 70)], 244);
+    const at = placeNameTags([name(2, 4, 70), name(4, 4, 70)], 244);
     expect(at[1]).toEqual({ left: at[0]!.left + 71, top: at[0]!.top });
   });
 });
