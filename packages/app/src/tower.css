@@ -671,6 +671,22 @@
   .tw-bcard .boss-next {
     font-size: 11px;
   }
+  /* (The status a little tighter and 3 px clear of the name, so every name is whole at 11 px or more beside "60 moves left": Boss.tsx
+     BarName, Dec 23. His prop keeps its 8 px from the name column.) */
+  .tw-bcard.boss-bar.has-char .boss-main {
+    column-gap: 0;
+  }
+  .tw-bcard.boss-bar.has-char .boss-next {
+    margin-left: 3px;
+    letter-spacing: -0.4px;
+  }
+  .tw-bcard.boss-bar.has-char .boss-prop {
+    margin-left: 8px;
+  }
+  /* (A name still cut at 11 px, Boingo's on a small phone: "60 moves" over "left".) */
+  .tw-bcard.boss-bar.has-char .boss-main.name-long {
+    grid-template-columns: fit-content(130px) minmax(0, 1fr) fit-content(51px);
+  }
   .tw-bcard .boss-prop:not(:has(> .dd-timers)) {
     transform: scale(0.82);
     transform-origin: right top;
