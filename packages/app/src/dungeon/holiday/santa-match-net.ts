@@ -1,5 +1,6 @@
 import { SANTA_MATCH } from "@chessroyale/core";
 import { api } from "../../account.ts";
+import { t } from "../../i18n/index.ts";
 
 /**
  * Santa's refereed match, the app's side (the server's: server/src/santa-match.ts; docs/areas/santa-match.md). The token maze's host
@@ -34,8 +35,12 @@ export interface SantaMissed {
  * the line's box grew over the minimap): `SANTA_LINE_MAX` characters at the most, held by a test and measured in a browser on the PR.
  */
 export const SANTA_REFUSED_LINES: Readonly<Record<SantaRefusal["limit"], string>> = {
-  on: "Your last match with Santa is still closing. Try again soon.",
-  day: "Santa has no more matches today. Come back tomorrow.",
+  get on() {
+    return t("dungeon.santaOn");
+  },
+  get day() {
+    return t("dungeon.santaDay");
+  },
 };
 /** The most characters a line of the maze's about his match has. */
 export const SANTA_LINE_MAX = 62;
@@ -86,13 +91,27 @@ export async function santaPrizeNow(): Promise<SantaPrize | null> {
  * wins no crate.
  */
 export const SANTA_PRIZE_LINES = {
-  won: "You won the Claus Crate. Each account can win it once.",
-  have: "The Claus Crate is yours. Each account can win it once.",
-  had: "You already have the Claus Crate. Each account can win it once.",
-  held: "Your win is being looked over before the Claus Crate is handed out.",
-  waiting: "You beat Santa. You'll get the Claus Crate as soon as your run through the maze is saved.",
-  saving: "Your win is still being saved, so the Claus Crate isn't here yet. Check back in a minute.",
-  device: "Our server couldn't referee this match, so it didn't win the Claus Crate. Beat him again to win it.",
+  get won() {
+    return t("dungeon.crateWon");
+  },
+  get have() {
+    return t("dungeon.crateHave");
+  },
+  get had() {
+    return t("dungeon.crateHad");
+  },
+  get held() {
+    return t("dungeon.crateHeld");
+  },
+  get waiting() {
+    return t("dungeon.crateWaiting");
+  },
+  get saving() {
+    return t("dungeon.crateSaving");
+  },
+  get device() {
+    return t("dungeon.crateDevice");
+  },
 } as const;
 
 /**

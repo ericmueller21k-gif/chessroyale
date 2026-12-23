@@ -1,4 +1,5 @@
 import { HIDDEN_ROOM, HIDDEN_ROOM_LINES } from "@chessroyale/core";
+import { t } from "../i18n/index.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 import { tooYoung } from "../account.ts";
 import { mayTownChat } from "./chat-net.ts";
@@ -57,7 +58,7 @@ function testRoom(): Record<string, unknown> {
 }
 
 /** "2 of 4" (the request's count, for everyone in the room). */
-export const countText = (count: number, max: number = HIDDEN_ROOM.players): string => `${count} of ${max}`;
+export const countText = (count: number, max: number = HIDDEN_ROOM.players): string => t("town.countOf", { count, max });
 
 export class HiddenRoomClient {
   info: RoomInfo | null = null;
@@ -94,7 +95,7 @@ export class HiddenRoomClient {
     // (A guest, or a device the age gate marked too young: never in the room's count, so nothing to ask. The server refuses them too.)
     if (!mayTownChat() || tooYoung()) {
       if (!this.refused) {
-        this.refused = tooYoung() ? "Online games are for accounts 13 and older." : "Sign in to challenge him.";
+        this.refused = tooYoung() ? t("town.onlineYoung") : t("town.signInChallenge");
         this.emit();
       }
       return null;
@@ -108,7 +109,7 @@ export class HiddenRoomClient {
         const no = b as { message?: string; banned?: boolean } | null;
         // (Banned for fair play: the app drops to its ban screen (the answer's header, and here too); the card's line the short of it,
         // so the card keeps its size meanwhile. Review M1; Nov 13, a ban means you can't sign in.)
-        this.refused = no?.banned ? "Your account has been banned." : (no?.message ?? "Sign in to challenge him.");
+        this.refused = no?.banned ? t("town.banned") : (no?.message ?? t("town.signInChallenge"));
         if (no?.banned) showBanNotice();
         this.emit();
         return null;

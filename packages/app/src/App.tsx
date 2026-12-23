@@ -45,7 +45,7 @@ import { FriendsScreen } from "./screens/Friends.tsx";
 import { SettingsScreen } from "./screens/Settings.tsx";
 import { COMPUTER as TOWN_FRAMED, TownPage, WorldFrame, type BotGameAsk, type Stand } from "./town/TownPage.tsx";
 import { keptAskUp } from "./components/GameInProgress.tsx";
-import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting } from "./town/LeaveTown.tsx";
+import { LeaveTownConfirm, TOWN_BACK_TO, requestWaiting, type LeaveTo } from "./town/LeaveTown.tsx";
 import { setGoodbyeFrom } from "./town/goodbye.ts";
 import { ColosseumPage } from "./colosseum/ColosseumPage.tsx";
 import { loadKeptPair, keptPairGame } from "./two-boards-kept.ts";
@@ -159,7 +159,7 @@ const searchOnceDrawn = (q: DuelQueue) => void game.preload().then(() => q.start
  * Solo play (solo.ts: the match runner, chess.js's whole game, the boss rules): loaded as play is near, or as it starts. After the
  * bosses' art it shares with the match's screens, so it isn't one long task (match-load.ts).
  */
-const solo = lazyGroup(() => import("./match-load.ts").then((load) => load?.loadSolo()));
+const solo = lazyGroup(() => import("./match-load.ts").then((load) => load?.loadSolo()), ["boss", "tower"]);
 // (Until their chunk is here, the loading view in the page's own column: Eric, Dec 17.)
 const pageLoading = (
   <div class="screen">
@@ -171,9 +171,8 @@ const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["aut
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
 /** Every line the maze's end card can say of the Claus Crate: the card keeps room for the longest from its first frame. */
-const PRIZE_LINES: readonly string[] = Object.values(SANTA_PRIZE_LINES);
 /** The token dungeon (Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). */
-const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx")).screen("DungeonTokensScreen", pageLoading);
+const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx"), ["dungeon"]).screen("DungeonTokensScreen", pageLoading);
 /** A solo start as a reload keeps it (startSolo's own words; stale.ts `setStart`). */
 type SoloStart = { mode?: ModeChoiceId; fill?: boolean; botLevel?: number | "random"; party?: readonly SoloBot[]; matchChallenges?: MatchChallengesOption };
 /** What a start came to: a match on, the game's code not loaded, or no start (solo resting, the player's Cancel). */
@@ -737,12 +736,12 @@ export function App() {
   const [sideNext, setSideNext] = useState<{ page: MatchPage | (() => void); from: SideFrom | "maze"; maze?: boolean } | null>(null);
   // Chess Town's "Leave Chess Town?" (town/LeaveTown.tsx): where you asked to go, and what leaving does. `stay`: put back what
   // the browser's back gesture took (the town's address), for a back gesture only.
-  const [townAsk, setTownAsk] = useState<{ dest: string; go: () => void; stay?: () => void } | null>(null);
+  const [townAsk, setTownAsk] = useState<{ to: LeaveTo; go: () => void; stay?: () => void } | null>(null);
   // (In the dungeon: out of it first, then the page asked for opens in its place.)
-  const askLeave = (dest: string, go: () => void) => {
-    if (!showingMaze) return setTownAsk({ dest, go });
+  const askLeave = (to: LeaveTo, go: () => void) => {
+    if (!showingMaze) return setTownAsk({ to, go });
     askLeaveMaze({
-      dest,
+      to,
       go: () => {
         leaveDungeon(false, true);
         go();
@@ -750,7 +749,7 @@ export function App() {
     });
   };
   /** Out of the maze: "Leave the dungeon?", or at once with the run finished (its end card is up: nothing is left to leave). */
-  const askLeaveMaze = (ask: { dest: string; go: () => void; stay?: () => void }) => {
+  const askLeaveMaze = (ask: { to: LeaveTo; go: () => void; stay?: () => void }) => {
     // (Never with a kept game's card or question, which is on top: that one first.)
     if (keptAskUp()) return;
     if (mazeOver.current) ask.go();
@@ -1417,7 +1416,7 @@ export function App() {
   /** The town's back gesture: the next popstate is ours to skip (a bot game's history.back, backToTown below). */
   const townSkip = useRef(false);
   /** The town as it renders this time (read by the back gesture, which runs outside a render): shown, and where it goes. */
-  const townLive = useRef<{ show: boolean; home: () => void; maze: { dest: string; go: () => void } | null }>({ show: false, home: () => {}, maze: null });
+  const townLive = useRef<{ show: boolean; home: () => void; maze: { to: LeaveTo; go: () => void } | null }>({ show: false, home: () => {}, maze: null });
   /**
    * You and a bot sat down at a table in the town: the game, on this device (the bot game's, with Maia's loading step
    * first). Its address is a step of its own in the history, so the back button (or a reload) lands back at the table.
@@ -1552,7 +1551,7 @@ export function App() {
       // The phone's or the browser's back in Chess Town (not at a table's game): Leave goes home (the front door).
       if (!townGame.current && townLive.current.show) {
         history.pushState(TOWN_STEP, "", location.pathname === "/town" ? location.href : `/town${location.search}`);
-        if (!closeOnTop()) setTownAsk({ dest: TOWN_BACK_TO, go: () => townLive.current.home() });
+        if (!closeOnTop()) setTownAsk({ to: TOWN_BACK_TO, go: () => townLive.current.home() });
         return;
       }
       // (A table's game in the town: back to the table.)
@@ -2892,8 +2891,8 @@ export function App() {
     ...nav,
     home: () => askLeave(TOWN_BACK_TO, nav.home),
     // (In the dungeon, which sits in the town's frame: back to the town where you stood, as its Back, which asks too.)
-    chessTown: () => (townLayer ? closeTownLayer() : showingMaze ? askLeaveMaze({ dest: "Chess Town", go: () => leaveDungeon(true) }) : nav.chessTown()),
-    soloBoss: () => askLeave("Boss Battle", nav.soloBoss),
+    chessTown: () => (townLayer ? closeTownLayer() : showingMaze ? askLeaveMaze({ to: "town", go: () => leaveDungeon(true) }) : nav.chessTown()),
+    soloBoss: () => askLeave("boss", nav.soloBoss),
     friends: () => openTownLayer({ page: "friends" }),
     quests: () => openTownLayer({ page: "quests" }),
     shop: () => openTownLayer({ page: "shop" }),
@@ -2901,14 +2900,14 @@ export function App() {
     // (The ladder over the town too, as the shop and your profile: a page to look at, nothing to leave the town for. A player's row opens
     // their profile in the same layer, and its Back comes back to the list.)
     ladder: () => openTownLayer({ page: "ladder" }),
-    events: () => askLeave("Events", () => nav.events()),
-    settings: () => askLeave("Settings", nav.settings),
-    handbook: (section?: string) => askLeave("the Handbook", () => nav.handbook(section)),
-    friendsList: () => askLeave("your friends", nav.friendsList),
-    signIn: () => askLeave("Sign in", nav.signIn!),
+    events: () => askLeave("events", () => nav.events()),
+    settings: () => askLeave("settings", nav.settings),
+    handbook: (section?: string) => askLeave("handbook", () => nav.handbook(section)),
+    friendsList: () => askLeave("friendsList", nav.friendsList),
+    signIn: () => askLeave("signIn", nav.signIn!),
   };
   // (Out of the maze by its Back or the back gesture, which ask the same question: the town, or home if it was opened by its address.)
-  townLive.current = { show: showTown && !match && !duel, home: nav.home, maze: showingMaze ? { dest: dungeonFromTown.current ? "Chess Town" : TOWN_BACK_TO, go: () => leaveDungeon() } : null };
+  townLive.current = { show: showTown && !match && !duel, home: nav.home, maze: showingMaze ? { to: dungeonFromTown.current ? "town" : TOWN_BACK_TO, go: () => leaveDungeon() } : null };
   const matchNav = sideNav("match", () => (match ? exitFor(match) : null), () => { if (match) leave(); });
   const duelNav = sideNav("duel", () => (duel ? duelExit(duel) : null), leaveDuel);
   const squadsNav = sideNav("squads", () => (squads ? squadsExit(squads, { onHome: leaveSquads, onResign: () => squads.resign(), onAgain: squadsAgain, party: !!squads.party }) : null), leaveSquads);
@@ -2995,7 +2994,7 @@ export function App() {
     canCreate: () => !match && !squads && !(duel && duelExit(duel)) && !(showAutoChess && autoExit.playing),
     create: async () => {
       // (In Chess Town it asks first, as every way out does: Eric, Nov 13. A profile's Challenge over the town makes a game.)
-      if (inTown && !(await new Promise<boolean>((ok) => setTownAsk({ dest: "your game", go: () => { if (showingMaze) leaveDungeon(false, true); ok(true); }, stay: () => ok(false) })))) return "stayed";
+      if (inTown && !(await new Promise<boolean>((ok) => setTownAsk({ to: "yourGame", go: () => { if (showingMaze) leaveDungeon(false, true); ok(true); }, stay: () => ok(false) })))) return "stayed";
       // (The Boss raid screen: a raid. 1 v 1 has no lobbies: 50 v 50's.)
       const picked = chosenHomeMode() ?? "crowd";
       const mode = raidOpen ? "raid" : picked === "squads" ? "squads" : lobbyModeOf(picked);
@@ -3040,7 +3039,7 @@ export function App() {
         joining(tower ? joinTowerFromInvite(code, inTown) : joinNow(kind, code));
         taken();
       };
-      if (inTown && !tower) askLeave("their game", go);
+      if (inTown && !tower) askLeave("theirGame", go);
       // (Auto chess is in the front door's frame, where the toast shows: over a game that isn't over, a bot's too, it asks as the side menu does.)
       else if (showAutoChess && (autoExit.playing || autoExit.on)) setSideAsk({ from: "auto", then: go });
       else go();
@@ -3311,7 +3310,7 @@ export function App() {
         loading={loading}
         onlineLocked={mustSignInToPlayOnline()}
         // (A lobby made or joined leaves the town: asked first, then home and the lobby, as from home.)
-        leave={(go) => askLeave("Play with friends", () => {
+        leave={(go) => askLeave("friends", () => {
           nav.home();
           leavingSearchFirst(go);
         })}
@@ -3459,11 +3458,11 @@ export function App() {
       }}
       onLeave={() => askLeaveMaze(townLive.current.maze!)}
       prize={() => santaPrizeLine(santaFought.current)}
-      prizeLines={PRIZE_LINES}
+      prizeLines={SANTA_PRIZE_LINES}
       onPrizeSaid={(line) => {
         if (santaJustUnlocked(line, santaFought.current)) void showUnlockNotice(SANTA_MATCH.boss);
       }}
-      wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: presentLine(snowQuest), refresh: askSnowQuest }}
+      wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: () => wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: () => presentLine(snowQuest), refresh: askSnowQuest }}
     />
   );
   // Chess Town, and the Holiday Dungeon in the town's own frame (Eric, Dec 22): one frame at one place, so its columns stay put between them.
@@ -3564,7 +3563,7 @@ export function App() {
         )}
         {townAsk && !(showingMaze && keptAskUp()) && (
           <LeaveTownConfirm
-            dest={townAsk.dest}
+            to={townAsk.to}
             request={requestWaiting()}
             dungeon={showingMaze}
             onStay={() => {

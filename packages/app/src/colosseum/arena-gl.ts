@@ -28,6 +28,7 @@
  */
 import { BANNERS, BOARD, FLOOR_R, bossSeats, project, type Seat, GALLERY_H, GALLERY_R, PILLARS, PILLAR_ANGLES, SEATING, STANDS, STATUE, WALL_H, WALL_TOP, aisleAngle, fovFor, landingDepth, lookAt, multiply, perspective, rowR, rowY, seatR, seats, squareXZ, VIEWS, type View } from "./arena.ts";
 import { FIGURE_STRIDE, PILLAR_TOP_PX, PROPS, SCENE, SEAT_SINK, SKY, SQUARES, STANDS_SEATS, STONE, type CrowdArt, type Figure, type Rect } from "./art.ts";
+import type { Key } from "../i18n/index.ts";
 import { EYE, KINDS, KNIGHT_TURN, PV, SIZE, SLIT, pieceMeshes, type Kind, type PieceMesh } from "./pieces3d.ts";
 import { FRAME as GBA_FRAME, MODELS as GBA_MODELS, PALETTE as GBA_PALETTE, drawModel } from "./pieces-gba.ts";
 
@@ -563,7 +564,7 @@ const PIECE_M = 1.1;
 export type PieceStyle = "pixel" | "3d" | "flat";
 /** The gear's Pieces, in the order a tap steps through them, and each one's name on the gear's pill. */
 export const PIECE_STYLES: readonly PieceStyle[] = ["pixel", "3d", "flat"];
-export const PIECE_STYLE_NAME: Record<PieceStyle, string> = { pixel: "Pixel", "3d": "3D", flat: "2D" };
+export const PIECE_STYLE_NAME: Record<PieceStyle, Key> = { pixel: "colosseum.pixel", "3d": "colosseum.style3d", flat: "colosseum.style2d" };
 /** The Pieces a device has saved (`saved`), or else what it had saved for the old "3D pieces" (`old`): "on" keeps 3D; else Pixel. */
 export function pieceStyleOf(saved: string | null, old: string | null): PieceStyle {
   if (saved === "pixel" || saved === "3d" || saved === "flat") return saved;

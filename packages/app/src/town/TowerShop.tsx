@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { TIER_WORDS, TOWER_ITEM_IDS, TOWER_SHOP, itemNote, pausedLine, sellPrice, ticketsWords, towerItem, type ShopItemView, type TowerItemId } from "@chessroyale/core";
+import { TOWER_ITEM_IDS, TOWER_SHOP, pausedLine, sellPrice, towerItem, type ShopItemView, type TowerItemId } from "@chessroyale/core";
 import { TicketIcon } from "../components/Ticket.tsx";
 import { TowerItemIcon } from "../components/TowerItemIcon.tsx";
 import { newRequestId } from "../account.ts";
-import { championText } from "../champion-on.ts";
 import { TOWER_WORDS, towerApi, type TowerShop as Shop } from "../tower.ts";
 import { holdOpening } from "../crate-open/cover.ts";
 import { play, warmSounds } from "../sound.ts";
@@ -11,28 +10,30 @@ import { spriteCanvas } from "../characters/sprite-kit.ts";
 import type { Character } from "../characters/sprite.ts";
 import { pickLine } from "./shops/zebra-lines.ts";
 import { SEAL_CLOSED, sealBuyLine, sealHint, sealSellLine, sealStart } from "./seal-lines.ts";
+import { TIER_WORD, itemLine, itemName, itemNote } from "../tower-words.ts";
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
 import "../tower.css";
 
 /** The page's line at its foot, until a buy, sale or refresh answers (v2, Dec 7: a new counter after every floor). */
-export const SHOP_FOOT = "New items come in after every floor.";
+const SHOP_FOOT = "tower.shopFoot";
 /**
  * The free refresh's button (Eric, Dec 6: "1 refresh is free every time you go to the shop"; its words and count, Eric, Dec 7): "Refresh
  * items" with "1/1" while it's there, greyed "0/1" once used this visit, and greyed while it can't show anything new (the review of #1316,
  * m2), in the same box.
  */
-export const REFRESH_WORDS = { label: "Refresh items" } as const;
-/** An item you hold, chosen: what the seal pays (half what you paid: its price, as it was bought this climb), or why it can't be sold now. */
+const REFRESH = "tower.refresh";
 /**
  * Why an item you hold can't be sold right now (its Sell greyed mid-floor). Otherwise its line under the picture is its tier, as when it was
  * for sale (Eric, Dec 11: "I don't know why it says the seal pays half what you paid ... We don't need that line there ... if it says rare,
  * then just have it stay rare"): "Sell for N" on the button says what you get.
  */
-export const SELL_WORDS = { busy: "Finish your floor to sell it." } as const;
+const SELL_BUSY = "tower.sellBusy";
 /**
  * A Buy's words while the shop rests (PAUSE_SHOP; the review of #1276, m4): greyed, with the paused line itself under the items in the foot,
  * as the button's one line holds only these.
  */
-export const SHOP_RESTING = "Shop resting";
+const SHOP_RESTING = "tower.shopResting";
 
 /**
  * The seal's shop (Eric, Dec 5: "a rotating shop"; its look, Eric's pick B of three, Dec 5: "not like a menu item, but like an actual shop
@@ -147,21 +148,21 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
   // (Why the chosen item can't be bought, or its tier for one you can; for one you hold, its tier too, or why it can't be sold now.)
   const note = it ? itemNote(it) : null;
   const paused = !!shop?.paused;
-  const tierWords = (id: TowerItemId) => `${TIER_WORDS[towerItem(id).tier]}${towerItem(id).perClimb ? " · One a climb" : ""}`;
+  const tierWords = (id: TowerItemId) => (towerItem(id).perClimb ? t("tower.tierOnce", { tier: t(TIER_WORD[towerItem(id).tier]) }) : t(TIER_WORD[towerItem(id).tier]));
   // (While the shop rests, one you could buy otherwise says so.)
-  const why = own ? (paused ? SHOP_RESTING : shop?.busy ? SELL_WORDS.busy : tierWords(own)) : it ? (note ?? (paused ? SHOP_RESTING : tierWords(it.id))) : null;
+  const why = own ? (paused ? t(SHOP_RESTING) : shop?.busy ? t(SELL_BUSY) : tierWords(own)) : it ? (note ?? (paused ? t(SHOP_RESTING) : tierWords(it.id))) : null;
   const tier = own ? ownDef!.tier : (it?.tier ?? null);
-  const foot = msg ?? (paused ? pausedLine("shop") : SHOP_FOOT);
+  const foot = msg ?? (paused ? pausedLine("shop") : t(SHOP_FOOT));
   return (
     <div class="tws" data-testid="tower-shop" data-ready={shop ? "" : undefined} data-closed={closed ? "" : undefined}>
       <div class="tws-top">
-        <button type="button" class="tws-back" data-tut="shop-back" aria-label="Back" onClick={onClose}>
+        <button type="button" class="tws-back" data-tut="shop-back" aria-label={t("common.back")} onClick={onClose}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
-        <h2>Shop</h2>
-        <p class="tws-purse" data-tut="shop-purse" aria-label={shop ? ticketsWords(shop.tickets) : undefined}>
+        <h2>{t("tower.shop")}</h2>
+        <p class="tws-purse" data-tut="shop-purse" aria-label={shop ? t("tower.tickets", { n: shop.tickets }) : undefined}>
           <PurseIcon />
           <TicketIcon w={24} />
           <span data-testid="tower-tickets">{shop ? shop.tickets : " "}</span>
@@ -170,7 +171,7 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
       <div class="tws-keeper">
         {/* (The seal and his bubble in one box his size, the bubble's tail at his mouth: Eric, Dec 7.) */}
         <div class="tws-who">
-          <button type="button" class="tws-seal" aria-label="Talk to the seal" onClick={talk}>
+          <button type="button" class="tws-seal" aria-label={t("tower.talkSeal")} onClick={talk}>
             {seal && <SealPicture seal={seal} talking={talked} />}
           </button>
           <p class="tws-say" aria-live="polite">
@@ -192,7 +193,7 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
                 data-tier={i?.tier}
                 data-dealt={k === dealt ? "" : undefined}
                 aria-pressed={!pick.mine && k === pick.k}
-                aria-label={i ? `${i.name}, ${ticketsWords(i.price)}, ${itemNote(i) ?? TIER_WORDS[i.tier]}` : undefined}
+                aria-label={i ? `${itemName(i)}, ${t("tower.tickets", { n: i.price })}, ${itemNote(i) ?? t(TIER_WORD[i.tier])}` : undefined}
                 disabled={!i}
                 onClick={() => setPick({ mine: false, k })}
               >
@@ -205,23 +206,23 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
                     </>
                   )}
                 </span>
-                <span class="tws-name">{i?.name ?? " "}</span>
-                <span class={`tws-note${i && !itemNote(i) ? ` tier-${i.tier}` : ""}`}>{(i && (itemNote(i) ?? TIER_WORDS[i.tier])) ?? " "}</span>
+                <span class="tws-name">{i ? itemName(i) : " "}</span>
+                <span class={`tws-note${i && !itemNote(i) ? ` tier-${i.tier}` : ""}`}>{(i && (itemNote(i) ?? t(TIER_WORD[i.tier]))) ?? " "}</span>
               </button>
             </li>
           ))}
         </ul>
         <div class="tws-pick">
           <span class="tws-pick-art">{(it || own) && <TowerItemIcon id={own ?? it!.id} />}</span>
-          <h3 class={tier ? `tier-${tier}` : undefined}>{ownDef?.name ?? it?.name ?? " "}</h3>
-          <p class={`tws-why${it && !note && !paused ? ` tier-${it.tier}` : own && !paused && !shop?.busy ? ` tier-${tier}` : ""}`}>{why ?? (paused ? SHOP_RESTING : " ")}</p>
-          <p class="tws-line">{championText(ownDef?.line ?? it?.line ?? " ")}</p>
+          <h3 class={tier ? `tier-${tier}` : undefined}>{own ? itemName({ id: own }) : it ? itemName(it) : " "}</h3>
+          <p class={`tws-why${it && !note && !paused ? ` tier-${it.tier}` : own && !paused && !shop?.busy ? ` tier-${tier}` : ""}`}>{why ?? (paused ? t(SHOP_RESTING) : " ")}</p>
+          <p class="tws-line">{own ? itemLine({ id: own }) : it ? itemLine(it) : " "}</p>
         </div>
       </div>
       {/* (Your inventory and the two buttons: Eric, Dec 7. Choose an item of yours to sell it back to the seal.) */}
       <div class="tws-inv">
-        <h3 class="tws-inv-head">Inventory</h3>
-        <div class="tws-mine" data-tut="shop-mine" role="group" aria-label="Your items">
+        <h3 class="tws-inv-head">{t("tower.inventory")}</h3>
+        <div class="tws-mine" data-tut="shop-mine" role="group" aria-label={t("tower.yourItems")}>
           {mine.map((id, k) => (
             <button
               key={k}
@@ -230,7 +231,7 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
               data-item={id ?? undefined}
               data-tier={id ? towerItem(id).tier : undefined}
               aria-pressed={pick.mine && pick.k === k}
-              aria-label={id ? `${towerItem(id).name}, sells for ${ticketsWords(sellFor(id))}` : "Empty"}
+              aria-label={id ? t("tower.sellsFor", { item: itemName({ id }), n: sellFor(id) }) : t("tower.empty")}
               disabled={!id}
               onClick={() => setPick({ mine: true, k })}
             >
@@ -241,18 +242,18 @@ export function TowerShop({ seal, says, inParty = false, onClose, api = towerApi
         <div class="tws-acts">
           {own ? (
             <button type="button" class="tws-buy" data-sell="" disabled={busy || paused || !!shop?.busy} onClick={() => sell(own)}>
-              Sell for <TicketIcon w={22} /> {sellFor(own)}
+              <Fit k="tower.sellFor" /> <TicketIcon w={22} /> {sellFor(own)}
             </button>
           ) : (
             <button type="button" class="tws-buy" data-tut="shop-buy" disabled={!it || it.state !== "buy" || busy || paused} onClick={() => it && buy(it)}>
-              Buy for <TicketIcon w={22} /> {it?.price ?? ""}
+              <Fit k="tower.buyFor" /> <TicketIcon w={22} /> {it?.price ?? ""}
             </button>
           )}
           <button type="button" class="tws-refresh" data-refresh={shop?.refresh} disabled={!shop || shop.refresh !== "free" || busy || paused} onClick={refresh}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
             </svg>
-            {REFRESH_WORDS.label}
+            <Fit k={REFRESH} />
             <span class="tws-left">{(shop?.refresh ?? "free") === "used" ? "0/1" : "1/1"}</span>
           </button>
         </div>

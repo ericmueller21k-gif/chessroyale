@@ -1,3 +1,8 @@
+import { Fit } from "./Fit.tsx";
+import { t as say } from "../i18n/index.ts";
+import { told, type Key } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { ultimate } from "../boss-words.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOSS_POWERS, HOPPER_NAME } from "@chessroyale/core";
 import { HOPPER_BEATS, POWER_FX, TURF_HOLDS, pieceAt, turfCount, turfSquare, withPiece, withoutPiece, type TurfHold, type TurfView } from "@chessroyale/chess";
@@ -51,7 +56,7 @@ const centreOf = (square: string, o: Orientation): Pt => {
 const find = (moments: readonly Moment[], kind: Moment["kind"]) => moments.find((m) => m.kind === kind) ?? null;
 
 /** The dock's line for the cast (his whole turn: no move to show). */
-export const CAST_LINE = `${HOPPER_NAME} spent their turn planting carrots.`;
+export const castLine = (): string => dockSay("boss.hopperPlanted", { boss: HOPPER_NAME });
 
 /**
  * Where his casting figure stands (the board's top-left corner, in % of the board: CSS .pm-by-hopper) and where each
@@ -266,10 +271,10 @@ function TurfLayer({ boss, orientation, moments, now }: { boss: BossView; orient
 }
 
 /** A hold's words: its name, its short name on the pill, and what it does (its tap text). */
-export const TURF_HOLD_WORDS: Record<TurfHold, { name: string; short: string; does: string }> = {
-  legs: { name: "Long legs", short: "Legs", does: "their pawns step 2 from any square, 3 from their start (never capturing or promoting that way)" },
-  fuse: { name: "Short fuse", short: "Fuse", does: `your move's time is cut by a third` },
-  double: { name: "Double hop", short: "Hop", does: "they move twice each turn (the second a quiet move)" },
+export const TURF_HOLD_WORDS: Record<TurfHold, { name: Key; short: Key; does: Key }> = {
+  legs: { name: "boss.holdLegs", short: "boss.holdLegsShort", does: "boss.holdLegsDoes" },
+  fuse: { name: "boss.holdFuse", short: "boss.holdFuseShort", does: "boss.holdFuseDoes" },
+  double: { name: "boss.holdDouble", short: "boss.holdDoubleShort", does: "boss.holdDoubleDoes" },
 };
 
 /** A hold's tap text: on or off, what it does, and how to switch it off. */
@@ -277,9 +282,7 @@ export function holdText(hold: TurfHold, on: boolean, his: number): string {
   const i = TURF_HOLDS.indexOf(hold);
   const w = TURF_HOLD_WORDS[hold];
   const at = BOSS_POWERS.turfHolds[i]!;
-  return on
-    ? `${w.name} is on. ${TURF_HIS} holds ${his} squares (${at}+): ${w.does}. Take squares back to switch it off.`
-    : `${w.name} at ${at} squares: ${w.does}. ${TURF_HIS} holds ${his}.`;
+  return say(on ? "boss.holdOn" : "boss.holdOff", { name: say(w.name), at, does: say(w.does), his: TURF_HIS, n: his });
 }
 
 const HOLD_ICON: Record<TurfHold, preact.JSX.Element> = {
@@ -325,7 +328,7 @@ export function TurfBar({ boss }: { boss: BossView }) {
   const yours = turfCount(t.owner, "c");
   const free = 64 - his - yours;
   const held = holdsNow(boss);
-  const said = `Squares: ${TURF_HIS} ${his}, you ${yours}, open ${free}.`;
+  const said = say("boss.turfCount", { his: TURF_HIS, n: his, yours, open: free });
   return (
     <span class="hp-turfbar" data-holds={held}>
       <span class="hp-holds">
@@ -337,7 +340,7 @@ export function TurfBar({ boss }: { boss: BossView }) {
               <svg viewBox="0 0 12 12" aria-hidden="true">
                 {HOLD_ICON[h]}
               </svg>
-              <span class="hp-hold-name">{TURF_HOLD_WORDS[h].short}</span>
+              <span class="hp-hold-name">{say(TURF_HOLD_WORDS[h].short)}</span>
               <span class="hp-hold-at">{BOSS_POWERS.turfHolds[i]}</span>
             </button>
           );
@@ -356,10 +359,10 @@ export function TurfBar({ boss }: { boss: BossView }) {
           <svg class="hp-count-mark" viewBox="146 88 220 312" aria-hidden="true">
             <LogoMark fill={CREAM} />
           </svg>
-          You <b>{yours}</b>
+          {say("boss.turfYou")} <b>{yours}</b>
         </span>
         <span class="hp-count-n">
-          Open <b>{free}</b>
+          {say("boss.turfOpen")} <b>{free}</b>
         </span>
       </span>
       {open && (
@@ -411,13 +414,13 @@ function pawnArc({ t, orientation, banner, cast }: MomentProps, o: { cls: string
 /** "LEAPFROG!", then the hop: his pawn takes off from its square, arcs over yours and lands beyond it. */
 function hopMoment(props: MomentProps) {
   const h = props.boss.powers?.hop;
-  return pawnArc(props, { cls: "pm-hop", title: "LEAPFROG!", sub: h ? `Over your pawn on ${h.over}` : undefined, step: h, side: other(props.boss.crowdSide), beats: B.hop, lift: 11 });
+  return pawnArc(props, { cls: "pm-hop", title: say("boss.leapfrog"), sub: h ? say("boss.overPawn", { square: h.over }) : undefined, step: h, side: other(props.boss.crowdSide), beats: B.hop, lift: 11 });
 }
 
 /** "BOUNCE!", then the Pawn Bounce: your pawn takes off from the square its double push reached and lands one square back. */
 function bounceMoment(props: MomentProps) {
   const b = props.boss.powers?.pawnBounce;
-  return pawnArc(props, { cls: "pm-pawn-bounce", title: "BOUNCE!", sub: b ? `Your pawn back to ${b.to}` : undefined, step: b, side: props.boss.crowdSide, beats: B.pawnBounce, lift: 9 });
+  return pawnArc(props, { cls: "pm-pawn-bounce", title: say("boss.bounce"), sub: b ? say("boss.pawnBack", { square: b.to }) : undefined, step: b, side: props.boss.crowdSide, beats: B.pawnBounce, lift: 9 });
 }
 
 /** Where Chirp starts and ends his hop-around: over the board's top-left square, just above the board (% of the board). */
@@ -460,7 +463,7 @@ function turfHopMoment({ boss, moment, t, orientation, banner, kit }: MomentProp
   const fy = ch ? ch.foot[1] / ch.h : 1;
   return (
     <div class="power-moment pm-turf-hop">
-      {banner("TURF HOP!", h ? `Chirp claims ${h.to}` : undefined, "carrot", TH.dropAt)}
+      {banner(say("boss.turfHop"), h ? say("boss.chirpClaims", { square: h.to }) : undefined, "carrot", TH.dropAt)}
       <div class="hp-layer" aria-hidden="true" data-turf-hop={!where ? "banner" : `${where.leg}:${where.air ? "air" : "ground"}`}>
         {where && ch && (
           <span class={`hp-turf-chirp${where.right ? " right" : ""}`} style={{ left: `${r2(where.at.x - (where.right ? 1 - fx : fx) * W)}%`, top: `${r2(where.at.y + TURF_FIGURE.feet - fy * W)}%`, width: `${W}%` }}>
@@ -473,7 +476,7 @@ function turfHopMoment({ boss, moment, t, orientation, banner, kit }: MomentProp
 }
 
 /** Double hop (his third hold): his banner as his second move lands, his figure where it stands. */
-const doubleMoment = ({ banner }: MomentProps) => <div class="power-moment pm-extra pm-double-hop pm-stay">{banner("DOUBLE HOP!", `${HOPPER_NAME} move again`, "carrot")}</div>;
+const doubleMoment = ({ banner }: MomentProps) => <div class="power-moment pm-extra pm-double-hop pm-stay">{banner(say("boss.doubleHop"), say("boss.moveAgain", { boss: HOPPER_NAME }), "carrot")}</div>;
 
 /** The pixel carrot (the dock's icon) as an image, made once. */
 let iconUrl: string | null = null;
@@ -493,10 +496,10 @@ const CarrotIcon = ({ cls = "" }: { cls?: string }) => <img class={`hp-icon ${cl
 
 /** His ladder: what each count of carrots wins on his spin, in the settings' words (carrot-race.ts), after the cast. */
 function Ladder() {
-  const rows = useMemo(() => Array.from({ length: BOSS_POWERS.carrotCount + 1 }, (_, n) => ({ n, words: ladderWords(n) })), []);
+  const rows = useMemo(() => Array.from({ length: BOSS_POWERS.carrotCount + 1 }, (_, n) => ({ n, words: told("boss", ladderWords(n)) })), []);
   return (
-    <div class="hp-ladder" role="img" aria-label={`Their spin: ${rows.map((r) => `${r.n} ${r.n === 1 ? "carrot" : "carrots"}, ${r.words}`).join("; ")}`}>
-      <div class="hp-ladder-title">What their carrots win</div>
+    <div class="hp-ladder" role="img" aria-label={say("boss.theirSpin", { rows: rows.map((r) => say("boss.spinRow", { n: r.n, prize: r.words })).join("; ") })}>
+      <div class="hp-ladder-title">{say("boss.carrotsWin")}</div>
       <ol class="hp-ladder-rows">
         {rows.map((r) => (
           <li key={r.n} class={r.n >= BOSS_POWERS.carrotCount ? "win" : r.n === 0 ? "none" : undefined}>
@@ -519,7 +522,7 @@ function castMoment({ boss, moment, t, orientation, banner, cast, kit }: MomentP
   const paw: Pt = kit ? casterPoint(kit, HOPPER_CASTER, PAW.x, PAW.y) : { x: HOPPER_CASTER.left, y: HOPPER_CASTER.top };
   return (
     <div class="power-moment pm-carrots">
-      {banner("CARROT PATCH!", `${BOSS_POWERS.carrotCount} carrots, ${BOSS_POWERS.carrotMoves} moves each`, "carrot", B.carrots.tosses[0])}
+      {banner(say("boss.carrotPatch"), say("boss.carrotsEach", { n: BOSS_POWERS.carrotCount, moves: BOSS_POWERS.carrotMoves }), "carrot", B.carrots.tosses[0])}
       {t < B.carrots.ladderAt && cast("toss1", B.carrots.tosses[0])}
       <div class="hp-layer" aria-hidden="true" data-cast={t < B.carrots.tosses[0] ? "banner" : t < B.carrots.ladderAt ? "toss" : "ladder"}>
         {squares.map((sq, i) => {
@@ -622,7 +625,7 @@ function spinMoment({ boss, moment, now, t, orientation }: MomentProps) {
       {/* (No carrots: his ears droop and stay drooped; else back to his idle once it's played.) */}
       <Caster boss={boss} anim={raceWon(tier, c?.crowd ?? 0) ? "raceWon" : "raceLost"} since={moment.at} then={tier > 0 ? "idle" : undefined} />
       {t >= B.carrotSpin.reelAt && <Reel boss={boss} moment={moment} t={t} rolled={rolled} tier={tier} />}
-      {t >= B.carrotSpin.stopAt && prizeKey(prize) !== prizeKey(rolled) && <div class="hp-reel-note">No room for {prizeWords(rolled)}: {prizeWords(prize)}</div>}
+      {t >= B.carrotSpin.stopAt && prizeKey(prize) !== prizeKey(rolled) && <div class="hp-reel-note">{say("boss.noRoom", { prize: told("boss", prizeWords(rolled)), got: told("boss", prizeWords(prize)) })}</div>}
       <SoundAt id={`${moment.key}:${boss.startMove}:stop`} at={moment.at + B.carrotSpin.stopAt} now={now} sound="hopperStop" />
       <div class="hb-pieces hp-layer" aria-hidden="true" data-prize={t < B.carrotSpin.prizeAt ? "waiting" : "dropping"}>
         {squares.map((sq, i) => {
@@ -646,7 +649,7 @@ function winMoment({ boss, moment, banner }: MomentProps) {
   const a = bossKit(boss.name)?.ch.anims.raceWon;
   return (
     <div class="power-moment pm-carrot-win">
-      {banner("FIVE CARROTS!", `${HOPPER_NAME} win the battle`, "carrot")}
+      {banner(say("boss.fiveCarrots"), say("boss.winBattle", { boss: HOPPER_NAME }), "carrot")}
       {a && <Caster boss={boss} anim="raceWon" since={moment.at + B.carrotWin.cheerAt - (cueAt(a, "cheer") ?? 0)} then="idle" />}
     </div>
   );
@@ -722,7 +725,7 @@ export function RaceBadge({ boss, below = false }: { boss: BossView | null | und
   const c = boss?.powers?.carrots;
   if (!boss || boss.id !== "hopper" || !c || (c.spin && c.spin.at < boss.crowdMoves)) return null;
   const his = other(boss.crowdSide);
-  const said = `Carrots: ${HOPPER_NAME} ${c.boss}, you ${c.crowd}. ${c.over ? "The race is over." : `${c.crowdLeft} ${c.crowdLeft === 1 ? "move" : "moves"} left.`}`;
+  const said = c.over ? say("boss.raceOver", { boss: HOPPER_NAME, n: c.boss, yours: c.crowd }) : say("boss.raceOn", { boss: HOPPER_NAME, theirs: c.boss, yours: c.crowd, n: c.crowdLeft });
   return (
     <span class={`dk-race${below ? " dk-race-below" : ""}`} role="status" aria-label={said} title={said} data-his={c.boss} data-yours={c.crowd} data-left={c.over ? "over" : c.crowdLeft}>
       <span class="dk-race-counts" aria-hidden="true">
@@ -731,7 +734,7 @@ export function RaceBadge({ boss, below = false }: { boss: BossView | null | und
         <b class={`dk-race-n ${boss.crowdSide}`}>{c.crowd}</b>
       </span>
       <span class="dk-race-left" aria-hidden="true">
-        {c.over ? "over" : `${c.crowdLeft} left`}
+        <Fit k={c.over ? "boss.over" : "boss.nLeft"} vars={{ n: c.crowdLeft }} />
       </span>
     </span>
   );
@@ -740,9 +743,9 @@ export function RaceBadge({ boss, below = false }: { boss: BossView | null | und
 export const HOPPER_UI = {
   id: "hopper",
   // (The cast comes at the start of his turn, after your move, as Alfil's Slam.)
-  ultimate: { name: "Carrot Patch", when: "After your move" },
+  ultimate: ultimate("boss.ultCarrots", "boss.afterYourMove"),
   moments: MOMENTS,
-  noMove: (boss) => (boss.powers?.carrots && boss.powers.carrots.at === boss.crowdMoves && !boss.lastMove ? CAST_LINE : null),
+  noMove: (boss) => (boss.powers?.carrots && boss.powers.carrots.at === boss.crowdMoves && !boss.lastMove ? castLine() : null),
   // Turf: the prints and your crowned pawns, under everything else; then the carrots: in the ground, popping out as they're pulled,
   // the puller's token after (under the pieces, over the Turf).
   board: ({ boss, orientation, moments, now }) => {

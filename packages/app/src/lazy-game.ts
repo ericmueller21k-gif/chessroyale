@@ -2,7 +2,7 @@ import type { Area } from "./i18n/index.ts";
 import { lazyGroup } from "./lazy.tsx";
 
 /** The areas a match's screens' texts are in (i18n/). Anything else that draws those screens (a tutorial) loads the same. */
-export const GAME_WORDS: readonly Area[] = ["match", "crowd", "squads", "duel", "vote", "results"];
+export const GAME_WORDS: readonly Area[] = ["match", "crowd", "squads", "duel", "vote", "results", "boss", "tower"];
 
 /**
  * A match's screens (screens/game-screens.ts): their own chunk, off the first load (Nov 10, phone load: home starts fast), loaded when

@@ -27,6 +27,7 @@
  * any size), one shared frame loop; the lines, beams and hits on the board's effects canvas, under your king (he stands in the beams;
  * his crack is drawn on him). Nothing here takes a tap but the vote's squares.
  */
+import { num, t as say } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { CHANDY, CHANDY_CLONE, CHANDY_FOOT, CHANDY_SOUNDS, chandyAnim, cloneMuzzle, type RifleStage } from "../characters/chandy.ts";
@@ -325,7 +326,7 @@ function DodgeRun({ view }: { view: DodgeView }) {
           const [c, r] = cell(sq, v.side);
           const n = v.votes?.[sq];
           return (
-            <button type="button" key={sq} class={`cd-pick${v.mine === sq ? " cd-mine" : ""}`} style={{ left: sqs(c), top: sqs(r) }} aria-label={`Vote ${sq}${n ? `, ${n} votes` : ""}`} onClick={() => v.onPick?.(sq)}>
+            <button type="button" key={sq} class={`cd-pick${v.mine === sq ? " cd-mine" : ""}`} style={{ left: sqs(c), top: sqs(r) }} aria-label={n ? say("boss.voteSquareN", { square: sq, n }) : say("boss.voteSquare", { square: sq })} onClick={() => v.onPick?.(sq)}>
               {n ? <b class="cd-count">{n}</b> : null}
             </button>
           );
@@ -333,17 +334,17 @@ function DodgeRun({ view }: { view: DodgeView }) {
       {blank && (
         <div class="cd-hud" style={{ top: sqs(cr + 2) }}>
           {v.phase === "result" || v.phase === "kill" ? (
-            <div class={`cd-result${v.result === "hit" ? " cd-lost" : ""}`}>{v.phase === "kill" ? "HIT! YOU LOSE" : v.result === "hit" ? "HIT! KING CRACKED" : `DODGED ${v.round}/3`}</div>
+            <div class={`cd-result${v.result === "hit" ? " cd-lost" : ""}`}>{v.phase === "kill" ? say("boss.hitLose") : v.result === "hit" ? say("boss.hitCracked") : say("boss.dodgedCaps", { n: v.round })}</div>
           ) : v.phase === "volley" && v.warned ? (
-            <div class="cd-result cd-warned">DODGE THE NEXT ONE!</div>
+            <div class="cd-result cd-warned">{say("boss.dodgeNextCaps")}</div>
           ) : (
             <>
-              <div class="cd-round">{v.teleport ? <span class="cd-tele">TELEPORT!</span> : v.phase === "volley" ? <>DODGE! <span>WARNING SHOT</span></> : <>DODGE! <span>ROUND {v.round}/3</span></>}</div>
+              <div class="cd-round">{v.teleport ? <span class="cd-tele">{say("boss.teleport")}</span> : v.phase === "volley" ? <>{say("boss.dodgeCaps")} <span>{say("boss.warningCaps")}</span></> : <>{say("boss.dodgeCaps")} <span>{say("boss.roundCaps", { n: v.round })}</span></>}</div>
               <div class="cd-bar">
                 <i style={{ width: `${v.phase === "vote" ? (left / 3) * 100 : v.phase === "open" ? 100 : 0}%` }} />
               </div>
-              <div class="cd-say">{v.phase === "vote" ? `VOTE: TAP A SQUARE ${left.toFixed(1)} s` : v.phase === "open" ? "GET READY" : v.phase === "volley" ? "WATCH HIS CLONES" : "LOCKED"}</div>
-              <div class="cd-hits" aria-label={`Hits ${v.hits} of ${BOSS_POWERS.chandy.dodgeHits}`}>
+              <div class="cd-say">{v.phase === "vote" ? say("boss.voteTap", { secs: num(left, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }) : say(v.phase === "open" ? "boss.getReadyCaps" : v.phase === "volley" ? "boss.watchClones" : "boss.lockedCaps")}</div>
+              <div class="cd-hits" aria-label={say("boss.hitsOf", { n: v.hits, max: BOSS_POWERS.chandy.dodgeHits })}>
                 {Array.from({ length: BOSS_POWERS.chandy.dodgeHits }, (_, i) => (
                   <i key={i} class={i < v.hits ? "on" : ""} />
                 ))}

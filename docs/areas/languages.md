@@ -34,10 +34,14 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   it's one of ours, else English. `?lang=<code>` shows one for that page only, not remembered.
 - **Moved to `t()` so far:** the front door (home, the side menu, the queue, parties, sign-in, friends, profiles, the ladder, the notices,
   `App.tsx`'s home notes), Settings, the Handbook's frame, the tutorials' list, the match's screens (Dec 23: 50 v 50, Squads, 1 v 1, Auto
-  Chess, the votes, the end pages; not a boss's own). Each screen moved joins the guard: its `SCREENS` list, or its own list with a test
-  each (`e2e/languages-match.ts`). What the server sends shows in English. A text core keeps too (the server or a test reads it) says the same in both (`i18n.test.ts`).
+  Chess, the votes, the end pages), the shop, the boss battles, the Battle Tower, Chess Town, the dungeon, the Colosseum, the claw machine.
+  Each screen moved joins the guard's `SCREENS` list, a test a screen. What the server sends shows in English. A text core keeps too (the
+  server or a test reads it) says the same in both (`i18n.test.ts`).
 - **A text with an element in it:** `rich("x.sentCode", { code: <b>…</b> })` (`i18n/rich.ts`) puts it where the translation has `{code}`.
 - **Ranks:** `rankShown(rank)` ("Gold II – 45") and its parts, in `rank-words.ts`, never core's `rank.label`.
+- **A text kept in English in the code** (`told("boss", text)`) is shown by the key whose English it is; a test holds the two together
+  (`boss-told.test.ts`, `town-told.test.ts`). A line of the boss dock's goes through `dockSay` or `dockTold` (`dock-lines.ts`), which keep
+  its short form with it. Tests read the boss battles' words without loading them (`packages/app/test/words.setup.ts`).
 - **The shop** (shop, champions, crates, locker, coins, trades, scoresheets) is moved. What its screens share is in `i18n/shop-parts.tsx`:
   `usd`, `percent`, `listed`, the words for rarities, slots and colors. Core keeps its own English for the server and the Handbook, and
   `packages/app/test/shop-words.test.ts` holds the two equal, word for word. Names (items, crates, boards, champions, bosses) stay in

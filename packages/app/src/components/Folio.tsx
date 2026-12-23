@@ -1,3 +1,6 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { ultimate } from "../boss-words.ts";
 import { BOSS_POWERS } from "@chessroyale/core";
 import { bannerLeadMs, fenAtPly, powerFxMs } from "@chessroyale/chess";
 import { EFFECTS, animLength } from "../characters/power-art.ts";
@@ -54,11 +57,21 @@ const B = FOLIO_BEATS;
 
 /** The words under its banners (and the dock's when the crease unfolds): what each means for you. */
 export const FOLIO_WORDS = {
-  draft: `End the attack in ${BOSS_POWERS.draftWindow} moves, or it folds`,
-  fold: `It can't move for ${BOSS_POWERS.foldTurns} turns`,
-  crease: `Your pieces can't cross it for ${BOSS_POWERS.creaseTurns} turns`,
-  revision: "Both moves crossed out",
-  creaseEnd: "The crease unfolds. Your pieces may cross again.",
+  get draft() {
+    return say("boss.draftWhat", { n: BOSS_POWERS.draftWindow });
+  },
+  get fold() {
+    return say("boss.foldWhat", { n: BOSS_POWERS.foldTurns });
+  },
+  get crease() {
+    return say("boss.creaseWhat", { n: BOSS_POWERS.creaseTurns });
+  },
+  get revision() {
+    return say("boss.revisionWhat");
+  },
+  get creaseEnd() {
+    return dockSay("boss.creaseEnd");
+  },
 } as const;
 
 // ---------------- Where its marks go ----------------
@@ -253,7 +266,7 @@ export function folioMoments(boss: BossView, now = Date.now()): Moment[] {
 function draftMoment({ banner, cast }: MomentProps) {
   return (
     <div class="power-moment pm-draft">
-      {banner("DRAFT", FOLIO_WORDS.draft, "folio")}
+      {banner(say("boss.draft"), FOLIO_WORDS.draft, "folio")}
       {cast("ink", B.draft.inkAt)}
     </div>
   );
@@ -262,7 +275,7 @@ function draftMoment({ banner, cast }: MomentProps) {
 function foldMoment({ banner, cast }: MomentProps) {
   return (
     <div class="power-moment pm-fold">
-      {banner("FOLDED", FOLIO_WORDS.fold, "folio")}
+      {banner(say("boss.folded"), FOLIO_WORDS.fold, "folio")}
       {cast("glint", B.fold.foldAt)}
     </div>
   );
@@ -271,7 +284,7 @@ function foldMoment({ banner, cast }: MomentProps) {
 function creaseMoment({ banner, cast }: MomentProps) {
   return (
     <div class="power-moment pm-crease">
-      {banner("CREASE!", FOLIO_WORDS.crease, "folio")}
+      {banner(say("boss.crease"), FOLIO_WORDS.crease, "folio")}
       {cast("sweep", B.crease.pressAt)}
     </div>
   );
@@ -280,7 +293,7 @@ function creaseMoment({ banner, cast }: MomentProps) {
 function revisionMoment({ boss, moment, now, banner, cast }: MomentProps) {
   return (
     <div class="power-moment pm-revision" data-back={now >= moment.at + B.revision.backAt ? "1" : "0"}>
-      {banner("REVISION", FOLIO_WORDS.revision, "folio")}
+      {banner(say("boss.revision"), FOLIO_WORDS.revision, "folio")}
       {cast("flutter", B.revision.strikeAt[0])}
       <SoundAt id={`${moment.key}:${boss.startMove}:page`} at={moment.at + B.revision.backAt} now={now} sound="folioPage" />
     </div>
@@ -312,7 +325,7 @@ export function prewarmFolio(): void {
 
 export const FOLIO_UI = {
   id: "folio",
-  ultimate: { name: "Crease" },
+  ultimate: ultimate("boss.ultCrease"),
   moments: MOMENTS,
   board: ({ boss, moments, now, orientation }) => {
     const { under, over } = folioItems(boss, moments, now, orientation);

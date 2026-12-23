@@ -1,8 +1,10 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useReducer, useState } from "preact/hooks";
-import { BOSS_CRATES, CLAW, adminFirst, bossCrateDef, clawWonLine, tokenBossName, type BossCrateDef } from "@chessroyale/core";
+import { BOSS_CRATES, CLAW, adminFirst, bossCrateDef, tokenBossName, type BossCrateDef } from "@chessroyale/core";
 import { grantTestItems, playClawOnServer } from "../account.ts";
+import { Fit } from "../components/Fit.tsx";
 import { TokenArt } from "../components/TokenArt.tsx";
+import { t } from "../i18n/index.ts";
 import { CrateOpening, openTap } from "../screens/Crates.tsx";
 import { useAccount } from "../screens/Profile.tsx";
 import { play, warmCrateSounds, warmSounds } from "../sound.ts";
@@ -88,7 +90,7 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
     dispatch({ kind: "pick", boss, request });
     playClawOnServer(boss, request, testSeed())
       .then((answer) => dispatch({ kind: "answer", answer }))
-      .catch((e: unknown) => dispatch({ kind: "refused", message: e instanceof Error ? e.message : "The claw machine couldn't take your coin." }));
+      .catch((e: unknown) => dispatch({ kind: "refused", message: e instanceof Error ? e.message : t("claw.refused") }));
   };
 
   const list = offered(admin, tokens);
@@ -98,30 +100,30 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
   if (s.stage === "opening" && won) {
     return (
       // (The opening on its own layer, over the machine's veil: crate-open/, Nov 24.)
-      <div class="claw-veil" role="dialog" aria-label="Claw machine">
+      <div class="claw-veil" role="dialog" aria-label={t("claw.title")}>
         <CrateOpening crate={won} force={{}} onClose={() => dispatch({ kind: "again" })} />
       </div>
     );
   }
 
   return (
-    <div class="claw-veil" role="dialog" aria-label="Claw machine">
+    <div class="claw-veil" role="dialog" aria-label={t("claw.title")}>
       <div class={`claw-machine claw-${s.stage}${s.answer?.won ? " claw-win" : ""}`} data-stage={s.stage}>
-        <button type="button" class="claw-close" aria-label="Close" onClick={onClose}>
+        <button type="button" class="claw-close" aria-label={t("claw.close")} onClick={onClose}>
           ✕
         </button>
         <div class="claw-screen" aria-live="polite">
-          {s.stage === "insert" && "Insert one boss coin"}
+          {s.stage === "insert" && t("claw.insert")}
           {s.stage === "coin" && "…"}
-          {(s.stage === "roam" || s.stage === "drop" || s.stage === "lift" || s.stage === "carry") && (s.stage === "roam" ? "Tap STOP to drop the claw" : "…")}
-          {s.stage === "won" && won && clawWonLine(won.name)}
-          {s.stage === "lost" && "So close! Try again?"}
+          {(s.stage === "roam" || s.stage === "drop" || s.stage === "lift" || s.stage === "carry") && (s.stage === "roam" ? t("claw.tapStop") : "…")}
+          {s.stage === "won" && won && t("claw.won", { crate: won.name })}
+          {s.stage === "lost" && t("claw.lost")}
           {s.stage === "refused" && s.message}
         </div>
         <div class="claw-controls">
           {s.stage === "insert" && (
             <>
-              {total === 0 && <p class="claw-none">You have no boss tokens yet.</p>}
+              {total === 0 && <p class="claw-none">{t("claw.noTokens")}</p>}
               <div class="claw-picker">
                 {list.map((c) => {
                   const n = tokens[c.boss] ?? 0;
@@ -147,14 +149,14 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
                       .finally(() => setGranting(false));
                   }}
                 >
-                  Admin: +3 of each token
+                  {t("claw.admin")}
                 </button>
               )}
             </>
           )}
           {(s.stage === "coin" || s.stage === "roam" || s.stage === "drop" || s.stage === "lift" || s.stage === "carry") && (
             <button type="button" class="claw-stop" disabled={s.stage !== "roam"} onClick={() => dispatch({ kind: "stop" })}>
-              STOP
+              <Fit k="claw.stop" />
             </button>
           )}
           {s.stage === "won" && (
@@ -168,20 +170,20 @@ export function ClawMachine({ onClose }: { onClose: () => void }) {
                   dispatch({ kind: "open" });
                 }}
               >
-                Open now
+                <Fit k="claw.open" />
               </button>
               <button type="button" class="claw-again" onClick={() => dispatch({ kind: "again" })}>
-                Play again
+                <Fit k="claw.playAgain" />
               </button>
             </div>
           )}
           {(s.stage === "lost" || s.stage === "refused") && (
             <div class="claw-actions">
               <button type="button" class="claw-again" onClick={() => dispatch({ kind: "again" })}>
-                Try again
+                <Fit k="claw.tryAgain" />
               </button>
               <button type="button" class="claw-done" onClick={onClose}>
-                Close
+                <Fit k="claw.close" />
               </button>
             </div>
           )}

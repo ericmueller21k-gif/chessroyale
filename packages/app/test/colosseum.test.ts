@@ -5,6 +5,7 @@ import { PILLAR_TOP_PX } from "../src/colosseum/art.ts";
 import { ARENA_PILLAR } from "../src/colosseum/sprites/arena-pillar.ts";
 import { ARENA_STATUE } from "../src/colosseum/sprites/arena-statue.ts";
 import { FLOOR, FloorMatch, PLAYERS, clockText, evalText, piecesAfter, piecesOf, resultText, viewersText, type FloorDeps } from "../src/colosseum/match.ts";
+import { loadWords, t } from "../src/i18n/index.ts";
 import { BOTS } from "../src/town/world.ts";
 
 /** The Colosseum's first look (Oct 30): its layout, its views and the game on its floor (docs/areas/colosseum.md). */
@@ -256,7 +257,8 @@ describe("the game on the floor", () => {
     expect(q.pieces.find((p) => p.taken)).toMatchObject({ key: "bq", sq: "d5" });
   });
 
-  it("says clocks, evals, viewers and results the overlay's way", () => {
+  it("says clocks, evals, viewers and results the overlay's way", async () => {
+    await loadWords(["colosseum"]);
     expect(clockText(180_000)).toBe("3:00");
     expect(clockText(61_001)).toBe("1:02");
     expect(clockText(9_400)).toBe("0:09.4");
@@ -501,7 +503,8 @@ describe("Pixel's pieces (Nov 2; pieces-gba.ts, the art session's models) and th
 
   it("the gear's Pieces: Pixel, 3D, 2D in turn; Pixel by default; a saved choice kept; an old '3D pieces' on keeps 3D", async () => {
     const { PIECE_STYLES, PIECE_STYLE_NAME, pieceStyleOf } = await import("../src/colosseum/arena-gl.ts");
-    expect(PIECE_STYLES.map((p) => PIECE_STYLE_NAME[p])).toEqual(["Pixel", "3D", "2D"]);
+    await loadWords(["colosseum"]);
+    expect(PIECE_STYLES.map((p) => t(PIECE_STYLE_NAME[p]))).toEqual(["Pixel", "3D", "2D"]);
     expect(pieceStyleOf(null, null)).toBe("pixel");
     expect(pieceStyleOf(null, "on")).toBe("3d");
     expect(pieceStyleOf(null, "off")).toBe("pixel");

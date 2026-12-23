@@ -1,3 +1,5 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BOSS_POWERS, bossBannerMs } from "@chessroyale/core";
 import { LIGHTS_OUT, lightsDeadline, lightsHeld, lightsOutTimeline, lightsRate } from "@chessroyale/chess";
@@ -87,17 +89,17 @@ export function lightsVerdict(lights: LightsView): "held" | "failed" | null {
  * place that's always in view): the round's prompt (his words, or the compact list when they don't fit the dock's two
  * lines), your count, then the round's result; the crowd's meter all along; at the end, the verdict.
  */
-export function lightsStatus(lights: LightsView, graceMs: number, now: number): { prompt: string; short: string; note: string; brief: string; meter: boolean; key: string } {
+export function lightsStatus(lights: LightsView, graceMs: number, now: number): { prompt: string; short: string; note: string; noteShort?: string; brief: string; meter: boolean; key: string } {
   const b = lightsBeat(lights, graceMs, now);
   const cost = BOSS_POWERS.lightsOutMiss;
   if (b.back) {
     const n = lightsMissed(lights);
     const v = lightsVerdict(lights);
-    const text = v === "failed" ? "He moves twice!" : v === "held" ? "The light holds." : "The lights are back.";
-    return { prompt: text, short: text, note: n ? `Missed ${n}: −${n * cost}` : "You found every piece.", brief: n ? `−${n * cost}` : "", meter: true, key: "back" };
+    const text = say(v === "failed" ? "boss.lightsTwice" : v === "held" ? "boss.lightsHeld" : "boss.lightsBack");
+    return { prompt: text, short: text, note: n ? say("boss.lightsMissed", { n, cost: n * cost }) : say("boss.lightsAll"), brief: n ? `−${n * cost}` : "", meter: true, key: "back" };
   }
   // (Before the first round the boss screen's dock keeps its usual layout and says this itself: Boss.tsx.)
-  if (b.round < 0) return { prompt: "Remember where his pieces are.", short: "Remember his pieces.", note: "Clocks stopped.", brief: "", meter: false, key: "start" };
+  if (b.round < 0) return { prompt: dockSay("boss.lightsStart"), short: say("boss.lightsStartShort"), note: say("boss.clocksStopped"), brief: "", meter: false, key: "start" };
   const r = lights.rounds[b.round]!;
   const mine = lights.mine[b.round] ?? { found: [], wrong: [] };
   const targets = r.targets ?? r.pieces;
@@ -106,11 +108,12 @@ export function lightsStatus(lights: LightsView, graceMs: number, now: number): 
   const missed = r.pieces.length - mine.found.length;
   const note =
     b.open ? `${mine.found.length}/${r.pieces.length}`
-    : b.waiting ? `${mine.found.length}/${r.pieces.length} · waiting for the others`
-    : missed ? `Missed ${missed}: −${missed * cost}`
-    : r.pieces.length > 1 ? "Found them all!" : "Found it!";
+    : b.waiting ? say("boss.lightsWaiting", { n: mine.found.length, of: r.pieces.length })
+    : missed ? say("boss.lightsMissed", { n: missed, cost: missed * cost })
+    : r.pieces.length > 1 ? say("boss.foundThem") : say("boss.foundIt");
   const brief = !b.open && !b.waiting && missed ? `−${missed * cost}` : `${mine.found.length}/${r.pieces.length}`;
-  return { prompt, short, note, brief, meter: true, key: `round-${b.round}` };
+  const noteShort = b.waiting ? say("boss.lightsWaitingShort", { n: mine.found.length, of: r.pieces.length }) : undefined;
+  return { prompt, short, note, ...(noteShort ? { noteShort } : {}), brief, meter: true, key: `round-${b.round}` };
 }
 
 /**
@@ -139,7 +142,7 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
     <div class="lo-dock" data-step={st.key}>
       <span ref={box} data-tut="lights-prompt" class={`lo-prompt${level ? " small" : ""}`} data-fit={level}>
         {/* (A hyphenated word, "c-pawn" or "c-file", never splits over two rows.) */}
-        <strong>{(level === 3 ? st.short : st.prompt).split(/(\S+-\S+)/).map((w, i) => (i % 2 ? <span class="lo-word">{w}</span> : w))}</strong> <span class="muted">{level > 1 ? st.brief : level ? st.note.replace(" for the others", "") : st.note}</span>
+        <strong>{(level === 3 ? st.short : st.prompt).split(/(\S+-\S+)/).map((w, i) => (i % 2 ? <span class="lo-word">{w}</span> : w))}</strong> <span class="muted">{level > 1 ? st.brief : level ? (st.noteShort ?? st.note) : st.note}</span>
       </span>
       {st.meter && c ? (
         <span
@@ -149,7 +152,7 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct ?? 0}
-          aria-label={`The crowd has found ${pct ?? 0}% of his pieces so far; it needs ${Math.round(hold * 100)}%`}
+          aria-label={say("boss.crowdFound", { pct: pct ?? 0, need: Math.round(hold * 100) })}
           data-found={c.found}
           data-settled={c.settled}
           data-asked={c.asked}
@@ -159,7 +162,7 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
             <b style={{ left: `${hold * 100}%` }} />
           </span>
           <span class="lo-meter-pct">{pct === null ? "—" : `${pct}%`}</span>
-          <span class="lo-meter-of muted"><span class="lo-meter-needs">needs </span>{Math.round(hold * 100)}%</span>
+          <span class="lo-meter-of muted"><span class="lo-meter-needs">{say("boss.needs")} </span>{Math.round(hold * 100)}%</span>
         </span>
       ) : (
         <span class="lo-meter" aria-hidden="true" />
@@ -280,7 +283,7 @@ export function LightsOutLayer({ boss, lights, now, orientation, graceMs, onTap 
       {!gone && (
         <div class="power-moment pm-lights">
           {/* (Its banner off the board as he drops: a boss banner's whole length since Oct 24, and he drops as it goes.) */}
-          {t < lightsBannerMs() && <PowerBanner boss={boss} side={boss.crowdSide} text="LIGHTS OUT!" tone="dark" ms={lightsBannerMs()} />}
+          {t < lightsBannerMs() && <PowerBanner boss={boss} side={boss.crowdSide} text={say("boss.lightsOut")} tone="dark" ms={lightsBannerMs()} />}
           {act && home && landed && <WhereHeStands key={act.since} run={`${lights.key}:lights:${act.since}`} {...act} boss={boss.name} />}
           {act && !home && (
             <span class="pm-hollow-spot" style={lightsOutSpot(kit.ch, kit.barScale)}>
@@ -297,14 +300,14 @@ export function LightsOutLayer({ boss, lights, now, orientation, graceMs, onTap 
       {tr && open && <TimerBar startsAt={at + tr.at} deadline={at + deadline} total={tr.until - tr.at} />}
       {bumpAt > 0 && now < bumpAt + 800 && (
         <span key={`bump-${round}-${used}`} class="lo-plus" aria-hidden="true">
-          +1s
+          {say("boss.plusSecond")}
         </span>
       )}
       {open && (
         <div
           class="lo-taps"
           role="grid"
-          aria-label="Tap where his pieces are"
+          aria-label={say("boss.tapPieces")}
           onPointerDown={(e) => {
             const squares = boardSquares(e.currentTarget as HTMLElement);
             const sq = squares ? squareAtPoint(squares, e.clientX, e.clientY, orientation) : null;

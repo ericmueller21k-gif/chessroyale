@@ -18,6 +18,7 @@ export type { Stand };
  */
 import type { TowerBack } from "./Town.tsx";
 import type { TownPages } from "./TownChatTools.tsx";
+import type { LeaveTo } from "./LeaveTown.tsx";
 export interface BotGameAsk {
   seat: string;
   name: string;
@@ -30,7 +31,7 @@ export interface BotGameAsk {
 type Props = {
   onBack: () => void;
   /** Leaving for another screen: asked first ("Leave Chess Town?", LeaveTown.tsx); the town's back button and chat sign-up use it. */
-  askLeave: (dest: string, go: () => void) => void;
+  askLeave: (to: LeaveTo, go: () => void) => void;
   /** Away too long (town/afk.ts): out of the town, home, with "You've been dropped from the town". */
   onAway: () => void;
   /** A guest's town time is up and they tapped Sign up: out of the town to the app's sign-in. */

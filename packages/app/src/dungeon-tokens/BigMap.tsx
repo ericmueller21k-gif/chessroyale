@@ -7,6 +7,8 @@
  * the window's size changes; never in a frame loop.
  */
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { Fit } from "../components/Fit.tsx";
+import { t, type Key } from "../i18n/index.ts";
 import { COLOR, FOG, PICKUP, YOU } from "./minimap.ts";
 import { isGoal, kindAt, type Place, type Tile } from "./rules.ts";
 import { keyOf, type Run } from "./state.ts";
@@ -118,14 +120,14 @@ export function drawBigMap(cv: HTMLCanvasElement, p: Place, run: Run, boxW: numb
 }
 
 /** What a mark on the big map means: its legend. */
-const LEGEND: readonly { label: string; cls: string }[] = [
-  { label: "You", cls: "dt-k-you" },
-  { label: "Where you've walked", cls: "dt-k-trail" },
-  { label: "Minion", cls: "dt-k-minion" },
-  { label: "Beaten", cls: "dt-k-beaten" },
-  { label: "Present", cls: "dt-k-present" },
-  { label: "Opened", cls: "dt-k-opened" },
-  { label: "Piece to pick up", cls: "dt-k-pickup" },
+const LEGEND: readonly { label: Key; cls: string }[] = [
+  { label: "dungeon.keyYou", cls: "dt-k-you" },
+  { label: "dungeon.keyTrail", cls: "dt-k-trail" },
+  { label: "dungeon.keyMinion", cls: "dt-k-minion" },
+  { label: "dungeon.keyBeaten", cls: "dt-k-beaten" },
+  { label: "dungeon.keyPresent", cls: "dt-k-present" },
+  { label: "dungeon.keyOpened", cls: "dt-k-opened" },
+  { label: "dungeon.keyPickup", cls: "dt-k-pickup" },
 ];
 
 /** (Tests) How many times the big map was drawn since the page loaded. */
@@ -147,11 +149,11 @@ export function BigMap({ place, run, onClose }: { place: Place; run: Run; onClos
     return () => removeEventListener("resize", draw);
   }, [run]);
   return (
-    <div class="dt-bigmap" role="dialog" aria-label="Map of the maze" onClick={onClose}>
+    <div class="dt-bigmap" role="dialog" aria-label={t("dungeon.mapOf")} onClick={onClose}>
       <div class="dt-bigmap-head">
-        <span class="dt-bigmap-title">Map</span>
+        <span class="dt-bigmap-title">{t("dungeon.map")}</span>
         <button type="button" class="dt-btn" onClick={onClose}>
-          Close
+          <Fit k="dungeon.close" />
         </button>
       </div>
       <div ref={area} class="dt-bigmap-area">
@@ -161,7 +163,7 @@ export function BigMap({ place, run, onClose }: { place: Place; run: Run; onClos
         {LEGEND.map((k) => (
           <li key={k.cls}>
             <span class={`dt-k ${k.cls}`} />
-            {k.label}
+            {t(k.label)}
           </li>
         ))}
       </ul>

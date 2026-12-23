@@ -1,9 +1,10 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { BANNED_LINE, pausedLine } from "@chessroyale/core";
 import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
 import { planWaiting, planWords } from "../packages/app/src/tower-plan.ts";
+import { fill, type Vars } from "../packages/app/src/i18n/index.ts";
 import { TOWER_PARTY_LINES } from "../packages/server/src/squads-party.ts";
 
 /**
@@ -14,6 +15,10 @@ import { TOWER_PARTY_LINES } from "../packages/server/src/squads-party.ts";
  * going on alone ("you can continue on your own, but it's just solo from that point forward"); the reward card's Go to inventory over a
  * party's end screen (Nov 22: a layer, the party kept). `STILLS=<dir>` writes the stills.
  */
+
+/** The tower's English (the app loads it with its screens; there's none in Node). */
+const TOWER: Record<string, string> = JSON.parse(readFileSync(new URL("../packages/app/src/i18n/tower/en.json", import.meta.url), "utf8"));
+const say = (key: string, vars?: Vars) => fill(TOWER[key]!, vars);
 
 const STILLS = process.env.STILLS;
 const NEWS = { timeout: 25_000 };
@@ -452,15 +457,15 @@ test("the clerk's card: its three ways and the open parties always there; Open y
   await expect(opens(clerk).locator(".tw-open-row").first()).toBeVisible({ timeout: 20_000 });
   const four = ["a", "b", "c", "d"].map((id) => ({ id, floor: 99 }));
   const longest = [
-    planWaiting(planWords({ kind: "continue", floor: 98, back: four }, "a").line, 3),
-    planWaiting(planWords({ kind: "new", ends: four }, "a").line, 3),
-    planWaiting(planWords({ kind: "continue", floor: 98, back: four }, "e").line, 3),
+    planWaiting(planWords({ kind: "continue", floor: 98, back: four }, "a", say).line, 3, say),
+    planWaiting(planWords({ kind: "new", ends: four }, "a", say).line, 3, say),
+    planWaiting(planWords({ kind: "continue", floor: 98, back: four }, "e", say).line, 3, say),
     // (With the climb's lives once one is spent (Nov 20): none left is the longest.)
-    planWaiting(planWords({ kind: "continue", floor: 98, back: four, lives: 0 }, "a").line, 3),
-    planWaiting(planWords({ kind: "continue", floor: 98, back: four, lives: 0 }, "e").line, 3),
+    planWaiting(planWords({ kind: "continue", floor: 98, back: four, lives: 0 }, "a", say).line, 3, say),
+    planWaiting(planWords({ kind: "continue", floor: 98, back: four, lives: 0 }, "e", say).line, 3, say),
     // (A host's solo climb (Dec 4): the host's own words while three aren't ready, and a friend's with the longest name.)
-    planWaiting(planWords({ kind: "host", host: "a", name: "W".repeat(16), floor: 98, lives: 0, turns: true }, "a").line, 3),
-    planWords({ kind: "host", host: "a", name: "W".repeat(16), floor: 98, lives: 0, turns: true }, "e").line,
+    planWaiting(planWords({ kind: "host", host: "a", name: "W".repeat(16), floor: 98, lives: 0, turns: true }, "a", say).line, 3, say),
+    planWords({ kind: "host", host: "a", name: "W".repeat(16), floor: 98, lives: 0, turns: true }, "e", say).line,
     TOWER_PARTY_LINES.needTwo,
     TOWER_PARTY_LINES.openWait(60_000),
     `${"W".repeat(16)}'s account has been deleted. Kick them to climb on.`,

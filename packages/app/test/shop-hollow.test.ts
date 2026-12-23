@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { BOSS_CRATES, bossCrateOf } from "@chessroyale/core";
 import { SHOP_HOLLOW_CRATE_AT, SHOP_HOLLOW_FLOOR, SHOP_HOLLOW_LAYOUT, SHOP_HOLLOW_LIGHTS, SHOP_HOLLOW_MARKS, SHOP_HOLLOW_PIECES, SHOP_HOLLOW_POOLS, rockPiece } from "../src/town/shops/hollow-art.ts";
 import { SHOP_BLITZ_LAYOUT } from "../src/town/shops/blitz-art.ts";
@@ -14,6 +15,8 @@ import { newPt, newView, proj, setView } from "../src/town/camera.ts";
 import { renderFrame, type Character, type Frame } from "../src/characters/sprite.ts";
 import { BOSS_HOLLOW_INTRO } from "../src/characters/hollow-intro.ts";
 import { bossKit } from "../src/characters/kits.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /**
  * Hollow's cave (Nov 3; docs/decisions/2026-11-03-hollow-shop.md): the first room that isn't a box. Its floor's shape (the art's

@@ -6,6 +6,7 @@
  */
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { AREA_BANNER } from "@chessroyale/core";
+import { lang, t } from "../i18n/index.ts";
 
 export interface AreaBannerText {
   /** The gold line above: the boss's name and 's, or the back room's; null for a room without a boss (just the name). */
@@ -18,13 +19,14 @@ export interface AreaBannerText {
 export function areaBannerOf(def: { boss?: string | null; part?: "back" | "landing" | "top" }, homeName: string): AreaBannerText {
   // (The walk-up's floors, Nov 13: "Second floor", "Top floor" over its name; its hall, as every home's front, its boss's.)
   // (Not the boss's name again over a name that starts with it, Nov 16: "CHANDY'S" over "CHANDY'S SWAMP".)
-  const own = def.boss ? `${def.boss}'s` : null;
+  const own = def.boss ? t("town.whose", { boss: def.boss }) : null;
   // (Any name that starts with the boss's own name, as a whole word, possessive or not: "Puddles' Botanical Garden", and
   // "Ginger Igloo", "Hollow Peak", "Moo & Moon Meadow" too (Eric, Nov 16: "they say the boss's name twice").)
   const lead = homeName.toLowerCase();
   const name = def.boss?.toLowerCase() ?? "";
-  const repeats = !!name && lead.startsWith(name) && /^(?:$|[\s'’])/.test(lead.slice(name.length));
-  const sub = def.part === "back" ? "Back room" : def.part === "landing" ? "Second floor" : def.part === "top" ? "Top floor" : own && !repeats ? own : null;
+  // (Another language may put the boss last: "El circo de Babur".)
+  const repeats = !!name && (lang() === "en" ? lead.startsWith(name) && /^(?:$|[\s'’])/.test(lead.slice(name.length)) : lead.includes(name));
+  const sub = def.part === "back" ? t("town.backRoom") : def.part === "landing" ? t("town.secondFloor") : def.part === "top" ? t("town.topFloor") : own && !repeats ? own : null;
   return { sub: sub && sub.toUpperCase(), title: homeName.toUpperCase() };
 }
 

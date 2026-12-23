@@ -1,3 +1,5 @@
+import { Fit } from "./Fit.tsx";
+import { t as say } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Fragment, createPortal, memo } from "preact/compat";
@@ -220,7 +222,7 @@ export function BossDock(props: BossDockProps) {
   const row = (
       <div class={`history-nav boss-dock-main${view?.browsing ? " browsing" : ""}${wide ? " wide" : ""}`}>
         {!wide && (
-          <button type="button" class="nav-btn" aria-label="Previous move" disabled={!view || view.ply === 0} onClick={() => view?.go(view.ply - 1)}>
+          <button type="button" class="nav-btn" aria-label={say("boss.prevMove")} disabled={!view || view.ply === 0} onClick={() => view?.go(view.ply - 1)}>
             <Chevrons back />
           </button>
         )}
@@ -229,8 +231,8 @@ export function BossDock(props: BossDockProps) {
           {!wide && raceInBox && <RaceBadge boss={boss} />}
           <div class="dk-text" role="status" aria-live="polite" ref={words}>
             {view?.browsing ? (
-              <button type="button" class="history-label" onClick={() => view.live()} aria-label="Back to the live position">
-                Move {moveNo(view.ply)}<Long> · {view.ply}/{nav!.total}</Long> · back to live
+              <button type="button" class="history-label" onClick={() => view.live()} aria-label={say("boss.backLiveSaid")}>
+                {say("boss.moveNo", { n: moveNo(view.ply) })}<Long> · {view.ply}/{nav!.total}</Long> · {say("boss.backLive")}
               </button>
             ) : match.reconnecting ? (
               <strong class="link-down">{RECONNECTING}</strong>
@@ -242,7 +244,7 @@ export function BossDock(props: BossDockProps) {
           {!wide && !pane && clock !== null && <DockClock match={match} boss={boss} run={clock} gagAt={gagAt} />}
         </div>
         {!wide && (
-          <button type="button" class="nav-btn" aria-label="Next move" disabled={!view?.browsing} onClick={() => view?.go(view.ply + 1)}>
+          <button type="button" class="nav-btn" aria-label={say("boss.nextMove")} disabled={!view?.browsing} onClick={() => view?.go(view.ply + 1)}>
             <Chevrons />
           </button>
         )}
@@ -407,14 +409,14 @@ function PartyMates({ match, side }: { match: GameView; side: "w" | "b" }) {
     .sort((a, b) => a[1] - b[1]);
   const standing = (id: string) => match.standings().find((s) => s.id === id);
   return (
-    <div class="dk-mates" role="group" aria-label="Your team">
+    <div class="dk-mates" role="group" aria-label={say("boss.yourTeam")}>
       {mates.map(([id, seat]) => {
         const st = standing(id);
         const live = liveAt !== null && now >= liveAt;
         const can = mayKick(id);
         const name = match.nameOf(id);
         return (
-          <div class="dk-mate" key={id} style={{ "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] }} aria-label={`${name}: ${picked(id) ? "picked" : "thinking"}`}>
+          <div class="dk-mate" key={id} style={{ "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] }} aria-label={say(picked(id) ? "boss.picked" : "boss.thinkingMate", { name })}>
             <span class="pt-disc" aria-hidden="true" />
             <span class="dk-mate-art" aria-hidden="true">
               <Avatar look={st ? pawnLook(st).look : undefined} side={side} />
@@ -437,7 +439,7 @@ function PartyMates({ match, side }: { match: GameView; side: "w" | "b" }) {
                 type="button"
                 class={`dk-kick${live ? "" : " off"}`}
                 aria-disabled={!live || undefined}
-                aria-label={`Kick ${name}`}
+                aria-label={say("boss.kickName", { name })}
                 onClick={() => {
                   if (!live) return;
                   if (asking !== id) return setAsking(id);
@@ -445,7 +447,7 @@ function PartyMates({ match, side }: { match: GameView; side: "w" | "b" }) {
                   match.partyKick?.(id);
                 }}
               >
-                {asking === id ? "Kick?" : "Kick"}
+                <Fit k={asking === id ? "boss.kickAsk" : "boss.kick"} />
               </button>
             )}
           </div>
@@ -591,7 +593,7 @@ export function DockClock({ match, boss, run, gagAt }: { match: GameView; boss: 
   // (His gag's clock looks as if it runs, until it's given back.)
   const ticking = !!run || (gag !== null && gag < hangOnTimeline().upAt);
   return (
-    <span data-tut="clock" class={`dk-clock${ticking ? " running" : " held"}${low ? " low" : ""}${plus ? " plus" : ""}`} role="timer" aria-label={`Your clock: ${clockShown(ms)}`} data-gag={gag !== null ? "" : undefined}>
+    <span data-tut="clock" class={`dk-clock${ticking ? " running" : " held"}${low ? " low" : ""}${plus ? " plus" : ""}`} role="timer" aria-label={say("boss.yourClock", { time: clockShown(ms) })} data-gag={gag !== null ? "" : undefined}>
       <span ref={timeRef} class="dk-time" aria-hidden="true">
         {clockShown(ms)}
       </span>
@@ -842,7 +844,7 @@ const GodKingUnit = memo(function GodKingUnit({
             disabled={!power.enabled}
             onClick={onPower}
             aria-label={
-              power.inUse ? "Power-up in use: the engine's top 3 moves" : power.enabled ? `Use a power-up: the engine's top 3 moves (${count} left)` : `Power-ups: ${count}`
+              power.inUse ? say("boss.powerInUse") : say(power.enabled ? "boss.powerUse" : "boss.powerCount", { n: count })
             }
           >
             <span class="gk-power-pill">
@@ -851,7 +853,7 @@ const GodKingUnit = memo(function GodKingUnit({
             </span>
           </button>
         )}
-        <span class="gk-unit-btn" role="img" aria-label={`${TheChampion()} has fallen`}>
+        <span class="gk-unit-btn" role="img" aria-label={say("boss.kingFallen", { name: TheChampion() })}>
           <GodKingFallen side={side} />
         </span>
         {!power && <span class="gk-unit-charges" />}
@@ -867,7 +869,7 @@ const GodKingUnit = memo(function GodKingUnit({
       <div class="gk-unit benched">
         {/* (Silent: his words in this fight ended with phase 1.) */}
         <VoiceBubble voice={kingVoice} class="gk-bubble" speaker={speaker} longest={LONGEST_LINE} hidden />
-        <button type="button" class="gk-unit-btn" disabled aria-label={`${championName()}: can't be called in phase 2`}>
+        <button type="button" class="gk-unit-btn" disabled aria-label={say("boss.kingNotNow", { name: championName() })}>
           <GodKingSprite side={side} anim="idle" since={0} class="idle" />
         </button>
         <span class="gk-unit-charges" aria-hidden="true">
@@ -888,7 +890,7 @@ const GodKingUnit = memo(function GodKingUnit({
           playKing("kingCant");
           setNopeAt(Date.now());
         }}
-        aria-label={ready ? `${championName()}: tap to summon ${championWords().him}` : spent ? `${championName()}: no charges left` : championName()}
+        aria-label={ready ? say("boss.kingTap", { name: championName(), him: championWords().him }) : spent ? say("boss.kingSpent", { name: championName() }) : championName()}
       >
         <GodKingSprite
           side={side}
@@ -899,7 +901,7 @@ const GodKingUnit = memo(function GodKingUnit({
         />
         <span class="gk-whole" data-tut="champion-whole" data-tut-room="0" aria-hidden="true" style={litBox()} />
       </button>
-      <span class="gk-unit-charges" aria-label={`${charges} charges left`}>
+      <span class="gk-unit-charges" aria-label={say("boss.chargesLeft", { n: charges })}>
         <Crowns n={charges} />
       </span>
     </div>
@@ -914,8 +916,8 @@ type MenuPick = boolean | "dice" | { item: string };
 function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPick }: { strike?: StrikeState; struck: boolean; kingOff?: boolean; items?: readonly ItemRow[]; onPick: (pick: MenuPick) => void }) {
   const strikeOff = struck || !!strike?.mine;
   const items: { key: string; label: string; note: string; off: boolean; pick: MenuPick | null; dice?: true; item?: string; icon?: string }[] = [
-    { key: "move", label: "Play move", note: kingOff ? "No charges left." : "Full strength. Uses your turn.", off: kingOff, pick: false },
-    { key: "strike", label: "Strike", note: kingOff ? "No charges left." : struck ? "Already struck." : strike?.mine ? `Called ${strike.calls}/${strike.needed}.` : "Weakens its next move.", off: kingOff || strikeOff, pick: true },
+    { key: "move", label: say("boss.playMove"), note: say(kingOff ? "boss.noCharges" : "boss.fullStrength"), off: kingOff, pick: false },
+    { key: "strike", label: say("boss.strike"), note: kingOff ? say("boss.noCharges") : struck ? say("boss.alreadyStruck") : strike?.mine ? say("boss.called", { n: strike.calls, of: strike.needed }) : say("boss.weakens"), off: kingOff || strikeOff, pick: true },
     // (Your items under them, headed "Items" (v2; Eric, Dec 9): the Dice Block's Roll, live on your turn; every other item greyed with its state.)
     ...yours.map((r) => ({ key: `item:${r.id}`, label: r.label, note: r.note, off: r.off, pick: r.dice ? ("dice" as const) : r.use ? { item: r.id } : null, icon: r.id, ...(r.dice ? { dice: true as const } : { item: r.id }) })),
   ];
@@ -924,13 +926,13 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => fitCommandMenu(box.current), []);
   return (
-    <div ref={box} class={`gk-command${yours.length ? " gk-with-items" : ""}`} role="menu" aria-label={`${championName()} commands`}>
+    <div ref={box} class={`gk-command${yours.length ? " gk-with-items" : ""}`} role="menu" aria-label={say("boss.commands", { name: championName() })}>
       {items.map((it, i) => (
         <Fragment key={it.key}>
           {i === 2 && (
             <>
               <span class="gk-command-sep" aria-hidden="true" />
-              <span class="gk-command-head">Items</span>
+              <span class="gk-command-head">{say("boss.items")}</span>
             </>
           )}
           <button

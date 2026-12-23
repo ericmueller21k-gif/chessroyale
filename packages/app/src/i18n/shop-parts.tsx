@@ -1,5 +1,6 @@
 import { CAPSULE_TEXT, CHAMPION_LINES, CHROMAS, CRATE_BONUS, ETCH_TIERS, SHOP, TRACKERS, bundleCrates, crateName, itemColor, itemDef, neverTrades, ownColors, shopBossCrates, tierChance, type CrateOffer, type ItemSlot, type ItemTier } from "@chessroyale/core";
 import { KEY_LOST_LINE, NEEDS_ACCOUNT_LINE, SIGNED_OUT_LINE } from "../account.ts";
+import { listed } from "./list.ts";
 import { lang, locale, num, t, type Key } from "./index.ts";
 
 /**
@@ -25,11 +26,7 @@ export function percent(x: string | number): string {
   return `${num(Number(x), { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 }
 
-/** "a, b and c" (or "or"), joined as the language shown does; English has no comma before the "and", as the game writes it. */
-export function listed(items: readonly string[], kind: "and" | "or" = "and"): string {
-  if (lang() !== "en") return new Intl.ListFormat(lang(), { type: kind === "and" ? "conjunction" : "disjunction" }).format(items);
-  return items.length > 1 ? `${items.slice(0, -1).join(", ")} ${kind} ${items.at(-1)}` : (items[0] ?? "");
-}
+export { listed };
 
 /** A rarity's name: "Legendary". */
 export const tierWord = (tier: ItemTier): string => t(`locker.tier.${tier}`);

@@ -61,14 +61,9 @@ export function wallTakenLine(taken: readonly string[]): string {
   return `It took ${listed(parts)}.`;
 }
 
-/** The wall's card's title, and the maze's line while you stand next to the wall. */
-export const WALL_TITLE = "A wall of ice";
-export const WALL_NOTE = "The Abominable Snowman is behind this wall of ice.";
 /** The server's refusals (POST /api/dungeon/snowman/wall). */
 export const WALL_SIGN_IN = "Sign in to break this wall.";
 export const WALL_SHORT = `You need ${SNOWMAN_WALL.tokens} boss tokens to break this wall.`;
 export const WALL_NOT_BROKEN = "The wall couldn't be broken. Try again.";
-/** The card's line when the server can't say where the wall is (no answer yet, or none): nothing has been tried. */
-export const WALL_UNKNOWN = "The wall can't be broken right now. Try again soon.";
 /** The pop-up as it breaks (with wallTakenLine after it). */
 export const WALL_BROKE = "You broke the wall of ice!";

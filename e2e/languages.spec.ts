@@ -30,8 +30,10 @@ const EN = wordsOf("en");
 
 /**
  * The screens moved to `t()` so far, each with what shows once it's drawn: Settings (the side menu beside it on a computer), the
- * Handbook, your friends, home, Boss Battle, the ladder and your profile. `settled`: what shows once its late parts are in, where it has any (Settings' account, email
- * and friends sections wait on the server): an element whose `data-settled` is "1" once all of them came, "failed" if one didn't.
+ * Handbook, your friends, home, Boss Battle, the ladder, your profile, the match's and the shop's screens, Chess Town, the dungeon and the
+ * boss battles' and tower's end pages (not the Colosseum: each opening seats other bots). `settled`: what shows once its late parts are in,
+ * where it has any (Settings' account, email and friends sections wait on the server): an element whose `data-settled` is "1" once all of
+ * them came, "failed" if one didn't.
  */
 const SCREENS: readonly Screen[] = [
   { path: "/settings", ready: ".fd-settings h1", settled: ".fd-settings[data-settled]" },
@@ -43,6 +45,11 @@ const SCREENS: readonly Screen[] = [
   { path: "/profile", ready: ".fd-page .fd-seen" },
   ...MATCH_SCREENS,
   ...SHOP_SCREENS,
+  { path: "/town", name: "Chess Town", ready: 'canvas[data-ready="1"]', areas: ["town"] },
+  { path: "/dungeon-tokens", name: "the dungeon's floor", ready: ".dt-title", areas: ["dungeon"] },
+  { path: "/?scene=boss-win-stand", name: "a boss battle won", ready: ".boss-results .results-top", areas: ["boss", "results"] },
+  { path: "/?scene=tower-floor", name: "a tower floor won", ready: ".tw-result", areas: ["tower", "results"] },
+  { path: "/?scene=tower-climb-over", name: "a climb over", ready: ".tw-result", areas: ["tower", "results"] },
 ];
 
 const NOW = new Date("2026-12-23T18:00:07Z");
@@ -125,7 +132,8 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     // (The guest account is made before the page opens: a page making it as it asks for the ladder showed another row of your own.)
     await ctx.request.get("/api/me");
     await page.goto(`${path}${path.includes("?") ? "&" : "?"}lang=${lang}`);
-    await expect(page.locator(ready)).toBeVisible();
+    // (As long as town.spec.ts gives it: Chess Town's map takes more than 5 s to be drawn on a busy machine.)
+    await expect(page.locator(ready)).toBeVisible({ timeout: 40_000 });
     await open?.(page);
     await page.evaluate(() => document.fonts.ready);
     // The screen's late parts are in before measuring (Dec 18: Settings' account and email sections wait on the server's answers, and a

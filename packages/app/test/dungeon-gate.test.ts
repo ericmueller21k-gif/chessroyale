@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords, t } from "../src/i18n/index.ts";
 import { HOLIDAY_DUNGEON } from "@chessroyale/core";
 import { renderFrame } from "../src/characters/sprite.ts";
 import { bakeList } from "../src/town/bake.ts";
@@ -8,12 +9,15 @@ import { trailWorld, type TownPics } from "../src/town/world-town.ts";
 import { lotArt, streetBoxes } from "../src/town/boxes.ts";
 import { BANG_COLS, BANG_ROWS, bangLift, bangRows } from "../src/town/gate-bang.ts";
 import { TOWN_FEEL } from "../src/town/feel.ts";
+import { placeName } from "../src/town/place-name.ts";
 import { DUNGEON_GATE, daysLeftLine, dungeonDaysLeft, dungeonOpen, gateDress } from "../src/town/dungeon-gate.ts";
 import { dungeonAskedFor } from "../src/test-switches.ts";
 import { MAP_DUNGEON, MAP_H, MAP_W, colosseumPoint, dungeonPoint } from "../src/town/minimap.ts";
 import { makeTownArt, townWants } from "../src/town/pictures.ts";
 import { STREET_LOTS } from "../src/town/street.ts";
 import { DUNGEON_PLACE, PROPS, onDungeonGate, walkable } from "../src/town/world.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /**
  * The Holiday Dungeon's way in from Chess Town (Dec 18; Eric's brief, Dec 17: "an entrance, like how the Coliseum is. It can be to the
@@ -221,10 +225,11 @@ describe("the gate's card (Town.tsx; town.css)", () => {
     const at = tsx.indexOf('{card?.kind === "dungeon" && (');
     expect(at).toBeGreaterThan(0);
     const block = tsx.slice(at, tsx.indexOf('{card?.kind === "coliseum" && (', at));
-    expect(block).toMatch(/<h2>\{HOLIDAY_DUNGEON\.name\}<\/h2>/);
+    expect(block).toMatch(/<h2>\{placeName\("dungeon"\)\}<\/h2>/);
     expect(block).toMatch(/<ClockIcon \/>\s*<span>\{dungeonLeft\}<\/span>/);
-    expect(block).toMatch(/disabled=\{!onDungeon\} onClick=\{\(\) => onDungeon\?\.\(ctl\.current\?\.standNow\(\) \?\? null\)\}>\s*Enter\s*<\/button>/);
-    expect(block).toMatch(/\{!onDungeon && <div class="town-soon">Coming soon<\/div>\}/);
+    expect(block).toMatch(/disabled=\{!onDungeon\} onClick=\{\(\) => onDungeon\?\.\(ctl\.current\?\.standNow\(\) \?\? null\)\}>\s*<Fit k="town\.enter" \/>\s*<\/button>/);
+    expect(block).toMatch(/\{!onDungeon && <div class="town-soon">\{t\("town\.comingSoon"\)\}<\/div>\}/);
+    expect([placeName("dungeon"), t("town.enter"), t("town.comingSoon")]).toEqual([HOLIDAY_DUNGEON.name, "Enter", "Coming soon"]);
   });
   it("the app gives the gate its way in only where the dungeon's page is allowed, and the maze's Back puts you back in the town where you stood", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");

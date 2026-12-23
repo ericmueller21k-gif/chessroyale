@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { BOSS_CRATES, adminFirst, bossCrateOf, bossDef, itemDef } from "@chessroyale/core";
 import { KNIGHT_TURN, LIFE_CLASS, PICTURE_LIGHT, SHOP_SMUDGY_LIGHTS, SHOP_SMUDGY_POOLS, WALL_PANELS, PAINTERS, PAINTER_LOOP, SHOP_SMUDGY_CRATE_AT, SHOP_SMUDGY_LAYOUT, SHOP_SMUDGY_MARKS, SHOP_SMUDGY_PIECES, SHOP_SMUDGY_TABLE_AT, painterPose, stageOf } from "../src/town/shops/smudgy-art.ts";
 import { INTRO_SMUDGY_CLOTH, INTRO_SMUDGY_TABLE, WHIP_BOARD_FRAME } from "../src/town/shops/smudgy-intro-art.ts";
@@ -14,6 +15,8 @@ import { splatTimes, strokeAt } from "../src/town/shops/smudgy-splatter.ts";
 import { SIDEKICK_SHEETS } from "../src/town/sidekick-sheets.ts";
 import { ADMIN_BOTS, BOTS, TOWN_BOTS, isSprite } from "../src/town/world.ts";
 import { renderFrame } from "../src/characters/sprite.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /**
  * Smudgy's studio and his challenge intro (Nov 6; docs/decisions/2026-11-06-smudgy-home.md): the room (the drop cloth and its marks,
