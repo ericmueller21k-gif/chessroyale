@@ -30781,6 +30781,8 @@ body.mo-on .mm-scrim {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* (A card that comes in over the bracket is seen, not scrolled past.) */
+    overflow-anchor: none;
   }
   .sq-game > .sq-panel > * {
     flex: none;

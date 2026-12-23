@@ -452,6 +452,47 @@ test(`after a round ${where} (${format}): the panel has its own room, the board 
   await page.getByRole("button", { name: "Watch the bracket" }).click();
   await expect(page.locator(".sq-panel .sq-card-title")).toContainText("Spectating");
   await at("watching", true);
+  // A phone: your squad's newest box is brought into sight once, by the panel's own scroll; the card's buttons win where both don't fit.
+  if (touch)
+    for (const state of ["through", "watching"] as const)
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const seen = await page.evaluate(async (state) => {
+          const s = (window as any).squads;
+          const drawn = async () => {
+            s.emit();
+            for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+          };
+          // (Through: your next match is known, in the last round left to play. The state begins anew at each size.)
+          const next = s.lobby.bracket.filter((b: any) => b.round === (s.lobby.bracket.some((x: any) => x.round === 1 && x.state !== "over") ? 1 : 2)).pop();
+          const mine = s.mySquad.id;
+          const was = { placed: (s.__out ??= s.placed), squads: (s.__next ??= [...next.squads]) };
+          s.placed = null;
+          next.squads = was.squads.map((x: any) => (x === mine ? null : x));
+          await drawn();
+          if (state === "through") next.squads = [mine, null];
+          else s.placed = was.placed;
+          await drawn();
+          const panel = document.querySelector<HTMLElement>(".sq-panel")!;
+          const room = panel.getBoundingClientRect();
+          const whole = (el: Element) => el.getBoundingClientRect().top >= room.top - 0.5 && el.getBoundingClientRect().bottom <= Math.min(room.bottom, innerHeight) + 0.5;
+          const own = [...panel.querySelectorAll(".sq-bcard.ours")].pop()!;
+          const buttons = [...panel.querySelectorAll(".sq-card .fd-btn")];
+          const foot = parseFloat(getComputedStyle(panel).paddingBottom);
+          const fits = own.getBoundingClientRect().bottom - (buttons[0] ?? own).getBoundingClientRect().top <= room.height - foot;
+          const out = { own: whole(own), fits, top: panel.scrollTop, buttons: buttons.every(whole), page: scrollY, stays: true };
+          // (A player's own scroll stays, whatever is drawn after it.)
+          panel.scrollTop = 7;
+          await drawn();
+          out.stays = panel.scrollTop === 7;
+          return out;
+        }, state);
+        const size = `${state}, ${width} × ${height}`;
+        test.info().annotations.push({ type: "own box", description: `${size}: ${JSON.stringify(seen)}` });
+        expect.soft([seen.buttons, seen.page, seen.stays], size).toEqual([true, 0, true]);
+        expect.soft(seen.own, `your newest box in sight wherever it fits, ${size}`).toBe(seen.fits);
+        if (state === "through") expect.soft(seen.own, `your next match in sight, ${size}`).toBe(true);
+      }
   await page.locator(".sq-panel").getByRole("button", { name: format === "relay" ? "Home" : "Queue again" }).click();
   await expect(page.locator(".sq-game")).toHaveCount(0);
   await page.context().close();

@@ -18,7 +18,7 @@ import { TokenBreakdown } from "../components/SquadsBlocks.tsx";
 import { MercenaryShop } from "../components/MercenaryShop.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { SQ_SIDE } from "../components/SquadsParts.tsx";
-import { CROWD_FRAME, FlagIcon, GAME_MENU, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
+import { COMPUTER_LAYOUT, CROWD_FRAME, FlagIcon, GAME_MENU, MatchMenu, type MatchExit } from "../components/MatchMenu.tsx";
 import { BoardFoot } from "../board-foot.ts";
 import { ReplayButton } from "../components/MoveReplay.tsx";
 import { useGameRank, useGameXp } from "../components/XpResult.tsx";
@@ -351,6 +351,7 @@ function MyTokens({ client }: { client: SquadsClient }) {
 /** The bracket phase: your match, or watching (with the bracket in the panel). */
 function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions: SquadsActions }) {
   const [spectating, setSpectating] = useState(false);
+  const computer = useMedia(COMPUTER_LAYOUT);
   const lobby = client.lobby!;
   const mine = client.mySquad;
   const placed = client.placed && client.placed.placement !== 1 ? client.placed : null;
@@ -381,7 +382,7 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
         </div>
       )}
       {(between || placed) && <MyTokens client={client} />}
-      {(!live || placed) && <Bracket lobby={lobby} mine={mine?.id ?? null} />}
+      {(!live || placed) && <Bracket lobby={lobby} mine={mine?.id ?? null} follow={computer ? undefined : placed && spectating ? "out" : through ? "through" : "between"} />}
     </>
   );
   return (
