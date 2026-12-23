@@ -71,7 +71,7 @@ import { LOCKER_COLUMNS, LOCKER_SCHEMA, NO_ADMINS, clausCrateWon, lockerState, o
 import { BOSS_TOKENS_SCHEMA } from "./boss-tokens.ts";
 import { CLAW_SCHEMA } from "./claw.ts";
 import { WELCOME_SCHEMA, finishedGames, grantWelcomeCrate } from "./welcome.ts";
-import { TUTORIAL_SCHEMA, finishedParts, partsWaiting } from "./tutorial.ts";
+import { TUTORIAL_SCHEMA, finishedParts, partsWaiting, towerBegun } from "./tutorial.ts";
 import { LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
@@ -1641,6 +1641,8 @@ export interface Profile {
   tutorials: TutorialPartId[];
   /** A new account's: the tutorials it's still to be taken into by itself (tutorial.ts partsWaiting). Missing: none. */
   tutorialsWaiting?: TutorialPartId[];
+  /** The tower's tutorial was started, played or skipped (tutorial.ts towerBegun). Missing: never. */
+  towerTutorialBegun?: true;
   /** The day streak (Dec 3; rewards.ts userStreak, core's streak.ts): today's and the longest. Missing if it couldn't be read. */
   streak?: StreakView;
   /**
@@ -1755,6 +1757,7 @@ export async function profile(
     beatSanta,
     tutorials: finishedParts(account.tutorials),
     ...(waiting.length ? { tutorialsWaiting: waiting } : {}),
+    ...(towerBegun(account.tutorials_started) ? { towerTutorialBegun: true as const } : {}),
     recent: rows.map((r) => ({
       mode: r.mode,
       online: !!r.online,

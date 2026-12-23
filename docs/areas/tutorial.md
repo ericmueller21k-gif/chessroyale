@@ -19,11 +19,11 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
 - **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
   waiting, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`). The tower's opens for any other account that has never climbed too,
-  once the tutorials are live: `tower/door.ts` asks the server each visit until it's settled, and the rest here holds for it as well. A part started once, played or skipped, never opens by itself again.
+  once the tutorials are live: `tower/door.ts` asks the server each visit until it's settled (never once it was started on any device: `towerTutorialBegun`), and the rest here holds for it as well. A part started once, played or skipped, never opens by itself again.
   It waits while you're busy (`tutorialsHeld`, `open.ts`): a match, a search or lobby (stepped out of too), a party or its sheet, an invite, or
-  joining one. App.tsx says so with `setBusy`. A pop-up or a card that one mustn't cover holds them with `useHoldTutorials` (home's own, the tower's
-  clerk). Nothing is marked taken, home's pop-ups don't wait for it, and it opens as that ends. A new way to search or play goes in `setBusy`.
-  In the tower it opens only in the lobby, never on the walk up to a floor (`lobbyUp`, Town.tsx) or over a floor's question there. A part begun from the list counts as taken.
+  joining one. App.tsx says so with `setBusy`. A pop-up or a card that one mustn't cover holds them with `useHoldTutorials` (home's own). A room's
+  card (`ShopRoom.tsx`), a question or window over the town (`OnTop`, `back-steps.ts`) and a page over it (`townLayer`) hold them already. Nothing is marked taken, home's pop-ups don't wait for it, and it opens as that ends. A new way to search or play goes in `setBusy`.
+  In the tower it opens only in the lobby, never on the walk up to a floor (`lobbyUp`, Town.tsx) or over a floor's question there. Known to be due as you walk in, it opens under the door's black (`tookIn`, `take-in.ts`), and the lobby shows as it ends. A part begun from the list counts as taken.
   It first hears whether a friend's invite is waiting, for `TUTORIAL.inviteWaitMs` at most.
   On a test server every account is new; e2e contexts start past it (`tutorialsTaken`).
 - **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none.
@@ -43,9 +43,11 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
    still need them, `tutorials.inMatch` ("Finish your match first.") too.
 3. `TUTORIAL.live` is true, `TUTORIAL.newFrom` is that moment, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
    Until `newFrom` is set, no account counts as new on the live site.
+4. One try on a real Android phone: a tutorial opens by itself as the page loads, and after it Chrome's own Back works before any tap.
 
 ## Settings and tests
 
 `TUTORIAL` in `packages/core/src/settings.ts`. `packages/app/test/tutorial-kit.test.ts` and `tutorial-progress.test.ts`,
 `packages/server/test/tutorial.test.ts`, `e2e/tutorial-kit.spec.ts`. `e2e/tutorial-box.spec.ts` walks each part at every key size and fails where
 his box covers what it explains, or that is off the screen; a part in `TUTORIAL.parts` is in it by itself.
+The walk plays on at the project's smallest size between steps (a town on the biggest canvas takes 2 s a call on CI); a part near 3 minutes is split (`from`, `until`).

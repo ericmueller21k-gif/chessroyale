@@ -47,3 +47,26 @@ test("skipping the 50 v 50 tutorial goes to its end card", async ({ page }) => {
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.getByTestId("tut-end")).toBeVisible();
 });
+
+test("the window resized at the podium and tapped on at once: the XP step's row is lit, on the screen", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "a computer's window");
+  test.setTimeout(120_000);
+  for (const [width, height] of [[1366, 768], [1920, 1080]] as const) {
+    await page.setViewportSize({ width: 900, height: 700 });
+    await page.goto("/?nolanding&quick&tutorial=crowd&at=podium");
+    const at = (step: string) => page.locator(`.tut-root[data-step="${step}"][data-state="line"]`);
+    await expect(at("podium")).toBeVisible({ timeout: 60_000 });
+    // (Long enough for the light to have found the podium whole on the screen.)
+    await page.waitForTimeout(600);
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    await expect(async () => {
+      if (!(await at("xp").count())) await page.mouse.click(12, 300);
+      await expect(at("xp")).toBeVisible({ timeout: 400 });
+    }).toPass({ intervals: [50], timeout: 2500 });
+    await page.waitForTimeout(500);
+    const row = (await page.locator('.tut-stage [data-tut~="xp"]').boundingBox())!;
+    expect(row.y, `${width} x ${height}`).toBeGreaterThan(0);
+    expect(row.y + row.height, `${width} x ${height}`).toBeLessThan(height);
+  }
+});

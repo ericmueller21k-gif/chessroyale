@@ -72,9 +72,16 @@
   font: 800 16px/1.25 Archivo, system-ui, sans-serif;
 }
 .tl-about {
+  display: grid;
   color: var(--fd-sub);
   font-size: 13px;
   line-height: 1.25;
+}
+.tl-about > span {
+  grid-area: 1 / 1;
+}
+.tl-unseen {
+  visibility: hidden;
 }
 .tl-play {
   min-height: 44px;

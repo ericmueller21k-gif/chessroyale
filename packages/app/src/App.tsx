@@ -3055,7 +3055,7 @@ export function App() {
   // (What a new account's tutorials wait for, tutorial/open.ts. `duelLinkUsed`, `startedAgain`: /1v1, a reload's search or its battle starts once the account is known.)
   setBusy(
     () =>
-      !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty) ||
+      !!(match || twoBoards || duel || duelQueue || squads || awayMatch || awaySquads || inLine || watching || showAutoChess || party || partyOpen || crowdParty || townLayer) ||
       loading || rejoining || (!!startAgain && !startedAgain.current) || invite === "checking" || !duelLinkUsed.current || !!towerParty() || !!inviteToast(),
   );
   // What you're doing, for friends' lists (the friends page's "In Chess Town", Eric, Nov 11): a match's mode, a queue or lobby

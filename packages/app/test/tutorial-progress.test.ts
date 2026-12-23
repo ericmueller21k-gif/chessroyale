@@ -7,7 +7,7 @@ const kept = new Map<string, string>();
 const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
 vi.stubGlobal("localStorage", storage);
 
-let profile: { user: { id: string; signedIn: boolean }; admin?: boolean; tutorials?: string[]; tutorialsWaiting?: string[] } | null;
+let profile: { user: { id: string; signedIn: boolean }; admin?: boolean; tutorials?: string[]; tutorialsWaiting?: string[]; towerTutorialBegun?: true } | null;
 let calls: string[];
 let answer: (what: string, part: string) => unknown;
 const refreshed = vi.fn(async () => undefined);
@@ -139,6 +139,10 @@ describe("a new account that's busy", () => {
     old("cy");
     doorSays("cy", false);
     expect([doorAsks(), tutorialWaits("tower")]).toEqual([false, false]);
+    // (Started on another device, played or skipped there: this one never asks.)
+    old("eli");
+    profile = { ...profile!, towerTutorialBegun: true };
+    expect(doorAsks()).toBe(false);
     old("dee");
     tutorialStarted("tower");
     expect([doorAsks(), tutorialWaits("tower")]).toEqual([false, false]);

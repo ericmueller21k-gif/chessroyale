@@ -106,6 +106,15 @@ describe("all five", () => {
     expect((await profile(sql, guest.user, undefined, { newFrom: 0 })).tutorialsWaiting).toBeUndefined();
   });
 
+  it("the tower's tutorial, once started on any device, is said to be, for an account of any age: its door never opens it again", async () => {
+    const { sql, a, b } = await world();
+    const begun = async (user: typeof a.user) => (await profile(sql, user)).towerTutorialBegun;
+    await startTutorial(sql, a.user.id, "crowd", T0);
+    expect(await begun(a.user)).toBeUndefined();
+    await startTutorial(sql, a.user.id, "tower", T0);
+    expect([await begun(a.user), await begun(b.user)]).toEqual([true, undefined]);
+  });
+
   it("a row for a part that isn't one of the five doesn't count toward them", async () => {
     const { sql, db, a, allDone } = await world();
     for (const part of [...TUTORIAL.parts.slice(1), "old-part"]) db.prepare("INSERT INTO tutorials VALUES (?, ?, 1, 2)").run(a.user.id, part);

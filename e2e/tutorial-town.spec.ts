@@ -54,7 +54,8 @@ test("skipped in the middle of Hollow's challenge, the challenge stops at once a
   const room = page.locator(".tut-town .town-shop-canvas");
   await expect(async () => {
     if ((await root(page).getAttribute("data-state")) === "line") await page.mouse.click(12, 300);
-    await expect(room).toHaveAttribute("data-intro", "table", { timeout: 200 });
+    // (Any of its steps once you're at his table: a slow machine looks about once a second, and "table" alone is over in half of one.)
+    await expect(room).toHaveAttribute("data-intro", /^(table|line|pause|charge|swell)$/, { timeout: 200 });
   }).toPass({ intervals: [50], timeout: 90_000 });
   await page.getByTestId("tut-skip").click();
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
