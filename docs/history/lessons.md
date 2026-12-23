@@ -1875,3 +1875,9 @@ Cancel and PLAY again within a second, and the 1 v 1 just found was called off a
 still out. The queue keeps one ticket for each account, so both searches got the same one, and the first search's late cancel canceled it. Each
 half had its own test (a late ticket is canceled; an account is in line once), and none played the two together. The first tries to repeat it
 in the browser looked fine, because the late cancel lacked the test's queue name and went to another queue. It showed at once in the queue players use.
+
+## A new default that moved nearly every boss spec (Dec 23, 2026)
+
+#1694 made Very easy the first difficulty. Its own tests were updated, but no one asked which other specs start a battle without picking a
+difficulty: nearly all of them do, so every boss in them began to play loosely. Alfil's Tusks and Slam tests and Wrangler's smoke test each
+failed now and then, in three of four runs, and each looked like its own flake. The specs now start at Medium in one place.
