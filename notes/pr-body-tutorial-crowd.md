@@ -1,5 +1,5 @@
 The 50 v 50 tutorial: play the mode once, with a match that never leaves the device. Admins only (`/?tutorial=crowd`) until `TUTORIAL.live`.
-Includes the tutorials' kit (`claude/tutorial-kit`, merged at 5035bfa).
+Built on the tutorials' kit (`claude/tutorial-kit` at 0c334ac), whose PR goes first.
 
 **What a player sees**
 - Your pawn shrinks from the beam onto the vote board and the other 99 come in. Three votes, each with only the middle to pick.
@@ -13,16 +13,17 @@ Includes the tutorials' kit (`claude/tutorial-kit`, merged at 5035bfa).
 
 **Checks**
 - New: `test/tutorial-crowd.test.ts` (5) and `e2e/tutorial-crowd.spec.ts` (2, phone and desktop), all passing. The e2e checks that no match, XP, coin or quest request is sent and that no first-game hint is used up.
+- The kit's own specs pass with this part in them, his box against what's lit on every step at every key size included.
 - Changed or removed checks: none. The type check passes.
-- Looked at 13 steps in all 8 key sizes in light and at 1536 x 730 in dark, with the kit's third version; the steps changed since, again.
-- Played through once with reduced motion in dark, phone and computer, on the kit's second version (a throwaway copy of the spec): passes.
+- Looked at 18 steps in all 8 key sizes and at 1536 x 730, light and dark. The podium was then moved clear of his box in a small window, and looked at again at every size in light.
+- Played through with reduced motion in dark, phone and computer (a throwaway copy of the spec): passes.
 - Not run: the rest of the e2e suite, the `@perf` specs.
 
 **Repeats from `crowd-coach.ts`** (left as it is): how to pick, what the score means, when the first cut comes.
 
 **Left out:** es, pt-BR, fr, de and ru, until the English is settled.
 
-Stills: branch `stills/tutorial-crowd`. Decision: `docs/decisions/2026-12-23-tutorial-crowd.md`.
+Stills, a phone video and the size sheets: branch `stills/tutorial-crowd`. Decision: `docs/decisions/2026-12-23-tutorial-crowd.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
