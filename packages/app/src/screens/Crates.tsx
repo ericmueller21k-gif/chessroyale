@@ -69,6 +69,7 @@ import {
   isWelcomeCrate,
   showsPurity,
   pickableBossCrates,
+  HELD_BONUS_LINE,
   bonusOddsLine,
   CRATE_BONUS,
   bonusPool,
@@ -755,13 +756,13 @@ export function RoomStage({ art, onBack, onArt, className = "", back = "‹ Crat
 
 /**
  * A boss crate's line on its boss's ride's colors (Eric, Dec 5): "Balloon Pup from this crate always comes in Pearl, Rainbow, Gold
- * Leaf, Aurora or Galaxy, each as likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else."
+ * Leaf, Aurora or Galaxy, each equally likely. Rainbow, Gold Leaf, Aurora and Galaxy come from nowhere else."
  */
 export function exclusiveColorsLine(crate: BossCrateDef): string {
   const names = BOSS_CRATE_RIDERS.exclusiveColors.map((id) => itemColor(id).name);
   const only = BOSS_CRATE_RIDERS.exclusiveColors.filter((id) => EXCLUSIVE_COLORS.some((c) => c.id === id)).map((id) => itemColor(id).name);
   const list = (xs: string[], and: string) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${and} ${xs[xs.length - 1]}`);
-  return `${itemDef(crate.ride)!.name} from this crate always comes in ${list(names, "or")}, each as likely.${only.length ? ` ${list(only, "and")} ${only.length > 1 ? "come" : "comes"} from nowhere else.` : ""}`;
+  return `${itemDef(crate.ride)!.name} from this crate always comes in ${list(names, "or")}, each equally likely.${only.length ? ` ${list(only, "and")} ${only.length > 1 ? "come" : "comes"} from nowhere else.` : ""}`;
 }
 
 /** A crate's items in one row's grid: by tier, then name (Legendary before Mythic in a Transcendent spin). */
@@ -789,7 +790,7 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
       </h3>
       {liveStrip(crate).map(({ tier }) => {
         const spin = tier === FISCHER;
-        // (A boss crate's rider tile, Dec 5: one of its riders, each as likely.)
+        // (A boss crate's rider tile, Dec 5: one of its riders, each equally likely.)
         const rider = tier === RIDER;
         const defs = (spin ? fischerOdds(crate).map((x) => x.item) : rider ? crate.riders! : presentItems(crate, tier)).slice().sort(byTierThenName);
         const chance = presentChance(crate, tier);
@@ -918,6 +919,10 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
     openTap();
     setOpening(true);
   };
+  // Only bonus crates from before Dec 23 held: the next opening rolls no bonus, and the page says so. (Ordinary ones open first. Held still
+  // while an opening plays: the odds' rows aren't drawn again on its first frames, see CrateOdds.)
+  const rollsNone = useRef(false);
+  if (!opening) rollsNone.current = held > 0 && bonusHeld === held;
   const look = CRATE_LOOKS[crate.look];
   const label = boss || keyless ? "▶ Open" : "▶ Open · 1 key";
   return (
@@ -961,7 +966,7 @@ function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen
           />
         </div>
       )}
-      <CrateOdds crate={crate} admin={admin} onPeek={openPeek} />
+      <CrateOdds crate={crate} admin={admin} rollsNone={rollsNone.current} onPeek={openPeek} />
       {!boss && crateSwitchesHere() && (
         <div class="test-switches">
           <span class="muted small">Testing:</span>
@@ -1035,7 +1040,7 @@ export function ColorsAndPurity({ crate, admin }: { crate: CrateDef; admin: bool
  * "wonky right when the animation starts"; docs/decisions/2026-12-02-crate-open-start.md).
  */
 const CrateOdds = memo(
-  function CrateOdds({ crate, admin, onPeek }: { crate: CrateDef; admin: boolean; onPeek: (it: PeekItem) => void }) {
+  function CrateOdds({ crate, admin, rollsNone, onPeek }: { crate: CrateDef; admin: boolean; rollsNone: boolean; onPeek: (it: PeekItem) => void }) {
     // (The bonus crate's odds in their own closed row under the tiers, the director's review of the stills, Dec 2: five lines of small print
     // mid-page pushed Colors and purity to the screen's edge. The same words, opened with a tap, and closed again on leaving.)
     const [bonusOpen, setBonusOpen] = useState(false);
@@ -1044,31 +1049,35 @@ const CrateOdds = memo(
       <>
       <CrateInside crate={crate} onPeek={onPeek} />
       {/* The bonus crate (Nov 24): one plain line, the same as the Handbook's (core bonusOddsLine). */}
-      <details class="odds-more odds-bonus" open={bonusOpen}>
-        <summary
-          onClick={(e) => {
-            e.preventDefault();
-            setBonusOpen(!bonusOpen);
-          }}
-        >
-          <span>{bonusCrates > 0 && CRATE_BONUS.chance > 0 ? `Bonus item · ${pct(CRATE_BONUS.chance)}` : "Bonus item"}</span>
-          <span class="tier-chev" aria-hidden="true">
-            ›
-          </span>
-        </summary>
-        <p class="small crate-bonus-odds">{bonusOddsLine(undefined, bonusCrates)}</p>
-      </details>
+      {rollsNone ? (
+        <p class="odds-more odds-bonus none">{HELD_BONUS_LINE}</p>
+      ) : (
+        <details class="odds-more odds-bonus" open={bonusOpen}>
+          <summary
+            onClick={(e) => {
+              e.preventDefault();
+              setBonusOpen(!bonusOpen);
+            }}
+          >
+            <span>{bonusCrates > 0 && CRATE_BONUS.chance > 0 ? `Bonus item · ${pct(CRATE_BONUS.chance)}` : "Bonus item"}</span>
+            <span class="tier-chev" aria-hidden="true">
+              ›
+            </span>
+          </summary>
+          <p class="small crate-bonus-odds">{bonusOddsLine(undefined, bonusCrates)}</p>
+        </details>
+      )}
       <ColorsAndPurity crate={crate} admin={admin} />
       </>
     );
   },
   // (`onPeek` is new each time the page draws, and always opens the same preview: only the crate and the bonus line matter.)
-  (a, b) => a.crate === b.crate && a.admin === b.admin,
+  (a, b) => a.crate === b.crate && a.admin === b.admin && a.rollsNone === b.rollsNone,
 );
 
 /**
  * A Welcome Crate's page (Eric, Nov 6): the crate, its name, "Thank you for being an early tester!", "Not tradeable", its meter and state
- * (its row's line: "Finish 25 games to unlock", "Reach level 5 to open", "Ready", "Opened" with its ride), and every ride it can give (each as likely), in the HunChess colorway,
+ * (its row's line: "Finish 25 games to unlock", "Reach level 5 to open", "Ready", "Opened" with its ride), and every ride it can give (each equally likely), in the HunChess colorway,
  * with no purity anywhere. "▶ Open" opens a ready one (greyed until then, and once it's opened), with the Crates tab's own strip and reveal.
  */
 function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Unseen; onBack: () => void }) {
@@ -1118,7 +1127,7 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
       </button>
       <p class="small muted">
         Two per account: Welcome Crate 1 is yours on your first visit, Welcome Crate 2 for finishing {WELCOME_GIFT.milestones[1]} games in any
-        mode or against any boss. Both open from level {WELCOME_GIFT.openLevel}. Each holds one ride, any of the game's rides, each as likely
+        mode or against any boss. Both open from level {WELCOME_GIFT.openLevel}. Each holds one ride, any of the game's rides, each equally likely
         (the second never the first's), in HunChess gold and black. They and their rides can't be traded.
       </p>
       <h3 class="ff-title">Possible rides</h3>

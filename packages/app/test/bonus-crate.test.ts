@@ -55,7 +55,7 @@ describe("the bonus crate's card", () => {
 
 describe("the bonus crate's odds line", () => {
   it("each crate's odds panel and the FAQ say it in one plain line, from CRATE_BONUS", () => {
-    expect(bonusOddsLine()).toMatch(/^Opening a series or boss crate also gives a bonus item 25% of the time\. It comes from one of \d+ crates, each as likely, /);
+    expect(bonusOddsLine()).toMatch(/^Opening a series or boss crate also gives a bonus item 25% of the time\. It comes from one of \d+ crates, each equally likely, /);
     expect(CRATE_BONUS.chance).toBe(0.25);
     expect(bonusOddsLine(0.3)).toContain("a bonus item 30% of the time");
     const faq = (src = FAQ_DEFAULTS) => faqPage(src).sections.find((s) => s.id === "crates")!.body;

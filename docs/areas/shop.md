@@ -248,14 +248,14 @@ locker only while they're friends. Both sides' open trades count toward `openPer
 - **The bonus crate opens itself** (Eric, Dec 23: "it automatically opens it right there. So there's never an opportunity for you to actually
   sell it"; [2026-12-23-bonus-crate-opens.md](../decisions/2026-12-23-bonus-crate-opens.md), over
   [2026-11-24-bonus-crate.md](../decisions/2026-11-24-bonus-crate.md); `CRATE_BONUS`, core's `bonus-crate.ts`): every series or boss crate
-  opened has `CRATE_BONUS.chance` (25%) of a bonus item from any crate in `CRATES` or `BOSS_CRATES`, each as likely (`bonusPool`: not the
+  opened has `CRATE_BONUS.chance` (25%) of a bonus item from any crate in `CRATES` or `BOSS_CRATES`, each equally likely (`bonusPool`: not the
   Welcome Crate or the champion capsule, which roll none either; not an admins-first boss's crate, except for admins). The server rolls the
   crate, its item and that item's etching in the open's one ledger op (`bonusOpening`: two item legs), so both items are in the locker at once, a retry answers the same
   two (`openedItem`), and no crate or key is ever held. A bonus never rolls another. **Shown:** `BONUS.afterCardMs` after the first item's
   card, "BONUS!" with the crate over it (`BonusStage`, no button), then `CrateOpening` plays again with that crate; the end card has a tile
   for each item. Before "BONUS!", Wear wears the item, and Done and Open another bring the bonus at once. An opening left part way
   comes back to the end card with both.
-  The words are `bonusOddsLine()`'s, its numbers from `bonusPool()`. Where `TEST_SWITCHES` is on, only when asked (`?bonus=1`, `?bonus=<crate>`, the
+  The words are `bonusOddsLine()`'s, its numbers from `bonusPool()`; while every one you hold of a crate is a bonus one from before, its page says `HELD_BONUS_LINE` instead. Where `TEST_SWITCHES` is on, only when asked (`?bonus=1`, `?bonus=<crate>`, the
   "Bonus crate" box; `?bonus=0` or empty: none). **Bonus crates held from before Dec 23** stay: under their crate's id with a `bonus:` prefix, listed in
   `bonusCrates`, "You have 2 (1 bonus)", opened after the ordinary ones, and rolling no bonus.
 - **Items** have a slot (head, face, skin, weapon, ride, outfit: `ITEM_SLOTS`, the server's check too), are drawn on the pawn's 100 × 100 square, and fit by anchors

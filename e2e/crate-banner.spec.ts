@@ -1,5 +1,5 @@
-import { expect, type Page } from "@playwright/test";
-import { CRATE_OPEN, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { CRATE_OPEN, HELD_BONUS_LINE, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
 import { expectOpeningStart, giveCrates, named, test, watchOpening, expectSameBoxes } from "./helpers.ts";
 
 // ("Show unowned" ticked (Dec 2): these tests are about the crates' pages, so the list shows every crate, held or not.)
@@ -550,6 +550,13 @@ test("crates: a bonus crate held from before opens as ever and gives none; an ol
   const row = page.locator('.crate-row[data-crate="winter-1"]');
   await expect(row).toContainText("You have 1 (1 bonus)");
   await row.click();
+  // Its page says it gives no bonus item, in the box of the odds' row: the same height as the row under it.
+  const none = page.getByText(HELD_BONUS_LINE);
+  await expect(none).toBeVisible();
+  await expect(page.locator(".crate-bonus-odds")).toHaveCount(0);
+  const tall = async (l: Locator) => Math.round((await l.boundingBox())!.height);
+  expect(await tall(none)).toBe(await tall(page.locator(".odds-more summary").first()));
+  if (process.env.CRATE_SHOTS) await page.screenshot({ path: `${process.env.CRATE_SHOTS}/held-bonus.png`, fullPage: true });
   const answer = page.waitForResponse((r) => r.url().endsWith("/api/locker/open"));
   await page.getByRole("button", { name: /Open · 1 key/ }).click();
   const { roll, item } = (await (await answer).json()) as { roll: object; item: { def: string } };
@@ -560,6 +567,9 @@ test("crates: a bonus crate held from before opens as ever and gives none; an ol
   await card.getByRole("button", { name: "▶ Done" }).click();
   await expect(layer).toHaveCount(0);
   expect(await lockerOf(page)).toMatchObject({ seriesCrates: {}, bonusCrates: {}, keys: 0 });
+  // None held now: the odds line is back.
+  await expect(none).toHaveCount(0);
+  await expect(page.locator(".crate-bonus-odds")).toHaveText(bonusOddsLine());
   await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [UNSEEN, JSON.stringify({ crate: "winter-1", roll, item, bonus: { crate: "beta-001", key: true } })]);
   await page.goto("/shop?crates");
   await expect(card.locator(".reveal-name")).toContainText(itemDef(item.def)!.name, { timeout: 15_000 });

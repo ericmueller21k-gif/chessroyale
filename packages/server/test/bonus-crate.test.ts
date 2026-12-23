@@ -5,7 +5,7 @@ import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { handleAccountApi } from "../src/api.ts";
 import { openBossCrate } from "../src/boss-tokens.ts";
 import { applyOp, deleteItems, leg, ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
-import { lockerState, openCrate, type BonusMode } from "../src/locker.ts";
+import { lockerState, openCrate, type BonusMode, type OpenOptions } from "../src/locker.ts";
 import { memoryDb, stockCrates } from "./memory-db.ts";
 
 /**
@@ -126,24 +126,28 @@ describe("the bonus crate: the grant", () => {
     expect(c.ok && c.opened).toBeUndefined();
   });
 
-  it("scoresheets: the bonus item rolls its own etching, stored with it, and a retry answers the same", async () => {
-    const { sql, db } = await world();
-    const ann = await signedIn(sql, "ann@example.com");
-    // (A bonus whose item can take an etching: a seed that rolls one.)
-    for (let s = 1; ; s++) {
-      if (s > 3000) throw new Error("no seed etched a bonus item");
-      await stockCrates(sql, ann.id, "beta-001", 1);
-      const req = rid();
-      const r = await openCrate(sql, ann.id, "beta-001", {}, T0, true, req, { bonus: force("winter-1"), etch: true, rng: mulberry32(s) });
-      if (!r.ok) throw new Error(r.message);
-      if (!r.opened?.etching) continue;
-      const row = db.prepare("SELECT etching, tier FROM etchings WHERE item_id = ?").all(r.opened.item.id);
-      expect(row.map((x) => ({ ...x }))).toEqual([{ ...r.opened.etching }]);
-      const again = await openCrate(sql, ann.id, "beta-001", {}, T0, true, req, { bonus: force(true), etch: true });
-      expect(again.ok && again.opened).toEqual(r.opened);
-      break;
-    }
-  });
+  // (A series crate and a boss crate open by their own code: each stores its bonus item's etching.)
+  for (const crate of ["beta-001", "boss-tiger"])
+    it(`scoresheets: the bonus item rolls its own etching, stored with it, and a retry answers the same (opening ${crate})`, async () => {
+      const { sql, db } = await world();
+      const ann = await signedIn(sql, "ann@example.com");
+      const boss = !!bossCrateDef(crate);
+      const open = (req: string, opts: OpenOptions) => (boss ? openBossCrate(sql, ann.id, crate, T0, true, req, opts) : openCrate(sql, ann.id, crate, {}, T0, true, req, opts));
+      // (A bonus whose item can take an etching: a seed that rolls one.)
+      for (let s = 1; ; s++) {
+        if (s > 3000) throw new Error("no seed etched a bonus item");
+        await (boss ? stockBossCrates : stockCrates)(sql, ann.id, crate, 1);
+        const req = rid();
+        const r = await open(req, { bonus: force("winter-1"), etch: true, rng: mulberry32(s) });
+        if (!r.ok) throw new Error(r.message);
+        if (!r.opened?.etching) continue;
+        const row = db.prepare("SELECT etching, tier FROM etchings WHERE item_id = ?").all(r.opened.item.id);
+        expect(row.map((x) => ({ ...x }))).toEqual([{ ...r.opened.etching }]);
+        const again = await open(req, { bonus: force(true), etch: true });
+        expect(again.ok && again.opened).toEqual(r.opened);
+        break;
+      }
+    });
 
   it("a write that fails undoes the whole opening: the crate and key stay, neither item goes in", async () => {
     const { sql, db } = await world();

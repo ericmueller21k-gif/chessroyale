@@ -45,7 +45,7 @@ describe("the bonus crate: the odds", () => {
     for (const [id, n] of counts) expect(Math.abs(n - each), id).toBeLessThan(5 * Math.sqrt(each));
   });
 
-  it("an admin's pool has the admins-first crates too, each as likely", () => {
+  it("an admin's pool has the admins-first crates too, each equally likely", () => {
     const seen = new Set<string>();
     for (let s = 1; s <= 4000; s++) {
       const b = rollBonus(mulberry32(s), { admin: true, force: true });
@@ -87,11 +87,11 @@ describe("the bonus crate: edges and its words (the review, Nov 25)", () => {
 
   it("the odds line is exact and says what you receive, an item: which openings, the chance, how many crates, at which odds (Dec 23)", () => {
     expect(bonusOddsLine()).toBe(
-      `Opening a series or boss crate also gives a bonus item 25% of the time. It comes from one of ${bonusPool().length} crates, each as likely, at that crate's own odds. A bonus item never gives another.`,
+      `Opening a series or boss crate also gives a bonus item 25% of the time. It comes from one of ${bonusPool().length} crates, each equally likely, at that crate's own odds. A bonus item never gives another.`,
     );
     // (Never a crate or a key to keep, nor another opening; and not "every opening": the Welcome Crate's gives none.)
     expect(bonusOddsLine()).not.toMatch(/bonus crate|key|free|every opening|spin/i);
-    expect(bonusOddsLine(0.3, 10)).toContain("a bonus item 30% of the time. It comes from one of 10 crates, each as likely,");
+    expect(bonusOddsLine(0.3, 10)).toContain("a bonus item 30% of the time. It comes from one of 10 crates, each equally likely,");
     expect(bonusOddsLine(0.25, 1)).toContain("It comes from one crate, at that crate's own odds.");
     expect(bonusOddsLine(0)).toBe("Opening a crate gives no bonus item for now.");
   });
