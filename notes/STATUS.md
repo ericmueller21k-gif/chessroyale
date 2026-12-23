@@ -329,6 +329,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 ## 2026-12-23 02:16Z by the clock (main's fix is a PR)
 - claude/two-tests-dec23 at 55d52ab25: read, PR opened with full-e2e. **Merge first.** Then #1681, #1687; #1684 and #1686 merge main in and push once.
 
+## 2026-12-23 02:20Z by the clock (tutorials' progress)
+- **#1688** (main's fix, 55d52ab25, full run) first; its helper is subscribed, a waitany watcher runs here. #1687's too.
+- Squads' part plays from beam to end card (1268a0fa8), waits on the kit's held clock. The tower's lobby, desk and shop play; it builds on the boss part's BattleView 870cde28e.
+- **Merge order: kit, then boss (with the town), then tower; crowd, duel and squads in any order after the kit.**
+- With the kit's helper: held clock (animations too), two-tap move, values in `opening`, words kept through a silent step, both words folders for boss, the skip never over a real button; then the videos, mumbles, checklist for Eric.
+- The layout watch looks on main at Squads' "Through!" card over the arrows and clocks on a phone (maybe 83).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
