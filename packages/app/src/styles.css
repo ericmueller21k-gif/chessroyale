@@ -20296,8 +20296,17 @@ img.qicon {
 .pm-line.lo-line.fit2 {
   font-size: min(3cqw, max(1.9cqw, 8px));
 }
-.pm-line.lo-line.fit3 {
+.pm-line.lo-line.fit3,
+.pm-line.lo-line.fit4 {
   font-size: min(3cqw, max(1.6cqw, 8px));
+}
+/* (Then wider, in fewer rows, before it would come down over the squares to tap.) */
+.pm-line.lo-line.fit4,
+.pm-line.lo-line.fit5 {
+  max-width: 50%;
+}
+.pm-line.lo-line.fit5 {
+  font-size: min(3cqw, max(1.2cqw, 8px));
 }
 /* Lights out: each tap gives you a second more; "+1s" pops up by the bar as it bumps back up. */
 .lo-plus {

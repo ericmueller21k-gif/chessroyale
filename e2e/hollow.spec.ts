@@ -461,27 +461,30 @@ test("Hollow's Lights out (the admins' trigger): the night over every square, a 
 test("Lights out: Hollow whole on the screen and his words inside the page, on both tablets and Eric's laptop (Dec 23: his head was past the window's top, his words under a sideways tablet's black bar)", async ({ browser }) => {
   test.skip(test.info().project.name !== "phone", "one run is enough: it opens its own screens");
   test.setTimeout(6 * 60_000);
-  for (const [width, height, touch] of [[768, 1024, true], [1024, 768, true], [1536, 730, false]] as const) {
-    const at = `${width} x ${height}`;
+  // (`strip`: a bar across the page's top (`--banner-h`: the maintenance banner's, a tutorial's Skip bar), watched to the last round's longer line.)
+  for (const [width, height, touch, strip] of [[768, 1024, true, 0], [1024, 768, true, 0], [1536, 730, false, 0], [1920, 1080, false, 28]] as const) {
+    const at = `${width} x ${height}${strip ? `, ${strip} px strip` : ""}`;
     const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
     const page = await context.newPage();
     await page.goto("/?debug&clock=60&boss=hollow&laststand=0&power=lightsout");
+    if (strip) await page.addStyleTag({ content: `html { --maint-h: ${strip}px !important; }` });
     await bossAloneFromHome(page);
     // (Lights out comes on turn 2.)
     await playQuiet(page, { timeout: 60_000 });
     await playQuiet(page, { timeout: 60_000 });
     await expect(page.locator('.lo-marks[data-round="0"][data-open="1"]')).toHaveCount(1, { timeout: 30_000 });
-    // Every frame of the first round: how far his drawing and his box are inside the page (a sideways tablet's lies between its black bars).
+    // Every frame of the first round (or of all three): how far his drawing and his box are inside the page (a sideways tablet's lies between its black bars).
     const seen = await page.evaluate(
-      () =>
+      (strip) =>
         new Promise<{ frames: number; figure: number; words: number; anims: string[] }>((done) => {
           const out = { frames: 0, figure: Infinity, words: Infinity, anims: [] as string[] };
           const inside = (top: number, bottom: number) => {
             const page = document.querySelector("html.tablet-across")?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
-            return Math.min(top - page.top, page.bottom - bottom);
+            return Math.min(top - page.top - strip, page.bottom - bottom);
           };
           const look = () => {
-            if (document.querySelector<HTMLElement>(".lo-marks")?.dataset.round !== "0") return done(out);
+            const round = document.querySelector<HTMLElement>(".lo-marks")?.dataset.round;
+            if (!round || (round !== "0" && !strip)) return done(out);
             const cv = [...document.querySelectorAll<HTMLCanvasElement>("canvas.boss-moment, .boss-char-sprite")].find((c) => c.getClientRects().length && getComputedStyle(c).visibility !== "hidden");
             const box = document.querySelector(".lo-line")?.getBoundingClientRect();
             if (cv && box) {
@@ -498,6 +501,7 @@ test("Lights out: Hollow whole on the screen and his words inside the page, on b
           };
           look();
         }),
+      strip,
     );
     expect(seen.frames, `${at}: frames watched`).toBeGreaterThan(20);
     expect.soft(seen.figure, `${at}: his drawing inside the page (px)`).toBeGreaterThanOrEqual(0);

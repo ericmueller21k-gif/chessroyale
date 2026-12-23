@@ -166,8 +166,8 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
 /** How many times his dark stance (a second long) plays where he stands before the next thing he does: longer than any wait for it. */
 const HELD = 30;
 
-/** The prompt box's sizes, each a step smaller (`.lo-line.fit1`…); past the last, it's moved back into view (SpeechBox). */
-const LINE_FITS = 3;
+/** The prompt box's sizes, each a step smaller (`.lo-line.fit1`…), the last two wider; past them, it's moved back into view (SpeechBox). */
+const LINE_FITS = 5;
 
 /** One of his animations where he stands beside a computer's board, then `then` until the next one or the lights are back. */
 function WhereHeStands({ run, name, since, then, boss }: { run: string; name: string; since: number; then?: string; boss: string }) {

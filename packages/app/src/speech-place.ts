@@ -262,10 +262,14 @@ const visibleBoxes = (sel: string, not: Element): Box[] =>
     .filter((r) => r.width > 0 && r.height > 0)
     .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
 
-/** The page's top and bottom edges in the window (px): the window's own, or a sideways tablet's frame, inside its black bars. */
+/**
+ * The page's top and bottom edges in the window (px): the window's own, or a sideways tablet's frame inside its black bars, less the strip
+ * across its top when there is one (`--banner-h`, the body's padding: the maintenance banner, the 1 v 1 search bar, a tutorial's Skip bar).
+ */
 export function pageEdges(): { top: number; bottom: number } {
   const root = document.documentElement;
-  return root.classList.contains(ACROSS_CLASS) ? root.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+  const page = root.classList.contains(ACROSS_CLASS) ? root.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+  return { top: page.top + (parseFloat(getComputedStyle(document.body).paddingTop) || 0), bottom: page.bottom };
 }
 
 /** The room a bubble may use: the page (a sideways tablet's black bars are off it), less a computer's side menu at its left and past the game screen's right edge. */

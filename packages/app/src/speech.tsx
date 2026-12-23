@@ -699,7 +699,7 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
     // the box keeps inside the screen, over the pawn if need be.)
     const clip = e.closest(".screen")?.getBoundingClientRect();
     const maxX = clip && clip.width > 0 ? Math.min(innerWidth, Math.floor(clip.right)) : innerWidth;
-    // (And a sideways tablet's black bar before the window's top: Dec 23, Hollow's "Find my…" lost its first rows under it.)
+    // (The page's own top, under a sideways tablet's black bar or a strip across the page: Dec 23, Hollow's "Find my…" lost its first rows there.)
     const minY = pageEdges().top;
     const out = r.top < minY || r.left < minX || r.right > maxX;
     // (A box that keeps one place, over a board there or a word on its frame: the plain font, two-boards.css.)

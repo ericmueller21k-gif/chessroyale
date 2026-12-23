@@ -868,7 +868,7 @@ below):
   A move that brings a power's moment says nothing of its own (the moment's line is the boss's word that turn). Lights
   out's round prompt keeps its own box above the board for the whole round (and the dock). (Hollow himself plays Lights out where he
   stands beside a computer's board, and on a phone or an upright tablet above the board, never bigger than in his bar:
-  `lightsOutSpot`, Dec 23.) No box leaves the page, which on a sideways tablet ends at its black bars (`pageEdges`). Each speaker's box keeps
+  `lightsOutSpot`, Dec 23.) No box leaves the page (`pageEdges`): it starts under a sideways tablet's black bar and any strip across the top (`--banner-h`). Each speaker's box keeps
   itself current (`VoiceBubble`: it listens to its voice and draws every frame while a line types and fades), so
   nothing around it has to be drawn again for it. **Where a figure's words stand** (Eric, Dec 2; `speech-place.ts`, one placement for
   the boss beside the board and the God King in the dock, phone and computer; docs/decisions/2026-12-02-bubbles-above-heads.md): his
