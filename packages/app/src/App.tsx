@@ -146,9 +146,8 @@ const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx")).scree
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
 /** Every line the maze's end card can say of the Claus Crate: the card keeps room for the longest from its first frame. */
-const PRIZE_LINES: readonly string[] = Object.values(SANTA_PRIZE_LINES);
 /** The token dungeon (Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). */
-const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx")).screen("DungeonTokensScreen", pageLoading);
+const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx"), ["dungeon"]).screen("DungeonTokensScreen", pageLoading);
 /** A solo start as a reload keeps it (startSolo's own words; stale.ts `setStart`). */
 type SoloStart = { mode?: ModeChoiceId; fill?: boolean; botLevel?: number | "random"; party?: readonly SoloBot[]; matchChallenges?: MatchChallengesOption };
 /** What a start came to: a match on, the game's code not loaded, or no start (solo resting, the player's Cancel). */
@@ -3434,11 +3433,11 @@ export function App() {
       }}
       onLeave={() => askLeaveMaze(townLive.current.maze!)}
       prize={() => santaPrizeLine(santaFought.current)}
-      prizeLines={PRIZE_LINES}
+      prizeLines={SANTA_PRIZE_LINES}
       onPrizeSaid={(line) => {
         if (santaJustUnlocked(line, santaFought.current)) void showUnlockNotice(SANTA_MATCH.boss);
       }}
-      wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: presentLine(snowQuest), refresh: askSnowQuest }}
+      wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: () => wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: () => presentLine(snowQuest), refresh: askSnowQuest }}
     />
   );
   // Chess Town, and the Holiday Dungeon in the town's own frame (Eric, Dec 22): one frame at one place, so its columns stay put between them.

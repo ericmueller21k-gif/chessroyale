@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { OnTop } from "../back-steps.ts";
 import { GearIcon } from "../components/MatchMenu.tsx";
+import { t } from "../i18n/index.ts";
 import { CHAT_BACKGROUND_LABEL, CHAT_BACKGROUND_NOTE, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, chatBackground, chatMode, nextChatMode, onChatBackground, onChatMode, setChatBackground, setChatMode, type ChatMode } from "./chat.ts";
 import { NAMES_CHOICE, NAMES_LABEL, NAMES_MODES, namesMode, namesNote, onNamesMode, setNamesMode, type NamesMode } from "./tags.ts";
 import { mapOn, onMapOn, setMapOn } from "./minimap.ts";
@@ -130,13 +131,13 @@ function PageButtons({ pages }: { pages: TownPages }) {
 export function DungeonTools({ onMap, mapDisabled }: { onMap: () => void; mapDisabled: boolean }) {
   return (
     <div class="town-tools">
-      <button type="button" class="town-tool tm-toggle" aria-label="Map of the dungeon" title="Open the map" disabled={mapDisabled} onClick={onMap}>
+      <button type="button" class="town-tool tm-toggle" aria-label={t("dungeon.mapOfDungeon")} title={t("dungeon.openMap")} disabled={mapDisabled} onClick={onMap}>
         <MapIcon on />
       </button>
-      <button type="button" class="town-tool tc-mode" aria-label="Town chat" title="The town's chat is in Chess Town" disabled>
+      <button type="button" class="town-tool tc-mode" aria-label={t("dungeon.townChat")} title={t("dungeon.townChatThere")} disabled>
         <ChatIcon mode="off" />
       </button>
-      <button type="button" class="town-tool" aria-label="Town settings" title="The town's settings are in Chess Town" disabled>
+      <button type="button" class="town-tool" aria-label={t("dungeon.townSettings")} title={t("dungeon.townSettingsThere")} disabled>
         <GearIcon size={22} />
       </button>
     </div>

@@ -6,6 +6,7 @@
  *
  * Tiles are (c, r): c east, r north, as the world engine's squares (world/types.ts).
  */
+import { listed } from "../i18n/list.ts";
 
 export type Piece = "pawn" | "knight" | "bishop" | "rook" | "queen" | "king";
 /** The tray's order (Eric: "a pawn token X3, bishop x2 etc."). */
@@ -166,7 +167,7 @@ export function groupOf(p: Place, m: Pick<MinionDef, "id" | "pair">): Minion[] {
   return p.minions.filter((x) => x.id === m.id || (!!m.pair && x.id === m.pair));
 }
 /** The fight's name in a sentence: "Jingle", or a pair's "Cocoa and Nutmeg". */
-export const groupName = (g: readonly Pick<MinionDef, "name">[]): string => g.map((m) => m.name).join(" and ");
+export const groupName = (g: readonly Pick<MinionDef, "name">[]): string => listed(g.map((m) => m.name));
 /** The place's boss (`MinionDef.boss`), or null. */
 export const bossIn = (p: Place): Minion | null => p.minions.find((m) => m.boss) ?? null;
 /**
