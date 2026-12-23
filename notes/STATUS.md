@@ -440,6 +440,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **claude/tower-save-guards** 8422d1200: tests only, its PR opens after #1691 merges (body `pr-body-tower-save-guards.md`).
 - **83** squads-after-relay b6985ecf1: one more change asked: the card stays at the top of the panel (sticky) while the bracket scrolls.
 
+## 2026-12-23 03:49Z by the clock (#1692 and #1693 open; main e90feaa7 live)
+- **#1692** Auto chess's server at ef6df9246538e06c6d0d4014950adfb1c523c96b (= approved 28d30fd5d + main), full-e2e. Migration v9: main's last tag still v8? look before merging. Its helper drives it. The start screen comes next on claude/autochess-pvp-screen.
+- **#1693** layout fixes 10 at ee6c231ed7f4d77bac0c252aac674d540871ad8f: sheets seen; needs the layout watch's word (86 above all). When it merges, tell its helper: next batch 84, 85, 89 (Lights Out's words under the admins' buttons on a phone).
+- **#1689** layout fixes 9 at 76ffff65f: layout watch MERGE; merge on green.
+- Squads-after-relay's helper also has 87 (SQUAD FINAL card cuts long names, small phone) and 88 ("Pick with" wraps at 320 px).
+- **Welcome Chest** now at 6051fb4ba (a CSS fix and a test on top of the reviewed 5bd57abf3).
+- Waiting for green: #1684, #1686, #1691 (then the guards PR).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
