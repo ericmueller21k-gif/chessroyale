@@ -2,13 +2,10 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   TRADES,
-  TRADE_LINES,
   frameClass,
-  holdLine,
   isAdminCopy,
   itemDef,
   itemName,
-  pausedLine,
   purity,
   showsPurity,
   tierInfo,
@@ -16,12 +13,16 @@ import {
   type TradeHolds,
   type TradeItem,
   type TradeView,
+  type TraderHold,
 } from "@chessroyale/core";
 import { BackButton } from "./FrontDoor.tsx";
 import { ItemArt } from "./Items.tsx";
 import { PageLayer } from "./PageLayer.tsx";
 import { colorName } from "../screens/Crates.tsx";
 import { account, refreshProfile, type EtchingView } from "../account.ts";
+import { locale, t } from "../i18n/index.ts";
+import { percent } from "../i18n/shop-parts.tsx";
+import { worded } from "../lazy.tsx";
 import { EtchPlate, SheetMark } from "../scoresheets/etchings.tsx";
 
 /** Etchings by copy (Dec 17, scoresheets). */
@@ -43,21 +44,31 @@ import "../trade.css";
  */
 
 /** The page's numbers' day, in the player's own time zone. */
-const shortDay = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const shortDay = (at: number) => new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" });
 
 /** Why a copy of yours can't go in now, or null: it can. */
 export function heldLabel(id: string, holds: TradeHolds): string | null {
-  if (isAdminCopy(id)) return "Can't be traded";
+  if (isAdminCopy(id)) return t("trades.never");
   if (!(id in holds)) return null;
   const at = holds[id];
-  return at === null || at === undefined ? "Can't be traded" : TRADE_LINES.held(shortDay(at));
+  return at === null || at === undefined ? t("trades.never") : t("trades.held", { day: shortDay(at) });
 }
+
+/** Your own hold's line (core's holdLine), its day in UTC as the server's refusals say it. */
+export function holdWords(h: TraderHold): string {
+  if (h.kind === "email") return t("trades.holdEmail");
+  const day = new Date(h.until ?? 0).toLocaleDateString(locale(), { month: "short", day: "numeric", timeZone: "UTC" });
+  return h.kind === "newSignIn" ? t("trades.holdSignIn", { n: TRADES.sessionHours / 24, day }) : t("trades.holdWayIn", { day });
+}
+
+/** A copy's purity: "97.2%". */
+const pureWords = (it: { blemish: number }) => percent(purity(it.blemish).toFixed(1));
 
 /** One copy, as the locker draws it: its picture, name, color and purity, and a line over it when it can't go in. */
 function Cell({ it, held, inTrade, onTap, disabled, etched }: { it: TradeItem | ItemInstance; held?: string | null; inTrade?: boolean; onTap?: () => void; disabled?: boolean; /** It has etchings (Dec 17): its corner mark. */ etched?: boolean }) {
   const d = itemDef(it.def);
-  const finish = showsPurity(it.def) ? `${colorName(it)}, purity ${purity(it.blemish).toFixed(1)}%` : "HunChess gold and black";
-  const label = `${itemName(it)}, ${finish}${etched ? ", with a scoresheet" : ""}${held ? `. ${held}.` : inTrade ? ". In the trade." : ""}`;
+  const finish = showsPurity(it.def) ? t("trades.finish", { color: colorName(it), purity: pureWords(it) }) : t("trades.goldBlack");
+  const label = `${itemName(it)}, ${finish}${etched ? t("trades.withSheet") : ""}${held ? `. ${held}.` : inTrade ? t("trades.inTrade") : ""}`;
   return (
     <div class="locker-cell trade-cell">
       <button
@@ -75,7 +86,7 @@ function Cell({ it, held, inTrade, onTap, disabled, etched }: { it: TradeItem | 
         {held && <span class="trade-held-line">{held}</span>}
         <strong>{itemName(it)}</strong>
         <span class="small">{showsPurity(it.def) ? colorName(it) : "HunChess"}</span>
-        <span class="small muted">{showsPurity(it.def) ? `${purity(it.blemish).toFixed(1)}%` : ""}</span>
+        <span class="small muted">{showsPurity(it.def) ? pureWords(it) : ""}</span>
         {etched && <SheetMark />}
       </button>
     </div>
@@ -96,7 +107,7 @@ function Slots({ items, etchings }: { items: readonly TradeItem[]; etchings: Etc
   );
 }
 
-const Chip = ({ on }: { on: boolean }) => <span class={`trade-ready${on ? " on" : ""}`}>{on ? "✓ Ready" : "Not ready"}</span>;
+const Chip = ({ on }: { on: boolean }) => <span class={`trade-ready${on ? " on" : ""}`}>{on ? `✓ ${t("trades.ready")}` : t("trades.notReady")}</span>;
 
 /** A list of copies on the final screen: each one's picture, name, color and purity. */
 function FinalList({ items, etchings }: { items: readonly TradeItem[]; etchings: Etchings }) {
@@ -109,7 +120,7 @@ function FinalList({ items, etchings }: { items: readonly TradeItem[]; etchings:
           </span>
           <span>
             <b>{itemName(it)}</b>
-            <span class="muted">{showsPurity(it.def) ? `${colorName(it)} · ${purity(it.blemish).toFixed(1)}%` : "HunChess gold and black"}</span>
+            <span class="muted">{showsPurity(it.def) ? `${colorName(it)} · ${pureWords(it)}` : t("trades.goldBlack")}</span>
             {/* (Its Scoresheet, Dec 17: the etchings go with the copy, counts and all.) */}
             <EtchPlate list={etchings[it.id]} />
           </span>
@@ -147,76 +158,76 @@ export interface TradePageProps {
 
 /** The trade page as drawn from a trade (the layer feeds it; the sizes page's scenes give it a made-up one). */
 export function TradePage(p: TradePageProps) {
-  const { trade: t } = p;
+  const { trade } = p;
   const etch = p.etchings ?? {};
-  const name = t.with.name;
-  const open = t.status === "open";
-  const giving = new Set(t.give.map((i) => i.id));
-  const gift = t.get.length === 0 && t.give.length > 0;
-  const received = t.give.length === 0 && t.get.length > 0;
-  const full = t.give.length >= TRADES.maxItems;
+  const name = trade.with.name;
+  const open = trade.status === "open";
+  const giving = new Set(trade.give.map((i) => i.id));
+  const gift = trade.get.length === 0 && trade.give.length > 0;
+  const received = trade.give.length === 0 && trade.get.length > 0;
+  const full = trade.give.length >= TRADES.maxItems;
   const stopped = !open || p.paused || !!p.hold;
   const line = !open
-    ? t.status === "done"
-      ? TRADE_LINES.done
-      : TRADE_LINES.gone
+    ? trade.status === "done"
+      ? t("trades.done")
+      : t("trades.gone")
     : p.paused
-    ? pausedLine("trades")
+    ? t("trades.paused")
     : p.hold
     ? p.hold
-    : "Tap your items to add or take them out. If either of you changes anything, you both press Ready again.";
-  const showFinal = (open && t.final && !p.finalClosed) || t.status === "done";
+    : t("trades.how");
+  const showFinal = (open && trade.final && !p.finalClosed) || trade.status === "done";
   return (
     <div class="screen shop trade-page">
       <div class="area-backdrop crates-backdrop crates-bg-gold" aria-hidden="true" />
       <div class="trade-head">
         <BackButton onClick={p.onBack} />
-        <h1>{gift ? `Gift to ${name}` : received ? `A gift from ${name}` : `Trade with ${name}`}</h1>
+        <h1>{gift ? t("trades.giftTo", { name }) : received ? t("trades.giftFrom", { name }) : t("trades.with", { name })}</h1>
         <span />
       </div>
       <div class="trade-sides">
-        <section class="trade-side" aria-label="You give">
+        <section class="trade-side" aria-label={t("trades.youGive")}>
           <div class="trade-side-head">
-            <b>YOU GIVE</b>
-            <Chip on={t.ready.me} />
+            <b>{t("trades.youGiveHead")}</b>
+            <Chip on={trade.ready.me} />
           </div>
-          <Slots items={t.give} etchings={etch} />
+          <Slots items={trade.give} etchings={etch} />
         </section>
-        <section class="trade-side" aria-label={`${name} gives`}>
+        <section class="trade-side" aria-label={t("trades.gives", { name })}>
           <div class="trade-side-head">
-            <b>{name.toUpperCase()} GIVES</b>
-            <Chip on={t.ready.them} />
+            <b>{t("trades.givesHead", { name: name.toUpperCase() })}</b>
+            <Chip on={trade.ready.them} />
           </div>
           {gift ? (
             <div class="trade-slots">
-              <div class="trade-nothing">{name} gets your items as a gift.</div>
+              <div class="trade-nothing">{t("trades.asGift", { name })}</div>
             </div>
           ) : (
-            <Slots items={t.get} etchings={etch} />
+            <Slots items={trade.get} etchings={etch} />
           )}
         </section>
       </div>
       <p class="trade-line">{line}</p>
-      <div class="trade-label">YOUR LOCKER</div>
+      <div class="trade-label">{t("trades.yourLocker")}</div>
       <div class="trade-locker">
         {p.mine.map((it) => {
           const inTrade = giving.has(it.id);
           const held = inTrade ? null : heldLabel(it.id, p.holds);
           return <Cell key={it.id} it={it} held={held} inTrade={inTrade} etched={!!etch[it.id]?.length} disabled={stopped || p.busy || !!held || (!inTrade && full)} onTap={() => p.onToggle(it.id)} />;
         })}
-        {!p.mine.length && <p class="trade-empty muted">Your locker is empty. Items you get from crates show up here.</p>}
+        {!p.mine.length && <p class="trade-empty muted">{t("trades.lockerEmpty")}</p>}
       </div>
       <div class="trade-bar">
         <button type="button" class="fd-btn" disabled={!open || p.busy || p.paused} onClick={p.onCancel}>
-          {p.cancelAsked ? "Tap again to cancel" : "Cancel"}
+          {p.cancelAsked ? t("trades.cancelAgain") : t("common.cancel")}
         </button>
         <button
           type="button"
           class="fd-btn primary"
-          disabled={stopped || p.busy || (!t.ready.me && t.give.length + t.get.length === 0)}
-          onClick={() => p.onReady(!t.ready.me)}
+          disabled={stopped || p.busy || (!trade.ready.me && trade.give.length + trade.get.length === 0)}
+          onClick={() => p.onReady(!trade.ready.me)}
         >
-          {t.ready.me ? "Not ready" : gift ? "Ready to send" : "Ready"}
+          {trade.ready.me ? t("trades.notReady") : gift ? t("trades.readyToSend") : t("trades.ready")}
         </button>
       </div>
       {p.note && (
@@ -231,12 +242,12 @@ export function TradePage(p: TradePageProps) {
 
 /** "Check your trade": exactly what each of you gets, that trades are final, and Confirm (or the trade done). */
 function FinalSheet(p: TradePageProps & { gift: boolean; received: boolean }) {
-  const t = p.trade;
+  const { trade } = p;
   const etch = p.etchings ?? {};
-  const name = t.with.name;
-  const done = t.status === "done";
-  const title = done ? TRADE_LINES.done : p.received ? `A gift from ${name}` : p.gift ? "Send this gift?" : "Check your trade";
-  const status = done ? "" : t.confirmed.me ? (t.confirmed.them ? "" : `Waiting for ${name} to confirm.`) : t.confirmed.them ? `${name} has confirmed.` : "";
+  const name = trade.with.name;
+  const done = trade.status === "done";
+  const title = done ? t("trades.done") : p.received ? t("trades.giftFrom", { name }) : p.gift ? t("trades.sendAsk") : t("trades.check");
+  const status = done ? "" : trade.confirmed.me ? (trade.confirmed.them ? "" : t("trades.waiting", { name })) : trade.confirmed.them ? t("trades.hasConfirmed", { name }) : "";
   return (
     <div class="fd-sheet-scrim trade-final-scrim">
       <div class="fd-sheet trade-final" role="dialog" aria-modal="true" aria-labelledby="trade-final-title">
@@ -245,36 +256,36 @@ function FinalSheet(p: TradePageProps & { gift: boolean; received: boolean }) {
         </div>
         {!p.gift && (
           <>
-            <h3>YOU GET</h3>
-            <FinalList items={t.get} etchings={etch} />
+            <h3>{t("trades.youGet")}</h3>
+            <FinalList items={trade.get} etchings={etch} />
           </>
         )}
         {!p.received && (
           <>
-            <h3>{name.toUpperCase()} GETS</h3>
-            <FinalList items={t.give} etchings={etch} />
+            <h3>{t("trades.getsHead", { name: name.toUpperCase() })}</h3>
+            <FinalList items={trade.give} etchings={etch} />
           </>
         )}
         {done ? (
-          <p class="trade-final-warn">The items are in your lockers now.</p>
+          <p class="trade-final-warn">{t("trades.inLockers")}</p>
         ) : (
           <p class="trade-final-warn">
-            <b>{TRADE_LINES.finalTitle}</b>
-            {TRADE_LINES.final}
+            <b>{t("trades.finalTitle")}</b>
+            {t("trades.final")}
           </p>
         )}
         <div class="trade-final-btns">
           {done ? (
             <button type="button" class="fd-btn primary trade-final-done" onClick={p.onBack}>
-              Done
+              {t("common.done")}
             </button>
           ) : (
             <>
               <button type="button" class="fd-btn" onClick={() => (p.onFinalBack ? p.onFinalBack() : p.onReady(false))}>
-                Back
+                {t("common.back")}
               </button>
-              <button type="button" class="fd-btn primary" disabled={p.busy || t.confirmed.me || p.paused || !!p.hold} onClick={p.onConfirm}>
-                {p.received ? "Accept gift" : p.gift ? "Send gift" : "Confirm trade"}
+              <button type="button" class="fd-btn primary" disabled={p.busy || trade.confirmed.me || p.paused || !!p.hold} onClick={p.onConfirm}>
+                {p.received ? t("trades.acceptGift") : p.gift ? t("trades.sendGift") : t("trades.confirm")}
               </button>
             </>
           )}
@@ -292,7 +303,8 @@ const NOTE_MS = 4000;
  * The trade page as a page layer (the shop's frame: on a computer between the side menu and the right column, which stay; on a phone the
  * whole screen), over the friend's profile it opened from. `framed`: a computer's frame is under it (its column's sizes).
  */
-export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolean; onClose: () => void }) {
+export const TradeLayer = worded(Layer, ["trades", "crates", "locker", "scoresheets"], null);
+function Layer({ id, framed, onClose }: { id: string; framed: boolean; onClose: () => void }) {
   const [read, setRead] = useState<TradeRead | null>(null);
   const [hold, setHold] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -321,13 +333,13 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
       if (!r.trade.final) setClosedAt(null);
       setRead(r);
     } catch (e) {
-      say(e instanceof Error ? e.message : TRADE_LINES.gone);
+      say(e instanceof Error ? e.message : t("trades.gone"));
     }
   };
   useEffect(() => {
     void load();
     myTradeHold()
-      .then((r) => setHold(r.hold ? holdLine(r.hold) : null))
+      .then((r) => setHold(r.hold ? holdWords(r.hold) : null))
       .catch(() => undefined);
     return () => {
       clearTimeout(noteTimer.current);
@@ -343,15 +355,15 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
       if (document.visibilityState === "hidden" || !shown.current) return;
       try {
         const p = await tradePulse(id);
-        const t = shown.current;
-        if (!t) return;
+        const now = shown.current;
+        if (!now) return;
         const moved =
-          p.version !== t.version ||
-          p.status !== t.status ||
-          p.ready.me !== t.ready.me ||
-          p.ready.them !== t.ready.them ||
-          p.confirmed.me !== t.confirmed.me ||
-          p.confirmed.them !== t.confirmed.them ||
+          p.version !== now.version ||
+          p.status !== now.status ||
+          p.ready.me !== now.ready.me ||
+          p.ready.them !== now.ready.them ||
+          p.confirmed.me !== now.confirmed.me ||
+          p.confirmed.them !== now.confirmed.them ||
           !!p.paused !== shownPaused.current;
         if (moved) void load();
       } catch {
@@ -368,7 +380,7 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
       await load();
       if (r.done) play("menuSelect");
     } catch (e) {
-      say(e instanceof Error ? e.message : "Something went wrong.");
+      say(e instanceof Error ? e.message : t("common.wrong"));
       await load();
     } finally {
       setBusy(false);
@@ -377,27 +389,27 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
   const mine = account().profile?.locker?.items ?? [];
   if (!read) {
     return (
-      <PageLayer label="Trade" testid="trade-layer" inColumn={framed} onClose={onClose}>
+      <PageLayer label={t("trades.trade")} testid="trade-layer" inColumn={framed} onClose={onClose}>
         <Frame framed={framed}>
           <div class="screen shop trade-page">
             <div class="area-backdrop crates-backdrop crates-bg-gold" aria-hidden="true" />
             <div class="trade-head">
               <BackButton onClick={onClose} />
-              <h1>Trade</h1>
+              <h1>{t("trades.trade")}</h1>
               <span />
             </div>
-            <p class="trade-line">{note ?? "Loading…"}</p>
+            <p class="trade-line">{note ?? t("common.loading")}</p>
           </div>
         </Frame>
       </PageLayer>
     );
   }
-  const t = read.trade;
+  const { trade } = read;
   return (
-    <PageLayer label={`Trade with ${t.with.name}`} testid="trade-layer" inColumn={framed} onClose={onClose}>
+    <PageLayer label={t("trades.with", { name: trade.with.name })} testid="trade-layer" inColumn={framed} onClose={onClose}>
       <Frame framed={framed}>
         <TradePage
-          trade={t}
+          trade={trade}
           holds={read.holds}
           mine={mine}
           etchings={{ ...(account().profile?.locker?.scoresheets?.etchings ?? {}), ...(read.etchings ?? {}) }}
@@ -406,23 +418,23 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
           busy={busy}
           note={note}
           cancelAsked={cancelAsked}
-          finalClosed={closedAt === t.version}
+          finalClosed={closedAt === trade.version}
           onBack={onClose}
           onToggle={(itemId) => {
             play("menuSelect");
-            const give = t.give.some((i) => i.id === itemId) ? t.give.filter((i) => i.id !== itemId).map((i) => i.id) : [...t.give.map((i) => i.id), itemId];
-            if (give.length > TRADES.maxItems) return say(TRADE_LINES.tooMany);
-            void act(() => changeOffer(t.id, t.version, give, t.get.map((i) => i.id)));
+            const give = trade.give.some((i) => i.id === itemId) ? trade.give.filter((i) => i.id !== itemId).map((i) => i.id) : [...trade.give.map((i) => i.id), itemId];
+            if (give.length > TRADES.maxItems) return say(t("trades.tooMany", { n: TRADES.maxItems }));
+            void act(() => changeOffer(trade.id, trade.version, give, trade.get.map((i) => i.id)));
           }}
           onReady={(on) => {
             if (on) setClosedAt(null);
-            void act(() => setTradeReady(t.id, t.version, on));
+            void act(() => setTradeReady(trade.id, trade.version, on));
           }}
           onFinalBack={() => {
-            setClosedAt(t.version);
-            void act(() => setTradeReady(t.id, t.version, false));
+            setClosedAt(trade.version);
+            void act(() => setTradeReady(trade.id, trade.version, false));
           }}
-          onConfirm={() => void act(() => confirmTrade(t.id, t.version))}
+          onConfirm={() => void act(() => confirmTrade(trade.id, trade.version))}
           onCancel={() => {
             if (!cancelAsked) {
               setCancelAsked(true);
@@ -431,7 +443,7 @@ export function TradeLayer({ id, framed, onClose }: { id: string; framed: boolea
               return;
             }
             setCancelAsked(false);
-            void act(() => cancelTrade(t.id));
+            void act(() => cancelTrade(trade.id));
           }}
         />
       </Frame>

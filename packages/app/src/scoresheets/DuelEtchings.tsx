@@ -19,13 +19,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { TRACKERS, addMove, emptyStats, etchPops, etchingDef, etchingNow, itemName, type EtchPop, type GameStats, type ItemLook, type WornEtching } from "@chessroyale/core";
 import { etchMove } from "@chessroyale/chess";
 import { ItemArt } from "../components/Items.tsx";
-import { EtchMark, EtchRow, TIER_COLOR } from "./etchings.tsx";
+import { num, t } from "../i18n/index.ts";
+import { worded } from "../lazy.tsx";
+import { EtchMark, EtchRow, TIER_COLOR, etchingWord } from "./etchings.tsx";
 import { focusMode } from "./focus.ts";
 import "./scoresheets.css";
 
 type Color = "w" | "b";
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const fmt = (n: number) => n.toLocaleString("en-US");
 
 // ---------------- Reading the game ----------------
 
@@ -104,7 +105,14 @@ const GAP = 6;
  * has it (Dec 16: "over the rank pill"), never over the name or the clock; too narrow even then for the words, it shows the mark and the
  * count only (`.short`). Taps go through it. It fades in, holds and fades out (TRACKERS.popMs), then calls `onDone`.
  */
-export function EtchPopTag({ pop, onDone }: { pop: ShownPop; onDone: () => void }) {
+export const EtchPopTag = worded(PopTag, ["scoresheets"], null);
+/** The words before a pop's count, in capitals (core's EtchPop `words`): the etching's name, and for a Transcendent which of its counts. */
+export function popWords(pop: Pick<EtchPop, "etching" | "tier" | "words">): string {
+  const name = etchingWord(pop.etching).toUpperCase();
+  if (pop.tier !== "transcendent") return name;
+  return t(pop.words.endsWith(" CHECKS") ? "scoresheets.popChecks" : "scoresheets.popCaptures", { etching: name });
+}
+function PopTag({ pop, onDone }: { pop: ShownPop; onDone: () => void }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -132,11 +140,12 @@ export function EtchPopTag({ pop, onDone }: { pop: ShownPop; onDone: () => void 
     return () => clearTimeout(t);
   }, [pop.key]);
   const def = etchingDef(pop.etching);
+  const words = popWords(pop);
   return (
-    <span ref={ref} key={pop.key} class={`ss-ping${held ? " ss-held" : ""}`} style={{ "--etch": TIER_COLOR[pop.tier], "--pop-ms": `${TRACKERS.popMs}ms` }} role="status" data-testid="etch-pop" aria-label={`${pop.words} ${fmt(pop.total)}`}>
+    <span ref={ref} key={pop.key} class={`ss-ping${held ? " ss-held" : ""}`} style={{ "--etch": TIER_COLOR[pop.tier], "--pop-ms": `${TRACKERS.popMs}ms` }} role="status" data-testid="etch-pop" aria-label={`${words} ${num(pop.total)}`}>
       {def && <EtchMark stat={def.stat} />}
-      <span class="ss-ping-words">{pop.words}</span>
-      <b class="ss-ping-n">{fmt(pop.total)}</b>
+      <span class="ss-ping-words">{words}</span>
+      <b class="ss-ping-n">{num(pop.total)}</b>
     </span>
   );
 }
@@ -147,7 +156,8 @@ export function EtchPopTag({ pop, onDone }: { pop: ShownPop; onDone: () => void 
  * A player's pawn's card: each worn item that has a crate etching (its art and name) with the etching and its count now. Placed by their
  * strip (`from`: the strip's box), under it at the top of the board, over it at the foot. A tap anywhere closes it (and does nothing else).
  */
-export function EtchTapCard({ name, look, list, from, onClose }: { name: string; look: ItemLook | null; list: ReturnType<DuelEtchings["now"]>; from: DOMRect; onClose: () => void }) {
+export const EtchTapCard = worded(TapCard, ["scoresheets"], null);
+function TapCard({ name, look, list, from, onClose }: { name: string; look: ItemLook | null; list: ReturnType<DuelEtchings["now"]>; from: DOMRect; onClose: () => void }) {
   // (Its listeners in a layout effect, there as soon as it is: .claude/LESSONS.md, "Escapes lost as a pop-up opened".)
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -175,14 +185,14 @@ export function EtchTapCard({ name, look, list, from, onClose }: { name: string;
   }, []);
   return createPortal(
     <div ref={back} class="ss-tap-back" onClick={onClose} data-testid="etch-tap-back">
-      <div ref={card} class="ss-tap" role="dialog" aria-label={`${name}'s scoresheet`} data-testid="etch-tap">
+      <div ref={card} class="ss-tap" role="dialog" aria-label={t("scoresheets.of", { name })} data-testid="etch-tap">
         {list.map((e) => {
           const it = look?.[e.slot];
           return (
             <div key={e.slot} class="ss-tap-item">
               <span class="ss-tap-art">{it && <ItemArt def={it.def} finish={it} />}</span>
               <span class="ss-tap-text">
-                <strong>{it ? itemName(it) : "Item"}</strong>
+                <strong>{it ? itemName(it) : t("scoresheets.item")}</strong>
                 <EtchRow e={{ etching: e.etching, tier: e.tier, slot: 0, ...e.now }} />
               </span>
             </div>

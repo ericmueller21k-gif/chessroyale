@@ -879,7 +879,7 @@ let coinBuys: Promise<unknown> = Promise.resolve();
 function inTurn<T>(buy: (user: string | undefined) => Promise<T>): Promise<T> {
   const by = state.profile?.user.id;
   const mine = coinBuys.then(() => {
-    if (state.profile?.user.id !== by) throw new Error("You signed out before this was bought, so no coins were spent.");
+    if (state.profile?.user.id !== by) throw new Error(SIGNED_OUT_LINE);
     return buy(by);
   });
   coinBuys = mine.then(
@@ -924,7 +924,7 @@ export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[
  * off (null: back to your device's free colors). Each answers the shop as it now is.
  */
 export async function buyBoard(item: string): Promise<void> {
-  if (!state.profile) throw new Error("Make a free account to buy.");
+  if (!state.profile) throw new Error(NEEDS_ACCOUNT_LINE);
   await inTurn(async (by) => takeShop(by!, await api<ShopState>("/api/shop/buy", { method: "POST", body: JSON.stringify({ item }) }), BOUGHT));
 }
 /**
@@ -1383,6 +1383,9 @@ export async function capsuleShown(): Promise<void> {
 }
 /** The key pop-up's line when a buy's answer never came: tapping Buy again is safe, as it asks about the same buy. */
 export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again.";
+/** A buy stopped before it was sent: signed out meanwhile, or no account. (Shown in the language on screen: i18n/shop-parts.tsx `wordsOf`.) */
+export const SIGNED_OUT_LINE = "You signed out before this was bought, so no coins were spent.";
+export const NEEDS_ACCOUNT_LINE = "Make a free account to buy.";
 
 /** How many of a boss crate ("boss-tiger") you hold, unopened, as your locker has it now. */
 export const bossCrateCount = (crate: string): number => state.profile?.locker?.bossCrates?.[crate] ?? 0;

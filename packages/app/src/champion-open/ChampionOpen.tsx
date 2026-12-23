@@ -9,9 +9,12 @@
  * clock (timeline.ts), which his figure reads too, so a tap (to the end) and a scene (`still`, a moment of it) set them all at once.
  * Nothing shows before his frames, the fonts and the sounds are ready. Reduced motion: a plain fade from the pawn to him.
  */
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
+import { colorWord, percent } from "../i18n/shop-parts.tsx";
 import "./champion-open.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHROMAS, WELCOME_TEXT, type ChromaId } from "@chessroyale/core";
+import { CHROMAS, type ChromaId } from "@chessroyale/core";
 import { chromaLook } from "../characters/champion-chromas.ts";
 import { CHAMPION_VOICES, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions.ts";
@@ -22,7 +25,7 @@ import { maskVars } from "../crate-open/masks.ts";
 import { TIER_POWER, isBig } from "../crate-open/timeline.ts";
 import { playChampion, playCrateCues, warmChampionOpen } from "../sound.ts";
 import { PAWN_PATH } from "../town/render.ts";
-import { OPEN, SHOW, chanceText, chromaLight, chromaTier, openCues } from "./timeline.ts";
+import { OPEN, SHOW, chromaLight, chromaTier, openCues } from "./timeline.ts";
 
 /** The stage's own size (px), scaled whole to its layer up to STAGE_MAX. */
 const STAGE_W = 390;
@@ -112,7 +115,6 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }
   const tier = chromaTier(chroma);
   const lights = chromaLight(chroma);
   const title = CHAMPION_VOICES[champion].title;
-  const color = CHROMAS.find((c) => c.id === chroma)!;
 
   // The stage scaled whole to its layer, his pixels a whole number of the screen's.
   useLayoutEffect(() => {
@@ -231,7 +233,7 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }
   }, [ended, onDone]);
 
   return (
-    <OpenLayer label={`${title}, ${color.name}`}>
+    <OpenLayer label={`${title}, ${colorWord(chroma)}`}>
       <div
         class={`cho${ready ? " ready" : ""}`}
         style={{ ...maskVars(), "--tier": lights[0], "--tier2": lights[1], "--power": String(TIER_POWER[tier]), ...(lights.length > 2 && { "--panes": `linear-gradient(90deg, ${lights.join(", ")})` }) }}
@@ -241,7 +243,7 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }
         data-ended={ended ? "" : undefined}
         onPointerDown={() => skip.current()}
       >
-        <p class="cox-status cho-wait">Opening…</p>
+        <p class="cox-status cho-wait">{t("champions.opening")}</p>
         <div class="cox-stage cho-stage" ref={stage}>
           <div class="cho-spot" />
           <div class="cho-floor" />
@@ -299,18 +301,18 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }
             <h2 class="cho-name" style={{ "--n": String(title.length) }}>
               {title}
             </h2>
-            <strong class="cho-color">{color.name}</strong>
-            <span class="cho-chance">{chanceText(chroma)}</span>
-            {noTrade && <span class="not-tradeable">{WELCOME_TEXT.notTradeable}</span>}
+            <strong class="cho-color">{colorWord(chroma)}</strong>
+            <span class="cho-chance">{t("champions.chance", { chance: percent(CHROMAS.find((c) => c.id === chroma)!.weight) })}</span>
+            {noTrade && <span class="not-tradeable">{t("locker.notTradeable")}</span>}
           </div>
           <div class="cho-done" onPointerDown={(e) => ended && e.stopPropagation()}>
             {onUse && (
               <button type="button" class="ff-button" data-testid="champion-open-use" disabled={!ended} onClick={() => (onUse(), onDone())}>
-                ▶ Use
+                ▶ <Fit k="champions.use" />
               </button>
             )}
             <button type="button" class="ff-button" data-testid="champion-open-done" disabled={!ended} onClick={onDone}>
-              ▶ Done
+              ▶ <Fit k="common.done" />
             </button>
           </div>
         </div>

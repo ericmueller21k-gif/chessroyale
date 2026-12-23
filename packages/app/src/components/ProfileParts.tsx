@@ -9,6 +9,7 @@ import { BossPortrait } from "./BossPortrait.tsx";
 import { FINAL_FORM } from "../characters/portraits.ts";
 import { reportPlayer, tooYoung, type PublicProfile } from "../account.ts";
 import { EtchPlate } from "../scoresheets/etchings.tsx";
+import { tierWord } from "../i18n/shop-parts.tsx";
 import { globalTestRoom } from "../global-chat.ts";
 import { REPORT_CHAT_YOUNG, chatTestRoom, mayTownChat } from "../town/chat-net.ts";
 import { nth, recluseFormsShown, towerBestsLine, towerBestsParts } from "../public-profile.ts";
@@ -84,7 +85,7 @@ export function WearingRows({ look, etchings }: { look: ItemLook; etchings?: Pub
               </span>
             </span>
             <span class="fd-tier" style={{ background: tier.color }}>
-              {tier.name}
+              {tierWord(d.tier)}
             </span>
           </div>
           <EtchPlate list={etchings?.[slot]} />

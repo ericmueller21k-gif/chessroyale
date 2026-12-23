@@ -7,15 +7,17 @@
  * rest of the pictures the display uses are made a few each frame while they stand (Dec 22). Its figures and their one loop: figures.ts; what each move is: moves.ts.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { CHAMPION_LINES, championOdds, ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
+import { championOdds, ownsChampion, type ChampionColors, type ChampionWorn, type ChromaId } from "@chessroyale/core";
 import { BackStep } from "../back-steps.ts";
-import { theTitle } from "../champion-on.ts";
 import { CHAMPION_VOICES, isChampion, type ChampionId } from "../characters/champion-voices.ts";
 import { CHAMPIONS } from "../characters/champions.ts";
 import { GOD_KING } from "../characters/god-king.ts";
 import type { Character } from "../characters/sprite.ts";
 import { Coin } from "../components/Coin.tsx";
 import { ShopPop } from "../screens/Shop.tsx";
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
+import { colorWord, percent } from "../i18n/shop-parts.tsx";
 import { play, warmChampion } from "../sound.ts";
 import { drawEffect } from "./effects.tsx";
 import { Figure, inSlices, lookOf, Loop, Pictures } from "./figures.ts";
@@ -26,7 +28,7 @@ import { capsuleShown, championWorn, championsOwned, priceNow } from "../account
 import { ChampionColorsPick, swapped } from "../champion-shop/ChampionWear.tsx";
 import { ChampionBuyPop } from "../champion-shop/ChampionBuy.tsx";
 import { ChampionGot } from "../champion-shop/ChampionGot.tsx";
-import { championRoll, championsAllYours, championsOnSale, freeRoll, wear } from "../champion-shop/wear.ts";
+import { championRoll, championsAllYours, championsOnSale, freeRoll, named, wear } from "../champion-shop/wear.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import "./champions-tab.css";
 
@@ -69,7 +71,7 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
   /** The one just bought, or the free one (`noTrade`: the capsule's, its card gone under the opening, so nothing moves in sight), while his opening plays. */
   const [got, setGot] = useState<{ champion: ChampionId; chroma: ChromaId; noTrade?: true } | null>(null);
   const all = championsAllYours();
-  const why = all ? CHAMPION_LINES.all : championsOnSale() ? null : "Buying opens soon";
+  const why = all ? t("champions.all") : championsOnSale() ? null : t("champions.soon");
   const root = useRef<HTMLDivElement>(null);
   const loop = useRef<Loop | null>(null);
   useLayoutEffect(() => {
@@ -123,21 +125,21 @@ function Display({ ids, pictures }: { ids: readonly ChampionId[]; pictures: Pict
   return (
     <div class="champions-tab" ref={root}>
       {profile?.locker?.welcome?.capsule && !got?.noTrade && <WelcomeCapsule xp={profile.xp ?? 0} onOdds={() => show("free odds")} onGave={(g) => setGot({ ...g, noTrade: true })} />}
-      <section class="ct-buy" aria-label="One random champion">
-        <h2>One random champion</h2>
-        <p>in a random color</p>
-        <button type="button" class="shop-price" disabled={!!why} aria-label={`${priceNow("champion")} coins${why ? `. ${why}` : ""}`} onClick={() => show("buy")}>
+      <section class="ct-buy" aria-label={t("champions.one")}>
+        <h2>{t("champions.one")}</h2>
+        <p>{t("champions.inColor")}</p>
+        <button type="button" class="shop-price" disabled={!!why} aria-label={`${t("shop.price", { n: priceNow("champion") })}${why ? `. ${why}` : ""}`} onClick={() => show("buy")}>
           <Coin />
           <b>{priceNow("champion")}</b>
         </button>
         <span class="ct-soon">{why ?? "\u00a0"}</span>
         <button type="button" class="ct-odds-open" onClick={() => show("odds")}>
-          Show odds
+          {t("champions.showOdds")}
         </button>
       </section>
       <div class="ct-row">
         {ids.map((id) => (
-          <button type="button" key={id} class="ct-champion" data-id={id} aria-label={`Preview ${theTitle(id)}`} onClick={() => show(id)}>
+          <button type="button" key={id} class="ct-champion" data-id={id} aria-label={t("champions.preview", { name: named(id) })} onClick={() => show(id)}>
             <span class="ct-figure">
               <canvas width={W} height={H} aria-hidden="true" />
             </span>
@@ -167,24 +169,24 @@ function OddsPop({ roll, onClose }: { roll: readonly string[]; onClose: () => vo
         {rows.map((r) => (
           <div key={r.name}>
             <dt>{r.name}</dt>
-            <dd>{`${Number((100 * r.chance).toFixed(2))}%`}</dd>
+            <dd>{percent(Number((100 * r.chance).toFixed(2)))}</dd>
           </div>
         ))}
       </dl>
     </section>
   );
   return (
-    <ShopPop label="Champion odds" class="ct-odds" onClose={onClose}>
+    <ShopPop label={t("champions.odds")} class="ct-odds" onClose={onClose}>
       <BackStep onClose={onClose} />
-      <h2 class="ff-title shop-pop-title">Champion odds</h2>
+      <h2 class="ff-title shop-pop-title">{t("champions.odds")}</h2>
       <div class="ct-odds-lists">
-        {list("Champions", odds.champions.map((c) => ({ name: isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id, chance: c.chance })))}
-        {list("Colors", odds.chromas)}
+        {list(t("champions.title"), odds.champions.map((c) => ({ name: isChampion(c.id) ? CHAMPION_VOICES[c.id].title : c.id, chance: c.chance })))}
+        {list(t("champions.colors"), odds.chromas.map((c) => ({ name: colorWord(c.id), chance: c.chance })))}
       </div>
-      <p>{CHAMPION_LINES.again}</p>
+      <p>{t("champions.again")}</p>
       <div class="locker-dialog-actions">
         <button type="button" class="ff-button small" autoFocus onClick={onClose}>
-          OK
+          <Fit k="common.ok" />
         </button>
       </div>
     </ShopPop>
@@ -266,20 +268,20 @@ function Preview({ id, pictures, onClose }: { id: ChampionId; pictures: Pictures
         <canvas ref={canvas} width={W} height={H} data-look={lookOf(on.chroma, on.colors) ?? ""} role="img" aria-label={title} />
         <svg ref={fx} class="ct-fx" aria-hidden="true" />
       </div>
-      <div class="ct-moves" role="group" aria-label="Moves">
+      <div class="ct-moves" role="group" aria-label={t("champions.moves")}>
         {MOVES.map((m) => (
           <button type="button" key={m.id} class={`ff-button small${playing === m.id ? " on" : ""}`} aria-pressed={playing === m.id} onClick={() => tap(m.id)}>
-            {m.name}
+            <Fit k={m.name} />
           </button>
         ))}
       </div>
       <ChampionColorsPick champion={id} owned={owned} chroma={on.chroma} colors={on.colors} onPick={pick} />
       <div class="ct-foot">
         <button type="button" class="ff-button small" disabled={inUse || !ownsChampion(owned, id, on.chroma)} onClick={() => (play("menuSelect"), void wear(on).catch(() => undefined))}>
-          {inUse ? "In use" : "Use"}
+          <Fit k={inUse ? "champions.inUse" : "champions.use"} />
         </button>
         <button type="button" class="ff-button small" autoFocus onClick={onClose}>
-          Close
+          <Fit k="common.close" />
         </button>
       </div>
     </ShopPop>

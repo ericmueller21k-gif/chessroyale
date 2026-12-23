@@ -4,6 +4,7 @@ import { expect, type Browser, type Page } from "@playwright/test";
 import { KEY_SIZES } from "../packages/app/src/sizes/key-sizes.ts";
 import { test } from "./helpers.ts";
 import { MATCH_SCREENS, type Screen } from "./languages-match.ts";
+import { SHOP_SCREENS } from "./languages-shop.ts";
 import { longerKeys, LONGER_BY } from "../packages/app/src/i18n/longer.ts";
 
 /**
@@ -41,6 +42,7 @@ const SCREENS: readonly Screen[] = [
   { path: "/ladder?nolanding", ready: ".ld-cols" },
   { path: "/profile", ready: ".fd-page .fd-seen" },
   ...MATCH_SCREENS,
+  ...SHOP_SCREENS,
 ];
 
 const NOW = new Date("2026-12-23T18:00:07Z");

@@ -22,6 +22,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CRATE_OPEN, tierInfo, type ItemTier } from "@chessroyale/core";
 import { maskVars } from "./masks.ts";
+import { t } from "../i18n/index.ts";
 import { playCrateCues } from "../sound.ts";
 import { holdOpening } from "./cover.ts";
 import { BONUS, OVERSHOOT, RIDER_FILL, TIER_POWER, clickTimes, cues, isBig, stripEase, stripTarget, timeline, TILE_STEP, type Timeline } from "./timeline.ts";
@@ -402,7 +403,7 @@ export function BonusStage({ children }: { children: ComponentChildren }) {
         <div class="cox-beam-shaft" />
         <div class="cox-beam-core" />
       </div>
-      <div class="ff-window cox-card reveal-card special cox-bonus-card" role="dialog" aria-modal="true" aria-label="Bonus crate">
+      <div class="ff-window cox-card reveal-card special cox-bonus-card" role="dialog" aria-modal="true" aria-label={t("crates.bonusCrate")}>
         {children}
       </div>
     </div>
