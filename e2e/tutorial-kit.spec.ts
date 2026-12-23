@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { TUTORIAL } from "@chessroyale/core";
-import { asSignedIn, tapInTown, test } from "./helpers.ts";
+import { asSignedIn, localSql, tapInTown, test } from "./helpers.ts";
 
 /**
  * The tutorials' kit (docs/areas/tutorial.md), played on its own sample by tapping only what glows. The admins' switch (`/?tutorial=<part>`) is on
@@ -333,29 +333,44 @@ test.describe("a new account", () => {
     await asSignedIn(page, name);
   };
 
-  test("in a 1 v 1 search, on home with it going on, at a party's link or a lobby's: the first tutorial waits, and opens as that ends", async ({ page, browser }) => {
-    test.setTimeout(180_000);
-    await signedIn(page, "busy");
-    const pool = `tut-${Date.now().toString(36)}`;
-    await page.goto(`/1v1?nolanding&debug&pool=${pool}`);
+  test("in a 1 v 1 search, and on home with it going on: the first tutorial waits, a moderator's warning doesn't wait for it, and it opens as the search is canceled", async ({ page }) => {
+    await signedIn(page, "searching");
+    const me = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+    await localSql(page, "INSERT INTO chat_mod_log (user_id, at, action, until, by, reason, note, seen) VALUES (?, ?, 'warn', NULL, 'e2e', '', '', 0)", me, Date.now());
+    await page.goto(`/1v1?nolanding&debug&pool=tut-${Date.now().toString(36)}${test.info().project.name}`);
     await expect(page.locator(".dv-search")).toContainText("Finding opponent…", { timeout: 30_000 });
     await waits(page);
-    // (Stepped out of the search, onto home.)
-    await page.locator(".dv-wait-row, .dv-search").getByRole("button", { name: /Back/ }).first().click();
-    await expect(page.getByRole("button", { name: /^Cancel/ })).toBeVisible();
+    // (Stepped out of it, onto home.)
+    await page.getByRole("button", { name: /Back/ }).first().click();
+    const cancel = page.getByRole("button", { name: /^Cancel/ }).first();
+    await expect(cancel).toBeVisible();
+    await page.getByRole("dialog", { name: "A note about your chat" }).getByRole("button", { name: "Got it" }).click();
     await waits(page);
+    await cancel.click();
+    await page.getByRole("button", { name: /^Yes/ }).click();
+    await opens(page, "crowd");
+  });
+
+  test("at a party's link: the first tutorial waits, and opens as its sheet is closed", async ({ page }) => {
+    await signedIn(page, "party");
     await page.goto("/squads/party/ABCDE?nolanding");
     const sheet = page.getByRole("dialog", { name: "Squads party" });
     await expect(sheet).toBeVisible({ timeout: 30_000 });
     await waits(page);
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await opens(page, "crowd");
+  });
+
+  test("at a lobby's invite: the first tutorial waits, and opens as its sheet is closed", async ({ page, browser }) => {
+    await signedIn(page, "lobby");
     const host = await (await browser.newContext({ ...test.info().project.use })).newPage();
     await host.goto("/?nolanding");
     const code = await host.evaluate(() => fetch("/api/lobby", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then((r) => r.json()).then((l) => l.code as string));
     await page.goto(`/lobby/${code}?nolanding`);
-    await expect(page.getByRole("button", { name: "Join lobby" })).toBeVisible({ timeout: 30_000 });
+    const sheet = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Join lobby" }) });
+    await expect(sheet).toBeVisible({ timeout: 30_000 });
     await waits(page);
-    // (The sheet closed: free now.)
-    await page.keyboard.press("Escape");
+    await sheet.getByRole("button", { name: "Close" }).click();
     await opens(page, "crowd");
   });
 

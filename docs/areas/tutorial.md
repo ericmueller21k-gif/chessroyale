@@ -19,6 +19,8 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
 - **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part on home as the walkthrough closes, with home's pop-ups
   waiting, and into the tower's as they first walk in (`takeIn`, `progress.ts`). A part started once, played or skipped, never opens by itself again.
+  It waits while you're busy (`tutorialsHeld`, `open.ts`): a match, a search or lobby (stepped out of too), a party or its sheet, an invite. App.tsx
+  says so with `setBusy`; nothing is marked taken and home's pop-ups don't wait for it. It opens as that ends. A new way to be busy goes in `setBusy`.
   On a test server every account is new; e2e contexts start past it (`tutorialsTaken`).
 - **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none.
 - **Progress** is one row a part in the `tutorials` table (server `tutorial.ts`), by the server's clock, never finished sooner after its start than
@@ -33,8 +35,10 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 ## Going live
 
 1. Eric has played all five and the chest.
-2. The lines are in every language, checked at 360 px.
+2. The lines are in every language, checked at 360 px. The kit's own are in English, French and Russian: Spanish, German and Brazilian Portuguese
+   still need them, `tutorials.inMatch` ("Finish your match first.") too.
 3. `TUTORIAL.live` is true, `TUTORIAL.newFrom` is that moment, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
+   Until `newFrom` is set, no account counts as new on the live site.
 
 ## Settings and tests
 
