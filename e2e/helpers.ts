@@ -201,7 +201,11 @@ async function watchRenderer(page: Page, testInfo: import("@playwright/test").Te
   };
 }
 
-export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; cspHolds: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean }>({
+/** What the running test's pages threw (each one's stack, its address before it), every player's: printed if it fails (`saysPageErrors`). */
+let thrown: string[] = [];
+const noteThrown = (ctx: import("@playwright/test").BrowserContext) => ctx.on("weberror", (e) => void thrown.push(`${e.page()?.url() ?? "(no page)"}\n${e.error().stack ?? e.error().message}`));
+
+export const test = base.extend<{ saysPageErrors: void; closeOwnContexts: void; penDrawsAll: void; cspHolds: void; tutorialSeen: boolean; seenDefaultForTest: void; seenWalkthrough: void; questsSeen: boolean; questsSeenForTest: void; seenQuests: void; newPlayer: boolean }>({
   tutorialSeen: [true, { option: true }],
   // Sets the default for this test's contexts, then puts it back.
   seenDefaultForTest: [
@@ -221,6 +225,20 @@ export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; csp
       await use();
       questsSeenDefault = true;
       newPlayerDefault = false;
+    },
+    { auto: true },
+  ],
+  // (Dec 23) A failed test says what its pages threw. A crash takes the match's screen with it, and the Storm's read as a missing
+  // element: the error itself was in a list the test only checked at its end.
+  saysPageErrors: [
+    async ({ context, seenWalkthrough: _w, seenQuests: _q }, use, testInfo) => {
+      thrown = [];
+      noteThrown(context);
+      await use();
+      if (testInfo.status === testInfo.expectedStatus || !thrown.length) return;
+      const text = `The page threw ${thrown.length === 1 ? "an error" : `${thrown.length} errors`} during "${testInfo.title}":\n${thrown.slice(0, 5).join("\n\n")}`;
+      console.log(text);
+      await testInfo.attach("page-errors", { body: text, contentType: "text/plain" });
     },
     { auto: true },
   ],
@@ -278,6 +296,7 @@ export const test = base.extend<{ closeOwnContexts: void; penDrawsAll: void; csp
       const real = browser.newContext.bind(browser);
       browser.newContext = (async (options?: Parameters<typeof real>[0]) => {
         const ctx = await real(options);
+        noteThrown(ctx);
         if (seenDefault) await markSeen(ctx);
         if (questsSeenDefault) await markQuestsSeen(ctx);
         if (!newPlayerDefault) await markPastFirstGames(ctx);
