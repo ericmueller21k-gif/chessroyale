@@ -20,6 +20,7 @@ import { playClaw } from "./claw.ts";
 import { grantWelcomeCrate, openWelcomeCrate, seenWelcomeNotice } from "./welcome.ts";
 import { requestId } from "./ledger.ts";
 import { THROWAWAY_LINE, newThrowaway } from "./throwaway-emails.ts";
+import { joinTester } from "./testers.ts";
 import { pickBossCrate } from "./rewards.ts";
 import { openBoostCrate } from "./coin-boost.ts";
 import { ASK_WITHIN_MS, SOLO_TESTED, abandonSoloGame, endSoloGame, forfeitSoloGame, gameXpOf, grantXp, markSoloGame, setTestXp, soloGameKey, soloGameOpen, soloModeOf, soloRealOf, soloStaleBefore, startSoloGame } from "./xp.ts";
@@ -555,6 +556,9 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       await endSession(sql, token);
     }
     headers.append("set-cookie", sessionCookie(await createSession(sql, user.id, now)));
+    // (A beta tester's mark and starting coins, before the profile is read: testers.ts. Whatever fails there never stops a sign-in: the
+    // next one tries again.)
+    await joinTester(sql, user, now).catch((e: unknown) => console.error(`beta tester's coins not given at sign-in: ${String(e)}`));
     // (The guest mark has done its job once the browser signs in, whatever account it lands on. Cleared in every country: one a browser
     // brought into the EU goes too.)
     if (readCookie(request, GUEST_COOKIE) !== null) headers.append("set-cookie", cookie(GUEST_COOKIE, "", 0));

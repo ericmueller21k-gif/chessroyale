@@ -6194,6 +6194,16 @@ export const ADMIN = {
 } as const;
 
 /**
+ * Beta testers (Eric, Dec 23: "50,000 tokens to start marked internally as a beta play tester"; server testers.ts, the admins' Testers
+ * tab): the starting `coins` its form is filled in with and the most it takes (`coinsMax`), and the note's length.
+ */
+export const TESTERS = {
+  coins: 50_000,
+  coinsMax: 100_000,
+  noteMax: 200,
+} as const;
+
+/**
  * Launch (Dec 3, the accounts audit): `launched` turns true in the PR that opens the game to players (ROADMAP.md, "Launch readiness"). While
  * it's true, `server/test/launch-flags.test.ts` fails if wrangler.jsonc still lets a test's service token in (TEST_ACCOUNTS_CLIENT_ID,
  * RESIDENTS_CLIENT_ID), the test switches are on, or the health view shares a test token: "back to empty before launch" stops being a
