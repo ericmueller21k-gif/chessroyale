@@ -11,7 +11,6 @@ import { headersFile, scriptHashes } from "../server/src/security-headers.ts";
 import { TOWN_PICTURES_DIR, bakeTown, report, type BakeResult } from "../../scripts/bake-town.ts";
 import { BAKED_NAME, TOWNS, TOWN_FILE_PATH, filesOf } from "./src/town/manifest.ts";
 import { media } from "./src/media.ts";
-import { gameClock } from "./game-clock.ts";
 
 const require = createRequire(import.meta.url);
 /** This config's own folder (packages/app): its files resolve from here, whichever folder Vite was started from. */
@@ -295,7 +294,7 @@ export default defineConfig(async ({ command }) => {
       __TOWN_TEST_PLAN__: JSON.stringify(doubled?.manifestName ?? ""),
       __TOWN_PAGES__: JSON.stringify(baked ? Object.fromEntries(TOWNS.map((t) => [t, filesOf(baked.manifest, t).map((i) => baked.manifest.files[i]!.name)])) : {}),
     },
-    plugins: [gameClock(join(APP, "src/game-now.ts")), stockfish(), maiaBox(), townPictures(), preact(), securityHeaders(), serviceWorker(), versionFile()],
+    plugins: [stockfish(), maiaBox(), townPictures(), preact(), securityHeaders(), serviceWorker(), versionFile()],
     css: { postcss: { plugins: [uprightTablet] } },
     server: { host: true },
     build: { target: "es2020", chunkSizeWarningLimit: 1000 },

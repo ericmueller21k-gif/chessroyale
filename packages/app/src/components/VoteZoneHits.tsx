@@ -23,7 +23,6 @@ export function VoteZoneHits({ zones, onTap }: { zones: readonly VoteZoneHit[]; 
             type="button"
             key={z.key}
             class="vote-zone-hit"
-            data-tut={`zone-${z.key}`}
             aria-label={z.label}
             style={{ left: `${z.box.left}%`, top: `${z.box.top}%`, width: `${z.box.width}%`, height: `${z.box.height}%` }}
             onClick={(e) => {

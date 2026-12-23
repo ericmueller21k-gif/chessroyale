@@ -1,5 +1,6 @@
 import { TUTORIAL } from "@chessroyale/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { deviceNow } from "../device-time.ts";
 import { mumble } from "./mumble-sound.ts";
 import type { Line } from "./types.ts";
 import { lineText } from "./words.ts";
@@ -11,7 +12,7 @@ import { lineText } from "./words.ts";
 export function Narrator({ text, at, whole, hint, hidden }: { text: string; at: number; whole: boolean; hint: string; hidden: boolean }) {
   const words = useRef<HTMLParagraphElement>(null);
   const letters = text.length;
-  const count = () => (whole ? letters : Math.min(letters, Math.floor((Date.now() - at) / TUTORIAL.typeMs) + 1));
+  const count = () => (whole ? letters : Math.min(letters, Math.floor((deviceNow() - at) / TUTORIAL.typeMs) + 1));
   const [typed, setTyped] = useState(0);
   const shown = whole ? letters : Math.min(typed, letters);
 
