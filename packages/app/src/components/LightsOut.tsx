@@ -119,7 +119,7 @@ export function lightsStatus(lights: LightsView, graceMs: number, now: number): 
 export function LightsDock({ lights, graceMs, now }: { lights: LightsView; graceMs: number; now: number }) {
   const st = lightsStatus(lights, graceMs, now);
   const box = useRef<HTMLSpanElement>(null);
-  // 0: his sentence; 1: the compact list (it didn't fit); 2: the compact list, a size smaller.
+  // 0: his sentence; 1: the compact list (it didn't fit); 2: the compact list, smaller, and "waiting" alone for the wait.
   const [fit, setFit] = useState({ key: "", level: 0 });
   const level = fit.key === st.key + st.prompt ? fit.level : 0;
   useLayoutEffect(() => {
@@ -134,7 +134,8 @@ export function LightsDock({ lights, graceMs, now }: { lights: LightsView; grace
   return (
     <div class="lo-dock" data-step={st.key}>
       <span ref={box} class={`lo-prompt${level === 2 ? " small" : ""}`} data-fit={level}>
-        <strong>{level ? st.short : st.prompt}</strong> <span class="muted">{st.note}</span>
+        {/* (A hyphenated word, "c-pawn" or "c-file", never splits over two rows.) */}
+        <strong>{(level ? st.short : st.prompt).split(/(\S+-\S+)/).map((w, i) => (i % 2 ? <span class="lo-word">{w}</span> : w))}</strong> <span class="muted">{level === 2 ? st.note.replace(" for the others", "") : st.note}</span>
       </span>
       {st.meter && c ? (
         <span

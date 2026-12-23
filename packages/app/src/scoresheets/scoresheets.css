@@ -183,6 +183,7 @@
 }
 
 /* ---- The end page's line (the quest box's foot) and its popup. ---- */
+/* (The box is cream in light and dark alike: the quests' own dark brown, Dec 23.) */
 .ss-end-line {
   display: block;
   min-height: 32px;
@@ -190,7 +191,7 @@
   padding: 6px 10px;
   border: 0;
   background: none;
-  color: inherit;
+  color: #3a2405;
   font: inherit;
   font-size: 13px;
   font-weight: 700;

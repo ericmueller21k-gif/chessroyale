@@ -941,9 +941,8 @@ export const SHOP_FEEL = {
   nearFull: 3,
   nearGone: 2,
   /**
-   * In a cave (a room that isn't a box: Hollow's, Nov 3), an upright piece nearer the camera than you that's drawn over you (the
-   * passage's walls south of you, the mouth's arch as you come in, with the town's far camera behind you) is drawn this opaque, so the
-   * rock never hides you. A box room's walls stand at its edges, so this never comes up there.
+   * A piece nearer the camera than you that's drawn over you is drawn this opaque, so it never hides you: every room's doors (you come
+   * in just behind one, Dec 23), a cave's rock (Hollow's, Nov 3), and what a room lists (room.ts `goesThru`).
    */
   seeThrough: 0.35,
   /**
