@@ -53,12 +53,12 @@ export async function handleTestersAdmin(request: Request, env: AdminEnv): Promi
     "SELECT t.*, u.name FROM testers t LEFT JOIN users u ON u.id = t.user_id WHERE t.email IS NOT NULL ORDER BY t.added_at DESC, t.email",
   );
   const coinsLine = (r: (typeof rows)[number]) =>
-    r.coins === null ? "Starting coins were already given to this address" : r.paid ? `${amount(r.coins)} coins given` : r.user_id ? `${amount(r.coins)} coins still to give. They get them at their next sign-in, or now if you add this email again.` : `${amount(r.coins)} coins when they join`;
+    r.coins === null ? "Starting coins were already given to this address" : r.paid ? `${amount(r.coins)} coins given` : r.user_id ? `${amount(r.coins)} coins still to give. They get them at their next sign-in, or now if you add this email again with the same coins and note.` : `${amount(r.coins)} coins when they join`;
   const list = rows
     .map(
       (r) => `<div class="card"><b>${esc(r.email)}</b> <span class="pill${r.user_id ? " cleared" : ""}">${r.user_id ? "Joined" : "Waiting"}</span>${r.user_id ? ` <a href="/admin/payments/account/${esc(r.user_id)}">${esc(r.name)}</a>` : ""}
 <p>${coinsLine(r)}</p>${r.note ? `<p>${esc(r.note)}</p>` : ""}
-<form class="row" method="post" action="/admin/testers/remove" data-confirm="Remove ${esc(r.email)} from the testers? ${r.paid ? "They keep their coins." : "They won't get the coins."}"><input type="hidden" name="tester" value="${esc(r.hash)}"><button class="ban">Remove</button> <span class="muted">Added ${when(r.added_at)}${r.joined_at ? `, joined ${when(r.joined_at)}` : ""} (UTC)</span></form></div>`,
+<form class="row" method="post" action="/admin/testers/remove" data-confirm="Remove ${esc(r.email)} from the testers?${r.coins === null ? "" : r.paid ? " They keep their coins." : " They won't get the coins."}"><input type="hidden" name="tester" value="${esc(r.hash)}"><button class="ban">Remove</button> <span class="muted">Added ${when(r.added_at)}${r.joined_at ? `, joined ${when(r.joined_at)}` : ""} (UTC)</span></form></div>`,
     )
     .join("");
   const said = url.searchParams.get("said");
