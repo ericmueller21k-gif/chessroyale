@@ -436,16 +436,16 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
 /** Dec 23, the fresh-eyes report: it said "A draw", with no place. */
 test("cut from a bots' 50 v 50, \"Why was I cut?\" closed, then Skip to your result: \"Out at move N\" over your place, never a draw", async ({ page }) => {
   test.setTimeout(3 * 60_000);
-  // You never pick (?afk=0: a miss sinks you, and never removes you), so the first cut takes you.
+  // You never pick (?afk=0: a miss sinks you, and never removes you), so the first cut takes you. (?rounds=1 cuts before the
+  // schedule's move, which the end names: solo-cut-out.test.ts holds the two together in a real schedule.)
   await page.goto("/?debug&pace=quick&mode=crowd&rounds=1&clock=3&afk=0&augments=0");
   await soloFromHome(page);
   await expect(page.locator(".crowd-cut .co-title")).toHaveText(/^You're out: \d+(st|nd|rd|th) of 100$/, { timeout: 2 * 60_000 });
   const place = (await page.locator(".crowd-cut .co-title").textContent())!.replace("You're out: ", "");
-  const move = (await page.locator(".crowd-cut .co-sub").textContent())!.match(/^Cut at move (\d+)/)![1];
   await page.getByRole("button", { name: /Why was I cut\?/ }).click();
   await page.locator(".breakdown").getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Skip to your result" }).click({ timeout: 60_000 });
-  await expect(page.getByTestId("es-title")).toHaveText(`Out at move ${move}`);
+  await expect(page.getByTestId("es-title")).toHaveText(/^Out at move \d+$/);
   await expect(page.getByTestId("es-line")).toHaveText(place);
   await expect(page.locator(".results .left-line")).toHaveText("You left before the end. Your place stands.");
 });

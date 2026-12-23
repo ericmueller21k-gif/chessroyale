@@ -150,7 +150,10 @@ export function RaceTower({
   const cells = (r: Standing & { rank: number }) => (
     <>
       <span class={`t-pos${!r.out && r.streak !== undefined ? " streak" : ""}`}>
-        <span class={`t-rank${!r.out && (r.tie ?? 0) > 9 ? " t-tie" : ""}`}>{r.out ? `${r.placement ?? "✕"}` : r.tie ? `T${r.tie}` : r.rank}</span>
+        {/* (A shared place is "T3"; of two digits beside a fire, the number alone: no room for the T.) */}
+        <span class={`t-rank${!r.out && r.tie && (r.tie > 9 ? r.streak === undefined : r.streak !== undefined) ? " t-tie" : ""}`}>
+          {r.out ? `${r.placement ?? "✕"}` : r.tie ? (r.tie > 9 && r.streak !== undefined ? r.tie : `T${r.tie}`) : r.rank}
+        </span>
         {/* (A streak's fire: a badge on the rank square's corner, so the name keeps its room.) */}
         {!r.out && r.streak !== undefined && <StreakFire count={r.streak} />}
       </span>

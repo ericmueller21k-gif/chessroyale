@@ -276,7 +276,7 @@ export interface Human {
   seeded?: true;
   /** Its app answers a boss request's `step` (hello's `steps`): only such a device is asked one (never a tab left open across a deploy). */
   steps?: true;
-  /** In its first games (hello's `firstGames`, FIRST_HOUR.steadyBotGames): a lobby of only such people has its bots vote Strong and Normal. */
+  /** In its first games (hello's `firstGames`, FIRST_HOUR.steadyBotGames): a lobby of only such people has its bots vote Strong, Normal and Rapid. */
   firstGames?: true;
   /**
    * Its Maia is loaded (`maiaReady`; forgotten on a reconnect, which the app answers again, and when it says its Maia failed): it may
@@ -2630,7 +2630,7 @@ export class LobbyCore {
     const now = this.io.now();
     const ms = this.settings.voteSeconds * 1000;
     const bots = runner.state.players.filter((p) => p.isBot).map((p) => p.id);
-    // (Every person here is in their first games: the bots all vote Strong and Normal, so it's ordinary chess. Dec 3, the first-hour review.)
+    // (Every person here is in their first games: the bots all vote Strong, Normal and Rapid, so it's ordinary chess. Dec 3, the first-hour review.)
     const steady = this.r.humans.length > 0 && this.r.humans.every((h) => h.firstGames);
     this.r.vote = {
       index,
