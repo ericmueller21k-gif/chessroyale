@@ -426,6 +426,12 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Layout fixes 10:** 79 to 82 done, 86 being fixed, then the hand-in; 84 if small, 85 next batch.
 - Archived: the friends page's helper.
 
+## 2026-12-23 03:33Z by the clock (two reviews say MERGE)
+- **#1691 champion's save** at 2c2787975: review MERGE, no code fixes; merges on its full run's green. Tests for three uncaught guards follow on claude/tower-save-guards (same helper). **Asked Eric:** loosen the "sits out" rule for Boingo, Sawyer, Ginger, Folio, Moo & Moon, Babur, Puddles and Wrangler (Birdie only in the tower), in the tower and Boss Battle; Hollow, Smudgy, the Stranger, Alfil, Grex, Chub & Chirp keep it. Yes = its own PR, about 100 lines plus a test per boss. Table in notes/reviews/tower-save.md.
+- **Auto chess PR 2** at 28d30fd5d: third read MERGE. After #1687 merges: its helper merges main in, then open the PR (full-e2e). Reviewer archived. Note for the screens' PR: a `here` with `no: true` shows nothing and is sent again on the next tap.
+- **#1689** at 76ffff65f: the letters' fix is in; everything else has the layout watch's yes; waiting for its look at that one bar and for green.
+- Safety net: trig_01RpXeKQkXcNtKbZvDdoMZUT (04:19Z).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
