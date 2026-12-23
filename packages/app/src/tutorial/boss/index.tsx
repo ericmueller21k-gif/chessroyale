@@ -4,6 +4,7 @@ import { TOWN_OPENING, TownView, loadTown, openTown, townSteps, type TownDemo } 
 /** (Stand-in on this branch, to try the town: claude/tutorial-boss owns this file.) */
 export const part: TutorialPart<{ town: TownDemo }> = {
   id: "boss",
+  words: ["boss", "town"],
   load: loadTown,
   opening: TOWN_OPENING,
   keepPawn: true,

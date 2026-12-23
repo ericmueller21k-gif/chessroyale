@@ -1,4 +1,4 @@
-import type { TutorialPartId } from "@chessroyale/core";
+import type { Line } from "./types.ts";
 import { fill, lang } from "../i18n/index.ts";
 
 /**
@@ -17,17 +17,15 @@ async function file(folder: string, code: string, into: Words): Promise<void> {
   if (load) Object.assign(into, (await load()).default);
 }
 
-/** Loads the kit's lines and a part's, in English and in the language on screen (one that won't load leaves the English). */
-export async function loadWords(part: TutorialPartId): Promise<void> {
+/** Loads the kit's lines and those of a part's folders, in English and in the language on screen (one that won't load leaves the English). */
+export async function loadWords(folders: readonly string[]): Promise<void> {
   const own = lang();
   await Promise.all([
-    file(".", "en", english),
-    file(`./${part}`, "en", english),
-    // (Stopgap on this branch: part 3's way in, the town, keeps its lines in a folder of its own.)
-    ...(part === "boss" ? [file("./town", "en", english), file("./town", own, shown).catch(() => undefined)] : []),
-    ...(own === "en" ? [] : [file(".", own, shown).catch(() => undefined), file(`./${part}`, own, shown).catch(() => undefined)]),
+    ...[".", ...folders.map((f) => `./${f}`)].flatMap((f) => [file(f, "en", english), ...(own === "en" ? [] : [file(f, own, shown).catch(() => undefined)])]),
   ]);
 }
+
+export const lineText = (line: Line): string => (typeof line === "string" ? tt(line) : tt(line.k, line.vars));
 
 export function tt(key: string, vars?: Record<string, string | number>): string {
   return fill(shown[key] ?? english[key] ?? key, vars);

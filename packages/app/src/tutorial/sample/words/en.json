@@ -1,0 +1,9 @@
+{
+  "tutorial.sample.hello": "This is the kit's own sample. No player sees it.",
+  "tutorial.sample.board": "The board has {squares} squares.",
+  "tutorial.sample.clock": "This clock stands still while I talk.",
+  "tutorial.sample.piece": "Move this pawn two squares up.",
+  "tutorial.sample.zone": "Tap a vote zone.",
+  "tutorial.sample.sheet": "Tap the button in the pop-up.",
+  "tutorial.sample.second": "This is the second piece, on a board of its own."
+}
