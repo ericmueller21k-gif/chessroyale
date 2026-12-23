@@ -931,7 +931,7 @@ function CommandMenu({ strike, struck, kingOff = false, items: yours = [], onPic
             role="menuitem"
             class={`gk-command-item${at === i ? " at" : ""}`}
             disabled={it.off}
-            data-tut={it.item || it.dice ? undefined : it.pick ? "cmd-strike" : "cmd-move"}
+            data-tut={it.dice ? "cmd-dice" : it.item ? undefined : it.pick ? "cmd-strike" : "cmd-move"}
             data-command={it.dice ? "dice" : it.item ? "item" : it.pick ? "strike" : "move"}
             data-item={it.item}
             onPointerEnter={() => !it.off && at !== i && (play("menuOpen"), setAt(i))}

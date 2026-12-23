@@ -242,7 +242,7 @@ export function TowerResult({ end, onBack }: { end: TowerEndView; onBack: () => 
       {end.climb && <TowerClimb climb={end.climb} />}
       {!end.stack && <p class="tw-result-sub">{end.sub}</p>}
       <div class="actions">
-        <button type="button" class="btn tw-back" aria-label="Back to the Battle Tower" disabled={end.waiting} onClick={onBack}>
+        <button type="button" class="btn tw-back" data-tut="tower-back" aria-label="Back to the Battle Tower" disabled={end.waiting} onClick={onBack}>
           <span class="tw-back-arrow" aria-hidden="true" />
           <span class="tw-back-words" style={pixelCentered("BACK TO THE TOWER")}>
             Back to the tower

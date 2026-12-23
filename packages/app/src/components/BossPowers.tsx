@@ -495,7 +495,7 @@ export function RageMeter({ boss, floor = false }: { boss: BossView; /** A Battl
   const cappedWords = floor ? "Rage: no more ultimates on this floor" : "Rage: no more ultimates this battle";
   return (
     <span
-      data-tut="rage"
+      data-tut={`rage rage-${boss.id}`}
       class={`rage-meter${glow ? " glow" : ""}${p!.warned ? " warned" : ""}${now ? " now" : ""}${paused ? " paused" : ""}`}
       role="meter"
       data-ult-off={off ? "" : undefined}

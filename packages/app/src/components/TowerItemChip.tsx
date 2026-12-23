@@ -146,7 +146,7 @@ export function TowerItemChip({ boss, holder, phase }: { boss: BossView; holder:
   // (A landed piece reads "landed" to a screen reader, as before v2.)
   const label = mine.map((m, k) => `${towerItem(m.item as TowerItemId).name}: ${lit[k] && isPieceItem(m.item) ? "landed" : words(k)}`).join(", ");
   return (
-    <span class={`ti-chip${lit[shown] ? " ti-landed" : ""}${one ? "" : " ti-many"}`} data-tower-item={id} data-landed={lit[shown] ? "1" : "0"} data-items={mine.length} role="status" aria-label={label}>
+    <span data-tut="floor-item" class={`ti-chip${lit[shown] ? " ti-landed" : ""}${one ? "" : " ti-many"}`} data-tower-item={id} data-landed={lit[shown] ? "1" : "0"} data-items={mine.length} role="status" aria-label={label}>
       {mine.map((m, k) =>
         !isPieceItem(m.item) ? (
           // (The Dice Block and every item that isn't a piece: its own icon, the shop's (Dec 7).)

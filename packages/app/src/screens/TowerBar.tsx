@@ -226,7 +226,7 @@ export function TowerBar({ boss, match, caster = null }: { boss: BossView; match
   // (A folded part's flex-grow 1, the open one's 3(n - 1): it takes OPEN_SHARE of the room the gaps and outlines leave.)
   const grow = (OPEN_SHARE / (1 - OPEN_SHARE)) * (n - 1);
   return (
-    <div class={`boss-bar tw-bar tw-bar-${n}`} style={{ "--tw-n": n, "--tw-open": OPEN_SHARE }} role="status" aria-label={`${side.bosses.map((b) => b.name).join(", ")}; ${side.bosses[side.toMove]?.name ?? ""} to move`}>
+    <div data-tut="floor-bosses" class={`boss-bar tw-bar tw-bar-${n}`} style={{ "--tw-n": n, "--tw-open": OPEN_SHARE }} role="status" aria-label={`${side.bosses.map((b) => b.name).join(", ")}; ${side.bosses[side.toMove]?.name ?? ""} to move`}>
       {side.bosses.map((b, i) => {
         const on = i === side.toMove;
         const isOpen = i === open;
@@ -235,6 +235,7 @@ export function TowerBar({ boss, match, caster = null }: { boss: BossView; match
             class={`tw-part${on ? " tw-to-move" : ""}${isOpen ? " tw-part-open" : ""}${b.id === caster ? " tw-casting" : ""}`}
             key={`${i}-${b.id}`}
             data-boss={b.id}
+            data-tut={`floor-boss-${b.id}`}
             style={{ flexGrow: isOpen ? grow : 1 }}
             role="button"
             tabIndex={0}

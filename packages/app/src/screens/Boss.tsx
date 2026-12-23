@@ -186,7 +186,7 @@ function BarName({ name }: { name: string }) {
 /** The lone bar's status at its top right ("Strikes in 3 moves", "58 moves left", the result); a Battle Tower floor's card has it too (TowerBar). */
 export function BossNext({ boss, match }: { boss: BossView; match?: GameView }) {
   return (
-    <span class="boss-next">
+    <span class="boss-next" data-tut={`moves-left moves-left-${boss.id}`}>
       {match?.bossNote != null
         ? match.bossNote
         : boss.result
