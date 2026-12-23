@@ -579,7 +579,7 @@ export class NetDuel implements DuelSession {
 const seatOf = (p: DuelSide): DuelSide => (p.uid === TEST_LADDER.botId ? { ...p, uid: null } : { ...p });
 
 /** A kept clock sample is replaced by a slower one after this long (the two clocks drift a little). */
-const OFFSET_KEEP_MS = 5 * 60_000;
+export const OFFSET_KEEP_MS = 5 * 60_000;
 
 /** Reloads the page for a new app, unless it did so in the last minute (then false: a loop helps nobody). */
 export function reloadOnce(): boolean {

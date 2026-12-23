@@ -508,6 +508,7 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
   const [, redraw] = useState(0);
   const queue = useRef<DuelQueue | null>(null);
   const online = useRef<AcOnline | null>(null);
+  const joinedAt = useRef(0);
   /** The page's address: `?start` (the choice), `?game=CODE`, or neither (the bot game), with whatever else was after it. */
   const address = (key: "start" | "game" | null, value = "") => {
     const q = new URLSearchParams(location.search);
@@ -519,6 +520,8 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
   const drop = () => {
     queue.current?.cancel();
     queue.current = null;
+    // (Left before the game began, by Back or the side menu: the server is told, so the other player searches again at once.)
+    if (!online.current?.view?.you) online.current?.leave();
     online.current?.dispose();
     online.current = null;
   };
@@ -527,10 +530,12 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
     drop();
     address("game", code);
     const game = (online.current = new AcOnline(code));
+    joinedAt.current = Date.now();
     game.subscribe(() => {
       if (online.current !== game) return;
       const noShow = !!game.view?.end && !game.view.you;
-      if ((game.gone && !game.view?.you) || noShow) {
+      // (A game that closed while you were in it, too: a phone that slept through its end.)
+      if (game.gone || noShow) {
         drop();
         address("start");
         if (noShow && searched) return find();
@@ -566,7 +571,7 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
     if (code) join(code, false);
     else address("start");
     // (The search's clock. A page that goes takes its search with it, so nobody is paired with someone who has gone.)
-    const tick = setInterval(() => queue.current && redraw((n) => n + 1), 500);
+    const tick = setInterval(() => (queue.current || (online.current && !online.current.view?.you)) && redraw((n) => n + 1), 500);
     const gone = () => {
       queue.current?.cancel();
       queue.current = null;
@@ -586,7 +591,7 @@ function AutoChessPeople({ code, onBack, exit, leavingSearch }: { code: string |
   if (bot) return <AutoChessGame onBack={onBack} exit={exit} />;
   if (playing) return <AutoChessGame key={online.current!.code} onBack={onBack} exit={exit} online={online.current!} onAgain={() => leavingSearch(find)} />;
   const s = queue.current?.state;
-  const step: AcStartStep = online.current ? { kind: "found" } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since) } : { kind: "choose", note };
+  const step: AcStartStep = online.current ? { kind: "found", slow: Date.now() - joinedAt.current > AUTOCHESS_PVP.backAfterSeconds * 1000 } : s?.kind === "searching" ? { kind: "searching", waitedMs: Math.max(0, Date.now() - s.since) } : { kind: "choose", note };
   return (
     <AutoChessStart
       step={step}

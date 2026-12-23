@@ -15,7 +15,7 @@ import {
 import { isBlocked } from "../friends.ts";
 import { chatBlockText, mutes, setChatBlock } from "../chat-mod.ts";
 import { typeLockNow } from "../chat.ts";
-import { reloadOnce } from "../duel.ts";
+import { OFFSET_KEEP_MS, reloadOnce } from "../duel.ts";
 import { MatchLink } from "../link.ts";
 import { chatOff } from "../prefs.ts";
 import type { Game } from "../screens/AutoChess.tsx";
@@ -75,8 +75,10 @@ const wsBase = () => `${location.protocol === "https:" ? "wss" : "ws"}://${locat
 async function statusOf(code: string): Promise<{ open: boolean; message?: string } | null> {
   try {
     const res = await fetch(`/api/autochess/game/${code}`, { signal: AbortSignal.timeout(5000) });
-    const body = (await res.json()) as { open: boolean; message?: string };
-    return typeof body.open === "boolean" ? body : null;
+    const body = (await res.json()) as { open?: boolean; message?: string };
+    // (Not for you: another two players' game, or you're signed out now, or a guest.)
+    if (res.status === 401 || res.status === 403) return { open: false, message: body.message };
+    return typeof body.open === "boolean" ? { open: body.open, message: body.message } : null;
   } catch {
     return null;
   }
@@ -97,9 +99,10 @@ export class AcOnline {
   /** The game can't be shown (refused, or it closed before you got there), and why. */
   gone: string | null = null;
   heard: OnlineHeard | null = null;
-  /** The server's clock less this device's: the quickest message of this connection gives the best sample (each is short by its trip). */
-  private offset: number | null = null;
-  /** When the step on screen began, on this device's clock; kept for the whole step, so nothing that counts from it jumps. */
+  /** The server's clock less this device's, sampled as 1 v 1 does (duel.ts): this connection's quickest message, or a new one once that is old. */
+  private offset = 0;
+  private offsetAt: number | null = null;
+  /** When the step on screen began, on this device's clock; kept for the whole step, so nothing that counts from it jumps, but for a new connection (a phone's clock can stop while it sleeps). */
   private step = { key: "", at: 0 };
   private film: FilmFrame[] = [];
   private frame = 0;
@@ -113,6 +116,13 @@ export class AcOnline {
   private hereIn = 0;
   /** The last action sent, so a refused one that did nothing you'd see (`here`, just as a round turned) says nothing. */
   private lastAct: AcAction["t"] | null = null;
+  /** The last action, while it waits for its answer: the same tap again is a double tap. */
+  private pending = "";
+  /** You've left: the link is kept until the server has heard it. */
+  private leaving = false;
+  /** The screen is done with this game. */
+  private disposed = false;
+  private giveUp: ReturnType<typeof setTimeout> | null = null;
   private readonly link: MatchLink;
 
   constructor(readonly code: string) {
@@ -120,10 +130,14 @@ export class AcOnline {
       label: "autochess",
       url: () => `${wsBase()}/api/autochess/game/${code}/ws`,
       opened: () => {
-        this.offset = null;
+        this.offsetAt = null;
+        this.step.key = "";
+        this.asked = false;
+        this.pending = "";
         // (Anything told on the last connection may not have arrived.)
         this.hereIn = 0;
         this.send({ t: "hello", v: AC_PROTOCOL });
+        if (this.leaving) this.send({ t: "leave" });
       },
       message: (data) => this.onMessage(JSON.parse(data) as AcServerMessage),
       over: (e) => e.code === 4000 && (this.goneNow("That game has ended."), true),
@@ -146,15 +160,16 @@ export class AcOnline {
   }
 
   /**
-   * What the message's place says while it lasts: your connection being made again, the other player away (`name`) and how long they have,
-   * or that you'll count as gone unless you do something this round (`idleRounds`). "" for nothing to say.
+   * What the message's place says while it lasts: your connection being made again, that you'll count as gone unless you do something
+   * this round (`idleRounds`), or the other player away (`name`) and how long they have. "" for nothing to say.
    */
   notice(name: string): string {
     const v = this.view;
     if (!v || v.end) return "";
     if (this.link.down) return "Reconnecting…";
+    if ((v.you?.idle ?? 0) >= AUTOCHESS_PVP.idleRounds - 1) return "Tap anything to stay in the game.";
     if (v.themGoneUntil !== null) return `${name} is away and loses in ${Math.max(0, Math.ceil((v.themGoneUntil - this.serverNow()) / 1000))} s.`;
-    return (v.you?.idle ?? 0) >= AUTOCHESS_PVP.idleRounds - 1 ? "Tap anything to stay in the game." : "";
+    return "";
   }
 
   connect() {
@@ -173,11 +188,14 @@ export class AcOnline {
 
   act(action: AcAction) {
     if (!this.view) return;
+    const key = JSON.stringify(action);
+    if (key === this.pending) return;
     // (Buy XP and Reroll name what the app shows, so a second tap before the first one's answer would be refused: it waits for it.)
     if (action.t === "xp" || action.t === "reroll") {
       if (this.asked) return;
       this.asked = true;
     }
+    this.pending = key;
     this.hereIn = this.view.round;
     this.lastAct = action.t;
     this.send({ ...action, round: this.view.round });
@@ -188,8 +206,11 @@ export class AcOnline {
     if (this.view?.round && !this.view.end && this.hereIn !== this.view.round) this.act({ t: "here" });
   }
 
+  /** Leaves the game, before it has begun too. Pressed while the link is down, it goes once the link is back, after the screen has gone (`dispose`). */
   leave() {
-    if (this.view && !this.view.end) this.send({ t: "leave" });
+    if (this.leaving || this.gone || this.view?.end) return;
+    this.leaving = true;
+    this.send({ t: "leave" });
   }
 
   /**
@@ -206,7 +227,15 @@ export class AcOnline {
   }
 
   dispose() {
+    this.disposed = true;
     if (this.frameTimer) clearTimeout(this.frameTimer);
+    // (A Leave the server hasn't answered keeps the link, no longer than an absence takes to lose by itself.)
+    if (this.leaving && !this.gone && !this.view?.end) this.giveUp ??= setTimeout(() => this.link.dispose(), AUTOCHESS_PVP.goneSeconds * 1000);
+    else this.unlink();
+  }
+
+  private unlink() {
+    if (this.giveUp) clearTimeout(this.giveUp);
     this.link.dispose();
   }
 
@@ -218,8 +247,15 @@ export class AcOnline {
     for (const fn of this.listeners) fn();
   }
 
+  private sample(serverNow: number) {
+    const now = Date.now();
+    if (this.offsetAt !== null && serverNow - now <= this.offset && now - this.offsetAt <= OFFSET_KEEP_MS) return;
+    this.offset = serverNow - now;
+    this.offsetAt = now;
+  }
+
   private serverNow(): number {
-    return Date.now() + (this.offset ?? 0);
+    return Date.now() + this.offset;
   }
 
   private goneNow(why: string) {
@@ -230,10 +266,17 @@ export class AcOnline {
   }
 
   private onMessage(msg: AcServerMessage) {
-    if (msg.now !== undefined) this.offset = Math.max(this.offset ?? -Infinity, msg.now - Date.now());
+    if (this.disposed) {
+      // (Left: it only waits to hear that the game is over.)
+      if (msg.t === "error" || msg.t === "closed" || (msg.t === "state" && msg.game.end)) this.unlink();
+      else if (msg.t === "state") this.link.welcomed();
+      return;
+    }
+    if (msg.now !== undefined) this.sample(msg.now);
     switch (msg.t) {
       case "state":
         this.asked = false;
+        this.pending = "";
         this.link.welcomed();
         this.show(msg.game);
         if (msg.no && this.lastAct !== "here") this.heard?.tell("That didn't go through.");
@@ -271,7 +314,7 @@ export class AcOnline {
     else if (moves <= this.filmed.moves) return this.play();
     const filmed = (this.filmed = { round: v.round, moves });
     void filmOf(v.fight, this.cfg).then((film) => {
-      if (this.filmed !== filmed) return;
+      if (this.filmed !== filmed || this.disposed) return;
       if (!this.film.length) this.frame = 0;
       this.film = film;
       this.play();

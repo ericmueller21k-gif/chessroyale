@@ -3120,6 +3120,14 @@ export function App() {
         <FrontFrame page="autochess" nav={autoNav}>
           <AutoChessScreen onBack={autoBack} exit={autoExit} leavingSearch={leavingSearchFirst} />
         </FrontFrame>
+        {/* (A name tapped in a game against a person: their profile over it, as 1 v 1's.) */}
+        {profileOpen && (
+          <div class="fd-overlay">
+            <FrontFrame>
+              <PlayerProfileScreen target={profileOpen} onBack={profileBack} />
+            </FrontFrame>
+          </div>
+        )}
         {sideConfirm}
       </>
     );
@@ -3462,6 +3470,7 @@ export function App() {
           onBack={() => pageBack(() => setShowSettings(false))}
           onHandbook={() => openHandbook("settings")}
           onAutoChess={() => {
+            closeProfile();
             setShowSettings(false);
             setShowAutoChess(true);
             history.replaceState(null, "", "/autochess");

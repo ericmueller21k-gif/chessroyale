@@ -205,7 +205,8 @@ export class AcRoom {
     if (r.phase === "result" && r.ready.a && r.ready.b) return this.startRound();
     const due = this.stepDue();
     if (due === null || now < due) return;
-    if (r.phase === "meet") this.startBuying();
+    // (A game stored in its meeting by the version before has no round dealt yet.)
+    if (r.phase === "meet") r.round ? this.startBuying() : this.startRound();
     else if (r.phase === "result") this.startRound();
     else if (r.phase === "buy") this.startMoves();
     else if (r.phase === "move") this.startFight();

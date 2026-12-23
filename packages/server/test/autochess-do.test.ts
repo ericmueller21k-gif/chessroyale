@@ -213,6 +213,8 @@ describe("the game's object", () => {
     await rt.say(rt.g, rt.a, { t: "leave" });
     expect(rt.b.game.end).toEqual({ winner: "you", why: "left" });
     expect(await rt.g.create("ABCDE", { a: player("cy"), b: player("di") })).toBe(false);
+    // (Its two players are told it's theirs, so an app refused its socket for another reason tries again; anyone else's stops.)
+    expect(await Promise.all(["ann", "bob", "cy", undefined].map(async (uid) => (await rt.g.status(uid))!.yours))).toEqual([true, true, false, false]);
     await rt.at(rt.g, rt.r.alarm!);
     expect(rt.b.sent.at(-1)).toMatchObject({ t: "closed" });
     expect([rt.store.size, rt.r.alarm, await rt.g.status()]).toEqual([0, null, null]);

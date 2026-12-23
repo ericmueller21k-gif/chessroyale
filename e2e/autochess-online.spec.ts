@@ -227,3 +227,61 @@ test("the start: a bot or a player on one stage where nothing moves, a found gam
   await expect(bob.locator(".dv-st-them")).toContainText("Finding opponent…");
   await other.close();
 });
+
+test("a found game that doesn't open lets you go back, and the other player searches again; a name opens their profile over the game; a game that closes goes back to the start and says so @phone-only", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const other = await browser.newContext();
+  const bob = await other.newPage();
+  await comeIn(page, "ann");
+  await comeIn(bob, "bob");
+  const start = `/autochess?start&quick=1&pool=ac-${Date.now().toString(36)}`;
+  // Bob's hello is held back, so the game waits for him; Ann's socket can be closed as the server closes one.
+  let hold = true;
+  let release = () => {};
+  await bob.routeWebSocket(/\/api\/autochess\/game\//, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => {
+      if (hold) release = () => server.send(m);
+      else server.send(m);
+    });
+  });
+  let close = () => {};
+  await page.routeWebSocket(/\/api\/autochess\/game\//, (ws) => {
+    ws.connectToServer();
+    close = () => void ws.close({ code: 4000, reason: "Game closed" });
+  });
+  await Promise.all([page.goto(start), bob.goto(start)]);
+  await startButton(page, "Find a player").click();
+  await startButton(bob, "Find a player").click();
+  await Promise.all([page, bob].map((p) => expect(p.locator(".dv-st-them")).toContainText("Opponent found…")));
+  await expect(startButton(page, "Back")).toBeDisabled();
+  await startButton(page, "Back").click({ timeout: 10_000 });
+  await expect(page.locator(".dv-wait-row")).toHaveCount(0);
+  hold = false;
+  release();
+  await expect(bob.locator(".dv-st-them")).toContainText("Finding opponent…", { timeout: 5_000 });
+
+  await page.goto(start);
+  await startButton(page, "Find a player").click();
+  await Promise.all([page, bob].map((p) => expect(p.locator(".ac-root")).toHaveAttribute("data-phase", "buy", { timeout: 30_000 })));
+  const code = new URL(page.url()).searchParams.get("game");
+  await page.locator(".ac-opp .ac-name").click();
+  await expect(page.locator(".fd-overlay")).toBeVisible();
+  await page.locator(".fd-overlay").getByRole("button", { name: /Back/ }).first().click();
+  await expect(page.locator(".fd-overlay")).toHaveCount(0);
+  await expect(page.locator(".ac-root")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("game")).toBe(code);
+
+  close();
+  await expect(page.locator(".dv-st-them")).toContainText("That game has ended.");
+  await expect(startButton(page, "Find a player")).toBeEnabled();
+
+  // Someone else at the game's address is told, and can search.
+  const cy = await (await browser.newContext()).newPage();
+  await comeIn(cy, "cy");
+  await cy.goto(`/autochess?game=${code}`);
+  await expect(cy.locator(".dv-st-them")).toContainText("That game is between two other players.");
+  await expect(startButton(cy, "Find a player")).toBeEnabled();
+  await cy.context().close();
+  await other.close();
+});

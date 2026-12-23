@@ -6,9 +6,9 @@ import { SearchPuzzle } from "../components/SearchPuzzle.tsx";
 /**
  * Auto chess's start (docs/areas/autochess.md, "Two players"; drawn in 1 v 1's search stage): your pawn, the platform an opponent will
  * stand on, the puzzle, and one row of buttons. Choosing, searching and found are this one stage, so nothing moves from one to the next:
- * a button that doesn't apply is greyed. `note`: why a search or a game ended, under "Opponent". `puzzle`: the scenes' still.
+ * a button that doesn't apply is greyed. `slow`: the game found isn't opening, so Back works. `note`: why a search or a game ended, under "Opponent". `puzzle`: the scenes' still.
  */
-export type AcStartStep = { kind: "choose"; note?: string } | { kind: "searching"; waitedMs: number } | { kind: "found" };
+export type AcStartStep = { kind: "choose"; note?: string } | { kind: "searching"; waitedMs: number } | { kind: "found"; slow?: boolean };
 
 export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCancel }: { step: AcStartStep; you: StageSide; puzzle?: ComponentChildren; onBack: () => void; onBot: () => void; onFind: () => void; onCancel: () => void }) {
   const found = step.kind === "found";
@@ -37,7 +37,7 @@ export function AutoChessStart({ step, you, puzzle, onBack, onBot, onFind, onCan
         >
           {puzzle ?? <SearchPuzzle />}
           <div class="dv-wait-row" role="group" aria-label="Play Auto chess">
-            <button type="button" class="btn btn-secondary dv-back" disabled={found} onClick={onBack}>
+            <button type="button" class="btn btn-secondary dv-back" disabled={step.kind === "found" && !step.slow} onClick={onBack}>
               <span aria-hidden="true">‹</span> Back
             </button>
             <button type="button" class="btn btn-secondary" disabled={found} onClick={onBot}>
