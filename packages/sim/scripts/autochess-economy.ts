@@ -12,12 +12,28 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { AUTOCHESS, mulberry32, type AutoChessSettings } from "@chessroyale/core";
 import { HunchessEngine } from "@chessroyale/chess/hunchess";
-import { carryBench, emptyArmy, kingSquares, starUpsIn } from "../../app/src/autochess/army.ts";
-import { botPlan } from "../../app/src/autochess/bot.ts";
-import { beginRound, matchWinner, newMatch, roundSeed, settleRound, youColor, type MatchState } from "../../app/src/autochess/economy.ts";
-import { playFight, rulesFor, starsAfter } from "../../app/src/autochess/fight.ts";
-import { fightStart, piecesOn, starUpsByColor } from "../../app/src/autochess/position.ts";
-import type { Army, Color } from "../../app/src/autochess/types.ts";
+import {
+  beginRound,
+  botPlan,
+  carryBench,
+  emptyArmy,
+  fightStart,
+  kingSquares,
+  matchWinner,
+  newMatch,
+  piecesOn,
+  playFight,
+  roundSeed,
+  rulesFor,
+  settleRound,
+  starsAfter,
+  starUpsByColor,
+  starUpsIn,
+  youColor,
+  type Army,
+  type Color,
+  type MatchState,
+} from "@chessroyale/chess/autochess";
 
 const args = process.argv.slice(2);
 const arg = (k: string, d: string) => args.find((a) => a.startsWith(k + "="))?.slice(k.length + 1) ?? d;

@@ -30,7 +30,7 @@ export const ABOMINABLE_SNOWMAN_BATTLE_LINES: Partial<Record<Beat, readonly stri
   entrance: ["Nobody gets my present!", "You woke me up for this?", "I guard this present."],
   move: ["I'll stomp over here.", "One big step for me.", "Make room for my piece."],
   capture: ["That one is mine now!", "I'll sit on that one.", "Into my pile it goes!"],
-  check: ["Check! Now you shiver!", "Check! Guard your king!", "Check! I saw it first!"],
+  check: ["Check! Now you shiver!", "Check! Guard your king!", "Check! Saw it first!"],
   hurt: ["Ow! That was my piece!", "Hey, I was using that!", "You bumped my earmuffs!"],
   thinking: ["Quiet. I'm thinking.", "Give me a minute.", "I think slowly, but well."],
   smug: ["I'm bigger and better!", "You can't get past me.", "I haven't lost all winter!"],

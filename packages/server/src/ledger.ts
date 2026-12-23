@@ -805,10 +805,12 @@ export function eraseMoves(userId: string, now: number, keptAs: string): Stmt[] 
   ];
 }
 
+/** A beta tester's starting coins (testers.ts, Dec 23). The mark is internal, so the download calls them what they also are, an admin's grant. */
+export const TESTER_REASON = "beta tester";
 /** The account's part of "Download my data": every change the ledger holds for it. */
 export const ledgerDownload = async (sql: Sql, userId: string) => ({
   changes: await sql.all(
-    `SELECT l.asset_kind, l.asset_id, l.delta, l.reason, l.source_id, l.created_at FROM ledger l JOIN ledger_accounts a ON a.account = l.account
+    `SELECT l.asset_kind, l.asset_id, l.delta, CASE l.reason WHEN '${TESTER_REASON}' THEN 'admin grant' ELSE l.reason END AS reason, l.source_id, l.created_at FROM ledger l JOIN ledger_accounts a ON a.account = l.account
      WHERE a.user_id = ? ORDER BY l.created_at, l.op_id, l.leg`,
     userId,
   ),

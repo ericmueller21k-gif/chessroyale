@@ -18,7 +18,7 @@ import { frameStats, instrument } from "./perf-probe.js";
  * usual result, back in the room with the elevator open, up to floor 2 and its two bosses, a reload mid-floor rejoining; a loss costing a
  * life and the climb going on (Nov 20: a heart greyed in the room and the strip, the clerk's card listing the floors lost), the third loss
  * ending the run with its floors lost listed;
- * a free leave before your 2nd move, and Continue after a reload; no Last Stand on a floor. `STILLS=<dir>` writes the stills.
+ * a free leave before your 2nd move, and Continue after a reload; the champion's Last Stand on a floor. `STILLS=<dir>` writes the stills.
  */
 
 const STILLS = process.env.STILLS;

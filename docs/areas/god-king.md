@@ -25,7 +25,7 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   is one of his noises (16 characters or fewer) with the God King's words as a subtitle (`kingWords`, `.speech-sub`), made smaller a step at a time to stay inside the box of the God King's longest line, down to the words alone (`SpeechBox`'s `tight`).
   Every champion's words but the God King's are placed by all his head reaches in his idle (`headReach`). Guards: `test/silly-champions.test.ts`, `e2e/silly-fit.spec.ts` (every teaching line, size and mode).
   **A text about the champion in play** takes the name and pronoun from `champion-on.ts` (`TheChampion()`, `theChampion()`, `championWords()`, `championText()`), never "He" or "The God King" written out; `test/champion-words.test.ts`. In the dock's status box a name that doesn't fit gives way to "He" or "She" (`Long` / `Short`, `components/DockWords.tsx`).
-  **What a boss calls him** ([2026-12-22-champion-words.md](../decisions/2026-12-22-champion-words.md)): in the Last Stand only the God King is "king", and only he and a champion with `majesty` (the God Queen) "majesty". `pickLine` (boss-beats.ts) leaves out a boss's other `kingAttack` lines; one left with fewer than two adds his `championAttack`. The Hidden Boss's lines about his helper go through `hisHelper` (champion-on.ts); all his lines are whole in his bar, three smaller rows if need be (`recluse.spec.ts`). Test: `champion-boss-words.test.ts`.
+  **What a boss calls him** ([2026-12-22-champion-words.md](../decisions/2026-12-22-champion-words.md)): in the Last Stand only the God King is "king", and only he and a champion with `majesty` (the God Queen) "majesty". `pickLine` (boss-beats.ts) leaves out a boss's other `kingAttack` lines; one left with fewer than three adds his `championAttack`. The Hidden Boss's lines about his helper go through `hisHelper` (champion-on.ts); all his lines are whole in his bar, three smaller rows if need be (`recluse.spec.ts`). Test: `champion-boss-words.test.ts`.
   Every champion stands in the shop's Champions tab ([shop.md](shop.md)): `playChampion(id, name)` (sound.ts) plays one's sounds whoever is on.
   **His own effects** (Dec 21): `fx` in his row, from `characters/<id>-fx.tsx`: `move` for Play move and `strike` for each of its three hits, drawn in the time, the reach and
   the layer of the God King's bolt and slashes (`characters/champion-fx.tsx`, which says how; either left out is his). A `cant` among his animations (400 ms) plays in place of the "can't" shake. `test/champion-fx.test.ts` holds each to the times and the reach, `e2e/perf.spec.ts` (`@perf`) to the bolt's frames. `board` is the board's top left corner, so an effect on an edge square can end with the board.
@@ -87,6 +87,10 @@ Lane: `god-king`. The bosses' own rules and art are on [bosses.md](bosses.md).
   `lastStandShare` (half) of the chances left, when that's lower. Never when the best move is worth under
   `lastStandFrom` (20%: a lost position). Charges he falls with go to the crowd as power-ups. The round's scores
   stand.
+- **On a Battle Tower floor he gets up again** (Eric, Dec 23; docs/decisions/2026-12-23-tower-save.md): once a floor, by the same rules.
+  He keeps his charges and nothing becomes power-ups (`lastStand.back`; core `championDown` says whether he lies fallen). In the dock he
+  rises as he fades from the board (`kingRiseAct`), with a `rise` line in place of his last words
+  (without a word on a party's floor on a phone or an upright tablet, where his bubble would cover the players' list).
 - **Not on the crowd's first five moves** (Eric, Nov 2: "always hard set each side five moves in no matter what before
   it will even look to make a save"; docs/decisions/2026-11-02-last-stand-from-move-6.md). `lastStandFromMove` (5):
   `lastStandDue` says no while the battle's `crowdMoves` (moves already played, the judged one not yet counted) is under

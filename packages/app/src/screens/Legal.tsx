@@ -13,7 +13,7 @@ import { countryNames } from "../handbook/content.ts";
 
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too): a placeholder until Eric sets up its forwarding (ROADMAP.md, "Needs Eric"). */
 export const CONTACT = SUPPORT_EMAIL;
-export const UPDATED = "December 22, 2026";
+export const UPDATED = "December 23, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -305,6 +305,17 @@ export function Privacy() {
         kept="what we learn about your device only while the match runs; the count until the day ends."
       />
       <Item
+        title="Beta testing"
+        what={
+          <p>
+            If we add you as a beta tester: your email address, even before you have an account, a short note about you, when we added
+            you and when you joined, and the coins we give you.
+          </p>
+        }
+        why="to give you your starting coins, and to know who's testing the game."
+        kept="until we remove you from the testers or you delete your account. If you were given the coins, we keep a hash of your email address for as long as we run the game, so they're only given once. The record of the coins is kept as Your locker and rewards says above."
+      />
+      <Item
         title="Bug reports and feedback"
         what={
           <p>
@@ -329,7 +340,7 @@ export function Privacy() {
       <h3>Why we're allowed to</h3>
       <p>
         For EU and UK players, the legal bases are these. Running the game and your account is needed to provide what you asked for.
-        Keeping matches fair, stopping cheating and ban dodging, fixing bugs, keeping the servers safe and showing your country's flag in
+        Keeping matches fair, stopping cheating and ban dodging, testing the game, fixing bugs, keeping the servers safe and showing your country's flag in
         1 v 1 games are our legitimate interests, and every player's; they never override your rights, and you can object (below). We also keep what the law requires. Nothing
         is based on consent, because there are no ads, no ad tracking and no analytics services.
       </p>
@@ -409,7 +420,7 @@ export function Privacy() {
       <ul>
         <li>
           <strong>See it or get a copy:</strong> Settings → Download my data gives you a file of everything we keep about your account,
-          except fair play's detection records and the reasons behind moderators' decisions; email <Mail /> for those, and a person
+          except fair play's detection records, the reasons behind moderators' decisions and our beta testing records; email <Mail /> for those, and a person
           answers. A chat report you made is in it without the other player's words.
         </li>
         <li>
@@ -443,6 +454,7 @@ export function Privacy() {
           so the game's numbers stay right, and your ranked 1 v 1 games, so your opponents' games stay whole. Your rank points and hidden
           rating in each of those games go when its moves do. The record of
           changes to coins and items stays, naming nobody, and so do the records of your trades, for the friends you traded with. A match you're in shows your name to its players until it closes. Your purchases and refunds stay as sales records, as Purchases says above.
+          If we gave you coins as a beta tester, a hash of your email address stays, as Beta testing says above.
         </li>
         <li>
           <strong>If fair play has acted on your account</strong> (it's banned, or we're looking into it), its record, the fingerprint of your
