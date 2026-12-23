@@ -649,6 +649,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1700:** layout watch MERGE at 01278bc4; waits for squads-replay:135's cause and one push. It and #1703 fit together (the Squads helper tried both).
 - **When Auto Chess against people opens to everyone (AUTOCHESS_PVP.live):** the Squads tutorial's line about Auto Chess must change, in every language.
 
+## 2026-12-23 07:46 (by the clock): #1689's flake, kit-2's delta read
+
+- **#1689 at 4f2ef74e7: 1 flaky** (12 of 15 shards, 1,390/0/1): board-layout.spec.ts:365 desktop, the boss bar's name and "Move 100" touch by 1.1 px at 1023 x 710, probably one boss's bar. Its helper finds the cause, merges main, pushes once.
+- **#1694** d83a08b2e: 526/0/0 with 5 of 15 shards. Main's runs on ffbcbf371 and d9ba24f23 wait for machines; so do #1701 to #1704.
+- **kit-2** 780ec067c: MERGE AFTER two small fixes (an invite that ran out holds the start forever; the moment after Accept isn't busy), plus three smaller, plus Auto Chess's search and game as busy once #1699 is in. Its helper holds the push until the parts are in main. notes/reviews/tutorial-kit.md.
+- **Boss Battle tutorial (#1704):** its helper measured `two` and `three` with #1698 and #1693: right. At `two` on the small phone and the upright tablet the narrator's box covers most of Hollow's "Find…" box (same words under the board): left, the layout watch judges.
+- Safety net: trig_01BkJa9RNoQdGC2PTecdEGka at 08:41Z.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
