@@ -1,4 +1,4 @@
-**The Battle Tower's tutorial (part 5), behind the switch**
+# The Battle Tower's tutorial (part 5), behind the switch
 
 **What changed:** A short tutorial for the Battle Tower: the lobby and the clerk's card, floor 6 played on its real screen (Ginger and Moo & Moon, a Dice Block rolled, a checkmate), its tickets, the seal's shop, then what ends a climb. It is scripted on the device: no climb, ticket, coin, XP or game result is sent or changed. It starts by itself the first time an account that has never climbed walks into the tower, and from the checklist for everyone. Off for players until `TUTORIAL.live`; admins open `/?tutorial=tower`, with `&at=<step>` to start at a step.
 

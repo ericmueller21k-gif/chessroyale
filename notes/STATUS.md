@@ -612,6 +612,17 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1689:** told to stop its local run of 649 tests, merge main and push. **#1699:** combined push nearly ready. **Tower tutorial:** taking out a slow `:has()` rule of its own before it hands in.
 - Safety net 07:45Z.
 
+## 2026-12-23 07:14 (by the clock): four full runs going; the tower's tutorial handed in
+
+- **#1694** d83a08b2e3ab4d21b5d86b2f82c2dcf080b67f93: Babur's flake was the test's (an early queen check holds his balloon back, more often at Very easy); diff read; watcher bbraq3gpa. Layout watch's MERGE stands. Merge on green.
+- **#1689** 4f2ef74e70b13bc97559b43238129eb1ade2d54b: diff and pictures read, PR text on; watcher b9v8onjrv; the layout watch's short look (one-row box, points column). Its helper looks for the cause of squads-three-boards:278 (coach marks; failed once on its machine); a fix gets its own PR on claude/coach-marks.
+- **#1699** 79e87446c56c04fdae0c0754542ff6b97c6b532a: the one combined push; watcher bddcvojj5; fresh reviewer session_01JuCWRvmZRQYQoEBXkXVxu1 (brief review-autochess-combined.md). The search bug was live in 1 v 1; fixed in it. Left: inviting a friend to Auto Chess.
+- **#1700**: the layout watch's early word is good; a tag recentering as someone joins its square is fine (my call).
+- **#1679** 9e7e727d0: green, fits; waits only for Eric's yes (asked 07:00Z), then a short layout-watch look.
+- **Tower tutorial** 307b5913a04b50cf8a6164d3130c6467c6884f38 handed in; I read lines, sheets, video; video sent to Eric; the layout watch has it. PR after the kit and the boss part.
+- **Main 13aaf403d's full run:** 1,790/0/0.
+- **Easy stand-in:** on a slow line the stand-in plays the 1st move, Maia from the 2nd; not checked on an iPhone. Moo at 1400 or 1000: 30 more games each running.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
