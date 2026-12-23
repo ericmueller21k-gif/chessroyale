@@ -52,3 +52,40 @@ A stranger given seat `a` also passes the unit tests, but `e2e/autochess-online.
 - **Who gets in, run through the real Worker:** a player 403 with and without a ticket, and the queue never asked; an admin in; a banned admin gets the ban answer; a block made by the other person is on the ticket; paused 503.
 - **Results.** Nothing writes to the database: no coins, XP, rank, quests or history.
 - **Typecheck** of every package passes, and the 25 new unit tests pass. I did not run the e2e.
+
+# Second read: the fixes (Dec 23)
+
+Read: only `e5aa97b94..e1b9f8d51` on `claude/autochess-pvp`.
+
+**Verdict: MERGE AFTER FIXES.** One fix, in a test: `packages/server/test/autochess-do.test.ts:106`. All five findings are fixed.
+
+## Fix before merging
+
+**A. "plays a round" fails by chance, about 1 run in 150.** It failed on my first run of this sha. The test rolls real random shops and buys each side's first offer. When both get a bishop and the two stand on the same color of square, the fight is a draw with no moves, and line 106 expects at least one. I counted 26 such starts in 4,000. The game is right; the test isn't. It was there at `e5aa97b94` too, and I missed it. Fix: give the test fixed armies or fixed rolls.
+
+## Follow-up (one line now, the rest with the screens)
+
+**B. A player can be called idle while tapping, or while saving gold, and gets no warning.**
+- Only a tap that is accepted counts (`autochess-room.ts:357-363`). In a test, a player whose every tap was refused for three rounds lost as `gone`. That is unlikely in real play: each round's first reroll is free and Next round counts. Setting `acted` for any action of the current round, taken or not, closes it.
+- Someone who saves gold for three rounds and never presses Next round also loses as `gone`. It costs them HP, but it is a real plan. Nothing in their view says it is coming, and the reason reads as if they had left. Send the count, so the screen can warn them in the third round.
+
+## What I looked hard at
+
+- **Reconnecting or slow:** the count is by round and is kept in the game's record. One accepted tap in any of the three rounds clears it. A drop is still judged by its own 60 s.
+- **Nothing left to buy or move:** can't happen for a whole round. The board starts empty each round, income is at least 10 gold, a pawn costs 1 and the first reroll is free.
+- **Idling or stalling for a win or a tie:** idling alone never wins, since the other side wins or, if both idle, nobody does. A tie by rounds needs 25 rounds with level HP. One player can't force that: a bare king loses to any army that can win, and a lost round costs at least its own number in HP. Two players who agree to draw can reach round 25, for nothing.
+- **The end by rounds:** the server decides it once and each view is turned from that. Rebuilding the room from its stored record at every step gave the same ends: a tie at level HP, the right winner at 20 to 21, and idle after round 3.
+- **Length:** 25 rounds took 36 minutes with 40 s fights. By the settings the longest is about an hour, well inside the queue's 3 hours, so the second game from finding 1 can't happen.
+- **Error logs:** the new `record` getter gives `guardEntries` the game's code and nothing else is logged from it. The code is no way in: the socket checks the account.
+
+## The five findings
+
+1. **Every game ends:** yes, by idling or by round 25. One narrow gap is left: a fight that failed to compute every time would be retried every 15 s for as long as both stay connected. I know of no position that does this.
+2. **Who gets in:** tested through the whole Worker.
+3. **Buy XP:** sent twice, it buys once. Two quick taps meant as two buys also buy once until the first answer arrives, so the screen should update its own level and XP at once, or hold the button.
+4. **The three guards:** tested.
+5. **The cash-in's pause:** counted, from the one setting the bot game's screen now reads too.
+
+I broke 12 guards one at a time: the admin gate, pause, blocks, ban, Cancel, chat ban, late reveals, move-step moves, Buy XP, the idle count, the last round and the cash-in pause. The new tests caught all 12.
+
+Typecheck passes for core, chess, server and app, the packages with changed code. The Auto Chess and kill switch tests pass but for A. I did not run the e2e.
