@@ -133,7 +133,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **Beta testers** (Dec 23, [note](../decisions/2026-12-23-beta-testers.md)): an admin adds an email on `/admin/testers` with its coins
   (`TESTERS`) and a note; the account with exactly that address is marked and paid once ever, at once or as it signs in (`joinTester` in
   `signInAs`; a failure never stops the sign-in, and the next one tries again). The mark is in `testers` alone, never in a player's answers
-  or download. Remove or deleting the account leaves a paid row's hash only. Tests: `testers.test.ts`, `e2e/testers.spec.ts`.
+  or download; all it opens is Auto chess against people (`isTester`, asked at each search). Remove or deleting the account leaves a paid row's hash only. Tests: `testers.test.ts`, `e2e/testers.spec.ts`.
 - **Sign-in buttons appear only once their secrets are set** (`/api/auth/config`): `GOOGLE_CLIENT_ID` /
   `GOOGLE_CLIENT_SECRET` for Google, `RESEND_API_KEY` for email. They live in the account's Secrets Store (bound in
   `wrangler.jsonc`, `secrets_store_secrets`); `withSecrets()` reads them from the store or as Worker secrets.

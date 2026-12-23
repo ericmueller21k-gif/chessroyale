@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { expect } from "@playwright/test";
 import { TESTERS } from "@chessroyale/core";
-import { asServerAdmin, localSql, test } from "./helpers.ts";
+import { asServerAdmin, localSql, switchesOff, test } from "./helpers.ts";
 
 /**
  * The admins' Testers tab (Dec 23; docs/areas/accounts.md, "Beta testers"): an admin adds an email, that person signs up and has the coins,
@@ -29,6 +29,7 @@ test("an admin adds an email, that person signs up and has the coins, and their 
 
   // The person signs up on their own device.
   const tia = await (await browser.newContext()).newPage();
+  await switchesOff(tia);
   const at = Date.now();
   const hash = createHmac("sha256", process.env.E2E_SIGNIN_KEY ?? "").update(`code:${email}:135790`).digest("hex");
   await localSql(tia, "INSERT INTO email_codes (email, code_hash, code_seed, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES (?, ?, 'e2e', ?, 0, ?, ?, 1)", email, hash, at + 600_000, at, at);
@@ -46,6 +47,11 @@ test("an admin adds an email, that person signs up and has the coins, and their 
   for (const a of answers) expect(a.replaceAll(email, "")).not.toMatch(/tester|Plays at the club/i);
   expect(await localSql(tia, "SELECT w.coins FROM wallets w JOIN users u ON u.id = w.user_id WHERE u.email = ?", email)).toEqual([{ coins: TESTERS.coins }]);
 
+  // Auto chess against people, not open to everyone yet: her card opens on the choice of a bot or a player.
+  const findPlayer = tia.getByRole("button", { name: "Find a player" });
+  await tia.locator(".fd-auto-card").click();
+  await expect(findPlayer).toBeEnabled();
+
   await page.reload();
   await expect(card).toContainText("Joined");
   await expect(card).toContainText("50,000 coins given");
@@ -55,4 +61,9 @@ test("an admin adds an email, that person signs up and has the coins, and their 
   await asked;
   await expect(page.getByText("Removed.")).toBeVisible();
   await expect(card).toHaveCount(0);
+  // No longer a tester: the card opens on the bot game, as for any player.
+  await tia.goto("/");
+  await tia.locator(".fd-auto-card").click();
+  await expect(tia.locator(".ac-root")).toBeVisible();
+  await expect(findPlayer).toHaveCount(0);
 });
