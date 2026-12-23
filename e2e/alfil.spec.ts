@@ -94,9 +94,9 @@ test("Alfil's Tusks (the test switch): two of his pawns marked before his move, 
     await yourMove(page);
     fused = await powers(page);
   }
+  expect(fused.tusks, `no fusion in four turns: ${JSON.stringify(fused)}`).toBeNull();
   expect(await fuseSeen.seen()).toEqual({ rise: true, flash: true, drop: true, dock: true });
   const fen2 = await fenNow(page);
-  expect(fused.tusks).toBeNull();
   expect([...fused.fusion.from].sort()).toEqual([...marked].sort());
   // The elephant (uncountered, with a square allowed, it comes): a bishop of his on one of the two squares, and that
   // was his move: no move of his on the board since
