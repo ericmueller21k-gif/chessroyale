@@ -179,7 +179,9 @@ describe("the wiring", () => {
     expect(app).toMatch(/const santa = !!ask\.minion\.boss && ask\.bossId === SANTA_MATCH\.boss;/);
     expect(app).toMatch(/const askSanta = \(run: FightAsk\["run"\]\) => Promise\.all\(\[askSantaMatch\(run\), santaPrizeNow\(\)\]\);/);
     expect(app).toMatch(/const \[seat, prize\] = !santa \? \[null, null\] : await \(held && Date\.now\(\) - held\.at < SANTA_ASK_KEEP_MS \? held\.answer : askSanta\(ask\.run\)\);/);
-    expect(app).toMatch(/\} else await startSolo\("raid", \{ dungeon: ask \}\);/);
+    expect(app).toMatch(/\} else got = await startSolo\("raid", \{ dungeon: ask \}\)/);
+    // (Dec 23: a start that didn't get in, whatever failed, is back in the maze with nothing lost.)
+    expect(app).toMatch(/if \(got !== "on"\) \{[\s\S]{0,200}return backToDungeon\(\{ won: false, none: true, /);
     expect(app.match(/askSantaMatch\(/g)).toHaveLength(1);
   });
   it("the server is asked as he sees you, at his \"!\", and a refusal calls the meeting off before his lines", () => {
