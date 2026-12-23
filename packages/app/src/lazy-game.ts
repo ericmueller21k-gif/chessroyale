@@ -17,4 +17,5 @@ export const game = lazyGroup(() =>
       if (m && typeof document !== "undefined") document.documentElement.dataset.matchChunk = "";
       return m;
     }),
+  ["boss", "tower"],
 );

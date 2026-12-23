@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { FAREWELL_OUT, FAREWELL_PATH, FLOOR_DOOR, FLOOR_IN, FLOOR_TABLE, FLOOR_YOU, MATE_MARKS, STRANGER_ENTRANCE, STRANGER_FAREWELL, TOWER_FLOOR_FEEL, arrowBlink, bossAt, bossMarks, farewellAt, farewellTimes, floorArrow, floorTimes, mateAt, ownEntrance, piecesAt, upWords, whileShown, type BossNow, type FarewellNow } from "../src/town/shops/tower-floor.ts";
+import { loadWords } from "../src/i18n/index.ts";
 import { STRANGER } from "../src/characters/stranger.ts";
 import { STRANGER_FAREWELL_LINES, STRANGER_FLOOR_LINES, STRANGER_LINES } from "../src/characters/stranger-lines.ts";
 import { SHOP_TOWER_FLOOR_LAYOUT, SHOP_TOWER_FLOOR_N, SHOP_TOWER_FLOOR_TABLE_SQUARES, towerFloorPieces } from "../src/town/shops/tower-floor-art.ts";
@@ -212,6 +213,7 @@ describe("the tower's floor room", () => {
     expect(t.go).toBeGreaterThan(t.board);
   });
 
+  beforeAll(() => loadWords(["tower"]));
   it("opens the elevator up only once a floor's won; shut (greyed, why under it) otherwise", () => {
     expect(upWords("won", 4)).toEqual({ word: "Up to floor 5", on: true, note: null });
     expect(upWords("out", 4).on).toBe(false);

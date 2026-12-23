@@ -2,6 +2,7 @@ import { bossInText } from "@chessroyale/core";
 import { oneSeat, type ExitKind, type GameView } from "./game.ts";
 import type { MatchExit } from "./components/MatchMenu.tsx";
 import { livesLeftWords } from "./tower.ts";
+import { t } from "./i18n/index.ts";
 import { yourModeLeaveCost } from "./ranked.ts";
 
 /**
@@ -41,8 +42,8 @@ export function exitNote(m: Pick<GameView, "serverPaced" | "seatToBot" | "boss" 
   // (A Battle Tower floor: free before your 2nd move, core's leaveFloor; a loss after: a life spent and the climb on, or with none left the
   // run's end (Nov 20).)
   if (m.tower) {
-    if (kind === "leave") return "Leaving is free before your 2nd move: back to the Battle Tower, and this floor waits for you.";
-    return m.tower.lives > 0 ? `Leaving now counts as a loss: it costs a life (${livesLeftWords(m.tower.lives - 1)} after).` : "Your run ends here: leaving now counts as a loss.";
+    if (kind === "leave") return t("tower.leaveFree");
+    return m.tower.lives > 0 ? t("tower.leaveLife", { lives: livesLeftWords(m.tower.lives - 1) }) : t("tower.leaveEnds");
   }
   // (The Hidden Boss's phase 2: resigning is your board's; leaving once it's decided ends the battle. Online (Nov 13) a bot plays
   // your board on, from the phase change on.)

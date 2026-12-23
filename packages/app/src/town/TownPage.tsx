@@ -97,7 +97,7 @@ const accountKnown = () => {
 const ACCOUNT_WAIT_MS = 3000;
 
 /** The town's code and styles. */
-const town = lazyGroup(() => import("./Town.tsx"));
+const town = lazyGroup(() => import("./Town.tsx"), ["town", "tower"]);
 
 /**
  * The town square's page (/town), loaded when it opens: its code, art and styles are their own chunk, never in the main bundle. Until

@@ -2,6 +2,7 @@ import { PartyClient, createParty, currentParty, forgetParty, partyStatus } from
 import type { TowerState, TowerStripInfo } from "./tower.ts";
 import type { NetTowerFloorAt } from "@chessroyale/chess/squads";
 import { showBanNotice } from "./components/FairPlay.tsx";
+import { t } from "./i18n/index.ts";
 
 /**
  * The Battle Tower's party on this device (Nov 20; docs/decisions/2026-11-20-tower-party.md): the clerk's Invite friends and Open party
@@ -124,9 +125,9 @@ export async function joinTowerParty(code: string): Promise<boolean> {
  * you, else its words (it turned you away, it has closed, or it didn't answer within `waitMs`).
  */
 export async function joinTowerPartyAnswer(code: string, waitMs = 20_000): Promise<string | null> {
-  if (!(await joinTowerParty(code))) return "That party has closed.";
+  if (!(await joinTowerParty(code))) return t("tower.partyClosed");
   const c = client;
-  if (!c || c.code !== code.toUpperCase()) return "Couldn't join that party. Try again.";
+  if (!c || c.code !== code.toUpperCase()) return t("tower.partyNoJoin");
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let off: (() => void) | null = null;
@@ -140,13 +141,13 @@ export async function joinTowerPartyAnswer(code: string, waitMs = 20_000): Promi
     const check = () => {
       if (c.memberId) return end(null);
       if (c.error) return end(c.error);
-      if (c.done) end("Couldn't join that party. Try again.");
+      if (c.done) end(t("tower.partyNoJoin"));
     };
     off = c.subscribe(check);
     timer = setTimeout(() => {
       // (No answer: out again, so the line's Join and the clerk agree.)
       if (!c.memberId && client === c) leaveTowerParty();
-      end("Couldn't reach that party. Try again.");
+      end(t("tower.partyNoReach"));
     }, waitMs);
     check();
   });
@@ -191,7 +192,7 @@ export async function makeTowerParty(): Promise<string | null> {
     return "";
   }
   if ("error" in r) return r.error;
-  return (await joinTowerParty(r.code)) ? null : "Couldn't make a party. Try again.";
+  return (await joinTowerParty(r.code)) ? null : t("tower.partyNoMake");
 }
 
 /** Back into the party after its floor (its socket closed while the floor was played). */

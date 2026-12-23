@@ -134,7 +134,7 @@ const searchOnceDrawn = (q: DuelQueue) => void game.preload().then(() => q.start
  * Solo play (solo.ts: the match runner, chess.js's whole game, the boss rules): loaded as play is near, or as it starts. After the
  * bosses' art it shares with the match's screens, so it isn't one long task (match-load.ts).
  */
-const solo = lazyGroup(() => import("./match-load.ts").then((load) => load?.loadSolo()));
+const solo = lazyGroup(() => import("./match-load.ts").then((load) => load?.loadSolo()), ["boss", "tower"]);
 // (Until their chunk is here, the loading view in the page's own column: Eric, Dec 17.)
 const pageLoading = (
   <div class="screen">

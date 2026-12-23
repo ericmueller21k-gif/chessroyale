@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import { mulberry32 } from "@chessroyale/core";
 import { DICE_STEP, ITEM_BEATS, ITEM_STEP, MatchRunner, pieceAt, placedSquare } from "@chessroyale/chess";
@@ -7,6 +7,9 @@ import { momentsOf } from "../src/components/BossPowers.tsx";
 import { itemShownBoard } from "../src/components/TowerItem.tsx";
 import { itemRows, landsAt } from "../src/components/TowerItemChip.tsx";
 import type { BossView, GameView } from "../src/game.ts";
+import { loadWords } from "../src/i18n/index.ts";
+
+beforeAll(() => loadWords(["tower"]));
 
 /**
  * A party's two items landing at one turn's start (Ann's Extra Pawn, then Bo's Comeback Knight; the delta review of #1283, findings 1 and

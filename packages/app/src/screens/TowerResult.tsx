@@ -7,14 +7,16 @@ import { pixelCentered } from "../pixel-type.ts";
 import type { GameView } from "../game.ts";
 import { refreshUnlocks } from "../unlocks.ts";
 import { loadTowerAhead } from "../town/tower-ahead.ts";
+import { Fit } from "../components/Fit.tsx";
+import { t } from "../i18n/index.ts";
 import { Beaten } from "./TowerBar.tsx";
 
 /** The next floor's line: "Next: floor 9 · 2 bosses · rating 1270". */
-const nextLine = (n: number) => `Next: floor ${n} · ${floorBossCount(n)} ${floorBossCount(n) === 1 ? "boss" : "bosses"} · rating ${floorRating(n)}`;
+const nextLine = (floor: number) => t("tower.next", { floor, n: floorBossCount(floor), rating: floorRating(floor) });
 
 /** A floor not won, short, for the end screen's headline line (Eric, Nov 20): "Floor 4 lost · 1 life left". */
 const shortNotWon = (outcome: FloorOutcome | "left", floor: number, lives: number) =>
-  `Floor ${floor} ${outcome === "drawn" ? "drawn" : outcome === "left" ? "left" : "lost"} · ${livesLeftWords(lives)}`;
+  t(outcome === "drawn" ? "tower.shortDrawn" : outcome === "left" ? "tower.shortLeft" : "tower.shortLost", { floor, lives: livesLeftWords(lives) });
 
 /**
  * A climb that has ended (Dec 20, Eric: "when it ends ... it looks kind of like the same"): the floor it ended on, the floors cleared and
@@ -116,14 +118,14 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
   const status = said ? said.status : on && floor >= BATTLE_TOWER.floors ? "top" : on ? "open" : "out";
   const n = floor + 1;
   const line = free
-    ? `Floor ${floor} left · it waits`
+    ? t("tower.leftWaits", { floor })
     : status === "top"
       ? won
-        ? "Top of the tower!"
-        : `Floor ${floor} ${outcome === "drawn" ? "drawn" : "lost"} · the top!`
+        ? t("tower.top")
+        : t(outcome === "drawn" ? "tower.topDrawn" : "tower.topLost", { floor })
       : status === "open"
         ? won
-          ? `Floor ${floor} cleared!`
+          ? t("tower.cleared", { floor })
           : shortNotWon(outcome, floor, lives)
         : shortNotWon(outcome, floor, 0);
   // (The climb over, its last life spent or the top reached (Dec 20): "Climb over" and its summary, from the floors this device knows; the
@@ -132,14 +134,14 @@ export function useTowerEnd(match: GameView): TowerEndView | null {
   const climb: TowerClimbView | undefined = over
     ? { floor, cleared: play.beaten.length + (won ? 1 : 0), bosses: [...play.beaten.flat(), ...(won ? play.bosses : [])], newBest: said ? !said.squad && said.best > play.best : null }
     : undefined;
-  const best = end ? `Best ${end.squad ? "squad" : "solo"}: ${end.best ? `floor ${end.best}` : "none yet"}` : "";
-  const sub = !end ? "Saving your run…" : (end.error ?? (status === "open" ? nextLine(free ? floor : n) : [lostWords(end.lost), best].filter(Boolean).join(". ")));
+  const best = end ? (end.best ? t(end.squad ? "tower.bestSquad" : "tower.bestSolo", { floor: end.best }) : t(end.squad ? "tower.noBestSquad" : "tower.noBestSolo")) : "";
+  const sub = !end ? t("tower.saving") : (end.error ?? (status === "open" ? nextLine(free ? floor : n) : [lostWords(end.lost), best].filter(Boolean).join(". ")));
   // (The tickets' box from the match's own win, before the server answers; what it paid once it has. Boingo's towers pay on a loss or a
   // draw too, Dec 14: then the box shows them alone.)
   const tower = !left ? towerFound(match) : 0;
   const paid: TicketsPaid | undefined = won || tower ? said?.tickets : undefined;
   return {
-    ...(status === "out" && !free ? { title: "Climb over" } : {}),
+    ...(status === "out" && !free ? { title: t("tower.climbOver") } : {}),
     ...(climb ? { climb } : {}),
     line,
     tone: won ? "win" : outcome === "drawn" && !left ? "draw" : "loss",
@@ -170,20 +172,20 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
   const lives = won ? going : going - 1;
   const top = floor >= BATTLE_TOWER.floors && lives >= 0;
   const line = left
-    ? `You left floor ${floor}`
+    ? t("tower.youLeft", { floor })
     : top && won
-      ? "Top of the tower!"
+      ? t("tower.top")
       : won
-        ? `Floor ${floor} cleared!`
+        ? t("tower.cleared", { floor })
         : shortNotWon(outcome, floor, Math.max(0, lives));
   // (Whose climb it saves: everyone's copy, or a host's solo climb (Dec 4).)
   const tp = match.towerParty!;
-  const saved = tp.mine === "solo" ? "Your climb is saved with the party's result." : tp.mine === "none" ? `${tp.host ?? "The host"}'s climb is saved with the party's result.` : "Every member's climb is saved with the party's result.";
+  const saved = tp.mine === "solo" ? t("tower.savedYours") : tp.mine === "none" ? (tp.host ? t("tower.savedNamed", { name: tp.host }) : t("tower.savedHost")) : t("tower.savedAll");
   const sub = !left && !top && lives >= 0 ? nextLine(floor + 1) : saved;
   // (The party's climb over (Dec 20): its summary as a solo climb's, from the floors the party's strip knows.)
   const over = !left && (top || lives < 0);
   return {
-    ...(!left && !top && lives < 0 ? { title: "Climb over" } : {}),
+    ...(!left && !top && lives < 0 ? { title: t("tower.climbOver") } : {}),
     ...(over ? { climb: { floor, cleared: tp.beaten.length + (won ? 1 : 0), bosses: [...tp.beaten.flat(), ...(won ? tp.bosses : [])], newBest: null } } : {}),
     line,
     tone: won ? "win" : outcome === "drawn" && !left ? "draw" : "loss",
@@ -242,10 +244,10 @@ export function TowerResult({ end, onBack }: { end: TowerEndView; onBack: () => 
       {end.climb && <TowerClimb climb={end.climb} />}
       {!end.stack && <p class="tw-result-sub">{end.sub}</p>}
       <div class="actions">
-        <button type="button" class="btn tw-back" data-tut="tower-back" aria-label="Back to the Battle Tower" disabled={end.waiting} onClick={onBack}>
+        <button type="button" class="btn tw-back" data-tut="tower-back" aria-label={t("tower.backLabel")} disabled={end.waiting} onClick={onBack}>
           <span class="tw-back-arrow" aria-hidden="true" />
-          <span class="tw-back-words" style={pixelCentered("BACK TO THE TOWER")}>
-            Back to the tower
+          <span class="tw-back-words" style={pixelCentered(t("tower.back").toUpperCase())}>
+            <Fit k="tower.back" />
           </span>
         </button>
       </div>
@@ -262,22 +264,22 @@ export function TowerResult({ end, onBack }: { end: TowerEndView; onBack: () => 
 export function TowerClimb({ climb }: { climb: TowerClimbView }) {
   return (
     <div class="tw-climb" data-testid="tw-climb">
-      <p class="tw-climb-title">Your climb</p>
+      <p class="tw-climb-title">{t("tower.yourClimb")}</p>
       <div class="tw-climb-stats">
         <div class="tw-climb-stat" data-testid="tw-climb-floor">
           <b style={pixelCentered(String(climb.floor))}>{climb.floor}</b>
-          <span>Floor reached</span>
+          <span>{t("tower.floorReached")}</span>
         </div>
         <div class="tw-climb-stat" data-testid="tw-climb-cleared">
           <b style={pixelCentered(String(climb.cleared))}>{climb.cleared}</b>
-          <span>{climb.cleared === 1 ? "Floor cleared" : "Floors cleared"}</span>
+          <span>{t("tower.floorsCleared", { n: climb.cleared })}</span>
         </div>
       </div>
       <div class="tw-climb-bosses" data-testid="tw-climb-bosses">
-        {climb.bosses.length ? <Beaten ids={climb.bosses} max={CLIMB_FACES} /> : <span class="tw-climb-none">No bosses beaten this climb</span>}
+        {climb.bosses.length ? <Beaten ids={climb.bosses} max={CLIMB_FACES} /> : <span class="tw-climb-none">{t("tower.noneBeaten")}</span>}
       </div>
       <p class="tw-climb-best" data-testid="tw-climb-best" style={climb.newBest ? undefined : { visibility: "hidden" }}>
-        New best!
+        {t("tower.newBest")}
       </p>
     </div>
   );
