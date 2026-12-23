@@ -784,6 +784,30 @@ test("the question to leave a 1 v 1 follows the game (Dec 22): opened in the vot
   }
 });
 
+test("Challenge on the opponent's profile is greyed while the 1 v 1 is on, and works once it's over (Dec 23: it put you in a new lobby, your clock running)", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const a = await player(browser, "Ann Busy");
+  const b = await player(browser, "Bo Busy");
+  await meet(a, b, poolName());
+  const code = new URL(a.url()).pathname;
+  const profile = a.locator(".fd-overlay");
+  const challenge = profile.getByRole("button", { name: "Challenge" });
+  const open = async () => {
+    await a.locator(".dv-name.player-name", { hasText: "Bo Busy" }).first().click();
+    await expect(profile.getByRole("button", { name: "Add Friend" })).toBeEnabled();
+  };
+  await open();
+  await expect(challenge).toBeDisabled();
+  await profile.getByRole("button", { name: "Back" }).first().click();
+  await expect(profile).toHaveCount(0);
+  await inGame([a, b]);
+  expect(new URL(a.url()).pathname).toBe(code);
+  await b.evaluate(() => (window as any).duel.resign());
+  await expect(a.locator(".dv-result")).toBeVisible({ timeout: 15_000 });
+  await open();
+  await expect(challenge).toBeEnabled();
+});
+
 /** A move by two taps on the search's puzzle board, from the side the puzzle gives you (a promotion: a queen). */
 async function tapPuzzle(page: Page, uci: string) {
   const box = (await page.locator(`.dv-pz-board ${BOARD_SEL.squares}`).boundingBox())!;

@@ -2881,7 +2881,8 @@ export function App() {
       if (!match && tp) return { kind: "tower", code: tp.code };
       return party ? { kind: "squads", code: party.code } : null;
     },
-    canCreate: () => !match && !squads,
+    // (Nor over a 1 v 1 still on: a profile's Challenge made a lobby over it, its clock running. Dec 23.)
+    canCreate: () => !match && !squads && !(duel && duelExit(duel)),
     create: async () => {
       // (In Chess Town it asks first, as every way out does: Eric, Nov 13. A profile's Challenge over the town makes a game.)
       if (inTown && !(await new Promise<boolean>((ok) => setTownAsk({ dest: "your game", go: () => { if (showingMaze) leaveDungeon(false, true); ok(true); }, stay: () => ok(false) })))) return "stayed";
