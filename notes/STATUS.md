@@ -811,6 +811,14 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **#1705**: the layout watch is looking at 34a0a9eba; the new sha (main in) is still to come.
 - **kit-2** 02bcc81591a4246a3dc6b49c2920a9ad8a625c58: #1699 merged in by hand in two spots; the last merge waits for the chest and the four parts.
 
+## 2026-12-23 10:06 (by the clock): #1689 is in main; one flaky check on main
+
+- **Main 237417693** = #1689 (1,847/0/0). Main watcher b210i263n, deploy bfahww3zx. Everything else in line fits it.
+- **A flake that's on main:** e2e/squads-play.spec.ts:365 phone at :441 (#1700's own check; expected 1, received 2), seen on #1704's run. session_01JuCWRsBTUxJ7Smdi7VUfAx finds the cause first of all, on claude/reveal-names-flake.
+- **#1704** e3fcf5903: 9 shards in, 1,088/0/1 (that one): when the run is done with nothing else flaky, re-run that shard's job once, then merge.
+- **#1705** 985fa678722bb80a2f611a8726415f7d17a320df: layout MERGE, watcher by26vqbzu, merge on green.
+- **Finding 96 (live):** Hollow's "Find my…" box covers his name and, on phones, "BOSS · move 2" during Lights Out → notes/briefs/hollow-short-box.md, a new helper. Eric told.
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
