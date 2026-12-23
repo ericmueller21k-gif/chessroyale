@@ -114,8 +114,8 @@ export function duelVars(): Record<string, string | number> {
 export class DuelDemo implements DuelSession {
   private readonly at = moments();
   private point: Point = "versus";
-  /** Since when the match's clock has run (this device's time), or null: it stands at its moment. */
-  private runs: number | null = null;
+  /** The tutorial clock's time when the match was stood at its moment. */
+  private from = 0;
   private readonly listeners = new Set<() => void>();
   private spoken: PawnLine[] = [];
   readonly vars = duelVars();
@@ -132,10 +132,10 @@ export class DuelDemo implements DuelSession {
     say: () => undefined,
     lock: () => null,
     off: () => false,
-    said: (since, now = Date.now()) => this.spoken.filter((l) => l.at >= since && l.at <= now),
+    said: (since, now = this.ctx.clock.now()) => this.spoken.filter((l) => l.at >= since && l.at <= now),
   };
 
-  constructor(private readonly ctx: Pick<TutorialContext, "you" | "wait" | "redraw" | "onLeave">) {
+  constructor(private readonly ctx: Pick<TutorialContext, "you" | "clock" | "wait" | "redraw" | "onLeave">) {
     this.chat.onLog([], []);
     ctx.onLeave(() => this.dispose());
   }
@@ -145,7 +145,10 @@ export class DuelDemo implements DuelSession {
   /** Stands the match at a moment (its clock with it), any pop-up closed. */
   show(p: Point) {
     this.point = p;
-    this.runs = null;
+    this.from = this.ctx.clock.now();
+    // (The end page's own count of the points runs: nothing on it runs out.)
+    if (p === "mate") this.ctx.clock.run();
+    else this.ctx.clock.hold();
     this.sheet = null;
     // (His line from the countdown never comes back with an earlier moment.)
     if (p !== "count") this.spoken = [];
@@ -169,7 +172,7 @@ export class DuelDemo implements DuelSession {
   async countdown() {
     this.show("count");
     this.speak("w", YOUR_LINE);
-    this.runs = Date.now();
+    this.ctx.clock.run();
     this.emit();
     const left = this.at.count.state.startsAt! - this.at.count.now;
     await this.ctx.wait(1_200);
@@ -183,18 +186,17 @@ export class DuelDemo implements DuelSession {
   }
 
   private speak(from: Color, id: string) {
-    this.spoken = [...this.spoken, { key: `${from}-${id}`, from, text: chatSay(id)?.text ?? "", at: Date.now() }];
+    this.spoken = [...this.spoken, { key: `${from}-${id}`, from, text: chatSay(id)?.text ?? "", at: this.ctx.clock.now() }];
     this.emit();
   }
 
   // ---------------- What the screens read ----------------
 
   snapshot(): DuelSnapshot {
-    const real = Date.now();
-    const { state, now: held } = this.at[this.point];
-    const now = held + (this.runs === null ? 0 : real - this.runs);
-    // (The match's times as this device's: standing still, each stays as far from now as it is at this moment.)
-    const local = (t: number) => t - now + real;
+    const { state, now: stood } = this.at[this.point];
+    const now = stood + this.ctx.clock.now() - this.from;
+    // (The match's times as the tutorial clock's.)
+    const local = (t: number) => t - stood + this.from;
     const cheat = this.point === "cheat";
     const over = !!state.end;
     const ctl = state.control ? gameControl(state) : null;

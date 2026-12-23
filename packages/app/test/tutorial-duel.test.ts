@@ -6,6 +6,7 @@ import { RANKED_1V1 } from "@chessroyale/core";
 import en from "../src/tutorial/duel/words/en.json" with { type: "json" };
 import { fill } from "../src/i18n/index.ts";
 import { CHEAT_PATH, DuelDemo, MOVES, POINTS, duelVars, forced, moments } from "../src/tutorial/duel/demo.ts";
+import { TutorialClock } from "../src/tutorial/clock.ts";
 import { DUEL_OPENING, DUEL_STEPS } from "../src/tutorial/duel/steps.ts";
 
 const read = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
@@ -38,12 +39,13 @@ describe("the 1 v 1 tutorial's match", () => {
   });
 
   it("every moment is one the screens can draw, its clock standing still, and nothing is paid", () => {
-    const d = new DuelDemo({ you: { name: "You" }, wait: async () => undefined, redraw: () => undefined, onLeave: () => undefined });
+    const clock = new TutorialClock();
+    const d = new DuelDemo({ clock, you: { name: "You" }, wait: async () => undefined, redraw: () => undefined, onLeave: () => undefined });
     const phases = POINTS.map((p) => (d.show(p), d.snapshot().phase));
     expect(phases).toEqual(["versus", "vote", "vote", "vote", "overlay", "overlay", ...Array(9).fill("play"), "over"]);
     d.show("play");
     const s = d.snapshot();
-    expect(Math.ceil((s.firstMoveBy! - Date.now()) / 1000)).toBe(RANKED_1V1.firstMoveSeconds);
+    expect(Math.ceil((s.firstMoveBy! - clock.now()) / 1000)).toBe(RANKED_1V1.firstMoveSeconds);
     d.show("mate");
     const o = d.snapshot().outcome!;
     expect(o.coins).toBe(0);
@@ -56,7 +58,7 @@ describe("the 1 v 1 tutorial's match", () => {
 describe("the 1 v 1 tutorial's steps", () => {
   it("each has its own id, and its lines are in en.json, short, with every placeholder filled", () => {
     expect(new Set(DUEL_STEPS.map((s) => s.id)).size).toBe(DUEL_STEPS.length);
-    const said = [...DUEL_OPENING, ...DUEL_STEPS.flatMap((s) => s.say ?? [])];
+    const said = [...DUEL_OPENING, ...DUEL_STEPS.flatMap((s) => s.say ?? [])].map(String);
     for (const key of said) {
       const line = fill((en as Record<string, string>)[key] ?? "", duelVars());
       expect(line, key).not.toBe("");
