@@ -362,6 +362,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Sent to Eric:** the opening (phone, laptop) and three mumbles (1 hum, 2 pip, 3 burr). His pick goes to the kit's helper.
 - **Town f6b906ed4** plays beam to black; the boss's helper joins the two on claude/tutorial-boss, one PR for both. A video of the walk is coming for Eric.
 
+## 2026-12-23 02:37Z by the clock (the 50 v 50 tutorial is built; Auto Chess PR 2 in review)
+- **claude/tutorial-crowd 9813f84e0**: read, pictures seen and sent to Eric. Waits for the kit's next sha (merge, option-id names, the opening's two lines, all sizes again), then its PR after the kit is on main. Body notes/pr-body-tutorial-crowd.md.
+- **claude/autochess-pvp e5aa97b94** (PR 2, server half): independent review running, session_01JuCWRsGHD5oegewc7zqNNZ, brief review-autochess-server.md. Open its PR (full-e2e, body notes/pr-body-autochess-server.md) once #1688 and #1687 are in. Look at main's last migration tag before merging (it adds v9). Testers get in only after #1686.
+- Waiting on Eric: the mumble (1, 2 or 3).
+
 ## 2026-12-22 20:45Z by the clock (wide columns)
 - **#1679 opened (draft): claude/wide-columns 4d82cceec1b82bea852978a43b5993d8d3c2f7cc.** Read by me, stills good. **Must NOT merge without Eric's OK:** from 1100 px to the switch a raid leaves his column rule (Nov 25, docs/rules/eric.md); online, scoreboard and chat go under the board; crowd rows 7 to 3 at 1280x800. The guard test stays green because it measures only 1536x730 and 1920x960.
 - Its helper (session_01JuCWRu1mP4hBkRDvWzp3w6) makes notes/sheets/wide-columns-online-for-eric.png; then ask Eric with both pictures. Layout watch has the sha, after #1675. Also ask about the 50 v 50's same drop.
