@@ -428,6 +428,7 @@ test(`after a round ${where} (${format}): the panel has its own room, the board 
       const was = before.get(`${width} × ${height}`);
       if (was) expectSameBoxes(now.boxes, was, size);
       else before.set(`${width} × ${height}`, now.boxes);
+      if (buttons) expect.soft(await page.locator(".sq-after .fd-nowrap").evaluateAll((all) => all.map((e) => `${e.textContent} on ${e.getClientRects().length} line`)), size).toEqual(["5th–8th on 1 line"]);
       // (A window: the whole bracket, your next match in it, in sight without scrolling.)
       if (!touch && now.bracketFoot !== null) expect.soft(now.bracketFoot, `the bracket's foot, ${size}`).toBeLessThanOrEqual(height);
       // (A trial click: the button is in sight and nothing lies over it.)
@@ -486,6 +487,8 @@ test(`after a round ${where} (${format}): the panel has its own room, the board 
             if (s.placed) s.placed = { ...was.placed, squadId: q.id };
             await drawn();
             const top = card.getBoundingClientRect();
+            // ("5th–8th" never breaks inside.)
+            cut ||= [...card.querySelectorAll(".fd-nowrap")].some((e) => e.getClientRects().length > 1);
             cut ||= [...card.querySelectorAll("*")].some((e) => e.getBoundingClientRect().top < top.top || e.getBoundingClientRect().bottom > top.bottom || e.scrollWidth > e.clientWidth + 1);
           }
           const fits = card.getBoundingClientRect().height + 4 + own.getBoundingClientRect().height + foot <= room.height;

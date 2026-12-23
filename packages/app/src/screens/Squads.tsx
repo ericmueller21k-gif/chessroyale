@@ -283,7 +283,7 @@ function OutCard({ client, actions, onSpectate }: { client: SquadsClient; action
   return (
     <div class="fd-sheet-scrim sq-out-scrim">
     <div class="fd-sheet sq-out" role="dialog" aria-modal="true" aria-label="Knocked out">
-      <div class="sq-card-title">Knocked out · {placementText(p.placement)}</div>
+      <div class="sq-card-title">Knocked out · <span class="fd-nowrap">{placementText(p.placement)}</span></div>
       {/* (Your place is the title's, said once. Known from the first frame, so nothing under it moves.) */}
       {reward && <p class="muted small">{reward}</p>}
       <SquadsRank client={client} />
@@ -364,7 +364,7 @@ function SquadsBracketPhase({ client, actions }: { client: SquadsClient; actions
     <>
       {placed && spectating && (
         <div class="sq-card sq-after">
-          <div class="sq-card-title">Spectating · {squadName(placed.squadId)} placed {placementText(placed.placement)}</div>
+          <div class="sq-card-title">Spectating · {squadName(placed.squadId)} placed <span class="fd-nowrap">{placementText(placed.placement)}</span></div>
           <div class="sq-card-actions">
             <button type="button" class="fd-btn primary" onClick={actions.onAgain}>
               {actions.party ? "Back to your party" : "Queue again"}
