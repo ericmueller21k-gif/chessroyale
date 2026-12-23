@@ -94,6 +94,7 @@ describe("the Boss Battle tutorial", () => {
       }
       await vi.advanceTimersByTimeAsync(1);
       leave();
+      expect(fight.black).toBe(true);
       // (A stopped match has no phase of its own to come: only the script's own 50 ms look is left, and it ends.)
       await vi.advanceTimersByTimeAsync(200);
       const at = [fight.match.phase, stands()];

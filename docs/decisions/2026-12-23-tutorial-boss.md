@@ -7,3 +7,5 @@
 - "Play move" gives the checkmate, so the champion's menu is taught by using it. Strike is only explained.
 - A skip plays the battle again from its start, unseen, with the bulb the player lost still out (`SoloDemo.tried`).
 - The battle leaves nothing behind: no boss marked as met, no power tip counted, no XP, coins or history.
+- Left before the end, the screen goes black under the end card: a boss's scenes run on by their own timers and sounds for as long as
+  they're drawn.

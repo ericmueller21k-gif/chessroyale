@@ -64,3 +64,27 @@ test("the box never covers what a step lights, and Skip leaves the fight for the
   await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page.getByTestId("tut-end")).toBeVisible();
 });
+
+test("skipped in the middle of Hollow's power or of a move, the battle stops: 5 s later nothing has moved or sounded", async ({ page }) => {
+  await page.addInitScript(() => void ((window as any).__soundLog = []));
+  const sounds = () => page.evaluate(() => ((window as any).__soundLog as string[]).length);
+  const drawn = () => page.locator(".tut-stage").evaluate((el) => el.innerHTML);
+  for (const [at, begun] of [
+    ["watch-to", ".lo-dock"], // Your move, then Lights Out.
+    ["e4-to", ".tut-stage"], // Your move, his answer still to come.
+  ] as const) {
+    await page.goto(`/?nolanding&tutorial=boss&at=${at}`);
+    await expect(page.getByTestId("tut-glow")).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("tut-glow").click();
+    await expect(page.locator(".tut-root")).toHaveAttribute("data-state", "scene");
+    await expect(page.locator(begun).first()).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId("tut-skip").click();
+    await page.getByTestId("tut-skip-ask").getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(page.getByTestId("tut-end")).toBeVisible();
+    await expect(page.locator(".tut-stage .board.hb")).toHaveCount(0);
+    const [was, heard] = [await drawn(), await sounds()];
+    await page.waitForTimeout(5000);
+    expect(await drawn(), at).toBe(was);
+    expect(await sounds(), at).toBe(heard);
+  }
+});

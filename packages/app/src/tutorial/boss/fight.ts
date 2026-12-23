@@ -38,11 +38,14 @@ export interface Scene {
   missed?: boolean;
 }
 
+/** What waits for you waits this long: longer than anyone stays. */
+const DAY_MS = 86_400_000;
+
 type Make = (demo: SoloDemo) => SoloMatch;
 
 export class HollowFight {
   match: SoloMatch;
-  /** The dark this begins from, as the town's part left it. */
+  /** The dark this begins from, as the town's part left it, and ends in when it's left early. */
   black = true;
   /** Going ahead to `&at=`: where the steps gone past leave the battle (steps.ts). */
   ahead: Scene | null = null;
@@ -60,6 +63,8 @@ export class HollowFight {
     ctx.onLeave(() => {
       this.left = true;
       this.match.dispose();
+      // (Left before the end, the screen goes black: his scenes run on by their own timers and sounds for as long as they're drawn.)
+      if (!this.match.boss?.result) this.black = true;
     });
   }
 
@@ -77,7 +82,7 @@ export class HollowFight {
     }
     if (next !== "lightsout" || !this.slow || m.runner.begunStep()) return;
     m.runner.startStep();
-    for (const r of m.runner.state.boss!.powers!.lightsOut!.rounds) r.ms = 86_400_000;
+    for (const r of m.runner.state.boss!.powers!.lightsOut!.rounds) r.ms = DAY_MS;
   }
 
   /** Waits until it's so (never, once the tutorial is left). */
