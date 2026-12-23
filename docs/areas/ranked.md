@@ -88,7 +88,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   puts the pair back at the front of the line at once, still searching, and the next batch tries again (a second later,
   or at their next ask); one the queue doesn't know (gone while the app slept, or made up) is answered `expired` and the
   app asks afresh. Cancel takes the ticket out (one still on its way back with the first ask is canceled when it
-  comes); a ticket paired already ends that game for its player (`DuelGame.abandon`): called off and nobody's dodge if they
+  comes; each search names itself, `queue.ts` `SearchId`, so that late cancel never ends the game of a search begun since, Dec 23,
+  [decision](../decisions/2026-12-23-late-cancel.md)); a ticket paired already ends that game for its player (`DuelGame.abandon`): called off and nobody's dodge if they
   never connected to it and weren't yet told of it (pressed before the code reached them), else their own Abort or Resign ("Leaving
   early", below). PLAY's search has no box since Dec 17 (Dec 3's "Play a bot while you wait" and Keep waiting went): after
   `fewPlayersSeconds` (45) its line says "Expanding the search…", and its row offers a random boss fight instead (the stage, below). A town

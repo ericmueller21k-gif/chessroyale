@@ -148,12 +148,12 @@ export class AutoChessGame extends DurableObject<Env> {
     return true;
   }
 
-  /** Whether the game is open, and where it is (null: no such game, or it has closed). */
-  async status(): Promise<{ phase: string } | null> {
+  /** Whether the game is open, where it is, and whether this account plays in it (null: no such game, or it has closed). */
+  async status(uid?: string): Promise<{ phase: string; yours: boolean } | null> {
     const room = await this.open();
     if (!room) return null;
     room.advance();
-    return { phase: room.r.phase };
+    return { phase: room.r.phase, yours: !!this.seatOf(room, uid) };
   }
 
   /** A player who canceled the search just as they were paired: they've left. */

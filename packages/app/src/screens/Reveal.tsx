@@ -74,7 +74,8 @@ export function RevealScreen({ match, mine, board, until }: { match: GameView; m
     for (const p of mine.result.players) {
       if (!p.move) continue;
       const s = byMove.get(p.move) ?? { move: p.move, names: [], you: false };
-      s.names.push(match.isYou(p.playerId) ? "You" : match.nameOf(p.playerId));
+      const you = match.isYou(p.playerId);
+      s.names.push({ name: you ? "You" : match.nameOf(p.playerId), you });
       s.you ||= match.isYou(p.playerId);
       byMove.set(p.move, s);
     }

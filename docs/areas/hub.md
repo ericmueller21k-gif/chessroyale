@@ -417,7 +417,7 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     Report; Remove and Block ask for a second tap. Blocked: Unblock and Report only.
   - **Inviting:** to your private lobby while it waits, or your Squads party; at the front door with neither, the
     server is asked whether they'd take an invite, then a lobby (or, with Squads picked, a party) is made in the home
-    screen's mode and they're invited into it. Not during a match. A lobby and a party have "Invite friends" (a sheet
+    screen's mode and they're invited into it. Not during a match, a 1 v 1 too (Dec 23): Challenge is greyed. A lobby and a party have "Invite friends" (a sheet
     of your friends) under their link.
   - **A new invite or friend request** shows in one small box at the top right of a front-door page (never over a match or the queue;
     Eric, Nov 16; requests too since Dec 17, [decision](../decisions/2026-12-17-friend-notices.md)), on top, pushing nothing, for

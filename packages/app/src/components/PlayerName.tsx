@@ -21,8 +21,8 @@ export function PlayerName({
   bot?: boolean;
   children?: ComponentChildren;
   class?: string;
-  /** A name too long for its box gets smaller words (the screen's `useFitLines`). */
-  fit?: boolean;
+  /** A name too long for its box gets smaller words, then two rows with "two" (the screen's `useFitLines`). */
+  fit?: boolean | "two";
   /** Its `data-tut` name (the tutorial's light). */
   tut?: string;
 }) {
@@ -30,7 +30,7 @@ export function PlayerName({
     <button
       type="button"
       class={`player-name${cls ? ` ${cls}` : ""}`}
-      data-fit={fit ? "" : undefined}
+      data-fit={fit === "two" ? "two" : fit ? "" : undefined}
       data-tut={tut}
       aria-label={`${you ? "Your" : `${name}'s`} profile`}
       onClick={(e) => {
