@@ -1,0 +1,32 @@
+import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
+import { tt } from "./words.ts";
+
+/** The part after this one: 1 to 4 follow on from each other. The Battle Tower's is started by its own door. */
+export function nextPart(part: TutorialPartId): TutorialPartId | null {
+  const next = TUTORIAL.parts[TUTORIAL.parts.indexOf(part) + 1];
+  return next && next !== "tower" ? next : null;
+}
+
+/** Each part's end, played or skipped: "Next: 1 v 1" or "Finish later". */
+export function EndCard({ part, skipped, onNext, onClose }: { part: TutorialPartId; skipped: boolean; onNext: (p: TutorialPartId) => void; onClose: () => void }) {
+  const next = nextPart(part);
+  const name = tt(`tutorial.kit.${part}`);
+  return (
+    <div class="tut-scrim">
+      <div class="tut-card" role="dialog" aria-modal="true" aria-labelledby="tut-end" data-testid="tut-end">
+        <h2 id="tut-end">{tt(skipped ? "tutorial.kit.skippedTitle" : "tutorial.kit.ended", { part: name })}</h2>
+        <p>{tt("tutorial.kit.again")}</p>
+        <div class="tut-buttons">
+          {next && (
+            <button type="button" class="tut-btn main" onClick={() => onNext(next)}>
+              {tt("tutorial.kit.next", { part: tt(`tutorial.kit.${next}`) })}
+            </button>
+          )}
+          <button type="button" class={`tut-btn${next ? "" : " main"}`} onClick={onClose}>
+            {tt("tutorial.kit.finishLater")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
