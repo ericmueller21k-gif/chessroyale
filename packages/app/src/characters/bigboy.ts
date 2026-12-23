@@ -989,6 +989,7 @@ export const BIGBOY_LINES: Partial<Record<import("./boss-beats.ts").Beat, readon
   ultimateWarn: ["Big boy mad!", "Waaaah!", "Big boy about to jump!"],
   ultimate: ["Big boy BOUNCE!", "Boing boing!", "Bouncy bouncy!", "Boing! Look out below!"],
   kingAttack: ["Bonk, bonk, BONK!", "Bad king! Time out!", "Waaah! Mine! Mine!"],
+  championAttack: ["You my new toy!", "Bonk bonk! Hee hee!", "Me toss! You catch!"],
 };
 export const BIGBOY_CHANCE: Partial<Record<import("./boss-beats.ts").Beat, number>> = {
   entrance: 1,

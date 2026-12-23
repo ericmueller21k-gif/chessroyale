@@ -130,6 +130,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   fair play's "guest …" and chat's "merged" log lines). Tests: `accounts.test.ts`, "signing in: attaches to the guest, or switches to the
   existing account as if signed out…"; `sign-in-races.test.ts`, "signed up by email, then Google…"; `rewards.test.ts`, "level rewards after
   a guest's merge from before Dec 14…".
+- **Beta testers** (Dec 23, [note](../decisions/2026-12-23-beta-testers.md)): an admin adds an email on `/admin/testers` with its coins
+  (`TESTERS`) and a note; the account with exactly that address is marked and paid once ever, at once or as it signs in (`joinTester` in
+  `signInAs`; a failure never stops the sign-in, and the next one tries again). The mark is in `testers` alone, never in a player's answers
+  or download. Remove or deleting the account leaves a paid row's hash only. Tests: `testers.test.ts`, `e2e/testers.spec.ts`.
 - **Sign-in buttons appear only once their secrets are set** (`/api/auth/config`): `GOOGLE_CLIENT_ID` /
   `GOOGLE_CLIENT_SECRET` for Google, `RESEND_API_KEY` for email. They live in the account's Secrets Store (bound in
   `wrangler.jsonc`, `secrets_store_secrets`); `withSecrets()` reads them from the store or as Worker secrets.
@@ -330,8 +334,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
 - **Download my data and Delete account** (Settings → ACCOUNT, for guests too;
   [docs/decisions/2026-10-15-delete-my-account-and-download-my-data.md](../decisions/2026-10-15-delete-my-account-and-download-my-data.md)):
   - **The download:** GET `/api/me/data` answers a JSON file of everything kept about the account (every store's rows,
-    the global chat's lines from the live hub). It leaves out who has blocked them and fair play's detection records
-    (on request, by email). Ranked's marks for leaving early (`ranked_conduct`, Nov 9) are in its `ranked1v1` part as
+    the global chat's lines from the live hub). It leaves out who has blocked them, fair play's detection records and our
+    notes on beta testers (on request, by email). Ranked's marks for leaving early (`ranked_conduct`, Nov 9) are in its `ranked1v1` part as
     `leaves`; deleting erases them ([ranked.md](ranked.md), "Leaving early").
   - **Deleting:** POST `/api/me/delete` `{confirm: "delete"}`, from the site's own origin, as JSON, after the app's
     confirmation. It removes everything personal in every store, in one batch (one transaction), and signs the
@@ -341,7 +345,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
     - results, written again under the shared account id `deleted` with new ids, only their day, and without their
       lobby code, rating, best move or eval-bar flag;
     - fair play's file if banned or in review (case, log, hashed identities, device markers, under the old id, shown
-      on the review page as "Deleted player"). A new account with the identity is banned again, or goes to review.
+      on the review page as "Deleted player"). A new account with the identity is banned again, or goes to review. A paid beta tester's hashed email stays too.
   - **A lobby or a reward that finishes later** records nothing for a deleted account: its writes say `WHERE EXISTS`
     the account.
   - **Boss tokens** (store `bossTokens`: `boss_tokens`, `boss_token_drops`, `solo_battles`; crate keys in `wallets.crate_keys`;
@@ -438,6 +442,7 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 | The session's read: the ban gate's brings the account for its own request, once (`userOfRequest`, Dec 22, [note](../decisions/2026-12-22-session-read-once.md)); else `userFromToken`'s own. Tests: `arrival.test.ts` | `accounts.ts`, `ban-gate.ts` |
 | The account API (`/api/me`, `/api/auth/*`, `/api/profile/*`, `/api/results`, …) | `packages/server/src/api.ts`, routed from `index.ts` |
 | Throwaway email addresses: the bundled list and its refresh, the check (`throwawayAddress`, `newThrowaway`, `THROWAWAY_LINE`), the relays never refused (`PRIVACY_RELAYS`) | `packages/server/src/throwaway-domains.ts` (`scripts/throwaway-domains.mjs`), `throwaway-emails.ts`; used by `api.ts`'s email start and check |
+| Beta testers: the mark and the coins; the admins' tab | `packages/server/src/testers.ts`, `testers-admin.ts` |
 | App side: your account, signing in | `packages/app/src/account.ts`, `components/SignIn.tsx` |
 | App side: the account not loading (why, Try again), signed out of the site's gate | `account.ts` (`failed`, `retryAccount`; `inLine`: a sign-in waiting on busy servers, said in the sign-in box), `site-gate.ts`, `components/AccountTrouble.tsx`, `components/SiteGateNotice.tsx` |
 | The age gate: its rule and lines (core), the answer's route and checks (`ageAnswer`, `ageRefusal`, POST `/api/auth/age`), the app's question and flag (`answerAge`, `tooYoung`) | `packages/core/src/age-gate.ts`, `packages/server/src/api.ts`, `packages/app/src/account.ts`, `components/SignIn.tsx` |
@@ -515,4 +520,5 @@ offered, how long each answer lasts).
   kind, the timeout, Try again), `sw-versions.test.ts` (a page's redirect passed on, the saved app only offline), `e2e/profile.spec.ts`,
   "your account not loading".
 - Nor on the friends list (Dec 21): the account's first list is asked for a second time by itself, and both failing, the friends page says
-  why with Try again (`friendsTrouble`); a list on screen asks again each `FRIENDS.refreshMs`. `friends.spec.ts`, "never stays on".
+  why with Try again (`friendsTrouble`); a list on screen asks again each `FRIENDS.refreshMs`. `friends.spec.ts`, "never stays on". `useFriends` listens in a layout
+  effect, so a list that comes just as a screen is drawn shows too (Dec 23; "lands just as the page is drawn").

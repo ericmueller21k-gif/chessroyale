@@ -29,6 +29,7 @@ export const SANTA_LINES: Partial<Record<Beat, readonly string[]>> = {
   victory: ["Walk back the way you came.", "I told you to turn back.", "You were not ready for me."],
   strike: ["This one is for your king.", "I brought your king a gift.", "Your king should open this."],
   kingAttack: ["I brought these for your king.", "Every one of these is for you.", "My bag is never empty."],
+  championAttack: ["I saved the heaviest for you.", "Each gift has your name on it.", "One more gift for you."],
   ultimateWarn: ["I can hear my sleigh coming.", "My reindeer know the way here.", "The sleigh is nearly here."],
   ultimate: ["Get on. We are leaving.", "I am taking the reins now.", "The sleigh does not wait.", "Hold on. I won't slow down."],
 };
