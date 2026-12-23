@@ -264,6 +264,8 @@ test(`the final (a test lobby${mode === "mercenary" ? ", Mercenary" : ""}): the 
       .toEqual({ lockIn: true, kit: mode === "mercenary" ? true : null, namesCut: [], pillOneLine: true, copies: true, cutRows: [], tagsOff: 0 });
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  // (The sideways tablet's 1366 px page is the phone's again first, tablet-across.ts: read before that, Lock in was at 1745. Dec 23.)
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(390);
   expect(await lockTop()).toBe(lockAtOpen);
   await copy.click();
   await expect.poll(async () => (await seen(page)).mine).not.toBeNull();
