@@ -9,6 +9,7 @@ import { CHAMPION_LINES, type ChampionCopy } from "@chessroyale/core";
 import { priceNow } from "../account.ts";
 import { BackStep } from "../back-steps.ts";
 import { CoinRows, Go, ShopPop, moreCoins } from "../screens/Shop.tsx";
+import { BuyOdds, mock } from "../components/BuyOdds.tsx";
 import { useAccount } from "../screens/Profile.tsx";
 import { play } from "../sound.ts";
 import { PAWN_PATH } from "../town/render.ts";
@@ -59,7 +60,7 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
   // (A close asked for while the buy is out waits for its answer: what you paid for is shown.)
   const close = () => (sending.current === "buy" ? (closeAfter.current = true) : onClose());
   return (
-    <ShopPop label="Random Champion" onClose={close} class="shop-pop-buy">
+    <ShopPop label="Random Champion" onClose={close} class={`shop-pop-buy mock-${mock()}`}>
       <BackStep onClose={close} />
       <h2 class="ff-title shop-pop-title">Random Champion</h2>
       <span class="shop-pop-art">
@@ -71,6 +72,7 @@ export function ChampionBuyPop({ onClose, onGot }: { onClose: () => void; onGot:
         {reload ?? (short && !moved ? moreCoins(price - coins) : (refused ?? `Buy a random champion in a random color for ${price} coins?`))}
       </p>
       <CoinRows had={coins} price={price} after={!reload && coins >= price ? coins - price : null} />
+      <BuyOdds of="champion" />
       <span class="shop-pop-note">Random champions can't be returned or traded.</span>
       <div class="locker-dialog-actions">
         <button type="button" class="ff-button small" autoFocus={!short && !reload} disabled={!!busy || short || !!reload} onClick={() => void buy()}>

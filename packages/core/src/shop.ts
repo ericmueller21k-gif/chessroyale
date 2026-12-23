@@ -10,10 +10,10 @@
 import { BOARD_SKINS, boardItemId, boardPrice } from "./boards.ts";
 import { CHAT_PACKS, chatPackItem, type ChatPicks } from "./chat.ts";
 import { adminFirst } from "./boss.ts";
-import { BOSS_CRATES, MYTHIC_CRATE, bossCrateDef, crateDef, type BossCrateDef } from "./crates.ts";
+import { BOSS_CRATES, CRATES, MYTHIC_CRATE, bossCrateDef, crateDef, itemChance, liveStrip, presentChance, type BossCrateDef, type CrateDef } from "./crates.ts";
 import type { ChampionsState } from "./champions.ts";
 import type { Rng } from "./rng.ts";
-import { QUICK_CHAT, SHOP } from "./settings.ts";
+import { PAYMENTS, QUICK_CHAT, SHOP } from "./settings.ts";
 
 /** "board": the board keeper's boards in the town shop (Dec 12, boards.ts), sold only there; one on your board or none (`ShopState.board`). */
 export type ShopSlot = "king" | "chat" | "board";
@@ -200,6 +200,42 @@ export function offerLine(offer: CrateOffer, admin = false): string {
   const rest = bundleCrates().map((id) => `a ${crateName(id)}`);
   const others = rest.length > 1 ? `${rest.slice(0, -1).join(", ")} or ${rest.at(-1)}, each as likely` : (rest[0] ?? "");
   return `You get ${SHOP.bundle.keys} crate keys and ${SHOP.bundle.crates} crates. Each crate has a ${pct(SHOP.bundleMythicChance)} chance of being a Mythic Crate. Otherwise it's ${others}.`;
+}
+
+/**
+ * What a crate offer can turn out to be, each crate with its share (they add up to 1): a card's own crate, the Boss Crate's bosses (a
+ * player's own pool, as offerLine), and one of the bundle's crates. The key's are the series crates the cards sell, evenly.
+ */
+export function offerCrates(offer: ShopOffer, admin = false): { crate: CrateDef; share: number }[] {
+  const evenly = (list: readonly CrateDef[], of = 1) => list.map((crate) => ({ crate, share: of / list.length }));
+  const cards = bundleCrates().map((id) => crateDef(id)!);
+  if (offer === "boss") return evenly(shopBossCrates(admin));
+  if (offer === "bundle") return [{ crate: MYTHIC_CRATE, share: SHOP.bundleMythicChance }, ...evenly(cards, 1 - SHOP.bundleMythicChance)];
+  return evenly(offer === "key" ? cards : cards.filter((c) => c.id === cardCrate(offer)));
+}
+
+/**
+ * The odds a crate offer's buy pop-up shows (Dec 23), out of 1, for each crate you open: every tier's chance (a strip's tile: "common" …
+ * "fischer", "rider"), and the chance of the rarest item with how many items are that rare.
+ */
+export function offerOdds(offer: ShopOffer, admin = false): { tiers: { tier: string; chance: number }[]; rarest: { chance: number; items: number } } {
+  const crates = offerCrates(offer, admin);
+  const over = (f: (c: CrateDef) => number) => crates.reduce((sum, { crate, share }) => sum + share * f(crate), 0);
+  const tiers = [...new Set(crates.filter((c) => c.share > 0).flatMap(({ crate }) => liveStrip(crate).map((x) => x.tier as string)))];
+  // (In the strips' own order, commonest first, whichever crate comes first in the list.)
+  const order = [...new Set([...CRATES, ...BOSS_CRATES].flatMap((c) => c.strip.map((x) => x.tier as string)))];
+  const items = [...new Set(crates.flatMap(({ crate }) => [...crate.items, ...(crate.riders ?? [])]))].map((id) => over((c) => itemChance(c, id))).filter((x) => x > 0);
+  const least = Math.min(...items);
+  return {
+    tiers: tiers.sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((tier) => ({ tier, chance: over((c) => presentChance(c, tier)) })),
+    rarest: { chance: least, items: items.filter((x) => x - least < 1e-9).length },
+  };
+}
+
+/** What a price in coins comes to in cents, by the coin packs: at the pack with the most coins per dollar, and at the one with the fewest. */
+export function coinsInCents(coins: number, packs: readonly { coins: number; cents: number }[] = PAYMENTS.packs): { low: number; high: number } {
+  const each = packs.map((p) => (coins * p.cents) / p.coins);
+  return { low: Math.round(Math.min(...each)), high: Math.round(Math.max(...each)) };
 }
 
 /** The line when a buy is short of coins: "You need 100 coins. You have 40." */

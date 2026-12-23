@@ -10,6 +10,7 @@ import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
 import { play, warmCrateSounds } from "../sound.ts";
 import { BundleDrop } from "../components/BundleDrop.tsx";
+import { BuyOdds, mock } from "../components/BuyOdds.tsx";
 import { useAccount } from "./Profile.tsx";
 import { CratesPanel, LockerPanel, type LockerDemo } from "./Crates.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
@@ -511,7 +512,7 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
   const Art = card?.Art ?? BundleArt;
   const note = offer === "key" ? (card?.line ?? "") : offerLine(offer as CrateOffer, !!profile?.admin);
   return (
-    <ShopPop label={offerName(offer)} onClose={close} class={`shop-pop-buy${offer === "bundle" ? " shop-pop-bundle" : ""}`}>
+    <ShopPop label={offerName(offer)} onClose={close} class={`shop-pop-buy mock-${mock()}${offer === "bundle" ? " shop-pop-bundle" : ""}`}>
       <h2 class="ff-title shop-pop-title">{offerName(offer)}</h2>
       <span class="shop-pop-art">{offer === "bundle" && step.at === "done" && step.bought ? <BundleDrop crates={step.bought.crates} keys={step.bought.keys} words={words} /> : <Art />}</span>
       <p ref={words} class="shop-pop-say" role="status">
@@ -529,7 +530,8 @@ export function BuyPop({ offer, onClose, onCrates, scene }: { offer: Offer; onCl
         )}
       </p>
       <CoinRows had={had} price={price} after={step.at !== "done" && had < price ? null : after} bought={step.at === "done"} />
-      <span class="shop-pop-note">{note}</span>
+      <BuyOdds of={offer} />
+      {offer !== "gift" && <span class="shop-pop-note">{note}</span>}
       <div class="locker-dialog-actions">
         {step.at === "done" ? (
           <>
