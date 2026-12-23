@@ -132,6 +132,8 @@ Nothing is waiting. The last ones were settled on December 23 at `6b1dd7c0`. All
 | The Boss Battle tutorial, from the town to the end card | small phone, upright tablet, laptop | light | Dec 23 | `bb8cc94e` | only 96, 97 and 98, and the champion's light 3 to 5 px off the window on the tablet and the laptop, which `claude/tutorial-kit-2` fixes |
 | Five scenes picked at random: a 50 v 50's end page after you were away and after you resigned, the Gold Forge's "Pick one to replace", a climb over with a new best, a 1 v 1 won into the next division exactly | all nine | light, by eye at five to seven sizes and the rest by their measurements | Dec 23 | `bb8cc94e` | nothing wrong |
 | Every match screen: the boss battle, a Last Stand, a raid, the 50 v 50, the votes, the 1 v 1 with a full chat, Squads, and their menus | all nine | light: phone and small window by eye, the 50 v 50 and the 1 v 1 by eye at all nine, the rest by their measurements | Dec 23 | `f3fe4535` | nothing new. A long name in the 50 v 50's tags continues on a second line, as decided on Dec 17 |
+| Three Battle Tower floors with two and three bosses, each boss in front in turn | all nine | light, by eye with the first boss in front | Dec 23 | `f3fe4535` | nothing wrong |
+| The 50 v 50, Boss Battle and Battle Tower tutorials with the window changing size at every step, two pairs of sizes | upright tablet and tablet across, small window and desktop | dark | Dec 23 | `f3fe4535` | the same as in light: only 100 and 101 |
 | Five scenes picked at random: a 1 v 1 won into the next tier exactly, one lost out of the top tier, a scoresheet's card opened in a 1 v 1, a Transcendent Etching, and the Forge Crate's item | all nine | light: by eye at four sizes and the rest by their measurements | Dec 23 | `f3fe4535` | nothing wrong |
 | Inviting a friend to Auto Chess, both sides, every step and answer | all nine | light | Dec 23 | `f3fe4535` | nothing moves on the start, every name is whole |
 | All five tutorials at real speed | phone, upright tablet | light | Dec 23 | `f3fe4535` | the same as the quick walks |
@@ -158,15 +160,16 @@ They are in `good/`, a picture and the places of its main parts for each. A pict
 ## 4. What's next
 
 1. Every new thing before it goes live. Waiting now:
-   - `claude/tutorial-kit-3`, when the director sends it: findings 99 to 101 and the part's name that moves 8 px down on phones.
-2. Finding 24 again on main, once #1679 is in (`watch-columns`).
-3. Known-good pictures of Squads and the tower, the two still missing (section 3).
+   - `claude/tutorial-box-near`, when the director sends it: the narrator's box stands beside what glows on a computer. Every size, light and dark.
+2. Findings to see again on main: 99 to 101 once `claude/tutorial-kit-3` is in, 24 once #1679 is in (`watch-columns`).
+3. Known-good pictures of Squads and the tower, the two still missing (section 3). `watch-tower` takes good pictures of a floor, but `good.py` can't compare them yet, because they're saved without their measurements.
 4. Five random spots, different ones than last time (section 3 lists the ones already seen).
 
 ## New things checked before they went live
 
 | What | Where | Date | Answer |
 | --- | --- | --- | --- |
+| Findings 99 to 101, and the part's name that moved 8 px | `claude/tutorial-kit-3` at `334c73df`, light and dark: the tower's automatic start at all nine sizes; the XP step at nine moments of resizing; the Boss Battle with the window changing between 900 × 700 and 1920 × 1080 at every step; the list with a match on, on the three phones | Dec 23 | Fine to go live. All four are fixed. |
 | The tutorials' lights, their automatic start, and "Finish your match first." | PR #1720 at `1bc0f68d`. All five tutorials to the end card at all nine sizes, light and dark. The automatic start on home and in the tower at all nine, light and dark. The list with a match on: all nine in light from home's link, four in dark from Settings. All five with the window changing size at every step, three pairs of sizes, light | Dec 23 | Fine to go live while the tutorials are off for players. Every light and glow stays on the screen, the narrator's box covers nothing that's lit, and finding 98 is gone. Findings 99 to 101 came with it, and are to be fixed in `claude/tutorial-kit-3` before players see the tutorials. On the three phones a part's name moves 8 px down when "Finish your match first." shows. A phone held sideways shows "Turn your phone upright to play" over everything. |
 | The Battle Tower tutorial, second look | PR #1713 at `4919c4a7`. Every step at all nine sizes in light and three in dark. A real won floor's result page at all nine, light and dark, with "TICKETS EARNED"'s wider box and without it | Dec 23 | Fine to go live. "Moo & Moon" and "LVL 28" are whole in the open card on the small phone, 4 px from "60 moves left". On the real result page only the tickets' own box changes. The light around the champion still runs 2 to 12 px off the window at four sizes; `claude/tutorial-kit-2` fixes it. |
 | Hollow's box in Lights Out, and the meter under the board (findings 96 and 97) | PR #1711. At `8c7eebd1`: Boss Battle, a raid with a second player, a tower floor of Hollow and one of Hollow and Babur, every frame of the three rounds, at all nine sizes, 390 × 664 and 320 × 568, light and dark. At `862faa9b`: Lights Out in the Boss Battle tutorial at the same sizes, in light | Dec 23 | Fine to go live. His box covers no word anywhere, and the row with what to find is whole. "100%" keeps 6.4 px or more. In the tutorial the row uses the short list at 360 × 640, and the narrator's box covers Hollow's name for one step on the two short phones and the upright tablet. |

@@ -116,6 +116,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | Auto Chess against a person: the start page's states and a whole two-player game | `watch-acstart` |
 | The tutorials: a part from its first step to its last card; the list and its links; home's link beside wide rides | `watch-tutorial` (`TUT_PART=crowd`, `TUT_SIZES`, `TUT_AT`, `TUT_SLOW=1` for real speed, `TUT_LINES=2` to stop after two lines), `watch-tutlist`, `watch-tuthome` |
 | A tutorial while the window changes size at every step, and one step with the change at a set time | `watch-tutsize` (`TUT_PART`, `TS_PAIRS=tablet,small,laptop,phone`), then `tutsize-report.py <its folder> <a watch-tutorial folder>`; `watch-tutshrink` (`TS_TAP=1` or `TS_BACK=1`) |
+| A picture of single tutorial steps right after a change of size | `watch-tutone` (`TO_STEPS="boss:careful:desktop:small-window"`: part, step, from, to) |
 | The tutorials' automatic start, on home and in the tower | `watch-tutstart` (`TS_PARTS=home,tower`), then `tutstart-flash.py <its folder> tower` for a flash between two blacks |
 | The tutorials' list while a match is on | `watch-tutmatch` (`TM_FROM=settings`) |
 | What a boss's words cover in his own bar | `watch-sayover` (`SO_BOSSES="gardener,hollow"`) |
