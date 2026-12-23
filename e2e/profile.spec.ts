@@ -538,6 +538,11 @@ test("the coin heads-up: centered in the window, the shop under it locked, scale
       const held = new Promise<void>((f) => (letIn = f));
       await page.route(/\/api\/me\?/, async (r) => (await held, r.continue()));
     }
+    // (As one who can buy: a guest reads why not instead, with no heads-up first, Dec 23. A refusal, as "No account", comes through as it is.)
+    await page.route("**/api/buy", async (r) => {
+      const res = await r.fetch();
+      await (res.ok() ? r.fulfill({ response: res, json: { ...(await res.json()), line: null } }) : r.fulfill({ response: res }));
+    });
     await page.goto("/shop");
     await page.locator(".shop-coins-buy").click();
     await expect(page.locator(".coins-pop")).toBeVisible();
