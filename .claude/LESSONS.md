@@ -434,7 +434,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     pinch's two downs, Dec 5, [story](../docs/history/lessons.md#a-pinch-that-ran-you-a-square-dec-5-2026)). Whatever a frame decides
     early, an event stamped before the decision can take back.
   - A hook that subscribes in `useEffect` misses a change between its render and the effect: compare with what the render read and
-    draw it then (`useServerStatus`, `useAccount`). The same goes for a timer that redraws at a moment: pick the moment at drawing time
+    draw it then (`useServerStatus`, `useAccount`), or subscribe in `useLayoutEffect`, which leaves no gap (`useFriends`, Dec 23,
+    [story](../docs/history/lessons.md#the-friends-list-that-came-while-nobody-was-listening-dec-23-2026)). The same goes for a timer that redraws at a moment: pick the moment at drawing time
     and clamp its delay to 0, never "the next one after now" inside the effect, which can be past the last on a busy device (Squads'
     move replay stayed up until the next lobby message, Nov 23: `docs/decisions/2026-11-23-squads-replay-end.md`).
   - CI's trace is of the retry (`--trace on-first-retry`): for a retry-pass it shows the run that passed. The failure's own record is

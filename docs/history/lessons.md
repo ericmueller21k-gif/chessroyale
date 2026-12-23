@@ -1844,3 +1844,13 @@ town's canvas element (the first `<App />` in ErrorBoundary's children; behind i
 put on for the tests' pixel reads, whose closure held the whole town. Fixing the first vnode changed nothing, as the second still held
 the canvas. Taking the function off as the town closes cut every path at once. The test measures memory, not frame
 rate, so it runs in CI now. docs/decisions/2026-12-22-battle-memory.md.
+
+## The friends list that came while nobody was listening (Dec 23, 2026)
+
+`e2e/friends.spec.ts`'s friend bots test failed on #1687's run (desktop) with "Loading…" up for 5 s, and passed on its retry. The runner was
+not slow: the whole failed try took 6.0 s, so everything before the wait took about a second, and on the retry `/api/friends` answered in
+22 ms. `useFriends` began listening in a `useEffect`, which runs after the paint. A list that came between the page's draw and that
+effect was in the app and never drawn, until the next refresh a minute later (with no friends, not even then). The failed try kept no
+record of its requests, so this is the cause that fits, not one seen in that run. The Dec 21 failure had the same picture and may have been
+this too. Nov 14 had fixed the same gap in `useServerStatus` and `useAccount` and left the other hooks. The new test gives the answer in that gap
+every time and fails on the old build on both projects (`docs/decisions/2026-12-23-friends-list-heard-at-once.md`).
