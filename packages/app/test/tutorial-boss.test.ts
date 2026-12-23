@@ -115,7 +115,7 @@ describe("the Boss Battle tutorial", () => {
 
   it("each name a step lights is on a real screen, and each line has its words, all of them used", () => {
     const src = new URL("../src/", import.meta.url).pathname;
-    const code = ["components", "screens", "board"].flatMap((d) => readdirSync(src + d).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(`${src}${d}/${f}`, "utf8"))).join("\n");
+    const code = ["components", "screens", "board", "tutorial/boss"].flatMap((d) => readdirSync(src + d).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(`${src}${d}/${f}`, "utf8"))).join("\n");
     const all = steps as readonly Step<never>[];
     for (const name of new Set(all.flatMap((s) => [...litNames(s), ...(s.only ? [s.only] : [])]))) {
       if (name.startsWith("square:")) expect(name).toMatch(/^square:[a-h][1-8]$/);

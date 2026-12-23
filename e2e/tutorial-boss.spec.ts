@@ -55,7 +55,7 @@ test("the box never covers what a step lights, and Skip leaves the fight for the
     // (The opening's own pawn, which the town would have taken, is off the board.)
     await expect(page.locator(".tut-you")).toBeHidden();
     const b = (await box.boundingBox())!;
-    for (const lit of at === "yours" ? ["you-pawn", "champion"] : [at]) {
+    for (const lit of at === "yours" ? ["you-pawn", "champion", "your-side"] : [at]) {
       const g = (await page.locator(`.tut-stage [data-tut="${lit}"]`).boundingBox())!;
       expect(g.x + g.width <= b.x || b.x + b.width <= g.x || g.y + g.height <= b.y || b.y + b.height <= g.y, `${at}: ${lit}`).toBe(true);
     }

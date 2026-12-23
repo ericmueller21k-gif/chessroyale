@@ -47,6 +47,8 @@ export class HollowFight {
   match: SoloMatch;
   /** The dark this begins from, as the town's part left it, and ends in when it's left early. */
   black = true;
+  /** Your pawn and your champion are framed, to be lit as one (SideFrame, index.tsx). */
+  side = false;
   /** Going ahead to `&at=`: where the steps gone past leave the battle (steps.ts). */
   ahead: Scene | null = null;
   /** Lights Out waits for you: each round stays open until its pieces are found. */
@@ -161,6 +163,11 @@ export class HollowFight {
     const p = this.match.phase;
     const found = p.kind === "boss" && p.lights ? p.lights.mine.flatMap((r) => r.found) : [];
     return FIND.flat().filter((s) => !found.includes(s));
+  }
+
+  frameSide(on: boolean): void {
+    this.side = on;
+    this.ctx.redraw();
   }
 
   /** Your champion tapped: its real menu opens. */
