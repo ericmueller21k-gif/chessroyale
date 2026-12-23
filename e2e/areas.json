@@ -216,9 +216,9 @@
       "paths": ["packages/app/src/tutorial/**", "packages/app/src/device-time.ts", "packages/server/src/tutorial.ts", "e2e/tutorial-box.ts"],
       "specs": ["e2e/tutorial-kit.spec.ts", "e2e/tutorial-box.spec.ts", "e2e/tutorial-box-boss.spec.ts"]
     },
-    "The Welcome Chest (Dec 23): its page and opening, and the locker walk after it": {
-      "paths": ["packages/app/src/welcome-chest/**", "packages/app/src/tutorial/**", "packages/server/src/welcome-chest.ts"],
-      "specs": ["e2e/welcome-chest.spec.ts"]
+    "The Squads tutorial (Dec 23): its stand-in lobby, its steps and its lines, on the real Squads screens": {
+      "paths": ["packages/app/src/tutorial/squads/**"],
+      "specs": ["e2e/tutorial-squads.spec.ts"]
     },
     "Match challenges (Dec 18): a boss battle's three challenges, their intro over the board, the tab above its corner, the result's card": {
       "paths": ["packages/app/src/match-challenges.ts", "packages/app/src/challenge-start.ts", "packages/app/src/components/MatchChallenges.tsx", "packages/app/src/components/match-challenges.css"],
@@ -1059,6 +1059,10 @@
         "packages/server/src/champions.ts"
       ],
       "specs": ["e2e/champion-capsule.spec.ts", "e2e/welcome-crate.spec.ts"]
+    },
+    "The Welcome Chest (Dec 23): its page and opening, and the locker walk after it": {
+      "paths": ["packages/app/src/welcome-chest/**", "packages/app/src/tutorial/**", "packages/server/src/welcome-chest.ts"],
+      "specs": ["e2e/welcome-chest.spec.ts"]
     },
     "the shop, crates and icons": {
       "paths": [

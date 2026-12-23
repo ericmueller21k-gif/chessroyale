@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
@@ -29,20 +29,34 @@ test.beforeAll(async ({}, info) => {
   info.setTimeout(150_000);
   if (await up()) throw new Error(`Port ${PORT} is already serving: not starting a second server there.`);
   storage = mkdtempSync(join(tmpdir(), "kill-switches-"));
-  const log = openSync(join(storage, "wrangler.log"), "a");
+  const logFile = join(storage, "wrangler.log");
   // (Detached: its own process group, so afterAll stops wrangler and the runtime it starts, and nothing else.)
-  server = spawn(
-    "npx",
-    ["wrangler", "dev", "--port", String(PORT), "--persist-to", join(storage, "state"), "--enable-containers=false", "--show-interactive-dev-session=false",
-      "--var", "ENGINE_OFF:1", "--var", "PAUSE_SQUADS:1", "--var", `MAINTENANCE_BANNER:${BANNER}`],
-    { detached: true, stdio: ["ignore", log, log], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } },
-  );
+  const start = () => {
+    const log = openSync(logFile, "w");
+    server = spawn(
+      "npx",
+      ["wrangler", "dev", "--port", String(PORT), "--persist-to", join(storage, "state"), "--enable-containers=false", "--show-interactive-dev-session=false",
+        "--var", "ENGINE_OFF:1", "--var", "PAUSE_SQUADS:1", "--var", `MAINTENANCE_BANNER:${BANNER}`],
+      { detached: true, stdio: ["ignore", log, log], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } },
+    );
+    closeSync(log);
+    return server;
+  };
+  let started = start();
   const until = Date.now() + 120_000;
+  let again = 2;
   while (!(await up())) {
-    // (Its log's end in the error: the file goes with the server, and on Dec 22 a start that failed on main left no reason.)
-    if (Date.now() > until || server.exitCode !== null) {
-      const said = readFileSync(join(storage, "wrangler.log"), "utf8").slice(-3000);
-      throw new Error(`The test server on ${PORT} didn't start (${server.exitCode === null ? "not up in 120 s" : `it stopped with code ${server.exitCode}`}). Its log ends:\n${said}`);
+    const stopped = started.exitCode !== null;
+    if (Date.now() > until || stopped) {
+      // (Its log's end in the error: the file goes with the server, and on Dec 22 a start that failed on main left no reason.)
+      const said = readFileSync(logFile, "utf8");
+      // A port it wanted was taken (Dec 23, #1701's run: "Address already in use"; which port, the runtime doesn't say, and nothing had
+      // answered on this file's own a moment before). No test has begun yet, so it starts again, twice at most. Any other reason fails here.
+      if (stopped && said.includes("Address already in use") && again-- > 0) {
+        started = start();
+        continue;
+      }
+      throw new Error(`The test server on ${PORT} didn't start (${stopped ? `it stopped with code ${started.exitCode}` : "not up in 120 s"}). Its log ends:\n${said.slice(-3000)}`);
     }
     await new Promise((r) => setTimeout(r, 500));
   }

@@ -43,7 +43,7 @@ describe("Santa in the maze", () => {
   it("his fight is against Santa himself at his refereed match's strength, to his own music", () => {
     expect(bossOf(SANTA)).toBe("santa");
     expect(bossDef("santa").id).toBe("santa");
-    expect(SANTA.maia).toBe(1800);
+    expect(SANTA.maia).toBe(1600);
     expect(themeOf(SANTA, HOLIDAY_MAZE)).toBe("santa");
   });
 

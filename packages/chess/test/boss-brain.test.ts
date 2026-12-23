@@ -358,7 +358,7 @@ function fakeWorker(reply: (cmd: string, say: (l: string) => void) => void): Uci
   return t;
 }
 
-const maiaBox = (fail = false) =>
+const maiaBox = (fail = false, far = false) =>
   fakeWorker((cmd, say) => {
     if (cmd === "uci") ["id name Maia-3", "option name UCI_Elo type spin default 1500 min 0 max 5000", "uciok"].forEach(say);
     if (cmd === "isready") {
@@ -369,7 +369,7 @@ const maiaBox = (fail = false) =>
       say("info depth 1 multipv 1 time 84 p 0.6120 pv e2e4");
       say("info depth 1 multipv 2 time 84 p 0.2500 pv d2d4");
       say("info string something else");
-      say("bestmove d2d4");
+      say(`bestmove ${far ? "a2a3 rank 14" : "d2d4"}`);
     }
   });
 
@@ -379,6 +379,14 @@ describe("speaking to the Maia box (HumanUciEngine)", () => {
     expect(parseHumanInfo("info depth 1 multipv 2 pv a7a8q p 0.5")).toEqual({ rank: 2, move: "a7a8q", p: 0.5 });
     expect(parseHumanInfo("info string loaded")).toBeNull();
     expect(parseHumanInfo("bestmove e2e4")).toBeNull();
+  });
+
+  it("a draw from past the listed moves keeps its place, for the debug line (Dec 23: Very easy's loose draw read \"Maia's\" with no number)", async () => {
+    const e = new HumanUciEngine(maiaBox(false, true));
+    await e.init();
+    const a = (await e.candidates(START_FEN, 600, null, { temperature: 2.5, topP: 1, multipv: 2 }))!;
+    expect(a).toMatchObject({ best: "a2a3", bestRank: 14 });
+    expect(humanBrainMove("maia-raw", a, TOP, null)).toEqual({ move: "a2a3", rank: 14, vetoed: 0 });
   });
 
   it("the handshake loads the model; then each move is text in, text out", async () => {
