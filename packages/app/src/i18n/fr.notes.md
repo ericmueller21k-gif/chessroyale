@@ -40,7 +40,7 @@ an adjective about the player stays in the masculine (`Connecté`, `invité`), a
 | Auto chess | Auto chess | the genre's name in French too |
 | 1 v 1 | 1 V 1 / 1 v 1 | unchanged |
 | board | plateau | shorter than "échiquier" |
-| email | mail | |
+| email | e-mail | |
 | square | case | |
 | piece | pièce | |
 | pawn | pion | |
@@ -124,6 +124,48 @@ bouclier; block = blocage; sudden death = mort subite; bracket = tableau. The sq
 (Cavaliers, Remparts and Couronnes ran wider than Knights, Towers and Crowns).
 
 **Auto chess:** HP = PV; bench = banc; reroll = relancer; lock in = valider; planning = préparation.
+
+**Places:** Holiday Dungeon = Donjon des fêtes; The Colosseum = Le Colisée; claw machine = machine à pince; the town square = la grand-place. A
+boss's building is its kind, then the boss: Cirque de Babur, Galerie de Smudgy. minion = sbire, sidekick = acolyte.
+
+**The Battle Tower:** floor = étage; run, climb = montée; clerk = guichetier; life = vie; Loss {last} = la défaite nº {last}. Its items: Bloc Dé,
+Temps bonus, Longue-vue, Purification, Chut, Pion bonus, Départ lent, Frappe bonus, Barrage, Gel, Berceuse, Boss endormis, Paire de pions,
+Second baroud, Fou de renfort, Cavalier du retour, Boule de cristal, Tour de réserve, Vie bonus, Retour de la dame.
+
+**Boss powers**
+
+| English | French |
+| --- | --- |
+| strike, Last Stand | Frappe, Baroud |
+| ultimate, rage | ultime, rage |
+| Funhouse, Big Top Tower, toy block | Foire, Tour chapiteau, cube |
+| PIE!, Splat | TARTE !, Paf ! |
+| Big Bounce | Grand bond |
+| freeze, thaw, Super Freeze | gel, dégel, Super gel |
+| burnt, charred | brûlé, noirci |
+| Roman Candle | Chandelle romaine |
+| Lights Out (darkness) | Extinction (ténèbres) |
+| Board Saw, saw cut | Grande scie, coup de scie |
+| pull, showdown | traction, duel |
+| tusks, Mammoth Slam | défenses, Coup de mammouth |
+| leapfrog, bounce, Double hop | saute-mouton, rebond, Double saut |
+| Carrot Patch | Potager |
+| Repaint | Coup de pinceau |
+| Full Moon, Watering, Hoops | Pleine lune, Arrosage, Cerceaux |
+| draft, folded, Crease, revision | ébauche, plié, Pli, correction |
+| Gnaw | Grignotage |
+| Time Scramble, Scramble Rush | Zeitnot, Grand rangement |
+| Gold Plate, dough | Plaqué or, pâte |
+| The Fall | la Chute |
+| Storm of Two Worlds, Gravity Well, Soul Blade | Tempête des deux mondes, Puits de gravité, Lame d'âme |
+| snowball, Avalanche | boule de neige, Avalanche |
+| Scatter shot, Beam, Shields, Rapid fire, Lock-on Shot, Dodge | Tir dispersé, Rayon, Boucliers, Tir rapide, Tir verrouillé, Esquive |
+
+A piece's name arrives in `{piece}` and may be masculine or feminine (le cavalier, la dame), so a sentence never gives it an article or an
+adjective: "Votre {piece} gèle", "Gel : {piece}". Chub & Chirp are two, so their verbs are plural.
+
+**The server's lines:** a refusal says what happened, then what to do ("Réessayez."). checkout = paiement; charged back = contesté auprès de
+la banque; "isn't set up" = "n'est pas en place".
 
 ## Once left out, now in (Dec 18)
 
