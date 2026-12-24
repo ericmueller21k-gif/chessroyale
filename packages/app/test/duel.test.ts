@@ -13,7 +13,7 @@ function device(stored: Record<string, string> = {}, noStorage = false) {
   const fail = () => {
     throw new Error("no storage");
   };
-  vi.stubGlobal("localStorage", noStorage ? { getItem: fail, setItem: fail, removeItem: fail } : { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, String(v)) });
+  vi.stubGlobal("localStorage", noStorage ? { getItem: fail, setItem: fail, removeItem: fail } : { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, String(v)), removeItem: (k: string) => void m.delete(k) });
   return m;
 }
 const loadHint = async () => {
@@ -49,6 +49,30 @@ describe("the first-time vote hint (VoteHint)", () => {
 const plain = (asked: string[]) => asked.map((u) => u.replace(/search=[0-9a-f]{16}-/, "search=TAB-"));
 
 describe("the 1 v 1 queue and game in the app", () => {
+  it("the game kept to go back into is under your own account: White or Black, whichever of the welcome and the game comes first, a rematch with the colors swapped too", async () => {
+    vi.resetModules();
+    const { NetDuel, keptDuel } = await import("../src/duel.ts");
+    for (const gameFirst of [false, true]) {
+      device();
+      for (const [code, you] of [["WHTAA", "w"], ["BLKAA", "b"], ["WHTBB", "w"]] as const) {
+        const d = new NetDuel(code) as unknown as { onMessage(m: unknown): void; resign(): void };
+        const side = (c: "w" | "b") => ({ uid: c === you ? "me" : "them", name: c, look: null });
+        const game = { code, phase: "vote", players: { w: side("w"), b: side("b") }, moves: [], turnAt: 0, end: null };
+        const said = [{ t: "welcome", you, game }, { t: "game", game }];
+        if (gameFirst) said.reverse();
+        d.onMessage(said[0]);
+        if (gameFirst) expect(keptDuel()?.code, "not before it's known who you are").not.toBe(code);
+        d.onMessage(said[1]);
+        expect(keptDuel(), `${code}, ${gameFirst ? "the game first" : "the welcome first"}`).toEqual({ code, uid: "me" });
+      }
+      // Over: forgotten.
+      const d = new NetDuel("WHTBB") as unknown as { onMessage(m: unknown): void };
+      const over = { code: "WHTBB", phase: "over", players: { w: { uid: "me" }, b: { uid: "them" } }, moves: [], turnAt: 0, end: { result: "w", reason: "resign", at: 0 } };
+      d.onMessage({ t: "welcome", you: "w", game: over });
+      expect(keptDuel()).toBeNull();
+    }
+  });
+
   it("a ticket the server no longer knows (expired): dropped, and it asks afresh, still searching", async () => {
     const asked: string[] = [];
     const answers = [{ searching: true, ticket: "t-old-ticket", botRating: 1500 }, { expired: true }, { code: "ABCDE" }];

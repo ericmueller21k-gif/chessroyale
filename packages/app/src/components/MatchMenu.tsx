@@ -8,6 +8,7 @@ import { crowdAnimations, crowdTrail, onPrefsChange, setCrowdAnimations, setCrow
 import { setThemePref, useTheme } from "../theme.ts";
 import { openReport, reportLocked } from "./Problems.tsx";
 import { openSignUp } from "../signup-prompt.ts";
+import { forgetPage } from "../match-wait.tsx";
 import { t } from "../i18n/index.ts";
 
 /**
@@ -126,6 +127,8 @@ export function ConfirmExit({ exit, onCancel }: { exit: MatchExit; onCancel: () 
       onCancel={onCancel}
       onGo={() => {
         onCancel();
+        // (Left on purpose: the way back isn't into its page.)
+        forgetPage();
         exit.go();
       }}
     />
