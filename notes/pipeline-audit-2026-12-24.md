@@ -166,3 +166,11 @@ grew from features, but the cost lands on every PR.
 - H1, H4: not done; close them (section D). H2: not done; drop it (quick win 3). H3: not done; still worth it (helper PR 2).
 - Carried, unchanged: the migration checks when the boss migration closes, desktop-board's time (986 s, a guard test), folding the town's
   measuring scripts, `claude/trailer-v2`.
+
+## What came of it (the director, Dec 24, 18:10 UTC)
+
+- **Quick wins 1 and 2:** #1793. **3:** both jobs dropped. **4:** taken (RULES.md: `full-e2e` goes on when a PR is ready for its last run).
+- **Helper PRs 1 and 2:** one job, claude/load-on-demand.
+- **Helper PR 3 (town specs kept apart): checked first and dropped.** On 40 green main runs a town spec with 700 s or more of other town specs beside it runs 7% slower (4 to 11%), not 17%: a slow machine
+  inflates a spec and its measured neighbors together. Spreading them would save 160 to 360 s of 48,000 (0.3 to 0.8%) and perhaps 90 s on the slowest shard. Don't queue it again without new numbers.
+- **Helper PR 4 (18 shards on main): not now.** About 5.5 minutes off main's run for 5.5 more machine-minutes, but in 7 of 16 runs a shard already waited 10 to 36 minutes for a machine.
