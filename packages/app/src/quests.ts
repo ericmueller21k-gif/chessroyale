@@ -205,22 +205,34 @@ export function useQuests(on: boolean, busy = false, manual = false, wait = fals
     };
   }, [on]);
   // The day turns with home still open: the new day's quests are asked for then (a few seconds after, so not every open home at once; again
-  // a minute later if that fails). Until Dec 24 the old list stayed, its countdown on 1m, until home was opened again.
+  // a minute later if that fails). A phone asleep runs no timer: back in view past the turn, they're asked for at once. Until Dec 24 the
+  // old list stayed, its countdown on 1m, until home was opened again.
   useEffect(() => {
     if (!on || !answer) return;
-    const ask = () =>
+    let over = false;
+    let asking = false;
+    const ask = () => {
+      if (asking) return;
+      asking = true;
+      clearTimeout(timer);
       void fetchQuests()
         .then((a) => {
           if (over || !live.current) return;
           setAnswer({ a, at: deviceNow() });
           noteQuestCounts(account().profile?.user.id ?? "", a);
         })
-        .catch(() => !over && (timer = setTimeout(ask, 60_000)));
-    let over = false;
+        .catch(() => {
+          asking = false;
+          if (!over) timer = setTimeout(ask, 60_000);
+        });
+    };
+    const back = () => document.visibilityState === "visible" && nextDayIn(answer.a, answer.at) === 0 && ask();
     let timer = setTimeout(ask, Math.max(60_000, nextDayIn(answer.a, answer.at)) + 1000 + Math.random() * 9000);
+    document.addEventListener("visibilitychange", back);
     return () => {
       over = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", back);
     };
   }, [on, answer]);
   // Opens it by itself, once an answer is in and the walkthrough isn't up: at most once per answer fetched.
