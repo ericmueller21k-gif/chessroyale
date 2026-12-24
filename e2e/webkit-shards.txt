@@ -1,4 +1,4 @@
-e2e/webkit-probe.spec.ts --grep @s0|@facts
-e2e/webkit-probe.spec.ts --grep @s1
-e2e/webkit-probe.spec.ts --grep @s2
-e2e/webkit-probe.spec.ts --grep @s3
+e2e/formats.spec.ts e2e/ranked-1v1.spec.ts e2e/squads-play.spec.ts e2e/crowd-play.spec.ts
+e2e/shop.spec.ts e2e/claw.spec.ts e2e/friends.spec.ts e2e/profile.spec.ts e2e/icon-editor.spec.ts e2e/landing.spec.ts e2e/handbook.spec.ts
+e2e/boss-challenge.spec.ts e2e/boss-powers.spec.ts e2e/stranger.spec.ts e2e/moo.spec.ts e2e/autochess-board.spec.ts
+e2e/tutorial-box.spec.ts e2e/tutorial-duel.spec.ts e2e/tutorial-town.spec.ts e2e/tutorial-tower.spec.ts e2e/walkthrough.spec.ts e2e/hidden-boss-room.spec.ts e2e/town-looks.spec.ts
