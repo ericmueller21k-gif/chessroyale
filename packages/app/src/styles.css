@@ -10034,7 +10034,8 @@ body:has(.gk-command) > .dk-plus {
   color: var(--muted);
 }
 .tier-row,
-.odds-more summary {
+.odds-more summary,
+.odds-bonus.none {
   display: grid;
   grid-template-columns: 24px 1fr auto 12px;
   align-items: center;
@@ -10150,7 +10151,8 @@ body:has(.gk-command) > .dk-plus {
   font-size: 12px;
   line-height: 1.4;
 }
-.crate-room .odds-more summary {
+.crate-room .odds-more summary,
+.crate-room .odds-bonus.none {
   grid-template-columns: 1fr 12px;
   list-style: none;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -10163,6 +10165,10 @@ body:has(.gk-command) > .dk-plus {
 }
 .crate-room .odds-more > :not(summary) {
   margin: 8px 2px 0;
+}
+/* (Only bonus crates from before held: one line in the row's own box, with nothing to open. Dec 23.) */
+.crate-room .odds-bonus.none {
+  margin: 0;
 }
 /* A short phone (360 × 740): the stage, the Open and the rows a little smaller, so the closed page still fits without scrolling. */
 @media (max-height: 760px) {
@@ -10181,7 +10187,8 @@ body:has(.gk-command) > .dk-plus {
     height: 50px;
   }
   .tier-row,
-  .odds-more summary {
+  .odds-more summary,
+  .odds-bonus.none {
     min-height: 43px;
     padding-top: 4px;
     padding-bottom: 4px;
