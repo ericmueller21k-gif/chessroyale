@@ -179,7 +179,7 @@ p {
 .btn {
   min-height: 50px;
   padding: 0 20px;
-  border-radius: 12px;
+  border-radius: 14px;
   border: none;
   font: inherit;
   font-size: 17px;
@@ -2039,13 +2039,18 @@ p {
   align-items: center;
   padding: 2px 4px 8px;
 }
+/* (A window's ✕ inside a game is the front door's, .fd-icon-btn: the same box, corner and mark; Dec 24.) */
 .tower-close {
-  width: 40px;
-  height: 40px;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 18px;
+  border-radius: 12px;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: 400 16px Archivo, system-ui, sans-serif;
+  cursor: pointer;
 }
 
 /* Computer: permanent sidebar. */
@@ -2643,11 +2648,9 @@ p {
   padding: 0;
   border: none;
   border-radius: 12px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 18px;
-  font-weight: 800;
+  background: var(--fd-panel-2);
+  color: var(--fd-text);
+  font: 400 16px Archivo, system-ui, sans-serif;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -7497,6 +7500,7 @@ body:has(.gk-command) > .dk-plus {
   background: linear-gradient(180deg, #1e3a8a, #312e81);
 }
 .btn.btn-small {
+  border-radius: 12px;
   padding: 6px 12px;
   font-size: 13px;
   min-height: 0;
@@ -12937,7 +12941,7 @@ button.fd-logo {
 }
 /*
  * The phone's chat (Eric, Nov 11: "a chat icon" in the top bar, in place of the pawn): the global chat as a full-screen sheet over
- * home, its × a 44 px square at the top right. Home under it stays as it was (ChatSheet.tsx).
+ * home, its ✕ every window's (.fd-icon-btn) at the top right. Home under it stays as it was (ChatSheet.tsx).
  */
 .chat-sheet {
   position: fixed;
@@ -12952,22 +12956,7 @@ button.fd-logo {
   flex: none;
   display: flex;
   justify-content: flex-end;
-  min-height: 44px;
-}
-.chat-sheet-close {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: none;
-  color: inherit;
-  font: 400 32px/1 system-ui, sans-serif;
-  cursor: pointer;
-}
-.chat-sheet-close:focus-visible {
-  outline: 2px solid var(--fd-gold, #f5c542);
-  outline-offset: 2px;
+  padding-top: 10px;
 }
 .chat-sheet > .gchat {
   flex: 1 1 0;
@@ -15002,6 +14991,7 @@ button.fd-logo {
   font-size: 17px;
   font-weight: 800;
   margin: 0;
+  color: var(--fd-text);
 }
 .fd-head-spacer {
   width: 44px;
@@ -31791,6 +31781,7 @@ body.mo-on .mm-scrim {
 .welcome-bar-fill {
   display: block;
   height: 100%;
+  border-radius: 4px;
   background: #f2c14e;
   transition: width 0.3s ease-out;
 }

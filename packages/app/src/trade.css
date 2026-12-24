@@ -18,7 +18,7 @@
 .trade-head h1 {
   margin: 0;
   text-align: center;
-  font: 800 19px Archivo, system-ui, sans-serif;
+  font: 800 17px Archivo, system-ui, sans-serif;
   color: var(--fd-text);
   overflow: hidden;
   text-overflow: ellipsis;

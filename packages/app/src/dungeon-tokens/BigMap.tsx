@@ -7,7 +7,6 @@
  * the window's size changes; never in a frame loop.
  */
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { Fit } from "../components/Fit.tsx";
 import { t, type Key } from "../i18n/index.ts";
 import { COLOR, FOG, PICKUP, YOU } from "./minimap.ts";
 import { isGoal, kindAt, type Place, type Tile } from "./rules.ts";
@@ -152,8 +151,8 @@ export function BigMap({ place, run, onClose }: { place: Place; run: Run; onClos
     <div class="dt-bigmap" role="dialog" aria-label={t("dungeon.mapOf")} onClick={onClose}>
       <div class="dt-bigmap-head">
         <span class="dt-bigmap-title">{t("dungeon.map")}</span>
-        <button type="button" class="dt-btn" onClick={onClose}>
-          <Fit k="dungeon.close" />
+        <button type="button" class="fd-icon-btn" aria-label={t("dungeon.close")} onClick={onClose}>
+          ✕
         </button>
       </div>
       <div ref={area} class="dt-bigmap-area">

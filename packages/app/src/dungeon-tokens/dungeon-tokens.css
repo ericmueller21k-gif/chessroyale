@@ -213,17 +213,6 @@
   display: flex;
   background: var(--fd-bg);
 }
-/* The big map's Close. */
-.dt-btn {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--text);
-  font: 700 15px/1 Archivo, system-ui, sans-serif;
-  box-shadow: var(--shadow);
-}
 .dt-top .fd-icon-btn:disabled {
   opacity: 0.45;
 }

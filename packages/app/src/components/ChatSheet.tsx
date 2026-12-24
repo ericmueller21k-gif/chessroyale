@@ -4,7 +4,7 @@ import { t } from "../i18n/index.ts";
 
 /**
  * The phone's chat (Eric, Nov 11: "We don't have a chat function on mobile"): the global chat (GlobalChat, the same component the
- * computer's side menu shows, with its sign-in and on/off rules) as a full-screen sheet over home. The × closes it (Escape too),
+ * computer's side menu shows, with its sign-in and on/off rules) as a full-screen sheet over home. The ✕ closes it (Escape too),
  * and home is as it was: nothing under the sheet moves.
  */
 export function ChatSheet({ onSignIn, onClose }: { onSignIn: () => void; onClose: () => void }) {
@@ -21,8 +21,8 @@ export function ChatSheet({ onSignIn, onClose }: { onSignIn: () => void; onClose
   return (
     <div class="chat-sheet" role="dialog" aria-modal="true" aria-label={t("chat.chat")}>
       <div class="chat-sheet-top">
-        <button ref={close} type="button" class="chat-sheet-close" aria-label={t("chat.closeChat")} onClick={onClose}>
-          ×
+        <button ref={close} type="button" class="fd-icon-btn" aria-label={t("chat.closeChat")} onClick={onClose}>
+          ✕
         </button>
       </div>
       <GlobalChat onSignIn={onSignIn} />
