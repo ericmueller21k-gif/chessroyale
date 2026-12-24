@@ -400,7 +400,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   rules, the same vote (the bot picks at random) and the same board: Maia at the player's hidden rating (the first
   queue answer's `botRating`; the bosses' human-like engine, its own draw, `BOSS_BRAIN` temperature and top-p) when
   that's within `bot.maiaMin`-`maiaMax` and Maia may run here, else (while Maia loads, or no answer in 1.5 s) the
-  bosses' stand-in with the bots' own draw, `BOT_STAND_IN`, up to its `upTo` (`easyDraw`; Dec 24, [decision](../decisions/2026-12-24-town-bots-no-maia.md), numbers
+  bots' stand-in up to `BOT_STAND_IN.upTo` (`botStandIn`, its values its own and never the bosses'; Dec 24, [decision](../decisions/2026-12-24-town-bots-no-maia.md), numbers
   [reports/town-bots.md](../../reports/town-bots.md), sim `packages/sim/scripts/town-bots.ts`), Stockfish at that strength above it
   (`playAtElo`, 1320-3190). It thinks within `bot.thinkMs`, never more than `clockShare` of its clock; an engine that errs or
   hangs is given up on `bot.stallMs` past the think and the bot plays a legal move at random (Dec 2: a bot that sat on its turn

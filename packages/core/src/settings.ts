@@ -5234,14 +5234,20 @@ export const RANKED_1V1 = {
 
 /**
  * The 1 v 1 bot's and the town bots' moves while Maia isn't there (loading, failed, late, a device that can't run it): a bot rated `upTo`
- * or under plays the bosses' stand-in (easyDraw, BOSS_STAND_IN) with its own `draw`, from a search of `nodes`, small enough for a phone in a
- * bullet game; above it, Stockfish at its rating. Its own draw, because the bosses' is set against their powers and is far too
- * loose for plain chess at 700 to 900; and Stockfish at a bot's rating is weaker than Maia there from 900 up (8% at 1300)
+ * or under draws one of Stockfish's scored moves (chess botStandIn), from a search of `nodes`, small enough for a phone in a bullet game;
+ * above it, Stockfish at its rating. Every value the bots use is here, as measured, and none is read from the bosses' stand-in
+ * (BOSS_STAND_IN), so its changes never move a bot: that one is set against their powers and is far too loose for plain chess at 700 to
+ * 900. And Stockfish at a bot's rating is weaker than Maia there from 900 up (8% at 1300)
  * (docs/decisions/2026-12-24-town-bots-no-maia.md; reports/town-bots.md).
+ *   - `looks`: how many moves the search scores. `draw`: by the bot's rating (straight between the points, held past the ends), how many
+ *     points of expected score worse a move is when it's a third as likely as the best.
+ *   - `won`: rated over `above`, its best move worth `from` (0 to 1) or more: one of the engine's `first` moves only.
+ *   - `maxLoss`: never a move giving away more points than this. `captures`: how many times likelier a capture is.
  */
 export const BOT_STAND_IN = {
   upTo: 2500,
   nodes: 40_000,
+  looks: 30,
   draw: [
     [600, 9.7],
     [700, 7.7],
@@ -5251,6 +5257,9 @@ export const BOT_STAND_IN = {
     [2000, 4.6],
     [2500, 2.6],
   ] as readonly (readonly [number, number])[],
+  won: { above: 1000, from: 0.99, first: 3 },
+  maxLoss: 75,
+  captures: 2,
 };
 
 /**

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
-import { BOSS_BRAIN, BOSS_STAND_IN, BOT_STAND_IN, QUICK_CHAT, RANKED_1V1 } from "@chessroyale/core";
+import { BOSS_BRAIN, BOT_STAND_IN, QUICK_CHAT, RANKED_1V1 } from "@chessroyale/core";
 
 /**
  * A draw offered to a bot (Eric, Dec 2: "I'm completely locked out of the game while I wait for it to accept a draw that it can't
@@ -131,8 +131,8 @@ describe("a draw offered to a bot", () => {
 });
 
 describe("a bot's moves without Maia (docs/decisions/2026-12-24-town-bots-no-maia.md)", () => {
-  const { upTo, nodes } = BOT_STAND_IN;
-  const standIn = `${BOSS_STAND_IN.looks}@${nodes}`;
+  const { upTo, looks, nodes } = BOT_STAND_IN;
+  const standIn = `${looks}@${nodes}`;
   /** A game to your move, the bot's moves its Stockfish's last legal one (never a random one by chance), and what it was asked. */
   async function played(rating: number) {
     asked.length = 0;

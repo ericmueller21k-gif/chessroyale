@@ -12,8 +12,9 @@
  *   npx tsx packages/sim/scripts/town-bots.ts scores <dir>   the bot's score (a win 1, a draw a half) from the logs under <dir>
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { BOSS_BRAIN, BOSS_STAND_IN, BOT_STAND_IN, DEFAULT_SETTINGS, ENGINE_MAX_ELO, ENGINE_MIN_ELO, mulberry32 } from "@chessroyale/core";
-import { HumanUciEngine, easyDraw } from "@chessroyale/chess";
+import { BOSS_BRAIN, BOT_STAND_IN, DEFAULT_SETTINGS, ENGINE_MAX_ELO, ENGINE_MIN_ELO, mulberry32 } from "@chessroyale/core";
+import { HumanUciEngine } from "@chessroyale/chess";
+import { botStandIn } from "@chessroyale/chess/duel";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { Chess } from "chess.js";
 import { maiaProcess } from "../src/maia-process.ts";
@@ -47,11 +48,11 @@ async function play(ratings: number[], brains: string[], games: number, seed: nu
     const [kind, at] = brain.split("@") as [string, string?];
     const nodes = Number(at ?? BOT_STAND_IN.nodes);
     const t = kind.startsWith("t") ? Number(kind.slice(1)) : null;
-    const settings = { ...BOSS_STAND_IN, draw: t === null ? BOT_STAND_IN.draw : ([[0, t], [1, t]] as const) };
+    const settings = { ...BOT_STAND_IN, draw: t === null ? BOT_STAND_IN.draw : ([[0, t], [1, t]] as const) };
     const theBot = async (fen: string) => {
       if (kind === "maia") return human(fen);
       if (kind === "sf") return engine.playAtElo(fen, Math.max(ENGINE_MIN_ELO, Math.min(ENGINE_MAX_ELO, rating)));
-      return easyDraw(fen, await engine.topMovesAt(fen, settings.looks, nodes), rating, rng, settings);
+      return botStandIn(fen, await engine.topMovesAt(fen, settings.looks, nodes), rating, rng, settings);
     };
     const bot = g % 2 ? "b" : "w";
     const chess = new Chess();

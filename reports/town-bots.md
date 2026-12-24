@@ -43,7 +43,7 @@ Maia they played Stockfish at much higher settings (`levelForMaia`: Maia 1300 is
 | 2500 | 1.4: 60%, 2.1: 60%, 3: 43% |
 
 `BOT_STAND_IN.draw` goes through where these cross 50%. The bosses' table has about 60 at 700 and 15 at 900, far too loose here. All of it
-is at 40,000 nodes, the bots' own search, and with `BOSS_STAND_IN.won` (a won position above 1000: the engine's first three moves only).
+is at 40,000 nodes, the bots' own search, and with `BOT_STAND_IN.won` (a won position above 1000: the engine's first three moves only).
 
 ## Which bots, what they pay, and how often Maia isn't there
 
