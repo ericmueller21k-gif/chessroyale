@@ -554,10 +554,12 @@ test("crates: every etching's name is whole on the reveal card, from a 320 px ph
   await page.setViewportSize({ width: 440, height: 786 });
   await page.goto("/?scene=bonus-opening");
   await expect(bonusParts(page).pair).toBeVisible({ timeout: 60_000 });
+  // (Read, not a number: the device's own font sets it, 57 px with Inter and 56 with CI's.)
+  const tall = await page.getByTestId("reveal-etching").evaluate((el) => (el as HTMLElement).offsetHeight);
   for (const [width, height] of [[320, 568], [360, 640], [390, 844], [420, 800], [440, 786], [1886, 959]] as const) {
     await page.setViewportSize({ width, height });
     // (Each name in the row the scene draws, two pieces and "×"; one piece for a name that isn't "… taken with …".)
-    const bad = await page.getByTestId("reveal-etching").evaluate((el, names) => {
+    const bad = await page.getByTestId("reveal-etching").evaluate((el, [names, tall]) => {
       const box = el as HTMLElement;
       const name = box.querySelector<HTMLElement>(".ss-row-name")!;
       const card = box.closest<HTMLElement>(".reveal-card")!;
@@ -566,9 +568,9 @@ test("crates: every etching's name is whole on the reveal card, from a 320 px ph
         box.querySelector<HTMLElement>(".ss-mark img:last-child")!.style.display = n.includes(" taken with ") ? "" : "none";
         const small = parseFloat(getComputedStyle(name).fontSize) < 11;
         const out = box.offsetWidth > card.clientWidth - 28;
-        return name.scrollWidth > name.clientWidth || small || out || box.offsetHeight !== 57 ? [`${n}: ${name.scrollWidth} in ${name.clientWidth} px, the box ${box.offsetWidth} × ${box.offsetHeight}`] : [];
+        return name.scrollWidth > name.clientWidth || small || out || box.offsetHeight !== tall ? [`${n}: ${name.scrollWidth} in ${name.clientWidth} px, the box ${box.offsetWidth} × ${box.offsetHeight}`] : [];
       });
-    }, ETCHINGS.filter((e) => e.stat.kind !== "grand").map((e) => e.name));
+    }, [ETCHINGS.filter((e) => e.stat.kind !== "grand").map((e) => e.name), tall] as const);
     expect(bad, `${width} × ${height}`).toEqual([]);
   }
 });
