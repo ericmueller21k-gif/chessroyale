@@ -14,9 +14,11 @@ import { inEnglish, lang, t, type Key, type Vars } from "../i18n/index.ts";
  * `en`: the English words, where `vars` holds words of ours that are translated too (a color's name). `hold`: words shorter than the
  * English keep the English's width, where what's beside them would take the room they leave (a bar beside "Niv. 1/5").
  */
-export function Fit({ k, vars, en = inEnglish(k, vars), hold = false }: { k: Key; vars?: Vars; en?: string; hold?: boolean }) {
+export const Fit = ({ k, vars, en = inEnglish(k, vars), hold }: { k: Key; vars?: Vars; en?: string; hold?: boolean }) => <FitWords words={t(k, vars)} en={en} hold={hold} />;
+
+/** A Fit for words made of more than one key (a rank's "Gold III"): `words` as shown, `en` the same in English. */
+export function FitWords({ words: shown, en, hold = false }: { words: string; en: string; hold?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const shown = t(k, vars);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || lang() === "en" || shown === en) return;
