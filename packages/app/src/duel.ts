@@ -993,7 +993,8 @@ export interface TownBotGame {
 
 export type DuelQueueState =
   /** `delayUntil`: ranked's delayed queue (L1): the server pairs this search from then on (missing: now). */
-  | { kind: "searching"; since: number; delayUntil?: number }
+  /** `lost`: the last ask got no answer (offline, the server silent): the search goes on, and the stage says "Reconnecting…" till one does. */
+  | { kind: "searching"; since: number; delayUntil?: number; lost?: boolean }
   /** Refused: resting (the kill switch), signing in needed, banned, or an error; `message` says so. `ended`: a friend's invite came to nothing. */
   | { kind: "refused"; message: string; ended?: InviteEnd; banned?: boolean; signIn?: boolean }
   /** `back`: Auto chess's game you were already in. */
@@ -1127,6 +1128,12 @@ export class DuelQueue {
     return s ? `?${s}` : "";
   }
 
+  private setLost(lost: boolean) {
+    if (this.stopped || this.state.kind !== "searching" || !!this.state.lost === lost) return;
+    const { lost: _, ...s } = this.state;
+    this.set(lost ? { ...s, lost } : s);
+  }
+
   /** Saved for a reload, after every ask. */
   private save() {
     if (this.stopped || this.state.kind !== "searching" || this.game !== "1v1") return;
@@ -1140,9 +1147,11 @@ export class DuelQueue {
       try {
         res = await fetch(`/api/${this.game}/play${this.params()}`, { method: "POST" });
       } catch {
+        this.setLost(true);
         await new Promise((r) => setTimeout(r, 2000));
         continue;
       }
+      this.setLost(false);
       const body = (await res.json().catch(() => ({}))) as {
         code?: string;
         ticket?: string;

@@ -7,6 +7,7 @@ import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, kept
 import { chunk } from "./stale.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
 import { askAgain } from "./ask-again.ts";
+import { sayWhy } from "./said.ts";
 import type { CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 import { clearKeptPair, keptPairGame } from "./two-boards-kept.ts";
@@ -862,6 +863,7 @@ export async function setPawnColor(c: PawnColor): Promise<void> {
     set({ profile: await api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ pawn: c }) }) });
   } catch (e) {
     set({ profile: p });
+    lookFailed();
     throw e;
   }
 }
@@ -1600,6 +1602,13 @@ export function equipLockerItem(slot: WornSlot, item: string | null): Promise<vo
   return (lookSaving ??= saveLook(p.user.id).finally(() => (lookSaving = null)));
 }
 
+/** The locker's line says the last pick wasn't saved, for LOCKER_SAVE.failNoteMs. */
+function lookFailed(): void {
+  clearTimeout(lookFailClear);
+  set({ lookSave: "failed" });
+  lookFailClear = setTimeout(() => state.lookSave === "failed" && set({ lookSave: null }), LOCKER_SAVE.failNoteMs);
+}
+
 async function saveLook(user: string): Promise<void> {
   try {
     for (let next = Object.keys(lookUnsent)[0] as WornSlot | undefined; next; next = Object.keys(lookUnsent)[0] as WornSlot | undefined) {
@@ -1617,8 +1626,8 @@ async function saveLook(user: string): Promise<void> {
     const base = lookWanted?.base;
     lookWanted = null;
     lookUnsent = {};
-    if (state.profile?.user.id === user && base) set({ profile: { ...state.profile, locker: base }, lookSave: "failed" });
-    lookFailClear = setTimeout(() => state.lookSave === "failed" && set({ lookSave: null }), LOCKER_SAVE.failNoteMs);
+    if (state.profile?.user.id === user && base) set({ profile: { ...state.profile, locker: base } });
+    lookFailed();
     throw e;
   }
 }
@@ -1671,7 +1680,9 @@ export async function saveFlag(patch: { show?: boolean; country?: string }): Pro
   set({ profile: { ...p, flag: { ...p.flag, ...patch } } });
   const save = flagSaves.then(() => api<{ flag: Flag }>("/api/me/flag", { method: "POST", body: JSON.stringify(patch) }));
   flagSaves = save.catch(() => undefined);
-  const flag = await save.then((a) => a.flag).catch(() => null);
+  const flag = await save
+    .then((a) => a.flag)
+    .catch((e: unknown) => (sayWhy(e), null));
   flagPending--;
   if (flag) flagStored = flag;
   const now = state.profile;
@@ -1686,8 +1697,9 @@ export async function saveEmailChoices(c: Partial<EmailChoices>): Promise<void> 
   if (!p?.user.signedIn) return;
   try {
     set({ profile: await api<Profile>("/api/me", { method: "PATCH", body: JSON.stringify({ emails: c }) }) });
-  } catch {
+  } catch (e) {
     if (state.profile === p) set({ profile: { ...p } });
+    sayWhy(e);
   }
 }
 

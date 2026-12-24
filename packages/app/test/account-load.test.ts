@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../src/i18n/index.ts";
-import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, retryAccount, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
+import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, retryAccount, saveEmailChoices, saveFlag, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
+import { clearSaid, saidNow } from "../src/said.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
 import { CAPACITY, FRONT_DOOR, SOLO_ABANDON } from "@chessroyale/core";
 import { testSwitchesAllowed } from "../src/test-switches.ts";
@@ -594,6 +595,33 @@ describe("Delete account", () => {
     await deleteMyAccount();
     expect(Object.keys(store).sort()).toEqual(["brc.tooYoung", "other.site"]);
     expect(replace).toHaveBeenCalledWith("/");
+  });
+});
+
+describe("a change the server didn't save says so (Dec 24: Settings' switches and the locker's pawn color went back without a word)", () => {
+  it("the flag, the email choices and the pawn color go back to what's stored, each with why", async () => {
+    const flag = { show: true, country: "US" };
+    const SIGNED = { ...PROFILE, user: { ...PROFILE.user, signedIn: true, pawn: "white" }, flag, emails: { updates: false, offers: false } };
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (init?.method === "PATCH" || path === "/api/me/flag") throw new TypeError("Failed to fetch");
+      return Response.json(SIGNED);
+    });
+    await loadAccount();
+    clearSaid();
+    await saveFlag({ show: false });
+    expect(account().profile?.flag).toEqual(flag);
+    expect(saidNow()?.line).toBe(t("notices.noAnswer"));
+    clearSaid();
+    await saveEmailChoices({ updates: true });
+    expect(account().profile?.emails?.updates).toBe(false);
+    expect(saidNow()?.line).toBe(t("notices.noAnswer"));
+    clearSaid();
+    // (The locker has a line of its own for a pick that wasn't saved.)
+    await expect(setPawnColor("black")).rejects.toThrow(t("notices.noAnswer"));
+    expect(account().profile?.user.pawn).toBe("white");
+    expect(account().lookSave).toBe("failed");
+    expect(saidNow()).toBeNull();
   });
 });
 

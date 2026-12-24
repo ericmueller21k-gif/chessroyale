@@ -14,6 +14,7 @@ import { MaintenanceBanner } from "./components/MaintenanceBanner.tsx";
 import { TutorialLayer } from "./tutorial/Layer.tsx";
 import { WelcomeChestLayer } from "./welcome-chest/Layer.tsx";
 import { SignUpPrompt } from "./components/SignUpPrompt.tsx";
+import { SaidNote } from "./components/SaidNote.tsx";
 import { SiteGateNotice } from "./components/SiteGateNotice.tsx";
 import { SearchBar } from "./components/SearchBar.tsx";
 import { GameInProgress } from "./components/GameInProgress.tsx";
@@ -134,6 +135,8 @@ function Root() {
       {/* (A tutorial, over any screen: tutorial/, Dec 23.) */}
       <WelcomeChestLayer />
       <TutorialLayer />
+      {/* (Why your last tap changed nothing, over any screen: said.ts, Dec 24.) */}
+      <SaidNote />
     </ErrorBoundary>
   );
 }

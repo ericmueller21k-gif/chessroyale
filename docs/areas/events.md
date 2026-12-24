@@ -110,7 +110,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   screen with no scroll: the cup (trophy, name, big countdown, sign-up, then who's in or the standings and the games: tabs, side by side from
   1700 px), the prizes as coin piles by place, and the rules as a column against the chat, each box in its place in every state
   ([2026-12-14-cup-page-computer.md](../decisions/2026-12-14-cup-page-computer.md)). Past winners
-  (`/events/past`) lists the last 10 events' top 3.
+  (`/events/past`) lists the last 10 events' top 3. Not loaded, each page says why with Try again and asks again by itself; an event that
+  doesn't exist answers 404 ("No such event.").
 - **Your game.** When a round pairs, the app pulls you into your game wherever you are (unless you're in another match or Squads). The
   title reads "Weekly Cup · Round N · Board M". The end screen's first button is Back to the event. Pulled in from Auto chess, the
   Colosseum or a game you were watching, that page is left (a watched game's socket closed as you're pulled in), so Back to the event

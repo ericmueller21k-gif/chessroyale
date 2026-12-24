@@ -13,6 +13,7 @@ import { BackButton } from "../components/FrontDoor.tsx";
 import { limitedGuest, refreshProfile, saveEmailChoices, saveFlag, signOut, tooYoung, type Flag } from "../account.ts";
 import { countryName, flagFont } from "../components/CountryFlag.tsx";
 import { guestTap } from "../signup-prompt.ts";
+import { sayWhy } from "../said.ts";
 import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { chatOn as chatOnNow, onChatOn, setChatOn as setTypedOn } from "../chat-on.ts";
 import { useTurnChatOn } from "../components/ChatOptIn.tsx";
@@ -695,7 +696,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
                 disabled={busy}
                 onClick={() => {
                   setBusy(true);
-                  void signOut().finally(() => setBusy(false));
+                  void signOut().catch(sayWhy).finally(() => setBusy(false));
                 }}
               >
                 <Fit k="settings.signOut" />
@@ -717,7 +718,7 @@ function SettingsPage({ onBack, onHandbook, onAutoChess }: { onBack: () => void;
             disabled={!u.signedIn || busy}
             onClick={() => {
               setBusy(true);
-              void signOut(true).finally(() => setBusy(false));
+              void signOut(true).catch(sayWhy).finally(() => setBusy(false));
             }}
           >
             {t("settings.signOutEverywhere")}

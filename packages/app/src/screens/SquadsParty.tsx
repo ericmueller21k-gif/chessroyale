@@ -122,7 +122,7 @@ export function PartySheet({
               ))}
             </ul>
             {/* (One height whatever it says, PLAY's, so the card is the same size for everyone in the party.) */}
-            {p?.state === "queueing" ? (
+            {p?.state === "queueing" && party.live ? (
               <div class="sq-party-state" role="status">
                 <span class="sq-party-finding">
                   <strong>{t("party.finding")}</strong>
@@ -135,12 +135,12 @@ export function PartySheet({
                 )}
               </div>
             ) : youLead ? (
-              <button type="button" class="fd-play sq-party-play" disabled={!connected || !party.party} onClick={() => party.queue()}>
-                {t("party.play", { n: connected })}
+              <button type="button" class="fd-play sq-party-play" disabled={!connected || !party.live} onClick={() => party.queue()}>
+                {party.live ? t("party.play", { n: connected }) : t("notices.connecting")}
               </button>
             ) : (
               <p class="sq-party-state muted" role="status">
-                {p && t("party.waitingPlay", { name: leader?.name ?? t("party.theLeader") })}
+                {!party.live ? !party.done && t("notices.connecting") : p && t("party.waitingPlay", { name: leader?.name ?? t("party.theLeader") })}
               </p>
             )}
             {party.error && <p class="fd-error">{party.error}</p>}

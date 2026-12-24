@@ -1160,6 +1160,8 @@ export class PartyClient {
   error: string | null = null;
   /** Closed: left, or the party's gone. */
   done = false;
+  /** Connected and let in: until then, and while the connection's down, its people may be out of date and nothing sent arrives. */
+  live = false;
   /** The server's clock less this device's (ms), from the last message: a 50 v 50 party's invites lapse by the server's time. */
   skew = 0;
   /** A 50 v 50 party's placing handled on this page (its time). */
@@ -1212,6 +1214,10 @@ export class PartyClient {
     ws.onmessage = (e) => this.onMessage(JSON.parse(e.data as string) as PartyServerMessage);
     ws.onclose = () => {
       if (this.done) return;
+      if (this.live) {
+        this.live = false;
+        this.emit();
+      }
       const again = () => {
         if (!this.done) this.retryTimer = setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.retry++) * (0.5 + Math.random() / 2)); // (Random, as link.ts: a restart doesn't bring every party back at once.)
       };
@@ -1236,6 +1242,7 @@ export class PartyClient {
     switch (msg.t) {
       case "welcome":
         this.memberId = msg.memberId;
+        this.live = true;
         this.retry = 0; // (Not as the socket opens: one that opens to be refused would be tried again twice a second.)
         store(partyKey(this.code, this.kind), msg.token);
         store(partyCurrentKey(this.kind), this.code);

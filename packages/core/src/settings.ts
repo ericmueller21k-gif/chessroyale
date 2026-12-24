@@ -4510,6 +4510,8 @@ export const FRONT_DOOR = {
    * shop had no account until a reload).
    */
   askAgain: { firstMs: 10_000, maxMs: 60_000 },
+  /** Why a tap changed nothing stays over the foot of the screen this long (app said.ts). */
+  saidNoteMs: 6000,
   /** A running match counts while its lobby has reported within this long (it reports at least once a minute). */
   matchStaleMs: 3 * 60_000,
   /** The queue: after the fill time, bots pop into the empty seats for this long before the match begins. */

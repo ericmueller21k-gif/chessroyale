@@ -92,6 +92,7 @@ import {
 import { showChest, useChestShown } from "../tutorial/ChestButton.tsx";
 import { WelcomeChestArt } from "../welcome-chest/ChestArt.tsx";
 import { chestWaits } from "../welcome-chest/unseen.ts";
+import { sayWhy } from "../said.ts";
 import { account, accountBoardColors, boardOn, deleteLockerItems, equipLockerItem, equipShopItem, grantTestItems, myPawnColor, openCrate, openForgeCrate, pickBossCrate, priceNow, putOnBoard, setPawnColor, type EtchingView, type ForgeCrateOpened, type Locker, type OpenForce, type Opened, type OpenedCrate, type OpenedEtching } from "../account.ts";
 import { BOARD_COLORS, boardColorsShown, onPrefsChange, setAccountBoard, setBoardColors, type BoardColors } from "../prefs.ts";
 import { asEnglish, inEnglish, num, t, type Key } from "../i18n/index.ts";
@@ -1861,7 +1862,7 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
               onClick={unlessQuiet(() => {
                 onWear?.();
                 const slot = d.slot;
-                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setPut(true));
+                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setPut(true), sayWhy);
                 play("menuSelect");
               })}
             >
@@ -2130,7 +2131,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
                   onClick={() => {
                     play("menuSelect");
                     // A God King effect stays on until you pick another (he always has one).
-                    if (!worn) void equipShopItem(item.id);
+                    if (!worn) void equipShopItem(item.id).catch(sayWhy);
                   }}
                 >
                   <span class="locker-default-art">

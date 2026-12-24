@@ -125,7 +125,7 @@ export function searchStage(queue: Pick<DuelQueue, "state">, now: number, few: b
       waiting={
         <>
           {/* The delayed queue (ranked's leave rules, L1): its countdown in the line's place, then the search as ever. */}
-          <span class="dv-st-finding">{delayLeft > 0 ? t("duel.delayed", { time: clockShown(delayLeft) }) : wait && few ? t("duel.expanding") : t("duel.finding")}</span>
+          <span class="dv-st-finding">{s.kind === "searching" && s.lost ? t("duel.reconnecting") : delayLeft > 0 ? t("duel.delayed", { time: clockShown(delayLeft) }) : wait && few ? t("duel.expanding") : t("duel.finding")}</span>
           <span class="dv-wait">{clockShown(waited)}</span>
         </>
       }

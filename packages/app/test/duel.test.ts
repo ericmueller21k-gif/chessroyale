@@ -103,6 +103,35 @@ describe("the 1 v 1 queue and game in the app", () => {
     expect(q.state).toEqual({ kind: "found", code: "ABCDE" });
   });
 
+  it("no answer from the server: the search goes on, and says so until one comes (Dec 24: it looked like waiting for a player)", async () => {
+    vi.stubGlobal("location", { search: "" });
+    vi.useFakeTimers();
+    try {
+      let down = true;
+      vi.stubGlobal("fetch", async () => {
+        if (down) throw new TypeError("Failed to fetch");
+        return new Promise(() => undefined);
+      });
+      vi.resetModules();
+      const { DuelQueue } = await import("../src/duel.ts");
+      const q = new DuelQueue();
+      const seen: boolean[] = [];
+      q.subscribe(() => seen.push(q.state.kind === "searching" && !!q.state.lost));
+      void q.start();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(q.state).toMatchObject({ kind: "searching", lost: true });
+      expect(seen, "said once, however many asks are lost").toEqual([true]);
+      down = false;
+      vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ busy: true, ticket: "t-1", retryMs: 60_000 }), { status: 200 }));
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(q.state).toMatchObject({ kind: "searching" });
+      expect(q.state).not.toHaveProperty("lost");
+      q.cancel();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a search is saved for a reload after every ask, carried on with its ticket and wait, and forgotten once found", async () => {
     const saved = new Map<string, string>();
     vi.stubGlobal("sessionStorage", { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: (k: string) => void saved.delete(k) });
@@ -792,6 +821,8 @@ describe("a room's status that doesn't say (Dec 22, the review of #1630)", () =>
     p.connect();
     made[0]!.onopen();
     made[0]!.onmessage({ data: JSON.stringify({ t: "welcome", memberId: "m1", token: "t", now: Date.now() }) });
+    // (`live`, Dec 24: its card says "Connecting…" while the connection is down.)
+    expect(p.live).toBe(true);
     for (let i = 0; i < 600; i++) {
       const ws = made.at(-1)!;
       if (ws.readyState === 0) {
@@ -803,6 +834,7 @@ describe("a room's status that doesn't say (Dec 22, the review of #1630)", () =>
       await vi.advanceTimersByTimeAsync(100);
     }
     expect(made.length).toBeLessThan(25);
+    expect(p.live, "down, and turned away at every hello since").toBe(false);
     p.close();
     // (Each wait is partly random: a restart doesn't bring every party back at the same moment.)
     for (const [r, ms] of [[0, 250], [0.999, 499]] as const) {
