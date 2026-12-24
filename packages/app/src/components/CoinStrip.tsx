@@ -2,6 +2,7 @@ import { Fragment, type RefObject } from "preact";
 import { createPortal } from "preact/compat";
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t, told } from "../i18n/index.ts";
+import { Fit } from "./Fit.tsx";
 import { END_SCREEN, SOLO_PAY, coinStripView, soloCoinInfo, type SoloPay, type XpGrant } from "@chessroyale/core";
 import coinUrl from "../coin/coin.png?url";
 import { play, warmSounds } from "../sound.ts";
@@ -292,7 +293,7 @@ export function CoinStrip({ xp, none, api }: { xp: XpGrant | null | undefined; n
                 </span>
               ))}
             </span>
-            <span class="es-cs-label">{t("results.coins")}</span>
+            <span class="es-cs-label"><Fit k="results.coins" /></span>
             {/* (The coin boost, Nov 26: its badge in the count's row (a fixed 24 px row: nothing moves), the minutes left under it.) */}
             {view.boost && (
               <span class="es-cs-boost" data-testid="es-cs-boost">

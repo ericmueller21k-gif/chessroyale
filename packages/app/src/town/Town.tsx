@@ -1503,7 +1503,7 @@ export function TownScreen({
         {hinted && (
           <div class="town-hint" role="note">
             {/* (A tablet on its side is framed like a laptop but tapped: tablet-across.ts, Dec 8.) */}
-            {framed && !matchMedia("(pointer: coarse)").matches ? t(HINT.computer) : t(HINT.phone)}
+            <Fit k={framed && !matchMedia("(pointer: coarse)").matches ? HINT.computer : HINT.phone} />
           </div>
         )}
         {/* Inside a shop: the room over the town (the town waits, as you left it). */}

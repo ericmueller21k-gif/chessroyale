@@ -9,17 +9,27 @@ import type { FullConfig, FullResult, Reporter, Suite, TestCase } from "@playwri
  * file (seconds): `timings` summed over both projects and every attempt, and `projects` by project, each test's last
  * attempt only (a retry's stall isn't its usual time). The next runs' plans spread their shards by main's last green
  * run's `projects` (e2e/ci-select.mjs, `readTimings`). A shard with flaky tests also gets `<name>.flaky`, so
- * the workflow keeps its report. The `result` job renders every shard's record on the run's page
- * (e2e/ci-summary-merge.mjs).
+ * the workflow keeps its report. Written after every test ("interrupted" until the last), so a shard cut at its time limit leaves
+ * what it knew (Dec 24: one with 14 failed tests left no record, and its run said "No test failed"). The `result` job renders every
+ * shard's record on the run's page (e2e/ci-summary-merge.mjs).
  */
 export default class CiSummary implements Reporter {
   private suite?: Suite;
+  private began = Date.now();
 
   onBegin(_config: FullConfig, suite: Suite) {
     this.suite = suite;
   }
 
+  onTestEnd() {
+    this.write({ status: "interrupted", duration: Date.now() - this.began });
+  }
+
   onEnd(result: FullResult) {
+    this.write(result);
+  }
+
+  private write(result: Pick<FullResult, "status" | "duration">) {
     const out = process.env.E2E_SUMMARY_FILE;
     if (!out || !this.suite) return;
     const file = (t: TestCase) => relative(process.cwd(), t.location.file);

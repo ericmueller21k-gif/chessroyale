@@ -9,7 +9,7 @@ import { Bracket, Member, SquadTag, StandingsPanel, StandingsStrip, useNow } fro
 import { account } from "../account.ts";
 import { pawnLook } from "../looks.ts";
 import type { SquadsClient } from "../squads.ts";
-import { t, told, type Key } from "../i18n/index.ts";
+import { asEnglish, inEnglish, t, told, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { placementText, roundName, squadColour, squadName, standingsOrder } from "../squads-view.ts";
 import { reconnecting, type VoteView } from "../game.ts";
@@ -54,7 +54,7 @@ function SquadsResigned({ client, actions }: { client: SquadsClient; actions: Sq
   const record = (x: { placement: SquadsPlacement; players: number }) => (test ? "Test lobby: nothing goes on your record." : t("squads.onRecord", { place: placementText(x.placement), n: x.players }));
   return (
     <div class="screen results sq-results sq-resigned es-screen">
-      <EndHeadline title={t("squads.youResigned")} line="" tone="loss" />
+      <EndHeadline title={t("squads.youResigned")} en={inEnglish("squads.youResigned")} line="" tone="loss" />
       <p class="muted left-line sq-resigned-line">
         <span class={r ? undefined : "sq-hold"}>
           {record(r ?? { placement: 5, players: SQUADS.squadCount })}
@@ -441,6 +441,8 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
   const reward = placed ? squadsRewardLine(placed, !!lobby.test) : "";
   // (The side menu has Settings: the gear shows where there is none, as on a boss battle's end page. Dec 22.)
   const sidebar = useMedia(GAME_MENU);
+  const lined = () => (placed ? (won ? t("squads.championsWon") : squadName(placed.squadId)) : t("squads.bracketDecided"));
+  const titled = () => (placed ? (won ? t("squads.victory") : t("squads.placeOf", { place: placementText(placed.placement), of: 8 })) : t("squads.decided"));
   return (
     <div class="screen results mm-screen sq-results es-screen">
       {!sidebar && (
@@ -450,8 +452,10 @@ function SquadsResults({ client, actions }: { client: SquadsClient; actions: Squ
       )}
       {/* (The end screen's headline, Nov 20: "Victory!" for the champions; your squad's place otherwise.) */}
       <EndHeadline
-        title={placed ? (won ? t("squads.victory") : t("squads.placeOf", { place: placementText(placed.placement), of: 8 })) : t("squads.decided")}
-        line={placed ? (won ? t("squads.championsWon") : squadName(placed.squadId)) : t("squads.bracketDecided")}
+        title={titled()}
+        en={asEnglish(titled)}
+        line={lined()}
+        lineEn={asEnglish(lined)}
         tone={won ? "win" : placed ? "loss" : "draw"}
       />
       {/* (Your place is the headline's, said once: Dec 21.) */}

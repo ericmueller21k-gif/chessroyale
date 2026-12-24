@@ -12,7 +12,8 @@ import { play } from "../sound.ts";
 import { readMs } from "../speech.tsx";
 import { controlShown, type DuelTalk, type PawnLine } from "../duel.ts";
 import { useStartDelay } from "./Timed.tsx";
-import { t } from "../i18n/index.ts";
+import { asEnglish, t } from "../i18n/index.ts";
+import { FitWords } from "./Fit.tsx";
 
 /**
  * 1 v 1's time-control vote, drawn over the game's own board (Eric, Oct 16: "we don't want to move that board"):
@@ -222,10 +223,10 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
           {DUEL_ZONES.map((z, i) => {
             const box = zoneOnScreen(zoneOf(i), orientation);
             // (The zone that won says the control the vote gave: Bullet's says "Bullet 2+1" when Bullet and Blitz met.)
-            const label = won === z && control ? controlShown(control) : controlShown(zoneControl(z));
+            const label = () => controlShown(won === z && control ? control : zoneControl(z));
             return (
               <div key={z} data-tut={`vote-zone-${z}`} class={`dv-label${won === z ? " win" : won ? " lose" : mine === z ? " mine" : ""}`} style={{ left: `${box.left + box.width / 2}%`, top: `${box.top}%` }}>
-                {label}
+                <FitWords words={label()} en={asEnglish(label)} />
               </div>
             );
           })}
@@ -270,7 +271,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
           </div>
         </div>
       )}
-      <VoteHint show={hint && !dragAt} text={t("duel.voteHint")} class="dv-hint" />
+      <VoteHint show={hint && !dragAt} k="duel.voteHint" class="dv-hint" />
     </>
   );
 }

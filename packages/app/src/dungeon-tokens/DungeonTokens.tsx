@@ -1192,13 +1192,13 @@ export function TokenMaze({ maze, result, onFight, beforeFight, onMeet, onLeave,
           </svg>
           <span class="dt-back-word"><Fit k="common.back" /></span>
         </button>
-        <h1 class="dt-title">{t("dungeon.title")}</h1>
+        <h1 class="dt-title"><Fit k="dungeon.title" /></h1>
         <button type="button" class="fd-icon-btn dt-over" disabled={asking} aria-haspopup="dialog" onClick={() => setAskOver(true)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" />
             <path d="M4 3.5v4.2h4.2" />
           </svg>
-          <Fit k="dungeon.startOver" />
+          <Fit k="dungeon.startOver" hold />
         </button>
       </header>
       {slot && createPortal(<DungeonTools onMap={() => setMapOpen(true)} mapDisabled={mapOpen || covered} />, slot)}
