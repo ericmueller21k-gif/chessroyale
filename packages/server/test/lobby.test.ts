@@ -994,7 +994,7 @@ describe("lobby: Crowd mode", () => {
     L.advance(2000);
     L.core.message("p2", { t: "king", key: r.key, strike: true });
     const s = L.last("p1", "strike")!;
-    expect(s).toMatchObject({ calls: 2, needed: 2, at: L.now, until: L.now + kingStrikeMs(DEFAULT_SETTINGS), deadline: r.deadline + kingStrikeMs(DEFAULT_SETTINGS) });
+    expect(s).toMatchObject({ calls: 2, needed: 2, charges: 2, at: L.now, until: L.now + kingStrikeMs(DEFAULT_SETTINGS), deadline: r.deadline + kingStrikeMs(DEFAULT_SETTINGS) });
     expect(L.core.save().runner?.state.boss?.staggerNext).toBe(true);
     L.advance(kingStrikeMs(DEFAULT_SETTINGS) + 1000);
     for (const id of ["p1", "p2"]) L.core.message(id, { t: "pick", key: r.key, move: legalMoves(r.board!.fen)[0]! });
@@ -1024,7 +1024,7 @@ describe("lobby: Crowd mode", () => {
     const kinds = got.map((m) => m.t).filter((t) => t === "round" || t === "strike");
     expect(kinds).toEqual(["round", "strike"]);
     expect(got.find((m) => m.t === "round")).toMatchObject({ key: r.key, board: { fen: r.board!.fen } });
-    expect(got.find((m) => m.t === "strike")).toMatchObject({ key: r.key, calls: 2, needed: 2, at: struck.at, until: struck.until, deadline: struck.deadline });
+    expect(got.find((m) => m.t === "strike")).toMatchObject({ key: r.key, calls: 2, needed: 2, charges: 2, at: struck.at, until: struck.until, deadline: struck.deadline });
   });
 
   it("the champion's save on a Battle Tower party's floor (Eric, Dec 23): everyone sees it, he gets up again with his charges, and the strike still works", () => {

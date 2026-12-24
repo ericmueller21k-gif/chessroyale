@@ -4117,7 +4117,7 @@ export class LobbyCore {
   /** The strike on this turn as `id` sees it: also sent again after the turn to someone back in it (resendPhase). */
   private strikeMessage(round: NonNullable<LobbyRecord["round"]>, id: string): Outgoing {
     const { at, until, calls = 1, needed = 1 } = round.strike!;
-    return { t: "strike", key: round.key, calls, needed, at, until, deadline: round.deadlines[id] ?? round.deadline };
+    return { t: "strike", key: round.key, calls, needed, at, until, deadline: round.deadlines[id] ?? round.deadline, charges: this.runner?.boss?.kingCharges };
   }
 
   /** The God King strikes now (a Strike called by enough of the crowd, or an Extra Strike used): the move's clocks wait for it, and everyone sees it. */
