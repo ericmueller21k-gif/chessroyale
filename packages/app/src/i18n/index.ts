@@ -1,5 +1,5 @@
 import { APP_CACHE } from "@chessroyale/core";
-import { chunk } from "../stale.ts";
+import { chunk, MINE } from "../stale.ts";
 import type { Area, Key } from "./areas.ts";
 
 /**
@@ -108,7 +108,9 @@ const read = async (folder: string, code: Lang, into: Words): Promise<void> => {
 async function afresh(folder: string, failed: unknown): Promise<{ default: Words }> {
   try {
     const res = await fetch("/version.json", { cache: "no-store", signal: AbortSignal.timeout(APP_CACHE.staleCheckMs) });
-    const file = ((await res.json()) as { english?: Record<string, string> }).english?.[folder.slice(2)];
+    const now = (await res.json()) as { version?: string; english?: Record<string, string> };
+    // (Another build's words could be other texts than this page's: a deploy is stale.ts's to answer.)
+    const file = now.version === MINE ? now.english?.[folder.slice(2)] : undefined;
     if (file) return (await import(/* @vite-ignore */ `${file}?again=${Date.now()}`)) as { default: Words };
   } catch {
     // (No answer, or the file fails again.)
@@ -182,25 +184,26 @@ function counted(n: number, forms: string[], code: Lang): string {
   return forms[at] ?? forms[0]!;
 }
 
-/** Fills a text's `{name}` placeholders and its counted words from `vars`; an unknown one stays as written. */
-export function fill(text: string, vars?: Vars, code: Lang = "en"): string {
+/** Fills a text's `{name}` placeholders and its counted words from `vars`; an unknown one stays as written. `counts`: the plain numbers,
+ * where `vars` has them written out ("12.500"). */
+export function fill(text: string, vars?: Vars, code: Lang = "en", counts = vars): string {
   if (!vars) return text;
   return text.replace(/\{(\w+)(\|[^{}]*)?\}/g, (all, name: string, forms?: string) =>
-    !(name in vars) ? all : forms ? counted(Number(vars[name]), forms.slice(1).split("|"), code) : String(vars[name]),
+    !(name in vars) ? all : forms ? counted(Number(counts![name]), forms.slice(1).split("|"), code) : String(vars[name]),
   );
 }
 
 const missed = new Set<string>();
 /** A text by a key that isn't typed (the tutorials' lines): the shown language's, else the English. */
-export function say(key: string, vars?: Vars): string {
-  if (theirs[key]) return fill(theirs[key], vars, shown);
+export function say(key: string, vars?: Vars, counts?: Vars): string {
+  if (theirs[key]) return fill(theirs[key], vars, shown, counts);
   const text = english[key];
   if (text === undefined && !missed.has(key)) {
     // (Drawn before its area's words were loaded: the screen's `words` in lazy.tsx leave it out. The languages guard fails on this line.)
     missed.add(key);
     console.error(`i18n: no words for ${key}`);
   }
-  return fill(text ?? key, vars);
+  return fill(text ?? key, vars, "en", counts);
 }
 
 /** The shown language's text for `key`, else the English. */

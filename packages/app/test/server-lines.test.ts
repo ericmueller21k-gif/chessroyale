@@ -249,6 +249,12 @@ it("in another language: a price is written its way, a player's name stays as th
   expect(fromServer(core.TRADE_LINES.cantTrade("1,000"))).toBe("1,000 tauscht nicht.");
   expect(fromServer(core.TRADE_LINES.theyTooManyOpen("Max 1,000"))).toMatch(/^Max 1,000: \d+ offen\.$/);
   expect(fromServer(core.pausedLine("shop"))).toBe("Laden zu.");
+  // (Counted as the number it is, whatever it's written as: Russian counts 1,021 as one and 1,500 as many.)
+  await loadLang("ru");
+  await loadWords(["server", "notices"]);
+  tryWords({ "server.priceMoved": "{price} {price|монета|монеты|монет}" });
+  expect(fromServer(core.priceMoved(1021)).replace(/\s/g, " ")).toBe("1 021 монета");
+  expect(fromServer(core.priceMoved(1500)).replace(/\s/g, " ")).toBe("1 500 монет");
 });
 
 it("a full or started lobby is known by the server's own line, whatever the language (Play now asks for the next one)", async () => {

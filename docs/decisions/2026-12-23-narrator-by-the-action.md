@@ -10,6 +10,8 @@ action but not blocking?"
 - When a sheet or a menu is just opening, he takes his place by where it comes to rest, from his first word (Dec 24). He used to look again
   0.35 s later, and jumped up to 770 px across the 1 v 1's report sheet. Waiting for it to stop was tried first: the page flashed bright
   meanwhile (the layout watch). The dimming, the light and his words now change in one frame.
+- What he says to tap is shown fully open at once (Dec 24, the layout watch). The champion's menu can't be seen for the first third of its
+  way in, and the light framed the page behind it.
 - He never covers a button or a clock he can keep off, then a score, words, pieces and squares, in that order. The page is read for these; the first
   version had a list on each step (`clearWide`), and the layout watch found him over what nobody had listed: clocks, Accept, Strike, Resign.
   A place a bit farther off beats one over a clock.

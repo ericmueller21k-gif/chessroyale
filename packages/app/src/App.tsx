@@ -1,6 +1,6 @@
 import { restLine } from "./rest-words.ts";
 import { t } from "./i18n/index.ts";
-import { fromServer } from "./i18n/server-line.ts";
+import { fromServer, loadServerWords } from "./i18n/server-line.ts";
 import type { ComponentChildren } from "preact";
 import { PageLoading } from "./components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
@@ -874,7 +874,7 @@ export function App() {
     // (Google's account had no account yet, or one from before the question: the box asks, then goes to Google again. Nov 12.)
     if (signinParam === "age-google") askAgeForGoogle(location.pathname);
     // (A closed account's Google sign-in, refused: payments PR 9, the 2nd chargeback. Its emailed code answers the same line.)
-    if (signinParam === "closed") setSquadsNote(BUY_LINES.closed);
+    if (signinParam === "closed") void loadServerWords().then(() => setSquadsNote(fromServer(BUY_LINES.closed)));
     // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)
     if (signinParam === "paused") setSquadsNote(restLine("signin"));
     const q = new URLSearchParams(location.search);
