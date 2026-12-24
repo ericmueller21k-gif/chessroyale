@@ -49,6 +49,23 @@ const coins = async (page: Page) => {
   await page.locator(".coins-pack:not(.greyed)").first().waitFor();
 };
 const buy = (page: Page, offer: string) => page.locator(`.shop-card[data-offer="${offer}"] .shop-price`).click();
+/** The page again with coins enough for anything. */
+const rich = async (page: Page) => {
+  await setCoins(page, 5000);
+  await page.reload();
+};
+/** The sheet before Stripe's page (what the coins are, the license line, Pay), as an account past the heads-up and the birthday sees it. */
+const checkout = async (page: Page) => {
+  await page.route("**/api/buy", async (route) => {
+    const res = await route.fetch();
+    const buy = (await res.json()) as { packs: object[] };
+    await route.fulfill({ response: res, json: { ...buy, line: null, askBand: false, headsUp: false, checkout: "stripe", testMode: false, packs: buy.packs.map((p) => ({ ...p, line: null })) } });
+  });
+  await page.route("**/api/buy/purchases", (route) => route.fulfill({ json: { coins: 1234, refundable: 0, purchases: [], returns: { left: 2, items: [] } } }));
+  await page.locator(".shop-coins-buy").click();
+  await page.locator(".coins-buy").first().click();
+  await page.locator(".refund-card").waitFor();
+};
 
 export const SHOP_SCREENS: readonly Screen[] = [
   shop("the shop", ["shop"]),
@@ -59,6 +76,22 @@ export const SHOP_SCREENS: readonly Screen[] = [
     await buy(page, "gift");
     await page.locator(".shop-pop .ff-button").first().click();
     await page.locator(".shop-pop-say strong").waitFor();
+  }),
+  shop("the bundle's pop-up, its odds and cost", ["shop", "crates"], async (page) => {
+    await rich(page);
+    await page.locator('.shop-offer[data-offer="bundle"] .shop-price').click();
+    await page.locator(".shop-pop").waitFor();
+  }),
+  shop("a key's pop-up", ["shop", "crates"], async (page) => {
+    await rich(page);
+    await buy(page, "key");
+    await page.locator(".shop-pop").waitFor();
+  }),
+  shop("a champion's pop-up", ["champions", "shop", "crates"], async (page) => {
+    await rich(page);
+    await tab(page, "champions");
+    await page.locator(".ct-buy .shop-price").click();
+    await page.locator(".shop-pop").waitFor();
   }),
   shop("Champions", ["champions", "locker"], async (page) => {
     await tab(page, "champions");
@@ -101,6 +134,7 @@ export const SHOP_SCREENS: readonly Screen[] = [
     await page.locator(".coins-buy").first().click();
     await page.locator(".coin-band").waitFor();
   }),
+  shop("the checkout, its license line", ["coins"], checkout),
   shop("Purchases", ["coins"], async (page) => {
     await coins(page);
     await page.locator(".coins-purchases-link").click();
