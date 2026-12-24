@@ -28,6 +28,9 @@ A finding is listed here once it has been seen twice, the second time on the new
 | No. | Screen | Size | What's wrong | Picture |
 | --- | --- | --- | --- | --- |
 | 24 | Boss battle, raid and Battle Tower, in a computer window 1100 to about 1320 px wide | none of the nine; it happens when you make the window a little narrower than a laptop's screen | At 1100 px the board shrinks from 536 px to 320 px, and in a raid or a party the chat disappears. The bottom half of the window stays empty. A window one pixel narrower has the bigger board. **Fixed in #1679,** not on main yet. | [1100 × 800](found/24-computer-1100x800.webp) |
+| 103 | A crate's prize that comes with an etching | 440 × 786 and 1886 × 959 | The etching's name is cut to "Knights taken …" though the card has room on both sides: the cream box is 60 px too narrow on the phone and 95 on the computer. | [Picture](found/103-104-etching-and-xp.png) |
+| 104 | Daily Quests, the weekly quest | 440 × 786 | "+1,500 XP" fills its column: 1 to 2 px from the divider and from the card's edge. | [Picture](found/103-104-etching-and-xp.png) (top) |
+| 105 | Squads: the Mercenary shop and "Knocked out" | 1886 × 959 | Both windows stand in the middle of the screen, about 135 px left of the board's middle, and the round's black banner stays open behind them, on the board's middle: it sticks out on the right, and the shop cuts its countdown in half. | [Picture](found/105-squads-windows-off-center.png) |
 
 ### The causes, for the helper who fixes them
 
