@@ -155,7 +155,7 @@ describe("the Handbook's numbers come from the settings", () => {
     }
     const other = handbookPage({ ...HANDBOOK_DEFAULTS, leaves: { ...LEAVES, leaveRp: 12, lockAt: 6, lockHours: 12 }, modeRanks: { ...MODE_RANKS, crowd: { ...MODE_RANKS.crowd, placements: 5 } } });
     const o = plainText(other.sections.find((s) => s.id === "crowd")!.blocks);
-    expect(o).toContain("your first 5 matches place you.");
+    expect(o).toContain("Your first 5 matches place you.");
     expect(o).toContain("costs 12 RP more. Leave 6 of your last 20 ranked matches and 50 v 50 is locked for 12 hours.");
   });
 
