@@ -560,7 +560,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer }: {
     : link.line
       ? link.line
       : snap.phase === "vote"
-      ? t("duel.voteLine")
+      ? t("duel.dragToVote")
       : snap.phase === "overlay"
         ? // (The vote's result and the countdown, Dec 13: the line says the control the vote gave, as its zone flashes.)
           (clockLine ?? "")
