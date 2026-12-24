@@ -362,7 +362,13 @@ export async function accountHunt(
           [3, (b) => post(b, "coins", "/api/buy/fake", { pack: pick(["coins-200", "coins-520", "coins-1100"]) }, { effect: (r) => [["coins", r.coins]] })],
           [3, (b, a) => {
             const item = keys(a, "shop:board-").length ? `board-${pick(keys(a, "shop:board-"))}` : null;
-            return item ? post(b, "return", "/api/buy/return", { item }, { key: `buy:${item}`, effect: (r, x) => (x.held.has(`shop:${item}`) ? [["coins", r.coins], [`shop:${item}`, -1]] : []) }) : null;
+            // (Sent again after no answer, it says so, as the app does: the return already made is answered.)
+            let sent = false;
+            return item ? post(b, "return", "", {}, { key: `buy:${item}`, send: () => {
+              const again = sent;
+              sent = true;
+              return call(b, "/api/buy/return", { item, ...(again ? { again } : {}) });
+            }, effect: (r, x) => (x.held.has(`shop:${item}`) ? [["coins", r.coins], [`shop:${item}`, -1]] : []) }) : null;
           }],
           [1, (b) => post(b, "band", "/api/buy/band", { band: "18+" })],
         ] as [number, (b: Browser, a: Account) => Action | null][])
@@ -528,7 +534,7 @@ export async function accountHunt(
         const [again] = await together([act.send]);
         if (again!.status >= 500) fail(`${step}: ${act.name} failed again with nothing wrong: ${say(again!)}`);
         // (Logged out meanwhile, so it can't be sent again: whatever its lost answer did, all of it or none, is read back.)
-        if (again!.status === 401 || again!.status === 403 || act.name === "coins" || act.name === "return") x.unsure = true;
+        if (again!.status === 401 || again!.status === 403 || act.name === "coins") x.unsure = true;
         settle(act, x, again!);
       }
       for (const j of jobs) if (j.act.name === "solo result" && !j.a.done.has(j.act.key)) j.a.unsure = true;

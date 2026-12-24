@@ -318,6 +318,23 @@ describe("the refund message's comment", () => {
 });
 
 describe("item returns: 2 in all, for life, each for its coins back where they came from", () => {
+  it("pressed again after no answer: the return already made, its coins once; with none made, or without `again`, not owned as before", async () => {
+    const { sql } = await world();
+    const pa = await signedIn(sql, "pa@example.com");
+    await earn(sql, pa.id, 3000);
+    expect(await returnItem(sql, pa.id, STORM, T0, true)).toEqual({ ok: false, message: REFUND_LINES.notOwned });
+    expect(await buyItem(sql, pa.id, STORM, T0 + 1)).toMatchObject({ ok: true });
+    // (Pressed again when the first never arrived: returned now.)
+    expect(await returnItem(sql, pa.id, STORM, T0 + 2, true)).toEqual({ ok: true, coins: price(STORM) });
+    const coins = await coinsOf(sql, pa.id);
+    expect(await returnItem(sql, pa.id, STORM, T0 + 3, true)).toEqual({ ok: true, coins: price(STORM) });
+    expect(await returnItem(sql, pa.id, STORM, T0 + 4)).toEqual({ ok: false, message: REFUND_LINES.notOwned });
+    expect(await returnItem(sql, pa.id, EMERALD, T0 + 4, true)).toEqual({ ok: false, message: REFUND_LINES.notOwned });
+    expect(await coinsOf(sql, pa.id)).toBe(coins);
+    expect(await itemReturns(sql, pa.id)).toEqual({ left: 1, items: [] });
+    expect(await ledgerMismatches(sql, pa.id)).toEqual([]);
+  });
+
   it("an item bought with a purchase's coins: gone (taken off if worn), its coins back into that purchase (refundable again), 1 of 2 used", async () => {
     const { sql, db } = await world();
     const ka = await signedIn(sql, "ka@example.com");
