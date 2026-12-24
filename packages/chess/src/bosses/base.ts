@@ -784,6 +784,8 @@ export interface BossAsks {
   /** Chub & Chirp's Long legs (Turf): his pawns' long steps to weigh against his move (legsFrom), written from to. */
   legs?: string[];
   drag?: true;
+  /** The test switch ?power=drag, solo only: the drag nearest the band's middle, even outside the band. */
+  dragAny?: true;
   showdown?: "try" | "test";
   seed: number;
 }

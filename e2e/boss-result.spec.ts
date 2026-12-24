@@ -287,6 +287,9 @@ test("a raid's end page on a computer (Dec 22): Home is whole in the window, wit
       await page.setViewportSize({ width, height });
       await page.goto(`/?scene=raid&boss=${boss}`);
       await expect(page.locator(".scariest li")).toHaveCount(3);
+      // (Dec 24: the names alone. Their ratings count every move, so yours would differ from the review's Est. rating.)
+      await expect(page.locator(".scariest strong")).toHaveCount(0);
+      await expect(page.locator(".bm-est")).toHaveText(/^Est\. rating \d+$/);
       const home = (await page.locator(".results-top").getByRole("button", { name: "Home", exact: true }).boundingBox())!;
       expect(home.y + home.height, `${boss} at ${width} × ${height}: Home's foot`).toBeLessThanOrEqual(height);
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${boss} at ${width} × ${height}: no scroll`).toBeLessThanOrEqual(1);
