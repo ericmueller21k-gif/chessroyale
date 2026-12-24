@@ -1444,6 +1444,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Dec 24, 04:26Z: sign-up review, part 2** (policy pages, removed checks, DEPLOY.md) is with the author too, same push. My calls: no email asked before the first Buy;
   a closed or banned account's right password shows a short support code (nothing stored) so an account with no email can ask for its data; `age_ok_at` cleared;
   PASSWORD_KEY_OLD stays for good after a change. **Before `PAYMENTS.live`, add:** after a second chargeback, put the card and its email on Stripe Radar's block list.
+- **Dec 24, 04:27Z: layout watch on the sign-up: fix first** (7 points, all with the author, same push; new stills of sign-up, sign-in and the code form for Eric after it).
+  Its walk at Eric's sizes found 103 to 105 → `briefs/layout-fixes-13.md`, a fresh helper. **To ask Eric later, with a picture:** at the start of a 1 v 1 on a
+  computer the whole page with the side menu moves right (130 px at 1886x959). His Nov 25 rule wants equal gaps beside the board, his Dec 22 rule wants the menu
+  in its place; today the equal gaps win.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
