@@ -64,13 +64,19 @@
 .results-top > .es-head > .es-title.es-title-long[style] {
   font-size: min(15px, (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
 }
+/* (Its row is as high as the English title makes it, so a longer or shorter title in another language moves nothing under it.) */
+.results-top > .es-head > .es-title[style*="--es-en"] {
+  line-height: calc(1.4 * min(var(--es-en-cap), (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-en)));
+}
 /* The match's line under the title, in the same type: where it's wide enough to run under the gear ("Floor 22 lost · no lives left" on a
    phone, Dec 22), it stands 8 px lower, clear of the gear's foot. By its letter count as the title's size, so from the first frame. */
 .results-top > .es-head > .es-line[style] {
   --es-reach: calc(var(--es-n) * 6px);
   margin-top: clamp(0px, (var(--es-reach) - (50vw - var(--gutter, 14px) - 52px - env(safe-area-inset-right))) * 100, 8px);
 }
+/* (And a line longer than the page, in another language, takes the size that holds it.) */
 .results-top > .es-head > .es-line.es-line-long[style] {
+  font-size: min(10px, (100vw - 2 * var(--gutter, 14px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
   --es-reach: calc(var(--es-n) * 5px);
 }
 /* The line under "You resigned" too: its first row ran under the gear on a phone (Dec 21). */
@@ -377,6 +383,11 @@
   height: 24px;
   font-style: normal;
   text-align: center;
+}
+/* (With nothing after it, the row's rest is its room.) */
+.es-cs-label:last-child {
+  flex: 1 1 0;
+  min-width: 0;
 }
 .es-cs-label {
   font-size: 9px;
@@ -715,6 +726,10 @@
     opacity 220ms ease-out,
     visibility 220ms;
 }
+/* (The spot's width, so its box is one size whatever its words, in any language. Not under the tickets, which stand on its own box.) */
+.es-spot > .es-earned:not(:has(> .tk-over)) {
+  width: 100%;
+}
 .es-spot[data-show="rp"] > .es-earned-xp,
 .es-spot[data-show="xp"] > .es-earned-rp {
   opacity: 0;
@@ -766,6 +781,10 @@
 .es-row .es-who {
   flex: 0 1 auto;
   font-size: 14px;
+}
+/* (The rank's row has no level after its name: the name's box takes the row, so another language's rank words move nothing.) */
+.es-track-rp.es-row .es-who {
+  flex: 1 1 0;
 }
 .es-row .es-level {
   flex: none;
@@ -1420,6 +1439,10 @@
   font-weight: 700;
   color: var(--muted);
   cursor: pointer;
+}
+/* (The room "Download PGN" has in every language: the row is free up to the chat's button.) */
+.dv-end-link:not(.dv-open-chat) {
+  min-width: 11.5em;
 }
 .dv-end-link:hover {
   color: var(--text);

@@ -9,7 +9,8 @@ import { Coins } from "./SquadsBlocks.tsx";
 import { TinyBoard } from "./TinyBoard.tsx";
 import { PlayerName } from "./PlayerName.tsx";
 import type { SquadsClient } from "../squads.ts";
-import { t } from "../i18n/index.ts";
+import { asEnglish, lang, t } from "../i18n/index.ts";
+import { Fit, FitWords, useFitLines } from "./Fit.tsx";
 import {
   formatName,
   LOW_BANK_MS,
@@ -60,7 +61,7 @@ export function SquadTag({ id, you, short }: { id: number | null; you?: boolean;
   return (
     <span class={`sq-tag${you ? " you" : ""}`} style={{ "--sq": squadColour(id) }}>
       <i aria-hidden="true" />
-      {short ? squadName(id).slice(0, 3) : squadName(id)}
+      {short ? squadName(id).slice(0, 3) : <FitWords words={squadName(id)} en={asEnglish(() => squadName(id))} hold />}
     </span>
   );
 }
@@ -167,7 +168,7 @@ export function Member({ client, id }: { client: SquadsClient; id: string }) {
   return (
     <span class={`sq-member${you ? " you" : ""}${p.isBot || p.botPlays ? " bot" : ""}${p.left ? " left" : ""}`}>
       <PlayerName name={p.name} uid={p.uid} you={you} bot={p.isBot}>
-        {you ? t("squads.you") : p.name}
+        {you ? <Fit k="squads.you" hold /> : p.name}
       </PlayerName>
       {p.isBot ? (
         <small aria-label={t("squads.bot")}>
@@ -433,6 +434,9 @@ function showOwnBox(bracket: HTMLElement) {
   panel.scrollTop = Math.min(Math.ceil(past), under);
 }
 
+const bracketFormat = (round: number) => formatName((["relay", "pairs", "final"] as const)[round]!);
+const bracketTitle = (round: number) => `${roundName(round)} · ${bracketFormat(round)}`;
+
 /**
  * The bracket: round 1's four matches, round 2's two, the final; each with its squads, score and state. `follow` (a phone's panel): your
  * squad's newest box is brought into sight once each time this or that box changes, so it never fights a player who scrolls.
@@ -444,12 +448,15 @@ export function Bracket({ lobby, mine, now, follow }: { lobby: NetSquadsLobby; m
   useLayoutEffect(() => {
     if (follow && ref.current) showOwnBox(ref.current);
   }, [follow, newest]);
+  useFitLines(ref, [0, 1, 2].map(bracketTitle).join("\n"), 9);
   return (
     <div class="sq-bracket" aria-label={t("squads.theBracket")} ref={ref}>
       {[0, 1, 2].map((round) => (
         <div key={round} class="sq-bracket-round">
-          <div class="sq-bracket-title">
-            {roundName(round)} <span class="muted">· {formatName((["relay", "pairs", "final"] as const)[round]!)}</span>
+          <div class="sq-bracket-title" data-en={asEnglish(() => bracketTitle(round))}>
+            <div data-fit={lang() === "en" ? undefined : ""}>
+              {roundName(round)} <span class="muted">· {bracketFormat(round)}</span>
+            </div>
           </div>
           {lobby.bracket
             .filter((b) => b.round === round)

@@ -12312,6 +12312,11 @@ button.fd-logo {
   /* (An inline block doesn't draw its button's underline by itself.) */
   text-decoration: inherit;
 }
+/* (A label's own box, in a table's cell: the label is fitted to its own English width, whatever else sizes the column.) */
+.fit-own {
+  display: inline-block;
+  vertical-align: top;
+}
 .fd-btn {
   min-height: 52px;
   border-radius: 14px;
@@ -15565,6 +15570,7 @@ a.fd-row-link {
   min-width: 0;
 }
 .bm-step-text {
+  flex: 1;
   min-width: 0;
   text-align: center;
   text-wrap: balance;
@@ -23201,6 +23207,20 @@ button.sq-tiny {
   display: grid;
   gap: 5px;
 }
+/* (As wide as its English words, unseen in it, so the bracket is one size in every language; its own words take that width, smaller where
+   they run longer: useFitLines.) */
+.sq-bracket-title::before {
+  content: attr(data-en);
+  display: block;
+  height: 0;
+  visibility: hidden;
+}
+.sq-bracket-title > div {
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .sq-bracket-title {
   font-size: 11px;
   font-weight: 800;
@@ -23225,7 +23245,10 @@ button.sq-tiny {
   gap: 4px;
   min-width: 0;
 }
+/* (Its width is the line's rest, never its name's, so no language's names widen the bracket.) */
 .sq-bline .sq-tag {
+  flex: 1 1 0;
+  contain: inline-size;
   overflow: hidden;
 }
 .sq-bline.lost {
@@ -24807,6 +24830,7 @@ button.sq-tiny {
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  width: 100%;
 }
 /* Home while searching (the search goes on: the bar comes along). Top left, clear of the title. */
 .dv-stage {
@@ -25355,6 +25379,9 @@ button.sq-tiny {
   gap: 8px;
   height: 32px;
 }
+.dv-pz-level .fit {
+  vertical-align: baseline;
+}
 .dv-pz-level {
   font-size: 13px;
   font-weight: 700;
@@ -25433,6 +25460,9 @@ button.sq-tiny {
   background: none;
   color: var(--fd-text);
   font: inherit;
+  /* (The room its words have in every language: free under the board.) */
+  min-width: 9em;
+  justify-content: flex-end;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
@@ -25442,7 +25472,7 @@ button.sq-tiny {
   position: absolute;
   inset: -6px -8px -14px -12px;
 }
-.dv-pz-retry span {
+.dv-pz-retry [aria-hidden] {
   font-size: 16px;
   line-height: 1;
 }
@@ -25502,7 +25532,8 @@ button.sq-tiny {
 .dv-wait-row .btn {
   min-width: 0;
   min-height: 52px;
-  padding: 4px 6px;
+  /* (Up to three lines keep the row's height.) */
+  padding: 1px 6px;
   font-size: 15px;
   line-height: 1.15;
 }
@@ -34331,7 +34362,7 @@ body.cs-on .mm-scrim {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  max-width: 100%;
+  width: 100%;
 }
 .pod-tag {
   padding: 2px 7px;
@@ -34381,6 +34412,8 @@ body.cs-on .mm-scrim {
   overflow-wrap: anywhere;
 }
 .pod-pts {
+  width: 100%;
+  text-align: center;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -34487,7 +34520,7 @@ body.cs-on .mm-scrim {
   position: sticky;
   top: 0;
   z-index: 2;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   border-top: 0;
   font-size: 13px;
   font-weight: 800;

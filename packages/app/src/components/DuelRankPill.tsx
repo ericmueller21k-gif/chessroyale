@@ -1,5 +1,6 @@
 import { divisionShown, noRankShown, rankShown, rankTail, tierShown } from "../rank-words.ts";
-import { t } from "../i18n/index.ts";
+import { asEnglish, t } from "../i18n/index.ts";
+import { FitWords } from "./Fit.tsx";
 import { RANKED_1V1, rankSteps, type RankStep, type RankView } from "@chessroyale/core";
 import type { ComponentChildren } from "preact";
 import { ranked1v1Rank } from "../ranked.ts";
@@ -14,18 +15,19 @@ import { Sheet } from "./Sheet.tsx";
  */
 export function DuelRankPill({ rank, class: cls = "" }: { rank: RankView; class?: string }) {
   const none = noRankShown(rank);
+  const division = <FitWords words={divisionShown(rank)} en={asEnglish(() => divisionShown(rank))} hold />;
   return (
     <span class={`dv-rank ${cls}`} style={{ "--rank": rank.color }}>
       {none !== null ? (
-        none
+        <FitWords words={none} en={asEnglish(() => noRankShown(rank)!)} hold />
       ) : rank.placement ? (
         <>
-          <span class="dv-rank-word">{divisionShown(rank)} </span>
+          <span class="dv-rank-word">{division} </span>
           {rankTail(rank).trim()}
         </>
       ) : (
         <>
-          {divisionShown(rank)}
+          {division}
           <span class="dv-rank-pts">{rankTail(rank)}</span>
         </>
       )}

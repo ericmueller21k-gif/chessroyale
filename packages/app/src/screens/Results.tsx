@@ -6,7 +6,8 @@ import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
 import { nth } from "./StageBreak.tsx";
-import { t, type Key } from "../i18n/index.ts";
+import { asEnglish, t, type Key } from "../i18n/index.ts";
+import { Fit, FitWords } from "../components/Fit.tsx";
 import { rich } from "../i18n/rich.ts";
 import { fromServer } from "../i18n/server-line.ts";
 import { LastStandCard } from "../components/LastStand.tsx";
@@ -125,8 +126,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
           ? gameWinner === team ? "win" : gameWinner ? "loss" : "draw"
           : placement === 1 ? "win" : "draw";
   // (A tower floor resigned is a floor lost: "Defeat", its line says so; Eric, Nov 20.)
-  const title = tower?.title
-    ? tower.title
+  const titled = () => tower?.title
+    ? t("tower.climbOver")
     : outAt !== null
     ? t("results.outAtMove", { n: outAt })
     : afk
@@ -136,6 +137,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
       : bossResult || (team && !left)
         ? t(tone === "win" ? "results.victory" : tone === "loss" ? "results.defeat" : "results.draw")
         : t("results.placeOf", { place: nth(placement), of: match.totalPlayers });
+  const title = titled();
   const name = boss ? bossInText(boss.name, true) : "";
   const headLine = tower
     ? tower.line
@@ -203,6 +205,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   // (The 50 v 50's stage table: its rows, or one line when nothing was judged, never an empty table.)
   // (After a resign the server's word never comes: the table is read from your own judged moves then, lossRows.)
   const rows = bossResult ? [] : lossRows(match);
+  const rowsEn = asEnglish(() => (bossResult ? [] : lossRows(match)));
   // (Either moves were judged or they weren't: no best move, no "move by move" under "No moves judged this game.", Dec 17.)
   const judged = rows.length > 0;
   // A guest where sign-in is set up (Eric, Dec 14: "the end game screen should just be completely wiped and just be like nothing here,
@@ -277,7 +280,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             <MatchMenu exit={exitFor(match)} />
           </div>
         )}
-        <EndHeadline title={title} line={headLine} tone={tone} />
+        <EndHeadline title={title} en={asEnglish(titled)} line={headLine} tone={tone} />
         {left ? (
           // (Your place when you left; the match went on without you, or, solo, stopped there.)
           !alone && (
@@ -353,7 +356,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
             review's Est. rating.) */}
         {scariest.length > 0 && !alone && (
           <div class="scariest">
-            <h2 class="small muted">{t("results.dangerous")}</h2>
+            <h2 class="small muted"><Fit k="results.dangerous" /></h2>
             <ol>
               {scariest.map((s) => (
                 <li key={s.id} class={s.isYou ? "you" : ""}>
@@ -372,15 +375,15 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
                 <table class="stage-table">
                   <thead>
                     <tr>
-                      <th>{t("results.stage")}</th>
-                      <th>{t("results.averageLoss")}</th>
+                      <th><span class="fit-own"><Fit k="results.stage" hold /></span></th>
+                      <th><span class="fit-own"><Fit k="results.averageLoss" hold /></span></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => (
+                    {rows.map((r, i) => (
                       <tr key={r.label}>
-                        <td>{r.label}</td>
-                        <td>{t("results.pts", { n: r.avg.toFixed(1) })}</td>
+                        <td><span class="fit-own"><FitWords words={r.label} en={rowsEn[i]!.label} hold /></span></td>
+                        <td><span class="fit-own"><Fit k="results.pts" vars={{ n: r.avg.toFixed(1) }} hold /></span></td>
                       </tr>
                     ))}
                   </tbody>
