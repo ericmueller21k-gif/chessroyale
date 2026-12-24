@@ -7,8 +7,8 @@ import { LiveNumber } from "./LiveNumber.tsx";
 import { clockShown } from "../clock-text.ts";
 import { StreakFire } from "./StreakFire.tsx";
 import { Glyph } from "./Glyph.tsx";
-import { Fit, nameEms } from "./Fit.tsx";
-import { dec, t } from "../i18n/index.ts";
+import { nameEms, useFitLines } from "./Fit.tsx";
+import { dec, lang, t } from "../i18n/index.ts";
 
 /** Points with their sign, to `dp` decimals (Crowd 50 v 50's are kept to 2: scoreDp). */
 const signed = (x: number, dp: number) => (x >= 0 ? "+" : "") + dec(x, dp);
@@ -185,6 +185,10 @@ export function RaceTower({
       <span class="t-pu">{r.out ? "" : r.practice ? "∞" : r.powerUps}</span>
     </>
   );
+  // (A longer word than the English gets a smaller font in its column. The spans hold only their words: the header's styles and specs count them.)
+  const head = useRef<HTMLDivElement>(null);
+  const fits = lang() === "en" ? undefined : "";
+  useFitLines(head, `${lang()} ${mini} ${bank} ${avg}`, 6);
   // (Your row with its real place in this list: Eric, Dec 2.)
   const mine = pin ? standings.map((s, i) => ({ ...s, rank: i + 1 })).find((s) => s.isYou) : undefined;
 
@@ -194,13 +198,13 @@ export function RaceTower({
       class={`tower${compact ? " tower-compact" : ""}${mini ? " tower-mini" : ""}${bank ? "" : " tower-nobank"}${avg ? "" : " tower-noavg"}${pin ? " tower-pinned" : ""}${room ? " tower-room" : ""}`}
       style={{ "--row": `${ROW}px` }}
     >
-      <div class="tower-head">
-        <span><Fit k="match.pos" /></span>
+      <div class="tower-head" ref={head}>
+        <span data-fit={fits}>{t("match.pos")}</span>
         <span>{t("match.player")}</span>
-        <span title={t("match.ptsTitle")}><Fit k="match.pts" /></span>
-        <span title={t("match.avgTitle")}><Fit k="match.avg" /></span>
-        <span title={t("match.eloTitle")}><Fit k="match.elo" /></span>
-        <span title={t("match.bankTitleShort")}><Fit k="match.bank" /></span>
+        <span title={t("match.ptsTitle")} data-fit={fits}>{t("match.pts")}</span>
+        <span title={t("match.avgTitle")} data-fit={fits}>{t("match.avg")}</span>
+        <span title={t("match.eloTitle")} data-fit={fits}>{t("match.elo")}</span>
+        <span title={t("match.bankTitleShort")} data-fit={fits}>{t("match.bank")}</span>
         <span title={t("match.unusedPowerUps")}>
           <Glyph id="bolt" label={t("match.unusedPowerUps")} />
         </span>

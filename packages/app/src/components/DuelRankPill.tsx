@@ -15,7 +15,8 @@ import { Sheet } from "./Sheet.tsx";
  */
 export function DuelRankPill({ rank, class: cls = "" }: { rank: RankView; class?: string }) {
   const none = noRankShown(rank);
-  const division = <FitWords words={divisionShown(rank)} en={asEnglish(() => divisionShown(rank))} hold />;
+  // (A bot or a town game has no tier to name.)
+  const division = none === null && <FitWords words={divisionShown(rank)} en={asEnglish(() => divisionShown(rank))} hold />;
   return (
     <span class={`dv-rank ${cls}`} style={{ "--rank": rank.color }}>
       {none !== null ? (
