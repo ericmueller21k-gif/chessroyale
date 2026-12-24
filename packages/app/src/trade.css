@@ -150,6 +150,32 @@
 .trade-cell .locker-item .small {
   line-height: 1.1;
 }
+/* Another language's color and purity lie over the English ones, which aren't drawn and give the height, 3 px in from the card's border. */
+.trade-finish {
+  display: grid;
+  width: 100%;
+}
+.trade-finish > span {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+.trade-finish > :first-child {
+  visibility: hidden;
+}
+.trade-finish i {
+  display: block;
+  font-style: normal;
+}
+.trade-finish i::before {
+  content: attr(data-en);
+}
+.trade-finish > [data-rows] {
+  min-width: 0;
+  margin: 0 3px;
+}
+.trade-finish > [data-rows]:not(.run) > span {
+  display: block;
+}
 .trade-cell .locker-item:disabled {
   cursor: default;
 }

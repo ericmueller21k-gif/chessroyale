@@ -118,6 +118,33 @@ export function useFitRow(root: RefObject<HTMLElement>, words: string, gap = 4) 
   }, [words, gap]);
 }
 
+/**
+ * Short lines under each other in `root`, each block marked `data-rows` over its English twin (the element before it, not drawn, which gives the
+ * room): a block that takes more rows than the English, or is too wide, has its lines run on as one text (class `run`), then gets smaller,
+ * down to `min` px. All of them in one layout a round (a list can hold 100). `words`: what they say.
+ */
+export function useFitRows(root: RefObject<HTMLElement>, words: string, min = 9) {
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || lang() === "en") return;
+    const go = () => {
+      let left = [...el.querySelectorAll<HTMLElement>("[data-rows]")];
+      for (const b of left) (b.classList.remove("run"), (b.style.fontSize = ""));
+      const size = left[0] ? parseFloat(getComputedStyle(left[0]).fontSize) : 0;
+      for (let px = size + 0.25; left.length && px >= min; px -= 0.25) {
+        left = left.filter((b) => b.offsetHeight > (b.previousElementSibling as HTMLElement).offsetHeight || b.scrollWidth > b.clientWidth);
+        for (const b of left) px > size ? b.classList.add("run") : (b.style.fontSize = `${px}px`);
+      }
+    };
+    go();
+    fitting.set(el, go);
+    void document.fonts?.ready.then(() => fitting.has(el) && go());
+    return () => {
+      fitting.delete(el);
+    };
+  }, [words, min]);
+}
+
 /** Whether one of them is cut as it stands. */
 function tooLong(els: readonly HTMLElement[]): boolean {
   return els.some((el) => {

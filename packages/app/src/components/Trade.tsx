@@ -17,7 +17,7 @@ import {
   type TraderHold,
 } from "@chessroyale/core";
 import { BackButton } from "./FrontDoor.tsx";
-import { Fit, FitWords } from "./Fit.tsx";
+import { Fit, FitWords, useFitRows } from "./Fit.tsx";
 import { ItemArt } from "./Items.tsx";
 import { PageLayer } from "./PageLayer.tsx";
 import { colorName } from "../screens/Crates.tsx";
@@ -69,6 +69,31 @@ export function holdWords(h: TraderHold): string {
 const pureWords = (it: { blemish: number }) => percent(purity(it.blemish).toFixed(1));
 
 /** One copy, as the locker draws it: its picture, name, color and purity, and a line over it when it can't go in. */
+/** A copy's color and purity, a line each. In another language they take the rows the English takes, no more and no fewer, so the picture stays as it is (useFitRows). */
+function Finish({ it }: { it: TradeItem | ItemInstance }) {
+  const says = () => (showsPurity(it.def) ? [colorName(it), pureWords(it)] : ["HunChess", ""]) as [string, string];
+  const [color, pure] = says();
+  if (lang() === "en")
+    return (
+      <>
+        <span class="small">{color}</span>
+        <span class="small muted">{pure}</span>
+      </>
+    );
+  return (
+    <span class="small trade-finish">
+      <span aria-hidden="true">
+        {asEnglish(says).map((w) => (
+          <i key={w} data-en={w} />
+        ))}
+      </span>
+      <span data-rows>
+        <span>{color}</span> <span class="muted">{pure}</span>
+      </span>
+    </span>
+  );
+}
+
 function Cell({ it, held, inTrade, onTap, disabled, etched }: { it: TradeItem | ItemInstance; held?: string | null; inTrade?: boolean; onTap?: () => void; disabled?: boolean; /** It has etchings (Dec 17): its corner mark. */ etched?: boolean }) {
   const d = itemDef(it.def);
   const finish = showsPurity(it.def) ? t("trades.finish", { color: colorName(it), purity: pureWords(it) }) : t("trades.goldBlack");
@@ -89,8 +114,7 @@ function Cell({ it, held, inTrade, onTap, disabled, etched }: { it: TradeItem | 
         </span>
         {held && <span class="trade-held-line">{held}</span>}
         <strong>{itemName(it)}</strong>
-        <span class="small">{showsPurity(it.def) ? colorName(it) : "HunChess"}</span>
-        <span class="small muted">{showsPurity(it.def) ? pureWords(it) : ""}</span>
+        <Finish it={it} />
         {etched && <SheetMark />}
       </button>
     </div>
@@ -182,8 +206,10 @@ export function TradePage(p: TradePageProps) {
     ? p.hold
     : t("trades.how");
   const showFinal = (open && trade.final && !p.finalClosed) || trade.status === "done";
+  const page = useRef<HTMLDivElement>(null);
+  useFitRows(page, [...trade.give, ...trade.get, ...p.mine].map((it) => it.id).join());
   return (
-    <div class="screen shop trade-page">
+    <div class="screen shop trade-page" ref={page}>
       <div class="area-backdrop crates-backdrop crates-bg-gold" aria-hidden="true" />
       <div class="trade-head">
         <BackButton onClick={p.onBack} />
