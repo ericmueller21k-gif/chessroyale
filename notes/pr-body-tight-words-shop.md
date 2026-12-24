@@ -24,7 +24,7 @@ Eric: "a full sweep of things that can be just trimmed from a text standpoint �
 - Twice, "You can buy crates and crate keys with coins." is visible → the special offer is visible.
 - A bought Winter Crate says "Added to your crates.You bought a Winter Crate." → "Added to your crates."
 
-**Tests here:** typecheck; four unit files (97 tests); 14 shop, coins and Stripe e2e tests and the welcome crate and chest specs, on phone and computer. Shop, coins, checkout, delete, a crate's page, the Welcome Crate and the boss crate choice were looked at in all eight key sizes. Stills: branch `stills/tight-words-shop`. Note: `docs/decisions/2026-12-24-shop-words.md`.
+**Tests here:** typecheck; four unit files (97 tests); 14 shop, coins and Stripe e2e runs and the Welcome Chest spec on phone and computer; the Welcome Crate spec (phone only). Shop, coins, checkout, delete, a crate's page, the Welcome Crate and the boss crate choice were looked at in all eight key sizes. Stills: branch `stills/tight-words-shop`. Note: `docs/decisions/2026-12-24-shop-words.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
