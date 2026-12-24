@@ -6,13 +6,13 @@
  *   every N-th. A brain is what plays the bot's moves:
  *     `maia`      Maia at the rating (she's loaded);
  *     `sf`        Stockfish at that strength, 1320 at least (without Maia, before Dec 24);
- *     `bot`       the stand-in as the app plays it (RANKED_1V1.bot.standIn), at any rating;
+ *     `bot`       the stand-in as the app plays it (BOT_STAND_IN), at any rating;
  *     `t<n>`      the stand-in's draw at `<n>`: a try. `900=t15`: at that rating alone.
  *     `@<nodes>` after any stand-in: its search's nodes (`t5@250000`).
  *   npx tsx packages/sim/scripts/town-bots.ts scores <dir>   the bot's score (a win 1, a draw a half) from the logs under <dir>
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { BOSS_BRAIN, BOSS_STAND_IN, DEFAULT_SETTINGS, ENGINE_MAX_ELO, ENGINE_MIN_ELO, RANKED_1V1, mulberry32 } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_STAND_IN, BOT_STAND_IN, DEFAULT_SETTINGS, ENGINE_MAX_ELO, ENGINE_MIN_ELO, mulberry32 } from "@chessroyale/core";
 import { HumanUciEngine, easyDraw } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { Chess } from "chess.js";
@@ -45,9 +45,9 @@ async function play(ratings: number[], brains: string[], games: number, seed: nu
     const rng = mulberry32(seed * 100_000 + g * 97 + rating);
     const human = async (fen: string) => (await maia.candidates(fen, rating, null, { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, multipv: BOSS_BRAIN.multipv, seed: Math.floor(rng() * 2 ** 31) + 1 }))!.best!;
     const [kind, at] = brain.split("@") as [string, string?];
-    const nodes = Number(at ?? RANKED_1V1.bot.standIn.nodes);
+    const nodes = Number(at ?? BOT_STAND_IN.nodes);
     const t = kind.startsWith("t") ? Number(kind.slice(1)) : null;
-    const settings = { ...BOSS_STAND_IN, draw: t === null ? RANKED_1V1.bot.standIn.draw : ([[0, t], [1, t]] as const) };
+    const settings = { ...BOSS_STAND_IN, draw: t === null ? BOT_STAND_IN.draw : ([[0, t], [1, t]] as const) };
     const theBot = async (fen: string) => {
       if (kind === "maia") return human(fen);
       if (kind === "sf") return engine.playAtElo(fen, Math.max(ENGINE_MIN_ELO, Math.min(ENGINE_MAX_ELO, rating)));
