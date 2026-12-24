@@ -219,8 +219,8 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(rows.find((r) => r[0] === "Common")).toEqual(["Common", "40%", "40%", "40%", "38%"]);
     expect(rows.find((r) => r[0] === "Rider")).toEqual(["Rider", "–", "–", "–", "2%"]);
     expect(text("crates")).toContain("The Spring Crate's items come from no other crate. The Carrot Sword comes in its own colors: Orange 80%, Yellow 10% or Purple 10%.");
-    expect(text("crates")).toContain("Landing on Rider gives one of 5 rides, each as likely: Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket.");
-    expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each as likely, and Rainbow, Gold Leaf, Aurora and Galaxy come from no other crate.");
+    expect(text("crates")).toContain("Landing on Rider gives one of 5 rides, each equally likely: Shopping Cart, Robo Vac, Magic Carpet, Skateboard and Rocket.");
+    expect(text("crates")).toContain("A boss's ride from its own crate always comes in Pearl, Rainbow, Gold Leaf, Aurora or Galaxy, each equally likely, and Rainbow, Gold Leaf, Aurora and Galaxy come from no other crate.");
   });
 
   it("the random champion (Dec 21): its price, champions and colors with their odds, once one is on sale; nothing about it before", () => {
@@ -228,7 +228,7 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(said([])).not.toContain("champion");
     const t = said(["ninja", "storm-wizard"]);
     expect(t).toContain("A random champion costs 500 coins. Your champion fights in the God King's place in your boss battles, and only you see it. You can't trade champions. In Belgium, the Shop doesn't sell them.");
-    expect(t).toContain("You get one of 2 champions, each as likely: Ninja or Storm Wizard. A champion and color you already have rolls again, so the odds move as you collect them.");
+    expect(t).toContain("You get one of 2 champions, each equally likely: Ninja or Storm Wizard. A champion and color you already have rolls again, so the odds move as you collect them.");
     expect(said(["ninja"])).toContain("You get Ninja. A champion and color you already have");
     for (const c of CHROMAS) expect(t).toContain(`${c.name} (${c.weight}%)`);
     // (Short points, however many are on sale: eight here, each with a name of two words.)
@@ -238,7 +238,7 @@ describe("the Handbook's numbers come from the settings", () => {
     // (The page as it is: the champions on sale and their price, from the settings.)
     const now = text("crates");
     expect(now).toContain(`A random champion costs ${SHOP.champions.price} coins.`);
-    expect(now).toContain(`You get one of ${SHOP.champions.roll.length} champions, each as likely: Storm Wizard, Ninja, Reina, God Queen, Goose, Bunny or Baboon.`);
+    expect(now).toContain(`You get one of ${SHOP.champions.roll.length} champions, each equally likely: Storm Wizard, Ninja, Reina, God Queen, Goose, Bunny or Baboon.`);
     expect(said([], "refunds")).toContain("and get those coins back. Crates and crate keys can't be returned.");
     expect(said(["ninja"], "refunds")).toContain("and get those coins back. Crates, crate keys and random champions can't be returned.");
   });
@@ -247,7 +247,7 @@ describe("the Handbook's numbers come from the settings", () => {
     const said = (roll: readonly string[], capsule: readonly string[], id = "crates") => handbookPage({ ...HANDBOOK_DEFAULTS, champions: { price: 500, roll, capsule } }).sections.find((s) => s.id === id)!.blocks.flatMap((b) => (b.kind === "list" ? b.items.map(inlineText) : [])).join(" ");
     const two = ["ninja", "storm-wizard"];
     const alone = said([], two);
-    expect(alone).toContain("Every account gets one free Welcome Champion Capsule. It holds a random champion. Your champion fights in the God King's place in your boss battles, and only you see it. You can open it from level 5, in Belgium too, and you can never trade the champion. The capsule holds one of 2 champions, each as likely: Ninja or Storm Wizard.");
+    expect(alone).toContain("Every account gets one free Welcome Champion Capsule. It holds a random champion. Your champion fights in the God King's place in your boss battles, and only you see it. You can open it from level 5, in Belgium too, and you can never trade the champion. The capsule holds one of 2 champions, each equally likely: Ninja or Storm Wizard.");
     for (const c of CHROMAS) expect(alone).toContain(`${c.name} (${c.weight}%)`);
     expect(alone).not.toContain("costs 500 coins");
     const both = said(two, two);
@@ -265,8 +265,8 @@ describe("the Handbook's numbers come from the settings", () => {
       `The Shop sells crates for coins. A Winter Crate, a Beta Crate or a Spring Crate costs ${offerPrice("gift")} coins, and each opens with a key. A Boss Crate costs ${offerPrice("boss")} coins. ${offerLine("boss")}`,
     );
     expect(t).toContain(`The Crate + Key Bundle costs ${offerPrice("bundle")} coins. ${offerLine("bundle")}`);
-    expect(offerLine("boss")).toBe(`It's one of ${shopBossCrates().length} bosses' crates, each as likely, and opens without a key.`);
-    expect(t).toContain("Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate, a Beta Crate or a Spring Crate, each as likely.");
+    expect(offerLine("boss")).toBe(`It's one of ${shopBossCrates().length} bosses' crates, each equally likely, and opens without a key.`);
+    expect(t).toContain("Each crate has a 5% chance of being a Mythic Crate. Otherwise it's a Winter Crate, a Beta Crate or a Spring Crate, each equally likely.");
   });
 });
 

@@ -310,7 +310,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     own `pool` (`/api/play`, `/api/squads/play`, `/api/squads/party`, `/api/1v1/play`: `testPool` in `index.ts`); a 1 v 1
     game's own `clock=SECONDS` (each side's clock, no increment: `/api/1v1/play`); a crate's forced
     `fischer` and `shiny` (`/api/locker/open`: since Nov 9 only where `TEST_SWITCHES` is "1", never an admin's on production), and its
-    `bonus` (Nov 24: `true` or a crate's id; where `TEST_SWITCHES` is "1" an opening gives a bonus crate only when asked, so tests' counts
+    `bonus` (Nov 24: `true` or a crate's id; where `TEST_SWITCHES` is "1" an opening gives a bonus item only when asked, so tests' counts
     stay put; production always rolls its own and ignores it: shop.md, "The bonus crate"). One check,
     `testSwitchesOn` (`admin.ts`). And the Worker variable `CUTSCENE_HOLD_MS` (1 000 to 120 000, only with `TEST_SWITCHES` "1"; the e2e
     server's is 12 000): the Hidden Boss's cutscene's hold online instead of `RECLUSE_CUTSCENE.holdMs`, the scene sped up to fit it.

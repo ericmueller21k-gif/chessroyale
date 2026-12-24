@@ -1173,11 +1173,18 @@ function duelSection(rows: Awaited<ReturnType<typeof duelFlagList>>): string {
 ${rows.length ? rows.map(row).join("") : `<tr><td colspan="6" class="muted">Nobody is flagged.</td></tr>`}</table></div>`;
 }
 
-/** The case page's 1 v 1 level: where it stands, why, and the press to work it out now. */
-function duelLevelCard(v: DuelVerdict | null): string {
+/**
+ * The case page's 1 v 1 level: where it stands, how far past its bar and how many games were read, with the press to work it out now. Why
+ * and every number fold away, less what the case's own reason (`said`, just above on the page) says already.
+ */
+function duelLevelCard(v: DuelVerdict | null, games: CaseDetail["duels"], said: string): string {
   if (!v) return "";
-  return `<div class="card"><b>1 v 1 level: <span class="${v.level === "none" ? "" : v.level}">${esc(v.level)}</span></b> · evidence ${v.score}${v.reasons.length ? `<br>${v.reasons.map(esc).join("<br>")}` : ""}<br><span class="muted">${duelNumbers(v.signals)}</span>
-<form class="row" method="post"><button name="action" value="duel:weigh">Weigh their 1 v 1 games now</button></form></div>
+  const top = v.signals.strongest;
+  const past = v.level === "none" ? " · nothing past a bar" : top ? ` · ${timesBar(top.evidence, top.bar, v.level)}` : "";
+  const why = v.reasons.filter((r) => !said.includes(r));
+  return `<div class="card"><b>1 v 1 level: <span class="${v.level === "none" ? "" : v.level}">${esc(v.level)}</span></b>${past} · ${games.filter((g) => g.check).length} of ${games.length} games read
+<form class="row" method="post"><button name="action" value="duel:weigh">Weigh their 1 v 1 games now</button></form>
+<details><summary>The full numbers</summary>${why.length ? `${why.map(esc).join("<br>")}<br>` : ""}<span class="muted">${duelNumbers(v.signals)}</span></details></div>
 ${about(DUEL_ABOUT)}`;
 }
 
@@ -1308,7 +1315,7 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
   return said.join(" ");
 }
 
-function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = "", claus: ClausHold | null = null, present: ClausHold | null = null, now = Date.now()): string {
+export function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = "", claus: ClausHold | null = null, present: ClausHold | null = null, now = Date.now()): string {
   const c = d.case;
   const openAppeal = d.appeals.find((a) => a.status === "open");
   // (Each question says what the button does to this player as their case stands.)
@@ -1346,7 +1353,8 @@ function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock |
 <p class="muted">Hard positions (fewer than ${Math.round(FAIRPLAY.signals.hardShare * 100)}% of the crowd found the best move) are in bold; grayed rows don't count (opening, forced, obvious, decided, power-up).</p>
 ${d.matches.map(match).join("") || '<p class="muted">No online matches recorded.</p>'}
 `;
-  const duels = `<h2>1 v 1 games (${d.duels.length})</h2>${duelLevelCard(d.duel)}${d.duels.map(duelCard).join("") || '<p class="muted">None kept.</p>'}
+  // (The games that were read first, each part newest first.)
+  const duels = `<h2>1 v 1 games (${d.duels.length})</h2>${duelLevelCard(d.duel, d.duels, c?.reason ?? "")}${[...d.duels.filter((g) => g.check), ...d.duels.filter((g) => !g.check)].map(duelCard).join("") || '<p class="muted">None kept.</p>'}
 `;
   // (The games there are come first.)
   return `<p><a href="/admin/fairplay">← Fair play</a></p><h1>${esc(d.player.name)}</h1>

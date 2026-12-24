@@ -220,7 +220,7 @@ export async function openForgeCrate(
       now,
       when: cond("EXISTS (SELECT 1 FROM forge_crates WHERE user_id = ? AND opened_at IS NULL)", userId),
       legs: [leg.forgeCrateOut(userId, { id, def: roll.def }, now), leg.item(userId, { ...roll, id, noTrade: true }, FORGE_CRATE_ID, now)],
-      ...openEtching(etch, id, now),
+      ...openEtching([{ item: id, etch }], now),
     });
     again = done !== "applied";
   }

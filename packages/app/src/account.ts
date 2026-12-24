@@ -4,7 +4,7 @@ import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
 import { chunk } from "./stale.ts";
 import { gateAnswered, noteSiteReached, noteSiteSignedOut, onSiteGate, siteSignedOut } from "./site-gate.ts";
-import type { BonusRoll, CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
+import type { CapsuleState, CrateRoll, EtchTier, ForgeBlock, ItemInstance, ItemLook, ItemSlot, LockerCopy, WornSlot, QuestsAnswer, ModeRankResult, ModeSummary, RankedLeaves, RankedSummary, XpGrant } from "@chessroyale/core";
 import type { ChatBlock, SoloLog } from "@chessroyale/chess";
 import { clearKeptPair, keptPairGame } from "./two-boards-kept.ts";
 
@@ -1481,20 +1481,22 @@ export async function refreshProfile(): Promise<void> {
 
 /** What a crate's opening can be asked for in a test (the test switches): Fischer Random, a shiny, a bonus crate (any, or that one). */
 export type OpenForce = { fischer?: boolean; shiny?: boolean; bonus?: true | string };
-/** A crate's opening, as the server answers it: the item, and (Nov 24) the bonus crate it gave, if any. */
-export type Opened = { roll: CrateRoll; item: ItemInstance; bonus?: BonusRoll; etching?: OpenedEtching };
+/** What one crate gave. */
+export type OpenedCrate = { roll: CrateRoll; item: ItemInstance; etching?: OpenedEtching };
+/** A crate's opening, as the server answers it: its item, and (Dec 23) its bonus crate, opened on the spot: which crate, and its item. */
+export type Opened = OpenedCrate & { opened?: OpenedCrate & { crate: string } };
 /** A crate opening's etching (Dec 17, scoresheets: the item's own, its crate slot): which, and its tier. */
 export type OpenedEtching = { etching: string; tier: EtchTier };
 
 /**
- * Opens a crate on the server, once (postOnce: a retry answers the same item and bonus). `force`: the test switches (?fischer=1,
+ * Opens a crate on the server, once (postOnce: a retry answers the same items). `force`: the test switches (?fischer=1,
  * ?shiny=1, ?bonus=1 or ?bonus=<crate>), honored only for those allowed them (test-switches.ts; the server checks too). The locker it
- * answers (the bonus crate and its key in it) is yours at once.
+ * answers (both items in it, with a bonus crate) is yours at once.
  */
 export async function openCrate(crate: string, force: OpenForce = {}): Promise<Opened> {
   const r = await postOnce<Opened & { locker: Locker }>("/api/locker/open", { crate, ...force });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
-  return { roll: r.roll, item: r.item, ...(r.bonus ? { bonus: r.bonus } : {}), ...(r.etching ? { etching: r.etching } : {}) };
+  return { roll: r.roll, item: r.item, ...(r.opened ? { opened: r.opened } : {}), ...(r.etching ? { etching: r.etching } : {}) };
 }
 
 /** Opens a Coin Boost Crate you hold (Nov 26; free, no key: COIN_BOOST.minutes of boost on), once (postOnce). Your locker comes back. */
