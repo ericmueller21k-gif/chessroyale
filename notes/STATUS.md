@@ -1453,6 +1453,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   **Languages 2 reviewed: MERGE at eebb6347e**; its helper is merging main, #1759 and #1760 (68f8bf66c) → last look → one full-lane PR. **Layout fixes 13:**
   session_01JuCWRsHJTkjw2oaqZw65Kj on claude/layout-fixes-13.
 - **Dec 24, 04:38Z: #1758 (narrator settle) is at 6b83adc84**, read, good, PR text updated. CI running; the layout watch has the sha. Merge on both, then tell Eric it's live.
+- **Dec 24, 04:50Z: languages 2 is PR #1764** at f45b3d5e0 (full-e2e; has main 5a6d307c3, #1759, #1760). Reviewer's last look asked (session_01JuCWRtM8C2ubJhvR8mDddn).
+  Merge on both, then claude/languages-server-lines. **Sign-up #1762** merges f45b3d5e0 into its one push (review fixes, layout points, words through t()).
+  **#1759 was red** for two tests that tapped "Start together" instead of Start: new sha coming from session_01JuCWRtv1MdFXphBqG55r5w, then #1760's Wrangler
+  smoke fix. **#1758:** the layout watch found the seven steps good, its walk through all five tutorials is running. Follow-up after it: at the king's and
+  champion's menu the light's frame shows 0.05 to 0.13 s before the menu (a pale strip).
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
