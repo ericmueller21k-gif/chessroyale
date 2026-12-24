@@ -32484,6 +32484,11 @@ body.mo-on .mm-scrim {
   font: 700 10px Archivo, system-ui, sans-serif;
   color: var(--fd-sub);
 }
+/* (As wide as its picture, so a longer word than "Key" has that room: Fit.) */
+.qo-thing small {
+  min-width: 100%;
+  text-align: center;
+}
 .qo-thing .item-art {
   width: 36px;
   height: 36px;
