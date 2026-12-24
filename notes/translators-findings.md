@@ -29,3 +29,4 @@ Shorter words needed (someone who knows the language checks them; the 1 v 1's gr
 - fr "Pas tant que je tiens !" ("Pas devant moi !"); pt-BR "Só por cima de mim!" fits, but not in 10% wider letters
 Chat hints that still end in dots at 320 px: de "Melde dich zum Chatten an.", "Der Chat ist nur zum Lesen.", fr "Compte requis pour écrire.", ru "Чат только для чтения." (3 px)
 Guard red with de and ru: "Der Chat ist aus." / "Чат выключен." are wider than "Chat is off." and push the button beside them (queue, both parties; tablet across and computers).
+- ru "Этаж {n} проигран · осталась 1 жизнь" (Battle Tower, a floor lost): 5 px out on the small phone, 8 px lower on the big one: shorter words needed
