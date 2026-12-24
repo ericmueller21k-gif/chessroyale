@@ -321,6 +321,17 @@ test("a card out of view takes no tap: the right arrow held against the Colosseu
   await expect.poll(async () => (await you(page)).join(","), { message: "the first tap walks you", timeout: 8000 }).toBe("15,42");
 });
 
+test("looking back from the Colosseum's plaza: a drag half round never puts the Colosseum between the camera and your pawn", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await walkTo(page, [22, 38]);
+  const now = () => page.evaluate(() => { const w = window as any; const k = w.__townCam(); const b = k.you; return { round: Math.abs(k.heading) % 360, over: w.__townPick((b.x0 + b.x1) / 2, (b.y0 + b.fy) / 2)?.key ?? null }; });
+  const box = (await page.locator("canvas.town-canvas").boundingBox())!;
+  await lookDrag(page, box, -1);
+  await expect.poll(async () => Math.round((await now()).round), { message: "the camera looks back down the plaza", timeout: 8000 }).toBe(180);
+  expect((await now()).over, "what a tap on your pawn finds").not.toBe("coliseum");
+});
+
 /** The stills (brief: a street looking north, a home's strip, the plaza up close and from the park, the statues, the wall's corner; a look round). */
 test("stills: the fixed view (round 5)", async ({ page }) => {
   test.skip(!STILLS, "stills only (STILLS=docs/street-town-fixed)");

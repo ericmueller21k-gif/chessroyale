@@ -65,7 +65,7 @@ Eric has played the 3D town for about two weeks after it goes live (not Dec 14),
   other block stands whole, each face with its picture, down to the screen's edge; a covered side wears its own picture, its
   opposite side's mirrored, or its own front's (`world-town.ts side`). The rule is `blocks.ts nearSide` and the shader's
   `NEAR_SIDE`; a sign and a wall's lights go with their block, a block left out isn't tapped, and its home's name isn't shown.
-  Hedges and the Colosseum's ring and portal always stand (`Block.stays`).
+  Hedges always stand (`Block.stays`); the Colosseum is left out like any building (Dec 24: with the camera turned round, it hid you).
 - **Against a row, the camera turns to face it, and stays** (with the world engine only; `Town.tsx`, where `turn.aim` is called):
   stopped on a square right against a row's building (`Town3D.buildingOn`) with the row behind the camera, the base heading turns
   half round, so the camera eases round to face the row (`streetTurnMs`) and stays that way as you step away. A row behind it on
