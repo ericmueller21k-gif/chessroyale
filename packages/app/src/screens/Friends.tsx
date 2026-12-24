@@ -1,4 +1,5 @@
 import { restLine } from "../rest-words.ts";
+import { useFitLines } from "../components/Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
@@ -159,9 +160,12 @@ export function FriendsScreen({
 
 /** Friend requests to you, each with Accept and Decline (none: nothing). */
 function Requests({ id, list, run }: { id: string; list: readonly FriendRequestEntry[]; run: (p: Promise<unknown>) => void }) {
+  // (A long name in smaller text, beside Accept and Decline on a small phone.)
+  const rows = useRef<HTMLElement>(null);
+  useFitLines(rows, list.map((r) => r.name).join("\n"));
   if (!list.length) return null;
   return (
-    <section class="fd-section" aria-labelledby={id}>
+    <section class="fd-section" ref={rows} aria-labelledby={id}>
       <h2 class="fd-label" id={id}>
         {t("friends.requestsHead")}
       </h2>
@@ -169,7 +173,7 @@ function Requests({ id, list, run }: { id: string; list: readonly FriendRequestE
         {list.map((r) => (
           <div key={r.id} class="fr-row">
             <span class="fr-row-text">
-              <PlayerName name={r.name} uid={r.id} class="fr-name" />
+              <PlayerName name={r.name} uid={r.id} class="fr-name" fit />
             </span>
             <span class="fr-row-actions">
               <FdButton primary class="small" onClick={() => run(answerFriend(r.id, true))}>

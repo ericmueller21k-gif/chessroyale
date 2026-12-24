@@ -1,5 +1,5 @@
 import { Component } from "preact";
-import { t } from "../i18n/index.ts";
+import { lang, t } from "../i18n/index.ts";
 import { Fit, useFitLines } from "../components/Fit.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CROWD_PARTY, CROWD_PARTY_MAX, FRONT_DOOR, MATCHMAKING, isRankedMatch, rankedMinHumans, type ItemLook, type MatchmakingType, type Settings } from "@chessroyale/core";
@@ -322,15 +322,18 @@ export function QueueScreen({
   // A party's row, in Cancel's place: Leave, and the leader's Find match (Cancel once searching; greyed once the lobby has
   // filled) or a member's greyed "Waiting for <leader>" (never hidden). Under it, greyed, that party matches aren't ranked
   // (CROWD_PARTY.ranked: the fix round of #747, M3), on every one of its screens, so nothing moves.
+  // (A long name in smaller text, never cut: "Waiting for Gwendolyn Moo…", Dec 24.)
+  const partyButtons = useRef<HTMLDivElement>(null);
+  useFitLines(partyButtons, `${lang()} ${party?.leaderName} ${party?.leading}`);
   const partyRow = party && (
     <div class="fd-party-actions">
-      <div class="fd-party-row">
+      <div class="fd-party-row" ref={partyButtons}>
         <FdButton class="fd-party-leave" onClick={party.onLeave}>
           <Fit k="queue.leave" />
         </FdButton>
         {!party.leading ? (
           <FdButton class="fd-party-go" disabled>
-            {t("queue.waitingFor", { name: party.leaderName })}
+            <span class="fd-party-wait" data-fit>{t("queue.waitingFor", { name: party.leaderName })}</span>
           </FdButton>
         ) : idle ? (
           <FdButton primary class="fd-party-go" onClick={party.onFind}>
