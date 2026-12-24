@@ -709,6 +709,8 @@ export async function newTowerRun(sql: Sql, userId: string, now: number, opts: {
     // began since the look above, or a party floor on the climb it ends: refused the same way, and told so.)
     const raced = (open ? await busyElsewhere(sql, userId, open.id, now, opts.lobbyGone) : null) ?? (await held());
     if (raced) return raced;
+    // (The run that refused this one went with your account, deleted meanwhile.)
+    if (!(await sql.first(`SELECT 1 AS ok WHERE ${ACCOUNT_THERE}`, userId))) return { status: 404, body: { message: TOWER_LINES.noRun } };
     throw e;
   }
   const row = await sql.first<RunRow>(`SELECT ${READ_COLUMNS} FROM tower_runs WHERE id = ?`, id);

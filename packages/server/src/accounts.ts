@@ -821,7 +821,7 @@ export async function createGuest(sql: Sql, now: number, name = "Player"): Promi
   return { user: { id, name: called, icon: "♟", email: null, google_sub: null, created_at: now, pawn_color: null, resident: null, name_held: null }, token };
 }
 
-const sessionInsert = (hash: string, userId: string, now: number) => 
+const sessionInsert = (hash: string, userId: string, now: number) =>
   stmt(`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_THERE}`, hash, userId, now, now + SESSION_DAYS * DAY, userId);
 export async function createSession(sql: Sql, userId: string, now: number): Promise<string> {
   const token = randomToken();
@@ -1955,6 +1955,26 @@ function wornEtchings(l: LockerState): { etchings?: Partial<Record<ItemSlot, Etc
   return Object.keys(out).length ? { etchings: out } : {};
 }
 
+interface Rated {
+  at: number;
+  total: number;
+  ratings: { rating: number; n: number }[];
+}
+/**
+ * How many players have each rating, for "Top N%": the count reads every rated account, so from FRONT_DOOR.percentileKeepFrom players it's
+ * kept percentileKeepMs in this Worker (as ladder.ts keeps its tops), not read for each profile opened. Fewer: read each time.
+ */
+let ratedKept: Rated | null = null;
+async function ratedPlayers(sql: Sql, now: number): Promise<Rated> {
+  if (ratedKept && now >= ratedKept.at && now - ratedKept.at < FRONT_DOOR.percentileKeepMs) return ratedKept;
+  const ratings = await sql.all<{ rating: number; n: number }>(
+    `SELECT rating, COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")} GROUP BY rating`,
+  );
+  const read = { at: now, total: ratings.reduce((n, r) => n + r.n, 0), ratings };
+  ratedKept = read.total >= FRONT_DOOR.percentileKeepFrom ? read : null;
+  return read;
+}
+
 export async function publicProfile(sql: Sql, userId: string, now: number, admins: AdminCheck = NO_ADMINS, { modeRanks = false }: { modeRanks?: boolean | Partial<Record<RankMode, boolean>> } = {}): Promise<PublicProfile | null> {
   const shown = (mode: string) => (mode === "crowd" || mode === "squads") && (modeRanks === true || (typeof modeRanks === "object" && !!modeRanks[mode]));
   const u = await sql.first<{ id: string; name: string; icon: string; email: string | null; created_at: number; last_seen: number | null; rating: number | null; hide_online: number | null; pawn_color: string | null; test: number | null; test_ladder: number | null }>(
@@ -1977,9 +1997,10 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
     // a closed account has no profile, so its own isn't shown.)
     const pooled = (await sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", userId))?.status === "pool";
     const self = pooled || u.test === 1 ? 1 : 0;
-    const total = ((await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`))?.n ?? 0) + self;
+    const all = await ratedPlayers(sql, now);
+    const total = all.total + self;
     if (total >= FRONT_DOOR.percentileMinPlayers) {
-      const above = (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE rating > ? AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")}`, rating))?.n ?? 0;
+      const above = all.ratings.reduce((n, r) => (r.rating > rating ? n + r.n : n), 0);
       top = topPercent(above + 1, total);
     }
   }

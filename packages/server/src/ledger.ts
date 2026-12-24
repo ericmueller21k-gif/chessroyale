@@ -695,7 +695,13 @@ export function moveCopiesStatements(
       ...op.when.params,
     ),
     ...rest.map((l, i) => stmt(`INSERT INTO ledger (${COLS}) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${ours.sql}`, ...row(l, i + 1), ...ours.params)),
-    stmt(`DELETE FROM equipped_items WHERE item_id IN (SELECT value FROM json_each(?)) AND ${ours.sql}`, JSON.stringify(moves.map((m) => m.item)), ...ours.params),
+    // (By the givers' keys, as the boards below: a search, never a scan of everyone's worn items.)
+    stmt(
+      `DELETE FROM equipped_items WHERE user_id IN (SELECT value FROM json_each(?)) AND item_id IN (SELECT value FROM json_each(?)) AND ${ours.sql}`,
+      JSON.stringify([...new Set(moves.map((m) => m.from))]),
+      JSON.stringify(moves.map((m) => m.item)),
+      ...ours.params,
+    ),
     // (A crate board on its giver's boards: the shop's `equipped` row, slot "board", names the copy (Dec 19). Left, it came on again were the
     // copy traded back (Dec 21). By the givers' keys, so a search, never a scan.)
     stmt(
