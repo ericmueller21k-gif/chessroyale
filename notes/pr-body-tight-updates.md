@@ -4,7 +4,7 @@ Pages an hour, a day and a week old were played against today's server, swapped 
 
 **What changed for players**
 - **A crate with an item newer than the page:** the crate was spent and the item yours, but the page showed "Cannot read properties of undefined", and going back to the Crates tab broke the whole page. It now says to reload, and the reveal comes after that. The Forge Crate and the Welcome Chest say the same.
-- **A 1 v 1 or Auto Chess search:** each deploy restarts the matchmaker, and the search ended with "Couldn't find a match. Try again." It now asks again, 10 times in a row at most (`RANKED_1V1.searchRetries`). A first tap that fails, or a paused mode, still says so at once.
+- **A 1 v 1 or Auto Chess search:** each deploy restarts the matchmaker, and the search ended with "Couldn't find a match. Try again." It now asks again, 10 times in a row at most (`RANKED_1V1.searchRetries`), so a server that stays down is told after about 20 seconds, where it was at once. A paused mode still says so at once.
 - **The app's styles missing for some seconds after a deploy:** the whole page stayed unstyled. It now says "Couldn't load the game." (as for the app's script) and loads again by itself, once a minute at most.
 
 **New words:** `crates.reload`: (none) → "Reload the page to see your new item." In every key size: branch `stills/tight-updates`.
@@ -17,7 +17,7 @@ Pages an hour, a day and a week old were played against today's server, swapped 
 
 **Lane:** targeted. The crate and search changes are in the app only: no roll, odds, coins, rating or stored data. `main.tsx` makes CI run the whole suite. #1798 also edits `Crates.tsx`, in other lines.
 
-**Ran here:** typecheck; all unit tests (5,598 pass); the new and changed browser tests on a phone.
+**Ran here:** typecheck; the new and changed browser tests on a phone, and four search tests nearby. All 5,598 unit tests passed before the merge with main and the search's last edit; after those, only the search, stale-page and loading-bar ones were run again. The Forge Crate's line has no test of its own.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
