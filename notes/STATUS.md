@@ -1330,6 +1330,13 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **The front page on phones** already stacks Chess first / AntiCheat / Rank Protection in one column (he asked; picture sent).
 - **The staging run is DONE** (Dec 24, 00:01 to 00:13Z, once, on Eric's yes): 952 of 1,000 got in and finished (Dec 17: about 323), 48 never got in, half of them in the first 11 s, with 404s (likely the brand new address still spreading; being checked). Restore 17 s, its undo 12 s, both right. Staging deleted and checked. Files: notes/staging-dec24. The load helper writes the report. No second run without asking.
 - **Merged:** #1739 (tutorial small fixes, main c6c990ed6). Reviews under way: claude/engine-fixes c38772b72, claude/languages-2-base c1e6b96b4. Ready and waiting for #1743: claude/bonus-end-card dc0bf689f.
+- **Dec 24, 00:50Z: Eric's home card (message 58)** = #1748, my branch at 8130d19f0: View profile under the rank, a gold Tutorial button in the corner, "Don't
+  show this on my home page" (kept per device), Events without its inner box. With the layout watch; merge on green, then tell Languages base (Home.tsx).
+- **Dec 24, 00:50Z: #1743 (bonus crate opens itself) is merged** (main da4ef6dd5). #1745 failed on tower-party.spec.ts:169 (its button now says "Open it now")
+  and #1746 conflicts in handbook.test.ts: both helpers told to merge main and send new shas. Bonus end card too.
+- **Dec 24, 00:50Z: engine fixes** reviewed: MERGE, two small SHOULDs going in, then a delta review and a full-lane PR. **Shop odds** passed the layout watch.
+- **Dec 24, 00:50Z: staging report** = #1747 (docs, load scripts). True number: 863 of 1,000 got into a match (not 952). Next job for that helper: a held seat
+  that lapses goes to the next player first (review needed).
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
