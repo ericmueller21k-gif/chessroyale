@@ -5190,9 +5190,13 @@ export const RANKED_1V1 = {
   gamesClear: { atOnce: 200, rounds: 10 },
   /**
    * The bot (unranked; on the player's device): Maia at the player's hidden rating (the bosses' human-like engine, its
-   * own draw), Stockfish at that strength while Maia loads or above `maiaMax`. It thinks within `thinkMs` (never more
+   * own draw); while Maia loads, or can't, the stand-in (`standIn`), and Stockfish at that strength past it or `maiaMax`. It thinks within `thinkMs` (never more
    * than `clockShare` of what its clock has left). An engine that hasn't answered `stallMs` past its think (an error, a paused or
    * hung worker) is given up on, and the bot plays a legal move at random, as a resident does while Maia is down.
+   *
+   * `standIn`: without Maia, a bot rated `upTo` or under plays the bosses' easy stand-in (BOSS_STAND_IN's draw at its rating), from a
+   * search of `nodes`, small enough for a phone in a bullet game. Stockfish's own strength stops at 1320, with no blunders
+   * (docs/decisions/2026-12-24-town-bots-no-maia.md; reports/town-bots.md).
    *
    * `draw`: how the bot answers your draw offer (Eric, Dec 2: a bot that never answered locked the game;
    * docs/decisions/2026-12-02-bot-draw-offer.md; `botTakesDraw` in @chessroyale/chess/duel). It answers `answerMs` after the offer,
@@ -5212,6 +5216,7 @@ export const RANKED_1V1 = {
     thinkMs: [600, 2600] as readonly [number, number],
     clockShare: 0.05,
     stallMs: 4000,
+    standIn: { upTo: 1500, nodes: 40_000 },
     draw: { answerMs: [600, 1100] as readonly [number, number], evalNodes: 40_000, behind: 0.2, level: 0.06, fromPly: 30, fewPieces: 4, fewLevel: 0.12, behindMaterial: 3 },
     greetMs: [500, 2500] as readonly [number, number],
   },
