@@ -621,6 +621,12 @@ p {
   font-weight: 700;
   white-space: nowrap;
 }
+/* (No line of its own in this game, or none just then: on the board, on a card.) */
+.mw-on-board {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+}
 /* The bought boards' frame (Eric, Dec 12, his option C: "outside the window ... the border itself sits behind everything else ... it's
    going to extend a bit out more than a real board does, which has no issue as long as it sits beneath everything else"): a soft blend
    of the board's two colors going around it (--sq-edge, core boards.ts boardVars), just outside the squares, so the board keeps its

@@ -23,7 +23,7 @@ The design, its calls settled with Eric (Nov 18): [docs/decisions/2026-11-18-bat
   third loss ends the run. Every floor is one snug room in HunChess's colors (the town's
   challenge room as the model: `town/shops/challenge.ts`), its number big on both side walls; you walk in to the board and the
   floor's bosses come out of the top door. Between floors you may stop: the run is saved on the server (guests too) and resumes
-  on that floor; a solo floor rejoins after a reload.
+  on that floor; a solo floor rejoins after a reload (its page waits: crowd.md, "Coming back").
 - A party (up to 4) picks every move: the most picked is played, a tie goes to the engine's best (`partyMove`, `partyCloseCp` 0), the
   Boss Battle party's no-pick rules. Every member keeps a copy of the party's climb (below, "The party").
 - Built on **the board layer** (`packages/chess/src/board-layer.ts`, built Nov 18): one state per square, edge and piece, every

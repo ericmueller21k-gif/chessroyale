@@ -851,6 +851,7 @@
       "paths": [
         "packages/app/src/screens/Queue.tsx",
         "packages/app/src/screens/CrowdParty.tsx",
+        "packages/app/src/match-wait.tsx",
         "packages/app/src/screens/Lobby.tsx",
         "packages/app/src/components/LobbyChat.tsx",
         "packages/server/src/matchmaker.ts",
@@ -859,6 +860,7 @@
       ],
       "specs": [
         "e2e/busy.spec.ts",
+        "e2e/back-into-match.spec.ts",
         "e2e/lobby-close.spec.ts",
         "e2e/matchmaking.spec.ts",
         "e2e/multiplayer.spec.ts",

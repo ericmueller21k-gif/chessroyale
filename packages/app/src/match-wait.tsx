@@ -1,10 +1,11 @@
 import type { JSX } from "preact";
 import { LEAVING } from "@chessroyale/core";
 import { t } from "./i18n/index.ts";
+import { ACROSS_CLASS } from "./tablet-across.ts";
 
 /**
- * Coming back into an online game (a reload, the app opened again: a 50 v 50, a raid, Squads, a 1 v 1, auto chess): the game's own page from the first
- * frame, before its code and the server's answer are in (Dec 24; docs/decisions/2026-12-24-back-into-a-match.md). As the page goes away
+ * Coming back into an online game (a reload, the app opened again: a 50 v 50, a raid, Squads, a 1 v 1, auto chess, a tower's floor): the game's own page from the
+ * first frame, before its code and the server's answer are in (Dec 24; docs/decisions/2026-12-24-back-into-a-match.md). As the page goes away
  * (App.tsx) this device notes where the board and the panels round it stood; `MatchWait` draws them there, the board empty, so nothing
  * moves as the game arrives. The note also says that the game had begun, so its queue is never shown on the way back.
  */
@@ -32,9 +33,11 @@ export interface KeptPage {
 
 const KEY = "brc.matchPage";
 const win = () => `${innerWidth}x${innerHeight}`;
+/** Where `el` is on the page. (A tablet on its side: the page's own frame starts under its black bar, tablet-across.ts, and what's fixed is placed from there.) */
 const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
-  return { x: r.x, y: r.y, w: r.width, h: r.height };
+  const root = document.documentElement;
+  return { x: r.x, y: r.y - (root.classList.contains(ACROSS_CLASS) ? root.getBoundingClientRect().y : 0), w: r.width, h: r.height };
 };
 
 /**
@@ -108,7 +111,7 @@ export function MatchWait({ page }: { page: KeptPage }) {
       ))}
       <div class="mw-board" style={at(page.board)} />
       <div class="mw-status" role="status" style={at(page.status ?? page.board)}>
-        {t("notices.connecting")}
+        <span class={page.status ? undefined : "mw-on-board"}>{t("notices.connecting")}</span>
       </div>
     </div>
   );
