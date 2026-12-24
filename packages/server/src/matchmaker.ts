@@ -68,6 +68,9 @@ export interface PlayOptions {
   engine?: boolean;
 }
 
+/** By then every seat held in a lobby as it was left has lapsed or been taken: a hold's time, and a second for clocks apart. */
+const LAPSED_MS = CAPACITY.queue.reservationMs + 1_000;
+
 /**
  * PLAY: one Durable Object per queue (mode and matchmaking type, and region when CAPACITY.queue.byRegion is on).
  * Default: players join the lobby that's filling until it's full or a minute has passed since it opened, then it
@@ -86,6 +89,12 @@ export class Matchmaker extends DurableObject<Env> {
   private waiters = new Map<string, (code: string) => void>();
   /** The lobby filling up, per group of the rules ("all" for unranked). */
   private current = new Map<string, string>();
+  /**
+   * The lobbies filled before it that may still be waiting, oldest first, each with when to ask it for a seat again: every seat was taken or
+   * held as it was left, and a hold lapses when its player never connects (a phone that drops on the way). In memory only: if it's lost, they
+   * start at their fill time.
+   */
+  private earlier = new Map<string, { code: string; askAt: number }[]>();
   private forming: Promise<void> | null = null;
   private again: ReturnType<typeof setTimeout> | null = null;
   private lobbyOptions: { overrides: LobbyRecord["overrides"]; fillMs: number; botsOff: boolean; crowdWaitsForFull: boolean; squads: boolean; duel: boolean; autochess: boolean; engine: boolean } = {
@@ -444,35 +453,54 @@ export class Matchmaker extends DurableObject<Env> {
       countCall("mm.createFailed");
       return false;
     }
-    this.current.set(key, fresh);
-    await this.ctx.storage.put("current", Object.fromEntries(this.current));
+    await this.fill(key, fresh);
     this.placeAll([t], fresh);
     return true;
   }
 
+  /** `fresh` is the group's filling lobby now; the one before it is kept in `earlier`. */
+  private async fill(key: string, fresh: string): Promise<void> {
+    const before = this.current.get(key);
+    if (before) this.earlier.set(key, [...(this.earlier.get(key) ?? []), { code: before, askAt: Date.now() + LAPSED_MS }]);
+    this.current.set(key, fresh);
+    await this.ctx.storage.put("current", Object.fromEntries(this.current));
+  }
+
   /**
-   * Single players (a 50 v 50's or a raid's): the seats left in the group's filling lobby first, then new lobbies. A lobby answers how
-   * many of the tickets it took, from the first (lobby-do.ts reserveSeats); one whose account already holds a seat there is taken holding
-   * nothing more, so that number can be more than the seats it held. No seats are counted here: the lobby alone knows its room, and a new
-   * one opens only when it stops at a ticket it has no room for (or no longer takes players).
+   * Single players (a 50 v 50's or a raid's): seats that lapsed in the lobbies before first, then the group's filling lobby, then new ones.
+   * A lobby answers how many of the tickets it took, from the first (lobby-do.ts reserveSeats); one whose account already holds a seat there
+   * is taken holding nothing more, so that number can be more than the seats it held. No seats are counted here: the lobby alone knows its
+   * room, and a new one opens only when it stops at a ticket it has no room for (or no longer takes players).
    */
   private async seatSingles(key: string, tickets: Ticket[]): Promise<boolean> {
     let rest = tickets;
-    const code = this.current.get(key);
-    if (code) {
+    /** As many of them as this lobby takes, from the first. */
+    const into = async (code: string) => {
       countCall("mm.reserve");
       const got = await this.lobby(code)
         .reserve(rest.length, CAPACITY.queue.reservationMs, accountsOf(rest))
         .catch(() => 0);
-      if (got > 0) {
-        const placed = rest.slice(0, got);
-        // Someone switching from Bots off: bots fill a minute after they first joined, at the latest.
-        const since = earliestSince(placed);
-        if (since !== undefined) await this.lobby(code).hurry(since + this.lobbyOptions.fillMs).catch(() => undefined);
-        this.placeAll(placed, code);
-        rest = rest.slice(got);
-      }
+      if (got <= 0) return;
+      const placed = rest.slice(0, got);
+      // Someone switching from Bots off: bots fill a minute after they first joined, at the latest.
+      const since = earliestSince(placed);
+      if (since !== undefined) await this.lobby(code).hurry(since + this.lobbyOptions.fillMs).catch(() => undefined);
+      this.placeAll(placed, code);
+      rest = rest.slice(got);
+    };
+    // The lobbies left earlier first, once the holds they were left with have lapsed. A full one is asked again after another hold's time
+    // while it's still waiting for someone, and forgotten once it has started.
+    const now = Date.now();
+    for (const l of [...(this.earlier.get(key) ?? [])]) {
+      if (!rest.length) break;
+      if (l.askAt > now) continue;
+      await into(l.code);
+      if (!rest.length) break;
+      if (await this.lobby(l.code).joinable().catch(() => false)) l.askAt = Date.now() + LAPSED_MS;
+      else this.earlier.set(key, this.earlier.get(key)!.filter((x) => x !== l));
     }
+    const code = this.current.get(key);
+    if (code && rest.length) await into(code);
     while (rest.length) {
       const { overrides, fillMs, botsOff, crowdWaitsForFull, engine } = this.lobbyOptions;
       let granted: number | boolean = false;
@@ -499,8 +527,7 @@ export class Matchmaker extends DurableObject<Env> {
         countCall("mm.createFailed");
         return false;
       }
-      this.current.set(key, fresh);
-      await this.ctx.storage.put("current", Object.fromEntries(this.current));
+      await this.fill(key, fresh);
       const n = granted === true ? want : granted;
       this.placeAll(rest.slice(0, n), fresh);
       rest = rest.slice(n);

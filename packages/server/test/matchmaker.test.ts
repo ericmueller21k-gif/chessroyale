@@ -113,6 +113,27 @@ describe("matchmaker", () => {
     expect(codeOf(await mm.next({}, 60_000))).not.toBe(code);
   });
 
+  it("the lobbies filled before are each asked once more, when their holds have lapsed, and full ones never again: a surge stays cheap", async () => {
+    vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ["Date"] });
+    try {
+      const L = lobbies(0);
+      const mm = matchmaker(L.ns);
+      await Promise.all(Array.from({ length: 550 }, () => mm.next({}, 60_000)));
+      const calls = async () => {
+        const before = L.calls();
+        await mm.next({}, 60_000);
+        return L.calls() - before;
+      };
+      expect(await calls()).toBe(1);
+      vi.setSystemTime(Date.now() + CAPACITY.queue.reservationMs + 1_000);
+      // (The five full ones, and the one filling.)
+      expect(await calls()).toBe(6);
+      expect(await calls()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("past the admission rate: busy, in line with a ticket, about N s; asking again keeps the place, then a seat", async () => {
     const L = lobbies(0);
     const q = new QueueCore(cfg({ admitPerSecond: 0.001, admitBurst: 2 }), Date.now());
