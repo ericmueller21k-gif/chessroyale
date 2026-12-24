@@ -104,7 +104,7 @@ test.describe("never waiting for good, no service worker (a first visit, before 
   });
 
   // (Dec 24, a review: the tap did nothing, nor did any tap after it. The words are a file of their own since the languages.)
-  test("a sheet whose words won't load (Dec 24) says so over the screen, closes, says so at the next tap too, and Try again opens it, never loading the page again", { tag: "@phone-only" }, async ({ page }) => {
+  test("a sheet whose words won't load (Dec 24) says so over the screen, closes, says so at the next tap too, and Try again opens it, never loading the page again except as stale.ts does", { tag: "@phone-only" }, async ({ page }) => {
     await asSignedIn(page, "words");
     let failing = true;
     await page.route(/\/assets\/english-coins-[^/]*\.js$/, (r) => (failing ? r.abort("connectionreset") : r.continue()));

@@ -84,7 +84,7 @@ export function worded<P extends object>(Screen: ComponentType<P>, areas: readon
 
 /**
  * A screen whose part of the game didn't load: says so, with Try again (greyed while it tries). Drawn as the app's error screen is. `load`:
- * its group's `preload`; `onLoad`: it's here. With `onClose` it's a sheet over the screen, which never loads the page again: a match may be
+ * its group's `preload`; `onLoad`: it's here. With `onClose` it's a sheet over the screen, which never loads the page again, except as stale.ts does: a match may be
  * going on under it. (TownPage.tsx shows it too: the town's load is its own.)
  */
 export function LoadFailed({ load, onLoad, onClose }: { load: () => Promise<unknown>; onLoad: () => void; onClose?: () => void }) {
@@ -92,7 +92,7 @@ export function LoadFailed({ load, onLoad, onClose }: { load: () => Promise<unkn
   const gone = useRef(false);
   useEffect(() => () => void (gone.current = true), []);
   // Try again: the load again; still failing, the page loads again (an older browser keeps a failed file until it does: stale.ts),
-  // unless the device says it's offline, or this is a sheet over a screen (Dec 24: a live 1 v 1), when the page stays and says so again.
+  // unless the device says it's offline, or this is a sheet over a screen (Dec 24: a live 1 v 1), when the page stays (except as stale.ts does) and says so again.
   const retry = () => {
     setTrying(true);
     void load().then((m) => {
