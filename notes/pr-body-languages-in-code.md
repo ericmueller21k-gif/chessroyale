@@ -2,7 +2,7 @@
 
 With German picked, a boss battle in play still showed English. Those words now come from the languages' files.
 
-**English players see one change:** the claw machine says "Insert one boss token" (was "coin"), and "couldn't take your boss token" when it fails. Everything else reads and sits as before.
+**English players see two changes.** Struck in a raid, the dock says "You played worst." instead of "You played worst. You finish th." while your place isn't known (online it comes with the results). And the claw machine says "Insert one boss token" (was "coin"), and "couldn't take your boss token" when it fails. Everything else reads and sits as before.
 
 **In another language**
 - Now translated: the boss dock's lines, the score bar, the two-board match, match challenges, Settings' sound names, the icon drawing tools, the shop's and crates' last lines, "TOWN" / "DUNGEON", Squads' vote countdown, labels for screen readers.
@@ -14,7 +14,7 @@ With German picked, a boss battle in play still showed English. Those words now 
 
 **So it doesn't come back:** `no-english.test.ts` fails on English words written straight into a screen; what stays is in its lists. It can't see a text kept in a variable first.
 
-**Removed:** two pieces of `Crowd.tsx` that could never be drawn. `TowerScreen` in `Tower.tsx` is opened from nowhere and can go too (not touched).
+**Removed:** two pieces of `Crowd.tsx` that could never be drawn. `TowerScreen` stays: Eric had it kept for later (Nov 19).
 
 **Changed checks (old → new)**
 - `i18n-vars.test.ts`: also reads `marked(…)`.
@@ -23,9 +23,9 @@ With German picked, a boss battle in play still showed English. Those words now 
 - New: `no-english`, `dock-words`, `i18n-forms`; more in `i18n-told` and `shop-words`. No guard of Eric's was edited.
 
 **Tests**
-- Typecheck; app and core units: 5,592 passed. `boss-dock`, `two-boards`, `claw` e2e: 63 passed; 11 of them and one of `quests` ran again on the last commit and passed.
-- English before and after at 440 x 786 and 1886 x 959: a boss battle solo and online, and 83 menus and end pages (before the last commit, which changes no English text): running animations aside, no box moved. Only the title's own unseen box got wider.
-- German in a throwaway copy (also before it), made-up words for the new keys: boss battles run solo and online, no box moves. The languages guard (`languages-coins` not run) still fails 5 of 59 screens there: four end pages on German's own titles ("Niederlage"), Settings on my overlong sound names. Chess Town timed out once under load and passed alone.
+- Typecheck; app and core units: 5,595 passed, and the app's 4,894 again with the newest main in. `boss-dock`, `two-boards`, `claw` e2e: 63 passed; 3 of them ran again on the final code and passed.
+- English before and after at 440 x 786 and 1886 x 959: a boss battle solo and online, and 83 menus and end pages (measured before the last commits): running animations aside, no box moved. Only the title's own unseen box got wider.
+- German in a throwaway copy (also before them), made-up words for the new keys: boss battles run solo and online, no box moves. The languages guard (`languages-coins` not run) still fails 5 of 59 screens there: four end pages on German's own titles ("Niederlage"), Settings on my overlong sound names. Chess Town timed out once under load and passed alone.
 
 **Lane:** targeted. Stills: branch `stills/languages-in-code`.
 
