@@ -662,7 +662,7 @@ export function scoresheets(): HandbookSection {
     body: `
 **An etching on an item keeps count of something you do while you wear it,** like the pawns you take or the rooks you take with a knight. Each item's etchings are on its scoresheet, which you can see on the item's card. The counts stay with the item, even when you trade it.
 
-- **The blacksmith in the town shop sells forges for ${n(T.forgePrice, "coin")}.** A forge etches one etching onto an item you pick, and its tier is random: ${odds}. Within a tier, every etching is as likely. In Belgium, forges can't be bought with coins.
+- **The blacksmith in the town shop sells forges for ${n(T.forgePrice, "coin")}.** A forge etches one etching onto an item you pick, and its tier is random: ${odds}. Within a tier, every etching is equally likely. In Belgium, forges can't be bought with coins.
 - **${FORGE_LINES.block.tier}** Welcome items, HunChess rides and the Weekly Cup's prize can't be forged.
 - **An item has ${n(T.slots, "slot")}.** A Silver, Gold or Platinum etching takes one, and a Transcendent etching takes all ${num(T.slots)} and counts one piece's captures, moves and checks. Forging onto a full item replaces an etching you pick, and that etching's count is gone for good.
 - **When you open one of these items from a crate, it has a ${pct(T.crateChance, 0)} chance of coming with its own etching.** That one is shown in your games and is never replaced. In a 1 v 1, when a move adds to it, both players see its new count pop up by your clock, and either player can tap your pawn to see it. Focus mode in Settings turns the pop-ups off.

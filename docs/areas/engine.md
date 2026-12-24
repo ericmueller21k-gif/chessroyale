@@ -66,8 +66,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `hostNow` and `pickHost`), and the notes go on its account's fair-play record with its result, a watch case by "judges" (Dec 17,
   [decision](../decisions/2026-12-17-host-faults.md)). A host that doesn't answer a round's score request in its window (`SCORE_TIMEOUT_MS`,
   15 s) has it passed to another device (`scoreTimeout`), `JUDGES.hostAsks` (3) times at most, then every pick scores the same and the match is unvouched (below; Dec 18); it's asked
-  to score after the others until it answers one (`LobbyRecord.hostMissed`: never a fair-play note, and the boss's moves are hosted as
-  before). A device that takes over from one that left gets its full time too (Dec 23, `LobbyRecord.scoreAsked`): not twice in a round, and only until
+  to score after the others until it answers one (`LobbyRecord.hostMissed`: never a fair-play note; the boss's turn is asked
+  of each device once: bosses.md). A device that takes over from one that left gets its full time too (Dec 23, `LobbyRecord.scoreAsked`): not twice in a round, and only until
   `JUDGES.hostAsks` devices have had a window as they took over; the next gets the time left. A device can still have two, as `scoreTimeout` always
   gives one, and one that hosts only for a moment has had its window. Told the server re-checks its close calls, a device stays told for the round. Every app is told each change of host (`setHost`: the lobby's message), since it works by its `hostId`. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone, or nobody scored one (or, in a
@@ -407,6 +407,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
 `slamGuardNodes` (the landing guard), `BOSS_BRAIN` (Maia; its loading step:
 `loadGateMs`, `stockfishBackMs`, `downloadMb`), `BOSS_TIERS`,
 `BOSS_DIFFICULTY`, `JUDGES` in settings.ts; Worker variables `ENGINE_DAILY_SEARCHES`, `ENGINE_OFF`.
+The engine audit of Dec 23 (what was measured, and each call made on it): `reports/engine-audit-2026-12-23.md`.
+
 The launch plan for `ENGINE_DAILY_SEARCHES` (Dec 18; nothing changed yet) is `reports/engine-budget-plan.md`: what each row of the day's
 searches pays for, what a search and an awake instance cost, demand at 100 to 10,000 daily players, and four steps (measure, pace the
 live audits, 6,000 at launch, two engines on `standard-3`), the money ones waiting for Eric.

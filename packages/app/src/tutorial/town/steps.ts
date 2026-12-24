@@ -40,6 +40,8 @@ const T = {
   after: 300,
   /** He stops, and a breath before the narrator speaks. */
   breath: 350,
+  /** And at most this much more for the camera's glide to end. */
+  rest: 2000,
   /** The dots, and each of Hollow's two lines. */
   dots: 1500,
   says: 2300,
@@ -120,6 +122,8 @@ async function walk(d: TownDemo, him: Spot | null, you: Spot | null, cam: Spot):
   if (you) s.you.put(you);
   s.look(cam, ctx.reduced);
   await ctx.wait(T.breath);
+  // (The camera comes to rest before he speaks: his box stands beside what's lit, on a screen that isn't moving.)
+  for (let n = 0; n < T.rest / 40 && !s.still; n++) await ctx.wait(40);
 }
 const say = async (d: TownDemo, who: TownBubble["who"], line: string | null, ms: number) => {
   d.bubble = { who, line };
@@ -163,6 +167,8 @@ const lead = async (d: TownDemo, to: { shadow: Spot; you: Spot }) => {
   await walk(d, to.shadow, { x: to.you.x - SHORT, y: to.you.y }, { x: to.you.x + 0.4, y: to.you.y });
   d.scene!.turn("side", true);
   d.scene!.lit = to.you;
+  // (Drawn before he speaks, so his box is beside it from the start.)
+  await d.ctx.wait(40);
 };
 
 const STEPS: readonly Step<TownDemo>[] = [

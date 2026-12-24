@@ -35124,6 +35124,9 @@ html:has(.coins-scrim) {
   color: #fff;
   text-shadow: 2px 2px 0 #0b0b1a;
 }
+.coins-pack-facts {
+  display: contents;
+}
 .coins-pack-play {
   font-size: 11.5px;
   font-weight: 600;
@@ -35249,6 +35252,51 @@ html:has(.coins-scrim) {
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
+}
+/* (Dec 23: the packs' line on crates took a row in each card; closer rows give it back, so a phone still shows the whole pop-up at once.) */
+@media (max-width: 1023px) {
+  .coins-packs {
+    gap: 8px;
+  }
+  .coins-pack {
+    gap: 2px;
+    padding: 7px 5px;
+  }
+  .coins-pack:not(.wide) .coins-buy {
+    margin-top: 2px;
+  }
+  .coins-pack.wide {
+    row-gap: 6px;
+    padding: 15px 14px 9px;
+  }
+  .coins-pack-text {
+    gap: 2px;
+  }
+  .coins-pack-play {
+    line-height: 1.2;
+  }
+}
+@media (max-width: 380px) {
+  .coins-pack-play {
+    font-size: 11px;
+  }
+}
+/* (And a phone keeps three lines over the packs for what it may say, `.coins-lead`: closer sections make up for them.) */
+@media (max-width: 480px) {
+  .coins-pop {
+    gap: 7px;
+  }
+}
+/* A wide, short window (900 × 700): a pack's two facts on one line, so the pop-up scrolls no further than it did. */
+@media (min-width: 820px) and (max-width: 1023px) and (orientation: landscape) {
+  .coins-pack-facts {
+    display: block;
+    font-size: 11.5px;
+    line-height: 1.2;
+  }
+  .coins-pack-play + .coins-pack-play::before {
+    content: " · ";
+  }
 }
 @media (min-width: 1024px) {
   .coins-scrim {
@@ -35619,6 +35667,12 @@ html:has(.coins-scrim) {
   gap: 8px;
 }
 /* Stripe's checkout: the line right under Pay (Eric, Dec 13), small and in the card's own muted color. */
+.refund-card .coin-checkout-license {
+  margin: 0 0 2px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--fd-sub);
+}
 .refund-card .coin-checkout-redirect {
   margin: -2px 0 2px;
   font-size: 13px;
