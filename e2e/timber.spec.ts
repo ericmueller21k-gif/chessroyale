@@ -83,6 +83,9 @@ test.describe("Timber", () => {
     // Scraps land while you think (a scrap every scrapEverySec on the battle's clock).
     const before = await strip(page);
     await expect.poll(() => strip(page), { timeout: 10_000 }).not.toBe(before);
+    // (The foreman pecks as each lands, and he's still drawn: Dec 22 to 24 his picture was gone from the first peck on.)
+    await expect(page.locator(".ws-foreman canvas.ws-peck")).toBeVisible();
+    expect(await page.locator(".ws-foreman canvas").evaluate((c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0))).toBe(true);
     // Your move; his move, then his pawn drops on his half: the build moment, the plank on its square, the slot back to 0.
     await playQuiet(page, { byName: true });
     await yourMove(page);

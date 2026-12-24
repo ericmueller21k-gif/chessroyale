@@ -1053,9 +1053,9 @@ export type ServerMessage = { now: number } & (
   /**
    * Boss battle: calls for the King's strike so far this move, and how many it takes (more than half the crowd).
    * When he strikes, `at` to `until` is the strike on screen: the move clock stands still and `deadline` is this
-   * player's new deadline, pushed back by that long.
+   * player's new deadline, pushed back by that long, and `charges` the God King's left once it's spent (an older server sends none).
    */
-  | { t: "strike"; key: string; calls: number; needed: number; at?: number; until?: number; deadline?: number }
+  | { t: "strike"; key: string; calls: number; needed: number; at?: number; until?: number; deadline?: number; charges?: number }
   /**
    * A Battle Tower party floor (v2, Dec 7, phase C): the room has used this player's Crystal Ball on this move (lobby.ts useItem). Sent to
    * them only: their device now shows the engine's 3 best moves (the 50 v 50 power-up's arrows and numbers), until their move goes in.

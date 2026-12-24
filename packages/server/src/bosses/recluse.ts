@@ -118,6 +118,8 @@ export interface Recluse1Ask {
   ask: string;
   retryAt?: number;
   none?: string[];
+  /** Another boss's move that no device answered in time: one search, then the battle goes on without it (lobby.ts serverMissed). */
+  once?: true;
 }
 
 /** A person's move waiting for the engine server's numbers (fair play). */

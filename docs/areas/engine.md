@@ -66,8 +66,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   `hostNow` and `pickHost`), and the notes go on its account's fair-play record with its result, a watch case by "judges" (Dec 17,
   [decision](../decisions/2026-12-17-host-faults.md)). A host that doesn't answer a round's score request in its window (`SCORE_TIMEOUT_MS`,
   15 s) has it passed to another device (`scoreTimeout`), `JUDGES.hostAsks` (3) times at most, then every pick scores the same and the match is unvouched (below; Dec 18); it's asked
-  to score after the others until it answers one (`LobbyRecord.hostMissed`: never a fair-play note, and the boss's moves are hosted as
-  before). A device that takes over from one that left gets its full time too (Dec 23, `LobbyRecord.scoreAsked`): not twice in a round, and only until
+  to score after the others until it answers one (`LobbyRecord.hostMissed`: never a fair-play note; the boss's turn is asked
+  of each device once: bosses.md). A device that takes over from one that left gets its full time too (Dec 23, `LobbyRecord.scoreAsked`): not twice in a round, and only until
   `JUDGES.hostAsks` devices have had a window as they took over; the next gets the time left. A device can still have two, as `scoreTimeout` always
   gives one, and one that hosts only for a moment has had its window. Told the server re-checks its close calls, a device stays told for the round. Every app is told each change of host (`setHost`: the lobby's message), since it works by its `hostId`. The values of a
   board that does are still the host's word (ROADMAP), so a match where the host scored a round alone, or nobody scored one (or, in a
@@ -304,9 +304,11 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
     weighed with them down too: `landingAhead`); the cast searches the position before and after the pass at
     `passGuardNodes` (30,000) each (`castAnswer`). `packages/chess/test/pass-guard.test.ts`.
   - **Never waited on, move by move:** not ready, failed, or no answer in 1.5 s (`timeoutMs`): today's move. A slow
-    or old device falls back to Stockfish this way, and a boss meant for Maia `BOSS_STAND_IN.upTo` (1000) or under to the **easy
-    stand-in** (Dec 23): `easyDraw` over 30 scored moves, blunders too, never past `maxLoss` nor a queen or rook given away,
-    a capture `captures` (2) times as likely as its score makes it, about Maia's rate at 600. The runner's
+    or old device falls back to Stockfish this way, and a boss meant for Maia `BOSS_STAND_IN.upTo` (2050: Very easy to Hard, every
+    tower floor on Maia, a raid's boss in that range) or under to the **easy stand-in** (Dec 23, 24): `easyDraw` over 30 scored moves, blunders too, never past `maxLoss` nor a queen or rook given away,
+    a capture `captures` (2) times as likely as its score makes it, about Maia's rate at 600. `draw` sets how loosely by the
+    rating, and a draw under 3 no longer makes him harder, so Very hard stays Stockfish's. `own` is a boss's own
+    lower limit: never the Hidden Boss, Santa or the Abominable Snowman, and the Stranger only to 1400 (not from floor 30). By level: `tower-sim.ts levels`, `reports/easy-stand-in.md`. The runner's
     `standInRating` names the rating; online the request carries it (`easy`), so host and checker draw alike. Only a solo battle's start waits for it (the loading step, below).
   - **Where:** every boss battle, solo (`startBrain` in `solo.ts`, the runner's `humanBrain`) and online (the lobby
     decides the battle's plan once, `bossBrainNow`; the host is told as the intro starts, `bossBrain`, and each boss
