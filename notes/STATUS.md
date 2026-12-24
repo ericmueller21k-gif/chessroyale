@@ -1411,6 +1411,9 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   its username to get back in." (the name is never shown, or a mistyped address would hand the account over); banned, closed, confirmed and Google accounts
   never count; a cap on wrong names per address per day; Google's path asks the same; the unconfirmed address is now stored (policy, download, deletion).
   Eric gets a picture of that screen before it goes in.
+- **Dec 24, 03:23Z: #1757 reviewed MERGE at 44769cb61**, merge on green. **#1759 (clerk's card words) opened** at 6869e6c5c, light lane, merge on green; diff and
+  sheet read. **Est. rating:** decided positions push it up; approved, claude/est-rating (that one line only, under 10% / over 90% left out, "—" under
+  3 moves). **Names on the large town map:** pictures SENT to Eric (stills/small-clarity), waiting for his yes or no; nothing built.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
