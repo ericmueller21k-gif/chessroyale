@@ -17211,6 +17211,24 @@ img.qicon {
 .qline.emoji .qline-text {
   font-size: 17px;
 }
+/* Where the feed scrolls, a long message is read whole: its words go on under the name, as the global chat's do (Dec 24). */
+.qfeed.scroll .qline {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.qfeed.scroll .qline > * {
+  vertical-align: middle;
+}
+.qfeed.scroll .qline > * + * {
+  margin-left: 5px;
+}
+.qfeed.scroll .qicon {
+  display: inline-block;
+}
+.qfeed.scroll .qline-to {
+  display: inline-block;
+}
 .qline-to {
   flex: none;
   padding: 0 3px;

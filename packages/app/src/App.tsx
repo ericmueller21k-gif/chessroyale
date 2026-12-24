@@ -538,6 +538,9 @@ function newCrowdClient(code: string, placed: { readonly current: (p: PartyClien
   return p;
 }
 
+/** A lobby match that never reached its battle: still joining, in its lobby or loading (Santa's refereed match: the review of #1560, S4). */
+const unmet = (m: AnyMatch | null): boolean => m instanceof NetMatch && (m.phase.kind === "lobby" || m.phase.kind === "loading");
+
 export function App() {
   const [match, setMatch] = useState<AnyMatch | null>(null);
   /** A two-board match on screen (two-boards.ts): its own screen, never the app's one `match`. */
@@ -695,8 +698,6 @@ export function App() {
     history.replaceState(mazeStepGone.current ? null : TOWN_STEP, "", "/dungeon-tokens");
     mazeStepGone.current = false;
   };
-  /** A lobby match that never reached its battle: still joining, in its lobby or loading (Santa's refereed match: the review of #1560, S4). */
-  const unmet = (m: AnyMatch | null): boolean => m instanceof NetMatch && (m.phase.kind === "lobby" || m.phase.kind === "loading");
   const [towerBack, setTowerBack] = useState<TowerBack | null>(null);
   /**
    * Where the town opens you, back from a game with a town bot: its seat ("6.0.3": the table, your stool, the bot; the
@@ -2372,10 +2373,14 @@ export function App() {
    * with your pass and seat as a Boss Battle party's battle, the floor's settings (towerPartySettings: its bosses, its strength, the
    * party rule with ties to the engine's best). Kept on this device by its room's code, so a reload there is still the tower's floor.
    */
+  const [floorCode, setFloorCode] = useState(true);
   const startPartyFloor = (e: PartyFloorEntry) => {
     keepPartyFloor({ lobby: e.lobby, floor: e.floor, bosses: e.bosses, beaten: e.beaten, ...(e.lives !== undefined ? { lives: e.lives } : {}), ...(e.mine ? { mine: e.mine } : {}), ...(e.host ? { host: e.host } : {}) });
     setTowerBack(null);
     joinLobby(e.lobby, { party: { pass: e.pass, seat: e.seat, boss: "", difficulty: "normal" } });
+    // (The battle's screens: the room stays up until they're here too (`floorWaits`), or didn't come, which the battle's own screen says.)
+    setFloorCode(!!game.loaded());
+    void game.preload().then(() => setFloorCode(true));
   };
   useEffect(() => onEnterPartyFloor((e) => startPartyFloor(e)), []);
   /**
@@ -3455,8 +3460,10 @@ export function App() {
       wall={{ broken: snowQuest ? snowQuest.wall === "broken" : null, say: wallSay(snowQuest), can: wallCan(snowQuest), onBreak: breakSnowWall, present: presentLine(snowQuest), refresh: askSnowQuest }}
     />
   );
+  // A party's floor on its way in (Dec 24): the room you stood in stays up until its battle's first picture is here, never its lobby's page.
+  const floorWaits = match instanceof NetMatch && !!match.towerParty && !match.error && showTown && (unmet(match) || !floorCode);
   // Chess Town, and the Holiday Dungeon in the town's own frame (Eric, Dec 22): one frame at one place, so its columns stay put between them.
-  if (!match && inWorld) {
+  if ((!match || floorWaits) && inWorld) {
     // A player's profile from the town chat's menu: over the town, which stays as it was underneath (Back closes it). With a page layer
     // open (a computer's), in the layer instead (your profile's "View public profile", a name in the chat beside it).
     const overlayT = profileOpen && !townLayer && (
@@ -3469,13 +3476,14 @@ export function App() {
     const layer = townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer), see: townLayerSee(townLayer) };
     return (
       <>
-        <WorldFrame framed={townFramed} nav={townNav} layer={layer} slot={maze ? "DUNGEON" : undefined}>
+        <WorldFrame framed={townFramed} nav={match ? { ...matchNav, chessTown: () => {} } : townNav} layer={layer} slot={maze ? "DUNGEON" : undefined}>
           {maze || (
             <TownPage
               framed={townFramed}
               layer={layer}
               pages={{ quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
-              askLeave={askLeave}
+              // (Out of the town while your party's floor is on its way in: out of the floor too.)
+              askLeave={match ? (dest, go) => askLeave(dest, () => (leave(), go())) : askLeave}
               seat={townSeat}
               stand={townStand}
               tower={towerBack}
@@ -3938,9 +3946,12 @@ export function App() {
 
   const boardKey = (b: { id: number; generation: number; ply: number }) => `${b.id}:${b.generation}:${b.ply}`;
 
-  /** Going back into a match already being played: the splash until its screen comes (not the queue it started in). */
+  /**
+   * Going back into a match already being played: the splash until its screen comes (not the queue it started in). A tower party's floor
+   * always (a reload as it begins): nobody is invited into one, so its lobby is never shown.
+   */
   const resumingSplash = (match: AnyMatch) =>
-    match instanceof NetMatch && match.resuming && (match.phase.kind === "loading" || (match.phase.kind === "lobby" && match.started));
+    match instanceof NetMatch && (match.towerParty ? unmet(match) : match.resuming && (match.phase.kind === "loading" || (match.phase.kind === "lobby" && match.started)));
 
   /**
    * Waiting for a match to fill: a queue you joined with PLAY (from the tap, while connecting, and in its lobby), or

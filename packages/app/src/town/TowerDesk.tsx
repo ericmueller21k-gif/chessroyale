@@ -8,6 +8,7 @@ import { TOWER_WORDS, livesLeftWords, livesOf, loadKept, settle, squadHeadsUp, t
 import { account } from "../account.ts";
 import { maiaEarly } from "../boss-brain.ts";
 import { TowerHearts } from "../components/TowerHearts.tsx";
+import { useFitLines } from "../components/Fit.tsx";
 import { addTowerBot, joinTowerPartyAnswer, leaveTowerParty, makeTowerParty, onTowerParty, openTowerParties, openTowerParty, planWaiting, planWords, towerParty, type OpenParty } from "../tower-party.ts";
 import { chatTestRoom } from "./chat-net.ts";
 import "../tower.css";
@@ -190,6 +191,9 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
   // (Admins' bots, Dec 4: TOWER_PARTY.botsForAll opens them to everyone; the server checks it again.)
   const botsHere = TOWER_PARTY.botsForAll || !!account().profile?.admin;
   const firstFree = seats.findIndex((m) => !m);
+  // (A long name whole in its seat: smaller letters first, 11 px at the least, then a second row, broken between words. Dec 24.)
+  const seatList = useRef<HTMLUListElement>(null);
+  useFitLines(seatList, JSON.stringify([p?.memberId, view?.leaderId, seats.map((m) => m && [m.name, m.id, m.ready])]));
   const readyOrStart = (confirmed = false) => {
     if (!p) return;
     fresh();
@@ -255,7 +259,7 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
         </ul>
       </div>
       <div class={`tw-desk-panel${p ? " in-party" : " solo"}`}>
-        <ul class="tw-seats" aria-label="Your party">
+        <ul class="tw-seats" ref={seatList} aria-label="Your party">
           {seats.map((m, seat) => (
             <li key={seat} class={`tw-seat${m ? "" : " free"}${m && !m.connected ? " away" : ""}${!m && botsHere && seat === firstFree ? " botable" : ""}`} style={{ "--pt-c": PARTY_COLORS[seat] ?? PARTY_COLORS[0] }}>
               <span class="tw-seat-dot" aria-hidden="true" />
@@ -265,7 +269,7 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
                   Add a bot
                 </button>
               ) : (
-                <span class="tw-seat-name">{m ? `${m.name}${m.id === p?.memberId ? " (you)" : ""}` : "Open seat"}</span>
+                <span class="tw-seat-name" data-fit="two">{m ? `${m.name}${m.id === p?.memberId ? " (you)" : ""}` : "Open seat"}</span>
               )}
               {m && (m.id === view?.leaderId ? <span class="tw-seat-mark" aria-label="leader">★</span> : m.ready ? <span class="tw-seat-mark" aria-label="ready">✓</span> : null)}
               {/* (Kick: on each other member's seat, the leader's to press, greyed during a floor; asked first: they never come back in.) */}

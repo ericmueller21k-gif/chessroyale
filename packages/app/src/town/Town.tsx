@@ -908,7 +908,8 @@ export function TownScreen({
       cv.style.transition = `transform ${F.zoomMs}ms ease-in`;
       cv.style.transform = `scale(${F.zoom})`;
     }
-    fadeTo(1, SHOP_FEEL.fadeMs, still ? 0 : F.zoomMs - SHOP_FEEL.fadeMs);
+    // (A party's floor begins once everyone is in it, so its room stays in sight until then, zoomed in: App.tsx `floorWaits`.)
+    if (!s.party) fadeTo(1, SHOP_FEEL.fadeMs, still ? 0 : F.zoomMs - SHOP_FEEL.fadeMs);
     await later(still ? SHOP_FEEL.fadeMs : F.zoomMs);
     // (A party floor: its match room, joined with your pass and seat.)
     if (s.party) {

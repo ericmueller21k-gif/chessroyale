@@ -334,6 +334,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (Too long at 11 px: two rows in the seat's own height, broken between words; a word too long for a row ends in dots. Dec 24.) */
+.tw-seat-name.fit-two {
+  max-height: 24px;
+  line-height: 12px;
+  text-align: center;
+  white-space: normal;
+}
 .tw-seat-mark {
   flex: none;
   color: var(--card-gold, #d9bb8c);
