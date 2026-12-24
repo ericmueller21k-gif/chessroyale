@@ -479,6 +479,8 @@ function offYourRow(e: HTMLElement, you: Kept): Place | null {
   let place: Place | null = null;
   if (you.ends) {
     for (const end of you.ends) place ??= above(end - BUBBLE_DIP, true);
+    // (320 px wide with teammates: his long tips clear the field as they stand; their pop-in's dip alone is 3 px over it, for 160 ms.)
+    place ??= above(you.ends.at(-1)! - ROW_GAP, true);
   } else
     place =
       (under + TAIL_INSET <= unit.bottom ? beside(under, foot) : null) ??
