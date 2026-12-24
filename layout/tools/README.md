@@ -150,6 +150,7 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | How far the front page scrolls at 12 sizes, on two builds | `watch-landfit` |
 | The side menu's place on home, in a 1 v 1 and on its result | `watch-menuplace` (`MP_WINDOWS=1886x959,1536x730`) |
 | Small letters, cut words, things past an edge or on other words, on every picture a tool takes | `PROBE=1` with any tool here, then `probe-report.py <folder> [size] [kinds]` |
+| Every etching's name in the row on a crate's prize, at every window width | `watch-etchrow` (`ER_WIDTHS=320,360`) |
 
 `watch-gaps`'s 1 v 1 often fails at the end, because it waits for the end page. Its `gaps-duel.json` and pictures of the play are saved before that and are good.
 
