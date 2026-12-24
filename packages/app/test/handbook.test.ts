@@ -176,7 +176,7 @@ describe("the Handbook's numbers come from the settings", () => {
       "once paid, they stay as they were paid",
       "no cash value",
       "We may cancel or move a week's event before it starts",
-      "a cancelled event pays no prizes",
+      "a canceled event pays no prizes",
       `You can offer a draw from move ${WEEKLY_CUP.drawFromMove}. A game can still end in a draw sooner by repetition`,
       "show publicly on the event's standings and in Past winners",
     ])
@@ -239,8 +239,8 @@ describe("the Handbook's numbers come from the settings", () => {
     const now = text("crates");
     expect(now).toContain(`A random champion costs ${SHOP.champions.price} coins.`);
     expect(now).toContain(`You get one of ${SHOP.champions.roll.length} champions, each equally likely: Storm Wizard, Ninja, Reina, God Queen, Goose, Bunny or Baboon.`);
-    expect(said([], "refunds")).toContain("and get those coins back. Crate keys can't be returned.");
-    expect(said(["ninja"], "refunds")).toContain("and get those coins back. Crate keys and random champions can't be returned.");
+    expect(said([], "refunds")).toContain("and get those coins back. Crates and crate keys can't be returned.");
+    expect(said(["ninja"], "refunds")).toContain("and get those coins back. Crates, crate keys and random champions can't be returned.");
   });
 
   it("the Welcome Champion Capsule (Dec 21): its champions and odds with nothing on sale, \"the same odds\" beside the Shop's own list; nothing about it while it's off", () => {
@@ -309,7 +309,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain(`haven't spent for ${P.refundDays} days after you buy them, with no questions asked`);
     expect(t).toContain(`return up to ${P.itemReturns} items you bought with coins`);
     // (A crate key bought with coins is spent coins, never an item return: the review of #1218, S2.)
-    expect(t).toMatch(/and get those coins back\. Crate keys (and random champions )?can't be returned\./);
+    expect(t).toMatch(/and get those coins back\. Crates(,| and) crate keys (and random champions )?can't be returned\./);
     expect(t).toContain(`After a 3rd refund or chargeback on an account, buying coins and refunds in Purchases are paused for ${P.hold.days} days`);
     expect(P.hold.after).toBe(3);
     expect(t).toContain(`Buy just says "${BUY_LINES.held}"`);
@@ -337,7 +337,7 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).not.toContain("Everything else costs coins.");
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that, a new account made with the same email address or Google account can play but can't buy coins.`);
     expect(t).toContain("it doesn't count against you");
-    expect(t).toContain("Deleting your account and making a new one with the same email address or Google account doesn't start your refunds, chargebacks or a pause over.");
+    expect(t).toContain("Deleting your account and making a new one with the same email address or Google account doesn't start your refunds, chargebacks or a pause over. A coin balance below zero carries over to the new account too.");
     expect(t).toContain(`A closed account can't sign in, by email or with Google, and its coins and items can't be used. We keep its data for ${P.closed.keepDays} days`);
     expect(t).not.toContain("never bought with real money");
     // The numbers are read, never typed: change the settings and the words follow.
@@ -364,11 +364,13 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain("never your card number");
     expect(t).toContain(`never your birth date`);
     expect(t).toContain(`stay as sales records for ${SALES_KEEP_YEARS} years from each sale, under one shared "deleted" account, with only the day and without your note`);
+    // (Dec 23: the one exact time kept, and until when.)
+    expect(t).toContain("A refund that's still on its way to you keeps its exact time until it's sent.");
     expect(t).toContain(`everything is kept for ${P.closed.keepDays} days in case it was a mistake`);
     // (A closed account's email can't buy again, Dec 2: the hash, how long, and why.)
     expect(t).toContain(`From the closing until ${P.closed.barYears} years after that deletion, we keep a hash of its email address and Google account id.`);
     // (Dec 3, the money review's issue 4: a deleted account's counts and pause, kept by the same hashes.)
-    expect(t).toContain(`If you delete an account that has had refunds or chargebacks, or where buying is paused, we keep those counts and when the pause ends for ${P.closed.barYears} years under the same kind of hash`);
+    expect(t).toContain(`If you delete an account that has had refunds or chargebacks, where buying is paused, or whose coin balance is below zero, we keep those counts, when the pause ends and that balance for ${P.closed.barYears} years under the same kind of hash`);
     expect(t).toContain("we use it only to stop a new account made with either from buying coins after those chargebacks.");
     expect(t).toContain("Stripe takes payments for coins on its own page");
   });

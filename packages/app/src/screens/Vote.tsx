@@ -152,6 +152,7 @@ export interface VoteHost {
   /** (A Crowd match's settings say which votes it holds: pregameVotes, through heldVotes; Squads passes its own `def`.) */
   settings: { voteYouScale?: number } & Partial<Pick<Settings, "mode" | "crowdTeams" | "augments" | "crowdCuts" | "crowdMidgame" | "moveClockSeconds" | "openingMoves" | "crowdStart">>;
   evaluate?: GameView["evaluate"];
+  boss?: GameView["boss"];
   /** The connection dropped and is being made again (GameView). */
   reconnecting?: boolean;
 }
@@ -432,7 +433,7 @@ export function VoteScreen({
           {match.reconnecting ? RECONNECTING : hint}
         </div>
         <div class={`board-row vote-board-row${dropping ? " dropping" : ""}`}>
-          {evalBar && <EvalBar fen={after} orientation={side} evaluate={match.evaluate ? (f) => match.evaluate!(f) : undefined} />}
+          {evalBar && <EvalBar fen={after} orientation={side} evaluate={match.evaluate ? (f) => match.evaluate!(f) : undefined} read={!!match.boss} />}
           <Board fen={boardFen} orientation={orientation} animate={false}>
             {counting && <TimerBar startsAt={vote.startsAt} deadline={vote.until} total={Math.max(1, vote.until - vote.startsAt)} quiet={!chime} />}
             <div

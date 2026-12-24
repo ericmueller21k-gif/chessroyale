@@ -16,7 +16,7 @@ import {
   type ItemInstance,
   type Rng,
 } from "@chessroyale/core";
-import { SPEND_RETRY, type Sql } from "./accounts.ts";
+import { SPEND_RETRY, otherPrice, type Sql } from "./accounts.ts";
 import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type LedgerAccount } from "./ledger.ts";
 import { etchingOf, openEtching, openedItem, openingRng, type OpenedEtching } from "./locker.ts";
 import { applySpend, coinState } from "./purchases.ts";
@@ -47,7 +47,7 @@ async function holdsForgeable(sql: Sql, userId: string, resident: boolean): Prom
 }
 
 /** A buy's answer: the forge it gave (as stored), your unused forges and your coins. */
-export type ForgeBuy = { ok: true; forge: ForgeView; forges: ForgeView[]; coins: number } | { ok: false; status: number; message: string; short?: true };
+export type ForgeBuy = { ok: true; forge: ForgeView; forges: ForgeView[]; coins: number } | { ok: false; status: number; message: string; short?: true; price?: number };
 
 /** The forge a buy (op `op`) gave, as stored. */
 async function boughtForge(sql: Sql, op: string): Promise<ForgeView | null> {
@@ -60,7 +60,7 @@ async function boughtForge(sql: Sql, op: string): Promise<ForgeView | null> {
 
 /**
  * Buys a Forge (the walrus's one buy). `user.resident`: a resident never forges. `rng`: a test's (the server's own randomness otherwise).
- * The API refuses first where crates can't be bought with coins (core crateBuyingHere: Belgium) and while the shop rests (PAUSE_SHOP).
+ * `shown`: the price the page showed (accounts.ts otherPrice). The API refuses first where crates can't be bought with coins (core crateBuyingHere: Belgium) and while the shop rests (PAUSE_SHOP).
  */
 export async function buyForge(
   sql: Sql,
@@ -69,6 +69,7 @@ export async function buyForge(
   now: number,
   admin = false,
   rng?: Rng,
+  shown?: unknown,
 ): Promise<ForgeBuy> {
   if (!trackersOpen(admin)) return { ok: false, status: 403, message: FORGE_LINES.off };
   const me = request ? await ledgerAccount(sql, user.id) : null;
@@ -78,6 +79,8 @@ export async function buyForge(
   // (A retry of a buy made already: answered as stored, never rolled or planned again, so a retry after the last coins went is no refusal.)
   const first = await boughtForge(sql, op);
   if (first) return answer(first);
+  const moved = otherPrice(shown, TRACKERS.forgePrice);
+  if (moved) return { ...moved, status: 409 };
   if (!(await holdsForgeable(sql, user.id, user.resident === 1))) return { ok: false, status: 409, message: FORGE_LINES.noForgeable };
   const tier = rollForgeTier(rng ?? openingRng());
   const id = newId(9);
