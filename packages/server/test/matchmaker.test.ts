@@ -113,6 +113,66 @@ describe("matchmaker", () => {
     expect(codeOf(await mm.next({}, 60_000))).not.toBe(code);
   });
 
+  it("the lobbies filled before are each asked once more, when their holds have lapsed, and a full one not again for another hold's time: a surge stays cheap", async () => {
+    vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ["Date"] });
+    try {
+      const L = lobbies(0);
+      const mm = matchmaker(L.ns);
+      await Promise.all(Array.from({ length: 550 }, () => mm.next({}, 60_000)));
+      const calls = async () => {
+        const before = L.calls();
+        await mm.next({}, 60_000);
+        return L.calls() - before;
+      };
+      expect(await calls()).toBe(1);
+      vi.setSystemTime(Date.now() + CAPACITY.queue.reservationMs + 1_000);
+      // (The five full ones, and the one filling.)
+      expect(await calls()).toBe(6);
+      expect(await calls()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("after a rush: the lobbies filled before are all asked at once whether they still wait, and the started ones forgotten, by a party's PLAY too", async () => {
+    vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ["Date"] });
+    try {
+      for (const party of [false, true]) {
+        const L = lobbies(0, 10);
+        const seen = { now: 0, most: 0, reserves: 0 };
+        const ns = {
+          idFromName: L.ns.idFromName,
+          get: (code: string) => ({
+            ...L.ns.get(code),
+            joinable: async () => {
+              seen.most = Math.max(seen.most, ++seen.now);
+              await new Promise((r) => setTimeout(r, 5));
+              seen.now--;
+              return L.open.get(code)!.joinable;
+            },
+            reserve: async (n: number) => (seen.reserves++, L.ns.get(code).reserve(n)),
+            reserveParty: async () => false,
+          }),
+        };
+        const mm = matchmaker(ns);
+        await Promise.all(Array.from({ length: 205 }, () => mm.next({}, 60_000)));
+        const earlier = () => (mm as unknown as { earlier: Map<string, unknown[]> }).earlier.get("all");
+        expect(earlier()).toHaveLength(20);
+        for (const l of [...L.open.values()].slice(0, -1)) l.joinable = false;
+        vi.setSystemTime(Date.now() + CAPACITY.queue.reservationMs + 1_000);
+        seen.reserves = 0;
+        // (A party that doesn't fit the filling lobby opens its own: that one is then the only one kept.)
+        if (party) L.ns.get = ((get) => (code: string) => ({ ...get(code), create: async (c: string) => (L.open.set(c, { joinable: true, seats: 4 }), true) }))(L.ns.get) as typeof L.ns.get;
+        expect(codeOf(await mm.next({}, 60_000, {}, null, party ? { size: 4, pass: "p" } : undefined))).not.toBeNull();
+        expect(seen.most).toBe(20);
+        expect(seen.reserves).toBe(party ? 0 : 1);
+        expect(earlier()).toHaveLength(party ? 1 : 0);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("past the admission rate: busy, in line with a ticket, about N s; asking again keeps the place, then a seat", async () => {
     const L = lobbies(0);
     const q = new QueueCore(cfg({ admitPerSecond: 0.001, admitBurst: 2 }), Date.now());
