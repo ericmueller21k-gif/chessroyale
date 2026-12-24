@@ -72,3 +72,5 @@ export declare function plan(
   source?: string,
 ): { outputs: { specs: string; total: string; shards: string; assignment: string; note: string }; md: string };
 export declare const WEBGL_JOBS: string[];
+/** The languages a pull request changes when it changes nothing but their own files; else empty (every language). */
+export declare function langsOf(changed: string[]): string[];

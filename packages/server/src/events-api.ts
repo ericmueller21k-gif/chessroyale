@@ -1,4 +1,4 @@
-import { PLAYER_COUNTS, WEEKLY_CUP, WEEKLY_CUP_TEXT, cupStart, type CupFeatured, type CupPage } from "@chessroyale/core";
+import { PLAYER_COUNTS, WEEKLY_CUP, WEEKLY_CUP_TEXT, cupStart, type CupFeatured, type CupPage, SERVER_LINES } from "@chessroyale/core";
 import { d1Sql, ensureSchema, type Sql, type User } from "./accounts.ts";
 import { orElse } from "./reads.ts";
 import { accountOf, countryOf, isSignedIn, type WaitUntil } from "./api.ts";
@@ -84,7 +84,7 @@ const counted = <T extends { entrants: number }>(e: T): T => (PLAYER_COUNTS.show
 export async function handleEventsApi(request: Request, env: Env, url: URL, waitUntil: WaitUntil): Promise<Response | null> {
   const admin = url.pathname === "/admin/events" || url.pathname.startsWith("/admin/events/");
   if (!url.pathname.startsWith("/api/events") && !admin) return null;
-  if (!env.DB) return json({ message: "Events aren't available here." }, 503);
+  if (!env.DB) return json({ message: SERVER_LINES.eventsOff }, 503);
   const sql = d1Sql(env.DB);
   await ensureSchema(sql, env.DB);
   const now = Date.now();
@@ -158,9 +158,9 @@ export async function handleEventsApi(request: Request, env: Env, url: URL, wait
 
 /** The event's page: its public part (kept a few seconds), you in it and why you can't sign up. */
 async function page(sql: Sql, id: string, me: User | null, country: string | null, now: number, paused: boolean): Promise<CupPage | { message: string }> {
-  if (cupStart(id) === null) return { message: "No such event." };
+  if (cupStart(id) === null) return { message: SERVER_LINES.noEvent };
   const ev = await eventRow(sql, id);
-  if (!ev) return { message: "No such event." };
+  if (!ev) return { message: SERVER_LINES.noEvent };
   const kept = pages.get(id);
   const keep = ev.status === "running" ? PAGE_KEEP.live : PAGE_KEEP.idle;
   const pub = kept && now - kept.at < keep && kept.v.event.status === ev.status && kept.v.event.round === ev.round ? kept.v : await pagePublic(sql, ev, now);

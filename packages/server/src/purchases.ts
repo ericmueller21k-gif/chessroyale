@@ -21,6 +21,7 @@ import {
   type CoinPack,
   type SpendPlan,
   type Unspent,
+  SERVER_LINES,
 } from "@chessroyale/core";
 import type { Sql, Stmt, User } from "./accounts.ts";
 import { SIGNED_IN } from "./friends.ts";
@@ -499,8 +500,8 @@ async function recorded(sql: Sql, userId: string, pack: CoinPack, sessionId: str
     sessionId,
   );
   if (!row) return null;
-  if (row.user_id !== userId) return { ok: false, message: "That checkout isn't yours." };
-  if (row.pack !== pack.id) return { ok: false, message: "That checkout is for another coin pack." };
+  if (row.user_id !== userId) return { ok: false, message: SERVER_LINES.notYourCheckout };
+  if (row.pack !== pack.id) return { ok: false, message: SERVER_LINES.otherPack };
   if (row.status !== "pending") return { ok: false, message: BUY_LINES.ended };
   return { ok: true, pack: { id: row.pack, coins: row.coins, cents: row.cents } };
 }

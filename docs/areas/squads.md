@@ -550,14 +550,15 @@ door's look; every class is `sq-`.
   the party sheet at once, as does "Play with friends", and PLAY opens it while picked): create a party (its code and invite link,
   `/squads/party/CODE`, copy or share), or join by code or link; the members (leader, connected); the leader presses
   PLAY for everyone. When the party is placed, everyone joins the lobby with its pass, the party's socket closes, and
-  after the lobby "Back to your party" reconnects (the leader queues again). A party found closed (Squads', Boss Battle's or
+  after the lobby "Back to your party" reconnects (the leader queues again). The card of a party you're in shows from its first frame as
+  this device last knew it (`PartyClient.last`), PLAY greyed until the server answers, and is one size whoever leads and in line (Dec 24). A party found closed (Squads', Boss Battle's or
   50 v 50's) is forgotten by this device at once (`forgetParty`, squads.ts), so "That party has closed." shows once, never on
   the next visit (Nov 18, `2026-11-18-closed-party-once.md`). Escape closes the sheet as ✕ does, from
   its first frame (leaving a party made while it was open; `2026-10-16-flaky-e2e-batch-4.md`).
 - **The waiting room** is the home screen's queue (as Crowd's), 32 seats: people as they join (your party's dashed),
   then the eight squads of four once bots fill, in one box that keeps the larger size of the two from the start, so nothing moves (Dec 17,
   `.sq-room`; the count keeps room for two digits, Dec 22; a computer's squads span the column, four across). Its Exit with "Keep me in the queue" (Nov 10, [matchmaking.md](matchmaking.md)) lets you
-  browse still queued: home's rows say "Searching · Squads", "Solo queue · 5 of 32" (or Party); Start with bots greys ("Soon"). **The votes** use Crowd's vote board (`VoteScreen`, given Squads' own
+  browse still queued: home's rows say "Searching · Squads", "Solo queue · 5 of 32" (or Party, with "Bots fill the empty seats in your lobby after 60 s" over PLAY); Start with bots greys ("Soon"). **The votes** use Crowd's vote board (`VoteScreen`, given Squads' own
   votes, no eval bar, no chimes or ticks): everyone's pawn on one side, three zones, three cards (on a phone each card 102 px tall, the
   tallest any vote has, so the strip under them never moves between votes: Dec 17).
 - **Standings everywhere.** Every squad's name (display only, by id: Rooks, Knights, Bishops, Queens, Kings, Pawns,

@@ -1,8 +1,9 @@
 import { expect, type Page } from "@playwright/test";
-import { asAdmin, localSql, named, openBossRaid, openSoloBoss, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
+import { asAdmin, localSql, chatTyper, named, openBossRaid, openSoloBoss, pickMove, submitMove, tapInTown, test } from "./helpers.ts";
 import { phase } from "./boss-battle.ts";
 import { KING_LINES } from "../packages/app/src/godKing.ts";
 import { CHAMPION_VOICES } from "../packages/app/src/characters/champion-voices.ts";
+import { LONGEST_LINE } from "../packages/app/src/power-tips.ts";
 import { SILLY, sillyFits, sillyStays } from "./silly-fit.ts";
 
 /**
@@ -126,3 +127,68 @@ for (const id of ["ninja", "bunny"] as const)
     await inPlay(page);
     await sillyStays(page, { id, noise: Object.values(CHAMPION_VOICES[id].lines!).flat().reduce((a, b) => (b.length > a.length ? b : a)), short: "" }, "alone", "");
   });
+
+/**
+ * With Chat open none of his words cover the field you type in, its buttons or Send, whatever tab he began his line on (Dec 24: he spoke
+ * over Players, Chat was tapped, and his box stayed on them), nor the chat's newest line, on phones whose feed has room for one or two.
+ * Every frame from the tap on. docs/decisions/2026-12-24-words-off-your-row.md.
+ */
+test("a champion's longest tip with Chat open: off the field you type in from the tap on, typing too, and off the newest line", async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "it sets its own phones' sizes");
+  test.setTimeout(3 * 60_000);
+  await named(page, "Player");
+  await page.goto(`/?debug&pool=chat-${Date.now().toString(36)}`);
+  await chatTyper(page);
+  await page.goto(`/?debug&pool=chat-${Date.now().toString(36)}`);
+  await openBossRaid(page);
+  await page.getByRole("button", { name: /^Join a Boss Battle/ }).click();
+  await inPlay(page);
+  const tab = (name: string) => page.locator(".dk-panel .bp-tab", { hasText: name });
+  await tab("Chat").click();
+  await expect(page.locator(".dk-panel .qfeed > .qline").last()).toBeVisible({ timeout: 30_000 });
+  // (Every frame drawn: the most his box covers of the field's row, and whether it lies on the newest line's letters.)
+  const watch = () =>
+    page.evaluate(() => {
+      const seen = ((window as any).__words = { frames: 0, hidden: 0, field: 0, line: 0, fieldFrames: 0 });
+      const look = () => {
+        if ((window as any).__words !== seen) return;
+        // (Just after a frame is painted, so what's read is what was shown.)
+        requestAnimationFrame(() => setTimeout(look));
+        const [words, row, feed] = [".gk-unit .gk-bubble", ".dk-panel .qtype-row", ".dk-panel .qfeed"].map((s) => document.querySelector<HTMLElement>(s));
+        if (!words || !row || !feed) return;
+        const [w, r, f, n] = [words, row, feed, [...feed.querySelectorAll(".qline")].at(-1)!].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect, DOMRect];
+        seen.frames++;
+        if (getComputedStyle(words).visibility !== "visible") return void seen.hidden++;
+        if (w.right <= r.left || w.left >= r.right) return;
+        const on = Math.min(w.bottom, r.bottom) - Math.max(w.top, r.top);
+        if (on > 0.5) seen.fieldFrames++;
+        seen.field = Math.max(seen.field, on);
+        // (3 px of a line's row are clear above and below its letters.)
+        if (n.top >= f.top - 3 && n.bottom <= f.bottom + 3) seen.line = Math.max(seen.line, w.bottom - n.top - 3);
+      };
+      requestAnimationFrame(() => setTimeout(look));
+    });
+  const seen = () => page.evaluate(() => (window as any).__words as { frames: number; hidden: number; field: number; line: number; fieldFrames: number });
+  for (const [width, height] of [[390, 664], [360, 640], [320, 568], [440, 786], [390, 720], [360, 690], [320, 660]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const from of ["Players", "Moves", "Chat"]) {
+      const at = `${width}x${height}, from ${from}`;
+      await tab(from).click();
+      await page.evaluate((line) => (window as any).sayKing(line), LONGEST_LINE);
+      await page.waitForTimeout(500);
+      // (As Chat opens its feed is at its end; one shown while the window changed size is put there.)
+      await page.evaluate(() => document.querySelector(".dk-panel .qfeed")?.scrollTo(0, 1e6));
+      await watch();
+      await tab("Chat").click();
+      await page.waitForTimeout(400);
+      await page.locator(".dk-panel .qtype-row input").click();
+      await page.keyboard.type("good move");
+      await page.waitForTimeout(300);
+      const all = await seen();
+      expect(all.frames, `${at}: measured`).toBeGreaterThan(10);
+      expect(all, `${at}: ${JSON.stringify(all)}`).toMatchObject({ hidden: 0, fieldFrames: 0 });
+      expect(all.line, `${at}: px over the newest line, ${JSON.stringify(all)}`).toBeLessThanOrEqual(0.5);
+      await page.locator(".dk-panel .qtype-row input").fill("");
+    }
+  }
+});

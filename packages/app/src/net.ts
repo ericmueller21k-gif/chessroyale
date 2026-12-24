@@ -1,4 +1,5 @@
 import { t } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
 import type { TowerStripInfo } from "./tower.ts";
 import { LookAways } from "./lookaway.ts";
@@ -6,7 +7,7 @@ import { engineSpeed, ownEngine } from "./engine.ts";
 import { lastBoss } from "./boss-history.ts";
 import { steadyBots } from "./first-games.ts";
 import { showBanNotice } from "./components/FairPlay.tsx";
-import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, SERVER_LINES, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
   legalMoves,
   toSan,
@@ -182,6 +183,8 @@ export class NetMatch implements GameView {
   myId: string | null = null;
   started = false;
   error: string | null = null;
+  /** `error` says the lobby filled or started before we got in (read from the server's own line: `error` is in the language shown). */
+  tooLate = false;
   /**
    * The lobby is gone (closed, or no such lobby): the app goes home with a note. For a code typed into Join, it's an
    * error ("Can't join") instead.
@@ -397,8 +400,12 @@ export class NetMatch implements GameView {
     this.send({ t: "premove", move });
   }
 
+  /**
+   * How many the places are out of: everyone the match began with, who keep their row and place after leaving. The lobby's list loses them:
+   * "1st of 99" over a table of all 100 (Dec 24, finding 125). Before the match, that list.
+   */
   get totalPlayers() {
-    return this.leftPlayers ?? (this.players.length || this.settings.lobbySize);
+    return this.leftPlayers ?? (this.standingsList.length || this.players.length || this.settings.lobbySize);
   }
 
   // ---------------- Resigning (LEAVING in settings.ts) ----------------
@@ -751,7 +758,8 @@ export class NetMatch implements GameView {
         if (m.banned) showBanNotice();
         // (A refusal that asks a guest to sign up: the sign-up prompt.)
         if (m.signUp) openSignUp();
-        this.error = m.message;
+        this.error = fromServer(m.message);
+        this.tooLate = m.message === SERVER_LINES.lobbyFull || m.message === SERVER_LINES.matchStarted;
         this.link.end();
         return this.emit();
       case "closed":
@@ -1117,6 +1125,8 @@ export class NetMatch implements GameView {
       // (The 50 v 50 rework: the podium's titles; the standings' rows carry each player's out at move and points a move.)
       ...(m.podium ? { podium: m.podium } : {}),
       ...(m.bossResult ? { bossResult: m.bossResult } : {}),
+      // (Kept as it was at the end: a friend who goes home from the end page doesn't change yours.)
+      ...(this.players.length === 1 ? { lastOne: true as const } : {}),
       // (The Hidden Boss's bullet clock ran out: he won on time.)
       ...(m.timeout ? { timeout: true } : {}),
       ...(m.carrots ? { carrots: true } : {}),

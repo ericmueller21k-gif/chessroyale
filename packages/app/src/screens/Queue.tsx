@@ -1,6 +1,6 @@
 import { Component } from "preact";
 import { t } from "../i18n/index.ts";
-import { Fit } from "../components/Fit.tsx";
+import { Fit, useFitLines } from "../components/Fit.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CROWD_PARTY, CROWD_PARTY_MAX, FRONT_DOOR, MATCHMAKING, isRankedMatch, rankedMinHumans, type ItemLook, type MatchmakingType, type Settings } from "@chessroyale/core";
 import type { LobbyPlayer } from "@chessroyale/chess";
@@ -316,12 +316,7 @@ export function QueueScreen({
           : t("queue.noBotsAll", { time: clockShown(now - since.current), size })
         : t("queue.finding", { s: left ?? "…" });
   // Whether it will count for your ranking, in words: Solo never does; online, once the bots are in.
-  const unranked =
-    type === "solo"
-      ? t("queue.unrankedSolo")
-      : (filled || bots > 0) && !isRankedMatch(seats.length - bots, size)
-        ? t("queue.unrankedFew", { n: rankedMinHumans(size) })
-        : null;
+  const unranked = type === "solo" ? "queue.unrankedSolo" : (filled || bots > 0) && !isRankedMatch(seats.length - bots, size) ? "queue.unrankedFew" : null;
   const modeName = raid ? t("queue.bossBattle") : match.settings.mode === "classic" ? t("queue.classic", { size }) : t("queue.crowd");
   const exit = useQueueExit(onCancel, onAway, filled);
   // A party's row, in Cancel's place: Leave, and the leader's Find match (Cancel once searching; greyed once the lobby has
@@ -375,7 +370,7 @@ export function QueueScreen({
             none come, so no room.) */}
         {(unranked || type !== "botsoff") && (
           <div class="fd-queue-rank" style={unranked ? undefined : { visibility: "hidden" }}>
-            {unranked ?? t("queue.unrankedFew", { n: rankedMinHumans(size) })}
+            <Fit k={unranked ?? "queue.unrankedFew"} vars={{ n: rankedMinHumans(size) }} />
           </div>
         )}
         {/* Bots off: one tap to Default, right under the wait (in view on any phone). */}
@@ -454,11 +449,14 @@ function partyLine(p: QueueParty): string {
  */
 export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefined, filled: boolean) {
   const [keep, setKeep] = useState(keepInQueue);
+  // (Its words whole beside Exit on the narrowest phone, 320 px, in any language: smaller ones there. Dec 24.)
+  const exitRow = useRef<HTMLDivElement>(null);
+  useFitLines(exitRow, `${!!onAway} ${t("queue.keepMe")}`);
   if (!onAway) return { go: onCancel, label: t("queue.leaveQueue"), row: null };
   const stays = keep && filled;
   const go = () => (keep ? !stays && onAway() : onCancel());
   const row = (
-    <div class="fd-exit-row">
+    <div class="fd-exit-row" ref={exitRow}>
       <label class="fd-keep">
         <input
           type="checkbox"
@@ -469,7 +467,7 @@ export function useQueueExit(onCancel: () => void, onAway: (() => void) | undefi
             rememberKeepInQueue(v);
           }}
         />
-        <span>{t("queue.keepMe")}</span>
+        <span data-fit>{t("queue.keepMe")}</span>
       </label>
       <button type="button" class="fd-btn fd-cancel fd-exit" disabled={stays} onClick={go}>
         <Fit k="queue.exit" />

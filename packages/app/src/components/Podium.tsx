@@ -69,11 +69,13 @@ export function CrowdPodium({
   titles,
   gameWinner,
   onAgain,
+  asking,
 }: {
   match: GameView;
   titles: PodiumTitles;
   gameWinner?: "w" | "b" | null;
   onAgain?: () => void;
+  asking?: boolean;
 }) {
   const s = match.settings;
   const rows = [...match.standings()].sort((a, b) => (a.placement ?? 999) - (b.placement ?? 999));
@@ -138,7 +140,7 @@ export function CrowdPodium({
       </div>
       {/* (Play again, gold, between your row and the table, so it's in reach without scrolling past everyone: Dec 3, the first-hour review.) */}
       {onAgain && (
-        <button type="button" class="fd-btn primary pod-again" onClick={onAgain}>
+        <button type="button" class="fd-btn primary pod-again" disabled={asking} onClick={onAgain}>
           {t("results.playAgain")}
         </button>
       )}

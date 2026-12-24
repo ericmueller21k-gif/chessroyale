@@ -245,8 +245,8 @@
       "specs": ["e2e/account-delete.spec.ts", "e2e/dungeon-tokens.spec.ts", "e2e/dungeon-save.spec.ts"]
     },
     "Languages (Dec 18): the strings (en.json and each language's file), t() and the picker in Settings, the Fit label; Eric's rule that a translation may run longer but never grows a box": {
-      "paths": ["packages/app/src/i18n/**", "packages/app/src/components/Fit.tsx", "e2e/languages-match.ts", "e2e/languages-shop.ts"],
-      "specs": ["e2e/languages.spec.ts", "e2e/install.spec.ts", "e2e/home-layout.spec.ts"]
+      "paths": ["packages/app/src/i18n/**", "packages/app/src/components/Fit.tsx", "e2e/languages-guard.ts"],
+      "specs": ["e2e/languages.spec.ts", "e2e/languages-match.spec.ts", "e2e/languages-shop.spec.ts", "e2e/languages-coins.spec.ts", "e2e/languages-places.spec.ts", "e2e/install.spec.ts", "e2e/home-layout.spec.ts"]
     },
     "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
       "paths": ["packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "packages/app/src/sizes/**", "scripts/key-sizes.mjs"],
@@ -812,7 +812,7 @@
         "packages/app/src/components/FrontMenu.tsx",
         "packages/app/src/home-art/**"
       ],
-      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts", "e2e/languages.spec.ts"]
+      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts", "e2e/languages.spec.ts", "e2e/languages-match.spec.ts", "e2e/languages-shop.spec.ts", "e2e/languages-coins.spec.ts", "e2e/languages-places.spec.ts"]
     },
     "the stylesheet (one file for every screen: the specs that measure layouts)": {
       "paths": ["packages/app/src/styles.css"],
@@ -981,7 +981,7 @@
         "e2e/home-layout.spec.ts",
         "e2e/install.spec.ts",
         "e2e/piece-sounds.spec.ts",
-        "e2e/languages.spec.ts"
+        "e2e/languages.spec.ts", "e2e/languages-match.spec.ts", "e2e/languages-shop.spec.ts", "e2e/languages-coins.spec.ts", "e2e/languages-places.spec.ts"
       ]
     },
     "boss music (Nov 11): each boss's theme from the battle's start to its result, the Music switch; the town's own theme (Nov 15)": {
@@ -1005,7 +1005,7 @@
     },
     "the HunChess Handbook (the FAQ and the legal pages, Dec 1)": {
       "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/internal/**", "packages/app/scripts/internal-handbook.ts"],
-      "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts", "e2e/languages.spec.ts"]
+      "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts", "e2e/languages.spec.ts", "e2e/languages-match.spec.ts", "e2e/languages-shop.spec.ts", "e2e/languages-coins.spec.ts", "e2e/languages-places.spec.ts"]
     },
     "the landing page, sign-in and the age gate": {
       "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/server/src/throwaway-emails.ts", "packages/server/src/throwaway-domains.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/src/rest-words.ts", "packages/app/public/media/**"],

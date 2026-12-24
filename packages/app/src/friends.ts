@@ -1,4 +1,5 @@
 import { t } from "./i18n/index.ts";
+import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
@@ -24,6 +25,8 @@ const emit = () => listeners.forEach((l) => l());
 
 export const friendsState = () => state;
 export const friendsStatus = () => status;
+/** You have a friends list and it hasn't come yet. */
+export const friendsLoading = () => !!forAccount && status === "unknown";
 /**
  * The list's first load for this account: "waiting" until its answer (none to wait for where a guest must sign in), "failed" when none
  * came (offline, a server error; the list stays as it was), else "done". Settings' `data-settled` waits on it: FriendSettings draws its
@@ -329,7 +332,7 @@ async function act(action: string, body: object): Promise<void> {
     body: JSON.stringify(body),
   });
   const answer = (await res.json().catch(() => ({}))) as FriendsAnswer & { message?: string };
-  if (!res.ok) throw new Error(answer.message ?? t("common.failedCode", { code: res.status }));
+  if (!res.ok) throw new Error(fromServer(answer.message) ?? t("common.failedCode", { code: res.status }));
   takeAnswer(answer);
 }
 
@@ -361,7 +364,7 @@ export async function findPlayers(q: string, signal?: AbortSignal): Promise<Play
   const res = await fetch(`/api/friends/search?q=${encodeURIComponent(q)}`, { credentials: "same-origin", signal });
   const body = (await res.json().catch(() => ({}))) as { players?: PlayerSearchEntry[]; message?: string; off?: true; signIn?: true };
   if (body.players) return body.players;
-  throw new Error(body.message ?? t(body.signIn ? "friends.findSignIn" : "friends.searchOff"));
+  throw new Error(fromServer(body.message) ?? t(body.signIn ? "friends.findSignIn" : "friends.searchOff"));
 }
 
 // ---------------- Inviting, and joining an invite ----------------
