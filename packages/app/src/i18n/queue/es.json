@@ -54,9 +54,9 @@
   "queue.seeWho": "mira quién está",
   "queue.startBots": "Jugar con bots",
   "queue.playNow": "jugar ya",
-  "queue.playBotsAsk": "¿Jugar con bots?",
+  "queue.playBotsAsk": "¿Ir con bots?",
   "queue.endsSearch": "termina tu búsqueda",
-  "queue.seatsFilled": "{n} de {size} asientos ocupados",
+  "queue.seatsFilled": "{n} de {size} asientos llenos",
   "queue.slotInvited": "{name}: invitación enviada",
   "queue.yourProfile": "Tu perfil",
   "queue.theirProfile": "Perfil de {name}",
@@ -67,7 +67,7 @@
   "queue.partyCountOf": "Grupo · {n} de {of}",
   "queue.inLobby": " en la sala",
   "queue.findingOpponent": "Buscando rival",
-  "queue.difficulty": "Dificultad",
-  "queue.stars": "Dificultad: {n} de 5 estrellas",
-  "queue.hidePuzzles": "Ocultar problemas"
+  "queue.difficulty": "Nivel",
+  "queue.stars": "Nivel: {n} de 5 estrellas",
+  "queue.hidePuzzles": "Ocultar"
 }

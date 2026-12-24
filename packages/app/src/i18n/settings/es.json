@@ -75,7 +75,7 @@
   "settings.installedAbout": "HunChess está instalada en este dispositivo.",
   "settings.share": "Compartir",
   "settings.addToHome": "Añadir a pantalla de inicio",
-  "settings.iosHow": "Toca {icon} {share} en Safari y luego {add}. Se abre a pantalla completa, como una app.",
+  "settings.iosHow": "En Safari toca {icon} {share} y {add}. Se abre como una app.",
   "settings.installAbout": "Tiene su propia ventana e icono, sin las barras del navegador.",
   "settings.installHow": "Para instalar, abre HunChess en Chrome o Edge. En Safari en Mac, elige Archivo y luego Añadir al Dock.",
   "settings.deleteFailed": "No se pudo eliminar tu cuenta. Vuelve a intentarlo.",

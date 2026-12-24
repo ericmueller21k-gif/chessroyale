@@ -17,7 +17,7 @@ Use these words everywhere, so the same thing always has the same name.
 | Chess Town | Villa Peón |
 | Squads | Squads (Spanish-speaking players use the English word for this mode) |
 | Relay | Relevos |
-| Pairs | Parejas |
+| Pairs | Dúos ("Parejas" made the bracket wider) |
 | Crowd (50 v 50) | 50 v 50 as its name; "multitud" as a plain word |
 | unranked | amistosa (a friendly game) |
 | Contact (the Handbook's section) | Soporte |
@@ -32,31 +32,79 @@ Use these words everywhere, so the same thing always has the same name.
 | item | objeto |
 | Events (the menu and home card: tournaments) | Copas; "eventos" only as a plain word in a sentence |
 | Play with friends (menu) | Con amigos |
-| Weekly Cup | (stays as the event's name until the core decides) |
+| Weekly Cup | Copa semanal |
 | rank, division, season | rango, división, temporada |
 | RP (rank points) | RP |
 | ranked | clasificatoria (a ranked game: partida clasificatoria) |
 | queue | cola |
 | lobby | sala |
 | party (friends playing together) | grupo |
+| squad (a team in Squads) | equipo, the same word as team |
 | team (50 v 50) | equipo |
 | crowd | multitud |
 | pick (a player's chosen move) | elección; "jugada elegida" when it needs to be clear |
 | move | jugada |
 | power-up | potenciador |
-| power, ultimate, rage meter | poder, definitiva, barra de furia |
+| power, ultimate, rage | poder, definitiva, furia |
 | clock, time control | reloj, ritmo |
-| Bullet, Blitz, Rapid | Bullet, Blitz, Rápidas |
+| Bullet, Blitz, Rapid | Bullet, Blitz, Rapid on buttons ("Rápidas" is too wide there) |
 | premove | premove (what Spanish-speaking online players say) |
 | scoresheet | planilla |
 | square, board, piece | casilla, tablero, pieza |
 | capture | capturar |
 | draw, stalemate, checkmate | tablas, ahogado, jaque mate |
 | quick chat | Frases |
-| sign in, sign out | entrar, salir |
+| sign in, sign up, sign out | entrar, registrarse, salir |
 | guest | invitado |
 | fair play, cheater, ban | juego limpio, tramposo, baneo |
 | Auto chess | Auto chess (the genre's name, as Spanish players say it) |
+| check in, register, unregister, withdraw | confirmar, inscribirme, borrarme, retirarme |
+| bye | bye |
+| rating, Elo | rating, Elo |
+| seat | asiento |
+| placement | colocación |
+| Wood, Silver, Gold, Paragon, Illustrious, Sublime, Radiant, Pearlescent, Transcendent | Madera, Plata, Oro, Paragón, Ilustre, Sublime, Radiante, Perlado, Trascendente |
+| Rank Protection | Protección de rango |
+| casual | informal |
+| streak | racha |
+| reward, prize | premio |
+| crate key | llave de caja ("llave" in the shop's card) |
+| boss crate, boss token | caja de jefe, ficha de jefe |
+| Crate + Key Bundle | Pack caja + llave |
+| Welcome Chest | Cofre inicial |
+| Welcome Crate, Champion Capsule, Forge Crate, Mythic Crate and every crate's name | stay in English |
+| boost, coin boost, Crate Bonus | bono, bono de monedas, bono de cajas |
+| odds | probabilidades |
+| Common, Uncommon, Rare, Epic, Legendary, Mythic | Común, Inusual, Raro, Épico, Legendario, Mítico |
+| purity, shiny | pureza ("puro 85%" in tight rows), brillante |
+| locker, inventory | armario, inventario |
+| ride, outfit, skin, rider | montura, traje, skin, jinete |
+| top-spin item, Transcendent spin | objeto del giro Trascendente, giro Trascendente |
+| trade (to swap items) | intercambiar, intercambio |
+| tradeable, not tradeable (tags) | transferible, intransferible |
+| champion | campeón |
+| scoresheet, etching, forge | planilla, grabado, forja (forjar) |
+| refund, return, chargeback, checkout | reembolso, devolución, contracargo, pago |
+| balance | saldo |
+| mute, block, report, moderator | silenciar, bloquear, reportar, moderador |
+| forfeit, resign, leaves | abandonar, rendirse, abandonos |
+| stage, round | fase, ronda |
+| cut, cut line, Knockouts (the stage) | corte, línea de corte, Eliminados |
+| average loss | pérdida media |
+| engine, judge | motor, juez |
+| bank (time) | reserva |
+| same-move token, Stockfish token, Time chip | ficha de misma jugada, ficha Stockfish, chip de tiempo |
+| lock in | fijar |
+| sudden death, Armageddon | muerte súbita (MS), Armagedón |
+| Last Stand, Strike | Resistencia final, Golpe |
+| HP, bench, gold, income, star up (Auto chess) | PV, banco, oro, ingresos, subir |
+| tower climb, run, floor, ticket, lives | subida, recorrido, piso, ticket, vidas |
+| clerk, seal (the tower's) | recepción, foca |
+| dungeon, maze, minion, present | mazmorra, laberinto, esbirro, regalo |
+| the town | la villa |
+| sidekick | ayudante |
+| resting (switched off for a while) | en pausa un rato |
+| 1st, 2nd | 1.º, 2.º |
 
 Calls made:
 - **Chess Town → Villa Peón.** "Villa Ajedrez" (13) doesn't fit "Chess Town" (10). Villa Peón keeps the idea of a chess town and fits.
@@ -74,7 +122,20 @@ Calls made:
 - **Random boss → "Al azar"** with the line under it, "un jefe distinto al anterior", saying it's a boss.
 - **Events → Copas.** The events are tournaments (the Weekly Cup), and "Eventos" was 9 px wider than "Events" in the desktop menu.
   "Jugar con amigos" was 10 px wider there too, so the menu says "Con amigos".
+- **Welcome Chest → Cofre inicial.** "Cofre de bienvenida" is 19 characters against 13.
 - **Shop & crates → Tienda.** "Tienda y cajas" is 14 against 13.
+
+- **Neither "ustedes" nor "vosotros".** They split Latin America and Spain, so a text for several people is worded around them ("los
+  dos", "las dos partes").
+- **A piece's or a player's name in a hole takes no adjective:** pieces are masculine and feminine, so "Your {piece} is frozen" is "Tu
+  {piece} se congela", and "{names} burnt!" is "¡{names} en cenizas!".
+- **A boss is never "él" or "ella":** the verb alone says who ("Se lleva tu torre").
+- **The squads' names (Rooks, Knights, …) stay in English for now.** In Squads' standings each name sets the width of what's beside it,
+  and Torre, Alfil, Dama and Rey are all narrower. Wanted: Torres, Caballos, Alfiles, Damas, Reyes, Peones, Torreones, Coronas.
+- **Town places translate the place and keep the boss's name:** Circo de Babur, Iglú de Ginger. "Rolling Dough" is a shop's name.
+- **The tower's items are translated** (they're powers with a line each, like the bosses' powers); crate items keep their names.
+- **Time scramble → apuro de tiempo**, what chess players call it.
+- **Events → Copas on every page of theirs too.**
 
 ## Once left out, now in (Dec 18)
 
