@@ -3,6 +3,7 @@ import { t, told } from "../i18n/index.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
 import { account, pickName, signOut } from "../account.ts";
 import { Logo } from "../components/FrontDoor.tsx";
+import { Fit } from "../components/Fit.tsx";
 
 /**
  * "Pick your username" (Eric, Dec 24): the one step a new account made with Google or an emailed code has before it goes in, and one whose
@@ -44,7 +45,9 @@ export function PickName() {
         }}
       >
         <Logo />
-        <h1 class="trial-title">{t("signin.up.pickTitle")}</h1>
+        <h1 class="trial-title">
+          <Fit k="signin.up.pickTitle" />
+        </h1>
         <input
           class="signin-field"
           type="text"
@@ -64,10 +67,10 @@ export function PickName() {
           {bad ?? (account().passwording ? t("signin.up.pickFirst") : t("signin.up.pickNote"))}
         </p>
         <button type="submit" class="btn btn-primary" disabled={busy}>
-          {t("signin.up.play")}
+          <Fit k="signin.up.play" />
         </button>
         <button type="button" class="link-btn signin-other" disabled={busy} onClick={() => void signOut()}>
-          {t("signin.signOut")}
+          <Fit k="signin.signOut" />
         </button>
       </form>
     </main>

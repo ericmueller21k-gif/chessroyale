@@ -3,6 +3,7 @@ import { t } from "../i18n/index.ts";
 import { closedNoteRead } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { SupportCode } from "./SupportCode.tsx";
+import { Fit } from "./Fit.tsx";
 
 /**
  * A closed account (Eric, Dec 24; core player-age.ts ageClosedLine, payments.ts BUY_LINES.closed): shown when the coin shop's birthday
@@ -24,7 +25,7 @@ function Card({ line, code }: { line: string; code: string | null }) {
     <div class="fd-sheet-scrim su-scrim closed-scrim">
       <div class="fd-sheet su-card closed-card" role="alertdialog" aria-modal="true" aria-labelledby="closed-title" aria-describedby="closed-line">
         <h2 id="closed-title" class="su-title">
-          {t("signin.closed.title")}
+          <Fit k="signin.closed.title" />
         </h2>
         <p id="closed-line" class="fd-sub su-body">
           {before}

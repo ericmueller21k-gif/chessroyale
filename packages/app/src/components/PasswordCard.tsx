@@ -4,6 +4,7 @@ import { t, told } from "../i18n/index.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
 import { askForPassword, savePassword, signOut } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
+import { Fit } from "./Fit.tsx";
 
 /**
  * Setting or changing the account's password (Eric, Dec 24): from Settings, and offered after signing in with an emailed code, which is how
@@ -72,7 +73,7 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
           ✕
         </button>
         <h2 id="pw-title" class="su-title">
-          {has ? t("signin.card.change") : t("signin.card.set")}
+          <Fit k={has ? "signin.card.change" : "signin.card.set"} />
         </h2>
         <p class="fd-sub su-body">{t("signin.card.why")}</p>
         {/* (For the browser's password manager: which account the password is for.) */}
@@ -85,7 +86,7 @@ function Card({ name, has, fresh }: { name: string; has: boolean; fresh: boolean
           {bad ?? ""}
         </p>
         <button type="submit" class="fd-btn primary" disabled={busy}>
-          {again ? t("signin.signOut") : t("signin.card.save")}
+          <Fit k={again ? "signin.signOut" : "signin.card.save"} />
         </button>
       </form>
     </div>

@@ -7,6 +7,7 @@ import { useAccount } from "../screens/Profile.tsx";
 import { FdButton } from "./FrontDoor.tsx";
 import { CodeInput, looksLikeEmail, useCodeField } from "./SignIn.tsx";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
+import { Fit } from "./Fit.tsx";
 
 /**
  * "Confirm your email" (Eric, Dec 24): a small card that takes the code sent to the address typed at sign-up, or adds an address from
@@ -89,12 +90,12 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
           ✕
         </button>
         <h2 id="ce-title" class="su-title">
-          {t("signin.confirm.title")}
+          <Fit k="signin.confirm.title" />
         </h2>
         <p class="fd-sub su-body">{t("signin.confirm.why")}</p>
         <input class="signin-field" type="email" autoComplete="email" placeholder={t("signin.email")} aria-label={t("signin.email")} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
         <FdButton disabled={busy || code.inGap || (!!siteKey && !check)} onClick={send}>
-          {code.wasSent ? t("signin.newCode") : t("signin.emailCode")}
+          <Fit k={code.wasSent ? "signin.newCode" : "signin.emailCode"} />
         </FdButton>
         <CodeInput code={code} class="signin-field" />
         {ask && (
@@ -105,7 +106,7 @@ function Card({ first, was, has }: { first: string; was: boolean; has: boolean }
           {msg?.text ?? (code.wasSent ? t("signin.confirm.sent") : t("signin.confirm.minutes", { n: SIGN_IN.codeMinutes }))}
         </p>
         <button type="submit" class="fd-btn primary" disabled={busy || (!code.ready && !again)}>
-          {again ? t("signin.signOut") : t("signin.confirm.go")}
+          <Fit k={again ? "signin.signOut" : "signin.confirm.go"} />
         </button>
       </form>
     </div>

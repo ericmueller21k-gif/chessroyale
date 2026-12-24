@@ -2,12 +2,13 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PASSWORD, PLAYER_AGE, SIGN_IN, cleanCode, passwordLengthProblem } from "@chessroyale/core";
 import { account, askWhose, claimAccount, onAccountChange, sendEmailCode, showClosed, signInWithGoogle, signInWithPassword, signUp, verifyEmailCode } from "../account.ts";
-import { t, told } from "../i18n/index.ts";
+import { t, told, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { restLine } from "../rest-words.ts";
 import { useRedrawOn } from "../hooks.ts";
 import { useServerStatus } from "../status.ts";
 import { useKeyboardRoom } from "../keyboard-room.ts";
+import { Fit } from "./Fit.tsx";
 import { TurnstileCheck } from "./TurnstileCheck.tsx";
 
 const GoogleG = () => (
@@ -134,15 +135,20 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
   const box = useRef<HTMLFormElement>(null);
   useKeyboardRoom(box);
   const Heading = lobby || after ? "h2" : "h3";
-  const to = { code: lobby ?? "" };
-  const heading =
+  const heading: Key =
     view === "claim"
-      ? t("signin.up.claimTitle")
+      ? "signin.up.claimTitle"
       : view === "up"
-        ? t(lobby ? "signin.up.join" : "signin.up.title", to)
+        ? lobby
+          ? "signin.up.join"
+          : "signin.up.title"
         : view === "in"
-          ? t(lobby ? "signin.up.joinIn" : "signin.up.signInTitle", to)
-          : t(lobby ? "signin.up.joinCode" : "signin.up.codeTitle", to);
+          ? lobby
+            ? "signin.up.joinIn"
+            : "signin.up.signInTitle"
+          : lobby
+            ? "signin.up.joinCode"
+            : "signin.up.codeTitle";
   const waitsForCheck = !!siteKey && !check;
   const line = (claiming?.capped ? t("signin.up.claimCapped") : msg?.text) ?? (view === "claim" ? "" : off ? t("signin.up.off") : view === "up" ? t("signin.up.emailWhy") : view === "in" ? "" : t("signin.up.codeHow"));
   return (
@@ -155,10 +161,12 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
         submit();
       }}
     >
-      <Heading class="signin-title">{heading}</Heading>
+      <Heading class="signin-title">
+        <Fit k={heading} vars={{ code: lobby ?? "" }} />
+      </Heading>
       {google && view !== "claim" && (
         <button type="button" class="btn btn-google" disabled={paused} onClick={() => signInWithGoogle(next)}>
-          <GoogleG /> {t("signin.google")}
+          <GoogleG /> <Fit k="signin.google" />
         </button>
       )}
       {view === "claim" ? (
@@ -184,7 +192,7 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
         <>
           <input key="code-email" class="signin-field" type="email" autoComplete="email" placeholder={t("signin.email")} aria-label={t("signin.email")} value={address} onInput={(e) => setAddress(e.currentTarget.value)} />
           <button type="button" class="btn btn-secondary" disabled={busy || paused || waitsForCheck || code.inGap} onClick={send}>
-            {code.wasSent ? t("signin.newCode") : t("signin.emailCode")}
+            <Fit k={code.wasSent ? "signin.newCode" : "signin.emailCode"} />
           </button>
           <CodeInput code={code} class="signin-field" />
         </>
@@ -225,17 +233,21 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
       {/* (The row sign-up has its email's field in: the way back for a forgotten password, or out of another's.) */}
       {view === "in" && email && (
         <div class="signin-forgot">
-          <span>{t("signin.up.forgot")}</span>
+          <span>
+            <Fit k="signin.up.forgot" />
+          </span>
           <button type="button" class="btn btn-secondary" disabled={paused} onClick={() => go("code")}>
-            {t("signin.emailCode")}
+            <Fit k="signin.emailCode" />
           </button>
         </div>
       )}
       {view === "claim" && (
         <div class="signin-forgot">
-          <span>{t("signin.up.claimNot")}</span>
+          <span>
+            <Fit k="signin.up.claimNot" />
+          </span>
           <button type="button" class="btn btn-secondary" disabled={busy || paused} onClick={() => void run(() => claimAccount(null))}>
-            {t("signin.up.claimNew")}
+            <Fit k="signin.up.claimNew" />
           </button>
         </div>
       )}
@@ -246,13 +258,13 @@ export function SignIn({ google, email, next, failed, lobby, start, after }: Sig
         </span>
       </p>
       <button type="submit" class="btn btn-primary" disabled={busy || paused || off || (view === "up" && waitsForCheck) || (view === "code" && !code.ready) || (view === "claim" && !!claiming?.capped)}>
-        {view === "up" ? t("signin.up.play") : t("common.signIn")}
+        <Fit k={view === "up" ? "signin.up.play" : "common.signIn"} />
       </button>
       <p class="signin-age">
         {rich("signin.up.agree", { terms: <a href="/terms">{t("signin.up.terms")}</a>, privacy: <a href="/privacy">{t("signin.up.privacy")}</a> }, { age: t("signin.up.age", { n: config?.minAge ?? PLAYER_AGE.min }) })}
       </p>
       <button type="button" class="link-btn signin-other" onClick={() => go(view === "in" ? "up" : "in")}>
-        {view === "up" ? t("signin.up.have") : view === "in" ? t("signin.up.none") : t("signin.up.usePassword")}
+        <Fit k={view === "up" ? "signin.up.have" : view === "in" ? "signin.up.none" : "signin.up.usePassword"} />
       </button>
       {after?.()}
     </form>
