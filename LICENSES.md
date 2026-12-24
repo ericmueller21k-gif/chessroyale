@@ -41,6 +41,7 @@ Nothing here reaches a player's device; listed so every third-party piece we run
 | What | Version | License | Where | Credit / notice |
 | --- | --- | --- | --- | --- |
 | The disposable-email-domains list (throwaway email domains, Dec 17, 2026) | PyPI `disposable-email-domains` 0.0.304 | MIT (the PyPI package; its source project states CC0 1.0) | `packages/server/src/throwaway-domains.ts` | The MIT notice in that file's header |
+| The commonest passwords, refused at sign-up (Dec 24, 2026) | npm `@zxcvbn-ts/language-common` 4.2.0 (10,000 entries) | MIT | `packages/server/src/common-passwords.ts` | The MIT notice in that file's header |
 
 ## Flagged
 

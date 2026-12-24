@@ -3,18 +3,17 @@ import { TOWN_CHAT } from "@chessroyale/core";
 
 /**
  * The town square's chat, the app's side of the server (town/chat-net.ts; docs/decisions/2026-10-28-town-chat-typing.md):
- * only a signed-in player on a device not marked too young asks for players' lines (riding on the live poll), muted and
+ * only a signed-in player asks for players' lines (riding on the live poll), muted and
  * blocked players' lines never reach the log, a moderator's removal and the switch reach it, and sending mirrors the
  * server's numbers and shows its reasons.
  */
 
-const who = vi.hoisted(() => ({ signedIn: true, young: false, chat: true, reports: [] as unknown[][], accountHeard: [] as (() => void)[], friendsHeard: new Set<() => void>(), blocked: new Set<string>() }));
+const who = vi.hoisted(() => ({ signedIn: true, chat: true, reports: [] as unknown[][], accountHeard: [] as (() => void)[], friendsHeard: new Set<() => void>(), blocked: new Set<string>() }));
 const live = vi.hoisted(() => ({ rider: null as null | { query(): string; take(b: unknown): void }, watching: 0 }));
 
 vi.mock("../src/account.ts", async (orig) => ({
   ...(await orig<typeof import("../src/account.ts")>()),
   account: () => ({ profile: { user: { id: "me", name: "Me", signedIn: who.signedIn } } }),
-  tooYoung: () => who.young,
   onAccountChange: (fn: () => void) => {
     who.accountHeard.push(fn);
     return () => void (who.accountHeard = who.accountHeard.filter((f) => f !== fn));
@@ -75,7 +74,6 @@ describe("town chat in the app", () => {
   let close: () => void = () => undefined;
   beforeEach(() => {
     who.signedIn = true;
-    who.young = false;
     who.chat = true;
     who.reports = [];
     who.blocked.clear();
@@ -87,19 +85,15 @@ describe("town chat in the app", () => {
     vi.useRealTimers();
   });
 
-  it("a guest reads players' lines but can't type (Eric, on #542); a device marked too young the same (Dec 3, Eric: \"the underage can just read like guests\"), its field \"Chat is read-only.\"", () => {
+  it("a guest reads players' lines but can't type (Eric, on #542)", () => {
     who.signedIn = false;
     close = openTownFeed(log().sink);
     expect(live.rider).not.toBeNull();
     expect(townChatOff()).toBe("Make a free account to chat.");
     close();
-    who.signedIn = true;
-    who.young = true;
     const { lines, sink } = log();
     close = openTownFeed(sink);
-    expect(live.rider).not.toBeNull();
-    expect(townChatOff()).toBe("Chat is read-only.");
-    // (Players' lines, the server's "entered" and challenge lines: all of them, as a guest reads them.)
+    // (Players' lines, the server's "entered" and challenge lines: all of them.)
     const enter: TownLine = { n: 2, at: T0, from: "", name: "", text: "Ann has entered the town.", sys: "enter" };
     const challenge: TownLine = { n: 3, at: T0, from: "", name: "", text: "Ann challenged Alfil!", sys: "challenge" };
     live.rider!.take({ town: { n: 3, lines: [line(1), enter, challenge] } });
@@ -255,23 +249,15 @@ describe("town chat in the app", () => {
 describe("town chat in the app: who reports a line (the review of #1228, S3)", () => {
   beforeEach(() => {
     who.signedIn = true;
-    who.young = false;
     who.reports = [];
   });
   afterEach(() => {
     who.signedIn = true;
-    who.young = false;
   });
 
-  it("a too-young device and a guest read chat and report none of it: Report's reason, and nothing is sent", async () => {
+  it("a guest reads chat and reports none of it: Report's reason, and nothing is sent", async () => {
     expect(chatReportOff()).toBeNull();
-    who.young = true;
-    expect(chatReportOff()).toBe("You can't report chat on this device.");
-    await expect(reportTownLine({ from: "troll", n: 1 })).rejects.toThrow("You can't report chat on this device.");
-    // (A guest on a too-young device: the same words, which never ask a child to sign in.)
     who.signedIn = false;
-    expect(chatReportOff()).toBe("You can't report chat on this device.");
-    who.young = false;
     expect(chatReportOff()).toBe("Sign in to report chat.");
     await expect(reportTownLine({ from: "troll", n: 1 })).rejects.toThrow("Sign in to report chat.");
     expect(who.reports).toEqual([]);
@@ -283,7 +269,6 @@ describe("town chat in the app, after the review", () => {
   beforeEach(() => {
     who.chat = true;
     who.signedIn = true;
-    who.young = false;
     who.blocked.clear();
     mutes.clear();
   });
@@ -301,7 +286,7 @@ describe("town chat in the app, after the review", () => {
     expect(lines.map((l) => l.from)).toEqual(["cy", "di"]);
   });
 
-  it("players' lines leave at once when access ends: the chat paused, or a block (a nit); signed out or marked too young they stay (both read them: Eric, on #542 and Dec 3)", () => {
+  it("players' lines leave at once when access ends: the chat paused, or a block (a nit); signed out they stay (a guest reads them: Eric, on #542)", () => {
     const { lines, sink } = log();
     close = openTownFeed(sink);
     const fill = (from: number) => takeTownSlice({ room: "r", n: from + 1, lines: [line(from, "ann"), line(from + 1, "troll")] });
@@ -319,11 +304,6 @@ describe("town chat in the app, after the review", () => {
     who.signedIn = false;
     who.accountHeard.at(-1)!();
     expect(lines).toHaveLength(2);
-    who.signedIn = true;
-    fill(7);
-    who.young = true;
-    who.accountHeard.at(-1)!();
-    expect(lines).toHaveLength(4);
   });
 
   it("chat's opt-in off (Dec 3, the town audit's S3): a signed-in account reads the server's own lines alone, and its field says \"Turn on chat to type.\"", () => {
@@ -340,10 +320,7 @@ describe("town chat in the app, after the review", () => {
     for (const fn of who.accountHeard) fn();
     expect(lines.map((l) => l.text)).toEqual(["Ann has entered the town.", "Ann challenged Alfil!"]);
     expect(live.rider!.query()).toBe("town=3");
-    // (A device too young with chat off: the tap turns it on to read. A guest's field keeps the way to an account.)
-    who.young = true;
-    expect(townChatOff()).toBe("Turn on chat to read.");
-    who.young = false;
+    // (A guest's field keeps the way to an account.)
     who.signedIn = false;
     expect(townChatOff()).toBe("Make a free account to chat.");
   });
@@ -368,12 +345,9 @@ describe("town chat in the app, after the review", () => {
     expect(lines.map((l) => l.text)).toEqual(["Ann has entered the town."]);
   });
 
-  it("the field's reason for a guest and for a young device (a nit: the field shows to everyone, greyed)", () => {
+  it("the field's reason for a guest (a nit: the field shows to everyone, greyed)", () => {
     who.signedIn = false;
     expect(townChatOff()).toBe("Make a free account to chat.");
-    who.signedIn = true;
-    who.young = true;
-    expect(townChatOff()).toBe("Chat is read-only.");
   });
 });
 

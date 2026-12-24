@@ -5,20 +5,17 @@ Lane: `social`.
 ## How it works today
 
 - **Typed chat** in the town square (Oct 28), the global chat and, since Nov 7, every match's and lobby's chat for a player who may type
-  (signed in, chat on, not too young; `typed-chat.ts`, [docs/decisions/2026-11-07-typed-chat-everywhere.md](../decisions/2026-11-07-typed-chat-everywhere.md)):
+  (signed in, chat on; `typed-chat.ts`, [docs/decisions/2026-11-07-typed-chat-everywhere.md](../decisions/2026-11-07-typed-chat-everywhere.md)):
   the field and our `:name:` emoji replace their quick lines. **One chat for everyone** (Dec 3, [docs/decisions/2026-12-03-guest-chat-view.md](../decisions/2026-12-03-guest-chat-view.md);
-  Eric: guests "don't get some different chat version. They just aren't allowed to chat."; "the underage can just read like guests"):
-  everyone else sees the same field, greyed with why (`MatchChat.typeLock()`). A guest sees "Sign in to chat." and a device answered
-  "too young" "Chat is read-only." (never an invitation to sign in or change the age); both read players' typed lines
+  Eric: guests "don't get some different chat version. They just aren't allowed to chat."):
+  everyone else sees the same field, greyed with why (`MatchChat.typeLock()`). A guest sees "Sign in to chat." and reads players' typed lines
   once chat is on, as in the global chat. With chat off the field says "Turn on chat" (a screen reader hears "Turn on chat to read.", or "Turn on chat to type." for a
   signed-in player), and a tap on it turns chat on (the notice first, once). The Team / All switch is greyed with it. The server refuses
-  anything a guest or a too-young device sends, typed or a quick line. **Who may send is each socket's own mark** (Dec 4, the review of
+  anything a guest sends, typed or a quick line. **Who may send is each socket's own mark** (Dec 4, the review of
   #1228; `typed-chat.ts` `socketRefusal`): a lobby's and a 1 v 1's Durable Object mark a socket as it opens, `typer` for a signed-in
-  account on a device not too young and `young` for a too-young device, from the session and the device's age answer and never from a
-  message. A `chat` message from a socket with no `typer` mark is refused before anything is read and before the room sees it, and the
-  answer goes to that socket alone. So a socket that never said hello sends nothing, and one account on two devices, one of them too
-  young, sends only from the other. The seat keeps only whether its account's chat is on (`TypedSeats.may`, read on a `typer` socket's
-  hello or chat switch). The mark is as strong as the age gate: a hand-made client that leaves the `hc_age` cookie out is a `typer`.
+  account, from the session and never from a message. A `chat` message from a socket with no `typer` mark is refused before anything is read and before the room sees it, and the
+  answer goes to that socket alone. So a socket that never said hello sends nothing. The seat keeps only whether its account's chat is on (`TypedSeats.may`, read on a `typer` socket's
+  hello or chat switch).
   Squads relays no chat, and a raid is a lobby. Typers' quick lines and picked emoji are
   behind the field's quick chat button; a quick line sent closes them, and on a phone the field's popover too. On the 1 v 1's end page
   the button holds the post-game lines in their place ("GG", "Well played", "Thanks!", "Rematch?"; `QUICK_CHAT.postGameLines`, Dec 4). Everywhere else a message is the id of a line from a fixed list (a phrase or an emoji). The server
@@ -54,7 +51,7 @@ Lane: `social`.
 - **The town square's chat log** is its own thing (a fading log in the top left of `/town`: the bosses' and kids' chatter,
   and signed-in players' typed messages, below): its look in [town-square.md](town-square.md), "The chat log". Since Nov 12 the
   server also says "Ann has entered the town." when a player comes in (once per visit, a quick reconnect skipped, a burst as one
-  line; a device marked too young read these lines alone from Nov 12 to Dec 3, and reads every line as a guest does since), and the box's foot shows a faint "Tap here to type" / "Click here to
+  line), and the box's foot shows a faint "Tap here to type" / "Click here to
   type" while you aren't typing (`docs/decisions/2026-11-12-town-chat-hints.md`). Since Nov 20 a Battle Tower party open to the town
   posts "Ann is looking for 3 more to climb the Battle Tower" (`sys` "party", its code in `party`), with **Go to the tower** after its
   words (Eric, Nov 20: a press there is the button's, never the box's, his exception to the typing rule; it takes you to the tower's
@@ -80,7 +77,7 @@ Lane: `social`.
   start"): from the vote's result to the first move, your picked lines are buttons on your side of the board and a tap says the line
   from your pawn in a speech bubble (the town's look); the other player's lines come from their pawn. It's the game's chat (the app's
   `DuelTalk`: the same relay, limits, mutes, ban and reports, and the line in the chat box too), so the buttons gray as the chat's own
-  quick lines would (a guest, a device too young, chat's opt-in off: a tap asks to turn it on; chat off, which shows no bubbles). The
+  quick lines would (a guest, chat's opt-in off: a tap asks to turn it on; chat off, which shows no bubbles). The
   one place a line shows over the board: Eric's named exception to "chat never over the board" (docs/rules/eric.md).
 - **Packs.** Free packs everyone has; more are sold in the shop (`QUICK_CHAT.packPrices`; `core/shop.ts` lists them
   as "chat" items; the shop's tab is off since Nov 8, `CHAT_PACKS_SHOP`).
@@ -106,9 +103,8 @@ Lane: `social`.
   one shared room. Off until you turn it on (the gear or Settings; "Turn on chat?" once; `users.chat_on`, a guest's on the device).
   Signed-in players type (the town square's tidy and filter, `GLOBAL_CHAT.maxChars`, `:name:` pixel emoji from `chat-emoji.tsx`, whose drawing `components/Glyph.tsx` shares: every
   little picture outside chat too, no stock emoji anywhere, Dec 11; the marks kept as type, ▶ ↩ ™, drawn as type on an iPhone too by
-  `font-variant-emoji: text`, Dec 15); a device
-  answered "too young" reads as a guest does, its field greyed with "Chat is read-only." (the server refuses its posts,
-  Dec 3); guests read. One message every `gapMs` (5 s), and server-wide
+  `font-variant-emoji: text`, Dec 15); guests
+  read. One message every `gapMs` (5 s), and server-wide
   `capCount` a `capWindowMs` with a line up to `queueMs`, then "Chat is busy, try again." `CHAT_TYPED` false brings the chips back.
   The last `keep` lines kept for newcomers. Reading rides on the live line's poll
   (`/api/live?chat=N`): no socket or poll of its own. Posting is POST `/api/chat`; a line sent the moment chat was turned on waits for the
@@ -119,12 +115,11 @@ Lane: `social`.
   in their data download ([accounts.md](accounts.md)).
 - **The town square's typed chat** (Oct 28; [docs/decisions/2026-10-28-town-chat-typing.md](../decisions/2026-10-28-town-chat-typing.md);
   the log's look: [town-square.md](town-square.md)). The one chat with free text.
-  - **Who:** typing is for signed-in accounts only (an email or Google: accounts are 13 and older), always, even where signing in
-    isn't set up (local runs), never from a device the age gate marked too young (`hc_age=under`, even with someone signed in).
-    Guests (Eric, on #542) and, since Dec 3, too-young devices (Eric: "the underage can just read like guests") read players' lines.
+  - **Who:** typing is for signed-in accounts only (`signed-in.ts`), always, even where signing in
+    isn't set up (local runs).
+    Guests (Eric, on #542) read players' lines.
     Since Dec 3 (the town audit's S3) the town honors chat's opt-in as every chat does: until it's on, players' lines stay out of the
-    box (the bosses' and the server's own lines still show), the field says "Turn on chat to type." (a too-young device's "Turn on
-    chat to read."), a tap on it turns chat on (the notice once), and the server refuses a post (403, "Turn on chat first.").
+    box (the bosses' and the server's own lines still show), the field says "Turn on chat to type.", a tap on it turns chat on (the notice once), and the server refuses a post (403, "Turn on chat first.").
     Reading's opt-in is the app's here and in the global chat: the server sends every line to every poll and the app keeps players'
     lines out while chat is off (the opt-in protects the reader on their own device). Sending is the server's to refuse. A lobby and
     the 1 v 1 hold typed lines back on the server too.
@@ -144,7 +139,7 @@ Lane: `social`.
     before taking the new ones, so a Remove or a Report never reaches another line by an old number. The name comes from
     the account (one the name filter refuses goes out as "Player").
   - **Reading** rides on the live line's poll: `GET /api/live?town=N&room=R` (`town-chat-api.ts`: a signed-in reader,
-    checked with this instance's caches; `{paused: true}` while the switch is off). A guest and a too-young device read the
+    checked with this instance's caches; `{paused: true}` while the switch is off). A guest reads the
     players' lines too (Eric, Dec 3, #1228; the town audit's S2 limit to signed-in readers was dropped for it on Dec 4). While the town is open (and the tab
     visible) the app polls every `FRONT_DOOR.livePollMs` (5 s) instead of the 30 s heartbeat; each Worker instance asks
     the hub at most every `TOWN_CHAT.readCacheMs` (2 s) whoever reads, and at once when the reader is ahead of its copy
@@ -188,7 +183,7 @@ Lane: `social`.
     `say(name, text, "player", {uid, n})` and out through `unsay` (by number or by player). Muted and blocked players' lines
     never reach the log; muting or blocking someone takes theirs out, and every player's line leaves at once when you may
     no longer see them (the chat paused). The field is there for everyone, greyed with why for a guest ("Make a free account to
-    chat."), a young device ("Chat is read-only."), the switch or a chat ban. A tap on a player's line opens its menu (Profile / Mute /
+    chat."), the switch or a chat ban. A tap on a player's line opens its menu (Profile / Mute /
     Report, Remove for a moderator).
 
 ## Moderation
@@ -208,7 +203,7 @@ What can offend is what a player types, their name and their drawn icon.
   (`MatchChat.typeBar`): they closed, and the words went, at each turn (`2026-12-19-chat-open-across-screens.md`).
 - **Reporting** is fair play's report on a player's profile ("Offensive name or icon", [fairplay.md](fairplay.md)),
   reached from their name in a chat (Profile). It opens a watch case on fair play's review page. Its "Something they typed in chat"
-  (Dec 3, `chat-report.ts`; greyed for a guest or a young device) keeps their last `typedLines` typed lines of `typedWindowMs`, the
+  (Dec 3, `chat-report.ts`; greyed for a guest) keeps their last `typedLines` typed lines of `typedWindowMs`, the
   profile's match's first (a lobby's that went to the reporter's channel, or a 1 v 1's), then the global chat's and the town's, never
   the request's words. Each room holds typed lines apart from its chat log (`typed-chat.ts holdTyped`: `typedLines` per account, at
   most `roomHold`, 300, in a match's room; the global chat holds as many as it can show in the window, 9,000 lines in memory), so
@@ -219,9 +214,8 @@ What can offend is what a player types, their name and their drawn icon.
   line's text and time from the room (never from the reporter: a line that's gone, or isn't the player's, is refused,
   "That message has gone from the chat. You can still report the player from their profile."), one report per line,
   and fair play's case page shows it under Reports. It opens a watch case as reports do. Only someone who may chat in the
-  town can report a line of it: a guest or a too-young device reads the lines and reports none of them, as it sends none (Dec 4, the
-  review of #1228). Its menu's Report is greyed with why under it (`chatReportOff`: "You can't report chat on this device." for a
-  too-young device, which never states the age rule), and the server refuses the report with the same words. The automated reviewer's API
+  town can report a line of it: a guest reads the lines and reports none of them, as it sends none (Dec 4, the
+  review of #1228). Its menu's Report is greyed with why under it (`chatReportOff`), and the server refuses the report with the same words. The automated reviewer's API
   gets the report without the words and can't clear a case with one ([docs/fairplay-reviewer.md](../fairplay-reviewer.md)).
 - **Moderators** take one town square line down from its menu in the town ("Remove", for an admin: `POST
   /api/town/chat/remove {n}`): it leaves the room and every reader's log (the room lists it as `gone` for `lineMs`, 5 minutes).

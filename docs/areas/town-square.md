@@ -381,7 +381,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     and no backing, `visibility: hidden` until typing: the instant a tap lands it is switched on and `focus()`ed in the tap's own handler, which
     iPhone needs to open the keyboard, with the `click` that follows as a backstop), focused (the keyboard on a phone, the cursor on a
     computer). **Enter or the keyboard's Send sends** and closes it; **a press on the map or Escape closes it** (the line hides, the keyboard goes,
-    the blur goes unless the setting holds it); the words you typed stay for the next tap. A guest, a young device, a paused chat or a chat
+    the blur goes unless the setting holds it); the words you typed stay for the next tap. A guest, a paused chat or a chat
     ban gets the same line **greyed with the reason in it** ("Sign in to chat with other players.", …): the reason is the disabled input's
     placeholder. **The hint** (Eric, Nov 12: "in very faint, like gray… tap the box to type… only a few words… it will disappear when the
     text box disappears as well"): while the box shows and you aren't typing, the strip holds "Tap here to type" (a phone) or "Click here
@@ -425,9 +425,8 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     Hollow's kid only eerie; anyone but who spoke last). The kids' names are the sidekicks brief's, kept in `CHATTER` until
     the sidekicks are in `BOTS`.
   - **Your own line** (Oct 28, Eric): the typing line in the strip at the box's foot, **opened by a tap on the box** (above), just your words
-    on nothing (no box, no bar under it, no shadow, no send button, no placeholder), **for a signed-in player on a device the age
-    gate didn't mark too young** (`mayTownChat`). Everyone else sees it greyed with why (nothing hidden): "Sign in to chat with
-    other players." for a guest, "Chat is read-only." for a young device (it reads players' lines as a guest does since Dec 3): at most `maxChars` (80) characters (a count, "7 left", only for the last `nearEnd` (10), shown whole), the keyboard's
+    on nothing (no box, no bar under it, no shadow, no send button, no placeholder), **for a signed-in player** (`mayTownChat`). Everyone else sees it greyed with why (nothing hidden): "Sign in to chat with
+    other players." for a guest. At most `maxChars` (80) characters (a count, "7 left", only for the last `nearEnd` (10), shown whole), the keyboard's
     Send or Enter sends (`enterkeyhint="send"`, no button), one message per `sendEveryMs` (15 s; **no "Wait 12 s" in the field any
     more**: the line stays as it is and a try inside the 15 s gets a line only you see, below), 16 px type so iPhone Safari doesn't zoom. The numbers are the server's (`TOWN_CHAT`), which
     decides. **The keyboard** opening must not resize or move the town: while the line has focus the screen keeps its
@@ -443,7 +442,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
     field. Other players' lines ride on the live line's poll (`openTownFeed`: `?town=N` every 5 s
     while the town is open and the tab visible; nobody else asks) and come in through `say(name, text, "player", {uid, n})`;
     `unsay` takes lines out by number (a moderator's Remove, the room's `gone`) or by player (Mute, a block), and every
-    player's line at once when access ends (signed out, a young device, the chat paused) or the room restarted (a new
+    player's line at once when access ends (signed out, the chat paused) or the room restarted (a new
     `room`). Muted and blocked players' lines never reach the log. While the switch is off (`PAUSE_TOWN_CHAT`) the field is greyed and says "Chat is
     paused."; while your chat is banned it says why ("Your chat is off: a moderator's decision."). The log keeps the bosses'
     and kids' chatter either way. Nothing here runs in the frame loop: an answer is parsed in the request's callback.
@@ -1054,7 +1053,7 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
     second town for now.
   - **The count:** his card (`HiddenRoom.tsx`) has Challenge and Cancel (each greyed while it doesn't apply: nothing hidden) and a line,
     "Up to 4 fight him together." or "2 of 4: Ann, Bo"; over the room, **"Challengers 2 of 4"** for everyone in it, from "0 of 4" as you
-    come in, so it never appears from nothing (`.hb-count`; greyed for a guest, a device too young or a banned account). The app asks every `pollMs` (`hidden-net.ts`, with where you stand), and the others in the room are drawn as pawns
+    come in, so it never appears from nothing (`.hb-count`; greyed for a guest or a banned account). The app asks every `pollMs` (`hidden-net.ts`, with where you stand), and the others in the room are drawn as pawns
     gliding to where they stand (`recluse-scene.ts` `people`; a newcomer from the door; each a mockup color by their id: `liveColor`).
   - **Leaving asks:** with your request in, the stairs down, back and the town's leaving (the side menu, the back gesture) ask **"Cancel
     your game request?"** (Stay / Leave and cancel; `LeaveTown.tsx`, `requestWaiting`). A disconnect (no ask for `silentSec`), the AFK
@@ -1369,8 +1368,7 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   [2026-11-22-tower-polish.md](../decisions/2026-11-22-tower-polish.md)). A
   busy town doesn't flood: arrivals within `enterBurstMs` (6 s) of an "entered" line wait and go out as one line when it's up ("Ann and
   Bo entered the town.", "Ann, Bo and Cy entered the town.", "Ann, Bo and 3 others entered the town."), so at most one every 6 s.
-  Everyone in the town reads them (guests, chat off: they arrive and show when it's on), and a device marked too young reads them
-  with everyone's lines since Dec 3 (from Nov 12 it read these alone: `enterOnly`). In the log: `sys: "enter"`, kind `arrival`, the system gray upright (a line only
+  Everyone in the town reads them (guests, chat off: they arrive and show when it's on). In the log: `sys: "enter"`, kind `arrival`, the system gray upright (a line only
   you see is the italic one), no name, no menu, not reportable or mutable; a tap on it opens typing. They follow the room's rules (5
   minutes, a newcomer's last 12). A Worker instance's 2 s copy of the room means your own may show a moment after you arrive.
 - **The server's lines in the town's chat** (signed-in players; blue, `.tc-server`, no name and no menu): "Ann challenged Alfil!" as the
@@ -1717,7 +1715,7 @@ noted wherever a slice changed one.
   has one, yours is always there; a sidekick's tag is blue with white text, in `__townTags()` and in the pixels on the canvas; the sheet's "Names" under Chat with its two choices and
   its line; the setting survives a reload; a tag fades (frames between 1 and 0, never rising) as you walk away from a held figure and is gone past the radius, and a figure whose
   card is open keeps its tag wherever it is.
-- `packages/app/test/town-chat-net.test.ts`: a guest or a young device never asks; lines ride on the live poll; muted and
+- `packages/app/test/town-chat-net.test.ts`: a guest never asks; lines ride on the live poll; muted and
   blocked players' lines never reach the log; a removal and the switch reach it; sending mirrors the limits and shows the
   server's reasons, a try inside the 15 s never reaching the server, and the name color picked when the town opens (a new one
   each time) going out with each message; Report and Remove.

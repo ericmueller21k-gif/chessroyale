@@ -496,7 +496,7 @@ describe("the account's load and a solo game left (SOLO_ABANDON, Nov 22)", () =>
 });
 
 describe("Delete account", () => {
-  it("this device forgets the account too: every key the app keeps, the maze's run and its record among them (#1522's review, S2); a \"too young\" answer stays", async () => {
+  it("this device forgets the account too: every key the app keeps, the maze's run and its record among them (#1522's review, S2)", async () => {
     // (Its own keys as a page's storage has them, the methods beside them.)
     const store = Object.create({
       getItem(this: Record<string, string>, k: string) {
@@ -506,13 +506,13 @@ describe("Delete account", () => {
         delete this[k];
       },
     }) as Record<string, string>;
-    Object.assign(store, { "hunchess.tokenMaze.holiday.v1": "{}", "hunchess.tokenMaze.holiday.save.v1": "{}", "hunchess.quests.shown": "1", "hunchess-hint": "1", "brc.name": "Ann", "brc.tooYoung": "1", "other.site": "x" });
+    Object.assign(store, { "hunchess.tokenMaze.holiday.v1": "{}", "hunchess.tokenMaze.holiday.save.v1": "{}", "hunchess.quests.shown": "1", "hunchess-hint": "1", "brc.name": "Ann", "other.site": "x" });
     vi.stubGlobal("localStorage", store);
     const replace = vi.fn();
     vi.stubGlobal("location", { replace });
     vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
     await deleteMyAccount();
-    expect(Object.keys(store).sort()).toEqual(["brc.tooYoung", "other.site"]);
+    expect(Object.keys(store).sort()).toEqual(["other.site"]);
     expect(replace).toHaveBeenCalledWith("/");
   });
 });

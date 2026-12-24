@@ -72,7 +72,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   the profile's "Top N%" count, "Deleted account" in its opponents' 1 v 1 games (`rankedSummary`), unnamed in the others' downloads (1 v 1
   games, friends, requests, blocks, invites: `rankedDownload`, account-data.ts), and not among a Battle Tower party copy's mates (`GET
   /api/tower`; tower.ts `namesOf`); its rows stay (they still count toward a friend's caps; its id stays in the copy's `members`), so a
-  Reopen brings it all back. **After `PAYMENTS.closed.keepDays` (90) days it's erased** as Delete account erases
+  Reopen brings it all back. **After `PAYMENTS.closed.keepDays` (90) days it's erased** (7 for a player under the age, `PLAYER_AGE.closedDays`; `closings.ts` `keptDays`) as Delete account erases
   it, by the Worker's 15-minute schedule (`eraseClosed`, account-data.ts; the oldest closing first, at most `erasePerRun` (5) a run, each in
   its own batch; the live hub forgets it, also when the batch's answer is lost): from the closing's own minute on day 90, the moment Reopen
   stops. An erase that fails (twice in a run) is counted on /admin/ops and **marked**: one `payments_log` row ("erase failed", by
@@ -198,8 +198,7 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   2. paused (**`PAUSE_PAYMENTS`**, its kill switch: [ops.md](ops.md) "Kill switches"; the design's section 1): "Buying is paused for a
      moment." No checkout and no band answer meanwhile; a session already paid is still credited, and refunds work. `PAUSE_SHOP`
      doesn't stop buying coins (it rests the coin shop and crates; a pause of either alone is the narrower switch);
-  3. closed (`closed_at`): "This account is closed. Questions: support@hunchess.com" (the design's sign-in line; until PR 9 refuses
-     the sign-in itself, a closed account still sees a Buy);
+  3. closed (`closed_at`): "This account is closed. Questions: support@hunchess.com" (the sign-in's own line too);
   4. held (now before `hold_until`), or barred (a closed account's email or Google id): "Purchasing isn't available on this account." (no
      reason, no date; a barred account's taps aren't counted);
   5. outside the US and Canada (`request.cf.country`; unknown: not sold): "Coin packs aren't sold in your country yet. You can still
@@ -217,7 +216,8 @@ Lane: the director (money, stored data: the full lane). The approved design: [20
   409 with why, "You've answered this already." when it isn't due). Taken only when due (`askBand`): the first as given; asked
   again (under 18, 6 calendar months on) at most one band up, a lower answer as given (`bandAfter`); each answer restarts the 6
   months. Not asked of an account that couldn't buy anyway (a guest, paused, closed, held, abroad). Two answers at once store one.
-  Never a birth date.
+  Never a birth date. What was picked is asked back first ("You picked March 2016. Is that right?", Dec 24); under the age for an account,
+  Yes closes the account instead ([accounts.md](accounts.md), "The age"), and its Reopen clears the answer.
 - **The buying month** (core's `buyMonthStart`): the 1st at `XP.dayStartUtcHour` UTC (08:00: midnight Pacific standard time; 1 am in
   summer, 10 pm the evening before in Hawaii), turning with the XP day; never the device's clock, and no time zone is stored. The terms
   say so ("each month, which starts at 8:00 UTC on the 1st", Dec 3; they said "calendar month" before). **What

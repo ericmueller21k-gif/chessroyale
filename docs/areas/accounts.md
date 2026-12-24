@@ -18,10 +18,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   session read is the ban gate's, kept (`ban-gate.ts` `sessionSignedIn`). The app asks nothing else (`account.ts` `api`), never polls the
   live line or calls the engine server for a guest, and never sends or keeps a guest's result. A guest session from before Dec 14 is
   refused the same way and ended by its next `/api/me`; the idle guests' purge erases its row.
-  **Email choices** ([note](../decisions/2026-12-02-email-choices.md)): two boxes wherever the next step can make an account (the ways in
-  once the age is answered, the question a sign-in waits on), sent with the code's check or Google's start, the first ticked only in the
-  US (`/api/auth/config`'s `updatesTicked`); kept in `users.email_updates`, `email_offers` (NULL reads as no); Settings changes them for a
-  signed-in account. Tests: `server/test/guest-limits.test.ts` (the gate, each locked route, nothing stored), app `guest-trial.test.ts`,
+  **Email choices** ([note](../decisions/2026-12-02-email-choices.md)): the two kinds of email start off and live in Settings
+  (`users.email_updates`, `email_offers`; Dec 24: no longer asked at sign-up), greyed until the account has an email. Tests: `server/test/guest-limits.test.ts` (the gate, each locked route, nothing stored), app `guest-trial.test.ts`,
   `e2e/landing.spec.ts`.
 - **The guest mark** (Dec 14, [note](../decisions/2026-12-14-guest-signup-count.md)): POST `/api/auth/guest-start`'s answer ("Play as a
   guest", not from a signed-in account) sets `hc_guest=1` (api.ts `GUEST_COOKIE`, HttpOnly, `GUEST.markDays` 30). A new account made while
@@ -33,7 +31,15 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   browser's old session ends at every sign-in, whatever account it lands on, so a cookie copied before someone signs in is worth nothing.
   **Sign out everywhere** (Settings → ACCOUNT, POST `/api/auth/logout/everywhere`) ends every session of a signed-in account, this
   browser's too (it becomes a new guest); a guest sees it greyed.
-- **Two ways to sign in:** Google, and a code sent by email (Resend). No passwords. A code works for 10 minutes and once, needs 30 s
+- **Making an account** (Eric, Dec 24; [note](../decisions/2026-12-24-sign-up.md)): Google, or a username and a password with an optional
+  email (POST `/api/auth/signup`, `/api/auth/password`; `passwords.ts`, "How a password is stored" in the note). The username is the
+  account's name, unique whatever the case (`names.ts`, `users.name_key`; accounts that shared one keep it, the oldest holds the key),
+  changed once (`NAME_CHANGES`; a moderator's reset doesn't count). A Google or emailed-code account picks its username first
+  (`PickName.tsx`). An email typed at sign-up is the account's only once its code is typed (`ConfirmEmail.tsx`; Settings has the way
+  back), and ranked 1 v 1 needs one (`hasConfirmedEmail`). "Signed in" is one rule, `signed-in.ts`. A new password ends the other
+  sessions; within `PASSWORD.freshMinutes` of signing in it's set without the old one (a forgotten one, after a code). Without
+  `PASSWORD_KEY` passwords are off, said in the box.
+- **Signing in by a code** (Resend), for a forgotten password and accounts with none. A code works for 10 minutes and once, needs 30 s
   between resends and 5 sends an hour per address (`SIGN_IN`). One statement checks a code and uses a right one up, so checks at once
   can't share a code or get extra guesses. Likewise one statement checks the resend gap and the hour's count and records the send, so
   starts at once send one email ([docs/decisions/2026-10-16-integrity-followups.md](../decisions/2026-10-16-integrity-followups.md)).
@@ -61,8 +67,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   relays are never refused** (`PRIVACY_RELAYS`: Apple's Hide My Email, DuckDuckGo, Firefox Relay, Proton Pass, SimpleLogin), whatever
   a refreshed list says. Google isn't checked: a Google account made with a throwaway address makes its account and brings that address
   (`adoptGoogleEmail`, the one other place an account gets an email), one account per Google account. Tests:
-  `server/test/throwaway-emails.test.ts`; `e2e/age-gate.spec.ts`, "a throwaway address (Dec 17)…" (a code from before the block refused
-  by the real server, a look-alike spelling too, the line in the sign-in box). Codes are stored as an HMAC under `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only
+  `server/test/throwaway-emails.test.ts`. Codes are stored as an HMAC under `SIGNIN_KEY` (else `RESEND_API_KEY`) with the seed that makes them again (only
   with the key); session tokens as SHA-256 (random 32 bytes: nothing to guess). Google's ID token comes straight from Google's token
   endpoint over TLS; `aud` is checked and the email used only when Google marks it verified. **A Google account added** to an account
   that signs in by email emails its owner (`GOOGLE_ADDED`); Sign out everywhere doesn't remove it (removing a way in from Settings is
@@ -82,44 +87,14 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   first email or Google id keeps its other devices' sessions. **Two tabs at once** (Dec 4): adding an email or Google account only fills an empty one (each
   batch starts with a guard on the row, `stillSo`); a sign-in whose batch fails runs once more on the row as it is now, as if it had
   come second (`sign-in-races.test.ts`, "two tabs adding two different Google accounts…" and "…email addresses to a Google account…").
-- **The age gate** (Oct 16; [docs/decisions/2026-10-16-age-gate-and-real-money.md](../decisions/2026-10-16-age-gate-and-real-money.md);
-  since Nov 12, [2026-11-12-signin-without-age.md](../decisions/2026-11-12-signin-without-age.md)): 13 or older for an account
-  (Eric). The sign-in box has **Sign in** first, with no question, and **Sign up** below it, which asks "when were you born?"
-  (a month and a year, nothing chosen, no age mentioned) before the account is made.
-  - The app works the answer out (`oldEnough` in `packages/core/src/age-gate.ts`, whole months) and posts only
-    `{oldEnough}` to POST `/api/auth/age`. The birth date is never sent or stored.
-  - **Old enough:** the cookie `hc_age=ok` lets this device make an account (or sign in to one that never answered) once,
-    within `AGE_GATE.answerMinutes`. Each sign-in's start (an emailed code, the trip to Google) gives an answer that time
-    again, so it can't run out halfway. The sign-in uses it up and sets `users.age_ok_at` (the first time only).
-  - **No answer on the device:** the server decides once it knows who is signing in (the code checked, or Google's callback).
-    An account that has answered (`age_ok_at` set; or, for an identity new to us, the signed-in account it would join) signs
-    in with no question. Anything else (an email or Google account with no account yet, an account from before the question)
-    is asked first, with nothing made, moved or signed in: the email's check answers 403 `{askAge, message: AGE_STEP_LINE}`
-    and keeps the code live (`verifyEmailCode(…, keep)`); Google's callback sends the page back with `?signin=age-google`. The
-    box asks; the answer finishes it: the same code sent again (nothing typed again), or Google once more (one more pick of the
-    account; nothing about the Google account is kept before the answer). `signInIfAnswered`, `answeredSignIn` in
-    `accounts.ts`; the app's `pending` sign-in in `account.ts`.
-  - **The landing's one box (Dec 4; [2026-12-04-landing-review-fixes.md](../decisions/2026-12-04-landing-review-fixes.md)):** on a
-    device that hasn't answered, a tap on Google or "Email me a code" shows the question before anything is sent (`SignIn`'s
-    `askFirst`; the ways in stay drawn, unseen, so the email typed is kept). Old enough: the code is sent or Google opens. "I already
-    have an account" under it goes on without the question, as Sign in does (the server asks later if there's no account). Settings
-    and a guest's profile keep Sign in and Sign up.
-  - **Too young with a code waiting** (the question the server asked after the code): the app posts `{oldEnough: false, email, code}`
-    and the server deletes that `email_codes` row at once, only when the code is the address's live one (`forgetEmailCode`); the
-    answer is the same whatever it finds. Tests: `server/test/age-gate.test.ts`, "too young with a sign-in by email waiting";
-    `e2e/age-gate.spec.ts`, "too young after …".
-  - **Too young:** `hc_age=under` (HttpOnly, `AGE_GATE.tooYoungDays`) and the app's `brc.tooYoung` flag, each putting
-    the other back. Every sign-in step refuses that device (email start and verify, Google start and callback), and no
-    later answer replaces it. Any `hc_age=under` in a request counts (`ageAnswer`), however many `hc_age` it carries.
-  - **Its guest:** the default name and icon (reset at the answer; a guest's PATCH `/api/me` refused; "Edit name &
-    icon" hidden). No sign-in prompts: the landing says "Online play needs an account". The feedback sheet sends a bug
-    report with no note (`problems.ts` drops a guest's). Someone already signed in on that browser keeps all of these
-    (`youngGuest` in the app).
-  - "Delete account" keeps the flag.
-- **Buying coins has its own age question** (Nov 26, payments PR 6; [payments.md](payments.md), "Who may buy"): not the gate's. At the
+- **The age** (Dec 24, replacing the age gate): stated at sign-up, never asked (`PLAYER_AGE`: 13, 14 in Quebec).
+  Under it at the coin shop's question, the account is **closed** (`closings.ts`: signed out, refused at every way in, shown to nobody)
+  and deleted `closedDays` (7) later by the schedule, as Delete account does; an admin's Reopen on the player's page (logged) brings it
+  back with the age answer cleared. Nothing of the answer is kept but the reason. That browser makes no new account for a day.
+- **Buying coins has its own age question** (Nov 26, payments PR 6; [payments.md](payments.md), "Who may buy"): the only one. At the
   first Buy the device asks a birth month and year and posts only the band (`users.buy_band`: under-16, 16-17, 18+; `buy_band_at`):
   under 16 never buys, 16-17 at most $50 a month, an under-18 band asked again after 6 months. A closed account (`closed_at`) can't
-  buy; its sign-in refusal comes with PR 9 (a TODO in `api.ts`).
+  buy or sign in.
 - **Nothing of a guest's carries to an account** (Dec 14): a sign-in joins only a signed-in account (`api.ts` `joining`): a new identity
   attaches to the account you're signed in to, or makes a new one; one that already belongs to an account switches you to it. A guest
   session (from before Dec 14, or where sign-in isn't set up) signs in as if signed out: the browser gets the account's session, and the
@@ -319,7 +294,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   letters, core's `COUNTRY_CODES`) and `users.flag_off` (1 off; NULL on, the default). The country is the request's (`countryOf`,
   Cloudflare's) the first time GET or POST `/api/me` sees the account (`profile`'s `country`), saved once, so travel or a VPN never changes
   it; XX and T1 save nothing. Settings → 1 V 1 ("Show my flag", "Country", grayed while off) posts `/api/me/flag {show?, country?}`, any
-  account's, a guest's and a too-young device's too. GET `/api/me` answers `flag: {country, show}` (the country stored, even when another
+  account's, a guest's too. GET `/api/me` answers `flag: {country, show}` (the country stored, even when another
   load saved first). A resident's country is its own (`residentCountry`, saved by the residents route first: [fairplay.md](fairplay.md),
   "Residents"). Others see it only in 1 v 1's strips ([ranked.md](ranked.md)). The download's account row has both; deleting removes the
   row. Tests: `server/test/country-flag.test.ts`, `residents.test.ts`, `residents-program.test.ts`.
@@ -445,7 +420,8 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 | Beta testers: the mark and the coins; the admins' tab | `packages/server/src/testers.ts`, `testers-admin.ts` |
 | App side: your account, signing in | `packages/app/src/account.ts`, `components/SignIn.tsx` |
 | App side: the account not loading (why, Try again), signed out of the site's gate | `account.ts` (`failed`, `retryAccount`; `inLine`: a sign-in waiting on busy servers, said in the sign-in box), `site-gate.ts`, `components/AccountTrouble.tsx`, `components/SiteGateNotice.tsx` |
-| The age gate: its rule and lines (core), the answer's route and checks (`ageAnswer`, `ageRefusal`, POST `/api/auth/age`), the app's question and flag (`answerAge`, `tooYoung`) | `packages/core/src/age-gate.ts`, `packages/server/src/api.ts`, `packages/app/src/account.ts`, `components/SignIn.tsx` |
+| Passwords, usernames, closing an account, the one "signed in" rule; the lines and the age (core) | `packages/server/src/passwords.ts`, `names.ts`, `closings.ts`, `signed-in.ts`; `packages/core/src/sign-up.ts`, `player-age.ts` |
+| App side: the username step, an email's code, a new password, a closed account's card | `packages/app/src/screens/PickName.tsx`, `components/ConfirmEmail.tsx`, `PasswordCard.tsx`, `ClosedCard.tsx` |
 | The privacy policy, terms and copyright page | `packages/app/src/screens/Legal.tsx` |
 | The tutorials an account started and finished: the `tutorials` table ([tutorial.md](tutorial.md)) | `packages/server/src/tutorial.ts` |
 | Download my data and deleting an account: every store's part (`ACCOUNT_STORES`), the routes `/api/me/data` and `/api/me/delete` | `packages/server/src/account-data.ts`, `api.ts`; the live hub's part `live-hub.ts` (`accountData`, `forgetAccount`) |
@@ -460,10 +436,9 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 ## Settings
 
 Worker variables and secrets (see `DEPLOY.md`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`,
-`EMAIL_FROM`, `ADMIN_EMAILS`, `PAUSE_FRIENDS`, `PAUSE_SIGNIN`, `SIGNIN_KEY` (optional), `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`
+`EMAIL_FROM`, `ADMIN_EMAILS`, `PAUSE_FRIENDS`, `PAUSE_SIGNIN`, `SIGNIN_KEY` (optional), `PASSWORD_KEY` (and `PASSWORD_KEY_OLD` while changing it), `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`
 (both, or Turnstile stays off); the D1 binding `DB`; the rate limit binding `SIGNIN_LIMIT`. Sign-in codes: `SIGN_IN`. Rate limits on the API: `CAPACITY.rateLimits` (its
-`friends` burst limit); friends' caps and expiries: `FRIENDS`. The age gate: `AGE_GATE` (the minimum age, the years
-offered, how long each answer lasts).
+`friends` burst limit); friends' caps and expiries: `FRIENDS`. Passwords: `PASSWORD`; the age: `PLAYER_AGE`.
 
 ## Tests
 
@@ -482,19 +457,13 @@ offered, how long each answer lasts).
   turns: `packages/app/test/tower-keep.test.ts` (solo) and `packages/server/test/boss-powers-lobby.test.ts` (online); `e2e/xp.spec.ts`.
 - The Battle Tower: `packages/server/test/tower.test.ts` (the routes, a floor's result once, the download and deleting).
 - Unit: `packages/server/test/accounts.test.ts` (an in-memory SQLite, `memory-db.ts`); `ban-sign-in.test.ts` (each sign-in refused
-  for a banned account and ban evasion, no session; [fairplay.md](fairplay.md)); `age-gate.test.ts` (Sign up behind the
-  answer; Sign in with no question into an account that answered; asked first, with nothing written, for an unknown email or
-  Google account and an account from before the question, and the finish; a too-young device refused with every kind of
-  account; the kept code's limits; between steps, two tabs, a replayed callback; the guest's defaults; nothing but the answer
-  kept), with the rule's in `packages/core/test/age-gate.test.ts` and the app's in `packages/app/test/age-gate.test.ts` (the
-  waiting sign-in and its finish); `account-data.test.ts` (every
+  for a banned account and ban evasion, no session; [fairplay.md](fairplay.md)); `sign-up.test.ts` (passwords, usernames, the guess limits, the emailed code, the name change);
+  `age-closing.test.ts`; `password-leaks.test.ts`; `account-data.test.ts` (every
   table covered, the download, deleting in every store, a kept ban, the API, the live hub's part); `friends.test.ts` (requests,
   blocks, invites and the settings, the caps, expiry, hidden status, `deleteSocial`, the API and its kill switch, the
   live board's news and "in a match"); `packages/app/test/friends.test.ts` (the list, the toast, hiding blocked chat,
   inviting from the front door).
-- e2e: `e2e/age-gate.spec.ts` (Sign up's question, the under-13 path into guest play, the 13+ path making an account, a
-  fresh browser signing in with no question and an account from before it asked once), `landing.spec.ts` (Sign in first;
-  Sign up and back move nothing),
+- e2e: `e2e/signup.spec.ts` (the real server), `landing.spec.ts` (the box at every key size, nothing moves),
   `e2e/account.spec.ts`, `account-delete.spec.ts` (download, the confirmation, deleting; reads the local D1),
   `profile.spec.ts`, `legal.spec.ts` (the privacy policy, terms and copyright page),
   `friends.spec.ts` (two players: request, accept, online, the invites setting, an invite joined from its toast, a
@@ -504,13 +473,10 @@ offered, how long each answer lasts).
 
 - Secrets never in the repo or in output; Eric does sign-ups and purchases.
 - A profile others can see never shows an email, a sign-in method or anything not on the approved list.
-- Every way to sign in is refused for a banned account (`signInBan`, once the identity is proven, before the age question; Eric,
+- Every way to sign in is refused for a banned account (`signInBan`, once the identity is proven; Eric,
   Nov 13), and every request passes the Worker's ban gate first.
-- Every way to sign in goes through `ageRefusal` (a device that's too young is refused at every step, Sign in included) and
-  finishes only through `signInWithIdentity` after an "old enough" answer or `signInIfAnswered` without one; a guest under the
-  gate gets nothing that takes typed text or lets others reach them (the decision file's guest audit). A new way to sign in, or
-  a new place to type, checks the age answer in the same PR. No account is made, and none that never answered signs in,
-  without this device's answer (Nov 12).
+- Every way to sign in refuses a closed account (`closedAnswer`), and a new one asks "signed in?" only through `signed-in.ts` (its guard test).
+- A password or its hash is read in `passwords.ts` and nowhere else.
 - A new table goes in `ACCOUNT_STORES` (`account-data.ts`: its part of the download, and what deleting does to it)
   with its line in the privacy policy, or in `NO_ACCOUNT_DATA` with why it holds nothing about anyone, in the same PR.
 - The app's `api()` (`account.ts`) never takes an answer it couldn't read for one: a 2xx that isn't a JSON object fails like a server

@@ -10,6 +10,8 @@ import { ChessFirst, DressedPawn, GearIcon, LivePart, Logo } from "./FrontDoor.t
 import { GlobalChat } from "./GlobalChat.tsx";
 import { FriendsBadge, FriendToast } from "./Friends.tsx";
 import { AwayNote } from "./AwayNote.tsx";
+import { ConfirmEmail } from "./ConfirmEmail.tsx";
+import { PasswordCard } from "./PasswordCard.tsx";
 import { Pic } from "../home-art/Pic.tsx";
 import { ARENA_TOWN_BADGE } from "../home-art/arena-town-badge.ts";
 import { GAME_MENU } from "./MatchMenu.tsx";
@@ -351,6 +353,13 @@ export function FrontFrame({ children, page, nav, layer, slot, bare = false }: {
       {(nav || bare) && page !== "queue" && page !== "friends" && <FriendToast />}
       {/* Back from the town for being away (town/afk.ts): "You've been dropped from the town" on home. */}
       {page === "home" && <AwayNote />}
+      {/* The code for an email typed at sign-up or in Settings, and a new password (Dec 24): front-door pages, never a queue or a game. */}
+      {(nav || bare) && page !== "queue" && page !== "autochess" && (
+        <>
+          <ConfirmEmail />
+          <PasswordCard />
+        </>
+      )}
     </div>
   );
 }

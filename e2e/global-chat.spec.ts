@@ -6,21 +6,16 @@ import { plainTag } from "./plain-tag.ts";
  * The computer's right column and its typed global chat (Eric's approved mockup, Nov 7: docs/decisions/2026-11-07-typed-chat-column.md).
  * The column is in the same place and size on every front-door page (number checks, at three window sizes); chat is off until you
  * turn it on (the one-time notice); signed-in players type (the filter, one message every 5 s, our `:name:` emoji); the server's
- * cap ("Chat is busy, try again", a test's own chat with a cap of one every 3 s); a device the age gate marked too young reads as a
- * guest does (Dec 3); guests read. Each test uses its own chat (`?chatroom=`, the test switches) so other tests' lines and the bots stay out.
+ * cap ("Chat is busy, try again", a test's own chat with a cap of one every 3 s); guests read. Each test uses its own chat (`?chatroom=`, the test switches) so other tests' lines and the bots stay out.
  * (Replaces the quick chips' spec of Oct 9: "post a line, everyone on the home page sees it, then the 30 s limit".)
  */
 
-const run = plainTag(4, { names: ["Ann", "Bo", "Al", "Bea", "Cal", "Dee", "Ann3", "Kid", "Guest", "Phone", "Col1280", "Col1440", "Col1920"] });
+const run = plainTag(4, { names: ["Ann", "Bo", "Al", "Bea", "Cal", "Dee", "Ann3", "Guest", "Phone", "Col1280", "Col1440", "Col1920"] });
 const desktopOnly = () => test.skip(test.info().project.name !== "desktop", "a computer's right column (a phone has none)");
 
 /** A signed-in player on the home page, in the test's chat `room`, with chat on (the notice, once) unless `off`. */
-async function player(browser: Browser, name: string, room: string, o: { off?: boolean; young?: boolean; width?: number; height?: number } = {}): Promise<Page> {
+async function player(browser: Browser, name: string, room: string, o: { off?: boolean; width?: number; height?: number } = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: o.width ?? 1280, height: o.height ?? 800 } });
-  if (o.young) {
-    await ctx.addCookies([{ name: "hc_age", value: "under", url: test.info().project.use.baseURL! }]);
-    await ctx.addInitScript(() => localStorage.setItem("brc.tooYoung", "1"));
-  }
   const page = await ctx.newPage();
   await named(page, name);
   // (A queue of its own, `?pool=`: the three right-column tests press 1 v 1's PLAY at once on parallel workers, and in the
@@ -140,7 +135,7 @@ test("under load: past the server's line the sender sees \"Chat is busy, try aga
   for (const p of ps) await p.context().close();
 });
 
-test("a device the age gate marked too young reads as a guest does (Dec 3: players' typed lines shown, the field greyed with its own words, the server refusing what it sends); a guest reads, and can't post", async ({ browser }) => {
+test("a guest reads players' typed lines, and can't post", async ({ browser }) => {
   desktopOnly();
   test.setTimeout(180_000);
   const room = `t3${run}`;
@@ -154,20 +149,6 @@ test("a device the age gate marked too young reads as a guest does (Dec 3: playe
   expect((await answered).status()).toBe(200);
   await expect(field(ann)).toHaveValue("");
 
-  // (Eric, Dec 3: "the underage can just read like guests… I don't care if they can see chat." Its words never ask a child to sign in.)
-  const kid = await player(browser, `Kid${run}`, room, { young: true });
-  const chat = kid.getByRole("region", { name: "Global chat" });
-  await expect(chat.locator(".gline").filter({ hasText: "typed hello" })).toBeVisible({ timeout: 15_000 });
-  await expect(chat.getByRole("tab")).toHaveCount(0);
-  const kidField = chat.getByRole("textbox", { name: "Send a message" });
-  await expect(kidField).toBeDisabled();
-  await expect(kidField).toHaveAttribute("placeholder", "Chat is read-only.");
-  for (const data of [{ text: "hi", chatroom: room }, { say: "l-raid", chatroom: room }]) {
-    const sent = await kid.request.post("/api/chat", { data });
-    expect(sent.status()).toBe(403);
-    expect(((await sent.json()) as { message: string }).message).toBe("Chat is read-only.");
-  }
-
   // A guest: reads (once chat is on, on this device), can't post.
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const guest = await ctx.newPage();
@@ -180,7 +161,7 @@ test("a device the age gate marked too young reads as a guest does (Dec 3: playe
   await expect(gchat.getByRole("textbox")).toHaveCount(0);
   expect((await guest.request.post("/api/chat", { data: { text: "hi", chatroom: room } })).status()).toBe(401);
   expect((await guest.request.post("/api/chat", { data: { say: "l-hey", chatroom: room } })).status()).toBe(401);
-  for (const p of [ann, kid, guest]) await p.context().close();
+  for (const p of [ann, guest]) await p.context().close();
 });
 
 test("a phone has no right column: no global chat is drawn or polled there", async ({ page }) => {

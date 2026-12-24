@@ -1,0 +1,210 @@
+import { createHmac } from "node:crypto";
+import { expect, type Page } from "@playwright/test";
+import { NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, ageClosedLine } from "@chessroyale/core";
+import { localSql, pickMode, test } from "./helpers.ts";
+
+/**
+ * Making an account and signing in (Eric, Dec 24; docs/decisions/2026-12-24-sign-up.md), on a phone, against the real server: a username
+ * and a password, the optional email and its code, one name change, a forgotten password, and an account closed at the coin shop's birthday
+ * question. No email service here: a code goes straight into the local database. (Every rule one by one: server sign-up.test.ts and
+ * age-closing.test.ts.)
+ */
+
+test.beforeEach(() => test.skip(test.info().project.name !== "phone", "one run is enough"));
+
+/** The real config, as where Google and email sign-in are set up; "Email me a code" answers without an email service. */
+async function signInOn(page: Page) {
+  await page.route("**/api/auth/config", async (route) => {
+    const real = (await (await route.fetch()).json()) as Record<string, unknown>;
+    await route.fulfill({ json: { ...real, google: true, email: true, onlineNeedsSignIn: true } });
+  });
+  await page.route("**/api/auth/email/start", (route) => route.fulfill({ json: { ok: true } }));
+}
+
+/** A code for `email` in the local database, as if it had been emailed (keyed as the local server keys it: playwright.config.ts). */
+async function codeFor(page: Page, email: string, code: string) {
+  const at = Date.now();
+  const hash = createHmac("sha256", process.env.E2E_SIGNIN_KEY ?? "").update(`code:${email}:${code}`).digest("hex");
+  await localSql(page, "INSERT OR REPLACE INTO email_codes (email, code_hash, code_seed, expires_at, attempts, sent_at, hour_start, sends_this_hour) VALUES (?, ?, 'e2e', ?, 0, ?, ?, 1)", email, hash, at + 600_000, at, at);
+}
+
+const tag = () => `${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 5)}`;
+const PASS = "seven green lanterns";
+const me = async (page: Page) => ((await (await page.request.get("/api/me")).json()) as { user: Record<string, unknown> }).user;
+const play = (page: Page) => page.getByRole("button", { name: "PLAY", exact: true });
+
+async function signUp(page: Page, name: string, email?: string) {
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await page.getByLabel(SIGN_UP_LINES.username, { exact: true }).fill(name);
+  await page.getByLabel(SIGN_UP_LINES.password, { exact: true }).fill(PASS);
+  if (email) await page.getByLabel(SIGN_UP_LINES.email, { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+}
+const closeWelcome = async (page: Page) => {
+  const ok = page.getByRole("dialog", { name: /Welcome Crate/ }).getByRole("button", { name: "OK" });
+  await expect(ok.or(play(page)).first()).toBeVisible();
+  await ok.click({ timeout: 5000 }).catch(() => undefined);
+};
+
+test("a username and a password make an account with no email; ranked 1 v 1 asks for one; a wrong password and an unknown name answer the same; signing in again", async ({ page }) => {
+  await signInOn(page);
+  const name = `Kim${tag()}`;
+  await page.goto("/");
+  await signUp(page, name);
+  await closeWelcome(page);
+  await expect(play(page)).toBeVisible();
+  expect(await me(page)).toMatchObject({ name, signedIn: true, email: null, password: true });
+  // Ranked 1 v 1: greyed with why, and its tap opens the card that confirms an email.
+  await pickMode(page, "1 v 1");
+  await expect(page.locator(".fd-hint")).toHaveText(RANKED_EMAIL_LINE);
+  await expect(play(page)).toHaveClass(/guest-locked/);
+  await play(page).click();
+  const card = page.getByRole("dialog", { name: "Confirm your email" });
+  const email = `kim-${tag()}@e2e.test`;
+  await card.getByLabel("Email", { exact: true }).fill(email);
+  await card.getByRole("button", { name: "Email me a code" }).click();
+  await codeFor(page, email, "424242");
+  await card.getByLabel("6-digit code").fill("424242");
+  await card.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  expect(await me(page)).toMatchObject({ name, email });
+  await expect(page.locator(".fd-hint")).not.toHaveText(RANKED_EMAIL_LINE);
+  await expect(play(page)).not.toHaveClass(/guest-locked/);
+  // Signed out from Settings; a wrong password and a name nobody has: the same line.
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.goto("/");
+  await page.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+  const signIn = async (who: string, password: string) => {
+    await page.getByLabel(SIGN_UP_LINES.who, { exact: true }).fill(who);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  for (const who of [name, `Nobody${tag()}`]) {
+    await signIn(who, "not the password");
+    await expect(page.locator(".signin-line")).toHaveText(SIGN_UP_LINES.wrong);
+  }
+  // Its name in any case, and its email.
+  await signIn(name.toUpperCase(), PASS);
+  await expect(play(page)).toBeVisible();
+  expect(await me(page)).toMatchObject({ name, signedIn: true });
+});
+
+test("an email typed at sign-up is confirmed by its code on a small card home shows, or later in Settings; a forgotten password is replaced after a code; a name changes once", async ({ page, browser }) => {
+  await signInOn(page);
+  const name = `Lee${tag()}`;
+  const email = `lee-${tag()}@e2e.test`;
+  await page.goto("/");
+  await signUp(page, name, email);
+  const card = page.getByRole("dialog", { name: "Confirm your email" });
+  await expect(card.getByLabel("Email", { exact: true })).toHaveValue(email);
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toHaveCount(0);
+  expect(await me(page), "not the account's until it's confirmed").toMatchObject({ email: null });
+  // Settings has the way back.
+  await page.goto("/settings");
+  await page.locator(".settings-row", { hasText: "Your email" }).getByRole("button", { name: "Add" }).click();
+  await card.getByLabel("Email", { exact: true }).fill(email);
+  await card.getByRole("button", { name: "Email me a code" }).click();
+  await codeFor(page, email, "515151");
+  await card.getByLabel("6-digit code").fill("515151");
+  await card.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(page.locator(".settings-row", { hasText: "Your email" })).toContainText(email);
+  await expect(page.locator(".settings-row", { hasText: "Your email" }).getByRole("button", { name: "Add" })).toBeDisabled();
+
+  // Another browser, the password forgotten: a code signs in, and the card that sets a new one opens, with the old one not asked for.
+  const other = await (await browser.newContext()).newPage();
+  await signInOn(other);
+  await other.goto("/");
+  await other.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+  await other.getByRole("button", { name: "Email me a code" }).click();
+  await other.getByLabel("Email", { exact: true }).fill(email);
+  await other.getByRole("button", { name: "Email me a code" }).click();
+  await codeFor(other, email, "616161");
+  await other.getByLabel("6-digit code").fill("616161");
+  await other.getByRole("button", { name: "Sign in", exact: true }).click();
+  const set = other.getByRole("dialog", { name: PASSWORD_CARD_LINES.change });
+  await expect(set).toBeVisible();
+  await expect(set.getByLabel(PASSWORD_CARD_LINES.now)).toHaveCount(0);
+  await set.getByLabel(PASSWORD_CARD_LINES.next).fill("short");
+  await set.getByRole("button", { name: "Save password" }).click();
+  await expect(set.getByRole("status")).toHaveText(SIGN_UP_LINES.short);
+  await set.getByLabel(PASSWORD_CARD_LINES.next).fill("nine blue kettles");
+  await set.getByRole("button", { name: "Save password" }).click();
+  await expect(set).toHaveCount(0);
+  // The first browser is signed out.
+  expect(await me(page)).toMatchObject({ signedIn: false });
+
+  // One name change: said before, and the field greyed with why after.
+  await other.goto("/profile");
+  const edit = other.getByRole("button", { name: "Edit name & icon" });
+  await edit.click();
+  const sheet = other.getByRole("dialog", { name: "Edit name & icon" });
+  await expect(sheet).toContainText(NAME_CHANGE_LINES.before);
+  const next = `Max${tag()}`;
+  await sheet.getByLabel("Your name").fill(next);
+  await sheet.getByRole("button", { name: "Save name" }).click();
+  await expect.poll(async () => (await me(other)).name).toBe(next);
+  await other.reload();
+  await edit.click();
+  await expect(sheet).toContainText(NAME_CHANGE_LINES.used);
+  await expect(sheet.getByLabel("Your name")).toBeDisabled();
+  await other.context().close();
+});
+
+test("under the age at the first Buy: what was picked is asked back, Change loses nothing, a double tap can't confirm, and Yes closes the account; signing in to it says why", async ({ page }) => {
+  await signInOn(page);
+  const name = `Sam${tag()}`;
+  await page.goto("/");
+  await signUp(page, name);
+  await closeWelcome(page);
+  await expect(play(page)).toBeVisible();
+  await page.goto("/shop");
+  await page.locator(".shop-coins-buy").click();
+  await page.locator(".coin-heads-up").getByRole("button", { name: "Continue" }).click();
+  const ask = page.locator(".coin-band");
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(0);
+  await page.locator(".coins-pack .coins-buy").first().click();
+  await expect(ask).toBeVisible();
+  const year = String(new Date().getFullYear() - 10);
+  await ask.getByLabel("Birth month", { exact: true }).selectOption("3");
+  await ask.getByLabel("Birth year", { exact: true }).selectOption(year);
+  // (Once the card has finished coming in.)
+  const place = async () => Object.values((await ask.boundingBox())!).map(Math.round);
+  await ask.evaluate((el) => Promise.allSettled([...el.getAnimations({ subtree: true }), ...(el.parentElement?.getAnimations() ?? [])].map((a) => a.finished)));
+  const size = await place();
+  // A double tap on Continue: the second lands where Yes shows, and does nothing.
+  let answers = 0;
+  page.on("request", (r) => void (r.url().endsWith("/api/buy/band") && answers++));
+  await ask.getByRole("button", { name: "Continue" }).dblclick();
+  await expect(ask).toContainText(`You picked March ${year}. Is that right?`);
+  expect(answers).toBe(0);
+  expect(await place(), "the card keeps its place").toEqual(size);
+  // Change: back, with both still picked.
+  await ask.getByRole("button", { name: "Change" }).click();
+  await expect(ask.getByLabel("Birth month", { exact: true })).toHaveValue("3");
+  await expect(ask.getByLabel("Birth year", { exact: true })).toHaveValue(year);
+  expect(await me(page)).toMatchObject({ name, signedIn: true });
+  await ask.getByRole("button", { name: "Continue" }).click();
+  await ask.getByRole("button", { name: "Yes" }).click();
+  const line = ageClosedLine({ min: PLAYER_AGE.min, days: PLAYER_AGE.closedDays });
+  const closed = page.getByRole("alertdialog", { name: "Your account is closed" });
+  await expect(closed).toContainText(line);
+  await closed.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  expect(await me(page)).toMatchObject({ signedIn: false });
+  // Signing in to it: the same words. And a new account isn't made on this browser.
+  await page.getByRole("button", { name: SIGN_UP_LINES.have }).click();
+  await page.getByLabel(SIGN_UP_LINES.who, { exact: true }).fill(name);
+  await page.getByLabel("Password", { exact: true }).fill(PASS);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(closed).toContainText(line);
+  await closed.getByRole("button", { name: "OK" }).click();
+  await page.getByRole("button", { name: SIGN_UP_LINES.none }).click();
+  await signUp(page, `Sam${tag()}`);
+  await expect(page.locator(".signin-line")).toHaveText(`Accounts are for players ${PLAYER_AGE.min} and older. You can still play as a guest.`);
+  // Back from Google, the address's numbers alone make the line.
+  await page.goto("/?signin=closed&age=13&days=3");
+  await expect(closed).toContainText(ageClosedLine({ min: 13, days: 3 }));
+  expect(new URL(page.url()).search).toBe("");
+});

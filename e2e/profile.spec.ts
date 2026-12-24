@@ -656,6 +656,8 @@ test("buying coins: the pop-up over the shop (✕, Escape, Back), Best value com
   await band.getByLabel("Birth month", { exact: true }).selectOption("3");
   await band.getByLabel("Birth year", { exact: true }).selectOption(String(new Date().getFullYear() - 30));
   await band.getByRole("button", { name: "Continue" }).click();
+  // (What was picked is asked back before it counts, Dec 24.)
+  await band.getByRole("button", { name: "Yes" }).click();
   const checkout = page.locator(".coin-checkout");
   await expect(checkout).toContainText("200 coins for $1.99");
   await checkout.getByRole("button", { name: "Pay $1.99" }).click();

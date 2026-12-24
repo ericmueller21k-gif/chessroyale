@@ -444,7 +444,7 @@
   font: 600 13px/1.35 Archivo, sans-serif;
   color: #4a4438;
 }
-/* Why Report is greyed on this device (a too-young device, a guest), under the button. */
+/* Why Report is greyed on this device (a guest's), under the button. */
 .tc-menu-why {
   margin: 6px 0 0;
   font: 600 12px/1.35 Archivo, sans-serif;

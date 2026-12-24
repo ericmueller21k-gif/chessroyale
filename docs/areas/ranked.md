@@ -184,7 +184,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
       a to h from your side (a board under 420 px: two rows of four on your third and second ranks, two squares each, Dec 17), under your pawn and clear of the zones and the countdown. A tap says it from your pawn in the town's
       bubble (`readMs` long, or until your next line); the other player's lines come from theirs. It's the game's chat (`DuelTalk`:
       the relay, the limits, mutes, a ban, reports; the line is in the chat box too, a typed one comes from the pawn as well). The
-      buttons gray while a line can't go (a guest, a device too young, chat's opt-in off: a tap asks to turn it on; chat off on the
+      buttons gray while a line can't go (a guest, chat's opt-in off: a tap asks to turn it on; chat off on the
       device, which shows no bubbles either). The bot game keeps them on the device, its bot greeting once (`RANKED_1V1.bot.greetMs`,
       `QUICK_CHAT.botStartChance`); a resident greets in the countdown. A Weekly Cup game has no zones: the pawns stand where they talk
       from the start. All of it goes when play starts. A spectator's line: "Blitz 3+2 starts in 4";

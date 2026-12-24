@@ -96,7 +96,7 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
   const modeNow = useRef(mode);
   modeNow.current = mode;
   const [computer, setComputer] = useState(() => matchMedia(media(CHAT.computerQuery)).matches);
-  /** What of the town's lines this device reads: every one (an account here with chat on, a guest's and a too-young device's too), the server's own lines alone (chat off, Dec 3), or none (no account yet). */
+  /** What of the town's lines this device reads: every one (an account here with chat on, a guest's too), the server's own lines alone (chat off, Dec 3), or none (no account yet). */
   const [hear, setHear] = useState(hearing);
   const turnOn = useTurnChatOn();
   /** Typing is open: a tap on the box opened it; a send, a press on the map or Escape closes it. (`typingNow`: the same, for the handlers set up once.) */
@@ -518,7 +518,7 @@ export function TownChat({ tone: room, onSignIn, onGoTower }: { /** Inside a sho
 /**
  * A player's line's menu, opened by a tap on the name (or, with the chat always on, the text): Profile, Mute, Report, and Remove for a moderator.
  * Your own line's Mute and Report are greyed. Report is greyed too, with why under it, on a device that reads chat and can't report it
- * (a too-young device, a guest: `chatReportOff`; the review of #1228, S3). Report is fair play's report with "Offensive chat" and the
+ * (a guest's: `chatReportOff`; the review of #1228, S3). Report is fair play's report with "Offensive chat" and the
  * line (the server reads its words); the answer shows in the menu, which then closes. A tap anywhere else, or Escape, closes it.
  */
 function LineMenu({ box, log }: { box: { current: HTMLDivElement | null }; log: ChatLog }) {

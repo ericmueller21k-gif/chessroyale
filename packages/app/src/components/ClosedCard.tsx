@@ -4,7 +4,7 @@ import { useAccount } from "../screens/Profile.tsx";
 
 /**
  * An account closed because its player is under the age for one (Eric, Dec 24; core player-age.ts ageClosedLine): shown when the coin shop's
- * birthday question closes it, and at every way in while it can still be reopened. Over the page, so nothing moves.
+ * birthday question closes it, and at every way in while it can still be reopened. Over any screen (main.tsx), so nothing moves.
  */
 export function ClosedCard() {
   const { closedNote } = useAccount();
@@ -19,7 +19,7 @@ function Card({ line }: { line: string }) {
   }, []);
   const [before, mail, after] = line.split(/(\S+@hunchess\.com)/);
   return (
-    <div class="fd-sheet-scrim su-scrim">
+    <div class="fd-sheet-scrim su-scrim closed-scrim">
       <div class="fd-sheet su-card closed-card" role="alertdialog" aria-modal="true" aria-labelledby="closed-title" aria-describedby="closed-line">
         <h2 id="closed-title" class="su-title">
           Your account is closed

@@ -812,7 +812,7 @@
         "packages/app/src/components/FrontMenu.tsx",
         "packages/app/src/home-art/**"
       ],
-      "specs": ["e2e/age-gate.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts", "e2e/languages.spec.ts"]
+      "specs": ["e2e/signup.spec.ts", "e2e/boss-select.spec.ts", "e2e/busy.spec.ts", "e2e/handbook.spec.ts", "e2e/home-layout.spec.ts", "e2e/home-polish.spec.ts", "e2e/home-ranked.spec.ts", "e2e/kill-switches.spec.ts", "e2e/landing.spec.ts", "e2e/live-window.spec.ts", "e2e/matchmaking.spec.ts", "e2e/profile.spec.ts", "e2e/town-desktop.spec.ts", "e2e/walkthrough.spec.ts", "e2e/home-card.spec.ts", "e2e/search-home.spec.ts", "e2e/languages.spec.ts"]
     },
     "the stylesheet (one file for every screen: the specs that measure layouts)": {
       "paths": ["packages/app/src/styles.css"],
@@ -1005,9 +1005,9 @@
       "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/internal/**", "packages/app/scripts/internal-handbook.ts"],
       "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts", "e2e/languages.spec.ts"]
     },
-    "the landing page, sign-in and the age gate": {
-      "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/server/src/throwaway-emails.ts", "packages/server/src/throwaway-domains.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/public/media/**"],
-      "specs": ["e2e/account.spec.ts", "e2e/age-gate.spec.ts", "e2e/landing.spec.ts"]
+    "the landing page, signing up and signing in": {
+      "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/server/src/throwaway-emails.ts", "packages/server/src/throwaway-domains.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/src/components/ConfirmEmail.tsx", "packages/app/src/components/PasswordCard.tsx", "packages/app/src/components/ClosedCard.tsx", "packages/app/src/screens/PickName.tsx", "packages/server/src/passwords.ts", "packages/server/src/common-passwords.ts", "packages/server/src/names.ts", "packages/server/src/signed-in.ts", "packages/server/src/sign-up-schema.ts", "packages/server/src/closings.ts", "packages/app/public/media/**"],
+      "specs": ["e2e/account.spec.ts", "e2e/signup.spec.ts", "e2e/landing.spec.ts"]
     },
     "guests' limits and the sign-up prompt (Dec 2; bosses only and the trial, Dec 14)": {
       "paths": ["packages/app/src/components/SignUpPrompt.tsx", "packages/app/src/signup-prompt.ts", "packages/app/src/trial.ts", "packages/app/src/components/TrialEnded.tsx", "packages/server/src/guest-gate.ts", "packages/server/src/guest-profile.ts"],

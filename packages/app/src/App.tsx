@@ -30,9 +30,6 @@ import { PageLayer, layerTakesPop } from "./components/PageLayer.tsx";
 import { closeOnTop } from "./back-steps.ts";
 import { closeSignUp, goSignUp, guestTap, openSignUp, setSignUpRoute } from "./signup-prompt.ts";
 import { useTrialOver } from "./trial.ts";
-import { ClosedCard } from "./components/ClosedCard.tsx";
-import { ConfirmEmail } from "./components/ConfirmEmail.tsx";
-import { PasswordCard } from "./components/PasswordCard.tsx";
 import { PickName } from "./screens/PickName.tsx";
 import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
@@ -3794,10 +3791,6 @@ export function App() {
         onEvent={(id: string) => openEvent(id)}
         onEventsPast={openEventsPast}
       />
-      {/* (The code of an email typed at sign-up, Dec 24: over home alone, never a queue or a game.) */}
-      {!queue && <ConfirmEmail />}
-      {!queue && <PasswordCard />}
-      <ClosedCard />
     </FrontFrame>
     );
   }

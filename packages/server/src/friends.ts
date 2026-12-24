@@ -418,7 +418,7 @@ export async function friendsOnline(sql: Sql, meId: string, now: number, presenc
   return presenceRows(rows, now, presenceOf);
 }
 
-/** A signed-in account: the search's filter where signing in is set up, and `users_name_signed`'s WHERE (the same text). */
+/** A signed-in account: the search's filter where signing in is set up, and `users_name_account`'s WHERE (the same text). */
 export const SIGNED_IN = signedInSql();
 /**
  * searchPlayers' read (exported for its test: the plan uses the name index). Ordered by the index's own order only, so LIMIT
@@ -441,7 +441,7 @@ export const SEARCH_MAX_CHARS = 32;
  * Only what their profile shows anyone (id, name, icon, level), never an email. Left out: you, banned accounts (fair play's
  * `banned`), test accounts (`users.test`), and, where signing in is set up, guests (they can't be added as friends). The
  * engine pool's players show as anyone else's, never marked. One read on the `users_name` index (name, any case), or
- * `users_name_signed` where signing in is set up: a prefix is a range on it, in its order, so a search reads a few rows and
+ * `users_name_account` where signing in is set up: a prefix is a range on it, in its order, so a search reads a few rows and
  * stops, never the table or every guest named "Player". Fewer than FRIENDS.searchMinChars characters: nobody.
  */
 export async function searchPlayers(sql: Sql, meId: string, q: string, needSignIn: boolean): Promise<PlayerSearchEntry[]> {

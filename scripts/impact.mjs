@@ -740,7 +740,7 @@ export const FULL_LANE = [
   [/^packages\/server\/src\/[\w-]*-schema\.ts$|^packages\/server\/src\/e2e-sql\.ts$|migrations?\//, "stored data (a D1 schema)"],
   [/^wrangler\.jsonc$/, "stored data (Durable Object migrations and bindings)"],
   [/^packages\/(?:server|core)\/src\/(?:ledger|purchases|payments(?:-admin)?|locker|boss-tokens|claw|play-coins|coin-boost|welcome|bonus-crate|crates|rewards|xp|quests|streak|tower-shop|shop|weekly-cup|admin-copies)\.ts$|^packages\/app\/src\/payments\.ts$/, "money, odds and wallets (coins, crates, rewards)"],
-  [/^packages\/server\/src\/(?:accounts|account-data|identity|access|admin|ops-admin|ban-[\w-]+|body|socket-limits|limits|text-filter(?:-list)?|codes|site-gate)\.ts$|^packages\/core\/src\/(?:sign-in-code|age-gate|guest)\.ts$|^packages\/app\/src\/(?:account|site-gate|ban)\.ts$/, "sign-in and security"],
+  [/^packages\/server\/src\/(?:accounts|account-data|identity|access|admin|ops-admin|ban-[\w-]+|body|socket-limits|limits|text-filter(?:-list)?|codes|site-gate|passwords|common-passwords|names|signed-in|closings)\.ts$|^packages\/core\/src\/(?:sign-in-code|sign-up|player-age|guest)\.ts$|^packages\/app\/src\/(?:account|site-gate|ban)\.ts$/, "sign-in and security"],
   [/^packages\/anticheat\/|^packages\/server\/src\/fairplay[\w-]*\.ts$|^packages\/app\/src\/(?:lookaway|duel-judge)\.ts$|^packages\/app\/src\/components\/FairPlay\.tsx$/, "fair play"],
   [/^packages\/chess\/src\/protocol\.ts$/, "the shared client-server protocol's core"],
 ];

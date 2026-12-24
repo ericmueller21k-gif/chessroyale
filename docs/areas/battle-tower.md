@@ -769,8 +769,7 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   Worker instance's copy of the town's room, each party's `towerListing`: room in it, no floor under way, not a run's own members climbing
   on; made once an instance every `TOWER_PARTY.listCacheMs` and shared by its readers, `townOpenParties`; read every
   `TOWER_PARTY.listPollMs` while the card shows), "No open parties right now." when none. Only for whoever could join: a guest where
-  signing in is set up gets none and "Sign in to climb with a party." (and the card stops asking); none on a device the age gate marked too
-  young or while the town's chat is paused, as the town shows no party lines then (the delta review of #835, findings 1 and 4). The panel under them is one layout whatever you're doing (the review of #835, finding 11): the
+  signing in is set up gets none and "Sign in to climb with a party." (and the card stops asking); none while the town's chat is paused, as the town shows no party lines then (the delta review of #835, findings 1 and 4). The panel under them is one layout whatever you're doing (the review of #835, finding 11): the
   party's 4 seats (seat colors, ★ the leader, ✓ ready, each other member's Kick, the leader's, asked first and greyed during a floor),
   the line (the plan, or your solo climb's note; three lines high, fixed, its words written to fit: your own climb named with its floor, the
   others counted, the leader's "2 not ready yet."; `tower-plan.ts`), READY or START (asked first when the plan ends your own party climb or takes it back

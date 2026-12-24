@@ -114,9 +114,21 @@ re-checked, and nobody is auto-banned (a ban needs the deep re-check).
 **Emails** about bans and clearings go through Resend with the sign-in key, from `fairplay@` the domain of `EMAIL_FROM`
 (default hunchess.com). Nothing to set up if sign-in codes already send.
 
-## Turnstile on sign-in codes (free; Eric's to switch on)
+## The key passwords are sealed with (Eric's, once)
 
-The emailed code's start can ask Cloudflare Turnstile whether a person is asking (Dec 3, the accounts audit;
+Sign-up by username and password stays off, and says so, until this is set (docs/decisions/2026-12-24-sign-up.md).
+
+1. Make a long random value on your own computer (`openssl rand -hex 32`) and save it in your password manager first.
+2. Workers & Pages → **chessroyale** → **Settings** → **Variables and Secrets** → **Add**: name `PASSWORD_KEY`, type **Secret**, that
+   value. **Deploy**. Never paste it in a chat or the repository.
+
+**Losing this key ends every password.** Nobody can sign in with one again; players get back in only with Google or an emailed code, and an
+account with neither is lost. Don't change or delete it on its own. To change it: first add the value it has now as `PASSWORD_KEY_OLD`, then
+set `PASSWORD_KEY` to the new one. Each account moves over the next time it signs in with its password; keep the old one until then.
+
+## Turnstile on sign-up and sign-in codes (free; Eric's to switch on, required before launch)
+
+Sign-up and the emailed code's start can ask Cloudflare Turnstile whether a person is asking (Dec 3, the accounts audit;
 docs/decisions/2026-12-03-signin-codes.md). It's built and off: it switches on by itself once both keys below are set, and off again if
 either is deleted. Turnstile is free (up to 20 widgets on the Free plan); nothing to buy.
 

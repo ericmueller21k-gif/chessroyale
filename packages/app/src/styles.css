@@ -14614,6 +14614,10 @@ button.fd-logo {
   align-items: center;
   padding: 16px;
 }
+/* (Over the coin shop's layer, 85: its birthday question can close the account. components/ClosedCard.tsx.) */
+.fd-sheet-scrim.closed-scrim {
+  z-index: 90;
+}
 .fd-sheet.su-card,
 .fd-sheet.refund-card {
   position: relative;
