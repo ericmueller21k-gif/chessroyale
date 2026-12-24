@@ -186,6 +186,7 @@
   "results.dailyRewardIs": "Daily reward: {things}",
   "results.pickInCrates": "{pick} in Crates.",
   "results.inInventory": "Already in your inventory.",
+  "results.openNow": "Open it now",
   "results.goToInventory": "Go to inventory",
   "results.scoresheets": "Item scoresheets",
   "results.and": "{a} and {b}",

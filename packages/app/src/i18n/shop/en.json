@@ -3,7 +3,7 @@
   "shop.tabCrates": "Crates",
   "shop.tabChampions": "Champions",
   "shop.tabLocker": "Locker",
-  "shop.coinsButton": "{n} {n|coins|coins}. Get coins",
+  "shop.coinsButton": "{coins} {n|coins|coins}. Get coins",
   "shop.resting": "The shop is resting for a bit. Back soon.",
   "shop.noAccount": "The shop needs your account, which isn't available here.",
   "shop.intro": "You can buy crates and crate keys with coins.",

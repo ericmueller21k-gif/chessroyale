@@ -3,23 +3,21 @@ import { TUTORIAL } from "@chessroyale/core";
 import { useAccount } from "../screens/Profile.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { t } from "../i18n/index.ts";
-import { hasTutorials, showTutorials } from "./open.ts";
+import { hasTutorials, showTutorials, useHomeLinkHidden } from "./open.ts";
 import { finishedTutorials } from "./progress.ts";
 import { chestOpened } from "../welcome-chest/unseen.ts";
 import "./list.css";
 
-/** "Tutorial 2/5" in your card's lower left corner on home, across from "View profile", until the Welcome Chest is opened, by the server's word. Out of the flow: nothing moves when it goes. */
+/** "Tutorial 2/5" in your card's bottom right corner on home, until the Welcome Chest is opened, by the server's word, or you tick it away on the list. Out of the flow: nothing moves when it goes. */
 export function TutorialsLink() {
   useAccount();
+  const hidden = useHomeLinkHidden();
   const n = finishedTutorials().length;
   const all = TUTORIAL.parts.length;
-  if (!hasTutorials() || chestOpened()) return null;
+  if (!hasTutorials() || chestOpened() || hidden) return null;
   return (
-    <button type="button" class="fd-hero-profile tl-home" data-testid="home-tutorials" onClick={() => showTutorials(true)}>
+    <button type="button" class="tl-home" data-testid="home-tutorials" onClick={() => showTutorials(true)}>
       <Fit k="tutorials.home" vars={{ n, all }} />
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M9 6l6 6-6 6" />
-      </svg>
     </button>
   );
 }

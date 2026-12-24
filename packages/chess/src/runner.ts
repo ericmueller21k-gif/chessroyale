@@ -3549,6 +3549,13 @@ export class MatchRunner {
     return true;
   }
 
+  /** The rework: the game's move whose cut took this player, while it plays on too (null: still in, placed at the end, or not the rework). */
+  cutAt(id: string): number | null {
+    // (Placed at the end (finishGame) is at the last stage, or 1st; a cut's stage is before it.)
+    const out = this.player(id).outInStage;
+    return out !== null && out < this.state.stage ? (this.settings.crowdCuts?.[out]?.after ?? null) : null;
+  }
+
   /**
    * The rework's results, once the match is over (null otherwise, or not the rework): the podium's titles (crowdPodium: the
    * winner, 1st of a won game; the best player, never a seat a person left: PlayerState.leftAt) and, for every player, the
@@ -3557,15 +3564,12 @@ export class MatchRunner {
    */
   crowdResults(): { podium: { winner?: string; best: string | null }; players: Record<string, { outAtMove: number | null; perMove: number | null }> } | null {
     if (!this.reworked || !this.isOver()) return null;
-    const cuts = this.settings.crowdCuts!;
     const left = new Set(this.state.players.filter((p) => p.leftAt !== undefined).map((p) => p.id));
     const podium = crowdPodium(this.state, this.gameWinner(), this.settings, left);
     const players: Record<string, { outAtMove: number | null; perMove: number | null }> = {};
     for (const p of this.state.players) {
-      // (Placed at the end (finishGame) is at the last stage, or 1st; a cut's stage is before it.)
-      const cut = p.outInStage !== null && p.outInStage < this.state.stage ? (cuts[p.outInStage]?.after ?? null) : null;
       const ml = matchLoss(p, this.settings);
-      players[p.id] = { outAtMove: !p.isBot && p.leftAt !== undefined ? p.leftAt : cut, perMove: Number.isFinite(ml) ? Math.round(ml * 100) / 100 : null };
+      players[p.id] = { outAtMove: !p.isBot && p.leftAt !== undefined ? p.leftAt : this.cutAt(p.id), perMove: Number.isFinite(ml) ? Math.round(ml * 100) / 100 : null };
     }
     return { podium, players };
   }

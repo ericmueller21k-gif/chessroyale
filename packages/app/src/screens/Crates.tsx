@@ -250,7 +250,7 @@ function CrateName({ name }: { name: string }) {
 }
 
 /** Your crates and keys, and each crate's page: what's inside and the odds, and the button to open one. */
-export function CratesPanel() {
+export function CratesPanel({ at }: { /** Opened at this crate's page (the reward card's "Open it now"), its Back the screen you came from. */ at?: string }) {
   const { profile } = useAccount();
   const locker = profile?.locker;
   // A crate you left during its spin opens straight to its reveal (unless that item's gone, e.g. deleted).
@@ -259,7 +259,8 @@ export function CratesPanel() {
     if (!u || !anyCrate(u.crate) || (locker && !locker.items.some((i) => i.id === u.item.id))) return null;
     return u;
   });
-  const [open, setOpen] = useState<CrateDef | null>(() => (resume && !isWelcomeCrate(resume.crate) ? anyCrate(resume.crate)! : null));
+  const [open, setOpen] = useState<CrateDef | null>(() => (resume && !isWelcomeCrate(resume.crate) ? anyCrate(resume.crate)! : ((!resume && at && anyCrate(at)) || null)));
+  const [direct, setDirect] = useState(!resume && !!open);
   // The Welcome Crate row open (1 or 2); an unseen one's reveal resumes on its own row.
   const [resumeRow] = useState<number | null>(() => (resume && isWelcomeCrate(resume.crate) ? welcomeResumeRow(welcomeRowsNow(profile)) : null));
   const [welcomeOpen, setWelcomeOpen] = useState<number | null>(resumeRow);
@@ -278,7 +279,7 @@ export function CratesPanel() {
   useChestShown();
   const chest = chestWaits();
   if (picking) return <BossPickPage onBack={() => setPicking(false)} />;
-  if (open) return <CratePage crate={open} resume={resume?.crate === open.id ? resume : undefined} onBack={() => setOpen(null)} />;
+  if (open) return <CratePage crate={open} resume={resume?.crate === open.id ? resume : undefined} direct={direct} onBack={() => (setDirect(false), setOpen(null))} />;
   if (welcomeOpen !== null) {
     const row = welcome.find((r) => r.n === welcomeOpen)!;
     return <WelcomePage row={row} resume={resumeRow !== null && welcomeOpen === resumeRow ? (resume ?? undefined) : undefined} onBack={() => setWelcomeOpen(null)} />;
@@ -298,13 +299,14 @@ export function CratesPanel() {
   const readyWelcome = welcomeShown.filter((r) => r.state === "ready");
   // (The Claus Crate, Dec 17: Santa's prize, here only while you hold it; never in More crates, "Show unowned" or not.)
   const heldSeries = [...CRATES, MYTHIC_CRATE, CLAUS_CRATE].filter((c) => heldOf(locker, c) > 0);
+  const opens = (c: CrateDef) => !!c.keyless || keysOf(locker) > 0;
   const boostCrates = locker?.boostCrates ?? 0;
   const boostRow = <BoostCrateRow held={boostCrates} onOpen={() => setBoostOpen(true)} />;
   // ("Nothing to open" counts only what opens: a Welcome Crate held below level 5, or a series crate with no key, is listed but can't;
   // reviews of #1012, N4 and D3.)
   // (The Item Forger quest's Forge Crate, Dec 17: under Ready to open while you hold it; once opened it's gone.)
   const forgeCrate = locker?.scoresheets?.crate?.status === "ready";
-  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !heldSeries.some((c) => c.keyless || keysOf(locker)) && !heldBoss.length && !picks && !boostCrates && !forgeCrate && !chest;
+  const nothingReady = !readyWelcome.some((r) => r.canOpen) && !heldSeries.some(opens) && !heldBoss.length && !picks && !boostCrates && !forgeCrate && !chest;
   const welcomeRow = (row: WelcomeRowView) => <WelcomeRow key={`w${row.n}`} row={row} onOpen={() => setWelcomeOpen(row.n)} />;
   const seriesRow = (c: CrateDef) => <SeriesCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} keys={keysOf(locker)} onOpen={() => setOpen(c)} />;
   const bossRow = (c: BossCrateDef) => <BossCrateRow key={c.id} crate={c} held={heldOf(locker, c)} bonus={locker?.bonusCrates?.[c.id] ?? 0} onOpen={() => setOpen(c)} />;
@@ -330,13 +332,16 @@ export function CratesPanel() {
             {t("crates.showUnowned")}
           </label>
         </div>
-        {readyWelcome.map(welcomeRow)}
+        {/* (What opens now first, then what you hold but can't open yet: a Welcome Crate below level 5, a crate with no key. Dec 23.) */}
+        {readyWelcome.filter((r) => r.canOpen).map(welcomeRow)}
         {picks > 0 && pickRow}
-        {heldSeries.map(seriesRow)}
+        {heldSeries.filter(opens).map(seriesRow)}
         {boostCrates > 0 && boostRow}
         {chest && <WelcomeChestRow onOpen={() => showChest(true)} />}
         {forgeCrate && <ForgeCrateRow onOpen={() => setForgeOpen(true)} />}
         {heldBoss.map(bossRow)}
+        {readyWelcome.filter((r) => !r.canOpen).map(welcomeRow)}
+        {heldSeries.filter((c) => !opens(c)).map(seriesRow)}
         {nothingReady && <p class="small muted crates-none">{t("crates.nothing")}</p>}
       </section>
       <TokenStock tokens={locker?.tokens ?? {}} admin={!!profile?.admin} />
@@ -842,9 +847,10 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
  * Open (greyed with its reason when it can't open), what's inside by tier, the bonus crate's odds and Colors and purity, closed. With
  * everything closed it fits a phone's screen.
  */
-function CratePage({ crate, resume, onBack }: { crate: CrateDef; resume?: Unseen; onBack: () => void }) {
-  // (A screen of its own: Back and the back gesture close it to the Crates list. Dec 21.)
-  useInnerStep(onBack);
+function CratePage({ crate, resume, direct = false, onBack }: { crate: CrateDef; resume?: Unseen; direct?: boolean; onBack: () => void }) {
+  // (A screen of its own: Back and the back gesture close it to the Crates list. Dec 21. `direct`, the same for this page's whole life:
+  // the layer opened at it, so Back is the layer's, to the screen you came from.)
+  if (!direct) useInnerStep(onBack);
   // A boss crate opens only one you hold (the server's, once each), never with a test switch; a series crate one you hold, with a key.
   const boss = isBossCrate(crate) ? crate : null;
   const { profile } = useAccount();

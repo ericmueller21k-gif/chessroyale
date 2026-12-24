@@ -127,14 +127,14 @@ describe("the shop's English is core's, word for word", () => {
     expect(t("coins.headsUp")).toBe(COIN_WORDS.headsUp);
     for (const cents of [0, 1, 2500, 10000, 1234]) expect(t("coins.monthlyLimit", { age: PAYMENTS.buyers.adultAge, left: usd(cents, true) })).toBe(capLine(cents));
     for (const left of [0, 1, 2]) for (const champions of [false, true]) expect(returnsLeftWords(left, champions)).toBe(returnsLeftLine(left, champions));
-    expect([t("coins.band"), t("coins.noPack"), t("coins.retry")]).toEqual([BUY_LINES.band, BUY_LINES.noPack, BUY_LINES.retry]);
+    expect([t("coins.band"), t("coins.noPack"), t("coins.retry"), t("coins.paidPending")]).toEqual([BUY_LINES.band, BUY_LINES.noPack, BUY_LINES.retry, BUY_LINES.paidPending]);
   });
 
   it("trades: the final screen's warning, what holds you, and the lines", () => {
     const L = TRADE_LINES;
     expect([t("trades.finalTitle"), t("trades.final"), t("trades.done"), t("trades.gone"), t("trades.tooMany", { n: TRADES.maxItems }), t("trades.held", { day: "Dec 30" })]).toEqual([L.finalTitle, L.final, L.done, L.gone, L.tooMany, L.held("Dec 30")]);
     expect(restLine("trades")).toBe(pausedLine("trades"));
-    for (const kind of ["email", "newSignIn", "wayIn"] as const) expect(holdWords({ kind, until: 1767050000000 } as TraderHold)).toBe(holdLine({ kind, until: 1767050000000 } as TraderHold));
+    for (const kind of ["account", "email", "newSignIn", "wayIn"] as const) expect(holdWords({ kind, until: 1767050000000 } as TraderHold)).toBe(holdLine({ kind, until: 1767050000000 } as TraderHold));
   });
 
   it("the forge: its lines, its tiers, the quest that gives one, and the pop in a 1 v 1", () => {

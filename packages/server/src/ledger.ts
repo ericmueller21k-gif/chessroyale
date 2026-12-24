@@ -217,6 +217,17 @@ export const leg = {
     if (delta < 0) throw new Error("ledger: coins are spent through spendLegs (earned first: purchases.ts applySpend), never leg.coins");
     return walletLeg("coins", user, delta, source);
   },
+  /** Coins a deleted account of the same person owed (Dec 23; purchases.ts restoreCounts): off the wallet, made if there's none, below zero. */
+  debt: (user: string, coins: number): Leg => {
+    if (coins <= 0) throw new Error("ledger: a debt is more than 0 coins");
+    return {
+      kind: "coins",
+      asset: "",
+      delta: -coins,
+      source: null,
+      writes: (o) => [stmt(`INSERT INTO wallets (user_id, coins) SELECT ?, ? WHERE ${o.sql} ON CONFLICT (user_id) DO UPDATE SET coins = coins + excluded.coins`, user, -coins, ...o.params)],
+    };
+  },
   crates: (user: string, delta: number, source: string | null = null) => walletLeg("crates", user, delta, source),
   keys: (user: string, delta: number, source: string | null = null) => walletLeg("keys", user, delta, source),
   /** XP (Nov 9; xp.ts): a game's, or a test's. The wallet's `xp` column. */

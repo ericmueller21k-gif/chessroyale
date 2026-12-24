@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../src/i18n/index.ts";
 import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, retryAccount, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
 import { CAPACITY, FRONT_DOOR, SOLO_ABANDON } from "@chessroyale/core";
@@ -266,6 +267,19 @@ describe("never waiting for good (Dec 3, the app audit: a silent connection)", (
     const e = await api("/api/quests").catch((e: unknown) => e);
     expect((e as Error).message).toBe("HunChess didn't answer. Check your connection and try again.");
     expect(failureOf(e)).toBe("offline");
+  });
+
+  it("a connection that drops: the same words, never the browser's (Dec 23); a request its caller called off keeps its error", async () => {
+    const { api, failureOf, NO_ANSWER } = await fresh();
+    for (const said of ["Failed to fetch", "Load failed"]) {
+      vi.stubGlobal("fetch", async () => Promise.reject(new TypeError(said)));
+      const e = await api("/api/buy/checkout", { method: "POST", body: "{}" }).catch((e: unknown) => e);
+      expect([(e as Error).message, failureOf(e)]).toEqual([t(NO_ANSWER), "offline"]);
+    }
+    const off = new AbortController();
+    off.abort();
+    vi.stubGlobal("fetch", async () => Promise.reject(off.signal.reason));
+    expect(await api("/api/quests", { signal: off.signal }).catch((e: unknown) => (e as Error).name)).toBe("AbortError");
   });
 
   it("a caller's own signal is its limit, not the default", async () => {

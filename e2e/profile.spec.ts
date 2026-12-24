@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
-import { ITEM_DEFS, PAYMENTS, rankView } from "@chessroyale/core";
-import { asServerAdmin, asSignedIn, giveCrates, giveItems, localSql, named, soloFromHome, switchesOff, test, openBossRaid, wearItem, expectSameBoxes } from "./helpers.ts";
+import { BUY_LINES, ITEM_DEFS, PAYMENTS, rankView } from "@chessroyale/core";
+import { asServerAdmin, asSignedIn, giveCrates, giveItems, localSql, named, pageAccountId, soloFromHome, switchesOff, test, openBossRaid, wearItem, expectSameBoxes } from "./helpers.ts";
 import { VIEWPORTS, viewportContext } from "./viewports.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
@@ -538,6 +538,11 @@ test("the coin heads-up: centered in the window, the shop under it locked, scale
       const held = new Promise<void>((f) => (letIn = f));
       await page.route(/\/api\/me\?/, async (r) => (await held, r.continue()));
     }
+    // (As one who can buy: a guest reads why not instead, with no heads-up first, Dec 23. A refusal, as "No account", comes through as it is.)
+    await page.route("**/api/buy", async (r) => {
+      const res = await r.fetch();
+      await (res.ok() ? r.fulfill({ response: res, json: { ...(await res.json()), line: null } }) : r.fulfill({ response: res }));
+    });
     await page.goto("/shop");
     await page.locator(".shop-coins-buy").click();
     await expect(page.locator(".coins-pop")).toBeVisible();
@@ -871,6 +876,99 @@ test("buying coins through Stripe (PR 8): the test-mode line and card, Pay goes 
   await expect(reveal).toHaveCount(0);
 });
 
+/**
+ * What a player sees when buying goes wrong (Dec 23, the payments audit): Stripe's answers stood in, as above. A dropped connection says so in
+ * our words; the browser's back to the page as it was left (kept whole: `pageshow`, persisted) frees Pay and Cancel; coins that come late
+ * show when the page is looked at again; an account below zero reads why at once, with no heads-up card first, and its count has its comma.
+ */
+test("buying coins when something goes wrong (Dec 23): a dropped connection, the browser's back from Stripe, coins that come late, and a balance below zero", async ({ page }) => {
+  await asSignedIn(page, "late");
+  await page.route("**/api/buy", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), headsUp: false, askBand: false, line: null, checkout: "stripe", testMode: true } });
+  });
+  const requests: { request: string; after?: string }[] = [];
+  let answer: "down" | "page" | "paid" = "down";
+  await page.route("**/api/buy/checkout", async (route) => {
+    requests.push(route.request().postDataJSON() as { request: string });
+    if (answer === "down") return route.abort();
+    if (answer === "paid") return route.fulfill({ status: 409, json: { message: BUY_LINES.wentThrough, ended: true } });
+    await route.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/cs_test_back0001", session: "cs_test_back0001" } });
+  });
+  // (Stripe's page never answers, so the card stays as it was left, busy.)
+  await page.route("https://checkout.stripe.com/**", (route) => route.fulfill({ status: 204 }));
+  await page.goto("/shop");
+  await page.locator(".shop-coins-buy").click();
+  await page.locator(".coins-pack[data-pack='coins-200'] .coins-buy").click();
+  const card = page.locator(".coin-checkout");
+  const [pay, cancel, msg] = [card.getByRole("button", { name: "Pay $1.99" }), card.getByRole("button", { name: "Cancel" }), card.locator(".coin-dialog-msg")];
+  await pay.click();
+  await expect(msg).toHaveText("HunChess didn't answer. Check your connection and try again.");
+  await expect(pay).toBeEnabled();
+  answer = "page";
+  await pay.click();
+  await expect.poll(() => requests.length).toBe(2);
+  await expect(pay).toBeDisabled();
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await expect(pay).toBeEnabled();
+  await expect(cancel).toBeEnabled();
+  // (That payment had gone through: Pay says so, on the card. Then Pay again is a new Buy.)
+  answer = "paid";
+  const tall = (await card.boundingBox())!.height;
+  await pay.click();
+  await expect(msg).toHaveText(BUY_LINES.wentThrough);
+  await expect(pay).toBeEnabled();
+  expect((await card.boundingBox())!.height).toBe(tall);
+  // (No answer to that one, so no page is on its way when the test goes on.)
+  answer = "down";
+  await pay.click();
+  await expect(msg).toHaveText("HunChess didn't answer. Check your connection and try again.");
+  // (Closed before the answer came: the page stays where it is.)
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  let sent = 0;
+  await page.route("https://checkout.stripe.com/**", (route) => (sent++, route.fulfill({ status: 204 })));
+  await page.route("**/api/buy/checkout", async (route) => {
+    await held;
+    await route.fulfill({ json: { url: "https://checkout.stripe.com/c/pay/cs_test_back0002", session: "cs_test_back0002" } });
+  });
+  await pay.click();
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  const answered = page.waitForResponse("**/api/buy/checkout");
+  release();
+  await answered;
+  await page.waitForTimeout(300);
+  expect(sent).toBe(0);
+  const id = requests[0]!.request;
+  expect(requests.map((r) => [r.request === id, r.after])).toEqual([[true, undefined], [true, undefined], [true, "cs_test_back0001"], [false, undefined]]);
+
+  // Back from paying, with no answer, then still being confirmed: looked at again, the coins are in.
+  let paid: "down" | "pending" | "paid" = "down";
+  await page.route("**/api/buy/paid", (route) =>
+    paid === "down" ? route.abort() : route.fulfill({ json: paid === "paid" ? { status: "paid", coins: 200, first: false } : { status: "pending", message: BUY_LINES.paidPending } }),
+  );
+  await page.goto("/shop?paid=cs_test_late");
+  const lead = page.locator(".coins-lead");
+  await expect(lead).toHaveText("HunChess didn't answer. If you paid, your coins will still arrive. We'll keep checking.");
+  paid = "pending";
+  await expect(lead).toHaveText(BUY_LINES.paidPending);
+  paid = "paid";
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(lead).toHaveText("200 coins added.");
+  await page.unroute("**/api/buy/paid");
+
+  // Below zero (the server's own answer): the line at once, and the count's comma.
+  await page.unroute("**/api/buy");
+  await localSql(page, "INSERT INTO wallets (user_id, coins) VALUES (?, -1050) ON CONFLICT (user_id) DO UPDATE SET coins = -1050", await pageAccountId(page));
+  await page.goto("/shop");
+  await expect(page.locator(".shop-coins-buy")).toHaveText("-1,050+");
+  await page.locator(".shop-coins-buy").click();
+  await expect(lead).toHaveText(BUY_LINES.belowZero);
+  await expect(page.locator(".coin-heads-up")).toHaveCount(0);
+  await expect(page.locator(".coins-pack.greyed")).toHaveCount(5);
+});
+
 test("refunds (payments PR 9): from your profile's coin line, a purchase's Refund, its confirmation, the message with its optional comment (Submit greyed until there's text), then the row greyed with its line; the item returns; the app's own card and buttons (Eric, Dec 2: no FF blue box); every row one height, 320 px too; held, Refund greyed; nothing moves", async ({ page }) => {
   test.setTimeout(90_000);
   const me = await asSignedIn(page, "refund");
@@ -912,7 +1010,7 @@ test("refunds (payments PR 9): from your profile's coin line, a purchase's Refun
   };
   await oneHeight();
   // The item returns: none bought with coins yet (the coin shop is free while testing), and both returns left.
-  await expect(sheet.locator(".purchases-returns-line")).toHaveText("You can return 2 more items that you bought with coins, and get those coins back. Random champions can't be returned.");
+  await expect(sheet.locator(".purchases-returns-line")).toHaveText("You can return 2 more items that you bought with coins, and get those coins back. Crates, crate keys and random champions can't be returned.");
   await expect(sheet.locator(".purchases-returns-empty")).toHaveText("Items you buy with coins show here.");
 
   // The confirmation: Cancel changes nothing.

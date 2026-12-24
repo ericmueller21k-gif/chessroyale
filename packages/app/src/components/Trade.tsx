@@ -57,6 +57,7 @@ export function heldLabel(id: string, holds: TradeHolds): string | null {
 
 /** Your own hold's line (core's holdLine), its day in UTC as the server's refusals say it. */
 export function holdWords(h: TraderHold): string {
+  if (h.kind === "account") return t("trades.holdAccount");
   if (h.kind === "email") return t("trades.holdEmail");
   const day = new Date(h.until ?? 0).toLocaleDateString(locale(), { month: "short", day: "numeric", timeZone: "UTC" });
   return h.kind === "newSignIn" ? t("trades.holdSignIn", { n: TRADES.sessionHours / 24, day }) : t("trades.holdWayIn", { day });

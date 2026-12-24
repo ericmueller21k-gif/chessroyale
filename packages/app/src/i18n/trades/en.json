@@ -9,6 +9,7 @@
   "trades.goldBlack": "HunChess gold and black",
   "trades.withSheet": ", with a scoresheet",
   "trades.inTrade": ". In the trade.",
+  "trades.holdAccount": "Trading isn't available on this account.",
   "trades.holdEmail": "To trade, your account needs an email address. You can add one in Settings.",
   "trades.holdSignIn": "You signed in on this device in the last {n} {n|days|days}, so you can trade from it on {day}.",
   "trades.holdWayIn": "A new way to sign in was added to your account, so trading is paused until {day}.",

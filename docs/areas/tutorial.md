@@ -28,7 +28,8 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   On a test server every account is new; e2e contexts start past it (`tutorialsTaken`).
 - **Your account's own boxes stay out of a part.** The real result screen leaves out a boss token's box while a tutorial is open (`Results.tsx`),
   and home's wait for it to close (the Welcome Crate's notice is home's alone). A new box that opens by itself on a screen a part shows does the same.
-- **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none.
+- **The checklist** (`Checklist.tsx`) opens from home's card and the bottom of Settings. Guests have none. Its box "Don't show this on my home page"
+  takes the button off home, on that device (`hideHomeLink`, `open.ts`); Settings keeps it.
 - **Progress** is one row a part in the `tutorials` table (server `tutorial.ts`), by the server's clock, never finished sooner after its start than
   `minPlaySec`. A finish the server hasn't answered for stays on the device, under its account, and is sent again. A skipped part isn't ticked.
 - **All five finished** is one condition (`tutorialsDone`). The Welcome Chest opens on it, and the server says whether it waits or has been opened (`chestState`).

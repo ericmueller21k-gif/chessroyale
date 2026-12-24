@@ -99,7 +99,7 @@
   "crates.okGo": "▶ OK",
   "crates.doneGo": "▶ Done",
   "crates.bonusBanner": "BONUS!",
-  "crates.bonusHeld": "A bonus crate gives no bonus item.",
+  "crates.bonusHeld": "This crate gives no bonus item.",
   "crates.twoItems": "Your two items",
   "crates.shiny": "Shiny!",
   "crates.cameWith": "It came with a {tier} etching!",

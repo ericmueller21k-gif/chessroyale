@@ -6,7 +6,7 @@ import { BossPortrait } from "../components/BossPortrait.tsx";
 import { t, type Key } from "../i18n/index.ts";
 import { showChest } from "./ChestButton.tsx";
 import { ChestPicture } from "./ChestPicture.tsx";
-import { openTutorial, showTutorials } from "./open.ts";
+import { hideHomeLink, openTutorial, showTutorials, useHomeLinkHidden } from "./open.ts";
 import { finishedTutorials } from "./progress.ts";
 import { useHoldTutorials } from "./take-in.ts";
 import { chestOpened, chestWaits } from "../welcome-chest/unseen.ts";
@@ -48,6 +48,7 @@ export function Checklist() {
     addEventListener("keydown", key, true);
     return () => removeEventListener("keydown", key, true);
   }, []);
+  const hidden = useHomeLinkHidden();
   const done = finishedTutorials();
   const all = TUTORIAL.parts.length;
   const next = TUTORIAL.parts.find((p) => !done.includes(p));
@@ -115,6 +116,10 @@ export function Checklist() {
             {t(opened ? "tutorials.again" : "tutorials.open")}
           </button>
         </div>
+        <label class="tl-hide">
+          <input type="checkbox" checked={hidden} onChange={(e) => hideHomeLink(e.currentTarget.checked)} />
+          {t("tutorials.hide")}
+        </label>
       </div>
     </div>
   );

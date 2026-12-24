@@ -12,7 +12,7 @@ import { TOWER_PARTY_LINES } from "../packages/server/src/squads-party.ts";
  * invite friends, or another option, which is like basically like open party ... the invite friends one should just give a pop-up for
  * your friends list"): the clerk's three ways (Solo, Invite friends, Open your own party), the friends pop-up's Invite, the friend's Accept into
  * the tower, READY and START, both pawns walking in, floor 1 won together (?win=1: Qxf7 mates), every copy on floor 2, and one of them
- * going on alone ("you can continue on your own, but it's just solo from that point forward"); the reward card's Go to inventory over a
+ * going on alone ("you can continue on your own, but it's just solo from that point forward"); the reward card's Open it now over a
  * party's end screen (Nov 22: a layer, the party kept). `STILLS=<dir>` writes the stills.
  */
 
@@ -164,17 +164,19 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
     await expect(p.getByTestId("es-line")).toHaveText("Floor 1 cleared!");
   }
 
-  // Ann's reward card (Nov 22): Go to inventory opens the Crates tab as a layer over her end screen, the page and the party where they
-  // were; the phone's back closes it, and her end screen is there under it, the party's way back with it.
+  // Ann's reward card (Nov 22), a crate and its key on it: Open it now (Dec 23; Go to inventory before) opens that crate's own page in the
+  // inventory's Crates tab, a layer over her end screen, the page and the party where they were; the phone's back closes it, straight from
+  // the crate's page, and her end screen is there under it, the party's way back with it.
   const card = ann.page.getByTestId("reward-box");
   await expect(card).toContainText("Level 2!", { timeout: 30_000 });
   if (STILLS) await card.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
   await still(ann.page, "reward-card");
   const at = ann.page.url();
-  await card.getByRole("button", { name: "▶ Go to inventory" }).click();
+  await card.getByRole("button", { name: "▶ Open it now" }).click();
   const layer = ann.page.getByTestId("inventory-layer");
   await expect(layer.getByRole("tab", { name: "Crates" })).toHaveAttribute("aria-selected", "true");
-  await expect(layer.locator(".crates")).toBeVisible();
+  await expect(layer.getByRole("button", { name: "‹ Crates" })).toBeVisible();
+  await expect(layer).toContainText("Winter Crate");
   await still(ann.page, "inventory-layer");
   expect(ann.page.url()).toBe(at);
   await ann.page.goBack();

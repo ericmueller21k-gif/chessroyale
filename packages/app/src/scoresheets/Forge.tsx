@@ -33,7 +33,7 @@ import {
   type ForgePlan,
   type ItemInstance,
 } from "@chessroyale/core";
-import { account, buyForge, forgeItem, limitedGuest, onAccountChange, type EtchingView, type ForgeView } from "../account.ts";
+import { account, buyForge, forgeItem, limitedGuest, onAccountChange, priceNow, type EtchingView, type ForgeView } from "../account.ts";
 import { Coin } from "../components/Coin.tsx";
 import { ItemArt } from "../components/Items.tsx";
 import { OpenLayer } from "../crate-open/CrateOpenStage.tsx";
@@ -123,7 +123,8 @@ function buyBlock(coins: number): string | null {
   if (!account().profile || limitedGuest()) return t("scoresheets.needsAccount");
   if (!forgeOpen()) return t("scoresheets.off");
   if (!forgeCopies().some((c) => !c.block)) return t("scoresheets.noForgeable");
-  if (coins < TRACKERS.forgePrice) return t("scoresheets.needCoins", { n: TRACKERS.forgePrice - coins, coins: num(TRACKERS.forgePrice - coins) });
+  const price = priceNow("forge");
+  if (coins < price) return t("scoresheets.needCoins", { n: price - coins, coins: num(price - coins) });
   return null;
 }
 
@@ -174,7 +175,7 @@ export function ForgeWindow({ scene }: { /** A scene's made-up window (scenes.ts
       )}
       <Odds />
       <button type="button" class="town-btn primary fg-buy" disabled={!!why || busy} aria-describedby="fg-buy-why" data-testid="forge-buy" onClick={() => void buy()}>
-        {t("scoresheets.forgeButton")} <Coin size={18} /> {num(TRACKERS.forgePrice)}
+        {t("scoresheets.forgeButton")} <Coin size={18} /> {num(priceNow("forge"))}
       </button>
       <p id="fg-buy-why" class={`fg-card-note${why || msg ? " fg-why" : ""}`} role="status">
         {msg || why || t("scoresheets.yourCoins", { coins: num(coins) })}

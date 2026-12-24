@@ -4,6 +4,7 @@ import type { JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BOOST_CRATE_NAME, CRATE_BONUS_NAME, LEVEL_CRATE_BONUS, crateDef, hasRewards, rewardDrops, rewardLines, type CrateLook, type XpGrant, type XpRewards } from "@chessroyale/core";
 import { refreshProfile } from "../account.ts";
+import { useAccount } from "../screens/Profile.tsx";
 import { play } from "../sound.ts";
 import { BetaCrateArt, ClausCrateArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "./Items.tsx";
 import { CoinBoostCrateArt, CrateBonusArt } from "./BoostArt.tsx";
@@ -15,7 +16,7 @@ import { InventoryLayer } from "./PageLayer.tsx";
  * "more in the ... UI scheme of ... when you open a crate ... more in the center of the screen, and it should pop more ... an OK, or ...
  * go to inventory"): once the XP box's bar has filled, a card in the crate screens' blue window (`ff-window`, the locker's dialog and
  * its dimmed back, as the token box), popping in as a crate's reveal does (`reveal-in`), centered, the crate and the key big with their
- * counts, the lines, then **OK** (Escape or a tap outside too) and **Go to inventory**: your inventory's Crates tab as a layer over this
+ * counts, the lines, then **OK** (Escape or a tap outside too) and **Go to inventory** (**Open it now** with a crate here you hold a key for, at that crate's page: Dec 23): your inventory's Crates tab as a layer over this
  * screen (`InventoryLayer`), so a Battle Tower run or a party stays as it was; its Back returns here. Never greyed. It doesn't come back
  * for that game; the prizes are in your inventory already. docs/decisions/2026-11-22-inventory-layer.md.
  *
@@ -50,6 +51,7 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
   const [open, setOpen] = useState(() => hasRewards(shown) && !seen.has(xp));
   /** "Go to inventory" tapped: the card gives way to the inventory layer, which closes back to this screen. */
   const [inventory, setInventory] = useState(false);
+  const held = useAccount().profile?.locker?.keys ?? 0;
   const ok = useRef<HTMLButtonElement>(null);
   const close = () => {
     play("menuClose");
@@ -69,8 +71,7 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
     return () => window.removeEventListener("keydown", key);
   }, [open]);
   const r = shown;
-  if (inventory) return <InventoryLayer onClose={() => setInventory(false)} />;
-  if (!open || !r) return null;
+  if (!r) return null;
   const crate = crateDef(r.crate);
   const lines = rewardLines(r, crate?.name ?? "Crate");
   // (The end screen: a quest's line names it and its crates and keys; its XP is in the quest's row.)
@@ -82,6 +83,10 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
   // (A new account's first daily's key (#1218) and the day streak's keys (Dec 3) join the others: one key balance. The streak's line says
   // which days; one that waits (SOLO_PAY) isn't in your inventory yet.)
   const keys = r.keys + (r.dailyKeys ?? 0) + done.reduce((n, q) => n + q.keys, 0) + (r.streak && !r.streak.wait ? r.streak.keys : 0);
+  // (A crate here and a key for it, the card's own or one you had: the button goes to that crate, Dec 23.)
+  const openNow = !!crate && crates > 0 && (keys > 0 || held > 0);
+  if (inventory) return <InventoryLayer crate={openNow ? crate.id : undefined} onClose={() => setInventory(false)} />;
+  if (!open) return null;
   // (A daily's drop, Nov 26: the rarest thing here, so the title.)
   const drops = rewardDrops(r);
   const bonuses = drops.bonus ? Math.max(1, Math.round(drops.bonus / LEVEL_CRATE_BONUS.levels)) : 0;
@@ -175,7 +180,7 @@ export function RewardBox({ xp, endScreen = false }: { xp: XpGrant; endScreen?: 
             ▶ {t("results.ok")}
           </button>
           <button type="button" class="ff-button small reward-inventory" onClick={toInventory}>
-            ▶ {t("results.goToInventory")}
+            ▶ {t(openNow ? "results.openNow" : "results.goToInventory")}
           </button>
         </div>
       </div>

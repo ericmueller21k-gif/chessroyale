@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { SHOP } from "@chessroyale/core";
+import { SHOP, priceMoved } from "@chessroyale/core";
 import { BOARD_SEL, asSignedIn, beatSanta, giveItems, localSql, named, setCoins, soloFromHome, tapInTown, test } from "./helpers.ts";
 
 /**
@@ -231,9 +231,25 @@ test("the town shop's board keeper (Dec 12): in at the shop's door, his list; Wa
   await page.goBack();
   await leave.getByRole("button", { name: "Stay" }).click();
   await row("walnut").locator(".bk-act").click();
-  await ask.getByRole("button", { name: "Buy", exact: true }).click();
+  // (Another price at the server, Dec 23: nothing is charged, the question and the list show the price now, and that one is sent next. The
+  // real server's is still the first one, so it refuses that too and they follow it.)
+  const now = SHOP.boards.basic + 25;
+  const sent: number[] = [];
+  await page.route("**/api/shop/buy", (r) => {
+    sent.push((r.request().postDataJSON() as { price: number }).price);
+    return sent.length === 1 ? r.fulfill({ status: 409, json: { message: priceMoved(now), price: now } }) : r.continue();
+  });
+  const buyIt = ask.getByRole("button", { name: "Buy", exact: true });
+  await buyIt.click();
+  await expect(ask).toContainText(`Buy the Walnut board for ${now} coins?${priceMoved(now)}`);
+  await expect(row("walnut").locator(".bk-act")).toHaveText(String(now));
+  expect(await size()).toEqual(was);
+  await buyIt.click();
+  await expect(ask).toContainText(`Buy the Walnut board for ${SHOP.boards.basic} coins?${priceMoved(SHOP.boards.basic)}`);
+  await buyIt.click();
   const bought = keeper.getByRole("alertdialog", { name: "Bought" });
   await expect(bought).toContainText("The Walnut board is yours.");
+  expect(sent).toEqual([SHOP.boards.basic, now, SHOP.boards.basic]);
   await expect(bought).toContainText(`You have ${500 - SHOP.boards.basic} coins left.`);
   await expect(keeper.locator(".bk-coins")).toHaveText(String(500 - SHOP.boards.basic));
   expect(await size()).toEqual(was);

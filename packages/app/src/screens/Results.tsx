@@ -109,8 +109,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
   const [rewarded, setRewarded] = useState(false);
   const boss = bossResult && match.boss ? match.boss : null;
   // (Cut before the end of a 50 v 50: the result leads with where you went out, "Out at move 14" and "82nd of 100"; "Defeat" is for a
-  // team that lost with you still in. Dec 3, the first-hour review.)
-  const outAt = podium && !left ? (me?.outAtMove ?? null) : null;
+  // team that lost with you still in. Dec 3, the first-hour review. Gone before the game was over, no podium, too: Dec 23.)
+  const outAt = (podium ? me?.outAtMove : left?.outAt) ?? null;
   // The end screen's headline (Eric, Nov 20): "Victory!" / "Defeat" and the match's line under it.
   const tone: EndTone = tower
     ? tower.tone
@@ -132,7 +132,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
     ? t("results.removedAway")
     : resigned && !tower
       ? t("results.youResigned")
-      : bossResult || team
+      : bossResult || (team && !left)
         ? t(tone === "win" ? "results.victory" : tone === "loss" ? "results.defeat" : "results.draw")
         : t("results.placeOf", { place: nth(placement), of: match.totalPlayers });
   const name = boss ? bossInText(boss.name, true) : "";
@@ -152,7 +152,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, onHome, homeT
               : t("results.bossDraw", { boss: bossInText(boss.name) })
       : bossResult
         ? ""
-        : left
+        : left && outAt === null
         ? ""
         : team
           ? t("results.placeOf", { place: nth(placement), of: match.totalPlayers })

@@ -465,7 +465,7 @@ describe("coming back to a 50 v 50 (Dec 21; docs/decisions/2026-12-21-coming-bac
 });
 
 describe("a new player's first games online (Dec 3, the first-hour review; FIRST_HOUR.steadyBotGames)", () => {
-  it("a lobby of only people in their first games (hello's firstGames): its bots vote Strong, then Normal; with anyone else, as ever", () => {
+  it("a lobby of only people in their first games (hello's firstGames): its bots vote Strong, Normal, then Rapid (Dec 23); with anyone else, as ever", () => {
     for (const allNew of [true, false]) {
       const L = setup({ ...modeSettings("crowd", { augments: true }), ...WEAK_BOTS });
       const join = (name: string, firstGames: boolean) =>
@@ -479,12 +479,15 @@ describe("a new player's first games online (Dec 3, the first-hour review; FIRST
       };
       const pick = options(0);
       const start = options(1);
+      const speed = options(2);
       if (allNew) {
         expect(pick).toEqual(new Set([0])); // Strong
         expect(start).toEqual(new Set([0])); // Normal
+        expect(speed).toEqual(new Set([2])); // Rapid
       } else {
         expect(pick.size).toBeGreaterThan(1);
         expect(start.size).toBeGreaterThan(1);
+        expect(speed.size).toBeGreaterThan(1);
       }
     }
   });

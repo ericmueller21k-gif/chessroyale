@@ -198,8 +198,8 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   Tests: unit `core/test/crowd-midgame.test.ts`, `chess/test/crowd-midgame.test.ts`, `server/test/crowd-midgame.test.ts`, `app/test/crowd-midgame-net.test.ts`; e2e `crowd-play.spec.ts` ("the 50 v 50's votes during the game").
 - **A new player's first games (Dec 3, the first-hour review; [2026-12-03-first-hour-fixes.md](../decisions/2026-12-03-first-hour-fixes.md)):**
   in a player's first `FIRST_HOUR.steadyBotGames` (3) finished games (`first-games.ts`: this device's count or the account's, whichever
-  is more), a 50 v 50 with no other people has its bots vote **Strong** for how moves are picked and **Normal** for how it starts
-  (`steadyVoteOption`; the clock as ever), so the first games are ordinary chess. Solo's Bots game does it itself; online the app says
+  is more), a 50 v 50 with no other people has its bots vote **Strong** for how moves are picked, **Normal** for how it starts and
+  **Rapid** for the clock (Dec 23; `steadyVoteOption`), so the first games are ordinary chess. Solo's Bots game does it itself; online the app says
   `firstGames` in its hello and a lobby whose people all said it steers its bots (`LobbyCore.startVote`). Guards:
   `packages/core/test/votes.test.ts`, `packages/server/test/crowd-midgame.test.ts` ("a new player's first games online").
 - **Pre-game votes (50 v 50, `augments`).** Before move 1 everyone votes by dragging their pawn into one of three zones
@@ -356,7 +356,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   (the brain's pill, which ellipsizes first, and "Trigger ultimate (testing)": `Hud.tsx`, `.match-tools`; Eric, Oct 13);
   a phone keeps those as tiny icons beside the God King (Oct 24). The list's confirms are centered too (Cancel focused).
   Before move 1 it's **Leave**; once out, **Leave the match** (also a plain button on the cut screen, Classic's watching
-  and stage break, and solo's play-out: "Skip to your result"). The screens with a chessboard and no top line of their
+  and stage break, and solo's play-out: "Skip to your result": your end then says "Out at move N" over your place, `MatchRunner.cutAt`, Dec 23). The screens with a chessboard and no top line of their
   own (the openings, Classic's watching, a stage break, the results) carry the gear in their top right corner
   (`.mm-corner`; its open list is over everything on the page, Dec 22). A boss result and Squads' have it wherever the side menu isn't beside them (`GAME_MENU`).
   - **Solo:** the match stops at once (`SoloMatch.resign`: every timer, every step after an engine search, Maia and the
@@ -378,7 +378,8 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   3% of it, drawn; nobody votes), **Majority** (the old draw since Nov 17: 70% of the real picks or more plays, always;
   else one of the top 3 by their picks; `majorityOf`, Eric's rule "a big majority always wins"), **Chaos** (`crowdPickOdds`). Cuts by the game's move number (`CROWD_CUTS`: after 14,
   18, 22, 26, 30, 33, 39, 42, leaving 34, 23, 15, 10, 6, 4, 2, 1 a side; `crowdStageRounds`), counted from each cut's keep with
-  today's tie rules; then the 1 v 1, an ordinary stage. Survivors keep 50% at each cut (`crowdCarry`, 2 decimals). The end's places
+  today's tie rules; then the 1 v 1, an ordinary stage. While it's played, equal points show the best place they share, "T3" (Dec 23:
+  `Standing.tie`, `withTies` in the app's game.ts; gold, silver or bronze only while 3 or fewer share it, `medalOf`; two digits beside a streak's fire show "34"): the order, cuts and final places don't change. Survivors keep 50% at each cut (`crowdCarry`, 2 decimals). The end's places
   (`finishGame`): those still in first, the winning side's then the losing side's (a draw: together), by score; each cut's below.
   `crowdPodium`: the winner (1st of a won game) and `bestPlayer` (fewest counted points a move among those who survived half the cuts
   made, never one who left: `PlayerState.leftAt`, set by `retire` and by `handOver` once a move is played). Online the results carry
