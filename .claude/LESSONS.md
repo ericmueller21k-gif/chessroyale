@@ -226,6 +226,8 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
     `npm run perf:boss -- <dir> <boss> phone 4`: the long tasks and slow frames in the first row.
   - Boss sounds are made ahead in the sound worker (`sound-worker.ts`, Oct 14), never on the page: a new boss's sounds
     go in `MAKE` in `sound.ts` and `characters/boss-sounds.ts`.
+  - A sound laid ahead on the audio clock, or a long one, goes through `gameBus()` or `play`: they go quiet with the Sound switch and a
+    hidden page (`levelGame`, Dec 24, [note](../docs/decisions/2026-12-24-sounds-stop.md)). A check as it starts isn't enough.
   - Big Boy's perf check (`e2e/perf.spec.ts`) sat near its budget on a slowed phone (8 to 16% dropped against 15%)
     until Maia's loading step took her load out of his intro (Oct 14) and the boss screen stopped drawing its still
     parts every frame (Oct 15, DECISIONS.md, "The boss screen draws only what changed"): 1 to 2% on a quiet machine

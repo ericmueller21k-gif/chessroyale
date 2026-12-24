@@ -490,7 +490,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   from solo's post and the online `hello`: every device's reads 0 since Nov 1.
 - **The Reveal sound** (Settings → Sound, Oct 15; was the sound lab): the roulette's voice as the crowd's move is
   chosen (`REEL_VOICES` in `sound.ts`, `brc.reelVoice`): Steel pan (the default), Kalimba, Marimba, Glockenspiel, Music
-  box, 8-bit blip. Picking plays a whole roulette (`previewReel`), as ▶ does without picking.
+  box, 8-bit blip. Picking plays a whole roulette (`previewReel`), as ▶ does without picking. All three lists' previews are heard with the
+  Sound off too; another ▶ or leaving Settings stops it (Dec 24).
 - **Every sound list is collapsed by default** (Eric, Oct 24; [decision](../decisions/2026-10-24-sound-collapse.md)): the
   title row ("Move sound", the pick's name, a chevron) is one button; a tap opens the list (each option with its ▶), a
   tap on the row closes it. Each list opens on its own; the open state isn't stored, so Settings opens collapsed. All three
