@@ -1481,6 +1481,10 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   (69 against 21) and Ginger (67 against 30) too easy: own job, brief `notes/briefs/boss-by-boss-no-maia.md`, branch claude/boss-by-boss.
 - **Dec 24, 05:32Z: boss-levels-2 is PR #1766** (d80cdbaf0). **Boss by boss: session_01JuCWRuSuySE85VQH3upo5w** on claude/boss-by-boss. **#1764:** the reviewer says MERGE at
   f45b3d5e0; its next sha (fix of install.spec.ts:107, main, #1765, #1760) goes back to session_01JuCWRtM8C2ubJhvR8mDddn for a short look at what changed.
+- **Dec 24, 05:52Z: #1764 at 6fadfdbe0** (full run going): "Try again" could never work on an older browser (Safari too), fixed by asking for the words by another address; has main
+  ad5547ec5, #1765 at 7ca6d13be, #1760 at e9b570746. Merge #1765 and #1760 first. **Server lines are done** at cda2ed136 on claude/languages-server-lines (on top of #1764;
+  text notes/pr-body-languages-server-lines.md): review asked, PR after #1764. **Small job later:** a sheet whose CODE file fails has the same Try again gap on Safari
+  (needs a reload). **#1765 at 7ca6d13be**, CI running.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
