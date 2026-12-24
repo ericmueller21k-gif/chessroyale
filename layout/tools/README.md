@@ -157,6 +157,10 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The Battle Tower's shop | `watch-towershop` |
 | The Battle Tower's shop during a climb, every item | `watch-shopclimb` |
 | Three real players climbing the tower together | `watch-towerpeople`; `TP_PART=leave` for how long the invite lobby shows before a floor, and players leaving |
+| Two real players in a 50 v 50 on opposite teams, or three in a raid | `watch-crowdpeople` (`CP_MODE=crowd\|raid`, `CP_MIN=32`, `CP_LEAVE=1`). A 50 v 50 takes 11 to 17 minutes |
+| Three real players into a tower floor, every frame: all there, one slow, gone, offline, leaving | `watch-floorin` (`FI_PART`) |
+| Messages of 80 letters in every match chat, and what moves | `watch-wraps` (`WR_PART`) |
+| The end page of a party's floor | `watch-partyend` (needs layout fixes 15's scene `tower-party`) |
 | Two real players in one Squads party, from home and back | `watch-squadspeople`; `SP_PLAY=worst` for a quick knock-out, `SP_SKIP=45` to reach the final (45 s a round, no rewards). Without them a match takes over 18 minutes |
 | Two real players in a 1 v 1, a second game and home | `watch-duelpeople` |
 | The names beside the clocks in a 1 v 1, in the vote and in play | `watch-duelnames` (`DN_PICK=Blitz`) |
