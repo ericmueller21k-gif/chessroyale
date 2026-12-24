@@ -4259,8 +4259,12 @@ export type BossBrainSettings = typeof BOSS_BRAIN;
 
 /**
  * The easy stand-in: a battle meant for Maia at `upTo` or under, while Maia isn't there (loading, failed, too slow, a device that can't
- * run it). Stockfish's own strength stops at 1320 with no blunders, so nobody at 600 or 800 beat the tower's floor 1 against it (0 of 40;
- * reports/easy-stand-in.md). Above `upTo`, Stockfish at the boss's strength, as ever. docs/decisions/2026-12-23-easy-stand-in.md.
+ * run it). Stockfish's own strength stops at 1320 with no blunders, so nobody at 600 or 800 beat the tower's floor 1 against it (0 of 40),
+ * and Easy was as hard as Hard. Above `upTo` (Very hard), Stockfish at the boss's strength, which fits as it is; a draw under 3 made
+ * nothing harder (reports/easy-stand-in.md; docs/decisions/2026-12-23-easy-stand-in.md, 2026-12-24-boss-levels-no-maia.md).
+ * Keep `upTo` at 2200 or less: past it a raid's bridge band has moves that are Stockfish's by design (BOSS_BRAIN.bridgeShareFrom), with Maia there.
+ *   - `except`: the bosses it never plays for, whose strength is their own: the Hidden Boss, and Santa and the Abominable Snowman (their
+ *     refereed matches' moves are the engine server's; on a device without Maia they stay on Stockfish).
  *   - `looks`: how many of his moves the one search scores (at the usual nodes), so the bad ones are there to draw.
  *   - `draw`: by the Maia rating he was meant to play at (straight between the points, held past the ends), how many points of expected
  *     score worse a move is when it's a third as likely as the best (as eloDraw's).
@@ -4277,9 +4281,10 @@ export const BOSS_STAND_IN = {
   draw: [
     [600, 120],
     [750, 30],
-    [950, 7],
-    [1600, 4],
-    [2050, 2],
+    [950, 10],
+    [1150, 9],
+    [1600, 5],
+    [2050, 3],
   ] as readonly (readonly [number, number])[],
   maxLoss: 75,
   captures: 2,

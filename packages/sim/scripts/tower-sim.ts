@@ -283,8 +283,9 @@ async function levels(ratings: number[], ats: string[], brains: string[], games:
   // (`hard=t2`: that brain for that case alone.)
   const wanted = jobs.flatMap((j) => (j.brain.includes("=") ? (j.brain.split("=")[0] === j.at ? [{ ...j, brain: j.brain.split("=")[1]! }] : []) : [j]));
   const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
+  // (A step further each time round, so a shard gets a mix of the cases, not one long one.)
   const own = { upTo: BOSS_STAND_IN.upTo as number, draw: BOSS_STAND_IN.draw };
-  for (const j of wanted.filter((_, n) => n % shards === shard)) {
+  for (const j of wanted.filter((_, n) => (n + Math.floor(n / shards)) % shards === shard)) {
     const level = BOSS_DIFFICULTY.find((d) => d.id === j.at);
     const settings = caseSettings(j.at, level && j.boss, j.rating, j.s, pool);
     withMaia = j.brain === "maia";
