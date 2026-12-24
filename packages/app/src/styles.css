@@ -35777,6 +35777,8 @@ html:has(.coins-scrim) {
   top: -11px !important;
   border-left: 3px solid #1a1406 !important;
   border-top: 3px solid #1a1406 !important;
+  /* (No more of it inside than the frame it opens: the first row stands close under it.) */
+  clip-path: polygon(0 0, 100% 0, 100% 5px, 5px 100%, 0 100%);
 }
 .gk-bubble[data-tail="none"] {
   visibility: hidden;

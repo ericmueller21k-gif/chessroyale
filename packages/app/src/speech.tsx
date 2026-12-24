@@ -40,7 +40,7 @@ import { mooIconSprite, type MooIconId } from "./characters/moo-icons.ts";
 import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
-import { awayFigure, coversMore, overHard, pageEdges, placeBubble, stillFits, wordsHead, type Box, type Place } from "./speech-place.ts";
+import { awayFigure, coversMore, overHard, pageEdges, placeBubble, placeSize, stillFits, wordsHead, type Box, type Place } from "./speech-place.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;
@@ -449,8 +449,7 @@ function copyOf(e: HTMLElement, line: string): HTMLElement {
 function boxOfLine(e: HTMLElement, line: string, head: Box, away: boolean): Box & { placed: boolean } {
   const c = copyOf(e, line);
   const p = placeBubble(c, head, false, away)?.place;
-  // (As drawn: its own width, whatever the stylesheet's most.)
-  if (p?.width) Object.assign(c.style, { width: `${p.width}px`, maxWidth: "none" });
+  if (p) Object.assign(c.style, placeSize(p));
   if (p?.small) c.classList.add("fit1");
   // (Its exact size: `offsetHeight` rounds, so half a pixel here and half in the line's own let a noise cover 1.5 px more than it may, Dec 22.)
   const r = c.getBoundingClientRect();
@@ -491,7 +490,15 @@ interface Placing {
 }
 /** A placed box's style: its offsets in its parent, its tail's place along its edge, and a narrower width if it was given one. */
 function placedStyle(p: Place & { x: number; y: number }): Record<string, string> {
-  return { left: `${p.x}px`, top: `${p.y}px`, right: "auto", bottom: "auto", translate: "none", "--tail-at": `${p.at}px`, ...(p.width ? { width: `${p.width}px`, maxWidth: "none" } : {}) };
+  return { left: `${p.x}px`, top: `${p.y}px`, right: "auto", bottom: "auto", translate: "none", "--tail-at": `${p.at}px`, ...placeSize(p) };
+}
+/** What `look` finds with the box `e` in the stylesheet's own size, its last place's (`placeSize`) taken off for the look. */
+function ownSize<T>(e: HTMLElement, look: () => T): T {
+  const { width, maxWidth, padding, lineHeight } = e.style;
+  Object.assign(e.style, { width: "", maxWidth: "", padding: "", lineHeight: "" });
+  const found = look();
+  Object.assign(e.style, { width, maxWidth, padding, lineHeight });
+  return found;
 }
 /** Each line's place, by its key, so the box a new screen draws for it starts where the last one stood (the last few lines'). */
 const placings = new Map<string, Placing>();
@@ -558,13 +565,9 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
       const e = el.current;
       if (!e || !e.getClientRects().length) return;
       // (Its own size, as its CSS sets it: a placement's narrower width aside.)
-      const wasW = e.style.width;
       const wasSmall = e.classList.contains("fit1");
-      e.style.width = "";
       e.classList.toggle("fit1", ownSmall.current);
-      const [w, h] = [e.offsetWidth, e.offsetHeight];
-      const wide = !sub && !ownSmall.current && e.matches(".gk-bubble") && wordOnFrame(e);
-      e.style.width = wasW;
+      const { w, h, wide } = ownSize(e, () => ({ w: e.offsetWidth, h: e.offsetHeight, wide: !sub && !ownSmall.current && e.matches(".gk-bubble") && wordOnFrame(e) }));
       e.classList.toggle("fit1", wasSmall);
       // (A champion's word as wide as his box, on its frame: "everywhere," in a window from 900 to 1099 px. This line in the smaller size.)
       if (wide && fits) return setFit({ step: 1, dx: 0, dy: 0 });
@@ -595,24 +598,25 @@ export function SpeechBox({ class: cls, text: said, at, until, now, fits = 0, ba
         const box = { left, top, right: left + e.offsetWidth, bottom: top + e.offsetHeight };
         if (stillFits(e, box, head, cur.place, away) && !(sub && most.current && coversMore(e, { left, top, right: left + r.width, bottom: top + r.height }, most.current))) return true;
       }
-      const res = placeBubble(e, head, ownSmall.current, away);
+      const res = ownSize(e, () => placeBubble(e, head, ownSmall.current, away));
       if (!res) return true;
       if (away && !res.place) return false;
       // (Its box as placed: a narrower width's height measured with that width.)
-      const was2 = [e.style.width, e.style.maxWidth] as const;
+      const { width, maxWidth, padding, lineHeight } = e.style;
       const wasSmall2 = e.classList.contains("fit1");
-      if (res.place?.width) Object.assign(e.style, { width: `${res.place.width}px`, maxWidth: "none" });
+      if (res.place) Object.assign(e.style, { maxWidth: "", padding: "", lineHeight: "" }, placeSize(res.place));
       if (res.place?.small) e.classList.add("fit1");
       const [bw, bh] = [e.offsetWidth, e.offsetHeight];
       const exact = e.getBoundingClientRect();
       // (The noise, one row, or a subtitle's longest word wider than a box this narrow.)
       const spills = !!sub && [...e.querySelectorAll(".speech-clip, .speech-sub")].some((s) => s.scrollWidth > s.clientWidth);
-      [e.style.width, e.style.maxWidth] = was2;
+      Object.assign(e.style, { width, maxWidth, padding, lineHeight });
       e.classList.toggle("fit1", wasSmall2);
       const p = res.place;
       const m = (most.current = sub && longest ? boxOfLine(e, longest, head, away) : null);
-      // (Neither placed by his head: both stand from the same corner, so the smaller covers no more.)
-      const over = m && (bw > Math.round(m.right - m.left) || bh > Math.round(m.bottom - m.top) || (p ? coversMore(e, { left: p.left, top: p.top, right: p.left + exact.width, bottom: p.top + exact.height }, m) : m.placed));
+      // (Neither placed by his head: both stand from the same corner, so the smaller covers no more. No room at all by your row: the noise
+      // goes before he keeps quiet, offYourRow.)
+      const over = m && (p?.tail === "none" || bw > Math.round(m.right - m.left) || bh > Math.round(m.bottom - m.top) || (p ? coversMore(e, { left: p.left, top: p.top, right: p.left + exact.width, bottom: p.top + exact.height }, m) : m.placed));
       if (sub && (spills || over)) {
         const next = tight === 1 && (!short || short === said) ? 3 : tight + 1;
         if (lineKey) tightness.set(lineKey, next);

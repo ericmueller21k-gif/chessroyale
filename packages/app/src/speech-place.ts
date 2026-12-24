@@ -47,6 +47,13 @@ export interface Place {
   loose?: boolean;
   /** Placed by your row in the players' list (`offYourRow`), not by his head. */
   row?: boolean;
+  /** Its rows closer together, its letters the same size: three where two stood (`offYourRow`, a long tip on a short phone). */
+  snug?: boolean;
+}
+
+/** What a place sets of its box's own style besides where it stands: its width, whatever the stylesheet's most, and a snug one's rows. */
+export function placeSize(p: Pick<Place, "width" | "snug">): Record<string, string> {
+  return { ...(p.width ? { width: `${p.width}px`, maxWidth: "none" } : {}), ...(p.snug ? { padding: "2px 9px 1px", lineHeight: "1.2" } : {}) };
 }
 
 /** The gap between the bubble's edge and the head it points at: the tail's length and a little air. */
@@ -396,7 +403,8 @@ const ROW_GAP = 2;
  * Where a champion's words go in a phone's strip when his own place there (the stylesheet's, over the list's first rows) would cover your
  * row (Dec 24: his opening line hid your name and points for 6 s) or your pawn. Null: his own place is clear, or as good as there is.
  * Else under your row: beside him while he still stands level with the box, else under him, as wide as the strip, so the line takes the
- * fewest rows. Else over your row. No room: `none`, he's quiet. The words' size is measured, so a longer language finds its own place. docs/decisions/2026-12-24-words-off-your-row.md.
+ * fewest rows. Else over your row, then snug under him or beside him, then over the panel's switch too. No room: `none`, he's quiet. The
+ * words' size is measured, so a longer language finds its own place. docs/decisions/2026-12-24-words-off-your-row.md.
  */
 function offYourRow(e: HTMLElement, you: Box): Place | null {
   const unit = e.closest(".gk-unit")?.getBoundingClientRect();
@@ -417,28 +425,35 @@ function offYourRow(e: HTMLElement, you: Box): Place | null {
   const page = bubbleBounds(e);
   const foot = pageEdges().bottom - ROW_GAP;
   /** The line in a box between `from` and `to`, at `top`, if it fits over `end`; `below`: under him, not beside him. */
-  const box = (from: number, to: number, top: number, end: number, below: boolean): Place | null => {
+  const box = (from: number, to: number, top: number, end: number, below: boolean, snug = false): Place | null => {
     const width = Math.min(line, Math.floor(to - from));
     if (width < BUBBLE_MIN_W) return null;
-    e.style.width = `${width}px`;
+    e.style.cssText = "animation:none";
+    Object.assign(e.style, placeSize({ width, snug }));
     const h = e.getBoundingClientRect().height;
     if (top + h > end || [...e.querySelectorAll(".speech-clip, .speech-sub")].some((s) => s.scrollWidth > s.clientWidth + 1)) return null;
     const left = Math.round(to - width);
-    const spot = { left, top: Math.round(top), width, row: true };
+    const spot = { left, top: Math.round(top), width, row: true, ...(snug ? { snug } : {}) };
     return below ? { ...spot, tail: "up", at: Math.round(clamp((unit.left + unit.right) / 2 - left, TAIL_INSET, width - TAIL_INSET)) } : { ...spot, tail: "right", at: Math.round(Math.min(TAIL_INSET, h / 2)) };
   };
   // (As wide as the strip, then into the page's margins.)
   const side = Math.min(unit.left, ...others.map((o) => o.left)) - BUBBLE_GAP;
-  const beside = (top: number, end: number) => box(panel.left, side, top, end, false) ?? box(page.left, side, top, end, false);
+  const beside = (top: number, end: number, snug = false) => box(panel.left, side, top, end, false, snug) ?? box(page.left, side, top, end, false, snug);
   const under = you.bottom + ROW_GAP;
   const feet = Math.max(under, unit.bottom + TAIL_TIP, ...others.map((o) => o.bottom + ROW_GAP));
   const switched = document.querySelector(".dk-panel .bp-tabs")?.getBoundingClientRect().bottom ?? panel.top;
+  // (A noise's subtitle keeps its own rows.)
+  const plain = !e.querySelector(".speech-sub");
   const place =
     (under + TAIL_INSET <= unit.bottom ? beside(under, foot) : null) ??
     box(panel.left, unit.right, feet, foot, true) ??
     box(page.left, page.right, feet, foot, true) ??
     beside(under, foot) ??
-    beside(switched + ROW_GAP, you.top - BUBBLE_DIP);
+    beside(switched + ROW_GAP, you.top - BUBBLE_DIP) ??
+    // (The longest tips on a short phone: snug, under him or beside him; else over the switch too, whose tabs still take a tap through it.)
+    (plain ? (box(page.left, page.right, feet, foot, true, true) ?? beside(under, foot, true)) : null) ??
+    beside(panel.top, you.top - BUBBLE_DIP) ??
+    (plain ? beside(panel.top, you.top - BUBBLE_DIP, true) : null);
   e.style.cssText = was;
   return place ?? (clear ? null : { left: 0, top: 0, tail: "none", at: 0, row: true });
 }

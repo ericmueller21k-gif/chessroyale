@@ -164,7 +164,7 @@ async function switchUnderHisWords(page: Page, at: string, shot: string) {
 /**
  * His words never cover your own row of the players' list, whatever your place (Dec 24: his opening line hid your name and points for 6 s):
  * your row put at each of the first three places in turn, his longest line of the battle said, then the longest power tip, each box
- * measured. The line always shows; a tip that fits nowhere on a short phone keeps quiet. docs/decisions/2026-12-24-words-off-your-row.md.
+ * measured. Both show; only a tip may lie over the switch, whose tabs still take a tap. docs/decisions/2026-12-24-words-off-your-row.md.
  */
 async function yourRowUnderHisWords(page: Page, at: string) {
   const longest = Object.values(KING_LINES).flat().reduce((a, b) => (b.length > a.length ? b : a));
@@ -179,16 +179,19 @@ async function yourRowUnderHisWords(page: Page, at: string) {
         (window as any).sayKing(line);
         await new Promise((r) => setTimeout(r, 600));
         const words = document.querySelector<HTMLElement>(`.dk-strip .gk-bubble[aria-label="${line}"]`)!;
+        const taps = [...document.querySelectorAll(".dk-panel .bp-tab")].every((t) => {
+          const r = t.getBoundingClientRect();
+          return t.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        });
         const box = (e: Element) => (({ left: x, top: y, right: r, bottom: b }) => ({ x, y, r, b }))(e.getBoundingClientRect());
-        return { shown: getComputedStyle(words).visibility, words: box(words), you: box(you), tabs: box(document.querySelector(".dk-panel .bp-tabs")!), page: [innerWidth, innerHeight] };
+        return { shown: getComputedStyle(words).visibility, words: box(words), you: box(you), tabs: box(document.querySelector(".dk-panel .bp-tabs")!), taps, page: [innerWidth, innerHeight] };
       },
       [line, place] as const,
     );
     const say = `${at}, place ${place + 1}: ${JSON.stringify(seen)}`;
-    if (line === longest) expect(seen.shown, `his words shown, ${say}`).toBe("visible");
-    if (seen.shown !== "visible") continue;
+    expect(seen.shown, `his words shown, ${say}`).toBe("visible");
     expect(overlap(seen.words, seen.you), `his words clear of your row, ${say}`).toBe(false);
-    expect(overlap(seen.words, seen.tabs), `and of the switch, ${say}`).toBe(false);
+    expect(line === longest ? !overlap(seen.words, seen.tabs) : seen.taps, `and of the switch, ${say}`).toBe(true);
     expect(seen.words.x >= 0 && seen.words.r <= seen.page[0]! && seen.words.b <= seen.page[1]!, `on the screen, ${say}`).toBe(true);
   }
 }
