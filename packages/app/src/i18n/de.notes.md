@@ -75,7 +75,7 @@ We say "du" to the player, as German games do. Chess words are the ones German c
 | Team vote | Teamwahl | |
 | Majority (a way to vote) | Favorit | "Mehrheit" is 5 px too wide. |
 | capture, captures | Schlagzug; Schlag, Schläge on a scoresheet | An etching is a short sentence: "Turm schlägt", "Schlägt Bauern", "Springer schlägt Bauern". |
-| Random opening | Zufallseröffnung | With a soft hyphen after "Zufalls", so it breaks on its vote card as the English does. |
+| Random opening | Zufallsstart | "Zufallseröffnung" is too wide for the vote cards. Long words on those cards carry a soft hyphen (Grund-stellung, Boss-finale), so they break where a German word may. |
 | Squads' names | Rooks, Knights, Bishops, … for now | "Türme, Springer, Läufer, Damen, Könige, Bauern, Burgen, Kronen" need a Fit. They take a plural verb: "Rooks haben gewonnen". |
 | bench, lock in, star up, reroll | Bank, Bereit, Aufwerten, Würfeln | Auto chess. |
 | Find a person | Mensch suchen | Against a person, as opposed to a bot. |
