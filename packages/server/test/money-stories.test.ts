@@ -8,7 +8,7 @@ import { eraseAccount, liftHold, refundAll, refundOrder, reopen } from "../src/p
 import { answerBand, closedSignIn, orderNumber, refundCoins, retryRefunds, returnItem } from "../src/purchases.ts";
 import { forgetTax, refundSender, signPayload, stripeClient } from "../src/stripe.ts";
 import { memoryDb } from "./memory-db.ts";
-import { Fault, seedCrypto, seeded, seeds, Turns, type Rng } from "./story.ts";
+import { Fault, STORY_MS, seedCrypto, seeded, seeds, Turns, type Rng } from "./story.ts";
 
 /**
  * Buying coins as random stories (Dec 24; docs/areas/payments.md): three people buy, spend, return, refund, dispute, delete their accounts and
@@ -919,7 +919,7 @@ describe("buying coins, as random stories", () => {
         await settled(w);
       });
     }
-  }, 120_000);
+  }, STORY_MS);
 
   it("at once, with calls that fail: no coin made or lost at any moment, and in the end the money at Stripe and the coins tell one story", async () => {
     for (const seed of seeds(40)) {
@@ -945,5 +945,5 @@ describe("buying coins, as random stories", () => {
         await settled(w);
       });
     }
-  }, 120_000);
+  }, STORY_MS);
 });

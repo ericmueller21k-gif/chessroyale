@@ -28,6 +28,9 @@ export function seeded(seed: number): Rng {
 /** The seeds to play: `n` in CI, or STORY_SEEDS of them, from STORY_FROM. */
 export const seeds = (n: number): number[] => Array.from({ length: Number(process.env.STORY_SEEDS ?? n) }, (_, i) => Number(process.env.STORY_FROM ?? 1) + i);
 
+/** How long a run of them may take: about 0.1 s a story, and four times that on a slow machine. */
+export const STORY_MS = Math.max(120_000, Number(process.env.STORY_SEEDS ?? 0) * 400);
+
 /** Ids and nonces from the seed, and hashes made at once rather than on another thread, so nothing but the seed decides who goes first. */
 export function seedCrypto(rng: Rng): void {
   const bytes = <T extends ArrayBufferView>(a: T): T => {
