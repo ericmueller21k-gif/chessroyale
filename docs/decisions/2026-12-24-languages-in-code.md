@@ -11,5 +11,5 @@ languages' files, word for word as before.
 - **The cause:** nothing stopped a new screen from having English written in it. `no-english.test.ts` now fails on it. What stays English on
   purpose (names, characters' speech, legal pages, testers' controls) is listed there.
 
-Removed two pieces of `Crowd.tsx` that could never be drawn. `TowerScreen` in `Tower.tsx` isn't opened from anywhere, so its words
-weren't moved.
+Removed two pieces of `Crowd.tsx` that could never be drawn. `TowerScreen` in `Tower.tsx` isn't opened from anywhere (kept at Eric's word,
+Nov 19), so its words weren't moved.

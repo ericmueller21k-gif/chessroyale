@@ -18,7 +18,7 @@ const FILES: readonly (readonly [RegExp, string])[] = [
   [/^(dev|sizes)\//, "our own pages"],
   [/(^|\/)(scenes|scene-views)\.tsx$/, "our own pages' made-up screens"],
   [/^tutorial\/sample\//, "the tutorial kit's example, never shown"],
-  [/^screens\/Tower\.tsx$/, "an earlier Battle Tower page, opened from nowhere"],
+  [/^screens\/Tower\.tsx$/, "an earlier Battle Tower page, opened from nowhere, kept for later at Eric's word (2026-11-19-tower-flow.md)"],
 ];
 /** Testers' and admins' own controls, by file and function: players never see them. */
 const TESTERS: Readonly<Record<string, readonly string[]>> = {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ComponentChild, VNode } from "preact";
-import { Extra, Long, Short, marked } from "../src/components/DockWords.tsx";
+import { Extra, Long, Short, marked, struckWords } from "../src/components/DockWords.tsx";
+import { ordinal } from "../src/screens/StageBreak.tsx";
 import { loadLang, loadWords, t, tryWords, type Key, type Vars } from "../src/i18n/index.ts";
 
 /** What a line draws, its marks written out: `<…>` Long, `(…)` Short, `+…+` Extra. */
@@ -46,6 +47,11 @@ describe("the boss dock's lines that mark their own words", () => {
     expect(line("boss.dock.calledNoScore", { n: 3, of: 8, ...she })).toBe("<3 of 8 called her · >no score");
     expect(line("boss.dock.youCalledNoScore", he)).toBe("<You called him · >no score");
     expect([t("boss.dock.darkCost", { cost: 5, n: 1 }), t("boss.dock.darkCost", { cost: 5, n: 4 }), t("boss.dock.bulbOut", { n: 6 })]).toEqual(["−5 · 1 try left", "−5 · 4 tries left", "Bulb out · 6 left"]);
+  });
+
+  it("struck: your place once it's known, and nothing about it before (it said \"You finish th.\", Dec 24)", () => {
+    expect([1, 12, 43].map((n) => drawn(struckWords(n, ordinal)))).toEqual(["<You played worst. >You finish 1st.", "<You played worst. >You finish 12th.", "<You played worst. >You finish 43rd."]);
+    expect([null, undefined, 0].map((n) => drawn(struckWords(n, ordinal)))).toEqual(Array(3).fill("You played worst."));
   });
 
   it("another language marks its own, in its own order", async () => {

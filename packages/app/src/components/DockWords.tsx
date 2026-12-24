@@ -1,5 +1,6 @@
 import { useLayoutEffect, type MutableRef } from "preact/hooks";
 import type { ComponentChild, ComponentChildren } from "preact";
+import { placeWord } from "../boss-words.ts";
 import { shorter } from "../dock-lines.ts";
 import { t, type Key, type Vars } from "../i18n/index.ts";
 
@@ -129,4 +130,8 @@ export function useFitWords(ref: MutableRef<HTMLDivElement | null>, on: boolean)
     };
   }, [on]);
 }
+/** You're struck: "You played worst. You finish 12th."; the first sentence alone while your place isn't known (online it comes with the results). */
+export const struckWords = (place: number | null | undefined, ending: (n: number) => string | undefined): ComponentChild =>
+  place ? <><Long>{t("boss.youPlayedWorst")} </Long>{t("boss.youFinish", { place: placeWord(place, ending(place) ?? "th") })}</> : t("boss.youPlayedWorst");
+
 const fitted = new WeakMap<HTMLElement, string>();
