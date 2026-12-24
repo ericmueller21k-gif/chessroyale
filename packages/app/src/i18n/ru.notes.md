@@ -65,6 +65,34 @@ shorter than **вы**). Avoid forms that show the player's gender (write "всё
 | bots | боты | " · 0 ботов" for "Bots off" |
 | Handbook contents | Разделы | "Содержание" and "Оглавление" don't fit |
 | Privacy policy / Terms of service | Приватность / Условия | |
+| lobby | лобби | |
+| rank, division, season | ранг, дивизион, сезон | |
+| rank points | очки ранга (RP) | RP stays |
+| rating | рейтинг | the number; a rank is "ранг" |
+| ranked / unranked / casual | рейтинг, рейтинговая / без рейтинга / обычная | |
+| placement (games) | калибровка, калибровочные партии | what players of ranked games say |
+| Wood, Silver, Gold, Paragon, Illustrious, Sublime, Radiant, Pearlescent, Transcendent | Дерево, Серебро, Золото, Парагон, Слава, Величие, Сияние, Жемчуг, Абсолют | the ranks, all nouns, so "Золото II" works for anyone |
+| game (one chess game) | партия | a 50 v 50, Squads or boss game is a "матч" or "битва" |
+| round (Weekly Cup) | тур | |
+| bye | без пары | |
+| Weekly Cup | Кубок недели | |
+| check in / register | отметиться / записаться | |
+| place 1st, 2nd | 1-е, 2-е (место) | `common.nth` |
+| streak | серия | |
+| coins | монеты | |
+| key | ключ | |
+| chest | сундук | |
+| Forge (the item) / to forge | горн / ковать | |
+| Welcome Crate, Champion Capsule, Forge Crate | unchanged | names of crates |
+| inventory / locker | инвентарь / гардероб | |
+| to resign, forfeit | сдаться, сдача | |
+| brilliant / blunder | блестящий ход / зевок | |
+| cut (in a match) | отсев | |
+| Strike / Last Stand | удар / Последний рубеж | |
+| to block / mute | в блок / заглушить | |
+| resting (a mode turned off for a while) | на паузе | |
+| power (a boss's) | сила | |
+| run (dungeon, tower) | забег | |
 
 ## Once left out or reworded, now as Russian says it (Dec 18)
 
