@@ -18,6 +18,7 @@
   "tutorial.kit.skipIt": "Skip",
   "tutorial.kit.next": "Next: {part}",
   "tutorial.kit.count": "Tutorial: {n} of {all}",
+  "tutorial.kit.prize": "Finish all five to open a Welcome Chest.",
   "tutorial.kit.finishLater": "Finish later",
   "tutorial.kit.openChest": "Open your Welcome Chest",
   "tutorial.kit.loading": "Loading…",
