@@ -502,6 +502,8 @@ offered, how long each answer lasts).
 
 ## Rules for this area
 
+- Every `/api/*` route and admin page has a row in `packages/server/test/permissions-table.ts` (who may use it, what each field may
+  hold) and is tested from it; a route without a row fails `permissions.test.ts`. The rooms' messages: `permissions-messages.test.ts`.
 - Secrets never in the repo or in output; Eric does sign-ups and purchases.
 - A profile others can see never shows an email, a sign-in method or anything not on the approved list.
 - Every way to sign in is refused for a banned account (`signInBan`, once the identity is proven, before the age question; Eric,
