@@ -369,12 +369,17 @@ async function run(page: Page, n: number, newcomer: boolean) {
       const b = await look();
       if (b && !l.windows.length && !b.windows.length && where(b) !== at) await find("reload shows another screen", `${at} → ${where(b)}`);
     } else if (r < 0.11) {
-      trail.push("back");
+      const twice = chance(0.35);
+      trail.push(twice ? "back, twice quickly" : "back");
+      // (The second before the first is drawn: whichever window or page it reaches must take it whole.)
+      if (twice) await page.evaluate(() => history.back()).catch(() => undefined);
       await page.goBack({ timeout: 1500, waitUntil: "commit" }).catch(() => undefined);
       await wait(500);
     } else if (r < 0.13) {
-      trail.push("escape");
+      const twice = chance(0.35);
+      trail.push(twice ? "escape, twice quickly" : "escape");
       await page.keyboard.press("Escape");
+      if (twice) await page.keyboard.press("Escape");
     } else if (r < 0.16) {
       const s = pick(mine);
       const across = phone && chance(0.4);

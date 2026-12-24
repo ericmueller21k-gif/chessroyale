@@ -355,7 +355,7 @@ test("Back in a lobby, on Auto chess's page or in the Colosseum moves nothing, i
   expect(await path()).toBe("/colosseum");
 });
 
-test("a profile opened from the match's leaderboard: Escape is the profile's, and the leaderboard is still open under it (Dec 24)", async ({ page }) => {
+test("a profile opened from the match's leaderboard: Escape is the profile's, and the leaderboard is still open under it (Dec 24)", { tag: "@phone-only" }, async ({ page }) => {
   test.setTimeout(2 * 60_000);
   await page.goto("/?debug&clock=60&boss=gingerbread&nolanding");
   await bossAloneFromHome(page);
