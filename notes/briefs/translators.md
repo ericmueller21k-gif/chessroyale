@@ -35,13 +35,13 @@ You change `i18n/<area>/<code>.json` and `i18n/<code>.notes.md`, nothing else, s
 
 ## Length
 Longer is fine; a bigger box isn't. Nothing may grow its box, wrap onto a new line, spill out or push a neighbor.
-- **The guard,** `e2e/languages.spec.ts`: one test a screen, at every key size it has, measured against English. The two live games measure no translation.
+- **The guard,** `e2e/languages-guard.ts`, 73 screens in five specs (`e2e/languages*.spec.ts`): one test a screen, at every key size it has, measured against English. The two live games measure no translation.
 - A label fails: try another natural word first, else use a shorter one and add it to the Fit list. A sentence fails: reword it. Never shrink a sentence or cut its meaning.
-- **What the guard doesn't show, look at yourself.** Take a sheet of all key sizes: `node scripts/key-sizes.mjs <out.png> "/?scene=<id>&lang=<code>"` (scene ids: `packages/app/src/scenes.ts`; a plain page: `"/ladder?nolanding&lang=<code>"`). It needs a local server with the test switches on, so run it from a Playwright test, never `wrangler dev` by hand. Name in your report every area nobody has seen on screen.
+- **What the guard doesn't show, look at yourself. The guard doesn't open these: the Colosseum; a match being played (its menus, messages and pop-ups); Squads in battle; chat panels; Chess Town's shops and the Hidden Boss's room; sign-in after the email (the code, Sign up); tutorials other than the Welcome Chest; notices that come and go; the server's lines (`i18n/server`).** Take a sheet of all key sizes: `node scripts/key-sizes.mjs <out.png> "/?scene=<id>&lang=<code>"` (scene ids: `packages/app/src/scenes.ts`; a plain page: `"/ladder?nolanding&lang=<code>"`). It needs a local server with the test switches on, so run it from a Playwright test, never `wrangler dev` by hand. Name in your report every area nobody has seen on screen.
 
 ## Tests
 - After each folder: `npx vitest run packages/app/test/i18n.test.ts` (keys, placeholders, forms; it lists what's missing and what runs over a fifth longer).
-- After each batch, only its screens: `npx playwright test e2e/languages.spec.ts --project phone --trace off -g "<screen>"`. A screen takes about 17 s for one language, longer where others are in.
+- After each batch, only its screens, in your language: `E2E_LANGS=de npx playwright test e2e/languages --project phone --trace off -g "<screen>"`. Without `-g` it runs every screen. Your PR's CI measures only your language too, as long as it changes nothing but your own files.
 - `npm run typecheck` before each push. CI runs the whole guard.
 - Then read your batch once more as a player who never saw the English, and fix what sounds translated.
 
