@@ -191,9 +191,9 @@ export function TowerDesk({ onGo, onBest, standIn }: { onGo: (kind: RunKind) => 
   // (Admins' bots, Dec 4: TOWER_PARTY.botsForAll opens them to everyone; the server checks it again.)
   const botsHere = TOWER_PARTY.botsForAll || !!account().profile?.admin;
   const firstFree = seats.findIndex((m) => !m);
-  // (A long name whole in its seat: smaller letters first, 11 px at the least, then a second row, broken between words. Dec 24.)
+  // (A long name whole in its seat: the seat's gaps, then smaller letters, 11 px at the least, then a second row, broken between words. Dec 24.)
   const seatList = useRef<HTMLUListElement>(null);
-  useFitLines(seatList, JSON.stringify([p?.memberId, view?.leaderId, seats.map((m) => m && [m.name, m.id, m.ready])]));
+  useFitLines(seatList, JSON.stringify([p?.memberId, view?.leaderId, seats.map((m) => m && [m.name, m.id, m.ready])]), 11, true);
   const readyOrStart = (confirmed = false) => {
     if (!p) return;
     fresh();

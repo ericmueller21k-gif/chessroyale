@@ -2368,19 +2368,17 @@ export function App() {
     if (page && dungeonReturn.current) backToDungeon({ won: !!tb?.result?.won });
     else if (!page) tb?.options.onLeave?.();
   };
+  /** The battle's screens are here for the party's floor on its way in (`floorWaits`; a reload's splash), or didn't come, which its own screen says. */
+  const [floorCode, setFloorCode] = useState(true);
   /**
    * Into a Battle Tower party's floor (Nov 20; tower-party.ts enterPartyFloor, the floor room's walk-in done): its match room, joined
    * with your pass and seat as a Boss Battle party's battle, the floor's settings (towerPartySettings: its bosses, its strength, the
    * party rule with ties to the engine's best). Kept on this device by its room's code, so a reload there is still the tower's floor.
    */
-  const [floorCode, setFloorCode] = useState(true);
   const startPartyFloor = (e: PartyFloorEntry) => {
     keepPartyFloor({ lobby: e.lobby, floor: e.floor, bosses: e.bosses, beaten: e.beaten, ...(e.lives !== undefined ? { lives: e.lives } : {}), ...(e.mine ? { mine: e.mine } : {}), ...(e.host ? { host: e.host } : {}) });
     setTowerBack(null);
     joinLobby(e.lobby, { party: { pass: e.pass, seat: e.seat, boss: "", difficulty: "normal" } });
-    // (The battle's screens: the room stays up until they're here too (`floorWaits`), or didn't come, which the battle's own screen says.)
-    setFloorCode(!!game.loaded());
-    void game.preload().then(() => setFloorCode(true));
   };
   useEffect(() => onEnterPartyFloor((e) => startPartyFloor(e)), []);
   /**
@@ -2423,6 +2421,8 @@ export function App() {
     if (floor) {
       m.towerParty = { floor: floor.floor, bosses: floor.bosses, beaten: floor.beaten, ...(floor.lives !== undefined ? { lives: floor.lives } : {}), ...(floor.mine ? { mine: floor.mine } : {}), ...(floor.host ? { host: floor.host } : {}) };
       towerReturn.current = true;
+      setFloorCode(!!game.loaded());
+      void game.preload().then(() => setFloorCode(true));
     }
     m.settings = floor
       ? { ...DEFAULT_SETTINGS, ...towerPartySettings({ towerFloor: floor.floor, bossId: floor.bosses[0] ?? "", bossIds: floor.bosses, bossAvoid: "" }) }
@@ -3883,6 +3883,7 @@ export function App() {
     else leavingSearchFirst(() => void playNow("crowd", type));
   };
   const screen = renderPhase(match, {
+    splash: !floorCode,
     // (Home from a match's results, or a lobby's Leave: home itself, not the Boss raid screen it may have started from.
     // Cancel in the queue goes back to where you were.)
     leave: () => {
@@ -3964,9 +3965,9 @@ export function App() {
     return match instanceof NetMatch && match.auto && (k === "loading" || k === "lobby");
   }
 
-  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; homeText?: string }) {
+  function renderPhase(match: AnyMatch, actions: { leave: () => void; again?: () => void; homeText?: string; /** Its screens are still loading (a tower party's floor). */ splash?: boolean }) {
     const p = match.phase;
-    if (resumingSplash(match))
+    if (actions.splash || resumingSplash(match))
       return (
         <div class="fd-splash">
           <Logo />

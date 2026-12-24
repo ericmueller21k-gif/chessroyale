@@ -34,6 +34,8 @@ export const TOWER_FLOOR_FEEL = {
   /** Into the board (the town's own zoom on a door, on the room's canvas), then black, then the match. */
   zoomMs: 650,
   zoom: 2.4,
+  /** A party's floor whose others aren't in yet: the zoom held this long, then back out to the whole room until they are. */
+  zoomHoldMs: 600,
   /**
    * The floor arrow to the next door (Eric, Nov 21: "a little like 3D blinking arrow ... right on the floor, right in front of the door"):
    * one blink this long (ms), dimmed to `arrowLow` and nudged `arrowNudge` squares toward the door at its middle; `arrowLen` squares long,

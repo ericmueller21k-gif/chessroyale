@@ -908,14 +908,14 @@ export function TownScreen({
       cv.style.transition = `transform ${F.zoomMs}ms ease-in`;
       cv.style.transform = `scale(${F.zoom})`;
     }
-    // (A party's floor begins once everyone is in it, so its room stays in sight until then, zoomed in: App.tsx `floorWaits`.)
-    if (!s.party) fadeTo(1, SHOP_FEEL.fadeMs, still ? 0 : F.zoomMs - SHOP_FEEL.fadeMs);
-    await later(still ? SHOP_FEEL.fadeMs : F.zoomMs);
-    // (A party floor: its match room, joined with your pass and seat.)
+    // (A party's floor: into its match room, with your pass and seat, as the zoom starts. Its battle begins once everyone is in, and this
+    // room stays in sight until then (App.tsx `floorWaits`), never black; zoomed out again, everyone whole, while someone's slow. Dec 24.)
     if (s.party) {
-      if (!gone.current) enterPartyFloor(s.party);
-      return;
+      if (cv) towerTimers.current.push(window.setTimeout(() => (cv.style.transform = ""), F.zoomMs + F.zoomHoldMs));
+      return enterPartyFloor(s.party);
     }
+    fadeTo(1, SHOP_FEEL.fadeMs, still ? 0 : F.zoomMs - SHOP_FEEL.fadeMs);
+    await later(still ? SHOP_FEEL.fadeMs : F.zoomMs);
     let a = await ask!;
     if (a.kind === "entry" && !gone.current) {
       if ((await enterTowerFloor(a.entry)) || gone.current) return;

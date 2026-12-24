@@ -334,6 +334,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tw-seats[data-tight] .tw-seat {
+  gap: 2px;
+  padding-inline: 3px;
+}
 /* (Too long at 11 px: two rows in the seat's own height, broken between words; a word too long for a row ends in dots. Dec 24.) */
 .tw-seat-name.fit-two {
   max-height: 24px;
@@ -1250,7 +1254,8 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.tws-top h2 {
+/* (`.tws` too: the shop is a page in a town card, whose own title keeps 6 px under it. Dec 24.) */
+.tws .tws-top h2 {
   margin: 0;
   font: 400 22px/1 "Archivo Black", Archivo, sans-serif;
 }
