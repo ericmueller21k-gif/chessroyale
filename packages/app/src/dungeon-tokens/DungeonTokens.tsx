@@ -18,7 +18,7 @@ import { roomMusic, roomMusicHold } from "../music.ts";
 import { testParams } from "../test-switches.ts";
 import { HOLIDAY_MAZE } from "./maze.ts";
 import { MAP_SPAN, Minimap } from "./minimap.ts";
-import { PIECES, bossIn, byWall, groupName, groupOf, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkUps, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
+import { PIECES, bossIn, byWall, groupOf, lastOpen, placeOf, reachable, stormOf, stormSpan, same, sightOf, veilAt, walkUps, type MazeData, type Minion, type PickupPiece, type Piece, type Place, type Tile } from "./rules.ts";
 import { boardOf, bossOf, breakWall, callOff, endWalk, themeOf, canSpend, isWaiting, land, loadRun, newRun, runFrom, saveRun, settle, startMove, usable, wallAs, type Prize, type Run, type Token } from "./state.ts";
 import { dungeonSave, playerId, yours } from "./server-save.ts";
 import { keepFightResult } from "./kept-result.ts";
@@ -186,6 +186,8 @@ const stakes = (n: number) => (n <= 0 ? t("dungeon.stakesNone") : n === 1 ? t("d
 /** The line after a lost fight that left `n` extra lives, `foes`: how many you fought (a language may say a pair's "won" its own way). */
 /** (Two rows at 320 px with the longest name: a third row covers the minimap, Dec 22; e2e/dungeon-santa-arrival.spec.ts.) */
 const lostLine = (name: string, foes: number, n: number) => t(n <= 0 ? "dungeon.lostNone" : n === 1 ? "dungeon.lostOne" : "dungeon.lostMany", { name, foes, n });
+/** The fight's name in a sentence: "Jingle", or a pair's "Cocoa and Nutmeg". */
+export const groupName = (g: readonly Pick<Minion, "name">[]): string => listed(g.map((m) => m.name));
 /** Which tokens breaking the wall took (their bosses' ids), as core's `wallTakenLine` words it. */
 function tookLine(taken: readonly string[]): string {
   const counts = new Map<string, number>();
