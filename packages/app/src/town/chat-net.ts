@@ -242,6 +242,9 @@ export function cutTownText(text: string, max: number = TOWN_CHAT.maxChars): str
   return out;
 }
 
+/** A chat field's text with one of our emoji codes put in (`next`), or as it was when the code would go past `max`. */
+export const withChatCode = (was: string, next: string, max: number): string => (cutTownText(next.trimEnd(), max) === next.trimEnd() ? next : was);
+
 export type TownSendResult = { ok: true } | { ok: false; reason: "empty" | "wait" | "refused"; waitMs: number; message?: string };
 
 /**

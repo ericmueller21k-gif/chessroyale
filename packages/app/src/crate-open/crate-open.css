@@ -19,6 +19,8 @@
   box-sizing: border-box;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   overflow: hidden;
+  /* (Never scrolled by anything: a tap on the end card's tiles as it still formed slid the whole layer up 25 px, Dec 24.) */
+  overflow: clip;
   overscroll-behavior: contain;
   touch-action: none;
   outline: none;
