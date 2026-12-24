@@ -155,6 +155,11 @@ Use these words everywhere so the game reads the same on every screen. Casual "v
 | town square / Colosseum | praça da vila / Coliseu | |
 | Dice Block, Roadblock, Lullaby | Bloco-Dado, Barreira, Cantiga | the tower's items are translated; crate items aren't |
 | claw machine | máquina de garra | |
+| checkout / Pay | pagamento / Pagar | |
+| charged back (in a sentence) | contestada no cartão | the chargeback row above |
+| appeal | recurso | |
+| That didn't go through | Não foi possível concluir | |
+| Sign in to … | Entre na sua conta para … | |
 
 ## Measured, not only counted
 
