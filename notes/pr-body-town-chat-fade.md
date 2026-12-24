@@ -12,7 +12,7 @@
 
 **Proof** (phone, the page slowed on purpose)
 - Slowed 40 times: the old test taps after 11.2 s and fails as on CI. The new one taps after 4.0 s and passes.
-- Slowed 1, 6, 14 and 32 times, one run each: both pass, and the new one's tap comes in 53 to 61% of the old one's time.
+- Slowed 1, 6, 14 and 32 times, one run each: both pass, and the new one's tap comes in 51 to 61% of the old one's time.
 - On CI's browser (Chromium 141), this test and the one Eric's rule names pass 3 of 3 each.
 
 **Lane:** light (a test).
