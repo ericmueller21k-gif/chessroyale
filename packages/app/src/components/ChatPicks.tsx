@@ -75,7 +75,7 @@ export function QuickChatPicks({ onShop, focus }: { onShop?: () => void; focus?:
     const r = toggleChatPick(picks, id, packs);
     if (!r.ok) {
       const cap = chatPickCap(kind);
-      setNote({ kind, text: r.reason === "full" ? t("profile.chatFull", { n: cap, max: cap }) : t("profile.chatLocked") });
+      setNote({ kind, text: r.reason === "full" ? t("profile.chatFull") : t("profile.chatLocked") });
       return;
     }
     setNote(null);
@@ -107,7 +107,7 @@ export function QuickChatPicks({ onShop, focus }: { onShop?: () => void; focus?:
         {t("profile.chatPicks")}
       </h2>
       <p class="fd-note">
-        {t("profile.chatPicksAbout", { lines: QUICK_CHAT.maxLines, emoji: QUICK_CHAT.maxEmoji })}
+        {t("profile.chatPicksAbout")}
       </p>
       {(["lines", "emoji"] as const).map((kind) => (
         <PickBlock
@@ -284,7 +284,7 @@ function PickMenu({
       </label>
       {full && (
         <p class="qp-menu-note">
-          {t("profile.chatFull", { n: cap, max: cap })}
+          {t("profile.chatFull")}
         </p>
       )}
       <div class="qp-list">
