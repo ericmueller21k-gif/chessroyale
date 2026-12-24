@@ -1863,7 +1863,8 @@ function RevealDetails({ item, etching, again, quiet, forge = false, noTrade = f
               onClick={unlessQuiet(() => {
                 onWear?.();
                 const slot = d.slot;
-                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setPut(true));
+                // (Not saved, the connection cut: the button goes back to Wear, for another tap.)
+                void (slot === "board" ? putCrateBoard(item.id) : equipLockerItem(slot, item.id)).then(() => setPut(true), () => undefined);
                 play("menuSelect");
               })}
             >

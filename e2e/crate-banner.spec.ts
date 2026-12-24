@@ -520,6 +520,21 @@ test("crates: a reveal that came back after a reload isn't shown again, and an O
   await expect(card).toBeVisible({ timeout: 40_000 });
   await expect(layer.locator(".cox-status.error")).toHaveCount(0);
   expect(await items(), "the same opening's items, no other crate").toEqual(both);
+
+  // Wear with the connection cut: the button goes back to Wear, with no page error (it was an unhandled one), and works once it's back.
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const wear = card.getByRole("button", { name: "▶ Wear" });
+  await expect(card.locator(".reveal-actions:not(.quiet)")).toBeVisible();
+  await page.route("**/api/locker/equip", (r) => r.abort());
+  const cut = page.waitForEvent("requestfailed", (r) => r.url().includes("/api/locker/equip"));
+  await wear.click();
+  await cut;
+  await expect(wear).toBeEnabled();
+  await page.unroute("**/api/locker/equip");
+  await wear.click();
+  await expect(card.getByRole("button", { name: "Wearing it" })).toBeDisabled();
+  expect(errors).toEqual([]);
 });
 
 test("crates: Wear on the first card wears it and the bonus still comes; Open another waits for the bonus, then opens another", async ({ page }) => {
