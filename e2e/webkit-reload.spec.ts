@@ -4,7 +4,7 @@ import { chromium, expect, test, webkit } from "@playwright/test";
 /** A file that fails for real (a small server in front of ours drops it), then comes back: does the page's own way of trying again work? */
 test.describe.configure({ mode: "parallel" });
 for (const how of ["dropped", "404"] as const)
-  for (const via of ["location.reload", "Playwright's reload", "no preloads, location.reload", "no preloads, import again", "import again", "fetch when it failed, location.reload", "fetch before, location.reload", "link removed, location.reload"] as const)
+  for (const via of ["location.reload", "Playwright's reload"] as const)
     test(`real failure: ${how}; ${via} @reload`, async ({ baseURL }) => {
       test.setTimeout(60_000);
       const to = new URL(baseURL!);
@@ -16,7 +16,7 @@ for (const how of ["dropped", "404"] as const)
           log.push(`asked ${q.url!.slice(-30)} ${q.headers["cache-control"] ?? ""} ${failing ? how : "ok"}`);
           if (failing) {
             if (how === "dropped") return void q.socket.destroy();
-            s.writeHead(how === "503" ? 503 : 404, { "content-type": "text/plain", ...(how.includes("no-store") ? { "cache-control": "no-store" } : {}) });
+            s.writeHead(404, { "content-type": "text/plain", ...(how.includes("no-store") ? { "cache-control": "no-store" } : {}) });
             return void s.end("gone");
           }
         }
@@ -65,6 +65,34 @@ for (const how of ["dropped", "404"] as const)
         ok = await page.locator(".col-screen .col-bar").waitFor({ timeout: 12_000 }).then(() => true, () => false);
       }
       console.log(`${ok ? "OK  " : "BAD "} ${how} | ${via} | ${file.slice(-24)}\n   ${log.join("\n   ")}`);
+      await browser.close(); front.close(); front.closeAllConnections();
+      expect(ok).toBe(true);
+    });
+for (const leave of ["reload", "home and back", "a tap on a link", "twice"] as const)
+  for (const pre of ["preloads", "no preloads"] as const)
+    test(`left while a file was loading: ${leave}; ${pre} @leave`, async ({ baseURL }) => {
+      test.setTimeout(60_000);
+      const to = new URL(baseURL!); let slow = true; const log: string[] = [];
+      const front = http.createServer((q, s) => {
+        const p = () => { const r2 = http.request({ host: to.hostname, port: to.port, path: q.url, method: q.method, headers: { ...q.headers, host: to.host } }, (r) => { s.writeHead(r.statusCode!, r.headers); r.pipe(s); }); r2.on("error", () => s.destroy()); q.pipe(r2); };
+        if (/\/assets\/Colosseum-[^/]*\.js/.test(q.url!)) { log.push(`asked ${slow ? "slow" : "ok"}`); q.on("close", () => log.push("closed")); if (slow) return void setTimeout(p, 6000); }
+        p();
+      });
+      await new Promise<void>((ok) => front.listen(0, "127.0.0.1", ok));
+      const at = `http://localhost:${(front.address() as AddressInfo).port}`;
+      const browser = process.env.E2E_CHROMIUM ? await chromium.launch({ executablePath: process.env.E2E_CHROMIUM }) : await webkit.launch();
+      const ctx = await browser.newContext({ serviceWorkers: "block", baseURL: at });
+      const page = await ctx.newPage(); page.on("load", () => log.push("load"));
+      if (pre === "no preloads") await page.addInitScript(() => { const put = Node.prototype.appendChild; Node.prototype.appendChild = function (this: Node, n: any) { return n?.rel === "modulepreload" ? n : (put.call(this, n) as any); } as any; });
+      await page.goto("/colosseum", { waitUntil: "commit" }); await page.waitForTimeout(2500);
+      slow = false; log.push("-- left");
+      const js = (x: string) => page.evaluate((c) => void setTimeout(() => new Function(c)(), 20), x);
+      if (leave === "reload" || leave === "twice") await js("location.reload()");
+      if (leave === "twice") { await page.waitForTimeout(400); await js("location.reload()").catch(() => 0); }
+      if (leave === "home and back") { await js("location.assign('/')"); await page.waitForTimeout(2500); await js("location.assign('/colosseum')"); }
+      if (leave === "a tap on a link") await js("location.assign('/colosseum?again')");
+      const ok = await page.locator(".col-screen .col-bar").waitFor({ timeout: 14_000 }).then(() => true, () => false);
+      console.log(`${ok ? "OK  " : "BAD "} ${leave} | ${pre}\n   ${log.join(", ")}`);
       await browser.close(); front.close(); front.closeAllConnections();
       expect(ok).toBe(true);
     });

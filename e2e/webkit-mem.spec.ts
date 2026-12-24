@@ -1,8 +1,9 @@
 import { execSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { devices, expect, test, webkit } from "@playwright/test";
 /** What pages weigh in WebKit, one after another in one tab, and whether one crashes. By hand only. */
 const OUT = process.env.SHOTS || "webkit-shots";
+mkdirSync(OUT, { recursive: true });
 const mb = () => execSync("ps -eo rss,args").toString().split("\n").filter((l) => /WebProcess|WebKitGPU|GPUProcess/.test(l) && !/ps -eo/.test(l)).map((l) => Math.round(parseInt(l) / 1024));
 const PATHS: Record<string, string[]> = {
   town: ["/town?sky=night", "/town?sky=day", "/town?sky=night", "/town?sky=dusk", "/town?sky=night", "/town?sky=day"],
