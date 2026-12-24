@@ -3,9 +3,9 @@
  * the item card's plate (3/3 and 4/3) and the end page's popup, drawn by the real components with made-up copies, etchings and forges.
  * Nothing here talks to the server.
  */
-import { FORGE_LINES, HUNCHESS_FINISH, QUESTS, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
+import { FORGE_LINES, HUNCHESS_FINISH, QUESTS, crateDef, tierEtchings, type EtchTier, type ItemInstance, type QuestView, type StreakView } from "@chessroyale/core";
 import type { EtchingView, ForgeView } from "../account.ts";
-import { ForgeCrateOpening, ItemPreview } from "../screens/Crates.tsx";
+import { CrateOpening, ForgeCrateOpening, ItemPreview } from "../screens/Crates.tsx";
 import { QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { ItemForgerDone } from "./ItemForger.tsx";
 import { ForgeFlow, ForgeWindow, type FlowStep, type ForgeCopy } from "./Forge.tsx";
@@ -107,4 +107,19 @@ export function ForgerDoneScene() {
 /** Scene `forge-crate-reveal`: the Forge Crate opened, its Pirate Hat straight on the reveal card, not tradeable. */
 export function ForgeCrateRevealScene() {
   return <ForgeCrateOpening onClose={noop} scene={{ item: copy("fc1", "pirate-hat", "red", 41, 8) }} />;
+}
+
+/** An item as an opening answers it, for a scene. */
+const opened = (id: string, def: string, color: string, seed: number, etched = false) => {
+  // (The etched one shiny too: the most a card can hold.)
+  const item = { id, def, color, blemish: etched ? 1 : 40, seed };
+  return { item, roll: { fischer: false, ...item }, ...(etched ? { etching: { etching: tierEtchings("gold")[0]!.id, tier: "gold" as const } } : {}) };
+};
+/**
+ * Scene `bonus-opening` (Dec 23): a crate opening with a bonus item, playing from its start: the first card, "BONUS!", the bonus crate's
+ * own opening and the end card with both items. The longest names, descriptions, an etching and a shine, so every key size shows the tallest card.
+ */
+export function BonusOpeningScene() {
+  const roll = { ...opened("bo1", "magician-staff", "red", 11), opened: { crate: "boss-tiger", ...opened("bo2", "magician-cape", "blue", 12, true) } };
+  return <CrateOpening crate={crateDef("beta-001")!} force={{}} opener={() => Promise.resolve(roll)} onClose={noop} />;
 }

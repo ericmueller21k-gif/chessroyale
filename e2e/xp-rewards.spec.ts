@@ -49,7 +49,7 @@ async function wonGame(page: Page, xp: number, moves: number | null = null) {
 const locker = async (page: Page) =>
   ((await (await page.request.get("/api/locker")).json()) as { seriesCrates: Record<string, number>; keys: number; bossPicks: number; bossCrates: Record<string, number> });
 
-test("the daily reward: the day's first counted game of 15 moves says \"Daily reward +200\" in the XP box, and its card \"+1 Winter Crate\" (a new account's first with its key; OK closes it); the next game doesn't", async ({ page }) => {
+test("the daily reward: the day's first counted game of 15 moves says \"Daily reward +200\" in the XP box, and its card \"+1 Winter Crate\" (a new account's first with its key; Open it now goes to that crate); the next game doesn't", async ({ page }) => {
   test.setTimeout(9 * 60_000);
   await oneXpDay(5);
   await wonGame(page, 0, 20);
@@ -62,9 +62,16 @@ test("the daily reward: the day's first counted game of 15 moves says \"Daily re
   await expect(toast.locator('[data-thing="crates"]')).toHaveText("×1");
   await expect(toast.locator('[data-thing="keys"]')).toHaveText("×1");
   expect(await locker(page)).toMatchObject({ seriesCrates: { "winter-1": 1 }, keys: 1 });
-  // (The reward card, Nov 22: it waits for you, centered over the end screen; OK closes it, and it doesn't come back for this game.)
-  await expect(toast.getByRole("button", { name: "▶ Go to inventory" })).toBeEnabled();
-  await toast.getByRole("button", { name: "▶ OK" }).click();
+  // (The reward card, Nov 22: it waits for you, centered over the end screen, and doesn't come back for this game. A key for its crate,
+  // Dec 23: Open it now goes to that crate's page, ready to open; Back is the end screen you came from.)
+  await toast.getByRole("button", { name: "▶ Open it now" }).click();
+  await expect(toast).toHaveCount(0);
+  const layer = page.getByTestId("inventory-layer");
+  await expect(layer.getByRole("button", { name: /Open · 1 key/ })).toBeEnabled();
+  await expect(layer).toContainText("Winter Crate");
+  await layer.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(layer).toHaveCount(0);
+  await expect(page.locator(".results h1")).toHaveText("Victory!");
   await expect(toast).toHaveCount(0);
   // The next game today: its own XP, no daily reward (from 100 XP: no level-up either, at 500 a level since Nov 20).
   await wonGame(page, 100, 20);

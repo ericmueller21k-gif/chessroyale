@@ -71,7 +71,7 @@ export function FinalScreen({ match, final }: { match: GameView; final: FinalVie
           )}
         </div>
         <div class="board-row">
-          <EvalBar fen={history.fen ?? final.board.fen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} />
+          <EvalBar fen={history.fen ?? final.board.fen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} read={!!match.boss} />
           <Board
             fen={history.fen ?? final.board.fen}
             orientation={orientation}

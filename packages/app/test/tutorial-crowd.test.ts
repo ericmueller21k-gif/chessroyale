@@ -1,8 +1,11 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { applyMove, legalMoves } from "@chessroyale/chess";
 import { CROWD_SETTINGS, DEFAULT_SETTINGS, pregameVotes } from "@chessroyale/core";
+import { Chess } from "chess.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import type { CrowdDemo } from "../src/tutorial/crowd/demo.ts";
+import GAME from "../src/tutorial/crowd/game.json" with { type: "json" };
 import { part } from "../src/tutorial/crowd/index.tsx";
 import { Runner, linesOf, litNames } from "../src/tutorial/runner.ts";
 import type { Step, TutorialContext } from "../src/tutorial/types.ts";
@@ -43,6 +46,13 @@ describe("the 50 v 50's tutorial", () => {
     expect(at.board).toMatchObject({ phase: "play", alive: 100 });
     expect(at.final).toMatchObject({ phase: "play", alive: 2, place: 1 });
     expect(demo.phase).toMatchObject({ kind: "results", placement: 1, youWon: true, gameWinner: "w" });
+  });
+
+  it("the last move is the only mate there is, and the best one by the review", () => {
+    const fen = [...GAME.opening.split(" "), ...GAME.played.split(" ").slice(0, -1)].reduce(applyMove, new Chess().fen());
+    const last = GAME.played.split(" ").at(-1)!;
+    expect(legalMoves(fen).filter((m) => new Chess(applyMove(fen, m)).isCheckmate())).toEqual([last]);
+    expect(GAME.scores.at(-1)!.startsWith(`${last}1000 `)).toBe(true);
   });
 
   it("is safe at the first cut, as the lines say, with nobody tied at the line", () => {

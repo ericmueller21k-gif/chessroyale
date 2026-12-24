@@ -1,0 +1,15 @@
+{
+  "menu.label": "Menú",
+  "menu.home": "Inicio",
+  "menu.handbook": "Manual",
+  "menu.chessTown": "Villa Peón",
+  "menu.bossBattle": "Contra jefe",
+  "menu.friends": "Con amigos",
+  "menu.ladder": "Tabla",
+  "menu.events": "Copas",
+  "menu.quests": "Misiones",
+  "menu.questsSignIn": "Misiones al entrar",
+  "menu.shop": "Tienda",
+  "menu.profile": "Perfil",
+  "menu.settings": "Ajustes"
+}

@@ -24,14 +24,17 @@ if [ "${1:-}" = check ]; then
     esac
   done
   if [ "$n" -lt 1 ]; then echo "check [players] --yes"; exit 1; fi
-  # (Dec 17's run of 1,000 was about 2 cents, nearly all of it rows written to D1, and it grows with the players: staging-1000-dec.md.)
+  # (Dec 24's run of 1,000 was about 5 cents, nearly all of it rows written to D1, and it grows with the players: staging-1000-dec24.md.)
   echo "Makes a staging copy of the game on Cloudflare, sends it $n simulated players over 60 s (each stays up to 300 s), then deletes it."
-  echo "Cost: about $(( (n * 2 + 999) / 1000 )) cent(s), or nothing while the month is inside the plan's included usage. The run takes about 6 minutes, plus the deploy. The live game isn't touched."
+  echo "Cost: about $(( (n * 5 + 999) / 1000 )) cent(s), or nothing while the month is inside the plan's included usage. The run takes about 6 minutes, plus about 4 for the deploy and its address. The live game isn't touched."
   if [ -z "$yes" ]; then echo "Nothing was started. Run it with --yes once Eric has said yes."; exit 0; fi
   : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN first (DEPLOY.md, Load testing)}"
-  # (Once it's ending, another Ctrl-C is ignored, by the clean-up's own commands too, so it can't leave staging up.)
+  # (Once it's ending, another Ctrl-C can't leave staging up: this script ignores it, and the clean-up runs in a session of its own, which the
+  # terminal's Ctrl-C doesn't reach (ignoring it isn't enough for wrangler: Node listens for it again as it starts). A Mac has no setsid:
+  # there a second Ctrl-C can still cut a delete off. A clean-up that failed runs once more either way.)
+  clean_up() { if command -v setsid >/dev/null; then setsid -w scripts/load/staging.sh down; else scripts/load/staging.sh down; fi; }
   trap 'trap "" INT TERM HUP; exit 130' INT TERM HUP
-  trap 'code=$?; trap "" INT TERM HUP; trap - EXIT; scripts/load/staging.sh down || code=1; exit $code' EXIT
+  trap 'code=$?; trap "" INT TERM HUP; trap - EXIT; clean_up || clean_up || code=1; exit $code' EXIT
   scripts/load/staging.sh up
   scripts/load/staging.sh run "$n" 60 300
   exit
@@ -50,6 +53,19 @@ status_of() {
     h=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
   fi
   curl -s -o /dev/null --max-time 10 -w '%{http_code}' ${h[@]+"${h[@]}"} "$1/api/status" 2>/dev/null || true
+}
+
+# Waits until a new address answers steadily: 20 asks at once, every 5 s, all of them 200 for two minutes running (10 minutes at most). One
+# 200 isn't enough: on Dec 24 about 2 in 100 asks still got Cloudflare's own 404 for a minute after it, and 48 of 1,000 players failed.
+steady() {
+  local good=0 codes
+  for _ in $(seq 1 120); do
+    codes=$(for _ in $(seq 1 20); do echo "$(status_of "$1")" & done; wait)
+    if [ "$(grep -c '^200$' <<<"$codes")" = 20 ]; then good=$((good + 1)); else good=0; fi
+    if [ "$good" -ge 24 ]; then return 0; fi
+    sleep 5
+  done
+  return 1
 }
 
 # Whether the staging Worker is gone, by a positive sign only. The main check is wrangler saying it doesn't exist (the API's
@@ -83,6 +99,8 @@ case "${1:-}" in
     key=$(node -e 'process.stdout.write(require("crypto").randomBytes(16).toString("hex"))')
     printf '%s' "$key" | npx wrangler secret put OPS_STATS -c "$CFG" --env staging >/dev/null
     printf 'STAGING_URL=%s\nSTAGING_KEY=%s\n' "$url" "$key" > "$STATE"
+    echo "Deployed. Waiting for the address to answer steadily (two minutes at least)."
+    steady "$url" || { echo "$url doesn't answer steadily from here"; exit 1; }
     echo "Staging is up at $url"
     ;;
   run)

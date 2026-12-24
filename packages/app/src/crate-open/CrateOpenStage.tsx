@@ -361,13 +361,13 @@ export function CrateStage({
 }
 
 /**
- * The bonus crate's card (Nov 24; docs/decisions/2026-11-24-bonus-crate.md): a second card over the item's, on a short gold beam. The
- * item's stage dims behind it (and takes no tap while it's up), the opening's own beam (its shaft and core) shoots up in gold behind
- * the card, and a reveal card forms round `children` (Crates.tsx `BonusCard`'s crate, name and key) as the item's card
- * formed. Web Animations on transform and opacity, as the opening's; reduced motion: the beam fades up, the card fades in. Its beats:
- * timeline.ts `BONUS`.
+ * "BONUS!" (Nov 24; Dec 23): a card over the item's, on a short gold beam. The item's stage dims behind it (and takes no tap while
+ * it's up), the opening's own beam (its shaft and core) shoots up in gold behind the card, and a reveal card forms round `children`
+ * (Crates.tsx `BonusCard`'s crate and name) as the item's card formed; it holds a moment and goes by itself, and `onGone` starts that crate's
+ * opening (the dim stays until its strip shows: Crates.tsx takes this away then). Web Animations on transform and opacity, as the
+ * opening's; reduced motion: fades alone. Its beats: timeline.ts `BONUS`.
  */
-export function BonusStage({ children }: { children: ComponentChildren }) {
+export function BonusStage({ children, onGone }: { children: ComponentChildren; onGone: () => void }) {
   const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = stage.current!;
@@ -376,35 +376,32 @@ export function BonusStage({ children }: { children: ComponentChildren }) {
     const out: Animation[] = [];
     const at = animator(out);
     const $ = (s: string) => root.querySelector(s) as HTMLElement;
+    const goAt = BONUS.cardAt + BONUS.cardMs + BONUS.holdMs;
     at($(".cox-bonus-dim"), [{ opacity: 0 }, { opacity: 1 }], 0, 220, { easing: "ease-out" });
     const beam = $(".cox-beam");
     if (reduced) at(beam, [{ opacity: 0, transform: "none" }, { opacity: 1, transform: "none" }], 60, 300, { easing: "ease-out" });
     else at(beam, [{ transform: "scaleY(0) scaleX(0.5)", opacity: 1 }, { transform: "scaleY(1.04) scaleX(1.15)", opacity: 1, offset: 0.55 }, { transform: "scaleY(1) scaleX(1)", opacity: 1 }], 60, BONUS.beamMs, { easing: "cubic-bezier(.1,.9,.3,1)" });
     at(beam, [{ opacity: 1 }, { opacity: 0.35 }], BONUS.cardAt + BONUS.cardMs, 500, { fill: "forwards", easing: "ease-out", composite: "replace" });
+    at(beam, [{ opacity: 0.35 }, { opacity: 0 }], goAt, BONUS.outMs, { fill: "forwards" });
     const card = $(".cox-card");
     at(card, [{ visibility: "hidden" }, { visibility: "visible" }], BONUS.cardAt, 1, { easing: "steps(1, start)" });
     at(card, [{ opacity: 0, transform: reduced ? "none" : "translateY(40px) scale(0.86)" }, { opacity: 1, transform: "none" }], BONUS.cardAt, BONUS.cardMs, { easing: "cubic-bezier(.2,1.3,.4,1)" });
-    // Its OK takes a tap only once the card has faded in (#923's re-review, Nov 25: a double tap on Done, or a tap as it formed, landed on
-    // the OK while it was nearly see-through, closing it unseen): `data-ready` then (crate-open.css), and the focus to it (a dialog
-    // takes it; the item's buttons under it are inert meanwhile).
-    out[out.length - 1]!.finished
-      .then(() => {
-        card.dataset.ready = "";
-        card.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
-      })
-      .catch(() => undefined);
-    return () => out.forEach((a) => a.cancel());
+    at(card, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: reduced ? "none" : "scale(1.12)" }], goAt, BONUS.outMs, { fill: "forwards", easing: "ease-in" });
+    // (A timer, not the animation's end: a hidden tab's animations may not finish, and the opening must go on.)
+    const t = setTimeout(onGone, goAt + BONUS.outMs);
+    return () => {
+      clearTimeout(t);
+      out.forEach((a) => a.cancel());
+    };
   }, []);
   return (
-    <div class="cox-stage cox-bonus" ref={stage} style={{ "--tier": "#fbbf24", "--power": "0.55", "--lid": "0.5" }} data-testid="crate-bonus">
+    <div class="cox-stage cox-bonus" ref={stage} style={{ "--tier": "#fbbf24", "--power": "0.55", "--lid": "0.5" }} data-testid="crate-bonus" role="status">
       <div class="cox-bonus-dim" />
       <div class="cox-light cox-beam">
         <div class="cox-beam-shaft" />
         <div class="cox-beam-core" />
       </div>
-      <div class="ff-window cox-card reveal-card special cox-bonus-card" role="dialog" aria-modal="true" aria-label="Bonus crate">
-        {children}
-      </div>
+      <div class="ff-window cox-card reveal-card special cox-bonus-card">{children}</div>
     </div>
   );
 }

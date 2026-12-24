@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BUY_LINES, PAYMENTS, keyPrice, taxBack } from "@chessroyale/core";
+import { BUY_LINES, PAYMENTS, REFUND_LINES, keyPrice, taxBack } from "@chessroyale/core";
 import { buyKey, createGuest, createSession, ensureSchema, sessionsEndedSoFar, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { applySession, handleStripeWebhook, returnCheck, salesFor, startCheckout, sweepCheckouts } from "../src/checkout.ts";
-import { answerBand, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds } from "../src/purchases.ts";
+import { answerBand, claimRefund, creditPurchase, orderNumber, recordCheckout, refundCoins, retryRefunds, stuckRefunds } from "../src/purchases.ts";
 import { checkoutKey, formBody, forgetTax, isTestKey, readSession, refundSender, signPayload, stripeClient, stripeRefunds, verifySignature, type CheckoutSession } from "../src/stripe.ts";
+import { deleteAccount } from "../src/account-data.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -61,7 +62,7 @@ interface Seen {
 function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
   const sessions = new Map<string, Record<string, unknown>>();
   const refunds: Record<string, unknown>[] = [];
-  const byKey = new Map<string, unknown>();
+  const byKey = new Map<string, { sent: string; body: unknown }>();
   const seen: Seen[] = [];
   let n = 0;
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -74,8 +75,10 @@ function fakeStripe(opts: { tax?: "active" | "pending" } = {}) {
     const s: Seen = { method, path: url.pathname, params, key: headers.get("idempotency-key"), auth: headers.get("authorization"), version: headers.get("stripe-version") };
     seen.push(s);
     if (s.auth !== `Bearer ${KEY}`) return fail(401, "api_key_invalid", "Invalid API Key provided");
-    if (s.key && byKey.has(s.key)) return reply(byKey.get(s.key));
-    const keep = (body: unknown) => (s.key && byKey.set(s.key, body), reply(body));
+    // (As Stripe does: a key again with the same parameters answers as it did the first time, a session's state then too; with others, refused.)
+    const had = s.key ? byKey.get(s.key) : undefined;
+    if (had) return had.sent === params.toString() ? reply(had.body) : fail(400, "idempotency_key_in_use", "Keys for idempotent requests can only be used with the same parameters they were first used with.");
+    const keep = (body: unknown) => (s.key && byKey.set(s.key, { sent: params.toString(), body: structuredClone(body) }), reply(body));
     if (method === "GET" && url.pathname === "/v1/tax/settings") return reply({ object: "tax.settings", status: opts.tax ?? "pending" });
     if (method === "POST" && url.pathname === "/v1/checkout/sessions") {
       const id = `cs_test_a1${String(++n).padStart(6, "0")}Fake`;
@@ -225,10 +228,12 @@ describe("the checkout: what goes to Stripe, and what doesn't", () => {
       expires_at: String(Math.floor(T0 / 1000) + 31 * 60),
     });
     expect(PAYMENTS.buyers.checkoutMinutes * 60).toBeGreaterThan(30 * 60);
-    // The Idempotency-Key: from the account and the request id, hashed; the same Buy's retry gets the same one, another account another.
-    expect(made!.key).toBe(await checkoutKey(ann.id, "req-ann-00001"));
+    // The Idempotency-Key: from the account, the request id and the second (`expires_at` changes with it, and Stripe refuses a key sent
+    // again with other parameters), hashed; another account gets another.
+    expect(made!.key).toBe(await checkoutKey(ann.id, "req-ann-00001", T0));
     expect(made!.key).not.toContain(ann.id);
-    expect(await checkoutKey("someone-else", "req-ann-00001")).not.toBe(made!.key);
+    expect(await checkoutKey("someone-else", "req-ann-00001", T0)).not.toBe(made!.key);
+    expect(await checkoutKey(ann.id, "req-ann-00001", T0 + 1000)).not.toBe(made!.key);
     expect(made!.version).toBe("2024-06-20");
     // Nothing that names the ledger or the buyer.
     const ref = (await sql.first<{ ref: string }>("SELECT ref FROM purchases"))!.ref;
@@ -260,27 +265,100 @@ describe("the checkout: what goes to Stripe, and what doesn't", () => {
     expect(await sql.first("SELECT COUNT(*) AS n FROM purchases")).toEqual({ n: 0 });
   });
 
-  it("a retried Buy is the same session; a new Buy closes the open one at Stripe first; one paid meanwhile is credited instead", async () => {
+  it("one checkout to pay at a time: a Buy again, the same or another, closes the open one at Stripe first and gets a page of its own", async () => {
     const { sql } = await world();
     const stripe = fakeStripe();
     const s = stripeClient(KEY, stripe.fetcher);
     const ann = await buyer(sql, "ann@example.com");
     const a = await startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request: "req-first-001" }, ctx());
     const again = await startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request: "req-first-001" }, ctx(T0 + 1000));
-    expect(again).toEqual(a);
-    expect(await sql.first("SELECT COUNT(*) AS n FROM purchases")).toEqual({ n: 1 });
-    const first = [...stripe.sessions.keys()][0]!;
-    // Another Buy: the first is expired at Stripe, then here, and the new one recorded.
     const b = await startCheckout(sql, s, ann, { pack: "coins-520", cents: 499, request: "req-second-01" }, ctx(T0 + MIN));
-    expect(b.ok).toBe(true);
-    expect(stripe.sessions.get(first)!.status).toBe("expired");
-    expect((await rowOf(sql, first))!.status).toBe("expired");
-    // The second paid on Stripe's page just as a third Buy comes: it can't be expired, so it's credited.
-    const second = [...stripe.sessions.keys()][1]!;
-    stripe.pay(second);
-    expect((await startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request: "req-third-001" }, ctx(T0 + 2 * MIN))).ok).toBe(true);
-    expect((await rowOf(sql, second))!.status).toBe("paid");
+    const ids = [...stripe.sessions.keys()];
+    expect([a, again, b]).toEqual(ids.map((id) => ({ ok: true, url: stripe.sessions.get(id)!.url, session: id })));
+    expect(ids.map((id) => stripe.sessions.get(id)!.status)).toEqual(["expired", "expired", "open"]);
+    expect(await Promise.all(ids.map(async (id) => (await rowOf(sql, id))!.status))).toEqual(["expired", "expired", "pending"]);
+  });
+
+  /** A Buy whose page was paid, its coins not in yet. */
+  async function paidUnseen(o: Parameters<ReturnType<typeof fakeStripe>["pay"]>[1] = {}) {
+    const { sql } = await world();
+    const stripe = fakeStripe();
+    const s = stripeClient(KEY, stripe.fetcher);
+    const ann = await buyer(sql, "ann@example.com");
+    const first = { pack: "coins-520", cents: 499, request: "req-first-001" };
+    const a = await startCheckout(sql, s, ann, first, ctx());
+    const session = a.ok ? a.session : "";
+    stripe.pay(session, o);
+    const buy = (body: object, now: number) => startCheckout(sql, s, ann, { ...first, ...body }, ctx(now));
+    return { sql, stripe, s, ann, session, buy };
+  }
+  const WENT = { ok: false, status: 409, message: BUY_LINES.wentThrough, ended: true };
+
+  it("the last one was paid (the browser's back from Stripe's page, then Pay): it says so with the coins in and opens no other page; Pay again does", async () => {
+    // (Told by closing it: the same Buy, or another card's.)
+    for (const body of [{}, { pack: "coins-200", cents: 199, request: "req-second-01" }]) {
+      const { sql, stripe, ann, session, buy } = await paidUnseen();
+      expect(await buy(body, T0 + MIN)).toEqual(WENT);
+      expect((await rowOf(sql, session))!.status).toBe("paid");
+      expect(await coinsOf(sql, ann.id)).toBe(520);
+      expect(stripe.sessions.size).toBe(1);
+      // On purpose, after the line: a page of its own.
+      expect(await buy({ ...body, request: "req-third-001" }, T0 + 2 * MIN)).toMatchObject({ ok: true });
+      expect([...stripe.sessions.values()].map((x) => x.status)).toEqual(["complete", "open"]);
+      expect(await coinsOf(sql, ann.id)).toBe(520);
+    }
+  });
+
+  it("paid, and the webhook was first: the Buy after it says so too (`after`, the page the player was last sent to), once; another account's says nothing", async () => {
+    const { sql, stripe, s, ann, session, buy } = await paidUnseen();
+    await applySession(sql, s, await readSession(s, session), T0 + 1000);
     expect(await coinsOf(sql, ann.id)).toBe(520);
+    expect(await buy({ after: session }, T0 + MIN)).toEqual(WENT);
+    expect(stripe.sessions.size).toBe(1);
+    expect(await buy({ request: "req-second-01" }, T0 + 2 * MIN)).toMatchObject({ ok: true });
+    const bo = await buyer(sql, "bo@example.com");
+    expect(await startCheckout(sql, s, bo, { pack: "coins-200", cents: 199, request: "req-bo-000001", after: session }, ctx(T0 + 2 * MIN))).toMatchObject({ ok: true });
+  });
+
+  it("the webhook landing while a Buy is being checked: still said, and no other page", async () => {
+    const { sql, stripe, s, ann, session } = await paidUnseen();
+    // (Not paid yet as `after` is looked at; paid and credited as the rule is read, before the pending checkouts are.)
+    Object.assign(stripe.sessions.get(session)!, { status: "open" });
+    let once = true;
+    const racing: Sql = {
+      ...sql,
+      async first<T>(...a: Parameters<Sql["first"]>) {
+        if (once && String(a[0]).includes("buy_band")) {
+          once = false;
+          Object.assign(stripe.sessions.get(session)!, { status: "complete" });
+          await applySession(sql, s, await readSession(s, session), T0 + MIN);
+        }
+        return sql.first<T>(...a);
+      },
+    };
+    expect(await startCheckout(racing, s, ann, { pack: "coins-520", cents: 499, request: "req-first-001", after: session }, ctx(T0 + MIN))).toEqual(WENT);
+    expect(once).toBe(false);
+    expect([stripe.sessions.size, await coinsOf(sql, ann.id)]).toEqual([1, 520]);
+  });
+
+  it("the same Buy twice within a second: the second's page is the first's, closed by then, so it's told to start again, and does", async () => {
+    const { sql } = await world();
+    const s = stripeClient(KEY, fakeStripe().fetcher);
+    const ann = await buyer(sql, "ann@example.com");
+    const buy = (request: string) => startCheckout(sql, s, ann, { pack: "coins-200", cents: 199, request }, ctx());
+    expect(await buy("req-first-001")).toMatchObject({ ok: true });
+    expect(await buy("req-first-001")).toEqual({ ok: false, status: 409, message: BUY_LINES.ended, ended: true });
+    expect(await buy("req-second-01")).toMatchObject({ ok: true });
+  });
+
+  it("left unpaid, then Pay again: a new page, the one before closed; a payment we refunded at once says that, and opens no other", async () => {
+    const { sql, stripe, session, buy } = await paidUnseen({ country: "FR" });
+    expect(await buy({ after: session }, T0 + MIN)).toEqual({ ok: false, status: 409, message: BUY_LINES.paidRefunded, ended: true });
+    expect([stripe.sessions.size, stripe.refunds.length]).toEqual([1, 1]);
+    const next = await buy({}, T0 + 2 * MIN);
+    const open = next.ok ? next.session : "";
+    expect(await buy({ after: open }, T0 + 3 * MIN)).toMatchObject({ ok: true });
+    expect((await rowOf(sql, open))!.status).toBe("expired");
   });
 
   it("refused by recordCheckout after Stripe made the session (a hold landing meanwhile): that session is expired at Stripe", async () => {
@@ -433,6 +511,38 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     const ref = (await sql.first<{ ref: string }>("SELECT ref FROM purchases"))!.ref;
     expect(JSON.stringify(stripe.seen.map((x) => [x.path, [...x.params], x.key]))).not.toContain(ref);
   });
+
+  for (const gone of [false, true])
+    for (const by of ["the player's Refund", "support's button"] as const)
+      it(`${by}, Stripe's answer lost${gone ? " and the account deleted" : ""}: the retry finds the refund it made and never sends another, support's button too (Dec 23)`, async () => {
+        const { sql } = await world();
+        const stripe = fakeStripe();
+        const s = stripeClient(KEY, stripe.fetcher);
+        const ann = await buyer(sql, "ann@example.com");
+        await startCheckout(sql, s, ann, { pack: "coins-520", cents: 499, request: "req-refund-02" }, ctx());
+        const id = [...stripe.sessions.keys()][0]!;
+        stripe.pay(id, { tax: 40 });
+        await applySession(sql, s, await readSession(s, id), T0 + MIN);
+        const order = await orderNumber(id);
+        // (Stripe makes the refund, and its answer never arrives.)
+        const lost = (async (input: RequestInfo | URL, init?: RequestInit) => {
+          const res = await stripe.fetcher(input, init);
+          if (init?.method === "POST" && String(input).endsWith("/v1/refunds")) throw new TypeError("connection lost");
+          return res;
+        }) as typeof fetch;
+        const send = refundSender(env, lost);
+        const pressed = by === "support's button" ? await claimRefund(sql, order, T0 + 2 * MIN, send) : await refundCoins(sql, ann.id, order, T0 + 2 * MIN, send);
+        expect(pressed).toMatchObject({ ok: true, sent: false });
+        if (gone) await deleteAccount(sql, ann, T0 + 3 * MIN);
+        // Support presses while it's pending: refused, nothing asked of Stripe.
+        const asked = stripe.seen.length;
+        expect(await claimRefund(sql, order, T0 + 4 * MIN, refundSender(env, stripe.fetcher))).toEqual({ ok: false, message: REFUND_LINES.refunded });
+        expect(stripe.seen).toHaveLength(asked);
+        expect([await retryRefunds(sql, T0 + 15 * MIN, refundSender(env, stripe.fetcher)), await retryRefunds(sql, T0 + 30 * MIN, refundSender(env, stripe.fetcher))]).toEqual([1, 0]);
+        expect(stripe.calls("POST", "/v1/refunds")).toHaveLength(1);
+        expect(stripe.refunds).toEqual([expect.objectContaining({ amount: 539 })]);
+        expect(await sql.first("SELECT status, stripe_ref FROM refunds")).toEqual({ status: "sent", stripe_ref: stripe.refunds[0]!.id });
+      });
 
   it("charge.refunded: a refund made in Stripe's Dashboard takes the coins back once and counts; ours (with a key) are a no-op", async () => {
     const { sql } = await world();

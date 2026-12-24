@@ -13,6 +13,7 @@ import { championWords } from "../champion-on.ts";
 import { COUNT_FROM_SECONDS, CenterCount, TimerBar, useTicks } from "../components/Countdown.tsx";
 import { BoardClock } from "../components/BoardClock.tsx";
 import { EvalBar, knownEval } from "../components/EvalBar.tsx";
+import { useChampionReacts } from "../champion-reacts.ts";
 import { kingTurn, turnCues } from "../godKing.ts";
 import { HistoryNav, useHistoryView } from "../components/HistoryNav.tsx";
 import { bossFramed, isCrowdFifty, oneEach, yourMoveLine } from "../game.ts";
@@ -291,15 +292,18 @@ export function PlayScreen({
       bossIcon: match.boss ? <BossFace boss={match.boss} /> : undefined,
     };
   }, [strike?.at, board.fen]);
+  // The champion's reaction to the boss's power, or his cheering (champion-reacts.ts).
+  const evalNow = knownEval(board.fen);
+  const ours = evalNow === undefined || side === "w" ? evalNow : 1 - evalNow;
+  const react = useChampionReacts(match, { fen: seenFen(board.fen), on: !!match.boss && !waiting && !strike?.at && !stallHolding(stall, now), ours, startsAt, deadline: frozen ? 0 : deadline });
   // What the God King might say about the position: danger first, then how it's going, then small talk.
   const kingCues = useMemo(() => {
     if (!match.boss || waiting) return [];
     // (The God King speaks of the board you see: a hidden rook's threat isn't one he warns of.)
     const seen = seenFen(board.fen);
     kingTurn(seen);
-    const w = knownEval(board.fen);
     const prevFen = board.history.length >= 2 ? seenFen(fenAtPly(board.history, board.history.length - 2, board.bases)) : undefined;
-    const cues = turnCues({ fen: seen, side, charges: match.boss.kingCharges, ply: board.ply, ours: w === undefined ? undefined : side === "w" ? w : 1 - w, struckAt: strike?.at, prevFen, noHelp: kingBlocked(match.boss) });
+    const cues = turnCues({ fen: seen, side, charges: match.boss.kingCharges, ply: board.ply, ours, struckAt: strike?.at, prevFen, noHelp: kingBlocked(match.boss), reacts: !!react });
     // (Wrangler's forced duel: the move must be a duel, so "move your queen" or "shield the king" can't be heeded.)
     return duelTurn(own("pig")!) ? cues.filter((c) => c.cue !== "queenDanger" && c.cue !== "mateThreat") : cues;
   }, [board.fen, strike?.at, waiting]);
@@ -343,7 +347,7 @@ export function PlayScreen({
         )}
         <div class="board-row" data-tut="board">
           {match.boss && <SideFigures match={match} />}
-          <EvalBar fen={history.fen ?? board.fen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} />
+          <EvalBar fen={history.fen ?? board.fen} orientation={orientation === "white" ? "w" : "b"} evaluate={(f) => match.evaluate(f)} read={!!match.boss} />
           <Board fen={fen} unmasked={drawnTrue} orientation={orientation} turn={view.turn} lastMove={lastMove} interactive={canMove} moves={offeredMoves} stopped={stoppedMove} onMove={(m, how) => match.submit(m, how?.premove)} premove={premove} onRefused={match.boss ? (m) => (setRefused({ line: refusedLine(match.boss!, board.fen, m), fen: board.fen, at: Date.now() }), goldClink(own("zebra"), board.fen, m)) : undefined} arrows={arrows} dark={dark} onDarkTry={(m) => match.darkTry(m)} elephants={history.browsing || !match.boss ? undefined : onSide(match.boss, (b) => b.powers?.elephants)} gold={history.browsing ? undefined : zebraGold(own("zebra"))} decor={history.browsing ? undefined : battleDecor(match.boss, { pending: moved ? { move: moved.lastMove, fen: moved.fen } : null })}>
             {/* (Stepping back through the game keeps the dark on its squares: it belongs to the square.) */}
             {/* (A floor of several: every boss's marks, each from his own part of the view: audit 2, finding 1.) */}
@@ -392,7 +396,7 @@ export function PlayScreen({
           command={command ? { mode: "strike", startAt: command.startAt } : undefined}
           nav={{ view: history, total: board.history.length }}
           panel={layout.strip ? <BossPanel match={match} /> : undefined}
-          canCall={!waiting && !intro && !shown.replaying && !striking && !stallHolding(stall, now)}
+          canCall={!waiting && !intro && !shown.replaying && !striking && !stallHolding(stall, now) && !note?.forced && !note?.blackout}
           strike={strike}
           // After his Last Stand: the power-ups he left you (the engine's top 3 moves, as in Crowd).
           powerUp={{ enabled: canMove, inUse: hint !== null }}

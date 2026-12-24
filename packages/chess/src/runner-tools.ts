@@ -207,9 +207,14 @@ export class TopMovesCache {
     this.searches = keep;
   }
 
-  /** The prefetched search for this position, or a fresh one on `engine`. */
+  /** The search for this position: the one already started, or a new one on `engine`, kept for whoever asks next (until the next prefetch without it). */
   get(engine: EngineLike, fen: string): Promise<MoveScore[]> {
-    return this.searches.get(fen) ?? engine.topMoves(fen, this.n);
+    const started = this.searches.get(fen);
+    if (started) return started;
+    const search = engine.topMoves(fen, this.n);
+    this.searches.set(fen, search);
+    search.catch(() => this.searches.get(fen) === search && this.searches.delete(fen));
+    return search;
   }
 }
 

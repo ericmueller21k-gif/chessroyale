@@ -157,11 +157,11 @@ export const cardCrate = (offer: ShopOffer): string | undefined => {
   return id && crateDef(id) ? id : undefined;
 };
 
-/** The crates the bundle draws besides the Mythic Crate: the series crates the cards sell, in the cards' order, each as likely. */
+/** The crates the bundle draws besides the Mythic Crate: the series crates the cards sell, in the cards' order, each equally likely. */
 export const bundleCrates = (): string[] => [...new Set(Object.keys(SHOP.prices).map((o) => cardCrate(o as ShopOffer)).filter((id): id is string => !!id))];
 
 /**
- * The Boss Crate card's crates (Dec 13): every boss's crate, each as likely, but the crate of a boss still in the game for admins first
+ * The Boss Crate card's crates (Dec 13): every boss's crate, each equally likely, but the crate of a boss still in the game for admins first
  * (BOSS_ADMIN_FIRST) only for an admin, as the bonus crate's pool (bonus-crate.ts bonusPool).
  */
 export const shopBossCrates = (admin = false): BossCrateDef[] => BOSS_CRATES.filter((c) => admin || !adminFirst({ id: c.boss }));
@@ -172,12 +172,12 @@ export const offerOnSale = (offer: ShopOffer): boolean =>
 
 const pick = <T>(rng: Rng, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!;
 
-/** Rolls the Boss Crate card's crate: one of shopBossCrates, each as likely (one draw of `rng`, the server's). Its id ("boss-tiger"). */
+/** Rolls the Boss Crate card's crate: one of shopBossCrates, each equally likely (one draw of `rng`, the server's). Its id ("boss-tiger"). */
 export const rollShopBoss = (rng: Rng, admin = false): string => pick(rng, shopBossCrates(admin)).id;
 
 /**
  * Rolls the bundle's crates (Dec 13), with the server's randomness: SHOP.bundle.crates of them, each a Mythic Crate with
- * SHOP.bundleMythicChance, otherwise one of bundleCrates, each as likely. Their ids, in the order rolled.
+ * SHOP.bundleMythicChance, otherwise one of bundleCrates, each equally likely. Their ids, in the order rolled.
  */
 export function rollBundle(rng: Rng): string[] {
   const rest = bundleCrates();
@@ -195,10 +195,10 @@ const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
  * the same. The Boss Crate's count is the player's own pool (`admin`: an admin's has the crates of bosses in for admins first too).
  */
 export function offerLine(offer: CrateOffer, admin = false): string {
-  if (offer === "boss") return `It's one of ${shopBossCrates(admin).length} bosses' crates, each as likely, and opens without a key.`;
+  if (offer === "boss") return `It's one of ${shopBossCrates(admin).length} bosses' crates, each equally likely, and opens without a key.`;
   if (offer !== "bundle") return "It opens with a crate key.";
   const rest = bundleCrates().map((id) => `a ${crateName(id)}`);
-  const others = rest.length > 1 ? `${rest.slice(0, -1).join(", ")} or ${rest.at(-1)}, each as likely` : (rest[0] ?? "");
+  const others = rest.length > 1 ? `${rest.slice(0, -1).join(", ")} or ${rest.at(-1)}, each equally likely` : (rest[0] ?? "");
   return `You get ${SHOP.bundle.keys} crate keys and ${SHOP.bundle.crates} crates. Each crate has a ${pct(SHOP.bundleMythicChance)} chance of being a Mythic Crate. Otherwise it's ${others}.`;
 }
 
@@ -211,6 +211,9 @@ export const shortOfCoins = (price: number, have: number): string =>
  * price it didn't show. It names the price now, and the app shows that one from then on (account.ts priceNow).
  */
 export const priceMoved = (price: number): string => `The price is ${price.toLocaleString("en-US")} coins now. You weren't charged.`;
+
+/** The refusal of a buy that says no price at all (Dec 23): from a page opened before every buy sent the one it shows. */
+export const PAGE_TOO_OLD = "This page is out of date, so you weren't charged. Reload it, then buy again.";
 
 /** The discount's ribbon ("50% OFF"), or null with no discount (no ribbons then). */
 export const discountLabel = (discount: number = SHOP.discount): string | null =>

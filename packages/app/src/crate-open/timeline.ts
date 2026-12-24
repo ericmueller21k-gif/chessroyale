@@ -44,12 +44,11 @@ export function timeline(spinMs: number = CRATE_OPEN.spinMs, box = true, pull = 
 export type Timeline = ReturnType<typeof timeline>;
 
 /**
- * The bonus crate's card (Nov 24; docs/decisions/2026-11-24-bonus-crate.md): a beat after the item's card has formed (`afterCardMs`), the
- * item's stage dims and a short gold beam shoots up (`beamMs`), the bonus card forming over it (`cardAt`, `cardMs`), the beam then
- * fading back. In ms from the bonus's own start. `calmMs` (the review, Nov 25): after its OK, how long the item's card's buttons stay
- * inert (a double tap on OK, which sits over "Open another", opens nothing).
+ * "BONUS!" (Nov 24; Dec 23: the crate opens itself, docs/decisions/2026-12-23-bonus-crate-opens.md): the item's card has its moment
+ * (`afterCardMs`), then its stage dims, a short gold beam shoots up (`beamMs`) and the crate's card forms over it (`cardAt`, `cardMs`), stays
+ * `holdMs` and goes (`outMs`), and that crate's own opening starts. In ms from the bonus's own start, but `afterCardMs`.
  */
-export const BONUS = { afterCardMs: 700, beamMs: 320, cardAt: 160, cardMs: 340, calmMs: 300 } as const;
+export const BONUS = { afterCardMs: 1300, beamMs: 320, cardAt: 160, cardMs: 340, holdMs: 1700, outMs: 220 } as const;
 
 /**
  * How far the strip has moved at `u` (0 to 1 of the spin), as a share of the distance: a cubic ease-out (the old strip's quartic left
