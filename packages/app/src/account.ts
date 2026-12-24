@@ -303,8 +303,18 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a
   // server error is), never `{}` taken for the answer. A profile with no `user` threw on every screen that reads it (Nov 11,
   // timber.spec on main: "Cannot read properties of undefined (reading 'signedIn')").
-  if (!read || typeof read !== "object") throw Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
+  if (!read || typeof read !== "object") throw badAnswer();
   return read;
+}
+
+export const badAnswer = () => Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
+/**
+ * An answer with what the screen is about to read, or a failure like the server's own (Dec 24: an answer without it broke the whole app,
+ * on home and a player's profile, and again at every reload). `key`: a part every such answer has.
+ */
+export function having<T extends object>(answer: T, key: keyof T): T {
+  if (answer[key] === undefined || answer[key] === null) throw badAnswer();
+  return answer;
 }
 
 /**
@@ -2045,12 +2055,13 @@ export function noteTutorials(tutorials: TutorialPartId[]): void {
 
 /** Your quests (Nov 9, phase 3; the server deals the day's on the day's first read: server/quests.ts). */
 export async function fetchQuests(): Promise<QuestsAnswer> {
-  return api<QuestsAnswer>("/api/quests");
+  return having(await api<QuestsAnswer>("/api/quests"), "quests");
 }
 
 /** Today's free reroll of a daily quest: your quests after it (a refusal throws its message). */
 export async function rerollQuestNow(quest: string): Promise<QuestsAnswer> {
-  return (await api<{ quests: QuestsAnswer }>("/api/quests/reroll", { method: "POST", body: JSON.stringify({ quest }) })).quests;
+  const { quests } = having(await api<{ quests: QuestsAnswer }>("/api/quests/reroll", { method: "POST", body: JSON.stringify({ quest }) }), "quests");
+  return having(quests, "quests");
 }
 
 /** The test switch ?quests=<kind>[:<progress>[:<drop>]],… (test servers only): your quests set to these (the drop: none | boost | bonus). */
@@ -2146,7 +2157,7 @@ export async function reportPlayer(target: string, reason: string, match?: strin
 export async function fetchProfile(id: string): Promise<PublicProfile> {
   // (A guest's own page where sign-in is set up, Dec 14: made here, with nothing asked. A guest has nothing stored to show.)
   if (limitedGuest() && state.profile && id === state.profile.user.id) return guestPublicProfile(state.profile);
-  return api<PublicProfile>(`/api/profile/${encodeURIComponent(id)}`);
+  return having(await api<PublicProfile>(`/api/profile/${encodeURIComponent(id)}`), "id");
 }
 
 /** A guest's own profile page: the empty one every new account starts with (no games, no rank, level 1), in this device's look. */

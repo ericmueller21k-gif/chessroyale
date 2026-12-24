@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { BUY_LINES, ITEM_DEFS, PAYMENTS, rankView } from "@chessroyale/core";
-import { asServerAdmin, asSignedIn, giveCrates, giveItems, localSql, named, pageAccountId, soloFromHome, switchesOff, test, openBossRaid, wearItem, expectSameBoxes } from "./helpers.ts";
+import { asServerAdmin, asSignedIn, giveCrates, giveItems, localSql, named, pageAccountId, setCoins, soloFromHome, switchesOff, test, openBossRaid, wearItem, expectSameBoxes } from "./helpers.ts";
 import { VIEWPORTS, viewportContext } from "./viewports.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
@@ -484,6 +484,23 @@ test("rides for an admin (Oct 31; admins own one of every item): the Ride tab ha
 test.describe("your account not loading (Nov 20)", () => {
   // (No service worker: page.route sees every request the page makes.)
   test.use({ serviceWorkers: "block" });
+  test("the shop (Dec 24): it says so with Try again, never \"0\" coins, and comes right by itself once the server's back", async ({ page }) => {
+    await page.goto("/?nolanding");
+    await asSignedIn(page);
+    await setCoins(page, 45);
+    let failing = true;
+    await page.route("**/api/me*", (route) => (failing ? route.fulfill({ status: 500, json: { message: "down" } }) : route.fallback()));
+    await page.goto("/shop?nolanding");
+    await expect(page.getByText("HunChess couldn't load your account just now. Please try again.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    const coins = page.locator(".shop-coins-buy");
+    await expect(coins).toHaveText("…+");
+    failing = false;
+    // (Nobody taps: asked again 10 s on, a quarter random.)
+    await expect(coins).toHaveText("45+", { timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  });
+
   test("Profile never sits on \"Loading…\": the server failing, it says so, and Try again loads it; signed out of the site's gate (a 302 to its login), \"Sign in again\" there and in one notice over the app", async ({ page }) => {
     // The server failing your profile (twice: the load's own second try too).
     let failing = true;

@@ -599,6 +599,13 @@ describe("Delete account", () => {
   });
 });
 
+it("an answer without what the screen reads is a failure, never the answer (Dec 24: quests and a profile broke the whole app)", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  const { fetchProfile, fetchQuests, rerollQuestNow } = await import("../src/account.ts");
+  const { loadBuy, loadPurchases } = await import("../src/payments.ts");
+  for (const ask of [fetchQuests, () => rerollQuestNow("q"), () => fetchProfile("someone"), loadBuy, loadPurchases]) await expect(ask()).rejects.toThrow(t("notices.badAnswer"));
+});
+
 describe("a change the server didn't save says so (Dec 24: Settings' switches and the locker's pawn color went back without a word)", () => {
   it("the flag, the email choices and the pawn color go back to what's stored, each with why", async () => {
     const flag = { show: true, country: "US" };

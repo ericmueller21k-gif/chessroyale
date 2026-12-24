@@ -8,7 +8,7 @@ import { Fit } from "../components/Fit.tsx";
 import { ChatText, sayLabel } from "../chat-emoji.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_PACKS_SHOP, GOD_KING_SHOP, MYTHIC_CRATE, PAYMENTS, SHOP, SHOP_CATEGORIES, SHOP_ITEMS, SHOP_TAB_COLORS, cardCrate, chatPack, chatPickCap, chatSays, crateName, offerOnSale, shopItem, shopOffersPack, wornFromLocker, type CrateOffer, type ShopOffer, type ShopSlot } from "@chessroyale/core";
-import { account, buyCrateKey, buyShopCrate, buyShopItem, discounted, itemPrice, priceNow, type CratesBought } from "../account.ts";
+import { account, accountUnknown, buyCrateKey, buyShopCrate, buyShopItem, discounted, itemPrice, priceNow, type CratesBought } from "../account.ts";
 import { openProfile } from "../profile-nav.ts";
 import { KingEffectPreview } from "../components/Cosmetics.tsx";
 import { BetaCrateArt, BossCrateArt, BundleArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
@@ -61,6 +61,8 @@ function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shop = profile?.shop;
+  // (Not known, the account not loaded yet or at all: never "0", as if your coins had gone. Dec 24.)
+  const count = shop || (!accountUnknown() && !account().failed) ? num(shop?.coins ?? 0) : "…";
   // (Back from Stripe's page, /shop?paid=…: the coin pop-up opens to say how it went. PR 8.)
   const [returned, setReturned] = useState(checkoutReturn);
   const [coins, setCoins] = useState(() => returned !== null);
@@ -94,8 +96,8 @@ function ShopTabs({ onBack, initial, crate, onHandbook, demo }: { onBack: () => 
       <div class="shop-head">
         <BackButton onClick={onBack} />
         {/* (The coin count opens the coin pop-up over the shop: Eric, Dec 2, "it should be like a pop-up, big pop-up".) */}
-        <button type="button" class="shop-coins shop-coins-buy" aria-label={t("shop.coinsButton", { n: shop?.coins ?? 0, coins: num(shop?.coins ?? 0) })} onClick={() => (play("menuSelect"), setCoins(true))}>
-          <Coin size={30} /> {num(shop?.coins ?? 0)}
+        <button type="button" class="shop-coins shop-coins-buy" aria-label={t("shop.coinsButton", { n: shop?.coins ?? 0, coins: count })} onClick={() => (play("menuSelect"), setCoins(true))}>
+          <Coin size={30} /> {count}
           <span class="shop-coins-plus" aria-hidden="true">
             +
           </span>

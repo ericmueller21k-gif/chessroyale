@@ -3,7 +3,7 @@ import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
-import { account, api, failureOf, isBusy, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
+import { account, api, badAnswer, failureOf, isBusy, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
 import { liveNow, onLive } from "./live.ts";
 import { onTradesChange, tradesWaiting } from "./trades.ts";
 
@@ -188,7 +188,7 @@ function apply(next: FriendsState) {
 /** An answer that's none of the three is a failure like the server's own, never "sign in". */
 function known(a: FriendsAnswer): FriendsAnswer {
   if ("state" in a || "off" in a || "signIn" in a) return a;
-  throw Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
+  throw badAnswer();
 }
 
 function takeAnswer(a: FriendsAnswer) {

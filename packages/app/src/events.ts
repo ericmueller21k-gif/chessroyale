@@ -15,7 +15,7 @@ import {
   type CupSummary,
   type CupYou,
 } from "@chessroyale/core";
-import { account, api, failureOf, type AccountFailure } from "./account.ts";
+import { account, api, badAnswer, failureOf, having, type AccountFailure } from "./account.ts";
 
 /**
  * The Weekly Cup in the app (docs/areas/events.md): one shared read of GET /api/events (the Events card, the pop-up, home's prize notice,
@@ -95,8 +95,7 @@ export async function refreshEvents(): Promise<void> {
   asking = true;
   try {
     const before = deviceNow();
-    const a = await api<CupList>("/api/events");
-    if (!Array.isArray(a.events) || !a.you) throw Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
+    const a = having(having(await api<CupList>("/api/events"), "events"), "you");
     skew = a.now - Math.round((before + deviceNow()) / 2);
     list = a;
     trouble = null;
@@ -266,7 +265,7 @@ export function popDue(l: CupList | null, now = serverNow()): string | null {
 export async function fetchEventPage(id: string): Promise<CupPage> {
   const before = deviceNow();
   const p = await api<CupPage & { message?: string }>(`/api/events/${id}`);
-  if (!p.event) throw Object.assign(new Error(fromServer(p.message) ?? t("notices.badAnswer")), { status: p.message ? 404 : 502 });
+  if (!p.event) throw p.message ? Object.assign(new Error(fromServer(p.message)), { status: 404 }) : badAnswer();
   skew = p.now - Math.round((before + deviceNow()) / 2);
   return p;
 }
@@ -297,7 +296,7 @@ export async function eventAction(
 
 export const fetchPast = async () => {
   const past = await api<CupPast[]>("/api/events/past");
-  if (!Array.isArray(past)) throw Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
+  if (!Array.isArray(past)) throw badAnswer();
   return past;
 };
 export const fetchFeatured = () =>

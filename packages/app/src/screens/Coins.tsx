@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { MONTHS, PAYMENTS, SHOP, birthYears, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
-import { account, limitedGuest } from "../account.ts";
+import { account, accountUnknown, limitedGuest } from "../account.ts";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { Coin } from "../components/Coin.tsx";
 import { CoinReveal } from "../components/CoinReveal.tsx";
@@ -297,6 +297,8 @@ type Moment =
 export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => void; onHandbook?: (section: string) => void; returned?: string | null }) {
   const { profile, config } = useAccount();
   const coins = profile?.shop?.coins ?? 0;
+  // (Not known while the account hasn't loaded: never "0". Dec 24.)
+  const count = profile || (!accountUnknown() && !account().failed) ? num(coins) : "…";
   const [status, setStatus] = useState<BuyAnswer | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -387,8 +389,8 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
             </button>
           </div>
           <div class="coins-balance">
-            <span class="coins-count" aria-label={t("coins.count", { n: num(coins) })}>
-              <Coin size={40} /> {num(coins)}
+            <span class="coins-count" aria-label={t("coins.count", { n: count })}>
+              <Coin size={40} /> {count}
             </span>
             <p class="coins-earn">{earnLine()}</p>
           </div>
