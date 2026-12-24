@@ -16,7 +16,7 @@
   "results.noResult": "Без результата",
   "results.boardsWon": "Выиграно досок: {n} из {of}",
   "results.bossDefeated": "Победа над {boss}!",
-  "results.bossWins": "Победа за боссом: {boss}",
+  "results.bossWins": "Победа за {boss}",
   "results.bossDraw": "Ничья: {boss}",
   "results.youWon": "Матч за тобой!",
   "results.nothingCounts": "Ни тебе, ни против тебя ничего не засчитано.",
