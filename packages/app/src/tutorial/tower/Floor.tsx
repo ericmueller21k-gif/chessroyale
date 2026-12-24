@@ -104,9 +104,8 @@ export class FloorDemo {
     await this.yourTurn(ply + 2);
   }
   /** Your champion tapped: his real menu opens. */
-  async openMenu(): Promise<void> {
+  openMenu(): void {
     document.querySelector<HTMLElement>('.tut-stage [data-tut~="champion"] .gk-unit-btn')?.click();
-    await this.ctx.wait(300);
   }
   /** Roll tapped: the real roll, until it's your move again. */
   async roll(): Promise<void> {

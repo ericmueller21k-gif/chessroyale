@@ -164,18 +164,22 @@ const boxFault = (page: Page) =>
     return null;
   });
 
+/** The steps that follow a tap at once, by part: the page stays dimmed from the line before to theirs (the layout watch, Dec 24). */
+const HANDOVERS: Record<string, readonly string[]> = { duel: ["control", "sheet", "back"], boss: ["play"], tower: ["meter", "roll"] };
+
 /**
  * On a computer his box stands still (the director, Dec 23, after the layout watch): through a whole part, at three windows, it never moves
- * while a step is up, nor on its way out. And at each step as you come to it, nothing `boxFault` looks for. (`from`, `until`: as `boxRule`'s.)
+ * while a step is up, nor on its way out. And at each step as you come to it, nothing `boxFault` looks for. His box is never
+ * seen empty, and the page is never bright before a step in HANDOVERS. (`from`, `until`: as `boxRule`'s.)
  */
 export function stillRule(part: string, { from, until }: { from?: string; until?: string } = {}) {
   test(`on a computer the narrator's box stands still, and off every button and clock: ${part}${from ? ` from ${from}` : ""}${until ? ` until ${until}` : ""}`, async ({ page }, info) => {
     test.skip(info.project.name !== "desktop", "a computer's rule");
     test.setTimeout(640_000);
-    await page.addInitScript(() => {
+    await page.addInitScript((handovers) => {
       const w = window as unknown as { __moves: string[] };
       w.__moves = [];
-      let [was, step, moves] = ["", "", 0];
+      let [was, step, moves, bright, empty] = ["", "", 0, 0, 0];
       requestAnimationFrame(function look() {
         requestAnimationFrame(look);
         const [root, box] = [document.querySelector<HTMLElement>(".tut-root[data-step]"), document.querySelector<HTMLElement>(".tut-box")];
@@ -183,6 +187,12 @@ export function stillRule(part: string, { from, until }: { from?: string; until?
         const at = `${box.style.left} ${box.style.top} ${box.style.width}`;
         const talks = root.dataset.state === "line";
         const fresh = step !== (step = talks ? root.dataset.step! : step);
+        if (!document.querySelector(".tut-dim")) bright++;
+        if (fresh && bright && handovers.includes(step)) w.__moves.push(`${step}: the page was bright for ${bright} frames before it`);
+        if (talks) bright = 0;
+        const bare = !box.querySelector(".tut-words")!.textContent && Number(getComputedStyle(box).opacity) > 0.02;
+        if (bare && !empty++) w.__moves.push(`${step}: his box was empty on its way out`);
+        if (!bare) empty = 0;
         if (fresh) moves = 0;
         else if (at !== was && was) {
           if (talks) w.__moves.push(`${step} moved ${++moves} ${moves > 1 ? "times" : "time"}: ${was} to ${at}`);
@@ -190,7 +200,7 @@ export function stillRule(part: string, { from, until }: { from?: string; until?
         }
         was = at;
       });
-    });
+    }, HANDOVERS[part] ?? []);
     const faults: string[] = [];
     for (const [width, height] of [[1366, 768], [1886, 959], [900, 700]] as const) {
       await page.setViewportSize({ width, height });

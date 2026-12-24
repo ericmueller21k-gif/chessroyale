@@ -63,24 +63,24 @@ export function boxesOf(name: string, root: HTMLElement): SpotBox[] {
   return [{ top: b.top + row * s, left: b.left + col * s, width: s, height: s, radius: 0, scale: 1 }];
 }
 
-/** How long at most he waits for what a step lights to come in (ms). */
-const COMES_IN_MS = 600;
-/**
- * Waits until what a step lights is drawn and stands still: a sheet slides up, a menu opens. He begins after it, so his box is placed once, by
- * where it ends up.
- */
-export async function cameIn(names: readonly string[]): Promise<void> {
-  const things = names.filter((n) => !SQUARE.test(n));
-  const end = performance.now() + COMES_IN_MS;
-  const coming = () => {
-    const els = things.map(named);
-    if (els.some((e) => !e.length)) return true;
-    return document.getAnimations().some((a) => {
-      const on = a.playState === "running" && a.effect instanceof KeyframeEffect && a.effect.getComputedTiming().endTime !== Infinity ? a.effect.target : null;
-      return !!on && els.flat().some((e) => on.contains(e));
-    });
-  };
-  while (coming() && performance.now() < end) await new Promise(requestAnimationFrame);
+/** What's on its way in or out on a part's screens now: a sheet slides up, a menu opens, a card grows. Not a board's pieces, nor what goes on for ever. */
+export const coming = (): Animation[] =>
+  document.getAnimations().filter((a) => {
+    const on = a.effect instanceof KeyframeEffect ? a.effect.target : null;
+    return a.playState === "running" && a.effect!.getComputedTiming().endTime !== Infinity && !!on && !on.closest(".tut-over, .board.hb") && !!(on.closest(".tut-stage") || !on.closest("#app"));
+  });
+/** Whether what a step lights is in one of those: it's just opening. */
+export const opensWith = (moving: readonly Animation[], names: readonly string[]): boolean =>
+  names.some((n) => named(n).some((el) => moving.some((a) => (a.effect as KeyframeEffect).target!.contains(el))));
+/** What `read` finds with those where they come to rest. They're put back at once, before anything is drawn. */
+export function atRest<T>(moving: readonly Animation[], read: () => T): T {
+  const was = moving.map((a) => a.currentTime);
+  for (const a of moving) a.currentTime = a.effect!.getComputedTiming().endTime!;
+  try {
+    return read();
+  } finally {
+    moving.forEach((a, i) => (a.currentTime = was[i]!));
+  }
 }
 
 /** Brings what `name` lights to the middle of the page it's on (a phone's page is longer than its screen). */

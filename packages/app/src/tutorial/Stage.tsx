@@ -12,7 +12,7 @@ import { dipMusic, undipMusic } from "../music.ts";
 import { captureError } from "../problems.ts";
 import { BarsOnClock, TutorialClock } from "./clock.ts";
 import { EndCard } from "./EndCard.tsx";
-import { aboutOf, boardsIn, boxesOf, bringUp, cameIn, covers, farFrom, inside, openBoards, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
+import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
@@ -194,7 +194,6 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
       now: deviceNow,
       failed: closeOn,
       typeMs: lineMs,
-      ready: cameIn,
       dark: async (on) => {
         darkEl.current?.classList.toggle("on", on);
         await wait(TUTORIAL.skipAheadMs);
@@ -321,7 +320,11 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
 
   const View = part.View;
   const line = cur?.line ?? null;
-  const text = line?.line ? lineText(line.line) : "";
+  // (His words stay in the box while it fades, so it's never seen empty.)
+  const said = useRef(cur);
+  if (line?.line) said.current = cur;
+  const says = said.current;
+  const text = says?.line.line ? lineText(says.line.line) : "";
   // (A place chosen just as he was tapped on is never drawn: he goes from where he is.)
   const stands = useRef(place);
   if (state.kind === "line" || !stands.current) stands.current = place;
@@ -376,7 +379,7 @@ function Running({ part, at, back }: { part: AnyPart; at: string | null; /** Wha
             />
           )}
           <div class={`tut-box${line?.line && !done ? " on" : ""}`} data-testid="tut-box" style={boxStyle ?? undefined}>
-            <Narrator text={text} at={line?.at ?? 0} whole={!!line?.whole} hint={tt(line?.last && cur?.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
+            <Narrator text={text} at={says?.line.at ?? 0} whole={!!says?.line.whole || !line?.line} hint={tt(says?.line.last && says.step.only ? "tutorial.kit.tapGlow" : "tutorial.kit.tap")} hidden={!line?.line || done} />
           </div>
           <div ref={darkEl} class="tut-dark" aria-hidden="true" />
           {asking && !done && <SkipAsk onKeep={() => setAsking(false)} onSkip={() => { setAsking(false); setSkipped(true); }} />}
@@ -405,18 +408,25 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
   frame.current = onFrame;
   const says = useRef(saying);
   says.current = saying;
+  /** What was on its way in as the step began, and until when the light and his box stand by where it comes to rest. */
+  const opens = useRef<{ now: Animation[]; until: number }>({ now: [], until: 0 });
   const measure = () => {
-    const root = over.current;
-    if (!root) return;
     const fresh = step !== lastStep.current;
     lastStep.current = step;
-    if (fresh) {
-      glideUntil.current = last.current.lit.length && !reducedMotion() ? performance.now() + TUTORIAL.glideMs + 50 : 0;
-    }
+    const o = opens.current;
+    if (fresh) opens.current = { now: step ? coming() : [], until: performance.now() + TUTORIAL.glideMs + 50 };
+    else if (performance.now() < o.until && o.now.some((a) => a.playState === "running")) return;
+    atRest(fresh ? opens.current.now : [], () => read(fresh));
+  };
+  const read = (fresh: boolean) => {
+    const root = over.current;
+    if (!root) return;
     const [W, H] = [root.clientWidth, root.clientHeight];
     const wide = W >= 900;
     const moved = screen.current !== (screen.current = `${W} ${H}`);
     const names = step ? litNames(step as Step<never>) : [];
+    // (The light glides to the next thing, and goes straight to one that's just opening, in the same frame as his box.)
+    if (fresh) glideUntil.current = last.current.lit.length && !reducedMotion() && !opensWith(opens.current.now, names) ? performance.now() + TUTORIAL.glideMs + 50 : 0;
     // (A phone turned: what the part had scrolled to comes back on the screen, once the page is drawn at its new size. What it never scrolled to
     // stays where the game puts it, so a thing the game draws off the screen is still found by the test, e2e/tutorial-box.ts.)
     const b = brought.current;
