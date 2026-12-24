@@ -8,7 +8,7 @@
 
 **Checks.** New: `packages/app/test/worn-fit.test.ts` (no head item passes the cap on any skin; only those two skins draw one smaller). It fails without the fix, and it fails for a new tall hat until it's listed. No existing check changed or removed.
 
-**Tested.** App typecheck; 61 unit tests in the 8 files about items, pieces, banners and town rides. Looked at on 25 screens on a phone and a computer, and at every key size on home and the boss end page.
+**Tested.** App typecheck; 61 unit tests in the 8 files about items, pieces, banners and town rides. Looked at on 27 pages, the town and a boss battle, on a phone and a computer, and at every key size on home and the boss end page.
 
 **Stills.** Branch `stills/items-worn`: before and after, and both key-size sheets.
 
