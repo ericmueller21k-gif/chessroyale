@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { QUICK_CHAT } from "@chessroyale/core";
+import { GLOBAL_CHAT, QUICK_CHAT } from "@chessroyale/core";
 import { asSignedIn, chatTyper, createLobbyFromHome, named, pickMode, quickLine, soloFromHome, test, expectSameBoxes } from "./helpers.ts";
 
 /**
@@ -210,6 +210,9 @@ test("typed chat (Nov 7) in the queue's lobby chat and the match: signed-in play
   await expect(cyField).toHaveAttribute("placeholder", "Sign in to chat.");
   for (const name of ["Quick chat: your lines", "Emoji", "Send"]) await expect(lobby(cy).getByRole("button", { name, exact: true })).toBeDisabled();
   await expect(lobby(cy).locator(".qbuttons")).toHaveCount(0);
+  // The field stops at the server's own limit (Dec 24: it took 200 letters, and past 80 the message was refused and lost).
+  await lobby(bo).getByRole("textbox", { name: "Send a message" }).fill("a".repeat(GLOBAL_CHAT.maxChars + 20));
+  await expect(lobby(bo).getByRole("textbox", { name: "Send a message" })).toHaveValue("a".repeat(GLOBAL_CHAT.maxChars));
   // The filter: Bo's link never goes, and he's told why.
   await lobby(bo).getByRole("textbox", { name: "Send a message" }).fill("add me on discord");
   await lobby(bo).getByRole("textbox", { name: "Send a message" }).press("Enter");
