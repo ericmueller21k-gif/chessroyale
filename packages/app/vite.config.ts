@@ -255,7 +255,10 @@ const COMMIT = (() => {
 })();
 const VERSION = COMMIT?.slice(0, 12) ?? "dev";
 
-/** Writes dist/version.json: the version, the commit and when it was built (not precached: see serviceWorker). */
+/**
+ * Writes dist/version.json: the version, the commit and when it was built (not precached: see serviceWorker), and each area's English
+ * words' file (`english`), which the app asks for again by another address when it didn't load (src/i18n/index.ts, `read`).
+ */
 function versionFile(): Plugin {
   let outDir = "dist";
   return {
@@ -265,7 +268,8 @@ function versionFile(): Plugin {
       outDir = config.build.outDir;
     },
     closeBundle() {
-      writeFileSync(join(outDir, "version.json"), JSON.stringify({ version: VERSION, commit: COMMIT, built: new Date().toISOString() }) + "\n");
+      const english = Object.fromEntries(readdirSync(join(outDir, "assets")).flatMap((f) => (/^english-(\w+?)-.+\.js$/.exec(f)?.slice(1) ?? []).map((area) => [area, `/assets/${f}`])));
+      writeFileSync(join(outDir, "version.json"), JSON.stringify({ version: VERSION, commit: COMMIT, built: new Date().toISOString(), english }) + "\n");
     },
   };
 }

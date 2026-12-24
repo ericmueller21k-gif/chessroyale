@@ -38,10 +38,7 @@ const lobby =
 const press = (name: string) => document.querySelector<HTMLElement>(`.tut-stage [data-tut~="${name}"]`)?.click();
 
 /** The folded card opened. */
-const openOther: Scene = async (d) => {
-  press("floor-boss-moo");
-  await d.ctx.wait(400);
-};
+const openOther = () => press("floor-boss-moo");
 /** The floor on your turn, with the second boss's card open, the dice rolled or your champion's menu up. */
 const floor =
   (ply: number, more: { other?: boolean; rolled?: boolean; menu?: boolean } = {}): Scene =>
@@ -49,8 +46,8 @@ const floor =
     d.ctx.pawn.off();
     show(d, "floor");
     await d.floor.show(ply, more.rolled);
-    if (more.other) await openOther(d);
-    if (more.menu) await d.floor.openMenu();
+    if (more.other) openOther();
+    if (more.menu) d.floor.openMenu();
   };
 const result: Scene = async (d) => {
   await floor(MATE_PLY)(d);
