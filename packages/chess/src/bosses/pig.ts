@@ -300,6 +300,12 @@ export function dragCandidates(fen: string, seed: number, s: Pick<BossPowerSetti
 /** Past this many pawns either way the game counts as decided for a drag (its loss can't be read): none. */
 const DRAG_DECIDED = 4;
 
+/**
+ * The test switch ?power=drag, solo: the same middle, no edges, so a drag comes whatever he and you play. With your pieces at home he can
+ * only rope a pawn, and a pawn pulled forward is a free move for you: none in the real band (docs/decisions/2026-12-24-wrangler-drag-switch.md).
+ */
+const DRAG_ANY = { ...BOSS_POWERS, dragLoss: [BOSS_POWERS.dragLoss[0] - 1000, BOSS_POWERS.dragLoss[1] + 1000] as const };
+
 /** A drag as the engine scored it: the crowd's expected score after it (the crowd to move), and whether its line has a forced mate. */
 export interface DragScore {
   drag: string;
@@ -1010,7 +1016,7 @@ export async function pigTurn(engines: readonly EngineLike[], fen: string, ask: 
     const pick = await showdownFrom(engines, after, ask.seed, { scout, test }).catch(() => null);
     if (pick) return { move: m, showdown: pick.spec, edge: pick.gain, ...(pick.outside ? { outside: true } : {}) };
   }
-  const drag = ask.drag || test ? ((await dragFrom(engines, after, ask.seed).catch(() => null))?.drag ?? "") : undefined;
+  const drag = ask.drag || test ? ((await dragFrom(engines, after, ask.seed, ask.dragAny ? DRAG_ANY : BOSS_POWERS).catch(() => null))?.drag ?? "") : undefined;
   return { move: m, ...(ask.showdown ? { showdown: "" } : {}), ...(drag !== undefined ? { drag } : {}) };
 }
 
@@ -1304,7 +1310,7 @@ export const pigBattle = {
     if (!ask || ask.pull) return ask;
     const showdown = ask.showdown && !calmNow(b) ? ask.showdown : null;
     const drag = !!ask.drag && !calmNow(b, true);
-    return showdown || drag ? { ...(showdown ? { showdown } : {}), ...(drag ? { drag: true as const } : {}), seed: ask.seed } : null;
+    return showdown || drag ? { ...(showdown ? { showdown } : {}), ...(drag ? { drag: true as const, ...(b.settings.bossPowerTest === "drag" ? { dragAny: true as const } : {}) } : {}), seed: ask.seed } : null;
   },
 };
 
