@@ -15,22 +15,23 @@ Findings 126 and 130 to 135 of the layout audit, and the admins' icons over the 
 - **The reward card** holds three prizes, and "10/10 ✓" stays on one line. Both on computers too.
 - **A Squads leader's card at 320x568:** PLAY is 56 px high (24 before) and Leave the party is on the screen.
 - **Admins:** ⚡ and 🏆 stand under the champion or right of him, off the tabs.
-- No new text. "11830" in the Players tab was already fixed on main: 5 px or more between the two numbers, with a four-digit rating too.
+- No new text. "11830" in the Players tab was already fixed on main.
 
 **Checked**
 - All of these at 440x786, 390x664, 360x640 and 320x568 (end pages not at 320), in a real raid and a tower party of two.
 - End pages at 430x932, both tablet sizes and five computer windows, light and dark, against main: nothing moved, apart from the
   "Unranked" line, which the raid test page now shows as a real raid does.
-- Typecheck, the app's 4,881 unit tests (before main's last merge and the chat row's change; CI runs them again), and the specs of the areas touched. Three tests failed there: the one below, and two on the
-  desktop (`boss-result` raid page, `quests` reroll) that passed on two reruns each. The changed tests also
-  pass with #1786 merged in locally; `QuickChat.tsx` then conflicts on the Send button: keep both `aria-label` and `data-en`.
+- The app's 4,894 unit tests and the specs of the areas touched. Two desktop tests failed once and passed on two reruns each. With #1786 merged
+  in locally the changed tests pass; `QuickChat.tsx` then conflicts on the Send button: keep both `aria-label` and `data-en`.
+- The PR's first run found two faults, fixed here: a 1 v 1's chat "⋯" lay over Match options on a phone, and the shorter coin strip cut
+  its words where the parts take two lines (now checked at 390x664 too).
 - Known and left: a raid's Home is past the bottom on a tablet on its side (1024x768), as on main.
 - Sheets: `end-light.png`, `end-dark.png`, `chat-light.png`, `chat-dark.png` on `stills/layout-fixes-17b`.
 
 **Checks added** (each fails on main): `boss-result.spec.ts` (end pages), `boss-dock.spec.ts` (chat, field and its buttons, admins' icons),
-`panel.spec.ts` (50 v 50 chat), `quests.spec.ts` (prizes, one line), `squads-play.spec.ts` (the leader's card).
+`panel.spec.ts` (50 v 50 chat), `quests.spec.ts` (prizes, one line), `squads-play.spec.ts` (the leader's card), `ranked-1v1.spec.ts` (the chat's header).
 
-**Check changed:** `silly-fit.spec.ts`, his longest tip over the newest message: at most 0.5 px → 40 px at 320x568 only. It passed there
-because no message could be read. Other sizes, "never hidden" and "never over the field" are as before.
+**Checks changed:** `silly-fit.spec.ts`, his longest tip over the newest message: at most 0.5 px → 40 px at 320x568 only (it passed
+because no message could be read). `xp.spec.ts`, on a phone up to 720 px tall: the coin strip 80 → 66 px, one quest's card 78 → 65 px.
 
 **Lane:** targeted. No server or protocol change.
