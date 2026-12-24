@@ -1,0 +1,13 @@
+import { pickMode, test } from "../../e2e/helpers.ts";
+import { SIX } from "./nine.ts";
+import { account } from "./watch-account.ts";
+import { only, shooter } from "./shots.ts";
+/** The two names beside the clocks of a 1 v 1, reached from home's PLAY (`home`) and by loading its page (`page`), in the vote and then in play with the speed DN_PICK (Rapid; its clock is the widest): how much of each is cut (px), its size, and the strip's width each time that changes. Both players have 16 letters. */
+for (const v of SIX) if (only([v]).length) for (const way of ["home", "page"]) test(`names in a 1 v 1 from ${way} on ${v.label}`, async ({ browser }) => {
+  test.setTimeout(120_000); const a = await account(browser, v, { name: "Maximilian Wolfe" }), b = await account(browser, v, { name: "Bartholomew King" }), pool = `n${Math.random().toString(36).slice(2, 9)}`;
+  const A = shooter(a, v, `dn-${way}`); const read = (p: any) => p.evaluate(() => [...document.querySelectorAll(".dv-strip")].map((s: any) => { const n = s.querySelector(".dv-name"), g = document.createRange(); g.selectNodeContents(n); const w = g.getBoundingClientRect().width, r = n.getBoundingClientRect().width; return `${n.textContent}: ${w > r + 0.5 ? `CUT by ${Math.round(w - r)}` : "whole"} at ${getComputedStyle(n).fontSize}, strip ${s.clientWidth}, tight ${s.dataset.tight ?? "-"}`; }));
+  await a.addInitScript(() => { const seen: string[] = ((window as any).__widths = []); const look = () => { requestAnimationFrame(look); const s = document.querySelector(".dv-strip"); if (!s) return; const w = String(s.clientWidth); if (seen.at(-1)?.split(" ")[0] !== w) seen.push(`${w} at ${Math.round(performance.now())}`); }; look(); });
+  for (const p of [a, b]) { if (way === "home") { await p.goto(`/?nolanding&debug&pool=${pool}`); await pickMode(p, "1 v 1"); await p.getByRole("button", { name: "PLAY", exact: true }).click(); } else await p.goto(`/1v1?nolanding&debug&pool=${pool}`); await p.waitForTimeout(1500); }
+  await a.locator(".dv-vote").waitFor({ timeout: 30_000 }); await a.waitForTimeout(1500);
+  for (const [n, p] of [["a", a], ["b", b]] as const) console.log(`NAMES ${v.id} ${way} ${n} ${JSON.stringify(await read(p))}`); for (const p of [a, b]) await p.getByRole("button", { name: new RegExp(`^Pick ${process.env.DN_PICK ?? "Rapid"}`) }).click(); await a.waitForFunction(() => (window as any).duel?.snapshot()?.phase === "play", null, { timeout: 30_000 }); await a.waitForTimeout(800); await A.shoot(`dn-${way}-play`); for (const [n, p] of [["a", a], ["b", b]] as const) console.log(`IN PLAY ${v.id} ${way} ${n} ${JSON.stringify(await read(p))}`); await a.close(); await b.close();
+});

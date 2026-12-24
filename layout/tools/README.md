@@ -157,6 +157,10 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | The Battle Tower's shop | `watch-towershop` |
 | The Battle Tower's shop during a climb, every item | `watch-shopclimb` |
 | Three real players climbing the tower together | `watch-towerpeople`; `TP_PART=leave` for how long the invite lobby shows before a floor, and players leaving |
+| Two real players in one Squads party, from home and back | `watch-squadspeople`; `SP_PLAY=worst` for a quick knock-out, `SP_SKIP=45` to reach the final (45 s a round, no rewards). Without them a match takes over 18 minutes |
+| Two real players in a 1 v 1, a second game and home | `watch-duelpeople` |
+| The names beside the clocks in a 1 v 1, in the vote and in play | `watch-duelnames` (`DN_PICK=Blitz`) |
+| Pages that flash up between two others | `watch-flash.ts`, used by the two walks above: every frame, which page is up and for how long, with a film of the short ones |
 | Three players in the test address's boss lobby | `watch-raidpeople` (`RP_BOSS`, `RP_MOVES`, `RP_TURNS`, `RP_LAST=h`) |
 | The gap between the rating and the number after it in the players' list | `watch-elofire` (`EF_TURNS=5`) |
 | Sign-up in every language: rows with under a tenth to spare, and a phone's keyboard that lies over the page | `watch-signspare` (`SL_LANGS=en,de`). Its ruler reads the gray words in a box about 14% too wide: look at the picture |

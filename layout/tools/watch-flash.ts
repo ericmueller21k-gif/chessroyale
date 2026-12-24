@@ -1,0 +1,18 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
+/**
+ * Pages that flash up between two others. `await flash(page, "a", size)` watches every frame from then on: which pages, cards and headings are on screen (`sig`), and for how long; and films the page. When one set of them
+ * was up for less than FLASH_MS (1500), the film's frames from 300 ms before it to 300 ms after it are kept as fl-<nn>-<who>-<ms>ms-<k>.jpg. `save()` writes flash-<who>--<size>.json: every set in order, its time, its words. Load it before the first goto.
+ */
+export async function flash(page: Page, who: string, size: string, out = process.env.STILLS_OUT!) {
+  mkdirSync(out, { recursive: true }); const short = Number(process.env.FLASH_MS ?? 1500), runs: { sig: string; words: string; url: string; from: number; ms: number }[] = []; let ring: { at: number; jpg: Buffer }[] = [], n = 0, cur: any = null;
+  const close = (at: number) => { if (!cur) return; const r = { ...cur, ms: Math.round(at - cur.from) }; runs.push(r); cur = null; if (r.ms < short && runs.length > 1) setTimeout(() => { const id = String(n++).padStart(2, "0"); const fr = ring.filter((f) => f.at > r.from - 300 && f.at < at + 300); r.film = `fl-${id}-${who}`; const every = Math.max(1, Math.ceil(fr.length / 10)); fr.filter((_, i) => i % every === 0).forEach((f, i) => writeFileSync(`${out}/fl-${id}-${who}-${r.ms}ms-${String(i).padStart(2, "0")}-${Math.round(f.at - r.from)}--${size}.jpg`, f.jpg)); }, 700); };
+  await page.exposeFunction("__flash", (sig: string, words: string, url: string, at: number) => { close(at); cur = { sig, words, url, from: at }; });
+  await page.addInitScript(() => { let was = ""; const seen = (e: Element) => (e as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true }), look = () => { requestAnimationFrame(look); const app = document.querySelector("#app") ?? document.body; if (!app) return; const parts = new Set<string>(), tall = innerHeight * innerWidth * 0.05;
+      for (const e of document.querySelectorAll<HTMLElement>("#app > *, #app > * > *, .screen, main, .fd-splash, [role=dialog], [role=alertdialog]")) { const b = e.getBoundingClientRect(); if (b.width * b.height < tall || b.bottom <= 0 || b.top >= innerHeight || !seen(e)) continue; parts.add((e.getAttribute("role")?.includes("dialog") ? "*" : "") + (typeof e.className === "string" ? e.className.split(" ").filter((c) => !/^(is-|has-|in$|out$)/.test(c)).slice(0, 2).join(".") : "") || e.tagName.toLowerCase()); }
+      const heads = [...document.querySelectorAll<HTMLElement>("h1, h2")].filter((e) => seen(e) && e.getBoundingClientRect().height > 0).slice(0, 3).map((e) => e.innerText.replace(/\d+/g, "#").slice(0, 40)); const sig = `${[...parts].join(" ")} | ${heads.join(" / ")}`; if (sig === was) return; was = sig; (window as any).__flash?.(sig, app.textContent!.replace(/\s+/g, " ").slice(0, 160), location.pathname, Date.now()); };
+    requestAnimationFrame(look); });
+  const cdp = await page.context().newCDPSession(page); cdp.on("Page.screencastFrame", (f) => { void cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => undefined); const at = (f.metadata.timestamp ?? Date.now() / 1000) * 1000; ring.push({ at, jpg: Buffer.from(f.data, "base64") }); while (ring.length && ring[0]!.at < at - 5000) ring.shift(); });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 60, maxWidth: 960, maxHeight: 800, everyNthFrame: 2 });
+  return { runs, mark: (w: string) => runs.push({ sig: `--- ${w}`, words: "", url: "", from: Date.now(), ms: 99999 }), save: () => { close(Date.now()); writeFileSync(`${out}/flash-${who}--${size}.json`, JSON.stringify(runs, null, 1)); } };
+}
