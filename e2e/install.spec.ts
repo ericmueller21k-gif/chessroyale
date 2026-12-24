@@ -104,10 +104,12 @@ test.describe("never waiting for good, no service worker (a first visit, before 
   });
 
   // (Dec 24, a review: the tap did nothing, nor did any tap after it. The words are a file of their own since the languages.)
-  test("a sheet whose words won't load (Dec 24) says so over the screen, closes, says so at the next tap too, and Try again opens it, never loading the page again except as stale.ts does", { tag: "@phone-only" }, async ({ page }) => {
+  // (An older browser, CI's and Safari, keeps a failed file and never asks for it again: Try again did nothing there. The second case is
+  // that browser in any browser: the file's own address stays failed.)
+  for (const kept of [false, true]) test(`a sheet whose words won't load (Dec 24) says so over the screen, closes, says so at the next tap too, and Try again opens it, never loading the page again except as stale.ts does${kept ? " (a browser that keeps a failed file)" : ""}`, { tag: "@phone-only" }, async ({ page }) => {
     await asSignedIn(page, "words");
     let failing = true;
-    await page.route(/\/assets\/english-coins-[^/]*\.js$/, (r) => (failing ? r.abort("connectionreset") : r.continue()));
+    await page.route(/\/assets\/english-coins-[^/]*\.js/, (r) => (failing || (kept && r.request().url().endsWith(".js")) ? r.abort("connectionreset") : r.continue()));
     let loads = 0;
     page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
     await page.goto("/settings");
@@ -134,7 +136,7 @@ test.describe("never waiting for good, no service worker (a first visit, before 
   });
 
   test("Chess Town's words won't load (Dec 24): it says so, and the back gesture still asks and leaves", { tag: "@phone-only" }, async ({ page }) => {
-    await page.route(/\/assets\/english-town-[^/]*\.js$/, (r) => r.abort("connectionreset"));
+    await page.route(/\/assets\/english-town-[^/]*\.js/, (r) => r.abort("connectionreset"));
     await page.goto("/");
     await page.locator(".fd-town").click();
     await expect(page.getByRole("alert").filter({ hasText: "This screen didn't load" })).toBeVisible({ timeout: 30_000 });

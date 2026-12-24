@@ -104,11 +104,14 @@ export function LoadFailed({ load, onLoad, onClose }: { load: () => Promise<unkn
     });
   };
   // (Back online: tried again by itself, as a tap is. A match goes on meanwhile, and its votes and moves were missed until the tap: Dec 22.)
+  // (One listener for as long as it's up, so none comes back unheard as a try ends: Dec 24.)
+  const online = useRef(retry);
+  online.current = () => void (trying || retry());
   useEffect(() => {
-    if (trying) return;
-    window.addEventListener("online", retry);
-    return () => window.removeEventListener("online", retry);
-  }, [trying]);
+    const back = () => online.current();
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, []);
   const again = (
     <>
       <p class="muted">{t("common.screenFailedAbout")}</p>

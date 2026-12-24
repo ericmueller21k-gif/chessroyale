@@ -1,3 +1,4 @@
+import { APP_CACHE } from "@chessroyale/core";
 import { chunk } from "../stale.ts";
 import type { Area, Key } from "./areas.ts";
 
@@ -97,8 +98,23 @@ export function num(n: number, options?: Intl.NumberFormatOptions): string {
 
 const read = async (folder: string, code: Lang, into: Words): Promise<void> => {
   const load = files[`${folder}/${code}.json`];
-  if (load) Object.assign(into, (await chunk(load())).default);
+  if (load) Object.assign(into, (await chunk(load()).catch((e: unknown) => (code === "en" ? afresh(folder, e) : Promise.reject(e)))).default);
 };
+/**
+ * English words that didn't load, asked for by another address (version.json has the file's name): an older browser, Safari too, keeps a
+ * failed file until the page loads again, so asking for the same one again never got it (Dec 24: a sheet's Try again did nothing there).
+ * Still nothing: the failure as it was.
+ */
+async function afresh(folder: string, failed: unknown): Promise<{ default: Words }> {
+  try {
+    const res = await fetch("/version.json", { cache: "no-store", signal: AbortSignal.timeout(APP_CACHE.staleCheckMs) });
+    const file = ((await res.json()) as { english?: Record<string, string> }).english?.[folder.slice(2)];
+    if (file) return (await import(/* @vite-ignore */ `${file}?again=${Date.now()}`)) as { default: Words };
+  } catch {
+    // (No answer, or the file fails again.)
+  }
+  throw failed;
+}
 /** (A translation that won't load leaves the English.) */
 const readTheirs = (folder: string) => (shown === "en" ? undefined : read(folder, shown, theirs).catch(() => undefined));
 

@@ -759,7 +759,7 @@ below):
   a boss whose powers are built before its art: `?boss=<id>&wip=1`, solo, Boss alone);
   `?power=<id>` brings its ultimate early (warned as turn 2 begins, unleashed on turn 3; its passive as usual; Wrangler's
   `?power=showdown` fills his meter from turn 2, his showdown searched from his next move; `?power=drag` and Alfil's
-  `?power=tusks` bring those passives sooner and more often; Chub & Chirp's `?power=leapfrog` starts the battle from
+  `?power=tusks` bring those passives sooner and more often (solo, `?power=drag` also takes a drag outside `dragLoss`, so one always comes); Chub & Chirp's `?power=leapfrog` starts the battle from
   1.e4 e5, so a hop comes on his first turn: `?boss=hopper&power=leapfrog`; their `?power=carrotpatch` starts it
   from 1.e4 e5 2.Nf3 Nc6, warned as the first turn begins, so the cast comes at the start of his first turn; Smudgy's
   `?power=repaint` starts it from 1.e4 d5 2.exd5 Qxd5 so a Repaint fits, warned once his forced moves are done and a pair exists, the Repaint at

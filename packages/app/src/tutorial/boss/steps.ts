@@ -68,7 +68,7 @@ const LIST: readonly FightStep[] = [
   ...finds(2, "three", ["three"]),
   { id: "held", say: k("held", "rate"), vars: () => ({ rate: Math.round(BOSS_POWERS.lightsOutHold * 100) }), end: { ply: PLY.lights + 2 } },
   { id: "late", skipAhead: true, before: (f) => f.jump(PLY.end), say: k("late"), light: ["square:a7", "square:b7", "square:a6", "square:b6"], end: { ply: PLY.end } },
-  { id: "champion", say: k("champion"), light: "champion-whole", only: "champion", after: async (f) => { f.openMenu(); await f.ctx.wait(300); }, end: { ply: PLY.end, menu: true } },
+  { id: "champion", say: k("champion"), light: "champion-whole", only: "champion", after: (f) => f.openMenu(), end: { ply: PLY.end, menu: true } },
   { id: "play", say: k("play"), only: "cmd-move", after: (f) => f.playMove(), end: { ply: PLY.mate } },
   { id: "won", say: k("won", "save"), end: { ply: PLY.mate } },
   { id: "wins", say: k("wins", "loses"), vars: () => ({ moves: DEFAULT_SETTINGS.bossMaxMoves }), light: "boss-bar", end: { ply: PLY.mate } },
