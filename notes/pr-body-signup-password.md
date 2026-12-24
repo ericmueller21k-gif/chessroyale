@@ -4,10 +4,12 @@ Branch `claude/signup-password`. **Before it merges:** `PASSWORD_KEY` in Cloudfl
 
 **What a player sees**
 - **Create your account:** Google, or Username, Password and an optional Email. No birthday. Everything through Play fits every key size.
-- **Email:** confirmed by a code. Only ranked 1 v 1 needs one. Adding one takes the account's password. The two email boxes are in Settings, off.
+- **Email:** confirmed by a code. Only ranked 1 v 1 needs one. Adding one, or a first password, takes the password or a sign-in in the last 15 minutes. The two email boxes are in Settings, off.
 - **Forgot the password:** a code signs in and sets a new one. If the email was never confirmed, "Get back in" asks for the username.
 - **Names** are unique and change once. Google and emailed-code accounts pick theirs first.
 - **Coins:** the birthday question stays at the first Buy and asks back. Under 13 (14 in Quebec), the account closes and is deleted 7 days later.
+- **A closed or banned account** shows a support code once the right sign-in is given; support asks for it and the username, never the password.
+- **Languages:** every new line goes through `t()`; Settings' new rows are translated, the sign-up box is English until its files are written.
 
 **Data stored now that wasn't**
 - `passwords`: a salted slow hash sealed with `PASSWORD_KEY`, and which key. Never the password. `password_tries`: wrong ones this hour.
@@ -15,25 +17,19 @@ Branch `claude/signup-password`. **Before it merges:** `PASSWORD_KEY` in Cloudfl
 - `name_keys`: names in use. On `users`: `pass_at`, `name_changed_at`, `pick_name`. Cookie `hc_claim`, 10 minutes.
 - The privacy policy, Download my data and Delete account cover them. The "old enough" answer (`age_ok_at`) is no longer written or read.
 
-**If `PASSWORD_KEY` is missing,** signing up and in by password are off and the box says so; Google and emailed codes work. If it's lost
-later, saved passwords stop working and those players need a code. A hash takes 74 ms locally; `password-leaks.test.ts` looks for leaks.
+**If `PASSWORD_KEY` is missing,** signing up and in by password are off and the box says so; Google and emailed codes work. If it's lost later, saved passwords stop working and those players need a code. A hash takes 74 ms locally; `password-leaks.test.ts` looks for leaks.
 
 **Changed checks (old → new)**
-- Gone with the age gate: `age-gate.spec.ts`, the app's and server's `age-gate.test.ts`, and the parts about a device marked too young in
-  `town-chat`, `global-chat` (specs), `account-load`, `town-chat-net`, `typed-match-chat`, `internal-handbook`, `autochess-do`,
-  `chat-report`, `country-flag`, `duel-do`, `global-chat`, `lobby-do-chat`, `town-chat`, `problems`, `sign-in-races` and `accounts-audit`.
-  Core's `age-gate.test.ts` → `player-age.test.ts`. New: `age-closing.test.ts`.
-- `landing.spec`: the age question's two tests and the email boxes' → the new box at every key size, and the boxes in Settings. Promises 30 px
-  under the caption → under the caption or the links, whichever is lower. Swipes 120 → 50 px, up-drag 100 → 50 (the picture is smaller).
+- Gone with the age gate: `age-gate.spec.ts`, the app's and server's `age-gate.test.ts`, and the parts about a device marked too young in `town-chat`, `global-chat` (specs), `account-load`, `town-chat-net`, `typed-match-chat`, `internal-handbook`, `autochess-do`, `chat-report`, `country-flag`, `duel-do`, `global-chat`, `lobby-do-chat`, `town-chat`, `problems`, `sign-in-races` and `accounts-audit`. Core's `age-gate.test.ts` → `player-age.test.ts`. New: `age-closing.test.ts`.
+- `landing.spec`: the age question's two tests and the email boxes' → the new box at every key size, and the boxes in Settings. Promises 30 px under the caption → under the caption or the links, whichever is lower. Swipes 120 → 50 px, up-drag 100 → 50 (the picture is smaller).
+- `ban-sign-in`: the age step's route and its "asked first, nothing made" part are gone, signup, password and claim join its routes, a closed account answers `closed: true`. `funnel`, `throwaway-emails`, `scoresheets`, `autochess-route`, `purchases`: no age cookie or `age_ok_at` in their set-up (`purchases` checks it's cleared). `body`, `hidden-room`, `town-here`: no `tooYoung`. `account-data`: the new tables and columns.
+- `fairplay-admin`: 7 → 8 forms (support code). `handbook`: the closed account's sentence. `autochess-online.spec`: a name of its own per test. `i18n`: the age question's lines out, sign-up's in. `languages.spec`: 9 more screens.
 - Eric's rules' guards (the director OK'd them): `fairplay.spec` signs in through the new box; `town-chat.spec` loses its too-young device.
 - `guest-limits`: email boxes as ticked at sign-up, first one on in the US → both off; the trial's end names the new ways in. `payments`: under 13 → no band.
 - `chat-mod.spec`: `.fd-note` → `.edit-name-line`. `profile.spec`: Buy asks back. `testers.spec`: picks a username.
-- `accounts`: the config has `minAge`. `payments-admin`, `refunds`: `closedSignIn` true/false → the row or null. `closed-accounts`:
-  `pastKeep` takes the days. `alerts`: "past their 90 days" → "past their days". `friends`: index `users_name_signed` → `users_name_account`.
+- `accounts`: the config has `minAge`. `payments-admin`, `refunds`: `closedSignIn` true/false → the row or null. `closed-accounts`: `pastKeep` takes the days. `alerts`: "past their 90 days" → "past their days". `friends`: index `users_name_signed` → `users_name_account`.
 
-**Local, on main merged in:** typecheck clean. 8,970 app, core, server and fair-play unit tests: 2 failed, both fixed and passing since. `landing`,
-`signup`, `testers`, `global-chat`, `chat-mod` and `fairplay` specs pass. No CI run yet: it starts with this PR.
-Pictures: branch `stills/signup-password`. Note: `docs/decisions/2026-12-24-sign-up.md`. **Lane:** full (sign-in, stored data).
+**Local, with languages 2 (6fadfdbe0) merged in:** typecheck clean; all 11,546 unit tests pass; `signup`, `landing`, and `languages` on the new screens and Settings pass. Pictures: branch `stills/signup-password`. Note: `docs/decisions/2026-12-24-sign-up.md`. **Lane:** full (sign-in, stored data).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
