@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUBBLE_DIP, BUBBLE_GAP, choosePlace, liftOver, type Box } from "../src/speech-place.ts";
+import { BUBBLE_DIP, BUBBLE_GAP, choosePlace, liftOver, searchOnce, type Box, type Search } from "../src/speech-place.ts";
 
 /** The shared placement of a figure's words (Eric, Dec 2): above his head when the room is there, else beside it, never over it. */
 const screen: Box = { left: 4, top: 4, right: 1362, bottom: 764 };
@@ -112,5 +112,42 @@ describe("choosePlace", () => {
   it("stays on the screen and never over a hard panel; null when nothing fits", () => {
     const all: Box = { left: 0, top: 0, right: 1366, bottom: 768 };
     expect(choosePlace(200, 52, head, screen, [{ ...all, bottom: 399 }, { ...all, top: 441 }, { ...all, right: 399 }, { ...all, left: 461 }], [])).toBeNull();
+  });
+});
+
+describe("searchOnce: a line no place fits (the ninja's on a phone, Dec 24)", () => {
+  // His head and what's round him fill a small screen; `banner` lies over the one free band above him.
+  const page: Box = { left: 0, top: 0, right: 200, bottom: 200 };
+  const banner: Box = { left: 0, top: 0, right: 200, bottom: 80 };
+  const run = () => {
+    const known = new Map<string, Search>();
+    let searches = 0;
+    const look = (at: Box, hard: Box[]) =>
+      searchOnce(known, [120, 40, at, hard], () => {
+        searches++;
+        return { place: choosePlace(120, 40, at, page, hard, []), w: 120, h: 40 };
+      });
+    return { look, searches: () => searches };
+  };
+  const him: Box = { left: 40, top: 90, right: 160, bottom: 130 };
+  it("isn't searched again until something it reads has changed", () => {
+    const { look, searches } = run();
+    for (let i = 0; i < 10; i++) expect(look({ ...him }, [{ ...banner }]).place).toBeNull();
+    expect(searches()).toBe(1);
+    // His head moves, still no place: one more search, and none as he breathes between the two.
+    const up = { ...him, top: him.top - 2, bottom: him.bottom - 2 };
+    for (let i = 0; i < 5; i++) for (const at of [up, him]) expect(look(at, [banner]).place).toBeNull();
+    expect(searches()).toBe(2);
+  });
+  it("is placed at once when room opens without his head moving", () => {
+    const { look } = run();
+    expect(look(him, [banner]).place).toBeNull();
+    expect(look(him, []).place?.tail).toBe("down");
+  });
+  it("never answers from a place found before", () => {
+    const { look, searches } = run();
+    look(him, []);
+    look(him, []);
+    expect(searches()).toBe(2);
   });
 });

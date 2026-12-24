@@ -423,6 +423,8 @@ export function overChat(e: Element, box: Box): boolean {
 
 /** The room between your row and a box by it, and the least between a box and the page's bottom edge (px). */
 const ROW_GAP = 2;
+/** The figures by him his words keep off there. */
+const ROW_FIGURES = `${FIGURE_SEL}, .dk-mate-art, .dk-mate-state`;
 /**
  * Where a champion's words go in a phone's strip when his own place there (the stylesheet's, over the list's first rows) would cover your
  * row (Dec 24: his opening line hid your name and points for 6 s) or your pawn. Null: his own place is clear, or as good as there is.
@@ -436,7 +438,7 @@ function offYourRow(e: HTMLElement, you: Kept): Place | null {
   const unit = e.closest(".gk-unit")?.getBoundingClientRect();
   const panel = document.querySelector(".dk-panel")?.getBoundingClientRect();
   if (!unit || !panel) return null;
-  const others = visibleBoxes(`${FIGURE_SEL}, .dk-mate-art, .dk-mate-state`, e);
+  const others = visibleBoxes(ROW_FIGURES, e);
   const was = e.style.cssText;
   e.style.cssText = "animation:none";
   const own = e.getBoundingClientRect();
@@ -495,16 +497,45 @@ function offYourRow(e: HTMLElement, you: Kept): Place | null {
   return place ?? (clear ? null : { left: 0, top: 0, tail: "none", at: 0, row: true });
 }
 
+/** What `offYourRow` reads from the page besides your row and the page's edges. */
+const rowReads = (e: Element) => [
+  ...[e.closest(".gk-unit"), document.querySelector(".dk-panel"), document.querySelector(".dk-panel .bp-tabs")].map((o) => o?.getBoundingClientRect() ?? null),
+  visibleBoxes(ROW_FIGURES, e),
+];
+
 /** The narrowest a bubble is made to fit a room (px, its border box): a word or two a row in the speech font. */
 export const BUBBLE_MIN_W = 96;
+
+/** What a search found, and the box's own size then (`w`, `h`). */
+export interface Search {
+  place: Place | null;
+  w: number;
+  h: number;
+}
+/** No place found: null, or `none` (no room by your row, so he's quiet). */
+export const nowhere = (p: Place | null): boolean => !p || p.tail === "none";
+/**
+ * The answer of `search`, asked again only when what it reads (`reads`) isn't as it was at a search of this line's that found no place
+ * (`known`). Looking for one lays the page out dozens of times, and a line with no place was looked for again every 100 ms while it was up:
+ * the ninja's words made a slowed phone's frames 117 to 267 ms long (Dec 24). A place found is never remembered: a line keeps it (stillFits).
+ */
+export function searchOnce(known: Map<string, Search>, reads: unknown, search: () => Search): Search {
+  const key = JSON.stringify(reads);
+  const was = known.get(key);
+  if (was) return was;
+  const found = search();
+  if (nowhere(found.place)) known.set(key, found);
+  return found;
+}
 
 /**
  * Where a bubble `e` goes for a speaker whose head is `head` (drawnHead), from the page as laid out now (choosePlace); at its own
  * width first, then narrower a step at a time (its words wrapped, down to BUBBLE_MIN_W) when the room there is is narrower. With its
  * own size (`w`, `h`: its width set by its CSS, not by a placement), so a caller can tell when its words or font changed. Undefined when
- * it isn't laid out.
+ * it isn't laid out. `known`: this line's searches that found no place (searchOnce). Whatever the search reads from the page must be in
+ * `reads` below, or a room that opens there is never seen.
  */
-export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = false): { place: Place | null; w: number; h: number } | undefined {
+export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = false, known: Map<string, Search> = new Map()): Search | undefined {
   if (!e.getClientRects().length) return undefined;
   // (Its own size, a placement's width and font taken off for the measure (`ownSmall`: its own fit step made it small): offsetWidth and
   // offsetHeight, not its box, which its entrance moves.)
@@ -560,18 +591,23 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
     }
     return null;
   };
-  let place = fitted();
-  // (No room anywhere: a figure his head reaches into may be covered then, as the last way before the box's own place.)
-  if (!place && figures.some((b) => hits(b, head))) {
-    figs = figures.filter((b) => !hits(b, head));
-    place = fitted();
-    if (place) place = { ...place, loose: true };
-  }
-  if (!place && you) {
-    e.classList.toggle("fit1", ownSmall);
-    place = offYourRow(e, you);
-  }
+  const search = (): Search => {
+    let place = fitted();
+    // (No room anywhere: a figure his head reaches into may be covered then, as the last way before the box's own place.)
+    if (!place && figures.some((b) => hits(b, head))) {
+      figs = figures.filter((b) => !hits(b, head));
+      place = fitted();
+      if (place) place = { ...place, loose: true };
+    }
+    if (!place && you) {
+      e.classList.toggle("fit1", ownSmall);
+      place = offYourRow(e, you);
+    }
+    return { place, w, h };
+  };
+  const reads = [w, h, innerWidth, innerHeight, document.fonts?.status, head, hard, soft, figures, cap, bounds, others, across, ownSmall, away, you && [you, ...rowReads(e)]];
+  const found = searchOnce(known, reads, search);
   e.classList.toggle("fit1", wasSmall);
   e.style.width = was;
-  return { place, w, h };
+  return found;
 }
