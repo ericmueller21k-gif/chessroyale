@@ -176,8 +176,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
       : resigned
         ? [afk && t("results.missedMoves", { n: left.misses ?? 0 }), t("results.outInPlace", { place: nth(placement), of: match.totalPlayers }), afk && match.serverPaced && t(left.bot ? "results.botPlays" : "results.goesOn")].filter(Boolean).join(" ")
         : "";
-  // (A boss battle's line under the bosses: only what the headline doesn't say (Eric, Nov 20: no "You beat X"): a crowd's result, his
-  // win's way (on time, the carrots, the bulbs), the Hidden Boss's boards, no result.)
+  // (A boss battle's line under the bosses: only what the headline doesn't say (Eric, Nov 20: no "You beat X"): his win's way (on
+  // time, the carrots, the bulbs), the Hidden Boss's boards, no result.)
   const bossWords = !boss || pair
     ? null
     : noResult
@@ -188,13 +188,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
           : t("results.wonSome", { boss: bossIn(boss.name, true), n: simul.won, of: simul.of })
         : bossResult === "boss" && (onTime || byCarrots || byBlackout)
           ? t(onTime ? "results.bossWonTime" : byCarrots ? "results.bossWonCarrots" : "results.bossWonBulbs", { boss: bossIn(boss.name, true) })
-          : !alone
-            ? bossResult === "crowd"
-              ? t("results.crowdBeat", { boss: bossIn(boss.name) })
-              : bossResult === "boss"
-                ? t("results.bossWon", { boss: bossIn(boss.name, true) })
-                : t("results.bossDrawLine", { boss: bossIn(boss.name) })
-            : null;
+          : null;
   // (The middle of the rewards: a tower floor's bosses 1-2-1 and your pawn; another boss battle's boss and your pawn (ResultDuo); the
   // 50 v 50's podium; Classic's trophy.)
   const middle = (hopAt: number) =>
