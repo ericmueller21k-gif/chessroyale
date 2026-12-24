@@ -98,6 +98,8 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | A 50 v 50 lost for real: the cut, why, and watching after it | `watch-cut`, then `shots-report.py` |
 | A tower party's first floor in windows near 1100 px, with whichever boss is drawn (Babur is `tiger`) | `watch-babur` with `--repeat-each 40` |
 | Boss battles round the width where two columns become three | `watch-columns` (`CO_WAYS=alone,bots,online,party,hidden`, `CO_WINDOWS="1100x700,1312x800"`, `CO_BOSS`), then `columns-report.py <folder>`. An online raid knocks you out if you never move, so give it few windows at a time |
+| Coming back into an online game: the page while it waits, and any move when the game arrives | `watch-wait` (`WW_MODE=crowd,raid,squads,duel,ac,tower`, `WW_WAYS=0,2500,home,size,turn,end,gone,dead`, `WW_VOTE=1` for a 1 v 1 left in its vote), then `wait-report.py <folder>`. `end` fails for Squads, and Auto Chess wants `0` or `2500` alone: after `home` it has left its game |
+| The end pages with their fullest rewards | `rich-scenes.py <checkout>` before the build (it changes the test pages there: never commit that), then `watch-richends` (`RE_ONLY`, `RE_PLAIN`), then `richends-report.py <folder>` |
 | Every line a champion and a boss can say, and some typed out for real | `watch-steady` (`ST_PAIRS=bunny:sawyer`, `ST_TYPE="one\|two"`), then `steady-report.py <folder> [<main's folder>]`. On phones the champion's box lies over "No moves yet." on main too |
 | A computer's side menu during a match: each item's question | `watch-sidematch` (`SM_IN=boss,crowd`), then `shots-report.py` |
 | Which names in the players' list are cut before and after a pick | `watch-picked` (`PN_PARTS=raid,party,fifty`) |
