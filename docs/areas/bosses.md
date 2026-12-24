@@ -883,7 +883,9 @@ below):
   switch or the menu. **Never over your own row** of the players' list in a phone's strip, nor Chat's field and newest line (`offYourRow`, Dec 24: docs/decisions/2026-12-24-words-off-your-row.md):
   under it, else over it, a long tip in closer rows or over the switch (taps pass through), else he's quiet; guard: `e2e/board-layout.spec.ts`, `yourRowUnderHisWords`. A line keeps its place for its whole life, across the screens it outlives,
   and is placed again only when that place stops fitting (above him, no longer over his head: Dec 8, a line said during his entrance kept at his feet, docs/decisions/2026-12-08-tower-side-panel.md; his head come up into it or its tail (nearer than `TAIL_TIP`, 10 px: Dec 11, a line placed on Moo's breath's low frame had its tail in his ears at the high one) or gone 40 px further from its tail, off the
-  screen, over the board), and once as he stands when it was placed while his entrance drew him (Dec 8: Smudgy's drop put it 36 px over his head at rest; docs/decisions/2026-12-08-entrance-placed-again.md). The phone's boss bar and the results keep their own places. Guard: `e2e/dash.spec.ts`, "his words and the God King's stand by their heads". **On a computer** the boss's box is no
+  screen, over the board), and once as he stands when it was placed while his entrance drew him (Dec 8: Smudgy's drop put it 36 px over his head at rest; docs/decisions/2026-12-08-entrance-placed-again.md). **A line no place fits** stands where the stylesheet
+  puts it, and is searched for again only when something the search reads has changed (`searchOnce`: his head, the box's size, everything it keeps
+  off, the window; Dec 24, docs/decisions/2026-12-24-no-place-searched-once.md): something new that `placeBubble` or `offYourRow` reads goes in its `reads`. The phone's boss bar and the results keep their own places. Guard: `e2e/dash.spec.ts`, "his words and the God King's stand by their heads". **On a computer** the boss's box is no
   wider than the room from his figure's right edge to the side menu less 8 px (`--side-room`, set with his size and place; at most
   220 px): a long line wraps in it, at the speech font's 9 px (on a sideways tablet, whose page is drawn smaller, 8 px as drawn, and a tip that would reach the move list in the plain font at 11: `--across`, `overList`, Dec 22), and the box keeps its size and place for the line's whole life, through
   every screen the line outlives (yours, his). (Eric, Nov 15: Don Dough's box was right at first, then grew and slid under the menu as the
@@ -1801,6 +1803,15 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   `boss-speech.spec.ts` (one moment of each boss: its line held whole and in view for its full time, every frame, and
   gone on time),
   `perf.spec.ts`. Unit: `packages/app/test/speech.test.ts` (the speech rule).
+- **What four of `perf.spec.ts`'s boss tests measured** (Dec 24; `@perf`, a phone slowed 4x, in a container without a GPU; CI never runs them. Late: a frame over
+  20 ms. The limits: 95th percentile under 50 ms and under 15% late; the ninja: within 17 ms of the God King). Measure old and new in turn, 3 runs each:
+  - Sawyer, da8a5feaa: split 4 to 6% late, board saw 2 to 4%, first saw cut 2 to 3%; 95th 17 to 33 ms.
+  - The ninja's effects, 95th percentile: 17 to 33 ms at d28d1418e (Dec 21), 33 to 267 ms on main in six runs that day (since #1670), 17 ms in six with `searchOnce`. Each new line's one search
+    is still a frame of up to about 100 ms there, so "the longest frame" can fail a run (1 of 6).
+  - Chandy, 3b34cc679 (Nov 16): beam 2 to 20% late, Dodge's scope-in 2 to 3%. 3a049fb04: 44 to 78% and 29 to 61%, since #982 drew all his checkmate poses ahead during
+    the battle; 4 to 5% both with them drawn as they come due (claude/chandy-prewarm).
+  - Moo & Moon's Full Moon, 13ff10d16 (Nov 17): 3 to 6% late. 3a049fb04: 5 to 22%, over its limit in some runs, since #1132 (Eric's rule: the moon and the land on the
+    same frame). Left as it is until Eric has seen it on his phone.
 - Frames: `npm run frames:king-attack -- <dir> [hollow|alfil|sawyer|pig|clown|gingerbread|grex|bigboy] [phone|desktop|both] [laststand|mate|both] [light|dark] [gif] [width] [sq=a8|h8|e8|a1|h1] [stills]`
   (`sq=`: a position set first so your move, and the God King, land on that square: the attack at the board's corners
   and top)

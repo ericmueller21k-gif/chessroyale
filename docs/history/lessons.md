@@ -1910,3 +1910,11 @@ and dropping found it, along with a second bug in one match of eleven: after the
 Timber's woodpecker pecks as each scrap lands. The peck gave his picture a new key, which makes a new, empty canvas, and he was drawn only on
 the first one, so he was gone from the first scrap on. The spec checked that his canvas was visible before any scrap, and an empty canvas is
 visible too. The browser hunt found it by comparing the screen before a reload with the one after.
+
+## The search that never stopped, and 636 poses for one checkmate (Dec 24, 2026)
+
+Three boss moments had grown several times slower on a weak phone over five weeks, each past its own limit, and nobody knew: those tests are
+run by hand, because they measure the machine. The ninja's words fit nowhere on a phone, so the game searched for a place ten times a second
+and found none each time. Chandy's checkmate shows 27 poses, but all 636, for every rifle and every reach, were being drawn during the
+battle, under his beam and his Dodge. Both had been added to fix something else, and both looked right. Running the commit that set each
+limit against main, in turn, showed how much had been lost and where.

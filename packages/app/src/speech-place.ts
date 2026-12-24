@@ -517,7 +517,7 @@ export const nowhere = (p: Place | null): boolean => !p || p.tail === "none";
 /**
  * The answer of `search`, asked again only when what it reads (`reads`) isn't as it was at a search of this line's that found no place
  * (`known`). Looking for one lays the page out dozens of times, and a line with no place was looked for again every 100 ms while it was up:
- * the ninja's words made a slowed phone's frames 117 to 267 ms long (Dec 24). A place found is never remembered: a line keeps it (stillFits).
+ * the ninja's words made a slowed phone's frames up to 267 ms long (Dec 24). A place found is never remembered: a line keeps it (stillFits).
  */
 export function searchOnce(known: Map<string, Search>, reads: unknown, search: () => Search): Search {
   const key = JSON.stringify(reads);
