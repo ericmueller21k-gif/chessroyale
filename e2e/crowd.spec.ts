@@ -412,7 +412,7 @@ test("online, once you're out, a later cut says so (not \"You're through\") and 
   // Not tapping either is spectating: once the break ends, the live board as the team not picking sees it (the server's watching
   // rounds go to those cut too).
   await expect.poll(() => phase(page), { timeout: 60_000, intervals: [200] }).toMatch(/^(watching|scoring|reveal)$/);
-  await expect(page.locator(".opening-name")).toContainText("you're watching", { timeout: 30_000 });
+  await expect(page.locator(".opening-name")).toContainText("You're watching", { timeout: 30_000 });
   // A later cut that puts players out, watched from the sidelines: a new judgment (the doomed pawns glow before the
   // gavel lands). (Ties at the line go through, so a cut early on, when the opening allowance leaves many level, may put
   // nobody out and strike nothing: docs/decisions/2026-10-15-flaky-e2e-batch.md.)
