@@ -24,8 +24,8 @@ Every wait in the game was measured on a phone screen at real pace, or read in t
 | Chess Town: loading; the Battle Tower's door | 4.2; 1.7 | the loading list; the door |
 
 Loading times are from a test machine without a graphics card. Every other pause is a setting, so it stays.
-**Tests:** 10 added: solo 1, with bots 4 (Dash's own rule among them), a party 2, Santa's match 1, the Cup 2. Each fails without its fix, but for Dash's, which guards what stays. No existing check changed or removed. The clock was also run out in a browser, alone and with two bots.
-**The turn you lost on stays in the result's review** ("You didn't move in time."), from the start; its best move joins when the engine has it. New checks for it went into two solo tests and one party test. Looked at on a phone and a computer with the engine held back: only the centered line above the board re-centers, by about 8 px. A party where nobody had moved still has no record of its last turn.
+**Tests:** 13 added: solo 1, with bots 4 (Dash's own rule among them), a party 3, the Snowman 1, the online app 1, Santa's match 1, the Cup 2. Each fails without its fix, but for Dash's, which guards what stays. No existing check changed or removed. The clock was also run out in a browser, alone and with two bots.
+**The turn you lost on stays in the result's review** ("You didn't move in time."), from the start; its best move joins when the engine has it. New checks for it went into two solo tests and one party test. Looked at on a phone and a computer with the engine held back: only the centered line above the board re-centers, by about 8 px. The same online when nobody had moved: the device finds the best move, and the turn counts for nothing.
 **Lane:** full, with a second reader: it changes how a match ends, and Santa's match pays a prize. `runner.ts` is shared, so every browser spec runs. No new player words.
 **Decision:** `docs/decisions/2026-12-24-dead-time.md`
 

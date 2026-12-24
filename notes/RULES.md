@@ -421,3 +421,4 @@ Paste into every helper brief, under "Before you start":
 - **The `full-e2e` label goes on when a PR is ready for its last run, not when it opens (Dec 24, the bloat sweep): every push of a labeled PR runs all 180 specs. The head that merges must still have its full run: the
   merge step checks for the label in the full lane.**
 - **A job "in progress" for 10 minutes with no step started is a dead machine (seen Dec 22): cancel that run and re-run it once.**
+- **Dec 24: a helper can't hold a commit back.** A hook in its container asks it to push whenever its turn ends, so "commit locally, wait for my word" can end in a push that cancels a run (#1800: 9 of 15 shards lost). Work that waits goes on `claude/director-notes` as a patch (`git format-patch`, notes/briefs/), and a merge that must wait is asked for only at the moment it's needed.
