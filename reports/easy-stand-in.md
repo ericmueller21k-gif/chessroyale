@@ -141,3 +141,8 @@ floor with three bosses was played.
 wastes them. He is on the stand-in up to 1400 (floor 20, much too easy) and on Stockfish above it (floors 30, 40 and 50). In Boss Battle, which has
 no Soul Blade, a 1400 player scored 4%, 0% and 1% against him at Easy, Medium and Hard with Maia; 12% on the stand-in at Easy, and 1% and
 0% on Stockfish at Medium and Hard.
+
+**Boss by boss** (Easy, Medium and Hard, both players, 42 games a boss on each side, so a difference is good to about 10 points). The
+furthest from Maia, without her now against with her: Alfil 82% and 51%, Ginger 54% and 30%, Folio 39% and 21%, all easier; Wrangler
+25% and 57%, Grex 15% and 35%, harder. The tower's floors with one boss lean the same way for all five. Of the bosses who gain pieces,
+Hollow (44% and 60%) and Grex don't show the Stranger's fault, and Santa isn't on the stand-in. Why Alfil is so easy wasn't looked into.
