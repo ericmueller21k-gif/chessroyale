@@ -1,6 +1,6 @@
-# Five small layout finds (Dec 24, 2026)
+# Six small layout finds (Dec 24, 2026)
 
-From the layout watch's list (items 139 to 143); the director asked for each.
+From the layout watch's list (items 139 to 143) and the pictures of this batch; the director asked for each.
 
 - **The claw machine's tokens:** the ones you hold come first, among themselves in the crates' order. The order is set as the machine
   opens, so nothing jumps as you spend one. A mouse's wheel moves the row. No record gave a reason for the fixed order.
@@ -11,3 +11,4 @@ From the layout watch's list (items 139 to 143); the director asked for each.
   as before, so nothing moves (Nov 11's reason still holds).
 - **A 16-letter name** is whole on a party member's "Waiting for …" button, on your card beside a queue and on a friend
   request, in smaller text (11 px at least).
+- **In someone else's party of two,** the computer card said "Just you". It names the leader first now; "Just you" is for a leader alone.

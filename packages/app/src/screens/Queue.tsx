@@ -427,10 +427,12 @@ function partyTitle(p: QueueParty): string {
   return t("queue.partyCount", { party: p.leading ? t("queue.yourParty") : t("queue.theirParty", { name: p.leaderName }), n, max: CROWD_PARTY_MAX });
 }
 /** A computer's card sub line: who's in with you, who's invited. */
-function partySub(p: QueueParty): string {
+export function partySub(p: QueueParty): string {
   const { friends, invited } = partyNames(p);
-  if (!friends.length && !invited.length) return t("queue.justYou");
-  return [friends.length ? t("queue.with", { names: friends.join(", ") }) : "", invited.length ? t("queue.invited", { names: invited.join(", ") }) : ""].filter(Boolean).join(" · ");
+  // (A member's names the leader first: in a party of two it said "Just you", Dec 24.)
+  const others = [...(p.leading ? [] : p.slots.flatMap((x) => (x.kind === "friend" && x.lead ? [x.name] : []))), ...friends];
+  if (!others.length && !invited.length) return t("queue.justYou");
+  return [others.length ? t("queue.with", { names: others.join(", ") }) : "", invited.length ? t("queue.invited", { names: invited.join(", ") }) : ""].filter(Boolean).join(" · ");
 }
 /**
  * A phone's one line under the grid: who's in and who's invited (leading, Find match says the rest); a member's starts with who
