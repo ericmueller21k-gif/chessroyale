@@ -32303,6 +32303,12 @@ body.mo-on .mm-scrim {
   translate: 0 0;
   max-width: min(220px, calc(100vw - 32px));
 }
+/* (A phone: wider, so his longest lines take fewer rows and keep off the XP lines over him. Dec 24.) */
+@media (max-width: 899px) {
+  .results-duo .boss-char .bc-bubble {
+    max-width: min(320px, calc(100vw - 90px));
+  }
+}
 .results-duo .boss-char .bc-bubble::after {
   left: 40px;
   margin-left: 0;
