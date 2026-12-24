@@ -15,8 +15,8 @@ and after). Decisions: [2026-12-17-scoresheets-core.md](../decisions/2026-12-17-
 - **The screens** (part 2, Dec 17; the approved mockups):
   - **The walrus** (`characters/walrus.ts`, the town shop's second keeper, `shops.ts` `TOWN_SHOP.aside`) at his forge in the seasonal stall's
     corner (`pawnshop-art.ts`, the `forge` piece). His card (`town/board-cards.tsx` `aside`) is **the Forge window**
-    (`scoresheets/Forge.tsx` `ForgeWindow`): his line, which items can be forged (italic), your unused forges (Use), the tiers' odds and the
-    Forge button with its price at the bottom, greyed in place with the reason under it (no account, not open, nothing forgeable, short of
+    (`scoresheets/Forge.tsx` `ForgeWindow`): his line, which items can be forged (italic), your unused forges (Use), the tiers' odds, the rarest etching's chance
+    (`forgeRows`; [shop.md](shop.md), "A buy's odds") and the Forge button with its price at the bottom, greyed in place with the reason under it (no account, not open, nothing forgeable, short of
     coins). The server's refusals (Belgium, the shop resting) show on that line.
   - **The flow** (`ForgeFlow`): a bought forge's sword (`SwordMoment`: the rank-up's window and light, end-screen.css `ru-*`; the sword is
     `scoresheets/forge-swords.ts`, the Checkered Blade), then on the crate opening's layer the picker (each stored copy its own tile, greyed

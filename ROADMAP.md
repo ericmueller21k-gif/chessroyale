@@ -104,7 +104,7 @@ decisions. In this order:
    - the engine container's Stockfish 17.1 against the browsers' 19;
    - chat moderation (report and mute);
    - the privacy policy and terms (Eric's sign-off);
-   - loot-box rules before any real-money crates;
+   - loot-box rules before any real-money crates: decided (docs/decisions/2026-12-23-random-items-rules.md), its four changes made Dec 24;
    - judges drawn by a device's *measured* speed (each one's first job timed), not its claim; until then the claim is
      capped at `JUDGES.maxNps` and 3 times the lobby's median, which still leaves small lobbies a bigger share
      (docs/decisions/2026-11-10-judge-pairing.md);

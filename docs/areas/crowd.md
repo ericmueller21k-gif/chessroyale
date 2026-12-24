@@ -40,7 +40,9 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   the 1 v 1's frame): at 1100 px and up with a mouse (`CROWD_FRAME` in MatchMenu.tsx; board-size.css, "The 50 v 50's frame") three columns
   on one top and one bottom line, one 28 px gap between them (`--cf-gap`), centered: the scoreboard (340), the board (the window's height
   less 92, its box on its drawing step), the column (300, down to 280). The top row is the status line, each number under a small gray
-  label (Hud.tsx `Stat`, `pickCount`; game.ts `nextCutValue`), right on the board and clear of its clock pill; no line over the board. The
+  label (Hud.tsx `Stat`, `pickCount`; game.ts `nextCutValue`), right on the board and clear of its clock pill; no line over the board. Its type
+  goes by the board's width (11 to 20 px), each number in its widest one's room, with shorter words over a board under 496 px (Dec 24,
+  [2026-12-24-layout-fixes-12.md](../decisions/2026-12-24-layout-fixes-12.md)). The
   column: the power-ups row (the phone's `powerInBox`, in every phase: Play, `WatchScreen`, the reveal's `LockedPowerRow`) with the gear at
   its right end, the vote box's skeleton, the status box (always: `SlotIdle`'s "Your move." on your own pick), one 250 px slot; then the
   chat to the board's foot. The scoreboard's table and the chat end on the board's lines (`board-foot.ts`: measured only in the computer's frame, every read before its writes; Dec 11). The scoreboard's rows scroll inside its table, never the column, and only when the player scrolls them; your row is pinned under its header, over row 1, with your real place, and stays in its place in the list too (Dec 3, [2026-12-03-crowd-standings-scroll.md](../decisions/2026-12-03-crowd-standings-scroll.md): RaceTower `pin`). The opening vote is the same

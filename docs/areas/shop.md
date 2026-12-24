@@ -166,6 +166,10 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   price, after; bought: your coins before, price, your coins now; short: after is a dash), what it gives (`offerLine`; the key's card line) and ▶ Buy / ▶ Cancel
   (bought: ▶ Go to Crates / ▶ Done). Bought says "Added to your crates." (the bundle: "…crates and keys."; the key: "Added to your keys.") and what you got. No
   animation but the bundle's drop; one size through every step (shop.spec measures the crate's, the key's and the bundle's). CSS: `.shop-pop*` in styles.css.
+- **A buy's odds** (Dec 23; [2026-12-23-buy-odds.md](../decisions/2026-12-23-buy-odds.md)): under the coin rows, every random buy shows its odds by rarity (a champion's:
+  its colors), the rarest item's chance, a crate's bonus item, a crate with its key in coins, and dollars only while coins are sold (`PAYMENTS.live`; tests: `?coinsales`). The facts are
+  `components/buy-odds.ts`, from core's `offerOdds`, `keyOdds`, `crateAndKey`, `centsForCoins` (the cheapest packs that cover the price); `BuyOdds.tsx` draws them, and the Forge window uses its rows. Chances show one place from 1% up and two under it (the Handbook's are exact). Tests: app
+  `buy-odds.test.ts` (against the Handbook's table and the real rolls), shop.spec "crates and the bundle".
 - **The bundle's drop** (Dec 21; [2026-12-21-bundle-drop.md](../decisions/2026-12-21-bundle-drop.md)): bought, the bundle's art box (196 × 124 at every step) shows
   `BundleDrop` (components/BundleDrop.tsx; timings `BUNDLE_DROP`): the crates it gave, in their own art, fall onto a stack (a Mythic Crate on top) with the crate
   opening's landing sound, then the 3 keys fan in and the words fade in, about 2.1 s. Web Animations on transforms and opacity, started two frames after its sounds
@@ -369,8 +373,8 @@ locker only while they're friends. Both sides' open trades count toward `openPer
     color, and any other item's color or any second color goes to an ordinary one); their paint is banded (`stops`) in `item-paint.tsx`,
     Galaxy's stars fixed. The locker sorts them after every ordinary color. Hollow's Smog's glow (its second color) rolls as ever. The
     boss's ride shows only in them on the Transcendent strip's decoys and in What's inside (Rainbow).
-  - **On the strip** (`CrateOpening` in Crates.tsx; `crate-open/tease.ts`): rider tiles show among the decoys three times as often as they
-    land (as Transcendent's), each a ride in shadow with the pawn on it (`TileView` `kind: "rider"`, `pawn: true`: the mockup's row B, since the
+  - **On the strip** (`CrateOpening` in Crates.tsx; `crate-open/tease.ts`): Intentional (Eric, Dec 5 and Dec 23): leave it, and don't propose changing it.
+    Rider tiles show among the decoys three times as often as they land (as Transcendent's), each a ride in shadow with the pawn on it (`TileView` `kind: "rider"`, `pawn: true`: the mockup's row B, since the
     review, Dec 5; alone, the flat rides read as bars). Landing on one: no box; its shadow fills in with the ride, its name shows, then the beam (`RIDER_FILL` in
     timeline.ts; the pool rises after the fill, and the fill's flash stays in its tile). **The tease** (`rollTease`): 10% of all
     boss-crate opens (only ones landing on a box, so the chance given a box is 10% over the boxes' 96%), the device's own dice: a rider
