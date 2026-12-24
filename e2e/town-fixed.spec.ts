@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 const STILLS = process.env.STILLS;
 const canvas = (p: Page) => p.locator("canvas.town-canvas");
 const you = async (p: Page) => (await canvas(p).getAttribute("data-you"))!.split(",").map(Number) as [number, number];
-type Fig = { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number };
+type Fig = { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number };
 type Box = { id: string; kind: string; facing: string; front: boolean; facesYou: boolean; x: number; y: number; foot: number[] | null };
 type Cam = { heading: number; headingTo: number; headingBase: number; look: number; snapped: number | null; strip: string | null; figures: Fig[]; boxes: Box[] };
 type Me = { c: number; r: number; facing: number; view: number; moving: boolean; way: [number, number] };
@@ -33,6 +33,7 @@ type W = {
   __townYou: () => Me;
   __townAt: (k: string, id?: unknown) => { x: number; y: number } | null;
   __townHeading: (h: number | null) => void;
+  __townBossBack: (id: string) => boolean;
   __townGlide: (to: string | readonly [number, number]) => void;
 };
 const cam = (page: Page) => page.evaluate(() => (window as unknown as W).__townCam());
@@ -330,6 +331,22 @@ test("looking back from the Colosseum's plaza: a drag half round never puts the 
   await lookDrag(page, box, -1);
   await expect.poll(async () => Math.round((await now()).round), { message: "the camera looks back down the plaza", timeout: 8000 }).toBe(180);
   expect((await now()).over, "what a tap on your pawn finds").not.toBe("coliseum");
+});
+
+test("a boss between the camera and you is drawn see-through, and whole again once you're clear of him; what else shows of him stays", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__townBossBack("grex")), { timeout: 30_000 }).toBe(true);
+  // (Right in front of him, seen from behind him: the way the camera turns by itself against the row behind you.)
+  await walkTo(page, [38, 30]);
+  const grex = async () => (await cam(page)).figures.find((f) => f.name.startsWith("Grex"));
+  expect((await grex())?.see, "from the front, whole").toBe(1);
+  await page.evaluate(() => (window as unknown as W).__townHeading(180));
+  await expect.poll(async () => (await grex())?.see, { message: "over you: see-through", timeout: 8000 }).toBeCloseTo(0.35, 5);
+  // (On a computer he's near the screen's foot there and fades for that too, to 0.45: the see-through isn't in it.)
+  expect((await grex())?.alpha, "his card and his words don't read the see-through").toBeGreaterThan(0.4);
+  await page.evaluate(() => (window as unknown as W).__townHeading(0));
+  await expect.poll(async () => (await grex())?.see, { message: "clear of him: whole", timeout: 8000 }).toBe(1);
 });
 
 /** The stills (brief: a street looking north, a home's strip, the plaza up close and from the park, the statues, the wall's corner; a look round). */

@@ -24,6 +24,7 @@ import { TOWN_D, TOWN_W, colI, newView, rowI, setHeading, setView, stepCams, wra
 import { TOWN_FEEL } from "./feel.ts";
 import { P, REC } from "./frame-report.ts";
 import { MAP_BOX } from "./minimap.ts";
+import { BOSS_BODY, covered, seeStep, type BossOnScreen } from "./boss-body.ts";
 import { figureArt, makeTownArt, sheetName, sidekickFrame } from "./pictures.ts";
 import type { GateDress } from "./dungeon-gate.ts";
 import { PAWN_FOOT, PAWN_HEAD, TAP_ROOM_PX, loopAt, pawnImage, type Chip, type Hit, type ItemLoop, type YouArt } from "./render.ts";
@@ -475,6 +476,7 @@ export class Town3D {
       return framesOf(pics, (k) => `${ch.id}#${k}`, times(ch.id, 1));
     });
     this.bossDrawn = town.bosses.map(newDrawn);
+    this.bossSee = town.bosses.map(() => 1);
     const ps = SHOP_PLACE;
     const pf = TOWN_FEEL;
     this.penguin = ps ? new ShopPenguin(ps.x - ps.half + pf.penguinIn, ps.x + ps.half - pf.penguinIn, ps.door.r - pf.penguinOut, SIDEKICK_SHEETS.shoppenguin.ms.wave.reduce((a, b) => a + b, 0)) : null;
@@ -764,6 +766,25 @@ export class Town3D {
     return clamp(Math.min(this.H - (p.y + 0.15 * p.k), p.x - halfW * p.k, this.W - (p.x + halfW * p.k)) / (0.5 * p.k), 0, 1);
   }
 
+  /** (`draw`) How opaque each boss is drawn, where you stand on the screen this frame (and whether you're before the camera). */
+  private readonly bossSee: number[];
+  private readonly youAt = { x: 0, y: 0, depth: 0, k: 0 };
+  private youOn = false;
+  private readonly bossAt: BossOnScreen = { x: 0, y: 0, foot: [0, 0], s: 0, flip: false };
+  /** (`draw`) How much of your pawn the boss in `fig` is over, nearer the camera than you (boss-body.ts); `sq`: squares to a pixel of his art. */
+  private coverOf(id: keyof typeof BOSS_BODY, foot: readonly [number, number], sq: number): number {
+    const body = BOSS_BODY[id];
+    const p = this.pt;
+    if (!this.youOn || !this.engine.project(this.fig.x, this.fig.y, 0, p) || p.depth >= this.youAt.depth) return 0;
+    const b = this.bossAt;
+    b.x = p.x;
+    b.y = p.y;
+    b.foot = foot;
+    b.s = sq * p.k;
+    b.flip = this.fig.flip;
+    return covered(body, b, this.youAt.x, this.youAt.y, this.youAt.k);
+  }
+
   /**
    * The camera for this frame, exactly the old renderer's (Eric, Dec 7: "the viewing angles should have not changed"): the zoom
    * step's numbers blended by the box's shape, its curved ground and its rim.
@@ -828,6 +849,9 @@ export class Town3D {
     const fig = this.fig;
     const pose = this.pose;
     fig.over = 0;
+    // (Where you stand on the screen: a boss over you is drawn see-through.)
+    town.you.walker.pose(now, pose);
+    this.youOn = e.project(pose.x, pose.y, 0, this.youAt);
     // The bosses out front: each its animation's frame, turned to the way it walks.
     for (let i = 0; i < town.bosses.length; i++) {
       const b = town.bosses[i]!;
@@ -854,7 +878,11 @@ export class Town3D {
       // (A boss whose drawing would reach past the box's foot or side fades out first, so none is ever cut off; faded, it doesn't talk.)
       fig.alpha = this.edgeFade(pose.x, pose.y, fig.w / 2) * this.closeUp.nearFade(pose.x, pose.y);
       this.shade(1.6, fig.w, 0);
+      // (Over you, see-through; his shadow, his words and his card stay as they are: they read `whole`.)
+      const whole = fig.alpha;
+      fig.alpha *= this.bossSee[i] = seeStep(this.bossSee[i]!, this.coverOf(b.home.id as keyof typeof BOSS_BODY, ch.foot, h / ch.h), dt * 1000);
       this.putFig(d, 0);
+      d.alpha = fig.alpha = whole;
       b.onScreen = d.on && fig.alpha >= 0.5 && d.fx > -40 && d.fx < this.W + 40 && d.fy > 0 && d.hy < this.H;
     }
 
@@ -1852,11 +1880,12 @@ export class Town3D {
     return true;
   }
 
-  /** (Tests, `__townCam().figures`) Every figure the last frame drew, as render.ts `figureBoxes`: its name, its box and how strongly it showed. */
-  figureBoxes(): { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number }[] {
-    const out: { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number }[] = [];
-    const add = (d: Drawn, name: string) => d.on && out.push({ name, x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, fy: d.fy, alpha: d.alpha });
-    this.bossDrawn.forEach((d, i) => add(d, figureName(this.town.bosses[i]!.home)));
+  /** (Tests, `__townCam().figures`) Every figure the last frame drew, as render.ts `figureBoxes`: its name, its box and how strongly it showed;
+   * `see`: how opaque a boss is drawn for standing over you (1: whole). */
+  figureBoxes(): { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number }[] {
+    const out: { name: string; x0: number; y0: number; x1: number; y1: number; fy: number; alpha: number; see: number }[] = [];
+    const add = (d: Drawn, name: string, see = 1) => d.on && out.push({ name, x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1, fy: d.fy, alpha: d.alpha, see });
+    this.bossDrawn.forEach((d, i) => add(d, figureName(this.town.bosses[i]!.home), this.bossSee[i]));
     this.personDrawn.forEach((d, i) => add(d, this.town.people[i]?.name ?? ""));
     return out;
   }
