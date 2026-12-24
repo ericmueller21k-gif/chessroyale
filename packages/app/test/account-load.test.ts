@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../src/i18n/index.ts";
-import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, retryAccount, saveEmailChoices, saveFlag, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
+import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, refreshProfile, retryAccount, saveEmailChoices, saveFlag, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
 import { setChatOn } from "../src/chat-on.ts";
 import { clearSaid, saidNow } from "../src/said.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
@@ -64,6 +64,31 @@ describe("an account that didn't load comes back by itself (Dec 24)", () => {
     const back = server([200]);
     await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(back).toEqual([]);
+  });
+});
+
+describe("an account or its options answered without what they hold (Dec 24)", () => {
+  afterEach(() => void vi.useRealTimers());
+  it.each(["/api/me", "/api/auth/config"])("%s answering {}: it says why, and the account loads by itself once the answer is right", async (bad) => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const a = await import("../src/account.ts");
+    let junk = true;
+    vi.stubGlobal("fetch", async (path: string) => Response.json(junk && path.startsWith(bad) ? {} : path.startsWith("/api/auth/config") ? CONFIG : PROFILE));
+    const loading = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(2_000);
+    await loading;
+    expect(a.account()).toMatchObject({ failed: "server", profile: null });
+    junk = false;
+    await vi.advanceTimersByTimeAsync(FRONT_DOOR.askAgain.maxMs);
+    expect(a.account()).toMatchObject({ failed: null, profile: { user: { id: "u" } } });
+  });
+  it("your account read again as {}: the one shown stays", async () => {
+    server([200]);
+    await loadAccount();
+    vi.stubGlobal("fetch", async () => Response.json({}));
+    await refreshProfile().catch(() => undefined);
+    expect(account().profile?.user.id).toBe("u");
   });
 });
 
@@ -768,6 +793,24 @@ describe("the servers busy (Dec 21: 1,000 arriving at once overloaded the databa
     await vi.advanceTimersByTimeAsync(60_000);
     expect(s.asked.length).toBe(asked);
     expect(a.account().profile?.user.id).toBe("u");
+  });
+  it("Try again waits in line for its whole time: the page's own ask, on while it failed, never takes its place (Dec 24)", async () => {
+    const { a, s } = await busyServer();
+    const busy = globalThis.fetch;
+    vi.stubGlobal("fetch", async (path: string) => (path.startsWith("/api/me") ? Response.json({ message: "nope" }, { status: 500 }) : busy(path)));
+    const first = a.loadAccount();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await first;
+    expect(a.account().failed).toBe("server");
+    vi.stubGlobal("fetch", busy);
+    let over = false;
+    const again = a.retryAccount().then(() => (over = true));
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.accountMs * 0.9);
+    expect(over).toBe(false);
+    s.busy = false;
+    await vi.advanceTimersByTimeAsync(CAPACITY.overload.retry.maxMs * 1.5);
+    await again;
+    expect(a.account()).toMatchObject({ failed: null, profile: { user: { id: "u" } } });
   });
   it("each ask says how this device stands now: a game another tab began while it waited is never settled as left", async () => {
     const kept = new Map<string, string>();

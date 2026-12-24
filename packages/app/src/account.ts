@@ -406,7 +406,7 @@ async function profileFrom(request: () => { path: string; method: "GET" | "POST"
   for (let busy = 0; ; ) {
     try {
       const { path, method } = request();
-      return await ask<Profile>(path, { ...inTime(), method });
+      return having(await ask<Profile>(path, { ...inTime(), method }), "user");
     } catch (e) {
       if (isBusy(e)) {
         if (Date.now() >= until || !waiting()) throw e;
@@ -502,6 +502,7 @@ async function runLoad(name?: string, byItself = false): Promise<void> {
   followOtherTabs();
   let asked = meRequest(name);
   const load = ++loads;
+  loadsOut++;
   // (The servers busy: the splash stays up and its line says so, until the account is in; never home without it.)
   let busy = false;
   const waiting = () => {
@@ -522,7 +523,7 @@ async function runLoad(name?: string, byItself = false): Promise<void> {
     loadStep("last");
   }, FRONT_DOOR.splashWaitMs);
   try {
-    config = await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime());
+    config = having(await api<NonNullable<AccountState["config"]>>("/api/auth/config", inTime()), "accounts");
     // (Answers write in load order: a success unless a later load has already succeeded, a failure only from the latest load with
     // nothing loaded since it began. Audit pass 3, item 29: a stale first load's failure once put "offline" over a sign-in that had
     // loaded since. A stale load's success still fills the account in while a Try again is out.)
@@ -559,9 +560,11 @@ async function runLoad(name?: string, byItself = false): Promise<void> {
     splashGaveUp = false;
     set({ config: { accounts: false, google: false, email: false, ...(config?.testSwitches ? { testSwitches: true } : {}) }, failed: failureOf(e) });
     loadStep("last");
-    // (Asked again by itself until it loads: the shop and home had no account for good. Not past the site's gate, which needs its sign-in.)
-    comeBack ??= askAgain(() => (state.failed && state.failed !== "gate" ? (latestLoad = runLoad(lastName, true)) : undefined));
+    // (Asked again by itself until it loads: the shop and home had no account for good. Not past the site's gate, which needs its sign-in,
+    // nor while another load is out: a Try again waiting in line would lose its place.)
+    comeBack ??= askAgain(() => (!loadsOut && state.failed && state.failed !== "gate" ? (latestLoad = runLoad(lastName, true)) : undefined));
   } finally {
+    loadsOut--;
     clearTimeout(splash);
   }
 }
@@ -570,6 +573,8 @@ let lastName: string | undefined;
 let comeBack: (() => void) | null = null;
 /** Account loads started (loadAccount): the splash's give-up is only its own load's. */
 let loads = 0;
+/** How many of them are still out. */
+let loadsOut = 0;
 /** The newest load that succeeded: an older load's answer never writes over it (audit pass 3, item 29). */
 let loadedBy = 0;
 /** The splash has given up on the first load, which is still out (or the Try again after it): `failed` says offline, and the account may yet come. */
@@ -675,7 +680,7 @@ export function reofferKeptSolo(): void {
 export async function keptSoloOpen(k: KeptSolo): Promise<boolean> {
   if (keptEnded(k)) return false;
   try {
-    const p = await api<Profile>(meUrl(new URLSearchParams({ resume: k.game })));
+    const p = await readMe(new URLSearchParams({ resume: k.game }));
     const { soloOpen, ...profile } = p;
     set({ profile });
     if (soloOpen === false) dropKept(k.game);
@@ -718,7 +723,7 @@ async function forfeit(card: KeptSolo): Promise<Key | null> {
   if (k.dungeon) keptFightLost(k.dungeon.minion);
   try {
     await api("/api/xp/solo/forfeit", { method: "POST", body: JSON.stringify({ game: k.game, real: k.facts }) });
-    if (state.profile) set({ profile: await api<Profile>(meUrl()) });
+    if (state.profile) set({ profile: await readMe() });
   } catch {
     // (Recorded as left at the next load or start instead.)
   }
@@ -745,7 +750,7 @@ function retryOnReturn() {
 async function sendAgeAnswer(ok: boolean, waiting?: PendingSignIn | null): Promise<AgeAnswer> {
   const code = !ok && waiting?.kind === "email" ? { email: waiting.email, code: waiting.code } : {};
   const { age } = await api<{ age: AgeAnswer }>("/api/auth/age", { method: "POST", body: JSON.stringify({ oldEnough: ok, ...code }) });
-  if (age === "under") set({ profile: await api<Profile>(meUrl()) });
+  if (age === "under") set({ profile: await readMe() });
   return age;
 }
 
@@ -840,7 +845,7 @@ export async function refreshChatStanding(now = Date.now()): Promise<void> {
   if (!state.profile || now - chatReadAt < CHAT_MOD.recheckMs) return;
   chatReadAt = now;
   try {
-    set({ profile: await api<Profile>(meUrl()) });
+    set({ profile: await readMe() });
   } catch {
     // Offline: as it was.
   }
@@ -956,7 +961,7 @@ let landed = 0;
 /** Your account again after a buy that got no answer, or was short of coins: asked again if another went through meanwhile. */
 async function readAfterBuy(): Promise<void> {
   const [n, by] = [landed, state.profile?.user.id];
-  const profile = await api<Profile>(meUrl());
+  const profile = await readMe();
   if (by !== state.profile?.user.id) return;
   if (n !== landed) return readAfterBuy();
   set({ profile });
@@ -1543,7 +1548,7 @@ export async function onlineBattleToken(code: string): Promise<string | null> {
 
 /** Your profile again (after a token dropped: its count in your locker). */
 export async function refreshProfile(): Promise<void> {
-  if (hasAccount()) set({ profile: await api<Profile>(meUrl()) });
+  if (hasAccount()) set({ profile: await readMe() });
 }
 
 /** What a crate's opening can be asked for in a test (the test switches): Fischer Random, a shiny, a bonus crate (any, or that one). */
@@ -1845,7 +1850,7 @@ export async function recordSoloResult(r: {
   }
   if (r.game) answered(r.game, true);
   try {
-    set({ profile: await api<Profile>(meUrl()) });
+    set({ profile: await readMe() });
   } catch {
     // The profile as it was.
   }
@@ -2006,6 +2011,8 @@ function meUrl(q = new URLSearchParams()): string {
   if (unsent) q.set("unsent", unsent);
   return `/api/me${q.size ? `?${q}` : ""}`;
 }
+/** Your profile read again (after a buy, a game's end): thrown, never shown, when the answer has no account in it. */
+const readMe = async (q?: URLSearchParams) => having(await api<Profile>(meUrl(q)), "user");
 /**
  * Sends a kept result again (`resent`: no time XP for it, as the server's clock ran on after the game: server api.ts); its game's row
  * is then taken off as usual, and a game recorded already writes nothing. Kept again on the same failures as the first post
@@ -2040,7 +2047,7 @@ export async function onlineGameXp(code: string): Promise<{ xp: XpGrant | null; 
 /** The test switch ?xp=<n> (test servers only, since Nov 9: review of #574 M1): sets your XP, then your profile again. */
 export async function setTestXp(xp: number): Promise<void> {
   await api("/api/xp/test", { method: "POST", body: JSON.stringify({ xp }) });
-  set({ profile: await api<Profile>(meUrl()) });
+  set({ profile: await readMe() });
 }
 
 /** A tutorial a new account has been taken into: none of it waits any more. */
