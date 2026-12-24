@@ -1440,6 +1440,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Dec 24, 04:21Z: sign-up review of 85a1ddaa8: fix first, small.** All points are with the author by message, for one push with main merged in; then a delta read by
   session_01JuCWRrttLfyQeFoX9WTAVY and the layout watch's findings. #1762's `check` was red for one slow test (being fixed). #1757 is LIVE. Logo = #1763.
   Safety net trig_01AjnNXfKr65donDmybsWioS at 05:20Z.
+- **Dec 24, 04:22Z: #1761 (hunt modes) MERGED**, main 5a6d307c3 (43 passed, 0/0; tests only). Archived: crash hunt, champions react core, champion words 1 and 2.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
