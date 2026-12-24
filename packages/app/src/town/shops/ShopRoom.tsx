@@ -682,6 +682,9 @@ export function ShopRoom({ room, youArt, youRider, youName, onZoom, onOut, onRea
       r.stop();
     };
   }, []);
+  // (A card is in its place as it shows. A frame later was too late on a slow device: it stood where the last one did, and the tutorial's
+  // narrator chose his place by that, then jumped. Dec 24.)
+  useLayoutEffect(() => eng.current?.place(), [card, passTo]);
   // What you hold: your locker's, as the server last said (a buy, a token from a battle, an admin's grant), drawn again with it.
   useRedrawOn(onAccountChange);
   const [busy, setBusy] = useState(false);
@@ -3840,6 +3843,11 @@ function startRoom(
     zoom: setZoom,
     /** A card's button opens another (Talk: the crate's). */
     show: (c: ShopCard) => setCard(c),
+    /** The card just opened goes to its place; the next frame measures it afresh. */
+    place: () => {
+      placeCard();
+      cardW = NaN;
+    },
     /**
      * Talk with no crate: the room's scene says it (Rolling Dough's counter zebra: his next line, the card staying open), or else the
      * Shopkeeper says one of his lines in a bubble over him and his card closes.
