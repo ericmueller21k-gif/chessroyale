@@ -47,6 +47,8 @@ Lane: `social`.
   time, never an empty box.
 - **A battle panel's Chat tab (Dec 24)** has no title of its own, and its ⋯ stands on the tabs' row: styles.css, `.bp-chat`. A 1 v 1's chat is
   `qchat-full` too and keeps its header, so a rule for the panel starts with `.bp-chat` (its ⋯ once lay over the 1 v 1's Match options).
+  Its open quick lines scroll, its emoji are one row (four across at 205 px or less, scrolling), and the typing row stays at the panel's
+  foot. A minimum height goes on `.qfeed-wrap`, never on `.qfeed`, which is absolute: the messages lay over the lines and took their taps.
 - **A narrow typing row on a touch screen (Dec 24):** the quick lines, the emoji and Send are always there, narrower on a row of 230 px or
   less. At 210 px or less Send is an arrow, still named Send (styles.css, the touch rules). Guard: `e2e/boss-dock.spec.ts`, "a battle with
   others on a phone".

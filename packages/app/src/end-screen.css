@@ -65,15 +65,15 @@
    The gear stands over the screen's top corner (.mm-corner: 44 px in the gutter), so a centered title has the window less that corner
    and a 14 px gap (its 3 px shadow inside it; Dec 17: 4 px read as touching) on both sides. Each title keeps its own size wherever that holds it (every title at every key size but the smallest phone), else takes
    the size that does, by its letter count (--es-n, EndHeadline; the pixel type's letters are 1 em wide). From the window's width, so
-   it's set from the first frame and never changes. */
-.results-top > .es-head > .es-title[style] {
+   it's set from the first frame and never changes. (The Squads page has no `.results-top`: "3rd–4th of 8" ran under the gear, Dec 24.) */
+:is(.results-top, .sq-results:has(> .mm-corner)) > .es-head > .es-title[style] {
   font-size: min(22px, (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
 }
-.results-top > .es-head > .es-title.es-title-long[style] {
+:is(.results-top, .sq-results:has(> .mm-corner)) > .es-head > .es-title.es-title-long[style] {
   font-size: min(15px, (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-n));
 }
 /* (Its row is as high as the English title makes it, so a longer or shorter title in another language moves nothing under it.) */
-.results-top > .es-head > .es-title[style*="--es-en"] {
+:is(.results-top, .sq-results:has(> .mm-corner)) > .es-head > .es-title[style*="--es-en"] {
   line-height: calc(1.4 * min(var(--es-en-cap), (100vw - 2 * (var(--gutter, 14px) + 58px) - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--es-en)));
 }
 /* The match's line under the title, in the same type: where it's wide enough to run under the gear ("Floor 22 lost · no lives left" on a

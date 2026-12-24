@@ -29593,13 +29593,38 @@ body.mo-on .mm-scrim {
   width: 34px;
   height: 28px;
 }
-/* (Two lines' room with the quick lines or the emoji open too: it shrank to 6 px, and the champion's words went over the tabs.) */
 .bp-chat .qchat-full .qfeed {
-  min-height: 52px;
   padding: 3px 8px;
 }
 .bp-chat .qchat-full .qtype {
   padding: 2px 8px;
+}
+/* (With the quick lines or the emoji open: two messages' room where the panel has it, so the champion's words stay off the tabs. The lines
+   scroll, one row of them always in view, and the typing row stays under them: it stood 96 px past the panel. On a small phone the
+   messages give way.) */
+.bp-chat .qchat-full .qfeed-wrap {
+  flex-basis: 52px;
+  overflow: hidden;
+}
+.bp-chat .qchat-full .qtype:has(> :is(.qbuttons, .chat-emo-picker)) {
+  flex-shrink: 1000;
+  min-height: 88px;
+  gap: 0;
+}
+.bp-chat .qchat-full .qtype > * {
+  flex: none;
+}
+.bp-chat .qchat-full .qtype > .qbuttons {
+  padding-block: 3px 4px;
+}
+.bp-chat .qchat-full .qtype > .qtype-row {
+  margin-top: auto;
+}
+.bp-chat .qchat-full .qtype > :is(.qbuttons, .chat-emo-picker) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 /* (Small phones: closer tabs. Beside a party's pawns at 320 px the tabs take the whole row, and the ⋯ the feed's corner.) */
 @container bp (max-width: 205px) {
@@ -32179,15 +32204,21 @@ body.mo-on .mm-scrim {
   vertical-align: -0.32em;
 }
 /* (A phone's chat tab: the picker in one row of eight over the field, so both fit the box's foot.) */
-.qchat-tab .qpop .qtype .chat-emo-picker {
+:is(.qchat-tab .qpop, .bp-chat .qchat-full) .qtype .chat-emo-picker {
   align-self: stretch;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 2px;
   padding: 3px;
 }
-.qchat-tab .qpop .qtype .chat-emo-pick {
+:is(.qchat-tab .qpop, .bp-chat .qchat-full) .qtype .chat-emo-pick {
   width: auto;
   height: 32px;
+}
+/* (320 px: four in a row, wide enough to tap; the rest scroll.) */
+@container bp (max-width: 205px) {
+  .bp-chat .qchat-full .qtype .chat-emo-picker {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 /* ---- A boss battle's result (Eric, Nov 7): its title in the God King's pixel type; your pawn stands beside him ---- */
 .results .boss-title {

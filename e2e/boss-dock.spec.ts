@@ -815,6 +815,33 @@ test("a battle with others on a phone (Dec 24): the Chat tab shows two whole lin
     }).toPass({ timeout: 20_000 });
     await page.locator(`.dk-panel ${picker}`).click();
   }
+  // (A quick line is what a finger on it touches, and the typing row stays in the panel under the lines and under the emoji: the messages
+  // lay over the lines, and a tap opened a player's menu.)
+  for (const [width, height] of [[440, 786], [390, 664], [360, 640], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const [picker, first] of [[".qtype-quick", ".qbuttons .qchip"], [".qtype-emo", ".chat-emo-pick"]] as const) {
+      const at = `${width} × ${height}, ${picker}`;
+      const still = await page.locator(".dk-panel .qtype-row").boundingBox();
+      await page.locator(`.dk-panel ${picker}`).click();
+      const one = (await page.locator(`.dk-panel ${first}`).first().boundingBox())!;
+      const [x, y] = [one.x + one.width / 2, one.y + one.height / 2];
+      const seen = await page.evaluate(([x, y, first]) => ({
+        hit: !!document.elementFromPoint(x as number, y as number)?.closest(`.dk-panel ${first}`),
+        row: document.querySelector(".dk-panel .qtype-row")!.getBoundingClientRect().bottom,
+        panel: document.querySelector(".dk-panel")!.getBoundingClientRect().bottom,
+      }), [x, y, first] as const);
+      expect(seen.hit, `${at}: the first one under a finger`).toBe(true);
+      expect(seen.row, `${at}: the typing row inside the panel`).toBeLessThanOrEqual(seen.panel);
+      expect(await page.locator(".dk-panel .qtype-row").boundingBox(), `${at}: the typing row stays put`).toEqual(still);
+      if (width === 390 && picker === ".qtype-quick") {
+        const mine = page.locator(".dk-panel .qline.you", { hasText: "Good luck!" });
+        const before = await mine.count();
+        await page.touchscreen.tap(x, y);
+        await expect(mine, `${at}: a tap sends "Good luck!"`).toHaveCount(before + 1);
+        await expect(page.locator(".dk-panel .qbuttons")).toHaveCount(0);
+      } else await page.locator(`.dk-panel ${picker}`).click();
+    }
+  }
   // (A tower party's panel at 320 px is 120 px wide, your pawn beside it: the three buttons are still all there.)
   await page.addStyleTag({ content: ".dk-panel { width: 120px !important; flex: none !important; }" });
   expect(await page.locator(".dk-panel").evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBe(120);
