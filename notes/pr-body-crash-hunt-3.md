@@ -3,10 +3,10 @@
 Full lane (the server's turn, what a match pays). Branch `claude/crash-hunt`, from main after #1738.
 
 **Player-visible changes**
-- A raid or party battle no longer stops for good on the boss's turn when every device is slow. Each device is asked once, 3 at most, and a late
-  answer plays as the window then running ends. When no device answers in time, our server plays the boss's move, as strong or as weak as a
-  device with no Maia would (one search, in the matches' daily budget), else the battle goes on as with no engine. The match is unvouched when
-  a late answer or no engine made a move.
+- A raid or party battle no longer stops for good on the boss's turn when every device is slow. Each device is asked once, 3 at most, and
+  nobody new once a late answer is in. When no device answers in time, our server plays the boss's move, as strong or as weak as a
+  device with no Maia would (one search, in the matches' daily budget), else the late answer plays, or the battle goes on as with no engine: the
+  match is then unvouched. A late answer nobody could have checked plays at once.
 - A page reloaded after the God King's strike, or after your own Crystal Ball, shows the board again. Before, a tower party's page sat on
   "Lobby" for the rest of the turn.
 - Online, the God King's crowns drop as he strikes, as in a solo battle. They used to wait for the next turn.
@@ -26,10 +26,10 @@ against 18, the ride matched in 12 of 20, and the other three were the same.
 
 **Checks changed (old → new)**: `santa-lobby.test.ts`, "with a second device…": after both devices' time, the first was asked again → the ride lands by its fallback, and the match isn't unvouched by it. `e2e/areas.json`: `leftOut` also names `e2e/crash-hunt.spec.ts`.
 
-**Checks added:** `boss-check.test.ts` (9), `lobby.test.ts` (1), `online-hunt.test.ts` (2), `tower-item.test.ts` (1), lines in `tower-crystal.test.ts` and `e2e/timber.spec.ts`. No guard in
+**Checks added:** `boss-check.test.ts` (11), `lobby.test.ts` (1), `online-hunt.test.ts` (2), `tower-item.test.ts` (1), lines in `tower-crystal.test.ts` and `e2e/timber.spec.ts`. No guard in
 `docs/rules/eric.md` is touched. Run here: typecheck, the server's unit tests, Timber's strip spec.
 
-Decision: `docs/decisions/2026-12-23-late-boss-answers.md`. `claude/engine-fixes` also changes `lobby.ts` (the scoring's window, a separate record).
+Decision: `docs/decisions/2026-12-23-late-boss-answers.md`. Merged with #1750, which also changes `lobby.ts` (the scoring's window).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
