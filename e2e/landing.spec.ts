@@ -74,12 +74,13 @@ test("landing on a computer (Dec 3): everything in the window with no page scrol
     expect(slide.width, `${w}x${h}`).toBeGreaterThanOrEqual(600);
     await expect(page.locator(".lp-slides video source").first()).toHaveAttribute("src", /\/media\/landing\/crowd-(dark|light)-wide\.mp4$/);
     // The wordmark's top level with the demo's (Eric: "in line at the top with the video"), within a few pixels of its letters' inset; the
-    // promises' rule just under the mode's caption (Eric: "bring it up just a bit").
+    // promises' rule just under the mode's caption (Eric: "bring it up just a bit"), or under the links where the sign-up ends lower (Dec 24).
     const logo = (await page.locator(".lp-logo").boundingBox())!;
     expect(Math.abs(logo.y + 20 - slide.y), `${w}x${h}: the wordmark's letters at the demo's top`).toBeLessThanOrEqual(8);
     const rule = (await page.locator(".lp-promises").boundingBox())!.y;
     const caption = (await page.locator(".lp-blurbs").boundingBox())!;
-    expect(rule - (caption.y + caption.height), `${w}x${h}: the promises under the caption`).toBeLessThanOrEqual(30);
+    const foot = (await page.locator(".lp-foot").boundingBox())!;
+    expect(rule - Math.max(caption.y + caption.height, foot.y + foot.height), `${w}x${h}: the promises under the caption or the links`).toBeLessThanOrEqual(30);
     expect(slide.y + slide.height + 44, `${w}x${h}: the slide and its dots`).toBeLessThanOrEqual(h);
     const box = (await page.locator(".landing-signin").boundingBox())!;
     expect(slide.x + slide.width, `${w}x${h}`).toBeLessThan(box.x);

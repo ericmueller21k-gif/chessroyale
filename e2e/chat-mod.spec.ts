@@ -149,7 +149,7 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   await expect(sheet.getByLabel("Your name")).toBeDisabled();
   await expect(sheet.getByRole("button", { name: "Save name", exact: true })).toBeDisabled();
   await expect(sheet.getByRole("button", { name: "Edit your icon", exact: true })).toBeDisabled();
-  await expect(sheet.locator(".fd-note")).toHaveText("A moderator reset your name and icon, so you can't change them.");
+  await expect(sheet.locator(".edit-name-line")).toHaveText("A moderator reset your name and icon, so you can't change them.");
   expect((await bo.request.patch("/api/me", { data: { name: boName } })).status()).toBe(403);
   await mod.locator('input[name="chat_reason"]').fill("e2e: a new name agreed");
   await mod.getByRole("button", { name: "Let them change name and icon", exact: true }).click();
@@ -171,7 +171,7 @@ test("chat moderation: mute from a name, a report from the profile, a moderator'
   await ann.getByRole("button", { name: "Edit name & icon", exact: true }).click();
   await ann.getByLabel("Your name").fill(blocked);
   await ann.getByRole("button", { name: "Save name", exact: true }).click();
-  await expect(ann.getByRole("dialog", { name: "Edit name & icon" }).locator(".fd-note")).toHaveText("That name isn't allowed. Pick another one.");
+  await expect(ann.getByRole("dialog", { name: "Edit name & icon" }).locator(".edit-name-line")).toHaveText("That name isn't allowed. Pick another one.");
   expect(await ann.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.name))).toBe(annName);
 });
 

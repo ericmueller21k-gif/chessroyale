@@ -551,7 +551,20 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
       return new Response(null, { status: 302, headers });
     }
     headers.set("content-type", "application/json");
-    return meOrBusy(profile(sql, user, admins, leaves), headers);
+    return meOrBusy(yours(user), headers);
+  };
+  /**
+   * An account's own profile, as its app is given it after a sign-in or a change: with an admin's mark, and auto chess against people while
+   * it's open to some only (as GET /api/me's below), so an app that takes this answer for its account keeps both (Dec 24).
+   */
+  const yours = async (u: User) => {
+    let autochess: Promise<boolean> | null = null;
+    const after = (reads: Sql) => {
+      if (!AUTOCHESS_PVP.live) (autochess = accountRow(reads, u.id).then((a) => !!a.tester)).catch(() => undefined);
+      return Promise.resolve();
+    };
+    const me = await profile(sql, u, admins, { ...leaves, after });
+    return { ...me, ...(admins(u) ? { admin: true } : {}), ...((await autochess) ? { autochessOpen: true } : {}) };
   };
   // A new session's first profile. An overload as it's read: "busy", with the session's cookie, so the app asks for the account again: a
   // sign-in never costs its code for nothing, and a guest just made is never made twice.
@@ -929,7 +942,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (e && isSignedIn(current)) await setEmailChoices(sql, current.id, { ...(typeof e.updates === "boolean" ? { updates: e.updates } : {}), ...(typeof e.offers === "boolean" ? { offers: e.offers } : {}) });
     const updated = await updateProfile(sql, current.id, body, staff);
     if (body.pawn !== undefined) forgetLook(current.id);
-    return json(await profile(sql, updated, admins, leaves));
+    return json(await yours(updated));
   }
 
   // POST /api/me/name {name}: the username of an account that has yet to pick one (a new one from Google or an emailed code, or after a
@@ -937,14 +950,14 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   if (path === "/api/me/name" && request.method === "POST") {
     if (!isJson) return json({ message: "Send JSON." }, 415);
     if (!isSignedIn(current)) return json({ message: SIGN_IN_TO_PLAY }, 401);
-    if (current.pick_name !== 1) return json(await profile(sql, current, admins, leaves));
+    if (current.pick_name !== 1) return json(await yours(current));
     const b = (await jsonBody(request)) as { name?: unknown };
     const c = checkName(typeof b.name === "string" ? b.name.slice(0, 64) : "", admins(current));
     if ("message" in c) return json({ message: c.message }, 400);
     await fillNameKeys(sql, now, env.DB);
     const no = await takeName(sql, current.id, c.name, now);
     if (no) return json({ message: no }, 409);
-    return json(await profile(sql, (await getUser(sql, current.id))!, admins, leaves));
+    return json(await yours((await getUser(sql, current.id))!));
   }
 
   // POST /api/me/email {email, code}: ties an address to the account you're on, with the code emailed to it (POST /api/auth/email/start).
@@ -975,7 +988,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     if (user.id !== current.id) return json({ message: CONFIRM_EMAIL_LINES.others }, 409);
     // (A banned account's address: this account is banned by evasion now, as its next PLAY would have been.)
     if (await accountBanned(sql, user, now)) return banAnswer(sql, token, user.id);
-    return json(await profile(sql, user, admins, leaves));
+    return json(await yours(user));
   }
 
   // POST /api/me/password {password, now?}: sets the account's password, or changes it, and signs out every other browser. Changing one
@@ -1016,7 +1029,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
           .then(sessionEnded),
     );
     await tellOwner(current.email, PASSWORD_SET);
-    return json(await profile(sql, (await getUser(sql, current.id))!, admins, leaves));
+    return json(await yours((await getUser(sql, current.id))!));
   }
 
   // POST /api/me/flag {show?, country?}: the 1 v 1 flag's settings (Settings, "1 V 1"; Dec 6, docs/decisions/2026-12-06-country-flags.md):

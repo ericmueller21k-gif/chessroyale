@@ -296,7 +296,7 @@ describe("account API", () => {
     // (Where sign-in isn't set up, a first visit makes a guest account under the name it asks for.)
     expect((await call({ DB: memoryD1() }, "/api/me?name=Eric")).body.user.name).toBe("Eric");
     const env = { DB: memoryD1(), RESEND_API_KEY: "re_test" };
-    expect((await call(env, "/api/auth/config")).body).toEqual({ accounts: true, google: false, email: true, onlineNeedsSignIn: true });
+    expect((await call(env, "/api/auth/config")).body).toEqual({ accounts: true, google: false, email: true, onlineNeedsSignIn: true, minAge: 13 });
     const me = await call(env, "/api/me?name=Eric");
     expect(me.body.user).toMatchObject({ id: "guest", name: "Guest", signedIn: false });
     let sentCode = "";
@@ -517,7 +517,7 @@ describe("account API", () => {
   });
 
   it("without a database, only the config answers", async () => {
-    expect((await call({}, "/api/auth/config")).body).toEqual({ accounts: false, google: false, email: false, onlineNeedsSignIn: false });
+    expect((await call({}, "/api/auth/config")).body).toEqual({ accounts: false, google: false, email: false, onlineNeedsSignIn: false, minAge: 13 });
     expect((await call({}, "/api/me")).res.status).toBe(503);
   });
 
