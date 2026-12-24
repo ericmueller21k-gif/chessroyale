@@ -6,7 +6,7 @@ Findings 103 to 105 of the layout walk at Eric's sizes.
 - **A crate's prize with an etching:** its name is whole ("Knights taken with the king", was "Knights taken …"). The cream box is as wide as
   its row needs, up to the card. On a phone under 424 px wide the name is 11 px (was 13), on two lines where one is still too short.
   The box is as tall as before at every size, so nothing under it moves.
-- **Squads on a computer or a sideways tablet:** the Mercenary shop and "Knocked out" are on the board's middle (they were 61 to 177 px off).
+- **Squads on a computer or a sideways tablet:** the Mercenary shop and "Knocked out" are on the board's middle (they were 60 to 177 px off).
   The round's black card is hidden while either is open. It comes back in its place, with the right time, in the same frame the shop is hidden.
 - **Daily Quests:** the weekly's "+1,500 XP" is 13 px at every size (was 15, and 13 on the narrowest cards). It has at least 6 px on each
   side (was 1 at 440 px wide). The other rewards keep their size. On wider cards the weekly's row is 1 to 2 px shorter.
