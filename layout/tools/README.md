@@ -121,6 +121,12 @@ E2E_PORT=9251 STILLS_OUT=<a folder> npx playwright test -c scripts/screen-stills
 | A picture of single tutorial steps right after a change of size | `watch-tutone` (`TO_STEPS="boss:careful:desktop:small-window"`: part, step, from, to) |
 | The tutorials' automatic start, on home and in the tower | `watch-tutstart` (`TS_PARTS=home,tower`), then `tutstart-flash.py <its folder> tower` for a flash between two blacks |
 | The tutorials' list while a match is on | `watch-tutmatch` (`TM_FROM=settings`) |
+| "Skip this tutorial?" and the cards after it over a part's opening; where the Welcome Crate's box opens | `watch-tutskip` (`TK_PARTS=skip,done,crate`) |
+| The champions' reactions and gestures: what a bubble covers, his size, what moves | `watch-reacts` (`RE_MODES=solo,raid,tower,party,minion,boards`, `RE_WHO`, `RE_REAL=cheer:ahead` for real play), then `reacts-report.py <folder>` |
+| The bonus crate that opens itself, every frame of both openings | `watch-bonus` (`BO_CASES=names,etched,ride,rides`), then `bonus-report.py <folder>` |
+| Rows of every line with "likely" or "bonus" on the crate pages and in the Shop's windows, against main | `watch-likely`, then `likely-report.py <folder> <main's folder>` |
+| Every buy window: fit, odds' neighbors, scroll | `watch-buyodds` (`OD_PARTS=crates,champion,coins,forge`), then `buyodds-report.py <folder> [<main's folder>]` |
+| The 50 v 50's place column with set points and streaks ("T1", "T34", a place beside a fire); "Out at move"; the Crates tab's order; the reward card's button | `watch-ties` (`FH_PARTS=ties,result,crates,reward`), then `ties-report.py <folder> [-v]` |
 | What a boss's words cover in his own bar | `watch-sayover` (`SO_BOSSES="gardener,hollow"`) |
 | Hollow's line beside "Your move." after a wrong move into the dark | `watch-darknote` (`DN_PARTS=solo,raid`; `WATCH_BANNER=1` for the maintenance banner) |
 | A boss's one-row words and their tail in a bar with a count; the 50 v 50 list's points | `watch-tail` (`TL_PARTS=bar,list`, `TL_BOSSES`); in the tower's shared bar, `WATCH_TAIL=1` on `watch-tower.spec` |
