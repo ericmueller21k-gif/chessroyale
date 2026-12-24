@@ -271,7 +271,7 @@ export function DuelVote({ you, picks, looks, voteAt, voteEndsAt, startsAt, cont
           </div>
         </div>
       )}
-      <VoteHint show={hint && !dragAt} text={t("duel.voteHint")} class="dv-hint" />
+      <VoteHint show={hint && !dragAt} k="duel.voteHint" class="dv-hint" />
     </>
   );
 }
