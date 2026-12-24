@@ -4749,6 +4749,7 @@ button.history-label {
 }
 /* Whose the address just proven is (the view "claim"): its words take the room of Google's button and one field, so the rows under them stay. */
 .signin-how {
+  text-wrap: balance;
   display: grid;
   place-content: center;
   box-sizing: border-box;
