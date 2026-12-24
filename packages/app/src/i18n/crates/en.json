@@ -148,5 +148,10 @@
   "crates.notNowGo": "▶ Not now",
   "crates.gambling": "Crates are chance, like gambling. Only spend money you're okay losing.",
   "crates.gamblingLabel": "Gambling warning",
-  "crates.colorChance": "{color} {odds}"
+  "crates.colorChance": "{color} {odds}",
+  "crates.fromShop": "From the shop",
+  "crates.kingEffect": "God King effect",
+  "crates.on": "On",
+  "crates.moreKingEffects": "More God King effects in the {shop}",
+  "crates.shopLink": "Shop ›"
 }

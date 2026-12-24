@@ -175,7 +175,7 @@ export function RaceTower({
           </span>
         )}
       </span>
-      <span class="t-pts">{r.out ? "out" : <LiveNumber value={r.points} format={pts} />}</span>
+      <span class="t-pts">{r.out ? t("match.outShort") : <LiveNumber value={r.points} format={pts} />}</span>
       <span class="t-avg">{r.out ? "" : pts(r.avg)}</span>
       <span class={`t-elo${r.rating !== null && r.rating === topRating ? " top" : ""}`}>
         {r.rating !== null && r.rating === topRating && <Glyph id="fire" />}

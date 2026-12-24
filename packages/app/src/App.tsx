@@ -2558,7 +2558,7 @@ export function App() {
           // (Asking again after a lobby that filled: home first, the queue screen having nothing left to wait for. A session that has ended
           // opens no prompt, the app still taking you for signed in, so the server's words say why.)
           if (retry) leave();
-          if (!openSignUp() && retry) setError(fromServer(body.message) ?? "Couldn't find a match.");
+          if (!openSignUp() && retry) setError(fromServer(body.message) ?? t("notices.noMatch"));
           return;
         }
         // Banned for fair play: the ban notice, with its appeal (solo stays open).
@@ -3426,7 +3426,7 @@ export function App() {
               { bossId: ask.pair.bossId, maia: ask.pair.maia, name: ask.pair.minion.name },
             ],
             again: false,
-            backText: "Back to the dungeon",
+            backText: "results.backToDungeon",
             // (Kept as it's played, and on the maze's address: a reload or a deploy comes back through the maze into the same match, where
             // it stood, or with its result once it has one.)
             keep: pairKey(ask),
@@ -3488,7 +3488,7 @@ export function App() {
     const layer = townLayer && { page: townLayerPage(townLayer.page, profileOpen), node: townLayerNode(townLayer), see: townLayerSee(townLayer) };
     return (
       <>
-        <WorldFrame framed={townFramed} nav={townNav} layer={layer} slot={maze ? "DUNGEON" : undefined}>
+        <WorldFrame framed={townFramed} nav={townNav} layer={layer} slot={maze ? t("home.dungeonHead") : undefined}>
           {maze || (
             <TownPage
               framed={townFramed}
@@ -3830,7 +3830,7 @@ export function App() {
             raid={inLine.mode === "raid"}
             waitSeconds={inLine.waitSeconds}
             onCancel={askingAgain ? leave : leaveLine}
-            {...(inLine.mode === "squads" ? { title: "Squads · 8 squads of 4", seats: 32 } : {})}
+            {...(inLine.mode === "squads" ? { title: t("queue.squads"), seats: 32 } : {})}
           />,
         )}
       </>

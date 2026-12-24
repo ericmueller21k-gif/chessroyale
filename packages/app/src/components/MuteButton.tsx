@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import { isMuted, onMuteChange, setMuted, unlockAudio } from "../sound.ts";
 import { Glyph } from "./Glyph.tsx";
+import { t } from "../i18n/index.ts";
 
 /** Sound on/off, remembered on this device. */
 export function MuteButton() {
@@ -10,8 +11,8 @@ export function MuteButton() {
     <button
       type="button"
       class="mute-btn"
-      aria-label={m ? "Turn sound on" : "Turn sound off"}
-      title={m ? "Sound off" : "Sound on"}
+      aria-label={t(m ? "common.turnSoundOn" : "common.turnSoundOff")}
+      title={t(m ? "common.soundOff" : "common.soundOn")}
       onClick={() => {
         unlockAudio();
         setMuted(!m);

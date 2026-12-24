@@ -201,7 +201,7 @@ function PairResults({ tb, games, onLeave }: { tb: TwoBoardMatch; games: GameVie
       pair={{ line, names: games.map((g) => g.boss?.name ?? "") }}
       onAgain={tb.options.again === false ? undefined : () => tb.again()}
       onHome={onLeave}
-      homeText={tb.options.backText ?? say("common.back")}
+      homeText={say(tb.options.backText ?? "common.back")}
     />
   );
 }
