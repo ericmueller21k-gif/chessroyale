@@ -36159,6 +36159,37 @@ body:has(.lp) {
     }
   }
 }
+/* A computer window under 940 px tall (Dec 24): the box's rows and what's around it closer, so the page still fits with the username's,
+   the password's and the email's fields in it. */
+@media (min-width: 900px) and (max-height: 939.98px) {
+  .lp .signin-box {
+    --field-h: 40px;
+    gap: 6px;
+  }
+  .lp .signin-box > .btn {
+    font-size: 16px;
+  }
+  .lp-logo .fd-logo {
+    font-size: 58px;
+  }
+  .lp-head {
+    margin-top: -16px;
+    padding-bottom: 0;
+  }
+  .lp-guest {
+    margin-top: -4px;
+  }
+  .lp .landing-note {
+    margin-top: -6px;
+  }
+  .lp-foot {
+    margin-top: 0;
+  }
+  .lp-credit {
+    max-width: none;
+    margin-top: 2px;
+  }
+}
 /* (Under 1024 px the wordmark fits its narrower column, its TM and a page scrollbar's width included, Dec 22.) */
 @media (min-width: 900px) and (max-width: 1023.98px) {
   .lp-logo .fd-logo {
