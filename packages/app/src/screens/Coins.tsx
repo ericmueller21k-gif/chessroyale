@@ -366,9 +366,9 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
     }
   };
   const close = () => (play("menuClose"), onClose());
-  // (What a tap said, else the account's line, else the 16-17 band's money left this month, else how to buy: never empty.)
-  // (Stripe's test key, admins only while packs aren't on sale: "Test mode: no real money." in place of "Tap a price to buy.")
-  const lead = failed ?? note ?? fromServer(status?.line) ?? (status?.leftCents != null ? t("coins.monthlyLimit", { age: PAYMENTS.buyers.adultAge, left: usd(Math.max(0, status.leftCents), true) }) : status ? (status.testMode ? t("coins.testMode") : t("coins.tapPrice")) : t("common.loading"));
+  // (What a tap said, else the account's line, else the 16-17 band's money left this month, else nothing: its box keeps its room.)
+  // (Stripe's test key, admins only while packs aren't on sale: "Test mode: no real money.")
+  const lead = failed ?? note ?? fromServer(status?.line) ?? (status?.leftCents != null ? t("coins.monthlyLimit", { age: PAYMENTS.buyers.adultAge, left: usd(Math.max(0, status.leftCents), true) }) : status ? (status.testMode ? t("coins.testMode") : "") : t("common.loading"));
   const rows = packRows(status);
   // (Best value and the chips from the packs on sale: the server's once it answers, so a pack it doesn't sell is never Best value.)
   const sold = status ? status.packs : PAYMENTS.packs;

@@ -24,7 +24,6 @@
   "coins.opens": "opens {shown} {n|crate with its key|crates with keys}",
   "coins.canceled": "You left the checkout, so no money was taken.",
   "coins.noPurchases": "You haven't bought any coins.",
-  "coins.tapPrice": "Tap a price to buy.",
   "coins.refundAsk": "Refund this purchase?",
   "coins.refundMessage": "Sorry you weren't happy. Please keep your items as a thanks for trying HunChess. If there's something we could be doing better, tell us below (optional).",
   "coins.refundThanks": "Thanks! We read every one.",
