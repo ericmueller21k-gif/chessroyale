@@ -1897,3 +1897,16 @@ In a Hollow battle on your own, the 3rd bulb out makes the dark play your move b
 flash, but the God King's button wasn't. Calling him played your turn, and the dark's waiting move then landed on the next one. When that
 move was illegal the battle stopped, and as it had been kept on the device, each reload stopped there too. Thousands of random matches found
 it only once they pressed everything at any moment and reloaded in between; no test had asked what else still works while a move is taken for you.
+
+## The turn two devices passed back and forth (Dec 23, 2026)
+
+A raid stopped for good on the boss's turn when both devices took longer than 15 seconds to answer. Each was asked in turn, and each answer
+arrived just after the other had been asked, so none was ever used. The same loop had been fixed twice before, for the Hidden Boss and for
+scoring, each time only where it was seen. A test for the Sleigh Ride even expected it. Two thousand random matches with people lagging
+and dropping found it, along with a second bug in one match of eleven: after the God King's strike, a reload brought back the strike and no board.
+
+## The woodpecker that left after his first peck (Dec 24, 2026)
+
+Timber's woodpecker pecks as each scrap lands. The peck gave his picture a new key, which makes a new, empty canvas, and he was drawn only on
+the first one, so he was gone from the first scrap on. The spec checked that his canvas was visible before any scrap, and an empty canvas is
+visible too. The browser hunt found it by comparing the screen before a reload with the one after.

@@ -105,8 +105,8 @@ function Foreman({ peck }: { peck: number }) {
   const cv = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     cv.current?.getContext("2d")?.putImageData(foremanStill(), 0, 0);
-  }, []);
-  // (Each scrap that lands, a peck: the class's animation plays again on a new key.)
+  }, [peck]);
+  // (Each scrap that lands, a peck: the class's animation plays again on a new key, a new canvas, so he's drawn again: the effect above.)
   return (
     <span class="ws-foreman" aria-hidden="true">
       <canvas key={peck} ref={cv} class={peck ? "ws-peck" : ""} width={sidekickBeaver.w} height={sidekickBeaver.h} />

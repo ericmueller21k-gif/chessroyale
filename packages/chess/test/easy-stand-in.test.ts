@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_BRAIN, BOSS_CHECK, BOSS_DIFFICULTY, BOSS_POWERS, BOSS_STAND_IN, SANTA_MATCH, SNOWMAN_MATCH, floorStrength, levelForMaia, mulberry32, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_BRAIN, BOSS_CHECK, BOSS_DIFFICULTY, BOSS_POWERS, BOSS_STAND_IN, SANTA_MATCH, SNOWMAN_MATCH, floorStrength, levelForMaia, maiaTopRating, mulberry32, type Settings } from "@chessroyale/core";
 import { MatchRunner, easyDraw, easyDrawT, isGift, looseDraw, type BrainNote, type HumanEngineLike, type MoveScore } from "../src/index.ts";
 import { KIT_OPENING, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 
@@ -84,13 +84,31 @@ describe("who gets it (standInRating)", () => {
   it.each(PLACES)("%s: yes, at the rating Maia would play", (_, patch, rating) => {
     expect(runner("clown", patch).standInRating()).toBe(rating);
   });
-  it("Easy, Medium and Hard, and every one of the tower's Maia floors: yes", () => {
-    for (const d of BOSS_DIFFICULTY.slice(1, 4)) expect(runner("clown", alone(d)).standInRating()).toBe(d.maia);
+  it("every other level, and every one of the tower's Maia floors: yes", () => {
+    for (const d of BOSS_DIFFICULTY.slice(1)) expect(runner("clown", alone(d)).standInRating()).toBe(d.maia);
     for (let floor = 1; floor < BATTLE_TOWER.stockfishFrom; floor++) expect(runner("clown", { towerFloor: floor }).standInRating()).toBe(floorStrength(floor, 1).rating);
   });
-  it("above BOSS_STAND_IN.upTo (Very hard, the tower's Stockfish floors): no, Stockfish at the boss's strength as ever", () => {
-    expect(runner("clown", alone(BOSS_DIFFICULTY.at(-1)!)).standInRating()).toBeNull();
+  it("the tower's Stockfish floors: no, Stockfish at the boss's strength as ever", () => {
     expect(runner("clown", { towerFloor: BATTLE_TOWER.stockfishFrom }).standInRating()).toBeNull();
+  });
+  it("a raid's bridge band: no, some of his moves are Stockfish's by design with Maia there; a raid just under it, yes", () => {
+    const raid = (elo: number) => {
+      const r = runner("clown", { bossAloneMaia: 0 });
+      r.state = { ...r.state, boss: { ...r.state.boss!, elo } };
+      return r;
+    };
+    const band = raid(BOSS_BRAIN.bridgeShareFrom + 50);
+    expect(band.bossBrainPlan("", true)!.stockfishShare).toBeGreaterThan(0);
+    expect(band.standInRating()).toBeNull();
+    const under = raid(BOSS_BRAIN.bridgeShareFrom);
+    expect(under.standInRating()).toBe(under.bossBrainPlan("", true)!.rating);
+  });
+  it("Armored Birdie on Very hard: no, he's Stockfish with Maia too", () => {
+    const r = runner("birdie", alone(BOSS_DIFFICULTY.at(-1)!));
+    expect(r.standInRating()).toBe(maiaTopRating());
+    const powers = r.state.boss!.powers!;
+    r.state = { ...r.state, boss: { ...r.state.boss!, powers: { ...powers, birdie: { ...powers.birdie!, fell: { at: 1 } } as never } } };
+    expect(r.standInRating()).toBeNull();
   });
   it("never the Hidden Boss (as the child too), Santa or the Abominable Snowman", () => {
     const own: [string, Partial<Settings>][] = [["recluse", { bossHidden: true, recluseChild: true }], ["recluse", { bossHidden: true }], ["santa", { bossDifficulty: 0, bossAloneMaia: SANTA_MATCH.maia }], ["abominable-snowman", { bossDifficulty: 0, bossAloneMaia: SNOWMAN_MATCH.maia }]];
@@ -111,16 +129,12 @@ describe("the Stranger's own limit (BOSS_STAND_IN.own)", () => {
 });
 
 describe("the levels without Maia climb (reports/easy-stand-in.md)", () => {
-  it("every level's stand-in draws tighter than the one below it, and the top level is Stockfish's own", () => {
-    const covered = BOSS_DIFFICULTY.filter((d) => d.maia <= BOSS_STAND_IN.upTo);
-    expect(covered).toHaveLength(BOSS_DIFFICULTY.length - 1);
-    for (let k = 1; k < covered.length; k++) expect(easyDrawT(covered[k]!.maia)).toBeLessThan(easyDrawT(covered[k - 1]!.maia));
+  it("every level's stand-in draws tighter than the one below it, to the top level", () => {
+    expect(BOSS_DIFFICULTY.at(-1)!.maia).toBeLessThanOrEqual(BOSS_STAND_IN.upTo);
+    for (let k = 1; k < BOSS_DIFFICULTY.length; k++) expect(easyDrawT(BOSS_DIFFICULTY[k]!.maia)).toBeLessThan(easyDrawT(BOSS_DIFFICULTY[k - 1]!.maia));
   });
   it("a tower floor never draws looser than the last floor with as many bosses", () => {
     for (const n of [1, 2, 3]) for (let floor = 2; floor < BATTLE_TOWER.stockfishFrom; floor++) expect(easyDrawT(floorStrength(floor, n).rating)).toBeLessThanOrEqual(easyDrawT(floorStrength(floor - 1, n).rating));
-  });
-  it("under what a raid's bridge band plays as Stockfish's own share with Maia there", () => {
-    expect(levelForMaia(BOSS_STAND_IN.upTo)).toBeLessThan(BOSS_BRAIN.bridgeShareFrom);
   });
 });
 
