@@ -1,8 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { BANNED_LINE, SUPPORT_EMAIL } from "@chessroyale/core";
 import { enterBan, isBanned, onBanChange } from "../ban.ts";
-import { supportCode } from "../support-code.ts";
-import { SupportCode } from "./SupportCode.tsx";
 
 /**
  * Fair play's ban screen (Eric, Nov 13: "If you try to sign in, it would say your account has been banned. For more information,
@@ -35,7 +33,6 @@ export function BanScreen() {
         <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         {AFTER}
       </p>
-      <SupportCode code={supportCode()} />
     </main>
   );
 }

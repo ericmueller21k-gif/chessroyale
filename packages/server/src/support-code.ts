@@ -3,8 +3,8 @@ import { hmac } from "./accounts.ts";
 import { passwordKeys } from "./passwords.ts";
 
 /**
- * Support codes (Dec 24; docs/areas/accounts.md): what a closed or banned account's player emails to show it's theirs, as an account with a
- * username has no email to write from. Shown with the closed or banned message, only after a proven sign-in (api.ts), and checked by an admin
+ * Support codes (Dec 24; docs/areas/accounts.md): what a closed account's player emails to show it's theirs, as an account with a
+ * username has no email to write from. Shown with the closed message (a ban shows only its line: docs/rules/eric.md), only after a proven sign-in (api.ts), and checked by an admin
  * on that account's own page (payments-admin.ts). A code is worked out from the account, the day and when its password was set, under
  * PASSWORD_KEY: nothing is stored, it opens nothing, and a new password ends the old ones.
  */

@@ -95,5 +95,5 @@ export const PASSWORD_CARD_LINES = {
 /** Ranked 1 v 1 without a confirmed email (Eric, Dec 24): the greyed button's line and the server's refusal. */
 export const RANKED_EMAIL_LINE = "Confirm your email to play ranked 1 v 1.";
 
-/** Beside the code a closed or banned account's player sees after signing in (server support-code.ts). */
+/** Beside the code a closed account's player sees after signing in (server support-code.ts). */
 export const SUPPORT_CODE_LINE = "If you email us about it, send your username and this code, and never your password:";

@@ -60,6 +60,7 @@ export const PAY_LINES = {
   unknown: "Choose an action on this page.",
   dataOpen: "Only for a closed or banned account, which can't sign in. An open account downloads and deletes its own data in Settings.",
   dataGone: "The account was deleted: nothing of it is left to download or erase.",
+  codeBanned: "A banned account shows no code. Its player writes with their username: ask something only they would know.",
   codeWrong: "That isn't this account's support code, or it's too old.",
   codeRight: (at: number) => `That's this account's support code, shown on ${day(at)}.`,
   codeMeans: "It only shows someone can sign in to it: ask something else only the player would know before sending data to a new address.",
@@ -258,6 +259,7 @@ export async function eraseAccount(sql: Sql, by: string, userId: string, now: nu
 export async function dataActions(sql: Sql, userId: string, from: "payments" | "fairplay"): Promise<string> {
   const s = await dataState(sql, userId);
   const why = dataRefusal(s);
+  const noCode = codeRefusal(s);
   const name = s.user?.name ?? DELETED_NAME;
   const back = `<input type="hidden" name="from" value="${from}">`;
   const keeps = s.banned ? " Fair play's file on it stays while the ban stands." : "";
@@ -281,13 +283,16 @@ ${action(
   `Erases it now, as Delete account does.${s.closedAt !== null ? " It can't be reopened after." : ""}${keeps}`,
   back,
 )}
-<form class="row" method="post" action="/admin/payments/account/${esc(userId)}" autocomplete="off"><input type="hidden" name="action" value="support-code">${back}<button disabled hidden></button><input type="text" name="code" placeholder="Support code" aria-label="Support code" required maxlength="20"${why ? " disabled" : ""}><button${why ? " disabled" : ""}>Check</button><span class="muted">${esc(why ?? PAY_LINES.codeMeans)}</span></form>`;
+<form class="row" method="post" action="/admin/payments/account/${esc(userId)}" autocomplete="off"><input type="hidden" name="action" value="support-code">${back}<button disabled hidden></button><input type="text" name="code" placeholder="Support code" aria-label="Support code" required maxlength="20"${noCode ? " disabled" : ""}><button${noCode ? " disabled" : ""}>Check</button><span class="muted">${esc(noCode ?? PAY_LINES.codeMeans)}</span></form>`;
 }
+
+/** Why there's no support code to check for an account, or null: only a closed one shows its player a code. */
+const codeRefusal = (s: Awaited<ReturnType<typeof dataState>>): string | null => dataRefusal(s) ?? (s.closedAt === null ? PAY_LINES.codeBanned : null);
 
 /** Checks a support code for the account open on the page (support-code.ts): whether it's right, and the day it was shown. Never logged. */
 export async function checkSupportCode(sql: Sql, env: Parameters<typeof supportCodeDay>[0], userId: string, typed: string, now: number): Promise<string> {
   const s = await dataState(sql, userId);
-  const why = dataRefusal(s);
+  const why = codeRefusal(s);
   if (why) return why;
   const shown = await supportCodeDay(env, s.user!, typed, now);
   return shown === null ? PAY_LINES.codeWrong : `${PAY_LINES.codeRight(shown)} ${PAY_LINES.codeMeans}`;

@@ -18468,11 +18468,7 @@ img.qicon {
   user-select: text;
   -webkit-user-select: text;
 }
-/* (The code to send support, on the ban screen and the closed card: components/SupportCode.tsx.) */
-.ban-screen {
-  flex-direction: column;
-  gap: 16px;
-}
+/* (The code to send support, on the closed card: components/SupportCode.tsx.) */
 .support-code {
   margin: 0;
   max-width: 28em;

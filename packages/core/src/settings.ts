@@ -6413,7 +6413,7 @@ export const PASSWORD = {
   wrongPerHourChecked: 100,
   /** A browser that signed in this long ago or less may set a new password or add an email without the password the account has, or with none. */
   freshMinutes: 15,
-  /** The code a closed or banned account's player emails to show it's theirs (server support-code.ts): its letters, and the days it's good. */
+  /** The code a closed account's player emails to show it's theirs (server support-code.ts): its letters, and the days it's good. */
   supportCode: { letters: 10, days: 7, showMinutes: 10 },
 } as const;
 

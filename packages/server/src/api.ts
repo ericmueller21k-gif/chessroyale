@@ -243,7 +243,7 @@ const CLAIM_COOKIE = "hc_claim";
 const YOUNG_COOKIE = "hc_young";
 const youngMark = (request: Request): number | null => Number(/^\d{2}$/.exec(readCookie(request, YOUNG_COOKIE) ?? "")?.[0] ?? 0) || null;
 
-/** The code a closed or banned account's player emails support (support-code.ts), for PASSWORD.supportCode.showMinutes: the closed card and the ban screen read it, so it's the one cookie that isn't HttpOnly. */
+/** The code a closed account's player emails support (support-code.ts), for PASSWORD.supportCode.showMinutes: the closed card reads it, so it's the one cookie that isn't HttpOnly. */
 const SUPPORT_COOKIE = "hc_support";
 const supportCookie = (code: string) => `${SUPPORT_COOKIE}=${code}; Path=/; Secure; SameSite=Lax; Max-Age=${code ? PASSWORD.supportCode.showMinutes * 60 : 0}`;
 
@@ -681,13 +681,13 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const age = ageClosed(closed, now);
     return supportFor(closed, json({ message: age ? ageClosedLine(age) : BUY_LINES.closed, closed: true }, 403));
   };
-  /** Adds an account's support code to its closed or banned answer. Only for who just proved it's theirs: a password, a code, or Google. */
+  /** Adds an account's support code to its closed answer, only for who just proved it's theirs (a password, a code, or Google); a ban's has none (null). */
   const supportFor = async (who: { id: string; pass_at: number | null } | null, res: Response): Promise<Response> => {
     const code = who && (await supportCode(env, who, now));
     if (code || readCookie(request, SUPPORT_COOKIE) !== null) res.headers.append("set-cookie", supportCookie(code ?? ""));
     return res;
   };
-  const bannedAnswer = async (id: string) => supportFor(await getUser(sql, id), await banAnswer(sql, token, id));
+  const bannedAnswer = async (id: string) => supportFor(null, await banAnswer(sql, token, id));
 
   /**
    * Emails a sign-in code to an address, by its limits (accounts.ts startEmailCode): what the page is told, the same whether or not an
@@ -981,7 +981,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     // (The code for support only where Google proves the account is theirs: its own Google account, or an address Google vouches for.)
     const theirs = <T extends { google_sub: string | null }>(u: T | null) => (u && (u.google_sub === claims.sub || extra.link) ? u : null);
     const refuse = async (id: string) => {
-      const refused = await supportFor(theirs(await getUser(sql, id)), await banRedirect(sql, token, id, `${back}?signin=banned`));
+      const refused = await supportFor(null, await banRedirect(sql, token, id, `${back}?signin=banned`));
       refused.headers.append("set-cookie", cookie(STATE_COOKIE, "", 0));
       refused.headers.append("set-cookie", cookie(NEXT_COOKIE, "", 0));
       return refused;

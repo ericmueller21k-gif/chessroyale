@@ -1,5 +1,5 @@
 /**
- * The code a closed or banned account's player can send support to show it's theirs (server support-code.ts), after they proved it by signing
+ * The code a closed account's player can send support to show it's theirs (server support-code.ts), after they proved it by signing
  * in: a cookie the server leaves for a few minutes, or null.
  */
 export function supportCode(): string | null {

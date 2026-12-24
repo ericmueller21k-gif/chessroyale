@@ -43,7 +43,8 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   (`opensByName`: two old accounts may share one), else it's picked first, for free. A name's key counts every dash as one and every
   apostrophe as one; other marks count, so "Magnus." may sit beside "Magnus". No "@" in one. Wrong passwords have one count an account
   (`PASSWORD.wrongPerHour`; Turnstile's check, where it's on, allows `wrongPerHourChecked`). Without `PASSWORD_KEY` passwords are off, said in the box.
-  A closed or banned account's proven sign-in shows a support code (`support-code.ts`), checked on its admin pages, for owners with no email.
+  A closed account's proven sign-in shows a support code (`support-code.ts`), checked on its admin pages. A banned player with no email writes
+  to support with their username, and a person asks for what only the owner would know.
 - **Signing in by a code** (Resend), for a forgotten password and accounts with none. A code works for 10 minutes and once, needs 30 s
   between resends and 5 sends an hour per address (`SIGN_IN`). One statement checks a code and uses a right one up, so checks at once
   can't share a code or get extra guesses. Likewise one statement checks the resend gap and the hour's count and records the send, so

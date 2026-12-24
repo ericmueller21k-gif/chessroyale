@@ -8,7 +8,7 @@ import { supportCode } from "../src/support-code.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
- * The code a closed or banned account's player emails to show it's theirs (Dec 24; support-code.ts, docs/areas/accounts.md): shown only after
+ * The code a closed account's player emails to show it's theirs (Dec 24; support-code.ts, docs/areas/accounts.md): shown only after
  * a proven sign-in, checked only by an admin on that account's page, kept nowhere.
  */
 
@@ -89,7 +89,7 @@ afterEach(() => {
 });
 
 describe("a support code is shown only after a proven sign-in", () => {
-  it("to a closed or banned account's right password; a wrong one answers as for any account, with no code", async () => {
+  it("to a closed account's right password, never a banned one's; a wrong one answers as for any account, with no code", async () => {
     const w = await world();
     const ids = { Ann: await w.browser().signUp("Ann"), Bo: await w.browser().signUp("Bo") };
     await w.browser().signUp("Cy");
@@ -105,6 +105,11 @@ describe("a support code is shown only after a proven sign-in", () => {
       const answer = await b.signIn(who);
       expect(answer.status).toBe(403);
       expect(b.jar.has("hc_session")).toBe(false);
+      if (who === "Bo") {
+        expect(b.code()).toBeUndefined();
+        expect(await w.check(ids.Bo, (await supportCode(w.env, (await w.sql.first<{ id: string; pass_at: number }>("SELECT id, pass_at FROM users WHERE id = ?", ids.Bo))!, Date.now()))!)).toBe(PAY_LINES.codeBanned);
+        continue;
+      }
       expect(b.code(), who).toMatch(CODE);
       expect(answer.text).not.toContain(b.code()!);
       expect(await w.check(ids[who], b.code()!)).toContain(right());
@@ -143,12 +148,12 @@ describe("a support code is shown only after a proven sign-in", () => {
     const b = w.browser();
     await b.byCode("pia@gmail.com");
     expect(b.code()).toMatch(CODE);
-    delete w.env.PASSWORD_KEY;
+    await w.ban(mail.id);
     expect((await b.byCode("pia@gmail.com")).status).toBe(403);
     expect(b.code()).toBeUndefined();
   });
 
-  it("by an emailed code, and by Google: its own account, or an address Google vouches for, never one it doesn't", async () => {
+  it("by an emailed code, and by Google: its own account, or an address Google vouches for, never one it doesn't; a ban's answer has none", async () => {
     const w = await world();
     const mail = await signInWithIdentity(w.sql, null, "email", "pia@gmail.com", {}, T0);
     const own = await signInWithIdentity(w.sql, null, "google", "g-own", {}, T0);
@@ -157,13 +162,17 @@ describe("a support code is shown only after a proven sign-in", () => {
       for (const u of [mail, own, far]) await w[act](u.id);
       const b = w.browser();
       expect((await b.byCode("pia@gmail.com")).status).toBe(403);
-      expect(await w.check(mail.id, b.code()!), act).toContain(right());
+      if (act === "ban") expect(b.code()).toBeUndefined();
+      else expect(await w.check(mail.id, b.code()!)).toContain(right());
       for (const [sub, email, u] of [["g-own", "other@example.com", own], ["g-new", "pia@gmail.com", mail]] as const) {
         Object.assign(w.google, { sub, email });
         const g = w.browser();
         await g.google();
         expect(g.jar.has("hc_session")).toBe(false);
-        // (A Google account new to us with a banned address makes its own banned account: the code is that one's.)
+        if (act === "ban") {
+          expect(g.code(), sub).toBeUndefined();
+          continue;
+        }
         const its = (await w.sql.first<{ id: string }>("SELECT id FROM users WHERE google_sub = ?", sub))?.id ?? u.id;
         expect(await w.check(its, g.code() ?? ""), `${act} ${sub}`).toContain(right());
       }
