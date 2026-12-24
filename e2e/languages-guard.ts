@@ -124,18 +124,21 @@ async function boxes(browser: Browser, size: (typeof KEY_SIZES)[number], { path,
     page.on("console", (m) => m.text().startsWith("i18n:") && wordless.push(m.text()));
     // (One moment for every measurement, so home's live window shows the same position and words in each language.)
     if (!live) await page.clock.setFixedTime(NOW);
-    // (The Weekly Cup's countdown runs on the server's clock, so its answer says the same moment: else the card read "3d 0h" until the next
-    // second and "2d 12h" after it, and a page measured between the two failed. Dec 24.)
+    // (Two answers of the server's, held still. The Weekly Cup's countdown runs on the server's clock, so its answer says the same moment:
+    // else the card read "3d 0h" until the next second and "2d 12h" after it, and a page measured between the two failed. And home's live
+    // window shows a real match while one is on, another test's: never here. Dec 24.)
+    const held = { events: { now: NOW.getTime() }, live: { featured: null } };
     if (!live)
-      await page.route("**/api/events", async (route) => {
-        try {
-          const res = await route.fetch();
-          await route.fulfill({ response: res, json: { ...((await res.json()) as object), now: NOW.getTime() } });
-        } catch {
-          // (No answer, not JSON, or the page has closed.)
-          await route.abort().catch(() => undefined);
-        }
-      });
+      for (const [name, still] of Object.entries(held))
+        await page.route(new RegExp(`/api/${name}(\\?|$)`), async (route) => {
+          try {
+            const res = await route.fetch();
+            await route.fulfill({ response: res, json: { ...((await res.json()) as object), ...still } });
+          } catch {
+            // (No answer, not JSON, or the page has closed.)
+            await route.abort().catch(() => undefined);
+          }
+        });
     // (The guest account is made before the page opens: a page making it as it asks for the ladder showed another row of your own.)
     await ctx.request.get("/api/me");
     await page.goto(`${path}${path.includes("?") ? "&" : "?"}lang=${lang}`);
