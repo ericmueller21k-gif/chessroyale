@@ -174,7 +174,7 @@ describe("the Squads tutorial's steps", () => {
   }
   const line = (d: SquadsDemo, id: string) => {
     const s = SQUADS_STEPS.find((x) => x.id === id)!;
-    const text = (words as Record<string, string>)[s.say as string]!;
+    const text = [s.say as string | string[]].flat().map((k) => (words as Record<string, string>)[k]!).join(" ");
     return text.replace(/\{(\w+)\}/g, (_, v: string) => String(s.vars!(d)[v]));
   };
 

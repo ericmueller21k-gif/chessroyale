@@ -245,6 +245,10 @@ export class TownScene {
     this.aimAt = { ...to };
     if (now) Object.assign(this.cam, to);
   }
+  /** The camera is where it's going, but for the last of its glide. */
+  get still(): boolean {
+    return this.ahead === null && Math.hypot(this.cam.x - this.aimAt.x, this.cam.y - this.aimAt.y) < 0.03;
+  }
   /** The shadow fades in or out where it stands. */
   show(on: boolean, now = false): void {
     this.seenTo = on ? 1 : 0;

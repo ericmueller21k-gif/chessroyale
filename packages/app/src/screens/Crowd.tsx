@@ -1005,8 +1005,8 @@ export function CrowdCut({
       onClick={() => !match.serverPaced && !augments && !why && match.continueFromBreak()}
     >
       <div class="cut-head">
-        <span class="cut-badge">{tx("crowd.cut")}</span>
-        <span>
+        <span class="cut-badge" data-tut="cut">{tx("crowd.cut")}</span>
+        <span data-tut="cut">
           {/* (Real numbers: ties at the line go through, so a cut can take fewer than usual, or nobody.) */}
           {knockedOut.length ? tx("crowd.outCount", { n: knockedOut.length }) : tx("crowd.nobodyOut")} ·{" "}
           {keep !== null ? tx("crowd.sizeNext", { sides: final ? tx("match.oneVOne") : stillIn }) : `${tx("crowd.leftCount", { n: aliveAfter })}${final ? ` · ${tx(next === "boss" ? "crowd.nextBoss" : next === "duel" ? "crowd.nextDuel" : "crowd.nextTeam")}` : ""}`}
@@ -1015,7 +1015,7 @@ export function CrowdCut({
       <div class="judge-stage">
         <GavelPiece slam={slammed} />
       </div>
-      <div class="pawn-grid" role="img" aria-label={tx("crowd.cutLabel", { n: aliveAfter, cut: knockedOut.length })}>
+      <div class="pawn-grid" data-tut="cut" role="img" aria-label={tx("crowd.cutLabel", { n: aliveAfter, cut: knockedOut.length })}>
         {seats.map((p) => {
           const side = p.team === "b" ? "b" : "w";
           const { look } = pawnLook(p);
