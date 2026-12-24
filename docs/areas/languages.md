@@ -27,7 +27,8 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   frame. `hold`: the label keeps its own English words' width both ways, whatever its box does (a tag, a column several labels size);
   `hold="least"`: only shorter words keep it (a tab with room to spare). In a table, wrap it in `.fit-own`. Words made by a function:
   `<FitWords words={nth(7)} en={asEnglish(() => nth(7))} />`. A title centered in a grid has `min-width: 100%`, so longer words use the
-  free room first. It stops at 0.6 of the font, so check the size drawn: under about 11 px (8 in the pixel font) a shorter word is better.
+  free room first. `room={[2, 4]}` lets a label take px beside it (a chip's dot). `useFitRows` keeps two lines in the rows the English
+  takes (a trade's card). It stops at 0.6 of the font, so check the size drawn: under about 11 px (8 in the pixel font) a shorter word is better.
 - **Rows and titles:** an end page's title takes `en` (`EndHeadline`). A sentence whose lines set the height of what's under it carries its
   English unseen (`data-en`: the boss pick's line; `data-en-rows={enRows(words)}`, its words in a span: the end pages' sentences). A 50 v
   50's rows over and under a phone's board are fitted to the row (`useFitLines`, `Play.tsx` and `Crowd.tsx`). Where a page's styles or
