@@ -15,20 +15,22 @@ import { inEnglish, lang, t, type Key, type Vars } from "../i18n/index.ts";
  * `en`: the English words, where `vars` holds words of ours that are translated too (a color's name). `hold`: the label keeps its own
  * English words' width both ways, whatever its box does (a column sized by several labels, a bar beside "Niv. 1/5"): longer words shrink to
  * it, shorter ones leave its room empty. `hold="least"`: only the shorter ones, where the box has room for longer words (a tab).
+ * `room`: px it may take before and after it where something else is in the box too (a color's dot), in place of half the padding.
  */
 type Hold = boolean | "least";
-export const Fit = ({ k, vars, en = inEnglish(k, vars), hold }: { k: Key; vars?: Vars; en?: string; hold?: Hold }) => <FitWords words={t(k, vars)} en={en} hold={hold} />;
+type Room = readonly [before: number, after: number];
+export const Fit = ({ k, vars, en = inEnglish(k, vars), hold, room }: { k: Key; vars?: Vars; en?: string; hold?: Hold; room?: Room }) => <FitWords words={t(k, vars)} en={en} hold={hold} room={room} />;
 
 /**
  * A Fit for words made of more than one key or by a function: `words` as shown, `en` the same in English (`asEnglish`). `drawn`: the words with a
  * mark in them (a star), drawn in their place; `en` has "\0" where the mark is.
  */
-export function FitWords({ words: shown, en, hold = false, drawn }: { words: string; en: string; hold?: Hold; drawn?: ComponentChildren }) {
+export function FitWords({ words: shown, en, hold = false, drawn, room }: { words: string; en: string; hold?: Hold; drawn?: ComponentChildren; room?: Room }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || lang() === "en" || shown === en) return;
-    const go = () => fit(el, en, hold);
+    const go = () => fit(el, en, hold, room);
     go();
     fitting.set(el, go);
     // (A font that arrives after the first paint changes the words' width: once more when the fonts are in.)
@@ -36,7 +38,7 @@ export function FitWords({ words: shown, en, hold = false, drawn }: { words: str
     return () => {
       fitting.delete(el);
     };
-  }, [shown, en, hold]);
+  }, [shown, en, hold, room?.[0], room?.[1]]);
   return (
     <span class="fit" ref={ref}>
       {drawn ?? shown}
@@ -121,19 +123,24 @@ export function useFitRow(root: RefObject<HTMLElement>, words: string, gap = 4) 
 /**
  * Short lines under each other in `root`, each block marked `data-rows` over its English twin (the element before it, not drawn, which gives the
  * room): a block that takes more rows than the English, or is too wide, has its lines run on as one text (class `run`), then gets smaller,
- * down to `min` px. All of them in one layout a round (a list can hold 100). `words`: what they say.
+ * down to `min` px (its rows closer under 9 px, where three may take the room of two). All of them in one layout a round (a list can hold 100). `words`: what they say.
  */
-export function useFitRows(root: RefObject<HTMLElement>, words: string, min = 9) {
+export function useFitRows(root: RefObject<HTMLElement>, words: string, min = 8) {
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || lang() === "en") return;
     const go = () => {
       let left = [...el.querySelectorAll<HTMLElement>("[data-rows]")];
-      for (const b of left) (b.classList.remove("run"), (b.style.fontSize = ""));
+      for (const b of left) {
+        b.classList.remove("run");
+        Object.assign(b.style, { fontSize: "", lineHeight: "" });
+      }
       const size = left[0] ? parseFloat(getComputedStyle(left[0]).fontSize) : 0;
       for (let px = size + 0.25; left.length && px >= min; px -= 0.25) {
         left = left.filter((b) => b.offsetHeight > (b.previousElementSibling as HTMLElement).offsetHeight || wordsWidth(b) > b.getBoundingClientRect().width + 0.02);
-        for (const b of left) px > size ? b.classList.add("run") : (b.style.fontSize = `${px}px`);
+        for (const b of left)
+          if (px > size) b.classList.add("run");
+          else Object.assign(b.style, { fontSize: `${px}px`, lineHeight: px < 9 ? "1" : "" });
       }
     };
     go();
@@ -264,10 +271,11 @@ function english(el: HTMLElement, box: HTMLElement, en: string): { label: number
 }
 
 /** How much of its box's padding the words may take on each side, in CSS px: half of it, where nothing else is in the box. */
-function sides(box: HTMLElement): number {
-  if (box.childNodes.length !== 1) return 0;
+function sides(box: HTMLElement): Room {
+  if (box.childNodes.length !== 1) return [0, 0];
   const cs = getComputedStyle(box);
-  return Math.min(parseFloat(cs.paddingLeft), parseFloat(cs.paddingRight)) / 2 || 0;
+  const half = Math.min(parseFloat(cs.paddingLeft), parseFloat(cs.paddingRight)) / 2 || 0;
+  return [half, half];
 }
 
 /** How much bigger the label's box is with these words than with the English: wider, or spilling out further (than `took`, given to it). */
@@ -278,7 +286,7 @@ function growth(el: HTMLElement, box: HTMLElement, en: string, took = 0): number
   return Math.max(now - was.box, spills - was.spills - took, 0);
 }
 
-function fit(el: HTMLElement, en: string, hold: Hold): void {
+function fit(el: HTMLElement, en: string, hold: Hold, room?: Room): void {
   const box = el.parentElement;
   if (!box) return;
   el.style.fontSize = "";
@@ -300,8 +308,9 @@ function fit(el: HTMLElement, en: string, hold: Hold): void {
     let more = over(took);
     if (more < 0.5) break;
     if (round === 0) {
-      took = Math.min(more, 2 * sides(box));
-      if (took > 0) el.style.marginInline = `${-took / 2}px`;
+      const [before, after] = room ?? sides(box);
+      took = Math.min(more, before + after);
+      if (took > 0) el.style.marginInline = [before, after].map((x) => `${(-took * x) / (before + after)}px`).join(" ");
       more = over(took);
       if (more < 0.5) break;
     }
