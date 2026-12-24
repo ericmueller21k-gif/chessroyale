@@ -29,5 +29,9 @@ The player's score (a win 1, a draw a half), 14 bosses, 98 games a cell, good to
   holds a guard of Eric's rules ("50 v 50's misses"), which is untouched.**
 
 Also: `tower-sim.ts` has `levels` and `scores`, which play every level over the batch runners.
-Tests: typecheck, and the 96 unit test files that touch the boss's moves (2,423 tests). No e2e was run; CI runs every spec on this one.
+Tests: typecheck, and the 95 unit test files that touch the boss's moves. No e2e was run; CI runs every spec on this one.
 Lane: targeted.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01JuCWRv19TFbwr3YGdhQLDp
