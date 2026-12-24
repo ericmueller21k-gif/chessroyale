@@ -418,3 +418,6 @@ Paste into every helper brief, under "Before you start":
 - **Before asking Eric to change something that's built (Dec 23), read why it's there:** the code's comment, `docs/decisions/`, `docs/history/`. If he asked for it, it stays, and it isn't a question. Only a new fact he hasn't heard may be told, once, as a fact.
 - **Figures give up room last (Dec 24, from Eric's Nov 25 "the character models are small here too").** When a page must fit, first take the empty room and the gaps, then text and boxes; the boss and
   the pawn shrink last and only by the px still missing. Before/after sheets are read for figures that got clearly smaller, even when everything fits (#1790 was held for it after a clean run).
+- **The `full-e2e` label goes on when a PR is ready for its last run, not when it opens (Dec 24, the bloat sweep): every push of a labeled PR runs all 180 specs. The head that merges must still have its full run: the
+  merge step checks for the label in the full lane.**
+- **A job "in progress" for 10 minutes with no step started is a dead machine (seen Dec 22): cancel that run and re-run it once.**
