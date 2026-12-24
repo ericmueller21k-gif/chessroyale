@@ -10359,17 +10359,6 @@ body:has(.gk-command) > .dk-plus {
   min-width: 0;
   gap: 2px;
 }
-.odds-tier {
-  font-size: 12px;
-  font-weight: 800;
-  color: color-mix(in srgb, var(--tier) 75%, var(--text));
-}
-/* (On the narrowest phones the English takes two rows too: a Welcome Crate's "Ride · HunChess gold & black".) */
-@media (max-width: 375px) {
-  .odds-tier > .fit {
-    white-space: normal;
-  }
-}
 .odds-pct {
   font-weight: 900;
   font-variant-numeric: tabular-nums;

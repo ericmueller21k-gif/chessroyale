@@ -1161,7 +1161,7 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
         {t("crates.openGo")}
       </button>
       <p class="small muted">
-        {t("crates.welcomeAbout", { n: WELCOME_GIFT.milestones[1], level: WELCOME_GIFT.openLevel })}
+        {t("crates.welcomeAbout", { n: WELCOME_GIFT.milestones[1] })}
       </p>
       <h3 class="ff-title">{t("crates.rides")}</h3>
       <div class="odds-list">
@@ -1176,7 +1176,6 @@ function WelcomePage({ row, resume, onBack }: { row: WelcomeRowView; resume?: Un
               </span>
               <span class="odds-text">
                 <strong>{d.name}</strong>
-                <span class="odds-tier"><Fit k="crates.rideLine" /></span>
               </span>
               <span class="odds-pct">{pct(1 / WELCOME_CRATE.items.length)}</span>
             </button>
