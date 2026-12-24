@@ -1452,6 +1452,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   boss-smoke's Wrangler (no lasso drag before the showdown); session_01JuCWRtv1MdFXphBqG55r5w is fixing its cause on the same branch → new sha → merge.
   **Languages 2 reviewed: MERGE at eebb6347e**; its helper is merging main, #1759 and #1760 (68f8bf66c) → last look → one full-lane PR. **Layout fixes 13:**
   session_01JuCWRsHJTkjw2oaqZw65Kj on claude/layout-fixes-13.
+- **Dec 24, 04:38Z: #1758 (narrator settle) is at 6b83adc84**, read, good, PR text updated. CI running; the layout watch has the sha. Merge on both, then tell Eric it's live.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
