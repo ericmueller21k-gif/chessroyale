@@ -629,9 +629,6 @@ function BossPickPage({ onBack }: { onBack: () => void }) {
         <Fit k="crates.back" />
       </button>
       <h3 class="ff-title"><PickTitle picks={picks} /></h3>
-      <p class="small muted">
-        {t("crates.pickAbout", { n: XP.bossCrateEvery })}
-      </p>
       <p class="small boss-pick-said" aria-live="polite">
         {said ?? (picks ? t("crates.toChooseLine", { n: picks }) : t("crates.nextPick", { level: Math.ceil((levelNow() + 1) / XP.bossCrateEvery) * XP.bossCrateEvery }))}
       </p>

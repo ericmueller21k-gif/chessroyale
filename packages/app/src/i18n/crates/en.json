@@ -45,7 +45,6 @@
   "crates.pickMany": "Choose your {n} boss crates",
   "crates.pickNone": "Boss crate choice",
   "crates.pickBlurb": "Every {n}th level, you pick a boss's crate. It opens without tokens or a key.",
-  "crates.pickAbout": "Every {n}th level gives you a boss crate: pick whose. It goes into your boss crates and opens like any of them, without tokens or a key.",
   "crates.toChoose": "{n} to choose",
   "crates.noneToChoose": "None to choose",
   "crates.toChooseLine": "{n} to choose.",
