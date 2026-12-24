@@ -6,13 +6,13 @@
  *   every N-th. A brain is what plays the bot's moves:
  *     `maia`      Maia at the rating (she's loaded);
  *     `sf`        Stockfish at that strength, 1320 at least (without Maia, before Dec 24);
- *     `bot`       the stand-in as the app plays it (botStandIn, its own upTo left out);
- *     `t<n>`      the stand-in's draw at `<n>` whatever the rating: a try.
+ *     `bot`       the stand-in as the app plays it (RANKED_1V1.bot.standIn), at any rating;
+ *     `t<n>`      the stand-in's draw at `<n>`: a try. `900=t15`: at that rating alone.
  *     `@<nodes>` after any stand-in: its search's nodes (`t5@250000`).
  *   npx tsx packages/sim/scripts/town-bots.ts scores <dir>   the bot's score (a win 1, a draw a half) from the logs under <dir>
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { BOSS_BRAIN, BOSS_STAND_IN, DEFAULT_SETTINGS, ENGINE_MAX_ELO, ENGINE_MIN_ELO, mulberry32 } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_STAND_IN, DEFAULT_SETTINGS, ENGINE_MAX_ELO, ENGINE_MIN_ELO, RANKED_1V1, mulberry32 } from "@chessroyale/core";
 import { HumanUciEngine, easyDraw } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { Chess } from "chess.js";
@@ -36,14 +36,16 @@ async function play(ratings: number[], brains: string[], games: number, seed: nu
   const engine = await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: 16 });
   const maia = new HumanUciEngine(maiaProcess());
   if (!(await maia.init())) throw new Error(`Maia didn't load: ${maia.error}`);
-  const jobs = Array.from({ length: games }, (_, g) => ratings.flatMap((rating) => brains.map((brain) => ({ rating, brain, g })))).flat();
+  const jobs = Array.from({ length: games }, (_, g) => ratings.flatMap((rating) => brains.map((brain) => ({ rating, brain, g })))).flat()
+    // (`900=t15`: that brain at that rating alone.)
+    .flatMap((j) => (j.brain.includes("=") ? (j.brain.startsWith(`${j.rating}=`) ? [{ ...j, brain: j.brain.split("=")[1]! }] : []) : [j]));
   const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
   // (A step further each time round, so a shard gets a mix of the cells.)
   for (const { rating, brain, g } of jobs.filter((_, n) => (n + Math.floor(n / shards)) % shards === shard)) {
     const rng = mulberry32(seed * 100_000 + g * 97 + rating);
     const human = async (fen: string) => (await maia.candidates(fen, rating, null, { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, multipv: BOSS_BRAIN.multipv, seed: Math.floor(rng() * 2 ** 31) + 1 }))!.best!;
     const [kind, at] = brain.split("@") as [string, string?];
-    const nodes = Number(at ?? DEFAULT_SETTINGS.engineNodes);
+    const nodes = Number(at ?? RANKED_1V1.bot.standIn.nodes);
     const t = kind.startsWith("t") ? Number(kind.slice(1)) : null;
     const settings = t === null ? BOSS_STAND_IN : { ...BOSS_STAND_IN, draw: [[0, t], [1, t]] as const };
     const theBot = async (fen: string) => {
