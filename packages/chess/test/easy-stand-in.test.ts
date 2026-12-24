@@ -93,6 +93,14 @@ describe("who gets it (standInRating)", () => {
   });
 });
 
+describe("the Stranger's own limit (BOSS_STAND_IN.own)", () => {
+  it("the stand-in on floors 10 and 20 and Very easy, Stockfish on his later floors", () => {
+    for (const floor of [10, 20]) expect(runner("stranger", { towerFloor: floor }).standInRating()).toBe(floorStrength(floor, 1).rating);
+    expect(runner("stranger", alone(very)).standInRating()).toBe(very.maia);
+    for (const floor of [30, 40, 50]) expect(runner("stranger", { towerFloor: floor }).standInRating()).toBeNull();
+  });
+});
+
 describe("the levels without Maia climb (reports/easy-stand-in.md)", () => {
   it("every level's stand-in draws tighter than the one below it, and the top level is Stockfish's own", () => {
     const covered = BOSS_DIFFICULTY.filter((d) => d.maia <= BOSS_STAND_IN.upTo);

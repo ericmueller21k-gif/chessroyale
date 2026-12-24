@@ -2090,9 +2090,10 @@ export class MatchRunner {
    * Maia isn't there, the easy stand-in plays (easyDraw). Null: Stockfish at the boss's strength, as ever.
    */
   standInRating(): number | null {
-    if (this.opts.scripted || BOSS_STAND_IN.except.includes(this.state.boss?.id ?? "")) return null;
+    if (this.opts.scripted) return null;
     const rating = this.brainNow(this.humanBrain?.rating ?? this.bossBrainPlan("", true)?.rating ?? null).rating;
-    return rating !== null && (rating <= BOSS_STAND_IN.upTo || this.easyFull(this.state.boss!) !== null) ? rating : null;
+    const upTo = Math.min(BOSS_STAND_IN.upTo, BOSS_STAND_IN.own[this.state.boss?.id ?? ""] ?? Infinity);
+    return rating !== null && (rating <= upTo || this.easyFull(this.state.boss!) !== null) ? rating : null;
   }
 
   /** The moves the boss may play now (a pie stops it too), or null: any legal move. */

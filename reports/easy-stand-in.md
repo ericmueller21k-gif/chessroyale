@@ -31,7 +31,7 @@ Floor 13 (Maia 980), a 1000 player, 10 games a boss: the first table was too wea
 | Grex | 2/10 | 2/10 |
 | Together | 7/30 (23%) | 9/30 (30%) |
 
-Just above 1000 nothing changed: without Maia a boss there still plays Stockfish at his strength, near perfect play, so floor 14 (Maia
+(Changed on Dec 24, below.) Just above 1000 nothing changed: without Maia a boss there still plays Stockfish at his strength, near perfect play, so floor 14 (Maia
 1030) on such a device is much harder than floor 13.
 
 ## Moo & Moon's Full Moon
@@ -80,3 +80,64 @@ Captures at 2 with the draw left at 60 won the player only 145 of 160 (154 befor
 come more often, and against the 800 player it stays under Maia's.
 
 The tower, Big Boy, Ginger and Grex, 20 battles each: floor 6 (an 800 player) 58/60 before and now; floor 13 (a 1000 player) 19/60 before, 23/60 now.
+
+## Every level without Maia (Dec 24)
+
+`tower-sim.ts levels` on GitHub's runners, then `scores`. The player's score: a win 1, a draw a half. All 14 bosses together, 98 games a
+cell, so a cell is good to about 5 points (one standard error) and a difference between two cells to about 7.
+
+| | Very easy | Easy | Medium | Hard | Very hard |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1400 player, with Maia | 99% | 46% | 28% | 12% | 9% |
+| 1400 player, without Maia before | 100% | 11% | 10% | 4% | 3% |
+| **1400 player, without Maia now** | 100% | 60% | 33% | 22% | 3% |
+| 2000 player, with Maia | 99% | 79% | 53% | 40% | 27% |
+| 2000 player, without Maia before | 100% | 12% | 10% | 10% | 7% |
+| **2000 player, without Maia now** | 100% | 72% | 47% | 28% | 7% |
+
+Very easy and Very hard play as they did before, so their numbers are the same runs. Every level is harder than the one below it for both
+players. Three cells are more than 10 points from Maia: Easy for the 1400 player (14 easier), Hard for the 2000 player (12 harder) and Very
+hard for the 2000 player (20 harder, unchanged).
+
+**Medium was measured twice.** The final run had its draw at 5 and gave 25% and 41%, too close to Hard's 22% for the 1400 player. It went
+to 5.5 and was played again on new seeds: the 33% and 47% above. The other levels and the tower below were played with 5 there, which
+changes their draw by half a point at most.
+
+### The draw's value, tried at each level
+
+42 games a cell; the 1400 player / the 2000 player.
+
+| Level | Draw: score |
+| --- | --- |
+| Easy | 7: 49 / 52, **9: 61 / 80** |
+| Medium | 3: 21 / 31, 4.5: 33 / 40, 6: 42 / 58 |
+| Hard | 1.5: 27 / 24, 2.5: 29 / 26, 3.5: 21 / 46 |
+| Very hard | 1: 29 / 25, 2: 23 / 21 |
+
+Under about 3 a tighter draw doesn't make the boss harder. Once he is winning, all his moves score about the same, so he wanders. That is
+why Very hard stays on Stockfish: on the stand-in it would be as easy as Hard for the 1400 player.
+
+### The tower, 1400 player
+
+42 games a floor, the bosses as a climb deals them.
+
+| Floor | Bosses | Maia | Without Maia before | Without Maia now |
+| --- | ---: | ---: | ---: | ---: |
+| 13 | 1 | 61% | 52% | 71% |
+| 14 | 2 | 67% | 90% | 95% |
+| 17 | 1 | 50% | 6% | 61% |
+| 18 | 2 | 64% | 8% | 65% |
+| 20 | the Stranger | 50% | 17% | 92% |
+| 21 | 1 | 48% | 18% | 45% |
+| 29 | 1 | 43% | 4% | 39% |
+| 30 | the Stranger | 19% | 10% | 10%, as before (80% on the stand-in) |
+| 37 | 1 | 25% | 2% | 35% |
+| 49 | 1 | 31% | 8% | 32% |
+
+The cliff was at floor 17, the first past Maia 1000, and it's gone. Floor 13 for a 1000 player: 61% without Maia now, 46% with her. No
+floor with three bosses was played.
+
+**The Stranger** is the odd one. His Soul Blade lends him two queens for a few turns. While he has them every move wins, so a draw by score
+wastes them. He is on the stand-in up to 1400 (floor 20, much too easy) and on Stockfish above it (floors 30, 40 and 50). In Boss Battle, which has
+no Soul Blade, a 1400 player scored 4%, 0% and 1% against him at Easy, Medium and Hard with Maia; 12% on the stand-in at Easy, and 1% and
+0% on Stockfish at Medium and Hard.
