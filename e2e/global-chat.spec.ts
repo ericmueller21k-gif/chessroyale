@@ -40,7 +40,7 @@ async function turnOn(page: Page) {
   await chat.getByRole("button", { name: "Turn on chat" }).click();
   const notice = page.getByRole("dialog", { name: "Turn on chat?" });
   if (await notice.isVisible().catch(() => false)) await notice.getByRole("button", { name: "Turn on chat" }).click();
-  await expect(chat.getByText("Chat is off.")).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Turn on chat" })).toHaveCount(0);
 }
 
 const field = (p: Page) => p.getByRole("region", { name: "Global chat" }).getByRole("textbox", { name: "Send a message" });
@@ -81,7 +81,7 @@ test("chat is off by default; turning it on shows the notice once (Not now keeps
   const ann = await player(browser, `Ann${run}`, room, { off: true });
   const chat = ann.getByRole("region", { name: "Global chat" });
   // Off by default: nothing to read, and the band says why in the field's place (the band keeps its place).
-  await expect(chat.getByText("Chat is off.")).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Turn on chat" })).toBeVisible();
   await expect(field(ann)).toBeDisabled();
   await expect(field(ann)).toHaveAttribute("placeholder", "Chat is off");
   await chat.getByRole("button", { name: "Chat settings" }).click();
@@ -95,7 +95,7 @@ test("chat is off by default; turning it on shows the notice once (Not now keeps
   );
   await notice.getByRole("button", { name: "Not now" }).click();
   await expect(notice).toBeHidden();
-  await expect(chat.getByText("Chat is off.")).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Turn on chat" })).toBeVisible();
   await chat.getByRole("button", { name: "Turn on chat" }).click();
   await notice.getByRole("button", { name: "Turn on chat" }).click();
   await expect(field(ann)).toBeEnabled();
@@ -108,7 +108,7 @@ test("chat is off by default; turning it on shows the notice once (Not now keeps
   // Off from the gear; on again with no notice (it showed once).
   await chat.getByRole("button", { name: "Chat settings" }).click();
   await chat.getByRole("switch", { name: /Chat/ }).click();
-  await expect(chat.getByText("Chat is off.")).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Turn on chat" })).toBeVisible();
   await chat.getByRole("button", { name: "Turn on chat" }).click();
   await expect(notice).toBeHidden();
   await expect(field(ann)).toBeEnabled();

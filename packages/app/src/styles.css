@@ -17121,10 +17121,6 @@ button.fd-seat {
   :root:not(.tablet-across) .fd-wait-chat .qhead-title {
     font-size: 12px;
   }
-  :root:not(.tablet-across) .fd-wait-chat .qhead-sub {
-    margin-left: 6px;
-    text-wrap: balance;
-  }
   :root:not(.tablet-across) .fd-wait-chat .qtype {
     padding-inline: 6px;
   }
@@ -17863,16 +17859,6 @@ img.qicon {
 .qchat-lobby .qhead-title {
   flex: none;
   font-size: 13px;
-}
-/* (One line in a computer's 280 px queue column: shorter words, Dec 22.) */
-.qhead-sub {
-  min-width: 0;
-  margin-left: 8px;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--qc-muted);
-  font-size: 11px;
-  line-height: 12px;
 }
 .qchat-lobby .qhead-btn {
   color: var(--qc-muted);
@@ -20151,11 +20137,6 @@ img.qicon {
   align-items: center;
   gap: 8px;
   text-align: center;
-}
-.gchat-off p {
-  /* (As wide as the chat, so a longer line in another language moves nothing.) */
-  align-self: stretch;
-  margin: 0;
 }
 .gchat-turn-on {
   border: 0;
