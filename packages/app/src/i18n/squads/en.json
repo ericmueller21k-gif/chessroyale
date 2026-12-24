@@ -192,6 +192,7 @@
   "squads.bracketDrawn": "The bracket is drawn",
   "squads.theVotes": "The votes",
   "squads.noCratesToday": "No crates: today's {n} paying lobbies are used. More tomorrow.",
+  "squads.noCratesBot": "No crates: a bot played more of your moves than you did.",
   "squads.gotCrates": "You got {n} {n|crate|crates}.",
   "squads.knockedOut": "Knocked out",
   "squads.watchBracket": "Watch the bracket",

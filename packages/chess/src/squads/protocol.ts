@@ -431,10 +431,11 @@ export type SquadsServerMessage = { now: number } & (
   /**
    * Your squad's placement is decided (it's out, or it won): your reward (crates), `recorded` if it went on your profile (signed in,
    * still playing your seat, not a test lobby). `why` a placement that pays crates had none (the outside review of Nov 10): "daily",
-   * the day's paying lobbies are used (SQUADS_LOBBY.rewardsPerDay; sent again once the reward's write finds it). Missing: paid.
+   * the day's paying lobbies are used (SQUADS_LOBBY.rewardsPerDay; sent again once the reward's write finds it); "bot", a bot played
+   * more of your seat's moves than you did (Dec 24). Missing: paid.
    * `coins`: 0 since Nov 25 (kept for apps from before): the lobby's coins (PLAY_COINS) come with its XP (GET /api/xp).
    */
-  | { t: "placed"; squadId: number; placement: SquadsPlacement; coins: number; crates: number; recorded: boolean; why?: "daily" }
+  | { t: "placed"; squadId: number; placement: SquadsPlacement; coins: number; crates: number; recorded: boolean; why?: "daily" | "bot" }
   /** Every placement is decided (by squad id). */
   | { t: "results"; placements: Record<number, SquadsPlacement> }
   /**

@@ -21,4 +21,8 @@ describe("Squads: the placement's reward line", () => {
     expect(squadsRewardLine({ crates: 0, why: "daily" }, false)).toBe(noReward("daily"));
     expect(squadsRewardLine({ crates: 1 }, true)).toBe("Test lobby: no rewards.");
   });
+
+  it("a bot played most of your seat's moves: no crates, and why", () => {
+    expect(squadsRewardLine({ crates: 0, why: "bot" }, false)).toBe("No crates: a bot played more of your moves than you did.");
+  });
 });

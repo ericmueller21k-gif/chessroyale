@@ -263,15 +263,16 @@ function VoteSteps({ titles, at, end }: { titles: string[]; at: number; end: str
   );
 }
 
-/** Why a placement that pays crates had none (the outside review of Nov 10): the day's paying lobbies used (SQUADS_LOBBY.rewardsPerDay). */
-const NO_REWARD: Record<"daily", Key> = { daily: "squads.noCratesToday" };
-export const noReward = (why: "daily"): string => t(NO_REWARD[why], { n: SQUADS_LOBBY.rewardsPerDay });
+/** Why a placement that pays crates had none: the day's paying lobbies used (SQUADS_LOBBY.rewardsPerDay), or a bot played most of your moves. */
+type NoReward = "daily" | "bot";
+const NO_REWARD: Record<NoReward, Key> = { daily: "squads.noCratesToday", bot: "squads.noCratesBot" };
+export const noReward = (why: NoReward): string => t(NO_REWARD[why], { n: SQUADS_LOBBY.rewardsPerDay });
 
 /**
  * Your placement's reward words: its crates, or why there were none. Its coins are the coin strip's, under the XP box (Nov 25: coins
  * show in one place; PR 2's "+65 coins" here is gone).
  */
-export function squadsRewardLine(p: { crates: number; why?: "daily" }, test: boolean): string {
+export function squadsRewardLine(p: { crates: number; why?: NoReward }, test: boolean): string {
   if (test) return "Test lobby: no rewards.";
   return p.why ? noReward(p.why) : p.crates ? t("squads.gotCrates", { n: p.crates }) : "";
 }

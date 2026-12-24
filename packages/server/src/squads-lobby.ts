@@ -350,8 +350,8 @@ export interface SquadsReward {
   coins: number;
   crates: number;
   recorded: boolean;
-  /** Why a placement that pays crates had none: "daily" (the daily cap). */
-  why?: "daily";
+  /** Why a placement that pays crates had none: "daily" (the daily cap), "bot" (a bot played more of the seat's moves than they did). */
+  why?: "daily" | "bot";
   /** XP (Nov 9; squads-do.ts): their own moves and their time in the lobby's games (`xpSpan`), and how they left, if they did. */
   moves?: number;
   playMs?: number;
@@ -474,6 +474,8 @@ export interface SquadsRecord {
   /** XP (Nov 9): when the bracket began, and each person's own moves (halves they acted in) and when their last one went in. */
   bracketAt?: number;
   played?: Record<string, { moves: number; at: number }>;
+  /** The halves a bot played in each person's seat (Dec 24): never their moves, and more of them than their own means no crate (rewardFor). */
+  botPlayed?: Record<string, number>;
   /**
    * Scoresheets (Dec 17; scoresheets-count.ts noteSquadsHalf): each person's stats from the moves that were theirs, as each half is played,
    * by player id, in a lobby that may count (squadsRankedLobby's: matchmade, no test). Their reward's write adds their win and counts it
@@ -1841,18 +1843,24 @@ export class SquadsCore {
     // then it's a no-show as any other, or an absent player in sudden death would play timeout moves for good.
     const present = new Set(out.timeouts.filter((id) => !!half.inputs.choices[id] || !!this.human(id)?.connected));
     this.r.squads = noteActions(this.r.squads, [...out.acted, ...present], out.missed.filter((id) => !present.has(id)), this.s);
-    // (XP: each person's own moves, and when the last went in: their time in the games ends there.)
+    // A seat a bot played this half: one it held as the half ended (`was`: a no-show's or a leaver's stays in `humans`, its bot under the
+    // seat's id; the review of #1441, M1), or whose move it locked in and the person took back since (`byBot`).
+    const byBot = new Set([...was, ...(half.byBot ?? [])]);
+    // (XP: each person's own moves, and when the last went in: their time in the games ends there. A bot's in their seat are counted apart.)
     for (const id of out.acted) {
       if (!this.human(id)) continue;
+      if (byBot.has(id)) {
+        (this.r.botPlayed ??= {})[id] = (this.r.botPlayed?.[id] ?? 0) + 1;
+        continue;
+      }
       const was = this.r.played?.[id];
       (this.r.played ??= {})[id] = { moves: (was?.moves ?? 0) + 1, at: now };
     }
     if (present.size) this.r.squads = this.r.squads.map((sq) => ({ ...sq, players: sq.players.map((p) => (present.has(p.id) ? { ...p, misses: p.misses + 1 } : p)) }));
     const replaced = this.r.squads.flatMap((sq) => sq.players.filter((p) => p.replacedByBot && !was.has(p.id)).map((p) => p.id));
     // Scoresheets (Dec 17): each person's own moves this half, from the boards as the half began, in a lobby that may count. Never a seat a
-    // bot played this half (`was`: a no-show's or a leaver's stays in `humans`, its bot under the seat's id; the review of #1441, M1).
-    // (Nor one whose move a bot locked in this half and the person took back since: `byBot`.)
-    if (squadsRankedLobby(this.r)) noteSquadsHalf((this.r.etch ??= {}), lm.m, out.events, squadsEtchPeople(this.r, new Set([...was, ...(half.byBot ?? [])])));
+    // bot played this half.
+    if (squadsRankedLobby(this.r)) noteSquadsHalf((this.r.etch ??= {}), lm.m, out.events, squadsEtchPeople(this.r, byBot));
     lm.m = out.match;
     lm.half = null;
     lm.state = "show";
@@ -2361,12 +2369,12 @@ export class SquadsCore {
   }
 
   /**
-   * A person's reward for their squad's placement: crates if they're still playing their seat (not left, not handed to a bot), and
-   * recorded on their profile if signed in; nothing in a lobby a test control touched. Coins: none here since Nov 25 (`coins` stays 0
-   * in the message for apps from before): the lobby's play coins and its placement's bonus are paid with its XP (PLAY_COINS;
-   * squads-do.ts writeReward), and the screen shows them from there.
+   * A person's reward for their squad's placement: crates if they're still playing their seat (not left, not handed to a bot) and played
+   * at least as many of its moves as a bot did, and recorded on their profile if signed in; nothing in a lobby a test control touched.
+   * Coins: none here since Nov 25 (`coins` stays 0 in the message for apps from before): the lobby's play coins and its placement's bonus
+   * are paid with its XP (PLAY_COINS; squads-do.ts writeReward), and the screen shows them from there.
    */
-  private rewardFor(id: string, placement: SquadsPlacement): { coins: number; crates: number; recorded: boolean; why?: "daily" } {
+  private rewardFor(id: string, placement: SquadsPlacement): { coins: number; crates: number; recorded: boolean; why?: "daily" | "bot" } {
     const testing = !!this.r.test || !!this.r.testUsed;
     const h = this.human(id);
     const p = this.player(id);
@@ -2374,7 +2382,8 @@ export class SquadsCore {
     const r = SQUADS_LOBBY.rewards[placement];
     // (Nothing past the daily cap: the outside review of Nov 10. A party alone with bots is paid as any (Eric, Nov 10: "If you play with just
     // all bots, you still get rewards from that"): the daily cap bounds what its own devices could farm.)
-    const why = this.r.capped?.[id] ? ("daily" as const) : null;
+    // (Nor for a seat a bot played more of than its person did; a tie is the person's. Dec 24.)
+    const why = this.r.capped?.[id] ? ("daily" as const) : (this.r.botPlayed?.[id] ?? 0) > (this.r.played?.[id]?.moves ?? 0) ? ("bot" as const) : null;
     // (Its squad rested on a lone party's answer the engine server's sample found grossly off (loneVerdict): no crates, and no reason
     // given, as a cheat's app learns nothing from it.)
     const lied = !!this.r.loneLie?.[this.squadOf(id)?.id ?? -1];
