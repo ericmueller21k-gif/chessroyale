@@ -231,7 +231,7 @@ export function wayOf(from: SpotBox, to: SpotBox): SpotBox[] {
   return Array.from({ length: 8 }, (_, k) => ({ ...to, left: at(from.left, to.left, k), top: at(from.top, to.top, k), width: at(from.width, to.width, k), height: at(from.height, to.height, k) }));
 }
 
-/** What each px between his box and what he talks about costs, and a place of its own (the board's or the screen's top corners) at any distance. */
+/** What each px between his box and what he talks about costs, and a place of its own (the board's top, the screen's corners) on top of half that. */
 const FAR = 0.12;
 const SPOT = 20;
 /** What each of `SHAPES` costs, and each square under him: more when he talks about nothing on it, for then the board is bright. */
@@ -275,19 +275,20 @@ export function standBy(W: number, H: number, at: { lit: readonly SpotBox[]; abo
       look(boxAt(x, about.top + about.height + GAP, w, h), c + 1);
       look(boxAt(x, about.top - h - GAP, w, h), c + 1.5);
     }
-    const spot = c + (about ? SPOT : 0);
+    // (A place of its own costs half its way too: across the screen from what he talks about he's easy to miss.)
+    const own = (x: number, y: number, more: number) => {
+      const p = boxAt(Math.round(x), Math.max(top, Math.round(y)), w, h);
+      look(p, c + more + (about ? SPOT + (FAR / 2) * apart(p, areaOf(about)) : 0));
+    };
     for (const b of boards) {
-      look(boxAt(b.left + b.width + GAP, Math.max(top, Math.round(b.top)), w, h), spot);
-      look(boxAt(b.left - w - GAP, Math.max(top, Math.round(b.top)), w, h), spot + 6);
-      look(boxAt(Math.round(b.left + b.width / 2 - w / 2), Math.max(top, Math.round(b.top)), w, h), spot + 3);
+      own(b.left + b.width + GAP, b.top, 0);
+      own(b.left - w - GAP, b.top, 6);
+      own(b.left + b.width / 2 - w / 2, b.top, 3);
     }
-    look(boxAt(W - w - 16, top, w, h), spot + 2);
-    look(boxAt(16, top, w, h), spot + 8);
-    // (The lower corners cost by how far they are: down there he's easy to miss.)
-    for (const [x, more] of [[W - w - 16, 9], [16, 10]] as const) {
-      const p = boxAt(x, H - h - 16, w, h);
-      look(p, spot + more + (about ? (FAR / 2) * apart(p, areaOf(about)) : 0));
-    }
+    own(W - w - 16, top, 2);
+    own(16, top, 8);
+    own(W - w - 16, H - h - 16, 9);
+    own(16, H - h - 16, 10);
   });
   // (Anywhere else, the nearer the better: beside what he talks about, or the board's top right.)
   const b = boards[0];
