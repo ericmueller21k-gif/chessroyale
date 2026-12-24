@@ -30,7 +30,7 @@ You may put more of the sentence inside when the rest changes with the number to
 
 - **Longer is allowed; growing a box isn't** (Eric's rule, `docs/rules/eric.md`, Dec 18). Write each text the natural way, as a player in
   that country says it, and keep it short where you can. A translation may run longer than its English, but it may never make its box
-  bigger, wrap onto a new line that grows its box, spill out, or push anything. The check is on screen (`e2e/languages.spec.ts`: every
+  bigger, wrap onto a new line that grows its box, spill out, or push anything. The check is on screen (`e2e/languages-guard.ts`: every
   translated screen, in every language, at every key size). When it fails:
   - a short label (a button, a menu item, a tab) is shown with `<Fit k="…" />` (`components/Fit.tsx`) in place of `t("…")`: its words
     get a smaller font when they'd grow or spill out of their box, and nothing else changes. Labels on one line only.
