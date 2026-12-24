@@ -71,7 +71,7 @@ Use these words everywhere, so the same thing always has the same name.
 | crate key | llave de caja ("llave" in the shop's card) |
 | boss crate, boss token | caja de jefe, ficha de jefe |
 | Crate + Key Bundle | Pack caja + llave |
-| Welcome Chest | Cofre inicial |
+| Welcome Chest | Cofre de bienvenida |
 | Welcome Crate, Champion Capsule, Forge Crate, Mythic Crate and every crate's name | stay in English |
 | boost, coin boost, Crate Bonus | bono, bono de monedas, bono de cajas |
 | odds | probabilidades |
@@ -122,7 +122,6 @@ Calls made:
 - **Random boss → "Al azar"** with the line under it, "un jefe distinto al anterior", saying it's a boss.
 - **Events → Copas.** The events are tournaments (the Weekly Cup), and "Eventos" was 9 px wider than "Events" in the desktop menu.
   "Jugar con amigos" was 10 px wider there too, so the menu says "Con amigos".
-- **Welcome Chest → Cofre inicial.** "Cofre de bienvenida" is 19 characters against 13.
 - **Shop & crates → Tienda.** "Tienda y cajas" is 14 against 13.
 
 - **Neither "ustedes" nor "vosotros".** They split Latin America and Spain, so a text for several people is worded around them ("los
