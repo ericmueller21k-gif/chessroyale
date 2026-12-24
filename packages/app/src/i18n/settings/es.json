@@ -24,7 +24,7 @@
   "settings.boardGreen": "Verde",
   "settings.boardGold": "Classic Gold",
   "settings.animations": "Animación",
-  "settings.animationsInfo": "Cada elección se ve como pieza fantasma en su casilla.",
+  "settings.animationsInfo": "Cada elección es una pieza fantasma en su casilla.",
   "settings.trail": "Estela",
   "settings.trailInfo": "Cada elección vuela hasta su casilla.",
   "settings.premoves": "Premoves",
