@@ -81,9 +81,7 @@ export function ChestPage({ onBack, onOpen, scene = false }: { onBack: () => voi
         {!ready && <span class="crate-open-why">{chestOpened() ? t("tutorials.chestOpened") : t("crates.chestLocked")}</span>}
       </button>
       <section class="crate-inside" aria-label={t("crates.inside")}>
-        <h3 class="crate-inside-head">
-          {t("crates.inside")} <span>{t("crates.insideTapRow")}</span>
-        </h3>
+        <h3 class="crate-inside-head">{t("crates.inside")}</h3>
         {CHEST_SLOTS.map((s) => (
           <SlotRow key={s.slot} slot={s} onPeek={openPeek} />
         ))}

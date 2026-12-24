@@ -10154,12 +10154,6 @@ body:has(.gk-command) > .dk-plus {
   line-height: 1.4;
   color: #cfd3ff;
 }
-.crate-inside-head span {
-  font-family: system-ui, sans-serif;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--muted);
-}
 .tier-row,
 .odds-more summary,
 .odds-bonus.none {

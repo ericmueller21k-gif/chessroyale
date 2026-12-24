@@ -808,9 +808,7 @@ function CrateInside({ crate, onPeek }: { crate: CrateDef; onPeek: (it: PeekItem
     });
   return (
     <section class="crate-inside" aria-label={t("crates.inside")}>
-      <h3 class="crate-inside-head">
-        {t("crates.inside")} <span>{t("crates.insideTap")}</span>
-      </h3>
+      <h3 class="crate-inside-head">{t("crates.inside")}</h3>
       {liveStrip(crate).map(({ tier }) => {
         const spin = tier === FISCHER;
         // (A boss crate's rider tile, Dec 5: one of its riders, each equally likely.)
