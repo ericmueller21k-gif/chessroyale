@@ -38,7 +38,7 @@ import { FightBanner } from "./FightBanner.tsx";
 import { GodKingPortrait } from "./GodKing.tsx";
 
 import { spriteCanvas } from "../characters/sprite-kit.ts";
-import { cueAt } from "../characters/sprite.ts";
+import { cueAt, type Character } from "../characters/sprite.ts";
 import { EFFECTS, type EffectName } from "../characters/power-art.ts";
 import { ChandyDodge, type DodgeView } from "./ChandyDodge.tsx";
 import { ChandyUpgrade } from "./ChandyUpgrade.tsx";
