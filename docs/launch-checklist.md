@@ -20,7 +20,7 @@ The launch-day list, in order. Each item links to where it's done. Items marked 
 - [ ] **(session)** Rehearse a rollback with a dry run only: `npm run rollback -- previous --dry-run`. It changes nothing. [RUNBOOK.md, "A bad deploy"](../RUNBOOK.md); [docs/areas/ops.md, "Rolling back"](areas/ops.md).
 - [ ] **(session)** Load-test with the ban gate on, on staging and never on production. [docs/areas/ops.md, "The ban gate"](areas/ops.md); [docs/areas/ops.md, "Rules for this area"](areas/ops.md).
 - [ ] **(session)** Check each known blocker in [ROADMAP.md, "Launch readiness," item 7](../ROADMAP.md) against its own decision file. The engine container's Stockfish 17.1 against the browsers' 19 is still on the list.
-- [ ] **(session, after Eric's OK)** Run the staging restore drill (ROADMAP item 6). The script and the steps are written, and nobody has practiced them on a real database yet. [RUNBOOK.md, "The practice run on staging"](../RUNBOOK.md).
+- [x] **(session, after Eric's OK)** Run the staging restore drill (ROADMAP item 6). Done December 24, 2026: the restore took 17 seconds and the undo 12. [RUNBOOK.md, "The practice run on staging"](../RUNBOOK.md).
 - [ ] **(session)** Go through every switch in "The launch switches" below and write down, in the launch PR, what each one is set to and why.
 - [x] **(Eric)** Check the four Cloudflare settings in "Cloudflare settings for hunchess.com" below. Done December 17, 2026.
 
