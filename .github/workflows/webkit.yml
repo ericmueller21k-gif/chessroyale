@@ -12,19 +12,7 @@ env:
   PLAYWRIGHT_HTML_OPEN: never
   WRANGLER_SEND_METRICS: "false"
 jobs:
-  plan:
-    runs-on: ubuntu-24.04
-    outputs:
-      shards: ${{ steps.p.outputs.shards }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: p
-        run: |
-          n=$(grep -c . e2e/webkit-shards.txt || true)
-          echo "shards=$(seq -s, 1 "$n" | sed 's/^/[/; s/$/]/')" >> "$GITHUB_OUTPUT"
   shard:
-    needs: plan
-    if: ${{ needs.plan.outputs.shards != '[]' }}
     name: webkit ${{ matrix.shard }}
     runs-on: ubuntu-24.04
     container:
@@ -34,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+        shard: [1, 2]
     env:
       E2E_SHARD_LABEL: webkit ${{ matrix.shard }}
       E2E_SUMMARY_FILE: e2e-summary/shard-${{ matrix.shard }}.json
