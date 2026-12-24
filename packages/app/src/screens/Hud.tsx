@@ -15,6 +15,7 @@ import { sideToMove } from "@chessroyale/chess";
 import { BossBar } from "./Boss.tsx";
 import { TowerBar, TowerColTitle, TowerItemSlot, TowerStrip, TowerStripLives, sideOf } from "./TowerBar.tsx";
 import { dec, t, told } from "../i18n/index.ts";
+import { Fit, FitWords } from "../components/Fit.tsx";
 
 /**
  * Your total time left (the bank), ticking down while you think. Each move
@@ -176,19 +177,19 @@ export function Hud({ match, stripFrozen = false, caster = null }: { match: Game
                 {team && <span class={`team-chip ${team}`} title={view.teamLabel ?? ""} aria-label={view.teamLabel ?? ""} />}
                 {/* (Two short lines on a phone, so the numbers beside it fit.) */}
                 <span class="hud-stage-text">
-                  <span>{moveNo ? t("match.moveN", { n: moveNo }) : t("match.crowd")}</span>
+                  <span>{moveNo ? <Fit k="match.moveN" vars={{ n: moveNo }} /> : t("match.crowd")}</span>
                   <span class="muted">
                     <span class="hud-dot"> · </span>
                     {countdown ? (
                       // (A narrow phone's line under "Move 34" has about 60 px: "to 34v34", "1v1 at 43" there; C3.)
                       <>
-                        <span class="cd-long">{told("match", countdown)}</span>
-                        <span class="cd-short">{told("match", shortCountdown(countdown))}</span>
+                        <span class="cd-long"><FitWords words={told("match", countdown)} en={countdown} /></span>
+                        <span class="cd-short"><FitWords words={told("match", shortCountdown(countdown))} en={shortCountdown(countdown)} /></span>
                       </>
                     ) : movesLeft <= 1 ? (
                       t("match.cutNow")
                     ) : (
-                      t("match.cutIn", { n: movesLeft })
+                      <Fit k="match.cutIn" vars={{ n: movesLeft }} />
                     )}
                   </span>
                 </span>

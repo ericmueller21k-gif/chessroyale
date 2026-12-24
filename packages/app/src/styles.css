@@ -430,6 +430,10 @@ p {
 
 /* An opening's name (Classic) stays on one line, cut with "…" when it's long: a name that wrapped pushed the board down
    a line on a phone when the next round put you on its board (docs/decisions/2026-10-15-flaky-e2e-batch.md). */
+.name-line[data-fit] {
+  display: block;
+  white-space: nowrap;
+}
 .opening-title {
   display: block;
   white-space: nowrap;
@@ -3721,6 +3725,11 @@ button.history-label {
     line-height: 1;
     white-space: nowrap;
   }
+  /* (Another language's words take the room the row has, never more: Crowd.tsx fits them to it.) */
+  .screen.game.crowd-50 .play-slot > .waiting-banner > [data-fit] {
+    flex: 1 1 auto;
+    width: 0;
+  }
   /* (Narrower phones: tighter, 12 px under 390 px and 11 px under 360, so "White is choosing. Your team moves next. 50/50" stays
      one line inside the board's width down to 320 px; measured at 13 px it needs 344 px.) */
   @media (max-width: 389px) {
@@ -4347,6 +4356,11 @@ button.history-label {
     opacity: 0;
     transform: translateY(16px) scale(0.92);
   }
+}
+/* (As wide as the page, whatever its words.) */
+.results-top > .team-result {
+  align-self: stretch;
+  text-align: center;
 }
 .team-result {
   font-weight: 800;
@@ -5359,6 +5373,11 @@ button.history-label {
 }
 .vote-card.lose {
   opacity: 0.45;
+}
+/* (The name and its line are as wide as the card, whatever their words.) */
+.vote-card > strong,
+.vote-card-blurb {
+  justify-self: stretch;
 }
 .vote-card strong {
   font-size: 14px;
@@ -12400,6 +12419,11 @@ button.fd-logo {
   /* (An inline block doesn't draw its button's underline by itself.) */
   text-decoration: inherit;
 }
+/* (A label's own box, in a table's cell: the label is fitted to its own English width, whatever else sizes the column.) */
+.fit-own {
+  display: inline-block;
+  vertical-align: top;
+}
 .fd-btn {
   min-height: 52px;
   border-radius: 14px;
@@ -14412,6 +14436,30 @@ button.fd-logo {
   font-size: 14px;
   color: var(--fd-muted);
 }
+/* (A line that keeps the rows its English words take, unseen under its own, so what's under it stands where it does in English.) */
+[data-en-rows] {
+  display: grid;
+}
+[data-en-rows]::before {
+  content: attr(data-en-rows);
+  visibility: hidden;
+}
+[data-en-rows]::before,
+[data-en-rows] > span {
+  grid-area: 1 / 1;
+}
+/* (The pick page's: as high as its English words make it, unseen under its own, so the stage over it is one size in every language.) */
+.bs-line[data-en] {
+  display: grid;
+}
+.bs-line[data-en]::before {
+  content: attr(data-en);
+  visibility: hidden;
+}
+.bs-line[data-en]::before,
+.bs-line[data-en] > span {
+  grid-area: 1 / 1;
+}
 /* Its words: a room over the stage (three lines of the bubble), the bubble at its foot, over the boss's side. */
 .bs-say {
   position: relative;
@@ -15653,6 +15701,7 @@ a.fd-row-link {
   min-width: 0;
 }
 .bm-step-text {
+  flex: 1;
   min-width: 0;
   text-align: center;
   text-wrap: balance;
@@ -17089,7 +17138,7 @@ button.fd-seat {
     white-space: normal;
   }
   :root:not(.tablet-across) .fd-wait-chat .qtype-send {
-    padding: 0 6px;
+    --word-pad: 6px;
     font-size: 12px;
   }
   :root:not(.tablet-across) .fd-wait-chat .qhead-btn {
@@ -17212,8 +17261,9 @@ button.fd-seat {
   overflow: hidden;
 }
 .qto button {
+  --word-pad: 7px;
   border: 0;
-  padding: 0 7px;
+  padding: 0 var(--word-pad);
   background: none;
   color: #9aa2b1;
   font: inherit;
@@ -17222,6 +17272,27 @@ button.fd-seat {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
+}
+/* (In another language Team, All and Send keep their English width, unseen, and a longer word uses all but 2 px of the padding before it
+   shrinks.) */
+.qto button[data-en],
+.qtype-send[data-en] {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+  padding: 0 2px;
+}
+.qto button[data-en]::before,
+.qtype-send[data-en]::before {
+  content: attr(data-en);
+  visibility: hidden;
+  padding: 0 calc(var(--word-pad) - 2px);
+}
+.qto button[data-en]::before,
+.qtype-send[data-en]::before,
+.qto button[data-en] > .fit,
+.qtype-send[data-en] > .fit {
+  grid-area: 1 / 1;
 }
 .qto button.on {
   background: var(--accent);
@@ -17245,7 +17316,7 @@ button.fd-seat {
 }
 .qchat-split .qto button {
   min-width: 30px;
-  padding: 0 4px;
+  --word-pad: 4px;
   letter-spacing: 0.02em;
 }
 .qchat-split .qhead-btn {
@@ -17943,7 +18014,7 @@ img.qicon {
 }
 .qchat-tab .qto button {
   min-width: 30px;
-  padding: 0 6px;
+  --word-pad: 6px;
 }
 /* Folded, the scoreboard keeps its share of the width beside chat (or all of it): only its height folds. */
 .screen.game .under-board > .mini-tower.closed {
@@ -20082,6 +20153,8 @@ img.qicon {
   text-align: center;
 }
 .gchat-off p {
+  /* (As wide as the chat, so a longer line in another language moves nothing.) */
+  align-self: stretch;
   margin: 0;
 }
 .gchat-turn-on {
@@ -23005,6 +23078,9 @@ button.sq-tiny {
   letter-spacing: 0.08em;
   color: #f2c14e;
 }
+.sq-banner-title[data-fit] {
+  white-space: nowrap;
+}
 .sq-is-final .sq-banner-title {
   font-size: 28px;
   animation: sq-final-in 600ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
@@ -23273,6 +23349,7 @@ button.sq-tiny {
 /* Knocked out, through, spectating. */
 /* Your Squads rank from this lobby (R2): one line, there from the first frame; the tier's color once it has moved. */
 .sq-rank-line {
+  align-self: stretch;
   margin: 0;
   min-height: 1.4em;
   font-size: 14px;
@@ -23339,6 +23416,20 @@ button.sq-tiny {
   display: grid;
   gap: 5px;
 }
+/* (As wide as its English words, unseen in it, so the bracket is one size in every language; its own words take that width, smaller where
+   they run longer: useFitLines.) */
+.sq-bracket-title::before {
+  content: attr(data-en);
+  display: block;
+  height: 0;
+  visibility: hidden;
+}
+.sq-bracket-title > div {
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .sq-bracket-title {
   font-size: 11px;
   font-weight: 800;
@@ -23363,7 +23454,10 @@ button.sq-tiny {
   gap: 4px;
   min-width: 0;
 }
+/* (Its width is the line's rest, never its name's, so no language's names widen the bracket.) */
 .sq-bline .sq-tag {
+  flex: 1 1 0;
+  contain: inline-size;
   overflow: hidden;
 }
 .sq-bline.lost {
@@ -24952,6 +25046,7 @@ button.sq-tiny {
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  width: 100%;
 }
 /* Home while searching (the search goes on: the bar comes along). Top left, clear of the title. */
 .dv-stage {
@@ -25500,6 +25595,9 @@ button.sq-tiny {
   gap: 8px;
   height: 32px;
 }
+.dv-pz-level .fit {
+  vertical-align: baseline;
+}
 .dv-pz-level {
   font-size: 13px;
   font-weight: 700;
@@ -25578,6 +25676,9 @@ button.sq-tiny {
   background: none;
   color: var(--fd-text);
   font: inherit;
+  /* (The room its words have in every language: free under the board.) */
+  min-width: 9em;
+  justify-content: flex-end;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
@@ -25587,7 +25688,7 @@ button.sq-tiny {
   position: absolute;
   inset: -6px -8px -14px -12px;
 }
-.dv-pz-retry span {
+.dv-pz-retry [aria-hidden] {
   font-size: 16px;
   line-height: 1;
 }
@@ -25650,6 +25751,10 @@ button.sq-tiny {
   padding: 4px 6px;
   font-size: 15px;
   line-height: 1.15;
+}
+/* (In another language up to three lines keep the row's height. In English only 320 px has three, and there the row is higher.) */
+.dv-wait-row .btn:not(:lang(en)) {
+  padding-block: 0;
 }
 .dv-wait-row .dv-back span {
   font-size: 20px;
@@ -31923,7 +32028,8 @@ body.mo-on .mm-scrim {
   place-items: center;
 }
 .qtype-send {
-  padding: 0 10px;
+  --word-pad: 10px;
+  padding: 0 var(--word-pad);
   font: 700 13px Archivo, system-ui, sans-serif;
 }
 .qtype-quick:disabled,
@@ -34551,7 +34657,7 @@ body.cs-on .mm-scrim {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  max-width: 100%;
+  width: 100%;
 }
 .pod-tag {
   padding: 2px 7px;
@@ -34600,7 +34706,10 @@ body.cs-on .mm-scrim {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* (At least its step's width, the room a longer word has; the English is wider than that at 320 px and stays centered.) */
 .pod-pts {
+  min-width: 100%;
+  text-align: center;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -34715,7 +34824,7 @@ body.cs-on .mm-scrim {
   position: sticky;
   top: 0;
   z-index: 2;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   border-top: 0;
   font-size: 13px;
   font-weight: 800;
@@ -36689,7 +36798,7 @@ body:has(.lp) {
   }
   .qtype-send {
     height: 40px;
-    padding: 0 12px;
+    --word-pad: 12px;
   }
   .qhead,
   .qchat-lobby .qhead,

@@ -1,6 +1,6 @@
 import { restLine } from "../rest-words.ts";
 import { Fit } from "../components/Fit.tsx";
-import { t, type Key } from "../i18n/index.ts";
+import { asEnglish, lang, t, type Key } from "../i18n/index.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WelcomeNotice } from "../components/WelcomeNotice.tsx";
 import { ItemForgerDone } from "../scoresheets/ItemForger.tsx";
@@ -1133,7 +1133,7 @@ export function HomeScreen({
       </div>
     );
   // (Where the invite used to be: friends play together in the Battle Tower now, so solo stays on this device. Eric, Dec 17.)
-  const partyLine = t("home.towerFriends");
+  const pickLine = () => (unlockPicked ? (guestBossLocked(pick) ? t("signin.guestBoss") : unlockLine(pick)) : t("home.towerFriends"));
   if (raid) {
     // The Boss raid screen (?mode=raid, the test link): every way to play a raid, each through its flow from before (Eric,
     // Oct 16: "from there you can pick if you want to solo against bosses or play with bots or queue with other players").
@@ -1185,8 +1185,8 @@ export function HomeScreen({
                 <SwordsIcon />
                 {t("home.start")}
               </button>
-              <p class="bs-line" role="status">
-                {unlockPicked ? (guestBossLocked(pick) ? t("signin.guestBoss") : unlockLine(pick)) : partyLine}
+              <p class="bs-line" role="status" data-en={lang() === "en" ? undefined : asEnglish(pickLine)}>
+                <span>{pickLine()}</span>
               </p>
             </>
           )}

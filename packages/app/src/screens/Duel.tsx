@@ -15,7 +15,7 @@ import { Avatar } from "../components/Items.tsx";
 import { BrainLoadingCard } from "../components/BrainLoading.tsx";
 import { ActionRow, MatchMenu, MOUSE_LAYOUT, openExitConfirm, type MatchExit } from "../components/MatchMenu.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
-import { useFitLines } from "../components/Fit.tsx";
+import { Fit, useFitLines } from "../components/Fit.tsx";
 import { CountryFlag } from "../components/CountryFlag.tsx";
 import { COMPUTER_LAYOUT } from "../components/MatchMenu.tsx";
 import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/QuickChat.tsx";
@@ -29,7 +29,7 @@ import { duelExit, ranked1v1Rank, yourRankShown } from "../ranked.ts";
 import { RankEmblem } from "../components/RankEmblem.tsx";
 import { clockShown } from "../clock-text.ts";
 import { clockTime } from "../events.ts";
-import { t } from "../i18n/index.ts";
+import { inEnglish, t } from "../i18n/index.ts";
 
 /**
  * Ranked 1 v 1's screens (docs/areas/ranked.md): the stage (components/DuelStage.tsx: the search, from PLAY with its puzzle board and
@@ -654,7 +654,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer }: {
           <p class="muted dv-draw-sent">{declined ? t("duel.declinedDraw", { name: theirName }) : t("duel.drawOffered")}</p>
         ) : (
           <button type="button" class="btn btn-secondary dv-small dv-offer" data-tut="duel-draw" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
-            {t("duel.offerDraw")}
+            <Fit k="duel.offerDraw" />
           </button>
         )}
         <button type="button" class="btn btn-secondary dv-small dv-resign" data-tut="duel-resign" disabled={!exit} onClick={openExitConfirm}>
@@ -719,7 +719,7 @@ function DuelBoard({ session, snap, now, onHome, onAgain, home, over: layer }: {
               <p class="muted dv-draw-sent">{declined ? t("duel.declinedDraw", { name: theirName }) : t("duel.drawOffered")}</p>
             ) : (
               <button type="button" class="btn btn-secondary dv-small dv-offer" data-tut="duel-draw" disabled={over || snap.phase !== "play" || !!snap.loading || !snap.canOffer[you]} onClick={() => session.draw()}>
-                {t("duel.offerDraw")}
+                <Fit k="duel.offerDraw" />
               </button>
             )}
         </div>
@@ -756,7 +756,8 @@ function DuelEndPage({ session, snap, people, computer, wide, title, exit, onHom
     return r ? { ...snap.players[c], rank: r } : snap.players[c];
   };
   const orientation = you === "w" ? "white" : "black";
-  const head = <EndHeadline title={tone === "win" ? t("duel.victory") : tone === "loss" ? t("duel.defeat") : t("duel.aDraw")} line={resultReason(end, you, snap.players[other(you)].name, snap.left, o, !!snap.event)} tone={tone} plain />;
+  const titleKey = tone === "win" ? "duel.victory" : tone === "loss" ? "duel.defeat" : "duel.aDraw";
+  const head = <EndHeadline title={t(titleKey)} en={inEnglish(titleKey)} line={resultReason(end, you, snap.players[other(you)].name, snap.left, o, !!snap.event)} tone={tone} plain />;
   const rewards = (
     <EndRewards
       xp={o ? (o.xp ?? null) : undefined}

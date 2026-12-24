@@ -290,3 +290,6 @@ export function asEnglish<T>(say: () => T): T {
     ({ shown, theirs } = was);
   }
 }
+
+/** A line's English words, for a line that keeps the English's rows (`data-en-rows`, styles.css; its own words in a span): empty in English. */
+export const enRows = (words: () => string): string => (lang() === "en" ? "" : asEnglish(words));
