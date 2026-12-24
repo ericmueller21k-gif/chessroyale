@@ -28,6 +28,7 @@ next (Eric, Dec 18). Decision: [2026-12-18-languages.md](../decisions/2026-12-18
   `hold`: the label keeps its own English words' width both ways, whatever its box does (a tag, a column several labels size);
   `hold="least"`: only shorter words keep it (a tab with room to spare). Words made by a function: `<FitWords words={nth(7)}
   en={asEnglish(() => nth(7))} />`. A title centered in a grid has `min-width: 100%`, so longer words use the free room first.
+  `room={[2, 4]}` lets a label take px beside it (a chip's dot). `useFitRows` keeps two lines in the rows the English takes (a trade's card).
   It stops at 0.6 of the font, so check the size drawn: under about 11 px (8 in the pixel font) a shorter word is better.
 - **Loading:** the English of the areas home and the side menu are made of (`FIRST` in `index.ts`) is in the main bundle; every other file
   is its own small chunk, loaded with its area's screens. A screen says which areas its texts are in, and isn't drawn before they're here:
