@@ -1374,7 +1374,7 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Dec 24, 02:07Z: #1745 first hour and #1749 bonus end card MERGED** (main 825f4dab1; 1,959 and 581 passed, 0/0). #1730 is green (363, 0/0) and waits
   for the layout watch. **layout-fixes-12 = #1753** (c1bca8290, light lane; with the layout watch too).
 - **Dec 24, 02:25Z: MERGED #1750 engine fixes, #1748 home card, #1751 held seats** (main 1dfed34fd; each 0 failed, 0 flaky). Told: crash hunt (main + the
-  reviewer's A and B, then its PR), languages base (merge main and shop odds now, one more small merge after #1730). #fatal: '/tmp/claude-0/director/wt-caps-claude-gallant-hamilton-laoi45' is not a working tree = the engine
+  reviewer's A and B, then its PR), languages base (merge main and shop odds now, one more small merge after #1730). #1754 = the engine
   audit's report (docs); then archive the auditor session_01JuCWRtGJizxSgyPvsyjz2j. #1753 needs main merged in (its helper is on it).
   #1730 waits only for the layout watch.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
