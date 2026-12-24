@@ -67,7 +67,7 @@ wouldn't fit gets a smaller font (`Fit`); a sentence that would wrap is reworded
   `?scene=` page loads every area's words, so it can't notice a screen that leaves one out of its list. No
   box (a block, a flex or grid item, a button) may be bigger than its English twin; nothing may reach further out of its box than in
   English or hold more than fits in it. Words (inline text, a `Fit` label) may be wider, and a title in free room may grow when nothing
-  beside it moves (a neighbor of words only may be wider or narrower itself, on its line and still starting or centered there). It also lists the texts that run long (below),
+  beside it moves (a neighbor with words of its own may be wider or narrower as they are, on its line and still starting, centered or ending there). It also lists the texts that run long (below),
   each with whether a screen it measures showed it. A pull request that changes only languages' own files measures those languages
   (`E2E_LANGS`, set by `ci-select.mjs`); main measures all of them.
 - `packages/app/test/i18n.test.ts`: in every folder, each file has English's keys only, the same placeholders and its language's number of

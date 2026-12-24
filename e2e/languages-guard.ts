@@ -54,8 +54,9 @@ const SLACK = 1;
 
 interface Box {
   path: string;
-  /** Its own words, if any. */
+  /** Its own words, if any, and how wide they are. */
   text: string;
+  own: number;
   /** Words (inline text, or a Fit label), which may be wider than the English; every other element is a box, never bigger than the English. */
   words: boolean;
   /** A box of words only, with nothing drawn around them (no background or border, no elements inside: a title): it may grow when
@@ -98,7 +99,9 @@ function measure(page: Page): Promise<Box[]> {
       const cs = getComputedStyle(el);
       const drawn = cs.backgroundImage !== "none" || !/^rgba\(.*, 0\)$|^transparent$/.test(cs.backgroundColor) || ["Top", "Right", "Bottom", "Left"].some((s) => parseFloat(cs.getPropertyValue(`border-${s.toLowerCase()}-width`)) > 0);
       const plain = !!own && el.children.length === 0 && !drawn;
-      out.push({ path: where(el), text: own, words, plain, x: r.left, y: r.top, w: r.width, h: r.height, out: reach, spills: h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1 });
+      const range = document.createRange();
+      const wide = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).reduce((w, n) => (range.selectNodeContents(n), w + range.getBoundingClientRect().width), 0);
+      out.push({ path: where(el), text: own, own: wide, words, plain, x: r.left, y: r.top, w: r.width, h: r.height, out: reach, spills: h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1 });
     }
     return out;
   });
@@ -254,15 +257,19 @@ function siblings(all: Box[], i: number): number[] {
 }
 
 /**
- * It's not where it was in English, or not the same size. A plain box of words is as wide as its own words, which differ in every language:
- * it hasn't moved when it's on the same line, as tall, and starts, is centered or ends at the same place (a value at a row's end). Nor
- * when it's higher up beside a text that got wider only (`taller`: it's taller too): that can't push it up, a smaller title let it.
+ * It's not where it was in English, or not the same size. A box with words of its own is as wide as they are, and they differ in every
+ * language: it hasn't moved when it's on the same line, as tall, and starts, is centered or ends at the same place (a value at a row's
+ * end), unless it got narrower than its words did (squeezed). Nor when a plain one is higher up beside a text that got wider only
+ * (`taller`: it's taller too): that can't push it up, a smaller title let it.
  */
 function moved(b: Box, en: Box, taller: boolean): boolean {
   const off = (...by: number[]) => Math.max(...by.map(Math.abs)) > SLACK;
   const left = b.x - en.x;
-  if (b.plain && en.plain) return off(b.h - en.h) || (taller ? off(b.y - en.y) : b.y > en.y + SLACK) || (off(left) && off(left + (b.w - en.w) / 2) && off(left + b.w - en.w));
-  return off(left, b.w - en.w, b.y - en.y, b.h - en.h);
+  const wider = b.w - en.w;
+  if (!b.text || !en.text) return off(left, wider, b.y - en.y, b.h - en.h);
+  const line = b.plain && en.plain && !taller ? b.y > en.y + SLACK : off(b.y - en.y);
+  const squeezed = wider < Math.min(0, b.own - en.own) - SLACK;
+  return line || off(b.h - en.h) || squeezed || (off(left) && off(left + wider / 2) && off(left + wider));
 }
 
 /** The first words in or after box `i` (to name a box that has none of its own). */
