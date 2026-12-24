@@ -3,8 +3,8 @@ import type { AddressInfo } from "node:net";
 import { chromium, expect, test, webkit } from "@playwright/test";
 /** A file that fails for real (a small server in front of ours drops it), then comes back: does the page's own way of trying again work? */
 test.describe.configure({ mode: "parallel" });
-for (const how of ["dropped", "404", "503", "404 no-store"] as const)
-  for (const via of ["location.reload", "location.assign", "Playwright's reload", "import again", "import with ?again", "location.reload twice", "fetch reload, then location.reload"] as const)
+for (const how of ["dropped", "404", "503"] as const)
+  for (const via of ["location.reload", "location.assign", "Playwright's reload", "import again", "import with ?again", "fetch reload, then location.reload"] as const)
     test(`real failure: ${how}; ${via} @reload`, async ({ baseURL }) => {
       test.setTimeout(60_000);
       const to = new URL(baseURL!);

@@ -4,8 +4,8 @@ on:
   push:
     branches: [claude/tight-safari]
 concurrency:
-  group: webkit-${{ github.sha }}
-  cancel-in-progress: false
+  group: webkit-${{ github.ref }}
+  cancel-in-progress: true
 env:
   E2E_PREBUILT: "1"
   TOWN_DOUBLED: "1"
