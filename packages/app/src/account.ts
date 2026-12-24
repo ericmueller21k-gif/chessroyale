@@ -293,7 +293,7 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
       // (`price`: what the thing costs now, where this page showed another; `prices`: everything else's (core shopPrices). priceNow below.)
       ...(typeof (body as { price?: unknown }).price === "number" ? { price: (body as { price: number }).price } : {}),
       ...((body as { prices?: unknown }).prices ? { prices: (body as { prices: object }).prices } : {}),
-      // (`signUp`: a guest's refusal, the guest gate's or guardRequests' below: the caller may open the sign-up prompt.)
+      // (`signUp`: a guest's refusal, the guest gate's or guardGuestRequests' below: the caller may open the sign-up prompt.)
       ...((body as { signUp?: boolean }).signUp === true ? { signUp: true } : {}),
       // (`limit`: which of an account's limits refused it, where a route has more than one behind a status: Santa's match, whose 429
       // the play rate limit also answers. dungeon/holiday/santa-match-net.ts.)
@@ -332,7 +332,7 @@ export async function postFor<T extends object>(path: string): Promise<{ res: Re
  * And no request to our API is waited on for good (Dec 24): one whose caller set no limit is given up after FRONT_DOOR.apiTimeoutMs, as no
  * answer. `api()` had its own, but PLAY, parties, the tower and the chats ask on their own. (An admin's page may take longer.)
  */
-export function guardRequests(): void {
+export function guardGuestRequests(): void {
   const real = globalThis.fetch.bind(globalThis);
   globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     // (Once the profile is known: before it, a signed-in player isn't taken for a guest, and the server's gate refuses a guest's early
@@ -872,9 +872,13 @@ export async function setPawnColor(c: PawnColor): Promise<void> {
 // (Its saves one at a time, in the order tapped: two at once could reach the server's database in either order.)
 let chatSaves: Promise<unknown> = Promise.resolve();
 let chatAsked = 0;
+/** While saves are in flight: how many, and the switch as the server last had it (as saveFlag's). */
+let chatPending = 0;
+let chatStored: boolean | undefined;
 export async function updateChatOn(on: boolean): Promise<void> {
   const p = state.profile;
   const n = ++chatAsked;
+  if (!chatPending++) chatStored = p?.chatOn;
   // (Shown at once and kept until its save is answered: chatWanted; the server's answer to the last tap then stands.)
   if (p) {
     chatWanted = { user: p.user.id, on };
@@ -884,11 +888,18 @@ export async function updateChatOn(on: boolean): Promise<void> {
   chatSaves = save.catch(() => undefined);
   try {
     const answer = await save;
+    chatStored = answer.chatOn;
     if (n === chatAsked) chatWanted = null;
     set({ profile: answer });
   } catch (e) {
-    if (n === chatAsked) chatWanted = null;
+    if (n === chatAsked) {
+      chatWanted = null;
+      // (Not saved: back to what the server has. Until Dec 24 the switch stayed on, and every message was refused.)
+      if (p && state.profile?.user.id === p.user.id) set({ profile: { ...state.profile, chatOn: chatStored } });
+    }
     throw e;
+  } finally {
+    chatPending--;
   }
 }
 

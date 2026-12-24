@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../src/i18n/index.ts";
 import { account, deleteMyAccount, keepSoloResult, loadAccount, recordSoloResult, retryAccount, saveEmailChoices, saveFlag, setPawnColor, signOut, startSoloBossBattle, startSoloGame, updateChatOn, verifyEmailCode } from "../src/account.ts";
+import { setChatOn } from "../src/chat-on.ts";
 import { clearSaid, saidNow } from "../src/said.ts";
 import { siteSignedOut } from "../src/site-gate.ts";
 import { CAPACITY, FRONT_DOOR, SOLO_ABANDON } from "@chessroyale/core";
@@ -622,6 +623,30 @@ describe("a change the server didn't save says so (Dec 24: Settings' switches an
     expect(account().profile?.user.pawn).toBe("white");
     expect(account().lookSave).toBe("failed");
     expect(saidNow()).toBeNull();
+  });
+
+  it("chat turned on and not saved: the switch is off again (it stayed on, and every message was refused); on, then a save lost, it stays on", async () => {
+    let server = false;
+    let down = true;
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/auth/config")) return Response.json(CONFIG);
+      if (init?.method === "PATCH") {
+        if (down) throw new TypeError("Failed to fetch");
+        server = (JSON.parse(String(init.body)) as { chatOn: boolean }).chatOn;
+      }
+      return Response.json({ ...PROFILE, user: { ...PROFILE.user, signedIn: true }, chatOn: server });
+    });
+    await loadAccount();
+    clearSaid();
+    await setChatOn(true);
+    expect(account().profile?.chatOn).toBe(false);
+    expect(saidNow()?.line).toBe(t("notices.noAnswer"));
+    down = false;
+    const on = setChatOn(true);
+    await vi.waitFor(() => expect(server).toBe(true));
+    down = true;
+    await Promise.all([on, setChatOn(false)]);
+    expect(account().profile?.chatOn).toBe(true);
   });
 });
 

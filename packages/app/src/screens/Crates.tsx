@@ -2071,7 +2071,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
                     // (Shown at once; a failed save puts the last look back and the line says so: account.ts. A board, Dec 19, goes on your
                     // boards instead, or comes off them.)
                     const slot = d.slot;
-                    if (slot === "board") void putCrateBoard(worn ? null : it.id).catch(() => undefined);
+                    if (slot === "board") void putCrateBoard(worn ? null : it.id).catch(sayWhy);
                     else equipLockerItem(slot, worn ? null : it.id).catch(() => undefined);
                   }}
                   onHold={
@@ -2204,7 +2204,10 @@ function BoardsTab() {
   const copies = profile?.locker?.items ?? [];
   const on = boardOn();
   const chosen = boardColorsShown();
-  const back = () => setAccountBoard(accountBoardColors());
+  const back = (e: unknown) => {
+    setAccountBoard(accountBoardColors());
+    sayWhy(e);
+  };
   const choices: { id: string; label: string; never: boolean; pick: () => void }[] = [
     ...BOARD_COLORS.map((id) => ({
       id: id as string,
@@ -2233,7 +2236,7 @@ function BoardsTab() {
       // (The copy on your boards, else the first: the board looks the same whichever copy it is.)
       const copy = mine.find((i) => i.id === on) ?? mine[0];
       if (!copy) return [];
-      return [{ id: b.id, label: b.name, never: isAdminCopy(copy.id) || boardNeverTrades({ copy }), pick: () => void putCrateBoard(copy.id).catch(() => undefined) }];
+      return [{ id: b.id, label: b.name, never: isAdminCopy(copy.id) || boardNeverTrades({ copy }), pick: () => void putCrateBoard(copy.id).catch(sayWhy) }];
     }),
   ];
   return (

@@ -34,7 +34,7 @@ import { applyBoardColors, setAccountBoard } from "./prefs.ts";
 import { mountOf, setBannerPlusSource, shownLook } from "@chessroyale/core";
 import { bannerPlusAsked } from "./test-switches.ts";
 import { setAccountChampion } from "./champion-on.ts";
-import { account, accountBoardColors, championWorn, guardRequests, loadAccount, onAccountChange } from "./account.ts";
+import { account, accountBoardColors, championWorn, guardGuestRequests, loadAccount, onAccountChange } from "./account.ts";
 import { isAdmin } from "./boss-brain.ts";
 import { loadRide } from "./components/rides/load.ts";
 import "./styles.css";
@@ -70,8 +70,8 @@ if (isBanned()) void checkBan();
 // The app's script has run: the loading bar (index.html's shell, if it's showing) moves on to signing in (loadbar.ts).
 loadStep("signIn");
 
-// A guest where sign-in is set up asks our server only a guest's few routes (account.ts guardRequests, Dec 14), from the start.
-guardRequests();
+// A guest where sign-in is set up asks our server only a guest's few routes (account.ts guardGuestRequests, Dec 14), from the start.
+guardGuestRequests();
 // Errors on this device are reported (problems.ts), from the start.
 watchErrors();
 // A chunk of an older version gone after a deploy (opening the town square): the page loads again (stale.ts).

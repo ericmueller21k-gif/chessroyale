@@ -63,7 +63,7 @@ describe("a guest's trial (trial.ts)", () => {
 describe("a guest's app asks our server only what guestMayCall names", () => {
   it("a boss battle's start, its result, the profile refresh, the guest's own profile page and a locked route send nothing", async () => {
     const account = await import("../src/account.ts");
-    account.guardRequests();
+    account.guardGuestRequests();
     await account.loadAccount();
     expect(account.limitedGuest()).toBe(true);
     const before = asked.length;
@@ -94,7 +94,7 @@ describe("a guest's app asks our server only what guestMayCall names", () => {
       String(path).startsWith("/api/me") ? (asked.push({ method: "GET", path: "/api/me" }), new Promise<Response>((r) => (answer = r))) : stub(path, init),
     );
     const account = await import("../src/account.ts");
-    account.guardRequests();
+    account.guardGuestRequests();
     const loading = account.loadAccount();
     for (let i = 0; i < 50 && !account.limitedGuest(); i++) await new Promise((r) => setTimeout(r, 0));
     expect(account.limitedGuest()).toBe(true);
@@ -107,7 +107,7 @@ describe("a guest's app asks our server only what guestMayCall names", () => {
 
   it("a report, feedback or idea: none sent, the sign-up prompt instead (the review of #1415, M1)", async () => {
     const account = await import("../src/account.ts");
-    account.guardRequests();
+    account.guardGuestRequests();
     await account.loadAccount();
     const prompted = vi.fn(() => true);
     vi.doMock("../src/signup-prompt.ts", async (orig) => ({ ...(await orig<typeof import("../src/signup-prompt.ts")>()), openSignUp: prompted }));
@@ -128,7 +128,7 @@ describe("a guest's app asks our server only what guestMayCall names", () => {
     vi.stubGlobal("fetch", async (_path: string, init?: RequestInit) => (inits.push(init), Response.json({})));
     const limit = vi.spyOn(AbortSignal, "timeout");
     const account = await import("../src/account.ts");
-    account.guardRequests();
+    account.guardGuestRequests();
     const own = new AbortController().signal;
     await fetch("/api/play", { method: "POST" });
     await fetch("/api/live", { signal: own });
@@ -142,7 +142,7 @@ describe("a guest's app asks our server only what guestMayCall names", () => {
 
   it("the engine server is never asked", async () => {
     const account = await import("../src/account.ts");
-    account.guardRequests();
+    account.guardGuestRequests();
     await account.loadAccount();
     const engine = await import("../src/engine.ts");
     const before = asked.length;

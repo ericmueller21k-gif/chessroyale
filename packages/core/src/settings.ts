@@ -4494,6 +4494,14 @@ export const FRONT_DOOR = {
    */
   accountTimeoutMs: 20_000,
   /**
+   * What didn't load (your account, a page's list) is asked for again by itself this long after it failed, then twice as long each time, up
+   * to `maxMs`, each wait a little random so the players of one outage don't all come back at once (Dec 24: after an outage, home and the
+   * shop had no account until a reload).
+   */
+  askAgain: { firstMs: 10_000, maxMs: 60_000 },
+  /** Why a tap changed nothing stays over the foot of the screen this long (app said.ts). */
+  saidNoteMs: 6000,
+  /**
    * The splash waits this long for your account's load (the sign-in options, then your profile), then shows home as if offline, saying so
    * where the account shows (Dec 3, the app audit: a silent connection held the splash for up to 20 s). The load carries on to its own time
    * limit (`accountTimeoutMs`) and fills in the account if it answers.
@@ -4504,14 +4512,6 @@ export const FRONT_DOOR = {
    * limit (Dec 3, the app audit: most requests had none, and a button waited on a silent connection for good).
    */
   apiTimeoutMs: 15_000,
-  /**
-   * What didn't load (your account, a page's list) is asked for again by itself this long after it failed, then twice as long each time, up
-   * to `maxMs`, each wait a little random so the players of one outage don't all come back at once (Dec 24: after an outage, home and the
-   * shop had no account until a reload).
-   */
-  askAgain: { firstMs: 10_000, maxMs: 60_000 },
-  /** Why a tap changed nothing stays over the foot of the screen this long (app said.ts). */
-  saidNoteMs: 6000,
   /** A running match counts while its lobby has reported within this long (it reports at least once a minute). */
   matchStaleMs: 3 * 60_000,
   /** The queue: after the fill time, bots pop into the empty seats for this long before the match begins. */

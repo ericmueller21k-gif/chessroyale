@@ -521,7 +521,7 @@ offered, how long each answer lasts).
   again. `api()` keeps `redirect: "manual"` (our API never redirects a script's request). Tests: `account-load.test.ts` (each failure
   kind, the timeout, Try again), `sw-versions.test.ts` (a page's redirect passed on, the saved app only offline), `e2e/profile.spec.ts`,
   "your account not loading".
-- Any request to our API gets that time limit, `api()`'s or not (`guardRequests`), and a tap the server didn't save says why: `sayWhy`
+- Any request to our API gets that time limit, `api()`'s or not (`guardGuestRequests`), and a tap the server didn't save says why: `sayWhy`
   (`said.ts`), a line over the foot of any screen, where the place has no line of its own (Dec 24, [decision](../decisions/2026-12-24-comes-back-by-itself.md)).
 - Nor on the friends list (Dec 21): the account's first list is asked for a second time by itself, and both failing, the friends page says
   why with Try again (`friendsTrouble`); a list on screen asks again each `FRIENDS.refreshMs`. `friends.spec.ts`, "never stays on". `useFriends` listens in a layout

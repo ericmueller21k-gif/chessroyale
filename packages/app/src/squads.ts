@@ -102,7 +102,7 @@ export async function squadsQueue(onBusy: (waitSeconds: number) => void, cancell
   for (;;) {
     const res = await fetch(`/api/squads/play${q.size ? `?${q}` : ""}`, { method: "POST" }).catch(() => null);
     if (cancelled()) return null;
-    if (!res) return { error: t("common.offline") };
+    if (!res) return { error: t("notices.offline") };
     const body = (await res.json().catch(() => ({}))) as { code?: string; message?: string; busy?: boolean; ticket?: string; waitSeconds?: number; retryMs?: number; banned?: boolean };
     if (body.banned) return { banned: true };
     if (body.code) return { code: body.code };
@@ -136,7 +136,7 @@ export async function squadsTestLobby(start: "votes" | "relay" | "pairs" | "fina
     if (body.code) return { code: body.code };
     return { error: res.status === 404 ? "Test lobbies are for admins." : (body.message ?? "Couldn't make a test lobby.") };
   } catch {
-    return { error: t("common.offline") };
+    return { error: t("notices.offline") };
   }
 }
 
@@ -1142,7 +1142,7 @@ export async function createParty(kind: PartyKind = "squads"): Promise<{ code: s
     if (body.banned) return { banned: true };
     return body.code ? { code: body.code } : { error: fromServer(body.message) ?? t("common.partyFailed") };
   } catch {
-    return { error: t("common.offline") };
+    return { error: t("notices.offline") };
   }
 }
 
