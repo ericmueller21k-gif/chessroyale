@@ -40,4 +40,19 @@ for (const [name, launch] of both) {
     console.log(name, Object.entries(seen).map(([k, v]) => `${k}: ${v}`).join("\n"));
     await b.close();
   });
+  test(`the 50 v 50's rows after a resize ${name} @resized`, async ({ baseURL }) => {
+    test.setTimeout(120_000);
+    const b = await launch(); const ctx = await b.newContext({ ...devices["iPhone 13"], viewport: { width: 390, height: 844 }, baseURL, serviceWorkers: "block" });
+    await ctx.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+    const page: Page = await ctx.newPage(); const log: string[] = [];
+    const rows = () => page.evaluate(() => { const g = document.querySelector(".screen.game")!; return `${innerWidth}x${innerHeight} ${(window as any).match?.phase.kind} nav ${g.querySelector(".history-nav")?.getBoundingClientRect().top} | ` + [...g.children].map((e) => { const r = e.getBoundingClientRect(); return `${e.className.toString().slice(0, 24)} ${r.top.toFixed(1)}+${r.height.toFixed(1)}`; }).join(" | "); });
+    await page.goto("/?debug&pace=quick&mode=crowd&augments=0"); await soloFromHome(page);
+    await expect.poll(() => phase(page), { timeout: 60_000 }).toMatch(/play|watching/);
+    for (const [w, h] of [[390, 844], [360, 740], [390, 664], [390, 750], [844, 390], [390, 844], [360, 740]] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      for (const ms of [50, 400, 1500]) { await page.waitForTimeout(ms); log.push(`${ms}: ${await rows()}`); }
+    }
+    console.log(`${name}\n${log.join("\n")}`);
+    await b.close();
+  });
 }

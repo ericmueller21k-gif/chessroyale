@@ -7,6 +7,6 @@ const { launchOptions: _chromium, ...use } = base.use as Record<string, unknown>
 export default defineConfig({
   ...base,
   timeout: 150_000,
-  use,
+  use: { ...use, screenshot: "only-on-failure" },
   projects: [{ name: "phone", use: { ...devices["iPhone 13"], browserName: "webkit" } }],
 });
