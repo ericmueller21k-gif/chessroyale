@@ -28,7 +28,6 @@ import { CHANDY_FIRE_AT, CHANDY_FX, MATE_STEPS, dodgeTimeline, linesAfter, piece
 import { BOSS_POWERS, SPEECH, type ChandyMove, type DodgeLine } from "@chessroyale/core";
 import type { BossView, DodgeRun } from "../game.ts";
 import { BoardEffects, onEachFrame, prewarm, prewarmAnims, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
-import { drawAhead } from "../characters/drawn.ts";
 import { CHANDY, CHANDY_BAR, CHANDY_CLONE, CHANDY_RIFLE, type RifleStage } from "../characters/chandy.ts";
 import { CHANDY_MATE_LINES, CHANDY_SHOT_LINES } from "../characters/chandy-lines.ts";
 import { CHANDY_MATE } from "../characters/chandy-mate.ts";
@@ -45,6 +44,7 @@ import { EFFECTS, type EffectName } from "../characters/power-art.ts";
 import { ChandyDodge, type DodgeView } from "./ChandyDodge.tsx";
 import { ChandyUpgrade } from "./ChandyUpgrade.tsx";
 import { InPlace, hash, type BoardLayerProps, type BossUi, type Moment, type MomentProps, type MomentUi } from "./PowerParts.tsx";
+import { drawAhead } from "../characters/drawn.ts";
 import { notTwice } from "../characters/said.ts";
 
 /** His moves' names, as the upgrade window and his banners say them (the queen lock is the Lock-on Shot since Nov 24: it may aim at a rook). */
