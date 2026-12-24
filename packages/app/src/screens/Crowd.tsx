@@ -152,18 +152,20 @@ export function WatchScreen({
   // power-ups, all greyed, in the same place as on your own turn (Play), with no history to step through.
   const fifty = isCrowdFifty(match);
   const phone = useMedia(LOCKED_PHONE);
-  const powerInBox = [phone, useMedia(CROWD_FRAME)].some(Boolean) && fifty;
+  const frame = useMedia(CROWD_FRAME) && fifty;
+  const powerInBox = frame || (phone && fifty);
   const you = standings.find((s) => s.isYou);
   // (Cut in a 50 v 50 rework: watching to the podium, Spectate on the cut screen; C3.)
   const spectating = !!you?.out;
   const who = counting ? tx("vote.counting") : extraWait ? tx("crowd.onExtraTime", { name: extraWait.name }) : tx("crowd.sideChoosing", { side: sideName(side) });
-  const next = counting ? "" : extraWait ? tx("crowd.secsLeft", { n: extraWait.secs }) : spectating ? tx("crowd.watching") : oneEach(match) ? tx("crowd.youNext") : tx("crowd.teamNext");
+  // (A computer's 50 v 50 has no line over the board: there the box says you're watching.)
+  const next = counting ? "" : extraWait ? tx("crowd.secsLeft", { n: extraWait.secs }) : spectating && frame ? tx("crowd.watching") : "";
   // (A phone's one row, and the line over the board: words too long for them in another language get smaller, and nothing moves.)
   const status = useRef<HTMLDivElement>(null);
   const nameLine = useRef<HTMLDivElement>(null);
   const fitted = phone && fifty && lang() !== "en";
   useFitLines(status, `${fitted} ${match.reconnecting} ${String(done).length} ${choosing.length} ${who} ${next}`, 9);
-  useFitLines(nameLine, `${fitted} ${side} ${choosing.length === 1} ${spectating} ${deadline > 0}`, 9);
+  useFitLines(nameLine, `${fitted} ${team} ${spectating} ${deadline > 0}`, 9);
   const powerRow = fifty ? <LockedPowerRow match={match} /> : null;
   return (
     <div class={`screen game crowd${isCrowdFifty(match) ? " crowd-50" : ""}${bossFramed(match) ? " bf-frame" : ""}`}>
@@ -171,7 +173,7 @@ export function WatchScreen({
       <div class="board-area">
         <div ref={nameLine} class="opening-name">
           <span class="name-line" data-fit={fitted ? "" : undefined}>
-          {rich("crowd.isChoosing", { who: <strong>{choosing.length === 1 ? sideName(side) : tx(side === "w" ? "match.whiteTeam" : "match.blackTeam")}</strong> })}<span class="on-team"> · {spectating ? tx("crowd.youWatch") : rich("crowd.youreOn", { team: <strong>{sideName(team)}</strong> })}</span>
+            {spectating ? tx("crowd.watching") : rich("crowd.onTeam", { team: <strong>{sideName(team)}</strong> })}
           </span>
         </div>
         <div class="board-row" data-tut="board">
@@ -1223,7 +1225,6 @@ function CutOut({
             <span class="co-btn-sub">{tx("crowd.placeStands")}</span>
           </button>
         </div>
-        <p class="co-note muted small">{rich("crowd.watchNote", { gear: <Glyph id="gear" label={tx("crowd.theGear")} /> })}</p>
       </div>
     </div>
   );

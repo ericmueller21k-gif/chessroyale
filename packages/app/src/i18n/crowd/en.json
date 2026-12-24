@@ -25,15 +25,11 @@
   "crowd.coachScore": "You score more the closer you get to the best move.",
   "crowd.coachCut": "The lowest {n} on each side are cut after move {move}.",
   "crowd.oneVOneBanner": "1 V 1!",
-  "crowd.isChoosing": "{who} is choosing",
-  "crowd.youWatch": "you're watching",
-  "crowd.youreOn": "you're on {team}",
+  "crowd.onTeam": "You're on {team}",
   "crowd.onExtraTime": "{name} is on extra time.",
   "crowd.sideChoosing": "{side} is choosing.",
   "crowd.secsLeft": "{n} s left.",
   "crowd.watching": "You're watching.",
-  "crowd.youNext": "You move next.",
-  "crowd.teamNext": "Your team moves next.",
   "crowd.brilliantFind": "Brilliant find! {names} found it · +{n}",
   "crowd.brilliantFindEach": "Brilliant find! {names} found it · +{n} each",
   "crowd.bonusEach": "+{n} each",
@@ -63,7 +59,5 @@
   "crowd.outOf": "You're out: {place} of {of}",
   "crowd.earlierStill": "You went out earlier · {sides} still in",
   "crowd.earlierWatch": "You went out earlier · watching to the end",
-  "crowd.stillInSides": "Still in: {sides}.",
-  "crowd.watchNote": "You're watching the live board, who's left and the scores. Leave any time from {gear}.",
-  "crowd.theGear": "the gear"
+  "crowd.stillInSides": "Still in: {sides}."
 }

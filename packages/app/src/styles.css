@@ -3331,11 +3331,6 @@ button.history-label {
     display: none;
   }
 }
-@media (max-width: 374px) {
-  .board-area:has(.board-clock) > .opening-name .on-team {
-    display: none;
-  }
-}
 
 /* ---- Round start / Round end: banner and a big 3-2-1 on the board ---- */
 
@@ -9094,10 +9089,6 @@ body:has(.gk-command) > .dk-plus {
 }
 .co-spectate.on {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
-}
-.co-note {
-  margin: 6px 0 0;
-  text-align: center;
 }
 
 /* ---- Crate items ---- */

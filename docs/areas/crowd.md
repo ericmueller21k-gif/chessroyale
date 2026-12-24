@@ -124,7 +124,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   reveal message's `brilliant`). The
   standings carry `streak` from `streakFrom` (`NetStanding.streak`), and the scoreboard draws our own fire as a badge on the
   rank square's corner, never in the name's cell, so a name keeps all its room (`components/StreakFire.tsx`, in `RaceTower`'s `.t-pos`: orange, red from 2 more, a white-blue core from 4 more; a flicker, still under reduced
-  motion; from 10 in a row a size smaller, `.two`, to clear the rank). With one a side left (`oneEach` in game.ts) the top bar shows no place and no "picked" count, and the board's line says "Black is choosing" with no count of votes. A phone's 50 v 50 reveal puts the streak ("🔥+0.50") in its one result line; the others' reveal adds "+0.50
+  motion; from 10 in a row a size smaller, `.two`, to clear the rank). With one a side left (`oneEach` in game.ts) the top bar shows no place and no "picked" count, and the status box says "Black is choosing." with no count of votes. A phone's 50 v 50 reveal puts the streak ("🔥+0.50") in its one result line; the others' reveal adds "+0.50
   streak bonus" under your score, and "counted in full · gave up a piece" after the allowance.
   Test switches (solo): `?streaks=1` (every seat on a streak, 3 to 9), `?shoutout=1` (your first pick gets a shoutout).
 - **A raid's scoring** (Eric, Oct 25: "Raids should use the 50 v 50 math"; docs/decisions/2026-10-25-raid-scoring.md;
@@ -399,7 +399,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   first turn (`OneVOneBanner`, Crowd.tsx; the boss battles' `FightBanner`); the cut screen out (`CutOut`, mockup `crowd-cut`): your
   place and the gap to your team's last one through, "Why was I cut?", a fixed still-in box (each side's count and names, the stages
   to come: `stagesAhead` / `stagesLine`), and at its foot **Spectate** and **Leave the match**, side by side, always both, sticky at the
-  bottom, in the same place every cut. Spectating is the watch screen ("you're watching", no premoves): online the server sends a cut
+  bottom, in the same place every cut. Spectating is the watch screen ("You're watching.", no premoves): online the server sends a cut
   player the watching rounds, tallies and reveals (`LobbyCore.spectatorsWatch`), and not tapping either spectates once the break
   ends; solo plays on before you once you tap Spectate (`watchesToEnd`), else the rest is played out at once to your result, as
   before (unit `packages/app/test/solo-cut-out.test.ts`). The results (`components/Podium.tsx`, mockup `crowd-podium`): the

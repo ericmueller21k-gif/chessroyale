@@ -175,7 +175,7 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
           return box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight;
         });
         box.className = "waiting-banner";
-        box.innerHTML = '<span class="waiting-dots"><i></i><i></i><i></i></span><span><strong>White is choosing.</strong> Your team moves next.</span><span class="waiting-count">50/50</span>';
+        box.innerHTML = '<span class="waiting-dots"><i></i><i></i><i></i></span><span><strong>White is choosing.</strong> You\'re watching.</span><span class="waiting-count">50/50</span>';
         if (box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight) cut.push("White is choosing.");
         const out = { cut, height: box.offsetHeight, type: parseFloat(getComputedStyle(box).fontSize) };
         slot.remove();
@@ -287,7 +287,6 @@ test("the scoreboard's fire from 3 in a row on the rank square: every tier, name
       .toBe(true);
     const said = (await page.evaluate(() => (window as any).__said)) as { watching: string[]; reveal: string[] };
     expect(said.watching.join("\n")).toMatch(/(White|Black) is choosing/);
-    expect(said.watching.join("\n")).toContain("You move next.");
     expect([...said.watching, ...said.reveal].filter((x) => /team is choosing|is voting|Your team|\d\/1\b|\d votes?\b/.test(x))).toEqual([]);
   }
 
