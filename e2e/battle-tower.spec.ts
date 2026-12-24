@@ -781,7 +781,7 @@ test("an admin's 🏆 \"Win this match\" (Eric, Nov 20): greyed once pressed, th
   page.on("request", (r) => void (r.method() === "POST" && new URL(r.url()).pathname === "/api/tower/floor/finish" && finishes.push(r.postDataJSON())));
   await intoTower(page);
   const clerk = await tapRoom(page, "keeper", "Clerk");
-  await clerk.getByRole("button", { name: /^(Start|Continue)/ }).first().click();
+  await clerk.getByRole("button", { name: /^(Start$|Continue)/ }).first().click();
   await floorThenMatch(page, 1, 1);
   const win = page.getByRole("button", { name: "Win this match (testing)" });
   await expect(win).toBeEnabled();
@@ -1059,7 +1059,7 @@ test("memory across two floors on a slowed phone (Eric, Nov 27: the game reloade
   // (The Stranger first, his storm's big sheets, then Big Boy: Eric's two floors.)
   await localSql(page, "UPDATE tower_runs SET floor = 1, met = ? WHERE user_id = ? AND status = 'open'", JSON.stringify({ floors: [["stranger"]], deck: [], decks: 1 }), run);
   const clerk = await tapRoom(page, "keeper", "Clerk");
-  await clerk.getByRole("button", { name: /^(Start|Continue)/ }).first().click();
+  await clerk.getByRole("button", { name: /^(Start$|Continue)/ }).first().click();
   for (const n of [1, 2]) {
     await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
     const fight = await measure(`floor ${n}'s battle`);
