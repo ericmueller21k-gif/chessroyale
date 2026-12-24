@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 import type { Area } from "../packages/app/src/i18n/areas.ts";
 import { giveCrates, giveItems, setCoins } from "./helpers.ts";
-import type { Screen } from "./languages-match.ts";
+import { measureScreens, type Screen } from "./languages-guard.ts";
 
-/** The shop's screens (Dec 23). Each is its own test, so CI's shards share them. */
+/** The languages guard (languages-guard.ts) on the shop's screens (Dec 23). */
 const shop = (name: string, areas: readonly Area[], open?: Screen["open"]): Screen => ({ path: "/shop", ready: ".shop-cards", name, areas, open });
 const tab = (page: Page, name: "crates" | "champions" | "locker") => page.locator(".area-tabs button").nth({ crates: 1, champions: 2, locker: 3 }[name]).click();
 /** A screen behind a game or another player, straight from its scene (packages/app/src/scenes.ts). */
@@ -67,7 +67,7 @@ const checkout = async (page: Page) => {
   await page.locator(".refund-card").waitFor();
 };
 
-export const SHOP_SCREENS: readonly Screen[] = [
+measureScreens([
   shop("the shop", ["shop"]),
   shop("a buy you can't afford yet", ["shop"], (page) => buy(page, "gift")),
   shop("a crate bought", ["shop"], async (page) => {
@@ -154,4 +154,4 @@ export const SHOP_SCREENS: readonly Screen[] = [
   scene("forge-reveal", "the Forge: the etching named", ".fg-reveal", ["scoresheets"]),
   scene("scoresheet-end-open", "the end page's scoresheets", ".ss-pop", ["scoresheets"]),
   scene("forger-done", "Item Forger, done", ".fg-first-done", ["scoresheets"]),
-];
+]);

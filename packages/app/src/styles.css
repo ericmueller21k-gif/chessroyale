@@ -15717,6 +15717,10 @@ a.fd-row-link {
   padding: 10px 12px;
   margin-top: auto;
 }
+/* (Your words' box is the room beside your pawn, however long they are in a language.) */
+.fd-queue-you > div {
+  flex: 1 1 auto;
+}
 .fd-you-title {
   font-weight: 800;
   font-size: 16px;
@@ -15795,6 +15799,9 @@ a.fd-row-link {
     margin: 0;
     padding: 0 0 2px;
     background: none;
+  }
+  .fd-queue-you > div {
+    text-align: center;
   }
   .fd-queue-you .fd-pawn,
   .fd-queue-you .fd-you-sub {

@@ -300,7 +300,7 @@ export function unmapped(added, areas) {
 
 /**
  * The languages a pull request changes when it changes nothing but translations (`<code>.json` in an area, but English's, and
- * `<code>.notes.md`): the languages guard then measures those alone (E2E_LANGS, languages.spec.ts). Empty, so every language, for any other
+ * `<code>.notes.md`): the languages guard then measures those alone (E2E_LANGS, languages-guard.ts). Empty, so every language, for any other
  * change: another file can grow a box in all of them. Main's runs measure them all.
  */
 export function langsOf(changed) {
