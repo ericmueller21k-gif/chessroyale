@@ -202,7 +202,7 @@ describe("the Handbook's numbers come from the settings", () => {
     const t = text("xp");
     expect(t).not.toMatch(/(^|\n|- )Games that earn XP also earn coins/);
     expect(t).toContain(`Most games that earn XP also earn coins, up to ${PLAY_COINS.perDay} a day, with a bonus for wins.`);
-    expect(t).toContain(`Each of those games gives the rewards of up to ${SOLO_PAY.waitingPerGame} of these levels.`);
+    expect(t).toContain("A level you reach in one of these games gives its rewards in a later game that earns full coins");
     // (Solo games' small allowance, Dec 5.)
     expect(t).toContain(`earn XP, your daily crate and up to ${SOLO_PAY.coinsPerDay} coins a day, but no boss tokens.`);
   });
