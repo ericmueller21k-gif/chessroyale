@@ -8,20 +8,20 @@ cell is good to about 4 or 5 points (one standard error).
 
 | Bot's rating | Without Maia, before (Stockfish) | Without Maia, now | With Maia |
 | ---: | ---: | ---: | ---: |
-| 600 | – | pending | – |
-| 700 | 58% | pending | 54% |
-| 900 | 35% | pending | – |
-| 1100 | 22% | pending | 40% |
-| 1300 | 8% | pending | – |
-| 1500 | 21% | pending | 51% |
-| 1700 | 34% | pending | – |
+| 600 | – | 47% | – |
+| 700 | 58% | 52% | 54% |
+| 900 | 35% | 46% | – |
+| 1100 | 22% | 58% | 40% |
+| 1300 | 8% | 48% | – |
+| 1500 | 21% | 49% | 51% |
+| 1700 | 34% | 55% | – |
 | 1900 | 35% | – | – |
-| 2000 | – | pending | – |
+| 2000 | – | 51% | – |
 | 2100 | 41% | – | – |
-| 2300 | 42% | pending | – |
-| 2500 | – | pending | – |
+| 2300 | 42% | 53% | – |
+| 2500 | – | 51% | – |
 
-With Maia the two sides are the same player, so 50% is right by design; the cells played check the sim (1100's 40% is two standard errors out).
+The "now" column is the shipped table on new seeds, after the tuning below. With Maia the two sides are the same player, so 50% is right by design; the cells played check the sim (1100's 40% is two standard errors out).
 
 Stockfish's strength setting stops at 1320, yet at 1320 it's about a match for Maia 800 (between 700's 58% and 900's 35%), and at 1300 it
 scored 8%. So without Maia the 700 bot was a little too strong and every bot from 900 up too weak. The bosses are another case: without
