@@ -9,4 +9,4 @@ because the right one was too long.
   both sides, and gets smaller only where two would touch.
 - **Tags and chips** ("Not tradeable", "Ready", "In game") keep their English width for shorter words too.
 - **Under about 11 px the short word stays.** The list went to the director for the translators.
-- **Left alone:** a trade tile's two colors take two rows and the picture gives the room, as a long English name does (Dec 22).
+- A trade card's two colors: [2026-12-24-languages-fits-trade.md](2026-12-24-languages-fits-trade.md).

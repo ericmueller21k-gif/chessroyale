@@ -68,20 +68,19 @@ export function holdWords(h: TraderHold): string {
 /** A copy's purity: "97.2%". */
 const pureWords = (it: { blemish: number }) => percent(purity(it.blemish).toFixed(1));
 
-/** One copy, as the locker draws it: its picture, name, color and purity, and a line over it when it can't go in. */
-/** A copy's color and purity, a line each. In another language they take the rows the English takes, no more and no fewer, so the picture stays as it is (useFitRows). */
+/** A copy's color and purity, a line each. In another language they take the rows the English takes, so the picture stays as it is (useFitRows). */
 function Finish({ it }: { it: TradeItem | ItemInstance }) {
-  const says = () => (showsPurity(it.def) ? [colorName(it), pureWords(it)] : ["HunChess", ""]) as [string, string];
-  const [color, pure] = says();
+  const pure = showsPurity(it.def);
   return (
-    <span class="trade-finish" data-en={asEnglish(says).join("\n")}>
+    <span class="trade-finish" data-en={pure ? asEnglish(() => `${colorName(it)}\n${pureWords(it)}`) : undefined}>
       <span data-rows>
-        <span class="small">{color}</span> <span class="small muted">{pure}</span>
+        <span class="small">{pure ? colorName(it) : "HunChess"}</span> <span class="small muted">{pure ? pureWords(it) : ""}</span>
       </span>
     </span>
   );
 }
 
+/** One copy, as the locker draws it: its picture, name, color and purity, and a line over it when it can't go in. */
 function Cell({ it, held, inTrade, onTap, disabled, etched }: { it: TradeItem | ItemInstance; held?: string | null; inTrade?: boolean; onTap?: () => void; disabled?: boolean; /** It has etchings (Dec 17): its corner mark. */ etched?: boolean }) {
   const d = itemDef(it.def);
   const finish = showsPurity(it.def) ? t("trades.finish", { color: colorName(it), purity: pureWords(it) }) : t("trades.goldBlack");

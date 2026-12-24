@@ -130,7 +130,7 @@ export function useFitRows(root: RefObject<HTMLElement>, words: string, min = 8)
     const el = root.current;
     if (!el || lang() === "en") return;
     const go = () => {
-      let left = [...el.querySelectorAll<HTMLElement>("[data-rows]")];
+      let left = [...el.querySelectorAll<HTMLElement>("[data-en] > [data-rows]")];
       for (const b of left) {
         b.classList.remove("run");
         Object.assign(b.style, { fontSize: "", lineHeight: "" });
