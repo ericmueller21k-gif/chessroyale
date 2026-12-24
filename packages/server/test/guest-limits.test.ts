@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GUEST, GUEST_LINES, TRIAL_ENDED, guestBosses, guestMayCall, playableBosses, trialLeft } from "@chessroyale/core";
-import { createGuest, createSession, ensureSchema, markAgeOk, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { guestProfile } from "../src/guest-profile.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -48,7 +48,8 @@ describe("a guest's bosses and trial (core guest.ts)", () => {
   it("what a guest's device may ask: signing in and up, its profile, the kill switches, crash reports and an invite's check; nothing else", () => {
     for (const [m, p] of [
       ["GET", "/api/auth/config"],
-      ["POST", "/api/auth/age"],
+      ["POST", "/api/auth/signup"],
+      ["POST", "/api/auth/password"],
       ["POST", "/api/auth/email/start"],
       ["POST", "/api/auth/email/verify"],
       ["GET", "/api/auth/google/start"],
@@ -260,7 +261,6 @@ describe("a guest account from before Dec 14 (or made where sign-in wasn't set u
   it("nothing of it carries to the account it signs in to, or becomes a new one", async () => {
     const w = await setUp();
     const ann = await signInWithIdentity(w.sql, null, "email", "ann@example.com", {}, 1000);
-    await markAgeOk(w.sql, ann.id, 1000);
     const { user: guest, token } = await createGuest(w.sql, Date.now());
     await w.sql.run("INSERT INTO results (user_id, mode, online, placement, players, played_at) VALUES (?, 'boss', 0, 1, 1, ?)", guest.id, Date.now());
     const b = browser(w);
@@ -275,7 +275,6 @@ describe("a guest account from before Dec 14 (or made where sign-in wasn't set u
     const other = await createGuest(w.sql, Date.now());
     const c = browser(w);
     c.jar.set("hc_session", other.token);
-    await c.call("/api/auth/age", { json: { oldEnough: true } });
     await c.call("/api/auth/email/start", { json: { email: "bo@example.com" } });
     const bo = await c.call("/api/auth/email/verify", { json: { email: "bo@example.com", code: w.codes.get("bo@example.com") } });
     expect((bo.body as { user: { id: string } }).user.id).not.toBe(other.user.id);
@@ -323,10 +322,9 @@ async function world() {
   return { sql, env: { DB: d1, RESEND_API_KEY: "re_test" } };
 }
 
-describe("email choices at sign-up", () => {
-  /** Sign up by email on a fresh phone with the two boxes as given (sent with the code's check). `ask`: from the Sign in view, the age
-   *  question not answered first: the server asks it, and the check goes again with the boxes shown with it (the #1130 review's 2). */
-  async function signUp(emails: object | undefined, address = "ann@example.com", ask = false) {
+describe("email choices", () => {
+  /** Signs up by email on a fresh phone. */
+  async function signUp(address = "ann@example.com") {
     const w = await world();
     const sent: string[] = [];
     const p = phone({ ...w.env });
@@ -347,65 +345,18 @@ describe("email choices at sign-up", () => {
       return res.json() as Promise<{ user?: { id: string } }>;
     };
     await p.call("/api/me");
-    if (!ask) await call("/api/auth/age", { oldEnough: true });
     await call("/api/auth/email/start", { email: address });
-    if (ask) {
-      expect(await call("/api/auth/email/verify", { email: address, code: sent[0] })).toMatchObject({ askAge: true });
-      await call("/api/auth/age", { oldEnough: true });
-    }
-    const done = await call("/api/auth/email/verify", { email: address, code: sent[0], ...(emails ? { emails } : {}) });
+    const done = await call("/api/auth/email/verify", { email: address, code: sent[0] });
     const row = await w.sql.first<{ email_updates: number | null; email_offers: number | null }>("SELECT email_updates, email_offers FROM users WHERE email = ?", address);
     return { w, p, row, done };
   }
 
-  it("the account keeps the two boxes as ticked; the cookie that carried them is gone", async () => {
-    expect((await signUp({ updates: true, offers: false })).row).toEqual({ email_updates: 1, email_offers: 0 });
-    const both = await signUp({ updates: false, offers: true });
-    expect(both.row).toEqual({ email_updates: 0, email_offers: 1 });
-    expect(both.p.jar.has("hc_emails")).toBe(false);
-    expect((both.done as { emails?: unknown }).emails).toEqual({ updates: false, offers: true });
-    // No boxes sent (an older app): never made, read as no (only a recorded yes gets an email).
-    const none = await signUp(undefined);
-    expect(none.row).toEqual({ email_updates: null, email_offers: null });
-    expect((none.done as { emails?: unknown }).emails).toEqual({ updates: false, offers: false });
-  });
-
-  it("a new account from the Sign in view: the age question's boxes go with the check that makes it (the #1130 review's 2)", async () => {
-    const { row, done } = await signUp({ updates: false, offers: true }, "bo@example.com", true);
-    expect(row).toEqual({ email_updates: 0, email_offers: 1 });
-    expect((done as { emails?: unknown }).emails).toEqual({ updates: false, offers: true });
-  });
-
-  it("the first box starts ticked only where the request is from the US (the #1130 review's 3)", async () => {
-    const w = await world();
-    const config = async (country?: string) => {
-      const req = new Request(origin + "/api/auth/config");
-      if (country) Object.assign(req, { cf: { country } });
-      return (await handleAccountApi(req, w.env as never, fetch))!.json() as Promise<{ updatesTicked?: boolean }>;
-    };
-    expect((await config("US")).updatesTicked).toBe(true);
-    for (const elsewhere of ["CA", "GB", "DE", undefined]) expect((await config(elsewhere)).updatesTicked, String(elsewhere)).toBeUndefined();
-  });
-
-  it("Google: the boxes ride on its start (?emails=) and the account its callback makes keeps them", async () => {
-    const w = await world();
-    const claims = btoa(JSON.stringify({ sub: "g-ann", aud: "cid", email: "ann@gmail.com", email_verified: true }));
-    const google = (async () => new Response(JSON.stringify({ id_token: `x.${claims}.y` }))) as unknown as typeof fetch;
-    const p = phone({ ...w.env, GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" }, google);
-    await p.call("/api/me");
-    await p.post("/api/auth/age", { oldEnough: true });
-    const start = await p.call("/api/auth/google/start?next=/&emails=01");
-    expect(p.jar.get("hc_emails")).toBe("01");
-    const state = new URL((start as { location: string }).location).searchParams.get("state");
-    expect(((await p.call(`/api/auth/google/callback?state=${state}&code=c`)) as { location?: string }).location).toBe(`${origin}/?signin=google`);
-    expect(await w.sql.first("SELECT email_updates, email_offers FROM users WHERE google_sub = 'g-ann'")).toEqual({ email_updates: 0, email_offers: 1 });
-    expect(p.jar.has("hc_emails")).toBe(false);
-  });
-
-  it("changed in Settings (PATCH /api/me) by a signed-in account; a guest has none to change", async () => {
-    const { w, p } = await signUp({ updates: true, offers: false });
+  it("both start off, and are changed in Settings (PATCH /api/me) by a signed-in account; a guest has none to change", async () => {
+    const { w, p, row, done } = await signUp();
+    expect(row).toEqual({ email_updates: null, email_offers: null });
+    expect((done as { emails?: unknown }).emails).toEqual({ updates: false, offers: false });
     const patch = (emails: object) => p.call("/api/me", { method: "PATCH", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ emails }) });
-    expect((await patch({ offers: true })).body.emails).toEqual({ updates: true, offers: true });
+    expect((await patch({ updates: true, offers: true })).body.emails).toEqual({ updates: true, offers: true });
     expect((await patch({ updates: false })).body.emails).toEqual({ updates: false, offers: true });
     // (A guest has no account to change: refused, nothing written. Since Dec 14 there's no guest row where sign-in is set up.)
     const g = phone(w.env);

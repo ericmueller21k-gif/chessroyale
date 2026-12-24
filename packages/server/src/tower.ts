@@ -28,6 +28,7 @@ import {
   useCrystalBall,
   useTowerItem,
 } from "./tower-shop.ts";
+import { ACCOUNT_SIGNED_IN } from "./signed-in.ts";
 
 /**
  * The Battle Tower's saving (docs/decisions/2026-11-18-battle-tower-design.md, section 5; docs/areas/battle-tower.md, "Saving"): a
@@ -520,7 +521,7 @@ export async function payStartTickets(sql: Sql, userId: string, now: number, opt
     userId,
   );
   if (!due.length) return null;
-  if (opts.signedInOnly && !(await sql.first("SELECT 1 AS x FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL)", userId))) return null;
+  if (opts.signedInOnly && !(await sql.first(`SELECT 1 AS x WHERE ${ACCOUNT_SIGNED_IN}`, userId))) return null;
   const a = await ledgerAccount(sql, userId);
   if (!a) return null;
   let earned = 0;

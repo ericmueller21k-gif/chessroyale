@@ -1,6 +1,7 @@
 import { CAPACITY, WELCOME_GIFT, XP } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { keyFor, opKeys } from "./ledger.ts";
+import { signedInSql } from "./signed-in.ts";
 
 /**
  * An account's reads for the app's load (Dec 21; docs/decisions/2026-12-21-arrival-reads.md): 1,000 players arriving at once overloaded
@@ -145,7 +146,7 @@ export interface AccountRow {
 }
 export const accountRow = async (sql: Sql, userId: string): Promise<AccountRow> =>
   (await sql.first<AccountRow>(
-    `SELECT u.id IS NOT NULL AS known, (u.email IS NOT NULL OR u.google_sub IS NOT NULL) AS signed_in, u.chat_on, u.email_updates, u.email_offers, u.chargebacks, u.chargeback_seen, u.country, u.flag_off,
+    `SELECT u.id IS NOT NULL AS known, ${signedInSql("u.")} AS signed_in, u.chat_on, u.email_updates, u.email_offers, u.chargebacks, u.chargeback_seen, u.country, u.flag_off,
        w.coins, w.xp, w.crates, w.crate_keys, w.boss_picks, w.boost_crates, w.boost_minutes, w.crate_bonus, c.lines, c.emoji,
        r.games, r.wins, r.losses, r.draws, r.ladder, r.peak, r.streak, r.last_at,
        (SELECT group_concat(t.part) FROM tutorials t WHERE t.user_id = me.id AND t.finished_at IS NOT NULL) AS tutorials,

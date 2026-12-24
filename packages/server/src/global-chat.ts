@@ -1,11 +1,10 @@
 import { CHAT_TYPED, FAIRPLAY, GLOBAL_CHAT, GLOBAL_CHAT_BOTS, canSayHome, chatSay, homeBotLine } from "@chessroyale/core";
 import { BOT_NAMES } from "@chessroyale/chess";
-import { TYPED_AGE, TYPED_EMPTY, holdTyped, typedText, typedTooLong, type TypedHeld } from "./typed-chat.ts";
+import { TYPED_EMPTY, holdTyped, typedText, typedTooLong, type TypedHeld } from "./typed-chat.ts";
 
 /**
  * The global chat (the computer's right column), as pure logic (the live hub, live-hub.ts, keeps one and stores what it holds).
- * One shared room: typed messages (postText: CHAT_TYPED, the filter, GLOBAL_CHAT.maxChars) and the preset lines (post: canSayHome,
- * the quick chips a device the age gate marked too young keeps), one message per account every GLOBAL_CHAT.gapMs, at most
+ * One shared room: typed messages (postText: CHAT_TYPED, the filter, GLOBAL_CHAT.maxChars) and the preset lines (post: canSayHome), one message per account every GLOBAL_CHAT.gapMs, at most
  * GLOBAL_CHAT.capCount a GLOBAL_CHAT.capWindowMs server-wide (the rest wait in line up to GLOBAL_CHAT.queueMs, then "Chat is busy"),
  * the last GLOBAL_CHAT.keep lines kept for newcomers, and, with GLOBAL_CHAT_BOTS on, a bot line every so often while someone
  * has the chat open. Nothing runs on a timer: bot lines are made when someone asks for the chat (watch), and a line waiting in line
@@ -44,19 +43,17 @@ export interface GlobalSender {
   icon: string | null;
   /** Shop items owned (packs they can use). */
   owned: readonly string[];
-  /** May type (signed in, and not on a device the age gate marked too young): else the preset lines only. */
-  typed?: boolean;
 }
 
 export type GlobalPost =
   | { ok: true; line: GlobalLine; /** How long until it shows (0, or its wait in line while the chat is busy). */ delayMs: number }
-  | { ok: false; reason: "unknown" | "typed" | "text"; message: string }
+  | { ok: false; reason: "unknown" | "text"; message: string }
   | { ok: false; reason: "rate"; message: string; retryMs: number }
   | { ok: false; reason: "busy"; message: string };
 
 /** What the sender hears when the server-wide line is longer than GLOBAL_CHAT.queueMs. */
 export const CHAT_BUSY = "Chat is busy, try again.";
-export { TYPED_AGE, TYPED_EMPTY, typedTooLong };
+export { TYPED_EMPTY, typedTooLong };
 export const globalWait = (gapMs: number) => `One message every ${Math.round(gapMs / 1000)} s.`;
 
 export interface GlobalChatSnapshot {
@@ -169,14 +166,12 @@ export class GlobalChat {
   }
 
   /**
-   * Someone types a message (CHAT_TYPED). The server has checked they're signed in, opted in and not banned; this checks they may
-   * type (`sender.typed`: not a device the age gate marked too young), tidies it as the town square does, runs the filter on it
+   * Someone types a message (CHAT_TYPED). The server has checked they're signed in, opted in and not banned; this tidies it as the town square does, runs the filter on it
    * (anything it refuses never reaches anyone: "That message isn't allowed." or "No links or contact details in chat."), its length,
    * and then the limits. Nothing refused is kept.
    */
   postText(sender: GlobalSender, text: unknown, now: number): GlobalPost {
     if (!(this.o.typed ?? CHAT_TYPED)) return { ok: false, reason: "unknown", message: "Only the preset lines can go in the chat." };
-    if (!sender.typed) return { ok: false, reason: "typed", message: TYPED_AGE };
     const t = typedText(text, this.o.maxChars);
     if (!t.ok) return { ok: false, reason: "text", message: t.message };
     const p = this.send(sender, { text: t.text }, now);

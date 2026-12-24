@@ -6379,6 +6379,8 @@ export const PASSWORD = {
   rounds: 6,
   /** Wrong passwords an account may be tried with in an hour from browsers it has never signed in on; one it has keeps its own count. */
   wrongPerHour: 20,
+  /** A browser that signed in this long ago or less may set a new password without the one it has (after an emailed code: a forgotten one). */
+  freshMinutes: 15,
 } as const;
 
 /** How many times an account may change its name (Eric, Dec 24: "if we do it's just one per account"). */

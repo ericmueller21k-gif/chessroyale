@@ -421,6 +421,17 @@ export function chatRefusal(text: string): string | null {
 // ---- Names.
 
 /**
+ * A name as people read it, to tell whether two are the same (names.ts): case, accents, spaces and look-alike letters from other alphabets
+ * don't count, nor do a small L for a capital I or a zero for an O. Other digits and symbols do: "Max1" isn't "Maxi".
+ */
+export const foldName = (name: string): string =>
+  base(name)
+    .replace(/./gsu, (c) => LOOKALIKE[c] ?? c)
+    .replace(/\s/g, "")
+    .replace(/l/g, "i")
+    .replace(/0/g, "o");
+
+/**
  * Characters a name may not have: ones that turn the line around them (direction overrides, embeddings and isolates: "Ann\u202Egnp" shows
  * as "Annpng"), fillers and marks that show as nothing (a name of them looks blank), private-use and broken characters.
  */

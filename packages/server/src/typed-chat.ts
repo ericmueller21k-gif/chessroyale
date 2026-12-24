@@ -5,36 +5,28 @@ import { charCount, tidyMessage, TOWN_INPUT_MAX } from "./town-chat.ts";
 /**
  * Typed chat's checks, shared by the global chat (global-chat.ts) and a match's and its lobby's chat (lobby.ts, duel-room.ts):
  * the town square's tidy, the filter on every message, GLOBAL_CHAT.maxChars, one typed message per player every GLOBAL_CHAT.gapMs,
- * and who may type (signed in, chat on, not a device the age gate marked too young) and who reads typed lines (chat on; since Dec 3 a
- * device too young too). A guest and a device too young read; neither sends anything, typed or a quick line (`socketRefusal`).
+ * and who may type (signed in, chat on) and who reads typed lines (chat on). A guest reads and sends nothing, typed or a quick line (`socketRefusal`).
  * docs/decisions/2026-11-07-typed-chat-column.md, 2026-11-07-typed-chat-everywhere.md, 2026-12-03-guest-chat-view.md.
  */
 
-/**
- * A device the age gate marked too young (signed in there all the same): reads, sends nothing (Dec 3, Eric: "the underage can just read
- * like guests"). The words never ask a child to sign in or to change their age.
- */
-export const TYPED_AGE = "Chat is read-only.";
 export const TYPED_EMPTY = "Type a message first.";
 /** A guest's send, typed or a quick line (Dec 3, Eric: guests "just aren't allowed to chat"; the app greys their field the same). */
 export const GUEST_SEND = "Sign in to chat.";
 
 /**
- * A socket as the server marked it when it opened (lobby-do.ts, duel-do.ts `fetch`), from its session and the device's age answer and
- * never from a message: `typer` is a signed-in account on a device not too young, `young` a device the age gate marked too young.
+ * A socket as the server marked it when it opened (lobby-do.ts, duel-do.ts `fetch`), from its session and never
+ * from a message: `typer` is a signed-in account.
  */
 export interface ChatSocket {
   typer?: boolean;
-  young?: boolean;
 }
 
 /**
  * Why this socket sends nothing in chat, typed or a quick line, or null when it may send (Dec 3; the review of #1228, M1 and S1). The
- * rule is the socket's and never the seat's: one account can hold a seat from two devices, one of them too young, and a socket can
- * send before its hello. A socket with no `typer` mark is refused, so a mark that was never set (or lost) sends nothing. The Durable
+ * rule is the socket's and never the seat's: a socket can send before its hello. A socket with no `typer` mark is refused, so a mark that was never set (or lost) sends nothing. The Durable
  * Object asks this for every `chat` message before the room sees it, and answers that socket alone.
  */
-export const socketRefusal = (a: ChatSocket | null | undefined): string | null => (a?.typer ? null : a?.young ? TYPED_AGE : GUEST_SEND);
+export const socketRefusal = (a: ChatSocket | null | undefined): string | null => (a?.typer ? null : GUEST_SEND);
 
 /** The refusal `socketRefusal` gave, as the message that socket is sent (the room's own `chatNo`, with these words). */
 export const socketChatNo = (say: unknown, message: string, now: number) => ({ t: "chatNo" as const, say: String(say ?? "").slice(0, 40), reason: "typed" as const, retryAt: now, message, now });

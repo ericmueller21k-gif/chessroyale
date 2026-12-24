@@ -16,7 +16,7 @@ const NO_STORE: Sql = {
   batch: async () => undefined,
 };
 
-const GUEST_USER: User = { id: GUEST_ID, name: "Guest", icon: "♟", email: null, google_sub: null, created_at: 0 };
+const GUEST_USER: User = { id: GUEST_ID, name: "Guest", icon: "♟", email: null, google_sub: null, pass_at: null, created_at: 0 };
 
 /** The guest's profile (`leaves: false`: a guest has no ranked leave rules to show). */
 export const guestProfile = (): Promise<Profile> => profile(NO_STORE, GUEST_USER, () => false, { leaves: false });

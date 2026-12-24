@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SIGN_IN } from "@chessroyale/core";
-import { createGuest, createSession, ensureSchema, getUser, recordResult, signInIfAnswered, signInWithIdentity, startEmailCode, verifyEmailCode, type Sql } from "../src/accounts.ts";
+import { createGuest, createSession, ensureSchema, getUser, recordResult, signInWithIdentity, startEmailCode, verifyEmailCode, type Sql } from "../src/accounts.ts";
 import { setCase } from "../src/fairplay.ts";
 import { funnelCounts } from "../src/funnel.ts";
 import { identityHashes } from "../src/identity.ts";
@@ -59,15 +59,6 @@ describe("Google after an email sign-up, and two tabs signing in (the outside au
     const ed = await signInWithIdentity(sql, null, "email", "ed@example.com", {}, 1400);
     expect((await signInWithIdentity(sql, ed, "google", "sub-3", { email: "cy@example.com", link: true }, 1500)).id).toBe(ed.id);
     expect((await getUser(sql, cy.id))!.google_sub).toBeNull();
-  });
-
-  it("from a device that hasn't answered the age question: only into an account that has, and nothing is linked before that", async () => {
-    const { sql, db } = await setup();
-    const fay = await signInWithIdentity(sql, null, "email", "fay@example.com", {}, 1000);
-    expect(await signInIfAnswered(sql, null, "google", "sub-fay", { email: "fay@example.com", link: true }, 1100)).toBeNull();
-    expect((await getUser(sql, fay.id))!.google_sub).toBeNull();
-    db.prepare("UPDATE users SET age_ok_at = 1 WHERE id = ?").run(fay.id);
-    expect((await signInIfAnswered(sql, null, "google", "sub-fay", { email: "fay@example.com", link: true }, 1200))!.id).toBe(fay.id);
   });
 
   it("a link from a guest another tab just signed up (the review of #1244, R4): Pat's account, and a pooled account keeps the Google id as fair play keeps its others", async () => {

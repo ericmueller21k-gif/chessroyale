@@ -21,6 +21,7 @@ import {
 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, opOutcome, opStatements, requestId, type Cond, type LedgerAccount, type Op } from "./ledger.ts";
+import { ACCOUNT_SIGNED_IN } from "./signed-in.ts";
 
 /**
  * The Battle Tower's Tickets and the seal's shop (Eric, Dec 5; docs/decisions/2026-12-05-tower-tickets.md; the rules: core tower-shop.ts).
@@ -211,7 +212,7 @@ export interface TicketsPay {
  * signing in is set up, a floor off the tower).
  */
 export async function ticketsPay(sql: Sql, userId: string, p: { fight: string; floor: number; now: number; signedInOnly?: boolean; best?: unknown; stack?: unknown; won?: boolean }): Promise<TicketsPay | null> {
-  if (p.signedInOnly && !(await sql.first("SELECT 1 AS x FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL)", userId))) return null;
+  if (p.signedInOnly && !(await sql.first(`SELECT 1 AS x WHERE ${ACCOUNT_SIGNED_IN}`, userId))) return null;
   const a = await ledgerAccount(sql, userId);
   if (!a) return null;
   const op = ticketsOp(a, p);

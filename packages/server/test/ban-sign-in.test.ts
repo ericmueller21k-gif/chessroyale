@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BANNED_LINE, BUY_LINES, FAIRPLAY } from "@chessroyale/core";
-import { createSession, ensureSchema, markAgeOk, sha256, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+import { createSession, ensureSchema, sha256, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { caseOf, decide, setCase } from "../src/fairplay.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -47,7 +47,6 @@ type World = Awaited<ReturnType<typeof setUp>>;
 /** An account (an email, or a Google account) whose holder said they were old enough. */
 async function account(sql: Sql, kind: "email" | "google", value: string): Promise<User> {
   const u = await signInWithIdentity(sql, null, kind, value, {}, 1000);
-  await markAgeOk(sql, u.id, 1000);
   return u;
 }
 
@@ -82,7 +81,6 @@ function browser(w: World) {
   const emailSignIn = async (email: string) => {
     // (The app has its guest first: its first /api/me.)
     if (!jar.has("hc_session")) await call("/api/me");
-    await call("/api/auth/age", { json: { oldEnough: true }, headers: { origin } });
     expect((await call("/api/auth/email/start", { json: { email } })).status).toBe(200);
     return call("/api/auth/email/verify", { json: { email, code: w.codes.get(email) } });
   };
@@ -124,7 +122,8 @@ const ROUTES: [string, RequestInit & { json?: unknown }][] = [
   ["/api/auth/logout", { method: "POST" }],
   ["/api/fairplay/status", {}],
   ["/api/auth/config", {}],
-  ["/api/auth/age", { json: { oldEnough: true } }],
+  ["/api/auth/signup", { json: { name: "Ann Lee", password: "a long enough one" } }],
+  ["/api/auth/password", { json: { who: "Ann Lee", password: "a long enough one" } }],
   ["/api/auth/email/start", { json: { email: "someone@example.com" } }],
   ["/api/auth/email/verify", { json: { email: "someone@example.com", code: "123456" } }],
   ["/api/auth/google/start?next=/", {}],
@@ -146,7 +145,6 @@ describe("signing in to a banned account (Eric, Nov 13)", () => {
     expect((await b.call("/api/me")).status).toBe(200);
     const guest = b.jar.get("hc_session");
     // A wrong code is only a wrong code (nothing said about the address).
-    await b.call("/api/auth/age", { json: { oldEnough: true }, headers: { origin } });
     await b.call("/api/auth/email/start", { json: { email: "pat@example.com" } });
     const wrong = await b.call("/api/auth/email/verify", { json: { email: "pat@example.com", code: "000000" } });
     expect([wrong.status, wrong.banHeader]).toEqual([400, null]);
@@ -187,18 +185,12 @@ describe("signing in to a banned account (Eric, Nov 13)", () => {
     expect(b.jar.has("hc_session")).toBe(false);
     // (The page it lands on asks the server first thing: the ban answer.)
     isBanAnswer(await b.call("/api/me"));
-    // Google's verified email a banned account's address (a new Google account): ban evasion. Asked the age question first, as any new
-    // account is (nothing made); then its own account is made, banned by evasion (a person can clear it), and the browser marked with it.
+    // Google's verified email a banned account's address (a new Google account): ban evasion. Its own account is made, banned by evasion (a person can clear it), and the browser marked with it.
     const cleo = await account(w.sql, "email", "cleo@gmail.com");
     await setCase(w.sql, cleo.id, "banned", "admin:eric@example.com", "engine moves", 1600);
     Object.assign(w.google, { sub: "g-new-cleo", email: "c.l.e.o@gmail.com" });
     const c = browser(w);
     await c.call("/api/me");
-    const made = await users(w.sql);
-    expect(await c.googleSignIn()).toBe(`${origin}/town?signin=age-google`);
-    expect(await users(w.sql)).toBe(made);
-    expect(c.jar.has("hc_banned")).toBe(false);
-    await c.call("/api/auth/age", { json: { oldEnough: true } });
     expect(await c.googleSignIn()).toBe(`${origin}/town?signin=banned`);
     const evader = await w.sql.first<{ id: string }>("SELECT id FROM users WHERE google_sub = ?", "g-new-cleo");
     expect(await caseOf(w.sql, evader!.id)).toMatchObject({ status: "banned", decided_by: "evasion" });
@@ -401,7 +393,7 @@ describe("the whole device is banned (Eric, Nov 13: \"If you get banned and your
     isBanAnswer(await tablet.call("/api/me"));
     isBanAnswer(await tablet.call("/api/auth/config"));
     isBanAnswer(await tablet.call("/api/auth/google/start?next=/"));
-    isBanAnswer(await tablet.call("/api/auth/age", { json: { oldEnough: true } }));
+    isBanAnswer(await tablet.call("/api/auth/signup", { json: { name: "Ann Lee", password: "a long enough one" } }));
     // His sister tries her own account on it: the line, no code sent, no session, nothing made.
     isBanAnswer(await tablet.call("/api/auth/email/start", { json: { email: "sis@example.com" } }));
     expect(w.codes.has("sis@example.com")).toBe(false);
@@ -453,7 +445,6 @@ describe("the review of #687's fixes", () => {
     await setCase(w.sql, pat.id, "banned", "admin:eric@example.com", "engine moves", 1500);
     const b = browser(w);
     await b.call("/api/me");
-    await b.call("/api/auth/age", { json: { oldEnough: true } });
     expect((await b.call("/api/auth/email/start", { json: { email: "pat5@example.com" } })).status).toBe(200);
     b.jar.set("hc_banned", old.id);
     const refused = await b.call("/api/auth/email/verify", { json: { email: "pat5@example.com", code: w.codes.get("pat5@example.com") } });
@@ -467,8 +458,6 @@ describe("the review of #687's fixes", () => {
     const w = await setUp();
     const cheat = await account(w.sql, "email", "cheat@example.com");
     await setCase(w.sql, cheat.id, "banned", "admin:eric@example.com", "engine moves", 1500);
-    // (An account from before the age question: a code for it is kept while the device hasn't answered.)
-    await w.sql.run("UPDATE users SET age_ok_at = NULL WHERE id = ?", cheat.id);
     const b = browser(w);
     await b.call("/api/me");
     const xsite = { origin: "https://evil.example", "content-type": "text/plain" };
@@ -481,7 +470,7 @@ describe("the review of #687's fixes", () => {
       const r = await b.call("/api/auth/email/verify", { method: "POST", headers, body });
       expect([r.status, r.banHeader, b.jar.has("hc_banned")]).toEqual([headers === xsite ? 403 : 415, null, false]);
     }
-    // From the page: the ban answer (before the age question), and the code is spent, not kept.
+    // From the page: the ban answer, and the code is spent.
     isBanAnswer(await b.call("/api/auth/email/verify", { json: JSON.parse(body) }));
     const other = browser(w);
     await other.call("/api/me");

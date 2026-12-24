@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { AC_PROTOCOL, AC_UPDATE, type AcClientMessage, type AcPlayer, type AcServerMessage } from "@chessroyale/chess/autochess";
 import { d1Sql } from "./accounts.ts";
-import { accountOr503, ageAnswer, isSignedIn } from "./api.ts";
+import { accountOr503, isSignedIn } from "./api.ts";
 import { workOutFight } from "./autochess-fight.ts";
 import { AcRoom, SEATS, newAcRecord, type AcRecord, type Seat } from "./autochess-room.ts";
 import { chatBlock } from "./chat-mod.ts";
@@ -179,8 +179,7 @@ export class AutoChessGame extends DurableObject<Env> {
     if (!seat) return new Response(JSON.stringify({ message: "This game is between two other players." }), { status: 403 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    const young = ageAnswer(request) === "under";
-    pair[1].serializeAttachment({ seat, uid: account!.id, ...(young ? { young } : isSignedIn(account) ? { typer: true } : {}) } satisfies Attached);
+    pair[1].serializeAttachment({ seat, uid: account!.id, ...(isSignedIn(account) ? { typer: true } : {}) } satisfies Attached);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
@@ -210,7 +209,7 @@ export class AutoChessGame extends DurableObject<Env> {
   }
 
   /**
-   * Why this socket's line can't go, or null: the game's chat rules (docs/areas/chat.md). A guest or a device too young sends nothing
+   * Why this socket's line can't go, or null: the game's chat rules (docs/areas/chat.md). A guest sends nothing
    * (typed-chat.ts socketRefusal), and nor does an account with a chat ban (one that can't be read stops nobody, as in a 1 v 1).
    */
   private async sayRefused(a: Attached): Promise<AcServerMessage | null> {

@@ -176,7 +176,7 @@ describe("the town audit, S1 (Dec 4): a beat's square and seat are checked again
     const seen: (HereBeat | null)[] = [];
     const hub = { townHere: async (_id: string, _name: string, _room: string, beat: HereBeat | null) => (seen.push(beat), { others: [], tables: [] }), townWatch: async () => ({ others: [], tables: [] }) };
     const post = (body: object, testSwitches = false) =>
-      townHereResponse(new Request("https://hunchess.test/api/town/here", { method: "POST", body: JSON.stringify(body) }), sql, hub, { token, tooYoung: false, testSwitches, admin: () => false }, Date.now());
+      townHereResponse(new Request("https://hunchess.test/api/town/here", { method: "POST", body: JSON.stringify(body) }), sql, hub, { token, testSwitches, admin: () => false }, Date.now());
     const off = await post({ c: 999, r: 999, idleMs: 0, hidden: false });
     expect(off.status).toBe(400);
     expect(await off.json()).toEqual({ message: "Not a beat." });

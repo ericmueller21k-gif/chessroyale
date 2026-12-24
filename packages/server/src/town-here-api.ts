@@ -10,10 +10,9 @@ import type { HereSeat, TableMatch } from "./town-tables.ts";
 /**
  * POST /api/town/here {c, r, idleMs, hidden, shop?, seat?, leave?} (town-here.ts): a device in the town square says where its player
  * is (`seat`: sitting at a park table, [table, stool]), or that it left; the answer is everyone else in the town (`others`), each with
- * what they wear, and the ranked games being played at its tables (`tables`: town-tables.ts). Signed-in players on a device the
- * age gate didn't mark too young only have a pawn there; the name and the look come from the account (read at most once a
- * minute). A guest (Eric, on #542) watches: they see everyone, dressed, with no names, and are in nobody's town themselves; a
- * device marked too young sees nobody.
+ * what they wear, and the ranked games being played at its tables (`tables`: town-tables.ts). Only signed-in players
+ * have a pawn there; the name and the look come from the account (read at most once a
+ * minute). A guest (Eric, on #542) watches: they see everyone, dressed, with no names, and are in nobody's town themselves.
  *
  * Where the test switches are on (TEST_SWITCHES: local, e2e, staging) a device's town is the `room` it names (a test's own), or
  * one of its own (nobody else's tests walk in it), and `limits` (seconds) shortens the numbers for a test; never for players.
@@ -92,13 +91,12 @@ export async function townHereResponse(
   request: Request,
   sql: Sql,
   hub: HereHub,
-  a: { token: string | null; tooYoung: boolean; testSwitches: boolean; admin: (email: string | null) => boolean },
+  a: { token: string | null; testSwitches: boolean; admin: (email: string | null) => boolean },
   now: number,
 ): Promise<Response> {
   // (Read within the cap, body.ts: a bigger one is never held.)
   const body = await readJson(request, BODY_MAX);
   if (!body) return json({ message: "Too big." }, 413);
-  if (a.tooYoung) return json({ others: [], tables: [] });
   const id = await signedInReader(sql, a.token, now);
   const room = !a.testSwitches ? "town" : typeof body.room === "string" && /^[\w-]{1,40}$/.test(body.room) ? `test:${body.room}` : `alone:${id ?? "guest"}`;
   // A guest watches (no pawn, no names) where sign-in isn't set up; where it is, a guest never gets here (the guest gate, guest-gate.ts).

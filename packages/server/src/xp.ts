@@ -7,6 +7,7 @@ import { coinDayOf, coinOps, coinsFor, settleCoins, type CoinPlan } from "./play
 import { settleBoost } from "./coin-boost.ts";
 import { questStatements, questsPaidBy } from "./quests.ts";
 import { dailyOp, firstDailyKeyOp, gameRewards, payLevels, payStreak, streakWaiting, waitingLevels } from "./rewards.ts";
+import { signedInSql } from "./signed-in.ts";
 
 /**
  * XP (Eric, Nov 9; core's xp.ts has the rules, XP in settings.ts; docs/decisions/2026-11-09-xp-*.md): the one place that decides a
@@ -332,7 +333,7 @@ const DAY_MS = 86_400_000;
  */
 async function standing(sql: Sql, userId: string, day: number, game: string, source: string) {
   return sql.first<{ signed: number; banned: number; held: number; xp: number; account: string | null; timed: number; paid: number | null; boost: number; boosted: number }>(
-    `SELECT (u.email IS NOT NULL OR u.google_sub IS NOT NULL) AS signed,
+    `SELECT ${signedInSql("u.")} AS signed,
        EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status = 'banned') AS banned,
        EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = u.id AND c.status IN ('review', 'banned')) AS held,
        COALESCE((SELECT w.xp FROM wallets w WHERE w.user_id = u.id), 0) AS xp,

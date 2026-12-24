@@ -118,13 +118,10 @@ describe("Settings' 1 V 1: POST /api/me/flag", () => {
     expect((await d.me()).body.flag).toEqual({ country: "JP", show: true });
   });
 
-  it("a device that answered too young may set it too (a country is never a name); no account on the device: refused", async () => {
+  it("a guest's account may set it too; no account on the device: refused", async () => {
     const w = await world();
     const d = device(w.env);
     await d.me("US");
-    d.jar.set("hc_age", "under");
-    // (PATCH /api/me refuses this device's guest: its name and icon stay the defaults.)
-    expect((await d.call("/api/me", { method: "PATCH", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ pawn: "black" }) })).status).toBe(403);
     expect(await d.setFlag({ show: false })).toEqual({ status: 200, body: { flag: { country: "US", show: false } } });
     expect((await device(w.env).setFlag({ show: false })).status).toBe(401);
   });

@@ -103,6 +103,8 @@ import { PURCHASES_COLUMNS, PURCHASES_SCHEMA, applySpend, coinState, itemReturne
 import { identityHashes, normalizeEmail, sha256 } from "./identity.ts";
 // (Moved to identity.ts on Dec 2, so purchases.ts can hash a sign-in identity too; still exported from here.)
 export { identityHashes, normalizeEmail, sha256 };
+import { NAMES_SCHEMA, PASSWORDS_SCHEMA, SIGN_UP_COLUMNS } from "./sign-up-schema.ts";
+import { isSignedIn, signedInSql } from "./signed-in.ts";
 import { cut16, nameRefusal } from "./text-filter.ts";
 import { botPresence, isFriendBot } from "./friend-bot-schedule.ts";
 import { chatStanding, type ChatNotice } from "./chat-mod.ts";
@@ -312,6 +314,8 @@ const SCHEMA = [
   ...TRADES_SCHEMA,
   // Scoresheets (Dec 17): the etchings on copies, each counted game's counts, and the forges (scoresheets-store.ts).
   ...SCORESHEETS_SCHEMA,
+  ...NAMES_SCHEMA,
+  ...PASSWORDS_SCHEMA,
   // Santa's prize held for a person's look (Dec 18): a refereed win whose fair-play check found something (santa-match.ts).
   ...SANTA_SCHEMA,
   // The Abominable Snowman's golden present held for a person's look, and his matches' limits (Dec 21; snowman-quest.ts).
@@ -422,9 +426,7 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   ...FRIENDS_COLUMNS,
   // The default pawn color (Nov 7, 2026): "white" or "black"; NULL: white (core's pawn-color.ts). Saved by PATCH /api/me.
   { table: "users", column: "pawn_color", type: "TEXT" },
-  // The age gate (Oct 16, 2026): when the account's holder said they were old enough (AGE_GATE.minAge), the first time
-  // they signed in after the question. NULL: signed in before the gate, or a guest. Never the birth date
-  // (docs/decisions/2026-10-16-age-gate-and-real-money.md).
+  // (The age question sign-up asked from Oct 16 to Dec 24, 2026: when the holder said they were old enough. Nothing writes or reads it now.)
   { table: "users", column: "age_ok_at", type: "INTEGER" },
   // Ranked 1 v 1's columns added after its table first shipped (to a test server).
   ...RANKED_COLUMNS,
@@ -488,6 +490,7 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   ...TRADES_COLUMNS,
   // Scoresheets' (Dec 17): a copy never tradeable (items.no_trade) and when a forge was last used on it (items.forged_at).
   ...SCORESHEETS_COLUMNS,
+  ...SIGN_UP_COLUMNS,
   // Santa's prize and the run that got to him (Dec 21; santa-run.ts): the lives a saved run has left for him, and the saved run's stamp as a
   // win that waits for one was asked for. NULL on a row from before: none lost to him, none waiting.
   ...DUNGEON_COLUMNS,
@@ -510,7 +513,9 @@ const AFTER_COLUMNS = [
   `CREATE INDEX IF NOT EXISTS users_name ON users (name COLLATE NOCASE)`,
   // (The same search where signing in is set up: only signed-in accounts, so the many guests named "Player" are never read.
   // Its WHERE is friends.ts's SIGNED_IN, word for word: SQLite uses a partial index only for a query that says the same.)
-  `CREATE INDEX IF NOT EXISTS users_name_signed ON users (name COLLATE NOCASE) WHERE ${SIGNED_IN}`,
+  // (A new name when the rule changes, as Dec 24's password did: an index keeps the WHERE it was made with.)
+  `DROP INDEX IF EXISTS users_name_signed`,
+  `CREATE INDEX IF NOT EXISTS users_name_account ON users (name COLLATE NOCASE) WHERE ${SIGNED_IN}`,
   // (The few test accounts, so 1 v 1's top places leave them out without scanning the table: ranked-schema.ts, topPlace.)
   `CREATE INDEX IF NOT EXISTS users_test ON users (id) WHERE test = 1`,
   // (Closed accounts (payments PR 9; a few), so the rankings leave them out (ranked-schema.ts LEFT_OUT) and the schedule finds those past
@@ -522,7 +527,8 @@ const AFTER_COLUMNS = [
   // test-ladder.ts. Its WHERE is LEFT_OUT's, word for word: SQLite uses a partial index only for a query that says the same.)
   `CREATE INDEX IF NOT EXISTS users_test_ladder ON users (id) WHERE test_ladder = 1`,
   // (Guests by when they were last seen, for the idle guests' purge: account-data.ts purgeIdleGuests, Dec 3. Its WHERE is IDLE_GUEST's.)
-  `CREATE INDEX IF NOT EXISTS users_guest_seen ON users (last_seen) WHERE email IS NULL AND google_sub IS NULL`,
+  `DROP INDEX IF EXISTS users_guest_seen`,
+  `CREATE INDEX IF NOT EXISTS users_idle_guest ON users (last_seen) WHERE NOT ${signedInSql()}`,
   // (The deep re-check's queue: only the matches waiting, so the scheduled run never scans the whole table.)
   `CREATE INDEX IF NOT EXISTS fairplay_matches_deep ON fairplay_matches (deep_queued) WHERE deep_queued = 1`,
   // (The 1 v 1 games waiting for the deep check. The residents' lists name it (fairplay-duel.ts, INDEXED BY), which fails without it, so
@@ -796,6 +802,8 @@ export interface User {
   icon: string;
   email: string | null;
   google_sub: string | null;
+  /** When its password was set (users.pass_at): with an email or Google, what makes an account a signed-in one (signed-in.ts). */
+  pass_at: number | null;
   created_at: number;
   /** The default pawn color (users.pawn_color; NULL: white). */
   pawn_color?: string | null;
@@ -803,6 +811,9 @@ export interface User {
   resident?: number | null;
   /** When a moderator reset the name and icon and held them (users.name_held; chat-mod.ts), read with the session and by getUser. */
   name_held?: number | null;
+  /** 1: it has yet to pick its username; and when it used its one name change (names.ts). */
+  pick_name?: number | null;
+  name_changed_at?: number | null;
 }
 
 // ---------------- Users and sessions ----------------
@@ -816,7 +827,7 @@ export async function createGuest(sql: Sql, now: number, name = "Player"): Promi
   const called = cleanName(name) ?? "Player";
   await sql.batch([stmt("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, called, now, now), sessionInsert(await sha256(token), id, now)]);
   // (The row as it was just written, never read back: a read that failed here left the guest behind, and the next ask made another.)
-  return { user: { id, name: called, icon: "♟", email: null, google_sub: null, created_at: now, pawn_color: null, resident: null, name_held: null }, token };
+  return { user: { id, name: called, icon: "♟", email: null, google_sub: null, pass_at: null, created_at: now, pawn_color: null, resident: null, name_held: null, pick_name: null, name_changed_at: null }, token };
 }
 
 const sessionInsert = (hash: string, userId: string, now: number) => stmt("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", hash, userId, now, now + SESSION_DAYS * DAY);
@@ -850,10 +861,10 @@ export async function endAllSessions(sql: Sql, userId: string): Promise<void> {
 }
 
 export const getUser = (sql: Sql, id: string) =>
-  sql.first<User>("SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident, name_held FROM users WHERE id = ?", id);
+  sql.first<User>("SELECT id, name, icon, email, google_sub, pass_at, created_at, pawn_color, resident, name_held, pick_name, name_changed_at FROM users WHERE id = ?", id);
 
 /** An account's columns as a session's read brings them (`users` as `u`): userFromToken's read, and the ban gate's (ban-gate.ts). */
-export const SESSION_ACCOUNT = "u.id, u.name, u.icon, u.email, u.google_sub, u.created_at, u.pawn_color, u.resident, u.name_held";
+export const SESSION_ACCOUNT = "u.id, u.name, u.icon, u.email, u.google_sub, u.pass_at, u.created_at, u.pawn_color, u.resident, u.name_held, u.pick_name, u.name_changed_at";
 /** A live or expired session's open account and when the session ends; null: no such session, or a closed account's. */
 export type SessionAccount = (User & { expires_at: number }) | null;
 /**
@@ -909,7 +920,7 @@ export async function touchSession(sql: Sql, token: string | null | undefined, n
 }
 
 /**
- * Changes a profile's name, default pawn color and icon. `staff`: an admin, who may use staff's words in a name. A name or icon a
+ * Changes a profile's default pawn color and icon, and a guest's name (a signed-in account's: names.ts takeName). `staff`: an admin, who may use staff's words in a name. A name or icon a
  * moderator reset and holds (users.name_held) doesn't change: the route tells the player (api.ts).
  */
 export async function updateProfile(sql: Sql, userId: string, patch: { name?: unknown; icon?: unknown; pawn?: unknown }, staff = false): Promise<User> {
@@ -925,10 +936,6 @@ export async function updateProfile(sql: Sql, userId: string, patch: { name?: un
   return (await getUser(sql, userId))!;
 }
 
-/**
- * The age gate (docs/decisions/2026-10-16-age-gate-and-real-money.md). An account signed in after its holder said they
- * were old enough keeps when they first did (and nothing else about it); later sign-ins leave that time as it is.
- */
 /** Each account's 1 v 1 flag as others see it (users.country, unless "Show my flag" is off): only the accounts that show one. */
 export async function flagsOf(sql: Sql, ids: readonly string[]): Promise<Map<string, string>> {
   if (!ids.length) return new Map();
@@ -961,27 +968,12 @@ export interface EmailChoices {
   offers: boolean;
 }
 
-/** The sign-up's choices as its cookie carries them ("10": updates yes, offers no); null if it's anything else. */
-export const emailChoicesOf = (raw: string | null | undefined): EmailChoices | null => (raw && /^[01][01]$/.test(raw) ? { updates: raw[0] === "1", offers: raw[1] === "1" } : null);
-
-/**
- * Stores the email choices: at sign-up (`first`: only an account that never made them, so signing up into an account you already have
- * keeps yours), or changed in Settings.
- */
-export async function setEmailChoices(sql: Sql, userId: string, c: Partial<EmailChoices>, first = false): Promise<void> {
+/** Stores the email choices changed in Settings (both off until then). */
+export async function setEmailChoices(sql: Sql, userId: string, c: Partial<EmailChoices>): Promise<void> {
   const sets = [...(c.updates !== undefined ? ["email_updates = ?"] : []), ...(c.offers !== undefined ? ["email_offers = ?"] : [])];
   if (!sets.length) return;
   const vals = [...(c.updates !== undefined ? [c.updates ? 1 : 0] : []), ...(c.offers !== undefined ? [c.offers ? 1 : 0] : [])];
-  await sql.run(`UPDATE users SET ${sets.join(", ")} WHERE id = ?${first ? " AND email_updates IS NULL AND email_offers IS NULL" : ""}`, ...vals, userId);
-}
-
-export async function markAgeOk(sql: Sql, userId: string, now: number): Promise<void> {
-  await sql.run("UPDATE users SET age_ok_at = ? WHERE id = ? AND age_ok_at IS NULL", now, userId);
-}
-
-/** A guest whose device answered "too young": back to the default name and icon (anything they chose is gone). */
-export async function resetNameAndIcon(sql: Sql, userId: string): Promise<void> {
-  await sql.run("UPDATE users SET name = 'Player', icon = '♟' WHERE id = ?", userId);
+  await sql.run(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`, ...vals, userId);
 }
 
 /**
@@ -998,57 +990,16 @@ export async function signInWithIdentity(
   extra: SignInExtra = {},
   now: number,
 ): Promise<User> {
-  return (await signIn(sql, current, kind, value, extra, now, true))!;
+  return withCounts(sql, await signInTo(sql, current, kind, value, extra, now), now);
 }
 
 /**
  * The account a sign-in landed on, with any counts a deleted account kept by its email or Google id taken back (purchases.ts
  * restoreCounts, Dec 3: refunds and chargebacks counted and a hold follow the person, not the account).
  */
-async function withCounts(sql: Sql, u: User | null, now: number): Promise<User | null> {
-  if (u) await restoreCounts(sql, u, now);
+async function withCounts(sql: Sql, u: User, now: number): Promise<User> {
+  await restoreCounts(sql, u, now);
   return u;
-}
-
-/**
- * A sign-in from a device that hasn't answered the age question (Eric, Nov 12: "log in without having to select an age if you
- * already have an account"; docs/decisions/2026-11-12-signin-without-age.md): it goes ahead only into an account whose holder
- * already said they were old enough (`users.age_ok_at`), the identity's own or, for a new identity, the signed-in account you're
- * on. Anything else (an identity with no account, which would make one or turn a guest into one; an account from before the
- * question) is null, and nothing is written: the device is asked first.
- */
-export async function signInIfAnswered(sql: Sql, current: User | null, kind: "google" | "email", value: string, extra: SignInExtra = {}, now: number): Promise<User | null> {
-  return signIn(sql, current, kind, value, extra, now, false);
-}
-
-/**
- * Whether a sign-in with this identity would land on an account that has answered the age question (signInIfAnswered's rule,
- * read only). The email check reads it before the code, so a right code is used up only by the request that signs in.
- */
-export async function answeredSignIn(sql: Sql, current: User | null, kind: "google" | "email", value: string): Promise<boolean> {
-  const col = kind === "google" ? "google_sub" : "email";
-  const owner = await sql.first<{ age_ok_at: number | null }>(`SELECT age_ok_at FROM users WHERE ${col} = ?`, value);
-  if (owner) return owner.age_ok_at !== null;
-  return attachAnswered(sql, current, col);
-}
-
-/** No account has the identity: it's added to `current` if that's a signed-in account without one of its kind, which has answered. */
-async function attachAnswered(sql: Sql, current: User | null, col: "google_sub" | "email"): Promise<boolean> {
-  if (!current || current[col] || !(current.email || current.google_sub)) return false;
-  const row = await sql.first<{ age_ok_at: number | null }>("SELECT age_ok_at FROM users WHERE id = ?", current.id);
-  return row?.age_ok_at != null;
-}
-
-async function signIn(
-  sql: Sql,
-  current: User | null,
-  kind: "google" | "email",
-  value: string,
-  extra: SignInExtra,
-  now: number,
-  answered: boolean,
-): Promise<User | null> {
-  return withCounts(sql, await signInTo(sql, current, kind, value, extra, now, answered), now);
 }
 
 /**
@@ -1065,22 +1016,21 @@ async function signInTo(
   value: string,
   extra: SignInExtra,
   now: number,
-  answered: boolean,
   again = false,
-): Promise<User | null> {
+): Promise<User> {
   try {
-    return await signInOnce(sql, current, kind, value, extra, now, answered);
+    return await signInOnce(sql, current, kind, value, extra, now);
   } catch (e) {
     // (A batch's guard failed, or a write lost a race to another tab's sign-in: once more, with the signed-in row read fresh, as if this
     // sign-in had come after the other. A second failure is a real one. The first is logged, so a real failure the retry got past, or
     // that fails again, still shows: the review of #1244, R6.)
     if (again) throw e;
     console.log(`sign-in: tried once more after: ${String(e)}`);
-    return signInTo(sql, current ? await getUser(sql, current.id) : null, kind, value, extra, now, answered, true);
+    return signInTo(sql, current ? await getUser(sql, current.id) : null, kind, value, extra, now, true);
   }
 }
 
-const SIGN_IN_READ = "SELECT id, name, icon, email, google_sub, created_at, age_ok_at, name_held FROM users";
+const SIGN_IN_READ = "SELECT id, name, icon, email, google_sub, pass_at, created_at, name_held, pick_name FROM users";
 
 /**
  * What a Google sign-in brings besides its id (api.ts reads it from Google's ID token): `email`, its address when Google marks it
@@ -1113,11 +1063,11 @@ export function googleVouches(email: string | null | undefined, hd: unknown): bo
  * keeps it, and the new one is its own. signInTo links it; fair play's signInBan checks it first, as the account being signed in to, and
  * its evasionAccount never links (`link: false`).
  */
-export async function googleLink(sql: Sql, current: User | null, sub: string, extra: SignInExtra): Promise<(User & { age_ok_at: number | null }) | null> {
+export async function googleLink(sql: Sql, current: User | null, sub: string, extra: SignInExtra): Promise<User | null> {
   const verified = extra.link ? cleanEmail(extra.email) : null;
-  if (!verified || (current && !current.google_sub && current.email)) return null;
+  if (!verified || (current && !current.google_sub && isSignedIn(current))) return null;
   if (await sql.first("SELECT 1 AS x FROM users WHERE google_sub = ?", sub)) return null;
-  return sql.first<User & { age_ok_at: number | null }>(`${SIGN_IN_READ} WHERE email = ? AND google_sub IS NULL`, verified);
+  return sql.first<User>(`${SIGN_IN_READ} WHERE email = ? AND google_sub IS NULL`, verified);
 }
 
 async function signInOnce(
@@ -1127,18 +1077,15 @@ async function signInOnce(
   value: string,
   extra: SignInExtra,
   now: number,
-  answered: boolean,
-): Promise<User | null> {
+): Promise<User> {
   const col = kind === "google" ? "google_sub" : "email";
-  const byIdentity = await sql.first<User & { age_ok_at: number | null }>(`${SIGN_IN_READ} WHERE ${col} = ?`, value);
+  const byIdentity = await sql.first<User>(`${SIGN_IN_READ} WHERE ${col} = ?`, value);
   const link = !byIdentity && kind === "google" ? await googleLink(sql, current, value, extra) : null;
   const found = byIdentity ?? link;
-  // (Not answered on this device: only into an account that has, checked before anything is moved or made.)
-  if (!answered && (found ? found.age_ok_at === null : !(await attachAnswered(sql, current, col)))) return null;
   if (found) {
     // (A guest signing in to an account, where sign-in isn't set up (api.ts passes only a signed-in account): as if signed out. The guest's
     // row is left alone and nothing of it moves (Eric, Dec 14: docs/decisions/2026-12-14-guest-merge-deleted.md).)
-    const { age_ok_at: _answeredAt, ...owner } = found;
+    const owner = { ...found };
     if (link) {
       // (Only while it still has no Google account: the guard fails the batch if another sign-in gave it one meanwhile.)
       // (`way_in_at`: a new way in pauses trading for TRADES.wayInDays: trades.ts.)
@@ -1165,11 +1112,11 @@ async function signInOnce(
     return keptIdentities(sql, (await getUser(sql, current.id))!, now);
   }
   const id = randomToken(12);
-  // A new account is "Player" until its owner picks a name: never their Google name or the start of their email,
+  // A new account is "Player" until its owner picks a username (`pick_name`, Dec 24: the app asks before it goes in): never their Google name or the start of their email,
   // which everyone would see (docs/decisions/2026-10-15-delete-my-account-and-download-my-data.md).
   // (Counted with the account, in its batch: a sign-up that loses a race to another tab's counts nothing, and its retry finds the account.)
   await sql.batch([
-    stmt(`INSERT INTO users (id, name, ${col}, created_at, last_seen) VALUES (?, 'Player', ?, ?, ?)`, id, value, now, now),
+    stmt(`INSERT INTO users (id, name, ${col}, created_at, last_seen, pick_name) VALUES (?, 'Player', ?, ?, ?, 1)`, id, value, now, now),
     funnelStmt("signup", now),
     ...(extra.afterGuest ? [funnelStmt("signupAfterGuest", now)] : []),
   ]);
@@ -1223,7 +1170,7 @@ export const CODE_LINES = {
 
 const keys = new Map<string, Promise<CryptoKey>>();
 /** HMAC-SHA256 of `text` under the Worker's key (codeKey in api.ts: never stored, never in D1), as hex. */
-async function hmac(key: string, text: string): Promise<Uint8Array> {
+export async function hmac(key: string, text: string): Promise<Uint8Array> {
   let k = keys.get(key);
   if (!k) {
     k = crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -1232,7 +1179,7 @@ async function hmac(key: string, text: string): Promise<Uint8Array> {
   }
   return new Uint8Array(await crypto.subtle.sign("HMAC", await k, new TextEncoder().encode(text)));
 }
-const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+export const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 /**
  * A code as the row keeps it (Dec 3: keyed, so a copy of the database alone can't turn a hash back into its code; a plain sha256 of
  * a 6-digit code reverses in a million tries). What was typed is cleaned first as core's cleanCode cleans a long code (a 6-digit one's
@@ -1327,21 +1274,20 @@ export async function startEmailCode(sql: Sql, email: string, now: number, key: 
 
 /**
  * Checks a code (`key`: the Worker's, as startEmailCode); it works once, for SIGN_IN.codeMinutes (or until the hour is up: startEmailCode).
- * `keep`: a right code is reported but left live, for a sign-in that must ask the age question before it can finish
- * (docs/decisions/2026-11-12-signin-without-age.md): the finish sends the same code again, and that check uses it up. A wrong code never
+ * A wrong code never
  * ends the code early, so a stranger's guesses can't take the owner's code away (the review of #1193, Dec 3), with one exception: a wrong
  * 6-digit code counts toward the address's SIGN_IN.wrongPerDay, and the last of them ends it (more guesses at 6 digits would be too
  * many). The codes emailed after it that day are long, and a wrong code against one is not even recorded.
  */
-export async function verifyEmailCode(sql: Sql, email: string, code: string, now: number, key: string, keep = false): Promise<boolean> {
+export async function verifyEmailCode(sql: Sql, email: string, code: string, now: number, key: string): Promise<boolean> {
   // One statement, so checks at once can't share a code or a count (docs/decisions/2026-10-16-sign-in-races.md): it counts the check
-  // while the code is live, and uses the code up if it's right (unless kept). Only the check whose statement used it up gets in.
-  // (?3 now, ?4 keep, ?5 wrong codes a day, ?6 a day; `day`: the address's day is over, so its count starts again.)
-  const day = "(wrong_at IS NULL OR ?3 - wrong_at >= ?6)";
+  // while the code is live, and uses the code up if it's right. Only the check whose statement used it up gets in.
+  // (?3 now, ?4 wrong codes a day, ?5 a day; `day`: the address's day is over, so its count starts again.)
+  const day = "(wrong_at IS NULL OR ?3 - wrong_at >= ?5)";
   const wrongs = `(CASE WHEN ${day} THEN 1 ELSE COALESCE(wrong_n, 0) + 1 END)`;
   const row = await sql.first<{ ok: number }>(
     `UPDATE email_codes SET attempts = attempts + 1,
-       expires_at = CASE WHEN code_hash = ?1 THEN (CASE WHEN ?4 = 1 THEN expires_at ELSE 0 END) WHEN ${wrongs} >= ?5 THEN 0 ELSE expires_at END,
+       expires_at = CASE WHEN code_hash = ?1 THEN 0 WHEN ${wrongs} >= ?4 THEN 0 ELSE expires_at END,
        wrong_at = CASE WHEN code_hash = ?1 THEN wrong_at WHEN ${day} THEN ?3 ELSE wrong_at END,
        wrong_n = CASE WHEN code_hash = ?1 THEN wrong_n ELSE ${wrongs} END
      WHERE email = ?2 AND code_seed IS NOT NULL AND expires_at >= ?3 AND (COALESCE(code_long, 0) = 0 OR code_hash = ?1)
@@ -1349,7 +1295,6 @@ export async function verifyEmailCode(sql: Sql, email: string, code: string, now
     await codeHash(key, email, code),
     email,
     now,
-    keep ? 1 : 0,
     SIGN_IN.wrongPerDay,
     CODE_DAY,
   );
@@ -1370,22 +1315,6 @@ export async function codeState(sql: Sql, email: string, now: number): Promise<{
     CODE_DAY,
   );
   return { ended: row?.ended === 1, long: row?.long === 1 };
-}
-
-/**
- * A too-young answer to the question a sign-in by email waited on (api.ts, POST /api/auth/age; the review of #1225, S5): the address's
- * code record goes at once, so nothing of an address typed on that device stays with us. Only with the address's live code (one
- * statement), so nobody can delete a record that isn't theirs; a wrong code changes nothing and the caller is told nothing either way.
- * docs/decisions/2026-12-04-landing-review-fixes.md.
- */
-export async function forgetEmailCode(sql: Sql, email: string, code: string, now: number, key: string): Promise<boolean> {
-  const row = await sql.first<{ email: string }>(
-    "DELETE FROM email_codes WHERE email = ?1 AND code_seed IS NOT NULL AND expires_at >= ?3 AND code_hash = ?2 RETURNING email",
-    email,
-    await codeHash(key, email, code),
-    now,
-  );
-  return !!row;
 }
 
 /** A code spent without signing in (a sign-in refused for a ban, api.ts): it can't be checked again. */
@@ -1594,7 +1523,7 @@ export interface ModeStats {
 }
 
 export interface Profile {
-  user: Pick<User, "id" | "name" | "icon"> & { signedIn: boolean; email: string | null; google: boolean; pawn: PawnColor; nameHeld?: true };
+  user: Pick<User, "id" | "name" | "icon"> & { signedIn: boolean; email: string | null; google: boolean; pawn: PawnColor; nameHeld?: true; password?: true; pickName?: true; nameUsed?: true };
   shop: ShopState;
   locker: LockerState;
   stats: { all: ModeStats; classic: ModeStats; crowd: ModeStats; boss: ModeStats };
@@ -1673,9 +1602,9 @@ export async function profile(
   // The Welcome Crate's backfill (Nov 6): an account that has finished enough games gets it here, on its next sign-in or app load,
   // once ever (welcome.ts). Never in the way of the profile. The locker's holdings are read after it; nothing else waits on it.
   const finished = () => settled.then(() => finishedGames(sql, user.id));
-  const welcome = orElse(grantWelcomeCrate(sql, user.id, Date.now(), async () => (user.email || user.google_sub ? finished() : null)), [], `welcome crate for ${user.id}`);
+  const welcome = orElse(grantWelcomeCrate(sql, user.id, Date.now(), async () => (isSignedIn(user) ? finished() : null)), [], `welcome crate for ${user.id}`);
   // (The Welcome Champion Capsule beside it, Dec 21: champion-capsule.ts. Never a guest's or a resident's, so nothing is read for one.)
-  const getsCapsule = !!(user.email || user.google_sub) && user.resident !== 1;
+  const getsCapsule = isSignedIn(user) && user.resident !== 1;
   const capsule = getsCapsule && orElse(grantCapsule(sql, user.id, Date.now()), false, `champion capsule for ${user.id}`);
   // Every part's reads at once (Nov 10): each D1 read is a round trip (about 40 ms from a Worker), and the app's home waits on this.
   // One after another they were 28 round trips, over a second; at once, about four (test/me-round-trips.test.ts).
@@ -1706,7 +1635,7 @@ export async function profile(
     orElse(clausCrateWon(sql, user.id), false),
   ]);
   const chatOnRow = account.known ? account : null;
-  const waiting = user.email || user.google_sub ? partsWaiting(user.created_at, account.tutorials_started, opts.newFrom ?? null) : [];
+  const waiting = isSignedIn(user) ? partsWaiting(user.created_at, account.tutorials_started, opts.newFrom ?? null) : [];
   const stats = (ms: readonly ModeSums[]): ModeStats => {
     const sum = (k: "matches" | "wins" | "finals" | "total" | "team_wins") => ms.reduce((s, m) => s + (m[k] ?? 0), 0);
     const matches = sum("matches");
@@ -1737,12 +1666,16 @@ export async function profile(
       id: user.id,
       name: user.name,
       icon: user.icon,
-      signedIn: !!(user.email || user.google_sub),
+      signedIn: isSignedIn(user),
       email: user.email,
       google: !!user.google_sub,
       pawn: pawnColorOf(user.pawn_color),
       // (A moderator's reset holds the name and icon: the edit sheet shows why it's greyed.)
       ...(user.name_held ? { nameHeld: true } : {}),
+      // (Whether it has a password, has yet to pick its username, or has used its one name change: Dec 24.)
+      ...(user.pass_at ? { password: true } : {}),
+      ...(user.pick_name === 1 && !user.name_held ? { pickName: true } : {}),
+      ...(user.pick_name !== 1 && user.name_changed_at ? { nameUsed: true } : {}),
     },
     shop,
     locker,
@@ -1772,7 +1705,7 @@ export async function profile(
     chatOn,
     flag: { country, show: chatOnRow?.flag_off !== 1 },
     // (The email choices made at sign-up, Dec 2: a signed-in account's. Never made: both off, as only a recorded yes counts.)
-    ...(user.email || user.google_sub ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
+    ...(isSignedIn(user) ? { emails: { updates: chatOnRow?.email_updates === 1, offers: chatOnRow?.email_offers === 1 } } : {}),
     ...(chatOnRow && (chatOnRow.chargebacks ?? 0) > (chatOnRow.chargeback_seen ?? 0) ? { chargebackNotice: true as const } : {}),
   };
 }

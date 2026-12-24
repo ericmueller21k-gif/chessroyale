@@ -25,6 +25,7 @@ import { banAnswer } from "./ban-gate.ts";
 import { deleteAccount } from "./account-data.ts";
 import { caseOf } from "./fairplay.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
+import { claimIfFree } from "./names.ts";
 
 export type TestAccountsEnv = AdminEnv &
   AccessEnv &
@@ -88,6 +89,7 @@ export async function testAccount(sql: Sql, name: unknown, now: number): Promise
   await sql.run("INSERT INTO users (id, name, email, created_at, last_seen, test) VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (email) DO NOTHING", id, clean, email, now, now);
   const made = await sql.first<{ id: string; test: number | null }>("SELECT id, test FROM users WHERE email = ?", email);
   if (!made || made.test !== 1) return { error: "that address belongs to an account that isn't a test account", status: 409 };
+  if (made.id === id) await claimIfFree(sql, clean, id, now);
   return { user: (await getUser(sql, made.id))!, created: made.id === id };
 }
 

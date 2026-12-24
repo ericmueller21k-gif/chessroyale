@@ -305,7 +305,7 @@ describe("account API", () => {
       return new Response("{}", { status: 200 });
     }) as unknown as typeof fetch;
     // (This device answered the age question "old enough": age-gate.test.ts has the question itself.)
-    const answered = `${me.cookie}; hc_age=ok`;
+    const answered = `${me.cookie}`;
     const start = await call(env, "/api/auth/email/start", { method: "POST", headers: PAGE, body: JSON.stringify({ email: "Eric@Example.com" }), cookie: answered }, fakeResend);
     expect(start.body).toEqual({ ok: true });
     const bad = await call(env, "/api/auth/email/verify", { method: "POST", headers: PAGE, body: JSON.stringify({ email: "eric@example.com", code: "000000" === sentCode ? "111111" : "000000" }), cookie: answered });
@@ -416,7 +416,7 @@ describe("account API", () => {
         code = /(\d{6}) is your/.exec(JSON.parse(String(init.body)).subject)![1]!;
         return new Response("{}", { status: 200 });
       }) as unknown as typeof fetch;
-      const answered = `${me.cookie}; hc_age=ok`;
+      const answered = `${me.cookie}`;
       await call(prod, "/api/auth/email/start", { method: "POST", headers: PAGE, body: JSON.stringify({ email: "boss@example.com" }), cookie: answered }, fakeResend);
       const admin = await call(prod, "/api/auth/email/verify", { method: "POST", headers: PAGE, body: JSON.stringify({ email: "boss@example.com", code }), cookie: answered });
       expect(admin.body.user.signedIn).toBe(true);
@@ -470,7 +470,7 @@ describe("account API", () => {
     const env = { DB: memoryD1(), GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" };
     const me = await call(env, "/api/me");
     // (This device answered the age question "old enough": age-gate.test.ts has the question itself.)
-    const answered = `${me.cookie}; hc_age=ok`;
+    const answered = `${me.cookie}`;
     const start = await call(env, "/api/auth/google/start", { cookie: answered });
     const loc = new URL(start.res.headers.get("location")!);
     expect(loc.origin).toBe("https://accounts.google.com");
@@ -494,7 +494,7 @@ describe("account API", () => {
     const fakeGoogle = (async () => new Response(JSON.stringify({ id_token: `x.${claims}.y` }), { status: 200 })) as unknown as typeof fetch;
     for (const [next, back] of [["/lobby/ABCDE", "/lobby/ABCDE"], ["//evil.example", "/"], ["https://evil.example", "/"]] as const) {
       const me = await call(env, "/api/me");
-      const answered = `${me.cookie}; hc_age=ok`;
+      const answered = `${me.cookie}`;
       const start = await call(env, `/api/auth/google/start?next=${encodeURIComponent(next)}`, { cookie: answered });
       const cookies = start.res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
       const state = new URL(start.res.headers.get("location")!).searchParams.get("state");
@@ -508,11 +508,12 @@ describe("account API", () => {
     expect(signInRequired({ RESEND_API_KEY: "k" })).toBe(true);
     expect(signInRequired({ GOOGLE_CLIENT_ID: "a" })).toBe(false);
     expect(signInRequired({ GOOGLE_CLIENT_ID: "a", GOOGLE_CLIENT_SECRET: "b" })).toBe(true);
-    const base = { id: "u", name: "P", icon: "♟", created_at: 0 };
+    const base = { id: "u", name: "P", icon: "♟", created_at: 0, pass_at: null };
     expect(isSignedIn(null)).toBe(false);
     expect(isSignedIn({ ...base, email: null, google_sub: null })).toBe(false);
     expect(isSignedIn({ ...base, email: "a@b.co", google_sub: null })).toBe(true);
     expect(isSignedIn({ ...base, email: null, google_sub: "g" })).toBe(true);
+    expect(isSignedIn({ ...base, email: null, google_sub: null, pass_at: 5 })).toBe(true);
   });
 
   it("without a database, only the config answers", async () => {

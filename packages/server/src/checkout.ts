@@ -32,6 +32,7 @@ import {
   type Stripe,
   type StripeEnv,
 } from "./stripe.ts";
+import { type WaysIn } from "./signed-in.ts";
 
 /**
  * Buying coins through Stripe (payments PR 8, Dec 13; the design's section 1; docs/areas/payments.md; the calls: stripe.ts). Every
@@ -120,7 +121,7 @@ export type CheckoutStart = { ok: true; url: string } | { ok: false; status: num
 export async function startCheckout(
   sql: Sql,
   stripe: Stripe,
-  user: Pick<User, "id" | "email" | "google_sub">,
+  user: Pick<User, "id"> & WaysIn,
   body: { pack?: unknown; cents?: unknown; request?: unknown },
   c: { country: string | null; paused: boolean; onSale: boolean; origin: string; now: number },
 ): Promise<CheckoutStart> {

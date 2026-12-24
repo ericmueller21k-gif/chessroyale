@@ -23,7 +23,7 @@
  */
 import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION } from "@chessroyale/core";
 import { looksHuman, matchSignals, newAccountPool, playerLevel, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
-import { getUser, googleLink, identityHashes, markAgeOk, refreshRating, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
+import { getUser, googleLink, identityHashes, refreshRating, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
 import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report.ts";
 import { disqualifyBanned } from "./events.ts";
@@ -31,6 +31,7 @@ import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, adoptPool, closePool, lockPool, openPool, type PoolMode } from "./fairplay-pool.ts";
 import { forgetOwed, listOwed } from "./rank-protection.ts";
 import { voidEtchings } from "./scoresheets-store.ts";
+import { isSignedIn, type WaysIn } from "./signed-in.ts";
 
 /** A case's status; "closed": a watch with nothing new for FAIRPLAY.evidenceDays (not a decision on the merits). */
 export type CaseStatus = "watch" | "review" | "pool" | "banned" | "cleared" | "closed";
@@ -40,7 +41,6 @@ export type ReportReason = (typeof FAIRPLAY.reports.reasons)[number];
 export const REPORT_THANKS = "Thanks, we'll look into it.";
 
 const DAY = 86_400_000;
-const signedIn = (u: Pick<User, "email" | "google_sub">) => !!(u.email || u.google_sub);
 
 /**
  * The automatic sources of a case change (setCase's `by`; the automated reviewer's too): never one for a resident (residents.ts). A
@@ -278,6 +278,22 @@ const identityWord = (kind: string) => (kind === "email" ? "email address" : "Go
 export type SignInBan = { banned: string } | { evades: string; reason: string };
 
 /**
+ * Whether an account someone is signing in to is banned, or is one a banned account's owner made (one of its identities, or of those the
+ * sign-in brings, is a banned account's): that one is banned by evasion now. A username's sign-in asks this once the password is right.
+ */
+export async function accountBanned(sql: Sql, account: User, now: number, brought: [string, string][] = []): Promise<boolean> {
+  if ((await caseOf(sql, account.id))?.status === "banned") return true;
+  for (const [k, hash] of [...(await identityHashes(account)), ...brought]) {
+    const owner = await identityOwner(sql, k, hash, account.id);
+    if (bannedOwner(owner)) {
+      await setCase(sql, account.id, "banned", "evasion", `signed in with the ${identityWord(k)} of banned account ${owner!.user_id}`, now);
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * A ban means you can't sign in (Eric, Nov 13: "If you try to sign in, it would say your account has been banned"): checked when a
  * sign-in's identity is proven (the emailed code right, or Google's answer), before any account is made, joined or switched to. Null to
  * go ahead; else:
@@ -294,20 +310,12 @@ export type SignInBan = { banned: string } | { evades: string; reason: string };
 export async function signInBan(sql: Sql, kind: "google" | "email", value: string, extra: SignInExtra, now: number, current: User | null = null): Promise<SignInBan | null> {
   const col = kind === "google" ? "google_sub" : "email";
   const email = extra.email ?? null;
-  const byIdentity = await sql.first<User>(`SELECT id, name, icon, email, google_sub, created_at FROM users WHERE ${col} = ?`, value);
+  const byIdentity = await sql.first<User>(`SELECT id, name, icon, email, google_sub, pass_at, created_at FROM users WHERE ${col} = ?`, value);
   const link = !byIdentity && kind === "google" ? await googleLink(sql, current, value, extra) : null;
   const found = byIdentity ?? link;
-  if (found && (await caseOf(sql, found.id))?.status === "banned") return { banned: found.id };
   if (found) {
     const brought = link ? await identityHashes({ email: null, google_sub: value }) : kind === "google" && !found.email && email ? await identityHashes({ email, google_sub: null }) : [];
-    for (const [k, hash] of [...(await identityHashes(found)), ...brought]) {
-      const owner = await identityOwner(sql, k, hash, found.id);
-      if (bannedOwner(owner)) {
-        await setCase(sql, found.id, "banned", "evasion", `signed in with the ${identityWord(k)} of banned account ${owner!.user_id}`, now);
-        return { banned: found.id };
-      }
-    }
-    return null;
+    return (await accountBanned(sql, found, now, brought)) ? { banned: found.id } : null;
   }
   for (const [k, hash] of await identityHashes(kind === "google" ? { email, google_sub: value } : { email: value, google_sub: null })) {
     const owner = await identityOwner(sql, k, hash, "");
@@ -319,8 +327,7 @@ export async function signInBan(sql: Sql, kind: "google" | "email", value: strin
 /**
  * An identity new to us that's a banned account's (signInBan's `evades`), once the sign-in can finish: its own new account (never
  * joined to the one signed in on this browser, a guest's or another person's), banned by evasion at once, so a person can clear it, as
- * PLAY's evasion check let them (docs/decisions/2026-10-16-integrity-followups.md: a cousin sharing a mailbox). `answered`: this device
- * just said its holder is old enough (kept, as a sign-in keeps it). Answers the account's id. It never links by the verified email
+ * PLAY's evasion check let them (docs/decisions/2026-10-16-integrity-followups.md: a cousin sharing a mailbox). Answers the account's id. It never links by the verified email
  * (`link: false`): signInBan read the link from the browser's account, which can be one that blocks it, while this signs in from none,
  * where the link would reach the banned account itself and its admin's ban would be written over as evasion (the review of #1244, R1).
  */
@@ -330,11 +337,9 @@ export async function evasionAccount(
   value: string,
   extra: SignInExtra,
   evades: { reason: string },
-  answered: boolean,
   now: number,
 ): Promise<string> {
   const made = await signInWithIdentity(sql, null, kind, value, { ...extra, link: false }, now);
-  if (answered) await markAgeOk(sql, made.id, now);
   await setCase(sql, made.id, "banned", "evasion", evades.reason, now);
   return made.id;
 }
@@ -833,13 +838,13 @@ async function reviewIfReported(sql: Sql, target: string, now: number): Promise<
   const c = await caseOf(sql, target);
   const since = Math.max(now - r.reviewDays * DAY, c?.decided_at ?? 0);
   const reporters = (
-    await sql.all<{ email: string | null; google_sub: string | null }>(
-      `SELECT DISTINCT u.id, u.email, u.google_sub FROM reports p JOIN users u ON u.id = p.reporter
+    await sql.all<WaysIn>(
+      `SELECT DISTINCT u.id, u.email, u.google_sub, u.pass_at FROM reports p JOIN users u ON u.id = p.reporter
        WHERE p.target = ?1 AND p.reason = 'Cheating' AND p.at > ?2 AND u.test IS NOT 1 AND u.resident IS NOT 1 AND ${SHARED_MATCH("u.id", "?1")}`,
       target,
       since,
     )
-  ).filter(signedIn).length;
+  ).filter(isSignedIn).length;
   const matches =
     (
       await sql.first<{ n: number }>(

@@ -30,6 +30,7 @@ import { adminPage, adminSession, esc, staleAdmin, when, type AdminEnv } from ".
 import { cond, newId } from "./ledger.ts";
 import { PAY_ADMIN_LINES, adminLogRow, claimPurchase, claimable, cleanOrder, coinSplit, findOrder, orderNumber, refundEverything, standInRefund, type Claim, type SendRefund } from "./purchases.ts";
 import { REVERSAL_LINES, REVERSE_ACTION, copyLabel, etchingLabel, oneSided, reversalPlan, reverseTrade, sideTallies, type ReversalCopy, type ReversalSide } from "./trade-reversal.ts";
+import { isSignedIn } from "./signed-in.ts";
 
 const DAY = 86_400_000;
 const ROWS = PAYMENTS.admin.pageRows;
@@ -481,6 +482,7 @@ async function accountPage(sql: Sql, id: string, order: string | null, note: str
         name: string;
         email: string | null;
         google_sub: string | null;
+        pass_at: number | null;
         created_at: number;
         refund_count: number;
         hold_until: number | null;
@@ -488,7 +490,7 @@ async function accountPage(sql: Sql, id: string, order: string | null, note: str
         chargebacks: number;
         closed_at: number | null;
         closed_reason: string | null;
-      }>("SELECT id, name, email, google_sub, created_at, refund_count, hold_until, held_taps, chargebacks, closed_at, closed_reason FROM users WHERE id = ?", id);
+      }>("SELECT id, name, email, google_sub, pass_at, created_at, refund_count, hold_until, held_taps, chargebacks, closed_at, closed_reason FROM users WHERE id = ?", id);
   // (A deleted account's kept sales are everyone's who deleted theirs: only the one searched for is shown.)
   const sale = deleted ? (order ? await findOrder(sql, order) : null) : null;
   const only = deleted ? [sale?.sessionId ?? ""] : null;
@@ -552,7 +554,7 @@ ${await dataActions(sql, id, "payments")}
   );
   const logRows = log.map((l) => `<tr><td>${when(l.at)}</td><td>${esc(l.action)}</td><td>${esc(l.by)}</td><td class="wrap">${whatItDid(l)}</td></tr>`);
   const trades = u ? await tradeRows(sql, id, now) : [];
-  const who = u ? `${esc(u.id)} · ${u.email ? esc(u.email) : u.google_sub ? "signed in (Google)" : "guest"} · joined ${when(u.created_at)} · <a href="/admin/fairplay/case/${esc(u.id)}">Fair play</a>` : "the account was deleted; its sales are kept for tax";
+  const who = u ? `${esc(u.id)} · ${u.email ? esc(u.email) : u.google_sub ? "signed in (Google)" : isSignedIn(u) ? "signed in (username)" : "guest"} · joined ${when(u.created_at)} · <a href="/admin/fairplay/case/${esc(u.id)}">Fair play</a>` : "the account was deleted; its sales are kept for tax";
   return `<p><a href="/admin/payments">← Payments</a></p><h1>${esc(name)}</h1>
 ${note ? `<div class="card">${esc(note)}</div>` : ""}
 <p class="muted">${who}</p>

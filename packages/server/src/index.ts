@@ -39,7 +39,7 @@ import { handleSantaUnlock } from "./santa-unlock.ts";
 import { modeLockOf } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
-import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, ageAnswer, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
+import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
 import { banCheck } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
@@ -76,6 +76,7 @@ import type { AccessEnv } from "./access.ts";
 import { SERVER_RECHECK_NODES, serverScoreAt, warmEngine, type EngineEnv } from "./engine.ts";
 import { takeEngineCall } from "./engine-calls.ts";
 import { isPaused, pausedResponse, switchStatus, type KillSwitchEnv } from "./kill-switches.ts";
+import { purgePasswordTries } from "./passwords.ts";
 
 /** The most POST /api/engine/score reads (bytes): a position and up to 8 moves fit in far less; the container itself takes at most 4,096. */
 const ENGINE_SCORE_BODY_MAX = 4_096;
@@ -198,6 +199,8 @@ export default {
       await step("prune", (sql) => pruneProblems(sql, Date.now()));
       // Sign-in code records an hour old, or a day once a wrong code was tried (the privacy policy says so).
       await step("codes", (sql) => purgeEmailCodes(sql, Date.now()));
+      // Wrong passwords' counts, once their hour is over (passwords.ts).
+      await step("password-tries", (sql) => purgePasswordTries(sql, Date.now()));
       // Expired sessions (accounts.ts; the privacy policy says how long they're kept).
       await step("sessions", (sql) => purgeSessions(sql, Date.now()));
       // (Dec 2's guest 50 v 50 claims went on Dec 14 with the game they counted: the table is dropped by the schema, accounts.ts.)
@@ -638,11 +641,11 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // in it, no floor under way, not a run's own members climbing on). Newest first, TOWER_PARTY.listMax at most. Made once per Worker
     // instance every TOWER_PARTY.listCacheMs from its copy of the town's room, never per reader (town-chat-api.ts `townOpenParties`: the
     // delta review of #835, finding 1). Only for whoever could join one (an account, signed in where signing in is set up; else none, with
-    // the words why), and none where the town shows no party lines (finding 4): on a device the age gate marked too young, and while the
-    // town's chat is paused. Joining keeps the party's own checks (accounts only, full refused with its words).
+    // the words why), and none where the town shows no party lines (finding 4): while the town's chat is
+    // paused. Joining keeps the party's own checks (accounts only, full refused with its words).
     if (url.pathname === "/api/tower/parties" && request.method === "GET") {
       const none = (message?: string) => json({ parties: [], ...(message ? { message } : {}) });
-      if (!env.LIVE || !env.DB || ageAnswer(request) === "under" || isPaused(rawEnv, "town-chat")) return none();
+      if (!env.LIVE || !env.DB || isPaused(rawEnv, "town-chat")) return none();
       const sql = d1Sql(env.DB);
       await ensureSchema(sql, env.DB);
       const now = Date.now();

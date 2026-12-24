@@ -66,7 +66,7 @@ interface DuelChat {
   muted: Partial<Record<Color, true>>;
   /** Chat moderation: a side with a chat ban in force (it can't send), as the game's object last read it. */
   blocked?: Partial<Record<Color, ChatBlock>>;
-  /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, who's too young, when each last typed. */
+  /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, when each last typed. */
   typed?: TypedSeats;
   /** Typed lines held for chat reports (Dec 3, typed-chat.ts holdTyped), apart from `lines` so quick lines never push them out. */
   held?: TypedHeld[];
@@ -706,7 +706,7 @@ export class DuelCore {
     if (ch.off[c]) return refuse("off");
     const block = ch.blocked?.[c];
     if (block && (block.until === null || block.until > now)) return refuse("mod", block.until ?? now, block);
-    // (A guest's socket, or a device too young's, never gets here: the game's object refuses its line first, per socket: socketRefusal.)
+    // (A guest's socket never gets here: the game's object refuses its line first, per socket: socketRefusal.)
     // Typed (CHAT_TYPED, typed-chat.ts): is their chat on, the filter, the length, one every 5 s.
     if (typeof text === "string") {
       const t = typedSay((ch.typed ??= {}), c, c, text, now);

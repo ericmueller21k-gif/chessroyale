@@ -43,6 +43,10 @@ export const SIGN_UP_LINES = {
   badEmail: "That doesn't look like an email address.",
   /** One answer for a wrong name and a wrong password: it never says whether an account exists. */
   wrong: "That username and password don't match.",
+  /** Where the server has no key to keep passwords with (server passwords.ts). */
+  off: "Usernames and passwords aren't working right now. Continue with Google or get a code by email.",
+  noNow: "Enter the password you have now.",
+  wrongNow: "That isn't the password you have now.",
   tooMany: "Too many wrong passwords. Try again in an hour, or get a code by email.",
   fromHere: "Too many tries from here. Wait a minute and try again.",
   pickTitle: "Pick your username",
@@ -52,7 +56,7 @@ export const SIGN_UP_LINES = {
 /** The edit sheet's lines about the one name change an account has (Eric, Dec 24). */
 export const NAME_CHANGE_LINES = {
   before: "You can change your name once.",
-  used: "You've already changed your name once, so it can't be changed again.",
+  used: "You've used your one name change.",
 } as const;
 
 /** The card that takes an email's code (components/ConfirmEmail.tsx). */
@@ -60,6 +64,8 @@ export const CONFIRM_EMAIL_LINES = {
   title: "Confirm your email",
   why: "A confirmed email gets you back in if you forget your password, and lets you play ranked 1 v 1.",
   sent: "We sent you a code. Enter it here.",
+  has: "This account already has a confirmed email.",
+  others: "Another HunChess account uses that email. Sign in with it to play there, or use a different email here.",
 } as const;
 
 /** Ranked 1 v 1 without a confirmed email (Eric, Dec 24): the greyed button's line and the server's refusal. */

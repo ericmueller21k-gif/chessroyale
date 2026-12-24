@@ -87,7 +87,7 @@ describe("the migration, on a copy of the schema as it was before (live data, ev
     db.prepare("INSERT INTO meta (key, value) VALUES ('schema', ?)").run(before.version);
     expect(before.version).not.toBe(schemaParts.version);
     // (Today's data: a signed-in account with coins and their ledger rows, a guest, a result.)
-    db.prepare("INSERT INTO users (id, name, email, created_at, last_seen, age_ok_at) VALUES ('ann', 'Ann', 'ann@example.com', 1, 2, 1)").run();
+    db.prepare("INSERT INTO users (id, name, email, created_at, last_seen) VALUES ('ann', 'Ann', 'ann@example.com', 1, 2)").run();
     db.prepare("INSERT INTO users (id, name, created_at, last_seen) VALUES ('gus', 'Player', 3, 4)").run();
     db.prepare("INSERT INTO wallets (user_id, coins, xp) VALUES ('ann', 420, 900)").run();
     db.prepare("INSERT INTO ledger_accounts (user_id, account) VALUES ('ann', 'L-ann')").run();
@@ -132,7 +132,7 @@ describe("the migration, on a copy of the schema as it was before (live data, ev
     for (const [t, rows] of Object.entries(kept)) expect(rowsBefore(t), t).toEqual(rows);
 
     // And it works: Ann (from before) buys a pack and spends earned coins first.
-    const ann = { id: "ann", name: "Ann", icon: "♟", email: "ann@example.com", google_sub: null, created_at: 1 } satisfies User;
+    const ann = { id: "ann", name: "Ann", icon: "♟", email: "ann@example.com", google_sub: null, pass_at: null, created_at: 1 } satisfies User;
     // (An account from before is asked the band at its first Buy, PR 6.)
     expect(await answerBand(live, "ann", "18+", "US", T0)).toMatchObject({ ok: true });
     await buy(live, ann, 200, "cs_test_after_migration", T0);

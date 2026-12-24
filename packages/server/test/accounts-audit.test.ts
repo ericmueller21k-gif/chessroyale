@@ -70,8 +70,7 @@ const sessionOf = (res: Response) => /hc_session=([^;]+)/.exec(res.headers.getSe
 
 /** Signs `email` up on the browser holding `session` (the age answer, a code, the check): the check's answer. */
 async function signUp(s: Awaited<ReturnType<typeof setUp>>, session: string, email: string) {
-  expect((await s.call("/api/auth/age", { method: "POST", cookie: `hc_session=${session}`, body: { oldEnough: true } })).status).toBe(200);
-  const jar = `hc_session=${session}; hc_age=ok`;
+  const jar = `hc_session=${session}`;
   expect((await s.call("/api/auth/email/start", { method: "POST", cookie: jar, body: { email } })).status).toBe(200);
   const done = await s.call("/api/auth/email/verify", { method: "POST", cookie: jar, body: { email, code: s.sent.at(-1)!.code } });
   expect(done.status).toBe(200);
@@ -345,7 +344,7 @@ describe("issues 2 and 3: guessing codes and sending them to anyone", () => {
 
   it("PAUSE_SIGNIN rests every way to sign in, with its line; signed-in sessions stay", async () => {
     const s = await setUp({ PAUSE_SIGNIN: "1", GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" });
-    const jar = `hc_session=${sessionOf(await s.call("/api/me"))}; hc_age=ok`;
+    const jar = `hc_session=${sessionOf(await s.call("/api/me"))}`;
     for (const path of ["/api/auth/email/start", "/api/auth/email/verify"]) {
       const res = await s.call(path, { method: "POST", cookie: jar, body: { email: "eve@example.com", code: "123456" } });
       expect([res.status, await res.json()]).toEqual([503, { message: pausedLine("signin"), paused: "signin" }]);
@@ -475,7 +474,8 @@ describe("one Origin check for every request that changes something (Dec 3)", ()
   // Every route that kept its own copy of the check, and some that had none (they leaned on SameSite=Lax alone), the API's and the admin
   // pages'. index.ts refuses another site's before any route runs, so no database is needed to see it.
   const ROUTES: [string, string][] = [
-    ["POST", "/api/auth/age"],
+    ["POST", "/api/auth/signup"],
+    ["POST", "/api/auth/password"],
     ["POST", "/api/auth/email/start"],
     ["POST", "/api/auth/email/verify"],
     ["POST", "/api/auth/logout"],
@@ -607,8 +607,7 @@ describe("the review of #1193 (Dec 3)", () => {
   it("S1: signing up never lets a copied guest token read as the account, not even between the email's attach and the session's end", async () => {
     const s = await setUp();
     const copied = sessionOf(await s.call("/api/me"))!;
-    await s.call("/api/auth/age", { method: "POST", cookie: `hc_session=${copied}`, body: { oldEnough: true } });
-    const jar = `hc_session=${copied}; hc_age=ok`;
+    const jar = `hc_session=${copied}`;
     await s.call("/api/auth/email/start", { method: "POST", cookie: jar, body: { email: "victim@example.com" } });
     // Watch D1: after every write the sign-up makes, once the guest's row has the email, what does the copied token read as?
     let seenAs: string | null | undefined;
@@ -688,7 +687,7 @@ describe("the review of #1193 (Dec 3)", () => {
     const jo = (await userFromToken(s.sql, sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, "jo@uni.edu"))!, Date.now()))!;
     s.sent.length = 0;
     Object.assign(s.google, { sub: "g-old-jo", email: "jo@uni.edu" });
-    const old = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_age=ok; hc_oauth=st; hc_next=/` });
+    const old = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_oauth=st; hc_next=/` });
     const oldUser = (await userFromToken(s.sql, sessionOf(old), Date.now()))!;
     expect(oldUser.id).not.toBe(jo.id);
     expect([oldUser.google_sub, oldUser.email]).toEqual(["g-old-jo", null]);
@@ -696,7 +695,7 @@ describe("the review of #1193 (Dec 3)", () => {
     expect(s.sent).toEqual([]);
     // Another Workspace's `hd` doesn't vouch for it either; the school's own does.
     Object.assign(s.google, { sub: "g-jo", email: "jo@uni.edu", hd: "other.edu" });
-    const other = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_age=ok; hc_oauth=st; hc_next=/` });
+    const other = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_oauth=st; hc_next=/` });
     expect((await userFromToken(s.sql, sessionOf(other), Date.now()))!.id).not.toBe(jo.id);
     Object.assign(s.google, { sub: "g-jo-2", email: "jo@uni.edu", hd: "UNI.edu" });
     const school = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_oauth=st; hc_next=/` });
@@ -711,7 +710,7 @@ describe("the review of #1193 (Dec 3)", () => {
     const kim = (await userFromToken(s.sql, sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, "kim@gmail.com"))!, Date.now()))!;
     for (const [sub, verified] of [["g-kim-1", "false"], ["g-kim-2", "true"], ["g-kim-3", 1]] as const) {
       Object.assign(s.google, { sub, email: "kim@gmail.com", verified });
-      const res = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_age=ok; hc_oauth=st; hc_next=/` });
+      const res = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${sessionOf(await s.call("/api/me"))!}; hc_oauth=st; hc_next=/` });
       expect((await userFromToken(s.sql, sessionOf(res), Date.now()))!.id).not.toBe(kim.id);
     }
     expect((await s.sql.first<{ google_sub: string | null }>("SELECT google_sub FROM users WHERE id = ?", kim.id))!.google_sub).toBeNull();
@@ -722,7 +721,7 @@ describe("the review of #1193 (Dec 3)", () => {
     // Another account already signs in with Google g-2.
     s.google.sub = "g-2";
     const first = sessionOf(await s.call("/api/me"))!;
-    await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${first}; hc_age=ok; hc_oauth=st; hc_next=/` });
+    await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${first}; hc_oauth=st; hc_next=/` });
     // An email account's browser signs in with g-2: it lands on that account, and nothing was added to the email account.
     const ivy = sessionOf(await signUp(s, sessionOf(await s.call("/api/me"))!, "ivy@example.com"))!;
     s.sent.length = 0;
@@ -735,7 +734,7 @@ describe("the review of #1193 (Dec 3)", () => {
   it("S2: PAUSE_SIGNIN rests Google's callback too: nothing is asked of Google and no session is made", async () => {
     const s = await setUp({ PAUSE_SIGNIN: "1", GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "secret" });
     const guest = sessionOf(await s.call("/api/me"))!;
-    const back = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${guest}; hc_age=ok; hc_oauth=st; hc_next=/settings` });
+    const back = await s.call("/api/auth/google/callback?state=st&code=c", { cookie: `hc_session=${guest}; hc_oauth=st; hc_next=/settings` });
     expect([back.status, back.headers.get("location")]).toEqual([302, `${origin}/settings?signin=paused`]);
     expect(s.fetched.filter((u) => u.includes("google"))).toEqual([]);
     expect(sessionOf(back)).toBeNull();

@@ -21,6 +21,7 @@ import type { Sql, Stmt } from "./accounts.ts";
 import { accountRow, stockRows } from "./reads.ts";
 import { bonusOf, bonusOpening, etchingOf, lockerState, openEtching, openedItem, openingRng, type LockerState, type OpenOptions, type Opening } from "./locker.ts";
 import { applyOp, bonusAsset, cond, firstLeg, foldBonus, keyFor, leg, ledgerAccount, opKeys, requestId, type LedgerAccount, type OpKey } from "./ledger.ts";
+import { ACCOUNT_SIGNED_IN, signedInSql } from "./signed-in.ts";
 
 /**
  * Boss tokens, crate keys and buying a boss's crate (Eric, Nov 2; BOSS_TOKENS and BOSS_CRATE_PRICE in core's settings;
@@ -122,7 +123,7 @@ export async function countBossBattle(sql: Sql, userId: string, now: number, opt
     reason: "drop",
     now,
     when: cond(
-      `EXISTS (SELECT 1 FROM users WHERE id = ? AND (? = 0 OR email IS NOT NULL OR google_sub IS NOT NULL))
+      `EXISTS (SELECT 1 FROM users WHERE id = ? AND (? = 0 OR ${signedInSql()}))
        AND (SELECT COUNT(*) FROM boss_token_drops WHERE user_id = ? AND at > ?) < ?`,
       userId,
       opts.signedInOnly ? 1 : 0,
@@ -146,7 +147,7 @@ const SOLO_ID = /^[0-9a-f]{18}$/;
  * can't earn tokens (a guest where sign-in is set up), so nothing is noted.
  */
 export async function startSoloBattle(sql: Sql, userId: string, now: number, signedInOnly: boolean): Promise<string | null> {
-  if (signedInOnly && !(await sql.first("SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL)", userId))) return null;
+  if (signedInOnly && !(await sql.first(`SELECT 1 AS x WHERE ${ACCOUNT_SIGNED_IN}`, userId))) return null;
   const id = randomHex(9);
   await sql.run(
     "INSERT INTO solo_battles (user_id, id, started_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET id = excluded.id, started_at = excluded.started_at",

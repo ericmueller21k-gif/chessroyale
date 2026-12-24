@@ -40,13 +40,13 @@ async function world() {
   const byEmail = async (email = TIA) => {
     // (A code asked for again within the resend gap is refused: the test's own second sign-in starts from a clean record.)
     await sql.run("DELETE FROM email_codes");
-    expect((await call("/api/auth/email/start", "hc_age=ok", { email })).status).toBe(200);
-    const res = await call("/api/auth/email/verify", "hc_age=ok", { email, code });
+    expect((await call("/api/auth/email/start", "", { email })).status).toBe(200);
+    const res = await call("/api/auth/email/verify", "", { email, code });
     expect(res.status).toBe(200);
     return { token: session(res), text: await res.text() };
   };
   const byGoogle = async () => {
-    const res = await call("/api/auth/google/callback?state=s&code=c", "hc_age=ok; hc_oauth=s");
+    const res = await call("/api/auth/google/callback?state=s&code=c", "hc_oauth=s");
     expect(res.headers.get("location")).toContain("signin=google");
     return session(res);
   };

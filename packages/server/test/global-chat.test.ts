@@ -3,7 +3,7 @@ import { GLOBAL_CHAT, chatPackItem, chatSay, mulberry32 } from "@chessroyale/cor
 import { createGuest, ensureSchema } from "../src/accounts.ts";
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { forgetChatCache } from "../src/global-chat-api.ts";
-import { CHAT_BUSY, GlobalChat, PAWN, TEST_GLOBAL_CHAT, TYPED_AGE, iconKey, linesSince, type GlobalChatOptions, type GlobalPost, type GlobalSender } from "../src/global-chat.ts";
+import { CHAT_BUSY, GlobalChat, PAWN, TEST_GLOBAL_CHAT, iconKey, linesSince, type GlobalChatOptions, type GlobalPost, type GlobalSender } from "../src/global-chat.ts";
 import { LiveHub } from "../src/live-hub.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -19,7 +19,7 @@ describe("global chat: the room", () => {
     const c = new GlobalChat(opts({ bots: false }));
     expect(c.post(ann, "l-hey", T0)).toMatchObject({ ok: true, delayMs: 0, line: { n: 1, name: "Ann", rating: 1520, icon: "♞", say: "l-hey" } });
     expect(c.post(ann, "gg", T0 + 1_000)).toMatchObject({ ok: false, reason: "rate", retryMs: 4_000, message: "One message every 5 s." });
-    expect(c.postText({ ...ann, typed: true }, "hello", T0 + 4_999)).toMatchObject({ ok: false, reason: "rate", retryMs: 1 });
+    expect(c.postText(ann, "hello", T0 + 4_999)).toMatchObject({ ok: false, reason: "rate", retryMs: 1 });
     expect(c.post(bo, "w-hohoho", T0 + 2_000)).toMatchObject({ ok: true, line: { n: 2, icon: PAWN } });
     expect(c.post(ann, "gg", T0 + 5_000)).toMatchObject({ ok: true, line: { n: 3 } });
     // A refused line doesn't reset the clock, and the gap is counted from the last line that went.
@@ -84,7 +84,7 @@ describe("global chat: the room", () => {
 });
 
 describe("global chat: typed messages, the filter, the age gate and the server-wide cap (Nov 7)", () => {
-  const typer: GlobalSender = { ...ann, typed: true };
+  const typer: GlobalSender = ann;
   it("a player types; the message is tidied and kept as text; one every 5 s whatever they send", () => {
     const c = new GlobalChat(opts({ bots: false }));
     expect(c.postText(typer, "  gg   well   played :crown:  ", T0)).toMatchObject({ ok: true, line: { n: 1, text: "gg well played :crown:", name: "Ann" } });
@@ -105,11 +105,7 @@ describe("global chat: typed messages, the filter, the age gate and the server-w
     expect(c.postText(typer, "x".repeat(80), T0)).toMatchObject({ ok: true });
   });
 
-  it("a device the age gate marked too young can't type (the quick chips still go); with CHAT_TYPED off nobody types", () => {
-    const c = new GlobalChat(opts({ bots: false }));
-    expect(c.postText({ ...ann, typed: false }, "hi all", T0)).toMatchObject({ ok: false, reason: "typed", message: TYPED_AGE });
-    expect(c.postText({ ...ann }, "hi all", T0)).toMatchObject({ ok: false, reason: "typed" });
-    expect(c.post({ ...ann, typed: false }, "l-hey", T0)).toMatchObject({ ok: true });
+  it("with CHAT_TYPED off nobody types", () => {
     const off = new GlobalChat(opts({ bots: false, typed: false }));
     expect(off.postText(typer, "hi all", T0)).toMatchObject({ ok: false, reason: "unknown" });
   });
@@ -276,8 +272,8 @@ describe("global chat: the API", () => {
     const { hub, ready } = hubWith();
     await ready();
     const env = { DB: d1, LIVE: { idFromName: () => "global", get: () => hub }, ...(signInSetUp ? { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" } : {}), ...(testSwitches ? { TEST_SWITCHES: "1" } : {}) };
-    const call = async (path: string, token: string | null, body?: unknown, o: { under?: boolean; method?: string } = {}) => {
-      const cookie = [token ? `hc_session=${token}` : "", o.under ? "hc_age=under" : ""].filter(Boolean).join("; ");
+    const call = async (path: string, token: string | null, body?: unknown, o: { method?: string } = {}) => {
+      const cookie = [token ? `hc_session=${token}` : ""].filter(Boolean).join("; ");
       const res = await handleAccountApi(
         new Request(`https://hunchess.test${path}`, {
           method: o.method ?? (body === undefined ? "GET" : "POST"),
@@ -365,16 +361,8 @@ describe("global chat: the API", () => {
     expect((await call("/api/chat", cy.token, { text: "x".repeat(5000) })).status).toBe(400);
     expect((await call("/api/chat", cy.token, { say: "gk-crown" })).status).toBe(400);
     expect((await call("/api/chat", cy.token, {})).status).toBe(400);
-    // A device the age gate marked too young (signed in there all the same) reads as a guest does and posts nothing, typed or a preset
-    // line, with words that never ask a child to sign in (Dec 3, Eric: "the underage can just read like guests").
-    for (const body of [{ text: "hi" }, { say: "l-hey" }]) {
-      const young = await call("/api/chat", cy.token, body, { under: true });
-      expect(young.status).toBe(403);
-      expect(await young.json()).toMatchObject({ message: TYPED_AGE });
-    }
-    expect(TYPED_AGE).toBe("Chat is read-only.");
     forgetChatCache();
-    const seen = (await (await call("/api/live?chat=0", cy.token, undefined, { under: true })).json()) as { chat: { lines: { say?: string; text?: string }[] } };
+    const seen = (await (await call("/api/live?chat=0", cy.token)).json()) as { chat: { lines: { say?: string; text?: string }[] } };
     expect(seen.chat.lines.map((l) => l.say ?? l.text)).toEqual(["gg all"]);
     forgetChatCache();
     const all = (await (await call("/api/live?chat=0", cy.token)).json()) as { chat: { lines: { say?: string; text?: string }[] } };

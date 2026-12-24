@@ -14,6 +14,7 @@
  * types) builds the row with it, so not even accounts.ts's types (its SQL is accounts.ts's Sql, structurally: FightSql).
  */
 import { BOSS_POWERS, RECLUSE_CHILD, RECLUSE_ONLINE, RECLUSE_PHASE2, RECLUSE_STATS, childTop, maiaTopRating, type RecluseStrength } from "@chessroyale/core";
+import { ACCOUNT_SIGNED_IN } from "./signed-in.ts";
 
 /** A statement for a batch (accounts.ts Stmt). */
 export interface Stmt {
@@ -268,7 +269,7 @@ export function fightStatements(row: FightRow): Stmt[] {
     ...row.fighters.map((p) => ({
       // (Signed-in accounts only: a guest gets no row, and nothing of a guest's is ever carried to an account. Eric, Dec 14. The same test
       // as friends.ts SIGNED_IN, written out: importing it pulls the accounts module into the app's and e2e's typecheck.)
-      sql: "INSERT OR IGNORE INTO recluse_fighters (fight, seat, user_id, rating) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND (email IS NOT NULL OR google_sub IS NOT NULL))",
+      sql: `INSERT OR IGNORE INTO recluse_fighters (fight, seat, user_id, rating) SELECT ?, ?, ?, ? WHERE ${ACCOUNT_SIGNED_IN}`,
       params: [row.id, p.seat, p.account, p.rating, p.account],
     })),
   ];

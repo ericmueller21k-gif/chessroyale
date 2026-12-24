@@ -239,7 +239,7 @@ interface ChatRecord {
   bots: number[];
   /** Chat moderation: accounts with a chat ban in force (they can't send), as the Durable Object last read them. */
   blocked?: Record<string, ChatBlock>;
-  /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, who's too young, and when each last typed. */
+  /** Typed chat (Nov 7, typed-chat.ts): who may type, who reads typed lines, and when each last typed. */
   typed?: TypedSeats;
   /**
    * Typed lines held for chat reports (Dec 3, typed-chat.ts holdTyped), apart from `lines` so quick lines never push them out: by
@@ -6609,7 +6609,7 @@ export class LobbyCore {
     if (c.off[playerId]) return refuse("off");
     const block = this.chatBlockOf(playerId, now);
     if (block) return refuse("mod", block.until ?? now, block);
-    // (A guest's socket, or a device too young's, never gets here: the lobby's object refuses its line first, per socket: socketRefusal.)
+    // (A guest's socket never gets here: the lobby's object refuses its line first, per socket: socketRefusal.)
     // Typed (CHAT_TYPED, typed-chat.ts): is their chat on, the filter, the length, one every 5 s. To their team, or everyone with the
     // switch on All (no teams before the match).
     if (typeof text === "string") {

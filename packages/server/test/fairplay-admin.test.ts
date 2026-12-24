@@ -323,8 +323,8 @@ describe("emails", () => {
       return new Response("{}");
     }) as unknown as typeof fetch;
     const mail = caseMailer({ RESEND_API_KEY: "k" }, fetcher)!;
-    await mail({ id: "u", name: "Pat", icon: "♟", email: "pat@example.com", google_sub: null, created_at: 0 }, "banned", null);
-    await mail({ id: "g", name: "Guest", icon: "♟", email: null, google_sub: null, created_at: 0 }, "banned", null);
+    await mail({ id: "u", name: "Pat", icon: "♟", email: "pat@example.com", google_sub: null, pass_at: null, created_at: 0 }, "banned", null);
+    await mail({ id: "g", name: "Guest", icon: "♟", email: null, google_sub: null, pass_at: null, created_at: 0 }, "banned", null);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe("https://api.resend.com/emails");
     expect(calls[0]!.body.to).toEqual(["pat@example.com"]);

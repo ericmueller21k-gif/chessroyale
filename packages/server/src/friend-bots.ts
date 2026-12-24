@@ -24,6 +24,7 @@ import { deleteAccount } from "./account-data.ts";
 import { e2eSqlAllowed, type E2eSqlEnv } from "./e2e-sql.ts";
 import { FRIEND_BOT_PREFIX, botPresence } from "./friend-bot-schedule.ts";
 import { TEST_DOMAIN } from "./test-accounts.ts";
+import { claimIfFree } from "./names.ts";
 
 export type FriendBotsEnv = AdminEnv & E2eSqlEnv;
 
@@ -103,7 +104,10 @@ export async function addFriendBots(sql: Sql, adminId: string, now: number): Pro
     );
     const bot = await sql.first<{ id: string; test: number | null }>("SELECT id, test FROM users WHERE email = ?", email);
     if (!bot || bot.test !== 1) continue;
-    if (bot.id === id) made++;
+    if (bot.id === id) {
+      made++;
+      await claimIfFree(sql, names[n]!, id, joined);
+    }
     const since = now - (1 + pick(key, n + 9, 20)) * DAY;
     await sql.run("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, ?), (?, ?, ?) ON CONFLICT DO NOTHING", adminId, bot.id, since, bot.id, adminId, since);
   }

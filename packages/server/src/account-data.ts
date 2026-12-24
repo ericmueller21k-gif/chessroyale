@@ -48,6 +48,7 @@ import { fightsDownload, fightsErase } from "./recluse-stats.ts";
 import { forgetTester } from "./testers.ts";
 import { tradeErase, tradesDownload } from "./trades.ts";
 import { counted } from "./query-count.ts";
+import { signedInSql } from "./signed-in.ts";
 
 /** What a store's erase needs to know, worked out before the batch. */
 export interface EraseContext {
@@ -85,6 +86,17 @@ const RESULT_COLUMNS =
 const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party";
 
 export const ACCOUNT_STORES: AccountStore[] = [
+  {
+    // The username and the password (Dec 24; names.ts, passwords.ts): the names that are the account's (as they're compared), and when its
+    // password was set. Never the password's hash, which would only help someone guess it. Deleting: both go, and the names are free again.
+    name: "username",
+    tables: ["name_keys", "passwords"],
+    export: async (sql, u) => ({
+      names: (await sql.all<{ key: string; at: number }>("SELECT key, at FROM name_keys WHERE user_id = ? ORDER BY at", u.id)) as unknown,
+      passwordSet: (await sql.first<{ set_at: number }>("SELECT set_at FROM passwords WHERE user_id = ?", u.id)) ?? null,
+    }),
+    erase: (u) => [stmt("DELETE FROM name_keys WHERE user_id = ?", u.id), stmt("DELETE FROM passwords WHERE user_id = ?", u.id)],
+  },
   {
     name: "signInCode",
     tables: ["email_codes"],
@@ -521,6 +533,7 @@ export const NO_ACCOUNT_DATA: Record<string, string> = {
   fairplay_budget: "the deep re-check's searches per day",
   engine_usage: "the engine server's searches per day (engine.ts)",
   meta: "the schema's version",
+  password_tries: "wrong passwords this hour, by a keyed hash that names nobody (passwords.ts); gone within the hour and a quarter",
   events: "each week's Weekly Cup: its start, status and settings (events.ts)",
   event_log: "admins' actions on the Weekly Cup (an account's id in a prize decision is replaced when the account is deleted: weeklyCup's erase)",
   recluse_fights:
@@ -624,10 +637,10 @@ export async function deleteAccount(sql: Sql, user: User, now: number, opts: { p
 }
 
 /**
- * SQL on a users row: a guest (never signed in: no email, no Google) and not a test account, a resident or the shared `deleted` id. Its
- * first two terms are users_guest_seen's WHERE (accounts.ts), so the purge reads that index.
+ * SQL on a users row: a guest (no way in: signed-in.ts) and not a test account, a resident or the shared `deleted` id. Its
+ * first term is users_idle_guest's WHERE (accounts.ts), so the purge reads that index.
  */
-const IDLE_GUEST = `email IS NULL AND google_sub IS NULL AND COALESCE(test, 0) = 0 AND COALESCE(resident, 0) = 0 AND id <> '${DELETED_ID}'`;
+const IDLE_GUEST = `NOT ${signedInSql()} AND COALESCE(test, 0) = 0 AND COALESCE(resident, 0) = 0 AND id <> '${DELETED_ID}'`;
 
 /**
  * Idle guests erased (Dec 3, the accounts audit's issue 4: every cookieless first visit makes a guest account, and none was ever erased): a
@@ -641,7 +654,7 @@ export async function purgeIdleGuests(db: Sql, now: number, failed?: (e: unknown
   const { sql, used } = counted(db);
   const before = now - GUEST.idleDays * DAY;
   const due = await sql.all<User>(
-    `SELECT id, name, icon, email, google_sub, created_at, pawn_color, resident FROM users WHERE ${IDLE_GUEST} AND last_seen < ? ORDER BY last_seen LIMIT ?`,
+    `SELECT id, name, icon, email, google_sub, pass_at, created_at, pawn_color, resident FROM users WHERE ${IDLE_GUEST} AND last_seen < ? ORDER BY last_seen LIMIT ?`,
     before,
     GUEST.purgePerRun,
   );

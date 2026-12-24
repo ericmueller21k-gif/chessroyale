@@ -3,7 +3,7 @@ import { answerPings } from "./heartbeat.ts";
 import { CHAT_MOD, TOWN_TABLES, WATCH_REFUSED, coinsPaid, pairWinShare } from "@chessroyale/core";
 import { DUEL_PROTOCOL, DUEL_UPDATE, type Color, type DuelClientMessage, type DuelOutcome, type DuelPlayerView } from "@chessroyale/chess/duel";
 import { DuelCore, RECORD_RETRY_MS, newDuelRecord, type DuelRecord } from "./duel-room.ts";
-import { accountOr503, ageAnswer, isSignedIn, signInRequired, withSecrets } from "./api.ts";
+import { accountOr503, isSignedIn, signInRequired, withSecrets } from "./api.ts";
 import { d1Sql, ensureSchema, ownedItems } from "./accounts.ts";
 import { readTogether } from "./reads.ts";
 import { chatBlock } from "./chat-mod.ts";
@@ -26,11 +26,10 @@ interface Attached {
   color: Color | null;
   uid?: string;
   /**
-   * Chat's sender marks (typed-chat.ts `ChatSocket`), set as the socket opens and never from a message: a signed-in account on a device
-   * not too young (sends, and types once its chat is on), or a device the age gate marked too young. Neither: sends nothing.
+   * Chat's sender marks (typed-chat.ts `ChatSocket`), set as the socket opens and never from a message: a signed-in account (sends,
+   * and types once its chat is on). Without it: sends nothing.
    */
   typer?: boolean;
-  young?: boolean;
   /** A resident's (residents.ts): refused while PAUSE_RESIDENTS is on. */
   resident?: boolean;
   /** Watching (`?watch=1`, the town's spectator view, Nov 27): hears the game as both players do, says nothing to it. */
@@ -419,12 +418,10 @@ export class DuelGame extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    const young = ageAnswer(request) === "under";
     server.serializeAttachment({
       color,
       uid: account!.id,
-      ...(isSignedIn(account) && !young ? { typer: true } : {}),
-      ...(young ? { young } : {}),
+      ...(isSignedIn(account) ? { typer: true } : {}),
       ...(account!.resident === 1 ? { resident: true } : {}),
     } satisfies Attached);
     return new Response(null, { status: 101, webSocket: client });
@@ -450,8 +447,8 @@ export class DuelGame extends DurableObject<Env> {
     if (attached.resident && residentsPaused(this.env)) return this.refuseResident(ws, color, msg.t !== "hello");
     const sql = this.env.DB && attached.uid ? d1Sql(this.env.DB) : null;
     const now = Date.now();
-    // Who may send in chat is this socket's own mark, set as it opened (typed-chat.ts socketRefusal; the review of #1228, M1 and S1): a
-    // device too young sends nothing, typed or a quick line, whether or not this socket said hello and whatever the same account's other
+    // Who may send in chat is this socket's own mark, set as it opened (typed-chat.ts socketRefusal; the review of #1228, M1 and S1): one
+    // without it sends nothing, typed or a quick line, whether or not this socket said hello and whatever the same account's other
     // sockets are. Refused here, before anything is read and before the room sees it, and answered on this socket alone.
     if (msg.t === "chat") {
       const no = socketRefusal(attached);
@@ -508,8 +505,8 @@ export class DuelGame extends DurableObject<Env> {
         : [null, undefined, false];
       if (!this.record) return;
       const core = this.core();
-      // (Is the account's chat on: read from a `typer` socket only, signed in and not too young. Another socket's hello leaves it as it
-      // was, so a device too young never turns typing off for the same account's other device: the review of #1228, S1.)
+      // (Is the account's chat on: read from a `typer` socket only. Another socket's hello leaves it as it was: the review of
+      // #1228, S1.)
       if (attached.typer) core.chatTyping(color, chatOn);
       if (owned) core.chatOwned(color, owned);
       if (block !== undefined) {

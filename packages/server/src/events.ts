@@ -40,6 +40,7 @@ import { looksOf } from "./locker.ts";
 import { seatName } from "./text-filter.ts";
 import { LINKED_SQL } from "./fairplay.ts";
 import { applyOp, cond, leg, ledgerAccount } from "./ledger.ts";
+import { isSignedIn } from "./signed-in.ts";
 
 /**
  * The Weekly Cup on the server (Eric, Dec 3; docs/areas/events.md): its rows in D1 (event-schema.ts), who may sign up, check in, come back
@@ -232,7 +233,7 @@ export async function refusalFor(sql: Sql, user: User | null, ev: EventRow, coun
   if (timing) return timing;
   if (!user) return WEEKLY_CUP_TEXT.guest;
   const rated = (await sql.first<{ games: number }>("SELECT games FROM ranked_1v1 WHERE user_id = ?", user.id).catch(() => null))?.games ?? 0;
-  const line = entryRefusal({ signedIn: !!(user.email || user.google_sub), country, createdAt: user.created_at, ratedGames: rated, now });
+  const line = entryRefusal({ signedIn: isSignedIn(user), country, createdAt: user.created_at, ratedGames: rated, now });
   if (line) return line;
   if (await deviceClash(sql, ev.id, user.id, now)) return WEEKLY_CUP_TEXT.device;
   if ((entrants ?? (await entrantsOf(sql, ev.id))) >= WEEKLY_CUP.maxEntrants) return WEEKLY_CUP_TEXT.full;
