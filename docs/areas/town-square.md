@@ -944,7 +944,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   at 13 px (Nov 12: it was the 11 px gray "Coming soon" style, and Eric missed it): **"Babur's Boss Crate is in your inventory."**, or the
   server's reason (**"You need 3 Babur tokens."**). The price line is its own class, `.shop-room-price` (Nov 12: it shared `.shop-price`
   with the Shop screen's cream price button, which won). **After a buy** (either way; Eric, Nov 12) a pop-up over the room and the card
-  (dimmed under it, never moved): **"You got Babur's Boss Crate!"** (`gotLine`), the crate's picture, "It's in your inventory.",
+  (dimmed under it, never moved): **"You got Babur's Boss Crate!"** (`gotLine`), the crate's picture,
   **Open now** and **Later** (44 px). Open now opens it with the Crates tab's own `CrateOpening` (the strip, the reveal; the same route and
   odds), in a box over the room in the app's light or dark surface; its Done (or Later, or Escape) closes it and leaves the card as it was.
   A failed buy: the row says why, no pop-up. e2e `shop.spec.ts`, "Boingo's Boss Crate bought in his Funhouse";
