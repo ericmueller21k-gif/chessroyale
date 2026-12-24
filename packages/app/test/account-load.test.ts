@@ -170,7 +170,7 @@ describe("the account's load failing: it knows why (Nov 20: Profile on \"Loading
 
 describe("never waiting for good (Dec 3, the app audit: a silent connection)", () => {
   /** A fetch that answers only when told (`answer()`), or once its time limit gives it up. */
-  function silent() {
+  function silent(profile: object = PROFILE) {
     const waiting: Array<{ path: string; ok: (r: Response) => void }> = [];
     vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
       new Promise<Response>((ok, fail) => {
@@ -180,7 +180,7 @@ describe("never waiting for good (Dec 3, the app audit: a silent connection)", (
     );
     return {
       answer: () => {
-        for (const w of waiting.splice(0)) w.ok(w.path.startsWith("/api/auth/config") ? Response.json(CONFIG) : Response.json(PROFILE));
+        for (const w of waiting.splice(0)) w.ok(w.path.startsWith("/api/auth/config") ? Response.json(CONFIG) : Response.json(profile));
       },
     };
   }
@@ -205,6 +205,41 @@ describe("never waiting for good (Dec 3, the app audit: a silent connection)", (
     expect(a.account().failed).toBeNull();
     expect(a.account().config?.accounts).toBe(true);
     expect(a.account().profile?.user.id).toBe("u");
+  });
+
+  it("chat's switch isn't known until the account is, past the splash's give-up too (Dec 24: \"Chat is off\" to a player who has it on)", async () => {
+    const past = async () => {
+      const a = await fresh();
+      const { chatOn } = await import("../src/chat-on.ts");
+      a.timing.splashWaitMs = 20;
+      return { a, chatOn };
+    };
+    // It answers late: on, as the account has it. (Try again meanwhile is waited for too.)
+    let { a, chatOn } = await past();
+    const net = silent({ ...PROFILE, chatOn: true, user: { ...PROFILE.user, signedIn: true } });
+    let loading = a.loadAccount();
+    expect(chatOn()).toBeNull();
+    await new Promise((ok) => setTimeout(ok, 40));
+    expect(a.account().failed, "past the splash").toBe("offline");
+    expect(chatOn()).toBeNull();
+    void a.retryAccount();
+    expect(chatOn()).toBeNull();
+    net.answer();
+    await loading;
+    expect(chatOn()).toBe(true);
+    // It fails in the end: this device's own switch, off.
+    ({ a, chatOn } = await past());
+    let fail = (_: unknown) => {};
+    const failed = new Promise<Response>((_, no) => (fail = no));
+    failed.catch(() => undefined);
+    // (Your profile's ask never answers: failed, it would be asked again after this test.)
+    vi.stubGlobal("fetch", (path: string) => (path.startsWith("/api/auth/config") ? failed : new Promise<Response>(() => undefined)));
+    loading = a.loadAccount();
+    await new Promise((ok) => setTimeout(ok, 40));
+    expect(chatOn()).toBeNull();
+    fail(new TypeError("Failed to fetch"));
+    await loading;
+    expect(chatOn()).toBe(false);
   });
 
   it("a stale load failing after a later one loaded never writes over it (audit pass 3, item 29: Try again signed you in, then the first load's failure showed you offline)", async () => {

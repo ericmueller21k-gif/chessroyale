@@ -4964,6 +4964,8 @@ export const LEAVING = {
   botSkill: 4,
   /** The app waits this long for the server to confirm a resign, then goes on anyway (the away rule covers the rest). */
   confirmWaitMs: 4_000,
+  /** Coming back into a game with no answer this long: the waiting page (app's match-wait.tsx) says so, with Home. */
+  wayOutMs: 4_000,
 } as const;
 
 /**
