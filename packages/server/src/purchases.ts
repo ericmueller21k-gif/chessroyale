@@ -1244,12 +1244,40 @@ export async function refundUnclaimed(sql: Sql, sessionId: string, now: number, 
  */
 export type DashboardRefund =
   | { ok: true; coins: number; cents: number }
-  | { ok: true; settled: string; money: number }
+  | { ok: true; settled: string }
   | { ok: true; before: true }
   | { ok: false; why: "unknown" | "retry" };
 
 /** Our own refunds of a payment as Stripe has them now (the webhook lists them): each one's key (metadata `key`), id, and whether it holds (not failed or canceled). */
-export type OursAtStripe = readonly { key: string; id: string; live: boolean }[];
+/** A payment's refunds as Stripe has them: `key` ours (null: made by hand), `live` not failed. */
+export type OursAtStripe = readonly { key: string | null; id: string; live: boolean; amount: number }[];
+
+/**
+ * How many cents of a payment's refunds, tax included, are still to send: what its rows say less what the Stripe refunds they hold sent
+ * (below 0: more went). Not 0 once support sends another amount by hand than ours was to (Dec 24); the refund that makes it up is then no
+ * new one. A cent for each refund booked from the Dashboard is its tax's rounding: 0. So is a row whose refund isn't in `atStripe` (read
+ * before it was made): its own event says.
+ */
+async function shortOf(sql: Sql, paymentIntent: string, atStripe: OursAtStripe): Promise<number> {
+  const rows = await sql.all<{ kind: string; cents: number; id: string; price: number; tax: number }>(
+    `SELECT r.kind, r.cents, r.stripe_ref AS id, p.cents AS price, p.tax_cents AS tax FROM refunds r JOIN purchases p ON p.session_id = r.session_id
+     WHERE p.payment_intent = ? AND r.kind != 'chargeback' AND r.status = 'sent' AND r.stripe_ref IS NOT NULL`,
+    paymentIntent,
+  );
+  let short = 0;
+  for (const r of rows) {
+    const x = atStripe.find((x) => x.id === r.id);
+    if (!x) return 0;
+    if (x.live) short += r.cents + taxBack(r.tax, r.cents, r.price) - x.amount;
+  }
+  return Math.abs(short) <= rows.filter((r) => r.kind === "dashboard").length ? 0 : short;
+}
+/** Support's line when what was sent by hand for one of ours isn't its amount (`id`: the last one made by hand), or null. */
+export async function handLine(sql: Sql, paymentIntent: string, id: string, atStripe: OursAtStripe): Promise<string | null> {
+  const short = await shortOf(sql, paymentIntent, atStripe);
+  if (short === 0) return null;
+  return `stripe: refund ${id} made by hand for one of ours sent ${short > 0 ? `too little. Still to send by hand, taking no more coins: ${short} cents` : `too much. Nothing is left to send; past what we owed: ${-short} cents`}`;
+}
 
 /**
  * A refund made in Stripe's Dashboard (PR 8, the `charge.refunded` webhook; the design's section 3: "Refunds made in Stripe's Dashboard
@@ -1268,7 +1296,9 @@ export type OursAtStripe = readonly { key: string; id: string; live: boolean }[]
  * refund of its key holding at Stripe, or `sent` but its refund failed there (`ours`: our refunds of the payment as Stripe has them) — is
  * settled with it instead: `sent`, with this refund's id. Nothing else is booked (its coins, count and `refunded_cents` were, when it
  * was pressed), and the stuck alert stops. The retry's list-first takes the same refund as ours too (stripe.ts stripeRefunds), and
- * whichever comes first settles it, once: no refunds row holds a Stripe id twice.
+ * whichever comes first settles it, once: no refunds row holds a Stripe id twice. Another amount than ours was to send: support is told
+ * what's left (handLine), and the refund that sends it makes ours up: recorded with no coins and no count, but for what it sends past it
+ * (shortOf; Dec 24).
  */
 export async function dashboardRefund(
   sql: Sql,
@@ -1298,11 +1328,14 @@ export async function dashboardRefund(
         unsent.stripe_ref,
         refund.id,
       );
-      if (settled) return { ok: true, settled: unsent.kind, money: unsent.cents + taxBack(p.tax_cents, unsent.cents, p.cents) };
+      if (settled) return { ok: true, settled: unsent.kind };
       // (Settled meanwhile, by another delivery or the retry: read again.)
       continue;
     }
-    const amount = Math.max(0, Math.round(refund.amount));
+    // (First what one of ours is short, sent by hand in parts: booked when ours was pressed, so it takes no coins and doesn't count.)
+    const short = Math.max(0, await shortOf(sql, paymentIntent, ours));
+    const over = Math.max(0, Math.round(refund.amount) - short);
+    const amount = short && over <= 2 ? 0 : over;
     // (The price not refunded yet, and its tax: a refund of at least both is the rest in full; else the pre-tax part of its amount.)
     const owed = Math.max(0, p.cents - p.refunded_cents);
     const rest = amount >= owed + taxBack(p.tax_cents, owed, p.cents);
@@ -1373,7 +1406,7 @@ export async function voidReturned(sql: Sql, paymentIntent: string, returned: nu
      AND session_id = (SELECT session_id FROM purchases WHERE payment_intent = ? AND cents + tax_cents <= ?) AND session_id || ':' || kind NOT IN (SELECT value FROM json_each(?))`,
     paymentIntent,
     returned,
-    JSON.stringify(ours.flatMap((x) => (x.live ? [x.key] : []))),
+    JSON.stringify(ours.flatMap((x) => (x.live && x.key ? [x.key] : []))),
   );
 }
 
@@ -1575,8 +1608,8 @@ const NEVER_CREDITED = "SELECT 1 AS ok FROM refunds WHERE session_id = ? AND kin
 export type Chargeback = { ok: true; taken: number; closed: boolean } | { ok: true; before: true } | { ok: false; why: "unknown" | "retry" };
 
 /**
- * A chargeback (the design's section 4; Eric, Nov 18: "don't fight chargebacks"; PR 8's webhook calls it on `charge.dispute.created`
- * with the payment intent, tests with the session): never countered. Its purchase's coins come back off the wallet, all of them that
+ * A chargeback (the design's section 4; Eric, Nov 18: "don't fight chargebacks"; the webhook calls it once a dispute is real, never on a
+ * bank's inquiry (checkout.ts heardDispute), with the payment intent, tests with the session): never countered. Its purchase's coins come back off the wallet, all of them that
  * weren't refunded already (the balance may go below zero: earned coins pay it back before any can be spent), its unspent coins to 0,
  * the purchase `disputed`, the account's `chargebacks` + 1 and the quiet flag's count (holdCount). The 2nd closes the account
  * (`closed_at`, `closed_reason` "chargebacks"; every session ended; sign-in refused: closedSignIn), Eric: "the second chargeback closes
@@ -1595,8 +1628,8 @@ export type Chargeback = { ok: true; taken: number; closed: boolean } | { ok: tr
  * gave the money back, and nothing may send it again.
  *
  * `opened`: when the dispute opened, in **milliseconds** (as `now` and every `created_at`). Required, so no caller can leave it out and
- * turn every pending refund into one pressed "before" (the delta review of #1192, S2). Stripe's `dispute.created` is in seconds: PR 8's
- * webhook passes `dispute.created * 1000`.
+ * turn every pending refund into one pressed "before" (the delta review of #1192, S2). Stripe's times are in seconds: the webhook
+ * passes them × 1000.
  */
 export async function chargeback(sql: Sql, by: { session: string } | { paymentIntent: string }, now: number, dispute: string | null, opened: number): Promise<Chargeback> {
   for (let attempt = 0; attempt < 2; attempt++) {

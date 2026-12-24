@@ -1,5 +1,5 @@
 import { PAYMENTS, type CoinPack } from "@chessroyale/core";
-import type { PaidSession, SendRefund } from "./purchases.ts";
+import type { OursAtStripe, PaidSession, SendRefund } from "./purchases.ts";
 
 /**
  * Stripe, the money (payments PR 8, Dec 13; the design's section 1, docs/decisions/2026-11-17-payments-design.md; the flows that use it:
@@ -233,6 +233,8 @@ export const listRefunds = async (stripe: Stripe, paymentIntent: string): Promis
 
 /** A refund that hasn't failed (failed and canceled ones moved no money). */
 const live = (r: StripeRefund) => r.status !== "failed" && r.status !== "canceled";
+/** A payment's refunds, as purchases.ts reads them. */
+export const atStripe = (all: readonly StripeRefund[]): OursAtStripe => all.map((r) => ({ key: r.metadata?.key || null, id: r.id, live: live(r), amount: r.amount }));
 
 /**
  * The refund seam's real call (PR 9's SendRefund; Stripe's Refund API): POST /v1/refunds with the payment intent, the amount (tax back in

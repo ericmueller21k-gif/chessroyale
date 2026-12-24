@@ -1,14 +1,17 @@
 import { BUY_LINES, PAYMENTS, checkoutLine, packOf } from "@chessroyale/core";
 import { sessionEnded, type Sql, type User } from "./accounts.ts";
 import { readCapped } from "./body.ts";
-import { requestId } from "./ledger.ts";
+import { cond, requestId } from "./ledger.ts";
 import {
+  adminLogRow,
   buyStatus,
   chargeback,
   creditPurchase,
   dashboardRefund,
   expireCheckout,
   firstPurchase,
+  handLine,
+  orderNumber,
   pendingCheckouts,
   recordCheckout,
   refundUnclaimed,
@@ -18,6 +21,7 @@ import {
   type Credit,
 } from "./purchases.ts";
 import {
+  atStripe,
   checkoutKey,
   createCheckout,
   expireSession,
@@ -233,9 +237,70 @@ const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body
 interface StripeEvent {
   type?: string;
   livemode?: boolean;
+  created?: number;
   data?: { object?: Record<string, unknown> };
 }
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+
+/** A dispute the bank has really opened (Stripe's statuses): not an inquiry (`warning_…`), and not one that's won or prevented. */
+const REAL_DISPUTE = /^((appeal_)?(needs_response|under_review)|lost)$/;
+
+/**
+ * A `charge.dispute.*` event (Dec 24). **An inquiry** (status `warning_…`: the bank only asks about the payment, and no money has moved)
+ * takes no coins, counts nothing and closes nothing: support is told once, with the day the bank wants its answer by, and once more when
+ * it's over (`warning_closed`). Each is a payments_log row, once by its op_id; one that comes late, after the inquiry's end or a
+ * dispute, says nothing. **A real dispute** is a chargeback (purchases.ts chargeback, once per purchase), whichever event says it first:
+ * Stripe turns an inquiry into one under the same id, with no second `created` promised (docs: "transitions the inquiry to a full dispute
+ * and debits your account"), so `updated`, `funds_withdrawn` and `closed` lost count too. `opened`: a `created` event's own time; else
+ * when the money was taken (an inquiry is older than its dispute, and a refund pressed between the two came before the dispute).
+ */
+async function heardDispute(sql: Sql, stripe: Stripe, event: StripeEvent, o: Record<string, unknown>, now: number, deps: WebhookDeps): Promise<void> {
+  const id = str(o.id) ?? "?";
+  const pi = str(o.payment_intent);
+  const status = str(o.status) ?? "";
+  const first = event.type === "charge.dispute.created";
+  if (event.type === "charge.dispute.closed" && status === "won") deps.alert?.(`stripe: dispute ${id} closed won (the buyer withdrew it): give the purchase's coins back by hand`);
+  const asks = status.startsWith("warning_");
+  if (!pi || !(asks || first || REAL_DISPUTE.test(status))) return;
+  await knowPayment(sql, stripe, pi, now);
+  if (asks) {
+    const p = await sql.first<{ session_id: string; user_id: string }>("SELECT session_id, user_id FROM purchases WHERE payment_intent = ?", pi);
+    if (!p) return;
+    const over = status === "warning_closed";
+    const due = (o.evidence_details as { due_by?: number | null } | undefined)?.due_by;
+    const by = due ? new Date(due * 1000).toISOString().slice(0, 10) : null;
+    const order = await orderNumber(p.session_id);
+    const said = [`inquiry-over:${id}`, ...(over ? [] : [`inquiry:${id}`])];
+    const fresh = cond(
+      `NOT EXISTS (SELECT 1 FROM payments_log WHERE op_id IN (${said.map(() => "?").join(", ")})) AND EXISTS (SELECT 1 FROM purchases WHERE session_id = ? AND status != 'disputed')`,
+      ...said,
+      p.session_id,
+    );
+    const detail = over ? `The bank's question about order ${order} is over.` : `The bank asked about order ${order}.${by ? ` It wants an answer by ${by}.` : ""}`;
+    const row = adminLogRow("stripe", p.user_id, over ? "bank inquiry over" : "bank inquiry", detail, now, fresh, cond("?", said.at(-1)!));
+    const told = await sql.first(`${row.sql} RETURNING 1 AS ok`, ...row.params);
+    if (!told) return;
+    if (over) deps.alert?.(`stripe: the bank's inquiry ${id} about order ${order} is over with no dispute: nothing to do`);
+    // (Under review: it has its answer already.)
+    else if (status === "warning_needs_response")
+      deps.alert?.(`stripe: the bank asks about order ${order} (inquiry ${id}). No coins were taken. ${by ? `Answer it in Stripe's Dashboard by ${by}` : "The bank takes no answer"}${by ? ", or" : ", but you can"} refund the whole payment there, or it may become a chargeback`);
+    return;
+  }
+  const seconds = (v: unknown) => (typeof v === "number" ? v * 1000 : null);
+  const taken = (Array.isArray(o.balance_transactions) ? (o.balance_transactions as { created?: number }[]) : []).flatMap((t) => seconds(t.created) ?? []);
+  const asked = !first && !!(await sql.first("SELECT 1 AS ok FROM payments_log WHERE op_id = ?", `inquiry:${id}`));
+  const opened = (!first && taken.length ? Math.min(...taken) : seconds(asked ? event.created : o.created)) ?? now;
+  const done = await chargeback(sql, { paymentIntent: pi }, now, str(o.id), opened);
+  if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a chargeback changed twice while it was recorded");
+  if (done.ok && "closed" in done && done.closed) {
+    sessionEnded();
+    const who = await sql.first<{ user_id: string }>("SELECT user_id FROM purchases WHERE payment_intent = ?", pi);
+    if (who) {
+      await deps.forget?.(who.user_id);
+      for (const s of await pendingCheckouts(sql, who.user_id)) await closeCheckout(sql, stripe, s, now).catch(() => undefined);
+    }
+  }
+}
 
 /**
  * POST /api/stripe/webhook (Stripe's servers; Cloudflare Access must let this one path through). The signature first (stripe.ts
@@ -249,10 +314,11 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
  *   - `charge.refunded`: each refund of the payment intent that isn't ours (no metadata `key`) recorded as a Dashboard refund, or, when it
  *     sends one of our own refunds' money by hand (pending, or failed at Stripe), that refund of ours settled with it (dashboardRefund). Once the
  *     whole payment is back, one of ours still pending is void (voidReturned).
- *   - `charge.dispute.created`: a chargeback (purchases.ts chargeback, `opened` = the dispute's `created` in milliseconds); one that
- *     closes the account has the live hub forget it and closes its open checkouts.
- *   - Either of those two before we've heard the payment went through: the payment first (knowPayment).
- *   - `charge.dispute.closed` won, `refund.failed`: ops is alerted (support gives the coins back by hand: not built).
+ *   - `charge.dispute.created` / `updated` / `funds_withdrawn` / `closed`: a real dispute is a chargeback (one that closes the account has
+ *     the live hub forget it and closes its open checkouts); an inquiry only tells support (heardDispute). Closed won: ops is alerted
+ *     (support gives the coins back by hand: not built).
+ *   - A refund or a dispute before we've heard the payment went through: the payment first (knowPayment).
+ *   - `refund.failed`: ops is alerted.
  */
 export async function handleStripeWebhook(request: Request, env: StripeEnv, deps: WebhookDeps): Promise<Response> {
   const stripe = stripeOf(env, deps.fetcher);
@@ -289,39 +355,26 @@ export async function handleStripeWebhook(request: Request, env: StripeEnv, deps
       if (pi) await knowPayment(sql, stripe, pi, now);
       if (!pi || !(await sql.first("SELECT 1 AS ok FROM purchases WHERE payment_intent = ?", pi))) break;
       const all = await listRefunds(stripe, pi);
-      const live = (r: { status: string | null }) => r.status !== "failed" && r.status !== "canceled";
-      const ours = all.flatMap((r) => (r.metadata?.key ? [{ key: r.metadata.key, id: r.id, live: live(r) }] : []));
+      const known = atStripe(all);
+      let hand: string | null = null;
       // (The oldest first (Stripe lists the newest first), so a refund sent by hand for one of ours settles the oldest owed.)
-      for (const r of [...all].reverse()) {
-        if (r.metadata?.key || !live(r)) continue;
-        const done = await dashboardRefund(sql, pi, { id: r.id, amount: r.amount, created: r.created }, now, ours);
+      for (const [i, r] of [...all.entries()].reverse()) {
+        if (known[i]!.key || !known[i]!.live) continue;
+        const done = await dashboardRefund(sql, pi, { id: r.id, amount: r.amount, created: r.created }, now, known);
         if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a Dashboard refund changed twice while it was recorded");
-        // (Sent by hand for one of ours, but not its amount: support settles the difference.)
-        if (done.ok && "settled" in done && done.money !== r.amount)
-          deps.alert?.(`stripe: refund ${r.id} made by hand sent ${r.amount} cents for one of ours that was to send ${done.money}: settle the difference by hand`);
+        hand = r.id;
       }
-      await voidReturned(sql, pi, all.filter(live).reduce((n, r) => n + r.amount, 0), ours);
+      // (Sent by hand for one of ours, but not its amount, whether settled here or by the retry: support is told what's left.)
+      const line = hand && (await handLine(sql, pi, hand, known));
+      if (line) deps.alert?.(line);
+      await voidReturned(sql, pi, known.reduce((n, r) => n + (r.live ? r.amount : 0), 0), known);
       break;
     }
-    case "charge.dispute.created": {
-      const pi = str(o.payment_intent);
-      const created = typeof o.created === "number" ? o.created * 1000 : now;
-      if (!pi) break;
-      await knowPayment(sql, stripe, pi, now);
-      const done = await chargeback(sql, { paymentIntent: pi }, now, str(o.id), created);
-      if (!done.ok && done.why === "retry") throw new Error("stripe webhook: a chargeback changed twice while it was recorded");
-      if (done.ok && "closed" in done && done.closed) {
-        sessionEnded();
-        const who = await sql.first<{ user_id: string }>("SELECT user_id FROM purchases WHERE payment_intent = ?", pi);
-        if (who) {
-          await deps.forget?.(who.user_id);
-          for (const id of await pendingCheckouts(sql, who.user_id)) await closeCheckout(sql, stripe, id, now).catch(() => undefined);
-        }
-      }
-      break;
-    }
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
+    case "charge.dispute.funds_withdrawn":
     case "charge.dispute.closed":
-      if (o.status === "won") deps.alert?.(`stripe: dispute ${str(o.id) ?? "?"} closed won (the buyer withdrew it): give the purchase's coins back by hand`);
+      await heardDispute(sql, stripe, event, o, now, deps);
       break;
     case "refund.failed":
     case "refund.updated":

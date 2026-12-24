@@ -7,6 +7,9 @@ now played as random stories beside a small model, one step at a time and with r
 - A payment never credited, then disputed, took coins the buyer never got and counted as a chargeback.
 - With the whole payment returned by hand, our own waiting refund alerted support for good. It's void now, as after a dispute.
 - An account deleted as its dispute or refund was written left its id on the record we keep.
+- A bank's inquiry (it only asks about a payment) was handled as a chargeback. Now support is told, and it counts only once it's a real dispute.
+- Support sending less by hand than we owed, then the rest as its alert asked, took coins and counted a second time.
+- Confirm stayed grey when both had confirmed and the trade didn't go through.
 - A trade could open with an account just deleted, or a friend who had just unfriended you.
 
 CI plays a few dozen stories a run; `STORY_SEEDS` plays more.

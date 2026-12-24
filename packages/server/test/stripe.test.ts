@@ -640,7 +640,30 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     const alerts: string[] = [];
     expect((await handleStripeWebhook(await refundedHook(o.pi, T0 + 2 * DAY), env, { sql: o.sql, fetcher: o.stripe.fetcher, now: T0 + 2 * DAY, alert: (m: string) => alerts.push(m) })).status).toBe(200);
     expect(await o.state()).toEqual({ ...was, refunds: [{ kind: "coins", status: "sent", stripe_ref: hand.id }] });
-    expect(alerts).toEqual([expect.stringContaining(`refund ${hand.id} made by hand sent ${o.money - 1} cents for one of ours that was to send ${o.money}`)]);
+    expect(alerts).toEqual([expect.stringContaining(`refund ${hand.id} made by hand for one of ours sent too little. Still to send by hand, taking no more coins: 1 cents`)]);
+  });
+
+  it("less sent by hand than ours was to: support is told what's left, and sending it takes no coins and doesn't count again (Dec 24)", async () => {
+    // (The webhook settles ours, or the schedule's retry does before the webhook comes.)
+    for (const retryFirst of [false, true]) {
+      const { sql, stripe, pi, money, state } = await pendingRefund(`${retryFirst ? "bo" : "ann"}@example.com`);
+      const before = await state();
+      const alerts: string[] = [];
+      const hears = async (at: number) => (await handleStripeWebhook(await refundedHook(pi, at), env, { sql, fetcher: stripe.fetcher, now: at, alert: (m) => alerts.push(m) })).status;
+      const one = stripe.dashboardRefund(pi, money - 100, T0 + 10 * MIN);
+      if (retryFirst) expect(await retryRefunds(sql, T0 + 15 * MIN, refundSender(env, stripe.fetcher))).toBe(1);
+      expect(await hears(T0 + 16 * MIN)).toBe(200);
+      expect(alerts).toEqual([expect.stringContaining(`refund ${one.id} made by hand for one of ours sent too little. Still to send by hand, taking no more coins: 100 cents`)]);
+      // As the alert asks, in two parts: the first says what's left, and nothing is taken or counted.
+      stripe.dashboardRefund(pi, 40, T0 + 20 * MIN);
+      expect(await hears(T0 + 21 * MIN)).toBe(200);
+      expect(alerts[1]).toContain("no more coins: 60 cents");
+      stripe.dashboardRefund(pi, 60, T0 + 22 * MIN);
+      expect([await hears(T0 + 23 * MIN), await hears(T0 + 24 * MIN)]).toEqual([200, 200]);
+      expect(alerts.length).toBe(2);
+      expect({ ...(await state()), refunds: [] }).toEqual({ ...before, refunds: [] });
+      expect(await sql.all("SELECT kind, cents, coins FROM refunds WHERE kind = 'dashboard'")).toEqual([{ kind: "dashboard", cents: 0, coins: 0 }, { kind: "dashboard", cents: 0, coins: 0 }]);
+    }
   });
 
   /** A checkout paid at Stripe that we've not heard of yet. */
@@ -652,10 +675,11 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     await startCheckout(sql, s, who, { pack: "coins-1100", cents: 999, request: "req-late-0001" }, ctx());
     const id = [...stripe.sessions.keys()][0]!;
     const pi = stripe.pay(id, card);
+    const alerts: string[] = [];
     const hears = async (type: string, object: Record<string, unknown>, now: number) =>
-      (await handleStripeWebhook(await hook(event(type, { payment_intent: pi, ...object }), Math.floor(now / 1000)), env, { sql, fetcher: stripe.fetcher, now })).status;
+      (await handleStripeWebhook(await hook({ ...event(type, { payment_intent: pi, ...object }), created: Math.floor(now / 1000) }, Math.floor(now / 1000)), env, { sql, fetcher: stripe.fetcher, now, alert: (m) => alerts.push(m) })).status;
     const counts = async () => sql.first("SELECT refund_count AS counted, chargebacks FROM users WHERE id = ?", who.id);
-    return { sql, stripe, s, who, id, pi, hears, counts };
+    return { sql, stripe, s, who, id, pi, hears, counts, alerts };
   }
   const opened = Math.floor((T0 + 2 * MIN) / 1000);
 
@@ -704,6 +728,51 @@ describe("refunds' money through Stripe (PR 9's seam)", () => {
     expect(await chargeback(racing, { session: id }, T0 + 3 * MIN, "dp_test_5", T0 + 2 * MIN)).toMatchObject({ ok: true, taken: 0 });
     expect(await sql.all("SELECT DISTINCT user_id FROM refunds")).toEqual([{ user_id: "deleted" }]);
     expect((await rowOf(sql, id))!.status).toBe("disputed");
+  });
+
+  /** A bank's inquiry as Stripe sends it (docs.stripe.com/disputes/how-disputes-work, "Inquiries"): a dispute whose status starts `warning_`. */
+  const inquiry = (status: string, more: Record<string, unknown> = {}) => ({ id: "dp_test_ask", created: opened, status, evidence_details: { due_by: Math.floor((T0 + 9 * DAY) / 1000) }, balance_transactions: [], ...more });
+
+  it("a bank's inquiry takes no coins and counts nothing: support is told once, by when, and once that it's over (Dec 24)", async () => {
+    const { sql, who, id, hears, counts, alerts } = await paidUnheard("ann@example.com");
+    const state = async () => [(await rowOf(sql, id))!.status, await coinsOf(sql, who.id), await counts()];
+    const paid = ["paid", 1100, { counted: 0, chargebacks: 0 }];
+    // (Heard before the payment, twice, and again once its answer is in.)
+    for (const [type, status] of [["created", "warning_needs_response"], ["created", "warning_needs_response"], ["updated", "warning_under_review"], ["updated", "warning_needs_response"]] as const)
+      expect(await hears(`charge.dispute.${type}`, inquiry(status), T0 + 3 * MIN)).toBe(200);
+    expect(await state()).toEqual(paid);
+    expect(alerts).toEqual([expect.stringMatching(/the bank asks about order \S+ \(inquiry dp_test_ask\).*by 2026-12-22/)]);
+    for (const [type, status] of [["closed", "warning_closed"], ["closed", "warning_closed"], ["created", "warning_needs_response"]] as const)
+      expect(await hears(`charge.dispute.${type}`, inquiry(status), T0 + 4 * MIN)).toBe(200);
+    expect(alerts.slice(1)).toEqual([expect.stringMatching(/inquiry dp_test_ask about order \S+ is over/)]);
+    expect(await state()).toEqual(paid);
+  });
+
+  it("an inquiry that becomes a dispute is a chargeback then, once, whichever event says so first (Dec 24)", async () => {
+    for (const type of ["updated", "funds_withdrawn", "closed"]) {
+      const { sql, who, id, hears, counts, alerts } = await paidUnheard("ann@example.com");
+      const real = inquiry(type === "closed" ? "lost" : "needs_response");
+      const swapped = type === "funds_withdrawn";
+      if (!swapped) await hears("charge.dispute.created", inquiry("warning_needs_response"), T0 + 3 * MIN);
+      for (const t of [type, "updated", "funds_withdrawn"]) expect(await hears(`charge.dispute.${t}`, real, T0 + DAY)).toBe(200);
+      // (The inquiry's own event, late.)
+      await hears("charge.dispute.created", inquiry("warning_needs_response"), T0 + DAY + MIN);
+      expect([(await rowOf(sql, id))!.status, await coinsOf(sql, who.id), await counts()], type).toEqual(["disputed", 0, { counted: 1, chargebacks: 1 }]);
+      expect(alerts.length, type).toBe(swapped ? 0 : 1);
+    }
+  });
+
+  it("a refund pressed during the inquiry came before the dispute, so the dispute doesn't count (Dec 24)", async () => {
+    // (When the money was taken, as the dispute says; or, with none listed yet, the event's own time.)
+    for (const taken of [[{ created: Math.floor((T0 + DAY) / 1000) }], []]) {
+      const { sql, s, who, id, hears, counts } = await paidUnheard("ann@example.com");
+      await applySession(sql, s, await readSession(s, id), T0 + MIN);
+      await sql.run("UPDATE wallets SET coins = coins - 100 WHERE user_id = ?", who.id);
+      await hears("charge.dispute.created", inquiry("warning_needs_response"), T0 + 3 * MIN);
+      expect(await refundCoins(sql, who.id, await orderNumber(id), T0 + 60 * MIN, async () => ({ ok: false }))).toMatchObject({ ok: true, sent: false });
+      expect(await hears("charge.dispute.updated", inquiry("needs_response", { balance_transactions: taken }), T0 + DAY)).toBe(200);
+      expect([(await rowOf(sql, id))!.status, await counts()]).toEqual(["disputed", { counted: 1, chargebacks: 0 }]);
+    }
   });
 
   it("charge.dispute.created: a chargeback, opened at the dispute's own time (seconds × 1000)", async () => {
