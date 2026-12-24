@@ -28,9 +28,8 @@ import { CHANDY_FIRE_AT, CHANDY_FX, MATE_STEPS, dodgeTimeline, linesAfter, piece
 import { BOSS_POWERS, SPEECH, type ChandyMove, type DodgeLine } from "@chessroyale/core";
 import type { BossView, DodgeRun } from "../game.ts";
 import { BoardEffects, onEachFrame, prewarm, prewarmAnims, prewarmSprite, type BoardItem } from "./BossEffect.tsx";
-import { CHANDY, CHANDY_BAR, CHANDY_CLONE, CHANDY_RIFLE, type RifleStage } from "../characters/chandy.ts";
+import { CHANDY, CHANDY_CLONE, CHANDY_RIFLE, type RifleStage } from "../characters/chandy.ts";
 import { CHANDY_MATE_LINES, CHANDY_SHOT_LINES } from "../characters/chandy-lines.ts";
-import { CHANDY_MATE } from "../characters/chandy-mate.ts";
 import { useEffect, useLayoutEffect } from "preact/hooks";
 import { CRITICAL, Say, bossVoice } from "../speech.tsx";
 import { kingVoice } from "../godKing.ts";
@@ -523,8 +522,9 @@ function warmCanvases(ch: typeof CHANDY_CLONE, done?: () => void): void {
 /**
  * His art made ahead, in quiet slices from the battle's start (BossCharacter's warm-up; .claude/LESSONS.md, "A stall the first time an
  * effect shows"): Dodge's clones were made as its vote opened, a 3.9 s stall on a slowed phone that swallowed the whole vote (Nov 16).
- * Then the rifle's stages (the upgrade window), his figure at each stage (and his phone bar's own firing frames: CHANDY_BAR), his
- * board art and his checkmate figure (CHANDY_MATE, on the board from your mate).
+ * Then the rifle's stages (the upgrade window), his figure at each stage and his board art. Not his phone bar's own firing frames, each
+ * drawn as it shows (under 10 ms on a slowed phone), nor his checkmate figure (ChandyDodge.tsx `warmPoses`): drawn here, they were still
+ * being drawn as his beam and his Dodge played (Dec 24).
  */
 export function prewarmChandy(): void {
   if (warmed) return;
@@ -533,11 +533,7 @@ export function prewarmChandy(): void {
     warmCanvases(CHANDY_CLONE, () =>
       warmCanvases(CHANDY_RIFLE, () => {
         const staged = Object.entries(CHANDY.anims).filter(([name]) => /_s\d$/.test(name));
-        const barOwn = Object.entries(CHANDY_BAR.anims).filter(([name, a]) => /_s\d$/.test(name) && a !== CHANDY.anims[name]);
-        // (His checkmate figure, at every stage, once his own figure is drawn: one slice at work at a time. Made in its file's order, so
-        // the leap at stage 5 doesn't make all the others then.)
-        const mate = Object.values(CHANDY_MATE.anims);
-        prewarmSprite(CHANDY, [...staged, ...barOwn].flatMap(([, a]) => a.frames), undefined, () => prewarmAnims(mate, () => prewarmSprite(CHANDY_MATE, mate.flatMap((a) => a.frames))));
+        prewarmSprite(CHANDY, staged.flatMap(([, a]) => a.frames));
         for (const fx of Object.keys(EFFECTS).filter((k) => k.startsWith("chandy")) as EffectName[]) prewarm(fx, Object.entries(EFFECTS[fx].ch.anims).flatMap(([a, an]) => an.frames.map((_, i) => [a, i] as const)));
       }),
     ),
