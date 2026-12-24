@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, devices, expect, test, webkit, type Page } from "@playwright/test";
 import { engineTop, soloFromHome } from "./helpers.ts";
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
@@ -56,3 +56,27 @@ for (const [name, launch] of both) {
     await b.close();
   });
 }
+
+test("every style rule this WebKit doesn't know, that Chromium does @css", async () => {
+  const dir = "packages/app/dist/assets";
+  const css = readdirSync(dir).filter((f) => f.endsWith(".css")).map((f) => readFileSync(`${dir}/${f}`, "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const decls = new Set<string>(), sels = new Set<string>(), ats = new Set<string>();
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const sel = m[1]!.trim();
+    if (!sel.startsWith("@") && !/^(from|to|[\d.%, ]+)$/.test(sel)) sels.add(sel);
+    for (const d of m[2]!.split(/;(?![^(]*\))/)) { const i = d.indexOf(":"); if (i > 0 && !d.trim().startsWith("--")) decls.add(d.trim()); }
+  }
+  for (const m of css.matchAll(/@(media|supports|container|property|layer|scope|starting-style)[^{]*/g)) ats.add(m[0].trim());
+  const ask = async (b: Awaited<ReturnType<typeof chromium.launch>>) => {
+    const p = await b.newPage();
+    const r = await p.evaluate(({ decls, sels }) => ({
+      d: decls.filter((d) => { const i = d.indexOf(":"); return !CSS.supports(d.slice(0, i).trim(), d.slice(i + 1).replace(/!important/, "").trim()); }),
+      s: sels.filter((s) => { try { document.querySelector(s); return !CSS.supports(`selector(${s.split(/,(?![^(]*\))/)[0]})`) && !/::|:is/.test(s); } catch { return true; } }),
+    }), { decls: [...decls], sels: [...sels] });
+    await b.close(); return r;
+  };
+  const [c, w] = await Promise.all([ask(await chromium.launch(path ? { executablePath: path } : {})), ask(await (path ? chromium.launch({ executablePath: path }) : webkit.launch()))]);
+  const only = { decls: w.d.filter((x) => !c.d.includes(x)), sels: w.s.filter((x) => !c.s.includes(x)).map((x) => x.slice(0, 200)), neither: w.d.filter((x) => c.d.includes(x)), ats: [...ats].filter((a) => /property|layer|scope|starting|style\(/.test(a)) };
+  writeFileSync(`${OUT}/css.json`, JSON.stringify(only, null, 1));
+  console.log(decls.size, sels.size, JSON.stringify(only, null, 1).slice(0, 9000));
+});
