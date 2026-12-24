@@ -348,11 +348,3 @@
   font: 700 13px Archivo, system-ui, sans-serif;
   color: var(--fd-sub);
 }
-
-/* The friend's profile: Trade under Challenge and the friend button, the whole row. */
-.pp-actions .pp-trade {
-  grid-column: 1 / -1;
-}
-.pp-trade .fr-badge {
-  margin-left: 2px;
-}

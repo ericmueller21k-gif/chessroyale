@@ -24747,6 +24747,13 @@ button.sq-tiny {
   font: 800 12px/1.4 Archivo, system-ui, sans-serif;
   white-space: nowrap;
 }
+/* The friend's profile: Trade under Challenge and the friend button, the whole row. (Here, not in trade.css, which loads with the trade page.) */
+.pp-actions .pp-trade {
+  grid-column: 1 / -1;
+}
+.pp-trade .fr-badge {
+  margin-left: 2px;
+}
 /* The computer's live panel: friends online, above the live line. */
 .fr-panel-head {
   display: flex;

@@ -155,7 +155,13 @@ test("two admin friends trade through the screens: Trade on the profile (its bad
 
   // Ann opens Bo's profile: Trade, under Challenge and the friend button. Its page opens over the profile.
   await ann.page.goto(`/profile/${bo.id}?nolanding`);
-  await ann.page.getByRole("button", { name: /^Trade/ }).click();
+  const annButton = ann.page.getByRole("button", { name: /^Trade/ });
+  // (As wide as its row before the trade page has loaded, which once brought the button's own styles with it: Dec 24.)
+  await expect(annButton).toBeEnabled();
+  const early = await annButton.evaluate((b) => ({ loaded: [...document.styleSheets].some((s) => /\/Trade-/.test(s.href ?? "")), short: b.parentElement!.clientWidth - b.getBoundingClientRect().width }));
+  expect(early.loaded, "the trade page's styles are in already").toBe(false);
+  expect(Math.abs(early.short), "the Trade button is narrower than its row").toBeLessThan(1);
+  await annButton.click();
   const annTrade = ann.page.getByTestId("trade-layer");
   await expect(annTrade.getByRole("heading", { name: "Trade with Bo Screens" })).toBeVisible();
   // She puts her hat in (from her locker, under the sides) and presses Ready.
