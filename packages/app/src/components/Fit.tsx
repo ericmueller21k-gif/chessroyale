@@ -168,7 +168,10 @@ function spill(box: HTMLElement): number {
   return pastLeft + pastRight;
 }
 
-/** The label's width and its box's with the English words, and how far they spill out of it. */
+/** The label's own width in CSS px, as its styles count it (a page zoomed for a tablet draws it bigger). */
+const ownWidth = (el: HTMLElement): number => parseFloat(getComputedStyle(el).width) || 0;
+
+/** The label's own width and its box's with the English words, and how far they spill out of it. */
 function english(el: HTMLElement, box: HTMLElement, en: string): { label: number; box: number; spills: number } {
   // (The English twin: a copy of the label with the English words at the label's own font, in its place for a moment. The label
   // itself is only hidden, never changed, as Preact keeps its words.)
@@ -180,7 +183,7 @@ function english(el: HTMLElement, box: HTMLElement, en: string): { label: number
   for (const n of [...twin.childNodes]) if (n instanceof Text) n.data = said.shift() ?? "";
   el.style.display = "none";
   box.insertBefore(twin, el);
-  const was = { label: twin.getBoundingClientRect().width, box: box.getBoundingClientRect().width, spills: spill(box) };
+  const was = { label: ownWidth(twin), box: box.getBoundingClientRect().width, spills: spill(box) };
   twin.remove();
   el.style.display = "";
   return was;
@@ -204,11 +207,11 @@ function fit(el: HTMLElement, en: string, hold: Hold): void {
   const style = getComputedStyle(el);
   const size = parseFloat(style.fontSize);
   // (The line keeps its height when the font gets smaller, so nothing under it moves up.)
-  const line = el.getBoundingClientRect().height;
+  const line = parseFloat(style.height);
   let px = size;
   // (A few rounds, as a font's width doesn't scale exactly with its size.)
   for (let round = 0; round < 4; round++) {
-    const width = el.getBoundingClientRect().width;
+    const width = hold === true ? ownWidth(el) : el.getBoundingClientRect().width;
     const over = hold === true ? width - own : growth(el, box, en);
     if (over < 0.5) break;
     if (width <= 0) break;
