@@ -1,0 +1,9 @@
+# Five layout fixes: the party's card, a draw offer, names at Rapid, two 320 px texts (Dec 24, 2026)
+
+Findings 119 to 123 of the layout audit. Eric: "Never have random shit flashing between screens."
+
+- **Your party's card** shows at once as this device last knew it, PLAY greyed until the server answers. It's one size whoever leads.
+- **A draw offer on a phone** keeps one 40 px row: the words on two lines, both buttons whole, dots only at the very end.
+- **A 1 v 1 clock** always has room for "10:00", so names are fitted once. On small phones its padding is 3 px, was 6.
+- **Home, your party in line:** "Bots fill the empty seats in your lobby after 60 s". The matchmaker waits as long for a party as for one player.
+- **320 px phones:** smaller letters for the lines in the start (9 px) and the status line (14 px).

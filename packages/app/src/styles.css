@@ -25624,8 +25624,8 @@ button.sq-tiny {
     display: none;
   }
   .dv-strip .dv-clock {
-    min-width: 69px;
-    padding: 0 6px;
+    min-width: 63px;
+    padding: 0 3px;
   }
 }
 /* (Any phone's strip, only while its name is too long: the points go first, then the name gets smaller words, and a name still cut at
@@ -25638,10 +25638,6 @@ button.sq-tiny {
 @container (max-width: 260px) {
   .dv-strip .dv-rank-btn .dv-rank {
     display: none;
-  }
-  .dv-strip .dv-clock {
-    min-width: 63px;
-    padding: 0 3px;
   }
 }
 .dv-strip-pawn {
@@ -25854,15 +25850,15 @@ button.sq-tiny {
   font-weight: 700;
 }
 /* The clock: always here, in chess's own style (m:ss, the last ten seconds in tenths). */
-/* (Its least width is "10:00"'s, here and in the narrow strips above, whatever it shows: the name beside it is fitted once, in the vote, and at
-   Rapid the clock then took 9 px of it. Dec 24.) */
+/* (Its least width holds "10:00", here and in the narrow strips above, so it's one width whatever it shows. The name beside it is fitted
+   once, in the vote; at Rapid the clock then took 9 px of it. Dec 24.) */
 .dv-clock {
   flex: none;
-  min-width: 73px;
+  min-width: 72px;
   text-align: center;
   font: 800 20px/30px "Archivo", sans-serif;
   font-variant-numeric: tabular-nums;
-  padding: 0 8px;
+  padding: 0 7px;
   border-radius: 8px;
   background: var(--surface-2);
   color: var(--muted);
@@ -26392,7 +26388,7 @@ button.sq-tiny {
     left: calc(var(--c) * 25%);
     width: 25%;
     /* (12 px from a 290 px board, a 360 px phone's; smaller only on a 320 px phone's, 220 px, where "Good luck!" ran out of its tile.) */
-    font-size: clamp(8px, calc(var(--board-size) * 0.0414), 12px);
+    font-size: clamp(8px, calc(var(--board-size) * 0.0417), 12px);
     white-space: nowrap;
     overflow-wrap: normal;
     scale: 0.94;
