@@ -2006,7 +2006,7 @@ export function LockerPanel({ onShop, onChampions, loading, demo }: { onShop?: (
         <div class="shop-tabs locker-trade" role="group" aria-label={t("locker.show")} data-testid="locker-trade">
           {TRADE_FILTERS.map((f) => (
             <button type="button" key={f} aria-pressed={trade === f} class={trade === f ? "on" : ""} data-tut={f === "no" ? "locker-never" : undefined} onClick={() => setTrade(f)}>
-              {t(`locker.trade.${f}`)}
+              <Fit k={`locker.trade.${f}`} />
             </button>
           ))}
         </div>
