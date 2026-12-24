@@ -7,6 +7,7 @@
  */
 import { CRATE_SLOT, TRACKERS, etchingDef, slotsUsed, type EtchCounts, type EtchStat, type EtchTier, type Mover, type Taken } from "@chessroyale/core";
 import type { EtchingView } from "../account.ts";
+import { Fit } from "../components/Fit.tsx";
 import { Glyph } from "../components/Glyph.tsx";
 import { num, t, type Key } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
@@ -98,7 +99,7 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
         <TierGem tier={e.tier} />
         <EtchMark stat={def.stat} />
         <span class="ss-row-name ss-prism">{name}</span>
-        {own && <span class="ss-own">{t("scoresheets.inGame")}</span>}
+        {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
         <span class="ss-grand-counts">
           <span>
             {rich("scoresheets.captures", { shown: <b>{num(e.count)}</b> }, { n: e.count })}
@@ -121,7 +122,7 @@ export function EtchRow({ e, plus }: { e: Pick<EtchingView, "etching" | "tier" |
       <TierGem tier={e.tier} />
       {def && <EtchMark stat={def.stat} />}
       <span class="ss-row-name">{name}</span>
-      {own && <span class="ss-own">{t("scoresheets.inGame")}</span>}
+      {own && <span class="ss-own"><Fit k="scoresheets.inGame" hold /></span>}
       {/* (As wide as the English count: Spanish writes 1234, and the name would take the comma's room.) */}
       <strong class="ss-row-count">
         <span style={{ minWidth: `${e.count.toLocaleString("en-US").length}ch` }}>{num(e.count)}</span>

@@ -10,6 +10,9 @@
   gap: 4px;
   text-align: center;
 }
+.ct-buy > :is(h2, p) {
+  justify-self: stretch;
+}
 .ct-buy h2 {
   margin: 0;
   font-size: 22px;

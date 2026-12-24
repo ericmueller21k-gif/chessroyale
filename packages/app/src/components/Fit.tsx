@@ -1,4 +1,4 @@
-import type { RefObject } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { inEnglish, lang, t, type Key, type Vars } from "../i18n/index.ts";
 
@@ -16,8 +16,11 @@ import { inEnglish, lang, t, type Key, type Vars } from "../i18n/index.ts";
  */
 export const Fit = ({ k, vars, en = inEnglish(k, vars), hold }: { k: Key; vars?: Vars; en?: string; hold?: boolean }) => <FitWords words={t(k, vars)} en={en} hold={hold} />;
 
-/** A Fit for words made of more than one key (a rank's "Gold III"): `words` as shown, `en` the same in English. */
-export function FitWords({ words: shown, en, hold = false }: { words: string; en: string; hold?: boolean }) {
+/**
+ * A Fit for words made of more than one key (a rank's "Gold III"): `words` as shown, `en` the same in English. `drawn`: the words with a
+ * mark in them (a star), drawn in their place; `en` has "\0" where the mark is.
+ */
+export function FitWords({ words: shown, en, hold = false, drawn }: { words: string; en: string; hold?: boolean; drawn?: ComponentChildren }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -33,7 +36,7 @@ export function FitWords({ words: shown, en, hold = false }: { words: string; en
   }, [shown, en, hold]);
   return (
     <span class="fit" ref={ref}>
-      {shown}
+      {drawn ?? shown}
     </span>
   );
 }
@@ -167,11 +170,12 @@ function spill(box: HTMLElement): number {
 function english(el: HTMLElement, box: HTMLElement, en: string): { label: number; box: number; spills: number } {
   // (The English twin: a copy of the label with the English words at the label's own font, in its place for a moment. The label
   // itself is only hidden, never changed, as Preact keeps its words.)
-  const twin = el.cloneNode(false) as HTMLElement;
+  const twin = el.cloneNode(true) as HTMLElement;
   twin.style.fontSize = "";
   twin.style.lineHeight = "";
   twin.style.minWidth = "";
-  twin.textContent = en;
+  const said = en.split("\0");
+  for (const n of [...twin.childNodes]) if (n instanceof Text) n.data = said.shift() ?? "";
   el.style.display = "none";
   box.insertBefore(twin, el);
   const was = { label: twin.getBoundingClientRect().width, box: box.getBoundingClientRect().width, spills: spill(box) };

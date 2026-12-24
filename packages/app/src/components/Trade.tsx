@@ -17,6 +17,7 @@ import {
   type TraderHold,
 } from "@chessroyale/core";
 import { BackButton } from "./FrontDoor.tsx";
+import { Fit } from "./Fit.tsx";
 import { ItemArt } from "./Items.tsx";
 import { PageLayer } from "./PageLayer.tsx";
 import { colorName } from "../screens/Crates.tsx";
@@ -110,7 +111,7 @@ function Slots({ items, etchings }: { items: readonly TradeItem[]; etchings: Etc
   );
 }
 
-const Chip = ({ on }: { on: boolean }) => <span class={`trade-ready${on ? " on" : ""}`}>{on ? `✓ ${t("trades.ready")}` : t("trades.notReady")}</span>;
+const Chip = ({ on }: { on: boolean }) => <span class={`trade-ready${on ? " on" : ""}`}>{on ? "✓ " : ""}<Fit key={String(on)} k={on ? "trades.ready" : "trades.notReady"} hold /></span>;
 
 /** A list of copies on the final screen: each one's picture, name, color and purity. */
 function FinalList({ items, etchings }: { items: readonly TradeItem[]; etchings: Etchings }) {
@@ -230,7 +231,7 @@ export function TradePage(p: TradePageProps) {
           disabled={stopped || p.busy || (!trade.ready.me && trade.give.length + trade.get.length === 0)}
           onClick={() => p.onReady(!trade.ready.me)}
         >
-          {trade.ready.me ? t("trades.notReady") : gift ? t("trades.readyToSend") : t("trades.ready")}
+          <Fit k={trade.ready.me ? "trades.notReady" : gift ? "trades.readyToSend" : "trades.ready"} />
         </button>
       </div>
       {p.note && (

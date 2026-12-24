@@ -35,6 +35,27 @@
   align-content: start;
   gap: 1px;
 }
+/* (A gem is as wide as its English name in every language, so its neighbors stay in place: that name, not drawn, lies under the one
+   shown. A longer name, "Ungewöhnlich", first takes `--room` of the free space on each side, then a smaller font: Fit.) */
+.bo-gems li::before {
+  content: attr(data-en);
+  grid-area: 3 / 1;
+  visibility: hidden;
+}
+.bo-gems span {
+  --room: 7px;
+  grid-area: 3 / 1;
+  box-sizing: border-box;
+  width: 0;
+  min-width: calc(100% + 2 * var(--room));
+  margin-inline: calc(-1 * var(--room));
+  text-align: center;
+}
+.bo-gems .fit {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+}
 .bo-gems i {
   width: 11px;
   height: 11px;
@@ -48,14 +69,27 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+/* (Six, a Boss Crate's: 8 px between them.) */
+.bo-gems.six span {
+  --room: 3px;
+}
 /* (A champion's twelve colors: two rows of six, "Stained Glass" on two lines.) */
 .bo-gems.many {
   display: grid;
   grid-template-columns: repeat(6, auto);
   row-gap: 5px;
 }
-.bo-gems.many span {
+.bo-gems.many li::before {
   width: min-content;
+}
+.bo-gems.many span {
+  --room: 6px;
+}
+.bo-gems.many .two {
+  width: min-content;
+  min-width: 0;
+  margin: 0;
+  text-align: inherit;
 }
 .bo-rows {
   display: grid;

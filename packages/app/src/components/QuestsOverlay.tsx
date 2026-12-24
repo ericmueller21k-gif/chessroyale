@@ -324,11 +324,11 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
         </button>
         <header class="qo-head">
           <h2 id="qo-title" class="qo-title">
-            {t("quests.title")}
+            <Fit k="quests.title" />
           </h2>
           <span class="qo-when">
             <ClockIcon />
-            {paused ? t("quests.paused") : t("quests.newIn", { time: dailyResetIn })}
+            {paused ? t("quests.paused") : <Fit k="quests.newIn" vars={{ time: dailyResetIn }} />}
           </span>
         </header>
         <StreakTrack streak={streak} onAbout={() => setNote(true)} />

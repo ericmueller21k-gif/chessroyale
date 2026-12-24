@@ -45,6 +45,8 @@ export interface WelcomeRowView {
   fill: number;
   /** The meter's words: "Level 3/5", "5/25". */
   meter: string;
+  /** The first's: its meter counts your level. */
+  byLevel: boolean;
   state: WelcomeRowState;
   /** Ready and your level is WELCOME_GIFT.openLevel or more: its Open works. */
   canOpen: boolean;
@@ -93,6 +95,7 @@ export function welcomeRows(w: WelcomeIn, signedIn: boolean, rides: readonly Wel
       done,
       fill: done / goal,
       meter: byLevel ? t("crates.levelMeter", { done, goal }) : `${done}/${goal}`,
+      byLevel,
       state,
       canOpen,
       line,

@@ -1,6 +1,6 @@
 import { CHROMAS, CRATE_BONUS, ETCH_TIERS, FISCHER, MYTHIC_CRATE, PAYMENTS, RIDER, TRACKERS, championOdds, championPool, bundleCrates, centsForCoins, crateAndKey, etchingChance, keyOdds, offerOdds, presentChance, tierEtchings, tierInfo, type ChampionCopy, type CrateOffer, type ItemTier, type OfferOdds, type ShopOffer } from "@chessroyale/core";
-import { num, t } from "../i18n/index.ts";
-import { colorWord, oneOfCrates, percent, tierWord, usd } from "../i18n/shop-parts.tsx";
+import { inEnglish, num, t, type Key } from "../i18n/index.ts";
+import { colorKey, oneOfCrates, percent, usd } from "../i18n/shop-parts.tsx";
 
 /**
  * What a buy pop-up says about something random (Dec 23; docs/areas/shop.md, "A buy's odds"): its odds by rarity, the rarest item's chance,
@@ -10,10 +10,13 @@ import { colorWord, oneOfCrates, percent, tierWord, usd } from "../i18n/shop-par
 /** One gem of the row: a rarity (or a champion's color), its color or two, and its chance out of 1. */
 export interface OddsGem {
   name: string;
+  /** Its name in English, whose width its place in the row keeps (buy-odds.css). */
+  en: string;
   color: string;
   color2?: string;
   chance: number;
 }
+const named = (key: Key) => ({ name: t(key), en: inEnglish(key) });
 /** A small row under the gems: `coins`, a price with the coin before it. */
 export interface OddsRow {
   name: string;
@@ -48,7 +51,7 @@ function oddsLabel(offer: ShopOffer): string | undefined {
 
 /** A crate strip's tile as a gem, in the colors of the crate's own page. */
 const tierGem = ({ tier, chance }: OfferOdds["tiers"][number]): OddsGem =>
-  tier === FISCHER ? { name: t("crates.transcendent"), color: tierInfo("legendary").color, chance } : tier === RIDER ? { name: t("crates.rider"), color: tierInfo("mythic").color, chance } : { name: tierWord(tier as ItemTier), color: tierInfo(tier as ItemTier).color, chance };
+  tier === FISCHER ? { ...named("crates.transcendent"), color: tierInfo("legendary").color, chance } : tier === RIDER ? { ...named("crates.rider"), color: tierInfo("mythic").color, chance } : { ...named(`locker.tier.${tier as ItemTier}`), color: tierInfo(tier as ItemTier).color, chance };
 
 /** `priceOf`: the prices the page shows (account.ts priceNow). `sold`: whether coins are sold for money. */
 export function crateFacts(offer: ShopOffer, priceOf: (o: ShopOffer) => number, sold: boolean = PAYMENTS.live, admin = false): { label?: string; gems: OddsGem[]; rows: OddsRow[] } {
@@ -77,7 +80,7 @@ export function championFacts(owned: readonly ChampionCopy[], roll: readonly str
     // (Always in this order, most common first: a color you have all of says 0% in its place.)
     gems: [...CHROMAS]
       .sort((a, b) => b.weight - a.weight)
-      .map(({ id, hex, hex2 }) => ({ name: colorWord(id), color: hex, ...(hex2 ? { color2: hex2 } : {}), chance: odds.chromas.find((c) => c.id === id)!.chance })),
+      .map(({ id, hex, hex2 }) => ({ ...named(colorKey(id)), color: hex, ...(hex2 ? { color2: hex2 } : {}), chance: odds.chromas.find((c) => c.id === id)!.chance })),
     rows: pool.length
       ? [
           { name: t("crates.oddsChampion"), value: range(chance(Math.min(...each)), chance(Math.max(...each))) },

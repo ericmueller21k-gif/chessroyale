@@ -7617,7 +7617,9 @@ body:has(.gk-command) > .dk-plus {
   width: 96px;
   height: 88px;
 }
+/* (As wide as the card, so a longer name in another language has all of it before it gets smaller: Fit.) */
 .shop-card strong {
+  justify-self: stretch;
   font-size: 17px;
   font-weight: 900;
   line-height: 1.15;
@@ -9592,6 +9594,10 @@ body:has(.gk-command) > .dk-plus {
   font-weight: 900;
   line-height: 1.1;
 }
+.score-cell > :is(b, small) {
+  justify-self: stretch;
+  text-align: center;
+}
 .score-cell small {
   font-size: 11px;
   font-weight: 700;
@@ -10908,6 +10914,10 @@ body:has(.gk-command) > .dk-plus {
 }
 .locker-dialog p {
   margin: 2px 0;
+}
+/* (Its words are as wide as the box, centered in it, so none is wider or narrower than another language's.) */
+.locker-dialog > :is(.ff-title, p, strong, .small, .shop-pop-note) {
+  justify-self: stretch;
 }
 .locker-dialog-art {
   width: 84px;
