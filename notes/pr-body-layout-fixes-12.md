@@ -1,4 +1,4 @@
-Title: The 50 v 50's numbers clear of the clock in medium windows, and three tower items clear of the hearts
+# The 50 v 50's numbers clear of the clock in medium windows, and three tower items clear of the hearts
 
 Lane: light (CSS, and a few words marked in the markup).
 
