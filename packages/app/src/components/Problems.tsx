@@ -3,13 +3,13 @@ import { t, type Key } from "../i18n/index.ts";
 import { Component, type ComponentChildren } from "preact";
 import { dropShell } from "../shell.ts";
 import { useEffect, useState } from "preact/hooks";
-import { BackStep } from "../back-steps.ts";
-import { useEscape } from "../hooks.ts";
 import { limitedGuest, youngGuest } from "../account.ts";
 import { openSignUp } from "../signup-prompt.ts";
 import { captureError, reportProblem, type ReportKind } from "../problems.ts";
 import { FdButton } from "./FrontDoor.tsx";
 import { Glyph, type GlyphId } from "./Glyph.tsx";
+import { BackStep } from "../back-steps.ts";
+import { useEscape } from "../hooks.ts";
 
 /**
  * The app's one error boundary, at its root (main.tsx): a render error is reported, and instead of a blank page the

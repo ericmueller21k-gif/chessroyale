@@ -181,9 +181,9 @@ function EditSheet({ onClose, drawFirst = false }: { onClose: () => void; drawFi
   const [name, setName] = useState(u?.name ?? "");
   // (Home's icon opens the sheet already drawing: straight to the picker.)
   const [drawing, setDrawing] = useState(drawFirst && !u?.nameHeld);
+  useEscape(onClose);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEscape(onClose);
   if (!u) return null;
   const save = async () => {
     setBusy(true);
