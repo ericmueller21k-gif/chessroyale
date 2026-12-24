@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef, slotsUsed, priceMoved } from "@chessroyale/core";
+import { FORGE_CRATE_ID, FORGE_LINES, QUESTS, TRACKERS, TRADE_LINES, etchingDef, slotsUsed, centsForCoins, priceMoved } from "@chessroyale/core";
 import { BOARD_SEL, asServerAdmin, bossAloneFromHome, giveItems, localSql, named, oneXpDay, pageAccountId, setCoins, submitMove, tapInTown, test, watchFor } from "./helpers.ts";
 
 /**
@@ -13,7 +13,7 @@ const room = (page: Page) => page.locator("canvas.town-shop-canvas");
 
 /** Into the town shop's room (the town by day, its door's Go in), and a tap on the walrus until his card opens. */
 async function walrusCard(page: Page) {
-  await page.goto("/town?sky=day");
+  await page.goto("/town?sky=day&coinsales");
   await expect(page.locator("canvas.town-canvas")).toHaveAttribute("data-ready", "1", { timeout: 60_000 });
   const door = await tapInTown(page, "shop", "shop", page.getByRole("dialog", { name: "Shop", exact: true }), { glide: [0, 39] });
   await door.getByRole("button", { name: "Go in" }).click();
@@ -56,14 +56,21 @@ test("the walrus's Forge (Dec 17): greyed with why when nothing can be forged; b
   await expect(card.locator("#fg-buy-why")).toHaveText("Your coins: 1,000");
   // (Another price at the server, Dec 23: nothing is charged, and the button shows it. The real server's is still the first one, so it
   // refuses that too, and the button follows it.)
+  // (What the coins cost in dollars follows it too: shown by `?coinsales`, as coins aren't sold yet.)
   const now = TRACKERS.forgePrice + 50;
+  const usd = (coins: number) => `$${(centsForCoins(coins) / 100).toFixed(2)}`;
+  expect(usd(now)).not.toBe(usd(TRACKERS.forgePrice));
+  const dollars = card.locator(".bo-rows div", { hasText: "To buy these coins" }).locator("dd");
+  await expect(dollars).toHaveText(usd(TRACKERS.forgePrice));
   await page.route("**/api/shop/forge", (r) => r.fulfill({ status: 409, json: { message: priceMoved(now), price: now } }), { times: 1 });
   await buy.click();
   await expect(card.locator("#fg-buy-why")).toHaveText(priceMoved(now));
   await expect(buy).toContainText(String(now));
+  await expect(dollars).toHaveText(usd(now));
   await buy.click();
   await expect(card.locator("#fg-buy-why")).toHaveText(priceMoved(TRACKERS.forgePrice));
   await expect(buy).toContainText(String(TRACKERS.forgePrice));
+  await expect(dollars).toHaveText(usd(TRACKERS.forgePrice));
   await buy.click();
 
   // The sword's moment: a tap jumps to its end, its tier named; then Pick an item.
