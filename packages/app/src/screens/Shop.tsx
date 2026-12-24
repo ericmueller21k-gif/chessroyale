@@ -298,7 +298,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
           <svg viewBox="0 0 20 14" aria-hidden="true">
             <path d="M2 12 L1 3 L6 7 L10 1 L14 7 L19 3 L18 12 Z" fill="currentColor" />
           </svg>
-          {t("shop.specialOffer")}
+          <Fit k="shop.specialOffer" />
         </span>
         {ribbon("bundle")}
         <span class="shop-offer-art">
@@ -336,7 +336,7 @@ function ShopPage({ onCrates }: { onCrates: () => void }) {
             <span class="shop-card-art">
               <Art />
             </span>
-            <strong>{name()}</strong>
+            <strong>{id === "key" ? <Fit k="shop.key" /> : name()}</strong>
             <span class="shop-card-line">{t(line)}</span>
             <Price id={id} onTap={tap(id)} />
           </div>

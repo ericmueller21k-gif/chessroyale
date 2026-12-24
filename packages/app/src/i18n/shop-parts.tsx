@@ -1,7 +1,7 @@
 import { CAPSULE_TEXT, CHAMPION_LINES, CHROMAS, CRATE_BONUS, ETCH_TIERS, SHOP, TRACKERS, bundleCrates, crateName, itemColor, itemDef, neverTrades, ownColors, shopBossCrates, tierChance, type CrateOffer, type ItemSlot, type ItemTier } from "@chessroyale/core";
 import { KEY_LOST_LINE, NEEDS_ACCOUNT_LINE, SIGNED_OUT_LINE } from "../account.ts";
 import { listed } from "./list.ts";
-import { lang, locale, num, t, type Key } from "./index.ts";
+import { inEnglish, lang, locale, num, t, type Key } from "./index.ts";
 
 /**
  * What the texts of the shop, the locker and the other item screens share (docs/areas/languages.md): numbers, lists, and the names of
@@ -34,7 +34,8 @@ export const tierWord = (tier: ItemTier): string => t(`locker.tier.${tier}`);
 export const slotWord = (slot: ItemSlot): string => t(`locker.slot.${slot}`);
 
 /** An item's color, or a champion's: "Midnight". */
-export const colorWord = (color: string): string => t(`locker.color.${CHAMPION_COLORS.has(color) ? color : itemColor(color).id}` as Key);
+export const colorWord = (color: string): string => t(colorKey(color));
+export const colorKey = (color: string): Key => `locker.color.${CHAMPION_COLORS.has(color) ? color : itemColor(color).id}` as Key;
 /** The champions' own colors, which no item comes in. */
 const CHAMPION_COLORS: ReadonlySet<string> = new Set(CHROMAS.map((c) => c.id));
 
@@ -70,10 +71,12 @@ export function wordsOf(e: unknown, otherwise: Key = "common.wrong"): string {
 
 /** "every other level", as core's everyLevel; starting a sentence in English. */
 export const everyLevelWords = (n: number): string => (n <= 1 ? t("crates.everyLevel") : n === 2 ? t("crates.everyOther") : t("crates.everyNth", { n }));
-/** The odds of a purity band (core's purityOddsText): "0.4%", or "1 in 10,000" where a percentage would be too small to read. */
-export function purityOdds(weight: number, total = 100): string {
+/** The odds of a purity band (core's purityOddsText): "0.4%", or "1 in 10,000" where a percentage would be too small to read. `english`: in English (a Fit's measure). */
+export function purityOdds(weight: number, total = 100, english = false): string {
   const p = (weight / total) * 100;
-  return p < 0.1 ? t("crates.oneIn", { n: num(Math.round(100 / p)) }) : percent(Number(p.toFixed(3)));
+  const one = Math.round(100 / p);
+  if (p < 0.1) return english ? inEnglish("crates.oneIn", { n: one.toLocaleString("en-US") }) : t("crates.oneIn", { n: num(one) });
+  return english ? `${Number(p.toFixed(3))}%` : percent(Number(p.toFixed(3)));
 }
 /** What a crate is or holds, under its name: core's `blurb` in the language shown (a boss's crate: its ride and the Beta Crate's gear). */
 export const crateBlurb = (c: { id: string; ride?: string }): string => (c.ride ? t("crates.blurb.boss", { ride: itemDef(c.ride)!.name }) : t(`crates.blurb.${c.id}` as Key));

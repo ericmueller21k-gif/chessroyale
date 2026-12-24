@@ -324,7 +324,7 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
         </button>
         <header class="qo-head">
           <h2 id="qo-title" class="qo-title">
-            {t("quests.title")}
+            <Fit k="quests.title" />
           </h2>
           <span class="qo-when">
             <ClockIcon />
@@ -341,7 +341,7 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
           <span>{t("quests.weekly")}</span>
           <span class="qo-label-when">
             <ClockIcon />
-            {t("quests.resetsIn", { time: weeklyResetIn })}
+            <Fit k="quests.resetsIn" vars={{ time: weeklyResetIn }} />
           </span>
         </div>
         <ul class="qo-rows">

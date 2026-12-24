@@ -303,7 +303,7 @@ export function ChampionOpen({ champion, chroma, noTrade, onDone, onUse, still }
             </h2>
             <strong class="cho-color">{colorWord(chroma)}</strong>
             <span class="cho-chance">{t("champions.chance", { chance: percent(CHROMAS.find((c) => c.id === chroma)!.weight) })}</span>
-            {noTrade && <span class="not-tradeable">{t("locker.notTradeable")}</span>}
+            {noTrade && <span class="not-tradeable"><Fit k="locker.notTradeable" hold /></span>}
           </div>
           <div class="cho-done" onPointerDown={(e) => ended && e.stopPropagation()}>
             {onUse && (
