@@ -1488,6 +1488,11 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
 - **Dec 24, 05:55Z: translators' brief** is `notes/briefs/translators.md` (five languages, one helper each, own files only). They start when #1764, the server lines and
   **claude/languages-ready** (Cyrillic for two fonts, more screens in the guard, its time on CI; session_01JuCWRsLyUaDAsumS4WHQGV) are in main; Russian and German first if only two
   may run. **#1767** (claude/tutorial-menu-light, b79f58787): merge on green + the layout watch's look at the two menus.
+- **Dec 24, 06:14Z: MAIN IS RED at d23634b24** (1,981 passed, 1 flaky: town-street-render.spec.ts:515, a bot stood on the square it taps). Fix: my PR from
+  claude/gallant-hamilton-laoi45; it merges first, nothing else until then. Waiting: #1765 (layout watch MERGE), #1767 (MERGE), #1760, #1766, #1764. **Server lines: FIX FIRST**
+  (early review; four points sent to session_01JuCWRsLyUaDAsumS4WHQGV). **Layout walk of main:** 106 champion's first line over your own row in a raid on phones, 107 the clerk's card
+  over his words, 108 Settings' lone ">", 109 "Friends" alone on a row in the profile, 110 the 14th token alone; pictures on claude/layout-audit e7caf784.
+  Eric's question for later: "Go to inventory" from the Welcome window opens Crates without the side menu on a computer. #1765's weekly XP could be 15 px where it had room.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
