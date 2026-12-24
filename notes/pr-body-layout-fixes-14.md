@@ -5,8 +5,9 @@ Findings 106 to 110 of the layout walk, "Go to inventory" and the weekly's XP.
 **What players see**
 - **Boss battles with others, phones and the upright tablet:** nothing your champion says covers your row of the players' list, whatever your
   place, or the newest chat line where Chat has room to show one. His box is under your row, else over it. Nothing else moves. On short phones
-  the longest tips may lie over Players / Moves / Chat: a tap goes through to the tab (his box is `pointer-events: none`).
-  He is quiet only at 320 px wide, with teammates, for his longest tips.
+  the longest tips may lie over Players / Moves / Chat: a tap goes through to the tab (his box is `pointer-events: none`). With Chat open,
+  nothing he says covers the field you type in, its buttons or Send, from the frame you tap Chat. He is quiet only at 320 px wide, with
+  teammates, for his longest tips.
 - **Welcome window, Go to inventory:** opens the shop's own page, with the side menu on a computer. After a match it is still a layer.
 - **The tower's clerk:** his words end as his card opens.
 - **Settings:** a link's "›" stays with its last word, in every language.
@@ -22,7 +23,8 @@ No new text. Nothing on record shows Eric asked for any of the seven as they wer
 **Checks added** (no guard of a rule in eric.md is touched)
 - `board-layout.spec.ts`: his longest line and longest tip off your row in places 1 to 3 at three phone sizes, the tabs taking taps.
 - `silly-fit.ts`: no line that teaches covers your row, in every battle that spec measures.
-- `silly-fit.spec.ts`: with Chat open, the longest tip off the newest line at four sizes (seen failing on the build before that fix).
+- `silly-fit.spec.ts`: Chat tapped mid-line from each tab, then typing: the longest tip off the field and the newest line in every frame,
+  at seven phone sizes (seen failing on the code before: 40 px, every frame).
 - `welcome-crate.spec.ts`: the last row of tokens at least half as full as the first, at seven widths.
 
 **Tests run here**, with main (45808c1a6) merged in: typecheck, the app's units (4870), and the checks above. On main 324c15459:
