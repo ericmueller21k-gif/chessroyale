@@ -1837,6 +1837,19 @@ p {
   font-size: 9px;
   margin-right: 1px;
 }
+/* (The small lists' rating: its text 11 px at the most and its flame smaller, so a flame and four digits stay in the column, 4 px or
+   more clear of the power-ups, every row's right edge in one line. Dec 24: "1942" and "0" read as "19420".) */
+.tower-mini .t-elo,
+.tower-mini .tower-head span:nth-child(5) {
+  padding-right: 2px;
+}
+.tower-mini .t-elo {
+  font-size: 11px;
+}
+.tower-mini .t-elo .glyph-fire {
+  font-size: 7px;
+  margin-right: 0;
+}
 .t-avg,
 .t-bank {
   text-align: right;
@@ -4384,13 +4397,17 @@ button.history-label {
   max-width: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  /* (Broken only between words, Dec 24: "Maximilia / n Wolfe". `--ems`, the longest word's width (CrowdGhosts.tsx), draws it smaller to fit
+     the square, 8 px at the least; a word too long even then ends in dots.) */
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
   white-space: normal;
   text-align: center;
-  font-size: clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px);
+  --side: clamp(1px, calc(var(--board-size) * 0.006 - 1px), 3px);
+  font-size: clamp(8px, calc((var(--board-size) * 0.125 - 2.5px - 2 * var(--side)) / var(--ems, 1)), clamp(9px, calc(var(--board-size) * 0.0103 + 3.85px), 14px));
   line-height: 1.2;
   /* (1 px sides on a phone's board, so a six-letter name fits its square; 3 px from a tablet's up. Dec 21.) */
-  padding: 0 clamp(1px, calc(var(--board-size) * 0.006 - 1px), 3px);
+  padding: 0 var(--side);
 }
 /* "+N": everyone else who picked it, a badge on the piece's top-right corner. */
 .crowd-count {
@@ -17217,6 +17234,25 @@ img.qicon {
 }
 .qline.emoji .qline-text {
   font-size: 17px;
+}
+/* Where the feed scrolls, a long message is read whole: its words go on under the name, as the global chat's do (Dec 24). A `fit` feed keeps one
+   row a line: a longer one there wouldn't fit under the rest, and its box opens to the whole chat. */
+.qfeed.scroll .qline {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.qfeed.scroll .qline > * {
+  vertical-align: middle;
+}
+.qfeed.scroll .qline > * + * {
+  margin-left: 5px;
+}
+.qfeed.scroll .qicon {
+  display: inline-block;
+}
+.qfeed.scroll .qline-to {
+  display: inline-block;
 }
 .qline-to {
   flex: none;

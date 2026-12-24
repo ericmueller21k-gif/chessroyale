@@ -96,6 +96,31 @@
   font: 700 14px/1 Archivo, system-ui, sans-serif;
   white-space: nowrap;
 }
+/* (Who a party's floor waits for: over the lives, clear of the buttons on the right; more names take a second row, upward.) */
+.tw-room-wait {
+  position: absolute;
+  left: 14px;
+  bottom: 50px;
+  max-width: calc(100% - 170px);
+  z-index: 5;
+  margin: 0;
+  pointer-events: none;
+}
+.tw-room-wait span {
+  display: block;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(20, 12, 8, 0.82);
+  border: 1px solid #c9a24a;
+  color: #f6e7c1;
+  font: 700 14px/1.25 Archivo, system-ui, sans-serif;
+}
+/* (A wide room: it ends before your pawn, in the middle.) */
+@media (min-width: 700px) {
+  .tw-room-wait {
+    max-width: calc(50% - 50px);
+  }
+}
 .tw-room-lives .tw-heart {
   width: 17px;
   height: 15px;
@@ -333,6 +358,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.tw-seats[data-tight] .tw-seat {
+  gap: 2px;
+  padding-inline: 3px;
+}
+/* (Too long at 11 px: two rows in the seat's own height, broken between words; a word too long for a row ends in dots. Dec 24.) */
+.tw-seat-name.fit-two {
+  max-height: 24px;
+  line-height: 12px;
+  text-align: center;
+  white-space: normal;
 }
 .tw-seat-mark {
   flex: none;
@@ -1243,7 +1279,8 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.tws-top h2 {
+/* (`.tws` too: the shop is a page in a town card, whose own title keeps 6 px under it. Dec 24.) */
+.tws .tws-top h2 {
   margin: 0;
   font: 400 22px/1 "Archivo Black", Archivo, sans-serif;
 }
