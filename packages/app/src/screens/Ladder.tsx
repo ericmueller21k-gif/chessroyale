@@ -126,7 +126,7 @@ function LadderPage({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => 
               </div>
             ))
           ) : (
-            <p class="ld-empty">{t(places ? "ladder.emptyMatches" : "ladder.emptyGames", { mode: modeName })}</p>
+            <p class="ld-empty">{t("ladder.empty")}</p>
           )
         ) : failed ? (
           <div class="ld-empty">
