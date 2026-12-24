@@ -1292,8 +1292,7 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   default's pop, Big Boy's stools dropping, Alfil's table showing through the crumble: `hopStart`, or `hopBack` in its data) you each take a little hop back
   (`hopMs`, `hopUp`) to `clear` (you 2.2, the boss 2.6 squares from the table's middle: `Marks.youClear` / `bossClear`), so no part
   of either near the floor stands in front of a stool (a unit test measures every boss's drawing, its attack's feet and the pawn).
-- **The flow** (`nextFlow`, pure): the boss's card's **"Challenge alone"**, its confirm **"Challenge Babur?"** / "You'll fight Babur in
-  Boss Battle, then come back here." / **Fight** / Stay. Fight keeps where you stand (`standOf`), and you and the boss walk to its
+- **The flow** (`nextFlow`, pure): the boss's card's **"Challenge alone"**, its confirm **"Challenge Babur?"** / **Fight** / Stay. Fight keeps where you stand (`standOf`), and you and the boss walk to its
   door (both at `doorStepMs`, the town's walking pace, not your run) and in (the shop's zoom and fade; the room and the intro load only now: `shops/intro.ts`, and Alfil's
   art, `shops/alfil-intro-art.ts`, Big Boy's, `shops/bigboy-intro-art.ts`, Timber's, `shops/timber-intro-art.ts` with his moves, or Hollow's, `shops/hollow-intro-art.ts` with his, `characters/hollow-intro.ts`;
   `characters/timber-intro.ts`). Inside (the room in challenge mode: no cards, no walking by tap, its own framing per layout,

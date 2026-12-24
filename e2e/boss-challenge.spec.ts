@@ -93,7 +93,6 @@ async function toConfirm(page: Page, id = "alfil", name = "Alfil") {
   await card.getByRole("button", { name: "Challenge alone" }).click();
   const confirm = page.getByRole("dialog", { name: `Challenge ${name}?` });
   await expect(confirm.getByRole("heading", { name: `Challenge ${name}?` })).toBeVisible();
-  await expect(confirm.getByText(`You'll fight ${name} in Boss Battle, then come back here.`)).toBeVisible();
   await expect(confirm.getByRole("button")).toHaveText(["Fight", "Stay"]);
   // Where you stand as you challenge him (the tap on him walked you up to him: once you've stopped).
   await expect.poll(async () => (await youNow(page))?.moving, { message: "you've walked up to him" }).toBe(false);

@@ -1587,7 +1587,6 @@ export function TownScreen({
             {card && home && card.confirm && introOf(home.id) && (
               <>
                 <h2>{t("town.challengeAsk", { boss: home.boss })}</h2>
-                <p class="town-card-text">{t("town.fightThenBack", { boss: home.boss })}</p>
                 <button type="button" class="town-btn primary" onClick={() => fight(card.i)}>
                   <Fit k="town.fight" />
                 </button>
