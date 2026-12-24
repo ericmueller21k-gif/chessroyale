@@ -20,7 +20,7 @@ under 9. Each keeps the short word it has or gets a shorter one. Where neither e
 | locker.notTradeable, on a tile | de Nicht tauschbar | 8.9 / 10 |
 
 **Accepted under 9 px (the director, Dec 24):** Красный, Vermelho and Перламутр keep the everyday word. With the follow-up (`claude/languages-fits-shop`
-at 96489b5b3) they're drawn at 8.6, 8.4 and 8.3 px on a crate's color chips, and at 8 px or more on a trade's card. Шалфей is 9.8 px there now.
+, #1791) they're drawn at 8.6, 8.4 and 8.3 px on a crate's color chips, and at 8 px or more on a trade's card. Шалфей is 9.8 px there now.
 
 **Also to fix in the languages' files**
 - **pt, ru** once trades.ready is Pronto / Готово, the lines that name that button must say the same word: trades.how still says "Certo" and «ОК».
@@ -92,7 +92,7 @@ Where nothing shorter is found, the small size stays as it is today.
 - **"Not tradeable" on a tile:** de 8.9, ru 9.4 / 10. (These two keep their short word: part 3.)
 - **Color chips on a crate's page** / 12, with the follow-up: ru Перламутр 8.3, Красный 8.6, Шалфей 9.8; pt Vermelho 8.4; es Medianoche 10.2; fr Rouge 10.5; de Mitternacht and
   Ozeanblau 10.8. The rest are 10.9 or more.
-- **A trade card's two colors** / 11, with the follow-up: ru pairs with Перламутр 8.0 to 8.25 on phones and in a small window; pt Vermelho e Esmeralda 8.5; fr Rouge/Émeraude, es Medianoche's
+- **A trade card's two colors** / 11, with the follow-up: ru pairs with Перламутр 8.0 to 8.25 on phones and in a small window; pt Vermelho e Esmeralda 8.5 (all accepted, the director, Dec 24); fr Rouge/Émeraude, es Medianoche's
   pairs and Salvia/Medianoche 8.75. The rest are 9 or more.
 - **Odds names, only on a 360 px phone** / 11: the Boss Crate's six: de Gewöhnlich and Ungewöhnlich 9.5, Selten 10.0, Episch 10.2; pt Cavaleiro and Transcendente 9.4; fr Monture and Transcendant 10.4;
   ru Необычный and Редкий 10.2, Эпик 10.5. A champion's twelve colors: ru Инферно and Перламутр 9.1, Царский 9.9, Витраж 10.9; es Cobalto and Medianoche 10.5.
