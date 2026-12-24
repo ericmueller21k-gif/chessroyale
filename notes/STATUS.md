@@ -1346,6 +1346,8 @@ checked (crops good), helper archived; CI running on 89257471 (watcher b5dq2q19s
   a placeholder test and a shorter guard; its author fixes, last merge of main when I say, then a delta review.
 - **Dec 24, 01:07Z: Layout fixes 12** (claude/layout-fixes-12, brief of that name): the 50 v 50's clock over your points and the cut line at 1100 to 1366 wide,
   and the tower's item chip. It starts from claude/first-hour.
+- **Dec 24, 01:11Z: crash hunt 3 review: FIX FIRST** (the server's move too strong on easy levels, raids waiting 15 s a person, a late answer lost, hunt not fully
+  seeded): back with its author, then a delta by session_01JuCWRtQXLFnsU71cSXsHa2. #1742 is live.
 - **Random items rules** are done and adopted (claude/random-items-rules, c7a3a7064; its PR is held until the five changes are in). claude/shop-odds builds the ones that need no answer: session_01JuCWRvLq88oTfkmC4ibSHs, mockups first. **Asked Eric 21:14Z:** the 25% bonus crate, and the extra near misses in the opening. Before trades open: keep the ban on selling items for money.
 - **MAIN IS RED at 18911aa3a** (1,944/0/2 flaky, dungeon-save.spec.ts:646, a test race with the page's own reload). Fix: claude/gallant-hamilton-laoi45, 7c8d6bf44ffc1bf3d841bc7d1c43cd3b1d8d7fb0. **Nothing else merges before it.** 62d6b4020's run has the same test: a flake there is this one.
 - **#1731** crash hunt, part 1: e62824f9691c1f02013252bf6c31734ca1d4ee05, read; merge on green. 7,200 battles, no crash, no stuck turn, two small rule bugs fixed. The hunt goes on (two boards, the dungeon, real screens, online).
