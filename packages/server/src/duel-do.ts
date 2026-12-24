@@ -344,7 +344,7 @@ export class DuelGame extends DurableObject<Env> {
   /**
    * A player who pressed the queue's Cancel after they were paired (the queue's cancel answered this game): their own Abort or
    * Resign (ranked's leave rules decide what it costs: DuelCore.cancelled), except for one who never connected to it, pressed
-   * the moment it was found: called off, nobody's dodge. The other player hears it at once.
+   * the moment it was found: called off, nobody's dodge. One who is in the game now, on another device: nothing. The other player hears it at once.
    */
   async abandon(uid: string): Promise<void> {
     if (!this.record || (await this.closeIfDue())) return;

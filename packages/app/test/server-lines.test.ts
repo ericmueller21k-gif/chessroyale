@@ -18,7 +18,7 @@ import { NO_FIGHT, NOT_ENOUGH } from "../../server/src/hidden-room.ts";
 import { TOO_MANY } from "../../server/src/limits.ts";
 import { LEFT_MATCH, OTHER_ACCOUNT } from "../../server/src/lobby.ts";
 import { needToOpen } from "../../server/src/locker.ts";
-import { ALREADY_PLAYING, busyMessage } from "../../server/src/matchmaker.ts";
+import { busyMessage } from "../../server/src/matchmaker.ts";
 import { SANTA } from "../../server/src/santa-match.ts";
 import { NO_FORGE_CRATE } from "../../server/src/scoresheets.ts";
 import { SNOWMAN, SNOWMAN_WALL_FIRST } from "../../server/src/snowman-quest.ts";
@@ -107,7 +107,6 @@ const TABLES: Record<string, Table> = {
     leftMatch: LEFT_MATCH,
     otherSeat: OTHER_ACCOUNT,
     kicked: KICKED,
-    alreadyPlaying: ALREADY_PLAYING,
     snowmanWall: SNOWMAN_WALL_FIRST,
     throwaway: THROWAWAY_LINE,
     chatNotAllowed: names.CHAT_NOT_ALLOWED,

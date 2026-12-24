@@ -3,7 +3,7 @@ import { AUTOCHESS_PVP, LEAVES, OPS, PAYMENTS, RAID_SETTINGS, SANTA_MATCH, WATCH
 import { Lobby } from "./lobby-do.ts";
 import { SquadsLobby, SquadsParty } from "./squads-do.ts";
 import { squadsTestAllowed, testLobbyOptions } from "./squads-lobby.ts";
-import { ALREADY_PLAYING, Matchmaker, type DuelPlayAnswer } from "./matchmaker.ts";
+import { Matchmaker, type DuelPlayAnswer } from "./matchmaker.ts";
 import type { AcPlayer } from "@chessroyale/chess/autochess";
 import { AutoChessGame } from "./autochess-do.ts";
 import { acInviteBetween, acInviteFrom, areFriends, blocksOf, endAcInvite, mayInvite, sendInvite } from "./friends.ts";
@@ -843,7 +843,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
           open: () => mm.duelOpenGame(me.id),
           seated: (code) => mm.duelSeated(me.id, code),
         });
-        if (seat && "playing" in seat) return json({ message: ALREADY_PLAYING }, 409);
+        if (seat && "playing" in seat) return json(backInto(seat.playing));
         return seat ? json({ code: seat.code, ticket: testLadderTicket(seat.code), botRating: Math.round(rating) }) : json({ message: SERVER_LINES.noMatch }, 500);
       }
       const clock = Number(url.searchParams.get("clock"));
@@ -859,8 +859,8 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       const pool = may.pooled ? { pool: true } : {};
       const resident = me.resident === 1 ? { resident: true } : {};
       const first = await (await queue(false)).duelNext(null, { uid: me.id, search: searchOf(url), rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
-      // (One game at a time, Dec 3: the account's last game is still open, from another tab or device.)
-      if ("playing" in first) return json({ message: ALREADY_PLAYING }, 409);
+      // (One game at a time, Dec 3: the account's last game is still open, from another tab or device, so PLAY goes back into it, Dec 24.)
+      if ("playing" in first) return json(backInto(first.playing));
       return json({ ...first, botRating: Math.round(rating) });
     } catch (e) {
       if (overloaded(e)) throw e; // ("Busy": the search goes on, reads.ts overloadAnswer.)
@@ -935,6 +935,9 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
   return status ? json({ open: true, phase: status.phase }) : json({ open: false, message: SERVER_LINES.gameEnded }, 404);
 }
 
+/** PLAY's answer to an account whose game is still on (another tab or device): back into it. */
+const backInto = (code: string) => ({ code, back: true });
+
 /** Which of the app's searches this is (`?search=<tab>-<n>`: queue.ts SearchId). */
 const searchOf = (url: URL): SearchId | undefined => {
   const m = /^(\w{8,32})-(\d{1,6})$/.exec(url.searchParams.get("search") ?? "");
@@ -992,7 +995,7 @@ async function autochessRoute(request: Request, env: Env, url: URL, waitUntil: W
       const quick = url.searchParams.get("quick") === "1" && (await testSwitches(request, env, waitUntil));
       const search = searchOf(url);
       const q = await queue();
-      const answer = (a: DuelPlayAnswer) => ("playing" in a ? { code: a.playing, back: true } : a);
+      const answer = (a: DuelPlayAnswer) => ("playing" in a ? backInto(a.playing) : a);
       const next = async (invite?: AcInvite) => answer(await q.autochessNext(null, { uid: me.id, search, player, blocks, ...(quick ? { quick } : {}), ...(invite ? { invite } : {}) }));
       /** Whether Auto chess against people is open to this account too. */
       const open = async (uid: string) => AUTOCHESS_PVP.live || env.TEST_SWITCHES === "1" || (await Promise.all([isTester(sql, uid), getUser(sql, uid).then((u) => isAdmin(env, u))])).includes(true);

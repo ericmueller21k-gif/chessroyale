@@ -85,6 +85,8 @@ export class MatchLink {
   private pingAt: number | null = null;
   private beat: ReturnType<typeof setInterval> | null = null;
   private startedAt = 0;
+  /** A Leave to this same place that coming in took back: said after all if it's put down before it's let in. */
+  private takenBack: (() => void) | undefined;
 
   constructor(private readonly host: LinkHost) {}
 
@@ -129,7 +131,7 @@ export class MatchLink {
     };
     if (this.beat) return;
     // (The first try: you're coming in, so a Leave still on its way to this same place is taken back.)
-    partings.get(this.host.url())?.dispose(true);
+    this.takenBack = partings.get(this.host.url())?.();
     this.beat = setInterval(this.heartbeat, DUEL_LINK.pingEveryMs);
     document.addEventListener("visibilitychange", this.onVisibility);
     globalThis.addEventListener?.("online", this.onOnline);
@@ -140,6 +142,7 @@ export class MatchLink {
   welcomed() {
     this.tries = 0;
     this.linked = this.wasLinked = true;
+    this.takenBack = undefined;
   }
 
   send(msg: object) {
@@ -254,6 +257,9 @@ export class MatchLink {
     document.removeEventListener("visibilitychange", this.onVisibility);
     globalThis.removeEventListener?.("online", this.onOnline);
     globalThis.removeEventListener?.("offline", this.onOffline);
+    const leave = this.takenBack;
+    this.takenBack = undefined;
+    leave?.();
   }
 
   /** `unheard`: put down with nothing more read from it, so nothing more is said either. */
@@ -268,15 +274,17 @@ export class MatchLink {
   }
 }
 
-/** Last words still on their way (`partingWord`), by address. */
-const partings = new Map<string, MatchLink>();
+/** Leaves still on their way (`partingWord`), by address: called, it's taken back, and answers how to say it again. */
+const partings = new Map<string, () => () => void>();
 
 /**
  * Resign or Leave pressed with no connection, for a match or party the screen has left: said as soon as there's a way through (`hello`, as
  * the same seat, then `last`), so nobody waits for someone who has gone. After LEAVING.awayMs the server's away rule has done it.
- * Back in the same match or party meanwhile (Cancel, then PLAY, can give the same seat again), it's dropped: `MatchLink.connect`.
+ * Back in the same match or party meanwhile (Cancel, then PLAY, can give the same seat again), a Leave is taken back: `MatchLink.connect`.
+ * A Resign isn't: you said yes to what it costs, and PLAY goes back into a 1 v 1 still going.
  */
-export function partingWord(url: string, hello: object, last: object): void {
+export function partingWord(url: string, hello: object, last: { t: string }): void {
+  partings.get(url)?.();
   const link: MatchLink = new MatchLink({
     label: "parting",
     aside: true,
@@ -292,9 +300,14 @@ export function partingWord(url: string, hello: object, last: object): void {
     changed: () => undefined,
   });
   link.connect();
-  partings.set(url, link);
+  const takeBack = () => {
+    partings.delete(url);
+    link.dispose(true);
+    return () => partingWord(url, hello, last);
+  };
+  if (last.t === "leave") partings.set(url, takeBack);
   setTimeout(() => {
     link.dispose();
-    if (partings.get(url) === link) partings.delete(url);
+    if (partings.get(url) === takeBack) partings.delete(url);
   }, LEAVING.awayMs);
 }

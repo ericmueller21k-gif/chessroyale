@@ -157,6 +157,14 @@ test("a 1 v 1 being played, the app opened at its front page: back into the game
     await p.evaluate((m) => (window as any).duel.move(m), uci);
     for (const q of [page, other]) await expect.poll(() => q.evaluate(() => (window as any).duel.snapshot().moves.length)).toBe(n);
   }
+  // Your phone died: PLAY on another device, which knows nothing of the game, goes back into it (Dec 24).
+  const phone2 = await (await browser.newContext({ ...test.info().project.use, storageState: { cookies: await context.cookies(), origins: [] } })).newPage();
+  await phone2.goto(`/?nolanding&debug&pool=front-1-${test.info().repeatEachIndex}`);
+  await pickMode(phone2, "1 v 1");
+  await phone2.getByRole("button", { name: "PLAY", exact: true }).click();
+  await expect.poll(() => phone2.evaluate(() => (window as any).duel?.snapshot().moves), { timeout: 20_000 }).toEqual(["e2e4", "e7e5"]);
+  expect(await phone2.evaluate(() => location.pathname)).toBe(code);
+  await phone2.context().close();
   const late = await slowly(page);
   // Home from the page nothing answers, then the app opened again. (A 50 v 50's older seat on this device: the newest game wins.)
   late.ms = Infinity;
