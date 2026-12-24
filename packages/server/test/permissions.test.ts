@@ -310,6 +310,14 @@ describe("the same request twice counts once", () => {
     for (const k of moved) expect(both[k] - start[k], `${k} after two at once`).toBe(once[k] - before[k]);
   });
 
+  it("an admin's grant of crate keys", async () => {
+    const grant = () => w.ask("POST", "/api/locker/grant", w.boss, { keys: 2, request: "once-grant-1" });
+    const before = await counts(w.boss.id);
+    await Promise.all([grant(), grant()]);
+    expect((await grant()).status).toBeLessThan(500);
+    expect((await counts(w.boss.id)).keys - before.keys).toBe(2);
+  });
+
   it("a beta tester added: one mark, its starting coins paid once", async () => {
     const add = () => w.ask("POST", "/admin/testers/add", w.boss, { email: "tess@example.com", coins: "300", note: "" }, { form: true });
     const count = async () => [(await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM testers WHERE user_id = ?", w.tess.id))!.n, (await counts(w.tess.id)).coins];
