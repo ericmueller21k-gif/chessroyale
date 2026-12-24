@@ -6,7 +6,8 @@ import { inEnglish, lang, t, type Key, type Vars } from "../i18n/index.ts";
  * A label whose words may run longer in another language than in English (Eric, Dec 18: "it can go longer as long as it doesn't throw
  * anything off ... or we just have to shrink the size of the text ... for the container"; docs/rules/eric.md, the languages rule). It
  * shows `t(k)` on one line. When those words would make its box bigger than the English words make it, or spill out of the box, the
- * words get a smaller font until they fit, and the box keeps the English's size and place. English is never touched.
+ * words first take up to half of the box's padding (where the label is all it holds), then a smaller font until they fit, and the box keeps
+ * the English's size and place. English is never touched.
  *
  * Measured once when the words change and once more after a window resize settles (never per frame), against an English twin put in
  * the label's place for a moment: the box's size with the English words is the size it keeps. Use it for a label in a box sized by its
@@ -73,6 +74,48 @@ export function useFitLines(root: RefObject<HTMLElement>, words: string, min = 1
       fitting.delete(el);
     };
   }, [words, min, gives]);
+}
+
+/**
+ * Names side by side in `root`, each centered at its own place (the odds' gems; each marked `data-name`): two that would come closer than
+ * `gap` px both get smaller, and so does one wider than its box. Names with room keep their size. English is never touched.
+ */
+export function useFitRow(root: RefObject<HTMLElement>, words: string, gap = 4) {
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || lang() === "en") return;
+    const go = () => {
+      const names = [...el.querySelectorAll<HTMLElement>("[data-name]")];
+      for (const n of names) Object.assign(n.style, { fontSize: "", lineHeight: "" });
+      const was = names.map((n) => ({ px: parseFloat(getComputedStyle(n).fontSize), line: getComputedStyle(n).lineHeight }));
+      const share = names.map(() => 1);
+      // (A few rounds, as a font's width doesn't scale exactly with its size; all of them in one layout a round.)
+      for (let round = 0; round < 3; round++) {
+        const at = names.map((n) => n.getBoundingClientRect());
+        const by = names.map((n, i) => Math.min(1, n.parentElement!.getBoundingClientRect().width / at[i]!.width));
+        at.forEach((a, i) => {
+          const b = at[i + 1];
+          // (The next row's first name.)
+          if (!b || b.left < a.left) return;
+          const fits = ((b.left + b.right - a.left - a.right) / 2 - gap) / ((a.width + b.width) / 2);
+          by[i] = Math.min(by[i]!, fits);
+          by[i + 1] = Math.min(by[i + 1]!, fits);
+        });
+        if (by.every((x) => x > 0.995)) return;
+        names.forEach((n, i) => {
+          if (by[i]! > 0.995) return;
+          share[i] = Math.max(SMALLEST, share[i]! * by[i]!);
+          Object.assign(n.style, { fontSize: `${was[i]!.px * share[i]!}px`, lineHeight: was[i]!.line });
+        });
+      }
+    };
+    go();
+    fitting.set(el, go);
+    void document.fonts?.ready.then(() => fitting.has(el) && go());
+    return () => {
+      fitting.delete(el);
+    };
+  }, [words, gap]);
 }
 
 /** Whether one of them is cut as it stands. */
@@ -179,7 +222,8 @@ function english(el: HTMLElement, box: HTMLElement, en: string): { label: number
   twin.style.fontSize = "";
   twin.style.lineHeight = "";
   twin.style.minWidth = "";
-  const said = en.split("\0");
+  twin.style.marginInline = "";
+  const said = en.split("\0").filter(Boolean);
   for (const n of [...twin.childNodes]) if (n instanceof Text) n.data = said.shift() ?? "";
   el.style.display = "none";
   box.insertBefore(twin, el);
@@ -189,12 +233,19 @@ function english(el: HTMLElement, box: HTMLElement, en: string): { label: number
   return was;
 }
 
-/** How much bigger the label's box is with these words than with the English: wider, or spilling out further. */
-function growth(el: HTMLElement, box: HTMLElement, en: string): number {
+/** How much of its box's padding the words may take on each side, in CSS px: half of it, where nothing else is in the box. */
+function sides(box: HTMLElement): number {
+  if (box.childNodes.length !== 1) return 0;
+  const cs = getComputedStyle(box);
+  return Math.min(parseFloat(cs.paddingLeft), parseFloat(cs.paddingRight)) / 2 || 0;
+}
+
+/** How much bigger the label's box is with these words than with the English: wider, or spilling out further (than `took`, given to it). */
+function growth(el: HTMLElement, box: HTMLElement, en: string, took = 0): number {
   const now = box.getBoundingClientRect().width;
   const spills = spill(box);
   const was = english(el, box, en);
-  return Math.max(now - was.box, spills - was.spills, 0);
+  return Math.max(now - was.box, spills - was.spills - took, 0);
 }
 
 function fit(el: HTMLElement, en: string, hold: Hold): void {
@@ -203,19 +254,30 @@ function fit(el: HTMLElement, en: string, hold: Hold): void {
   el.style.fontSize = "";
   el.style.lineHeight = "";
   el.style.minWidth = "";
+  el.style.marginInline = "";
   const own = hold ? english(el, box, en).label : 0;
   const style = getComputedStyle(el);
   const size = parseFloat(style.fontSize);
   // (The line keeps its height when the font gets smaller, so nothing under it moves up.)
   const line = parseFloat(style.height);
+  // (Drawn px a CSS px: a page zoomed for a tablet.)
+  const zoom = el.getBoundingClientRect().width / ownWidth(el) || 1;
+  const over = (took: number) => (hold === true ? ownWidth(el) - own - took : growth(el, box, en, took * zoom) / zoom);
+  let took = 0;
   let px = size;
   // (A few rounds, as a font's width doesn't scale exactly with its size.)
   for (let round = 0; round < 4; round++) {
-    const width = hold === true ? ownWidth(el) : el.getBoundingClientRect().width;
-    const over = hold === true ? width - own : growth(el, box, en);
-    if (over < 0.5) break;
+    let more = over(took);
+    if (more < 0.5) break;
+    if (round === 0) {
+      took = Math.min(more, 2 * sides(box));
+      if (took > 0) el.style.marginInline = `${-took / 2}px`;
+      more = over(took);
+      if (more < 0.5) break;
+    }
+    const width = ownWidth(el);
     if (width <= 0) break;
-    px = Math.max(size * SMALLEST, (px * (width - over - 0.5)) / width);
+    px = Math.max(size * SMALLEST, (px * (width - more - 0.5)) / width);
     el.style.fontSize = `${px}px`;
     el.style.lineHeight = `${line}px`;
     if (px <= size * SMALLEST) break;
