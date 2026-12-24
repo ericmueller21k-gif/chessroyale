@@ -1,3 +1,5 @@
+import { sayWords } from "./say-words.ts";
+import { t } from "./i18n/index.ts";
 import { isBlocked } from "./friends.ts";
 import { GLOBAL_CHAT, chatSay } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
@@ -32,8 +34,12 @@ export interface GlobalLine {
   text?: string;
 }
 
+const quickText = (id: string | undefined): string | null => {
+  const say = chatSay(id);
+  return say ? sayWords(say) : null;
+};
 /** A line's words as shown: what was typed, or the preset line's text (null: a line this app doesn't know). */
-export const lineText = (l: Pick<GlobalLine, "say" | "text">): string | null => (typeof l.text === "string" ? l.text : (chatSay(l.say)?.text ?? null));
+export const lineText = (l: Pick<GlobalLine, "say" | "text">): string | null => (typeof l.text === "string" ? l.text : quickText(l.say));
 
 /**
  * `?chatroom=` as the page opened: a test's own global chat (the server keeps it apart only where its test switches are on; global-chat-api.ts
@@ -160,10 +166,10 @@ export class GlobalChatStore {
         this.error = chatBlockText(body.block);
       } else {
         if (typeof body.retryMs === "number") this.waitUntil = Date.now() + body.retryMs;
-        this.error = body.message ?? `That didn't go (${res.status}).`;
+        this.error = body.message ?? t("chat.failed", { code: res.status });
       }
     } catch {
-      this.error = "Couldn't reach the server. Try again in a moment.";
+      this.error = t("chat.noReach");
     } finally {
       this.sending = false;
       this.emit();

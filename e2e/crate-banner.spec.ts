@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { CRATE_OPEN, HELD_BONUS_LINE, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
+import { CRATE_OPEN, bonusOddsLine, crateDef, itemDef } from "@chessroyale/core";
 import { expectOpeningStart, giveCrates, named, test, watchOpening, expectSameBoxes } from "./helpers.ts";
 
 // ("Show unowned" ticked (Dec 2): these tests are about the crates' pages, so the list shows every crate, held or not.)
@@ -565,7 +565,7 @@ test("crates: a bonus crate held from before opens as ever and gives none; an ol
   await expect(row).toContainText("You have 1 (1 bonus)");
   await row.click();
   // Its page says it gives no bonus item, in the box of the odds' row: the same height as the row under it.
-  const none = page.getByText(HELD_BONUS_LINE);
+  const none = page.getByText("This crate gives no bonus item.");
   await expect(none).toBeVisible();
   await expect(page.locator(".crate-bonus-odds")).toHaveCount(0);
   const tall = async (l: Locator) => Math.round((await l.boundingBox())!.height);

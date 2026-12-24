@@ -32,6 +32,7 @@
  * with someone unseen (no table is free for a game: a bot's card greys its Play); `__townTags()` the name tags drawn in the last frame.
  * docs/areas/town-square.md.
  */
+import { t } from "../i18n/index.ts";
 import { roomLoadSlice } from "./shops/load-slice.ts";
 import { F as RF, CardWatch, FPS, FpsCount, FrameRec, NP, P, REC, browserOf, reportMs, setFps, setRec, summarize, timerStep, watchLongFrames, watchPrograms } from "./frame-report.ts";
 import { reportPanel, reportPill, type Device } from "./frame-report-panel.ts";
@@ -80,7 +81,7 @@ import { rideSpeed } from "../components/rides/scale.ts";
 import { rideMoving, rideSoundState, rideStep, warmRideSound } from "../ride-sound.ts";
 import { tutorialWaits } from "../tutorial/progress.ts";
 import { tookIn, useTakeIn } from "../tutorial/take-in.ts";
-import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, WATCH_GUEST, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
+import { AREA_BANNER, BATTLE_TOWER, BOSS_ROSTER, HIDDEN_ROOM, HOLIDAY_DUNGEON, ITEM_COLORS, ITEM_DEFS, MUSIC, PREVIEW_TOWN, TOWN_ITEM_FRAMES, TOWN_PICTURES, adminPlayable, mountOf, shownLook, sideOfPawn, type TownBakedFallback } from "@chessroyale/core";
 import { ATLAS, art2d, painter2d, type Backend, type Painter } from "./paint.ts";
 import { painterGL } from "./paint-gl.ts";
 import { ENGINE_3D, engineModule, lookOn, startBare3D, startTown3D, tagWho, type Town3D } from "./engine3d.ts";
@@ -99,11 +100,11 @@ import { bakedFile, bakedManifest } from "./baked-files.ts";
 import { domPageIO } from "./keep-pictures.ts";
 import type { TownGlFallback } from "@chessroyale/core";
 import { sameWeights, skyOverride, skyWeights, type SkyWeights } from "./sky.ts";
-import { hasLeft, newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, DUNGEON_PLACE, onDungeonGate, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, playAtTableText, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
+import { hasLeft, newPose, PARK, TOWN_BOTS, COLISEUM_PLACE, SHOP_PLACE, onShop, DUNGEON_PLACE, onDungeonGate, CROWD_MAX, HOMES, addCrowd, figureName, hasTownBoss, walkYou, addTestPlayer, fillTables, homeDoor, inSquare, stayOut, START, STATUES, TABLES, anyTableFree, botLabel, cancelMeet, comeOut, createTown, destFor, holdBot, homeNear, isSprite, spotNear, meet, meetReady, meetSeat, onColiseum, plotAt, ratingLine, ratingText, seated, sidekickText, spriteAnim, statueAt, stoolAt, tableAt, tableFor, tableStates, taken, tdist, tick, townLine, walkable, waitingBot, walkWalker, type HomeId, seatOf, seatText, standOf, matchAt, type Person, type Place, type Seat, type Sq, type Stand, type StatueId, type Table, type Target } from "./world.ts";
 import { afterFail, lossWatch } from "./gl-fail.ts";
 import { guestLimitMs, watchAway, watchGuest } from "./here-net.ts";
 import { FdButton } from "../components/FrontDoor.tsx";
-import { LeaveTownConfirm, TOWN_BACK_TO, setRequestWaiting } from "./LeaveTown.tsx";
+import { LeaveTownConfirm, TOWN_BACK_TO, type LeaveTo, setRequestWaiting } from "./LeaveTown.tsx";
 import type { TownPages } from "./TownChatTools.tsx";
 import { HiddenRoomClient, type RoomOutcome } from "./hidden-net.ts";
 import { RoomNote } from "./HiddenRoom.tsx";
@@ -122,6 +123,8 @@ import { lookKey, loopOf, offRide } from "./you-look.ts";
 import { dressed, ride, yourLook, yourPx } from "./you-figure.ts";
 import type { ItemLook } from "@chessroyale/core";
 import type { BotGameAsk } from "./TownPage.tsx";
+import { Fit } from "../components/Fit.tsx";
+import { placeName } from "./place-name.ts";
 import "./town.css";
 import { chunk, setPlace, takePlace } from "../stale.ts";
 import { game } from "../lazy-game.ts";
@@ -251,7 +254,7 @@ export function TownScreen({
   fromWatch?: () => boolean;
   onBack: () => void;
   /** Leaving the town for another screen (the back button, a guest's chat sign-up): the app's "Leave Chess Town?" first (LeaveTown.tsx). */
-  askLeave: (dest: string, go: () => void) => void;
+  askLeave: (to: LeaveTo, go: () => void) => void;
   /** A guest's "Sign up" (their town time is up): the app's sign-in, out of the town. */
   onSignIn?: () => void;
   /** Away too long (afk.ts): out of the town to home, with "You were away". */
@@ -811,7 +814,7 @@ export function TownScreen({
     }
     const run = a.body.runs[towerKind.current];
     if (!run) {
-      setNote(towerKind.current === "party" ? "No party climb to go on with." : "Talk to the clerk to start a climb.");
+      setNote(towerKind.current === "party" ? t("town.noPartyClimb") : t("town.talkToClerk"));
       return null;
     }
     return { floor: run.floor, mode: "fight", bosses: run.bosses, times: null, t0: null, board: null, kind: towerKind.current, lives: run.lives, ...farewellOf(a.body.farewell) };
@@ -918,7 +921,7 @@ export function TownScreen({
     if (a.kind === "entry" && !gone.current) {
       if ((await enterTowerFloor(a.entry)) || gone.current) return;
       // (Its battle wouldn't load (Dec 23: the screen stayed black): down to the lobby, which says so.)
-      a = { kind: "error", message: KEPT_NOT_LOADED };
+      a = { kind: "error", message: t(KEPT_NOT_LOADED) };
     }
     if (cv) cv.style.transition = cv.style.transform = cv.style.transformOrigin = "";
     doorBusy.current = false;
@@ -947,7 +950,7 @@ export function TownScreen({
     clerkS.current = ended && back.climb ? { lines: clerkClimbLines(back.climb), t0: null } : null;
     // (The climb goes on: he asks how it went if you come down to him before the next floor.)
     floorEnd.current = lobby ? null : ("play" in b ? back.cleared : "party" in b && b.party.won) ? "backWon" : "backLost";
-    const line = lobby ? "Opening the Battle Tower…" : `Opening floor ${floor}…`;
+    const line = lobby ? t("town.openingTower") : t("town.openingFloor", { floor });
     roomBar.current?.say("room", line);
     // (The room loading from now, as the server's asked: `enterRoom` takes the same load up.)
     void chunk(import("./shops/ShopRoom.tsx")).then((m) => (lobby ? m.loadRoom("tower") : m.loadTowerFloor(floor))).catch(() => {});
@@ -967,7 +970,7 @@ export function TownScreen({
    * front of its clerk, Eric, Nov 27; his card from a tap on him since Dec 9), the street not loaded until you go out. The same way in
    * as back from a tower floor (`enterRoom`'s "straight").
    */
-  const openSpot = (id: HomeId) => enterRoom(id, "front", { by: "straight", line: `Opening the ${HOMES.find((h) => h.id === id)?.name ?? "room"}…`, atKeeper: true });
+  const openSpot = (id: HomeId) => enterRoom(id, "front", { by: "straight", line: HOMES.some((h) => h.id === id) ? t("town.openingPlace", { place: placeName(id) }) : t("town.openingRoom"), atKeeper: true });
   /** A building the town opened straight into didn't load: the street after all (loaded now, its card up meanwhile), you at its door. */
   const streetInstead = async () => {
     roomBar.current = null;
@@ -1107,7 +1110,7 @@ export function TownScreen({
     } else if (at?.room.def.home !== "tower") floorEnd.current = null;
     if (byDoor.current && at) {
       byDoor.current = false;
-      setBanner({ ...areaBannerOf(at.room.def, HOMES.find((h) => h.id === at.room.def.home)?.name ?? at.room.def.title ?? ""), n: ++bannerN.current });
+      setBanner({ ...areaBannerOf(at.room.def, placeName(at.room.def.home)), n: ++bannerN.current });
     }
     fadeTo(0, now ? 0 : SHOP_FEEL.fadeMs);
     setTimeout(() => {
@@ -1438,7 +1441,7 @@ export function TownScreen({
   // The right column's top slot (a computer's frame): where the town's tools go.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setSlot(framed ? document.getElementById(RIGHT_SLOT_TOOLS) : null), [framed]);
-  const label = card?.kind === "coliseum" ? COLISEUM_PLACE.name : card?.kind === "shop" ? "Shop" : card?.kind === "dungeon" ? HOLIDAY_DUNGEON.name : card?.kind === "table" ? "Chess table" : person ? (bot ? botLabel(bot) : person.name) : home ? (card!.confirm ? (introOf(home.id) ? `Challenge ${home.boss}?` : "Leave the town square?") : card!.kind === "boss" ? figureName(home) : home.name) : undefined;
+  const label = card?.kind === "coliseum" ? placeName("coliseum") : card?.kind === "shop" ? placeName("shop") : card?.kind === "dungeon" ? placeName("dungeon") : card?.kind === "table" ? t("town.chessTable") : person ? (bot ? botLabel(bot) : person.name) : home ? (card!.confirm ? (introOf(home.id) ? t("town.challengeAsk", { boss: home.boss }) : t("town.leaveSquareAsk")) : card!.kind === "boss" ? figureName(home) : placeName(home.id)) : undefined;
   /** A boss with an intro: "Fight" on its confirm. You and the boss walk to its door and in (once: a challenge already going is left alone). */
   const fight = (i: number) => {
     if (flow.current !== "town" || doorBusy.current) return;
@@ -1458,7 +1461,7 @@ export function TownScreen({
       {framed ? (
         <>
           {/* (The page's title stays for screen readers.) */}
-          <h1 class="town-sr-title">{inside ? (HOMES.find((h) => h.id === inside.room.def.home)?.name ?? inside.room.def.title ?? "Town square") : "Town square"}</h1>
+          <h1 class="town-sr-title">{inside ? placeName(inside.room.def.home) : t("town.square")}</h1>
           {slot && createPortal(<TownChatTools map mapDisabled={!!inside} />, slot)}
         </>
       ) : (
@@ -1468,18 +1471,18 @@ export function TownScreen({
         <header class="town-bar">
           {/* (Inside a shop, back takes you out to the town square.) */}
           {/* (A room whose back leads to another of its home's rooms, `ShopDef.back`: the tower's floor room, down to the lobby.) */}
-          <button type="button" class="town-back fd-icon-btn" aria-label="Back" onClick={inside ? () => askIfWaiting(() => void (inside.room.def.back ? goThrough(inside.room.def.back) : goOut())) : () => askLeave(TOWN_BACK_TO, onBack)}>
+          <button type="button" class="town-back fd-icon-btn" aria-label={t("town.back")} onClick={inside ? () => askIfWaiting(() => void (inside.room.def.back ? goThrough(inside.room.def.back) : goOut())) : () => askLeave(TOWN_BACK_TO, onBack)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </button>
           {/* (Inside a shop, the shop's name: "Babur's Circus"; Nov 2.) */}
-          <h1 class="town-sr-title">{inside ? (HOMES.find((h) => h.id === inside.room.def.home)?.name ?? inside.room.def.title ?? "Town square") : "Town square"}</h1>
+          <h1 class="town-sr-title">{inside ? placeName(inside.room.def.home) : t("town.square")}</h1>
           <TownChatTools map mapDisabled={!!inside} pages={pages} />
         </header>
       )}
       <div class={inside ? "town-box town-inside" : "town-box"} ref={box}>
-        <canvas class="town-canvas" ref={canvas} aria-label="The town square" />
+        <canvas class="town-canvas" ref={canvas} aria-label={t("town.theSquare")} />
         {/* A statue's quote, for screen readers, while you stand up close to it (it's drawn on its pedestal). */}
         <div class="town-sr" ref={live} aria-live="polite" />
         {/* The first-time hint (Dec 4, hint.ts): a white bubble over your pawn until you first walk. The town's loop places it and takes it
@@ -1487,7 +1490,7 @@ export function TownScreen({
         {hinted && (
           <div class="town-hint" role="note">
             {/* (A tablet on its side is framed like a laptop but tapped: tablet-across.ts, Dec 8.) */}
-            {framed && !matchMedia("(pointer: coarse)").matches ? HINT.computer : HINT.phone}
+            {framed && !matchMedia("(pointer: coarse)").matches ? t(HINT.computer) : t(HINT.phone)}
           </div>
         )}
         {/* Inside a shop: the room over the town (the town waits, as you left it). */}
@@ -1533,17 +1536,17 @@ export function TownScreen({
         {towerAsk && (
           <div class="mm-scrim" onClick={() => setTowerAsk(null)}>
             {towerAsk.kind === "elsewhere" ? (
-              <Confirm heading="Floor under way" note={TOWER_WORDS.elsewhere(livesOf(towerAsk.start.run.lives))} go="Leave it" onCancel={() => setTowerAsk(null)} onGo={() => void towerLeave(towerAsk.start, false)} />
+              <Confirm heading={t("town.floorUnderWay")} note={TOWER_WORDS.elsewhere(livesOf(towerAsk.start.run.lives))} go={t("town.leaveIt")} onCancel={() => setTowerAsk(null)} onGo={() => void towerLeave(towerAsk.start, false)} />
             ) : towerAsk.kind === "resting" ? (
-              <Confirm heading="Bosses resting" note={TOWER_WORDS.resting} go="Leave (free)" onCancel={() => setTowerAsk(null)} onGo={() => void towerLeave(towerAsk.start, true)} />
+              <Confirm heading={t("town.bossesResting")} note={TOWER_WORDS.resting} go={t("town.leaveFree")} onCancel={() => setTowerAsk(null)} onGo={() => void towerLeave(towerAsk.start, true)} />
             ) : (
-              <Confirm heading="Run can't be played" note={TOWER_WORDS.broken} go="New run" onCancel={() => setTowerAsk(null)} onGo={() => void towerNewRun()} />
+              <Confirm heading={t("town.cantPlayRun")} note={TOWER_WORDS.broken} go={t("town.newRun")} onCancel={() => setTowerAsk(null)} onGo={() => void towerNewRun()} />
             )}
           </div>
         )}
         {asking && (
           <LeaveTownConfirm
-            dest=""
+            to={null}
             request
             onStay={() => setAsking(false)}
             onLeave={() => {
@@ -1562,32 +1565,32 @@ export function TownScreen({
               chat box and the cards, over the minimap and the first-time hint, as the chips were. */}
           <canvas class="town-chips" aria-hidden="true" />
           {/* The chat log, top left (its own file): under the cards; while it shows it takes every touch on its own area (the map under it gets none), faded none; the chips keep off its box (CHAT_BOX). */}
-          <TownChat tone={inside?.room.def.chatTone} onSignIn={onSignIn && (() => askLeave("Sign in", onSignIn))} onGoTower={(!inside && noChallenge) || (inside?.room.def.home === "tower" && !inside.room.def.part) ? goTower : undefined} />
+          <TownChat tone={inside?.room.def.chatTone} onSignIn={onSignIn && (() => askLeave("signIn", onSignIn))} onGoTower={(!inside && noChallenge) || (inside?.room.def.home === "tower" && !inside.room.def.part) ? goTower : undefined} />
           {/* The card: over the boss's head or the home's top, its tail pointing there (placed every frame). Dark, with a gold border
               (Eric's mockup, Oct 28); a person's is one row at one size (`town-person`). */}
           <div class={card?.kind === "person" ? "town-card town-person" : (card?.kind === "home" && !card.confirm && home && shopOf(home.id)) || card?.kind === "shop" ? "town-card town-door" : card?.kind === "dungeon" ? "town-card town-dungeon" : "town-card"} ref={cardEl} role="dialog" aria-label={label} style={{ display: card ? "" : "none" }}>
             {/* A boss with an intro (every boss whose home has an inside, Nov 2: shops/challenge.ts): you fight it in its home, then come back here. */}
             {card && home && card.confirm && introOf(home.id) && (
               <>
-                <h2>Challenge {home.boss}?</h2>
-                <p class="town-card-text">You'll fight {home.boss} in Boss Battle, then come back here.</p>
+                <h2>{t("town.challengeAsk", { boss: home.boss })}</h2>
+                <p class="town-card-text">{t("town.fightThenBack", { boss: home.boss })}</p>
                 <button type="button" class="town-btn primary" onClick={() => fight(card.i)}>
-                  Fight
+                  <Fit k="town.fight" />
                 </button>
                 <button type="button" class="town-btn" onClick={() => ctl.current?.closeCard()}>
-                  Stay
+                  <Fit k="town.stay" />
                 </button>
               </>
             )}
             {card && home && card.confirm && !introOf(home.id) && (
               <>
-                <h2>Leave the town square?</h2>
-                <p class="town-card-text">You'll fight {home.boss} in Boss Battle.</p>
+                <h2>{t("town.leaveSquareAsk")}</h2>
+                <p class="town-card-text">{t("town.fightThere", { boss: home.boss })}</p>
                 <button type="button" class="town-btn primary" onClick={() => onBossAlone?.(home.id)}>
-                  Leave
+                  <Fit k="town.leave" />
                 </button>
                 <button type="button" class="town-btn" onClick={() => ctl.current?.closeCard()}>
-                  Stay
+                  <Fit k="town.stay" />
                 </button>
               </>
             )}
@@ -1598,7 +1601,7 @@ export function TownScreen({
                 <h2>{figureName(home)}</h2>
                 <p class="town-card-text town-card-line town-stand-in">{card.line ?? "\u00a0"}</p>
                 <button type="button" class="town-btn primary" onClick={() => ctl.current?.talk()}>
-                  Talk
+                  <Fit k="town.talk" />
                 </button>
               </>
             )}
@@ -1608,9 +1611,9 @@ export function TownScreen({
                 {card.line && <p class="town-card-text town-card-line">{card.line}</p>}
                 {/* (A boss whose rules aren't in yet, Chandy's on Nov 16: Challenge alone greyed, "Coming soon": nothing hidden.) */}
                 <button type="button" class="town-btn primary" disabled={!bossReady(home.id)} onClick={() => ctl.current?.confirm()}>
-                  Challenge alone
+                  <Fit k="town.challengeAlone" />
                 </button>
-                {!bossReady(home.id) && <div class="town-soon">Coming soon</div>}
+                {!bossReady(home.id) && <div class="town-soon">{t("town.comingSoon")}</div>}
               </>
             )}
             {/* A home with its inside built (Nov 2: Babur's and Puddles'): its name and "Go in", centered, nothing else (Eric, Nov 2: "chop
@@ -1618,31 +1621,31 @@ export function TownScreen({
                 time (Eric's approved words, Oct 28): only its Shop and Coming soon went. */}
             {card && home && !card.confirm && card.kind === "home" && shopOf(home.id) && (
               <>
-                <h2>{home.name}</h2>
+                <h2>{placeName(home.id)}</h2>
                 {card.line && <p class="town-card-text town-card-line">{card.line}</p>}
                 <button type="button" class="town-btn primary" onClick={() => ctl.current?.goIn(card.i)}>
-                  Go in
+                  <Fit k="town.goIn" />
                 </button>
               </>
             )}
             {/* Every other home: its name (its line, Hollow's), its shop greyed and "Coming soon". */}
             {card && home && !card.confirm && card.kind === "home" && !shopOf(home.id) && (
               <>
-                <h2>{home.name}</h2>
+                <h2>{placeName(home.id)}</h2>
                 {card.line && <p class="town-card-text town-card-line">{card.line}</p>}
                 <button type="button" class="town-btn" disabled>
-                  Shop
+                  <Fit k="town.shop" />
                 </button>
-                <div class="town-soon">Coming soon</div>
+                <div class="town-soon">{t("town.comingSoon")}</div>
               </>
             )}
             {/* The town's shop (Dec 2, shop-front.ts): "Shop" and "Go in", centered as a home's with its inside built; you walk to its door
                 and go in to the board keeper's room (Dec 12). Shop & crates stays the bar's button. */}
             {card?.kind === "shop" && (
               <>
-                <h2>Shop</h2>
+                <h2>{placeName("shop")}</h2>
                 <button type="button" class="town-btn primary" onClick={() => ctl.current?.goShop((x, y) => void goIn("shop", x, y))}>
-                  Go in
+                  <Fit k="town.goIn" />
                 </button>
               </>
             )}
@@ -1651,7 +1654,7 @@ export function TownScreen({
                 is greyed with "Coming soon". */}
             {card?.kind === "dungeon" && (
               <>
-                <h2>{HOLIDAY_DUNGEON.name}</h2>
+                <h2>{placeName("dungeon")}</h2>
                 {dungeonLeft && (
                   <p class="town-card-text town-dungeon-left">
                     <ClockIcon />
@@ -1659,19 +1662,19 @@ export function TownScreen({
                   </p>
                 )}
                 <button type="button" class="town-btn primary" disabled={!onDungeon} onClick={() => onDungeon?.(ctl.current?.standNow() ?? null)}>
-                  Enter
+                  <Fit k="town.enter" />
                 </button>
-                {!onDungeon && <div class="town-soon">Coming soon</div>}
+                {!onDungeon && <div class="town-soon">{t("town.comingSoon")}</div>}
               </>
             )}
             {/* The Colosseum's: raids with people start here (Eric's menu for them comes later); shown greyed, not hidden. */}
             {card?.kind === "coliseum" && (
               <>
-                <h2>{COLISEUM_PLACE.name}</h2>
+                <h2>{placeName("coliseum")}</h2>
                 <button type="button" class="town-btn" disabled>
-                  Raids with people
+                  <Fit k="town.raids" />
                 </button>
-                <div class="town-soon">Coming soon</div>
+                <div class="town-soon">{t("town.comingSoon")}</div>
                 {/* The first look inside (Oct 30, Eric: a preview, docs/areas/colosseum.md): /colosseum, its Exit back here. */}
                 <a
                   class="town-btn town-look"
@@ -1681,7 +1684,7 @@ export function TownScreen({
                     onColosseum?.();
                   }}
                 >
-                  Look inside (preview)
+                  <Fit k="town.lookInside" />
                 </a>
               </>
             )}
@@ -1696,7 +1699,7 @@ export function TownScreen({
             {card?.kind === "person" && person && (
               <>
                 {person.uid ? (
-                  <button type="button" class="town-pic player" aria-label={`View ${person.name}'s profile`} onClick={() => openProfile({ uid: person.uid, name: person.name, you: person.uid === account().profile?.user.id })}>
+                  <button type="button" class="town-pic player" aria-label={t("town.viewProfile", { name: person.name })} onClick={() => openProfile({ uid: person.uid, name: person.name, you: person.uid === account().profile?.user.id })}>
                     <UserIcon icon={person.icon ?? DEFAULT_ICON} />
                   </button>
                 ) : (
@@ -1710,7 +1713,7 @@ export function TownScreen({
                     {bot && <span class="town-bot"> (bot)</span>}
                   </h2>
                   {/* A boss's sidekick (Oct 28): whose, under its name; the row is there for a pawn too (empty). */}
-                  <p class="town-sub town-fit">{bot ? sidekickText(bot) : "Coming soon"}</p>
+                  <p class="town-sub town-fit">{bot ? sidekickText(bot) : t("town.comingSoon")}</p>
                   <p class="town-rate">
                     <BarsIcon />
                     <span>{bot ? ratingText(bot) : person.rating !== undefined ? ratingLine(person.rating) : ""}</span>
@@ -1720,11 +1723,11 @@ export function TownScreen({
                   type="button"
                   class="town-btn primary town-play"
                   disabled={!bot || card.full}
-                  aria-label={card.full ? "Play: tables are full" : undefined}
+                  aria-label={card.full ? t("town.tablesFull") : undefined}
                   onClick={() => ctl.current?.play()}
                 >
                   <SwordsIcon />
-                  {card.full ? "Full" : "Play"}
+                  <Fit k={card.full ? "town.full" : "town.play"} />
                 </button>
               </>
             )}
@@ -1734,16 +1737,16 @@ export function TownScreen({
                     town. Casual still to come. */}
                 {bot && (
                   <button type="button" class="town-btn primary" onClick={() => ctl.current?.playSeated()}>
-                    {playAtTableText(bot)}
+                    <Fit k="town.playAtTable" vars={{ name: botLabel(bot), rating: bot.rating }} />
                   </button>
                 )}
                 <button type="button" class={bot ? "town-btn" : "town-btn primary"} onClick={() => ctl.current?.ranked()}>
-                  Ranked
+                  <Fit k="town.ranked" />
                 </button>
                 <button type="button" class="town-btn" disabled>
-                  Casual
+                  <Fit k="town.casual" />
                 </button>
-                <div class="town-soon">Coming soon</div>
+                <div class="town-soon">{t("town.comingSoon")}</div>
               </>
             )}
             {/* A ranked game at this table (Nov 27): who's playing, and Spectate (its spectator view; back to the town where you stood).
@@ -1752,18 +1755,18 @@ export function TownScreen({
               <>
                 <p class="town-sub town-vs">{card.vs}</p>
                 <button type="button" class="town-btn primary" disabled={!account().profile?.user.signedIn} onClick={() => ctl.current?.watch()}>
-                  Spectate
+                  <Fit k="town.spectate" />
                 </button>
-                {!account().profile?.user.signedIn && <div class="town-soon">{WATCH_GUEST}</div>}
+                {!account().profile?.user.signedIn && <div class="town-soon">{t("town.watchGuest")}</div>}
               </>
             )}
             {/* Two bots playing here: not a game you can watch. */}
             {card?.kind === "table" && card.watch && !card.match && (
               <>
                 <button type="button" class="town-btn" disabled>
-                  Spectate
+                  <Fit k="town.spectate" />
                 </button>
-                <div class="town-soon">Coming soon</div>
+                <div class="town-soon">{t("town.comingSoon")}</div>
               </>
             )}
           </div>
@@ -1781,8 +1784,8 @@ export function TownScreen({
         {/* The street town's loading screen (Nov 11): the boss's loading card's look, its bar real progress. */}
         {cardUp && (
           <div class="boss-loading town-loading" role="status" aria-live="polite">
-            <strong class="boss-loading-title">Loading Chess Town…</strong>
-            <span class="boss-loading-bar" role="progressbar" aria-label="Loading Chess Town" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
+            <strong class="boss-loading-title">{t("town.loadingTown")}</strong>
+            <span class="boss-loading-bar" role="progressbar" aria-label={t("town.loadingTownName")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
               <i ref={loadBar} />
             </span>
             {/* (Dec 8) The lines before the newest, faded, oldest at the top: always there, blank until said, so the card never grows. */}
@@ -1792,7 +1795,7 @@ export function TownScreen({
               ))}
             </span>
             <span class="boss-loading-note" ref={loadNote}>
-              {LOAD_LINES.files}
+              {t(LOAD_LINES.files)}
             </span>
           </div>
         )}
@@ -1800,10 +1803,10 @@ export function TownScreen({
             Retry when retrying can help. */}
         {broken && (
           <div class="boss-loading town-loading town-broken" role="alert">
-            <strong class="boss-loading-title">{broken === "unsupported" ? "Chess Town can't run on this device." : "The town didn't load. Please retry."}</strong>
+            <strong class="boss-loading-title">{broken === "unsupported" ? t("town.cantRun") : t("town.didntLoad")}</strong>
             {broken === "retry" && (
               <button type="button" class="town-btn" onClick={() => location.reload()}>
-                Retry
+                <Fit k="town.retry" />
               </button>
             )}
           </div>
@@ -1812,7 +1815,7 @@ export function TownScreen({
             and its buttons, the loading card's look. */}
         {narrow && !broken && (
           <div class="boss-loading town-loading town-narrow" role="alert">
-            <strong class="boss-loading-title">Make the window wider to keep playing</strong>
+            <strong class="boss-loading-title">{t("town.makeWider")}</strong>
           </div>
         )}
         {/* The black the town zooms into as you go in, and the room fades in from (and back, going out). */}
@@ -1833,16 +1836,16 @@ export function TownScreen({
           {/* − and + each grey at their end (Dec 4): − at the farthest step, + at the closest. (Inside a shop the same buttons work the
               room's camera, which has two steps: Close, or the town's zoomed-in camera.) */}
           <div class="town-zoom">
-            <button type="button" aria-label="Zoom out" disabled={inside ? shopOut : zoomStep >= ZOOM_LAST} onClick={() => (inside ? shopCtl.current?.zoom(true) : ctl.current?.zoom(true))}>
+            <button type="button" aria-label={t("town.zoomOut")} disabled={inside ? shopOut : zoomStep >= ZOOM_LAST} onClick={() => (inside ? shopCtl.current?.zoom(true) : ctl.current?.zoom(true))}>
               −
             </button>
-            <button type="button" aria-label="Zoom in" disabled={inside ? !shopOut : zoomStep <= 0} onClick={() => (inside ? shopCtl.current?.zoom(false) : ctl.current?.zoom(false))}>
+            <button type="button" aria-label={t("town.zoomIn")} disabled={inside ? !shopOut : zoomStep <= 0} onClick={() => (inside ? shopCtl.current?.zoom(false) : ctl.current?.zoom(false))}>
               +
             </button>
           </div>
           {/* The focus button (Eric, Oct 28: "replace with circular focus icon"): a ring, four ticks and a dot, a map's locate-me;
               still named "Back to me", and still brings the camera back to you. */}
-          <button type="button" class="town-recenter" aria-label="Back to me" onClick={() => (inside ? shopCtl.current?.recenter() : ctl.current?.recenter())}>
+          <button type="button" class="town-recenter" aria-label={t("town.backToMe")} onClick={() => (inside ? shopCtl.current?.recenter() : ctl.current?.recenter())}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
               <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="2" />
               <path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -1857,24 +1860,21 @@ export function TownScreen({
         <div class="fd-sheet-scrim town-gate-scrim">
           <div class="fd-sheet town-gate" role="alertdialog" aria-modal="true" aria-labelledby="town-gate-title" aria-describedby="town-gate-text">
             <div class="fd-sheet-head">
-              <h2 id="town-gate-title">{GATE_TITLE}</h2>
+              <h2 id="town-gate-title">{t("town.gateTitle")}</h2>
             </div>
             <p class="fd-sub" id="town-gate-text">
-              {GATE_FREE}
+              {t("town.gateFree")}
             </p>
             <FdButton primary onClick={() => (onSignIn ?? onBack)()}>
-              Sign up
+              <Fit k="town.signUp" />
             </FdButton>
-            <FdButton onClick={onBack}>Back</FdButton>
+            <FdButton onClick={onBack}><Fit k="town.back" /></FdButton>
           </div>
         </div>
       )}
     </div>
   );
 }
-
-export const GATE_TITLE = "Make an account to keep exploring";
-export const GATE_FREE = "It's free.";
 
 /** The on-screen arrows: their directions, and their chevrons (12 × 12, the stroke in the key's color). */
 /**
@@ -2969,7 +2969,7 @@ function startTown(
         el.hidden = !place;
         if (!place) el.removeAttribute("aria-label");
         else {
-          el.setAttribute("aria-label", `Go to ${place.name}`);
+          el.setAttribute("aria-label", t("town.goTo", { place: placeName(place.id) }));
           chipDrawn[e] = place;
           chipXY[e]!.x = chipXY[e]!.a = NaN; // (placed below: NaN is never "close enough")
         }
@@ -3856,7 +3856,7 @@ function startTown(
       const d = face?.getContext("2d")!.getImageData(0, 0, face.width, face.height).data;
       let drawn = false;
       for (let i = 3; d && i < d.length && !drawn; i += 4) drawn = d[i]! > 0;
-      shown.push({ name: `Go to ${place.name}`, x: b.left + xy.x - R, y: b.top + xy.y - R, w: 2 * R, h: 2 * R, angle: xy.a, drawn });
+      shown.push({ name: t("town.goTo", { place: placeName(place.id) }), x: b.left + xy.x - R, y: b.top + xy.y - R, w: 2 * R, h: 2 * R, angle: xy.a, drawn });
     }
     return { faces: chipFaces, shown };
   };
@@ -4126,7 +4126,7 @@ function startTown(
       if (!painter.adopt?.(b.pages(held))) return unloaded("gpu"), false;
       const bar = again ? null : lastLoad;
       if (bar) bar.say("gpu");
-      else onLoading(0.5, LOAD_LINES.gpu, again);
+      else onLoading(0.5, t(LOAD_LINES.gpu), again);
       for (let share = 0; share < 1 && alive && !lost(); ) {
         share = painter.kept?.(f.loadSliceMs) ?? 1;
         if (bar) bar.part("gpu", share * 0.8);
@@ -4204,7 +4204,7 @@ function startTown(
     // (What was coming in between frames is dropped: what was on the GPU is loaded again, `onGpu`, and the reach in full with it.)
     districts?.lost();
     districts?.first(camX, camY);
-    onLoading(0, AGAIN_LINE, true);
+    onLoading(0, t(AGAIN_LINE), true);
     const ok = await onGpu(true).catch((e) => (console.warn("town load:", e), unloaded("gpu"), false));
     refilling = false;
     onLoading(null, undefined, true);
@@ -4220,7 +4220,7 @@ function startTown(
   const restoreTown3D = async () => {
     refilling = true;
     halt();
-    onLoading(0, AGAIN_LINE, true);
+    onLoading(0, t(AGAIN_LINE), true);
     let ok = true;
     try {
       for (;;) {

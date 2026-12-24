@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BOSS_BRAIN, BOSS_POWERS, bossBannerMs, DEFAULT_SETTINGS, RAID_SETTINGS, bossBrainFor, maiaRatingFor, mulberry32, playableBosses, stackRun, stackTapsFor, type Settings } from "@chessroyale/core";
+import { BOSS_BRAIN, BOSS_POWERS, EST_RATING, bossBannerMs, DEFAULT_SETTINGS, RAID_SETTINGS, bossBrainFor, maiaRatingFor, mulberry32, playableBosses, stackRun, stackTapsFor, type Settings } from "@chessroyale/core";
 import { FIRE_BURN_MS, KING_ATTACK, applyMove, materialOf, blockedBy, choosePieThrow, powerFxMs, bossMoveFrom, bossShowMs, bossTurnShowMs, dragOptions, powerMomentMs, extraMoveCandidates, inCheck, initPowers, legalMoves, runJudgeJob, lightsOutTimeline, lineups, passTurn, pieceAt, queenSlain, sanLineToUci, sideToMove, withPiece, withoutPiece, type BoardScore, type BossMoveKind, type EngineLike, type HumanEngineLike, type MatchRunner, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { LobbyCore, newLobbyRecord, type LobbyIO, type ServerScoreRequest } from "../src/lobby.ts";
 import { serveAll } from "./engine-fake.ts";
@@ -678,6 +678,29 @@ describe("boss powers online", () => {
     const next = L.last("p1", "round")!;
     expect(pieceAt(next.board!.fen, square)).toBeNull();
     expect(next.board!.fen.split(" ")[0]).toBe(runner.boards.get(0)!.fen.split(" ")[0]);
+  });
+
+  it("Est. rating (Dec 24): the reveal says if the game was already decided, by the boss's rules' numbers, and a reload brings the same; a match kept without it still comes back", () => {
+    const L = raid({ bossId: "grex", bossUnfinished: true });
+    const runner = (L.core as unknown as { runner: MatchRunner }).runner;
+    const fen = runner.boards.get(0)!.fen;
+    const side = fen.split(" ")[1];
+    // The crowd's queen and rooks all on tiles ablaze: no move saves them, so the turn is lost, though the engine alone reads it as even.
+    const fire = [..."abcdefgh"].flatMap((f) => [..."12345678"].map((r) => f + r)).filter((sq) => { const at = pieceAt(fen, sq); return at?.color === side && (at?.type === "q" || at?.type === "r"); }).map((square) => ({ square, lit: -1 }));
+    expect(fire).toHaveLength(3);
+    runner.state = { ...runner.state, boss: { ...runner.boss!, powers: { ...runner.boss!.powers!, turn: 1, nextPassive: 99, fire } } };
+    for (const id of ["p1", "p2"]) expect("decided" in L.last(id, "round")!).toBe(false);
+    crowdMove(L);
+    const reveal = L.last("p1", "reveal")!;
+    expect(reveal.bestExpected).toBeGreaterThan(EST_RATING.openFrom);
+    expect(reveal.decided).toBe(true);
+    const back = () => {
+      L.core.resendTo("p1");
+      return L.last("p1", "myMoves")!.moves;
+    };
+    expect(back().map((m) => m.decided)).toEqual([true]);
+    for (const b of L.core.record.moves!.boards) delete b.decided;
+    expect(back().map((m) => [m.fen, "decided" in m])).toEqual([[fen, false]]);
   });
 });
 

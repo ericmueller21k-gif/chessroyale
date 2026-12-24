@@ -1,3 +1,6 @@
+import { t as say } from "../i18n/index.ts";
+import { listed } from "../i18n/list.ts";
+import { capital, countWord, pieceWord, piecesWord, ultimate } from "../boss-words.ts";
 import type { JSX } from "preact";
 import { SUPER_FREEZE_BEATS, bannerLeadMs, pieceAt, powerFxMs, sideToMove, superBox, superFreezeLeadMs } from "@chessroyale/chess";
 import { EFFECTS, animLength } from "../characters/power-art.ts";
@@ -8,7 +11,7 @@ import { rejoinedAt } from "../characters/moo-state.ts";
 import { onResetBeats } from "./boss-figure.ts";
 import { BossEffect, SpriteAnim, prewarm, prewarmSprite } from "./BossEffect.tsx";
 import { squareXY } from "./GodKing.tsx";
-import { Flight, PIECE_WORD, onSquare, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
+import { Flight, onSquare, type BossUi, type Moment, type MomentProps } from "./PowerParts.tsx";
 import { Timed } from "./Timed.tsx";
 
 /**
@@ -49,7 +52,7 @@ function freezeMoment({ boss, moment, t, orientation, banner, cast }: MomentProp
   const piece = moment.square ? pieceAt(boss.board.fen, moment.square) : null;
   return (
     <div class="power-moment pm-freeze">
-      {banner("FREEZE!", piece ? `Your ${PIECE_WORD[piece.type]} is frozen` : undefined, "cold", FREEZE.boltAt)}
+      {banner(say("boss.freeze"), piece ? say("boss.isFrozen", { piece: pieceWord(piece.type) }) : undefined, "cold", FREEZE.boltAt)}
       {cast("freeze", FREEZE.boltAt)}
       {moment.square && t >= FREEZE.boltAt && t < FREEZE.iceAt && <Flight name="iceBolt" square={moment.square} orientation={orientation} since={moment.at + FREEZE.boltAt} ms={FREEZE.iceAt - FREEZE.boltAt} aim />}
       {moment.square && t >= FREEZE.iceAt - 60 && t < FREEZE.iceAt + 900 && <Timed class="pw-frost" at={moment.at + FREEZE.iceAt - 60} style={onSquare(moment.square, orientation)} />}
@@ -62,7 +65,7 @@ function blizzardMoment({ boss, moment, t, banner, cast }: MomentProps) {
   const piece = moment.square ? pieceAt(boss.board.fen, moment.square) : null;
   return (
     <div class="power-moment pm-blizzard">
-      {banner("BLIZZARD!", piece ? `Only your ${PIECE_WORD[piece.type]} on ${moment.square} moves` : undefined, "cold", BLIZZARD.sweepAt)}
+      {banner(say("boss.blizzard"), piece ? say("boss.onlyMoves", { piece: pieceWord(piece.type), square: moment.square! }) : undefined, "cold", BLIZZARD.sweepAt)}
       {cast("blizzard", BLIZZARD.sweepAt)}
       {t >= BLIZZARD.sweepAt && t < BLIZZARD.sweepAt + BLIZZARD.sweepMs && (
         <span class="pw-clip">
@@ -75,7 +78,6 @@ function blizzardMoment({ boss, moment, t, banner, cast }: MomentProps) {
   );
 }
 
-const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"];
 const BY_VALUE = ["q", "r", "b", "n", "p", "k"] as const;
 
 /**
@@ -90,10 +92,9 @@ export function thawLine(fen: string, squares: readonly string[]): string | unde
   }
   const total = [...kinds.values()].reduce((a, b) => a + b, 0);
   if (!total) return undefined;
-  if (kinds.size > 3) return `${(COUNT[total] ?? String(total)).replace(/^./, (c) => c.toUpperCase())} more of your pieces are free`;
-  const words = BY_VALUE.filter((k) => kinds.has(k)).map((k) => (kinds.get(k) === 1 ? PIECE_WORD[k]! : `${COUNT[kinds.get(k)!] ?? kinds.get(k)} ${PIECE_WORD[k]}s`));
-  const list = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0]!;
-  return `Your ${list} ${total === 1 ? "is" : "are"} free`;
+  if (kinds.size > 3) return say("boss.thawMany", { count: capital(countWord(total)), n: total });
+  const words = BY_VALUE.filter((k) => kinds.has(k)).map((k) => (kinds.get(k) === 1 ? pieceWord(k) : piecesWord(k, kinds.get(k)!)));
+  return say("boss.thawFree", { list: listed(words), n: total });
 }
 
 /** The ice is gone after this thaw: nothing is left to thaw next turn. */
@@ -103,7 +104,7 @@ function thawMoment({ boss, moment, banner }: MomentProps) {
   const over = thawOver(boss);
   return (
     <div class="power-moment pm-thaw pm-stay">
-      {banner(over ? "THAWED!" : "THAWING!", over ? "The ice is gone: every piece moves" : thawLine(boss.board.fen, moment.squares ?? []), "cold thaw", THAW.meltAt)}
+      {banner(say(over ? "boss.thawed" : "boss.thawing"), over ? say("boss.thawGone") : thawLine(boss.board.fen, moment.squares ?? []), "cold thaw", THAW.meltAt)}
     </div>
   );
 }
@@ -121,7 +122,7 @@ function superFreezeMoment({ boss, moment, t, orientation, banner, cast }: Momen
   const n = moment.squares?.length ?? 0;
   return (
     <div class="power-moment pm-superfreeze">
-      {banner("SUPER FREEZE!", piece ? (n > 1 ? `Your ${PIECE_WORD[piece.type]} and the pieces around it are iced` : `Your ${PIECE_WORD[piece.type]} is iced`) : undefined, "cold", SF.chargeAt)}
+      {banner(say("boss.superFreeze"), piece ? say(n > 1 ? "boss.icedAround" : "boss.iced", { piece: pieceWord(piece.type) }) : undefined, "cold", SF.chargeAt)}
       {cast("blast", SF.boltAt)}
       {moment.square && t >= SF.boltAt && t < SF.iceAt && <Flight name="iceBolt" square={moment.square} orientation={orientation} since={moment.at + SF.boltAt} ms={SF.flyMs} aim />}
     </div>
@@ -186,7 +187,7 @@ export function SuperMeter({ boss }: { boss: BossView }) {
     <span
       class={`gs-meter${full ? " full" : " dim"}${waiting ? " waiting" : ""}${spent ? " spent" : ""}`}
       role="meter"
-      aria-label={spent ? "Super Freeze: none left this battle" : waiting ? "Super Freeze: waits for the Blizzard" : full ? "Super Freeze ready: it comes as your move lands" : `Super Freeze ${pct}%, ${left} left`}
+      aria-label={spent ? say("boss.sfNone") : waiting ? say("boss.sfWaits") : full ? say("boss.sfReady") : say("boss.sfMeter", { pct, left })}
       aria-valuenow={pct}
       aria-valuemin={0}
       aria-valuemax={100}
@@ -222,7 +223,7 @@ export function prewarmSuperIce(): void {
 
 export const GINGER_UI = {
   id: "gingerbread",
-  ultimate: { name: "the Blizzard" },
+  ultimate: ultimate("boss.ultBlizzard"),
   moments: {
     freeze: { order: 0, kit: "power", appearAt: (m, square) => (m.square === square ? m.at + FREEZE.iceAt : undefined), view: freezeMoment },
     // The blizzard's sweep crosses the board left to right; each piece ices over as it passes.

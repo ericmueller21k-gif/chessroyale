@@ -100,6 +100,7 @@ import {
   GLOBAL_CHAT,
   TOWN_CHAT,
   TOWN_AFK,
+  EST_RATING,
   RATING_MIN_MOVES,
   SQUADS,
   SQUADS_LOBBY,
@@ -150,7 +151,7 @@ import {
 } from "@chessroyale/core";
 import { clockLabel, defaultClock, minutesName } from "@chessroyale/chess/squads";
 import { anchorsOf, parse, plainText, type Block } from "../src/handbook/markdown.ts";
-import { JUMP_NEXT_LABEL } from "../src/squads-view.ts";
+import squadsWords from "../src/i18n/squads/en.json" with { type: "json" };
 import { REFUSED } from "../src/refused.ts";
 import { averageWorth, oddsWords } from "../src/carrot-race.ts";
 
@@ -413,7 +414,7 @@ ${finalBoss ? `- **${capitalFirst(bossInText(finalBoss.name, false, src.roster))
 
 - **${Q.squadCount} squads of ${Q.squadSize}** play a knockout bracket. Come alone or with a party of up to ${Q.partyMax}; bots fill any empty seats.
 - **Two modes, voted first:** **Classic** is just chess: same-move tokens in Pairs, no blocks, no coins. **Mercenary** adds coins, a team shop between rounds and items, blocks among them (see [Squads: Mercenary](#mode-mercenary)). A third mode is coming soon. Nobody voting means Classic.
-- **Round 1, Relay:** ${n(Q.boards.relay, "board")} and ${Q.squadSize} of you, so your squad moves in a fixed order: each move goes to the next of you, one board along from your last, and one of you waits each turn to slot in. Best 2 of 3 boards wins; a level score goes to the squad with more boards drawn as Black, then more team clock left. Under the board, the **turn order** lists all ${2 * Q.squadSize} players in the order they'll move on the board you're looking at, the next on top, each with their rank and rating and when they move there ("next", "in 3"; your row says "Your turn · play now" when it's yours); on a phone it scrolls when they don't all fit; tap a row to see the position after that player's last move. Once you've moved you can watch any board (tap its tiny board; tap yours to come back), and **${JUMP_NEXT_LABEL}** (${src.squadsWatching.jumpToNext ? "on unless you switch it off" : "off unless you switch it on"}, in the gear's list and Settings) takes you straight to the board you play next, to study it while you wait. An eye and pawns over a board show who else is watching it.
+- **Round 1, Relay:** ${n(Q.boards.relay, "board")} and ${Q.squadSize} of you, so your squad moves in a fixed order: each move goes to the next of you, one board along from your last, and one of you waits each turn to slot in. Best 2 of 3 boards wins; a level score goes to the squad with more boards drawn as Black, then more team clock left. Under the board, the **turn order** lists all ${2 * Q.squadSize} players in the order they'll move on the board you're looking at, the next on top, each with their rank and rating and when they move there ("next", "in 3"; your row says "Your turn · play now" when it's yours); on a phone it scrolls when they don't all fit; tap a row to see the position after that player's last move. Once you've moved you can watch any board (tap its tiny board; tap yours to come back), and **${squadsWords["squads.jumpNext"]}** (${src.squadsWatching.jumpToNext ? "on unless you switch it off" : "off unless you switch it on"}, in the gear's list and Settings) takes you straight to the board you play next, to study it while you wait. An eye and pawns over a board show who else is watching it.
 - **Round 2, Pairs:** ${n(Q.boards.pairs, "board")}, played in pairs that change partners: both partners pick a move, and a coin decides which is played.
 - **Same-move tokens (Pairs):** pick the same move as your partner and it's played for sure, using one of your squad's ${n(Q.tokens.perMatch, "token")} for the match (both squads' tokens show under the board). If the engine then finds it was the only good move, every other move about ${n(Math.round(Q.tokens.refundGap / Q.tokens.pawnWorth), "pawn")} worse, the token comes back a few seconds later. The engine runs on players' devices; if none can judge it, there's no refund. With no tokens left, partners must pick different moves. After the match, a breakdown lists every token used, refunded or not, and why.
 - **The final, the team vote:** one board. On your squad's move all of you pick, you see your teammates' picks as they come (the other squad doesn't), and you can copy one. The most picked move is played; a tie is settled by a coin between the tied moves.
@@ -696,6 +697,8 @@ A move is **brilliant** when it separated the field: among at least ${B.minPicke
 ### Your rating {#rating}
 
 Your rating comes from your moves, not from wins: from the average number of points your moves give away, matched against how many Stockfish gives away at each of its own strength settings (so it's on Stockfish's rating scale). It shows after ${n(src.ratingMinMoves, "move")}, starts near ${src.priorRating} and firms up as your moves come in. A match counts toward your ranking only when at least ${pct(src.rankedShare, 0)} of its seats are real players; solo games and practice mode never count${CROWD_PARTY.ranked ? "" : ", nor does a 50 v 50 you play in a party of friends"}. Your ranking changes only in a match with at least ${rankedMinHumans(src.crowd.lobbySize, src.rankedShare)} real players (${rankedMinHumans(src.raid.lobbySize, src.rankedShare)} in a group Boss Battle). Solo games never change it.
+
+"Est. rating" on a boss battle's result page is worked out the same way, but only from the moves you made while the game was open: the best move left you a ${pct(EST_RATING.openFrom, 0)} to ${pct(EST_RATING.openTo, 0)} chance. It shows "—" with fewer than ${n(src.ratingMinMoves, "move")} of those.
 `,
   };
 }

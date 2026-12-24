@@ -148,7 +148,7 @@ function Seats({
   // arrive a few at a time already, so each pops as it comes and the count never runs ahead of the grid.
   const botGap = trickle ? 8 : Math.max(8, Math.min(STAGGER_MS, (FRONT_DOOR.fillShowMs - 600) / Math.max(1, bots)));
   return (
-    <div class={`fd-seats${size <= 50 ? " half" : ""}${party ? " party" : ""}`} role="img" aria-label={`${seats.length} of ${size} seats filled`}>
+    <div class={`fd-seats${size <= 50 ? " half" : ""}${party ? " party" : ""}`} role="img" aria-label={t("queue.seatsFilled", { n: seats.length, size })}>
       {Array.from({ length: size }, (_, i) => {
         const p = seats[i];
         const slot = !p ? party?.slots[i - seats.length] : undefined;
@@ -160,7 +160,7 @@ function Seats({
           );
         if (slot?.kind === "invited")
           return (
-            <span key={slot.key} class="fd-seat party-invited" role="img" aria-label={`${slot.name}: invited`} title={`${slot.name}: invited`}>
+            <span key={slot.key} class="fd-seat party-invited" role="img" aria-label={t("queue.slotInvited", { name: slot.name })} title={t("queue.slotInvited", { name: slot.name })}>
               <WaitMark />
             </span>
           );
@@ -180,7 +180,7 @@ function Seats({
             {pawn}
           </span>
         ) : (
-          <button type="button" key={key} class={cls} style={style} title={you ? "You" : p.name} aria-label={`${you ? "Your" : `${p.name}'s`} profile`} onClick={() => openProfile({ uid: p.uid, name: p.name, you })}>
+          <button type="button" key={key} class={cls} style={style} title={you ? t("common.you") : p.name} aria-label={you ? t("queue.yourProfile") : t("queue.theirProfile", { name: p.name })} onClick={() => openProfile({ uid: p.uid, name: p.name, you })}>
             {pawn}
           </button>
         );
@@ -269,7 +269,7 @@ export function QueueScreen({
   }, [party]);
   const seats = useMemo(() => {
     const people = players.filter((p) => !p.isBot && !(p.uid && partySeats?.uids.has(p.uid)));
-    const mine = people.find((p) => p.id === me) ?? ({ id: SELF, name: "You", isBot: false, connected: true } as LobbyPlayer);
+    const mine = people.find((p) => p.id === me) ?? ({ id: SELF, name: t("common.you"), isBot: false, connected: true } as LobbyPlayer);
     return [mine, ...(partySeats?.players ?? []), ...people.filter((p) => p !== mine), ...players.filter((p) => p.isBot)].slice(0, size);
   }, [players, me, size, partySeats]);
   const bots = seats.filter((p) => p.isBot).length;
@@ -513,7 +513,7 @@ export function QueueLine({ raid, waitSeconds, onCancel, title, seats }: { raid:
         </div>
       </div>
       <button type="button" class="fd-btn fd-cancel" onClick={onCancel}>
-        Cancel
+        {t("common.cancel")}
       </button>
     </div>
   );

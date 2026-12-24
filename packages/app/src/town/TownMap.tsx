@@ -12,6 +12,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { OnTop } from "../back-steps.ts";
+import { t } from "../i18n/index.ts";
 import { TOWN_FEEL } from "./feel.ts";
 import { MAP_BOX, MAP_DOTS, MAP_DUNGEON, MAP_SHOP, MapDot, colosseumPoint, drawMap, dungeonPoint, mapHeight, mapOn, mapPoint, mapScale, onMapOn, parkPoint, shopPoint } from "./minimap.ts";
 
@@ -179,13 +180,13 @@ export function TownMap({ hidden, faces, onHome, dungeon = false }: { hidden: bo
   return (
     <div class="tm-root" ref={anchor}>
       {show && (
-        <button type="button" class="tm-small" ref={small} aria-label="Open the map" style={{ top: `${top}px`, width: `${sw}px`, height: `${sh}px`, opacity: f.mapOpacity }} onClick={() => setBig(true)}>
+        <button type="button" class="tm-small" ref={small} aria-label={t("town.openMap")} style={{ top: `${top}px`, width: `${sw}px`, height: `${sh}px`, opacity: f.mapOpacity }} onClick={() => setBig(true)}>
           {/* (The map's picture and your dot, both drawn on this canvas: MapDot.) */}
           <canvas ref={smallCv} aria-hidden="true" />
         </button>
       )}
       {big && show && (
-        <div class="tm-scrim" role="dialog" aria-label="Map of the town" onClick={(e) => tapBig(e)}>
+        <div class="tm-scrim" role="dialog" aria-label={t("town.mapOfTown")} onClick={(e) => tapBig(e)}>
           <OnTop close={() => setBig(false)} />
           <div class="tm-big" ref={bigBox} style={{ width: `${bw}px`, height: `${mapHeight(bw)}px` }}>
             <canvas ref={bigCv} aria-hidden="true" />

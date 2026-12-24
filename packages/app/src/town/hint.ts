@@ -3,8 +3,8 @@
  * shown until you first walk and never again on this device. No DOM here: Town.tsx shows it and tells this when you've walked.
  */
 export const HINT = {
-  phone: "Tap where you want to go.",
-  computer: "Click where you want to go.",
+  phone: "town.hintPhone",
+  computer: "town.hintComputer",
   /** The bubble's tail ends this many pixels above your pawn's head: over your name tag. */
   above: 33,
 } as const;

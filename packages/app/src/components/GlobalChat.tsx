@@ -1,3 +1,6 @@
+import { Fit } from "./Fit.tsx";
+import { clockLocale, t, type Key } from "../i18n/index.ts";
+import { sayWords } from "../say-words.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TYPED, chatSay, defaultChatPicks, homeChatButtons, type ChatSay } from "@chessroyale/core";
 import { account, limitedGuest, onAccountChange, refreshChatStanding } from "../account.ts";
@@ -23,7 +26,7 @@ const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.g
 /** "2:41 PM" today; "Oct 8" before. */
 function stamp(at: number): string {
   const d = new Date(at);
-  return sameDay(d, new Date()) ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return sameDay(d, new Date()) ? d.toLocaleTimeString(clockLocale(), { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(clockLocale(), { month: "short", day: "numeric" });
 }
 
 /** A name's color (one of six), the same for a player everywhere: from their id. */
@@ -40,10 +43,10 @@ function Row({ line, you, onName }: { line: GlobalLine; you: boolean; onName: (l
   return (
     <div class={`gline${you ? " you" : ""}${line.bot ? " bot" : ""}${emoji ? " emoji" : ""}`} data-n={line.n}>
       <div class="gline-head">
-        <button type="button" class={`gline-name${line.bot ? "" : ` c${nameHue(line.from)}`}`} onClick={() => onName(line)} aria-label={`${line.name}: profile or mute`}>
+        <button type="button" class={`gline-name${line.bot ? "" : ` c${nameHue(line.from)}`}`} onClick={() => onName(line)} aria-label={t("chat.nameMenu", { name: line.name })}>
           {line.name}
         </button>
-        {line.bot && <span class="gline-bot">BOT</span>}
+        {line.bot && <span class="gline-bot">{t("chat.bot")}</span>}
         <time class="gline-time" dateTime={new Date(line.at).toISOString()}>
           {stamp(line.at)}
         </time>
@@ -57,10 +60,10 @@ function Row({ line, you, onName }: { line: GlobalLine; you: boolean; onName: (l
 
 /** The quick chips (CHAT_TYPED off): the Lobby / Yours / Emoji tabs of before Nov 7. */
 type Tab = "lobby" | "lines" | "emoji";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "lobby", label: "Lobby" },
-  { id: "lines", label: "Yours" },
-  { id: "emoji", label: "Emoji" },
+const TABS: { id: Tab; label: Key }[] = [
+  { id: "lobby", label: "chat.tabLobby" },
+  { id: "lines", label: "chat.tabYours" },
+  { id: "emoji", label: "chat.emojiTitle" },
 ];
 function QuickChips({ busy, onSay }: { busy: boolean; onSay: (id: string) => void }) {
   const [tab, setTab] = useState<Tab>("lobby");
@@ -68,18 +71,18 @@ function QuickChips({ busy, onSay }: { busy: boolean; onSay: (id: string) => voi
   const chips: ChatSay[] = buttons[tab];
   return (
     <div class="gchat-say">
-      <div class="gchat-tabs" role="tablist" aria-label="Lines">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} class={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>
-            {t.label}
+      <div class="gchat-tabs" role="tablist" aria-label={t("chat.lines")}>
+        {TABS.map((x) => (
+          <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} class={tab === x.id ? "on" : ""} onClick={() => setTab(x.id)}>
+            <Fit k={x.label} />
           </button>
         ))}
       </div>
       <div class={`gchat-chips${tab === "emoji" ? " emoji" : ""}`} role="tabpanel">
-        {chips.length === 0 && <span class="gchat-none">Nothing here yet. Pick lines and emoji in your profile, under Quick chat and emoji.</span>}
+        {chips.length === 0 && <span class="gchat-none">{t("chat.nonePickedHome")}</span>}
         {chips.map((s) => (
-          <button key={s.id} type="button" class={`gchip${s.kind === "emoji" ? " emoji" : ""}`} disabled={busy} aria-label={s.kind === "emoji" ? `Send ${sayLabel(s)}` : undefined} onClick={() => onSay(s.id)}>
-            <ChatText text={s.text} />
+          <button key={s.id} type="button" class={`gchip${s.kind === "emoji" ? " emoji" : ""}`} disabled={busy} aria-label={s.kind === "emoji" ? t("chat.sendThing", { what: sayLabel(s) }) : undefined} onClick={() => onSay(s.id)}>
+            <ChatText text={sayWords(s)} />
           </button>
         ))}
       </div>
@@ -145,7 +148,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
     return () => clearTimeout(t);
   }, [waitS, readyAt]);
   // A refusal, or "it shows in a moment", goes after a few seconds.
-  const note = globalChat.error ?? (globalChat.late ? "Chat is busy: your message shows in a few seconds." : null);
+  const note = globalChat.error ?? (globalChat.late ? t("chat.busy") : null);
   useEffect(() => {
     if (!note) return;
     const t = setTimeout(() => globalChat.clearError(), 4000);
@@ -179,14 +182,14 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
     field.current?.focus();
   };
   // Why the field can't send, in its place (the band keeps its place and size whatever the state).
-  const why = !on ? "Chat is off" : guest ? "Sign in to chat. Guests can read." : banned ? chatBlockText(banned) : null;
+  const why = !on ? t("chat.off") : guest ? t("chat.signInRead") : banned ? chatBlockText(banned) : null;
 
   // (A guest where sign-in is set up has no chat, Dec 14: the panel greyed in place, any tap in it the sign-up prompt; nothing is read.)
   const locked = limitedGuest();
   return (
     <section
       class={`gchat${locked ? " guest-locked" : ""}`}
-      aria-label="Global chat"
+      aria-label={t("chat.global")}
       onClickCapture={(e) => {
         if (!locked) return;
         e.preventDefault();
@@ -195,12 +198,12 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
       }}
     >
       <div class="gchat-head">
-        <h2 class="rc-h">GLOBAL CHAT</h2>
-        <button type="button" class="gchat-gear" aria-label="Chat settings" aria-haspopup="dialog" aria-expanded={gear} onClick={() => setGear(!gear)}>
+        <h2 class="rc-h">{t("chat.globalTitle")}</h2>
+        <button type="button" class="gchat-gear" aria-label={t("chat.settings")} aria-haspopup="dialog" aria-expanded={gear} onClick={() => setGear(!gear)}>
           <GearIcon size={21} />
         </button>
         {gear && (
-          <div class="gchat-pop" role="dialog" aria-label="Chat settings">
+          <div class="gchat-pop" role="dialog" aria-label={t("chat.settings")}>
             <button
               type="button"
               class="gchat-pop-row"
@@ -212,13 +215,13 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
                 else turnOn.ask();
               }}
             >
-              <span>Chat</span>
+              <span>{t("chat.chat")}</span>
               <span class={`mm-switch${on ? " on" : ""}`} aria-hidden="true">
-                {on ? "On" : "Off"}
+                {t(on ? "chat.on" : "chat.switchOff")}
               </span>
             </button>
             <button type="button" class="gchat-pop-row" disabled={muted === 0} onClick={() => globalChat.unmuteAll()}>
-              <span>{muted > 0 ? `${muted} muted · unmute all` : "Nobody muted"}</span>
+              <span>{muted > 0 ? t("chat.mutedCount", { n: muted }) : t("chat.nobodyMuted")}</span>
             </button>
           </div>
         )}
@@ -229,7 +232,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
           class="gchat-feed"
           ref={feed}
           role="log"
-          aria-label="Global chat messages"
+          aria-label={t("chat.globalMessages")}
           onScroll={(e) => {
             const el = e.currentTarget as HTMLDivElement;
             stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
@@ -237,14 +240,14 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
         >
           {!on ? (
             <div class="gchat-off">
-              <p>Chat is off.</p>
+              <p>{t("chat.offLine")}</p>
               <button type="button" class="gchat-turn-on" onClick={turnOn.ask}>
-                Turn on chat
+                <Fit k="chat.turnOn" />
               </button>
             </div>
           ) : (
             <>
-              {lines.length === 0 && <p class="gchat-empty">{globalChat.loaded ? "Quiet right now. Say hello!" : "Loading the chat…"}</p>}
+              {lines.length === 0 && <p class="gchat-empty">{globalChat.loaded ? t("chat.quiet") : t("chat.loading")}</p>}
               {lines.map((l) => (
                 <Row key={l.n} line={l} you={!!you && l.from === you && !l.bot} onName={setMenu} />
               ))}
@@ -262,7 +265,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
                 openProfile(menu.bot ? { name: menu.name, bot: true } : { uid: menu.from, name: menu.name, you: menu.from === you });
               }}
             >
-              Profile
+              {t("chat.profile")}
             </button>
             {menu.from !== you && (
               <button
@@ -273,10 +276,10 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
                   setMenu(null);
                 }}
               >
-                {globalChat.isMuted(menu.from) ? "Unmute" : "Mute"}
+                {t(globalChat.isMuted(menu.from) ? "chat.unmute" : "chat.mute")}
               </button>
             )}
-            <button type="button" class="gchip quiet" aria-label="Close" onClick={() => setMenu(null)}>
+            <button type="button" class="gchip quiet" aria-label={t("common.close")} onClick={() => setMenu(null)}>
               ✕
             </button>
           </div>
@@ -327,7 +330,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
         >
           {guest && on && onSignIn ? (
             <button type="button" class="gchat-field gchat-signin" onClick={onSignIn}>
-              Sign in to chat. Guests can read.
+              {t("chat.signInRead")}
             </button>
           ) : (
             <input
@@ -337,8 +340,8 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
               enterKeyHint="send"
               autoComplete="off"
               maxLength={200}
-              aria-label="Send a message"
-              placeholder={why ?? (waitS > 0 ? `Next message in ${waitS} s` : "Send a message")}
+              aria-label={t("chat.sendMessage")}
+              placeholder={why ?? (waitS > 0 ? t("chat.nextIn", { n: waitS }) : t("chat.sendMessage"))}
               disabled={!!why}
               value={why ? "" : draft}
               onInput={(e) => {
@@ -351,7 +354,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
           <button
             type="button"
             class="gchat-quick-btn"
-            aria-label="Quick chat: your lines"
+            aria-label={t("chat.yourLines")}
             aria-expanded={quick}
             disabled={!!why}
             onClick={() => {
@@ -364,7 +367,7 @@ export function GlobalChat({ onSignIn }: { onSignIn?: () => void }) {
           <button
             type="button"
             class="gchat-emo-btn"
-            aria-label="Emoji"
+            aria-label={t("chat.emojiTitle")}
             aria-expanded={picker}
             disabled={!!why}
             onClick={() => {

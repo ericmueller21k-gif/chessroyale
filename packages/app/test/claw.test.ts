@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { CLAW, clawWonLine } from "@chessroyale/core";
+import { CLAW } from "@chessroyale/core";
 import { CLAW_START, clawStep, newRequestId, roamX, type ClawEvent, type ClawState } from "../src/claw/flow.ts";
+import { loadWords, t } from "../src/i18n/index.ts";
 import { CLAW_SOUNDS, clawSound } from "../src/claw/sounds.ts";
 import { MOVE_MEAN_DB, MOVE_PEAK } from "../src/characters/synth.ts";
 
@@ -24,7 +25,7 @@ const LOSS = { kind: "answer", answer: { won: false, boss: "folio" } } as const;
 const PICK = { kind: "pick", boss: "folio", request: "claw-0123456789" } as const;
 
 describe("the claw machine's flow", () => {
-  it("a win from the server: insert, the coin, the claw roams, STOP, it drops, lifts, carries to the chute, and the win", () => {
+  it("a win from the server: insert, the coin, the claw roams, STOP, it drops, lifts, carries to the chute, and the win", async () => {
     expect(stages([PICK, WIN, { kind: "coinIn" }, { kind: "stop" }, { kind: "next" }, { kind: "next" }, { kind: "next" }])).toEqual([
       "coin",
       "roam",
@@ -35,7 +36,8 @@ describe("the claw machine's flow", () => {
     ]);
     const s = run([PICK, WIN, { kind: "coinIn" }, { kind: "stop" }, { kind: "next" }, { kind: "next" }, { kind: "next" }]);
     expect(s.answer).toEqual({ won: true, crate: "boss-folio", boss: "folio" });
-    expect(clawWonLine("Folio's Boss Crate")).toBe("You won Folio's Boss Crate!");
+    await loadWords(["claw"]);
+    expect(t("claw.won", { crate: "Folio's Boss Crate" })).toBe("You won Folio's Boss Crate!");
     // Open now: the crate's own opening; then back to the start.
     expect(clawStep(s, { kind: "open" }).stage).toBe("opening");
     expect(clawStep(clawStep(s, { kind: "open" }), { kind: "again" })).toEqual(CLAW_START);

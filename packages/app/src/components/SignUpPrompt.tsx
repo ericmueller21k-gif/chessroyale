@@ -1,5 +1,5 @@
+import { t } from "../i18n/index.ts";
 import { useLayoutEffect } from "preact/hooks";
-import { SIGN_UP_PROMPT } from "@chessroyale/core";
 import { FdButton } from "./FrontDoor.tsx";
 import { closeSignUp, goSignUp, useSignUpPrompt } from "../signup-prompt.ts";
 
@@ -20,14 +20,14 @@ export function SignUpPrompt() {
   return (
     <div class="fd-sheet-scrim su-scrim" onClick={(e) => e.target === e.currentTarget && closeSignUp()}>
       <div class="fd-sheet su-card" role="dialog" aria-modal="true" aria-labelledby="su-title" aria-describedby="su-body">
-        <button type="button" class="fd-icon-btn su-close" aria-label="Close" onClick={closeSignUp}>
+        <button type="button" class="fd-icon-btn su-close" aria-label={t("common.close")} onClick={closeSignUp}>
           ✕
         </button>
         <h2 id="su-title" class="su-title">
-          {SIGN_UP_PROMPT.title}
+          {t("signin.promptTitle")}
         </h2>
         <p id="su-body" class="fd-sub su-body">
-          {SIGN_UP_PROMPT.body}
+          {t("signin.promptBody")}
         </p>
         <FdButton
           primary
@@ -36,11 +36,11 @@ export function SignUpPrompt() {
             goSignUp();
           }}
         >
-          Sign up
+          {t("common.signUp")}
         </FdButton>
-        <FdButton onClick={closeSignUp}>Not now</FdButton>
+        <FdButton onClick={closeSignUp}>{t("common.notNow")}</FdButton>
         <p class="fd-sub su-have">
-          Have an account?{" "}
+          {t("signin.haveAccount")}{" "}
           <button
             type="button"
             class="fd-link"
@@ -49,7 +49,7 @@ export function SignUpPrompt() {
               goSignUp(false);
             }}
           >
-            Sign in
+            {t("common.signIn")}
           </button>
         </p>
       </div>

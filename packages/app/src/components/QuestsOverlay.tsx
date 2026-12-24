@@ -1,3 +1,6 @@
+import { questGoal, questName } from "../quest-words.ts";
+import { Fit } from "./Fit.tsx";
+import { num, t } from "../i18n/index.ts";
 import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BossPortrait } from "./BossPortrait.tsx";
 import { QUESTS, type QuestIcon, type QuestView, type StreakView } from "@chessroyale/core";
@@ -51,7 +54,7 @@ const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-r
 /** The slide's ease: quick, then settling on the new count. */
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
-const count = (n: number) => n.toLocaleString("en-US");
+const count = (n: number) => num(n);
 
 /** A clock, drawn as the top bar's icons are. (Exported, Dec 18: the Holiday Dungeon's card in town shows its days left beside it.) */
 export const ClockIcon = () => (
@@ -122,44 +125,44 @@ export function QuestPicture({ icon }: { icon: QuestIcon }) {
 
 /** A reward: the XP in gold, then the crate and the key as the shop draws them (the Item Forger's: the Forge's sword and the Forge Crate). */
 function Reward({ reward }: { reward: QuestView["reward"] }) {
-  const parts = [`${count(reward.xp)} XP`];
-  if (reward.crates) parts.push(`${reward.crates} ${reward.crates === 1 ? "crate" : "crates"}`);
-  if (reward.keys) parts.push(`${reward.keys} ${reward.keys === 1 ? "key" : "keys"}`);
-  if (reward.forges) parts.push(reward.forges === 1 ? "a Forge" : `${reward.forges} Forges`);
-  if (reward.forgeCrates) parts.push(reward.forgeCrates === 1 ? "a Forge Crate" : `${reward.forgeCrates} Forge Crates`);
+  const parts = [t("quests.xp", { n: count(reward.xp) })];
+  if (reward.crates) parts.push(t("quests.crates", { n: reward.crates }));
+  if (reward.keys) parts.push(t("quests.keys", { n: reward.keys }));
+  if (reward.forges) parts.push(reward.forges === 1 ? t("quests.aForge") : t("quests.forges", { n: reward.forges }));
+  if (reward.forgeCrates) parts.push(reward.forgeCrates === 1 ? t("quests.aForgeCrate") : t("quests.forgeCrates", { n: reward.forgeCrates }));
   return (
-    <div class="qo-reward" aria-label={`Reward: ${parts.join(", ")}`}>
+    <div class="qo-reward" aria-label={t("quests.rewardSay", { things: parts.join(", ") })}>
       <span class="qo-reward-tag" aria-hidden="true">
-        Reward
+        <Fit k="quests.reward" />
       </span>
       <span class="qo-xp" aria-hidden="true">
-        +{count(reward.xp)} XP
+        {t("quests.xpPlus", { n: count(reward.xp) })}
       </span>
       {(reward.crates || reward.keys || reward.forges || reward.forgeCrates) && (
         <span class="qo-things" aria-hidden="true">
           {!!reward.crates && (
             <span class="qo-thing">
               <WinterCrateArt />
-              <small>{reward.crates === 1 ? "Crate" : `${reward.crates} Crates`}</small>
+              <small>{reward.crates === 1 ? <Fit k="quests.crate" /> : <Fit k="quests.crateMany" vars={{ n: reward.crates }} />}</small>
             </span>
           )}
           {!!reward.keys && (
             <span class="qo-thing">
               <KeyArt />
-              <small>{reward.keys === 1 ? "Key" : `${reward.keys} Keys`}</small>
+              <small>{reward.keys === 1 ? <Fit k="quests.key" /> : <Fit k="quests.keyMany" vars={{ n: reward.keys }} />}</small>
             </span>
           )}
           {!!reward.forges && (
             <span class="qo-thing qo-thing-sword">
               <SwordArt look="dull" />
-              <small>{reward.forges === 1 ? "Forge" : `${reward.forges} Forges`}</small>
+              <small>{reward.forges === 1 ? <Fit k="quests.forge" /> : <Fit k="quests.forgeMany" vars={{ n: reward.forges }} />}</small>
             </span>
           )}
           {!!reward.forgeCrates && (
             <span class="qo-thing">
               <ForgeCrateArt />
               {/* ("Crate" as every quest crate, the review of #1444: its art says FORGE, and "Forge Crate" wrapped the row at 360 px.) */}
-              <small>{reward.forgeCrates === 1 ? "Crate" : `${reward.forgeCrates} Crates`}</small>
+              <small>{reward.forgeCrates === 1 ? <Fit k="quests.crate" /> : <Fit k="quests.crateMany" vars={{ n: reward.forgeCrates }} />}</small>
             </span>
           )}
         </span>
@@ -237,7 +240,7 @@ function QuestRow({ q, onReroll, from, go = false, onShown }: { q: QuestView; on
       </span>
       <div class="qo-text">
         <div class="qo-name-line">
-          <strong class="qo-name">{q.name}</strong>
+          <strong class="qo-name">{questName(q)}</strong>
           {/* (Dailies only; always there, greyed when it can't be used: this daily's reroll spent today, or the quest done. Nothing hidden.
               The Item Forger's, Dec 17: always greyed, since it can't be swapped.) */}
           {q.period !== "weekly" && (
@@ -245,21 +248,21 @@ function QuestRow({ q, onReroll, from, go = false, onShown }: { q: QuestView; on
               type="button"
               class="qo-reroll"
               disabled={!canReroll}
-              aria-label={q.period === "once" ? "Reroll (this quest can't be swapped)" : q.progress >= q.target ? "Reroll (quest done)" : canReroll ? `Reroll ${q.name} (1 free today)` : "Reroll (used today)"}
-              title={q.period === "once" ? "This quest can't be swapped" : q.progress >= q.target ? "Done" : canReroll ? "Swap this quest (1 free a day per quest)" : "This quest's free reroll is used today"}
+              aria-label={q.period === "once" ? t("quests.rerollNever") : q.progress >= q.target ? t("quests.rerollDone") : canReroll ? t("quests.reroll", { name: questName(q) }) : t("quests.rerollUsed")}
+              title={t(q.period === "once" ? "quests.swapNever" : q.progress >= q.target ? "quests.doneShort" : canReroll ? "quests.swap" : "quests.swapUsed")}
               onClick={() => canReroll && onReroll(q.id)}
             >
               <RerollIcon />
             </button>
           )}
         </div>
-        <span class="qo-goal">{q.goal}</span>
+        <span class="qo-goal">{questGoal(q)}</span>
         <div class="qo-progress">
-          <span class="qo-bar" role="progressbar" aria-label={`${q.name} progress`} aria-valuemin={0} aria-valuemax={q.target} aria-valuenow={Math.min(at, q.target)}>
+          <span class="qo-bar" role="progressbar" aria-label={t("quests.progress", { name: questName(q) })} aria-valuemin={0} aria-valuemax={q.target} aria-valuenow={Math.min(at, q.target)}>
             <span class="qo-fill" ref={fill} style={{ transform: `scaleX(${share})` }} />
           </span>
           <span class="qo-count" ref={counted}>
-            {done ? "Done!" : `${count(at)}/${count(q.target)}`}
+            {done ? t("quests.done") : `${count(at)}/${count(q.target)}`}
           </span>
         </div>
       </div>
@@ -314,18 +317,18 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
         <span class="qo-crest" aria-hidden="true">
           <img class="qo-crest-img" src="/icons/icon.svg" alt="" />
         </span>
-        <button type="button" class="qo-x" aria-label="Close" onClick={onClose}>
+        <button type="button" class="qo-x" aria-label={t("common.close")} onClick={onClose}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
         <header class="qo-head">
           <h2 id="qo-title" class="qo-title">
-            Daily Quests
+            {t("quests.title")}
           </h2>
           <span class="qo-when">
             <ClockIcon />
-            {paused ? "Quests are paused for a moment." : `New quests in ${dailyResetIn}`}
+            {paused ? t("quests.paused") : t("quests.newIn", { time: dailyResetIn })}
           </span>
         </header>
         <StreakTrack streak={streak} onAbout={() => setNote(true)} />
@@ -335,10 +338,10 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
           ))}
         </ul>
         <div class="qo-label">
-          <span>Weekly</span>
+          <span>{t("quests.weekly")}</span>
           <span class="qo-label-when">
             <ClockIcon />
-            Resets in {weeklyResetIn}
+            {t("quests.resetsIn", { time: weeklyResetIn })}
           </span>
         </div>
         <ul class="qo-rows">
@@ -347,7 +350,7 @@ export function QuestsOverlay({ quests, dailyResetIn, weeklyResetIn, paused, fro
           ))}
         </ul>
         <button type="button" class="fd-btn primary qo-ok" ref={ok} onClick={onClose}>
-          Got it
+          <Fit k="common.gotIt" />
         </button>
       </div>
       {note && <StreakNote onClose={closeNote} />}

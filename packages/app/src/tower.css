@@ -255,6 +255,11 @@
   flex: 1 1 0;
   min-width: 0;
 }
+/* With no party, its Start together and Leave party lie flat, the same boxes with no fill: they don't read as buttons beside Start (Dec 24). */
+.tw-desk-panel.solo .tw-party-go > .town-btn {
+  background: transparent;
+  border-color: transparent;
+}
 .tw-seats {
   display: grid;
   /* (Two equal halves whatever the names: a long one is cut with "…", never widens its column.) */

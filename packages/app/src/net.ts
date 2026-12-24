@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.ts";
 import { deviceNow } from "./device-time.ts";
 import type { TowerStripInfo } from "./tower.ts";
 import { LookAways } from "./lookaway.ts";
@@ -613,7 +614,7 @@ export class NetMatch implements GameView {
     if (this.closed && (this.gone || this.error)) return;
     if (status) this.goneResult = status.result ?? null;
     this.link.end();
-    if (this.typed) this.error = why === "unknown" ? "We couldn't find a lobby with that code." : "That match has ended.";
+    if (this.typed) this.error = t(why === "unknown" ? "notices.noLobbyCode" : "notices.matchEnded");
     else this.gone = why;
     this.emit();
   }
@@ -1144,7 +1145,7 @@ export class NetMatch implements GameView {
       ...(m.king !== undefined ? { king: m.king, kingCalls: m.kingCalls } : {}),
       ...(m.lastStand ? { lastStand: m.lastStand } : {}),
     };
-    const record = moveRecordFrom(m.stage, m.roundsPlayed - 1, mine, (id) => id === this.myId);
+    const record = moveRecordFrom(m.stage, m.roundsPlayed - 1, m.decided === undefined ? mine : { ...mine, decided: m.decided }, (id) => id === this.myId);
     // (A reveal sent again to someone back in it is already among their moves.)
     if (record && m.key !== this.judgedKey) this.moves.push(record);
     this.judgedKey = m.key;

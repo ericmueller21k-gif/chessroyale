@@ -1,3 +1,5 @@
+import { t as say } from "../i18n/index.ts";
+import { pieceWord, ultimate } from "../boss-words.ts";
 import type { JSX } from "preact";
 import { useContext } from "preact/hooks";
 import type { BossKit } from "../characters/kits.ts";
@@ -133,10 +135,10 @@ export function stackLine(m: Pick<Moment, "key" | "height" | "shape">): string {
 /** The verdict's banner: its word, and what it does to the board. */
 export function stackBanner(m: Pick<Moment, "height" | "square" | "shape">): { title: string; sub: string } {
   const o = outcomeOf(m.height ?? 0);
-  const word = m.shape ? PIECE_WORD[m.shape] : undefined;
-  if (o === "top") return { title: "TO THE TOP!", sub: word ? "Boingo loses a pawn" : "He keeps his pawns" };
-  if (o === "safe") return { title: "SO CLOSE!", sub: "Nothing happens" };
-  return { title: o === "pawn" ? "WOBBLE!" : "TIMBER!", sub: word ? `He takes your ${word}` : "Nothing he can take" };
+  const word = m.shape && PIECE_WORD[m.shape] ? pieceWord(m.shape) : undefined;
+  if (o === "top") return { title: say("boss.stackTop"), sub: say(word ? "boss.stackTopPawn" : "boss.stackTopNone") };
+  if (o === "safe") return { title: say("boss.stackClose"), sub: say("boss.nothingHappens") };
+  return { title: say(o === "pawn" ? "boss.stackWobble" : "boss.stackTimber"), sub: word ? say("boss.stackTakes", { piece: word }) : say("boss.stackTakesNone") };
 }
 
 function stackMoment({ moment, t, orientation, banner, cast }: MomentProps) {
@@ -172,17 +174,17 @@ function FaceSplash({ square, orientation, since }: { square: string; orientatio
 export function pieLine(boss: Pick<BossView, "powers" | "board">, m: Pick<Moment, "square">, toFreeze: number = BOSS_POWERS.pieSplatsToFreeze): string | undefined {
   const piece = m.square ? pieceAt(boss.board.fen, m.square) : null;
   if (!piece) return undefined;
-  const word = PIECE_WORD[piece.type];
-  if (pieFroze(boss, m)) return `Splat! Your ${word} is frozen`;
+  const words = { piece: pieceWord(piece.type) };
+  if (pieFroze(boss, m)) return say("boss.pieFrozen", words);
   const n = boss.powers?.splats?.find((x) => x.square === m.square)?.n ?? 0;
-  return n > 0 && n === toFreeze - 1 ? `Splat! One more freezes your ${word}` : `Splat on your ${word}`;
+  return n > 0 && n === toFreeze - 1 ? say("boss.pieOneMore", words) : say("boss.pieOn", words);
 }
 
 function pieMoment({ boss, moment, t, orientation, banner, cast }: MomentProps) {
   const sq = moment.square;
   return (
     <div class="power-moment pm-pie">
-      {banner("PIE!", pieLine(boss, moment), "", PIE.flyAt)}
+      {banner(say("boss.pie"), pieLine(boss, moment), "", PIE.flyAt)}
       {cast("throw", PIE.flyAt)}
       {sq && t >= PIE.flyAt && t < PIE.hitAt && <Flight name="pieFly" square={sq} orientation={orientation} since={moment.at + PIE.flyAt} ms={PIE.hitAt - PIE.flyAt} />}
       {sq && t >= PIE.hitAt && t < PIE.hitAt + 260 && <FaceSplash square={sq} orientation={orientation} since={moment.at + PIE.hitAt} />}
@@ -218,7 +220,7 @@ function funhouseMoment({ boss, moment, t, banner, anim: kitAnim }: MomentProps)
   // (His line, as he lands on the board, is in his text box: FUNHOUSE.lineAt, said into his voice.)
   return (
     <div class="power-moment pm-funhouse">
-      {banner("FUNHOUSE!", "Upside down!", "fun")}
+      {banner(say("boss.funhouse"), say("boss.upsideDown"), "fun")}
       {t >= FUNHOUSE.clownAt && (
         <span class={`pm-pogo${t >= FUNHOUSE.exitAt ? " out" : ""}`}>
           {kitAnim() ? <BossMoment boss={boss.name} anim={kitAnim()!} since={moment.at + FUNHOUSE.clownAt} then="idle" /> : <BossFace boss={boss} />}
@@ -234,8 +236,8 @@ function spinMoment({ boss, banner }: MomentProps) {
   const to: BoardAngle = p?.angle ?? 0;
   const from = funhouseAngle(p?.funhouse ?? null, (p?.turn ?? 0) - 1);
   const s = spinOf(from, to);
-  const sub = to === 0 ? "Right way up again" : s === "half" ? "To the other side" : s === "cw" ? "A quarter turn right" : "A quarter turn left";
-  return <div class="power-moment pm-spin">{banner(to === 0 ? "BACK AGAIN!" : "SPIN!", sub, "fun", SPIN.spinAt)}</div>;
+  const sub = say(to === 0 ? "boss.rightWayUp" : s === "half" ? "boss.otherSide" : s === "cw" ? "boss.quarterRight" : "boss.quarterLeft");
+  return <div class="power-moment pm-spin">{banner(say(to === 0 ? "boss.backAgain" : "boss.spin"), sub, "fun", SPIN.spinAt)}</div>;
 }
 
 // ---------------- A piece his pie froze: buried in cream ----------------
@@ -281,7 +283,7 @@ export function prewarmBoingo(): void {
 export const BOINGO_UI = {
   id: "clown",
   // (His ultimates take turns, Dec 14: the warning names the one it brings.)
-  ultimate: { name: "the Funhouse", in: (boss) => (boss.powers?.boingoUlt === "stack" ? { name: "the Big Top Tower" } : null) },
+  ultimate: Object.assign(ultimate("boss.ultFunhouse"), { in: (boss: BossView) => (boss.powers?.boingoUlt === "stack" ? ultimate("boss.ultTower") : null) }),
   moments: {
     // (The pies on the two squares behind as the split pieces land; a second splat's cream heaping up just after the hit.)
     pie: { order: 0, kit: "power", appearAt: (m, square) => (m.squares?.includes(square) ? m.at + PIE.landAt : m.square === square ? m.at + PIE.iceAt : undefined), view: pieMoment },

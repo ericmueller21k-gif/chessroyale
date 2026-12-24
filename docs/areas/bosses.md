@@ -1012,7 +1012,7 @@ below):
   within 1 px at six sizes, the clock in every frame of three moves), `packages/app/test/boss-clock.test.ts`.
 - **The status box's words (Dec 22):** `components/DockWords.tsx` keeps the line whole at every width. `Long` words go first (or give way to the
   `Short` beside them), then the letters shrink to 12 and 11 px, then the second part goes. A new line: mark what can go, or add its short form to
-  `SHORTER`. Test: `e2e/boss-dock.spec.ts`, "the dock's line under the reveal". docs/decisions/2026-12-22-layout-battle.md. The narrowest box
+  `SHORTER` (`dock-lines.ts`) and to `boss.short.*`. A boss's banners, dock lines and labels are in `i18n/boss/en.json` (docs/areas/languages.md). Test: `e2e/boss-dock.spec.ts`, "the dock's line under the reveal". docs/decisions/2026-12-22-layout-battle.md. The narrowest box
   is 134 px (one board of two at 900 x 700): about 21 letters.
 - **His name in the bar (Dec 22):** `Boss.tsx` `BarName` shrinks a long name until it's whole, never under 11 px, again whenever the bar or
   the status changes size. No boss has a size of his own. Test: `e2e/boss-bar.spec.ts`, beside "Strikes after this move".
@@ -1252,7 +1252,9 @@ below):
 
 A boss battle's result page (`screens/Results.tsx`, class `boss-results`) has no stage table and no best or worst board. Its
 review (`Breakdown` with `inline`) shows under the stats, every move, with the first costly move's board open. On a computer the
-top part is left and the review right. Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.spec.ts`
+top part is left and the review right. "Est. rating" counts only your moves made while the game was open (`openRating`, `EST_RATING`), and
+"Most dangerous players" has no numbers here ([2026-12-24-est-rating-open-positions.md](../decisions/2026-12-24-est-rating-open-positions.md)).
+Decision: `docs/decisions/2026-11-02-boss-result-layout.md`. Guard: `e2e/resign.spec.ts`
 ("Boss alone: Cancel keeps playing...", the result page's checks).
 
 - **Haptics at a few boss moments** (Eric, Nov 9; docs/decisions/2026-11-09-haptics.md): a buzz where the art plays its
@@ -1694,6 +1696,9 @@ sampling, the guards, `forPlayers`), `BOSS_TIERS` and each boss's `offset` in `b
   (`MATCH_HUNT=0:2000`). A kept game that can't be played on makes `resume` fail, and its caller drops it or starts the floor or pair again.
   Online, `packages/server/test/online-hunt.test.ts` (`ONLINE_HUNT=0:2000`): raids and party floors with people dropping, leaving and lagging.
   In the browser, `e2e/crash-hunt.spec.ts`, by hand (`SCREEN_HUNT=0:24`): your move's screen before a reload against the one after.
+  `SCREEN_KIND=land|two|items`: an end or a save as a power lands, two boards, a tower floor with items; `ONLINE_HUNT` from 100000: Santa, the Snowman, the Hidden Boss's room.
+  Played Dec 24, nothing found: 44, 24 and 32 battles, and 2,400 matches. Limits: random moves, a stand-in engine online, a phone's size only,
+  no Extra Life, and the Hidden Boss's powers seen in under half of the matches where they were counted.
   (A party member's item used after the dark ended their turn gives them a second try, by design: an item resets everyone's picks.)
 - Unit, Alfil: `packages/chess/test/alfil.test.ts` (live: playable, met at random and by name; the cast's pair, the
   guards (his king never left attacked, no check given, nothing left hanging, a position the engine plays), his turns, the schedule and the

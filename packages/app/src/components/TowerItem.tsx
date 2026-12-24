@@ -1,5 +1,7 @@
 import { ITEM_BEATS, withoutPiece } from "@chessroyale/chess";
-import { PIECE_ITEMS, isPieceItem, towerItem, type PieceItemId } from "@chessroyale/core";
+import { PIECE_ITEMS, isPieceItem, type PieceItemId } from "@chessroyale/core";
+import { t as say, type Key } from "../i18n/index.ts";
+import { itemName } from "../tower-words.ts";
 import { squareXY } from "./GodKing.tsx";
 import { PIECE_WORD, SoundAt, type Moment, type MomentProps, type MomentUi, type ShownBoard } from "./PowerParts.tsx";
 
@@ -28,13 +30,13 @@ export function ItemPiece({ side, piece, class: cls = "" }: { side: "w" | "b"; p
 const itemOf = (m: Pick<Moment, "item">): PieceItemId | null => (isPieceItem(m.item) ? m.item : null);
 
 /** What its banner says under the name, and the dock meanwhile. */
-const ITEM_SUB: Record<PieceItemId, string> = {
-  "extra-pawn": "A pawn joins your side",
-  "pawn-pair": "A pawn joins your side",
-  "reinforcement-bishop": "A bishop joins your back rank",
-  "comeback-knight": "A knight joins your side",
-  "reserve-rook": "A rook joins your back rank",
-  "queens-return": "A queen joins your back rank",
+const ITEM_SUB: Record<PieceItemId, Key> = {
+  "extra-pawn": "tower.pawnJoins",
+  "pawn-pair": "tower.pawnJoins",
+  "reinforcement-bishop": "tower.bishopJoins",
+  "comeback-knight": "tower.knightJoins",
+  "reserve-rook": "tower.rookJoins",
+  "queens-return": "tower.queenJoins",
 };
 
 /** The landing: its banner until the drop, then the piece falls onto its square with a thump. */
@@ -43,14 +45,14 @@ function itemMoment({ boss, moment, now, t, orientation, banner }: MomentProps) 
   const square = moment.square;
   const piece = moment.shape ?? (id ? PIECE_ITEMS[id] : "p");
   const side = boss.crowdSide;
-  const name = id ? towerItem(id).name : "Tower item";
+  const name = id ? itemName({ id }) : say("tower.item");
   const { x, y } = square ? squareXY(square, orientation) : { x: 0, y: 0 };
   const at = { x: x / 8, y: y / 8 };
   const fall = t - ITEM_BEATS.dropAt;
   const u = Math.min(1, Math.max(0, fall / ITEM_BEATS.fallMs));
   return (
     <div class="power-moment pm-item pm-stay" data-item={id ?? ""}>
-      {banner(`${name.toUpperCase()}!`, id ? ITEM_SUB[id] : undefined, "item", ITEM_BEATS.dropAt, 0, { label: "Tower item", face: <ItemPiece side={side} piece={piece} class="ti-face" /> })}
+      {banner(`${name.toUpperCase()}!`, id ? say(ITEM_SUB[id]) : undefined, "item", ITEM_BEATS.dropAt, 0, { label: say("tower.item"), face: <ItemPiece side={side} piece={piece} class="ti-face" /> })}
       {square && fall >= 0 && fall < ITEM_BEATS.fallMs && (
         <div class="hb-pieces al-layer" aria-hidden="true" data-item-drop="air">
           <piece

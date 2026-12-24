@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { BUY_LINES, PAYMENTS, buyAnswer, capLine, type BuyFacts } from "@chessroyale/core";
-import { COIN_WORDS, bestValue, earnLine, gamesOfPlay, morePercent, pileSize, heldTapDue, packRows, packTap, playLine, price, profileLine, refundAskLine, revealSplit, refundButton, refundDoneLine, returnAskLine, statusWord } from "../src/payments.ts";
+import { loadWords, t } from "../src/i18n/index.ts";
+import { bestValue, earnLine, gamesOfPlay, morePercent, pileSize, heldTapDue, packRows, packTap, playLine, price, profileLine, refundAskLine, revealSplit, refundButton, refundDoneLine, returnAskLine, statusWord } from "../src/payments.ts";
+
+beforeAll(() => loadWords(["coins"]));
 
 /** The coin screen's logic (payments PR 7, Dec 2; src/payments.ts, screens/Coins.tsx): it renders the server's answer with no rule of its own. */
 
@@ -140,11 +143,11 @@ describe("the words and numbers", () => {
     expect([statusWord("paid"), statusWord("refunded"), statusWord("part_refunded"), statusWord("disputed")]).toEqual(["Paid", "Refunded", "Partly refunded", "Charged back"]);
   });
   it("the screen's words are Eric's of Dec 2, word for word", () => {
-    expect(`${COIN_WORDS.headsUpTitle}: ${COIN_WORDS.headsUp.charAt(0).toLowerCase()}${COIN_WORDS.headsUp.slice(1)}`).toBe(
+    expect(`${t("coins.headsUpTitle")}: ${t("coins.headsUp").charAt(0).toLowerCase()}${t("coins.headsUp").slice(1)}`).toBe(
       "Heads up: everything in HunChess can be earned by playing. Buying coins only gets you there faster, and it helps pay for running the game.",
     );
     // (Review m2: 14 days of buying; 2 item returns in all, for the account's life: Eric, Dec 2.)
-    expect(COIN_WORDS.refunds).toBe(
+    expect(t("coins.refunds")).toBe(
       "You can refund coins you haven't spent from your profile within 14 days of buying them, no questions asked. You can also return up to 2 items in all that you bought with coins, and get those coins back.",
     );
   });
@@ -152,11 +155,11 @@ describe("the words and numbers", () => {
 
 describe("refunds and item returns (payments PR 9): the words", () => {
   it("Eric's refund message and chargeback message, word for word; the Refund button, the confirmations and the returns' line", () => {
-    expect(COIN_WORDS.refundMessage).toBe(
+    expect(t("coins.refundMessage")).toBe(
       "Sorry you weren't happy. Please keep your items as a thanks for trying HunChess. If there's something we could be doing better, tell us below (optional).",
     );
-    expect(COIN_WORDS.refundThanks).toBe("Thanks! We read every one.");
-    expect(COIN_WORDS.chargeback).toBe(
+    expect(t("coins.refundThanks")).toBe("Thanks! We read every one.");
+    expect(t("coins.chargeback")).toBe(
       "We saw a chargeback on your purchase. We don't fight chargebacks, but they do cost us money. If something's wrong, a refund in Settings → Purchases is quicker. Any further chargebacks will result in the termination of your account.",
     );
     expect(refundButton({ coins: 520, cents: 499 })).toBe("Refund $4.99 (520 coins)");

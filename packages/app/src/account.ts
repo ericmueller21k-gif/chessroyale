@@ -1,5 +1,6 @@
 import { CAPACITY, CAPSULE_TEXT, CHAT_MOD, FORGE_CRATE_ID, WELCOME_CHEST_ID, FRONT_DOOR, GUEST_LINES, LOCKER_SAVE, SHOP, SOLO_ABANDON, TRACKERS, boardOfItem, crateBoardOf, guestMayCall, pawnColorOf, shopItem, shopPrice, shopPrices, type ChampionCopy, type CrateOffer, type PriceId, type ShopOffer, type ChampionWorn, type ChatPicks, type PawnColor, type ShopState, type TutorialPartId } from "@chessroyale/core";
 import { supportCode } from "./support-code.ts";
+import { t, type Key } from "./i18n/index.ts";
 import { devicePawnColor, setDevicePawnColor } from "./prefs.ts";
 import { loadStep } from "./loadbar.ts";
 import { KEPT_KEY, askForfeit, claimKeptSolo, clearKeptSolo, keptFightLost, keptReal, keptSoloFor, keptStale, loadKeptSolo, type KeptSolo } from "./solo-kept.ts";
@@ -119,17 +120,17 @@ export interface PointsBack {
   upTo: number;
 }
 
-const MODE_NAMES: Record<PointsBack["modes"][number]["mode"], string> = { "1v1": "1 v 1", crowd: "50 v 50", squads: "Squads" };
+const MODE_NAMES = { "1v1": "common.duel", crowd: "common.crowd", squads: "common.squads" } as const;
 
 /**
  * Rank Protection's notice (Eric, Dec 1: "they'll get a message that just says a recent player was flagged for unfair play, and you've
  * been rewarded back some points. We won't tell them who"): the points summed, by mode when there's more than one.
  */
 export function pointsBackLine(back: PointsBack): string {
-  const n = (p: number) => `${p} rank ${p === 1 ? "point" : "points"}`;
-  const parts = back.modes.map((m, i) => `${i === 0 ? n(m.points) : m.points} in ${MODE_NAMES[m.mode]}`);
-  const given = back.modes.length === 1 ? n(back.modes[0]!.points) : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-  return `A recent opponent was found playing unfairly. You've been given back ${given}.`;
+  const n = (p: number) => t("notices.points", { n: p });
+  const parts = back.modes.map((m, i) => t("notices.pointsIn", { points: i === 0 ? n(m.points) : m.points, mode: t(MODE_NAMES[m.mode]) }));
+  const given = back.modes.length === 1 ? n(back.modes[0]!.points) : t("notices.and", { list: parts.slice(0, -1).join(", "), last: parts[parts.length - 1]! });
+  return t("notices.pointsBack", { given });
 }
 
 export interface AccountState {
@@ -255,7 +256,7 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (gateAnswered(res)) {
     noteSiteSignedOut();
-    throw Object.assign(new Error("You're signed out of the site."), { status: 0, gate: true });
+    throw Object.assign(new Error(t("notices.siteSignedOut")), { status: 0, gate: true });
   }
   noteSiteReached();
   const read = (await res.json().catch((e: unknown) => {
@@ -266,7 +267,7 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const body: { message?: string } = read ?? {};
     // (`long`: a refused code check whose address's live code is a long one, so the code field takes that form: SignIn.tsx.)
-    throw Object.assign(new Error(body.message ?? `Something went wrong (${res.status}).`), {
+    throw Object.assign(new Error(body.message ?? t("common.failedCode", { code: res.status })), {
       status: res.status,
       ...((body as { busy?: boolean }).busy === true ? { busy: true } : {}),
       ...((body as { long?: boolean }).long === true ? { long: true } : {}),
@@ -297,7 +298,7 @@ async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   // An answer that couldn't be read (cut off on the way, or not an object): a failure like the server's own (asked again where a
   // server error is), never `{}` taken for the answer. A profile with no `user` threw on every screen that reads it (Nov 11,
   // timber.spec on main: "Cannot read properties of undefined (reading 'signedIn')").
-  if (!read || typeof read !== "object") throw Object.assign(new Error("Something went wrong (an answer that couldn't be read)."), { status: 502 });
+  if (!read || typeof read !== "object") throw Object.assign(new Error(t("notices.badAnswer")), { status: 502 });
   return read;
 }
 
@@ -325,13 +326,13 @@ export function guardGuestRequests(): void {
 }
 
 /** The line a request with no answer shows, given up for time or the connection gone (no status: read as "offline", failureOf). */
-export const NO_ANSWER = "HunChess didn't answer. Check your connection and try again.";
+export const NO_ANSWER: Key = "notices.noAnswer";
 /**
  * A request that failed on the way: NO_ANSWER's error, never the browser's own words ("Failed to fetch", "signal timed out"; Dec 23, the
  * payments audit). One its caller called off (its own `signal`, not a time limit) keeps its error.
  */
 function gaveUp(e: unknown, signal: AbortSignal | undefined): unknown {
-  return signal?.aborted && (e as { name?: string })?.name !== "TimeoutError" ? e : new Error(NO_ANSWER, { cause: e });
+  return signal?.aborted && (e as { name?: string })?.name !== "TimeoutError" ? e : new Error(t(NO_ANSWER), { cause: e });
 }
 
 /** One action's id (a boss crate's buy, an open, an admin's grant): the server applies an action once per id (server/ledger.ts). */
@@ -559,11 +560,11 @@ function followOtherTabs(): void {
 }
 
 /** Why a Resume or Forfeit from the card is refused (shown on home: solo-kept.ts keptNote). */
-export const KEPT_ENDED = "That game has already ended.";
+export const KEPT_ENDED: Key = "notices.keptEnded";
 /** A Forfeit whose code didn't load: the game is still there, and the start that asked doesn't go on. */
-export const KEPT_NOT_LOADED = "Couldn't load the game. Check your connection and try again.";
+export const KEPT_NOT_LOADED: Key = "notices.keptNotLoaded";
 /** A tab whose kept game another tab took over, ended or replaced, as it stops (App.tsx lostToTab). */
-export const KEPT_ELSEWHERE = "Played in another tab.";
+export const KEPT_ELSEWHERE: Key = "notices.keptElsewhere";
 /**
  * Resume's tap (the review of #885, I1): the kept game as it is now, not the card's copy (another tab may have played on, ended or
  * taken it since the card came): still this game, not ended (its result kept unsent: then sent, keptEnded), and claimed for this tab,
@@ -571,7 +572,7 @@ export const KEPT_ELSEWHERE = "Played in another tab.";
  * page killed without `pagehide` locked its own reload out for SOLO_ABANDON.liveMinutes; the claim already makes a takeover safe). The
  * entry to play, or why not.
  */
-export function takeKeptSolo(card: KeptSolo): KeptSolo | string {
+export function takeKeptSolo(card: KeptSolo): KeptSolo | Key {
   if (keptEnded(card)) return KEPT_ENDED;
   const k = keptNow(card.user);
   if (!k || k.game !== card.game) return KEPT_ENDED;
@@ -611,15 +612,15 @@ export async function keptSoloOpen(k: KeptSolo): Promise<boolean> {
  * A dungeon minion's fight past the mark also costs its life (Dec 22; dungeon-tokens/forfeit.ts), taken in the same step as the game is
  * dropped, so a page closed at any moment has both or neither. The maze's code won't load: nothing is forfeited, and the card stays.
  */
-export function forfeitKeptSolo(card: KeptSolo): Promise<string | null> {
+export function forfeitKeptSolo(card: KeptSolo): Promise<Key | null> {
   // (A second tap while the maze's code loads is the same Forfeit.)
   if (forfeiting?.game === card.game) return forfeiting.done;
   const mine = { game: card.game, done: forfeit(card).finally(() => void (forfeiting === mine && (forfeiting = null))) };
   forfeiting = mine;
   return mine.done;
 }
-let forfeiting: { game: string; done: Promise<string | null> } | null = null;
-async function forfeit(card: KeptSolo): Promise<string | null> {
+let forfeiting: { game: string; done: Promise<Key | null> } | null = null;
+async function forfeit(card: KeptSolo): Promise<Key | null> {
   const asked = keptAny(card.user);
   const maze = asked?.dungeon && keptReal(asked) ? await chunk(import("./dungeon-tokens/forfeit.ts")).catch(() => null) : undefined;
   if (maze === null) return KEPT_NOT_LOADED;
@@ -772,7 +773,7 @@ let coinBuys: Promise<unknown> = Promise.resolve();
 function inTurn<T>(buy: (user: string | undefined) => Promise<T>): Promise<T> {
   const by = state.profile?.user.id;
   const mine = coinBuys.then(() => {
-    if (state.profile?.user.id !== by) throw new Error("You signed out before this was bought, so no coins were spent.");
+    if (state.profile?.user.id !== by) throw new Error(SIGNED_OUT_LINE);
     return buy(by);
   });
   coinBuys = mine.then(
@@ -829,7 +830,7 @@ export async function saveChatPicks(picks: { [K in keyof ChatPicks]?: ChatPicks[
  * off (null: back to your device's free colors). Each answers the shop as it now is.
  */
 export async function buyBoard(item: string): Promise<void> {
-  if (!state.profile) throw new Error("Make a free account to buy.");
+  if (!state.profile) throw new Error(NEEDS_ACCOUNT_LINE);
   await buyItemNow(item, BOUGHT);
 }
 /**
@@ -1306,6 +1307,9 @@ export async function capsuleShown(): Promise<void> {
 }
 /** The key pop-up's line when a buy's answer never came: tapping Buy again is safe, as it asks about the same buy. */
 export const KEY_LOST_LINE = "We couldn't reach the server. Tap Buy to try again.";
+/** A buy stopped before it was sent: signed out meanwhile, or no account. (Shown in the language on screen: i18n/shop-parts.tsx `wordsOf`.) */
+export const SIGNED_OUT_LINE = "You signed out before this was bought, so no coins were spent.";
+export const NEEDS_ACCOUNT_LINE = "Make a free account to buy.";
 
 /** How many of a boss crate ("boss-tiger") you hold, unopened, as your locker has it now. */
 export const bossCrateCount = (crate: string): number => state.profile?.locker?.bossCrates?.[crate] ?? 0;
@@ -2043,7 +2047,7 @@ export async function reportPlayer(target: string, reason: string, match?: strin
     method: "POST",
     body: JSON.stringify({ target, reason, ...(match ? { match } : {}), ...(line ? { line } : {}), ...(townroom ? { townroom } : {}), ...(chatroom ? { chatroom } : {}) }),
   });
-  return r.message ?? "Thanks, we'll look into it.";
+  return r.message ?? t("notices.reported");
 }
 
 export async function fetchProfile(id: string): Promise<PublicProfile> {

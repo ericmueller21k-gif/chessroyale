@@ -1,3 +1,4 @@
+import { Fit } from "../components/Fit.tsx";
 import { TUTORIAL } from "@chessroyale/core";
 import { useAccount } from "../screens/Profile.tsx";
 import { Glyph } from "../components/Glyph.tsx";
@@ -16,7 +17,7 @@ export function TutorialsLink() {
   if (!hasTutorials() || chestOpened() || hidden) return null;
   return (
     <button type="button" class="tl-home" data-testid="home-tutorials" onClick={() => showTutorials(true)}>
-      {t("tutorials.home", { n, all })}
+      <Fit k="tutorials.home" vars={{ n, all }} />
     </button>
   );
 }

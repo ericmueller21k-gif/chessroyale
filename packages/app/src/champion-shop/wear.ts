@@ -4,8 +4,9 @@
  */
 import { CHAMPION_LINES, SHOP, capsuleRoll, championPool, isChroma, type ChampionCopy, type ChampionWorn } from "@chessroyale/core";
 import { buyRandomChampion, championsOwned, wearChampion } from "../account.ts";
-import { isChampion } from "../characters/champion-voices.ts";
-import { forgetTestChampion } from "../champion-on.ts";
+import { CHAMPION_VOICES, isChampion, type ChampionId } from "../characters/champion-voices.ts";
+import { forgetTestChampion, theTitle } from "../champion-on.ts";
+import { lang } from "../i18n/index.ts";
 import { championRollAsked } from "../test-switches.ts";
 
 /** Wears one you own (null: the God King), a tester's pick on this device let go. One that isn't saved puts back what the account has. */
@@ -13,6 +14,8 @@ export function wear(on: ChampionWorn | null): Promise<void> {
   forgetTestChampion();
   return wearChampion(on);
 }
+/** A champion as a sentence names him: "the Ninja" in English; in another language his title alone, as "the" is English's. */
+export const named = (id: ChampionId): string => (lang() === "en" ? theTitle(id) : CHAMPION_VOICES[id].title);
 /** The champions on sale (`?championRoll=`: the e2e's own, which only a test server sells from). */
 export const championRoll = (): readonly string[] => championRollAsked() ?? SHOP.champions.roll;
 /** The champions the Welcome Champion Capsule can give (the same test switch). */

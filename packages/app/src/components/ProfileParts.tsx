@@ -1,3 +1,4 @@
+import { t, locale, type Key } from "../i18n/index.ts";
 import { Fragment } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { FAIRPLAY, HIDDEN_ROOM, RECLUSE_FORMS, bossDef, bossInfo, itemDef, itemName, shownLook, tierInfo, type ItemLook, type RecluseForm } from "@chessroyale/core";
@@ -8,6 +9,7 @@ import { BossPortrait } from "./BossPortrait.tsx";
 import { FINAL_FORM } from "../characters/portraits.ts";
 import { reportPlayer, type PublicProfile } from "../account.ts";
 import { EtchPlate } from "../scoresheets/etchings.tsx";
+import { tierWord } from "../i18n/shop-parts.tsx";
 import { globalTestRoom } from "../global-chat.ts";
 import { chatTestRoom, mayTownChat } from "../town/chat-net.ts";
 import { nth, recluseFormsShown, towerBestsLine, towerBestsParts } from "../public-profile.ts";
@@ -19,12 +21,12 @@ import { nth, recluseFormsShown, towerBestsLine, towerBestsParts } from "../publ
 
 /** "today", "yesterday", "3 days ago", else the date. */
 export function when(at: number, now = Date.now()): string {
-  const day = (t: number) => Math.floor((t - new Date(t).getTimezoneOffset() * 60_000) / 86_400_000);
+  const day = (ms: number) => Math.floor((ms - new Date(ms).getTimezoneOffset() * 60_000) / 86_400_000);
   const d = day(now) - day(at);
-  if (d <= 0) return "today";
-  if (d === 1) return "yesterday";
-  if (d < 7) return `${d} days ago`;
-  return new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (d <= 0) return t("profile.today");
+  if (d === 1) return t("profile.yesterday");
+  if (d < 7) return t("profile.daysAgo", { n: d });
+  return new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" });
 }
 
 /** The items they wear, in the order they're listed (slot, item, its definition). */
@@ -74,16 +76,16 @@ export function WearingRows({ look, etchings }: { look: ItemLook; etchings?: Pub
               <span>
                 {/* Each detail stays whole; a narrow row breaks between them. */}
                 {/* (A HunChess ride: no purity or shine, and "Not tradeable": item-details.ts.) */}
-                {wornDetails(slot, it).map((t, i) => (
+                {wornDetails(slot, it).map((detail, i) => (
                   <Fragment key={i}>
                     {i > 0 && " · "}
-                    <span class="fd-nowrap">{t}</span>
+                    <span class="fd-nowrap">{detail}</span>
                   </Fragment>
                 ))}
               </span>
             </span>
             <span class="fd-tier" style={{ background: tier.color }}>
-              {tier.name}
+              {tierWord(d.tier)}
             </span>
           </div>
           <EtchPlate list={etchings?.[slot]} />
@@ -99,9 +101,9 @@ export function Wearing({ look, own, etchings }: { look: ItemLook; own: boolean;
   return (
     <section class="fd-section" aria-labelledby="wearing-label">
       <h2 class="fd-label" id="wearing-label">
-        WEARING
+        {t("profile.wearingHead")}
       </h2>
-      {!wornRows(look).length && <p class="fd-note">{own ? "Nothing yet. Open a crate in the shop, then wear it from your locker." : "Nothing yet."}</p>}
+      {!wornRows(look).length && <p class="fd-note">{t(own ? "profile.nothingYours" : "profile.nothingTheirs")}</p>}
       <WearingRows look={look} etchings={etchings} />
     </section>
   );
@@ -121,7 +123,7 @@ const FORM_FACE: Record<RecluseForm, { name: string; form?: "child" }> = {
  */
 export function RecluseForms({ beaten, class: cls = "" }: { beaten: number; class?: string }) {
   return (
-    <span class={`rf-forms ${cls}`} role="img" aria-label={`${beaten} of ${RECLUSE_FORMS.length} forms beaten`}>
+    <span class={`rf-forms ${cls}`} role="img" aria-label={t("profile.formsBeaten", { n: beaten, of: RECLUSE_FORMS.length })}>
       {RECLUSE_FORMS.map((f, i) => (
         <span key={f} class={`rf-face${i < beaten ? " beaten" : ""}`} data-form={f}>
           <BossPortrait boss={{ ...FORM_FACE[f], icon: "" }} label="" />
@@ -137,23 +139,23 @@ export function Recent({ p, mark, bare }: { p: PublicProfile; mark?: number; /**
   useLayoutEffect(() => marked.current?.scrollIntoView({ block: "center" }), [p, mark]);
   return (
     <section class="fd-section">
-      {!bare && <h2 class="fd-label">RECENT MATCHES</h2>}
-      {!p.recent.length && <p class="fd-note">No matches yet.</p>}
+      {!bare && <h2 class="fd-label">{t("profile.recentHead")}</h2>}
+      {!p.recent.length && <p class="fd-note">{t("profile.noMatches")}</p>}
       {p.recent.map((r, i) => {
         const boss = r.mode === "boss";
-        const place = boss ? (r.won === true ? "Won" : r.won === false ? "Lost" : r.survived === false ? "Out" : r.survived === true ? "Draw" : nth(r.placement)) : nth(r.placement);
+        const place = boss ? (r.won === true ? t("profile.won") : r.won === false ? t("profile.lost") : r.survived === false ? t("profile.out") : r.survived === true ? t("profile.drawn") : nth(r.placement)) : nth(r.placement);
         const gold = boss ? r.won === true : r.placement === 1;
         const forms = recluseFormsShown(r);
         // (A Crowd match with no team: everyone moves, a choice until Oct 15, 2026. Older records keep saying so. His fight: his name
         // alone, as the card has it, and no "unranked" (his fights never are), so the line stays one beside his forms on a 360 phone.)
         const mode =
           r.mode === "crowd"
-            ? `Crowd · ${r.team ? "50 v 50" : "everyone moves"}`
+            ? t("profile.rowCrowd", { kind: t(r.team ? "common.crowd" : "profile.everyoneMoves") })
             : forms !== null
               ? bossInfo(r.bossElo ?? 0, r.bossId).name
               : boss
-                ? `Boss Battle · ${r.bossElo ? `${bossInfo(r.bossElo, r.bossId).name} ${r.bossElo}` : "a boss"}`
-                : `Classic · ${r.players} players`;
+                ? t("profile.rowBoss", { boss: r.bossElo ? `${bossInfo(r.bossElo, r.bossId).name} ${r.bossElo}` : t("profile.aBoss") })
+                : t("profile.rowClassic", { n: r.players });
         return (
           <div
             key={`${r.playedAt}-${i}`}
@@ -165,9 +167,9 @@ export function Recent({ p, mark, bare }: { p: PublicProfile; mark?: number; /**
             <span class="fd-match-text">
               <strong>
                 {mode}
-                {r.online ? (r.ranked === false && forms === null ? " · unranked" : "") : " · solo"}
+                {r.online ? (r.ranked === false && forms === null ? t("profile.unrankedTag") : "") : t("profile.soloTag")}
               </strong>
-              <span>{[r.bestMove ? `Best move ${r.bestMove}` : null, when(r.playedAt)].filter(Boolean).join(" · ")}</span>
+              <span>{[r.bestMove ? t("profile.bestMove", { move: r.bestMove }) : null, when(r.playedAt)].filter(Boolean).join(" · ")}</span>
             </span>
             {forms !== null && <RecluseForms beaten={forms} />}
           </div>
@@ -176,6 +178,14 @@ export function Recent({ p, mark, bare }: { p: PublicProfile; mark?: number; /**
     </section>
   );
 }
+
+/** Each reason in the language shown (the server is sent its English, FAIRPLAY.reports.reasons). */
+const REASONS: Record<(typeof FAIRPLAY.reports.reasons)[number], Key> = {
+  Cheating: "profile.reason.cheating",
+  "Offensive name or icon": "profile.reason.name",
+  "Something they typed in chat": "profile.reason.typed",
+  "Something else": "profile.reason.other",
+};
 
 /**
  * The report sheet: a reason, then the server's answer. `match`: the lobby's code when it's opened during a match. The chat reason
@@ -187,13 +197,13 @@ export function ReportSheet({ p, match, onClose, demo = false }: { p: Pick<Publi
   const [busy, setBusy] = useState(false);
   const typed = FAIRPLAY.reports.typedReason;
   const mayTyped = mayTownChat();
-  const typedWhy = mayTyped ? null : "Sign in to report something a player typed in chat.";
+  const typedWhy = mayTyped ? null : t("profile.reportSignIn");
   return (
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="report-title" data-tut="report-sheet">
         <div class="fd-sheet-head">
-          <h2 id="report-title">Report {p.name}</h2>
-          <button type="button" class="fd-icon-btn" aria-label="Close" onClick={onClose}>
+          <h2 id="report-title">{t("profile.reportName", { name: p.name })}</h2>
+          <button type="button" class="fd-icon-btn" aria-label={t("common.close")} onClick={onClose}>
             ✕
           </button>
         </div>
@@ -201,7 +211,7 @@ export function ReportSheet({ p, match, onClose, demo = false }: { p: Pick<Publi
           <p class="fd-sub">{sent}</p>
         ) : (
           <>
-            <p class="fd-sub">What's wrong? Reports are read by a person; nobody else sees them.</p>
+            <p class="fd-sub">{t("profile.reportAbout")}</p>
             {FAIRPLAY.reports.reasons.map((r) => (
               <FdButton
                 key={r}
@@ -217,7 +227,7 @@ export function ReportSheet({ p, match, onClose, demo = false }: { p: Pick<Publi
                     .finally(() => setBusy(false));
                 }}
               >
-                {r}
+                {t(REASONS[r])}
               </FdButton>
             ))}
             {typedWhy && <p class="fd-sub">{typedWhy}</p>}

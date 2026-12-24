@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadWords } from "../src/i18n/index.ts";
 import { BOSS_CRATES, adminFirst, bossCrateOf, bossDef, itemDef } from "@chessroyale/core";
 import {
   SHOP_GREX_BOARD_AT,
@@ -32,6 +33,8 @@ import { TABLE_BOARD } from "../src/town/houses/park.ts";
 import { renderFrame } from "../src/characters/sprite.ts";
 import { sidekickGrexDealer } from "../src/characters/sidekicks/dealer.ts";
 import { crewHash } from "../../../scripts/bake-grex-crew.ts";
+
+beforeAll(() => loadWords(["town"]));
 
 /**
  * Grex's warehouse and his challenge intro (Nov 4; docs/decisions/2026-11-04-jefferson-home.md): the art's room in the game with

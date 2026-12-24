@@ -4,6 +4,7 @@
  */
 import { BoardKeeper } from "./BoardKeeper.tsx";
 import type { RoomCards } from "./shops/extras.ts";
+import { t } from "../i18n/index.ts";
 import { ForgeWindow } from "../scoresheets/Forge.tsx";
 
 export const BOARD_SHOP_CARDS: RoomCards = {
@@ -11,7 +12,7 @@ export const BOARD_SHOP_CARDS: RoomCards = {
   // (Dec 17: the blacksmith walrus's card, the Forge's window: scoresheets/Forge.tsx.)
   aside: () => (
     <>
-      <h2>Forge</h2>
+      <h2>{t("town.forge")}</h2>
       <ForgeWindow />
     </>
   ),

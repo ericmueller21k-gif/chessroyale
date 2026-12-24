@@ -3,6 +3,7 @@ import { MiniBoard } from "../components/MiniBoard.tsx";
 import { RaceTower } from "../components/RaceTower.tsx";
 import { exitFor, exitMatch } from "../match-exit.ts";
 import { MatchMenu } from "../components/MatchMenu.tsx";
+import { t } from "../i18n/index.ts";
 
 export function StageBreakScreen(props: {
   match: GameView;
@@ -20,22 +21,22 @@ export function StageBreakScreen(props: {
       <div class="mm-corner">
         <MatchMenu exit={exitFor(match)} />
       </div>
-      <h1>Stage {stage + 1} complete</h1>
+      <h1>{t("match.stageDone", { n: stage + 1 })}</h1>
       <p class={youOut ? "out-msg" : "safe-msg"}>
         {youOut
-          ? `You're out, in ${match.placement}${ordinal(match.placement ?? 0)} place. The rest of the match will be played out quickly.`
+          ? t("match.outRest", { place: nth(match.placement ?? 0) })
           : finalStage
-            ? "You made the final four! A 2v2 on one board: teammates take turns, and the best average move quality wins."
-            : `You're through to stage ${stage + 2}. ${
-                stage + 1 === match.settings.knockoutsPerStage.length - 1
-                  ? "The final four share one board, so colors alternate."
-                  : "Colors swap for the next stage."
-              } You get ${match.settings.powerUpsPerStage} more power-up (you can hold up to ${match.settings.powerUpsMax}).`}
+            ? t("match.finalFour")
+            : [
+                t("match.throughStage", { n: stage + 2 }),
+                stage + 1 === match.settings.knockoutsPerStage.length - 1 ? t("match.finalShare") : t("match.colorsSwap"),
+                t("match.morePowerUps", { n: match.settings.powerUpsPerStage, max: match.settings.powerUpsMax }),
+              ].join(" ")}
       </p>
-      <RaceTower standings={standings} cutoff={cutoff} cutLabel="Cut" />
+      <RaceTower standings={standings} cutoff={cutoff} cutLabel={t("match.cutMark")} />
       {!youOut && boards.length > 1 && (
         <>
-          <h2 class="muted small">Boards in the next stage</h2>
+          <h2 class="muted small">{t("match.nextBoards")}</h2>
           <div class={`grid grid-${boards.length}`}>
             {boards.map((b) => (
               <MiniBoard key={b.id} fen={b.fen} lastMove={b.lastMove} label={b.openingName} />
@@ -43,25 +44,32 @@ export function StageBreakScreen(props: {
           </div>
         </>
       )}
-      <p class="muted small">{knockedOut.length} out: {knockedOut.map((k) => k.name).join(", ")}</p>
+      <p class="muted small">{t("match.outNames", { n: knockedOut.length, names: knockedOut.map((k) => k.name).join(", ") })}</p>
       <div class="actions">
         {match.serverPaced ? (
           <>
-            <div class="status">{youOut ? "You can stay and watch, or leave." : "The next stage starts in a few seconds…"}</div>
+            <div class="status">{youOut ? t("match.canWatch") : t("match.nextStageSoon")}</div>
             {youOut && match.exit === "leave" && (
               <button type="button" class="btn btn-secondary leave-match" onClick={exitMatch}>
-                Leave the match
+                {t("match.leaveMatch")}
               </button>
             )}
           </>
         ) : (
           <button type="button" class="btn btn-primary" onClick={() => match.continueFromBreak()}>
-            {youOut ? "See how it ends" : "Next stage"}
+            {youOut ? t("match.seeEnd") : t("match.nextStage")}
           </button>
         )}
       </div>
     </div>
   );
+}
+
+/** A place as the language shown writes it ("3rd"). Four keys for English's endings: another language gives all four the same. */
+export function nth(n: number): string {
+  if (n === 1) return t("match.first");
+  const end = ordinal(n);
+  return t(end === "st" ? "match.nthSt" : end === "nd" ? "match.nthNd" : end === "rd" ? "match.nthRd" : "match.nthTh", { n });
 }
 
 export function ordinal(n: number) {

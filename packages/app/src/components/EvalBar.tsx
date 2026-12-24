@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { gameEnd, sideToMove } from "@chessroyale/chess";
 import { enginePool } from "../engine.ts";
 import { evalBarOn } from "../prefs.ts";
+import { t } from "../i18n/index.ts";
 
 /**
  * What the bar last showed, and every position's value so far. A screen change
@@ -90,7 +91,7 @@ export function EvalBar({
   const w = shown ?? 0.5;
   const label = shown === null ? "…" : `${Math.round(w * 100)}%`;
   return (
-    <div class={`eval-bar ${orientation === "b" ? "flipped" : ""}${override !== null ? " plunged" : ""}`} title="White's expected score">
+    <div class={`eval-bar ${orientation === "b" ? "flipped" : ""}${override !== null ? " plunged" : ""}`} title={t("match.evalTitle")}>
       <div class="eval-white" style={{ height: `${w * 100}%` }} />
       <span class="eval-label">{label}</span>
     </div>

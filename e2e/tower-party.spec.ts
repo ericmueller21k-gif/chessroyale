@@ -1,9 +1,10 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { BANNED_LINE, pausedLine } from "@chessroyale/core";
 import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
 import { planWaiting, planWords } from "../packages/app/src/tower-plan.ts";
+import { fill, type Vars } from "../packages/app/src/i18n/index.ts";
 import { TOWER_PARTY_LINES } from "../packages/server/src/squads-party.ts";
 
 /**
@@ -14,6 +15,10 @@ import { TOWER_PARTY_LINES } from "../packages/server/src/squads-party.ts";
  * going on alone ("you can continue on your own, but it's just solo from that point forward"); the reward card's Open it now over a
  * party's end screen (Nov 22: a layer, the party kept). `STILLS=<dir>` writes the stills.
  */
+
+/** The tower's English (the app loads it with its screens; there's none in Node). */
+const TOWER: Record<string, string> = JSON.parse(readFileSync(new URL("../packages/app/src/i18n/tower/en.json", import.meta.url), "utf8"));
+const say = (key: string, vars?: Vars) => fill(TOWER[key]!, vars);
 
 const STILLS = process.env.STILLS;
 const NEWS = { timeout: 25_000 };
@@ -122,7 +127,7 @@ test("a party of two @phone-only: the clerk's three ways, Invite friends, the fr
   // Ann's START: both into the elevator, the floor room (each the other's pawn walking in), then the match. (Her solo climb's Start shows
   // greyed under the party's half: the review of #835, finding 11.)
   await expect(clerk.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
-  const start = clerk.getByRole("button", { name: "START", exact: true });
+  const start = clerk.getByRole("button", { name: "Start together", exact: true });
   await expect(start).toBeEnabled({ timeout: 20_000 });
   await start.click();
   for (const p of [ann.page, bo.page]) await expect.poll(async () => (await floorNow(p))?.floor ?? null, { timeout: 60_000 }).toBe(1);
@@ -255,7 +260,7 @@ test("an admin and two bots climb floor 1 (Eric, Nov 28: \"can I already queue u
   await expect(clerk.locator(".tw-seat:not(.free) [aria-label='ready']")).toHaveCount(2);
   await expect(clerk.locator(".tw-plan")).toContainText("A new climb from floor 1", { timeout: 20_000 });
   await still(eric.page, "admin-two-bots");
-  const start = clerk.getByRole("button", { name: "START", exact: true });
+  const start = clerk.getByRole("button", { name: "Start together", exact: true });
   await expect(start).toBeEnabled({ timeout: 20_000 });
   await start.click();
   // (The bots walk in after him to their marks: two mates in the floor room.)
@@ -285,7 +290,7 @@ test("a party of four on Babur's floor in a computer window under 1100 px: his b
     await clerk.getByRole("button", { name: "Add a bot" }).click();
     await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(n, { timeout: 20_000 });
   }
-  await clerk.getByRole("button", { name: "START", exact: true }).click({ timeout: 20_000 });
+  await clerk.getByRole("button", { name: "Start together", exact: true }).click({ timeout: 20_000 });
   await expect.poll(() => phase(page), { timeout: 120_000 }).toBe("play");
   // (The board's size with any other boss in his place, measured Dec 22 and 23.)
   for (const [width, height, size] of [[900, 700, 400], [1024, 768, 464], [1098, 800, 496]] as const) {
@@ -354,7 +359,7 @@ test("friends in your solo climb (Eric, Dec 4): floor 3 with a friend stays solo
   await expect(boClerk.locator(".tw-plan")).toContainText("You're joining Ann Climber's climb: floor 3.", { timeout: 20_000 });
   await boClerk.getByRole("button", { name: "READY", exact: true }).click();
   await expect(clerk.locator(".tw-plan")).toContainText("Your climb goes on: floor 3.", { timeout: 20_000 });
-  await clerk.getByRole("button", { name: "START", exact: true }).click();
+  await clerk.getByRole("button", { name: "Start together", exact: true }).click();
   await winFloor([ann.page, bo.page], ann.page, 3);
   // (The room wrote Ann's solo climb alone: floor 4, still solo; nobody holds a party copy.)
   await expect.poll(async () => (await climbs(ann.page, ann.id)).map((c) => `${c.kind}:${c.floor}:${c.squad}`), { timeout: 30_000 }).toEqual(["solo:4:0"]);
@@ -395,7 +400,7 @@ test("friends in your solo climb (Eric, Dec 4): floor 3 with a friend stays solo
   await boClerk.getByRole("button", { name: "READY", exact: true }).click();
   await expect(clerk.locator(".tw-plan")).toContainText("Your climb goes on: floor 11. Playing it together makes it a squad climb.", { timeout: 20_000 });
   // (Ann's START: no second heads-up for this climb; the server marks it squad as the floor begins.)
-  await clerk.getByRole("button", { name: "START", exact: true }).click();
+  await clerk.getByRole("button", { name: "Start together", exact: true }).click();
   await expect(headsUp).toHaveCount(0);
   await expect.poll(async () => (await climbs(ann.page, ann.id)).map((c) => `${c.kind}:${c.floor}:${c.squad}`), { timeout: 60_000 }).toEqual(["solo:11:1"]);
   expect(((await (await ann.page.request.get("/api/tower")).json()) as { runs: { solo: { squad: boolean } } }).runs.solo.squad).toBe(true);
@@ -454,15 +459,15 @@ test("the clerk's card: its three ways and the open parties always there; Open y
   await expect(opens(clerk).locator(".tw-open-row").first()).toBeVisible({ timeout: 20_000 });
   const four = ["a", "b", "c", "d"].map((id) => ({ id, floor: 99 }));
   const longest = [
-    planWaiting(planWords({ kind: "continue", floor: 98, back: four }, "a").line, 3),
-    planWaiting(planWords({ kind: "new", ends: four }, "a").line, 3),
-    planWaiting(planWords({ kind: "continue", floor: 98, back: four }, "e").line, 3),
+    planWaiting(planWords({ kind: "continue", floor: 98, back: four }, "a", say).line, 3, say),
+    planWaiting(planWords({ kind: "new", ends: four }, "a", say).line, 3, say),
+    planWaiting(planWords({ kind: "continue", floor: 98, back: four }, "e", say).line, 3, say),
     // (With the climb's lives once one is spent (Nov 20): none left is the longest.)
-    planWaiting(planWords({ kind: "continue", floor: 98, back: four, lives: 0 }, "a").line, 3),
-    planWaiting(planWords({ kind: "continue", floor: 98, back: four, lives: 0 }, "e").line, 3),
+    planWaiting(planWords({ kind: "continue", floor: 98, back: four, lives: 0 }, "a", say).line, 3, say),
+    planWaiting(planWords({ kind: "continue", floor: 98, back: four, lives: 0 }, "e", say).line, 3, say),
     // (A host's solo climb (Dec 4): the host's own words while three aren't ready, and a friend's with the longest name.)
-    planWaiting(planWords({ kind: "host", host: "a", name: "W".repeat(16), floor: 98, lives: 0, turns: true }, "a").line, 3),
-    planWords({ kind: "host", host: "a", name: "W".repeat(16), floor: 98, lives: 0, turns: true }, "e").line,
+    planWaiting(planWords({ kind: "host", host: "a", name: "W".repeat(16), floor: 98, lives: 0, turns: true }, "a", say).line, 3, say),
+    planWords({ kind: "host", host: "a", name: "W".repeat(16), floor: 98, lives: 0, turns: true }, "e", say).line,
     TOWER_PARTY_LINES.needTwo,
     TOWER_PARTY_LINES.openWait(60_000),
     `${"W".repeat(16)}'s account has been deleted. Kick them to climb on.`,
@@ -515,7 +520,7 @@ async function atClerk(browser: Browser, name: string, party: boolean) {
       await clerk.getByRole("button", { name: "Add a bot" }).click();
       await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(n, { timeout: 20_000 });
     }
-  const start = async (name: "Start" | "START") => {
+  const start = async (name: "Start" | "Start together") => {
     const b = clerk.getByRole("button", { name, exact: true });
     await expect(b).toBeEnabled({ timeout: 20_000 });
     await b.click();
@@ -532,10 +537,10 @@ async function newToTutorials(page: Page) {
   return () => page.evaluate(() => (window as any).__tutSeen ?? false);
 }
 
-for (const way of ["Start", "START"] as const)
-  test(`a new account's tutorial of the tower doesn't open over the walk up to a floor (Dec 23): ${way === "Start" ? "your own climb's Start" : "a party's START"} @phone-only`, async ({ browser }) => {
+for (const way of ["Start", "Start together"] as const)
+  test(`a new account's tutorial of the tower doesn't open over the walk up to a floor (Dec 23): ${way === "Start" ? "your own climb's Start" : "a party's Start together"} @phone-only`, async ({ browser }) => {
     test.setTimeout(180_000);
-    const { page, start } = await atClerk(browser, "Ann Walks", way === "START");
+    const { page, start } = await atClerk(browser, "Ann Walks", way === "Start together");
     const opened = await newToTutorials(page);
     await start(way);
     await expect.poll(() => phase(page), { timeout: 90_000 }).not.toBeNull();
@@ -564,13 +569,13 @@ for (const lost of ["the server doesn't answer", "you go out during the walk"] a
     if (lost === "the server doesn't answer") {
       // (From START on, the tower isn't read until the way up has failed.)
       await page.route("**/api/tower", (r) => r.abort());
-      await start("START");
+      await start("Start together");
       const note = page.getByRole("alertdialog", { name: /Couldn't reach the tower/ });
       await expect(note).toBeVisible({ timeout: 30_000 });
       await page.unroute("**/api/tower");
       await note.getByRole("button", { name: "OK" }).click();
     } else {
-      await start("START");
+      await start("Start together");
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await expect(room(page)).toHaveCount(0, { timeout: 20_000 });
       const card = await tapInTown(page, "home", "tower", page.getByRole("dialog", { name: "Battle Tower", exact: true }));

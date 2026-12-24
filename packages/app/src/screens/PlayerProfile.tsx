@@ -1,6 +1,7 @@
+import { t, locale, type Key } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { PageLoading } from "../components/PageLoading.tsx";
-import { BOSS_TIERS, GUEST_LINES, NAME_CHANGE_LINES, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
+import { BOSS_TIERS, pawnColorOf, rankView, sideOfPawn } from "@chessroyale/core";
 import { guestTap } from "../signup-prompt.ts";
 import { BackButton, DressedPawn, FdButton, GearIcon, RatingPill } from "../components/FrontDoor.tsx";
 import { DuelRankPill } from "../components/DuelRankPill.tsx";
@@ -17,19 +18,20 @@ import { AccountTrouble } from "../components/AccountTrouble.tsx";
 import { openProfile, type ProfileTarget } from "../profile-nav.ts";
 import { nth } from "../public-profile.ts";
 import { PublicProfileScreen } from "./PublicProfile.tsx";
+import { worded } from "../lazy.tsx";
 import { ProfileCoinLine } from "./Coins.tsx";
 
 /** "Online now", or when they were last seen. */
 function seenLine(p: PublicProfile, now = Date.now()): string {
-  if (p.hidden) return "Online status hidden";
-  if (p.online) return "Online now";
-  if (!p.lastSeen) return "Offline";
+  if (p.hidden) return t("profile.hidden");
+  if (p.online) return t("profile.onlineNow");
+  if (!p.lastSeen) return t("profile.offline");
   const min = Math.round((now - p.lastSeen) / 60_000);
-  if (min < 60) return `Last seen ${Math.max(1, min)} min ago`;
+  if (min < 60) return t("profile.seenMinutes", { n: Math.max(1, min) });
   const h = Math.round(min / 60);
-  if (h < 24) return `Last seen ${h} h ago`;
+  if (h < 24) return t("profile.seenHours", { n: h });
   const d = Math.round(h / 24);
-  return d === 1 ? "Last seen yesterday" : d < 7 ? `Last seen ${d} days ago` : `Last seen ${new Date(p.lastSeen).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+  return d === 1 ? t("profile.seenYesterday") : d < 7 ? t("profile.seenDays", { n: d }) : t("profile.seenOn", { date: new Date(p.lastSeen).toLocaleDateString(locale(), { month: "short", day: "numeric" }) });
 }
 
 /** The rating after each of the last 30 rated matches, as a line. */
@@ -37,8 +39,8 @@ function RatingChart({ points, own }: { points: number[]; own: boolean }) {
   if (points.length < 2) {
     return (
       <div class="fd-chart">
-        <div class="fd-chart-title">Rating, last 30 games</div>
-        <p class="fd-note">{own ? "Play a couple of matches to see your line." : "Not enough matches yet."}</p>
+        <div class="fd-chart-title">{t("profile.chart", { n: 30 })}</div>
+        <p class="fd-note">{t(own ? "profile.chartYours" : "profile.chartTheirs")}</p>
       </div>
     );
   }
@@ -49,12 +51,12 @@ function RatingChart({ points, own }: { points: number[]; own: boolean }) {
   return (
     <div class="fd-chart">
       <div class="fd-chart-title">
-        Rating, last {points.length === 30 ? 30 : points.length} games
+        {t("profile.chart", { n: points.length })}
         <span>
           {lo}–{hi}
         </span>
       </div>
-      <svg viewBox="0 0 330 80" width="100%" height="80" preserveAspectRatio="none" role="img" aria-label={`Rating chart, from ${points[0]} to ${points[points.length - 1]}`}>
+      <svg viewBox="0 0 330 80" width="100%" height="80" preserveAspectRatio="none" role="img" aria-label={t("profile.chartLabel", { from: points[0]!, to: points[points.length - 1]! })}>
         <polyline points={xy} fill="none" stroke="var(--fd-gold)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
       </svg>
     </div>
@@ -75,14 +77,14 @@ function Ranked1v1({ p, own }: { p: PublicProfile; own: boolean }) {
   const rank = own ? yourRankShown(real) : real;
   if (!r || (r.games === 0 && rank === real)) return null;
   return (
-    <section class="fd-section dv-profile" aria-label="1 v 1 rank">
-      <h2 class="fd-label">1 V 1</h2>
+    <section class="fd-section dv-profile" aria-label={t("profile.duelRank")}>
+      <h2 class="fd-label">{t("profile.duelHead")}</h2>
       <div class="fd-panel dv-profile-row">
         <RankEmblem rank={rank} scale={2} class="dv-profile-emblem" />
         <span class="dv-profile-words">
           <DuelRankPill rank={rank} class="dv-rank-big" />
           <span class="dv-record">
-            {r.wins} won · {r.losses} lost · {r.draws} drawn
+            {t("profile.record", { wins: r.wins, losses: r.losses, draws: r.draws })}
           </span>
         </span>
       </div>
@@ -101,35 +103,35 @@ function HeaderRank({ p, own }: { p: PublicProfile; own: boolean }) {
 
 function Stats({ p, own }: { p: PublicProfile; own: boolean }) {
   const [tab, setTab] = useState<"crowd" | "boss">("crowd");
-  const tiles: [string, string][] =
+  const tiles: [string, Key][] =
     tab === "crowd"
       ? [
-          [String(p.crowd.games), "games"],
-          [String(p.crowd.wins), "wins"],
-          [p.crowd.avgPlace === null ? "—" : nth(Math.round(p.crowd.avgPlace)), "avg place"],
-          [p.crowd.best === null ? "—" : nth(p.crowd.best), "best finish"],
-          [pct(p.crowd.cutsSurvivedPct), "cuts survived"],
-          [dash(p.crowd.brilliant), "brilliant"],
+          [String(p.crowd.games), "profile.stat.games"],
+          [String(p.crowd.wins), "profile.stat.wins"],
+          [p.crowd.avgPlace === null ? "—" : nth(Math.round(p.crowd.avgPlace)), "profile.stat.avgPlace"],
+          [p.crowd.best === null ? "—" : nth(p.crowd.best), "profile.stat.best"],
+          [pct(p.crowd.cutsSurvivedPct), "profile.stat.cuts"],
+          [dash(p.crowd.brilliant), "profile.stat.brilliant"],
         ]
       : [
-          [String(p.boss.raids), "battles"],
-          [String(p.boss.bossesBeaten), "tiers beaten"],
-          [dash(p.boss.strikesSurvived), "strikes survived"],
-          [dash(p.boss.lastStands), "Last Stands"],
-          [pct(p.boss.survivedPct), "survived"],
-          [dash(p.boss.brilliant), "brilliant"],
+          [String(p.boss.raids), "profile.stat.battles"],
+          [String(p.boss.bossesBeaten), "profile.stat.tiers"],
+          [dash(p.boss.strikesSurvived), "profile.stat.strikes"],
+          [dash(p.boss.lastStands), "profile.stat.lastStands"],
+          [pct(p.boss.survivedPct), "profile.stat.survived"],
+          [dash(p.boss.brilliant), "profile.stat.brilliant"],
         ];
   return (
     <section class="fd-section">
-      <div class="fd-tabs" role="tablist" aria-label="Mode">
+      <div class="fd-tabs" role="tablist" aria-label={t("profile.mode")}>
         {(
           [
-            ["crowd", "Crowd"],
-            ["boss", "Boss Battle"],
+            ["crowd", "profile.crowd"],
+            ["boss", "profile.bossBattle"],
           ] as const
         ).map(([id, label]) => (
           <button type="button" role="tab" key={id} aria-selected={tab === id} class={tab === id ? "on" : ""} onClick={() => setTab(id)}>
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -137,7 +139,7 @@ function Stats({ p, own }: { p: PublicProfile; own: boolean }) {
         {tiles.map(([v, k]) => (
           <div key={k} class="fd-stat">
             <strong>{v}</strong>
-            <span>{k}</span>
+            <span>{t(k)}</span>
           </div>
         ))}
       </div>
@@ -150,15 +152,15 @@ function Bosses({ beaten }: { beaten: number[] }) {
   return (
     <section class="fd-section">
       <h2 class="fd-label">
-        BOSS TIERS BEATEN · {beaten.length} / {BOSS_TIERS.length}
+        {t("profile.tiersHead", { n: beaten.length, of: BOSS_TIERS.length })}
       </h2>
       <div class="fd-bosses">
         {BOSS_TIERS.map((elo) => {
           const won = beaten.includes(elo);
           return (
-            <div key={elo} class={`fd-boss${won ? " won" : ""}`} title={`Boss tier ${elo}`} aria-label={`Boss tier ${elo}: ${won ? "beaten" : "not yet"}`}>
+            <div key={elo} class={`fd-boss${won ? " won" : ""}`} title={t("profile.tier", { n: elo })} aria-label={t(won ? "profile.tierBeaten" : "profile.tierNotYet", { n: elo })}>
               <strong>{elo}</strong>
-              <span>{won ? "beaten" : "—"}</span>
+              <span>{won ? t("profile.beaten") : "—"}</span>
             </div>
           );
         })}
@@ -166,9 +168,6 @@ function Bosses({ beaten }: { beaten: number[] }) {
     </section>
   );
 }
-
-/** What the sheet says when a moderator reset your name and icon (the server's NAME_HELD, chat-mod.ts). */
-const NAME_HELD_NOTE = "A moderator reset your name and icon, so you can't change them.";
 
 /**
  * Your name and icon: the name you play under, and the pixel icon you draw. A name and icon a moderator reset are held (Dec 3): the
@@ -207,29 +206,29 @@ export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () =>
     <div class="fd-sheet-scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="fd-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-title">
         <div class="fd-sheet-head">
-          <h2 id="edit-title">Edit name &amp; icon</h2>
-          <button type="button" class="fd-icon-btn" aria-label="Close" onClick={onClose}>
+          <h2 id="edit-title">{t("profile.edit")}</h2>
+          <button type="button" class="fd-icon-btn" aria-label={t("common.close")} onClick={onClose}>
             ✕
           </button>
         </div>
         <label class="fd-field">
-          <span>Your name</span>
+          <span>{t("profile.yourName")}</span>
           <input value={name} maxLength={16} disabled={held || used} aria-describedby="edit-name-line" onInput={(e) => setName(e.currentTarget.value)} />
         </label>
         {/* (Its line is always there, two lines tall on a phone, so nothing under it moves: a refusal takes its place.) */}
         <p id="edit-name-line" class={`edit-name-line${bad ? " bad" : ""}`} role="status">
-          {bad ?? (held ? NAME_HELD_NOTE : !u.signedIn ? "" : used ? NAME_CHANGE_LINES.used : NAME_CHANGE_LINES.before)}
+          {bad ?? (held ? t("profile.nameHeld") : !u.signedIn ? "" : used ? t("profile.nameUsed") : t("profile.nameOnce"))}
         </p>
         <FdButton primary disabled={held || used || busy || !name.trim() || name.trim() === u.name} onClick={() => void save()}>
-          Save name
+          {t("profile.saveName")}
         </FdButton>
         <div class="fd-icon-row">
           <span class="profile-icon fd-icon-now">
             <UserIcon icon={u.icon} />
           </span>
-          <span class="fd-sub">Your icon, a 48 × 48 pixel drawing (shown beside your name in places a pawn won't fit).</span>
-          <FdButton class="small" disabled={held} onClick={() => setDrawing(true)} label="Edit your icon">
-            Draw
+          <span class="fd-sub">{t("profile.iconAbout")}</span>
+          <FdButton class="small" disabled={held} onClick={() => setDrawing(true)} label={t("profile.editIcon")}>
+            {t("profile.drawIcon")}
           </FdButton>
         </div>
         {drawing && (
@@ -239,7 +238,7 @@ export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () =>
             onSave={async (png) => {
               await updateProfile({ icon: png });
               setDrawing(false);
-              setMsg("Icon saved.");
+              setMsg(t("profile.iconSaved"));
             }}
           />
         )}
@@ -255,7 +254,7 @@ export function EditSheet({ onClose, drawFirst = false, user }: { onClose: () =>
  * Edit name & icon, the locker, Friends, Quick chat and Settings, and "View public profile" at its top (that page,
  * as others see yours). A bot, or someone with no account, gets a card saying so.
  */
-export function PlayerProfileScreen({
+function PlayerProfilePage({
   target,
   onBack,
   onLocker,
@@ -337,7 +336,7 @@ function OwnProfileScreen({
     <header class="fd-page-head">
       <BackButton onClick={onBack} />
       {own && onSettings ? (
-        <button type="button" class="fd-icon-btn" aria-label="Settings" onClick={onSettings}>
+        <button type="button" class="fd-icon-btn" aria-label={t("profile.settings")} onClick={onSettings}>
           <GearIcon />
         </button>
       ) : (
@@ -350,7 +349,7 @@ function OwnProfileScreen({
   const viewPublic =
     own && uid ? (
       <button type="button" class="fd-row-link fd-view-public" onClick={() => openProfile({ uid, name: me?.user.name ?? target.name, you: true, public: true })}>
-        View public profile
+        {t("profile.viewPublic")}
       </button>
     ) : null;
 
@@ -363,10 +362,10 @@ function OwnProfileScreen({
           <DressedPawn size="profile" shadow />
           <div class="fd-card-name">{target.name}</div>
           <div class="fd-pills">
-            <span class="fd-pill">{target.bot ? "Bot" : "Guest"}</span>
+            <span class="fd-pill">{t(target.bot ? "profile.bot" : "profile.guest")}</span>
           </div>
           <p class="fd-sub fd-center-text">
-            {target.bot ? "Bots fill the empty seats in a match. They have no profile." : "This player has no profile to show."}
+            {t(target.bot ? "profile.botAbout" : "profile.noProfile")}
           </p>
         </div>
       </div>
@@ -406,14 +405,14 @@ function OwnProfileScreen({
               }
             />
           ) : (
-            <p class="fd-sub">Profiles aren't available here.</p>
+            <p class="fd-sub">{t("profile.notHere")}</p>
           )}
         </div>
       </div>
     );
   }
 
-  const joined = new Date(p.joinedAt).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const joined = new Date(p.joinedAt).toLocaleDateString(locale(), { month: "short", year: "numeric" });
   return (
     <div class="fd-page fd-profile">
       {head}
@@ -425,15 +424,15 @@ function OwnProfileScreen({
         <h1 class="fd-card-name">{p.name}</h1>
         <div class="fd-seen">
           <span class={`fd-dot small${p.online ? "" : " off"}`} />
-          {seenLine(p)} · joined {joined}
+          {t("profile.seenLine", { seen: seenLine(p), date: joined })}
         </div>
         <div class="fd-pills">
           {/* (The rank shown is 1 v 1's since Oct 28, once they've played one; the crowd rating's number beside it, no rank name.) */}
           {/* (Their level, Nov 9: from their XP; missing from an older server.) */}
-          {typeof p.level === "number" && <span class="fd-pill fp-level">Level {p.level}</span>}
-          {p.banned ? <span class="fd-pill fp-banned">Banned</span> : <HeaderRank p={p} own={own} />}
+          {typeof p.level === "number" && <span class="fd-pill fp-level">{t("common.level", { n: p.level })}</span>}
+          {p.banned ? <span class="fd-pill fp-banned">{t("profile.banned")}</span> : <HeaderRank p={p} own={own} />}
           {!p.banned && <RatingPill rating={p.rating} />}
-          {p.topPercent !== null && <span class="fd-pill">Top {p.topPercent}%</span>}
+          {p.topPercent !== null && <span class="fd-pill">{t("profile.top", { n: p.topPercent })}</span>}
           {/* (No coins pill since Nov 17, Eric: "a random coin thing in the profile… just remove that"; the shop shows them.) */}
         </div>
         {/* (Their best Battle Tower floors, solo and squad: Dec 4.) */}
@@ -444,17 +443,17 @@ function OwnProfileScreen({
           <div class="fd-card-actions">
             {/* (A guest where sign-in is set up, Dec 14: greyed, its tap the sign-up prompt. A guest's name and icon are the defaults.) */}
             <FdButton primary class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={() => guestTap() || setSheet("edit")}>
-              Edit name &amp; icon
+              {t("profile.edit")}
             </FdButton>
             {/* (A guest where sign-in is set up: greyed like the shop's other ways in, and its tap opens the sign-up prompt. Dec 2.) */}
             {onLocker && (
               <FdButton class={`small${limitedGuest() ? " guest-locked" : ""}`} onClick={onLocker}>
-                Open locker
+                {t("profile.openLocker")}
               </FdButton>
             )}
             {onFriends && friends.status !== "off" && friends.status !== "signIn" && (
               <FdButton class="small" onClick={onFriends}>
-                Friends <FriendsBadge n={friendsBadge()} />
+                {t("profile.friends")} <FriendsBadge n={friendsBadge()} />
               </FdButton>
             )}
           </div>
@@ -473,16 +472,16 @@ function OwnProfileScreen({
         <>
           {me && !me.user.signedIn && config && (config.google || config.email) && (
             <section class="fd-section">
-              <h2 class="fd-label">KEEP YOUR PROFILE</h2>
+              <h2 class="fd-label">{t("profile.keepHead")}</h2>
               <div class="fd-panel">
-                <p class="fd-sub">{limitedGuest() ? GUEST_LINES.profile : "You're a guest on this device. Sign in to keep this profile on any device, and to play online."}</p>
+                <p class="fd-sub">{limitedGuest() ? t("signin.guestProfile") : t("profile.keepAbout")}</p>
                 <SignIn google={config.google} email={config.email} next="/profile" />
               </div>
             </section>
           )}
           {onSettings && (
             <button type="button" class="fd-row-link" onClick={onSettings}>
-              Settings: sound, the board, quick chat, how to play, your sign-in ›
+              {t("profile.settingsLink")}
             </button>
           )}
         </>
@@ -492,3 +491,5 @@ function OwnProfileScreen({
     </div>
   );
 }
+
+export const PlayerProfileScreen = worded(PlayerProfilePage, ["profile", "locker", "scoresheets", "coins"], <PageLoading />);

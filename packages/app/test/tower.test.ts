@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BATTLE_TOWER } from "@chessroyale/core";
-import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, livesWords, lostWords, loadKept, ordinal, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, type KeptFloor } from "../src/tower.ts";
+import { FloorPlay, MOST_LIVES, TOWER_WORDS, floorOutcome, floorPlan, floorRating, leaveIsFree, livesOf, lostWords, loadKept, readKept, saveKept, settleKept, spentLine, startOver, towerApi, towerBoss, type KeptFloor } from "../src/tower.ts";
+import { loadWords } from "../src/i18n/index.ts";
+
+beforeAll(() => loadWords(["tower"]));
 
 // (The server's answers, faked: your account is ready at once.)
 vi.mock("../src/boss-tokens.ts", () => ({ accountReady: async () => true }));
@@ -118,13 +121,19 @@ describe("the tower's rules on the device", () => {
   });
 
   it("the clerk's words follow the lives setting, never a number written in (the review of #839, finding 5)", () => {
-    // (Today's setting, 2: built from livesWords and ordinal, so another number changes the words with it.)
+    // (Today's setting, 2, in words; another number changes them with it.)
     expect(BATTLE_TOWER.lives).toBe(2);
     // (Nov 20, Eric: no floor count shown to players, so the clerk's line asks how high instead of naming the 99.)
-    expect([TOWER_WORDS.climb, TOWER_WORDS.livesAClimb]).toEqual(["How high can you climb? Two lives: the third loss ends it.", "Two lives a climb"]);
-    expect(TOWER_WORDS.climb).not.toContain(String(BATTLE_TOWER.floors));
-    expect([0, 1, 2, 3, 10, 12].map(livesWords)).toEqual(["no lives", "one life", "two lives", "three lives", "ten lives", "12 lives"]);
-    expect([1, 2, 3, 4, 10, 11, 12, 13, 21, 22, 23, 101].map(ordinal)).toEqual(["first", "second", "third", "fourth", "tenth", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st"]);
+    expect([TOWER_WORDS.climb(), TOWER_WORDS.livesAClimb()]).toEqual(["How high can you climb? You can lose twice and go on. The third loss ends the climb.", "Two lives a climb"]);
+    expect(TOWER_WORDS.climb()).not.toContain(String(BATTLE_TOWER.floors));
+    // (What they mean, in plain words, whatever the setting: Dec 24.)
+    expect([0, 1, 3, 12].map((n) => TOWER_WORDS.climb(n))).toEqual([
+      "How high can you climb? One loss ends the climb.",
+      "How high can you climb? You can lose once and go on. The second loss ends the climb.",
+      "How high can you climb? You can lose 3 times and go on. Loss 4 ends the climb.",
+      "How high can you climb? You can lose 12 times and go on. Loss 13 ends the climb.",
+    ]);
+    expect([1, 3].map((n) => TOWER_WORDS.livesAClimb(n))).toEqual(["1 life a climb", "3 lives a climb"]);
   });
 
   it("draws a boss id it doesn't know (renamed or removed) as a stand-in, never a crash", () => {

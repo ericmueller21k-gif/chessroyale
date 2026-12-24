@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { SQUADS, type MercItem } from "@chessroyale/core";
 import { MERC_ITEMS, type NetWallet } from "@chessroyale/chess/squads";
+import { t } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
 import { account } from "../account.ts";
-import { possessive, type SquadsClient } from "../squads.ts";
+import type { SquadsClient } from "../squads.ts";
 import { coinText, itemText, shopRows, squadName, walletOf } from "../squads-view.ts";
 import { ChipIcon, CoinIcon, Coins, LockIcon } from "./SquadsBlocks.tsx";
 
@@ -105,9 +107,9 @@ export function MercenaryShop({ client }: { client: SquadsClient }) {
   if (!w || round === null) return null;
   if (hidden === round) {
     return (
-      <button type="button" class="mc-shop-pill" onClick={() => setHidden(null)} aria-label={`Open the shop: ${coinText(w.coins)} coins`}>
+      <button type="button" class="mc-shop-pill" onClick={() => setHidden(null)} aria-label={t("squads.openShop", { n: coinText(w.coins) })}>
         <ShopBagIcon />
-        Shop
+        {t("squads.shop")}
         <Coins n={w.coins} />
       </button>
     );
@@ -142,28 +144,26 @@ function ShopSheet({ client, w, round, explain, onExplained, onHide }: { client:
     client.buy(item, undo);
   };
   return (
-    <section class="mc-shop" role="dialog" aria-label="Mercenary shop">
+    <section class="mc-shop" role="dialog" aria-label={t("squads.mercShop")}>
       <header class="mc-shop-head">
         <h2>
           <ShopBagIcon />
-          Mercenary shop
+          {t("squads.mercShop")}
         </h2>
-        <span class="mc-shop-when muted">{secs !== null ? `${final ? "The final" : "Next match"} in ${secs} s` : "Next match: when the other one ends"}</span>
+        <span class="mc-shop-when muted">{secs !== null ? t(final ? "squads.finalIn" : "squads.nextMatchIn", { n: secs }) : t("squads.nextMatchWaits")}</span>
         <button type="button" class="mc-shop-hide" onClick={onHide}>
-          Hide
+          {t("squads.hide")}
         </button>
       </header>
-      <p class="mc-shop-line">Spend your coins on items for the next round or save them for later.</p>
+      <p class="mc-shop-line">{t("squads.shopAbout")}</p>
       {explain && (
         <div class="mc-explain" role="note">
-          <strong>Mercenary</strong>
+          <strong>{t("squads.mercenary")}</strong>
           <span>
-            Your squad shares one wallet. Every match you play pays coins, more for a win; captures, mates and brilliant
-            moves add to it, and the squad that has earned less gets catch-up coins. Anyone on your squad can buy, and items last for your next match only: use them
-            or lose them. Each item costs more for every one your squad has already bought.
+            {t("squads.mercAbout")}
           </span>
           <button type="button" class="fd-btn small" onClick={onExplained}>
-            Got it
+            {t("squads.gotIt")}
           </button>
         </div>
       )}
@@ -173,7 +173,7 @@ function ShopSheet({ client, w, round, explain, onExplained, onHide }: { client:
           <Coins n={w.coins} class="big" />
         </span>
         {theirs && them !== null && (
-          <span class="mc-wallet them" title={`${possessive(squadName(them))} wallet and cart`}>
+          <span class="mc-wallet them" title={t("squads.theirWallet", { squad: squadName(them) })}>
             <SquadTag id={them} />
             <Coins n={theirs.coins} />
             <KitIcons counts={theirs.cart} />
@@ -182,33 +182,33 @@ function ShopSheet({ client, w, round, explain, onExplained, onHide }: { client:
       </div>
       {catchUp && (
         <p class="mc-catchup">
-          Catch-up: <Coins n={catchUp.coins} /> ({catchUp.against >= 0 ? `${squadName(catchUp.against)} had earned more` : "the other squad had earned more"})
+          {rich(catchUp.against >= 0 ? "squads.catchUp" : "squads.catchUpOther", { coins: <Coins n={catchUp.coins} /> }, { squad: squadName(catchUp.against) })}
         </p>
       )}
       <ul class="mc-items">
         {rows.map((r) => {
-          const t = itemText(r.item, SQUADS);
+          const it = itemText(r.item, SQUADS);
           return (
             <li key={r.item} class={`mc-item${r.count ? " in" : ""}`}>
               <span class="mc-item-icon">
                 <ItemIcon item={r.item} size={26} />
               </span>
               <span class="mc-item-text">
-                <strong>{t.name}</strong>
-                <span class="mc-item-line">{t.line}</span>
+                <strong>{it.name}</strong>
+                <span class="mc-item-line">{it.line}</span>
               </span>
               <span class="mc-item-buy">
-                <span class="mc-item-count" aria-label={r.item === "chip" ? `${r.count} held of ${r.cap}` : `${r.count} of ${r.cap} for this round`}>
+                <span class="mc-item-count" aria-label={t(r.item === "chip" ? "squads.heldOf" : "squads.ofThisRound", { n: r.count, of: r.cap })}>
                   {r.count}/{r.cap}
                 </span>
                 {r.inCart > 0 && (
-                  <button type="button" class="mc-minus" aria-label={`Put back a ${t.name}`} disabled={!!busy} onClick={() => act(r.item, true)}>
+                  <button type="button" class="mc-minus" aria-label={t("squads.putBack", { item: it.name })} disabled={!!busy} onClick={() => act(r.item, true)}>
                     −
                   </button>
                 )}
-                <button type="button" class="mc-plus" disabled={!r.can || !!busy} onClick={() => act(r.item, false)} aria-label={r.why === "cap" ? (r.item === "chip" ? `${t.name}: as many as a squad may hold` : `${t.name}: as many as one round allows`) : `Buy a ${t.name} for ${r.price} coins`}>
+                <button type="button" class="mc-plus" disabled={!r.can || !!busy} onClick={() => act(r.item, false)} aria-label={r.why === "cap" ? t(r.item === "chip" ? "squads.capHeld" : "squads.capRound", { item: it.name }) : t("squads.buyFor", { item: it.name, n: r.price })}>
                   {r.why === "cap" ? (
-                    "Max"
+                    t("squads.max")
                   ) : (
                     <>
                       <CoinIcon size={12} />
@@ -225,7 +225,7 @@ function ShopSheet({ client, w, round, explain, onExplained, onHide }: { client:
         <p class="mc-feed" aria-live="polite">
           {log.map((x, i) => (
             <span key={i}>
-              {x.by === client.myId ? "You" : client.nameOf(x.by)} {x.undo ? "put back" : "bought"} {itemText(x.item).one}
+              {t(x.by === client.myId ? (x.undo ? "squads.feedYouBack" : "squads.feedYouBought") : x.undo ? "squads.feedBack" : "squads.feedBought", { name: client.nameOf(x.by), item: itemText(x.item).one })}
             </span>
           ))}
         </p>

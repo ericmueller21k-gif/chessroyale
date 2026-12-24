@@ -1,9 +1,12 @@
+import { restLine } from "../rest-words.ts";
+import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { SQUADS, pausedLine } from "@chessroyale/core";
+import { SQUADS } from "@chessroyale/core";
 import { FdButton } from "../components/FrontDoor.tsx";
 import type { PartyClient } from "../squads.ts";
 import { InviteFriends } from "../components/Friends.tsx";
 import { JoinCode } from "../components/JoinCode.tsx";
+import { rich } from "../i18n/rich.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 
 /**
@@ -39,7 +42,7 @@ export function PartySheet({
 }) {
   const [code, setCode] = useState(joinCode ?? "");
   useServerStatus();
-  const resting = isPaused("squads") ? pausedLine("squads") : null;
+  const resting = isPaused("squads") ? restLine("squads") : null;
   const [copied, setCopied] = useState(false);
   const [, redraw] = useState(0);
   useEffect(() => party?.subscribe(() => redraw((n) => n + 1)), [party]);
@@ -56,7 +59,7 @@ export function PartySheet({
   const copy = async () => {
     if (!party) return;
     try {
-      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: "HunChess Squads", text: "Join my squad", url: party.link });
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: t("party.shareTitle"), text: t("party.shareText"), url: party.link });
       else await navigator.clipboard.writeText(party.link);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
@@ -71,95 +74,93 @@ export function PartySheet({
       <div class="fd-sheet sq-party" role="dialog" aria-modal="true" aria-labelledby="party-title">
         <div class="fd-sheet-head">
           <h2 id="party-title">{party ? (
-            <>
-              Party <JoinCode code={party.code} />
-            </>
+            rich("party.title", { code: <JoinCode code={party.code} /> })
           ) : (
-            "Squads party"
+            t("party.squads")
           )}</h2>
-          <button type="button" class="fd-icon-btn" aria-label={party ? "Leave the party" : "Close"} onClick={onClose}>
+          <button type="button" class="fd-icon-btn" aria-label={t(party ? "party.leave" : "common.close")} onClick={onClose}>
             ✕
           </button>
         </div>
         {onlineLocked ? (
           <>
-            <p class="fd-sub">Squads is online, so it needs an account. It takes a few seconds.</p>
+            <p class="fd-sub">{t("party.squadsNeedsAccount")}</p>
             <FdButton primary onClick={onSignIn}>
-              Sign in to play online
+              {t("home.signInOnline")}
             </FdButton>
           </>
         ) : party ? (
           <>
-            <p class="fd-sub">Up to {SQUADS.partyMax} friends play in one squad. Share the code or the link.</p>
+            <p class="fd-sub">{t("party.squadsShare", { n: SQUADS.partyMax })}</p>
             <div class="sq-invite">
-              <span class="sq-invite-code" aria-label="Party code">
+              <span class="sq-invite-code" aria-label={t("party.code")}>
                 <JoinCode code={party.code} />
               </span>
               <JoinCode class="sq-invite-link" code={party.code} text={party.link.replace(/^https?:\/\//, "")} />
               <FdButton class="small" onClick={() => void copy()}>
-                {copied ? "Copied" : "Copy link"}
+                {t(copied ? "common.copied" : "common.copyLink")}
               </FdButton>
             </div>
             <InviteFriends />
-            <ul class="sq-party-members" aria-label="Members">
+            <ul class="sq-party-members" aria-label={t("party.members")}>
               {p?.members.map((m) => (
                 <li key={m.id} class={`${m.connected ? "" : "away"}${m.id === party.memberId ? " you" : ""}`}>
                   <span class={`fd-dot${m.connected ? "" : " off"}`} aria-hidden="true" />
-                  <span class="sq-party-name">{m.id === party.memberId ? `${m.name} (you)` : m.name}</span>
-                  {m.id === p.leaderId && <span class="sq-party-lead">leader</span>}
+                  <span class="sq-party-name">{m.id === party.memberId ? t("party.nameYou", { name: m.name }) : m.name}</span>
+                  {m.id === p.leaderId && <span class="sq-party-lead">{t("party.leader")}</span>}
                 </li>
               ))}
               {p && Array.from({ length: Math.max(0, p.max - p.members.length) }, (_, i) => (
                 <li key={`e${i}`} class="empty">
                   <span class="fd-dot off" aria-hidden="true" />
-                  <span class="sq-party-name muted">Open seat · a bot if nobody comes</span>
+                  <span class="sq-party-name muted">{t("party.openSeat")}</span>
                 </li>
               ))}
             </ul>
             {p?.state === "queueing" ? (
               <div class="sq-party-state" role="status">
-                <strong>Finding a lobby…</strong>
+                <strong>{t("party.finding")}</strong>
                 {p.busy && <span class="muted small">{p.busy.message}</span>}
                 {party.isLeader && (
                   <FdButton class="small" onClick={() => party.cancel()}>
-                    Cancel
+                    {t("common.cancel")}
                   </FdButton>
                 )}
               </div>
             ) : party.isLeader ? (
               <button type="button" class="fd-play sq-party-play" disabled={!connected} onClick={() => party.queue()}>
-                PLAY · {connected} {connected === 1 ? "player" : "players"}
+                {t("party.play", { n: connected })}
               </button>
             ) : (
               <p class="sq-party-state muted" role="status">
-                Waiting for {leader?.name ?? "the leader"} to press PLAY
+                {t("party.waitingPlay", { name: leader?.name ?? t("party.theLeader") })}
               </p>
             )}
             {party.error && <p class="fd-error">{party.error}</p>}
             <FdButton danger onClick={onClose}>
-              Leave the party
+              {t("party.leave")}
             </FdButton>
           </>
         ) : (
           <>
             {/* (Squads resting, a kill switch: no new party, as the server refuses one; joining one still works.) */}
-            <p class="fd-sub">{resting ?? `Play Squads with up to ${SQUADS.partyMax - 1} friends: you all sit in one squad, and bots fill the rest.`}</p>
+            <p class="fd-sub">{resting ?? t("party.squadsAbout", { n: SQUADS.partyMax - 1 })}</p>
             <FdButton primary disabled={loading || !!resting} onClick={onCreate}>
-              Create a party
+              {t("party.create")}
             </FdButton>
-            <div class="fd-or">or join one</div>
+            <div class="fd-or">{t("party.orJoin")}</div>
             <div class="fd-join">
               <input
                 class="fd-code"
                 value={code}
                 maxLength={5}
-                placeholder="CODE"
-                aria-label="Party code"
+                placeholder={t("common.code")}
+                aria-label={t("party.code")}
                 autoFocus={!!joinCode}
                 onInput={(e) => setCode(e.currentTarget.value.toUpperCase())}
               />
               <FdButton primary={!!joinCode} disabled={loading || code.trim().length !== 5} onClick={() => onJoin(code.trim())}>
-                Join party
+                {t("party.join")}
               </FdButton>
             </div>
             {error && <p class="fd-error">{error}</p>}

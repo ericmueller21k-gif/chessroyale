@@ -3,13 +3,17 @@
  * rules, each made from its number `n` alone. Two or three people, each on a connection of their own that lags, drops at the worst moment
  * (his turn asked, a moment on, the scoring) and comes back, or leaves for good; the host among them. They pick, change their pick, call
  * the God King, use items, try the dark, miss turns, and send anything at any time; the host answers late, never, or with junk. The room
- * is stored and read back between any two events, as the Durable Object is.
+ * is stored and read back between any two events, as the Durable Object is. From `ROOMS` on: Santa's and the Abominable Snowman's matches
+ * the server referees (one person; his moves, the scoring and the ride from the engine server), and the Hidden Boss's room (his forms, his
+ * phase 2 on four boards).
  */
-import { BATTLE_TOWER, BOSS_POWERS, BOSS_DIFFICULTY, DEFAULT_SETTINGS, KING_ITEMS, PIECE_ITEMS, RAID_SETTINGS, START_ITEMS, bossPartySettings, floorSettings, mulberry32, stackRun, towerPartySettings, type Settings } from "@chessroyale/core";
-import { gameEnd, legalMoves, stackStandInRun, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
+import { HIDDEN_ROOM, hiddenRoomSettings, santaMatchSettings, snowmanMatchSettings, BATTLE_TOWER, BOSS_POWERS, BOSS_DIFFICULTY, DEFAULT_SETTINGS, KING_ITEMS, PIECE_ITEMS, RAID_SETTINGS, START_ITEMS, bossPartySettings, floorSettings, mulberry32, stackRun, towerPartySettings, type Settings } from "@chessroyale/core";
+import { applyMove, gameEnd, legalMoves, stackStandInRun, type MatchRunner, type ServerMessage } from "@chessroyale/chess";
 import { KIT_EXTRA_TESTS, KIT_OPENING, KIT_STRESS, fakeEngine, hash, kitBosses, towerBosses } from "../../chess/test/boss-kit-lib.ts";
 import { partyLobby } from "../src/boss-party.ts";
-import { LobbyCore, newLobbyRecord } from "../src/lobby.ts";
+import { LobbyCore, newLobbyRecord, type PartyLobby } from "../src/lobby.ts";
+import { refereedParty, santaParty } from "../src/santa-match.ts";
+import { SNOWMAN } from "../src/snowman-quest.ts";
 import { hostBoss, hostScore } from "./boss-kit-parity-lib.ts";
 
 type Msg = ServerMessage;
@@ -45,6 +49,9 @@ interface Person {
 
 const apart = (ids: readonly string[]) => BATTLE_TOWER.apart.some(([a, b]) => ids.includes(a) && ids.includes(b));
 
+/** The matches from here on are the refereed ones and the Hidden Boss's room, in turn. */
+export const ROOMS = 100_000;
+
 export async function onlineHunt(n: number): Promise<OnlineRun> {
   const g = mulberry32(Math.floor(hash(`online-hunt:${n}`) * 2 ** 32));
   const chance = (p: number) => g() < p;
@@ -52,11 +59,14 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
   const int = (a: number, b: number) => a + Math.floor(g() * (b - a + 1));
 
   // ---- The match ----
-  const kind = of(["raid", "party", "floor", "floor", "floor"] as const);
-  const people = int(2, 3);
+  const plain = of(["raid", "party", "floor", "floor", "floor"] as const);
+  const kind = n >= ROOMS ? (["santa", "snowman", "room"] as const)[n % 3]! : plain;
+  const refereed = kind === "santa" || kind === "snowman";
+  const people = refereed ? 1 : kind === "room" ? int(1, 4) : int(2, 3);
   let ids: string[];
   do ids = Array.from({ length: kind === "floor" ? int(1, 3) : 1 }, () => of(towerBosses()));
   while (new Set(ids).size < ids.length || apart(ids));
+  if (n >= ROOMS) ids = [kind === "santa" ? "santa" : kind === "snowman" ? SNOWMAN.boss : "recluse"];
   const def = kitBosses().find((d) => d.id === ids[0]);
   const test = chance(0.4) ? "" : of([def?.powers?.passive ?? "", def?.powers?.ultimate ?? "", ...(KIT_EXTRA_TESTS[ids[0]!] ?? [])]);
   const all = ["dice-block", ...KING_ITEMS, ...START_ITEMS, ...Object.keys(PIECE_ITEMS)];
@@ -64,28 +74,34 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
   const floor = int(1, 99);
   const overrides = JSON.parse(
     JSON.stringify({
-      ...(kind === "floor"
+      ...(kind === "santa"
+        ? santaMatchSettings()
+        : kind === "snowman"
+        ? snowmanMatchSettings(of([undefined, undefined, undefined, 60]))
+        : kind === "room"
+        ? { ...hiddenRoomSettings(), ...(chance(0.5) ? {} : { recluseChild: false }) }
+        : kind === "floor"
         ? towerPartySettings({ ...floorSettings({ floors: [...Array.from({ length: floor - 1 }, () => ids), ids] }), ...(items.length ? { towerItems: items } : {}) } as Partial<Settings>)
         : kind === "party"
           ? { ...bossPartySettings(of(BOSS_DIFFICULTY).id), bossId: ids[0], bossPicked: ids[0] }
           : { ...RAID_SETTINGS, bossId: ids[0], roundsPerStage: 1, firstStageRounds: 1 }),
-      bossPowerTest: test,
-      bossMaxMoves: of([15, 30, 60]),
+      ...(n >= ROOMS ? {} : { bossPowerTest: test, bossMaxMoves: of([15, 30, 60]) }),
       boardIntroSeconds: 0,
       ...(chance(0.3) ? { lastStandFromMove: 0 } : {}),
     }),
   ) as NonNullable<Parameters<typeof newLobbyRecord>[2]>;
   const settings = { ...DEFAULT_SETTINGS, ...overrides } as Settings;
   const drops = of([0, 0.01, 0.04, 0.12]);
-  const leaves = of([0, 0, 0.004, 0.02]);
+  const leaves = n >= ROOMS ? of([0, 0, 0, 0.001]) : of([0, 0, 0.004, 0.02]);
   const stores = of([0.05, 1]);
   const slow = of([0, 0, 0.1, 0.4]);
-  const quiet = of([0, 0, 0.02, 0.3]);
+  // (Alone on a clock, a missed turn is the whole battle lost on time: seldom, so most go on to their powers.)
+  const quiet = n >= ROOMS ? of([0, 0, 0, 0.01]) : of([0, 0, 0.02, 0.3]);
   const junk = of([0, 0, 0.05, 0.3]);
   const mash = of([0, 0.05, 0.3]);
   const kings = of([0.03, 0.2]);
   const seeded = chance(0.6);
-  const server = of([0, 0.2, 1]);
+  const server = n >= ROOMS ? of([0.9, 0.99, 1, 1]) : of([0, 0.2, 1]);
   const run: OnlineRun = {
     n,
     what: `online ${n}: ${kind} ${ids.join(" + ")}${kind === "floor" ? ` floor ${floor}, items ${items.map((x) => `${x.item} (${x.holder})`).join(", ") || "none"}` : ""}, ${people} people, ?power=${test || "none"}, drops ${drops}, leaves ${leaves}, slow ${slow}, junk ${junk}, mash ${mash}`,
@@ -119,7 +135,9 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
             did("server search");
             const how = chance(server) ? "answers" : of(["refuses", "silent"]);
             did(`server ${how}`);
-            if (how !== "silent") later(int(200, 14_000), () => core.phase2Searched(req.id, how === "answers" ? legalMoves(req.fen).map((move) => ({ move, expected: g() })) : null));
+            // (In a refereed match these are your moves' scores too: mostly close, or every move is a blunder and the battle ends at once.)
+            const wild = chance(0.03);
+            if (how !== "silent") later(kind === "snowman" ? int(200, 1_500) : int(200, 14_000), () => core.phase2Searched(req.id, how === "answers" ? legalMoves(req.fen).map((move) => ({ move, expected: n < ROOMS || wild ? g() : 0.45 + 0.1 * g() })) : null));
           },
         }
       : {}),
@@ -139,7 +157,13 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
   const library = [of([KIT_OPENING, KIT_STRESS])];
   const rng = mulberry32(n * 31 + 5);
   const start = { id: 1, members: ps.map((p) => ({ id: `m${p.seat}`, seat: p.seat, pass: `pass${p.seat}`, userId: `u${p.seat}` })), bots: 0, leaderSeat: 0, boss: kind === "floor" ? "" : ids[0]!, difficulty: "normal" as const };
-  const record = kind === "raid" ? newLobbyRecord("HUNTA", now, overrides) : newLobbyRecord("HUNTA", now, overrides, partyLobby(start, "PARTY", now, kind === "floor" ? { fight: "f1" } : undefined));
+  const room = (): PartyLobby =>
+    kind === "santa"
+      ? santaParty("u0", "pass0", now)
+      : kind === "snowman"
+        ? refereedParty(SNOWMAN, "u0", "pass0", now)
+        : { admits: Object.fromEntries(ps.map((p) => [`pass${p.seat}`, { seat: p.seat, member: `u${p.seat}`, userId: `u${p.seat}` }])), size: people, bots: 4 - people, leaderSeat: 0, startBy: now + HIDDEN_ROOM.joinWaitSec * 1000, seats: {}, partyCode: "", startId: 1, room: true };
+  const record = n >= ROOMS ? newLobbyRecord("HUNTA", now, overrides, room()) : kind === "raid" ? newLobbyRecord("HUNTA", now, overrides) : newLobbyRecord("HUNTA", now, overrides, partyLobby(start, "PARTY", now, kind === "floor" ? { fight: "f1" } : undefined));
   let core = new LobbyCore(record, io, library, rng, settings);
   const runner = () => (core as unknown as { runner: MatchRunner | null }).runner;
   const engine = fakeEngine();
@@ -222,10 +246,21 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
   };
   const turn = (p: Person, m: Extract<Msg, { t: "round" }>) => {
     if (!m.board || !m.boss) return;
-    const allowed = (m.boss as { powers?: { allowed?: string[] | null } }).powers?.allowed ?? legalMoves(m.board.fen);
+    let allowed = (m.boss as { powers?: { allowed?: string[] | null } }).powers?.allowed ?? legalMoves(m.board.fen);
     if (!allowed.length) return fail(`seat ${p.seat} is asked for a move with none allowed: ${m.board.fen}`);
     if (chance(quiet)) return did("missed a turn");
-    const think = of([300, 2_000, 9_000, 25_000, 70_000]) * (0.5 + g());
+    const think = (kind === "snowman" ? of([200, 500, 1_000, 3_000]) : kind === "santa" ? of([300, 2_000, 9_000]) : of([300, 2_000, 9_000, 25_000, 70_000])) * (0.5 + g());
+    // (Seldom into a mate in one: a battle of random moves is over before his powers come.)
+    if (n >= ROOMS && chance(0.95)) {
+      const mated = (x: string) => legalMoves(applyMove(m.board!.fen, x)).some((y) => gameEnd(applyMove(applyMove(m.board!.fen, x), y), []) === "checkmate");
+      for (let tries = 0; tries < 6; tries++) {
+        const x = of(allowed);
+        if (!mated(x)) {
+          allowed = [x];
+          break;
+        }
+      }
+    }
     const key = m.key;
     const mine = items.filter((x) => x.holder === `u${p.seat}`);
     if (mine.length && chance(0.3)) {
@@ -255,6 +290,8 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
     const x = m as unknown as { key?: string; t: string; boss?: { id?: string }; [k: string]: unknown };
     for (const s of ["rush", "dodge", "stack", "lights"]) if ((x[s] as { key?: string } | undefined)?.key) p.key = (x[s] as { key: string }).key;
     if (typeof x.key === "string") p.key = x.key;
+    // (Which of his powers came, once a turn, as the first person here sees them.)
+    if (m.t === "round" && p === ps.find((q) => q.on)) for (const e of m.boss?.powers?.events ?? []) did(`power ${e.kind}`);
     if (["round", "boss", "reveal", "results", "opening", "lights", "phase2"].includes(m.t)) p.shown = m.t;
     if (["strike", "crystal", "tally", "locked"].includes(m.t) && !p.shown) fail(`seat ${p.seat}'s page is back with "${m.t}" and no board`);
     // The worst moments: as his turn is asked, a moment of his is on, or the turn is locked.
@@ -274,6 +311,22 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
       return turn(p, m);
     }
     if (m.t === "scoreRequest" || m.t === "bossRequest") return work(p, m);
+    if (m.t === "phase2Ask") {
+      if (chance(quiet)) return did("never answered phase2Ask");
+      return say(p, { t: "phase2Answer", id: m.id, move: chance(junk) ? "zz" : of(legalMoves(m.fen)) }, chance(slow) ? 20_000 : int(50, 1_500));
+    }
+    if (m.t === "phase2") {
+      did("phase 2 shown");
+      for (const b of m.p2.boards) {
+        const turnKey = `${m.p2.key} ${b.id} ${b.history.length}`;
+        if (b.player !== p.id || b.turnAt === null || b.result || p.turn === turnKey) continue;
+        p.turn = turnKey;
+        const moves = legalMoves(b.fen);
+        if (!moves.length) return fail(`seat ${p.seat}'s board of phase 2 is asked for a move with none allowed: ${b.fen}`);
+        if (!chance(quiet)) say(p, { t: "phase2Move", key: m.p2.key, board: b.id, move: of(moves), ply: b.history.length }, Math.max(0, m.p2.clocksAt - now) + of([200, 1_500, 6_000, 20_000]));
+      }
+      return;
+    }
     if (m.t === "results") {
       p.results = true;
       return;
@@ -295,7 +348,7 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
   // ---- Played ----
   for (const p of ps) later(p.seat === 0 ? 0 : int(100, 9_000), () => join(p));
   if (kind === "raid") later(10_000, () => void (ps[0]!.id && core.message(core.record.hostId!, { t: "start" })));
-  let moved = { ply: -1, at: now };
+  let moved = { ply: "", at: now };
   let checked = "";
   try {
     for (let i = 0; i < 60_000; i++) {
@@ -328,7 +381,10 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
           if (core.record.phase === "play" && (board.fen.split(" ")[1] as string) !== r.boss.crowdSide) fail(`your turn on his move: ${board.fen}`);
           if (core.record.phase === "play" && !legalMoves(board.fen).length) fail(`your turn with no legal move: ${board.fen}`);
         }
-        if (board.history.length !== moved.ply) moved = { ply: board.history.length, at: now };
+        // (The Hidden Boss's form won now and then by the admin's trigger: random play seldom reaches his next form or his phase 2.)
+        if (kind === "room" && core.record.phase === "play" && chance(0.002) && ps[0]!.id && core.winFormTrigger(ps[0]!.id, true)) did("form won");
+        const ply = `${board.history.length} ${core.record.recluse2 ? JSON.stringify(core.record.recluse2).length : ""}`;
+        if (ply !== moved.ply) moved = { ply, at: now };
         else if (core.record.phase !== "results" && now - moved.at > 20 * 60_000) {
           fail(`no move for 20 minutes in ${core.record.phase}`);
           break;
@@ -356,7 +412,7 @@ export async function onlineHunt(n: number): Promise<OnlineRun> {
   if (core.record.phase === "results" && r?.boss) {
     did(`end: ${run.result ?? "everyone left"}`);
     const board = r.boards.get(r.state.boards[0]!)!;
-    if (gameEnd(board.fen, []) === "checkmate") {
+    if (kind !== "room" && gameEnd(board.fen, []) === "checkmate") {
       const loser = board.fen.split(" ")[1];
       const won = loser === r.boss.crowdSide ? "boss" : "crowd";
       if (run.result !== won) fail(`checkmate by the ${won}, recorded as ${run.result}: ${board.fen}`);

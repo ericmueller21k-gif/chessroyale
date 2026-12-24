@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BUY_LINES, MONTHS, PAYMENTS, PLAYER_AGE, ageClosedLine, birthYears, capLine, returnsLeftLine, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
+import { MONTHS, PAYMENTS, PLAYER_AGE, SHOP, ageClosedLine, birthYears, shopItem, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { account, limitedGuest, showClosed } from "../account.ts";
 import { PageLayer } from "../components/PageLayer.tsx";
 import { Coin } from "../components/Coin.tsx";
@@ -11,13 +11,11 @@ import { play } from "../sound.ts";
 import { guestTap } from "../signup-prompt.ts";
 import { useAccount } from "./Profile.tsx";
 import {
-  COIN_WORDS,
   answerBuyBand,
   bestValue,
   chargebackSeen,
   checkout,
   checkoutRequest,
-  count,
   earnLine,
   headsUpOff,
   heldTap,
@@ -29,8 +27,8 @@ import {
   packRows,
   packTap,
   pileSize,
-  playLine, cratesLine,
-  price,
+  playLine,
+  cratesLine,
   profileLine,
   refundAskLine,
   refundButton,
@@ -49,6 +47,10 @@ import {
   type PurchaseLine,
   type PurchasesRead,
 } from "../payments.ts";
+import { locale, num, t } from "../i18n/index.ts";
+import { rich } from "../i18n/rich.ts";
+import { percent, usd } from "../i18n/shop-parts.tsx";
+import { worded } from "../lazy.tsx";
 
 /**
  * The coin pop-up's moments (the heads-up, the band question, the checkout, the first purchase's pop-up): the app's normal card, as the
@@ -95,23 +97,26 @@ function HeadsUp({ onContinue, onNotNow }: { onContinue: () => void; onNotNow: (
     next();
   };
   return (
-    <CoinDialog id="coin-heads-up" title={COIN_WORDS.headsUpTitle} label={COIN_WORDS.headsUpTitle} onEscape={() => done(onNotNow)}>
-      <p>{COIN_WORDS.headsUp}</p>
+    <CoinDialog id="coin-heads-up" title={t("coins.headsUpTitle")} label={t("coins.headsUpTitle")} onEscape={() => done(onNotNow)}>
+      <p>{t("coins.headsUp")}</p>
       <label class="coin-never">
         <input type="checkbox" checked={never} onChange={(e) => setNever(e.currentTarget.checked)} />
-        {COIN_WORDS.dontShow}
+        {t("coins.dontShow")}
       </label>
       <div class="refund-card-actions">
         <button type="button" class="fd-btn primary" autoFocus onClick={() => done(onContinue)}>
-          Continue
+          {t("coins.continue")}
         </button>
         <button type="button" class="fd-btn" onClick={() => done(onNotNow)}>
-          Not now
+          {t("common.notNow")}
         </button>
       </div>
     </CoinDialog>
   );
 }
+
+/** A month's name in the language shown (0: January). */
+const monthShown = (i: number) => new Date(2000, i, 1).toLocaleDateString(locale(), { month: "long" });
 
 /** The band question (the first Buy, and an under-18 band again after 6 months): a birth month and year; only the band leaves the device. */
 function BandQuestion({ minAge, onAnswer, onCancel }: { minAge: number; onAnswer: (status: BuyStatus) => void; onCancel: () => void }) {
@@ -136,27 +141,27 @@ function BandQuestion({ minAge, onAnswer, onCancel }: { minAge: number; onAnswer
       .finally(() => setBusy(false));
   };
   return (
-    <CoinDialog id="coin-band" label="Before you buy coins" onEscape={onCancel}>
+    <CoinDialog id="coin-band" label={t("coins.bandLabel")} onEscape={onCancel}>
       {/* (Both questions keep their room, so the card and its buttons stay put.) */}
       <div class="coin-band-ask">
         <p class={asked ? "off" : ""} aria-hidden={asked}>
-          {BUY_LINES.band}
+          {t("coins.band")}
         </p>
         <p class={asked ? "" : "off"} aria-hidden={!asked} aria-live="polite">
-          {asked ? BUY_LINES.picked(MONTHS[Number(month) - 1]!, year) : ""}
+          {asked ? t("coins.picked", { month: monthShown(Number(month) - 1), year }) : ""}
         </p>
       </div>
-      <div class="coin-born" role="group" aria-label="Birth month and year">
-        <select aria-label="Birth month" disabled={asked} value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
-          <option value="">Month</option>
+      <div class="coin-born" role="group" aria-label={t("coins.born")}>
+        <select aria-label={t("coins.birthMonth")} disabled={asked} value={month} onChange={(e) => setMonth(e.currentTarget.value)}>
+          <option value="">{t("coins.month")}</option>
           {MONTHS.map((m, i) => (
             <option key={m} value={String(i + 1)}>
-              {m}
+              {monthShown(i)}
             </option>
           ))}
         </select>
-        <select aria-label="Birth year" disabled={asked} value={year} onChange={(e) => setYear(e.currentTarget.value)}>
-          <option value="">Year</option>
+        <select aria-label={t("coins.birthYear")} disabled={asked} value={year} onChange={(e) => setYear(e.currentTarget.value)}>
+          <option value="">{t("coins.year")}</option>
           {birthYears(new Date()).map((y) => (
             <option key={y} value={String(y)}>
               {y}
@@ -169,10 +174,10 @@ function BandQuestion({ minAge, onAnswer, onCancel }: { minAge: number; onAnswer
       </p>
       <div class="refund-card-actions">
         <button type="button" class="fd-btn primary" disabled={busy || !month || !year || sure === "wait"} onClick={() => (asked ? answer() : setSure("wait"))}>
-          {asked ? "Yes" : "Continue"}
+          {asked ? t("home.yes") : t("coins.continue")}
         </button>
         <button type="button" class="fd-btn" disabled={busy} onClick={() => (asked ? (setSure("no"), setMsg(null)) : onCancel())}>
-          {asked ? "Change" : "Cancel"}
+          {asked ? t("coins.change") : t("common.cancel")}
         </button>
       </div>
     </CoinDialog>
@@ -187,7 +192,7 @@ function BandQuestion({ minAge, onAnswer, onCancel }: { minAge: number; onAnswer
 function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: { coins: number; first: boolean }) => void; onCancel: () => void }) {
   const on = !!account().config?.testSwitches;
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(on ? null : COIN_WORDS.fakeOff);
+  const [msg, setMsg] = useState<string | null>(on ? null : t("coins.fakeOff"));
   const pay = () => {
     setBusy(true);
     setMsg(null);
@@ -199,10 +204,10 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
       });
   };
   return (
-    <CoinDialog id="coin-checkout" title={COIN_WORDS.fakeTitle} label={COIN_WORDS.fakeTitle} onEscape={onCancel}>
-      <p>{COIN_WORDS.fake}</p>
+    <CoinDialog id="coin-checkout" title={t("coins.fakeTitle")} label={t("coins.fakeTitle")} onEscape={onCancel}>
+      <p>{t("coins.fake")}</p>
       <p class="coin-checkout-pack">
-        <Coin size={24} /> {count(pack.coins)} coins for {price(pack.cents)}
+        <Coin size={24} /> {t("coins.packFor", { coins: num(pack.coins), price: usd(pack.cents) })}
       </p>
       <p class="coin-dialog-msg" role="status">
         {msg ?? ""}
@@ -210,10 +215,10 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
       <div class="refund-card-actions">
         <LicenseLine />
         <button type="button" class="fd-btn primary" disabled={!on || busy} onClick={pay}>
-          Pay {price(pack.cents)}
+          {t("coins.pay", { price: usd(pack.cents) })}
         </button>
         <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </CoinDialog>
@@ -223,9 +228,9 @@ function FakeCheckout({ pack, onPaid, onCancel }: { pack: BuyPack; onPaid: (r: {
 /** Over Pay (Dec 23): what you buy is a license, with the terms a tap away (in a new tab, so the checkout stays). */
 const LicenseLine = () => (
   <p class="coin-checkout-license">
-    {COIN_WORDS.license}{" "}
+    {t("coins.license")}{" "}
     <a href="/terms" target="_blank" rel="noopener">
-      Terms
+      {t("coins.terms")}
     </a>
   </p>
 );
@@ -264,10 +269,10 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
       });
   };
   return (
-    <CoinDialog id="coin-checkout" title={COIN_WORDS.checkoutTitle} label={COIN_WORDS.checkoutTitle} onEscape={onCancel}>
-      <p>{test ? COIN_WORDS.testCard : COIN_WORDS.stripe}</p>
+    <CoinDialog id="coin-checkout" title={t("coins.checkoutTitle")} label={t("coins.checkoutTitle")} onEscape={onCancel}>
+      <p>{test ? t("coins.testCard") : t("coins.stripe")}</p>
       <p class="coin-checkout-pack">
-        <Coin size={24} /> {count(pack.coins)} coins for {price(pack.cents)}
+        <Coin size={24} /> {t("coins.packFor", { coins: num(pack.coins), price: usd(pack.cents) })}
       </p>
       <p class="coin-dialog-msg" role="status">
         {msg ?? ""}
@@ -275,12 +280,12 @@ function StripeCheckout({ pack, test, onCancel, onReload }: { pack: BuyPack; tes
       <div class="refund-card-actions">
         <LicenseLine />
         <button type="button" class="fd-btn primary" disabled={busy} onClick={pay}>
-          Pay {price(pack.cents)}
+          {t("coins.pay", { price: usd(pack.cents) })}
         </button>
         {/* (Eric, Dec 13: right under Pay, in test mode too.) */}
-        <p class="coin-checkout-redirect">{COIN_WORDS.redirect}</p>
+        <p class="coin-checkout-redirect">{t("coins.redirect")}</p>
         <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </CoinDialog>
@@ -339,12 +344,12 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
   // confirmed, it's asked again until it's settled (payments.ts watchPaid). Left without paying: says no money was taken.
   useEffect(() => {
     if (!returned || !ask) return;
-    if (returned === "canceled") return void setNote(COIN_WORDS.canceled);
+    if (returned === "canceled") return void setNote(t("coins.canceled"));
     let live = true;
-    setNote(COIN_WORDS.checking);
+    setNote(t("coins.checking"));
     const watch = watchPaid(returned, (r) => {
       if (r.status !== "paid") return setNote(r.message);
-      setNote(`${count(r.coins)} coins added.`);
+      setNote(t("coins.added", { n: num(r.coins) }));
       // (The coin reveal, Dec 13: once a purchase (a reload of this address says the line alone), its piles split by the packs on
       // sale now, opened once the coin's image is in. The first purchase's pop-up comes after it.)
       const reveal = !revealShown(returned);
@@ -366,39 +371,39 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
     };
   }, [returned, ask]);
   const tap = (packId: string) => {
-    const t = packTap(status, packId);
+    const did = packTap(status, packId);
     setNote(null);
-    if (t.kind === "line") {
+    if (did.kind === "line") {
       play("menuClose");
-      setNote(t.line);
-      if (t.held && heldTapDue(Date.now())) void heldTap();
-    } else if (t.kind === "band") setMoment({ kind: "band", pack: packId });
-    else if (t.kind === "checkout") {
+      setNote(did.line);
+      if (did.held && heldTapDue(Date.now())) void heldTap();
+    } else if (did.kind === "band") setMoment({ kind: "band", pack: packId });
+    else if (did.kind === "checkout") {
       play("menuSelect");
-      setMoment({ kind: "checkout", pack: t.pack });
+      setMoment({ kind: "checkout", pack: did.pack });
     }
   };
   const close = () => (play("menuClose"), onClose());
   // (What a tap said, else the account's line, else the 16-17 band's money left this month, else how to buy: never empty.)
   // (Stripe's test key, admins only while packs aren't on sale: "Test mode: no real money." in place of "Tap a price to buy.")
-  const lead = failed ?? note ?? status?.line ?? (status?.leftCents != null ? capLine(status.leftCents) : status ? (status.testMode ? COIN_WORDS.testMode : COIN_WORDS.tapPrice) : "Loading…");
+  const lead = failed ?? note ?? status?.line ?? (status?.leftCents != null ? t("coins.monthlyLimit", { age: PAYMENTS.buyers.adultAge, left: usd(Math.max(0, status.leftCents), true) }) : status ? (status.testMode ? t("coins.testMode") : t("coins.tapPrice")) : t("common.loading"));
   const rows = packRows(status);
   // (Best value and the chips from the packs on sale: the server's once it answers, so a pack it doesn't sell is never Best value.)
   const sold = status ? status.packs : PAYMENTS.packs;
   const best = bestValue(sold);
   return (
-    <PageLayer see label="Coins" testid="coins-layer" onClose={onClose}>
+    <PageLayer see label={t("coins.title")} testid="coins-layer" onClose={onClose}>
       <div class="coins-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
         <div class="coins-pop">
           <div class="coins-pop-head">
-            <h2 class="ff-title">COINS</h2>
-            <button type="button" class="ff-button coins-x" aria-label="Close" onClick={close}>
+            <h2 class="ff-title">{t("coins.head")}</h2>
+            <button type="button" class="ff-button coins-x" aria-label={t("common.close")} onClick={close}>
               ✕
             </button>
           </div>
           <div class="coins-balance">
-            <span class="coins-count" aria-label={`${count(coins)} coins`}>
-              <Coin size={40} /> {count(coins)}
+            <span class="coins-count" aria-label={t("coins.count", { n: num(coins) })}>
+              <Coin size={40} /> {num(coins)}
             </span>
             <p class="coins-earn">{earnLine()}</p>
           </div>
@@ -412,8 +417,8 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
               const wide = i === rows.length - 1 && rows.length % 2 === 1;
               return (
                 <div key={p.id} class={`coins-pack${greyed ? " greyed" : ""}${p.id === best ? " best" : ""}${wide ? " wide" : ""}`} data-pack={p.id}>
-                  {p.id === best && <span class="coins-ribbon">BEST VALUE</span>}
-                  {more !== null && <span class="coins-more">+{more}%</span>}
+                  {p.id === best && <span class="coins-ribbon">{t("coins.bestValue")}</span>}
+                  {more !== null && <span class="coins-more">+{percent(more)}</span>}
                   <span class={`coins-pile n${pileSize(p.coins)}`} aria-hidden="true">
                     {Array.from({ length: pileSize(p.coins) }, (_, i) => (
                       <Coin key={i} size={40} />
@@ -421,7 +426,7 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
                   </span>
                   <div class="coins-pack-text">
                     <span class="coins-pack-n">
-                      <strong>{count(p.coins)}</strong> coins
+                      <strong>{num(p.coins)}</strong> {t("coins.coins")}
                     </span>
                     <span class="coins-pack-facts">
                       <span class="coins-pack-play">{playLine(p.coins)}</span>
@@ -429,13 +434,13 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
                     </span>
                   </div>
                   <button type="button" class="coins-buy" aria-disabled={greyed} onClick={() => tap(p.id)}>
-                    {price(p.cents)}
+                    {usd(p.cents)}
                   </button>
                 </div>
               );
             })}
           </div>
-          <p class="coins-tax">Prices are in US dollars, before any sales tax.</p>
+          <p class="coins-tax">{t("coins.tax")}</p>
           {/* (One line, two links: refunds are done in Purchases, which the Handbook can't list, so it stays one tap away.) */}
           <div class="coins-foot">
             <a
@@ -450,10 +455,10 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
                 onHandbook("refunds");
               }}
             >
-              Refunds and chargebacks ›
+              {t("coins.refundsLink")}
             </a>
             <button type="button" class="coins-foot-link coins-purchases-link" onClick={() => (play("menuSelect"), setPurchases(true))}>
-              Your purchases ›
+              {t("coins.purchasesLink")}
             </button>
           </div>
         </div>
@@ -465,10 +470,10 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
             onAnswer={(s) => {
               setStatus((old) => ({ ...s, headsUp: old?.headsUp ?? false }));
               // (The new answer decides, as a tap would: its line, or the checkout with its pack.)
-              const t = packTap(s, moment.pack);
-              if (t.kind === "checkout") setMoment({ kind: "checkout", pack: t.pack });
+              const did = packTap(s, moment.pack);
+              if (did.kind === "checkout") setMoment({ kind: "checkout", pack: did.pack });
               else {
-                if (t.kind === "line") setNote(t.line);
+                if (did.kind === "line") setNote(did.line);
                 setMoment(null);
               }
             }}
@@ -493,7 +498,7 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
             onCancel={() => setMoment(null)}
             onPaid={(r) => {
               play("menuSelect");
-              setNote(`${count(r.coins)} coins added.`);
+              setNote(t("coins.added", { n: num(r.coins) }));
               setMoment(r.first ? { kind: "first" } : null);
               // (The 16-17 band's money left changed: asked again.)
               void loadBuy().then((s) => setStatus(s), () => undefined);
@@ -510,11 +515,11 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
           />
         )}
         {moment?.kind === "first" && (
-          <CoinDialog id="coin-first" label="Your coins are in" onEscape={() => setMoment(null)}>
-            <p>{COIN_WORDS.firstPurchase}</p>
+          <CoinDialog id="coin-first" label={t("coins.areIn")} onEscape={() => setMoment(null)}>
+            <p>{t("coins.firstPurchase")}</p>
             <div class="refund-card-actions">
               <button type="button" class="fd-btn primary" autoFocus onClick={() => setMoment(null)}>
-                OK
+                {t("common.ok")}
               </button>
             </div>
           </CoinDialog>
@@ -523,6 +528,12 @@ export function CoinsPopup({ onClose, onHandbook, returned }: { onClose: () => v
       </div>
     </PageLayer>
   );
+}
+
+/** The item returns left (core's returnsLeftLine). */
+export function returnsLeftWords(left: number, champions: boolean = SHOP.champions.roll.length > 0): string {
+  if (left <= 0) return t("coins.returnsUsed", { n: PAYMENTS.itemReturns });
+  return t(champions ? "coins.returnsLeftChampions" : "coins.returnsLeft", { n: left });
 }
 
 /** A moment over the Purchases page: a refund to confirm, a refund's message, an item return to confirm. */
@@ -537,7 +548,8 @@ type PurchaseMoment =
  * order number, date, price, coins and status, newest first, each with its Refund (PR 9): with what it gives back, or greyed with the
  * server's line under it (every row keeps that line, so nothing moves); then the item returns. Every rule is the server's.
  */
-export function PurchasesSheet({ onClose }: { onClose: () => void }) {
+export const PurchasesSheet = worded(Purchases, ["coins"], "over");
+function Purchases({ onClose }: { onClose: () => void }) {
   const [data, setData] = useState<PurchasesRead | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [moment, setMoment] = useState<PurchaseMoment>(null);
@@ -560,16 +572,16 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
   // (The sheet's Escape is heard first: with a moment over it, it closes the moment, never the sheet under it.)
   const close = () => (moment ? setMoment(null) : onClose());
   return (
-    <Sheet id="purchases-title" title="Purchases" onClose={close} class="purchases-sheet">
+    <Sheet id="purchases-title" title={t("coins.purchases")} onClose={close} class="purchases-sheet">
       <p class="purchases-line">{profileLine(data)}</p>
       {/* (The same words always: a refund's outcome is its message, a return's the returns' count, so nothing above the list moves.) */}
-      <p class="purchases-note">{COIN_WORDS.refunds}</p>
+      <p class="purchases-note">{t("coins.refunds")}</p>
       {failed ? (
         <p class="fd-error">{failed}</p>
       ) : !data ? (
-        <p class="fd-note purchases-empty">Loading…</p>
+        <p class="fd-note purchases-empty">{t("common.loading")}</p>
       ) : data.purchases.length === 0 ? (
-        <p class="fd-note purchases-empty">{COIN_WORDS.noPurchases}</p>
+        <p class="fd-note purchases-empty">{t("coins.noPurchases")}</p>
       ) : (
         <ul class="purchases-list">
           {data.purchases.map((p) => {
@@ -578,16 +590,16 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
               <li key={p.order} class="purchase-row" data-order={p.order}>
                 <div class="purchase-top">
                   <strong>
-                    <Coin size={18} /> {count(p.coins)} coins
+                    <Coin size={18} /> {t("coins.count", { n: num(p.coins) })}
                   </strong>
-                  <span>{price(p.cents)}</span>
+                  <span>{usd(p.cents)}</span>
                 </div>
                 <div class="purchase-bottom">
-                  <span>{new Date(p.paidAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+                  <span>{new Date(p.paidAt).toLocaleDateString(locale(), { month: "short", day: "numeric", year: "numeric" })}</span>
                   <span class={`purchase-status s-${p.status}`}>{statusWord(p.status)}</span>
                 </div>
                 <div class="purchase-order">
-                  Order <code>{p.order}</code>
+                  {rich("coins.order", { order: <code>{p.order}</code> })}
                 </div>
                 <button
                   type="button"
@@ -603,17 +615,17 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
           })}
         </ul>
       )}
-      <h3 class="fd-label purchases-returns-title">{COIN_WORDS.returnsTitle.toUpperCase()}</h3>
-      <p class="purchases-returns-line">{data ? returnsLeftLine(returns.left) : "…"}</p>
+      <h3 class="fd-label purchases-returns-title">{t("coins.returnsHead")}</h3>
+      <p class="purchases-returns-line">{data ? returnsLeftWords(returns.left) : "…"}</p>
       {returns.items.length === 0 ? (
-        <p class="fd-note purchases-empty purchases-returns-empty">{COIN_WORDS.noReturns}</p>
+        <p class="fd-note purchases-empty purchases-returns-empty">{t("coins.noReturns")}</p>
       ) : (
         <ul class="purchases-list purchases-returns">
           {returns.items.map((r) => (
             <li key={r.item} class="return-row" data-item={r.item}>
               <span class="return-name">{shopItem(r.item)?.name ?? r.item}</span>
               <span class="return-coins">
-                <Coin size={16} /> {count(r.coins)}
+                <Coin size={16} /> {num(r.coins)}
               </span>
               <button
                 type="button"
@@ -621,7 +633,7 @@ export function PurchasesSheet({ onClose }: { onClose: () => void }) {
                 aria-disabled={returns.left <= 0}
                 onClick={() => (returns.left > 0 ? (play("menuSelect"), setMoment({ kind: "return", item: r.item, coins: r.coins, left: returns.left })) : play("menuClose"))}
               >
-                Return
+                {t("coins.return")}
               </button>
             </li>
           ))}
@@ -671,17 +683,17 @@ function RefundAsk({ line, onCancel, onRefused, onDone }: { line: PurchaseLine &
       });
   };
   return (
-    <RefundCard id="purchase-refund-ask" title={COIN_WORDS.refundAsk} label={COIN_WORDS.refundAsk} onEscape={onCancel}>
+    <RefundCard id="purchase-refund-ask" title={t("coins.refundAsk")} label={t("coins.refundAsk")} onEscape={onCancel}>
       <p>{refundAskLine(line.refund.cents, line.refund.coins)}</p>
       <p class="coin-dialog-msg" role="status">
         {msg ?? ""}
       </p>
       <div class="refund-card-actions">
         <button type="button" class="fd-btn primary" disabled={busy} onClick={go}>
-          Refund
+          {t("coins.refund")}
         </button>
         <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </RefundCard>
@@ -701,19 +713,19 @@ function RefundMessage({ order, cents, onClose }: { order: string; cents: number
     setBusy(true);
     setMsg(null);
     sendRefundComment(order, text)
-      .then(() => (setSent(true), setMsg(COIN_WORDS.refundThanks)))
+      .then(() => (setSent(true), setMsg(t("coins.refundThanks"))))
       .catch((e: unknown) => setMsg((e as Error).message))
       .finally(() => setBusy(false));
   };
   return (
-    <RefundCard id="purchase-refunded" label="Refunded" onEscape={onClose}>
+    <RefundCard id="purchase-refunded" label={t("coins.refunded")} onEscape={onClose}>
       <p class="refund-done">
-        <strong>{refundDoneLine(cents)}</strong> {COIN_WORDS.refundWhen}
+        <strong>{refundDoneLine(cents)}</strong> {t("coins.refundWhen")}
       </p>
-      <p>{COIN_WORDS.refundMessage}</p>
+      <p>{t("coins.refundMessage")}</p>
       <textarea
         class="refund-comment"
-        aria-label="Your comment (optional)"
+        aria-label={t("coins.comment")}
         maxLength={PAYMENTS.commentMax}
         rows={3}
         value={text}
@@ -725,10 +737,10 @@ function RefundMessage({ order, cents, onClose }: { order: string; cents: number
       </p>
       <div class="refund-card-actions">
         <button type="button" class="fd-btn primary" disabled={busy || sent || !text.trim()} onClick={submit}>
-          Submit
+          {t("coins.submit")}
         </button>
         <button type="button" class="fd-btn" onClick={onClose}>
-          Close
+          {t("common.close")}
         </button>
       </div>
     </RefundCard>
@@ -739,7 +751,7 @@ function RefundMessage({ order, cents, onClose }: { order: string; cents: number
 function ReturnAsk({ item, coins, left, onCancel, onDone }: { item: string; coins: number; left: number; onCancel: () => void; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const title = `Return ${shopItem(item)?.name ?? "this item"}?`;
+  const title = shopItem(item) ? t("coins.returnTitle", { item: shopItem(item)!.name }) : t("coins.returnThis");
   const go = () => {
     setBusy(true);
     setMsg(null);
@@ -758,10 +770,10 @@ function ReturnAsk({ item, coins, left, onCancel, onDone }: { item: string; coin
       </p>
       <div class="refund-card-actions">
         <button type="button" class="fd-btn primary" disabled={busy} onClick={go}>
-          Return
+          {t("coins.return")}
         </button>
         <button type="button" class="fd-btn" disabled={busy} onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </RefundCard>
@@ -775,17 +787,20 @@ function ReturnAsk({ item, coins, left, onCancel, onDone }: { item: string; coin
 export function ChargebackNotice() {
   const { profile } = useAccount();
   const [closed, setClosed] = useState(false);
-  if (!profile?.chargebackNotice || closed) return null;
+  return !profile?.chargebackNotice || closed ? null : <ChargebackCard onClose={() => setClosed(true)} />;
+}
+const ChargebackCard = worded(ChargebackMessage, ["coins"], null);
+function ChargebackMessage({ onClose }: { onClose: () => void }) {
   const ok = () => {
-    setClosed(true);
+    onClose();
     void chargebackSeen();
   };
   return (
-    <RefundCard id="chargeback-notice" label="About your chargeback" onEscape={ok}>
-      <p>{COIN_WORDS.chargeback}</p>
+    <RefundCard id="chargeback-notice" label={t("coins.chargebackLabel")} onEscape={ok}>
+      <p>{t("coins.chargeback")}</p>
       <div class="refund-card-actions">
         <button type="button" class="fd-btn primary" autoFocus onClick={ok}>
-          OK
+          {t("common.ok")}
         </button>
       </div>
     </RefundCard>

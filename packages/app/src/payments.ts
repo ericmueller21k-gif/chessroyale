@@ -1,5 +1,7 @@
 import { BUY_LINES, PAYMENTS, buyBandOf, cratesFor, type AgeClosed, type BuyPack, type BuyStatus } from "@chessroyale/core";
 import { api, newRequestId, priceNow, refreshProfile } from "./account.ts";
+import { locale, num, t } from "./i18n/index.ts";
+import { usd } from "./i18n/shop-parts.tsx";
 
 /**
  * Buying coins, the app's side (payments PR 7, Dec 2; docs/areas/payments.md; the coin screen is screens/Coins.tsx). The screen renders
@@ -16,87 +18,43 @@ import { api, newRequestId, priceNow, refreshProfile } from "./account.ts";
  */
 export type BuyAnswer = BuyStatus & { headsUp: boolean; checkout?: "stripe" | "stand-in" | "none"; testMode?: boolean };
 
-/** Every line the coin screen shows of its own (the greyed lines are the server's: core's BUY_LINES). Eric's words of Dec 2. */
+/** The heads-up's words, in English for the Handbook, which isn't translated yet. The coin screen's own lines are in i18n/coins (Eric's words of Dec 2). */
 export const COIN_WORDS = {
-  headsUpTitle: "Heads up",
   headsUp: "Everything in HunChess can be earned by playing. Buying coins only gets you there faster, and it helps pay for running the game.",
-  dontShow: "Don't show this again",
-  // (The coin pop-up's old notes (cosmetic, no cash value, refunds, a payment problem) moved to the Handbook and the terms: Eric, Dec 2,
-  // "all the text at the bottom ... just make it one line". COIN_WORDS.refunds stays: Purchases says it.)
-  refunds:
-    "You can refund coins you haven't spent from your profile within 14 days of buying them, no questions asked. You can also return up to 2 items in all that you bought with coins, and get those coins back.",
-  firstPurchase: "Your coins are in. Your refundable balance is always in your profile.",
-  // (The test servers' stand-in checkout, kept with PR 8 for the e2e: Coins.tsx FakeCheckout, the server's fakeCheckout and /api/buy/fake.)
-  fakeTitle: "Test checkout",
-  fake: "Payments aren't connected yet, so this stands in for the payment page. No money is charged.",
-  fakeOff: "Test payments are off on this site.",
-  // ---- Stripe's checkout (PR 8, Dec 13) ----
-  checkoutTitle: "Checkout",
-  stripe: "You'll pay on Stripe's secure page, and then you'll come back here with your coins.",
-  /** Under Pay, live and test mode alike (Eric, Dec 13). */
-  redirect: "You'll be redirected to Stripe for payment.",
-  /** Over Pay (Dec 23), with a link to the terms after it. */
-  license: "You get a license to use what you buy in the game.",
-  /** Stripe's test key (admins only while packs aren't on sale): the coin pop-up's line and the checkout's. */
-  testMode: "Test mode: no real money.",
-  testCard: "Test mode: no real money. Pay with Stripe's test card, 4242 4242 4242 4242, with any future date and any security code.",
-  /** Back from Stripe's page: still asking the server, the server not reached (asked again: watchPaid), or the checkout left. */
-  checking: "Checking your payment…",
-  paidNoAnswer: "HunChess didn't answer. If you paid, your coins will still arrive. We'll keep checking.",
-  canceled: "You left the checkout, so no money was taken.",
-  noPurchases: "You haven't bought any coins.",
-  tapPrice: "Tap a price to buy.",
-  // ---- Refunds and item returns (PR 9, Dec 2). The greyed lines are the server's (core's REFUND_LINES). ----
-  refundAsk: "Refund this purchase?",
-  // (Eric, Nov 18: "sorry, you weren't happy. Please keep your items as a thanks for trying HunChess. If there's something we could be
-  // doing better, please submit a comment"; the design's section 3, word for word.)
-  refundMessage:
-    "Sorry you weren't happy. Please keep your items as a thanks for trying HunChess. If there's something we could be doing better, tell us below (optional).",
-  refundThanks: "Thanks! We read every one.",
-  refundWhen: "Refunds can take 5 to 10 days to reach your account.",
-  returnsTitle: "Item returns",
-  noReturns: "Items you buy with coins show here.",
-  // (The design's section 4, Eric's words of Nov 18: "we don't fight them, but they do cost us money ... any further chargebacks will
-  // result in a termination of your account".)
-  chargeback:
-    "We saw a chargeback on your purchase. We don't fight chargebacks, but they do cost us money. If something's wrong, a refund in Settings → Purchases is quicker. Any further chargebacks will result in the termination of your account.",
 } as const;
 
 /** The refund's confirmation: what comes back and what comes off. */
 export const refundAskLine = (cents: number, coins: number): string =>
-  `You'll get ${price(cents)} back the way you paid, and ${count(coins)} ${coins === 1 ? "coin comes" : "coins come"} off your balance.`;
+  t("coins.refundAskLine", { price: usd(cents), n: coins, coins: num(coins) });
 /** The refund done, at the top of the refund message. */
-export const refundDoneLine = (cents: number): string => `${price(cents)} is on its way back to you.`;
+export const refundDoneLine = (cents: number): string => t("coins.refundDone", { price: usd(cents) });
 /** A purchase's Refund button: with what it gives back, or bare while it can't be refunded (greyed, with its line under it). */
 export const refundButton = (refund: { coins: number; cents: number } | null): string =>
-  refund ? `Refund ${price(refund.cents)} (${count(refund.coins)} ${refund.coins === 1 ? "coin" : "coins"})` : "Refund";
+  refund ? t("coins.refundOf", { price: usd(refund.cents), n: refund.coins, coins: num(refund.coins) }) : t("coins.refund");
 /** The line under a purchase that can be refunded: the last day it can. */
 export const refundUntilLine = (paidAt: number): string =>
-  `You can refund the coins you haven't spent until ${new Date(paidAt + PAYMENTS.refundDays * 86_400_000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.`;
+  t("coins.refundUntil", { time: new Date(paidAt + PAYMENTS.refundDays * 86_400_000).toLocaleString(locale(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) });
 /** An item return's confirmation. */
 export const returnAskLine = (coins: number, left: number): string =>
-  `You'll get ${count(coins)} coins back, and you'll have ${left - 1 === 0 ? "no item returns" : left - 1 === 1 ? "1 item return" : `${left - 1} item returns`} left.`;
+  left <= 1 ? t("coins.returnLast", { n: coins, coins: num(coins) }) : t("coins.returnAskLine", { n: coins, coins: num(coins), left: left - 1 });
 
 /** "or about N games of play" under a pack (Eric, Nov 17: "every pack shows 'or about N games of play'"). */
 export const gamesOfPlay = (coins: number): number => Math.max(1, Math.round(coins / PAYMENTS.screen.coinsPerGame));
-export const playLine = (coins: number): string => {
-  const n = gamesOfPlay(coins);
-  return `or about ${n} ${n === 1 ? "game" : "games"} of play`;
-};
+export const playLine = (coins: number): string => t("coins.play", { n: gamesOfPlay(coins) });
 
 /** How many crates a pack opens at the prices the Shop shows, each bought with its key (Dec 23): "opens 2 crates with keys". */
 export const cratesLine = (coins: number): string => {
   const n = cratesFor(coins, priceNow);
-  return n === 1 ? "opens 1 crate with its key" : `opens ${count(n)} crates with keys`;
+  return t("coins.opens", { n, shown: num(n) });
 };
 
 /** Play to earn's one line (Eric, Dec 2, of the coin pop-up: "keep it clean"): about 140 coins an hour. */
-export const earnLine = (): string => `Play to earn about ${count(PAYMENTS.screen.coinsPerGame * PAYMENTS.screen.gamesPerHour)} coins an hour.`;
+export const earnLine = (): string => t("coins.earn", { coins: num(PAYMENTS.screen.coinsPerGame * PAYMENTS.screen.gamesPerHour) });
 
-/** A pack's price as its Buy shows it: always with cents ("$1.99", "$5.00"). */
+/** A price in English (the Handbook's), always with cents ("$1.99", "$5.00"); a screen's is i18n/shop-parts.tsx `usd`. */
 export const price = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 
-/** A count as players read it ("1,100"). */
+/** A count in English ("1,100", the Handbook's); a screen's is i18n/index.ts `num`. */
 export const count = (n: number): string => n.toLocaleString("en-US");
 
 /**
@@ -104,11 +62,11 @@ export const count = (n: number): string => n.toLocaleString("en-US");
  * the profile's coins beside it, which can be older). `null` while it loads, or when it didn't load: "…" for both.
  */
 export const profileLine = (read: { coins: number; refundable: number } | null): string =>
-  read ? `Total coins ${count(read.coins)} · Refundable ${count(read.refundable)}` : "Total coins … · Refundable …";
+  t("coins.profileLine", read ? { coins: num(read.coins), refundable: num(read.refundable) } : { coins: "…", refundable: "…" });
 
 /** A purchase's status as the Purchases page says it. */
 export const statusWord = (status: string): string =>
-  ({ paid: "Paid", refunded: "Refunded", part_refunded: "Partly refunded", disputed: "Charged back" })[status] ?? "Paid";
+  t(status === "refunded" || status === "part_refunded" || status === "disputed" ? `coins.status.${status}` : "coins.status.paid");
 
 /**
  * What a tap on a pack's Buy does, from the server's answer: show its greyed line (and, while held, count the tap), ask the band
@@ -118,7 +76,7 @@ export type PackTap = { kind: "line"; line: string; held: boolean } | { kind: "b
 export function packTap(status: BuyStatus | null, packId: string): PackTap {
   if (!status) return { kind: "wait" };
   const pack = status.packs.find((p) => p.id === packId);
-  if (!pack) return { kind: "line", line: BUY_LINES.noPack, held: false };
+  if (!pack) return { kind: "line", line: t("coins.noPack"), held: false };
   if (pack.line) return { kind: "line", line: pack.line, held: status.held };
   // (The checkout gets the server's pack, its coins and price: review M2.)
   return status.askBand ? { kind: "band" } : { kind: "checkout", pack };
@@ -312,7 +270,7 @@ export async function startStripeCheckout(pack: { id: string; cents: number }, r
     }
     throw e;
   });
-  if (typeof r.url !== "string" || !/^https:\/\/checkout\.stripe\.com\//.test(r.url)) throw new Error(BUY_LINES.retry);
+  if (typeof r.url !== "string" || !/^https:\/\/checkout\.stripe\.com\//.test(r.url)) throw new Error(t("coins.retry"));
   last = r.session;
   return r.url;
 }
@@ -353,8 +311,8 @@ export function watchPaid(session: string, hear: (r: PaidAnswer) => void): { sto
     void confirmPaid(session)
       .catch((e: unknown): PaidAnswer => {
         // (Asked too often, 429: the payment is still on its way, and it's asked again.)
-        if ((e as { status?: number }).status === 429) return { status: "pending", message: BUY_LINES.paidPending };
-        return noAnswer(e) ? { status: "pending", message: COIN_WORDS.paidNoAnswer } : { status: "ended", message: (e as Error).message };
+        if ((e as { status?: number }).status === 429) return { status: "pending", message: t("coins.paidPending") };
+        return noAnswer(e) ? { status: "pending", message: t("coins.paidNoAnswer") } : { status: "ended", message: (e as Error).message };
       })
       .then((r) => {
         asking = false;

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { t as shown } from "../src/i18n/index.ts";
 import { describe, expect, it } from "vitest";
 import { CHROMAS, TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SHOP, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
@@ -186,7 +187,8 @@ describe("the Handbook's numbers come from the settings", () => {
     expect(t).not.toContain("within a day");
     const ui = readFileSync(fileURLToPath(new URL("../src/events/EventsUI.tsx", import.meta.url)), "utf8");
     const app = readFileSync(fileURLToPath(new URL("../src/App.tsx", import.meta.url)), "utf8");
-    expect(ui).toContain("Read the full Weekly Cup rules");
+    expect(ui).toContain('t("events.readRules")');
+    expect(shown("events.readRules")).toBe("Read the full Weekly Cup rules");
     expect(app).toContain('onRules={() => nav.handbook("weekly-cup-rules")}');
   });
 

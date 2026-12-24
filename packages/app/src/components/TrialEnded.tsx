@@ -1,4 +1,4 @@
-import { TRIAL_ENDED } from "@chessroyale/core";
+import { t } from "../i18n/index.ts";
 import { FdButton, Logo } from "./FrontDoor.tsx";
 
 /**
@@ -10,16 +10,13 @@ export function TrialEnded({ onSignUp, onSignIn }: { onSignUp: () => void; onSig
     <main class="trial-ended">
       <div class="trial-card">
         <Logo />
-        <h1 class="trial-title">{TRIAL_ENDED.title}</h1>
-        {TRIAL_ENDED.body.map((line) => (
-          <p key={line} class="fd-sub">
-            {line}
-          </p>
-        ))}
+        <h1 class="trial-title">{t("signin.trialTitle")}</h1>
+        <p class="fd-sub">{t("signin.trialBody1")}</p>
+        <p class="fd-sub">{t("signin.trialBody2")}</p>
         <FdButton primary onClick={onSignUp}>
-          Sign up
+          {t("common.signUp")}
         </FdButton>
-        <FdButton onClick={onSignIn}>Sign in</FdButton>
+        <FdButton onClick={onSignIn}>{t("common.signIn")}</FdButton>
       </div>
     </main>
   );

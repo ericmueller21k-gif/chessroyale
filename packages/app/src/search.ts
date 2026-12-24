@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.ts";
 import { isMuted, play, warmSounds } from "./sound.ts";
 import { haptic } from "./haptics.ts";
 
@@ -59,11 +60,11 @@ export interface AwaySearch {
 /** The usual three actions: Cancel (asks), Lobby, Start with bots (asks; greyed "Soon" where a mode has no bot game). */
 export function searchSlots(s: { cancel: () => void; back: () => void; bots: (() => void) | null; backLine?: string }): AwaySearch["slots"] {
   return [
-    { label: "Cancel", line: "stop searching", red: true, ask: { question: "Stop search?", note: "are you sure", yes: "stop", red: true }, run: s.cancel },
-    { label: "Lobby", line: s.backLine ?? "see who's in", run: s.back },
+    { label: t("common.cancel"), line: t("queue.stopSearching"), red: true, ask: { question: t("queue.stopAsk"), note: t("queue.sure"), yes: t("queue.stop"), red: true }, run: s.cancel },
+    { label: t("queue.lobby"), line: s.backLine ?? t("queue.seeWho"), run: s.back },
     s.bots
-      ? { label: "Start with bots", line: "play now", ask: { question: "Play bots?", note: "ends your search", yes: "play now", red: false }, run: s.bots }
-      : { label: "Start with bots", line: "Soon", run: null },
+      ? { label: t("queue.startBots"), line: t("queue.playNow"), ask: { question: t("queue.playBotsAsk"), note: t("queue.endsSearch"), yes: t("queue.playNow"), red: false }, run: s.bots }
+      : { label: t("queue.startBots"), line: t("common.soon"), run: null },
   ];
 }
 

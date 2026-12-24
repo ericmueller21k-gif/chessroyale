@@ -1,1 +1,23 @@
-{}
+{
+  "signin.haveAccount": "Have an account?",
+  "signin.google": "Continue with Google",
+  "signin.code6": "6-digit code",
+  "signin.codeLong": "{n}-character code",
+  "signin.newCode": "Send a new code",
+  "signin.codeSent": "We sent a code to {email}. It works for {n} minutes.",
+  "signin.googleFailed": "Google sign-in didn't work. Try again, or use your email.",
+  "signin.email": "Email",
+  "signin.emailCode": "Email me a code",
+  "signin.busy": "Servers are busy. You're in line…",
+  "signin.promptTitle": "Sign up to play everything.",
+  "signin.promptBody": "It's free and takes a few seconds. We keep only what the game needs, and we never email you offers or sponsors' news unless you say yes.",
+  "signin.trialTitle": "Your guest trial has ended.",
+  "signin.trialBody1": "To keep playing, make an account with a username and a password, or with Google. An email is optional.",
+  "signin.trialBody2": "Accounts help us keep cheaters out of HunChess, which is why guests can only try the bosses.",
+  "signin.guestMode": "Sign up to play this mode.",
+  "signin.guestBoss": "Sign up to play this boss.",
+  "signin.guestShop": "Sign up to use the shop.",
+  "signin.guestTown": "Sign up to visit Chess Town.",
+  "signin.guestProfile": "You're playing as a guest, and guests can only try the bosses. Sign up to play everything and keep your results.",
+  "signin.toJoinLobby": "Sign in or sign up to join lobby {code}"
+}

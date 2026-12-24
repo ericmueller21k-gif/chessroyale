@@ -1,3 +1,6 @@
+import { t as say } from "../i18n/index.ts";
+import { dockSay } from "../dock-lines.ts";
+import { capital, pieceWord, ultimate } from "../boss-words.ts";
 import { BIRDIE_BEATS, bannerLeadMs, birdieLeadMs, pieceAt, powerFxMs, trainReaches, withPiece, withoutPiece } from "@chessroyale/chess";
 import { BIRDIE_CINEMATIC, BIRDIE_SIGN } from "@chessroyale/core";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -41,23 +44,26 @@ type Orientation = "white" | "black";
 /** His words for you (the dock, during a moment with none of its own banner's words). Short enough for a phone's dock at 320 px. */
 export const BIRDIE_WORDS = {
   /** The warning's, through your turn: the piece on his line. */
-  move: (piece: string | undefined) => `Move your ${PIECE_WORD[piece ?? "k"] ?? "piece"}!`,
+  move: (piece: string | undefined) => dockSay("boss.moveYour", { piece: pieceWord(piece ?? "k") }),
   // (His ride's three, after his face and "Birdie: " in the dock's line: whole in a phone's dock, 196 px wide on the test phone, with
   // room for an iPhone's wider fonts (Nov 24, measured in the app's font: "Bishop smashed!" about 175 px of it with his name; the old
   // "His train hit your knight." about 218 and "The train spared your bishop." about 253 were cut short).)
-  smashed: (piece: string | undefined) => `${pieceName(piece)} smashed!`,
-  spared: (piece: string | undefined) => `${pieceName(piece)} spared.`,
+  smashed: (piece: string | undefined) => dockSay("boss.smashed", { piece: pieceName(piece) }),
+  spared: (piece: string | undefined) => dockSay("boss.spared", { piece: pieceName(piece) }),
   /** Your move saved the piece and his train rode by anyway (Nov 24): never a word of a piece lost. */
-  missed: "Nothing hit!",
-  win: "END OF THE LINE!",
-  winSub: "His train hit your king",
+  get missed() {
+    return dockSay("boss.nothingHit");
+  },
+  get win() {
+    return say("boss.endOfLine");
+  },
+  get winSub() {
+    return say("boss.trainHitKing");
+  },
 } as const;
 
 /** A piece's name to start a line ("Knight"). */
-const pieceName = (piece: string | undefined) => {
-  const w = PIECE_WORD[piece ?? "p"] ?? "piece";
-  return w[0]!.toUpperCase() + w.slice(1);
-};
+const pieceName = (piece: string | undefined) => capital(pieceWord(piece ?? "p"));
 
 /** A square's column and row as the board is seen. */
 const drawnAt = (sq: string, o: Orientation) => {
@@ -388,7 +394,7 @@ export function prewarmBirdie(): void {
 export const BIRDIE_UI = {
   id: "birdie",
   // (His fall comes at the start of his turn once he has lost enough: no warning; his meter is the material he has lost.)
-  ultimate: { name: "The Fall", when: "When he's lost enough" },
+  ultimate: ultimate("boss.ultFall", "boss.lostEnough"),
   moments: MOMENTS,
   board: (p) => birdieLayer(p),
   turnMoments: (b) => birdieTurnMoments(b),
