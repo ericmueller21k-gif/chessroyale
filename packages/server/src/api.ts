@@ -1042,6 +1042,8 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
     const body = (await jsonBody(request)) as { name?: unknown; icon?: unknown; pawn?: unknown; chatOn?: unknown; emails?: { updates?: unknown; offers?: unknown } };
     // (A moderator's reset holds the name and icon, Dec 3: the player can't change them until a moderator lets them.)
     if ((body.name !== undefined || body.icon !== undefined) && current.name_held) return json({ message: NAME_HELD }, 403);
+    // (Before the name, so a refused request never uses the one name change.)
+    if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: SERVER_LINES.pickColor }, 400);
     // (A name the list refuses, one with a character that doesn't show or turns the line around, or staff's words for anyone but an
     // admin: accounts.ts checkName, text-filter.ts. "HunChess" since Nov 27; the rest since Dec 3.)
     const staff = admins(current);
@@ -1056,7 +1058,6 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
         delete body.name;
       }
     }
-    if (body.pawn !== undefined && cleanPawnColor(body.pawn) === null) return json({ message: SERVER_LINES.pickColor }, 400);
     if (typeof body.chatOn === "boolean" && isSignedIn(current)) await setChatOn(sql, current.id, body.chatOn);
     // (The email choices, Dec 2: a signed-in account's, either or both.)
     const e = body.emails;
