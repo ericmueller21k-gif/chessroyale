@@ -242,7 +242,7 @@ describe("the shops", () => {
     expect(holdLine(b, { tokens: 0, keys: 0 })).toBe("You have 0 Babur tokens and 0 crate keys.");
     expect(holdLine(b, { tokens: 1, keys: 1 })).toBe("You have 1 Babur token and 1 crate key.");
     expect(prizeRows(b)[0]).toMatchObject({ id: "balloon-pup", name: "Balloon Pup", kind: "Mythic ride" });
-    expect(prizeRows(p)[0]).toMatchObject({ id: "puddles-mower", name: "Puddles's Mower", kind: "Mythic ride" });
+    expect(prizeRows(p)[0]).toMatchObject({ id: "puddles-mower", name: "Puddles' Mower", kind: "Mythic ride" });
     const a = shopOf("alfil")!;
     expect(a.crate).toBe("Alfil's Boss Crate");
     expect(priceLine(a)).toBe("3 Alfil tokens, or 1 Alfil token + 1 crate key");

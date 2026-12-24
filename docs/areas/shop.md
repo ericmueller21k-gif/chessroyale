@@ -335,7 +335,7 @@ locker only while they're friends. Both sides' open trades count toward `openPer
   all Mythic, with a color, a purity and shine like every item: **Riding Chirp**, **Moon's Ride**, and (Nov 1) **Hollow's Smog** (id `hollow-bulb`; two
   colors: the smoke, always dark, and its glints; the bulb until Nov 28, redrawn as a small cloud of his board smoke:
   [2026-11-28-hollow-ride-smoke.md](../decisions/2026-11-28-hollow-ride-smoke.md)), **Brush Ride**, **Alfil's Howdah**, **Balloon Pup**, **Big Boy's Buggy**, **Boingo's Pogo**, **Paper
-  Crane**, **Candy Cane Sled**, **Giraffe Gallop**, **Puddles's Mower**, **Sawyer's Dozer**, **Rodeo Bull**, **Cheetah Shoes** (Dash's, in his crate since Nov 3:
+  Crane**, **Candy Cane Sled**, **Giraffe Gallop**, **Puddles' Mower**, **Sawyer's Dozer**, **Rodeo Bull**, **Cheetah Shoes** (Dash's, in his crate since Nov 3:
   twice as fast in the town), **The Log Roller** (Timber's), **Pen Pony** (Wrangler's, Nov 4, in his crate from the start: a pen
   knight saddled, the knight your pawn's color, only its blanket the item's color) and **Birdie's Train** (Nov 23, in his crate from the
   start: his little diesel, long and low, its body the item's color, Yellow his train's own; its moving sound his own train run, made in

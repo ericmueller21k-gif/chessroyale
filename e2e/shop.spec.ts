@@ -232,7 +232,7 @@ test("Babur's tent: Go in, start zoomed out, talk to the Shopkeeper, the crate's
   expect(errors).toEqual([]);
 });
 
-test("Puddles' greenhouse: Go in, Drizzle's crate with Puddles's Mower; the back button takes you out", { tag: "@phone-only" }, async ({ page }) => {
+test("Puddles' greenhouse: Go in, Drizzle's crate with Puddles' Mower; the back button takes you out", { tag: "@phone-only" }, async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   // (By night outside: the chat's words are white in the town, dark in the greenhouse.)
@@ -252,7 +252,7 @@ test("Puddles' greenhouse: Go in, Drizzle's crate with Puddles's Mower; the back
   const crate = page.getByRole("dialog", { name: "Puddles' Boss Crate", exact: true });
   await expect(crate).toBeVisible();
   await expect(crate).toContainText("3 Puddles tokens, or 1 Puddles token + 1 crate key");
-  await expect(crate).toContainText("Puddles's Mower");
+  await expect(crate).toContainText("Puddles' Mower");
   // Inside, back is "out to the town square", not home (a computer: its door, no bar since Nov 7; you can get out).
   await leaveRoom(page);
   await expect(room(page)).toHaveCount(0, { timeout: 10_000 });
